@@ -1,7 +1,7 @@
 import { ApplicationRef, ChangeDetectionStrategy, Component, ComponentRef, EnvironmentInjector, HostListener, OnInit, OnDestroy, computed, createComponent, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Observable, Subscription, forkJoin, map, of, switchMap, timer } from 'rxjs';
+import { Observable, Subscription, forkJoin, from, map, mergeMap, of, switchMap, timer, toArray } from 'rxjs';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
 import { CalculoConfiguracionService } from '../../data-access/calculo-configuracion.service';
 import {
@@ -66,6 +66,8 @@ import { MatricesRiesgosMonitoreoOperativoComponent } from '../../components/mat
 
 type BloqueEvaluacion = 1 | 2 | 3 | 4 | 5 | 6;
 type EstadoCargaWorkflow = 'LOADING' | 'SUCCESS_WITH_DATA' | 'SUCCESS_EMPTY' | 'ERROR';
+
+const FORMULA_VERSION_REQUEST_CONCURRENCY = 4;
 
 @Component({
   selector: 'app-matrices-riesgos',
@@ -3043,23 +3045,32 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
   private cargarFormulasCentrales(): void {
     if (!this.calculoConfig) return;
-    this.calculoConfig.listarFormulas(false).subscribe({
+    this.calculoConfig.listarFormulas(false, 'local').subscribe({
       next: formulas => {
         if (formulas.length === 0) { this.formulasCentralDisponibles.set([]); return; }
-        forkJoin(formulas.map(formula => this.calculoConfig!.listarFormulaVersiones(formula.id))).subscribe({
-            next: versiones => this.formulasCentralDisponibles.set(versiones.flatMap((lista, index) => lista
+        from(formulas).pipe(
+          mergeMap(
+            (formula, index) => this.calculoConfig!.listarFormulaVersiones(formula.id, 'local').pipe(
+              map(versiones => ({ formula, index, versiones }))
+            ),
+            FORMULA_VERSION_REQUEST_CONCURRENCY
+          ),
+          toArray(),
+          map(resultados => resultados.sort((a, b) => a.index - b.index))
+        ).subscribe({
+          next: resultados => this.formulasCentralDisponibles.set(resultados.flatMap(({ formula, versiones }) => versiones
             .map(versionItem => ({
-              formulaId: formulas[index].id,
+              formulaId: formula.id,
               formulaVersionId: versionItem.id,
-              codigo: formulas[index].codigo,
-              nombre: formulas[index].nombre,
-              referenciaInstitucional: formulas[index].referenciaInstitucional,
+              codigo: formula.codigo,
+              nombre: formula.nombre,
+              referenciaInstitucional: formula.referenciaInstitucional,
               version: versionItem.version,
               estado: versionItem.estado,
               tipoResultado: versionItem.tipoResultado,
               hash: versionItem.hash,
               expresion: versionItem.expresion,
-              descripcion: formulas[index].descripcion
+              descripcion: formula.descripcion
             })))),
           error: () => this.formulasCentralDisponibles.set([])
         });

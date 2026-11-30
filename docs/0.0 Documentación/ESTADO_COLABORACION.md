@@ -6450,3 +6450,15 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - **Protecciones:** `MP01_MODIFIED=NO`; `ORACLE_MODIFIED=NO`; `MAIN_MODIFIED=NO`; `PRODUCTION_MODIFIED=NO`; `FORMULAS_MODIFIED=NO`; `CREDENTIALS=NOT_USED`; `OWNER_ACCEPTANCE=PENDING`; `ISSUE_58=OPEN_PENDING_OWNER_REVIEW`; `ISSUE_59=OPEN_PENDING_OWNER_REVIEW`.
 - **Publicación / CI:** `FINAL_SHA=SELF_COMMIT_SHA`; `REMOTE_HEAD_SHA=PENDING_PUSH`; `QUALITY_GATE_RUN_ID=PENDING_NEW_SHA`; `QUALITY_GATE_SHA=PENDING_COMMIT`; `QUALITY_GATE_STATUS=PENDING_AFTER_PUSH`; `GITHUB_REMOTE_VERIFIED=PENDING_PUSH`.
 - **Punto exacto de continuación:** stage selectivo, único commit/push, verificar SHA remoto y consultar una vez el Quality Gate del SHA exacto. Luego actualizar Issues #58 y #59 con el resultado primario sin cerrar ninguna ni declarar certificación funcional/visual del propietario.
+
+## ESTADO VIGENTE — Corrección P0 de carga intermitente de fórmulas centrales — 2026-11-30 15:33:37 -06:00 (COD)
+
+- **Repositorio / rama / base:** `RIESGO_LAVADO`, `desarrollo`; base `f649a61b350e1adb608c6723468a6040e243f9d7`, sincronizada con `origin/desarrollo` al iniciar. Cambios locales ajenos preservados fuera del stage.
+- **Causa raíz:** la carga del Form Builder abría en paralelo una solicitud de versiones por fórmula con `forkJoin`. Los logs locales muestran `ORA-50000: Connection request timed out` dentro del pool Oracle durante los picos, produciendo HTTP 500 intermitentes; no se identificó defecto en la consulta, fórmula o contrato.
+- **Corrección:** concurrencia máxima de cuatro solicitudes, respuestas reordenadas al orden original y alcance `local` para las cargas auxiliares de fórmulas. Se mantiene la lista proyectada, sus IDs, versiones, expresiones y estados; no se tocó backend, Oracle, fórmulas, MP01, producción ni `main`.
+- **Archivos propios:** `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.ts`; `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.formulas-centrales.spec.ts`; esta bitácora y el estado vivo.
+- **Verificación fresca:** focal `1/1 PASS`; Matrices `254/254 PASS`; Angular `1,146/1,146 PASS`; lint `PASS`; build `PASS` con advertencias preexistentes; `git diff --check` antes de publicación.
+- **Pendientes / límites:** E2E autenticado y Oracle institucional no ejecutados por requerir sesión protegida; backend no modificado ni repetido. No se declara certificación de producción ni aceptación del propietario.
+- **Estado:** `FORMULA_LOAD_CONCURRENCY=4`; `INTERMITTENT_500_ROOT_CAUSE=ORACLE_POOL_TIMEOUT_FROM_UNBOUNDED_BURST`; `MP01_MODIFIED=NO`; `ORACLE_MODIFIED=NO`; `PRODUCTION_MODIFIED=NO`; `MAIN_MODIFIED=NO`; `OWNER_ACCEPTANCE=PENDING`.
+- **Publicación / CI:** `FINAL_SHA=PENDING_COMMIT`; `QUALITY_GATE_RUN_ID=PENDING_NEW_SHA`; `QUALITY_GATE_STATUS=PENDING_AFTER_PUSH`; se hará publicación selectiva sin incluir archivos locales ajenos.
+- **Punto exacto de continuación:** revisar stage selectivo, crear commit/push en `origin/desarrollo`, confirmar SHA remoto y consultar una vez el Quality Gate exacto.
