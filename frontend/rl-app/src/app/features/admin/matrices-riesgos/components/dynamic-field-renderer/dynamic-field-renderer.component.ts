@@ -234,16 +234,31 @@ export interface OpcionCampoRenderer {
                    (input)="emitirTexto($any($event.target).value)" />
           }
           @case ('numero') {
-            <input [id]="idControl"
-                   type="number"
-                   class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-800 shadow-sm focus:ring-2 focus:ring-ihss-600 focus:outline-none disabled:bg-gray-100 disabled:text-gray-500"
-                   [required]="campo.obligatorio"
-                   [attr.aria-required]="campo.obligatorio ? 'true' : null"
-                   [attr.aria-invalid]="validationError ? 'true' : null"
-                   [attr.aria-describedby]="validationError ? errorId : null"
-                   [readOnly]="campo.soloLectura"
-                   [value]="valorEscalar ?? ''"
-                   (input)="emitirNumero($any($event.target).value)" />
+            @if (esOrdinalSistema) {
+              <div [id]="idControl"
+                   class="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-semibold text-gray-800"
+                   role="status"
+                   aria-readonly="true"
+                   data-system-field="ordinal">
+                @if (tieneValorActual) {
+                  <span>{{ textoLectura }}</span>
+                } @else {
+                  <span>Número automático</span>
+                  <small class="mt-1 block text-[11px] font-medium text-gray-500">Asignado por el sistema al seleccionar el riesgo.</small>
+                }
+              </div>
+            } @else {
+              <input [id]="idControl"
+                     type="number"
+                     class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-800 shadow-sm focus:ring-2 focus:ring-ihss-600 focus:outline-none disabled:bg-gray-100 disabled:text-gray-500"
+                     [required]="campo.obligatorio"
+                     [attr.aria-required]="campo.obligatorio ? 'true' : null"
+                     [attr.aria-invalid]="validationError ? 'true' : null"
+                     [attr.aria-describedby]="validationError ? errorId : null"
+                     [readOnly]="campo.soloLectura"
+                     [value]="valorEscalar ?? ''"
+                     (input)="emitirNumero($any($event.target).value)" />
+            }
           }
           @case ('fecha') {
             <input [id]="idControl"
@@ -496,6 +511,10 @@ export class DynamicFieldRendererComponent implements OnChanges {
       || 'sin tipo';
   }
 
+  get esOrdinalSistema(): boolean {
+    return this.campo?.campoCanonicoId === 1 && this.tipo === 'numero';
+  }
+
   get idControl(): string {
     const clave = (this.campo?.clave || 'sin-clave')
       .replace(/[^A-Za-z0-9_-]+/g, '-')
@@ -573,6 +592,8 @@ export class DynamicFieldRendererComponent implements OnChanges {
   }
 
   get textoLectura(): string {
+    if (this.esOrdinalSistema && !tieneValorRespuesta(this.valor)) return 'Número automático';
+
     if (this.tipo === 'checkbox') {
       return this.valor === null || this.valor === undefined
         ? '-'

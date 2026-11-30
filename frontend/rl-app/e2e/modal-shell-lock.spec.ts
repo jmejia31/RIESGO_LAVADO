@@ -120,6 +120,9 @@ test('el selector de fórmula usa bounded select, búsqueda y contención de exp
     overflowWrap: getComputedStyle(element.querySelector('.form-builder-long-content')!).overflowWrap
   }))).toEqual({ boxFits: true, textFits: true, whiteSpace: 'normal', overflowWrap: 'anywhere' });
   const inspector = dialogo.getByRole('complementary', { name: 'Inspector de propiedades' });
+  const validaciones = inspector.getByRole('button', { name: 'Validaciones' });
+  await validaciones.click();
+  await expect(validaciones).toHaveAttribute('aria-expanded', 'true');
   const selector = inspector.getByRole('combobox', { name: 'Fórmula central y versión exacta' });
   await expect(selector).toBeVisible();
   const panel = await abrirSelectorDeFormula(page, selector);
@@ -203,6 +206,9 @@ test('el selector institucional muestra campo matriz, FI y estado real sin renom
   const formulaCard = dialogo.getByRole('main', { name: 'Lienzo del formulario' }).locator('article').filter({ hasText: 'Resultado calculado' });
   await formulaCard.click();
   const inspector = dialogo.getByRole('complementary', { name: 'Inspector de propiedades' });
+  const validaciones = inspector.getByRole('button', { name: 'Validaciones' });
+  await validaciones.click();
+  await expect(validaciones).toHaveAttribute('aria-expanded', 'true');
   const selector = inspector.getByRole('combobox', { name: 'Fórmula central y versión exacta' });
   const panel = await abrirSelectorDeFormula(page, selector);
   await expect(panel.locator('[data-ui-bounded-select-option]').first()).toHaveAttribute('aria-label', 'Valor del Riesgo Inherente · FI · v1 · Borrador');
@@ -248,6 +254,9 @@ test('el lienzo recupera una fórmula central guardada sin expresión embebida e
 
   await formulaCard.click();
   const inspector = dialogo.getByRole('complementary', { name: 'Inspector de propiedades' });
+  const validaciones = inspector.getByRole('button', { name: 'Validaciones' });
+  await validaciones.click();
+  await expect(validaciones).toHaveAttribute('aria-expanded', 'true');
   await expect(inspector.locator('.inspector-central-preview')).toContainText('Nivel de efectividad de control(es) correctivo(s) · FI · v1 · Borrador');
   await expect(inspector.locator('.inspector-central-preview')).toContainText('Expresión técnica: frecuencia_residual + impacto_residual');
 

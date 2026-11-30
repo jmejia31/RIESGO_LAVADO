@@ -54,6 +54,28 @@ describe('DynamicFieldRendererComponent — controles dinámicos', () => {
     expect(host.querySelector('textarea')).not.toBeNull();
   });
 
+  it('representa el campo No. como dato automático protegido sin inventar 0.00', () => {
+    let host = render(campo('numero', {
+      clave: 'ordinal',
+      etiqueta: 'No.',
+      campoCanonicoId: 1,
+      soloLectura: true
+    }));
+
+    expect(host.querySelector('[data-system-field="ordinal"]')).not.toBeNull();
+    expect(host.querySelector('input[type="number"]')).toBeNull();
+    expect(host.textContent).toContain('Número automático');
+    expect(host.textContent).not.toContain('0.00');
+
+    host = render(campo('numero', {
+      clave: 'ordinal',
+      etiqueta: 'No.',
+      campoCanonicoId: 1,
+      soloLectura: true
+    }), 7);
+    expect(host.querySelector('[data-system-field="ordinal"]')?.textContent).toContain('7');
+  });
+
   it('renderiza desplegable administrable y permite cambiar a captura manual', () => {
     const emitSpy = vi.spyOn(component.valorChange, 'emit');
     component.opcionesCatalogo = [

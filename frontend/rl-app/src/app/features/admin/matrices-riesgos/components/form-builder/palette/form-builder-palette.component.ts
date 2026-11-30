@@ -24,7 +24,17 @@ import { InstitutionalTooltipDirective } from '../../../../../../shared/componen
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class FormBuilderPaletteComponent {
-  @Input() tiposControles: TipoControlDefinicion[] = [];
+  private _tiposControles: TipoControlDefinicion[] = [];
+  private readonly tiposControlesVersion = signal(0);
+
+  @Input()
+  set tiposControles(value: TipoControlDefinicion[]) {
+    this._tiposControles = value ?? [];
+    this.tiposControlesVersion.update(version => version + 1);
+  }
+  get tiposControles(): TipoControlDefinicion[] {
+    return this._tiposControles;
+  }
   @Input() secciones: SeccionBuilderModel[] = [];
   @Input() soloLectura: boolean = false;
   @Input() seccionActivaId: string | null = null;
@@ -37,6 +47,7 @@ export class FormBuilderPaletteComponent {
   readonly terminoBusqueda = signal<string>('');
 
   readonly controlesFiltrados = computed(() => {
+    this.tiposControlesVersion();
     const query = normalizarTexto(this.terminoBusqueda());
     if (!query) {
       return this.tiposControles;
@@ -86,27 +97,26 @@ export class FormBuilderPaletteComponent {
 
   /** Estado exclusivamente visual: como máximo un grupo permanece abierto. */
   readonly grupoAbierto = signal<string | null>(null);
-  readonly gruposTodosCerrados = signal(false);
+  private readonly grupoEstadoInicializado = signal(false);
 
   estaGrupoAbierto(clave: string): boolean {
-    if (this.gruposTodosCerrados()) return false;
-    const grupoActivo = this.grupoAbierto();
-    return grupoActivo ? grupoActivo === clave : this.gruposInstitucionales()[0]?.clave === clave;
+    const grupoActivo = this.grupoEstadoInicializado()
+      ? this.grupoAbierto()
+      : this.gruposInstitucionales()[0]?.clave ?? null;
+    return grupoActivo === clave;
   }
 
   toggleGrupo(clave: string): void {
-    const grupoActivo = this.grupoAbierto() ?? this.gruposInstitucionales()[0]?.clave;
-    if (grupoActivo === clave) {
-      this.grupoAbierto.set(null);
-      this.gruposTodosCerrados.set(true);
-      return;
-    }
-    this.grupoAbierto.set(clave);
-    this.gruposTodosCerrados.set(false);
+    const grupoActivo = this.grupoEstadoInicializado()
+      ? this.grupoAbierto()
+      : this.gruposInstitucionales()[0]?.clave ?? null;
+    this.grupoEstadoInicializado.set(true);
+    this.grupoAbierto.set(grupoActivo === clave ? null : clave);
   }
 
   cambiarBusqueda(valor: string): void {
     this.terminoBusqueda.set(valor);
+    this.grupoEstadoInicializado.set(true);
 
     // La búsqueda filtra el inventario sin desplegar todos los grupos. Si el
     // grupo activo deja de tener coincidencias, se muestra solo el primero
@@ -114,8 +124,7 @@ export class FormBuilderPaletteComponent {
     const gruposVisibles = this.gruposInstitucionales();
     const grupoActual = this.grupoAbierto();
     if (grupoActual && gruposVisibles.some(grupo => grupo.clave === grupoActual)) return;
-    this.grupoAbierto.set(valor.trim() ? (gruposVisibles[0]?.clave ?? null) : null);
-    if (valor.trim()) this.gruposTodosCerrados.set(false);
+    this.grupoAbierto.set(gruposVisibles[0]?.clave ?? null);
   }
 
   limpiarBusqueda(): void {

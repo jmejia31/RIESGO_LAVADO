@@ -132,6 +132,29 @@ describe('FormBuilderInspectorComponent — UI-FORM.4 Inspector Profesional', ()
       expect(component.campoActivo.opciones).toEqual(['Opc 1']);
       expect(component.campoActivo.formula).toBe('x + y');
     });
+
+    it('presenta metadatos institucionales semánticos y humaniza la fuente del campo No.', () => {
+      component.campoActivo = {
+        ...crearCampoMock('numero'),
+        id: 'cmp_ordinal',
+        clave: 'ordinal',
+        etiqueta: 'No.',
+        campoCanonicoId: 1,
+        soloLectura: true,
+        persistirRespuesta: false
+      };
+      fixture.detectChanges();
+
+      const metadata = fixture.nativeElement.querySelector('dl.inspector-institutional-meta') as HTMLElement;
+      expect(metadata).not.toBeNull();
+      expect(metadata.querySelectorAll('dt')).not.toHaveLength(0);
+      expect(metadata.querySelectorAll('dd')).not.toHaveLength(0);
+
+      abrirSeccion('datos');
+      expect(fixture.nativeElement.textContent).toContain('Dato generado por el sistema');
+      abrirSeccion('condiciones');
+      expect(fixture.nativeElement.textContent).toContain('Aplica siempre');
+    });
   });
 
   describe('3. Grupo: REGLAS', () => {

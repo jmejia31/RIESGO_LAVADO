@@ -17,6 +17,18 @@ describe('Registro institucional de campos canónicos — Issue #58', () => {
     expect(canónicos.find(control => control.campoCanonicoId === 40)?.tipo).toBe('mitigacion-vinculada');
   });
 
+  it('mantiene B1 a B6 completos y sin duplicar posiciones canónicas en la paleta', () => {
+    const canónicos = TIPOS_CONTROLES_BIBLIOTECA.filter(control => control.campoCanonicoId !== undefined);
+    const porBloque = new Map<number, number>();
+    for (const control of canónicos) {
+      const bloque = control.bloqueInstitucional!;
+      porBloque.set(bloque, (porBloque.get(bloque) ?? 0) + 1);
+    }
+    expect([...porBloque.entries()]).toEqual([[1, 19], [2, 14], [3, 6], [4, 10], [5, 20], [6, 13]]);
+    expect(new Set(canónicos.map(control => control.campoCanonicoId)).size).toBe(82);
+    expect(TIPOS_CONTROLES_BIBLIOTECA.filter(control => control.campoCanonicoId === undefined)).toHaveLength(9);
+  });
+
   it('conserva la compatibilidad de las claves históricas de 32 y 40–49', () => {
     expect(obtenerCampoCanonico(32)?.claveActual).toBe('CON_AUTOMATIZACION');
     expect(obtenerCampoCanonicoPorClave('nivel_automatizacion_controles')?.campoCanonicoId).toBe(32);

@@ -47,6 +47,40 @@
   word-break: break-word;
 }
 
+.inspector-institutional-meta {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0.75rem 0;
+  padding: 0.75rem;
+  border: 1px solid rgb(226 232 240);
+  border-radius: 0.75rem;
+  background: rgb(248 250 252 / 0.9);
+}
+
+.inspector-meta-row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 0.7fr) minmax(0, 1.3fr);
+  gap: 0.75rem;
+  align-items: start;
+  min-width: 0;
+}
+
+.inspector-meta-row dt {
+  color: rgb(71 85 105);
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+.inspector-meta-row dd {
+  min-width: 0;
+  margin: 0;
+  color: rgb(15 23 42);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 .inspector-institutional-meta span,
 .inspector-institutional-meta code,
 .inspector-central-preview strong,
@@ -85,5 +119,10 @@
 
   .inspector-formula-modes {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .inspector-meta-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.2rem;
   }
 }

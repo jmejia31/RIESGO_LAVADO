@@ -108,8 +108,25 @@ export class FormBuilderInspectorComponent {
     return this.campoCanonicoActual?.propiedadesProtegidas.join(', ') ?? '';
   }
 
+  get bloqueInstitucionalTexto(): string {
+    const descriptor = this.campoCanonicoActual;
+    return descriptor ? `Bloque ${descriptor.bloque} · ${descriptor.bloqueEtiqueta}` : '';
+  }
+
   get fuenteInstitucionalTexto(): string {
     return this.campoCanonicoActual?.fuente ?? this.campoActivo?.fuenteInstitucional ?? '';
+  }
+
+  get fuenteInstitucionalLegible(): string {
+    const etiquetas: Record<string, string> = {
+      SYSTEM: 'Dato generado por el sistema',
+      EVALUATION: 'Información de la evaluación',
+      RISK_MASTER: 'Catálogo institucional de riesgos',
+      EXCEL_FORMULA: 'Cálculo institucional',
+      OPERATIONAL: 'Registro operativo institucional'
+    };
+    const fuente = this.fuenteInstitucionalTexto;
+    return etiquetas[fuente] ?? (fuente || 'Fuente institucional');
   }
 
   get atributoInstitucionalTexto(): string {
@@ -119,6 +136,17 @@ export class FormBuilderInspectorComponent {
   get cardinalidadInstitucionalTexto(): string {
     const cardinalidad = this.campoCanonicoActual?.cardinalidad;
     return cardinalidad === 'SINGLE_VALUE' ? '1:1 · valor único' : cardinalidad === 'ONE_TO_MANY_PER_PLAN' ? '1:N · por plan' : cardinalidad === 'ONE_TO_MANY' ? '1:N · colección' : this.campoActivo?.cardinalidad ?? '';
+  }
+
+  get condicionalidadInstitucionalTexto(): string {
+    const condicionalidad = this.campoCanonicoActual?.condicionalidad ?? this.campoActivo?.condicionalidad ?? '';
+    const etiquetas: Record<string, string> = {
+      APPLIES_ALWAYS: 'Aplica siempre',
+      APPLIES_WHEN_DECLARED_IN_VERSION: 'Aplica cuando se declara en la versión',
+      APPLIES_WHEN_RISK_RESPONSE_REQUIRES: 'Aplica cuando la respuesta al riesgo lo requiere',
+      APPLIES_WHEN_MITIGATION_APPLIES: 'Aplica cuando la mitigación corresponde'
+    };
+    return etiquetas[condicionalidad] ?? (condicionalidad || 'Condición institucional no especificada');
   }
 
   get requiereCatalogo(): boolean {

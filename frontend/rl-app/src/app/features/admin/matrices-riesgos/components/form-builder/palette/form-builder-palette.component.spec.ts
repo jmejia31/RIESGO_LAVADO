@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormBuilderPaletteComponent } from './form-builder-palette.component';
-import { TIPOS_CONTROLES_DISPONIBLES, SeccionBuilderModel } from '../../../models/form-builder.models';
+import { TIPOS_CONTROLES_BIBLIOTECA, TIPOS_CONTROLES_DISPONIBLES, SeccionBuilderModel } from '../../../models/form-builder.models';
 
 describe('FormBuilderPaletteComponent — UI-FORM.2 Biblioteca de Campos', () => {
   let component: FormBuilderPaletteComponent;
@@ -43,7 +43,7 @@ describe('FormBuilderPaletteComponent — UI-FORM.2 Biblioteca de Campos', () =>
 
   it('1. renderiza las tres categorías oficiales: Básicos, Selección y Avanzados', () => {
     const el = fixture.nativeElement as HTMLElement;
-    const titulos = Array.from(el.querySelectorAll('h4')).map(h => h.textContent?.trim());
+    const titulos = Array.from(el.querySelectorAll('.palette-group__heading strong')).map(h => h.textContent?.trim());
     expect(titulos).toContain('Básicos');
     expect(titulos).toContain('Selección');
     expect(titulos).toContain('Avanzados');
@@ -261,5 +261,29 @@ describe('FormBuilderPaletteComponent — UI-FORM.2 Biblioteca de Campos', () =>
     expect(component.totalFiltrados()).toBe(0);
     expect((fixture.nativeElement as HTMLElement).querySelectorAll('.palette-card').length).toBe(0);
     expect(component.grupoAbierto()).toBeNull();
+  });
+
+  it('21. la biblioteca institucional clasifica 82 campos una sola vez en B1 a B6 y separa genéricos', () => {
+    component.tiposControles = [...TIPOS_CONTROLES_BIBLIOTECA];
+    fixture.detectChanges();
+
+    const grupos = component.gruposInstitucionales();
+    expect(grupos.filter(grupo => grupo.institucional).map(grupo => grupo.clave)).toEqual(['B1 · 1. Identificación y Riesgo Inherente', 'B2 · 2. Controles', 'B3 · 3. Riesgo Residual y Respuesta', 'B4 · 4. Plan de Mitigación / Acciones Correctivas', 'B5 · 5. Cálculos Auxiliares y Verificaciones', 'B6 · 6. Monitoreo, Efectividad y Observaciones']);
+    expect(grupos.filter(grupo => grupo.institucional).reduce((total, grupo) => total + grupo.controles.length, 0)).toBe(82);
+    expect(grupos.find(grupo => grupo.clave.startsWith('B2'))?.controles).toHaveLength(14);
+    expect(grupos.find(grupo => grupo.clave.startsWith('B4'))?.controles).toHaveLength(10);
+    expect(grupos.filter(grupo => !grupo.institucional).reduce((total, grupo) => total + grupo.controles.length, 0)).toBe(9);
+    expect(TIPOS_CONTROLES_BIBLIOTECA.filter(control => control.campoCanonicoId === 32)).toHaveLength(1);
+    expect(TIPOS_CONTROLES_BIBLIOTECA.filter(control => (control.campoCanonicoId ?? 0) >= 40 && (control.campoCanonicoId ?? 0) <= 49)).toHaveLength(10);
+  });
+
+  it('22. cerrar y reabrir el mismo grupo conserva un único estado activo', () => {
+    const grupo = component.gruposInstitucionales()[0];
+    expect(component.estaGrupoAbierto(grupo.clave)).toBe(true);
+    component.toggleGrupo(grupo.clave);
+    expect(component.estaGrupoAbierto(grupo.clave)).toBe(false);
+    component.toggleGrupo(grupo.clave);
+    expect(component.estaGrupoAbierto(grupo.clave)).toBe(true);
+    expect(component.gruposInstitucionales().filter(item => component.estaGrupoAbierto(item.clave))).toHaveLength(1);
   });
 });

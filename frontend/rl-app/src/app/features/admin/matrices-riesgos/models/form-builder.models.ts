@@ -332,10 +332,12 @@ export const CAMPOS_CANONICOS_DISPONIBLES: readonly TipoControlDefinicion[] = Ob
 
 /** Biblioteca usada por el constructor: controles genéricos más los 82 campos canónicos. */
 export const TIPOS_CONTROLES_BIBLIOTECA: readonly TipoControlDefinicion[] = Object.freeze([
-  ...TIPOS_CONTROLES_DISPONIBLES,
-  ...CAMPOS_CANONICOS_DISPONIBLES.filter(campo => !TIPOS_CONTROLES_DISPONIBLES.some(
-    existente => existente.campoCanonicoId === campo.campoCanonicoId
-  ))
+  // Los controles genéricos no representan posiciones institucionales. Los
+  // vínculos 32 y 40–49 que se mantuvieron en TIPOS_CONTROLES_DISPONIBLES
+  // por compatibilidad del inspector no deben desplazar sus descriptores
+  // canónicos ni aparecer como campos avanzados sin bloque.
+  ...TIPOS_CONTROLES_DISPONIBLES.filter(control => control.campoCanonicoId === undefined),
+  ...CAMPOS_CANONICOS_DISPONIBLES
 ]);
 
 function esObjeto(value: unknown): value is JsonObject {
