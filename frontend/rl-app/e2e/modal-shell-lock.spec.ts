@@ -1043,7 +1043,7 @@ test('captura el estado editable del constructor a 1536x1024', async ({ page }) 
   await expect(editorTab).toHaveAttribute('aria-selected', 'true');
   await expect(previewTab).not.toHaveAttribute('aria-current', 'page');
   await expect(previewTab).toHaveAttribute('aria-selected', 'false');
-  await expect(dialogo.getByText('Acciones', { exact: false })).toBeVisible();
+  await expect(dialogo.getByRole('button', { name: 'Acciones del constructor' })).toBeVisible();
   await expect(dialogo.locator('[data-modal-shell-region="footer"] button[aria-label="Cancelar cambios"]')).toBeVisible();
   await expect(dialogo.locator('[data-modal-shell-region="footer"] button[aria-label="Guardar cambios"]')).toBeEnabled();
   await expect(dialogo.getByText('Modo de visualización y consulta técnica', { exact: false })).toHaveCount(0);

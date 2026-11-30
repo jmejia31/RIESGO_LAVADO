@@ -13414,3 +13414,12 @@ Continuation 6B (2026-10-13 12:19 -06:00): CI `38443834113` paso la caracterizac
 - **Estado:** `FIELDS_40_49=IMPLEMENTED_BY_ALLOWLIST`; `LINKED_PLANS=REUSED_EXISTING_SERVICE`; `LINKED_ACTIVITIES=HIERARCHICAL_PROJECTION`; `AUTOMATIC_COUNTS=DERIVED_FROM_PROJECTION`; `EMPTY_SECTION_BEHAVIOR=DRAFT_ALLOWED_PUBLICATION_REJECTED`; `OWNER_ACCEPTANCE=PENDING`.
 - **Publicación:** `FINAL_SHA=SELF_COMMIT_SHA`; se realizará un único commit/push selectivo a `origin/desarrollo`; `QUALITY_GATE_STATUS=PENDING_CI`.
 - **Punto exacto de continuación:** verificar stage, publicar, confirmar SHA remoto, consultar una vez el Quality Gate y entregar la prueba manual del propietario sobre MP01 en BORRADOR.
+## 2026-11-30 — Corrección E2E posterior a Quality Gate 46458440665 (COD)
+
+- **Autor / rama / base:** `COD` / `desarrollo`; SHA inicial `d44be29a1f6b4fe579223175411f7abd4e2e8966`, coincidente con `origin/desarrollo`. Se preservan la eliminación rastreada de `Matrices de Riesgos.xlsx` y los archivos no rastreados ajenos.
+- **Fallo comprobado:** el job `141987859552` del Quality Gate `46458440665` terminó en `FAILURE` con `95 passed`, `7 skipped` y `1 failed` en `frontend/rl-app/e2e/modal-shell-lock.spec.ts:1046`. El locator `getByText('Acciones', { exact: false })` resolvía tres elementos después de incorporar correctamente los campos 40–49: la acción del constructor, `Acciones Correctivas` y `No. Acciones de Mitigación`.
+- **Corrección quirúrgica:** se reemplazó únicamente el locator ambiguo por el nombre accesible del botón institucional `getByRole('button', { name: 'Acciones del constructor' })`. No se modificó código funcional, contratos, datos MP01, fórmulas, Oracle, producción ni `main`.
+- **Verificación fresca:** caso focal `1/1 PASS`; spec completo `18/18 PASS`; `git diff --check=PASS`. El nuevo Quality Gate queda pendiente de la publicación del SHA corregido.
+- **Protecciones:** `FIELDS_40_49=UNCHANGED`; `PRODUCTION_CODE=UNCHANGED`; `MP01=UNCHANGED`; `ORACLE_INSTITUTIONAL=NOT_ACCESSED`; `MAIN=NOT_TOUCHED`; `CREDENTIALS=NOT_USED`; `OWNER_ACCEPTANCE=PENDING`.
+- **Publicación:** `FINAL_SHA=PENDING_COMMIT`; se realizará un commit/push selectivo con el test y ambos registros de continuidad. `QUALITY_GATE_STATUS=PENDING_NEW_SHA`; no se declara PASS del gate anterior ni del nuevo hasta evidencia primaria.
+- **Punto exacto de continuación:** publicar, verificar el SHA remoto y consultar una vez el Quality Gate asociado al commit corregido.

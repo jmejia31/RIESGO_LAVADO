@@ -6404,3 +6404,12 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - **Estado de entrega:** `FIELDS_40_49_IMPLEMENTED=PASS_BY_ALLOWLIST_AND_SYNTHETIC_TESTS`; `LINKED_PLANS=PASS_BY_EXISTING_PROJECTION`; `LINKED_ACTIVITIES=PASS_BY_HIERARCHICAL_RENDERING`; `AUTOMATIC_COUNTS=PASS_BY_PROJECTION`; `CONDITIONAL_MITIGATION=REUSED_EXISTING_PROJECTION_STATE`; `EMPTY_SECTION_BEHAVIOR=DRAFT_ALLOWED_PUBLICATION_REJECTED`; `OWNER_ACCEPTANCE=PENDING`.
 - **Publicación / CI:** `FINAL_SHA=SELF_COMMIT_SHA`; `REMOTE_HEAD_SHA=PENDING_PUSH`; `QUALITY_GATE_RUN_ID=PENDING_NEW_SHA`; `QUALITY_GATE_STATUS=PENDING_AFTER_PUSH`; `ISSUE_57=OPEN_PENDING_OWNER_REVIEW`.
 - **Punto exacto de continuación:** stage selectivo, commit/push único, verificación remota del SHA, una consulta del Quality Gate y entrega de la guía de validación manual; no declarar certificación de MP01.
+## ESTADO VIGENTE — Corrección E2E del locator del constructor tras Quality Gate 46458440665 — 2026-11-30 (COD)
+
+- **Repositorio / rama / base:** `RIESGO_LAVADO`, `desarrollo`; base `d44be29a1f6b4fe579223175411f7abd4e2e8966`, sincronizada con `origin/desarrollo`. Cambios locales ajenos preservados.
+- **Causa raíz:** `modal-shell-lock.spec.ts` buscaba texto parcial `Acciones`; los campos institucionales 40–49 añadieron dos coincidencias legítimas (`Acciones Correctivas` y `No. Acciones de Mitigación`) y Playwright activó el modo estricto. No fue un defecto de producción.
+- **Corrección:** el test usa el selector accesible institucional del botón `Acciones del constructor`. No se modificaron componentes productivos ni contratos del Bloque 4.
+- **Verificación:** focal `1/1 PASS`; spec completo `18/18 PASS`; `GIT_DIFF_CHECK=PASS`. No se repitió la suite completa del repositorio porque el cambio está aislado al locator E2E y el gate ya ejecuta el conjunto global.
+- **Estado:** `QUALITY_GATE_46458440665=FAILURE_ROOT_CAUSE_IDENTIFIED`; `CORRECTION=READY_TO_PUBLISH`; `FIELDS_40_49=UNCHANGED`; `MP01=UNCHANGED`; `ORACLE_INSTITUTIONAL=NOT_ACCESSED`; `PRODUCTION=NOT_TOUCHED`; `MAIN=NOT_TOUCHED`; `OWNER_ACCEPTANCE=PENDING`.
+- **Publicación / CI:** `FINAL_SHA=PENDING_COMMIT`; `REMOTE_HEAD_SHA=d44be29a1f6b4fe579223175411f7abd4e2e8966`; `QUALITY_GATE_RUN_ID=PENDING_NEW_SHA`; `QUALITY_GATE_STATUS=PENDING_AFTER_PUSH`; `ISSUE_57=OPEN_PENDING_OWNER_REVIEW`.
+- **Punto exacto de continuación:** stage selectivo del spec, bitácora y estado vivo; commit/push único; verificar remoto y consultar una vez el Quality Gate del SHA corregido.
