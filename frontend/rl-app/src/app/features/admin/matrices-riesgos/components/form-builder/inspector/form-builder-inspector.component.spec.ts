@@ -149,10 +149,17 @@ describe('FormBuilderInspectorComponent — UI-FORM.4 Inspector Profesional', ()
       expect(metadata).not.toBeNull();
       expect(metadata.querySelectorAll('dt')).not.toHaveLength(0);
       expect(metadata.querySelectorAll('dd')).not.toHaveLength(0);
-      const details = fixture.nativeElement.querySelector('.inspector-institutional-details') as HTMLDetailsElement;
-      expect(details.open).toBe(false);
-      expect(details.querySelector('summary')?.textContent).toContain('Ver información institucional');
+      const details = fixture.nativeElement.querySelector('.inspector-institutional-details') as HTMLElement;
+      const toggle = details.querySelector('button.inspector-institutional-summary') as HTMLButtonElement;
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(toggle.textContent).toContain('Ver información institucional');
+      expect(metadata.hidden).toBe(true);
       expect(details.textContent).toContain('Dato generado por el sistema');
+
+      toggle.click();
+      fixture.detectChanges();
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(metadata.hidden).toBe(false);
 
       const inputClave = fixture.nativeElement.querySelector('#prop-clave-cmp_ordinal') as HTMLInputElement;
       expect(inputClave.disabled).toBe(true);

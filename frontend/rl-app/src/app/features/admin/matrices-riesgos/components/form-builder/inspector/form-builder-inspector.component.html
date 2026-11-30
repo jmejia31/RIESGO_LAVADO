@@ -28,9 +28,9 @@
               <div class="inspector-field"><label [for]="'prop-etiqueta-' + campoActivo.id">Etiqueta Visible</label><input [id]="'prop-etiqueta-' + campoActivo.id" type="text" [(ngModel)]="campoActivo.etiqueta" (ngModelChange)="alCambiarPropiedad()" [disabled]="soloLectura || esControlesVinculados || esMitigacionVinculada"></div>
               @if (esCampoCanonico) {
                 <div class="inspector-institutional-summary">Campo institucional · {{ bloqueInstitucionalTexto }} · identidad protegida</div>
-                <details class="inspector-institutional-details">
-                  <summary>Ver información institucional</summary>
-                  <dl class="inspector-institutional-meta" aria-label="Metadatos institucionales del campo">
+                <div class="inspector-institutional-details" [class.is-open]="informacionInstitucionalAbierta">
+                  <button type="button" class="inspector-institutional-summary" [class.is-open]="informacionInstitucionalAbierta" (click)="toggleInformacionInstitucional()" [attr.aria-expanded]="informacionInstitucionalAbierta" [attr.aria-controls]="'inspector-institutional-meta-' + campoActivo.id">Ver información institucional <span class="inspector-chevron" [class.is-open]="informacionInstitucionalAbierta" aria-hidden="true">›</span></button>
+                  <dl class="inspector-institutional-meta" [id]="'inspector-institutional-meta-' + campoActivo.id" [hidden]="!informacionInstitucionalAbierta" aria-label="Metadatos institucionales del campo">
                     <div class="inspector-meta-row"><dt>Posición institucional</dt><dd>Campo {{ campoCanonicoActual?.campoCanonicoId }} · {{ bloqueInstitucionalTexto }}</dd></div>
                     <div class="inspector-meta-row"><dt>Etiqueta canónica</dt><dd>{{ campoCanonicoActual?.etiquetaCanonica }}</dd></div>
                     <div class="inspector-meta-row"><dt>Clave técnica protegida</dt><dd><code>{{ campoCanonicoActual?.claveCanonica }}</code></dd></div>
@@ -40,7 +40,7 @@
                     <div class="inspector-meta-row"><dt>Condición contractual</dt><dd>{{ condicionalidadInstitucionalTexto }} <code>{{ campoCanonicoActual?.condicionalidad }}</code></dd></div>
                     <div class="inspector-meta-row"><dt>Protecciones activas</dt><dd>{{ propiedadesProtegidasTexto }}</dd></div>
                   </dl>
-                </details>
+                </div>
               }
               <div class="inspector-field"><label [for]="'prop-clave-' + campoActivo.id">Clave Técnica</label><input [id]="'prop-clave-' + campoActivo.id" type="text" [(ngModel)]="campoActivo.clave" (ngModelChange)="alCambiarPropiedad()" [disabled]="soloLectura || esCampoCanonico || esControlesVinculados || esMitigacionVinculada" [attr.disabled]="(soloLectura || esCampoCanonico || esControlesVinculados || esMitigacionVinculada) ? '' : null" class="is-mono"><span class="inspector-hint">{{ esCampoCanonico ? 'Identificador institucional protegido; se conserva en el contrato.' : 'Identificador en el payload de respuestas.' }}</span></div>
               <div class="inspector-field"><label [for]="'prop-tipo-' + campoActivo.id">Tipo de control</label><select [id]="'prop-tipo-' + campoActivo.id" [ngModel]="campoActivo.tipo" (ngModelChange)="alCambiarTipo($event)" [disabled]="soloLectura || esCampoCanonico || esMitigacionVinculada">@for (t of tiposControles; track $index) {<option [value]="t.tipo">{{ t.etiqueta }}</option>}</select>@if (definicionTipoActual) {<span class="inspector-hint">Categoría: <strong>{{ definicionTipoActual.categoria }}</strong></span>}</div>

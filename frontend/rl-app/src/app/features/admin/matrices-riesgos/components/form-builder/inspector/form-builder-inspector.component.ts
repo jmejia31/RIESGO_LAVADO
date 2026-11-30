@@ -66,7 +66,14 @@ export class FormBuilderInspectorComponent {
     ayuda: false
   };
 
+  informacionInstitucionalAbierta = false;
+
   nuevaOpcionTexto = '';
+
+  toggleInformacionInstitucional(): void {
+    this.informacionInstitucionalAbierta = !this.informacionInstitucionalAbierta;
+    this.cdr.markForCheck();
+  }
 
   toggleSeccion(seccion: 'general' | 'reglas' | 'datos' | 'presentacion' | 'condiciones' | 'ayuda'): void {
     const estabaAbierta = this.seccionesAbiertas[seccion];
