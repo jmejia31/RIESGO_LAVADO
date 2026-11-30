@@ -179,6 +179,42 @@ describe('FormBuilderInspectorComponent — UI-FORM.4 Inspector Profesional', ()
       expect(el.querySelector('#prop-catalogo-cmp_test_1')).toBeTruthy();
     });
 
+    it('muestra nombre y cantidad con pluralización, oculta el código y conserva el value técnico', () => {
+      component.catalogosDisponibles = [
+        { codigo: 'CAT_AREAS', nombre: 'Áreas principales', cantidadElementos: 22 },
+        { codigo: 'CAT_ONE', nombre: 'Catálogo con 1 elemento', cantidadElementos: 1 },
+        { codigo: 'CAT_EMPTY', nombre: 'Catálogo vacío', cantidadElementos: 0 },
+        { codigo: 'MR_RESPUESTA_RIESGO', nombre: 'Respuesta al Riesgo', cantidadElementos: 4 }
+      ];
+      component.campoActivo = crearCampoMock('selector-catalogo');
+      component.campoActivo.codigoCatalogo = 'MR_RESPUESTA_RIESGO';
+      fixture.detectChanges();
+
+      const select = fixture.nativeElement.querySelector('#prop-catalogo-cmp_test_1') as HTMLSelectElement;
+      const textos = Array.from(select.options).map(option => option.textContent?.trim());
+
+      expect(textos).toEqual([
+        'Áreas principales · 22 opciones',
+        'Catálogo con 1 elemento · 1 opción',
+        'Catálogo vacío · 0 opciones',
+        'Respuesta al Riesgo · 4 opciones'
+      ]);
+      expect(textos.join(' ')).not.toContain('CAT_AREAS');
+      expect(textos.join(' ')).not.toContain('MR_RESPUESTA_RIESGO');
+      expect(Array.from(select.options).map(option => option.value)).toEqual([
+        'CAT_AREAS',
+        'CAT_ONE',
+        'CAT_EMPTY',
+        'MR_RESPUESTA_RIESGO'
+      ]);
+      expect(component.campoActivo.codigoCatalogo).toBe('MR_RESPUESTA_RIESGO');
+
+      select.value = 'CAT_ONE';
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(component.campoActivo.codigoCatalogo).toBe('CAT_ONE');
+    });
+
     it('click en "Administrar Catálogos" emite navegarCatalogos', () => {
       component.campoActivo = crearCampoMock('selector-catalogo');
       fixture.detectChanges();
