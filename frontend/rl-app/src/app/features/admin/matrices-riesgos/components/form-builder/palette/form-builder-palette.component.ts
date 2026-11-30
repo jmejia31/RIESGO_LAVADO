@@ -46,7 +46,9 @@ export class FormBuilderPaletteComponent {
       const matchDescripcion = normalizarTexto(ctrl.descripcion).includes(query);
       const matchTipo = normalizarTexto(ctrl.tipo).includes(query);
       const matchCategoria = normalizarTexto(ctrl.categoria).includes(query);
-      return matchEtiqueta || matchDescripcion || matchTipo || matchCategoria;
+      const matchGrupo = normalizarTexto(ctrl.grupoInstitucional).includes(query);
+      const matchClave = normalizarTexto(ctrl.claveInstitucional).includes(query);
+      return matchEtiqueta || matchDescripcion || matchTipo || matchCategoria || matchGrupo || matchClave;
     });
   });
 
@@ -69,6 +71,28 @@ export class FormBuilderPaletteComponent {
     { clave: 'seleccion', etiqueta: 'Selección', controles: this.controlesSeleccion() },
     { clave: 'avanzado', etiqueta: 'Avanzados', controles: this.controlesAvanzados() }
   ].filter(grupo => grupo.controles.length > 0));
+
+  readonly gruposInstitucionales = computed(() => {
+    const grupos = new Map<string, { clave: string; etiqueta: string; controles: TipoControlDefinicion[]; institucional: boolean }>();
+    for (const control of this.controlesFiltrados()) {
+      const clave = control.grupoInstitucional ?? `categoria:${control.categoria}`;
+      const etiqueta = control.grupoInstitucional ?? ({ basico: 'Básicos', seleccion: 'Selección', avanzado: 'Avanzados' } as const)[control.categoria];
+      const existente = grupos.get(clave);
+      if (existente) existente.controles.push(control);
+      else grupos.set(clave, { clave, etiqueta, controles: [control], institucional: !!control.grupoInstitucional });
+    }
+    return [...grupos.values()];
+  });
+
+  readonly gruposCerrados = signal<Record<string, boolean>>({});
+
+  estaGrupoAbierto(clave: string): boolean {
+    return this.terminoBusqueda().trim().length > 0 || this.gruposCerrados()[clave] !== true;
+  }
+
+  toggleGrupo(clave: string): void {
+    this.gruposCerrados.update(actual => ({ ...actual, [clave]: !this.estaGrupoAbierto(clave) }));
+  }
 
   limpiarBusqueda(): void {
     this.terminoBusqueda.set('');

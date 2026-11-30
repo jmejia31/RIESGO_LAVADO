@@ -1,4 +1,5 @@
-import { CAMPO_CONTROLES_VINCULADOS, CAMPOS_MITIGACION_BLOQUE_4, FormBuilderModel, obtenerCampoMitigacionVinculada } from '../models/form-builder.models';
+import { CAMPO_CONTROLES_VINCULADOS, CAMPOS_MITIGACION_BLOQUE_4, FormBuilderModel, obtenerCampoMitigacionVinculada, claveFormularioCanonica } from '../models/form-builder.models';
+import { obtenerCampoCanonico, obtenerCampoCanonicoPorClave } from '../models/campo-canonico-registry';
 import { CampoFormulario, RespuestasFormulario } from '../models/matrices-riesgos.models';
 import { evaluarFormulaCampo } from './dynamic-formula-evaluator.util';
 
@@ -73,6 +74,7 @@ export function validarFormBuilderModel(model: FormBuilderModel, options: FormBu
   });
 
   const clavesCamposVistas = new Set<string>();
+  const idsCanonicosVistos = new Set<number>();
 
   model.secciones.forEach((sec, secIdx) => {
     if (!sec.titulo || sec.titulo.trim() === '') {
@@ -85,6 +87,50 @@ export function validarFormBuilderModel(model: FormBuilderModel, options: FormBu
     } else {
       sec.campos.forEach((cmp, cmpIdx) => {
         const posicion = `Sección ${secIdx + 1}, Campo ${cmpIdx + 1}`;
+        const descriptor = cmp.campoCanonicoId !== undefined
+          ? obtenerCampoCanonico(cmp.campoCanonicoId)
+          : cmp.claveCanonica !== undefined
+            ? obtenerCampoCanonicoPorClave(cmp.clave)
+            : undefined;
+
+        if (cmp.campoCanonicoId !== undefined && !descriptor) {
+          errores.push({ campo: cmp.clave || posicion, mensaje: `El campo canónico ${cmp.campoCanonicoId} no existe en el registro institucional 1..82.` });
+        }
+
+        if (descriptor) {
+          if (idsCanonicosVistos.has(descriptor.campoCanonicoId)) {
+            errores.push({ campo: cmp.clave || posicion, mensaje: `El campo institucional ${descriptor.campoCanonicoId} está duplicado. Una posición canónica solo puede aparecer una vez por formulario.` });
+          }
+          idsCanonicosVistos.add(descriptor.campoCanonicoId);
+
+          const claveEsperada = claveFormularioCanonica(descriptor);
+          if (cmp.clave !== claveEsperada) {
+            errores.push({ campo: cmp.clave || posicion, mensaje: `La clave del campo institucional ${descriptor.campoCanonicoId} debe ser "${claveEsperada}".` });
+          }
+          if (cmp.claveCanonica !== undefined && cmp.claveCanonica !== descriptor.claveCanonica) {
+            errores.push({ campo: cmp.clave || posicion, mensaje: 'La clave canónica institucional no puede modificarse.' });
+          }
+          if (cmp.fuenteInstitucional !== undefined && cmp.fuenteInstitucional !== descriptor.fuente) {
+            errores.push({ campo: cmp.clave || posicion, mensaje: 'La fuente institucional declarada no está autorizada para este campo.' });
+          }
+          if (cmp.atributoInstitucional !== undefined && cmp.atributoInstitucional !== descriptor.atributoFuente) {
+            errores.push({ campo: cmp.clave || posicion, mensaje: 'El atributo de la fuente institucional no está autorizado para este campo.' });
+          }
+          const cardinalidadEsperada = descriptor.cardinalidad === 'SINGLE_VALUE' ? '1:1' : '1:N';
+          if (cmp.cardinalidad !== undefined && cmp.cardinalidad !== cardinalidadEsperada) {
+            errores.push({ campo: cmp.clave || posicion, mensaje: `La cardinalidad institucional debe ser ${cardinalidadEsperada}.` });
+          }
+          const protegido = descriptor.modo !== 'INPUT' && descriptor.modo !== 'CONDITIONAL';
+          if (protegido && (!cmp.soloLectura || cmp.persistirRespuesta !== false)) {
+            errores.push({ campo: cmp.clave || posicion, mensaje: `El campo ${descriptor.campoCanonicoId} es institucionalmente protegido: debe ser solo lectura y no persistir respuesta escalar.` });
+          }
+          if ((descriptor.modo === 'CALCULATED' || descriptor.modo === 'SYSTEM') && cmp.tipo !== descriptor.tipoBuilder) {
+            errores.push({ campo: cmp.clave || posicion, mensaje: `El tipo del campo ${descriptor.campoCanonicoId} debe conservar la representación institucional ${descriptor.tipoBuilder}.` });
+          }
+          if (descriptor.modo === 'CALCULATED' && cmp.permiteValorManual) {
+            errores.push({ campo: cmp.clave || posicion, mensaje: 'Un campo calculado institucional no admite valores manuales.' });
+          }
+        }
 
         if (!cmp.clave || cmp.clave.trim() === '') {
           errores.push({ campo: posicion, mensaje: 'La clave técnica del campo es obligatoria.' });

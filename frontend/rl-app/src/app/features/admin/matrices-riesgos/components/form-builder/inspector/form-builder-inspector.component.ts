@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, Input, Output, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { CAMPO_CONTROLES_VINCULADOS, CampoBuilderModel, FormulaCoincidenciaEstado, TipoControlBuilder, TipoControlDefinicion, obtenerCampoMitigacionVinculada } from '../../../models/form-builder.models';
+import { CAMPO_CONTROLES_VINCULADOS, CampoBuilderModel, FormulaCoincidenciaEstado, TipoControlBuilder, TipoControlDefinicion, obtenerCampoMitigacionVinculada, claveFormularioCanonica } from '../../../models/form-builder.models';
+import { CampoCanonicoDescriptor, obtenerCampoCanonico } from '../../../models/campo-canonico-registry';
 import { CampoFormulario, RespuestasFormulario } from '../../../models/matrices-riesgos.models';
 import { FormulaVersionSelectorOption } from '../../../models/calculo-configuracion.models';
 import { evaluarFormulaCampo, FormulaErrorCode, ResultadoEvaluacionFormula } from '../../../utils/dynamic-formula-evaluator.util';
@@ -56,17 +57,18 @@ export class FormBuilderInspectorComponent {
   @Output() navegarCatalogos = new EventEmitter<void>();
 
   // Estado UI de acordeones colapsables (exclusivo de UI, nunca persistido)
-  seccionesAbiertas: Record<'general' | 'reglas' | 'datos' | 'presentacion' | 'ayuda', boolean> = {
+  seccionesAbiertas: Record<'general' | 'reglas' | 'datos' | 'presentacion' | 'condiciones' | 'ayuda', boolean> = {
     general: true,
     reglas: true,
     datos: true,
     presentacion: true,
+    condiciones: true,
     ayuda: true
   };
 
   nuevaOpcionTexto = '';
 
-  toggleSeccion(seccion: 'general' | 'reglas' | 'datos' | 'presentacion' | 'ayuda'): void {
+  toggleSeccion(seccion: 'general' | 'reglas' | 'datos' | 'presentacion' | 'condiciones' | 'ayuda'): void {
     this.seccionesAbiertas[seccion] = !this.seccionesAbiertas[seccion];
     this.cdr.markForCheck();
   }
@@ -74,6 +76,41 @@ export class FormBuilderInspectorComponent {
   get definicionTipoActual(): TipoControlDefinicion | undefined {
     if (!this.campoActivo) return undefined;
     return this.tiposControles.find(t => t.tipo === this.campoActivo?.tipo);
+  }
+
+  get campoCanonicoActual(): CampoCanonicoDescriptor | undefined {
+    return obtenerCampoCanonico(this.campoActivo?.campoCanonicoId);
+  }
+
+  get esCampoCanonico(): boolean {
+    return !!this.campoCanonicoActual;
+  }
+
+  get campoCanonicoProtegido(): boolean {
+    const modo = this.campoCanonicoActual?.modo;
+    return !!modo && modo !== 'INPUT' && modo !== 'CONDITIONAL';
+  }
+
+  get obligatoriedadProtegida(): boolean {
+    const requiredness = this.campoCanonicoActual?.requiredness;
+    return this.campoCanonicoProtegido || (requiredness !== undefined && requiredness !== 'OPTIONAL' && requiredness !== 'SYSTEM');
+  }
+
+  get propiedadesProtegidasTexto(): string {
+    return this.campoCanonicoActual?.propiedadesProtegidas.join(', ') ?? '';
+  }
+
+  get fuenteInstitucionalTexto(): string {
+    return this.campoCanonicoActual?.fuente ?? this.campoActivo?.fuenteInstitucional ?? '';
+  }
+
+  get atributoInstitucionalTexto(): string {
+    return this.campoCanonicoActual?.atributoFuente ?? this.campoActivo?.atributoInstitucional ?? '';
+  }
+
+  get cardinalidadInstitucionalTexto(): string {
+    const cardinalidad = this.campoCanonicoActual?.cardinalidad;
+    return cardinalidad === 'SINGLE_VALUE' ? '1:1 · valor único' : cardinalidad === 'ONE_TO_MANY_PER_PLAN' ? '1:N · por plan' : cardinalidad === 'ONE_TO_MANY' ? '1:N · colección' : this.campoActivo?.cardinalidad ?? '';
   }
 
   get requiereCatalogo(): boolean {
@@ -325,6 +362,11 @@ export class FormBuilderInspectorComponent {
 
   alCambiarTipo(nuevoTipo: TipoControlBuilder): void {
     if (this.soloLectura || !this.campoActivo) return;
+    if (this.campoCanonicoActual && nuevoTipo !== this.campoCanonicoActual.tipoBuilder) {
+      this.aplicarInvariantesCampoCanonico();
+      this.cdr.markForCheck();
+      return;
+    }
     this.campoActivo.tipo = nuevoTipo;
 
     if (nuevoTipo === CAMPO_CONTROLES_VINCULADOS.tipo) {
@@ -346,6 +388,7 @@ export class FormBuilderInspectorComponent {
 
   alCambiarPropiedad(): void {
     if (this.soloLectura || !this.campoActivo) return;
+    this.aplicarInvariantesCampoCanonico();
     if (this.esControlesVinculados) this.aplicarInvariantesControlesVinculados();
     if (this.esMitigacionVinculada) this.aplicarInvariantesMitigacionVinculada();
     if (this.campoActivo.tipo === 'formula') {
@@ -366,6 +409,33 @@ export class FormBuilderInspectorComponent {
     this.campoActivo.persistirRespuesta = false;
     this.campoActivo.obligatorio = false;
     this.campoActivo.soloLectura = true;
+  }
+
+  private aplicarInvariantesCampoCanonico(): void {
+    if (!this.campoActivo || !this.campoCanonicoActual) return;
+    const descriptor = this.campoCanonicoActual;
+    this.campoActivo.campoCanonicoId = descriptor.campoCanonicoId;
+    this.campoActivo.clave = claveFormularioCanonica(descriptor);
+    this.campoActivo.etiquetaCanonica = descriptor.etiquetaCanonica;
+    this.campoActivo.claveCanonica = descriptor.claveCanonica;
+    this.campoActivo.fuenteInstitucional = descriptor.fuente;
+    this.campoActivo.atributoInstitucional = descriptor.atributoFuente;
+    this.campoActivo.fuenteVinculada = descriptor.atributoFuente;
+    this.campoActivo.cardinalidad = descriptor.cardinalidad === 'SINGLE_VALUE' ? '1:1' : '1:N';
+    this.campoActivo.modoInstitucional = descriptor.modo;
+    this.campoActivo.tipoDatoInstitucional = descriptor.tipoDato;
+    this.campoActivo.condicionalidad = descriptor.condicionalidad;
+    this.campoActivo.representacion = descriptor.representacion;
+    this.campoActivo.tipo = descriptor.tipoBuilder;
+    if (this.campoCanonicoProtegido) {
+      this.campoActivo.persistirRespuesta = false;
+      this.campoActivo.obligatorio = false;
+      this.campoActivo.soloLectura = true;
+    } else if (descriptor.requiredness !== 'OPTIONAL' && descriptor.requiredness !== 'SYSTEM') {
+      this.campoActivo.obligatorio = true;
+    }
+    if (descriptor.campoCanonicoId === 32) this.aplicarInvariantesControlesVinculados();
+    if (descriptor.campoCanonicoId >= 40 && descriptor.campoCanonicoId <= 49) this.aplicarInvariantesMitigacionVinculada();
   }
 
   private aplicarInvariantesMitigacionVinculada(): void {

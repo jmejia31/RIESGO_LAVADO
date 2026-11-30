@@ -78,6 +78,7 @@ public sealed class FormularioValidador : IFormularioValidador
             }
 
             var fieldKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var canonicalIds = new HashSet<long>();
             var catalogKeys = LeerCatalogos(root, result);
 
             foreach (JsonElement section in sections.EnumerateArray())
@@ -125,6 +126,9 @@ public sealed class FormularioValidador : IFormularioValidador
                     string normalizedType = NormalizarTipo(rawType!);
                     if (!TiposCanónicos.Contains(normalizedType))
                         result.Errores.Add(new FormularioValidationError(key!, "El tipo de campo no está soportado por el runtime."));
+
+                    if (TryGetInt(field, "campoCanonicoId", out long canonicalId))
+                        ValidarCampoCanonico(field, key!, normalizedType, canonicalId, canonicalIds, result);
 
                     if (normalizedType == "controles-vinculados")
                     {
@@ -237,6 +241,80 @@ public sealed class FormularioValidador : IFormularioValidador
             result.Errores.Add(new FormularioValidationError(key, "Los campos de mitigación vinculados deben ser de solo lectura."));
         if (field.TryGetProperty("persistirRespuesta", out JsonElement persistir) && persistir.ValueKind != JsonValueKind.False)
             result.Errores.Add(new FormularioValidationError(key, "Los campos de mitigación vinculados no pueden persistir respuestas escalares."));
+    }
+
+    private static void ValidarCampoCanonico(
+        JsonElement field,
+        string key,
+        string normalizedType,
+        long canonicalId,
+        ISet<long> canonicalIds,
+        FormularioDefinitionValidationResult result)
+    {
+        if (!canonicalIds.Add(canonicalId))
+        {
+            result.Errores.Add(new FormularioValidationError(key, $"El campo canónico {canonicalId} está duplicado en la definición."));
+            return;
+        }
+
+        if (!CampoCanonicoRegistry.TryGet(canonicalId, out CampoCanonicoRegistro? expected) || expected is null)
+        {
+            result.Errores.Add(new FormularioValidationError(key, $"El campo canónico {canonicalId} no existe en el manifest institucional 1..82."));
+            return;
+        }
+
+        if (!string.Equals(key, expected.ClaveBuilder, StringComparison.Ordinal))
+            result.Errores.Add(new FormularioValidationError(key, $"El campo canónico {canonicalId} requiere la clave técnica {expected.ClaveBuilder}."));
+        if (TryGetText(field, "claveCanonica", out string? canonicalKey)
+            && !string.Equals(canonicalKey, expected.ClaveCanonica, StringComparison.Ordinal))
+            result.Errores.Add(new FormularioValidationError(key, "La clave canónica no coincide con el registro institucional."));
+        ValidarPropiedadInstitucional(field, key, "fuenteInstitucional", expected.Fuente, result);
+        ValidarPropiedadInstitucional(field, key, "atributoInstitucional", expected.AtributoFuente, result);
+        if (TryGetText(field, "fuenteVinculada", out string? linkedSource)
+            && !string.Equals(linkedSource, expected.AtributoFuente, StringComparison.Ordinal))
+            result.Errores.Add(new FormularioValidationError(key, "La fuente vinculada no está autorizada para el campo canónico."));
+        if (TryGetText(field, "cardinalidad", out string? cardinality)
+            && !string.Equals(cardinality, expected.CardinalidadBuilder, StringComparison.Ordinal))
+            result.Errores.Add(new FormularioValidationError(key, $"El campo canónico {canonicalId} requiere cardinalidad {expected.CardinalidadBuilder}."));
+        ValidarPropiedadInstitucional(field, key, "modoInstitucional", expected.Modo, result);
+        ValidarPropiedadInstitucional(field, key, "tipoDatoInstitucional", expected.TipoDato, result);
+        ValidarPropiedadInstitucional(field, key, "condicionalidad", expected.Condicionalidad, result);
+
+        if (!string.Equals(normalizedType, expected.TipoBuilder, StringComparison.OrdinalIgnoreCase))
+            result.Errores.Add(new FormularioValidationError(key, $"El campo canónico {canonicalId} requiere representación {expected.TipoBuilder}."));
+
+        if (expected.Protegido)
+        {
+            if (!field.TryGetProperty("soloLectura", out JsonElement readonlyValue) || readonlyValue.ValueKind != JsonValueKind.True)
+                result.Errores.Add(new FormularioValidationError(key, "Los campos canónicos protegidos deben ser de solo lectura."));
+            if (!field.TryGetProperty("persistirRespuesta", out JsonElement persistValue) || persistValue.ValueKind != JsonValueKind.False)
+                result.Errores.Add(new FormularioValidationError(key, "Los campos canónicos protegidos no pueden persistir respuestas escalares."));
+            if (expected.Modo.Equals("CALCULATED", StringComparison.OrdinalIgnoreCase))
+            {
+                if (TryGetText(field, "formulaModo", out string? formulaMode)
+                    && !string.Equals(formulaMode, "central", StringComparison.OrdinalIgnoreCase))
+                    result.Errores.Add(new FormularioValidationError(key, "Las fórmulas institucionales calculadas deben utilizar una vinculación central versionada."));
+                if (TryGetText(field, "formula", out _)
+                    || TryGetText(field, "calculo", out _)
+                    || TryGetText(field, "referenciaCalculo", out _))
+                    result.Errores.Add(new FormularioValidationError(key, "No se permite reemplazar una fórmula institucional protegida con una expresión manual."));
+                if (field.TryGetProperty("permiteValorManual", out JsonElement manual) && manual.ValueKind == JsonValueKind.True)
+                    result.Errores.Add(new FormularioValidationError(key, "Los campos calculados institucionales no admiten valores manuales."));
+            }
+        }
+    }
+
+    private static void ValidarPropiedadInstitucional(
+        JsonElement field,
+        string key,
+        string property,
+        string expected,
+        FormularioDefinitionValidationResult result)
+    {
+        if (field.TryGetProperty(property, out JsonElement value)
+            && value.ValueKind == JsonValueKind.String
+            && !string.Equals(value.GetString(), expected, StringComparison.Ordinal))
+            result.Errores.Add(new FormularioValidationError(key, $"La propiedad institucional {property} no coincide con el registro autorizado."));
     }
 
     private static bool TryGetText(JsonElement element, string property, out string? value)

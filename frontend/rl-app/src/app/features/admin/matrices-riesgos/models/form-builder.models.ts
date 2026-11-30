@@ -1,5 +1,14 @@
 import { ReglaCalculoMatrices } from './matrices-riesgos.models';
 import { normalizarTextoVisibleUtf8 } from '../utils/text-encoding.util';
+import {
+  CampoCanonicoCardinalidad,
+  CampoCanonicoDescriptor,
+  CampoCanonicoModo,
+  CampoCanonicoRepresentacion,
+  CAMPOS_CANONICOS_82,
+  obtenerCampoCanonico,
+  obtenerCampoCanonicoPorClave
+} from './campo-canonico-registry';
 
 export type TipoControlBuilder =
   | 'texto'
@@ -18,8 +27,8 @@ export const CAMPO_CONTROLES_VINCULADOS = {
   tipo: 'controles-vinculados' as const,
   campoCanonicoId: 32,
   clave: 'nivel_automatizacion_controles',
-  etiqueta: 'Nivel de Automatización de los Controles',
-  fuenteVinculada: 'RL_MR_CONTROLES_RIESGO.CON_AUTOMATIZACION',
+  etiqueta: obtenerCampoCanonico(32)?.etiquetaCanonica ?? 'Nivel de Automatización de los Controles',
+  fuenteVinculada: obtenerCampoCanonico(32)?.atributoFuente ?? 'RL_MR_CONTROLES_RIESGO.CON_AUTOMATIZACION',
   cardinalidad: '1:N' as const
 };
 
@@ -34,22 +43,47 @@ export interface CampoMitigacionVinculadaDefinicion {
   cardinalidad: '1:1' | '1:N';
 }
 
+const cardinalidadBuilder = (cardinalidad: CampoCanonicoCardinalidad): '1:1' | '1:N' =>
+  cardinalidad === 'SINGLE_VALUE' ? '1:1' : '1:N';
+
+const CLAVES_FORMULARIO_LEGACY: Readonly<Record<number, string>> = Object.freeze({
+  32: 'nivel_automatizacion_controles',
+  40: 'plan_mitigacion_descripcion',
+  41: 'cantidad_acciones_mitigacion',
+  42: 'actividades_descripcion',
+  43: 'cantidad_actividades',
+  44: 'plan_monitoreo_seguimiento',
+  45: 'plan_responsables',
+  46: 'plan_fecha_inicio',
+  47: 'plan_fecha_fin',
+  48: 'plan_recursos',
+  49: 'plan_presupuesto'
+});
+
+export function claveFormularioCanonica(campo: CampoCanonicoDescriptor): string {
+  return CLAVES_FORMULARIO_LEGACY[campo.campoCanonicoId] ?? campo.claveActual;
+}
+
+export function descriptorCampoBuilder(campoCanonicoId: unknown): CampoCanonicoDescriptor | undefined {
+  return obtenerCampoCanonico(campoCanonicoId);
+}
+
 /**
  * Allowlist única de los vínculos del Bloque 4. Cada entrada representa una
  * posición institucional y no es editable por el usuario del constructor.
  */
-export const CAMPOS_MITIGACION_BLOQUE_4: readonly CampoMitigacionVinculadaDefinicion[] = Object.freeze([
-  { tipo: 'mitigacion-vinculada', campoCanonicoId: 40, clave: 'plan_mitigacion_descripcion', etiqueta: 'Plan de Mitigación/Acciones Correctivas', fuenteVinculada: 'RL_MR_PLANES.PLA_DESCRIPCION', cardinalidad: '1:N' },
-  { tipo: 'mitigacion-vinculada', campoCanonicoId: 41, clave: 'cantidad_acciones_mitigacion', etiqueta: 'No. Acciones de Mitigación', fuenteVinculada: 'COUNT(RL_MR_PLANES)', cardinalidad: '1:1' },
-  { tipo: 'mitigacion-vinculada', campoCanonicoId: 42, clave: 'actividades_descripcion', etiqueta: 'Actividades', fuenteVinculada: 'RL_MR_ACTIVIDADES.ACT_DESCRIPCION', cardinalidad: '1:N' },
-  { tipo: 'mitigacion-vinculada', campoCanonicoId: 43, clave: 'cantidad_actividades', etiqueta: 'Cantidad de Actividades', fuenteVinculada: 'COUNT(RL_MR_ACTIVIDADES)', cardinalidad: '1:N' },
-  { tipo: 'mitigacion-vinculada', campoCanonicoId: 44, clave: 'plan_monitoreo_seguimiento', etiqueta: 'Monitoreo/ Seguimiento', fuenteVinculada: 'RL_MR_PLANES.PLA_MONITOREO_SEGUIMIENTO', cardinalidad: '1:N' },
-  { tipo: 'mitigacion-vinculada', campoCanonicoId: 45, clave: 'plan_responsables', etiqueta: 'Responsables', fuenteVinculada: 'RL_MR_PLANES.PLA_RESPONSABLES', cardinalidad: '1:N' },
-  { tipo: 'mitigacion-vinculada', campoCanonicoId: 46, clave: 'plan_fecha_inicio', etiqueta: 'Fecha inicio', fuenteVinculada: 'RL_MR_PLANES.PLA_FECHA_INICIO', cardinalidad: '1:N' },
-  { tipo: 'mitigacion-vinculada', campoCanonicoId: 47, clave: 'plan_fecha_fin', etiqueta: 'Fecha final', fuenteVinculada: 'RL_MR_PLANES.PLA_FECHA_FIN', cardinalidad: '1:N' },
-  { tipo: 'mitigacion-vinculada', campoCanonicoId: 48, clave: 'plan_recursos', etiqueta: 'Recursos', fuenteVinculada: 'RL_MR_PLANES.PLA_RECURSOS', cardinalidad: '1:N' },
-  { tipo: 'mitigacion-vinculada', campoCanonicoId: 49, clave: 'plan_presupuesto', etiqueta: 'Presupuesto', fuenteVinculada: 'RL_MR_PLANES.PLA_PRESUPUESTO', cardinalidad: '1:N' }
-] as const);
+export const CAMPOS_MITIGACION_BLOQUE_4: readonly CampoMitigacionVinculadaDefinicion[] = Object.freeze(
+  CAMPOS_CANONICOS_82
+    .filter(campo => campo.campoCanonicoId >= 40 && campo.campoCanonicoId <= 49)
+    .map(campo => ({
+      tipo: 'mitigacion-vinculada' as const,
+      campoCanonicoId: campo.campoCanonicoId as CampoMitigacionCanonicoId,
+      clave: claveFormularioCanonica(campo),
+      etiqueta: campo.etiquetaCanonica,
+      fuenteVinculada: campo.atributoFuente,
+      cardinalidad: cardinalidadBuilder(campo.cardinalidad)
+    }))
+);
 
 export function obtenerCampoMitigacionVinculada(id: unknown): CampoMitigacionVinculadaDefinicion | undefined {
   const numero = typeof id === 'number' && Number.isInteger(id) ? id : Number(id);
@@ -64,13 +98,21 @@ export interface TipoControlDefinicion {
   descripcion: string;
   icono: string;
   categoria: 'basico' | 'seleccion' | 'avanzado';
+  grupoInstitucional?: string;
+  bloqueInstitucional?: number;
   requiereCatalogo: boolean;
   requiereOpciones: boolean;
   requiereFormula: boolean;
   campoCanonicoId?: number;
   claveInstitucional?: string;
+  etiquetaCanonica?: string;
   fuenteVinculada?: string;
   cardinalidad?: '1:1' | '1:N';
+  modoInstitucional?: CampoCanonicoModo;
+  tipoDatoInstitucional?: string;
+  condicionalidad?: string;
+  representacionInstitucional?: CampoCanonicoRepresentacion;
+  propiedadesProtegidas?: readonly string[];
 }
 
 export interface ElementoCatalogoBuilderModel {
@@ -95,13 +137,21 @@ export interface CampoBuilderModel {
   id: string;
   clave: string;
   etiqueta: string;
+  etiquetaCanonica?: string;
+  claveCanonica?: string;
   descripcion?: string;
   tipo: TipoControlBuilder;
   /** Tipo exacto recibido cuando se usó un alias o un tipo aún no editable en el Builder. */
   tipoOriginal?: string;
   campoCanonicoId?: number;
   fuenteVinculada?: string;
+  fuenteInstitucional?: string;
+  atributoInstitucional?: string;
+  modoInstitucional?: CampoCanonicoModo;
+  tipoDatoInstitucional?: string;
+  condicionalidad?: string;
   cardinalidad?: '1:1' | '1:N';
+  representacion?: CampoCanonicoRepresentacion;
   persistirRespuesta?: boolean;
   claveFuente?: 'clave' | 'rutaDatos' | 'identificador';
   catalogoFuente?: 'codigoCatalogo' | 'catalogoCodigo' | 'catalogo';
@@ -180,12 +230,19 @@ export function duplicarSeccionBuilderModel(model: FormBuilderModel, seccionId: 
   const id = siguienteIdentificador(origen.id, idsSeccion, '_copy');
   const clavesCampo = new Set(model.secciones.flatMap(seccion => seccion.campos.map(campo => campo.clave.toLowerCase())));
   const idsCampo = new Set(model.secciones.flatMap(seccion => seccion.campos.map(campo => campo.id.toLowerCase())));
-  const campos = origen.campos.map((campo, indice) => ({
-    ...clonarJson(campo),
-    id: siguienteIdentificador(campo.id || `field_${indice + 1}`, idsCampo, '_copy'),
-    clave: siguienteIdentificador(campo.clave || `campo_${indice + 1}`, clavesCampo),
-    orden: campo.orden ?? indice + 1
-  }));
+  const campos = origen.campos.map((campo, indice) => {
+    const descriptor = descriptorCampoBuilder(campo.campoCanonicoId)
+      ?? (campo.claveCanonica ? obtenerCampoCanonicoPorClave(campo.claveCanonica) : undefined);
+    return {
+      ...clonarJson(campo),
+      id: siguienteIdentificador(campo.id || `field_${indice + 1}`, idsCampo, '_copy'),
+      // Las posiciones canónicas son reutilizables, pero no pueden recibir una
+      // clave técnica alternativa: el validador rechazará la segunda instancia
+      // hasta que el administrador decida cuál sección la conserva.
+      clave: descriptor ? claveFormularioCanonica(descriptor) : siguienteIdentificador(campo.clave || `campo_${indice + 1}`, clavesCampo),
+      orden: campo.orden ?? indice + 1
+    };
+  });
   const seccion: SeccionBuilderModel = {
     ...clonarJson(origen),
     id,
@@ -213,7 +270,7 @@ export const TIPOS_CONTROLES_DISPONIBLES: TipoControlDefinicion[] = [
   { tipo: 'controles-vinculados', etiqueta: 'Controles vinculados', descripcion: 'Proyección de controles asociados a la evaluación, solo lectura', icono: 'list', categoria: 'avanzado', requiereCatalogo: false, requiereOpciones: false, requiereFormula: false, campoCanonicoId: 32, claveInstitucional: CAMPO_CONTROLES_VINCULADOS.clave, fuenteVinculada: CAMPO_CONTROLES_VINCULADOS.fuenteVinculada, cardinalidad: CAMPO_CONTROLES_VINCULADOS.cardinalidad },
   ...CAMPOS_MITIGACION_BLOQUE_4.map(campo => ({
     tipo: campo.tipo,
-    etiqueta: `${campo.campoCanonicoId} · ${campo.etiqueta}`,
+    etiqueta: campo.etiqueta,
     descripcion: `Vínculo institucional de solo lectura · ${campo.fuenteVinculada}`,
     icono: 'list',
     categoria: 'avanzado' as const,
@@ -226,6 +283,60 @@ export const TIPOS_CONTROLES_DISPONIBLES: TipoControlDefinicion[] = [
     cardinalidad: campo.cardinalidad
   }))
 ];
+
+function iconoParaCampoCanonico(campo: CampoCanonicoDescriptor): string {
+  if (campo.tipoBuilder === 'formula') return 'function';
+  if (campo.tipoBuilder === 'selector-catalogo') return 'chevron-down-circle';
+  if (campo.tipoBuilder === 'fecha') return 'calendar';
+  if (campo.tipoBuilder === 'numero') return 'hashtag';
+  if (campo.tipoBuilder === 'texto-largo') return 'align-left';
+  if (campo.tipoBuilder === 'controles-vinculados' || campo.tipoBuilder === 'mitigacion-vinculada') return 'list';
+  return 'font-size';
+}
+
+function categoriaParaCampoCanonico(campo: CampoCanonicoDescriptor): TipoControlDefinicion['categoria'] {
+  if (campo.tipoBuilder === 'selector-catalogo' || campo.tipoBuilder === 'radio' || campo.tipoBuilder === 'catalogo-multiple' || campo.tipoBuilder === 'checkbox') return 'seleccion';
+  if (campo.tipoBuilder === 'formula' || campo.tipoBuilder === 'controles-vinculados' || campo.tipoBuilder === 'mitigacion-vinculada' || campo.modo !== 'INPUT') return 'avanzado';
+  return 'basico';
+}
+
+function tipoDefinicionCanonica(campo: CampoCanonicoDescriptor): TipoControlDefinicion {
+  return {
+    tipo: campo.tipoBuilder,
+    etiqueta: campo.etiquetaCanonica,
+    descripcion: `${campo.modo === 'INPUT' || campo.modo === 'CONDITIONAL' ? 'Campo configurable' : 'Campo institucional protegido'} · ${campo.fuente}`,
+    icono: iconoParaCampoCanonico(campo),
+    categoria: categoriaParaCampoCanonico(campo),
+    grupoInstitucional: `B${campo.bloque} · ${campo.bloqueEtiqueta}`,
+    bloqueInstitucional: campo.bloque,
+    requiereCatalogo: campo.tipoBuilder === 'selector-catalogo',
+    requiereOpciones: false,
+    requiereFormula: campo.tipoBuilder === 'formula',
+    campoCanonicoId: campo.campoCanonicoId,
+    claveInstitucional: claveFormularioCanonica(campo),
+    etiquetaCanonica: campo.etiquetaCanonica,
+    fuenteVinculada: campo.atributoFuente,
+    cardinalidad: cardinalidadBuilder(campo.cardinalidad),
+    modoInstitucional: campo.modo,
+    tipoDatoInstitucional: campo.tipoDato,
+    condicionalidad: campo.condicionalidad,
+    representacionInstitucional: campo.representacion,
+    propiedadesProtegidas: campo.propiedadesProtegidas
+  };
+}
+
+/** Catálogo institucional completo. Las definiciones se derivan del registro 82/82. */
+export const CAMPOS_CANONICOS_DISPONIBLES: readonly TipoControlDefinicion[] = Object.freeze(
+  CAMPOS_CANONICOS_82.map(tipoDefinicionCanonica)
+);
+
+/** Biblioteca usada por el constructor: controles genéricos más los 82 campos canónicos. */
+export const TIPOS_CONTROLES_BIBLIOTECA: readonly TipoControlDefinicion[] = Object.freeze([
+  ...TIPOS_CONTROLES_DISPONIBLES,
+  ...CAMPOS_CANONICOS_DISPONIBLES.filter(campo => !TIPOS_CONTROLES_DISPONIBLES.some(
+    existente => existente.campoCanonicoId === campo.campoCanonicoId
+  ))
+]);
 
 function esObjeto(value: unknown): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -397,15 +508,24 @@ export function normalizarJsonABuilderModel(jsonStr: string, defaultCodigo: stri
       const camposRaw = Array.isArray(sec['campos']) ? sec['campos'] as unknown[] : [];
       const campos: CampoBuilderModel[] = camposRaw.filter(esObjeto).map((cmp, cmpIdx) => {
         const claveFuente: CampoBuilderModel['claveFuente'] = texto(cmp['clave']) ? 'clave' : texto(cmp['rutaDatos']) ? 'rutaDatos' : 'identificador';
-        const tipoResuelto = normalizarTipoBuilder(cmp['tipo']);
+        const descriptor = descriptorCampoBuilder(cmp['campoCanonicoId'])
+          ?? (typeof cmp['claveCanonica'] === 'string' && cmp['claveCanonica'].trim()
+            ? obtenerCampoCanonicoPorClave(cmp['claveCanonica'])
+            : undefined);
+        const tipoResuelto = descriptor
+          ? { tipo: descriptor.tipoBuilder as TipoControlBuilder }
+          : normalizarTipoBuilder(cmp['tipo']);
         const esControlesVinculados = tipoResuelto.tipo === CAMPO_CONTROLES_VINCULADOS.tipo;
         const definicionMitigacion = tipoResuelto.tipo === 'mitigacion-vinculada'
-          ? obtenerCampoMitigacionVinculada(cmp['campoCanonicoId'])
+          ? obtenerCampoMitigacionVinculada(descriptor?.campoCanonicoId ?? cmp['campoCanonicoId'])
           : undefined;
         const esMitigacionVinculada = definicionMitigacion !== undefined;
-        const clave = texto(cmp[claveFuente]) ?? (esControlesVinculados
-          ? CAMPO_CONTROLES_VINCULADOS.clave
-          : definicionMitigacion?.clave ?? `campo_${cmpIdx + 1}`);
+        const clave = descriptor
+          ? claveFormularioCanonica(descriptor)
+          : texto(cmp[claveFuente]) ?? (esControlesVinculados
+            ? CAMPO_CONTROLES_VINCULADOS.clave
+            : definicionMitigacion?.clave ?? `campo_${cmpIdx + 1}`);
+        const esProtegido = !!descriptor && descriptor.modo !== 'INPUT' && descriptor.modo !== 'CONDITIONAL';
         const catalogoFuente: CampoBuilderModel['catalogoFuente'] | undefined = texto(cmp['codigoCatalogo']) ? 'codigoCatalogo' : texto(cmp['catalogoCodigo']) ? 'catalogoCodigo' : texto(cmp['catalogo']) ? 'catalogo' : undefined;
         const formulaFuente: CampoBuilderModel['formulaFuente'] | undefined = texto(cmp['formula']) ? 'formula' : texto(cmp['calculo']) ? 'calculo' : texto(cmp['referenciaCalculo']) ? 'referenciaCalculo' : undefined;
 
@@ -417,7 +537,9 @@ export function normalizarJsonABuilderModel(jsonStr: string, defaultCodigo: stri
             ? CAMPO_CONTROLES_VINCULADOS.etiqueta
             : esMitigacionVinculada
               ? definicionMitigacion.etiqueta
-              : (textoVisible(cmp['etiqueta']) ?? `Campo ${cmpIdx + 1}`),
+              : (textoVisible(cmp['etiqueta']) ?? descriptor?.etiquetaCanonica ?? `Campo ${cmpIdx + 1}`),
+          etiquetaCanonica: descriptor?.etiquetaCanonica,
+          claveCanonica: descriptor?.claveCanonica,
           descripcion: textoVisible(cmp['descripcion']),
           tipo: tipoResuelto.tipo,
           tipoOriginal: tipoResuelto.tipoOriginal,
@@ -440,20 +562,30 @@ export function normalizarJsonABuilderModel(jsonStr: string, defaultCodigo: stri
             : (typeof cmp['formulaVersionId'] === 'number' && cmp['formulaVersionId'] > 0 ? 'central' : formulaFuente ? 'manual' : undefined),
           formulaNombre: textoVisible(cmp['formulaNombre']),
           formulaTipoResultado: texto(cmp['formulaTipoResultado'])?.toUpperCase(),
-          campoCanonicoId: typeof cmp['campoCanonicoId'] === 'number'
+          campoCanonicoId: descriptor?.campoCanonicoId ?? (typeof cmp['campoCanonicoId'] === 'number'
             ? cmp['campoCanonicoId']
             : esControlesVinculados
               ? CAMPO_CONTROLES_VINCULADOS.campoCanonicoId
-              : definicionMitigacion?.campoCanonicoId,
+              : definicionMitigacion?.campoCanonicoId),
           fuenteVinculada: esControlesVinculados
             ? CAMPO_CONTROLES_VINCULADOS.fuenteVinculada
             : definicionMitigacion?.fuenteVinculada ?? texto(cmp['fuenteVinculada']),
+          fuenteInstitucional: descriptor?.fuente,
+          atributoInstitucional: descriptor?.atributoFuente,
+          modoInstitucional: descriptor?.modo,
+          tipoDatoInstitucional: descriptor?.tipoDato,
+          condicionalidad: descriptor?.condicionalidad,
+          representacion: descriptor?.representacion,
           cardinalidad: esControlesVinculados
             ? CAMPO_CONTROLES_VINCULADOS.cardinalidad
-            : definicionMitigacion?.cardinalidad ?? (cmp['cardinalidad'] === '1:1' || cmp['cardinalidad'] === '1:N' ? cmp['cardinalidad'] : undefined),
-          persistirRespuesta: esControlesVinculados || esMitigacionVinculada ? false : (cmp['persistirRespuesta'] !== false),
-          obligatorio: esControlesVinculados || esMitigacionVinculada ? false : !!cmp['obligatorio'],
-          soloLectura: esControlesVinculados || esMitigacionVinculada || !!cmp['soloLectura'] || tipoResuelto.tipo === 'formula',
+            : definicionMitigacion?.cardinalidad ?? (descriptor ? (descriptor.cardinalidad === 'SINGLE_VALUE' ? '1:1' : '1:N') : (cmp['cardinalidad'] === '1:1' || cmp['cardinalidad'] === '1:N' ? cmp['cardinalidad'] : undefined)),
+          persistirRespuesta: descriptor ? !esProtegido : esControlesVinculados || esMitigacionVinculada ? false : (cmp['persistirRespuesta'] !== false),
+          obligatorio: descriptor
+            ? esControlesVinculados || esMitigacionVinculada
+              ? false
+              : descriptor.requiredness !== 'OPTIONAL' && descriptor.requiredness !== 'SYSTEM'
+            : esControlesVinculados || esMitigacionVinculada ? false : !!cmp['obligatorio'],
+          soloLectura: descriptor ? esProtegido || !!cmp['soloLectura'] || tipoResuelto.tipo === 'formula' : esControlesVinculados || esMitigacionVinculada || !!cmp['soloLectura'] || tipoResuelto.tipo === 'formula',
           placeholder: textoVisible(cmp['placeholder']),
           textoAyuda: textoVisible(cmp['textoAyuda']),
           orden: numeroEnteroPositivo(cmp['orden'], cmpIdx + 1),
@@ -508,13 +640,17 @@ export function normalizarJsonABuilderModel(jsonStr: string, defaultCodigo: stri
 function serializarCampo(campo: CampoBuilderModel, index: number): JsonObject {
   const esNuevo = !campo.metadatosOriginales;
   const raw = clonarJson(campo.metadatosOriginales ?? {});
+  const descriptor = descriptorCampoBuilder(campo.campoCanonicoId)
+    ?? (campo.claveCanonica ? obtenerCampoCanonicoPorClave(campo.claveCanonica) : undefined);
   const claveFuente = campo.claveFuente ?? 'clave';
   const esControlesVinculados = campo.tipo === CAMPO_CONTROLES_VINCULADOS.tipo;
   const definicionMitigacion = campo.tipo === 'mitigacion-vinculada'
     ? obtenerCampoMitigacionVinculada(campo.campoCanonicoId)
     : undefined;
   const esMitigacionVinculada = definicionMitigacion !== undefined;
-  raw[claveFuente] = esControlesVinculados
+  raw[claveFuente] = descriptor
+    ? claveFormularioCanonica(descriptor)
+    : esControlesVinculados
     ? CAMPO_CONTROLES_VINCULADOS.clave
     : esMitigacionVinculada
       ? definicionMitigacion.clave
@@ -524,9 +660,29 @@ function serializarCampo(campo: CampoBuilderModel, index: number): JsonObject {
     : esMitigacionVinculada
       ? definicionMitigacion.etiqueta
     : campo.etiqueta;
-  raw['tipo'] = serializarTipo(campo);
-  raw['obligatorio'] = esControlesVinculados || esMitigacionVinculada ? false : campo.obligatorio;
-  raw['soloLectura'] = esControlesVinculados || esMitigacionVinculada || campo.soloLectura;
+  raw['tipo'] = descriptor ? descriptor.tipoBuilder : serializarTipo(campo);
+  const campoProtegido = !!descriptor && descriptor.modo !== 'INPUT' && descriptor.modo !== 'CONDITIONAL';
+  raw['obligatorio'] = esControlesVinculados || esMitigacionVinculada || campoProtegido
+    ? false
+    : descriptor && descriptor.requiredness !== 'OPTIONAL' && descriptor.requiredness !== 'SYSTEM'
+      ? true
+      : campo.obligatorio;
+  raw['soloLectura'] = esControlesVinculados || esMitigacionVinculada || campoProtegido || campo.soloLectura;
+
+  if (descriptor) {
+    raw['campoCanonicoId'] = descriptor.campoCanonicoId;
+    raw['claveCanonica'] = descriptor.claveCanonica;
+    raw['etiquetaCanonica'] = descriptor.etiquetaCanonica;
+    raw['fuenteInstitucional'] = descriptor.fuente;
+    raw['atributoInstitucional'] = descriptor.atributoFuente;
+    raw['fuenteVinculada'] = descriptor.atributoFuente;
+    raw['cardinalidad'] = descriptor.cardinalidad === 'SINGLE_VALUE' ? '1:1' : '1:N';
+    raw['modoInstitucional'] = descriptor.modo;
+    raw['tipoDatoInstitucional'] = descriptor.tipoDato;
+    raw['condicionalidad'] = descriptor.condicionalidad;
+    raw['representacion'] = campo.representacion ?? descriptor.representacion;
+    if (campoProtegido) raw['persistirRespuesta'] = false;
+  }
 
   if (esControlesVinculados || esMitigacionVinculada) {
     const vinculacion = esControlesVinculados ? CAMPO_CONTROLES_VINCULADOS : definicionMitigacion!;

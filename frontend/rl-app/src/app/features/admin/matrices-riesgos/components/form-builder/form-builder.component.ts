@@ -10,6 +10,7 @@ import {
   FormBuilderModel,
   SeccionBuilderModel,
   TIPOS_CONTROLES_DISPONIBLES,
+  TIPOS_CONTROLES_BIBLIOTECA,
   TipoControlDefinicion,
   duplicarSeccionBuilderModel,
   normalizarJsonABuilderModel,
@@ -48,6 +49,7 @@ export interface FeedbackCatalogo {
 
 import { ActionIconComponent } from '../../../../../shared/components/action-icon/action-icon.component';
 import { InstitutionalTooltipDirective } from '../../../../../shared/components/institutional-tooltip/institutional-tooltip.directive';
+import { CampoCanonicoDescriptor, obtenerCampoCanonico } from '../../models/campo-canonico-registry';
 
 @Component({
   selector: 'app-form-builder',
@@ -95,7 +97,10 @@ export class FormBuilderComponent implements OnInit {
     catalogos: []
   });
 
-  readonly tiposControles = TIPOS_CONTROLES_DISPONIBLES;
+  /** Controles base conservados para el inspector y los contratos históricos. */
+  readonly tiposControles: TipoControlDefinicion[] = [...TIPOS_CONTROLES_DISPONIBLES];
+  /** Biblioteca completa que la paleta agrupa por los 82 campos institucionales. */
+  readonly tiposControlesBiblioteca: TipoControlDefinicion[] = [...TIPOS_CONTROLES_BIBLIOTECA];
   readonly seccionActivaId = signal<string | null>(null);
   readonly campoActivo = signal<CampoBuilderModel | null>(null);
   readonly mostrarJsonAvanzado = signal<boolean>(false);
@@ -264,23 +269,44 @@ export class FormBuilderComponent implements OnInit {
     const seccion = current.secciones[seccionIndex];
     const totalCampos = current.secciones.reduce((acc: number, s: SeccionBuilderModel) => acc + s.campos.length, 0) + 1;
     const catalogoPredeterminado = this.catalogosDisponiblesParaCampos()[0]?.codigo;
-    const esControlesVinculados = ctrlDef.tipo === CAMPO_CONTROLES_VINCULADOS.tipo;
+    const descriptor = obtenerCampoCanonico(ctrlDef.campoCanonicoId);
+    if (descriptor && current.secciones.some(s => s.campos.some(c => c.campoCanonicoId === descriptor.campoCanonicoId))) return;
+    const esControlesVinculados = ctrlDef.tipo === CAMPO_CONTROLES_VINCULADOS.tipo || descriptor?.campoCanonicoId === 32;
     const definicionMitigacion = ctrlDef.tipo === 'mitigacion-vinculada'
       ? obtenerCampoMitigacionVinculada(ctrlDef.campoCanonicoId)
       : undefined;
-    const esMitigacionVinculada = definicionMitigacion !== undefined;
+    const esMitigacionVinculada = definicionMitigacion !== undefined || descriptor?.tipoBuilder === 'mitigacion-vinculada';
+    const claveCanonica = descriptor
+      ? descriptor.campoCanonicoId === 32
+        ? CAMPO_CONTROLES_VINCULADOS.clave
+        : descriptor.campoCanonicoId >= 40 && descriptor.campoCanonicoId <= 49
+          ? (definicionMitigacion?.clave ?? descriptor.claveActual)
+          : descriptor.claveActual
+      : undefined;
+    const tipoCampo = descriptor?.tipoBuilder ?? ctrlDef.tipo;
+    const esProtegido = !!descriptor && descriptor.modo !== 'INPUT' && descriptor.modo !== 'CONDITIONAL';
     const nuevoCampo: CampoBuilderModel = {
       id: `cmp_${Date.now()}_${totalCampos}`,
-      clave: esControlesVinculados ? CAMPO_CONTROLES_VINCULADOS.clave : definicionMitigacion?.clave ?? `campo_${totalCampos}`,
-      etiqueta: esControlesVinculados ? CAMPO_CONTROLES_VINCULADOS.etiqueta : definicionMitigacion?.etiqueta ?? `${ctrlDef.etiqueta} ${totalCampos}`,
-      tipo: ctrlDef.tipo,
+      clave: claveCanonica ?? `campo_${totalCampos}`,
+      etiqueta: esControlesVinculados
+        ? CAMPO_CONTROLES_VINCULADOS.etiqueta
+        : definicionMitigacion?.etiqueta ?? descriptor?.etiquetaCanonica ?? `${ctrlDef.etiqueta} ${totalCampos}`,
+      etiquetaCanonica: descriptor?.etiquetaCanonica,
+      claveCanonica: descriptor?.claveCanonica,
+      tipo: tipoCampo,
       codigoCatalogo: ctrlDef.requiereCatalogo ? catalogoPredeterminado : undefined,
-      campoCanonicoId: esControlesVinculados ? CAMPO_CONTROLES_VINCULADOS.campoCanonicoId : definicionMitigacion?.campoCanonicoId,
-      fuenteVinculada: esControlesVinculados ? CAMPO_CONTROLES_VINCULADOS.fuenteVinculada : definicionMitigacion?.fuenteVinculada,
-      cardinalidad: esControlesVinculados ? CAMPO_CONTROLES_VINCULADOS.cardinalidad : definicionMitigacion?.cardinalidad,
-      persistirRespuesta: esControlesVinculados || esMitigacionVinculada ? false : true,
-      obligatorio: esControlesVinculados || esMitigacionVinculada ? false : true,
-      soloLectura: esControlesVinculados || esMitigacionVinculada || ctrlDef.tipo === 'formula',
+      campoCanonicoId: descriptor?.campoCanonicoId ?? (esControlesVinculados ? CAMPO_CONTROLES_VINCULADOS.campoCanonicoId : definicionMitigacion?.campoCanonicoId),
+      fuenteVinculada: esControlesVinculados ? CAMPO_CONTROLES_VINCULADOS.fuenteVinculada : definicionMitigacion?.fuenteVinculada ?? descriptor?.atributoFuente,
+      fuenteInstitucional: descriptor?.fuente,
+      atributoInstitucional: descriptor?.atributoFuente,
+      modoInstitucional: descriptor?.modo,
+      tipoDatoInstitucional: descriptor?.tipoDato,
+      condicionalidad: descriptor?.condicionalidad,
+      representacion: descriptor?.representacion,
+      cardinalidad: esControlesVinculados ? CAMPO_CONTROLES_VINCULADOS.cardinalidad : definicionMitigacion?.cardinalidad ?? (descriptor ? (descriptor.cardinalidad === 'SINGLE_VALUE' ? '1:1' : '1:N') : undefined),
+      persistirRespuesta: descriptor ? !esProtegido : !(esControlesVinculados || esMitigacionVinculada),
+      obligatorio: descriptor ? descriptor.requiredness !== 'OPTIONAL' && descriptor.requiredness !== 'SYSTEM' : !(esControlesVinculados || esMitigacionVinculada),
+      soloLectura: esControlesVinculados || esMitigacionVinculada || esProtegido || tipoCampo === 'formula',
       anchoColumnas: 1
     };
 
@@ -294,7 +320,7 @@ export class FormBuilderComponent implements OnInit {
   procesarSoltarControl(evento: { seccionId: string; tipo: string }): void {
     if (this.bloqueadoParaMutacion) return;
     const [tipo, id] = evento.tipo.split(':', 2);
-    const definicion = this.tiposControles.find(x => x.tipo === tipo && (!id || x.campoCanonicoId === Number(id)));
+    const definicion = this.tiposControlesBiblioteca.find(x => x.tipo === tipo && (!id || x.campoCanonicoId === Number(id)));
     if (!definicion) {
       return;
     }

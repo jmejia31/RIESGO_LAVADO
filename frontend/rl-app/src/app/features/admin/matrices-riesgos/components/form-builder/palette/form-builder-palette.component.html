@@ -23,10 +23,11 @@
       <div class="palette-empty"><p>No se encontraron campos compatibles</p><span>Intenta con otro término de búsqueda.</span></div>
     }
     <div class="palette-groups">
-      @for (grupo of grupos(); track grupo.clave) {
+      @for (grupo of gruposInstitucionales(); track grupo.clave) {
         <section class="palette-group" [attr.aria-label]="grupo.etiqueta">
-          <h4>{{ grupo.etiqueta }}</h4>
-          @for (ctrl of grupo.controles; track $index) {
+          @if (!grupo.institucional) { <h4>{{ grupo.etiqueta }}</h4> }
+          <button type="button" class="palette-group__heading" (click)="toggleGrupo(grupo.clave)" [attr.aria-expanded]="estaGrupoAbierto(grupo.clave)"><span><strong>{{ grupo.institucional ? grupo.etiqueta : 'Mostrar u ocultar' }}</strong><small>{{ grupo.controles.length }} campo{{ grupo.controles.length === 1 ? '' : 's' }}</small></span><span class="palette-group__chevron" [class.is-open]="estaGrupoAbierto(grupo.clave)">›</span></button>
+          @if (estaGrupoAbierto(grupo.clave)) { @for (ctrl of grupo.controles; track $index) {
             <div class="palette-card group" [attr.draggable]="!soloLectura && !!seccionActivaId" (dragstart)="onDragStart($event, ctrl)" (click)="onCardClick(ctrl)" (keydown)="onCardKeydown($event, ctrl)" tabindex="0" role="button" [attr.aria-disabled]="soloLectura || !seccionActivaId" [attr.aria-label]="soloLectura ? ctrl.etiqueta + ' (solo lectura)' : 'Agregar campo ' + ctrl.etiqueta" [class.palette-card--readonly]="soloLectura" [class.palette-card--inactive]="!seccionActivaId && !soloLectura">
               <span class="palette-icon" [attr.data-icon]="ctrl.tipo" aria-hidden="true">
                 @switch (ctrl.tipo) {
@@ -44,7 +45,7 @@
               <span class="palette-card__copy"><strong>{{ ctrl.etiqueta }}</strong><small>{{ ctrl.descripcion }}</small></span>
               <span class="palette-handle" aria-hidden="true">⁙</span>
             </div>
-          }
+          } }
         </section>
       }
     </div>
