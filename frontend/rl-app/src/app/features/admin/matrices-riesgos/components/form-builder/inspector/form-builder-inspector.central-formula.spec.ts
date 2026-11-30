@@ -15,6 +15,8 @@ describe('FormBuilderInspectorComponent — fórmula central pinneada', () => {
     component.campoActivo = { id: 'formula_1', clave: 'total', etiqueta: 'Total', tipo: 'formula', obligatorio: false, soloLectura: true, anchoColumnas: 1 };
     component.formulaVersionesDisponibles = [{ formulaId: 7, formulaVersionId: 8, codigo: 'F_TOTAL', nombre: 'Total', version: 2, estado: 'APPROVED', tipoResultado: 'DECIMAL', hash: 'a'.repeat(64), expresion: 'a + b' }];
     fixture.detectChanges();
+    component.toggleSeccion('reglas');
+    fixture.detectChanges();
   });
 
   it('guarda la versión exacta y no una referencia latest', () => {

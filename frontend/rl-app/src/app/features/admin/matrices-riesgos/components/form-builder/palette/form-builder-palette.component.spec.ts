@@ -57,7 +57,7 @@ describe('FormBuilderPaletteComponent — UI-FORM.2 Biblioteca de Campos', () =>
   });
 
   it('3. busca en tiempo real por etiqueta (nombre)', () => {
-    component.terminoBusqueda.set('Texto largo');
+    component.cambiarBusqueda('Texto largo');
     fixture.detectChanges();
 
     expect(component.totalFiltrados()).toBe(1);
@@ -65,7 +65,7 @@ describe('FormBuilderPaletteComponent — UI-FORM.2 Biblioteca de Campos', () =>
   });
 
   it('4. busca en tiempo real por descripción', () => {
-    component.terminoBusqueda.set('múltiples líneas');
+    component.cambiarBusqueda('múltiples líneas');
     fixture.detectChanges();
 
     expect(component.totalFiltrados()).toBe(1);
@@ -73,7 +73,7 @@ describe('FormBuilderPaletteComponent — UI-FORM.2 Biblioteca de Campos', () =>
   });
 
   it('5. busca en tiempo real por tipo técnico', () => {
-    component.terminoBusqueda.set('selector-catalogo');
+    component.cambiarBusqueda('selector-catalogo');
     fixture.detectChanges();
 
     expect(component.totalFiltrados()).toBe(1);
@@ -81,7 +81,7 @@ describe('FormBuilderPaletteComponent — UI-FORM.2 Biblioteca de Campos', () =>
   });
 
   it('6. busca por categoría normalizada para devolver el grupo completo', () => {
-    component.terminoBusqueda.set('seleccion');
+    component.cambiarBusqueda('seleccion');
     fixture.detectChanges();
 
     expect(component.controlesSeleccion().length).toBe(4);
@@ -90,7 +90,7 @@ describe('FormBuilderPaletteComponent — UI-FORM.2 Biblioteca de Campos', () =>
   });
 
   it('7. búsqueda es case-insensitive', () => {
-    component.terminoBusqueda.set('NUMERO');
+    component.cambiarBusqueda('NUMERO');
     fixture.detectChanges();
 
     expect(component.totalFiltrados()).toBe(1);
@@ -98,19 +98,19 @@ describe('FormBuilderPaletteComponent — UI-FORM.2 Biblioteca de Campos', () =>
   });
 
   it('8. búsqueda es tolerante a acentos ortográficos (NFD normalization)', () => {
-    component.terminoBusqueda.set('numero');
+    component.cambiarBusqueda('numero');
     fixture.detectChanges();
     expect(component.totalFiltrados()).toBe(1);
     expect(component.controlesFiltrados()[0].tipo).toBe('numero');
 
-    component.terminoBusqueda.set('formula');
+    component.cambiarBusqueda('formula');
     fixture.detectChanges();
     expect(component.totalFiltrados()).toBe(1);
     expect(component.controlesFiltrados()[0].tipo).toBe('formula');
   });
 
   it('9. muestra empty state profesional si no hay coincidencias', () => {
-    component.terminoBusqueda.set('control-inexistente-xyz');
+    component.cambiarBusqueda('control-inexistente-xyz');
     fixture.detectChanges();
 
     expect(component.totalFiltrados()).toBe(0);
@@ -119,7 +119,7 @@ describe('FormBuilderPaletteComponent — UI-FORM.2 Biblioteca de Campos', () =>
   });
 
   it('10. limpiar búsqueda restaura todos los controles', () => {
-    component.terminoBusqueda.set('fecha');
+    component.cambiarBusqueda('fecha');
     fixture.detectChanges();
     expect(component.totalFiltrados()).toBe(3);
 
@@ -209,9 +209,9 @@ describe('FormBuilderPaletteComponent — UI-FORM.2 Biblioteca de Campos', () =>
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Agregar campos');
     expect(el.querySelector('#buscador-palette')).not.toBeNull();
-    expect(el.querySelectorAll('.palette-card').length).toBe(20);
+    expect(el.querySelectorAll('.palette-card').length).toBe(4);
     expect(el.querySelectorAll('.palette-card[draggable="true"]').length).toBe(0);
-    expect(el.querySelectorAll('.palette-card[aria-disabled="true"]').length).toBe(20);
+    expect(el.querySelectorAll('.palette-card[aria-disabled="true"]').length).toBe(4);
   });
 
   it('17. modo soloLectura no emite agregarCampo por click ni teclado', () => {
@@ -227,5 +227,39 @@ describe('FormBuilderPaletteComponent — UI-FORM.2 Biblioteca de Campos', () =>
     card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 
     expect(emitidos).toBe(0);
+  });
+
+  it('18. mantiene un único grupo abierto y permite cerrar el grupo activo', () => {
+    const grupos = component.gruposInstitucionales();
+    expect(grupos.length).toBe(3);
+    expect(grupos.filter(grupo => component.estaGrupoAbierto(grupo.clave)).length).toBe(1);
+
+    component.toggleGrupo(grupos[1].clave);
+    expect(component.estaGrupoAbierto(grupos[1].clave)).toBe(true);
+    expect(component.estaGrupoAbierto(grupos[0].clave)).toBe(false);
+    expect(grupos.filter(grupo => component.estaGrupoAbierto(grupo.clave)).length).toBe(1);
+
+    component.toggleGrupo(grupos[1].clave);
+    expect(grupos.filter(grupo => component.estaGrupoAbierto(grupo.clave)).length).toBe(0);
+  });
+
+  it('19. la búsqueda muestra solo el primer grupo con coincidencias sin desplegar los demás', () => {
+    component.cambiarBusqueda('selector-catalogo');
+    fixture.detectChanges();
+
+    const grupos = component.gruposInstitucionales();
+    expect(grupos.length).toBe(1);
+    expect(grupos[0].controles[0].tipo).toBe('selector-catalogo');
+    expect(component.estaGrupoAbierto(grupos[0].clave)).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.palette-card').length).toBe(1);
+  });
+
+  it('20. la búsqueda sin coincidencias no reabre grupos ni altera el inventario técnico', () => {
+    component.cambiarBusqueda('no-existe-59');
+    fixture.detectChanges();
+
+    expect(component.totalFiltrados()).toBe(0);
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.palette-card').length).toBe(0);
+    expect(component.grupoAbierto()).toBeNull();
   });
 });

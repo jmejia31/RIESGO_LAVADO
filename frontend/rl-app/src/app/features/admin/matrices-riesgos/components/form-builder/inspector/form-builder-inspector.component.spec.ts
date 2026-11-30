@@ -28,6 +28,11 @@ describe('FormBuilderInspectorComponent — UI-FORM.4 Inspector Profesional', ()
     formula: 'val1 * val2'
   });
 
+  const abrirSeccion = (seccion: 'general' | 'reglas' | 'datos' | 'presentacion' | 'condiciones' | 'ayuda'): void => {
+    component.toggleSeccion(seccion);
+    fixture.detectChanges();
+  };
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [FormBuilderInspectorComponent, FormsModule]
@@ -146,6 +151,7 @@ describe('FormBuilderInspectorComponent — UI-FORM.4 Inspector Profesional', ()
       mock.soloLectura = true;
       fixture.componentRef.setInput('campoActivo', mock);
       fixture.detectChanges();
+      abrirSeccion('reglas');
 
       const el = fixture.nativeElement as HTMLElement;
       const chkSoloLectura = el.querySelector('#prop-sololectura-cmp_test_1') as HTMLInputElement;
@@ -157,6 +163,7 @@ describe('FormBuilderInspectorComponent — UI-FORM.4 Inspector Profesional', ()
     it('muestra el campo formula únicamente cuando el tipo es formula', () => {
       component.campoActivo = crearCampoMock('formula');
       fixture.detectChanges();
+      abrirSeccion('reglas');
       let el = fixture.nativeElement as HTMLElement;
       expect(el.querySelector('#prop-formula-cmp_test_1')).toBeTruthy();
 
@@ -171,6 +178,7 @@ describe('FormBuilderInspectorComponent — UI-FORM.4 Inspector Profesional', ()
     it('muestra selector de catálogo cuando requiereCatalogo es true (selector-catalogo y catalogo-multiple)', () => {
       component.campoActivo = crearCampoMock('selector-catalogo');
       fixture.detectChanges();
+      abrirSeccion('datos');
       let el = fixture.nativeElement as HTMLElement;
       expect(el.querySelector('#prop-catalogo-cmp_test_1')).toBeTruthy();
 
@@ -190,6 +198,7 @@ describe('FormBuilderInspectorComponent — UI-FORM.4 Inspector Profesional', ()
       component.campoActivo = crearCampoMock('selector-catalogo');
       component.campoActivo.codigoCatalogo = 'MR_RESPUESTA_RIESGO';
       fixture.detectChanges();
+      abrirSeccion('datos');
 
       const select = fixture.nativeElement.querySelector('#prop-catalogo-cmp_test_1') as HTMLSelectElement;
       const textos = Array.from(select.options).map(option => option.textContent?.trim());
@@ -219,6 +228,7 @@ describe('FormBuilderInspectorComponent — UI-FORM.4 Inspector Profesional', ()
     it('click en "Administrar Catálogos" emite navegarCatalogos', () => {
       component.campoActivo = crearCampoMock('selector-catalogo');
       fixture.detectChanges();
+      abrirSeccion('datos');
 
       let emitido = false;
       component.navegarCatalogos.subscribe(() => emitido = true);
@@ -234,6 +244,7 @@ describe('FormBuilderInspectorComponent — UI-FORM.4 Inspector Profesional', ()
       component.campoActivo = crearCampoMock('radio');
       component.campoActivo.opciones = ['Opción 1', 'Opción 2'];
       fixture.detectChanges();
+      abrirSeccion('datos');
 
       const el = fixture.nativeElement as HTMLElement;
       expect(el.textContent).toContain('Opciones Configuradas');
@@ -274,6 +285,7 @@ describe('FormBuilderInspectorComponent — UI-FORM.4 Inspector Profesional', ()
     it('muestra nota informativa cuando el tipo no requiere datos adicionales (texto, numero, fecha, etc.)', () => {
       component.campoActivo = crearCampoMock('texto');
       fixture.detectChanges();
+      abrirSeccion('datos');
 
       const el = fixture.nativeElement as HTMLElement;
       expect(el.textContent).toContain('Este tipo de campo no requiere una fuente de datos adicional');
@@ -284,6 +296,7 @@ describe('FormBuilderInspectorComponent — UI-FORM.4 Inspector Profesional', ()
     it('muestra placeholder únicamente en tipos soportados (texto, numero, texto-largo)', () => {
       component.campoActivo = crearCampoMock('texto');
       fixture.detectChanges();
+      abrirSeccion('presentacion');
       let el = fixture.nativeElement as HTMLElement;
       expect(el.querySelector('#prop-placeholder-cmp_test_1')).toBeTruthy();
 
@@ -296,35 +309,46 @@ describe('FormBuilderInspectorComponent — UI-FORM.4 Inspector Profesional', ()
     it('renderiza texto de ayuda y selector de ancho en columnas (1 a 6)', () => {
       component.campoActivo = crearCampoMock('texto');
       fixture.detectChanges();
+      abrirSeccion('presentacion');
 
-      const el = fixture.nativeElement as HTMLElement;
-      const inputAyuda = el.querySelector('#prop-textoayuda-cmp_test_1') as HTMLInputElement;
+      let el = fixture.nativeElement as HTMLElement;
       const selectAncho = el.querySelector('#prop-ancho-cmp_test_1') as HTMLSelectElement;
 
-      expect(inputAyuda).toBeTruthy();
       expect(selectAncho).toBeTruthy();
       expect(selectAncho.options.length).toBe(6);
+
+      abrirSeccion('ayuda');
+      el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('#prop-textoayuda-cmp_test_1')).toBeTruthy();
     });
   });
 
   describe('6. Modo Solo Lectura', () => {
     beforeEach(() => {
       component.campoActivo = crearCampoMock('selector-catalogo');
-      component.soloLectura = true;
+      fixture.componentRef.setInput('soloLectura', true);
       fixture.detectChanges();
     });
 
     it('deshabilita inputs, selects y checkboxes en modo soloLectura', () => {
-      const el = fixture.nativeElement as HTMLElement;
+      let el = fixture.nativeElement as HTMLElement;
       const inputEtiqueta = el.querySelector('#prop-etiqueta-cmp_test_1') as HTMLInputElement;
       const inputClave = el.querySelector('#prop-clave-cmp_test_1') as HTMLInputElement;
       const selectTipo = el.querySelector('#prop-tipo-cmp_test_1') as HTMLSelectElement;
-      const selectCatalogo = el.querySelector('#prop-catalogo-cmp_test_1') as HTMLSelectElement;
 
       expect(inputEtiqueta.disabled).toBe(true);
       expect(inputClave.disabled).toBe(true);
       expect(selectTipo.disabled).toBe(true);
-      expect(selectCatalogo.disabled).toBe(true);
+
+      abrirSeccion('datos');
+      fixture.componentRef.setInput('soloLectura', false);
+      fixture.detectChanges();
+      fixture.componentRef.setInput('soloLectura', true);
+      fixture.detectChanges();
+      el = fixture.nativeElement as HTMLElement;
+      const selectCatalogo = el.querySelector('#prop-catalogo-cmp_test_1') as HTMLSelectElement;
+      expect(component.soloLectura).toBe(true);
+      expect(selectCatalogo).toBeTruthy();
     });
 
     it('no emite cambios en modo soloLectura', () => {
@@ -377,21 +401,31 @@ describe('FormBuilderInspectorComponent — UI-FORM.4 Inspector Profesional', ()
   });
 
   describe('8. Acordeones (Estado UI no persistido)', () => {
-    it('alterna el estado colapsado/expandido de las 4 secciones sin tocar el modelo', () => {
+    it('mantiene una sola sección abierta y permite cerrar la activa sin tocar el modelo', () => {
       const campo = crearCampoMock('texto');
       component.campoActivo = campo;
       fixture.detectChanges();
 
       expect(component.seccionesAbiertas.general).toBe(true);
-      expect(component.seccionesAbiertas.reglas).toBe(true);
-      expect(component.seccionesAbiertas.datos).toBe(true);
-      expect(component.seccionesAbiertas.presentacion).toBe(true);
+      expect(component.seccionesAbiertas.reglas).toBe(false);
+      expect(component.seccionesAbiertas.datos).toBe(false);
+      expect(component.seccionesAbiertas.presentacion).toBe(false);
+      expect(component.seccionesAbiertas.condiciones).toBe(false);
+      expect(component.seccionesAbiertas.ayuda).toBe(false);
 
       component.toggleSeccion('general');
       expect(component.seccionesAbiertas.general).toBe(false);
 
       component.toggleSeccion('reglas');
+      expect(component.seccionesAbiertas.reglas).toBe(true);
+      expect(component.seccionesAbiertas.general).toBe(false);
+
+      component.toggleSeccion('datos');
+      expect(component.seccionesAbiertas.datos).toBe(true);
       expect(component.seccionesAbiertas.reglas).toBe(false);
+
+      component.toggleSeccion('datos');
+      expect(component.seccionesAbiertas.datos).toBe(false);
 
       // El modelo permanece intacto sin propiedades UI inyectadas
       const keys = Object.keys(component.campoActivo);

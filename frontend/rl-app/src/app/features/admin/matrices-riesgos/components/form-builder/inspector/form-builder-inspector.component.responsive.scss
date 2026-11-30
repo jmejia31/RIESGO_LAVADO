@@ -1,0 +1,89 @@
+:host,
+.form-builder-inspector,
+.inspector-scroll,
+.inspector-groups,
+.inspector-group,
+.inspector-group-content {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.inspector-scroll {
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+}
+
+.inspector-group-toggle,
+.inspector-group-title,
+.inspector-context,
+.inspector-label-line,
+.inspector-meta div {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.inspector-group-title {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
+}
+
+.inspector-field input,
+.inspector-field select,
+.inspector-field textarea,
+.inspector-formula input,
+.inspector-option-add input {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.inspector-institutional-meta,
+.inspector-central-preview,
+.inspector-formula-preview,
+.inspector-formula-match {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.inspector-institutional-meta span,
+.inspector-institutional-meta code,
+.inspector-central-preview strong,
+.inspector-central-preview span,
+.inspector-formula-preview span,
+.inspector-formula-match span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
+}
+
+.inspector-option {
+  align-items: flex-start;
+}
+
+.inspector-option span,
+.inspector-context-label,
+.inspector-meta strong {
+  min-width: 0;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+@media (max-width: 720px) {
+  .inspector-scroll {
+    padding: 18px 12px 16px;
+  }
+
+  .inspector-group-content {
+    padding: 12px 10px 13px;
+  }
+
+  .inspector-formula-modes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

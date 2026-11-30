@@ -6,7 +6,7 @@
     </div>
     <div class="palette-search">
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m21 21-4.35-4.35m2.1-5.4a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z"/></svg>
-      <input type="text" id="buscador-palette" [ngModel]="terminoBusqueda()" (ngModelChange)="terminoBusqueda.set($event)" placeholder="Buscar campo..." aria-label="Buscar campo o tipo de control">
+      <input type="text" id="buscador-palette" [ngModel]="terminoBusqueda()" (ngModelChange)="cambiarBusqueda($event)" placeholder="Buscar campo..." aria-label="Buscar campo o tipo de control">
       @if (terminoBusqueda()) { <button type="button" class="inline-flex h-7 w-7 items-center justify-center rounded text-slate-500 hover:bg-slate-100" (click)="limpiarBusqueda()" title="Limpiar búsqueda de campos" aria-label="Limpiar búsqueda de campos">
             <app-action-icon action="clear-filters"></app-action-icon>
           </button> }
@@ -26,8 +26,8 @@
       @for (grupo of gruposInstitucionales(); track grupo.clave) {
         <section class="palette-group" [attr.aria-label]="grupo.etiqueta">
           @if (!grupo.institucional) { <h4>{{ grupo.etiqueta }}</h4> }
-          <button type="button" class="palette-group__heading" (click)="toggleGrupo(grupo.clave)" [attr.aria-expanded]="estaGrupoAbierto(grupo.clave)"><span><strong>{{ grupo.institucional ? grupo.etiqueta : 'Mostrar u ocultar' }}</strong><small>{{ grupo.controles.length }} campo{{ grupo.controles.length === 1 ? '' : 's' }}</small></span><span class="palette-group__chevron" [class.is-open]="estaGrupoAbierto(grupo.clave)">›</span></button>
-          @if (estaGrupoAbierto(grupo.clave)) { @for (ctrl of grupo.controles; track $index) {
+          <button type="button" class="palette-group__heading" (click)="toggleGrupo(grupo.clave)" [attr.aria-expanded]="estaGrupoAbierto(grupo.clave)" [attr.aria-controls]="'palette-group-content-' + grupo.clave"><span><strong>{{ grupo.institucional ? grupo.etiqueta : 'Mostrar u ocultar' }}</strong><small>{{ grupo.controles.length }} campo{{ grupo.controles.length === 1 ? '' : 's' }}</small></span><span class="palette-group__chevron" [class.is-open]="estaGrupoAbierto(grupo.clave)" aria-hidden="true">›</span></button>
+          @if (estaGrupoAbierto(grupo.clave)) { <div class="palette-group__content" [id]="'palette-group-content-' + grupo.clave"> @for (ctrl of grupo.controles; track $index) {
             <div class="palette-card group" [attr.draggable]="!soloLectura && !!seccionActivaId" (dragstart)="onDragStart($event, ctrl)" (click)="onCardClick(ctrl)" (keydown)="onCardKeydown($event, ctrl)" tabindex="0" role="button" [attr.aria-disabled]="soloLectura || !seccionActivaId" [attr.aria-label]="soloLectura ? ctrl.etiqueta + ' (solo lectura)' : 'Agregar campo ' + ctrl.etiqueta" [class.palette-card--readonly]="soloLectura" [class.palette-card--inactive]="!seccionActivaId && !soloLectura">
               <span class="palette-icon" [attr.data-icon]="ctrl.tipo" aria-hidden="true">
                 @switch (ctrl.tipo) {
@@ -45,7 +45,7 @@
               <span class="palette-card__copy"><strong>{{ ctrl.etiqueta }}</strong><small>{{ ctrl.descripcion }}</small></span>
               <span class="palette-handle" aria-hidden="true">⁙</span>
             </div>
-          } }
+          } </div> }
         </section>
       }
     </div>

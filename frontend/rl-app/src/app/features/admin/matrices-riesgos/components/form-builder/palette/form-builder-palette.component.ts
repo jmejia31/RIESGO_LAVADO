@@ -84,18 +84,42 @@ export class FormBuilderPaletteComponent {
     return [...grupos.values()];
   });
 
-  readonly gruposCerrados = signal<Record<string, boolean>>({});
+  /** Estado exclusivamente visual: como máximo un grupo permanece abierto. */
+  readonly grupoAbierto = signal<string | null>(null);
+  readonly gruposTodosCerrados = signal(false);
 
   estaGrupoAbierto(clave: string): boolean {
-    return this.terminoBusqueda().trim().length > 0 || this.gruposCerrados()[clave] !== true;
+    if (this.gruposTodosCerrados()) return false;
+    const grupoActivo = this.grupoAbierto();
+    return grupoActivo ? grupoActivo === clave : this.gruposInstitucionales()[0]?.clave === clave;
   }
 
   toggleGrupo(clave: string): void {
-    this.gruposCerrados.update(actual => ({ ...actual, [clave]: !this.estaGrupoAbierto(clave) }));
+    const grupoActivo = this.grupoAbierto() ?? this.gruposInstitucionales()[0]?.clave;
+    if (grupoActivo === clave) {
+      this.grupoAbierto.set(null);
+      this.gruposTodosCerrados.set(true);
+      return;
+    }
+    this.grupoAbierto.set(clave);
+    this.gruposTodosCerrados.set(false);
+  }
+
+  cambiarBusqueda(valor: string): void {
+    this.terminoBusqueda.set(valor);
+
+    // La búsqueda filtra el inventario sin desplegar todos los grupos. Si el
+    // grupo activo deja de tener coincidencias, se muestra solo el primero
+    // que sí las tiene para que el resultado siga siendo visible.
+    const gruposVisibles = this.gruposInstitucionales();
+    const grupoActual = this.grupoAbierto();
+    if (grupoActual && gruposVisibles.some(grupo => grupo.clave === grupoActual)) return;
+    this.grupoAbierto.set(valor.trim() ? (gruposVisibles[0]?.clave ?? null) : null);
+    if (valor.trim()) this.gruposTodosCerrados.set(false);
   }
 
   limpiarBusqueda(): void {
-    this.terminoBusqueda.set('');
+    this.cambiarBusqueda('');
   }
 
   onDragStart(event: DragEvent, ctrl: TipoControlDefinicion): void {

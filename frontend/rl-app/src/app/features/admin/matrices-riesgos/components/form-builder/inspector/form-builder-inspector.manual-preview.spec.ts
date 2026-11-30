@@ -25,6 +25,8 @@ describe('FormBuilderInspectorComponent — fórmulas manuales gobernadas', () =
     fixture = TestBed.createComponent(FormBuilderInspectorComponent);
     component = fixture.componentInstance;
     component.tiposControles = [...TIPOS_CONTROLES_DISPONIBLES];
+    component.toggleSeccion('reglas');
+    fixture.detectChanges();
   });
 
   it('evalúa una expresión válida con entradas sintéticas controladas y muestra su resultado', () => {

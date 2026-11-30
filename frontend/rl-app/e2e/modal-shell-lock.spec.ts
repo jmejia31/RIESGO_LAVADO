@@ -256,13 +256,14 @@ test('el lienzo recupera una fórmula central guardada sin expresión embebida e
   await expect(formulaCard).not.toContainText('Sin fórmula asignada');
 });
 
-test('audita el selector compartido en los cuatro viewports solicitados', async ({ page }) => {
+test('audita el selector compartido en los cinco viewports solicitados', async ({ page }) => {
   test.setTimeout(120_000);
   const viewports = [
     { width: 390, height: 844, expected: 'mobile' },
     { width: 768, height: 1024, expected: 'tablet' },
-    { width: 1366, height: 768, expected: 'desktop' },
-    { width: 1536, height: 864, expected: 'desktop' }
+    { width: 1024, height: 900, expected: 'desktop' },
+    { width: 1280, height: 900, expected: 'desktop' },
+    { width: 1440, height: 900, expected: 'desktop' }
   ] as const;
   const resultados: string[] = [];
 
@@ -328,6 +329,9 @@ test('audita el selector compartido en los cuatro viewports solicitados', async 
       await page.waitForTimeout(220);
     }
 
+    const validaciones = inspector.getByRole('button', { name: 'Validaciones' });
+    await validaciones.click();
+    await expect(validaciones).toHaveAttribute('aria-expanded', 'true');
     await expect(selector).toBeVisible();
     const panel = await abrirSelectorDeFormula(page, selector);
     const box = await panel.boundingBox();
@@ -376,8 +380,9 @@ test('audita el selector compartido en los cuatro viewports solicitados', async 
   expect(resultados).toEqual([
     '390x844=PASS',
     '768x1024=PASS',
-    '1366x768=PASS',
-    '1536x864=PASS'
+    '1024x900=PASS',
+    '1280x900=PASS',
+    '1440x900=PASS'
   ]);
 });
 

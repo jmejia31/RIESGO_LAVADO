@@ -24,7 +24,7 @@ import { campoMatrizFormula, esFormulaCentralVinculada, etiquetaFormulaVersion, 
   standalone: true,
   imports: [ActionIconComponent, BoundedSelectComponent, InstitutionalTooltipDirective, CommonModule, FormsModule],
   templateUrl: './form-builder-inspector.component.html',
-  styleUrls: ['./form-builder-inspector.component.scss'],
+  styleUrls: ['./form-builder-inspector.component.scss', './form-builder-inspector.component.responsive.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class FormBuilderInspectorComponent {
@@ -59,17 +59,25 @@ export class FormBuilderInspectorComponent {
   // Estado UI de acordeones colapsables (exclusivo de UI, nunca persistido)
   seccionesAbiertas: Record<'general' | 'reglas' | 'datos' | 'presentacion' | 'condiciones' | 'ayuda', boolean> = {
     general: true,
-    reglas: true,
-    datos: true,
-    presentacion: true,
-    condiciones: true,
-    ayuda: true
+    reglas: false,
+    datos: false,
+    presentacion: false,
+    condiciones: false,
+    ayuda: false
   };
 
   nuevaOpcionTexto = '';
 
   toggleSeccion(seccion: 'general' | 'reglas' | 'datos' | 'presentacion' | 'condiciones' | 'ayuda'): void {
-    this.seccionesAbiertas[seccion] = !this.seccionesAbiertas[seccion];
+    const estabaAbierta = this.seccionesAbiertas[seccion];
+    this.seccionesAbiertas = {
+      general: !estabaAbierta && seccion === 'general',
+      reglas: !estabaAbierta && seccion === 'reglas',
+      datos: !estabaAbierta && seccion === 'datos',
+      presentacion: !estabaAbierta && seccion === 'presentacion',
+      condiciones: !estabaAbierta && seccion === 'condiciones',
+      ayuda: !estabaAbierta && seccion === 'ayuda'
+    };
     this.cdr.markForCheck();
   }
 
