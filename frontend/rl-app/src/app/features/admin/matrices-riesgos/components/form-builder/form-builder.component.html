@@ -283,6 +283,7 @@
         [soloLectura]="bloqueadoParaMutacion"
         [seccionActivaId]="seccionActivaId()"
         [campoActivoId]="campoActivo()?.id ?? null"
+        [formulaVersionesDisponibles]="formulasDisponibles"
         (seleccionarSeccion)="seccionActivaId.set($event)"
         (seleccionarCampo)="seleccionarCampo($event)"
         (agregarSeccion)="agregarSeccion()"

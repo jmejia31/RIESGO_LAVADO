@@ -50,7 +50,30 @@
                     <label [for]="'prop-formula-' + campoActivo.id">Versión central exacta</label>
                     @if (formulaVersionesDisponibles.length > 0) {
                       <app-bounded-select [inputId]="'prop-formula-' + campoActivo.id" ariaLabel="Fórmula central y versión exacta" placeholder="Seleccione una versión" searchPlaceholder="Buscar por nombre, código, versión o estado" [options]="formulaVersionSelectOptions" [value]="campoActivo.formulaVersionId ?? null" [disabled]="soloLectura" (valueChange)="seleccionarFormulaCentral($event)"></app-bounded-select>
-                      @if (campoActivo.formulaVersionId) {<div class="inspector-central-preview"><strong>{{ formulaVersionSeleccionada ? etiquetaFormulaVersion(formulaVersionSeleccionada) : campoActivo.formulaNombre || campoActivo.formulaCodigo + ' · v' + campoActivo.formulaVersion }}</strong><span>Código técnico: {{ campoActivo.formulaCodigo }}</span>@if (formulaVersionSeleccionada; as formula) {@if (campoMatrizFormula(formula); as campoMatriz) {<span>Campo matriz: {{ campoMatriz.label }}</span>}@if (formula.descripcion) {<span>{{ formula.descripcion }}</span>}<span>Estado real: {{ formula.estado }}</span>}<span>Expresión técnica: <code>{{ campoActivo.formula }}</code></span></div>}
+                      @if (formulaCentralVinculada) {
+                        <div class="inspector-central-preview">
+                          @if (formulaVersionSeleccionada; as formula) {
+                            <strong>{{ etiquetaFormulaVersion(formula) }}</strong>
+                            <span>Código técnico: {{ campoActivo.formulaCodigo }}</span>
+                            <span>ID exacto: {{ campoActivo.formulaVersionId }}</span>
+                            @if (campoMatrizFormula(formula); as campoMatriz) {<span>Campo matriz: {{ campoMatriz.label }}</span>}
+                            @if (formula.descripcion) {<span>{{ formula.descripcion }}</span>}
+                            <span>Estado real: {{ formula.estado }}</span>
+                            <span>Expresión técnica: <code>{{ formulaExpresionTecnica }}</code></span>
+                          } @else {
+                            <strong>{{ formulaCentralReferenciaTexto }}</strong>
+                            <span class="inspector-warning">La vinculación se conserva; no se verificará otra versión automáticamente.</span>
+                            <span>Código técnico: {{ campoActivo.formulaCodigo || 'no disponible' }}</span>
+                            <span>ID exacto: {{ campoActivo.formulaVersionId }}</span>
+                            <span>Expresión de versión central no disponible.</span>
+                          }
+                        </div>
+                      } @else if (campoActivo.formula) {
+                        <div class="inspector-central-preview">
+                          <strong>{{ campoActivo.formulaNombre || 'Fórmula manual' }}</strong>
+                          <span>Expresión técnica: <code>{{ formulaExpresionTecnica }}</code></span>
+                        </div>
+                      }
                       <span class="inspector-hint">La selección queda pinneada; una versión DRAFT no es ejecutable ni se vincula como uso.</span>
                     } @else {
                       <span class="inspector-warning">No hay versiones centrales disponibles para seleccionar.</span>

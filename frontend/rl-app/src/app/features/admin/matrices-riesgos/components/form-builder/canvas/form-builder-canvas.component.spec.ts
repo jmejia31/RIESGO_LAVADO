@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormBuilderCanvasComponent } from './form-builder-canvas.component';
 import { SeccionBuilderModel, CampoBuilderModel } from '../../../models/form-builder.models';
+import { FormulaVersionSelectorOption } from '../../../models/calculo-configuracion.models';
 
 describe('FormBuilderCanvasComponent — UI-FORM.3 Lienzo, Secciones y Field Cards', () => {
   let component: FormBuilderCanvasComponent;
@@ -421,6 +422,93 @@ describe('FormBuilderCanvasComponent — UI-FORM.3 Lienzo, Secciones y Field Car
       expect(formulaText.textContent?.trim()).toBe(formula);
       expect(formulaText.classList.contains('min-w-0')).toBe(true);
       expect(formulaText.classList.contains('form-builder-long-content')).toBe(true);
+    });
+
+    it('resuelve F07 a F11 por identidad exacta aun cuando el JSON no contiene la expresión', () => {
+      const codigos = [
+        'F07_NIVEL_CONTROL_CORRECTIVO',
+        'F08_PORCENTAJE_CONTROL_CORRECTIVO',
+        'F09_EFECTIVIDAD_TOTAL_PONDERADA',
+        'F10_RIESGO_RESIDUAL_DESCRIPCION',
+        'F11_FRECUENCIA_RESIDUAL'
+      ];
+      const formulas: FormulaVersionSelectorOption[] = codigos.map((codigo, index) => ({
+        formulaId: index + 7,
+        formulaVersionId: index + 107,
+        codigo,
+        nombre: `Fórmula institucional ${index + 7}`,
+        version: 1,
+        estado: 'DRAFT',
+        tipoResultado: 'TEXT',
+        hash: String(index + 107).padStart(64, '0'),
+        expresion: `expresion_${index + 7}`
+      }));
+      component.formulaVersionesDisponibles = formulas;
+      component.secciones = [{
+        id: 'sec_formula_central',
+        clave: 'formula_central',
+        titulo: 'Fórmulas centrales',
+        orden: 1,
+        columnasPorFila: 2,
+        campos: codigos.map((codigo, index) => ({
+          id: `cmp_${index + 7}`,
+          clave: `formula_${index + 7}`,
+          etiqueta: `Campo ${index + 7}`,
+          tipo: 'formula' as const,
+          formulaModo: 'central' as const,
+          formulaVersionId: index + 107,
+          formulaCodigo: codigo,
+          formulaVersion: 1,
+          obligatorio: false,
+          soloLectura: true,
+          anchoColumnas: 1
+        }))
+      }];
+      fixture.detectChanges();
+
+      const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(texto).toContain('Nivel de efectividad de control(es) correctivo(s) · FI · v1 · Borrador');
+      expect(texto).toContain('% efectividad de control correctivo · FI · v1 · Borrador');
+      expect(texto).toContain('Efectividad Total Ponderada de los Controles · FI · v1 · Borrador');
+      expect(texto).toContain('Riesgo Residual · FI · v1 · Borrador');
+      expect(texto).toContain('Frecuencia Residual · FI · v1 · Borrador');
+      expect(texto).not.toContain('Sin fórmula asignada');
+    });
+
+    it('distingue la referencia central no verificable, la carga pendiente y la fórmula manual', () => {
+      component.secciones = [{
+        id: 'sec_formula_estados',
+        clave: 'formula_estados',
+        titulo: 'Estados de fórmula',
+        orden: 1,
+        columnasPorFila: 1,
+        campos: [
+          { id: 'central_cargando', clave: 'central_cargando', etiqueta: 'Central cargando', tipo: 'formula', formulaModo: 'central', formulaVersionId: 9, formulaCodigo: 'F09_EFECTIVIDAD_TOTAL_PONDERADA', formulaVersion: 1, obligatorio: false, soloLectura: true, anchoColumnas: 1 },
+          { id: 'central_no_verificable', clave: 'central_no_verificable', etiqueta: 'Central no verificable', tipo: 'formula', formulaModo: 'central', formulaVersionId: 10, formulaCodigo: 'F10_RIESGO_RESIDUAL_DESCRIPCION', formulaVersion: 1, obligatorio: false, soloLectura: true, anchoColumnas: 1 },
+          { id: 'manual', clave: 'manual', etiqueta: 'Manual', tipo: 'formula', formulaModo: 'manual', formula: 'frecuencia + impacto', obligatorio: false, soloLectura: true, anchoColumnas: 1 }
+        ]
+      }];
+      component.formulaVersionesDisponibles = [];
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).textContent ?? '').toContain('Fórmula central vinculada · v1; cargando detalles');
+
+      fixture.componentRef.setInput('formulaVersionesDisponibles', [{
+        formulaId: 10,
+        formulaVersionId: 10,
+        codigo: 'F10_RIESGO_RESIDUAL_DESCRIPCION',
+        nombre: 'Fórmula institucional 10',
+        version: 2,
+        estado: 'DRAFT',
+        tipoResultado: 'TEXT',
+        hash: 'a'.repeat(64),
+        expresion: 'riesgo_residual'
+      }]);
+      fixture.detectChanges();
+
+      const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(texto).toContain('Fórmula central vinculada · v1; referencia existente no verificable temporalmente');
+      expect(texto).toContain('frecuencia + impacto');
+      expect(texto).not.toContain('Sin fórmula asignada');
     });
   });
 });

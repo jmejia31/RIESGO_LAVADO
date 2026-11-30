@@ -213,7 +213,21 @@
                       @case ('formula') {
                         <div class="form-builder-long-content flex min-w-0 items-start gap-2 rounded-xl border border-amber-200/80 bg-amber-50/60 p-2.5 font-mono text-xs text-amber-900" data-form-builder-formula>
                           <span class="shrink-0 font-bold text-amber-700">f(x) =</span>
-                          <span class="form-builder-long-content min-w-0 flex-1 font-semibold text-slate-800">{{ cmp.formula || 'Sin fórmula asignada' }}</span>
+                          @if (esFormulaCentralVinculada(cmp)) {
+                            <div class="min-w-0 flex-1 space-y-1">
+                              @if (formulaVersionVinculada(cmp, formulaVersionesDisponibles); as formula) {
+                                <span class="block font-semibold text-slate-800">{{ etiquetaFormulaVersion(formula) }}</span>
+                                @if (formula.estado === 'DRAFT') {<span class="block font-sans text-[11px] font-semibold text-amber-800">No ejecutable: la versión está en Borrador.</span>}
+                                <span class="form-builder-long-content block text-[11px] text-slate-600">{{ formula.expresion }}</span>
+                              } @else {
+                                <span class="block font-sans font-semibold text-slate-800">{{ etiquetaReferenciaFormulaCentral(cmp, formulaVersionesDisponibles) }}</span>
+                                <span class="block font-sans text-[11px] font-semibold text-amber-800">La referencia se conserva; la versión no es verificable temporalmente.</span>
+                                <span class="block font-sans text-[11px] text-slate-600">Expresión de versión central no disponible.</span>
+                              }
+                            </div>
+                          } @else {
+                            <span class="form-builder-long-content min-w-0 flex-1 font-semibold text-slate-800">{{ cmp.formula || 'Sin fórmula asignada' }}</span>
+                          }
                         </div>
                       }
                     }

@@ -212,6 +212,50 @@ test('el selector institucional muestra campo matriz, FI y estado real sin renom
   await expect(inspector.locator('.inspector-central-preview')).toContainText('Código técnico: F01_VALOR_RIESGO_INHERENTE');
 });
 
+test('el lienzo recupera una fórmula central guardada sin expresión embebida en 1280 y 390 px', async ({ page }) => {
+  const definicionCentralGuardada = JSON.stringify({
+    codigoFormulario: 'MATRIZ_RIESGOS_LAFT_V2',
+    nombreFormulario: 'Matriz UAT',
+    secciones: [{ clave: 'evaluacion', titulo: 'Evaluación', orden: 1, columnasPorFila: 1, campos: [
+      { clave: 'nivel_control_correctivo', etiqueta: 'Nivel de efectividad de control(es) correctivo(s)', tipo: 'formula', formulaId: 7, formulaVersionId: 107, formulaCodigo: 'F07_NIVEL_CONTROL_CORRECTIVO', formulaVersion: 1, formulaModo: 'central', obligatorio: false, soloLectura: true, anchoColumnas: 1 }
+    ] }]
+  });
+  const versionFormulario = { ...borrador, verJson: definicionCentralGuardada };
+  await page.route('**/api/matrices-riesgos/formularios/11', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, datos: versionFormulario }) }));
+  await page.route('**/api/matrices-riesgos/configuracion-calculo/formulas*', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ success: true, datos: [{ id: 7, codigo: 'F07_NIVEL_CONTROL_CORRECTIVO', nombre: 'Fórmula institucional 07', descripcion: 'Fórmula del control correctivo.', estado: 'ACTIVE', versionRow: 1, referenciaInstitucional: { numero: 7, targetField: 'nivel_control_correctivo', sourceCell: 'Matriz Consolidada!AD2', excelColumn: 'AD' } }] })
+  }));
+  await page.route('**/api/matrices-riesgos/configuracion-calculo/formulas/7/versiones*', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ success: true, datos: [{ id: 107, formulaId: 7, version: 1, expresion: 'frecuencia_residual + impacto_residual', tipoResultado: 'TEXT', estado: 'DRAFT', hash: '7'.repeat(64) }] })
+  }));
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/matrices-riesgos');
+  await page.getByRole('tab', { name: 'Plantillas' }).click();
+  await page.getByRole('button', { name: 'Ver detalle' }).first().click();
+  const detalleFamilia = page.locator('[data-ui-fam-detail="modal"]');
+  await detalleFamilia.getByRole('button', { name: 'Editar definición de la versión' }).first().click();
+
+  const dialogo = page.locator('dialog[open][aria-modal="true"]:has(app-form-builder)');
+  const formulaCard = dialogo.getByRole('main', { name: 'Lienzo del formulario' }).locator('article').filter({ hasText: 'Nivel de efectividad de control(es) correctivo(s)' });
+  await expect(formulaCard).toContainText('Nivel de efectividad de control(es) correctivo(s) · FI · v1 · Borrador');
+  await expect(formulaCard).toContainText('No ejecutable: la versión está en Borrador.');
+  await expect(formulaCard).not.toContainText('Sin fórmula asignada');
+
+  await formulaCard.click();
+  const inspector = dialogo.getByRole('complementary', { name: 'Inspector de propiedades' });
+  await expect(inspector.locator('.inspector-central-preview')).toContainText('Nivel de efectividad de control(es) correctivo(s) · FI · v1 · Borrador');
+  await expect(inspector.locator('.inspector-central-preview')).toContainText('Expresión técnica: frecuencia_residual + impacto_residual');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(formulaCard).toContainText('Nivel de efectividad de control(es) correctivo(s) · FI · v1 · Borrador');
+  await expect(formulaCard).not.toContainText('Sin fórmula asignada');
+});
+
 test('audita el selector compartido en los cuatro viewports solicitados', async ({ page }) => {
   test.setTimeout(120_000);
   const viewports = [

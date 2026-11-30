@@ -16,7 +16,7 @@ import { ActionIconComponent } from '../../../../../../shared/components/action-
 import { BoundedSelectComponent, BoundedSelectOption } from '../../../../../../shared/components/bounded-select/bounded-select.component';
 import { InstitutionalTooltipDirective } from '../../../../../../shared/components/institutional-tooltip/institutional-tooltip.directive';
 import { InstitutionalConfirmationService } from '../../../../../../shared/confirmation/institutional-confirmation.service';
-import { campoMatrizFormula, etiquetaFormulaVersion, nombreFormulaLegible, normalizarBusquedaFormula } from '../../../utils/institutional-formula-label.util';
+import { campoMatrizFormula, esFormulaCentralVinculada, etiquetaFormulaVersion, etiquetaReferenciaFormulaCentral, formulaVersionVinculada, nombreFormulaLegible, normalizarBusquedaFormula } from '../../../utils/institutional-formula-label.util';
 
 @Component({
   selector: 'app-form-builder-inspector',
@@ -32,6 +32,7 @@ export class FormBuilderInspectorComponent {
   readonly nombreFormulaLegible = nombreFormulaLegible;
   readonly etiquetaFormulaVersion = etiquetaFormulaVersion;
   readonly campoMatrizFormula = campoMatrizFormula;
+  readonly formulaVersionVinculada = formulaVersionVinculada;
 
   private _campoActivo: CampoBuilderModel | null = null;
   @Input()
@@ -173,8 +174,21 @@ export class FormBuilderInspectorComponent {
   readonly tiposResultadoFormula = ['DECIMAL', 'INTEGER', 'BOOLEAN', 'TEXT', 'DATE'];
 
   get formulaVersionSeleccionada(): FormulaVersionSelectorOption | null {
-    const id = this.campoActivo?.formulaVersionId;
-    return id ? this.formulaVersionesDisponibles.find(item => item.formulaVersionId === id) ?? null : null;
+    return formulaVersionVinculada(this.campoActivo, this.formulaVersionesDisponibles);
+  }
+
+  get formulaCentralVinculada(): boolean {
+    return esFormulaCentralVinculada(this.campoActivo);
+  }
+
+  get formulaCentralReferenciaTexto(): string {
+    return etiquetaReferenciaFormulaCentral(this.campoActivo, this.formulaVersionesDisponibles);
+  }
+
+  get formulaExpresionTecnica(): string | null {
+    if (this.formulaVersionSeleccionada) return this.formulaVersionSeleccionada.expresion;
+    if (this.formulaCentralVinculada) return null;
+    return this.campoActivo?.formula?.trim() || null;
   }
 
   get formulaVersionSelectOptions(): readonly BoundedSelectOption[] {

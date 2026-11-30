@@ -115,6 +115,44 @@ export function etiquetaFormulaVersion(formula: FormulaVersionSelectorOption): s
   return `${nombreFormulaLegible(formula)}${indicadorInstitucional} · v${formula.version} · ${etiquetaEstadoFormula(formula.estado)}`;
 }
 
+export interface FormulaBindingInput {
+  formulaVersionId?: number;
+  formulaCodigo?: string;
+  formulaVersion?: number;
+  formulaModo?: 'central' | 'manual';
+}
+
+export function esFormulaCentralVinculada(campo: FormulaBindingInput | null | undefined): boolean {
+  return campo?.formulaModo !== 'manual'
+    && Number.isInteger(campo?.formulaVersionId)
+    && (campo?.formulaVersionId ?? 0) > 0;
+}
+
+export function formulaVersionVinculada(
+  campo: FormulaBindingInput | null | undefined,
+  formulas: readonly FormulaVersionSelectorOption[]
+): FormulaVersionSelectorOption | null {
+  if (!esFormulaCentralVinculada(campo)) return null;
+  const versionId = campo?.formulaVersionId;
+  const codigo = campo?.formulaCodigo?.trim();
+  return formulas.find(item => item.formulaVersionId === versionId
+    && !!codigo
+    && item.codigo === codigo
+    && (campo?.formulaVersion === undefined || item.version === campo.formulaVersion)) ?? null;
+}
+
+export function etiquetaReferenciaFormulaCentral(
+  campo: FormulaBindingInput | null | undefined,
+  formulas: readonly FormulaVersionSelectorOption[]
+): string {
+  const version = Number.isInteger(campo?.formulaVersion) && (campo?.formulaVersion ?? 0) > 0
+    ? `v${campo?.formulaVersion}`
+    : 'versión no indicada';
+  return formulas.length === 0
+    ? `Fórmula central vinculada · ${version}; cargando detalles`
+    : `Fórmula central vinculada · ${version}; referencia existente no verificable temporalmente`;
+}
+
 export function etiquetaEstadoFormula(estado: string): string {
   return ({
     DRAFT: 'Borrador',

@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output, signal
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CampoBuilderModel, SeccionBuilderModel } from '../../../models/form-builder.models';
+import { FormulaVersionSelectorOption } from '../../../models/calculo-configuracion.models';
+import { esFormulaCentralVinculada, etiquetaFormulaVersion, etiquetaReferenciaFormulaCentral, formulaVersionVinculada } from '../../../utils/institutional-formula-label.util';
 
 import { ActionIconComponent } from '../../../../../../shared/components/action-icon/action-icon.component';
 import { InstitutionalTooltipDirective } from '../../../../../../shared/components/institutional-tooltip/institutional-tooltip.directive';
@@ -20,6 +22,12 @@ export class FormBuilderCanvasComponent {
   @Input() soloLectura: boolean = false;
   @Input() seccionActivaId: string | null = null;
   @Input() campoActivoId: string | null = null;
+  @Input() formulaVersionesDisponibles: readonly FormulaVersionSelectorOption[] = [];
+
+  readonly esFormulaCentralVinculada = esFormulaCentralVinculada;
+  readonly formulaVersionVinculada = formulaVersionVinculada;
+  readonly etiquetaFormulaVersion = etiquetaFormulaVersion;
+  readonly etiquetaReferenciaFormulaCentral = etiquetaReferenciaFormulaCentral;
 
   @Output() seleccionarSeccion = new EventEmitter<string>();
   @Output() seleccionarCampo = new EventEmitter<CampoBuilderModel>();
