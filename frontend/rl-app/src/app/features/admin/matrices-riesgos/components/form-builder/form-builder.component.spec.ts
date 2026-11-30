@@ -313,6 +313,18 @@ describe('FormBuilderComponent y Adaptador Normalizador (Fases 3 y 4)', () => {
     expect(component.campoActivo()?.id).toBe(campos[2].id);
   });
 
+  it('inicializa el orden por sección y no asigna un catálogo arbitrario a un campo canónico', () => {
+    const seccionId = component.model().secciones[0].id;
+    const campoCanonico = component.tiposControlesBiblioteca.find(control => control.campoCanonicoId === 25)!;
+
+    component.agregarCampoASeccion(seccionId, campoCanonico);
+
+    const campo = component.model().secciones[0].campos.at(-1)!;
+    expect(campo.campoCanonicoId).toBe(25);
+    expect(campo.orden).toBe(2);
+    expect(campo.codigoCatalogo).toBeUndefined();
+  });
+
   it('conserva permiteValorManual en la vista previa del campo', () => {
     const campo = component.model().secciones[0].campos[0];
     campo.tipo = 'selector-catalogo';

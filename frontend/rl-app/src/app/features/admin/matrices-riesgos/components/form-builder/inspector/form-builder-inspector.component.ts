@@ -144,9 +144,17 @@ export class FormBuilderInspectorComponent {
       APPLIES_ALWAYS: 'Aplica siempre',
       APPLIES_WHEN_DECLARED_IN_VERSION: 'Aplica cuando se declara en la versión',
       APPLIES_WHEN_RISK_RESPONSE_REQUIRES: 'Aplica cuando la respuesta al riesgo lo requiere',
-      APPLIES_WHEN_MITIGATION_APPLIES: 'Aplica cuando la mitigación corresponde'
+      APPLIES_WHEN_MITIGATION_APPLIES: 'Aplica cuando la mitigación corresponde',
+      ONLY_GTIC: 'Aplica únicamente para GTIC',
+      ONLY_WHEN_PREVENTIVE_CONTROL_EXISTS: 'Aplica cuando existe al menos un control preventivo',
+      ONLY_WHEN_DETECTIVE_CONTROL_EXISTS: 'Aplica cuando existe al menos un control detectivo',
+      ONLY_WHEN_CORRECTIVE_CONTROL_EXISTS: 'Aplica cuando existe al menos un control correctivo',
+      ONLY_WHEN_CONTROLS_EXIST: 'Aplica cuando existen controles',
+      ONLY_WHEN_MITIGATION_REQUIRED: 'Aplica cuando la mitigación es requerida',
+      ONLY_MONITORING_CYCLE: 'Aplica únicamente durante el ciclo de monitoreo',
+      APPLIES_WHEN_UGR_AUTHORIZED: 'Aplica cuando UGR lo autoriza'
     };
-    return etiquetas[condicionalidad] ?? (condicionalidad || 'Condición institucional no especificada');
+    return etiquetas[condicionalidad] ?? (condicionalidad ? 'Condición institucional específica' : 'Condición institucional no especificada');
   }
 
   get requiereCatalogo(): boolean {

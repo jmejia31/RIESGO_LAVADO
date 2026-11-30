@@ -268,8 +268,18 @@ export class FormBuilderComponent implements OnInit {
 
     const seccion = current.secciones[seccionIndex];
     const totalCampos = current.secciones.reduce((acc: number, s: SeccionBuilderModel) => acc + s.campos.length, 0) + 1;
-    const catalogoPredeterminado = this.catalogosDisponiblesParaCampos()[0]?.codigo;
     const descriptor = obtenerCampoCanonico(ctrlDef.campoCanonicoId);
+    const orden = seccion.campos.reduce((maximo, campo, indice) => {
+      const ordenExistente = Number(campo.orden);
+      const posicion = Number.isInteger(ordenExistente) && ordenExistente > 0 ? ordenExistente : indice + 1;
+      return Math.max(maximo, posicion);
+    }, 0) + 1;
+    // Un campo canónico no puede recibir el primer catálogo disponible por
+    // posición. Si no existe una vinculación explícita en el contrato, la
+    // selección queda a cargo del administrador y no se persiste un catálogo ajeno.
+    const catalogoPredeterminado = ctrlDef.requiereCatalogo && !descriptor
+      ? this.catalogosDisponiblesParaCampos()[0]?.codigo
+      : undefined;
     if (descriptor && current.secciones.some(s => s.campos.some(c => c.campoCanonicoId === descriptor.campoCanonicoId))) return;
     const esControlesVinculados = ctrlDef.tipo === CAMPO_CONTROLES_VINCULADOS.tipo || descriptor?.campoCanonicoId === 32;
     const definicionMitigacion = ctrlDef.tipo === 'mitigacion-vinculada'
@@ -307,6 +317,7 @@ export class FormBuilderComponent implements OnInit {
       persistirRespuesta: descriptor ? !esProtegido : !(esControlesVinculados || esMitigacionVinculada),
       obligatorio: descriptor ? descriptor.requiredness !== 'OPTIONAL' && descriptor.requiredness !== 'SYSTEM' : !(esControlesVinculados || esMitigacionVinculada),
       soloLectura: esControlesVinculados || esMitigacionVinculada || esProtegido || tipoCampo === 'formula',
+      orden,
       anchoColumnas: 1
     };
 

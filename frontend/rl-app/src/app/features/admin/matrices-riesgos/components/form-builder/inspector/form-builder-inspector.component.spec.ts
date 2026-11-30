@@ -149,9 +149,16 @@ describe('FormBuilderInspectorComponent — UI-FORM.4 Inspector Profesional', ()
       expect(metadata).not.toBeNull();
       expect(metadata.querySelectorAll('dt')).not.toHaveLength(0);
       expect(metadata.querySelectorAll('dd')).not.toHaveLength(0);
+      const details = fixture.nativeElement.querySelector('.inspector-institutional-details') as HTMLDetailsElement;
+      expect(details.open).toBe(false);
+      expect(details.querySelector('summary')?.textContent).toContain('Ver información institucional');
+      expect(details.textContent).toContain('Dato generado por el sistema');
+
+      const inputClave = fixture.nativeElement.querySelector('#prop-clave-cmp_ordinal') as HTMLInputElement;
+      expect(inputClave.disabled).toBe(true);
 
       abrirSeccion('datos');
-      expect(fixture.nativeElement.textContent).toContain('Dato generado por el sistema');
+      expect(fixture.nativeElement.textContent).toContain('Consulte «Ver información institucional» en General');
       abrirSeccion('condiciones');
       expect(fixture.nativeElement.textContent).toContain('Aplica siempre');
     });
@@ -246,6 +253,20 @@ describe('FormBuilderInspectorComponent — UI-FORM.4 Inspector Profesional', ()
       select.dispatchEvent(new Event('change'));
       fixture.detectChanges();
       expect(component.campoActivo.codigoCatalogo).toBe('CAT_ONE');
+    });
+
+    it('bloquea “Otro” para campos canónicos porque no existe autorización en su contrato', () => {
+      component.campoActivo = {
+        ...crearCampoMock('selector-catalogo'),
+        campoCanonicoId: 25,
+        codigoCatalogo: 'CAT_AREAS'
+      };
+      fixture.detectChanges();
+      abrirSeccion('datos');
+
+      const manual = fixture.nativeElement.querySelector('#prop-manual-cmp_test_1') as HTMLInputElement;
+      expect(manual.disabled).toBe(true);
+      expect(fixture.nativeElement.textContent).toContain('La habilitación de valores manuales no pertenece a este contrato institucional');
     });
 
     it('click en "Administrar Catálogos" emite navegarCatalogos', () => {
@@ -459,7 +480,29 @@ describe('FormBuilderInspectorComponent — UI-FORM.4 Inspector Profesional', ()
     });
   });
 
-  describe('9. Cero Propiedades Inventadas (HARD GATE)', () => {
+  describe('9. Condiciones institucionales', () => {
+    it('humaniza todos los códigos de aplicabilidad registrados y conserva el código en el detalle técnico', () => {
+      const casos: Array<[number, string]> = [
+        [1, 'Aplica siempre'],
+        [4, 'Aplica cuando se declara en la versión'],
+        [17, 'Aplica únicamente para GTIC'],
+        [21, 'Aplica cuando existe al menos un control preventivo'],
+        [25, 'Aplica cuando existe al menos un control detectivo'],
+        [29, 'Aplica cuando existe al menos un control correctivo'],
+        [32, 'Aplica cuando existen controles'],
+        [40, 'Aplica cuando la mitigación es requerida'],
+        [71, 'Aplica únicamente durante el ciclo de monitoreo'],
+        [82, 'Aplica cuando UGR lo autoriza']
+      ];
+
+      for (const [campoCanonicoId, textoEsperado] of casos) {
+        component.campoActivo = { ...crearCampoMock('texto'), campoCanonicoId };
+        expect(component.condicionalidadInstitucionalTexto).toBe(textoEsperado);
+      }
+    });
+  });
+
+  describe('10. Cero Propiedades Inventadas (HARD GATE)', () => {
     it('no contiene propiedades prohibidas como min, max, pattern, cssClass, etc.', () => {
       const campo = crearCampoMock('texto');
       component.campoActivo = campo;
