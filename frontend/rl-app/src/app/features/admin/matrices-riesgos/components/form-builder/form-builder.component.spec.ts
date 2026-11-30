@@ -471,7 +471,7 @@ describe('FormBuilderComponent y Adaptador Normalizador (Fases 3 y 4)', () => {
       expect(component.model().secciones[0].campos).toHaveLength(totalAntes);
     });
 
-    it('6. gate obligatorio de tipos: TIPOS_CONTROLES_DISPONIBLES contiene exactamente los 10 tipos oficiales (0 inventados)', () => {
+    it('6. gate obligatorio de tipos: incluye los tipos oficiales y los 10 vínculos de mitigación', () => {
       const tipos = component.tiposControles.map(t => t.tipo).sort();
       const tiposOficiales = [
         'catalogo-multiple',
@@ -483,11 +483,12 @@ describe('FormBuilderComponent y Adaptador Normalizador (Fases 3 y 4)', () => {
         'radio',
         'selector-catalogo',
         'texto',
-        'texto-largo'
+        'texto-largo',
+        ...Array(10).fill('mitigacion-vinculada')
       ].sort();
 
       expect(tipos).toEqual(tiposOficiales);
-      expect(tipos.length).toBe(10);
+      expect(tipos.length).toBe(20);
     });
   });
 
@@ -502,6 +503,28 @@ describe('FormBuilderComponent y Adaptador Normalizador (Fases 3 y 4)', () => {
 
       expect(jsonEmitido).toBeTruthy();
       expect(JSON.parse(jsonEmitido).codigoFormulario).toBe('MATRIZ_LAFT_TEST');
+    });
+
+    it('emitirGuardado conserva una sección vacía en el borrador sin permitir publicarla', () => {
+      let guardado = false;
+      component.guardarJson.subscribe(() => guardado = true);
+      component.soloLectura = false;
+      component.procesando = false;
+      component.puedePublicar = true;
+      component.model.update(model => ({
+        ...model,
+        secciones: [...model.secciones, { id: 'section_mitigacion', orden: model.secciones.length + 1, clave: 'mitigacion', titulo: 'Mitigación y Acciones Correctivas', columnasPorFila: 2, campos: [] }]
+      }));
+
+      component.emitirGuardado();
+      expect(guardado).toBe(true);
+      expect(component.erroresValidacion()).toEqual([]);
+
+      let publicado = false;
+      component.publicar.subscribe(() => publicado = true);
+      component.emitirPublicar();
+      expect(publicado).toBe(false);
+      expect(component.erroresValidacion().some(error => error.mensaje.includes('debe tener al menos un campo configurado'))).toBe(true);
     });
 
     it('emitirGuardado queda bloqueado si soloLectura es true', () => {

@@ -7,6 +7,7 @@ import {
   ValorRespuestaFormulario
 } from '../models/matrices-riesgos.models';
 import { normalizarTextoVisibleUtf8 } from './text-encoding.util';
+import { obtenerCampoMitigacionVinculada } from '../models/form-builder.models';
 
 export type TipoCampoRenderer =
   | 'texto'
@@ -19,6 +20,7 @@ export type TipoCampoRenderer =
   | 'checkbox'
   | 'formula'
   | 'controles-vinculados'
+  | 'mitigacion-vinculada'
   | 'desconocido';
 
 export interface TipoCampoNormalizado {
@@ -101,7 +103,10 @@ const ALIASES_TIPO: Record<string, Exclude<TipoCampoRenderer, 'desconocido'>> = 
   'referencia-controles': 'controles-vinculados',
   'controles-relacionados': 'controles-vinculados',
   'linked-controls': 'controles-vinculados',
-  'repeater-controles': 'controles-vinculados'
+  'repeater-controles': 'controles-vinculados',
+  'mitigacion-vinculada': 'mitigacion-vinculada',
+  'planes-vinculados': 'mitigacion-vinculada',
+  'actividades-vinculadas': 'mitigacion-vinculada'
 };
 
 function comoRegistro(valor: unknown): Record<string, unknown> | null {
@@ -186,7 +191,6 @@ function normalizarCampo(valor: unknown, clavesUsadas: Set<string>): CampoFormul
   clavesUsadas.add(claveUnica);
 
   const tipoNormalizado = normalizarTipoCampoRenderer(primerValor(raw, ['tipo', 'type']));
-  const etiqueta = normalizarEtiquetaVisible(textoLimpio(primerValor(raw, ['etiqueta', 'label'])) || clave);
   const codigoCatalogo = textoLimpio(primerValor(raw, ['codigoCatalogo', 'catalogoCodigo', 'catalogCode'])) || null;
   const formula = textoLimpio(primerValor(raw, ['formula'])) || null;
   const campoCanonicoIdRaw = Number(primerValor(raw, ['campoCanonicoId']));
@@ -194,6 +198,10 @@ function normalizarCampo(valor: unknown, clavesUsadas: Set<string>): CampoFormul
     ? Math.trunc(campoCanonicoIdRaw)
     : null;
   const esControlesVinculados = campoCanonicoId === 32 || tipoNormalizado.tipo === 'controles-vinculados';
+  const definicionMitigacion = obtenerCampoMitigacionVinculada(campoCanonicoId);
+  const esMitigacionVinculada = definicionMitigacion !== undefined || tipoNormalizado.tipo === 'mitigacion-vinculada';
+  const etiqueta = normalizarEtiquetaVisible(definicionMitigacion?.etiqueta ?? (textoLimpio(primerValor(raw, ['etiqueta', 'label'])) || clave));
+  const claveRenderizada = definicionMitigacion?.clave ?? clave;
 
   const soloLecturaConfigurado = booleanoSeguro(primerValor(raw, ['soloLectura', 'readOnly']));
   const esCampoMaestro = campoCanonicoId === 8 || campoCanonicoId === 9;
@@ -203,10 +211,13 @@ function normalizarCampo(valor: unknown, clavesUsadas: Set<string>): CampoFormul
       ? 'texto-largo'
       : esControlesVinculados
         ? 'controles-vinculados'
+      : esMitigacionVinculada
+        ? 'mitigacion-vinculada'
       : tipoNormalizado.tipo;
   const soloLectura = soloLecturaConfigurado
     || esCampoMaestro
     || esControlesVinculados
+    || esMitigacionVinculada
     || tipoNormalizado.tipo === 'formula'
     || tipoNormalizado.tipo === 'desconocido';
 
@@ -214,14 +225,14 @@ function normalizarCampo(valor: unknown, clavesUsadas: Set<string>): CampoFormul
     campoCanonicoId,
     fuenteVinculada: esControlesVinculados
       ? 'RL_MR_CONTROLES_RIESGO.CON_AUTOMATIZACION'
-      : textoLimpio(primerValor(raw, ['fuenteVinculada', 'source'])) || null,
+      : definicionMitigacion?.fuenteVinculada ?? (textoLimpio(primerValor(raw, ['fuenteVinculada', 'source'])) || null),
     cardinalidad: esControlesVinculados
       ? '1:N'
-      : (primerValor(raw, ['cardinalidad']) === '1:1' || primerValor(raw, ['cardinalidad']) === '1:N'
+      : definicionMitigacion?.cardinalidad ?? (primerValor(raw, ['cardinalidad']) === '1:1' || primerValor(raw, ['cardinalidad']) === '1:N'
         ? primerValor(raw, ['cardinalidad']) as '1:1' | '1:N'
         : null),
-    persistirRespuesta: esControlesVinculados ? false : primerValor(raw, ['persistirRespuesta']) !== false,
-    clave,
+    persistirRespuesta: esControlesVinculados || esMitigacionVinculada ? false : primerValor(raw, ['persistirRespuesta']) !== false,
+    clave: claveRenderizada,
     etiqueta,
     tipo: tipoInstitucional,
     tipoOriginal: tipoInstitucional === 'desconocido' ? tipoNormalizado.tipoOriginal : null,
@@ -230,7 +241,7 @@ function normalizarCampo(valor: unknown, clavesUsadas: Set<string>): CampoFormul
     opciones: opcionesSeguras(primerValor(raw, ['opciones', 'options'])),
     formula,
     obligatorio: booleanoSeguro(primerValor(raw, ['obligatorio', 'required'])),
-    soloLectura,
+    soloLectura: soloLectura || esMitigacionVinculada,
     anchoColumnas: numeroEnteroEnRango(
       primerValor(raw, ['anchoColumnas', 'ancho', 'width']),
       1,

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import {
   CampoBuilderModel,
   CAMPO_CONTROLES_VINCULADOS,
+  obtenerCampoMitigacionVinculada,
   CatalogoBuilderModel,
   ElementoCatalogoBuilderModel,
   FormBuilderModel,
@@ -264,18 +265,22 @@ export class FormBuilderComponent implements OnInit {
     const totalCampos = current.secciones.reduce((acc: number, s: SeccionBuilderModel) => acc + s.campos.length, 0) + 1;
     const catalogoPredeterminado = this.catalogosDisponiblesParaCampos()[0]?.codigo;
     const esControlesVinculados = ctrlDef.tipo === CAMPO_CONTROLES_VINCULADOS.tipo;
+    const definicionMitigacion = ctrlDef.tipo === 'mitigacion-vinculada'
+      ? obtenerCampoMitigacionVinculada(ctrlDef.campoCanonicoId)
+      : undefined;
+    const esMitigacionVinculada = definicionMitigacion !== undefined;
     const nuevoCampo: CampoBuilderModel = {
       id: `cmp_${Date.now()}_${totalCampos}`,
-      clave: esControlesVinculados ? CAMPO_CONTROLES_VINCULADOS.clave : `campo_${totalCampos}`,
-      etiqueta: esControlesVinculados ? CAMPO_CONTROLES_VINCULADOS.etiqueta : `${ctrlDef.etiqueta} ${totalCampos}`,
+      clave: esControlesVinculados ? CAMPO_CONTROLES_VINCULADOS.clave : definicionMitigacion?.clave ?? `campo_${totalCampos}`,
+      etiqueta: esControlesVinculados ? CAMPO_CONTROLES_VINCULADOS.etiqueta : definicionMitigacion?.etiqueta ?? `${ctrlDef.etiqueta} ${totalCampos}`,
       tipo: ctrlDef.tipo,
       codigoCatalogo: ctrlDef.requiereCatalogo ? catalogoPredeterminado : undefined,
-      campoCanonicoId: esControlesVinculados ? CAMPO_CONTROLES_VINCULADOS.campoCanonicoId : undefined,
-      fuenteVinculada: esControlesVinculados ? CAMPO_CONTROLES_VINCULADOS.fuenteVinculada : undefined,
-      cardinalidad: esControlesVinculados ? CAMPO_CONTROLES_VINCULADOS.cardinalidad : undefined,
-      persistirRespuesta: esControlesVinculados ? false : true,
-      obligatorio: !esControlesVinculados,
-      soloLectura: esControlesVinculados || ctrlDef.tipo === 'formula',
+      campoCanonicoId: esControlesVinculados ? CAMPO_CONTROLES_VINCULADOS.campoCanonicoId : definicionMitigacion?.campoCanonicoId,
+      fuenteVinculada: esControlesVinculados ? CAMPO_CONTROLES_VINCULADOS.fuenteVinculada : definicionMitigacion?.fuenteVinculada,
+      cardinalidad: esControlesVinculados ? CAMPO_CONTROLES_VINCULADOS.cardinalidad : definicionMitigacion?.cardinalidad,
+      persistirRespuesta: esControlesVinculados || esMitigacionVinculada ? false : true,
+      obligatorio: esControlesVinculados || esMitigacionVinculada ? false : true,
+      soloLectura: esControlesVinculados || esMitigacionVinculada || ctrlDef.tipo === 'formula',
       anchoColumnas: 1
     };
 
@@ -288,7 +293,8 @@ export class FormBuilderComponent implements OnInit {
 
   procesarSoltarControl(evento: { seccionId: string; tipo: string }): void {
     if (this.bloqueadoParaMutacion) return;
-    const definicion = this.tiposControles.find(x => x.tipo === evento.tipo);
+    const [tipo, id] = evento.tipo.split(':', 2);
+    const definicion = this.tiposControles.find(x => x.tipo === tipo && (!id || x.campoCanonicoId === Number(id)));
     if (!definicion) {
       return;
     }
@@ -638,7 +644,7 @@ export class FormBuilderComponent implements OnInit {
       campoCanonicoId: campo.campoCanonicoId ?? null,
       fuenteVinculada: campo.fuenteVinculada ?? null,
       cardinalidad: campo.cardinalidad ?? null,
-      persistirRespuesta: campo.persistirRespuesta ?? campo.tipo !== 'controles-vinculados',
+      persistirRespuesta: campo.persistirRespuesta ?? !['controles-vinculados', 'mitigacion-vinculada'].includes(campo.tipo),
       clave: campo.clave,
       etiqueta: campo.etiqueta,
       tipo: campo.tipo,
@@ -673,21 +679,21 @@ export class FormBuilderComponent implements OnInit {
     }
   }
 
-  validarYObtenerErrores(): boolean {
-    const errs = validarFormBuilderModel(this.model());
+  validarYObtenerErrores(permitirSeccionesVacias = false): boolean {
+    const errs = validarFormBuilderModel(this.model(), { permitirSeccionesVacias });
     this.erroresValidacion.set(errs);
     return errs.length === 0;
   }
 
   emitirGuardado(): void {
     if (this.bloqueadoParaMutacion) return;
-    if (!this.validarYObtenerErrores()) return;
+    if (!this.validarYObtenerErrores(true)) return;
     this.guardarJson.emit(serializarBuilderModelAJson(this.model()));
   }
 
   emitirPublicar(): void {
     if (this.bloqueadoParaMutacion || !this.puedePublicar) return;
-    if (!this.validarYObtenerErrores()) return;
+    if (!this.validarYObtenerErrores(false)) return;
     this.publicar.emit(serializarBuilderModelAJson(this.model()));
   }
 }

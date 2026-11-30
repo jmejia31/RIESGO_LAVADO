@@ -1,4 +1,4 @@
-import { CAMPO_CONTROLES_VINCULADOS, duplicarSeccionBuilderModel, normalizarJsonABuilderModel, serializarBuilderModelAJson, FormBuilderModel } from './form-builder.models';
+import { CAMPO_CONTROLES_VINCULADOS, CAMPOS_MITIGACION_BLOQUE_4, duplicarSeccionBuilderModel, normalizarJsonABuilderModel, serializarBuilderModelAJson, FormBuilderModel } from './form-builder.models';
 import { validarFormBuilderModel } from '../utils/form-builder-validator.util';
 
 describe('Contrato bidireccional del Form Builder', () => {
@@ -53,6 +53,39 @@ describe('Contrato bidireccional del Form Builder', () => {
       persistirRespuesta: false,
       soloLectura: true
     }));
+    expect(validarFormBuilderModel(recuperado)).toEqual([]);
+  });
+
+  it('persiste y recupera los diez vínculos de mitigación sin respuestas escalares', () => {
+    const model: FormBuilderModel = {
+      codigoFormulario: 'MP01',
+      nombreFormulario: 'Matriz prueba',
+      secciones: [{
+        id: 'mitigacion',
+        clave: 'mitigacion',
+        titulo: 'Mitigación',
+        orden: 1,
+        columnasPorFila: 2,
+        campos: CAMPOS_MITIGACION_BLOQUE_4.map((campo, index) => ({
+          id: `field_${campo.campoCanonicoId}`,
+          clave: campo.clave,
+          etiqueta: campo.etiqueta,
+          tipo: campo.tipo,
+          campoCanonicoId: campo.campoCanonicoId,
+          fuenteVinculada: campo.fuenteVinculada,
+          cardinalidad: campo.cardinalidad,
+          persistirRespuesta: false,
+          obligatorio: false,
+          soloLectura: true,
+          anchoColumnas: index === 0 ? 2 : 1
+        }))
+      }]
+    };
+
+    const recuperado = normalizarJsonABuilderModel(serializarBuilderModelAJson(model));
+    expect(recuperado.secciones[0].campos).toHaveLength(10);
+    expect(recuperado.secciones[0].campos.map(campo => campo.campoCanonicoId)).toEqual([40, 41, 42, 43, 44, 45, 46, 47, 48, 49]);
+    expect(recuperado.secciones[0].campos.every(campo => campo.persistirRespuesta === false && campo.soloLectura)).toBe(true);
     expect(validarFormBuilderModel(recuperado)).toEqual([]);
   });
 

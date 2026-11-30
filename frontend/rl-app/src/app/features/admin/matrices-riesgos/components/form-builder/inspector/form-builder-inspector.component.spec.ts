@@ -71,7 +71,7 @@ describe('FormBuilderInspectorComponent — UI-FORM.4 Inspector Profesional', ()
       expect(textareaDesc.value).toBe('Descripción del campo');
     });
 
-    it('el selector de tipos contiene exactamente las 9 opciones oficiales', () => {
+    it('el selector de tipos contiene las opciones oficiales y los vínculos de mitigación', () => {
       const el = fixture.nativeElement as HTMLElement;
       const selectTipo = el.querySelector('#prop-tipo-cmp_test_1') as HTMLSelectElement;
       const opciones = Array.from(selectTipo.options).map(o => o.value).sort();
@@ -85,11 +85,12 @@ describe('FormBuilderInspectorComponent — UI-FORM.4 Inspector Profesional', ()
         'radio',
         'selector-catalogo',
         'texto',
-        'texto-largo'
+        'texto-largo',
+        ...Array(10).fill('mitigacion-vinculada')
       ].sort();
 
       expect(opciones).toEqual(esperados);
-      expect(opciones.length).toBe(10);
+      expect(opciones.length).toBe(20);
     });
 
     it('cambiar tipo a "formula" asegura soloLectura = true de forma inmutable', () => {

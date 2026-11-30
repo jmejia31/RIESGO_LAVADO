@@ -1,6 +1,6 @@
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map, shareReplay } from 'rxjs';
+import { Observable, catchError, map, shareReplay, tap, throwError } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import { CONFIRMACION_CAMBIOS_HEADER } from '../../../../core/interceptors/confirmacion-cambios.interceptor';
 import { createHttpErrorScopeContext, HttpErrorScope } from '../../../../core/http/http-error-scope';
@@ -68,6 +68,7 @@ export class MatricesRiesgosService {
     })
   };
   private catalogoEstadosEvaluacion$?: Observable<EstadoEvaluacionCatalogoDto[]>;
+  private readonly mitigacionBloque4Cache = new Map<number, Observable<MitigacionBloque4Dto>>();
 
   metodologiaVigente(): Observable<MetodologiaFormulario> {
     return this.http
@@ -442,19 +443,36 @@ export class MatricesRiesgosService {
   }
 
   obtenerMitigacionBloque4(evaluacionId: number): Observable<MitigacionBloque4Dto> {
-    return this.http
+    const cached = this.mitigacionBloque4Cache.get(evaluacionId);
+    if (cached) return cached;
+
+    const request$ = this.http
       .get<ApiResponse<MitigacionBloque4Dto>>(`${this.apiUrl}/mitigacion/evaluaciones/${evaluacionId}/bloque4`, { context: createHttpErrorScopeContext('local') })
-      .pipe(map(response => response.datos));
+      .pipe(
+        map(response => response.datos),
+        catchError(error => {
+          this.mitigacionBloque4Cache.delete(evaluacionId);
+          return throwError(() => error);
+        }),
+        shareReplay({ bufferSize: 1, refCount: true })
+      );
+    this.mitigacionBloque4Cache.set(evaluacionId, request$);
+    return request$;
+  }
+
+  invalidarMitigacionBloque4(): void {
+    this.mitigacionBloque4Cache.clear();
   }
 
   crearPlan(dto: PlanMitigacionGuardarDto): Observable<number> {
     return this.http
       .post<ApiResponse<number>>(`${this.apiUrl}/mitigacion/planes`, dto, { ...this.confirmado, context: createHttpErrorScopeContext('local') })
-      .pipe(map(response => response.datos));
+      .pipe(map(response => response.datos), tap(() => this.invalidarMitigacionBloque4()));
   }
 
   actualizarPlan(id: number, dto: PlanMitigacionGuardarDto): Observable<ApiMessage> {
-    return this.http.put<ApiMessage>(`${this.apiUrl}/mitigacion/planes/${id}`, dto, { ...this.confirmado, context: createHttpErrorScopeContext('local') });
+    return this.http.put<ApiMessage>(`${this.apiUrl}/mitigacion/planes/${id}`, dto, { ...this.confirmado, context: createHttpErrorScopeContext('local') })
+      .pipe(tap(() => this.invalidarMitigacionBloque4()));
   }
 
   listarActividades(planId: number): Observable<ActividadPlanDto[]> {
@@ -466,11 +484,12 @@ export class MatricesRiesgosService {
   crearActividad(dto: ActividadPlanGuardarDto): Observable<number> {
     return this.http
       .post<ApiResponse<number>>(`${this.apiUrl}/mitigacion/actividades`, dto, { ...this.confirmado, context: createHttpErrorScopeContext('local') })
-      .pipe(map(response => response.datos));
+      .pipe(map(response => response.datos), tap(() => this.invalidarMitigacionBloque4()));
   }
 
   actualizarActividad(id: number, dto: ActividadPlanGuardarDto): Observable<ApiMessage> {
-    return this.http.put<ApiMessage>(`${this.apiUrl}/mitigacion/actividades/${id}`, dto, { ...this.confirmado, context: createHttpErrorScopeContext('local') });
+    return this.http.put<ApiMessage>(`${this.apiUrl}/mitigacion/actividades/${id}`, dto, { ...this.confirmado, context: createHttpErrorScopeContext('local') })
+      .pipe(tap(() => this.invalidarMitigacionBloque4()));
   }
 
   listarAlertas(evaluacionId: number): Observable<SenalAlertaDto[]> {

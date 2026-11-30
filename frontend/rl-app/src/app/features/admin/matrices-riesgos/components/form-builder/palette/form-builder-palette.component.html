@@ -26,7 +26,7 @@
       @for (grupo of grupos(); track grupo.clave) {
         <section class="palette-group" [attr.aria-label]="grupo.etiqueta">
           <h4>{{ grupo.etiqueta }}</h4>
-          @for (ctrl of grupo.controles; track ctrl.tipo) {
+          @for (ctrl of grupo.controles; track $index) {
             <div class="palette-card group" [attr.draggable]="!soloLectura && !!seccionActivaId" (dragstart)="onDragStart($event, ctrl)" (click)="onCardClick(ctrl)" (keydown)="onCardKeydown($event, ctrl)" tabindex="0" role="button" [attr.aria-disabled]="soloLectura || !seccionActivaId" [attr.aria-label]="soloLectura ? ctrl.etiqueta + ' (solo lectura)' : 'Agregar campo ' + ctrl.etiqueta" [class.palette-card--readonly]="soloLectura" [class.palette-card--inactive]="!seccionActivaId && !soloLectura">
               <span class="palette-icon" [attr.data-icon]="ctrl.tipo" aria-hidden="true">
                 @switch (ctrl.tipo) {

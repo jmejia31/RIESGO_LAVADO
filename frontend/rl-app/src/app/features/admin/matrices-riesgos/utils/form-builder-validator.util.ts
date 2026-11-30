@@ -1,4 +1,4 @@
-import { CAMPO_CONTROLES_VINCULADOS, FormBuilderModel } from '../models/form-builder.models';
+import { CAMPO_CONTROLES_VINCULADOS, CAMPOS_MITIGACION_BLOQUE_4, FormBuilderModel, obtenerCampoMitigacionVinculada } from '../models/form-builder.models';
 import { CampoFormulario, RespuestasFormulario } from '../models/matrices-riesgos.models';
 import { evaluarFormulaCampo } from './dynamic-formula-evaluator.util';
 
@@ -7,7 +7,11 @@ export interface FormBuilderValidationError {
   mensaje: string;
 }
 
-export function validarFormBuilderModel(model: FormBuilderModel): FormBuilderValidationError[] {
+export interface FormBuilderValidationOptions {
+  permitirSeccionesVacias?: boolean;
+}
+
+export function validarFormBuilderModel(model: FormBuilderModel, options: FormBuilderValidationOptions = {}): FormBuilderValidationError[] {
   const errores: FormBuilderValidationError[] = [];
 
   if (!model) {
@@ -76,6 +80,7 @@ export function validarFormBuilderModel(model: FormBuilderModel): FormBuilderVal
     }
 
     if (!sec.campos || sec.campos.length === 0) {
+      if (options.permitirSeccionesVacias) return;
       errores.push({ campo: sec.titulo || `Sección ${secIdx + 1}`, mensaje: `La sección "${sec.titulo || secIdx + 1}" debe tener al menos un campo configurado.` });
     } else {
       sec.campos.forEach((cmp, cmpIdx) => {
@@ -104,6 +109,20 @@ export function validarFormBuilderModel(model: FormBuilderModel): FormBuilderVal
             || !cmp.soloLectura
             || cmp.persistirRespuesta !== false) {
             errores.push({ campo: cmp.clave || posicion, mensaje: 'El campo de controles vinculados debe ser el campo institucional 32, de solo lectura, cardinalidad 1:N y sin respuesta persistible.' });
+          }
+        }
+
+        if (cmp.tipo === 'mitigacion-vinculada') {
+          const definicion = obtenerCampoMitigacionVinculada(cmp.campoCanonicoId);
+          const allowlisted = definicion && CAMPOS_MITIGACION_BLOQUE_4.some(item => item.campoCanonicoId === cmp.campoCanonicoId);
+          if (!allowlisted || cmp.clave !== definicion!.clave
+            || cmp.etiqueta !== definicion!.etiqueta
+            || cmp.fuenteVinculada !== definicion!.fuenteVinculada
+            || cmp.cardinalidad !== definicion!.cardinalidad
+            || cmp.obligatorio
+            || !cmp.soloLectura
+            || cmp.persistirRespuesta !== false) {
+            errores.push({ campo: cmp.clave || posicion, mensaje: 'El campo de mitigación vinculado debe corresponder exactamente a un campo institucional 40–49, ser de solo lectura y no persistir una respuesta escalar.' });
           }
         }
 

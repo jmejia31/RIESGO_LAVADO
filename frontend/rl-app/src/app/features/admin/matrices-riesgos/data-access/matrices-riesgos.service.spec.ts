@@ -277,7 +277,11 @@ describe('MatricesRiesgosService', () => {
 
   it('consulta la proyección agrupada del Bloque 4 en una sola solicitud de lectura', () => {
     let resultado: unknown;
-    service.obtenerMitigacionBloque4(15).subscribe(value => resultado = value);
+    const primera = service.obtenerMitigacionBloque4(15);
+    const segunda = service.obtenerMitigacionBloque4(15);
+    expect(segunda).toBe(primera);
+    primera.subscribe(value => resultado = value);
+    segunda.subscribe();
     const request = http.expectOne(`${apiUrl}/mitigacion/evaluaciones/15/bloque4`);
     expect(request.request.method).toBe('GET');
     request.flush({ success: true, datos: { cantidadAcciones: 0, planes: [] } });

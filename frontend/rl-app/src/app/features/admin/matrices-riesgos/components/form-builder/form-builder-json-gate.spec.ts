@@ -40,7 +40,7 @@ describe('Form Builder — HARD GATE de Integridad JSON (UI-FORM.3)', () => {
     'isHovered'
   ];
 
-  it('1. el catálogo de tipos contiene exactamente los 10 tipos oficiales (0 tipos inventados)', () => {
+  it('1. el catálogo de tipos contiene los tipos oficiales y el allowlist de mitigación', () => {
     const tipos = TIPOS_CONTROLES_DISPONIBLES.map(t => t.tipo).sort();
     const esperados = [
       'catalogo-multiple',
@@ -52,11 +52,12 @@ describe('Form Builder — HARD GATE de Integridad JSON (UI-FORM.3)', () => {
       'radio',
       'selector-catalogo',
       'texto',
-      'texto-largo'
+      'texto-largo',
+      ...Array(10).fill('mitigacion-vinculada')
     ].sort();
 
     expect(tipos).toEqual(esperados);
-    expect(tipos.length).toBe(10);
+    expect(tipos.length).toBe(20);
   });
 
   it('2. la serialización JSON nunca incluye propiedades UI temporales o visuales', () => {

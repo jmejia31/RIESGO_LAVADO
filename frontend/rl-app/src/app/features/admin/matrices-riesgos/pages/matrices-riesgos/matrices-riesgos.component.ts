@@ -1690,8 +1690,12 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     return this.seccionesModal().flatMap(section => section.campos).filter(field => {
       const key = this.normalizarClaveContrato(field.clave);
       const esControlesVinculados = field.campoCanonicoId === 32 || field.tipo === 'controles-vinculados';
+      const esMitigacionVinculada = (field.campoCanonicoId ?? 0) >= 40 && (field.campoCanonicoId ?? 0) <= 49
+        || field.tipo === 'mitigacion-vinculada';
       return esControlesVinculados
         ? bloque === 2
+        : esMitigacionVinculada
+          ? bloque === 4
         : keys.has(key) || (!MATRIX_FIELDS.some(item => item.key && this.normalizarClaveContrato(item.key) === key) && bloque === 1);
     }).map(field => {
       const contractField = MATRIX_FIELDS.find(item => item.key && this.normalizarClaveContrato(item.key) === this.normalizarClaveContrato(field.clave));

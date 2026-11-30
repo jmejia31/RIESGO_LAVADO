@@ -11,8 +11,23 @@ public sealed class FormularioValidador : IFormularioValidador
     private static readonly HashSet<string> TiposCanónicos = new(StringComparer.OrdinalIgnoreCase)
     {
         "texto", "numero", "fecha", "texto-largo", "selector-catalogo",
-        "radio", "catalogo-multiple", "checkbox", "formula", "controles-vinculados"
+        "radio", "catalogo-multiple", "checkbox", "formula", "controles-vinculados", "mitigacion-vinculada"
     };
+
+    private static readonly IReadOnlyDictionary<long, (string Clave, string Etiqueta, string Fuente, string Cardinalidad)> CamposMitigacion =
+        new Dictionary<long, (string Clave, string Etiqueta, string Fuente, string Cardinalidad)>
+        {
+            [40] = ("plan_mitigacion_descripcion", "Plan de Mitigación/Acciones Correctivas", "RL_MR_PLANES.PLA_DESCRIPCION", "1:N"),
+            [41] = ("cantidad_acciones_mitigacion", "No. Acciones de Mitigación", "COUNT(RL_MR_PLANES)", "1:1"),
+            [42] = ("actividades_descripcion", "Actividades", "RL_MR_ACTIVIDADES.ACT_DESCRIPCION", "1:N"),
+            [43] = ("cantidad_actividades", "Cantidad de Actividades", "COUNT(RL_MR_ACTIVIDADES)", "1:N"),
+            [44] = ("plan_monitoreo_seguimiento", "Monitoreo/ Seguimiento", "RL_MR_PLANES.PLA_MONITOREO_SEGUIMIENTO", "1:N"),
+            [45] = ("plan_responsables", "Responsables", "RL_MR_PLANES.PLA_RESPONSABLES", "1:N"),
+            [46] = ("plan_fecha_inicio", "Fecha inicio", "RL_MR_PLANES.PLA_FECHA_INICIO", "1:N"),
+            [47] = ("plan_fecha_fin", "Fecha final", "RL_MR_PLANES.PLA_FECHA_FIN", "1:N"),
+            [48] = ("plan_recursos", "Recursos", "RL_MR_PLANES.PLA_RECURSOS", "1:N"),
+            [49] = ("plan_presupuesto", "Presupuesto", "RL_MR_PLANES.PLA_PRESUPUESTO", "1:N")
+        };
 
     private static readonly Dictionary<string, string> AliasTipos = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -23,7 +38,8 @@ public sealed class FormularioValidador : IFormularioValidador
         ["sino"] = "checkbox", ["bool"] = "checkbox", ["booleano"] = "checkbox",
         ["calculado"] = "formula", ["calculo-sistema"] = "formula", ["texto-calculado"] = "formula",
         ["referencia-controles"] = "controles-vinculados", ["controles-relacionados"] = "controles-vinculados",
-        ["linked-controls"] = "controles-vinculados", ["repeater-controles"] = "controles-vinculados"
+        ["linked-controls"] = "controles-vinculados", ["repeater-controles"] = "controles-vinculados",
+        ["planes-vinculados"] = "mitigacion-vinculada", ["actividades-vinculadas"] = "mitigacion-vinculada"
     };
 
     public Task<FormularioDefinitionValidationResult> ValidarDefinicionPublicableAsync(string jsonConfigFormulario)
@@ -80,6 +96,8 @@ public sealed class FormularioValidador : IFormularioValidador
                     result.Errores.Add(new FormularioValidationError("campos", "Cada sección requiere un arreglo de campos."));
                     continue;
                 }
+                if (fields.GetArrayLength() == 0)
+                    result.Errores.Add(new FormularioValidationError(sectionKey ?? "secciones", "Las secciones vacías no pueden publicarse."));
 
                 foreach (JsonElement field in fields.EnumerateArray())
                 {
@@ -122,6 +140,11 @@ public sealed class FormularioValidador : IFormularioValidador
                             result.Errores.Add(new FormularioValidationError(key!, "El campo de controles vinculados debe ser de solo lectura."));
                         if (field.TryGetProperty("persistirRespuesta", out JsonElement persistir) && persistir.ValueKind != JsonValueKind.False)
                             result.Errores.Add(new FormularioValidationError(key!, "El campo de controles vinculados no puede persistir una respuesta escalar."));
+                    }
+
+                    if (normalizedType == "mitigacion-vinculada")
+                    {
+                        ValidarCampoMitigacion(field, key!, result);
                     }
 
                     if (normalizedType is "selector-catalogo" or "catalogo-multiple")
@@ -191,6 +214,30 @@ public sealed class FormularioValidador : IFormularioValidador
         AliasTipos.TryGetValue(raw.Trim().ToLowerInvariant().Replace('_', '-'), out string? normalized)
             ? normalized
             : raw.Trim().ToLowerInvariant().Replace('_', '-');
+
+    private static void ValidarCampoMitigacion(JsonElement field, string key, FormularioDefinitionValidationResult result)
+    {
+        if (!TryGetInt(field, "campoCanonicoId", out long id) || !CamposMitigacion.TryGetValue(id, out var esperado))
+        {
+            result.Errores.Add(new FormularioValidationError(key, "El campo de mitigación vinculado debe declarar un campoCanonicoId institucional entre 40 y 49."));
+            return;
+        }
+
+        if (!TryGetText(field, "clave", out string? clave) || !string.Equals(clave, esperado.Clave, StringComparison.Ordinal))
+            result.Errores.Add(new FormularioValidationError(key, $"El campo institucional {id} requiere la clave técnica {esperado.Clave}."));
+        if (!TryGetText(field, "etiqueta", out string? etiqueta) || !string.Equals(etiqueta, esperado.Etiqueta, StringComparison.Ordinal))
+            result.Errores.Add(new FormularioValidationError(key, $"El campo institucional {id} requiere la etiqueta oficial."));
+        if (!TryGetText(field, "fuenteVinculada", out string? fuente) || !string.Equals(fuente, esperado.Fuente, StringComparison.Ordinal))
+            result.Errores.Add(new FormularioValidationError(key, $"El campo institucional {id} requiere la fuente operativa autorizada."));
+        if (!TryGetText(field, "cardinalidad", out string? cardinalidad) || !string.Equals(cardinalidad, esperado.Cardinalidad, StringComparison.Ordinal))
+            result.Errores.Add(new FormularioValidationError(key, $"El campo institucional {id} requiere cardinalidad {esperado.Cardinalidad}."));
+        if (field.TryGetProperty("obligatorio", out JsonElement obligatorio) && obligatorio.ValueKind == JsonValueKind.True)
+            result.Errores.Add(new FormularioValidationError(key, "Los campos de mitigación vinculados no pueden ser obligatorios."));
+        if (!field.TryGetProperty("soloLectura", out JsonElement soloLectura) || soloLectura.ValueKind != JsonValueKind.True)
+            result.Errores.Add(new FormularioValidationError(key, "Los campos de mitigación vinculados deben ser de solo lectura."));
+        if (field.TryGetProperty("persistirRespuesta", out JsonElement persistir) && persistir.ValueKind != JsonValueKind.False)
+            result.Errores.Add(new FormularioValidationError(key, "Los campos de mitigación vinculados no pueden persistir respuestas escalares."));
+    }
 
     private static bool TryGetText(JsonElement element, string property, out string? value)
     {
@@ -434,6 +481,7 @@ public sealed class FormularioValidador : IFormularioValidador
                     var opciones = ExtraerCodicesOpciones(campo, catalogosRaiz);
 
                     bool noPersistible = tipo.Equals("controles-vinculados", StringComparison.OrdinalIgnoreCase)
+                        || tipo.Equals("mitigacion-vinculada", StringComparison.OrdinalIgnoreCase)
                         || (campo.TryGetProperty("persistirRespuesta", out JsonElement persistirProp) && persistirProp.ValueKind == JsonValueKind.False);
                     var metadatos = new CampoMetadatos(id, etiqueta, tipo, obligatorio, permiteValorManual, regex, aliases, opciones, noPersistible);
                     campos[id] = metadatos;

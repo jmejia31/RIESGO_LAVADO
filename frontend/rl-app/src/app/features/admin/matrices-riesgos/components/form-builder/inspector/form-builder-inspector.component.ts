@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, Input, Output, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { CAMPO_CONTROLES_VINCULADOS, CampoBuilderModel, FormulaCoincidenciaEstado, TipoControlBuilder, TipoControlDefinicion } from '../../../models/form-builder.models';
+import { CAMPO_CONTROLES_VINCULADOS, CampoBuilderModel, FormulaCoincidenciaEstado, TipoControlBuilder, TipoControlDefinicion, obtenerCampoMitigacionVinculada } from '../../../models/form-builder.models';
 import { CampoFormulario, RespuestasFormulario } from '../../../models/matrices-riesgos.models';
 import { FormulaVersionSelectorOption } from '../../../models/calculo-configuracion.models';
 import { evaluarFormulaCampo, FormulaErrorCode, ResultadoEvaluacionFormula } from '../../../utils/dynamic-formula-evaluator.util';
@@ -97,6 +97,11 @@ export class FormBuilderInspectorComponent {
 
   get esControlesVinculados(): boolean {
     return this.campoActivo?.tipo === CAMPO_CONTROLES_VINCULADOS.tipo;
+  }
+
+  get esMitigacionVinculada(): boolean {
+    return this.campoActivo?.tipo === 'mitigacion-vinculada'
+      && !!obtenerCampoMitigacionVinculada(this.campoActivo.campoCanonicoId);
   }
 
   get formulaModoActual(): 'central' | 'manual' {
@@ -325,6 +330,9 @@ export class FormBuilderInspectorComponent {
     if (nuevoTipo === CAMPO_CONTROLES_VINCULADOS.tipo) {
       this.aplicarInvariantesControlesVinculados();
     }
+    if (nuevoTipo === 'mitigacion-vinculada') {
+      this.aplicarInvariantesMitigacionVinculada();
+    }
 
     // Invariante formula soloLectura
     if (nuevoTipo === 'formula') {
@@ -339,6 +347,7 @@ export class FormBuilderInspectorComponent {
   alCambiarPropiedad(): void {
     if (this.soloLectura || !this.campoActivo) return;
     if (this.esControlesVinculados) this.aplicarInvariantesControlesVinculados();
+    if (this.esMitigacionVinculada) this.aplicarInvariantesMitigacionVinculada();
     if (this.campoActivo.tipo === 'formula') {
       this.campoActivo.soloLectura = true;
       if (!this.campoActivo.formulaModo && !this.campoActivo.formulaVersionId) this.campoActivo.formulaModo = 'manual';
@@ -354,6 +363,20 @@ export class FormBuilderInspectorComponent {
     this.campoActivo.campoCanonicoId = CAMPO_CONTROLES_VINCULADOS.campoCanonicoId;
     this.campoActivo.fuenteVinculada = CAMPO_CONTROLES_VINCULADOS.fuenteVinculada;
     this.campoActivo.cardinalidad = CAMPO_CONTROLES_VINCULADOS.cardinalidad;
+    this.campoActivo.persistirRespuesta = false;
+    this.campoActivo.obligatorio = false;
+    this.campoActivo.soloLectura = true;
+  }
+
+  private aplicarInvariantesMitigacionVinculada(): void {
+    if (!this.campoActivo) return;
+    const vinculacion = obtenerCampoMitigacionVinculada(this.campoActivo.campoCanonicoId);
+    if (!vinculacion) return;
+    this.campoActivo.clave = vinculacion.clave;
+    this.campoActivo.etiqueta = vinculacion.etiqueta;
+    this.campoActivo.campoCanonicoId = vinculacion.campoCanonicoId;
+    this.campoActivo.fuenteVinculada = vinculacion.fuenteVinculada;
+    this.campoActivo.cardinalidad = vinculacion.cardinalidad;
     this.campoActivo.persistirRespuesta = false;
     this.campoActivo.obligatorio = false;
     this.campoActivo.soloLectura = true;

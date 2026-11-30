@@ -80,8 +80,9 @@ export class FormBuilderPaletteComponent {
       return;
     }
     if (event.dataTransfer) {
-      event.dataTransfer.setData('text/plain', ctrl.tipo);
-      event.dataTransfer.setData('application/x-form-builder-control', ctrl.tipo);
+      const payload = ctrl.campoCanonicoId ? `${ctrl.tipo}:${ctrl.campoCanonicoId}` : ctrl.tipo;
+      event.dataTransfer.setData('text/plain', payload);
+      event.dataTransfer.setData('application/x-form-builder-control', payload);
       event.dataTransfer.effectAllowed = 'copy';
     }
   }

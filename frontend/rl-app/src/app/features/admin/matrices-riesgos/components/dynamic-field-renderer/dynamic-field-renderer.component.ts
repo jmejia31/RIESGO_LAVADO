@@ -3,8 +3,8 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActionIconComponent } from '../../../../../shared/components/action-icon/action-icon.component';
 import { InstitutionalTooltipDirective } from '../../../../../shared/components/institutional-tooltip/institutional-tooltip.directive';
-import { CampoFormulario, ValorRespuestaFormulario } from '../../models/matrices-riesgos.models';
-import { ControlRiesgoDto } from '../../models/matrices-riesgos-fase11.models';
+import { CampoFormulario, InstitutionalEvaluationProjectionDto, ValorRespuestaFormulario } from '../../models/matrices-riesgos.models';
+import { ControlRiesgoDto, MitigacionBloque4Dto, PlanMitigacionDto } from '../../models/matrices-riesgos-fase11.models';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
 import {
   TipoCampoRenderer,
@@ -27,7 +27,59 @@ export interface OpcionCampoRenderer {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-1" [attr.data-renderer-type]="tipo">
-      @if (tipo === 'controles-vinculados') {
+      @if (tipo === 'mitigacion-vinculada') {
+        <div [id]="idControl"
+             class="space-y-2 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2"
+             [attr.data-field-key]="campo.clave"
+             [attr.data-matrix-field]="campo.campoCanonicoId ?? null"
+             aria-readonly="true">
+          <span class="block text-xs font-bold text-gray-700">{{ campo.etiqueta }}</span>
+          @if (!evaluacionId) {
+            <p class="text-xs font-medium text-gray-600">Se obtiene automáticamente de los planes y actividades de mitigación de la evaluación.</p>
+          } @else if (mitigacionCargando()) {
+            <p class="text-xs font-medium text-gray-600" role="status">Cargando información operativa de mitigación…</p>
+          } @else if (mitigacionError()) {
+            <div class="flex items-center justify-between gap-3 text-xs text-red-700" role="alert">
+              <span>{{ mitigacionError() }}</span>
+              <button type="button"
+                      class="rounded-lg border border-red-200 bg-white px-2 py-1 font-semibold text-red-700"
+                      aria-label="Reintentar carga de mitigación"
+                      title="Reintentar carga de mitigación"
+                      (click)="cargarMitigacionVinculada()">
+                <app-action-icon action="retry"></app-action-icon>
+                <span class="sr-only">Reintentar carga de mitigación</span>
+              </button>
+            </div>
+          } @else if (estadoProyeccionMitigacion === 'NOT_APPLICABLE') {
+            <p class="text-xs font-medium text-gray-600">No aplica según la respuesta al riesgo y el nivel residual.</p>
+          } @else if (!mitigacionBloque4()?.planes?.length) {
+            <p class="text-xs font-medium text-gray-600">Sin planes de mitigación registrados; estado operativo pendiente.</p>
+          } @else if (campo.campoCanonicoId === 41) {
+            <p class="text-sm font-bold text-gray-800">{{ mitigacionBloque4()!.planes.length }}</p>
+          } @else {
+            <div class="space-y-2" [attr.aria-label]="campo.etiqueta">
+              @for (plan of mitigacionBloque4()!.planes; track plan.plaId) {
+                <div class="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700">
+                  <p class="font-bold">Plan #{{ plan.plaId }}</p>
+                  @if (campo.campoCanonicoId === 42) {
+                    <ul class="mt-1 list-disc space-y-1 pl-4">
+                      @for (actividad of plan.actividades ?? []; track actividad.actId) {
+                        <li>{{ actividad.actDescripcion }}</li>
+                      } @empty {
+                        <li class="list-none pl-0 text-gray-500">Sin actividades registradas.</li>
+                      }
+                    </ul>
+                  } @else if (campo.campoCanonicoId === 43) {
+                    <span>{{ plan.cantidadActividades && plan.cantidadActividades > 0 ? plan.cantidadActividades : 'Sin actividades registradas' }}</span>
+                  } @else {
+                    <span>{{ valorCampoMitigacion(plan) }}</span>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+      } @else if (tipo === 'controles-vinculados') {
         <div [id]="idControl"
              class="space-y-2 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2"
              [attr.data-field-key]="campo.clave"
@@ -321,6 +373,10 @@ export class DynamicFieldRendererComponent implements OnChanges {
   readonly controlesVinculados = signal<ControlRiesgoDto[]>([]);
   readonly controlesVinculadosCargando = signal(false);
   readonly controlesVinculadosError = signal<string | null>(null);
+  readonly mitigacionBloque4 = signal<MitigacionBloque4Dto | null>(null);
+  readonly mitigacionCargando = signal(false);
+  readonly mitigacionError = signal<string | null>(null);
+  private mitigationRequestSequence = 0;
 
   @Input() campo: CampoFormulario = {
     clave: '',
@@ -336,11 +392,63 @@ export class DynamicFieldRendererComponent implements OnChanges {
   @Input() validationError: string | null = null;
   @Input() evaluacionId: number | null = null;
   @Input() controlesRevision = 0;
+  @Input() proyeccion: InstitutionalEvaluationProjectionDto | null = null;
   @Output() readonly valorChange = new EventEmitter<ValorRespuestaFormulario>();
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['campo'] || changes['evaluacionId'] || changes['controlesRevision']) {
       this.cargarControlesVinculados();
+      this.cargarMitigacionVinculada();
+    }
+  }
+
+  cargarMitigacionVinculada(): void {
+    if (this.tipo !== 'mitigacion-vinculada') {
+      this.mitigacionBloque4.set(null);
+      this.mitigacionCargando.set(false);
+      this.mitigacionError.set(null);
+      return;
+    }
+
+    const requestSequence = ++this.mitigationRequestSequence;
+    const evaluationId = this.evaluacionId;
+    this.mitigacionBloque4.set(null);
+    this.mitigacionError.set(null);
+    if (!evaluationId || !this.matricesRiesgosService) {
+      this.mitigacionCargando.set(false);
+      return;
+    }
+
+    this.mitigacionCargando.set(true);
+    this.matricesRiesgosService.obtenerMitigacionBloque4(evaluationId).subscribe({
+      next: bloque4 => {
+        if (requestSequence !== this.mitigationRequestSequence || evaluationId !== this.evaluacionId) return;
+        this.mitigacionBloque4.set({ cantidadAcciones: bloque4?.cantidadAcciones ?? 0, planes: [...(bloque4?.planes ?? [])] });
+        this.mitigacionCargando.set(false);
+      },
+      error: () => {
+        if (requestSequence !== this.mitigationRequestSequence || evaluationId !== this.evaluacionId) return;
+        this.mitigacionCargando.set(false);
+        this.mitigacionError.set('No se pudo cargar la información operativa de mitigación.');
+      }
+    });
+  }
+
+  get estadoProyeccionMitigacion(): string {
+    const ordinal = this.campo?.campoCanonicoId;
+    return ordinal ? this.proyeccion?.fields.find(field => field.fieldNumber === ordinal)?.state ?? '' : '';
+  }
+
+  valorCampoMitigacion(plan: PlanMitigacionDto): string {
+    switch (this.campo?.campoCanonicoId) {
+      case 40: return plan.plaDescripcion || 'Sin descripción registrada';
+      case 44: return plan.plaMonitoreoSeguimiento || 'Sin monitoreo/seguimiento registrado';
+      case 45: return plan.plaResponsables || 'Sin responsables registrados';
+      case 46: return plan.plaFechaInicio || 'Sin fecha de inicio registrada';
+      case 47: return plan.plaFechaFin || 'Sin fecha final registrada';
+      case 48: return plan.plaRecursos || 'Sin recursos registrados';
+      case 49: return plan.plaPresupuesto === null || plan.plaPresupuesto === undefined ? 'Sin presupuesto registrado' : String(plan.plaPresupuesto);
+      default: return 'Sin dato';
     }
   }
 

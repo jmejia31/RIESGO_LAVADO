@@ -571,5 +571,54 @@ public sealed class FormularioValidadorTests
         Assert.Contains(result.Errores, error => error.Campo == "nivel_automatizacion_controles" && error.Mensaje.Contains("no admite respuestas escalares"));
     }
 
+    [Fact]
+    public async Task ValidarDefinicion_AceptaCampos40Al49ComoProyeccionesInstitucionales()
+    {
+        var campos = string.Join(",", Enumerable.Range(40, 10).Select(CampoMitigacionJson));
+        var config = $"{{\"secciones\":[{{\"clave\":\"mitigacion\",\"titulo\":\"Mitigación\",\"campos\":[{campos}]}}]}}";
+
+        var result = await _validador.ValidarDefinicionPublicableAsync(config);
+
+        Assert.True(result.Valido, string.Join(" | ", result.Errores.Select(error => error.Mensaje)));
+    }
+
+    [Fact]
+    public async Task ValidarRespuestas_RechazaRespuestaEscalarDeCampo40()
+    {
+        var config = $"{{\"secciones\":[{{\"clave\":\"mitigacion\",\"titulo\":\"Mitigación\",\"campos\":[{CampoMitigacionJson(40)}]}}]}}";
+
+        var result = await _validador.ValidarRespuestasAsync(
+            "{\"plan_mitigacion_descripcion\":\"no debe persistir\"}", config);
+
+        Assert.False(result.Valido);
+        Assert.Contains(result.Errores, error => error.Campo == "plan_mitigacion_descripcion" && error.Mensaje.Contains("no admite respuestas escalares"));
+    }
+
+    [Fact]
+    public async Task ValidarDefinicion_RechazaSeccionMitigacionVaciaAlPublicar()
+    {
+        const string config = "{\"secciones\":[{\"clave\":\"mitigacion\",\"titulo\":\"Mitigación\",\"campos\":[]}] }";
+
+        var result = await _validador.ValidarDefinicionPublicableAsync(config);
+
+        Assert.False(result.Valido);
+        Assert.Contains(result.Errores, error => error.Mensaje.Contains("secciones vacías"));
+    }
+
+    private static string CampoMitigacionJson(int id) => id switch
+    {
+        40 => "{\"clave\":\"plan_mitigacion_descripcion\",\"etiqueta\":\"Plan de Mitigación/Acciones Correctivas\",\"tipo\":\"mitigacion-vinculada\",\"campoCanonicoId\":40,\"fuenteVinculada\":\"RL_MR_PLANES.PLA_DESCRIPCION\",\"cardinalidad\":\"1:N\",\"obligatorio\":false,\"soloLectura\":true,\"persistirRespuesta\":false}",
+        41 => "{\"clave\":\"cantidad_acciones_mitigacion\",\"etiqueta\":\"No. Acciones de Mitigación\",\"tipo\":\"mitigacion-vinculada\",\"campoCanonicoId\":41,\"fuenteVinculada\":\"COUNT(RL_MR_PLANES)\",\"cardinalidad\":\"1:1\",\"obligatorio\":false,\"soloLectura\":true,\"persistirRespuesta\":false}",
+        42 => "{\"clave\":\"actividades_descripcion\",\"etiqueta\":\"Actividades\",\"tipo\":\"mitigacion-vinculada\",\"campoCanonicoId\":42,\"fuenteVinculada\":\"RL_MR_ACTIVIDADES.ACT_DESCRIPCION\",\"cardinalidad\":\"1:N\",\"obligatorio\":false,\"soloLectura\":true,\"persistirRespuesta\":false}",
+        43 => "{\"clave\":\"cantidad_actividades\",\"etiqueta\":\"Cantidad de Actividades\",\"tipo\":\"mitigacion-vinculada\",\"campoCanonicoId\":43,\"fuenteVinculada\":\"COUNT(RL_MR_ACTIVIDADES)\",\"cardinalidad\":\"1:N\",\"obligatorio\":false,\"soloLectura\":true,\"persistirRespuesta\":false}",
+        44 => "{\"clave\":\"plan_monitoreo_seguimiento\",\"etiqueta\":\"Monitoreo/ Seguimiento\",\"tipo\":\"mitigacion-vinculada\",\"campoCanonicoId\":44,\"fuenteVinculada\":\"RL_MR_PLANES.PLA_MONITOREO_SEGUIMIENTO\",\"cardinalidad\":\"1:N\",\"obligatorio\":false,\"soloLectura\":true,\"persistirRespuesta\":false}",
+        45 => "{\"clave\":\"plan_responsables\",\"etiqueta\":\"Responsables\",\"tipo\":\"mitigacion-vinculada\",\"campoCanonicoId\":45,\"fuenteVinculada\":\"RL_MR_PLANES.PLA_RESPONSABLES\",\"cardinalidad\":\"1:N\",\"obligatorio\":false,\"soloLectura\":true,\"persistirRespuesta\":false}",
+        46 => "{\"clave\":\"plan_fecha_inicio\",\"etiqueta\":\"Fecha inicio\",\"tipo\":\"mitigacion-vinculada\",\"campoCanonicoId\":46,\"fuenteVinculada\":\"RL_MR_PLANES.PLA_FECHA_INICIO\",\"cardinalidad\":\"1:N\",\"obligatorio\":false,\"soloLectura\":true,\"persistirRespuesta\":false}",
+        47 => "{\"clave\":\"plan_fecha_fin\",\"etiqueta\":\"Fecha final\",\"tipo\":\"mitigacion-vinculada\",\"campoCanonicoId\":47,\"fuenteVinculada\":\"RL_MR_PLANES.PLA_FECHA_FIN\",\"cardinalidad\":\"1:N\",\"obligatorio\":false,\"soloLectura\":true,\"persistirRespuesta\":false}",
+        48 => "{\"clave\":\"plan_recursos\",\"etiqueta\":\"Recursos\",\"tipo\":\"mitigacion-vinculada\",\"campoCanonicoId\":48,\"fuenteVinculada\":\"RL_MR_PLANES.PLA_RECURSOS\",\"cardinalidad\":\"1:N\",\"obligatorio\":false,\"soloLectura\":true,\"persistirRespuesta\":false}",
+        49 => "{\"clave\":\"plan_presupuesto\",\"etiqueta\":\"Presupuesto\",\"tipo\":\"mitigacion-vinculada\",\"campoCanonicoId\":49,\"fuenteVinculada\":\"RL_MR_PLANES.PLA_PRESUPUESTO\",\"cardinalidad\":\"1:N\",\"obligatorio\":false,\"soloLectura\":true,\"persistirRespuesta\":false}",
+        _ => throw new ArgumentOutOfRangeException(nameof(id))
+    };
+
 }
 

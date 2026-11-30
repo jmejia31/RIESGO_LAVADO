@@ -57,6 +57,30 @@ describe('Renderer dinámico — normalización defensiva', () => {
     )).toEqual({});
   });
 
+  it('normaliza los campos 40–49 como proyecciones de mitigación no persistibles', () => {
+    const definicion = normalizarDefinicionFormulario({
+      secciones: [{ clave: 'mitigacion', titulo: 'Mitigación', campos: [
+        { clave: 'plan_mitigacion_descripcion', etiqueta: 'incorrecta', tipo: 'texto', campoCanonicoId: 40 },
+        { clave: 'cantidad_acciones_mitigacion', etiqueta: 'incorrecta', tipo: 'numero', campoCanonicoId: 41 },
+        { clave: 'actividades_descripcion', etiqueta: 'incorrecta', tipo: 'texto-largo', campoCanonicoId: 42 },
+        { clave: 'cantidad_actividades', etiqueta: 'incorrecta', tipo: 'numero', campoCanonicoId: 43 },
+        { clave: 'plan_monitoreo_seguimiento', etiqueta: 'incorrecta', tipo: 'texto-largo', campoCanonicoId: 44 },
+        { clave: 'plan_responsables', etiqueta: 'incorrecta', tipo: 'texto-largo', campoCanonicoId: 45 },
+        { clave: 'plan_fecha_inicio', etiqueta: 'incorrecta', tipo: 'fecha', campoCanonicoId: 46 },
+        { clave: 'plan_fecha_fin', etiqueta: 'incorrecta', tipo: 'fecha', campoCanonicoId: 47 },
+        { clave: 'plan_recursos', etiqueta: 'incorrecta', tipo: 'texto-largo', campoCanonicoId: 48 },
+        { clave: 'plan_presupuesto', etiqueta: 'incorrecta', tipo: 'numero', campoCanonicoId: 49 }
+      ] }]
+    });
+
+    expect(definicion.secciones[0].campos.map(campo => campo.tipo)).toEqual(Array(10).fill('mitigacion-vinculada'));
+    expect(definicion.secciones[0].campos.map(campo => campo.etiqueta)).toEqual([
+      'Plan de Mitigación/Acciones Correctivas', 'No. Acciones de Mitigación', 'Actividades', 'Cantidad de Actividades',
+      'Monitoreo/ Seguimiento', 'Responsables', 'Fecha inicio', 'Fecha final', 'Recursos', 'Presupuesto'
+    ]);
+    expect(construirRespuestasFormularioPersistibles({ plan_mitigacion_descripcion: 'no' }, definicion.secciones)).toEqual({});
+  });
+
   it('degrada tipos desconocidos sin convertirlos silenciosamente en texto editable', () => {
     expect(normalizarTipoCampoRenderer('control-futuro')).toEqual({
       tipo: 'desconocido',

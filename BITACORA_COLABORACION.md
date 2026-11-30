@@ -13405,3 +13405,12 @@ Continuation 6B (2026-10-13 12:19 -06:00): CI `38443834113` paso la caracterizac
 - **Archivos propios:** `frontend/rl-app/src/app/features/admin/matrices-riesgos/components/form-builder/inspector/form-builder-inspector.component.html`, su spec, esta bitácora y `docs/0.0 Documentación/ESTADO_COLABORACION.md`.
 - **Publicación:** `FINAL_SHA=PENDING_COMMIT`; se hará un único commit y push selectivo a `origin/desarrollo`, sin incluir archivos ajenos. El Quality Gate del SHA final quedará pendiente de su resultado primario; no se declarará PASS anticipadamente.
 - **Punto exacto de continuación:** revisar stage selectivo, crear un único commit, publicar, verificar SHA remoto, consultar una sola vez el Quality Gate exacto y registrar la evidencia en Issue #56. Mantener la Issue abierta hasta la aceptación visual del propietario.
+## 2026-11-30 — Issue #57 campos institucionales 40–49 de Mitigación (COD)
+
+- **Autor / rama / base:** `COD` / `desarrollo`; SHA inicial `6d691fe1e9229ea33960cd51c9a959b8241a4887`, coincidente con `origin/desarrollo` al iniciar. Cambios locales ajenos preservados fuera del stage.
+- **Alcance:** allowlist institucional 40–49 como `mitigacion-vinculada`, solo lectura y `persistirRespuesta=false`; reutilización del servicio/proyección existente de planes y actividades, sin CRUD paralelo ni respuestas escalares en `EVA_DATA_JSON`.
+- **Verificación:** Angular `105 archivos / 1,132 pruebas PASS`; backend focal `34/34` y conjunto B4 `110/110 PASS`; build backend, build Angular, lint, validadores y `git diff --check` PASS; E2E sintético `2/2 PASS`.
+- **Limitaciones:** suite completa de Matrices bloqueada por ausencia preexistente de `Matrices de Riesgos.xlsx` (`7 FAIL`, `897 PASS`, `10 SKIP`, `914 total`); E2E autenticado/Oracle descartable no ejecutado por requerir entorno protegido. No se tocaron Oracle institucional, producción, `main`, MP01 ni credenciales.
+- **Estado:** `FIELDS_40_49=IMPLEMENTED_BY_ALLOWLIST`; `LINKED_PLANS=REUSED_EXISTING_SERVICE`; `LINKED_ACTIVITIES=HIERARCHICAL_PROJECTION`; `AUTOMATIC_COUNTS=DERIVED_FROM_PROJECTION`; `EMPTY_SECTION_BEHAVIOR=DRAFT_ALLOWED_PUBLICATION_REJECTED`; `OWNER_ACCEPTANCE=PENDING`.
+- **Publicación:** `FINAL_SHA=SELF_COMMIT_SHA`; se realizará un único commit/push selectivo a `origin/desarrollo`; `QUALITY_GATE_STATUS=PENDING_CI`.
+- **Punto exacto de continuación:** verificar stage, publicar, confirmar SHA remoto, consultar una vez el Quality Gate y entregar la prueba manual del propietario sobre MP01 en BORRADOR.
