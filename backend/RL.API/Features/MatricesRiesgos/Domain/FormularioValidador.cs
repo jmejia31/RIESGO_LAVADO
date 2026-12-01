@@ -128,7 +128,7 @@ public sealed class FormularioValidador : IFormularioValidador
                         result.Errores.Add(new FormularioValidationError(key!, "El tipo de campo no está soportado por el runtime."));
 
                     if (TryGetInt(field, "campoCanonicoId", out long canonicalId))
-                        ValidarCampoCanonico(field, key!, normalizedType, canonicalId, canonicalIds, result);
+                        ValidarCampoCanonico(field, key!, normalizedType, canonicalId, canonicalIds, catalogKeys, result);
 
                     if (normalizedType == "controles-vinculados")
                     {
@@ -248,6 +248,7 @@ public sealed class FormularioValidador : IFormularioValidador
         string normalizedType,
         long canonicalId,
         ISet<long> canonicalIds,
+        ISet<string> catalogKeys,
         FormularioDefinitionValidationResult result)
     {
         if (!canonicalIds.Add(canonicalId))
@@ -301,6 +302,36 @@ public sealed class FormularioValidador : IFormularioValidador
                     result.Errores.Add(new FormularioValidationError(key, "No se permite reemplazar una fórmula institucional protegida con una expresión manual."));
                 if (field.TryGetProperty("permiteValorManual", out JsonElement manual) && manual.ValueKind == JsonValueKind.True)
                     result.Errores.Add(new FormularioValidationError(key, "Los campos calculados institucionales no admiten valores manuales."));
+            }
+
+            return;
+        }
+
+        // Las posiciones de captura manual siguen siendo configurables, pero
+        // su contrato institucional no puede convertirse en un campo
+        // opcional, de solo lectura o no persistible mediante JSON manipulado.
+        if (expected.Requiredness.Equals("REQUIRED", StringComparison.OrdinalIgnoreCase)
+            && (!field.TryGetProperty("obligatorio", out JsonElement required) || required.ValueKind != JsonValueKind.True))
+        {
+            result.Errores.Add(new FormularioValidationError(key, "El campo canónico requerido debe declararse obligatorio."));
+        }
+        if (field.TryGetProperty("soloLectura", out JsonElement readonlyInput) && readonlyInput.ValueKind == JsonValueKind.True)
+            result.Errores.Add(new FormularioValidationError(key, "Los campos canónicos de captura no pueden ser de solo lectura."));
+        if (field.TryGetProperty("persistirRespuesta", out JsonElement persistInput) && persistInput.ValueKind != JsonValueKind.True)
+            result.Errores.Add(new FormularioValidationError(key, "Los campos canónicos de captura deben persistir la respuesta."));
+        if (expected.TipoDato.Equals("CATALOG", StringComparison.OrdinalIgnoreCase))
+        {
+            if (field.TryGetProperty("permiteValorManual", out JsonElement manualInput) && manualInput.ValueKind == JsonValueKind.True)
+                result.Errores.Add(new FormularioValidationError(key, "Los catálogos institucionales no admiten valores manuales."));
+            if (!TryGetText(field, "codigoCatalogo", out string? catalogCode)
+                && !TryGetText(field, "catalogoCodigo", out catalogCode)
+                && !TryGetText(field, "catalogo", out catalogCode))
+            {
+                result.Errores.Add(new FormularioValidationError(key, "El campo canónico de catálogo requiere un snapshot asociado."));
+            }
+            else if (!catalogKeys.Contains(catalogCode!))
+            {
+                result.Errores.Add(new FormularioValidationError(key, "La referencia de catálogo institucional no existe en el snapshot."));
             }
         }
     }

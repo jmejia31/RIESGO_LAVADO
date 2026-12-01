@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalCatalogSelectOptions, canonicalMonitoringEffectivenessOptions, canonicalRiskLevelLabel, canonicalRiskResponseKey, canonicalRiskResponseLabel, normalizeCatalogKey } from './matrices-riesgos-catalogos-canonicos';
+import { canonicalCatalogSelectOptions, canonicalCatalogSnapshot, canonicalMonitoringEffectivenessOptions, canonicalRiskLevelLabel, canonicalRiskResponseKey, canonicalRiskResponseLabel, normalizeCatalogKey } from './matrices-riesgos-catalogos-canonicos';
 
 describe('matrices-riesgos-catalogos-canonicos', () => {
   it.each([
@@ -46,5 +46,13 @@ describe('matrices-riesgos-catalogos-canonicos', () => {
       { value: 0, label: 'Inefectivo' }, { value: 30, label: 'Razonable' },
       { value: 50, label: 'Parcialmente Efectivo' }, { value: 85, label: 'Moderado' }, { value: 90, label: 'Alta Efectividad' }
     ]);
+  });
+
+  it('expone el snapshot institucional AREA con clave técnica y dbKey separados', () => {
+    const snapshot = canonicalCatalogSnapshot('AREA');
+    expect(snapshot.length).toBeGreaterThan(0);
+    expect(snapshot[0]).toMatchObject({ codigo: 'G-IVM', orden: 1 });
+    expect(snapshot[0].dbKey).toBe('Gerencia del Régimen de Invalidez, Vejez y Muerte');
+    expect(snapshot.map(item => item.orden)).toEqual([...snapshot].sort((a, b) => a.orden - b.orden).map(item => item.orden));
   });
 });

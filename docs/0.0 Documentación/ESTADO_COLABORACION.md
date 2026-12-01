@@ -6506,6 +6506,17 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - **Estado:** `QUALITY_GATE_RUN_ID=PENDING_NEW_SHA`; `QUALITY_GATE_STATUS=PENDING_CI`; `FINAL_SHA=PENDING_COMMIT`.
 - **Continuación exacta:** stage selectivo, commit/push único, verificación remota y consulta primaria del Quality Gate.
 
+# ESTADO VIGENTE — Corrección quirúrgica P0 Issue #59: continuidad del Constructor (COD, 2026-12-01 11:39 -06:00)
+
+- **Rama / base:** `desarrollo` @ `14573de6c19a452b14bde90ad104e912ba8dda4c`, sincronizada con `origin/desarrollo` al iniciar. Cambios ajenos preservados fuera del stage.
+- **Correcciones:** `campoActivo` queda sincronizado tras mover campos; la eliminación reindexa; la nueva versión usa solo los campos canónicos Área y Responsable o dueño del riesgo; AREA proviene del manifiesto institucional; la clonación conserva el JSON; la publicación rechaza metadatos canónicos manipulados.
+- **Pruebas:** `ANGULAR_FOCAL=108/108 PASS`; `ANGULAR_FULL=1,159/1,159 PASS`; `LINT=PASS`; `BUILD_FRONTEND=PASS` con warnings conocidos; `BACKEND_FOCAL=45/45 PASS`; `BUILD_BACKEND_RELEASE=0 errores / 0 advertencias`; `GIT_DIFF_CHECK=PASS`.
+- **Word:** expediente existente actualizado y validado estructuralmente (`3 tablas`, matriz `83 filas`). `WORD_VISUAL_RENDER=NOT_EXECUTED_NO_SOFFICE`; no se declara verificación visual.
+- **Protecciones:** `MP01_MODIFIED=NO`; `ORACLE_INSTITUTIONAL_MODIFIED=NO`; `PRODUCTION_MODIFIED=NO`; `MAIN_MODIFIED=NO`; `FORMULAS_MODIFIED=NO`; `CATALOGS_MODIFIED=NO`; `CREDENTIALS=NOT_USED`.
+- **No ejecutado:** suite backend completa, Oracle institucional, pruebas autenticadas y certificación P06 real. `FIELD25=BLOCKED_CONTRACT`; `B6_70_82=PENDING_INDEPENDENT_RELATIONAL_REVIEW`; `P06_REAL_CERTIFICATION=NOT_EXECUTED`; `OWNER_ACCEPTANCE=PENDING`.
+- **Publicación pendiente:** `FINAL_SHA=PENDING_COMMIT`; `REMOTE_HEAD_SHA=PENDING_PUSH`; `QUALITY_GATE_RUN_ID=PENDING_NEW_SHA`; `QUALITY_GATE_STATUS=PENDING_CI`.
+- **Continuación exacta:** stage explícito de los archivos propios, commit/push único, verificación remota y consulta primaria del Quality Gate del SHA final, sin cerrar Issues #58/#59.
+
 # ESTADO VIGENTE — Corrección del bloqueo P06 en Quality Gate 46678219669 (COD, 2026-12-01 09:28 -06:00)
 
 - **Rama / base:** `desarrollo` @ `b859acc95b75e6851deebf7d3207f617e9f44fb0`, ya sincronizada con `origin/desarrollo` antes de esta continuación. Cambios locales ajenos preservados fuera del stage.

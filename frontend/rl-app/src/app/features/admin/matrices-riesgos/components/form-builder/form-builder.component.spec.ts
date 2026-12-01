@@ -325,6 +325,40 @@ describe('FormBuilderComponent y Adaptador Normalizador (Fases 3 y 4)', () => {
     expect(campo.codigoCatalogo).toBeUndefined();
   });
 
+  it('construye los campos canónicos de creación con su contrato institucional', () => {
+    const seccionId = component.model().secciones[0].id;
+    component.model.set({
+      ...component.model(),
+      secciones: component.model().secciones.map(seccion => ({ ...seccion, campos: [] }))
+    });
+    const area = component.tiposControlesBiblioteca.find(control => control.campoCanonicoId === 3)!;
+    const dueno = component.tiposControlesBiblioteca.find(control => control.campoCanonicoId === 14)!;
+
+    component.agregarCampoASeccion(seccionId, area);
+    component.agregarCampoASeccion(seccionId, dueno);
+
+    const campos = component.model().secciones[0].campos;
+    expect(campos[0]).toMatchObject({
+      campoCanonicoId: 3,
+      clave: 'area_principal',
+      tipo: 'selector-catalogo',
+      codigoCatalogo: 'AREA',
+      obligatorio: true,
+      soloLectura: false,
+      persistirRespuesta: true,
+      permiteValorManual: false
+    });
+    expect(campos[1]).toMatchObject({
+      campoCanonicoId: 14,
+      clave: 'dueno_riesgo',
+      tipo: 'texto',
+      obligatorio: true,
+      soloLectura: false,
+      persistirRespuesta: true
+    });
+    expect(campos[1].codigoCatalogo).toBeUndefined();
+  });
+
   it('no marca como obligatorios los campos canónicos derivados o vinculados', () => {
     const seccionId = component.model().secciones[0].id;
     const campoVinculado = component.tiposControlesBiblioteca.find(control => control.campoCanonicoId === 40)!;
@@ -383,6 +417,46 @@ describe('FormBuilderComponent y Adaptador Normalizador (Fases 3 y 4)', () => {
     component.alCambiarPropiedadCampo();
     expect(component.model().secciones[0].campos[0].anchoColumnas).toBe(2);
     expect(component.model().secciones[0].campos[0].id).toBe(campoMover.id);
+  });
+
+  it('sincroniza el campo activo al reordenar con las flechas', () => {
+    const seccionId = component.model().secciones[0].id;
+    const texto = component.tiposControles.find(t => t.tipo === 'texto')!;
+    const numero = component.tiposControles.find(t => t.tipo === 'numero')!;
+    component.agregarCampoASeccion(seccionId, texto);
+    component.agregarCampoASeccion(seccionId, numero);
+    const campoInicial = component.model().secciones[0].campos[2];
+    component.seleccionarCampo({ ...campoInicial });
+
+    component.reordenarCampo(seccionId, 2, 'subir');
+    expect(component.campoActivo()?.id).toBe(campoInicial.id);
+    expect(component.campoActivo()?.orden).toBe(2);
+
+    component.campoActivo()!.etiqueta = 'Editado después de mover';
+    component.alCambiarPropiedadCampo();
+    const campoPersistido = component.model().secciones[0].campos.find(campo => campo.id === campoInicial.id)!;
+    expect(campoPersistido.etiqueta).toBe('Editado después de mover');
+    expect(campoPersistido.orden).toBe(2);
+  });
+
+  it('reindexa tras eliminar y permite agregar el siguiente campo sin saltos', () => {
+    const seccionId = component.model().secciones[0].id;
+    component.model.set({
+      ...component.model(),
+      secciones: component.model().secciones.map(seccion => ({ ...seccion, campos: [] }))
+    });
+    const texto = component.tiposControles.find(t => t.tipo === 'texto')!;
+    const numero = component.tiposControles.find(t => t.tipo === 'numero')!;
+    component.agregarCampoASeccion(seccionId, texto);
+    component.agregarCampoASeccion(seccionId, numero);
+    component.agregarCampoASeccion(seccionId, texto);
+
+    const primerCampoId = component.model().secciones[0].campos[0].id;
+    component.eliminarCampo(seccionId, primerCampoId);
+    expect(component.model().secciones[0].campos.map(campo => campo.orden)).toEqual([1, 2]);
+
+    component.agregarCampoASeccion(seccionId, numero);
+    expect(component.model().secciones[0].campos.map(campo => campo.orden)).toEqual([1, 2, 3]);
   });
 
   it('aplica JSON avanzado valido y cierra el modo tecnico', () => {

@@ -13535,6 +13535,17 @@ Continuation 6B (2026-10-13 12:19 -06:00): CI `38443834113` paso la caracterizac
 - **Publicación:** `FINAL_SHA=PENDING_COMMIT`; se hará un único commit selectivo y push a `origin/desarrollo`. `QUALITY_GATE_RUN_ID=PENDING_NEW_SHA`; `QUALITY_GATE_STATUS=PENDING_CI`; no se declarará verde antes de leer el resultado del SHA corregido.
 - **Punto exacto de continuación:** revisar stage selectivo, publicar, verificar igualdad local/remota y consultar una vez el Quality Gate del SHA final. La validación P06 real sigue requiriendo la sesión protegida del propietario.
 
+## 2026-12-01 11:39:42 -06:00 — Corrección quirúrgica P0 Issue #59: continuidad del Constructor (COD)
+
+- **Autor / rama / base:** `COD` / `desarrollo`; base `14573de6c19a452b14bde90ad104e912ba8dda4c`, coincidente con `origin/desarrollo` al iniciar. Se preservaron la eliminación rastreada de `Matrices de Riesgos.xlsx` y todos los archivos locales ajenos fuera del stage.
+- **Alcance ejecutado:** sincronización de `campoActivo` después del reordenamiento; reindexación determinista después de eliminar campos; semilla canónica de nueva versión con Área y Responsable o dueño del riesgo; snapshot institucional AREA; clonación JSON sin migración destructiva; validación fail-closed de metadatos canónicos únicamente al publicar.
+- **Archivos propios:** backend `FormularioBorradorPreparador.cs`, `FormularioValidador.cs` y sus pruebas; frontend del modelo, constructor, catálogo canónico, página de matrices y pruebas asociadas; expediente Word existente de la Issue #58/#59.
+- **Pruebas frescas:** Angular focal `108/108 PASS`; Angular completo `1,159/1,159 PASS`; lint `PASS`; build frontend `PASS` con advertencias conocidas de presupuesto SCSS/CommonJS; backend focal `45/45 PASS`; build backend Release `0 errores / 0 advertencias`; `git diff --check=PASS`.
+- **Documento:** se actualizó el Word existente sin crear expediente duplicado. Validación estructural: `3 tablas`, matriz de `83 filas` incluida cabecera y sección P0 nueva. El render visual se intentó con `render_docx.py`, pero no fue posible por ausencia de `soffice.exe`; no se declara revisión visual.
+- **Protecciones y límites:** `MP01_MODIFIED=NO`; `ORACLE_INSTITUTIONAL_MODIFIED=NO`; `PRODUCTION_MODIFIED=NO`; `MAIN_MODIFIED=NO`; fórmulas y catálogos intactos; credenciales no utilizadas. No se ejecutaron pruebas Oracle/autenticadas ni suite backend completa. `FIELD25=BLOCKED_CONTRACT`; `B6_70_82=PENDING_INDEPENDENT_RELATIONAL_REVIEW`; `P06_REAL_CERTIFICATION=NOT_EXECUTED`; `OWNER_ACCEPTANCE=PENDING`.
+- **Publicación:** `FINAL_SHA=PENDING_COMMIT`; se realizará un único commit selectivo y push a `origin/desarrollo`. `QUALITY_GATE_RUN_ID=PENDING_NEW_SHA`; `QUALITY_GATE_STATUS=PENDING_CI`; no se declarará verde sin evidencia primaria del SHA publicado.
+- **Punto exacto de continuación:** validar stage selectivo, publicar, comprobar SHA local/remoto y consultar una vez el Quality Gate exacto sin polling indefinido.
+
 ## 2026-12-01 10:24:12 -06:00 — Corrección P0 Issues #58/#59: representación, orden y obligatoriedad canónicas (COD)
 
 - **Autor / rama / base:** `COD` / `desarrollo`; base `c507fd401f239e2be9bb3dd33d8a8e4f87c76a66`, coincidente con `origin/desarrollo`. Se preservaron fuera del stage la eliminación rastreada de `Matrices de Riesgos.xlsx` y todos los archivos locales ajenos.

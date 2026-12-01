@@ -686,6 +686,37 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
       expect.stringContaining('FORM_NUEVO')
     );
 
+    const payload = service.crearBorradorFormulario.mock.calls[0][2] as string;
+    const definicion = JSON.parse(payload) as {
+      secciones: Array<{ campos: Array<Record<string, unknown>> }>;
+      catalogos: Array<{ codigo: string; elementos: Array<Record<string, unknown>> }>;
+    };
+    expect(definicion.secciones).toHaveLength(1);
+    expect(definicion.secciones[0].campos).toHaveLength(2);
+    expect(definicion.secciones[0].campos[0]).toMatchObject({
+      clave: 'area_principal',
+      campoCanonicoId: 3,
+      tipo: 'selector-catalogo',
+      codigoCatalogo: 'AREA',
+      obligatorio: true,
+      soloLectura: false,
+      persistirRespuesta: true,
+      permiteValorManual: false
+    });
+    expect(definicion.secciones[0].campos[1]).toMatchObject({
+      clave: 'dueno_riesgo',
+      campoCanonicoId: 14,
+      tipo: 'texto',
+      obligatorio: true,
+      soloLectura: false,
+      persistirRespuesta: true
+    });
+    expect(definicion.secciones[0].campos[1]['codigoCatalogo']).toBeNull();
+    expect(definicion.catalogos).toHaveLength(1);
+    expect(definicion.catalogos[0].codigo).toBe('AREA');
+    expect(definicion.catalogos[0].elementos.length).toBeGreaterThan(0);
+    expect(definicion.catalogos[0].elementos[0]['dbKey']).toBe('Gerencia del Régimen de Invalidez, Vejez y Muerte');
+
     const archivo = new File(['evidencia'], 'evidencia.pdf', { type: 'application/pdf' });
     component.seleccionarArchivo({ target: { files: { item: () => archivo } } } as unknown as Event);
     component.cargarYVincularEvidencia({ evaId: 20 } as never);

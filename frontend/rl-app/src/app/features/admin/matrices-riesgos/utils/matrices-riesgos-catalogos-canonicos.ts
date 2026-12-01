@@ -64,6 +64,19 @@ export function canonicalCatalogOptions(catalogIdOrCode: string): Array<{ codigo
     .map(item => ({ codigo: item.key, valor: item.label, orden: item.sortOrder }));
 }
 
+/**
+ * Snapshot institucional para persistir un catálogo dentro de una definición
+ * de formulario. Mantiene por separado la clave técnica y la clave de base
+ * de datos del manifest, sin crear un catálogo paralelo.
+ */
+export function canonicalCatalogSnapshot(catalogIdOrCode: string): Array<{ codigo: string; valor: string; orden: number; dbKey?: string }> {
+  const catalogId = (CATALOG_CODE_MAP[catalogIdOrCode] ?? catalogIdOrCode) as MatricesCatalogId;
+  if (!(catalogId in MATRICES_RIESGOS_CATALOGS)) return [];
+  return [...MATRICES_RIESGOS_CATALOGS[catalogId] as readonly CanonicalCatalogItem[]]
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map(item => ({ codigo: item.key, valor: item.label, orden: item.sortOrder, dbKey: item.dbKey }));
+}
+
 export function canonicalCatalogSelectOptions(catalogId: MatricesCatalogId): Array<{ value: string; label: string }> {
   return [...MATRICES_RIESGOS_CATALOGS[catalogId] as readonly CanonicalCatalogItem[]]
     .sort((a, b) => a.sortOrder - b.sortOrder)

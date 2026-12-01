@@ -27,7 +27,8 @@ import {
   VersionFormularioDto
 } from '../../models/matrices-riesgos.models';
 import { CrearFormulaUsoDto, FormulaManualRegistroDto, FormulaVersionSelectorOption, RegistrarFormulasManualesDto } from '../../models/calculo-configuracion.models';
-import { FormulaCoincidenciaEstado, normalizarJsonABuilderModel } from '../../models/form-builder.models';
+import { CatalogoBuilderModel, FormBuilderModel, FormulaCoincidenciaEstado, construirCampoCanonicoBuilderModel, normalizarJsonABuilderModel, serializarBuilderModelAJson } from '../../models/form-builder.models';
+import { obtenerCampoCanonico } from '../../models/campo-canonico-registry';
 import { ControlRiesgoDto, MatrizBloque6Dto, MitigacionBloque4Dto, PlanMitigacionDto, RiesgoDto } from '../../models/matrices-riesgos-fase11.models';
 import { GlobalHttpStateService } from '../../../../../core/services/global-http-state.service';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
@@ -48,7 +49,7 @@ import {
 } from '../../utils/dynamic-form-renderer.util';
 import { sonJsonSemanticamenteEquivalentes } from '../../utils/form-builder-semantic-comparator.util';
 import { normalizarMojibakeVisibleUtf8 } from '../../utils/text-encoding.util';
-import { canonicalCatalogOptions, canonicalCatalogSelectOptions, canonicalRiskLevelLabel, canonicalRiskResponseLabel } from '../../utils/matrices-riesgos-catalogos-canonicos';
+import { canonicalCatalogOptions, canonicalCatalogSelectOptions, canonicalCatalogSnapshot, canonicalRiskLevelLabel, canonicalRiskResponseLabel } from '../../utils/matrices-riesgos-catalogos-canonicos';
 import { MATRIX_BLOCK_1_FIELDS, MATRIX_BLOCK_2_FIELDS, MATRIX_BLOCK_3_FIELDS, MATRIX_BLOCK_4_FIELDS, MATRIX_BLOCK_5_FIELDS, MATRIX_BLOCK_6_FIELDS, MATRIX_BLOCK_TITLES, MATRIX_FIELDS, MatrixFieldContract } from '../../models/matriz-institucional.contract';
 
 type TabMatrices = 'evaluaciones' | 'consolidado' | 'plantillas';
@@ -3453,58 +3454,49 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const plantillaBase = {
+    const descriptorArea = obtenerCampoCanonico(3);
+    const descriptorDueno = obtenerCampoCanonico(14);
+    const areaSnapshot = canonicalCatalogSnapshot('AREA');
+    if (!descriptorArea || !descriptorDueno || areaSnapshot.length === 0) {
+      this.mostrarError('No se encontró el registro canónico o el catálogo institucional de áreas.');
+      return;
+    }
+
+    const catalogoArea: CatalogoBuilderModel = {
+      codigo: 'AREA',
+      nombre: 'Áreas organizacionales',
+      elementos: areaSnapshot.map(item => ({
+        codigo: item.codigo,
+        valor: item.valor,
+        orden: item.orden,
+        metadatosOriginales: item.dbKey ? { dbKey: item.dbKey } : undefined
+      }))
+    };
+    const plantillaModelo: FormBuilderModel = {
       codigoFormulario: familia.famCodigo.trim().toUpperCase(),
       nombreFormulario: familia.famNombre.trim(),
-      version: "1.0",
-      secciones: [
-        {
-          id: "identificacion",
-          clave: "identificacion",
-          titulo: "Identificación del riesgo",
-          orden: 1,
-          campos: [
-            {
-              id: "area_principal",
-              clave: "area_principal",
-              etiqueta: "Área principal",
-              tipo: "selector-catalogo",
-              codigoCatalogo: "MR_AREA_PRINCIPAL",
-              permiteValorManual: true,
-              obligatorio: true,
-              soloLectura: false,
-              placeholder: "Escriba el área principal",
-              textoAyuda: "Seleccione un área administrada o use la opción manual si aún no está catalogada."
-            },
-            {
-              id: "dueno_riesgo",
-              clave: "dueno_riesgo",
-              etiqueta: "Responsable o dueño del riesgo (área responsable)",
-              tipo: "selector-catalogo",
-              codigoCatalogo: "MR_AREA_RESPONSABLE",
-              permiteValorManual: true,
-              obligatorio: true,
-              soloLectura: false,
-              placeholder: "Escriba el área responsable",
-              textoAyuda: "Entrada manual con sugerencias administrables; se permite escribir un área que no esté catalogada."
-            }
-          ]
-        }
-      ],
-      catalogos: [
-        {
-          codigo: "MR_AREA_PRINCIPAL",
-          nombre: "Áreas principales",
-          elementos: []
-        },
-        {
-          codigo: "MR_AREA_RESPONSABLE",
-          nombre: "Áreas responsables",
-          elementos: []
-        }
-      ],
+      secciones: [{
+        id: 'identificacion',
+        clave: 'identificacion',
+        titulo: 'Identificación del riesgo',
+        orden: 1,
+        columnasPorFila: 2,
+        campos: [
+          construirCampoCanonicoBuilderModel(descriptorArea, {
+            id: 'campo_03_area',
+            orden: 1,
+            codigoCatalogo: catalogoArea.codigo
+          }),
+          construirCampoCanonicoBuilderModel(descriptorDueno, {
+            id: 'campo_14_dueno_riesgo',
+            orden: 2
+          })
+        ]
+      }],
+      catalogos: [catalogoArea],
       reglas: []
     };
+    const plantillaBase = serializarBuilderModelAJson(plantillaModelo);
 
     this.guardando.set(true);
     this.globalState.limpiarError();
@@ -3512,7 +3504,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.service.crearBorradorFormulario(
       familia.famId,
       familia.famCodigo.trim().toUpperCase(),
-      JSON.stringify(plantillaBase)
+      plantillaBase
     ).subscribe({
       next: verId => {
         this.guardando.set(false);

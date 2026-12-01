@@ -490,6 +490,79 @@ public sealed class FormularioValidadorTests
     }
 
     [Fact]
+    public async Task ValidarDefinicion_CampoCanonicoArea_ExigeContratoDeCapturaYSnapshot()
+    {
+        const string config = """
+        {
+          "secciones":[{
+            "clave":"identificacion",
+            "titulo":"Identificación",
+            "campos":[{
+              "clave":"area_principal",
+              "etiqueta":"Área",
+              "tipo":"selector-catalogo",
+              "campoCanonicoId":3,
+              "claveCanonica":"area",
+              "fuenteInstitucional":"EVALUATION",
+              "atributoInstitucional":"RL_MR_EVALUACIONES_RIESGO.EVA_DATOS_JSON -> area_principal",
+              "fuenteVinculada":"RL_MR_EVALUACIONES_RIESGO.EVA_DATOS_JSON -> area_principal",
+              "cardinalidad":"1:1",
+              "modoInstitucional":"INPUT",
+              "tipoDatoInstitucional":"CATALOG",
+              "condicionalidad":"APPLIES_ALWAYS",
+              "obligatorio":true,
+              "soloLectura":false,
+              "persistirRespuesta":true,
+              "permiteValorManual":false,
+              "codigoCatalogo":"AREA"
+            }]
+          }],
+          "catalogos":[{
+            "codigo":"AREA",
+            "nombre":"Áreas organizacionales",
+            "elementos":[{"codigo":"G-IVM","valor":"Gerencia del Régimen de Invalidez, Vejez y Muerte","orden":1}]
+          }]
+        }
+        """;
+
+        var result = await _validador.ValidarDefinicionPublicableAsync(config);
+
+        Assert.True(result.Valido);
+        Assert.Empty(result.Errores);
+    }
+
+    [Fact]
+    public async Task ValidarDefinicion_CampoCanonicoArea_RechazaCapturaManualYContratoIncompleto()
+    {
+        const string config = """
+        {
+          "secciones":[{
+            "clave":"identificacion",
+            "titulo":"Identificación",
+            "campos":[{
+              "clave":"area_principal",
+              "etiqueta":"Área",
+              "tipo":"selector-catalogo",
+              "campoCanonicoId":3,
+              "obligatorio":false,
+              "soloLectura":true,
+              "permiteValorManual":true,
+              "codigoCatalogo":"AREA"
+            }]
+          }],
+          "catalogos":[{"codigo":"AREA","nombre":"Áreas","elementos":[{"codigo":"G-IVM","valor":"Área","orden":1}]}]
+        }
+        """;
+
+        var result = await _validador.ValidarDefinicionPublicableAsync(config);
+
+        Assert.False(result.Valido);
+        Assert.Contains(result.Errores, error => error.Campo == "area_principal" && error.Mensaje.Contains("obligatorio"));
+        Assert.Contains(result.Errores, error => error.Campo == "area_principal" && error.Mensaje.Contains("solo lectura"));
+        Assert.Contains(result.Errores, error => error.Campo == "area_principal" && error.Mensaje.Contains("manual"));
+    }
+
+    [Fact]
     public async Task ValidarRespuestas_EscalasInherentes_AceptaEnterosDelCatalogoYRechazaFueraDeRango()
     {
         const string config = """

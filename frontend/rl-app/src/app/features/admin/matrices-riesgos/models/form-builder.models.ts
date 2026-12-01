@@ -208,6 +208,68 @@ export interface FormBuilderModel {
   reglasFuente?: 'reglas' | 'reglasCalculo';
 }
 
+export interface CampoCanonicoBuilderOptions {
+  id: string;
+  orden: number;
+  codigoCatalogo?: string;
+  anchoColumnas?: number;
+}
+
+/**
+ * Construye una posición institucional desde el registro canónico único.
+ * La semántica del campo no se duplica en cada consumidor del constructor:
+ * clave, representación, fuente, cardinalidad y restricciones salen del
+ * manifest 1..82.
+ */
+export function construirCampoCanonicoBuilderModel(
+  descriptor: CampoCanonicoDescriptor,
+  opciones: CampoCanonicoBuilderOptions
+): CampoBuilderModel {
+  const esControlesVinculados = descriptor.campoCanonicoId === CAMPO_CONTROLES_VINCULADOS.campoCanonicoId;
+  const mitigacion = obtenerCampoMitigacionVinculada(descriptor.campoCanonicoId);
+  const esMitigacionVinculada = mitigacion !== undefined;
+  const esProtegido = descriptor.modo !== 'INPUT' && descriptor.modo !== 'CONDITIONAL';
+  const clave = esControlesVinculados
+    ? CAMPO_CONTROLES_VINCULADOS.clave
+    : mitigacion?.clave ?? claveFormularioCanonica(descriptor);
+  const tipo = descriptor.tipoBuilder;
+  const obligatorio = esControlesVinculados || esMitigacionVinculada
+    ? false
+    : requiereCapturaManualCanonica(descriptor);
+
+  return {
+    id: opciones.id,
+    clave,
+    etiqueta: esControlesVinculados
+      ? CAMPO_CONTROLES_VINCULADOS.etiqueta
+      : mitigacion?.etiqueta ?? descriptor.etiquetaCanonica,
+    etiquetaCanonica: descriptor.etiquetaCanonica,
+    claveCanonica: descriptor.claveCanonica,
+    tipo,
+    codigoCatalogo: opciones.codigoCatalogo,
+    catalogoFuente: opciones.codigoCatalogo ? 'codigoCatalogo' : undefined,
+    permiteValorManual: descriptor.tipoDato === 'CATALOG' ? false : undefined,
+    campoCanonicoId: descriptor.campoCanonicoId,
+    fuenteVinculada: esControlesVinculados
+      ? CAMPO_CONTROLES_VINCULADOS.fuenteVinculada
+      : mitigacion?.fuenteVinculada ?? descriptor.atributoFuente,
+    fuenteInstitucional: descriptor.fuente,
+    atributoInstitucional: descriptor.atributoFuente,
+    modoInstitucional: descriptor.modo,
+    tipoDatoInstitucional: descriptor.tipoDato,
+    condicionalidad: descriptor.condicionalidad,
+    representacion: descriptor.representacion,
+    cardinalidad: esControlesVinculados
+      ? CAMPO_CONTROLES_VINCULADOS.cardinalidad
+      : mitigacion?.cardinalidad ?? cardinalidadBuilder(descriptor.cardinalidad),
+    persistirRespuesta: esControlesVinculados || esMitigacionVinculada || esProtegido ? false : true,
+    obligatorio,
+    soloLectura: esControlesVinculados || esMitigacionVinculada || esProtegido || tipo === 'formula',
+    orden: opciones.orden,
+    anchoColumnas: Math.min(Math.max(opciones.anchoColumnas ?? 1, 1), 6)
+  };
+}
+
 function siguienteIdentificador(base: string, usados: Set<string>, separador = '_copia'): string {
   const limpio = base.trim() || 'elemento';
   let candidato = `${limpio}${separador}`;
@@ -705,6 +767,7 @@ function serializarCampo(campo: CampoBuilderModel, index: number): JsonObject {
     raw['condicionalidad'] = descriptor.condicionalidad;
     raw['representacion'] = campo.representacion ?? descriptor.representacion;
     if (campoProtegido) raw['persistirRespuesta'] = false;
+    else if (esCapturaManualCanonica(descriptor)) raw['persistirRespuesta'] = true;
   }
 
   // Las vinculaciones no persisten respuestas escalares, pero sí pueden
@@ -743,7 +806,11 @@ function serializarCampo(campo: CampoBuilderModel, index: number): JsonObject {
   const catalogoFuente = campo.catalogoFuente ?? ('codigoCatalogo' in raw ? 'codigoCatalogo' : 'catalogo' in raw ? 'catalogo' : 'codigoCatalogo');
   if (campo.codigoCatalogo) raw[catalogoFuente] = campo.codigoCatalogo;
   else if (esNuevo || catalogoFuente in raw) raw[catalogoFuente] = null;
-  if (campo.permiteValorManual || 'permiteValorManual' in raw) raw['permiteValorManual'] = !!campo.permiteValorManual;
+  if (descriptor?.tipoDato === 'CATALOG' && esCapturaManualCanonica(descriptor)) {
+    raw['permiteValorManual'] = false;
+  } else if (campo.permiteValorManual || 'permiteValorManual' in raw) {
+    raw['permiteValorManual'] = !!campo.permiteValorManual;
+  }
 
   if (campo.opciones && campo.opciones.length > 0) raw['opciones'] = campo.opciones;
   else if (esNuevo || 'opciones' in raw) raw['opciones'] = null;

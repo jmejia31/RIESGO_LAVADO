@@ -3,8 +3,6 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
   CampoBuilderModel,
-  CAMPO_CONTROLES_VINCULADOS,
-  obtenerCampoMitigacionVinculada,
   CatalogoBuilderModel,
   ElementoCatalogoBuilderModel,
   FormBuilderModel,
@@ -12,6 +10,7 @@ import {
   TIPOS_CONTROLES_DISPONIBLES,
   TIPOS_CONTROLES_BIBLIOTECA,
   TipoControlDefinicion,
+  construirCampoCanonicoBuilderModel,
   duplicarSeccionBuilderModel,
   normalizarJsonABuilderModel,
   serializarBuilderModelAJson
@@ -49,7 +48,7 @@ export interface FeedbackCatalogo {
 
 import { ActionIconComponent } from '../../../../../shared/components/action-icon/action-icon.component';
 import { InstitutionalTooltipDirective } from '../../../../../shared/components/institutional-tooltip/institutional-tooltip.directive';
-import { CampoCanonicoDescriptor, obtenerCampoCanonico, requiereCapturaManualCanonica } from '../../models/campo-canonico-registry';
+import { obtenerCampoCanonico } from '../../models/campo-canonico-registry';
 
 @Component({
   selector: 'app-form-builder',
@@ -281,45 +280,24 @@ export class FormBuilderComponent implements OnInit {
       ? this.catalogosDisponiblesParaCampos()[0]?.codigo
       : undefined;
     if (descriptor && current.secciones.some(s => s.campos.some(c => c.campoCanonicoId === descriptor.campoCanonicoId))) return;
-    const esControlesVinculados = ctrlDef.tipo === CAMPO_CONTROLES_VINCULADOS.tipo || descriptor?.campoCanonicoId === 32;
-    const definicionMitigacion = ctrlDef.tipo === 'mitigacion-vinculada'
-      ? obtenerCampoMitigacionVinculada(ctrlDef.campoCanonicoId)
-      : undefined;
-    const esMitigacionVinculada = definicionMitigacion !== undefined || descriptor?.tipoBuilder === 'mitigacion-vinculada';
-    const claveCanonica = descriptor
-      ? descriptor.campoCanonicoId === 32
-        ? CAMPO_CONTROLES_VINCULADOS.clave
-        : descriptor.campoCanonicoId >= 40 && descriptor.campoCanonicoId <= 49
-          ? (definicionMitigacion?.clave ?? descriptor.claveActual)
-          : descriptor.claveActual
-      : undefined;
-    const tipoCampo = descriptor?.tipoBuilder ?? ctrlDef.tipo;
-    const esProtegido = !!descriptor && descriptor.modo !== 'INPUT' && descriptor.modo !== 'CONDITIONAL';
-    const nuevoCampo: CampoBuilderModel = {
-      id: `cmp_${Date.now()}_${totalCampos}`,
-      clave: claveCanonica ?? `campo_${totalCampos}`,
-      etiqueta: esControlesVinculados
-        ? CAMPO_CONTROLES_VINCULADOS.etiqueta
-        : definicionMitigacion?.etiqueta ?? descriptor?.etiquetaCanonica ?? `${ctrlDef.etiqueta} ${totalCampos}`,
-      etiquetaCanonica: descriptor?.etiquetaCanonica,
-      claveCanonica: descriptor?.claveCanonica,
-      tipo: tipoCampo,
-      codigoCatalogo: ctrlDef.requiereCatalogo ? catalogoPredeterminado : undefined,
-      campoCanonicoId: descriptor?.campoCanonicoId ?? (esControlesVinculados ? CAMPO_CONTROLES_VINCULADOS.campoCanonicoId : definicionMitigacion?.campoCanonicoId),
-      fuenteVinculada: esControlesVinculados ? CAMPO_CONTROLES_VINCULADOS.fuenteVinculada : definicionMitigacion?.fuenteVinculada ?? descriptor?.atributoFuente,
-      fuenteInstitucional: descriptor?.fuente,
-      atributoInstitucional: descriptor?.atributoFuente,
-      modoInstitucional: descriptor?.modo,
-      tipoDatoInstitucional: descriptor?.tipoDato,
-      condicionalidad: descriptor?.condicionalidad,
-      representacion: descriptor?.representacion,
-      cardinalidad: esControlesVinculados ? CAMPO_CONTROLES_VINCULADOS.cardinalidad : definicionMitigacion?.cardinalidad ?? (descriptor ? (descriptor.cardinalidad === 'SINGLE_VALUE' ? '1:1' : '1:N') : undefined),
-      persistirRespuesta: descriptor ? !esProtegido : !(esControlesVinculados || esMitigacionVinculada),
-      obligatorio: descriptor ? requiereCapturaManualCanonica(descriptor) : !(esControlesVinculados || esMitigacionVinculada),
-      soloLectura: esControlesVinculados || esMitigacionVinculada || esProtegido || tipoCampo === 'formula',
-      orden,
-      anchoColumnas: 1
-    };
+    const nuevoCampo: CampoBuilderModel = descriptor
+      ? construirCampoCanonicoBuilderModel(descriptor, {
+        id: `cmp_${Date.now()}_${totalCampos}`,
+        orden,
+        codigoCatalogo: descriptor.campoCanonicoId === 3 ? 'AREA' : undefined
+      })
+      : {
+        id: `cmp_${Date.now()}_${totalCampos}`,
+        clave: `campo_${totalCampos}`,
+        etiqueta: `${ctrlDef.etiqueta} ${totalCampos}`,
+        tipo: ctrlDef.tipo,
+        codigoCatalogo: ctrlDef.requiereCatalogo ? catalogoPredeterminado : undefined,
+        obligatorio: true,
+        soloLectura: ctrlDef.tipo === 'formula',
+        persistirRespuesta: true,
+        orden,
+        anchoColumnas: 1
+      };
 
     const seccionesActualizadas = [...current.secciones];
     seccionesActualizadas[seccionIndex] = { ...seccion, campos: [...seccion.campos, nuevoCampo] };
@@ -379,7 +357,8 @@ export class FormBuilderComponent implements OnInit {
 
     const seccion = current.secciones[seccionIndex];
     const seccionesActualizadas = [...current.secciones];
-    seccionesActualizadas[seccionIndex] = { ...seccion, campos: seccion.campos.filter((c: CampoBuilderModel) => c.id !== campoId) };
+    const camposRestantes = seccion.campos.filter((c: CampoBuilderModel) => c.id !== campoId);
+    seccionesActualizadas[seccionIndex] = { ...seccion, campos: this.reindexarOrdenCampos(camposRestantes) };
     this.model.set({ ...current, secciones: seccionesActualizadas });
     if (this.campoActivo()?.id === campoId) this.campoActivo.set(null);
   }
@@ -395,8 +374,14 @@ export class FormBuilderComponent implements OnInit {
     if (targetIndex < 0 || targetIndex >= campos.length) return;
     [campos[campoIndex], campos[targetIndex]] = [campos[targetIndex], campos[campoIndex]];
     const seccionesActualizadas = [...current.secciones];
-    seccionesActualizadas[seccionIndex] = { ...seccion, campos: this.reindexarOrdenCampos(campos) };
+    const camposReordenados = this.reindexarOrdenCampos(campos);
+    seccionesActualizadas[seccionIndex] = { ...seccion, campos: camposReordenados };
     this.model.set({ ...current, secciones: seccionesActualizadas });
+    const campoActivoId = this.campoActivo()?.id;
+    if (campoActivoId) {
+      const campoActivoActualizado = camposReordenados.find(campo => campo.id === campoActivoId);
+      if (campoActivoActualizado) this.campoActivo.set(campoActivoActualizado);
+    }
   }
 
   private reindexarOrdenCampos(campos: CampoBuilderModel[]): CampoBuilderModel[] {
