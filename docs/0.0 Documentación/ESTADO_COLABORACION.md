@@ -6505,3 +6505,13 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - **Protecciones:** `MP01_MODIFIED=NO`; `ORACLE_INSTITUTIONAL_MODIFIED=NO`; `PRODUCTION_MODIFIED=NO`; `MAIN_MODIFIED=NO`; `OWNER_ACCEPTANCE=PENDING`.
 - **Estado:** `QUALITY_GATE_RUN_ID=PENDING_NEW_SHA`; `QUALITY_GATE_STATUS=PENDING_CI`; `FINAL_SHA=PENDING_COMMIT`.
 - **Continuación exacta:** stage selectivo, commit/push único, verificación remota y consulta primaria del Quality Gate.
+
+# ESTADO VIGENTE — Corrección del bloqueo P06 en Quality Gate 46678219669 (COD, 2026-12-01 09:28 -06:00)
+
+- **Rama / base:** `desarrollo` @ `b859acc95b75e6851deebf7d3207f617e9f44fb0`, ya sincronizada con `origin/desarrollo` antes de esta continuación. Cambios locales ajenos preservados fuera del stage.
+- **Fallo comprobado:** el Quality Gate `46678219669` bloqueó el preflight P06 con `PACKAGE_HASH_MISMATCH` porque el manifiesto todavía registraba los hashes anteriores de `package.json` y `package-lock.json`.
+- **Corrección:** se actualizaron esos hashes y el digest protegido del manifiesto a `d6da01c18451bdd6fc06e82e7c153e1ccd4b03e1e9142716a37cbd6cb81c42cf`, manteniendo la comprobación fail-closed y la integridad de todos los archivos declarados.
+- **Verificación:** `P06_PREFLIGHT=PASS`; descubrimiento Playwright `6`; auditorías npm de producción y árbol completo `0 vulnerabilidades`; lint `PASS`; `git diff --check=PASS`. La prueba de contratos P06 no completó el caso de entorno local porque el origen del propietario no estaba disponible; esto es un bloqueo esperado de entorno, no una certificación autenticada.
+- **No ejecutado:** Docker real, Oracle institucional, credenciales, P06 autenticado y aceptación del propietario. No se modificaron MP01, Oracle, producción, `main`, fórmulas ni reglas de seguridad.
+- **Estado:** `FINAL_SHA=PENDING_COMMIT`; `QUALITY_GATE_RUN_ID=PENDING_NEW_SHA`; `QUALITY_GATE_STATUS=PENDING_AFTER_PUSH`; `P06_REAL_CERTIFICATION=NOT_EXECUTED`; `OWNER_ACCEPTANCE=PENDING`.
+- **Continuación exacta:** commit/push selectivo único, verificación del SHA remoto y consulta primaria del nuevo Quality Gate sin polling indefinido.

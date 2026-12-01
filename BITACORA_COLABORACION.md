@@ -13522,3 +13522,15 @@ Continuation 6B (2026-10-13 12:19 -06:00): CI `38443834113` paso la caracterizac
 - **Protecciones:** `MP01_MODIFIED=NO`; `ORACLE_INSTITUTIONAL_MODIFIED=NO`; `PRODUCTION_MODIFIED=NO`; `MAIN_MODIFIED=NO`; fórmulas, catálogos y registros históricos sin cambios.
 - **Publicación:** se realizará un único commit selectivo y push a `origin/desarrollo`; `QUALITY_GATE_RUN_ID=PENDING_NEW_SHA`; `QUALITY_GATE_STATUS=PENDING_CI`; no se declara verde sin evidencia primaria del SHA corregido.
 - **Punto exacto de continuación:** revisar stage selectivo, publicar, verificar SHA remoto y consultar una vez el Quality Gate del SHA exacto.
+
+## 2026-12-01 09:28:50 -06:00 — Corrección del bloqueo P06 en Quality Gate 46678219669 (COD)
+
+- **Autor / rama / base:** `COD` / `desarrollo`; base `b859acc95b75e6851deebf7d3207f617e9f44fb0`, ya publicado en `origin/desarrollo`. Se conservaron fuera del stage todos los cambios locales ajenos.
+- **Fallo primario comprobado:** el nuevo Quality Gate `46678219669`, job `142752097931`, superó la instalación npm pero bloqueó el preflight P06 con `P06_BLOCK_REASON=PACKAGE_HASH_MISMATCH`. La auditoría completa quedó omitida por el fail-fast; no fue un nuevo fallo de Docker ni de código funcional.
+- **Causa raíz:** el cambio autorizado de seguridad a `cross-spawn@7.1.0` modificó `frontend/rl-app/package.json` y `package-lock.json`, pero el manifiesto protegido `tools/qa/P06_QA_PACKAGE_MANIFEST.json` aún contenía los hashes anteriores.
+- **Corrección quirúrgica:** se actualizaron únicamente los dos hashes de esos archivos y el digest derivado del paquete a `d6da01c18451bdd6fc06e82e7c153e1ccd4b03e1e9142716a37cbd6cb81c42cf`. No se relajó la integridad, no se omitieron archivos y no se cambió la lógica de P06.
+- **Verificación fresca:** `p06-qa-runner.ps1 -Mode PREFLIGHT=PASS`; `P06_PLAYWRIGHT_DISCOVERY=6`; `npm audit --omit=dev=0 vulnerabilidades`; `npm audit=0 vulnerabilidades`; `npm run lint=PASS`; `git diff --check=PASS`. `p06-qa-contract-tests.ps1` superó los contratos de atestación hasta el caso de preflight local, que quedó bloqueado correctamente por `LOCAL_OWNER_ORIGIN_UNAVAILABLE`; no se ejecutó certificación autenticada ni se usaron credenciales.
+- **Protecciones:** `MP01_MODIFIED=NO`; `ORACLE_INSTITUTIONAL_MODIFIED=NO`; `PRODUCTION_MODIFIED=NO`; `MAIN_MODIFIED=NO`; no se alteraron fórmulas, datos ni reglas de seguridad.
+- **Archivos propios de esta continuación:** `tools/qa/P06_QA_PACKAGE_MANIFEST.json`, esta bitácora y `docs/0.0 Documentación/ESTADO_COLABORACION.md`. Los cambios de código y dependencias de la corrección anterior permanecen en `b859acc95b75e6851deebf7d3207f617e9f44fb0`.
+- **Publicación:** `FINAL_SHA=PENDING_COMMIT`; se hará un único commit selectivo y push a `origin/desarrollo`. `QUALITY_GATE_RUN_ID=PENDING_NEW_SHA`; `QUALITY_GATE_STATUS=PENDING_CI`; no se declarará verde antes de leer el resultado del SHA corregido.
+- **Punto exacto de continuación:** revisar stage selectivo, publicar, verificar igualdad local/remota y consultar una vez el Quality Gate del SHA final. La validación P06 real sigue requiriendo la sesión protegida del propietario.
