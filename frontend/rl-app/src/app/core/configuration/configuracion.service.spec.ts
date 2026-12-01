@@ -8,6 +8,7 @@ import { CONFIRMACION_CAMBIOS_HEADER } from '../interceptors/confirmacion-cambio
 import { ConfiguracionService } from './configuracion.service';
 import { ConfigSistema } from './configuracion.models';
 import { getInstitutionalReportBranding } from '../reporting/institutional-report-standard';
+import { SessionScopeService } from '../auth/session-scope.service';
 
 const propiedadesTema = [
   '--ihss-primary-color', '--ihss-accent-color',
@@ -83,6 +84,30 @@ describe('ConfiguracionService', () => {
       success: true,
       datos: { nombreInstitucion: 'IHSS', nombreSistema: 'SGRLA', timeoutSesion: 30 }
     });
+  });
+
+  it('descarta una configuración tardía cuando cambia la época de sesión', () => {
+    const oldResult: ConfigSistema[] = [];
+    service.CargarConfiguracion().subscribe(value => oldResult.push(value));
+    const oldRequest = http.expectOne('http://localhost:5043/api/configuracion/sistema');
+
+    TestBed.inject(SessionScopeService).advance();
+    oldRequest.flush({
+      success: true,
+      datos: { nombreInstitucion: 'Sesión anterior', nombreSistema: 'Anterior', timeoutSesion: 30 }
+    });
+    expect(oldResult).toHaveLength(0);
+    expect(service.configSistema()).toBeNull();
+
+    const currentResult: ConfigSistema[] = [];
+    service.CargarConfiguracion().subscribe(value => currentResult.push(value));
+    const currentRequest = http.expectOne('http://localhost:5043/api/configuracion/sistema');
+    currentRequest.flush({
+      success: true,
+      datos: { nombreInstitucion: 'Sesión actual', nombreSistema: 'Actual', timeoutSesion: 30 }
+    });
+    expect(currentResult).toHaveLength(1);
+    expect(currentResult[0].nombreSistema).toBe('Actual');
   });
 
   it('guarda configuración y actualiza identidad visual local', () => {

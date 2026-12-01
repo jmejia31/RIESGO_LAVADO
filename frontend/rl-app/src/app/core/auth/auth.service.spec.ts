@@ -267,6 +267,59 @@ describe('AuthService', () => {
     expect(service.getAccessToken()).toBeNull();
   });
 
+  it('serializa un login nuevo hasta que termina la revocación del logout', () => {
+    iniciarSesionActiva();
+    service.logout();
+    const logout = http.expectOne('http://localhost:5043/api/auth/logout');
+
+    const nuevoLogin = vi.fn();
+    service.login({ email: 'javier.qa@ihss.hn', password: 'NuevaClave123!' }).subscribe(nuevoLogin);
+    http.expectNone('http://localhost:5043/api/auth/login');
+
+    logout.flush({ success: true, revocadaEnServidor: true });
+    const login = http.expectOne('http://localhost:5043/api/auth/login');
+    const nuevaSesion = crearLoginResponse('access-nueva-identidad', 'refresh-nueva-identidad');
+    login.flush({ success: true, datos: nuevaSesion });
+
+    expect(nuevoLogin).toHaveBeenCalledOnce();
+    expect(service.getAccessToken()).toBe(nuevaSesion.accessToken);
+    expect(service.ultimoCierreSesion()).toBe('revocada');
+  });
+
+  it('ignora la respuesta de un login que estaba en vuelo cuando comenzó logout', () => {
+    const login = service.login({ email: 'ana@ihss.hn', password: 'ClaveSegura123!' });
+    const resultado = vi.fn();
+    login.subscribe(resultado);
+    const loginRequest = http.expectOne('http://localhost:5043/api/auth/login');
+
+    service.logout();
+    http.expectNone('http://localhost:5043/api/auth/logout');
+    loginRequest.flush({ success: true, datos: crearLoginResponse('access-obsoleto', 'refresh-obsoleto') });
+
+    const logout = http.expectOne('http://localhost:5043/api/auth/logout');
+    logout.flush({ success: true, revocadaEnServidor: true });
+
+    expect(resultado).toHaveBeenCalledOnce();
+    expect(service.getAccessToken()).toBeNull();
+  });
+
+  it('libera el login tras un fallo de conectividad y conserva el cierre local', () => {
+    iniciarSesionActiva();
+    service.logout();
+    const logout = http.expectOne('http://localhost:5043/api/auth/logout');
+    const nuevoLogin = vi.fn();
+    service.login({ email: 'javier.qa@ihss.hn', password: 'NuevaClave123!' }).subscribe(nuevoLogin);
+
+    logout.flush({ success: false }, { status: 503, statusText: 'Service Unavailable' });
+    const login = http.expectOne('http://localhost:5043/api/auth/login');
+    const sesionPosterior = crearLoginResponse('access-despues-de-fallo', 'refresh-despues-de-fallo');
+    login.flush({ success: true, datos: sesionPosterior });
+
+    expect(nuevoLogin).toHaveBeenCalledOnce();
+    expect(service.getAccessToken()).toBe(sesionPosterior.accessToken);
+    expect(service.ultimoCierreSesion()).toBe('local-only');
+  });
+
   it('recovers an antiforgery request token without logging out an active session', () => {
     iniciarSesionActiva();
     const error = vi.fn();

@@ -6573,3 +6573,16 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - **Protecciones:** `MP01_MODIFIED=NO`; `ORACLE_INSTITUTIONAL_MODIFIED=NO`; `PRODUCTION_MODIFIED=NO`; `MAIN_MODIFIED=NO`; `ISSUE_60=NOT_STARTED`; `OWNER_ACCEPTANCE=PENDING`.
 - **Estado:** `FINAL_SHA=PENDING_COMMIT`; `QUALITY_GATE_RUN_ID=PENDING_NEW_SHA`; `QUALITY_GATE_STATUS=PENDING_CI`; no se declara certificación ni gate verde antes de verificar el SHA publicado.
 - **Continuación exacta:** commit/push selectivo único, confirmar SHA remoto y consultar una vez el Quality Gate exacto sin polling indefinido.
+
+# ESTADO VIGENTE — Issue #61: corrección final P0-61-A/P0-61-B/D-61-C (COD, 2026-12-01 14:54 -06:00)
+
+- **Rama / base:** `desarrollo` @ `e4004bf11a0719c54d37cb8b16150d57ec0a3e4f`, base solicitada por el propietario. Cambios y artefactos ajenos preservados fuera del stage.
+- **P0-61-A:** coordinación de logout, refresh y login mediante época/estado de cierre compartido; limpieza local inmediata; espera de operaciones en vuelo; clasificación explícita de revocación; respuestas tardías de login descartadas.
+- **P0-61-B:** lecturas single-flight de configuración, roles, dominios y módulos aisladas por época de sesión; respuestas de una identidad anterior no se entregan ni actualizan el estado actual.
+- **D-61-C:** E2E de DELETE conserva la observación hasta reload/reapertura y confirma cero `GET /formularios/{id}` desde el navegador; el readback `404` directo sigue separado y no se reintrodujo en la UI.
+- **Pruebas focales:** `ANGULAR_FOCAL=56/56 PASS`; `LINT=PASS`; `BUILD_FRONTEND=PASS`; `BACKEND_FOCAL_IDENTIDAD=17/17 PASS`; `ANGULAR_FULL=107 archivos / 1.168 PASS`; `GIT_DIFF_CHECK=PASS`.
+- **Regresión integral:** `E2E=81 PASS / 7 FAIL / 15 SKIP`; fallos limitados a Bitácora, carga de listas y dos escenarios visuales/UAT preexistentes/fuera del alcance. No se maquillan ni se declaran verdes.
+- **Word:** expediente existente actualizado y validado estructuralmente (`4 tablas`, filas `[6,83,10,15]`). `WORD_RENDER_ALL_PAGES=NOT_EXECUTED_NO_OFFICE`; no existe Office/LibreOffice disponible para render visual.
+- **Protecciones:** `ISSUE_60=NOT_STARTED`; `MP01_MODIFIED=NO`; `ORACLE_INSTITUTIONAL_MODIFIED=NO`; `PRODUCTION_MODIFIED=NO`; `MAIN_MODIFIED=NO`; `FORMULAS_MODIFIED=NO`; `CATALOGS_MODIFIED=NO`; `CREDENTIALS=NOT_USED`; `OWNER_ACCEPTANCE=PENDING`.
+- **Estado de publicación:** `FINAL_SHA=PENDING_COMMIT`; `REMOTE_HEAD_SHA=PENDING_PUSH`; `QUALITY_GATE_RUN_ID=PENDING_NEW_SHA`; `QUALITY_GATE_STATUS=PENDING_CI`.
+- **Continuación exacta:** stage explícito de los archivos propios, commit/push único a `origin/desarrollo`, verificación de igualdad local/remota y consulta única del Quality Gate. No iniciar Issue #60 ni cerrar Issue #61 sin aceptación del propietario.

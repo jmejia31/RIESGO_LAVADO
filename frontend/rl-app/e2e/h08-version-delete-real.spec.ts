@@ -115,6 +115,24 @@ test('P0 certifica eliminación permanente de DRAFT mediante Angular, API y Orac
   expect(deleted.status()).toBeGreaterThanOrEqual(200);
   expect(deleted.status()).toBeLessThan(300);
   expect(browserReadbacks).toHaveLength(0);
+  // Keep the observer active through UI stabilization and a full navigation.
+  // The DELETE response is authoritative; neither stabilization nor reload is
+  // allowed to reintroduce a GET /formularios/{deletedId} readback.
+  await expect.poll(() => browserReadbacks.length).toBe(0);
+  await page.reload();
+  await page.getByRole('tab', { name: 'Plantillas' }).click();
+  await expect(page.locator('#gestor-buscar-familia')).toBeVisible();
+  await page.locator('#gestor-buscar-familia').fill(fixture.familyCode);
+  await page.getByRole('tab', { name: 'Plantillas' }).click();
+  const refreshedFamilyRow = page.locator('table[data-ui-fam-table="principal"] tbody tr').filter({ hasText: fixture.familyCode });
+  await expect(refreshedFamilyRow).toHaveCount(1);
+  await refreshedFamilyRow.getByRole('button', { name: 'Ver versiones' }).click();
+  const refreshedDetail = page.locator('dialog[open]').filter({ hasText: 'Detalle de Familia' });
+  await expect(refreshedDetail).toBeVisible();
+  await expect(refreshedDetail.locator('table tbody tr')).toHaveCount(1);
+  await expect(refreshedDetail.locator('table tbody tr').filter({ hasText: 'P0_DELETE_A' })).toHaveCount(0);
+  await expect(refreshedDetail.locator('table tbody tr').filter({ hasText: 'P0_DELETE_B' })).toHaveCount(1);
+  await expect.poll(() => browserReadbacks.length).toBe(0);
   page.off('request', observeBrowserReadback);
 
   const readback = await request.get(`http://127.0.0.1:5043/api/matrices-riesgos/formularios/${fixture.versionAId}`);

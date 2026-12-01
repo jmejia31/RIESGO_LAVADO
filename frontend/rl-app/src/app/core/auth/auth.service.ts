@@ -1,14 +1,17 @@
 import { Injectable, signal, computed, effect } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Router }      from '@angular/router';
-import { Observable, tap, catchError, EMPTY, of, throwError, finalize, shareReplay, switchMap, timer } from 'rxjs';
+import { Observable, ReplaySubject, tap, catchError, EMPTY, of, throwError, finalize, shareReplay, switchMap, timer, defer, forkJoin, take } from 'rxjs';
 import { LoginRequest, LoginResponse, UsuarioInfo } from './auth.models';
 import { environment } from '../../../environments/environment';
 import { jwtDecode }   from 'jwt-decode';
 import { ConfiguracionService } from '../configuration/configuracion.service';
 import { createHttpErrorScopeContext } from '../http/http-error-scope';
+import { SessionScopeService } from './session-scope.service';
 
 type RefreshResponse = { success: boolean; datos: LoginResponse };
+type LogoutResponse = { success: boolean; revocadaEnServidor: boolean; mensaje?: string };
+type LogoutOutcome = 'revocada' | 'sin-sesion-servidor' | 'local-only';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -30,6 +33,10 @@ export class AuthService {
   private refreshRequest$: Observable<RefreshResponse> | null = null;
   private logoutInProgress = false;
   private sessionEpoch = 0;
+  private logoutCompletion$: ReplaySubject<LogoutOutcome> | null = null;
+  private loginInFlight = 0;
+  private loginIdle$: ReplaySubject<void> | null = null;
+  private _ultimoCierreSesion = signal<LogoutOutcome | null>(null);
 
   // Proceso de sesión local: conserva token y usuario decodificado para guards, menú y pantallas.
   private _usuario   = signal<UsuarioInfo | null>(this.obtenerUsuarioDeToken(localStorage.getItem('access_token')));
@@ -38,11 +45,13 @@ export class AuthService {
   readonly usuario      = this._usuario.asReadonly();
   readonly estaLogueado = computed(() => !!this._token());
   readonly rol           = computed(() => this._usuario()?.rol ?? '');
+  readonly ultimoCierreSesion = this._ultimoCierreSesion.asReadonly();
 
   constructor(
     private http: HttpClient,
     private router: Router,
-    private configService: ConfiguracionService
+    private configService: ConfiguracionService,
+    private sessionScope: SessionScopeService
   ) {
     localStorage.removeItem('refresh_token');
     // Un JWT persistido sin registro de actividad válida no restaura automáticamente la sesión.
@@ -74,15 +83,31 @@ export class AuthService {
   }
 
   login(dto: LoginRequest) {
-    // Autenticación frontend: envía credenciales y guarda tokens solo cuando backend confirma éxito.
+    // No se inicia una autenticación nueva mientras alguna pestaña todavía
+    // está cerrando la sesión anterior. Así una respuesta tardía del logout
+    // no puede borrar cookies de la identidad recién autenticada.
+    return defer(() => this.sessionScope.waitForClose().pipe(
+      switchMap(() => this.logoutInProgress && this.logoutCompletion$
+        ? this.logoutCompletion$.pipe(take(1), switchMap(() => this.ejecutarLogin(dto)))
+        : this.ejecutarLogin(dto))
+    ));
+  }
+
+  private ejecutarLogin(dto: LoginRequest): Observable<{ success: boolean; datos: LoginResponse }> {
+    this.sessionScope.markLoginStarted();
+    const epoch = ++this.sessionEpoch;
+    this.iniciarLoginEnVuelo();
     return this.http.post<{ success: boolean; datos: LoginResponse }>(
       `${this.API}/login`, dto,
       { withCredentials: true, context: createHttpErrorScopeContext('local') }).pipe(
       tap(res => {
-        if (res.success) {
+        // Si el logout empezó mientras el login estaba en vuelo, la respuesta
+        // solo se consume como transporte; jamás restaura esa sesión local.
+        if (res.success && !this.logoutInProgress && epoch === this.sessionEpoch) {
           this.guardarSesion(res.datos, true);
         }
-      })
+      }),
+      finalize(() => this.finalizarLoginEnVuelo())
     );
   }
 
@@ -232,8 +257,8 @@ export class AuthService {
     );
   }
 
-  private enviarLogoutConRecuperacion(): Observable<unknown> {
-    const enviar = () => this.http.post(`${this.API}/logout`, null, {
+  private enviarLogoutConRecuperacion(): Observable<LogoutResponse> {
+    const enviar = () => this.http.post<LogoutResponse>(`${this.API}/logout`, null, {
       withCredentials: true,
       headers: this.xsrfHeaders(),
       context: createHttpErrorScopeContext('local')
@@ -258,6 +283,10 @@ export class AuthService {
   private iniciarCierreSesion(razon?: 'expirada'): void {
     if (this.logoutInProgress) return;
     this.logoutInProgress = true;
+    this._ultimoCierreSesion.set(null);
+    const closeId = this.sessionScope.beginClose();
+    const completion = new ReplaySubject<LogoutOutcome>(1);
+    this.logoutCompletion$ = completion;
 
     // Primero se impide iniciar otro refresh y se limpia localmente. Si había
     // una rotación en vuelo, se espera a que termine para que logout reciba la
@@ -265,19 +294,48 @@ export class AuthService {
     const refreshEnVuelo = this.refreshRequest$;
     this.limpiarSesion();
 
-    const revocacion$ = refreshEnVuelo
-      ? refreshEnVuelo.pipe(
-          catchError(() => of(null)),
-          switchMap(() => this.enviarLogoutConRecuperacion())
-        )
-      : this.enviarLogoutConRecuperacion();
+    const esperarRefresh$ = refreshEnVuelo
+      ? refreshEnVuelo.pipe(catchError(() => of(null)), switchMap(() => of(void 0)))
+      : of(void 0);
+    const esperarLogins$ = this.esperarLoginsEnVuelo();
+    let outcome: LogoutOutcome = 'local-only';
+    const revocacion$ = forkJoin([esperarRefresh$, esperarLogins$]).pipe(
+      switchMap(() => this.enviarLogoutConRecuperacion()),
+      tap(response => {
+        outcome = response.revocadaEnServidor ? 'revocada' : 'sin-sesion-servidor';
+      })
+    );
 
     revocacion$.pipe(
       catchError(() => EMPTY),
-      finalize(() => { this.logoutInProgress = false; })
+      finalize(() => {
+        this.logoutInProgress = false;
+        this._ultimoCierreSesion.set(outcome);
+        this.sessionScope.finishClose(closeId, outcome);
+        completion.next(outcome);
+        completion.complete();
+        if (this.logoutCompletion$ === completion) this.logoutCompletion$ = null;
+      })
     ).subscribe();
 
     this.router.navigate(['/login'], razon ? { queryParams: { razon } } : undefined);
+  }
+
+  private iniciarLoginEnVuelo(): void {
+    if (this.loginInFlight === 0) this.loginIdle$ = new ReplaySubject<void>(1);
+    this.loginInFlight++;
+  }
+
+  private finalizarLoginEnVuelo(): void {
+    this.loginInFlight--;
+    if (this.loginInFlight !== 0 || !this.loginIdle$) return;
+    this.loginIdle$.next();
+    this.loginIdle$.complete();
+    this.loginIdle$ = null;
+  }
+
+  private esperarLoginsEnVuelo(): Observable<void> {
+    return this.loginInFlight === 0 ? of(void 0) : this.loginIdle$!.pipe(take(1));
   }
 
   private obtenerUsuarioDeToken(token: string | null): UsuarioInfo | null {

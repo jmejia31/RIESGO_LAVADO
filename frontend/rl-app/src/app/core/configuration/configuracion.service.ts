@@ -2,12 +2,13 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
-import { catchError, finalize, from, map, Observable, of, shareReplay, switchMap, tap } from 'rxjs';
+import { catchError, filter, finalize, from, map, Observable, of, shareReplay, switchMap, tap } from 'rxjs';
 import { ConfigSistema, LoginSlide } from './configuracion.models';
 import { bestContrastForeground, createSystemTheme, DEFAULT_SYSTEM_ACCENT, DEFAULT_SYSTEM_PRIMARY, parseHexColor } from './system-theme.util';
 import { createHttpErrorScopeContext, HttpErrorScope } from '../http/http-error-scope';
 import { CONFIRMACION_CAMBIOS_HEADER } from '../interceptors/confirmacion-cambios.interceptor';
 import { setInstitutionalReportBranding } from '../reporting/institutional-report-standard';
+import { SessionScopeService } from '../auth/session-scope.service';
 
 export interface ReportLogo {
   dataUrl: string;
@@ -28,6 +29,7 @@ export const NO_REPORT_LOGO: ReportLogo = {
 export class ConfiguracionService {
   private http = inject(HttpClient);
   private titleService = inject(Title);
+  private sessionScope = inject(SessionScopeService);
   private apiUrl = `${environment.apiUrl}/configuracion`;
 
   // Signal global para la identidad del sistema
@@ -37,12 +39,16 @@ export class ConfiguracionService {
   private secuenciaOperacion = 0;
   private versionFavicon = 0;
   private configuracionEnVuelo$: Observable<ConfigSistema> | null = null;
+  private configuracionEnVueloScope: number | null = null;
 
   CargarConfiguracion(errorScope: HttpErrorScope = 'global') {
     // App, Login y MainLayout pueden inicializarse en el mismo turno. Solo se
     // comparte la lectura que aún está en vuelo; cada lectura completada vuelve
     // a consultar el servidor para no congelar configuración institucional.
-    if (this.configuracionEnVuelo$) return this.configuracionEnVuelo$;
+    const scope = this.sessionScope.current();
+    if (this.configuracionEnVuelo$ && this.configuracionEnVueloScope === scope) return this.configuracionEnVuelo$;
+    this.configuracionEnVuelo$ = null;
+    this.configuracionEnVueloScope = null;
 
     const operacionActual = ++this.secuenciaOperacion;
     let solicitud$: Observable<ConfigSistema>;
@@ -58,6 +64,7 @@ export class ConfiguracionService {
           if (!cfg.timeoutSesion || cfg.timeoutSesion <= 0) cfg.timeoutSesion = 30;
           return cfg;
         }),
+        filter(() => this.sessionScope.isCurrent(scope)),
         tap(cfg => {
           if (operacionActual < this.secuenciaOperacion) return;
           this.configSistema.set(cfg);
@@ -73,10 +80,14 @@ export class ConfiguracionService {
           catchError(() => of(cfg))
         )),
         finalize(() => {
-          if (this.configuracionEnVuelo$ === solicitud$) this.configuracionEnVuelo$ = null;
+          if (this.configuracionEnVuelo$ === solicitud$) {
+            this.configuracionEnVuelo$ = null;
+            this.configuracionEnVueloScope = null;
+          }
         }),
         shareReplay({ bufferSize: 1, refCount: false })
       );
+    this.configuracionEnVueloScope = scope;
     this.configuracionEnVuelo$ = solicitud$;
     return solicitud$;
   }
@@ -94,7 +105,9 @@ export class ConfiguracionService {
     // que ya salió no se cancela, pero su secuencia evita sobrescribir el estado
     // confirmado por el guardado.
     this.configuracionEnVuelo$ = null;
+    this.configuracionEnVueloScope = null;
     const operacionActual = ++this.secuenciaOperacion;
+    const scope = this.sessionScope.current();
     this.versionFavicon++;
     // Only a caller that already obtained an explicit institutional confirmation may
     // suppress the global HTTP interceptor's additional confirmation. All other callers
@@ -105,14 +118,14 @@ export class ConfiguracionService {
     })
       .pipe(
         tap(() => {
-          if (operacionActual < this.secuenciaOperacion) return;
+          if (operacionActual < this.secuenciaOperacion || !this.sessionScope.isCurrent(scope)) return;
           this.configSistema.set(config);
           this.aplicarTemaSistema(config);
           this.aplicarMetadatosNavegador(config);
         }),
         switchMap(response => this.prepararLogoReporte(config).pipe(
           tap(logo => {
-            if (operacionActual < this.secuenciaOperacion) return;
+            if (operacionActual < this.secuenciaOperacion || !this.sessionScope.isCurrent(scope)) return;
             this.aplicarBrandingReportes(config, logo);
           }),
           map(() => response),

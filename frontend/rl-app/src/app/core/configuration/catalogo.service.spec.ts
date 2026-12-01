@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { HTTP_ERROR_SCOPE } from '../http/http-error-scope';
 import { CatalogoService } from './catalogo.service';
+import { SessionScopeService } from '../auth/session-scope.service';
 
 describe('CatalogoService matrices', () => {
   let service: CatalogoService;
@@ -67,5 +68,21 @@ describe('CatalogoService matrices', () => {
     const moduleRequests = http.match('http://localhost:5043/api/catalogos/modulos');
     expect(moduleRequests).toHaveLength(2);
     moduleRequests.forEach(request => request.flush({ success: true, datos: [] }));
+  });
+
+  it('does not deliver an old roles response after the session scope changes', () => {
+    let oldResult: unknown;
+    service.roles().subscribe(value => oldResult = value);
+    const oldRequest = http.expectOne('http://localhost:5043/api/catalogos/roles');
+
+    TestBed.inject(SessionScopeService).advance();
+    oldRequest.flush({ success: true, datos: [{ id: 1, nombre: 'Rol antiguo' }] });
+    expect(oldResult).toBeUndefined();
+
+    let currentResult: unknown;
+    service.roles().subscribe(value => currentResult = value);
+    const currentRequest = http.expectOne('http://localhost:5043/api/catalogos/roles');
+    currentRequest.flush({ success: true, datos: [{ id: 2, nombre: 'Rol actual' }] });
+    expect(currentResult).toEqual([{ id: 2, nombre: 'Rol actual' }]);
   });
 });
