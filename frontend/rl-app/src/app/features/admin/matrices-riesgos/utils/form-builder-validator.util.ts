@@ -12,6 +12,14 @@ export interface FormBuilderValidationOptions {
   permitirSeccionesVacias?: boolean;
 }
 
+function etiquetaVisibleValida(etiqueta: string): boolean {
+  return etiqueta.length <= 160
+    && !Array.from(etiqueta).some(caracter => {
+      const codigo = caracter.charCodeAt(0);
+      return codigo < 32 || codigo === 127;
+    });
+}
+
 export function validarFormBuilderModel(model: FormBuilderModel, options: FormBuilderValidationOptions = {}): FormBuilderValidationError[] {
   const errores: FormBuilderValidationError[] = [];
 
@@ -110,6 +118,13 @@ export function validarFormBuilderModel(model: FormBuilderModel, options: FormBu
           if (cmp.claveCanonica !== undefined && cmp.claveCanonica !== descriptor.claveCanonica) {
             errores.push({ campo: cmp.clave || posicion, mensaje: 'La clave canónica institucional no puede modificarse.' });
           }
+          if (cmp.etiquetaCanonica !== undefined && cmp.etiquetaCanonica !== descriptor.etiquetaCanonica) {
+            errores.push({ campo: cmp.clave || posicion, mensaje: 'La etiqueta canónica institucional no puede modificarse.' });
+          }
+          if (descriptor.configurabilidad.etiquetaVisible === false
+            && cmp.etiqueta !== descriptor.etiquetaCanonica) {
+            errores.push({ campo: cmp.clave || posicion, mensaje: 'La etiqueta visible no es configurable para este campo institucional.' });
+          }
           if (cmp.fuenteInstitucional !== undefined && cmp.fuenteInstitucional !== descriptor.fuente) {
             errores.push({ campo: cmp.clave || posicion, mensaje: 'La fuente institucional declarada no está autorizada para este campo.' });
           }
@@ -145,6 +160,8 @@ export function validarFormBuilderModel(model: FormBuilderModel, options: FormBu
 
         if (!cmp.etiqueta || cmp.etiqueta.trim() === '') {
           errores.push({ campo: cmp.clave || posicion, mensaje: `El campo "${cmp.clave || posicion}" requiere una etiqueta visible.` });
+        } else if (!etiquetaVisibleValida(cmp.etiqueta)) {
+          errores.push({ campo: cmp.clave || posicion, mensaje: 'La etiqueta visible debe tener como máximo 160 caracteres y no contener caracteres de control.' });
         }
 
         if (cmp.tipo === CAMPO_CONTROLES_VINCULADOS.tipo) {
@@ -162,7 +179,6 @@ export function validarFormBuilderModel(model: FormBuilderModel, options: FormBu
           const definicion = obtenerCampoMitigacionVinculada(cmp.campoCanonicoId);
           const allowlisted = definicion && CAMPOS_MITIGACION_BLOQUE_4.some(item => item.campoCanonicoId === cmp.campoCanonicoId);
           if (!allowlisted || cmp.clave !== definicion!.clave
-            || cmp.etiqueta !== definicion!.etiqueta
             || cmp.fuenteVinculada !== definicion!.fuenteVinculada
             || cmp.cardinalidad !== definicion!.cardinalidad
             || cmp.obligatorio

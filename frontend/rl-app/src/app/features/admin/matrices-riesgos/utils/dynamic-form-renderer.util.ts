@@ -200,7 +200,11 @@ function normalizarCampo(valor: unknown, clavesUsadas: Set<string>): CampoFormul
   const esControlesVinculados = campoCanonicoId === 32 || tipoNormalizado.tipo === 'controles-vinculados';
   const definicionMitigacion = obtenerCampoMitigacionVinculada(campoCanonicoId);
   const esMitigacionVinculada = definicionMitigacion !== undefined || tipoNormalizado.tipo === 'mitigacion-vinculada';
-  const etiqueta = normalizarEtiquetaVisible(definicionMitigacion?.etiqueta ?? (textoLimpio(primerValor(raw, ['etiqueta', 'label'])) || clave));
+  const etiqueta = normalizarEtiquetaVisible(
+    textoLimpio(primerValor(raw, ['etiqueta', 'label']))
+      || definicionMitigacion?.etiqueta
+      || clave
+  );
   const claveRenderizada = definicionMitigacion?.clave ?? clave;
 
   const soloLecturaConfigurado = booleanoSeguro(primerValor(raw, ['soloLectura', 'readOnly']));

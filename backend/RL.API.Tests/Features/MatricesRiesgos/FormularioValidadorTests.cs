@@ -583,6 +583,55 @@ public sealed class FormularioValidadorTests
     }
 
     [Fact]
+    public async Task ValidarDefinicion_AceptaEtiquetaVisiblePersonalizadaSinAlterarContratoDeVinculo()
+    {
+        const string config = """
+        {
+          "secciones":[{"clave":"mitigacion","titulo":"Mitigación","campos":[
+            {"clave":"plan_fecha_inicio","etiqueta":"Inicio del plan","etiquetaCanonica":"Fecha inicio","tipo":"mitigacion-vinculada","campoCanonicoId":46,"fuenteVinculada":"RL_MR_PLANES.PLA_FECHA_INICIO","cardinalidad":"1:N","obligatorio":false,"soloLectura":true,"persistirRespuesta":false,"descripcion":"Fecha operacional","textoAyuda":"Se obtiene del plan","orden":4,"anchoColumnas":2}
+          ]}]
+        }
+        """;
+
+        FormularioDefinitionValidationResult result = await _validador.ValidarDefinicionPublicableAsync(config);
+
+        Assert.True(result.Valido, string.Join(" | ", result.Errores.Select(error => error.Mensaje)));
+    }
+
+    [Fact]
+    public async Task ValidarDefinicion_RechazaAlteracionDeEtiquetaCanonicaAunqueLaVisibleSeaPermitida()
+    {
+        const string config = """
+        {
+          "secciones":[{"clave":"mitigacion","titulo":"Mitigación","campos":[
+            {"clave":"plan_fecha_inicio","etiqueta":"Inicio del plan","etiquetaCanonica":"Fuente adulterada","tipo":"mitigacion-vinculada","campoCanonicoId":46,"fuenteVinculada":"RL_MR_PLANES.PLA_FECHA_INICIO","cardinalidad":"1:N","obligatorio":false,"soloLectura":true,"persistirRespuesta":false}
+          ]}]
+        }
+        """;
+
+        FormularioDefinitionValidationResult result = await _validador.ValidarDefinicionPublicableAsync(config);
+
+        Assert.False(result.Valido);
+        Assert.Contains(result.Errores, error => error.Mensaje.Contains("etiqueta canónica"));
+    }
+
+    [Fact]
+    public async Task ValidarDefinicion_AceptaEtiquetaVisiblePersonalizadaParaCampo32()
+    {
+        const string config = """
+        {
+          "secciones":[{"clave":"controles","titulo":"Controles","campos":[
+            {"clave":"nivel_automatizacion_controles","etiqueta":"Automatización por control","etiquetaCanonica":"Nivel de Automatización de los Controles","tipo":"controles-vinculados","campoCanonicoId":32,"fuenteVinculada":"RL_MR_CONTROLES_RIESGO.CON_AUTOMATIZACION","cardinalidad":"1:N","obligatorio":false,"soloLectura":true,"persistirRespuesta":false}
+          ]}]
+        }
+        """;
+
+        FormularioDefinitionValidationResult result = await _validador.ValidarDefinicionPublicableAsync(config);
+
+        Assert.True(result.Valido, string.Join(" | ", result.Errores.Select(error => error.Mensaje)));
+    }
+
+    [Fact]
     public async Task ValidarRespuestas_RechazaRespuestaEscalarDeCampo40()
     {
         var config = $"{{\"secciones\":[{{\"clave\":\"mitigacion\",\"titulo\":\"Mitigación\",\"campos\":[{CampoMitigacionJson(40)}]}}]}}";

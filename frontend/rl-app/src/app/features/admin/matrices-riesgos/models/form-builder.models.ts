@@ -358,6 +358,17 @@ function textoVisible(value: unknown): string | undefined {
   return valor ? normalizarTextoVisibleUtf8(valor) : undefined;
 }
 
+function etiquetaVisiblePermitida(
+  etiqueta: unknown,
+  descriptor: CampoCanonicoDescriptor | undefined,
+  fallback: string
+): string {
+  const etiquetaNormalizada = textoVisible(etiqueta);
+  return descriptor?.configurabilidad.etiquetaVisible !== false && etiquetaNormalizada
+    ? etiquetaNormalizada
+    : fallback;
+}
+
 function numeroEnteroPositivo(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : fallback;
 }
@@ -535,11 +546,15 @@ export function normalizarJsonABuilderModel(jsonStr: string, defaultCodigo: stri
           id: `field_${texto(cmp['identificador']) ?? clave}`,
           clave,
           claveFuente,
-          etiqueta: esControlesVinculados
-            ? CAMPO_CONTROLES_VINCULADOS.etiqueta
-            : esMitigacionVinculada
-              ? definicionMitigacion.etiqueta
-              : (textoVisible(cmp['etiqueta']) ?? descriptor?.etiquetaCanonica ?? `Campo ${cmpIdx + 1}`),
+          etiqueta: etiquetaVisiblePermitida(
+            cmp['etiqueta'],
+            descriptor,
+            esControlesVinculados
+              ? CAMPO_CONTROLES_VINCULADOS.etiqueta
+              : esMitigacionVinculada
+                ? definicionMitigacion.etiqueta
+                : descriptor?.etiquetaCanonica ?? `Campo ${cmpIdx + 1}`
+          ),
           etiquetaCanonica: descriptor?.etiquetaCanonica,
           claveCanonica: descriptor?.claveCanonica,
           descripcion: textoVisible(cmp['descripcion']),
@@ -657,11 +672,15 @@ function serializarCampo(campo: CampoBuilderModel, index: number): JsonObject {
     : esMitigacionVinculada
       ? definicionMitigacion.clave
     : campo.clave;
-  raw['etiqueta'] = esControlesVinculados
-    ? CAMPO_CONTROLES_VINCULADOS.etiqueta
-    : esMitigacionVinculada
-      ? definicionMitigacion.etiqueta
-    : campo.etiqueta;
+  raw['etiqueta'] = etiquetaVisiblePermitida(
+    campo.etiqueta,
+    descriptor,
+    esControlesVinculados
+      ? CAMPO_CONTROLES_VINCULADOS.etiqueta
+      : esMitigacionVinculada
+        ? definicionMitigacion.etiqueta
+        : descriptor?.etiquetaCanonica ?? campo.etiqueta
+  );
   raw['tipo'] = descriptor ? descriptor.tipoBuilder : serializarTipo(campo);
   const campoProtegido = !!descriptor && descriptor.modo !== 'INPUT' && descriptor.modo !== 'CONDITIONAL';
   raw['obligatorio'] = esControlesVinculados || esMitigacionVinculada || campoProtegido
@@ -686,6 +705,14 @@ function serializarCampo(campo: CampoBuilderModel, index: number): JsonObject {
     if (campoProtegido) raw['persistirRespuesta'] = false;
   }
 
+  // Las vinculaciones no persisten respuestas escalares, pero sí pueden
+  // conservar las propiedades de presentación autorizadas por la plantilla.
+  // Esto debe ocurrir antes de cualquier limpieza específica del vínculo.
+  if ('orden' in raw || campo.orden !== undefined) raw['orden'] = campo.orden ?? index + 1;
+  if (esNuevo || 'anchoColumnas' in raw || campo.anchoColumnas !== 1) raw['anchoColumnas'] = campo.anchoColumnas;
+  if (campo.descripcion !== undefined || 'descripcion' in raw) raw['descripcion'] = campo.descripcion ?? raw['descripcion'];
+  if (campo.textoAyuda !== undefined || 'textoAyuda' in raw) raw['textoAyuda'] = campo.textoAyuda ?? raw['textoAyuda'];
+
   if (esControlesVinculados || esMitigacionVinculada) {
     const vinculacion = esControlesVinculados ? CAMPO_CONTROLES_VINCULADOS : definicionMitigacion!;
     raw['campoCanonicoId'] = vinculacion.campoCanonicoId;
@@ -701,6 +728,7 @@ function serializarCampo(campo: CampoBuilderModel, index: number): JsonObject {
     ]) {
       delete raw[propiedad];
     }
+    delete raw['placeholder'];
     return raw;
   }
 

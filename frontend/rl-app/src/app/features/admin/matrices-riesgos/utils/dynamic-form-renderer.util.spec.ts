@@ -74,11 +74,20 @@ describe('Renderer dinámico — normalización defensiva', () => {
     });
 
     expect(definicion.secciones[0].campos.map(campo => campo.tipo)).toEqual(Array(10).fill('mitigacion-vinculada'));
-    expect(definicion.secciones[0].campos.map(campo => campo.etiqueta)).toEqual([
-      'Plan de Mitigación/Acciones Correctivas', 'No. Acciones de Mitigación', 'Actividades', 'Cantidad de Actividades',
-      'Monitoreo/ Seguimiento', 'Responsables', 'Fecha inicio', 'Fecha final', 'Recursos', 'Presupuesto'
-    ]);
+    expect(definicion.secciones[0].campos.map(campo => campo.etiqueta)).toEqual(Array(10).fill('incorrecta'));
     expect(construirRespuestasFormularioPersistibles({ plan_mitigacion_descripcion: 'no' }, definicion.secciones)).toEqual({});
+  });
+
+  it('usa la etiqueta canónica como fallback cuando el vínculo no trae una etiqueta visible', () => {
+    const definicion = normalizarDefinicionFormulario({
+      secciones: [{ clave: 'mitigacion', titulo: 'Mitigación', campos: [{
+        clave: 'plan_presupuesto',
+        tipo: 'mitigacion-vinculada',
+        campoCanonicoId: 49
+      }] }]
+    });
+
+    expect(definicion.secciones[0].campos[0].etiqueta).toBe('Presupuesto');
   });
 
   it('degrada tipos desconocidos sin convertirlos silenciosamente en texto editable', () => {

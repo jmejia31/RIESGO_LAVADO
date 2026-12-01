@@ -192,6 +192,10 @@ export class FormBuilderInspectorComponent {
       && !!obtenerCampoMitigacionVinculada(this.campoActivo.campoCanonicoId);
   }
 
+  get etiquetaVisibleConfigurable(): boolean {
+    return this.campoCanonicoActual?.configurabilidad.etiquetaVisible !== false;
+  }
+
   get formulaModoActual(): 'central' | 'manual' {
     return this.campoActivo?.formulaModo
       ?? (this.campoActivo?.formulaVersionId ? 'central' : 'manual');
@@ -453,7 +457,7 @@ export class FormBuilderInspectorComponent {
   private aplicarInvariantesControlesVinculados(): void {
     if (!this.campoActivo) return;
     this.campoActivo.clave = CAMPO_CONTROLES_VINCULADOS.clave;
-    this.campoActivo.etiqueta = CAMPO_CONTROLES_VINCULADOS.etiqueta;
+    this.campoActivo.etiquetaCanonica = CAMPO_CONTROLES_VINCULADOS.etiqueta;
     this.campoActivo.campoCanonicoId = CAMPO_CONTROLES_VINCULADOS.campoCanonicoId;
     this.campoActivo.fuenteVinculada = CAMPO_CONTROLES_VINCULADOS.fuenteVinculada;
     this.campoActivo.cardinalidad = CAMPO_CONTROLES_VINCULADOS.cardinalidad;
@@ -494,7 +498,7 @@ export class FormBuilderInspectorComponent {
     const vinculacion = obtenerCampoMitigacionVinculada(this.campoActivo.campoCanonicoId);
     if (!vinculacion) return;
     this.campoActivo.clave = vinculacion.clave;
-    this.campoActivo.etiqueta = vinculacion.etiqueta;
+    this.campoActivo.etiquetaCanonica = vinculacion.etiqueta;
     this.campoActivo.campoCanonicoId = vinculacion.campoCanonicoId;
     this.campoActivo.fuenteVinculada = vinculacion.fuenteVinculada;
     this.campoActivo.cardinalidad = vinculacion.cardinalidad;

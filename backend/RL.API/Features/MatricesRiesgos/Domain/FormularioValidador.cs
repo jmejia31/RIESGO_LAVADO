@@ -229,8 +229,7 @@ public sealed class FormularioValidador : IFormularioValidador
 
         if (!TryGetText(field, "clave", out string? clave) || !string.Equals(clave, esperado.Clave, StringComparison.Ordinal))
             result.Errores.Add(new FormularioValidationError(key, $"El campo institucional {id} requiere la clave técnica {esperado.Clave}."));
-        if (!TryGetText(field, "etiqueta", out string? etiqueta) || !string.Equals(etiqueta, esperado.Etiqueta, StringComparison.Ordinal))
-            result.Errores.Add(new FormularioValidationError(key, $"El campo institucional {id} requiere la etiqueta oficial."));
+        ValidarEtiquetaVisible(field, key, esperado.Etiqueta, result);
         if (!TryGetText(field, "fuenteVinculada", out string? fuente) || !string.Equals(fuente, esperado.Fuente, StringComparison.Ordinal))
             result.Errores.Add(new FormularioValidationError(key, $"El campo institucional {id} requiere la fuente operativa autorizada."));
         if (!TryGetText(field, "cardinalidad", out string? cardinalidad) || !string.Equals(cardinalidad, esperado.Cardinalidad, StringComparison.Ordinal))
@@ -262,6 +261,8 @@ public sealed class FormularioValidador : IFormularioValidador
             result.Errores.Add(new FormularioValidationError(key, $"El campo canónico {canonicalId} no existe en el manifest institucional 1..82."));
             return;
         }
+
+        ValidarEtiquetaVisible(field, key, expected.Etiqueta, result);
 
         if (!string.Equals(key, expected.ClaveBuilder, StringComparison.Ordinal))
             result.Errores.Add(new FormularioValidationError(key, $"El campo canónico {canonicalId} requiere la clave técnica {expected.ClaveBuilder}."));
@@ -315,6 +316,34 @@ public sealed class FormularioValidador : IFormularioValidador
             && value.ValueKind == JsonValueKind.String
             && !string.Equals(value.GetString(), expected, StringComparison.Ordinal))
             result.Errores.Add(new FormularioValidationError(key, $"La propiedad institucional {property} no coincide con el registro autorizado."));
+    }
+
+    private static void ValidarEtiquetaVisible(
+        JsonElement field,
+        string key,
+        string etiquetaCanonica,
+        FormularioDefinitionValidationResult result)
+    {
+        if (TryGetText(field, "etiquetaCanonica", out string? etiquetaDeclarada)
+            && !string.Equals(etiquetaDeclarada, etiquetaCanonica, StringComparison.Ordinal))
+        {
+            result.Errores.Add(new FormularioValidationError(key, "La etiqueta canónica institucional no puede modificarse."));
+        }
+
+        if (!TryGetText(field, "etiqueta", out string? etiquetaVisible)) return;
+
+        bool contieneCaracterDeControl = false;
+        foreach (char caracter in etiquetaVisible!)
+        {
+            if (!char.IsControl(caracter)) continue;
+            contieneCaracterDeControl = true;
+            break;
+        }
+
+        if (etiquetaVisible!.Length > 160 || contieneCaracterDeControl)
+        {
+            result.Errores.Add(new FormularioValidationError(key, "La etiqueta visible debe tener como máximo 160 caracteres y no contener caracteres de control."));
+        }
     }
 
     private static bool TryGetText(JsonElement element, string property, out string? value)

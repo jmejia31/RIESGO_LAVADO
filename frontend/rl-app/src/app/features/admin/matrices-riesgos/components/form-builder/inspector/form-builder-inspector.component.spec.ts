@@ -169,6 +169,46 @@ describe('FormBuilderInspectorComponent — UI-FORM.4 Inspector Profesional', ()
       abrirSeccion('condiciones');
       expect(fixture.nativeElement.textContent).toContain('Aplica siempre');
     });
+
+    it('permite editar la etiqueta visible de los vínculos 32 y 40–49 sin tocar la etiqueta canónica', () => {
+      const camposVinculados: CampoBuilderModel[] = [
+        {
+          ...crearCampoMock('controles-vinculados'),
+          id: 'cmp_32',
+          clave: 'nivel_automatizacion_controles',
+          etiqueta: 'Nombre visible 32',
+          etiquetaCanonica: 'Nivel de Automatización de los Controles',
+          campoCanonicoId: 32,
+          soloLectura: true,
+          persistirRespuesta: false
+        },
+        {
+          ...crearCampoMock('mitigacion-vinculada'),
+          id: 'cmp_40',
+          clave: 'plan_mitigacion_descripcion',
+          etiqueta: 'Nombre visible 40',
+          etiquetaCanonica: 'Plan de Mitigación/Acciones Correctivas',
+          campoCanonicoId: 40,
+          soloLectura: true,
+          persistirRespuesta: false
+        }
+      ];
+
+      for (const campo of camposVinculados) {
+        component.campoActivo = campo;
+        fixture.detectChanges();
+        const input = fixture.nativeElement.querySelector(`#prop-etiqueta-${campo.id}`) as HTMLInputElement;
+        expect(input.disabled).toBe(false);
+
+        campo.etiqueta = `Editada ${campo.campoCanonicoId}`;
+        component.alCambiarPropiedad();
+        expect(campo.etiqueta).toBe(`Editada ${campo.campoCanonicoId}`);
+        expect(campo.etiquetaCanonica).toBeDefined();
+        expect(campo.clave).toBe(campo.campoCanonicoId === 32 ? 'nivel_automatizacion_controles' : 'plan_mitigacion_descripcion');
+        expect(campo.persistirRespuesta).toBe(false);
+        expect(campo.soloLectura).toBe(true);
+      }
+    });
   });
 
   describe('3. Grupo: REGLAS', () => {

@@ -25,7 +25,7 @@
           <button type="button" class="inspector-group-toggle" (click)="toggleSeccion('general')" [attr.aria-expanded]="seccionesAbiertas.general" aria-controls="inspector-section-general"><span class="inspector-group-title"><span class="inspector-section-icon general">◉</span>General</span><span class="inspector-chevron" [class.is-open]="seccionesAbiertas.general" aria-hidden="true">›</span></button>
           @if (seccionesAbiertas.general) {
             <div class="inspector-group-content" id="inspector-section-general">
-              <div class="inspector-field"><label [for]="'prop-etiqueta-' + campoActivo.id">Etiqueta Visible</label><input [id]="'prop-etiqueta-' + campoActivo.id" type="text" [(ngModel)]="campoActivo.etiqueta" (ngModelChange)="alCambiarPropiedad()" [disabled]="soloLectura || esControlesVinculados || esMitigacionVinculada"></div>
+              <div class="inspector-field"><label [for]="'prop-etiqueta-' + campoActivo.id">Etiqueta Visible</label><input [id]="'prop-etiqueta-' + campoActivo.id" type="text" maxlength="160" [(ngModel)]="campoActivo.etiqueta" (ngModelChange)="alCambiarPropiedad()" [disabled]="soloLectura || !etiquetaVisibleConfigurable"></div>
               @if (esCampoCanonico) {
                 <div class="inspector-institutional-summary">Campo institucional · {{ bloqueInstitucionalTexto }} · identidad protegida</div>
                 <div class="inspector-institutional-details" [class.is-open]="informacionInstitucionalAbierta">

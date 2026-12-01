@@ -137,4 +137,58 @@ describe('Form Builder — HARD GATE de Integridad JSON (UI-FORM.3)', () => {
       expect(parsed[prop]).toBeUndefined();
     }
   });
+
+  it('7. conserva presentación personalizada de vínculos 32 y B4 sin mutar su contrato operativo', () => {
+    const linkedFields = [
+      { id: 32, clave: 'nivel_automatizacion_controles', tipo: 'controles-vinculados' },
+      { id: 40, clave: 'plan_mitigacion_descripcion', tipo: 'mitigacion-vinculada' },
+      { id: 41, clave: 'cantidad_acciones_mitigacion', tipo: 'mitigacion-vinculada' },
+      { id: 42, clave: 'actividades_descripcion', tipo: 'mitigacion-vinculada' },
+      { id: 46, clave: 'plan_fecha_inicio', tipo: 'mitigacion-vinculada' },
+      { id: 49, clave: 'plan_presupuesto', tipo: 'mitigacion-vinculada' }
+    ];
+    const model = normalizarJsonABuilderModel(JSON.stringify({
+      secciones: [{
+        clave: 'vinculos',
+        titulo: 'Vínculos operativos',
+        campos: linkedFields.map((field, index) => ({
+          clave: field.clave,
+          etiqueta: `Etiqueta institucional ${field.id}`,
+          tipo: field.tipo,
+          campoCanonicoId: field.id,
+          descripcion: `Descripción ${field.id}`,
+          textoAyuda: `Ayuda ${field.id}`,
+          orden: index + 1,
+          anchoColumnas: 1,
+          soloLectura: true,
+          obligatorio: false,
+          persistirRespuesta: false
+        }))
+      }]
+    }));
+
+    model.secciones[0].campos.forEach((campo, index) => {
+      campo.etiqueta = `Presentación personalizada ${campo.campoCanonicoId}`;
+      campo.descripcion = `Descripción editada ${campo.campoCanonicoId}`;
+      campo.textoAyuda = `Ayuda editada ${campo.campoCanonicoId}`;
+      campo.orden = 20 - index;
+      campo.anchoColumnas = 2;
+    });
+
+    const serialized = JSON.parse(serializarBuilderModelAJson(model)) as FormBuilderModel;
+    const fields = serialized.secciones[0].campos;
+
+    expect(fields.map(field => field.etiqueta)).toEqual(linkedFields.map(field => `Presentación personalizada ${field.id}`));
+    expect(fields.map(field => field.descripcion)).toEqual(linkedFields.map(field => `Descripción editada ${field.id}`));
+    expect(fields.map(field => field.textoAyuda)).toEqual(linkedFields.map(field => `Ayuda editada ${field.id}`));
+    expect(fields.map(field => field.orden)).toEqual([20, 19, 18, 17, 16, 15]);
+    expect(fields.every(field => field.anchoColumnas === 2 && field.soloLectura && field.persistirRespuesta === false)).toBe(true);
+    expect(fields.map(field => field.clave)).toEqual(linkedFields.map(field => field.clave));
+    expect(fields.map(field => field.campoCanonicoId)).toEqual(linkedFields.map(field => field.id));
+    expect(fields.every(field => !('formula' in field) && !('opciones' in field) && !('codigoCatalogo' in field))).toBe(true);
+
+    const recovered = normalizarJsonABuilderModel(JSON.stringify(serialized));
+    expect(recovered.secciones[0].campos.map(field => field.etiqueta)).toEqual(fields.map(field => field.etiqueta));
+    expect(recovered.secciones[0].campos.map(field => field.textoAyuda)).toEqual(fields.map(field => field.textoAyuda));
+  });
 });
