@@ -6494,3 +6494,14 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - **Limitaciones:** E2E autenticado/Oracle XE/institucional, contrato externo del catálogo 25 y aceptación del propietario no ejecutados. La suite backend amplia conserva la limitación heredada del workbook `Matrices de Riesgos.xlsx` ausente; no se restauró.
 - **Estado:** `ISSUE_58=OPEN_PENDING_OWNER_REVIEW`; `ISSUE_59=OPEN_PENDING_OWNER_REVIEW`; `OWNER_ACCEPTANCE=PENDING`; `MP01_MODIFIED=NO`; `ORACLE_INSTITUTIONAL_MODIFIED=NO`; `MAIN_MODIFIED=NO`; `PRODUCTION_MODIFIED=NO`; `FORMULAS_MODIFIED=NO`; `QUALITY_GATE_STATUS=PENDING_CI`; `FINAL_SHA=SELF_COMMIT_SHA`.
 - **Continuación exacta:** stage selectivo, único commit/push en `origin/desarrollo`, verificación de SHA remoto, consulta única del Quality Gate del SHA publicado y actualización de Issues #58/#59 sin cierre.
+
+# ESTADO VIGENTE — Corrección del Quality Gate 46671431211 (COD, 2026-12-01 09:20 -06:00)
+
+- **Rama / base:** `desarrollo` @ `acb934c735c552730d1c514d91dcf589a2bb7c3a`; cambios locales ajenos preservados fuera del stage.
+- **Causa:** el job `142727535150` falló al construir el backend porque `apt-get` no pudo descargar índices Ubuntu para instalar `curl`, y falló además la auditoría completa por `cross-spawn@7.0.6` vulnerable. La auditoría de dependencias de producción pasó.
+- **Corrección:** healthcheck Docker conservado sobre `/healthz`, ahora mediante BusyBox estático versionado, sin instalación apt en la imagen runtime; override npm seguro a `cross-spawn@7.1.0` y lockfile actualizado.
+- **Verificación:** instalación limpia temporal, auditorías npm completas, lint y build Angular `PASS`; build .NET Release `0 errores`; validadores GOV-02/GOV-03, estructura, documentación y diff `PASS`.
+- **Pendiente honesto:** build Docker real/healthcheck queda para GitHub Actions porque Docker no está disponible localmente. No se declara PASS del nuevo Quality Gate hasta verificar el SHA publicado.
+- **Protecciones:** `MP01_MODIFIED=NO`; `ORACLE_INSTITUTIONAL_MODIFIED=NO`; `PRODUCTION_MODIFIED=NO`; `MAIN_MODIFIED=NO`; `OWNER_ACCEPTANCE=PENDING`.
+- **Estado:** `QUALITY_GATE_RUN_ID=PENDING_NEW_SHA`; `QUALITY_GATE_STATUS=PENDING_CI`; `FINAL_SHA=PENDING_COMMIT`.
+- **Continuación exacta:** stage selectivo, commit/push único, verificación remota y consulta primaria del Quality Gate.
