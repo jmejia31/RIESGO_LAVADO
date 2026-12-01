@@ -6552,3 +6552,14 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - **Protecciones:** `ISSUE_60=NOT_STARTED`; `MP01_MODIFIED=NO`; `ORACLE_INSTITUTIONAL_MODIFIED=NO`; `PRODUCTION_MODIFIED=NO`; `MAIN_MODIFIED=NO`; `CREDENTIALS=NOT_USED`; `P06_REAL_CERTIFICATION=NOT_EXECUTED`; `OWNER_ACCEPTANCE=PENDING`.
 - **Publicación funcional:** `SOURCE_CODE_SHA=e8188421e83d1d8888a252d486a1497c8f0f4024`; `REMOTE_HEAD_SHA=e8188421e83d1d8888a252d486a1497c8f0f4024`; `QUALITY_GATE_RUN_ID=46727056588`; `QUALITY_GATE_STATUS=IN_PROGRESS` en la consulta única posterior al push. El expediente documental se cerrará en un commit separado sin código funcional adicional.
 - **Continuación exacta:** publicar el cierre documental ya actualizado, verificar el SHA remoto de ese commit y consultar una vez su Quality Gate. No iniciar Issue #60 ni declarar cierre de #61 sin aceptación del propietario.
+
+# ESTADO VIGENTE — Corrección del borrado de versiones y auditoría npm (COD, 2026-12-01 13:45 -06:00)
+
+- **Rama / base / código:** `desarrollo`; base `def94716cd01c15565a469a604c51cd3a4b35580`; código publicado en `ceda15da`, remoto verificado.
+- **Causa comprobada:** después de un DELETE exitoso, el componente consultaba de nuevo el ID eliminado para obtener un 404 esperado. El servidor respondía correctamente `success:false` para el recurso ausente; el problema era la lectura redundante visible como error en DevTools, no una eliminación fallida.
+- **Corrección:** el éxito del DELETE es la confirmación de UI; se eliminó el GET posterior. El E2E conserva el readback directo `404` y comprueba que el navegador no haga esa solicitud. `minimatch` pasó de `11.0.1` a `11.0.7`; `package-lock.json` y `P06_QA_PACKAGE_MANIFEST.json` fueron sincronizados.
+- **Evidencia local:** `npm audit --omit=dev=0 vulnerabilidades`; `P06_PACKAGE_INTEGRITY=PASS`; `P06_PACKAGE_SHA256=7ffa9640cefc85904635edce0a8c2cf65bd23d7032fcea05ed806b37cd84e90f`; `git diff --check=PASS` antes del commit.
+- **Limitación:** no se declaran unitarias, lint, build ni E2E locales como PASS porque `npm ci`/`npm install` encontraron `EBUSY` en `node_modules/sass-embedded-win32-x64` debido al servidor Angular activo; el árbol quedó parcial y bloqueó `picomatch`, el builder unit-test y Playwright. No se detuvieron procesos del propietario.
+- **Protecciones:** `MP01_MODIFIED=NO`; `ORACLE_INSTITUTIONAL_MODIFIED=NO`; `PRODUCTION_MODIFIED=NO`; `MAIN_MODIFIED=NO`; `FORMULAS_MODIFIED=NO`; `CATALOGS_MODIFIED=NO`; `ISSUE_60=NOT_STARTED`; `OWNER_ACCEPTANCE=PENDING`.
+- **CI:** `QUALITY_GATE_RUN_ID=PENDING_NEW_SHA`; `QUALITY_GATE_SHA=ceda15da`; `QUALITY_GATE_STATUS=PENDING_CI`; no se declara verde hasta verificar el run remoto exacto.
+- **Continuación:** leer una vez el Quality Gate del SHA `ceda15da`; si el runner confirma la corrección, registrar su evidencia sin cerrar Issues ni declarar aceptación del propietario.
