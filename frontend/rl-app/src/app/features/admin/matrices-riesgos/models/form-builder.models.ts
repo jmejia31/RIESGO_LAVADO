@@ -7,7 +7,9 @@ import {
   CampoCanonicoRepresentacion,
   CAMPOS_CANONICOS_82,
   obtenerCampoCanonico,
-  obtenerCampoCanonicoPorClave
+  obtenerCampoCanonicoPorClave,
+  esCapturaManualCanonica,
+  requiereCapturaManualCanonica
 } from './campo-canonico-registry';
 
 export type TipoControlBuilder =
@@ -600,7 +602,7 @@ export function normalizarJsonABuilderModel(jsonStr: string, defaultCodigo: stri
           obligatorio: descriptor
             ? esControlesVinculados || esMitigacionVinculada
               ? false
-              : descriptor.requiredness !== 'OPTIONAL' && descriptor.requiredness !== 'SYSTEM'
+              : requiereCapturaManualCanonica(descriptor)
             : esControlesVinculados || esMitigacionVinculada ? false : !!cmp['obligatorio'],
           soloLectura: descriptor ? esProtegido || !!cmp['soloLectura'] || tipoResuelto.tipo === 'formula' : esControlesVinculados || esMitigacionVinculada || !!cmp['soloLectura'] || tipoResuelto.tipo === 'formula',
           placeholder: textoVisible(cmp['placeholder']),
@@ -682,7 +684,7 @@ function serializarCampo(campo: CampoBuilderModel, index: number): JsonObject {
         : descriptor?.etiquetaCanonica ?? campo.etiqueta
   );
   raw['tipo'] = descriptor ? descriptor.tipoBuilder : serializarTipo(campo);
-  const campoProtegido = !!descriptor && descriptor.modo !== 'INPUT' && descriptor.modo !== 'CONDITIONAL';
+  const campoProtegido = !!descriptor && !esCapturaManualCanonica(descriptor);
   raw['obligatorio'] = esControlesVinculados || esMitigacionVinculada || campoProtegido
     ? false
     : descriptor && descriptor.requiredness !== 'OPTIONAL' && descriptor.requiredness !== 'SYSTEM'

@@ -1314,7 +1314,7 @@ function normalizarCardinalidadBuilder(campo: CampoCanonicoRaw): CampoCanonicoCa
 }
 
 function propiedadesProtegidasPara(campo: CampoCanonicoRaw): readonly string[] {
-  const propiedades = ['fuente', 'atributo', 'cardinalidad', 'condiciones'];
+  const propiedades = ['fuente', 'atributo', 'cardinalidad', 'representacion', 'condiciones'];
   if (!esEditabilidadPermitida(campo)) propiedades.push('soloLectura');
   if (campo.requiredness !== 'OPTIONAL') propiedades.push('obligatoriedad');
   if (campo.modo === 'CALCULATED' || campo.modo === 'SYSTEM') propiedades.push('tipo', 'formula');
@@ -1336,7 +1336,9 @@ export const CAMPOS_CANONICOS_82: readonly CampoCanonicoDescriptor[] = Object.fr
       fuente: false,
       atributo: false,
       cardinalidad: false,
-      representacion: true,
+      // La representación institucional se deriva del contrato canónico y no
+      // existe un selector seguro que permita cambiarla desde el inspector.
+      representacion: false,
       condiciones: false,
       soloLectura: esEditabilidadPermitida(campo),
       obligatoriedad: campo.requiredness === 'OPTIONAL',
@@ -1346,6 +1348,21 @@ export const CAMPOS_CANONICOS_82: readonly CampoCanonicoDescriptor[] = Object.fr
     propiedadesProtegidas: propiedadesProtegidasPara(campo)
   }))
 );
+
+/**
+ * Indica si una posición canónica admite captura humana directa. Los campos
+ * de solo lectura, calculados, de sistema y operativos son derivados o
+ * vinculados y no deben presentar obligatoriedad editable en el constructor.
+ */
+export function esCapturaManualCanonica(campo: CampoCanonicoDescriptor | undefined): boolean {
+  return campo?.modo === 'INPUT' || campo?.modo === 'CONDITIONAL';
+}
+
+export function requiereCapturaManualCanonica(campo: CampoCanonicoDescriptor | undefined): boolean {
+  return esCapturaManualCanonica(campo)
+    && campo?.requiredness !== 'OPTIONAL'
+    && campo?.requiredness !== 'SYSTEM';
+}
 
 const CAMPOS_POR_ID = new Map(CAMPOS_CANONICOS_82.map(campo => [campo.campoCanonicoId, campo]));
 const CAMPOS_POR_CLAVE = new Map(

@@ -49,7 +49,7 @@ export interface FeedbackCatalogo {
 
 import { ActionIconComponent } from '../../../../../shared/components/action-icon/action-icon.component';
 import { InstitutionalTooltipDirective } from '../../../../../shared/components/institutional-tooltip/institutional-tooltip.directive';
-import { CampoCanonicoDescriptor, obtenerCampoCanonico } from '../../models/campo-canonico-registry';
+import { CampoCanonicoDescriptor, obtenerCampoCanonico, requiereCapturaManualCanonica } from '../../models/campo-canonico-registry';
 
 @Component({
   selector: 'app-form-builder',
@@ -315,7 +315,7 @@ export class FormBuilderComponent implements OnInit {
       representacion: descriptor?.representacion,
       cardinalidad: esControlesVinculados ? CAMPO_CONTROLES_VINCULADOS.cardinalidad : definicionMitigacion?.cardinalidad ?? (descriptor ? (descriptor.cardinalidad === 'SINGLE_VALUE' ? '1:1' : '1:N') : undefined),
       persistirRespuesta: descriptor ? !esProtegido : !(esControlesVinculados || esMitigacionVinculada),
-      obligatorio: descriptor ? descriptor.requiredness !== 'OPTIONAL' && descriptor.requiredness !== 'SYSTEM' : !(esControlesVinculados || esMitigacionVinculada),
+      obligatorio: descriptor ? requiereCapturaManualCanonica(descriptor) : !(esControlesVinculados || esMitigacionVinculada),
       soloLectura: esControlesVinculados || esMitigacionVinculada || esProtegido || tipoCampo === 'formula',
       orden,
       anchoColumnas: 1
@@ -346,11 +346,25 @@ export class FormBuilderComponent implements OnInit {
     const activo = this.campoActivo();
     if (!activo || this.bloqueadoParaMutacion) return;
     const current = this.model();
-    const secciones = current.secciones.map(sec => ({
-      ...sec,
-      campos: sec.campos.map(c => c.id === activo.id ? { ...activo } : c)
-    }));
+    const secciones = current.secciones.map(sec => {
+      const indiceActual = sec.campos.findIndex(c => c.id === activo.id);
+      if (indiceActual < 0) return sec;
+
+      const camposActualizados = sec.campos.map(c => c.id === activo.id ? { ...activo } : c);
+      const ordenSolicitado = Number(activo.orden);
+      const ordenValido = Number.isInteger(ordenSolicitado)
+        ? Math.min(Math.max(ordenSolicitado, 1), camposActualizados.length)
+        : indiceActual + 1;
+      const camposSinActivo = camposActualizados.filter(c => c.id !== activo.id);
+      camposSinActivo.splice(ordenValido - 1, 0, camposActualizados[indiceActual]);
+
+      return { ...sec, campos: this.reindexarOrdenCampos(camposSinActivo) };
+    });
     this.model.set({ ...current, secciones });
+    const campoActualizado = secciones
+      .flatMap(sec => sec.campos)
+      .find(campo => campo.id === activo.id);
+    if (campoActualizado) this.campoActivo.set(campoActualizado);
   }
 
   invalidarFormulaCoincidencia(clave: string): void {
@@ -381,8 +395,12 @@ export class FormBuilderComponent implements OnInit {
     if (targetIndex < 0 || targetIndex >= campos.length) return;
     [campos[campoIndex], campos[targetIndex]] = [campos[targetIndex], campos[campoIndex]];
     const seccionesActualizadas = [...current.secciones];
-    seccionesActualizadas[seccionIndex] = { ...seccion, campos };
+    seccionesActualizadas[seccionIndex] = { ...seccion, campos: this.reindexarOrdenCampos(campos) };
     this.model.set({ ...current, secciones: seccionesActualizadas });
+  }
+
+  private reindexarOrdenCampos(campos: CampoBuilderModel[]): CampoBuilderModel[] {
+    return campos.map((campo, index) => ({ ...campo, orden: index + 1 }));
   }
 
   actualizarColumnasSeccion(seccionId: string, columnas: number): void {

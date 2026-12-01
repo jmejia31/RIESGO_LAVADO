@@ -9,6 +9,11 @@ describe('Registro institucional de campos canónicos — Issue #58', () => {
     expect(new Set(CAMPOS_CANONICOS_82.map(campo => campo.claveCanonica)).size).toBe(82);
   });
 
+  it('mantiene la representación institucional fija y protegida contra edición', () => {
+    expect(CAMPOS_CANONICOS_82.every(campo => campo.configurabilidad.representacion === false)).toBe(true);
+    expect(CAMPOS_CANONICOS_82.every(campo => campo.propiedadesProtegidas.includes('representacion'))).toBe(true);
+  });
+
   it('expone toda la biblioteca reutilizable sin prefijos ordinales en sus nombres visibles', () => {
     const canónicos = TIPOS_CONTROLES_BIBLIOTECA.filter(control => control.campoCanonicoId !== undefined);
     expect(canónicos).toHaveLength(82);

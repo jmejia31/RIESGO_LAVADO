@@ -6515,3 +6515,16 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - **No ejecutado:** Docker real, Oracle institucional, credenciales, P06 autenticado y aceptación del propietario. No se modificaron MP01, Oracle, producción, `main`, fórmulas ni reglas de seguridad.
 - **Estado:** `FINAL_SHA=PENDING_COMMIT`; `QUALITY_GATE_RUN_ID=PENDING_NEW_SHA`; `QUALITY_GATE_STATUS=PENDING_AFTER_PUSH`; `P06_REAL_CERTIFICATION=NOT_EXECUTED`; `OWNER_ACCEPTANCE=PENDING`.
 - **Continuación exacta:** commit/push selectivo único, verificación del SHA remoto y consulta primaria del nuevo Quality Gate sin polling indefinido.
+
+# ESTADO VIGENTE — Corrección P0 Issues #58/#59: representación, orden y obligatoriedad canónicas (COD, 2026-12-01 10:24 -06:00)
+
+- **Rama / base:** `desarrollo` @ `c507fd401f239e2be9bb3dd33d8a8e4f87c76a66`, sincronizada con `origin/desarrollo` al iniciar. Cambios locales ajenos preservados fuera del stage.
+- **P0-01:** representación institucional fija y protegida en los 82 descriptores; el Inspector la muestra como información no editable.
+- **P0-02:** orden visual y atributo numérico `orden` sincronizados tras movimientos y cambios desde el Inspector; serialización cubierta por regresión.
+- **P0-03:** solo los campos canónicos de captura manual aplicables se marcan obligatorios; derivados, calculados, protegidos y vinculados quedan sin obligatoriedad humana.
+- **Pruebas:** `ANGULAR_FOCAL=61/61 PASS`; `ANGULAR_FULL=1,155/1,155 PASS`; `E2E_FORM_BUILDER=18/18 PASS` contra `[::1]:4200`; `LINT=PASS`; `BUILD_FRONTEND=PASS` con warnings conocidos; `BUILD_BACKEND=0 ERRORES`; `VALIDADORES=PASS`; `GIT_DIFF_CHECK=PASS`.
+- **Word:** expediente existente actualizado y validado estructuralmente (`3 tablas`, matriz de `83 filas`). `WORD_VISUAL_RENDER=NOT_EXECUTED_NO_SOFFICE`; no se declara verificación visual.
+- **Protecciones:** `MP01_MODIFIED=NO`; `ORACLE_INSTITUTIONAL_MODIFIED=NO`; `PRODUCTION_MODIFIED=NO`; `MAIN_MODIFIED=NO`; `FORMULAS_MODIFIED=NO`; `CATALOGS_MODIFIED=NO`; `CREDENTIALS=NOT_USED`.
+- **Límites:** `FIELD25=BLOCKED_CONTRACT`; `B6_70_82=PENDING_INDEPENDENT_RELATIONAL_REVIEW`; `P06_REAL_CERTIFICATION=NOT_EXECUTED`; `OWNER_ACCEPTANCE=PENDING`; no se cierran Issues #58/#59.
+- **Publicación pendiente:** `FINAL_SHA=PENDING_COMMIT`; `REMOTE_HEAD_SHA=PENDING_PUSH`; `QUALITY_GATE_RUN_ID=PENDING_NEW_SHA`; `QUALITY_GATE_STATUS=PENDING_CI`.
+- **Continuación exacta:** stage selectivo de los archivos propios, commit/push único, verificación remota y consulta primaria del Quality Gate del SHA publicado.

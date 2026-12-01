@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, In
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CAMPO_CONTROLES_VINCULADOS, CampoBuilderModel, FormulaCoincidenciaEstado, TipoControlBuilder, TipoControlDefinicion, obtenerCampoMitigacionVinculada, claveFormularioCanonica } from '../../../models/form-builder.models';
-import { CampoCanonicoDescriptor, obtenerCampoCanonico } from '../../../models/campo-canonico-registry';
+import { CampoCanonicoDescriptor, obtenerCampoCanonico, requiereCapturaManualCanonica } from '../../../models/campo-canonico-registry';
 import { CampoFormulario, RespuestasFormulario } from '../../../models/matrices-riesgos.models';
 import { FormulaVersionSelectorOption } from '../../../models/calculo-configuracion.models';
 import { evaluarFormulaCampo, FormulaErrorCode, ResultadoEvaluacionFormula } from '../../../utils/dynamic-formula-evaluator.util';
@@ -486,7 +486,7 @@ export class FormBuilderInspectorComponent {
       this.campoActivo.persistirRespuesta = false;
       this.campoActivo.obligatorio = false;
       this.campoActivo.soloLectura = true;
-    } else if (descriptor.requiredness !== 'OPTIONAL' && descriptor.requiredness !== 'SYSTEM') {
+    } else if (requiereCapturaManualCanonica(descriptor)) {
       this.campoActivo.obligatorio = true;
     }
     if (descriptor.campoCanonicoId === 32) this.aplicarInvariantesControlesVinculados();

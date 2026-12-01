@@ -325,6 +325,19 @@ describe('FormBuilderComponent y Adaptador Normalizador (Fases 3 y 4)', () => {
     expect(campo.codigoCatalogo).toBeUndefined();
   });
 
+  it('no marca como obligatorios los campos canónicos derivados o vinculados', () => {
+    const seccionId = component.model().secciones[0].id;
+    const campoVinculado = component.tiposControlesBiblioteca.find(control => control.campoCanonicoId === 40)!;
+    const campoCalculado = component.tiposControlesBiblioteca.find(control => control.campoCanonicoId === 50)!;
+
+    component.agregarCampoASeccion(seccionId, campoVinculado);
+    component.agregarCampoASeccion(seccionId, campoCalculado);
+
+    const campos = component.model().secciones[0].campos;
+    expect(campos.find(campo => campo.campoCanonicoId === 40)?.obligatorio).toBe(false);
+    expect(campos.find(campo => campo.campoCanonicoId === 50)?.obligatorio).toBe(false);
+  });
+
   it('conserva permiteValorManual en la vista previa del campo', () => {
     const campo = component.model().secciones[0].campos[0];
     campo.tipo = 'selector-catalogo';
@@ -347,6 +360,29 @@ describe('FormBuilderComponent y Adaptador Normalizador (Fases 3 y 4)', () => {
     component.actualizarColumnasSeccion('inexistente', 6);
     expect(component.model().secciones[0].campos.map(c => c.id)).toEqual([antes[1], antes[0], antes[2]]);
     expect(component.model().secciones[0].columnasPorFila).toBe(4);
+  });
+
+  it('mantiene sincronizados el orden visual y el orden serializado al editar desde el inspector', () => {
+    const seccionId = component.model().secciones[0].id;
+    const texto = component.tiposControles.find(t => t.tipo === 'texto')!;
+    const numero = component.tiposControles.find(t => t.tipo === 'numero')!;
+    component.agregarCampoASeccion(seccionId, texto);
+    component.agregarCampoASeccion(seccionId, numero);
+
+    const seccionAntes = component.model().secciones[0];
+    const campoMover = { ...seccionAntes.campos[2], orden: 1 };
+    component.seleccionarCampo(campoMover);
+    component.alCambiarPropiedadCampo();
+
+    const campos = component.model().secciones[0].campos;
+    expect(campos[0].id).toBe(campoMover.id);
+    expect(campos.map(campo => campo.orden)).toEqual([1, 2, 3]);
+    expect(JSON.parse(serializarBuilderModelAJson(component.model())).secciones[0].campos.map((campo: { orden: number }) => campo.orden)).toEqual([1, 2, 3]);
+
+    component.campoActivo()!.anchoColumnas = 2;
+    component.alCambiarPropiedadCampo();
+    expect(component.model().secciones[0].campos[0].anchoColumnas).toBe(2);
+    expect(component.model().secciones[0].campos[0].id).toBe(campoMover.id);
   });
 
   it('aplica JSON avanzado valido y cierra el modo tecnico', () => {
