@@ -3422,7 +3422,10 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
             next: () => {
               this.guardando.set(false);
               this.globalState.limpiarError();
-              this.confirmarEliminacionVersion(version);
+              // El DELETE exitoso es la confirmación autoritativa del backend.
+              // Una lectura posterior del recurso eliminado sólo generaba un
+              // 404 esperado en la consola del navegador.
+              this.mostrarMensaje(`Formulario ID #${version.verId} eliminado correctamente.`);
               this.cargarVersiones();
               this.cargarFamilias();
             },
@@ -3576,19 +3579,6 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   private finalizarConError(error: unknown, mensaje: string): void {
     this.cargando.set(false);
     this.mostrarError(this.obtenerMensajeError(error, mensaje));
-  }
-
-  private confirmarEliminacionVersion(version: VersionFormularioDto): void {
-    this.service.obtenerVersionFormulario(version.verId).subscribe({
-      next: () => this.mostrarError('La API confirmó la eliminación, pero la lectura aún encontró la versión. No se reporta éxito.'),
-      error: error => {
-        if ((error as { status?: number })?.status === 404) {
-          this.mostrarMensaje(`Formulario ID #${version.verId} eliminado correctamente.`);
-          return;
-        }
-        this.mostrarError(this.obtenerMensajeError(error, 'No se pudo verificar la eliminación de la versión del formulario.'));
-      }
-    });
   }
 
   private mostrarMensaje(texto: string): void {

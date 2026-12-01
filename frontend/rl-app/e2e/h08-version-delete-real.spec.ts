@@ -103,14 +103,21 @@ test('P0 certifica eliminación permanente de DRAFT mediante Angular, API y Orac
 
   const deleteResponse = page.waitForResponse(response => response.request().method() === 'DELETE'
     && new URL(response.url()).pathname === `/api/matrices-riesgos/formularios/${fixture.versionAId}`);
-  const readbackResponse = page.waitForResponse(response => response.request().method() === 'GET'
-    && new URL(response.url()).pathname === `/api/matrices-riesgos/formularios/${fixture.versionAId}`
-    && response.status() === 404);
+  const browserReadbacks: string[] = [];
+  const observeBrowserReadback = (request: import('@playwright/test').Request): void => {
+    if (request.method() === 'GET' && new URL(request.url()).pathname === `/api/matrices-riesgos/formularios/${fixture.versionAId}`) {
+      browserReadbacks.push(request.url());
+    }
+  };
+  page.on('request', observeBrowserReadback);
   await confirmation.getByRole('button', { name: /eliminar/i }).click();
   const deleted = await deleteResponse;
-  const readback = await readbackResponse;
   expect(deleted.status()).toBeGreaterThanOrEqual(200);
   expect(deleted.status()).toBeLessThan(300);
+  expect(browserReadbacks).toHaveLength(0);
+  page.off('request', observeBrowserReadback);
+
+  const readback = await request.get(`http://127.0.0.1:5043/api/matrices-riesgos/formularios/${fixture.versionAId}`);
   expect(readback.status()).toBe(404);
 
   await expect(detail).toBeVisible();
