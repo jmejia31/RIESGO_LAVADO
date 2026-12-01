@@ -6596,3 +6596,13 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - **Protecciones:** `MP01_MODIFIED=NO`; `ORACLE_INSTITUTIONAL_MODIFIED=NO`; `PRODUCTION_MODIFIED=NO`; `MAIN_MODIFIED=NO`; `ISSUE_60=NOT_STARTED`; `OWNER_ACCEPTANCE=PENDING`.
 - **Estado:** `FINAL_SHA=PENDING_COMMIT`; `QUALITY_GATE_RUN_ID=PENDING_NEW_SHA`; `QUALITY_GATE_STATUS=PENDING_CI`.
 - **Continuación exacta:** publicar selectivamente la configuración y ambos registros, verificar `HEAD=origin/desarrollo`, consultar el Quality Gate exacto y entregar el cierre sin declarar aceptación del propietario.
+
+# ESTADO VIGENTE — Corrección del fallo H08 en Quality Gate (COD, 2026-12-01 15:28 -06:00)
+
+- **Rama / base:** `desarrollo` @ `859db15b944130a5ff0cf3e205537c2ae97dcda5`, coincidente con `origin/desarrollo` antes de esta corrección. Cambios ajenos preservados fuera del stage.
+- **Causa comprobada:** el gate `46743748572` falló en H08 porque el test esperaba el feedback del DELETE después de `page.reload()`, cuando ese mensaje pertenece al modal destruido por la navegación.
+- **Corrección:** el test valida el feedback antes del reload y conserva después del reload la prueba de persistencia, 404 directo y cero GET browser al formulario eliminado. No se modificó código funcional, seguridad ni el flujo DELETE.
+- **Pruebas:** `PLAYWRIGHT_H08_LIST=PASS`; `ANGULAR_FULL=1168/1168 PASS`; `LINT=PASS`; `BUILD_FRONTEND=PASS` con warnings conocidos; `GIT_DIFF_CHECK=PASS`. `H08_REAL_ORACLE_XE=NOT_EXECUTED_LOCAL_NO_API_ORACLE` porque no estaban disponibles los puertos locales 4200/5043.
+- **Protecciones:** `ISSUE_60=NOT_STARTED`; `MP01_MODIFIED=NO`; `ORACLE_INSTITUTIONAL_MODIFIED=NO`; `PRODUCTION_MODIFIED=NO`; `MAIN_MODIFIED=NO`; `CREDENTIALS=NOT_USED`; `OWNER_ACCEPTANCE=PENDING`.
+- **Estado:** `FINAL_SHA=PENDING_COMMIT`; `QUALITY_GATE_RUN_ID=PENDING_NEW_SHA`; `QUALITY_GATE_STATUS=PENDING_CI`. El run previo `46747868389` seguía en ejecución; no se declara PASS.
+- **Continuación exacta:** publicar selectivamente la prueba H08 y ambos registros, confirmar `HEAD=origin/desarrollo`, identificar el run del SHA final y reportar su estado real sin cerrar la Issue #61 ni la Issue #60.

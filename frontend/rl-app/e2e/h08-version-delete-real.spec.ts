@@ -115,9 +115,21 @@ test('P0 certifica eliminación permanente de DRAFT mediante Angular, API y Orac
   expect(deleted.status()).toBeGreaterThanOrEqual(200);
   expect(deleted.status()).toBeLessThan(300);
   expect(browserReadbacks).toHaveLength(0);
+  // The DELETE response is authoritative; the success feedback belongs to the
+  // current modal lifetime and must be asserted before the full navigation.
+  await expect(detail).toBeVisible();
+  await expect(detail.locator('table tbody tr').filter({ hasText: 'P0_DELETE_A' })).toHaveCount(0);
+  await expect(detail.locator('table tbody tr').filter({ hasText: 'P0_DELETE_B' })).toHaveCount(1);
+  const feedback = detail.locator('[role="status"]').filter({ hasText: String(fixture.versionAId) });
+  await expect(feedback).toBeVisible();
+  await expect(feedback).toContainText('eliminado correctamente');
+  await expect(feedback.locator('button[aria-label="Cerrar mensaje"] app-action-icon[action="close"]')).toHaveCount(1);
+  await feedback.getByRole('button', { name: 'Cerrar mensaje' }).click();
+  await expect(feedback).toBeHidden();
+
   // Keep the observer active through UI stabilization and a full navigation.
-  // The DELETE response is authoritative; neither stabilization nor reload is
-  // allowed to reintroduce a GET /formularios/{deletedId} readback.
+  // Neither stabilization nor reload is allowed to reintroduce a GET
+  // /formularios/{deletedId} readback.
   await expect.poll(() => browserReadbacks.length).toBe(0);
   await page.reload();
   await page.getByRole('tab', { name: 'Plantillas' }).click();
@@ -137,16 +149,6 @@ test('P0 certifica eliminación permanente de DRAFT mediante Angular, API y Orac
 
   const readback = await request.get(`http://127.0.0.1:5043/api/matrices-riesgos/formularios/${fixture.versionAId}`);
   expect(readback.status()).toBe(404);
-
-  await expect(detail).toBeVisible();
-  await expect(detail.locator('table tbody tr').filter({ hasText: 'P0_DELETE_A' })).toHaveCount(0);
-  await expect(detail.locator('table tbody tr').filter({ hasText: 'P0_DELETE_B' })).toHaveCount(1);
-  const feedback = detail.locator('[role="status"]').filter({ hasText: String(fixture.versionAId) });
-  await expect(feedback).toBeVisible();
-  await expect(feedback).toContainText('eliminado correctamente');
-  await expect(feedback.locator('button[aria-label="Cerrar mensaje"] app-action-icon[action="close"]')).toHaveCount(1);
-  await feedback.getByRole('button', { name: 'Cerrar mensaje' }).click();
-  await expect(feedback).toBeHidden();
 
   const final = await snapshot();
   expect(final).toMatchObject({
