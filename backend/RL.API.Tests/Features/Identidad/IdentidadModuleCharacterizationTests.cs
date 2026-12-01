@@ -212,6 +212,22 @@ public sealed class IdentidadModuleCharacterizationTests
     }
 
     [Fact]
+    public async Task AuthController_Logout_RevocaLaSesionYExponeResultadoReal()
+    {
+        var auth = new AuthServiceFake { LogoutResult = true };
+        var controller = CrearController(auth, new ActivoDirectorioServiceFake());
+        controller.HttpContext.Request.Headers.Cookie = "RL-RefreshToken=refresh-activo";
+
+        var result = await controller.Logout();
+
+        var ok = Assert.IsType<OkObjectResult>(result);
+        var json = JsonSerializer.Serialize(ok.Value);
+        Assert.Contains("\"revocadaEnServidor\":true", json, StringComparison.Ordinal);
+        Assert.Equal("refresh-activo", auth.LogoutToken);
+        Assert.Contains(controller.Response.Headers.SetCookie.ToArray(), cookie => cookie!.StartsWith("RL-RefreshToken=;", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void AuthController_Antiforgery_EmiteRequestTokenSinExponerSesion()
     {
         var antiforgery = new AntiforgeryFake();
@@ -464,13 +480,15 @@ public sealed class IdentidadModuleCharacterizationTests
         public Exception? ExcepcionLogin { get; init; }
         public LoginResponseDto? LoginResponse { get; init; }
         public LoginResponseDto? RefreshResponse { get; init; }
+        public bool LogoutResult { get; init; }
+        public string? LogoutToken { get; private set; }
         public Task<LoginResponseDto?> LoginAsync(LoginRequestDto dto, string ip)
         {
             if (ExcepcionLogin is not null) return Task.FromException<LoginResponseDto?>(ExcepcionLogin);
             return Task.FromResult(LoginResponse);
         }
         public Task<LoginResponseDto?> RefreshTokenAsync(string refreshToken, string ip) => Task.FromResult(RefreshResponse);
-        public Task<bool> LogoutAsync(string refreshToken) => Task.FromResult(false);
+        public Task<bool> LogoutAsync(string refreshToken) { LogoutToken = refreshToken; return Task.FromResult(LogoutResult); }
         public Task<bool> CambiarPasswordAsync(long usrId, CambiarPasswordDto dto) => Task.FromResult(false);
         public Task<UsuarioInfoDto?> CrearUsuarioAsync(CrearUsuarioDto dto, long creadoPor) => Task.FromResult<UsuarioInfoDto?>(null);
         public Task<bool> ActualizarUsuarioAsync(string uid, ActualizarUsuarioDto dto, long actualizadoPor) => Task.FromResult(false);

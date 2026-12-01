@@ -64,6 +64,27 @@ describe('ConfiguracionService', () => {
     expect(document.documentElement.style.getPropertyValue('--ihss-modal-secondary-end-rgb')).not.toBe('');
   });
 
+  it('comparte únicamente la lectura de configuración que está en vuelo', () => {
+    const resultado1: ConfigSistema[] = [];
+    const resultado2: ConfigSistema[] = [];
+    service.CargarConfiguracion().subscribe(value => resultado1.push(value));
+    service.CargarConfiguracion('local').subscribe(value => resultado2.push(value));
+
+    const requests = http.match('http://localhost:5043/api/configuracion/sistema');
+    expect(requests).toHaveLength(1);
+    expect(requests[0].request.context.get(HTTP_ERROR_SCOPE)).toBe('global');
+    requests[0].flush({ success: true, datos: { nombreInstitucion: 'IHSS', nombreSistema: 'SGRLA', timeoutSesion: 30 } });
+
+    expect(resultado1).toHaveLength(1);
+    expect(resultado2).toHaveLength(1);
+
+    service.CargarConfiguracion().subscribe();
+    http.expectOne('http://localhost:5043/api/configuracion/sistema').flush({
+      success: true,
+      datos: { nombreInstitucion: 'IHSS', nombreSistema: 'SGRLA', timeoutSesion: 30 }
+    });
+  });
+
   it('guarda configuración y actualiza identidad visual local', () => {
     const config: ConfigSistema = {
       nombreInstitucion: 'IHSS', nombreSistema: 'SGRLA', timeoutSesion: 45,

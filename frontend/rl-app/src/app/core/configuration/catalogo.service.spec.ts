@@ -47,4 +47,25 @@ describe('CatalogoService matrices', () => {
     expect(localRequest.request.context.get(HTTP_ERROR_SCOPE)).toBe('local');
     localRequest.flush({ success: true, datos: [] });
   });
+
+  it('deduplicates concurrent catalog reads per resource and error scope', () => {
+    service.roles().subscribe();
+    service.roles().subscribe();
+    const roleRequests = http.match('http://localhost:5043/api/catalogos/roles');
+    expect(roleRequests).toHaveLength(1);
+    roleRequests[0].flush({ success: true, datos: [] });
+
+    service.dominios().subscribe();
+    service.dominios().subscribe();
+    const domainRequests = http.match('http://localhost:5043/api/catalogos/dominios');
+    expect(domainRequests).toHaveLength(1);
+    domainRequests[0].flush({ success: true, datos: [] });
+
+    service.modulos('global').subscribe();
+    service.modulos('global').subscribe();
+    service.modulos('local').subscribe();
+    const moduleRequests = http.match('http://localhost:5043/api/catalogos/modulos');
+    expect(moduleRequests).toHaveLength(2);
+    moduleRequests.forEach(request => request.flush({ success: true, datos: [] }));
+  });
 });

@@ -2,7 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
-import { catchError, from, map, Observable, of, switchMap, tap } from 'rxjs';
+import { catchError, finalize, from, map, Observable, of, shareReplay, switchMap, tap } from 'rxjs';
 import { ConfigSistema, LoginSlide } from './configuracion.models';
 import { bestContrastForeground, createSystemTheme, DEFAULT_SYSTEM_ACCENT, DEFAULT_SYSTEM_PRIMARY, parseHexColor } from './system-theme.util';
 import { createHttpErrorScopeContext, HttpErrorScope } from '../http/http-error-scope';
@@ -36,10 +36,17 @@ export class ConfiguracionService {
   private ultimoColorSecundarioValido = DEFAULT_SYSTEM_ACCENT;
   private secuenciaOperacion = 0;
   private versionFavicon = 0;
+  private configuracionEnVuelo$: Observable<ConfigSistema> | null = null;
 
   CargarConfiguracion(errorScope: HttpErrorScope = 'global') {
+    // App, Login y MainLayout pueden inicializarse en el mismo turno. Solo se
+    // comparte la lectura que aún está en vuelo; cada lectura completada vuelve
+    // a consultar el servidor para no congelar configuración institucional.
+    if (this.configuracionEnVuelo$) return this.configuracionEnVuelo$;
+
     const operacionActual = ++this.secuenciaOperacion;
-    return this.http.get<{ success: boolean, datos: ConfigSistema }>(`${this.apiUrl}/sistema`, {
+    let solicitud$: Observable<ConfigSistema>;
+    solicitud$ = this.http.get<{ success: boolean, datos: ConfigSistema }>(`${this.apiUrl}/sistema`, {
       context: createHttpErrorScopeContext(errorScope)
     })
       .pipe(
@@ -64,8 +71,14 @@ export class ConfiguracionService {
           }),
           map(() => cfg),
           catchError(() => of(cfg))
-        ))
+        )),
+        finalize(() => {
+          if (this.configuracionEnVuelo$ === solicitud$) this.configuracionEnVuelo$ = null;
+        }),
+        shareReplay({ bufferSize: 1, refCount: false })
       );
+    this.configuracionEnVuelo$ = solicitud$;
+    return solicitud$;
   }
 
   private aplicarTemaSistema(config: ConfigSistema): void {
@@ -77,6 +90,10 @@ export class ConfiguracionService {
   }
 
   GuardarConfiguracion(config: ConfigSistema, confirmadaInstitucionalmente = false) {
+    // Un guardado invalida cualquier lectura previa aún pendiente. La lectura
+    // que ya salió no se cancela, pero su secuencia evita sobrescribir el estado
+    // confirmado por el guardado.
+    this.configuracionEnVuelo$ = null;
     const operacionActual = ++this.secuenciaOperacion;
     this.versionFavicon++;
     // Only a caller that already obtained an explicit institutional confirmation may

@@ -6539,3 +6539,16 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - **Límites:** `FIELD25=BLOCKED_CONTRACT`; `B6_70_82=PENDING_INDEPENDENT_RELATIONAL_REVIEW`; `P06_REAL_CERTIFICATION=NOT_EXECUTED`; `OWNER_ACCEPTANCE=PENDING`; no se cierran Issues #58/#59.
 - **Publicación pendiente:** `FINAL_SHA=PENDING_COMMIT`; `REMOTE_HEAD_SHA=PENDING_PUSH`; `QUALITY_GATE_RUN_ID=PENDING_NEW_SHA`; `QUALITY_GATE_STATUS=PENDING_CI`.
 - **Continuación exacta:** stage selectivo de los archivos propios, commit/push único, verificación remota y consulta primaria del Quality Gate del SHA publicado.
+
+# ESTADO VIGENTE — Issue #61: estabilidad de sesión, arranque HTTP y remanentes (COD, 2026-12-01 13:24 -06:00)
+
+- **Rama / base:** `desarrollo` @ `70caee2b6ad419b92a71e01fa369bfd7310c46d2`, coincidente con `origin/desarrollo` al iniciar. Se conservaron fuera del stage todos los cambios y artefactos locales ajenos.
+- **M1 sesión:** logout con limpieza local inmediata, revocación real informada, recuperación antiforgery acotada a HTTP 400, refresh bloqueado durante cierre y coordinación refresh/logout en vuelo. Se preservan JWT, RBAC, cookies HttpOnly/SameSite, auditoría, rotación y timeout institucional.
+- **M2 arranque:** la evidencia histórica primaria registra `ORA-50000: Connection request timed out` bajo picos de concurrencia, luego convertido en HTTP 500 por middleware. No se reprodujo en esta ejecución; se deduplicaron lecturas GET concurrentes de configuración y catálogos, sin cache de respuestas completadas y con invalidación al guardar configuración.
+- **M3/M4:** 404 esperado post-DELETE conservado; 404 inesperado sigue siendo error. Login móvil sin recorte fijo y Constructor apilado visualmente en viewport estrecho sin cambiar columnas persistidas.
+- **Pruebas frescas:** `ANGULAR_FULL=107 archivos / 1.163 PASS`; `ANGULAR_FOCAL=51/51 PASS`; `E2E_SYNTHETIC=6/6 PASS` contra `[::1]:4200` (5 login/ruteo/overflow + 1 Form Builder responsive); `LINT=PASS`; `BUILD_FRONTEND=PASS` con warnings conocidos; `BUILD_BACKEND_RELEASE=0 errores`; `BACKEND_FOCAL_IDENTIDAD=17/17 PASS`; `GIT_DIFF_CHECK=PASS`.
+- **Suite backend amplia:** `1.374 PASS / 7 FAIL / 19 SKIP` de 1.400; los 7 fallos son por ausencia del Excel oficial en el checkout y los 19 skips requieren Oracle XE. No se declara verde ni se restauró el archivo ajeno.
+- **Word:** se actualizó únicamente el expediente existente de #58/#59 con M0–M5, límites, trazabilidad y protección contra cortes de filas. `WORD_RENDER_ALL_PAGES=PENDING_ATTEMPT`; si no existe `soffice.exe`, se registrará `NOT_EXECUTED_NO_SOFFICE`.
+- **Protecciones:** `ISSUE_60=NOT_STARTED`; `MP01_MODIFIED=NO`; `ORACLE_INSTITUTIONAL_MODIFIED=NO`; `PRODUCTION_MODIFIED=NO`; `MAIN_MODIFIED=NO`; `CREDENTIALS=NOT_USED`; `P06_REAL_CERTIFICATION=NOT_EXECUTED`; `OWNER_ACCEPTANCE=PENDING`.
+- **Publicación:** `FINAL_SHA=PENDING_COMMIT`; `REMOTE_HEAD_SHA=PENDING_PUSH`; `QUALITY_GATE_RUN_ID=PENDING_NEW_SHA`; `QUALITY_GATE_STATUS=PENDING_CI`. Issue #61 no debe cerrarse sin aceptación del propietario y evidencia conectada pendiente.
+- **Continuación exacta:** validar Word/estructura/documentación disponibles, stage selectivo, commit/push a `origin/desarrollo`, comprobar igualdad de SHA local/remoto y consultar una vez el Quality Gate del SHA exacto. No iniciar Issue #60.

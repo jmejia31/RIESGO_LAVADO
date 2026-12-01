@@ -1,7 +1,7 @@
 import { Injectable, signal, computed, effect } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Router }      from '@angular/router';
-import { Observable, tap, catchError, EMPTY, throwError, finalize, shareReplay, switchMap, timer } from 'rxjs';
+import { Observable, tap, catchError, EMPTY, of, throwError, finalize, shareReplay, switchMap, timer } from 'rxjs';
 import { LoginRequest, LoginResponse, UsuarioInfo } from './auth.models';
 import { environment } from '../../../environments/environment';
 import { jwtDecode }   from 'jwt-decode';
@@ -28,6 +28,7 @@ export class AuthService {
   private lastActivityAt = 0;
   private nextRefreshAttemptAt = 0;
   private refreshRequest$: Observable<RefreshResponse> | null = null;
+  private logoutInProgress = false;
   private sessionEpoch = 0;
 
   // Proceso de sesión local: conserva token y usuario decodificado para guards, menú y pantallas.
@@ -98,15 +99,13 @@ export class AuthService {
   }
 
   logout() {
-    const headers = this.xsrfHeaders();
-    this.limpiarSesion();
-    this.http.post(`${this.API}/logout`, null, {
-      withCredentials: true, headers, context: createHttpErrorScopeContext('local')
-    }).pipe(catchError(() => EMPTY)).subscribe();
-    this.router.navigate(['/login']);
+    this.iniciarCierreSesion();
   }
 
   refreshToken(): Observable<RefreshResponse> {
+    if (this.logoutInProgress) {
+      return throwError(() => new Error('La sesión está en proceso de cierre.'));
+    }
     if (this.monitoringActive && this.verificarVencimientoInactividad()) {
       return throwError(() => new Error('Sesión expirada por inactividad.'));
     }
@@ -231,6 +230,54 @@ export class AuthService {
         return throwError(() => error);
       })
     );
+  }
+
+  private enviarLogoutConRecuperacion(): Observable<unknown> {
+    const enviar = () => this.http.post(`${this.API}/logout`, null, {
+      withCredentials: true,
+      headers: this.xsrfHeaders(),
+      context: createHttpErrorScopeContext('local')
+    });
+
+    return enviar().pipe(
+      catchError((error: unknown) => {
+        if (!(error instanceof HttpErrorResponse) || error.status !== 400) {
+          return throwError(() => error);
+        }
+
+        // Igual que refresh: reparar únicamente el par antiforgery y repetir
+        // una sola vez. No se reintentan 5xx ni otras mutaciones a ciegas.
+        return this.http.get(`${this.API}/antiforgery`, {
+          withCredentials: true,
+          context: createHttpErrorScopeContext('local')
+        }).pipe(switchMap(() => enviar()));
+      })
+    );
+  }
+
+  private iniciarCierreSesion(razon?: 'expirada'): void {
+    if (this.logoutInProgress) return;
+    this.logoutInProgress = true;
+
+    // Primero se impide iniciar otro refresh y se limpia localmente. Si había
+    // una rotación en vuelo, se espera a que termine para que logout reciba la
+    // cookie más reciente y revoque el token que realmente quedó vigente.
+    const refreshEnVuelo = this.refreshRequest$;
+    this.limpiarSesion();
+
+    const revocacion$ = refreshEnVuelo
+      ? refreshEnVuelo.pipe(
+          catchError(() => of(null)),
+          switchMap(() => this.enviarLogoutConRecuperacion())
+        )
+      : this.enviarLogoutConRecuperacion();
+
+    revocacion$.pipe(
+      catchError(() => EMPTY),
+      finalize(() => { this.logoutInProgress = false; })
+    ).subscribe();
+
+    this.router.navigate(['/login'], razon ? { queryParams: { razon } } : undefined);
   }
 
   private obtenerUsuarioDeToken(token: string | null): UsuarioInfo | null {
@@ -467,11 +514,6 @@ export class AuthService {
   }
 
   private logoutPorInactividad() {
-    const headers = this.xsrfHeaders();
-    this.limpiarSesion(); // Fallos HTTP/antiforgery no impiden el cierre local.
-    this.http.post(`${this.API}/logout`, null, {
-      withCredentials: true, headers, context: createHttpErrorScopeContext('local')
-    }).pipe(catchError(() => EMPTY)).subscribe();
-    this.router.navigate(['/login'], { queryParams: { razon: 'expirada' } });
+    this.iniciarCierreSesion('expirada');
   }
 }

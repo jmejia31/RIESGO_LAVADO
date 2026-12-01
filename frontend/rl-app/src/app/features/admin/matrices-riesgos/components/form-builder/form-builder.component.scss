@@ -138,6 +138,16 @@ main div.font-mono {
   main .grid.gap-4 {
     grid-template-columns: minmax(0, 1fr) !important;
   }
+
+  // La cantidad de columnas persistida sigue intacta; en el canvas angosto
+  // cada tarjeta ocupa una fila para que el inspector no recorte controles.
+  main .form-builder-fields-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  main .form-builder-fields-grid > * {
+    grid-column: span 1 / span 1 !important;
+  }
 }
 
 @media (max-width: 1180px) {

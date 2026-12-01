@@ -1,7 +1,7 @@
-<div class="min-h-screen flex flex-col lg:flex-row bg-white overflow-hidden">
+<div class="min-h-screen flex flex-col lg:flex-row bg-white overflow-x-hidden">
   
   <!-- Panel Izquierdo: Carrusel e Identidad -->
-  <div class="relative w-full lg:w-3/5 xl:w-[65%] h-64 lg:h-screen overflow-hidden">
+  <div class="relative w-full min-h-[18rem] lg:w-3/5 xl:w-[65%] lg:min-h-screen overflow-hidden">
     
     <!-- Imágenes del Carrusel -->
     @for (slide of slides(); track slide.id) {
@@ -17,7 +17,7 @@
     <div class="absolute inset-0 bg-gradient-to-br from-ihss-900/90 via-ihss-800/85 to-ihss-700/70"></div>
 
     <!-- Contenido del Carrusel -->
-    <div class="absolute inset-0 flex flex-col justify-between p-8 lg:p-16 z-10 text-white">
+    <div class="absolute inset-0 flex flex-col justify-between p-6 sm:p-8 lg:p-16 z-10 text-white overflow-y-auto">
       
       <!-- Logo y Título Superior (Vertical) -->
       <div class="flex flex-col items-start gap-6 animate-fade-in">
@@ -34,7 +34,7 @@
           }
         </div>
         <div class="space-y-1">
-          <h1 class="text-4xl font-black tracking-tighter">{{ configService.configSistema()?.nombreSistema || 'SGRLA-IHSS®' }}</h1>
+          <h1 class="text-2xl sm:text-4xl font-black tracking-tighter break-words">{{ configService.configSistema()?.nombreSistema || 'SGRLA-IHSS®' }}</h1>
           <p class="text-sm text-ihss-200 uppercase tracking-[0.2em] font-bold">
             {{ configService.configSistema()?.nombreInstitucion || 'Gestión de Riesgo de Lavado de Activos' }}
           </p>
@@ -44,10 +44,10 @@
       <!-- Texto Dinámico del Slide -->
       <div class="max-w-2xl mb-12">
         @if (slideSeleccionado()) {
-          <h2 class="text-4xl lg:text-5xl xl:text-6xl font-extrabold mb-6 leading-tight animate-slide-up">
+          <h2 class="text-3xl sm:text-4xl lg:text-5xl xl:text-6xl font-extrabold mb-4 sm:mb-6 leading-tight break-words animate-slide-up">
             {{ slideSeleccionado()?.titulo }}
           </h2>
-          <p class="text-xl text-ihss-100/90 leading-relaxed font-light animate-fade-in">
+          <p class="text-base sm:text-xl text-ihss-100/90 leading-relaxed font-light break-words animate-fade-in">
             {{ slideSeleccionado()?.descripcion }}
           </p>
         }

@@ -119,9 +119,16 @@ public class AuthController : ControllerBase
     public async Task<IActionResult> Logout()
     {
         var cookie = Request.Cookies[RefreshCookieName] ?? string.Empty;
-        await _authService.LogoutAsync(cookie);
+        var revocadaEnServidor = await _authService.LogoutAsync(cookie);
         ClearSessionCookies();
-        return Ok(new { success = true, mensaje = "Sesión cerrada correctamente" });
+        return Ok(new
+        {
+            success = true,
+            revocadaEnServidor,
+            mensaje = revocadaEnServidor
+                ? "Sesión cerrada y revocada correctamente"
+                : "Sesión local cerrada; no había una sesión de servidor activa"
+        });
     }
 
     /// <summary>Cambiar contraseña</summary>

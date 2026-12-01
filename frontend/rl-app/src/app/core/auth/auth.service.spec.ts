@@ -231,6 +231,42 @@ describe('AuthService', () => {
     cambiar.flush({ success: true, mensaje: 'Actualizada' });
   });
 
+  it('recupera antiforgery una sola vez durante logout y conserva el cierre local', () => {
+    iniciarSesionActiva();
+
+    service.logout();
+    const initial = http.expectOne('http://localhost:5043/api/auth/logout');
+    expect(service.getAccessToken()).toBeNull();
+    initial.flush({}, { status: 400, statusText: 'Bad Request' });
+
+    const antiforgery = http.expectOne('http://localhost:5043/api/auth/antiforgery');
+    expect(antiforgery.request.withCredentials).toBe(true);
+    antiforgery.flush({ success: true });
+
+    const retry = http.expectOne('http://localhost:5043/api/auth/logout');
+    retry.flush({ success: true, revocadaEnServidor: true });
+
+    expect(router.navigate).toHaveBeenCalledWith(['/login'], undefined);
+    http.expectNone('http://localhost:5043/api/auth/logout');
+  });
+
+  it('espera una rotación refresh en vuelo antes de enviar logout', () => {
+    iniciarSesionActiva();
+    service.refreshToken().subscribe();
+    const refresh = http.expectOne('http://localhost:5043/api/auth/refresh');
+
+    service.logout();
+    http.expectNone('http://localhost:5043/api/auth/logout');
+    expect(service.getAccessToken()).toBeNull();
+
+    refresh.flush({ success: true, datos: crearLoginResponse('access-rotado', 'refresh-rotado') });
+    const logout = http.expectOne('http://localhost:5043/api/auth/logout');
+    logout.flush({ success: true, revocadaEnServidor: true });
+
+    expect(router.navigate).toHaveBeenCalledWith(['/login'], undefined);
+    expect(service.getAccessToken()).toBeNull();
+  });
+
   it('recovers an antiforgery request token without logging out an active session', () => {
     iniciarSesionActiva();
     const error = vi.fn();
