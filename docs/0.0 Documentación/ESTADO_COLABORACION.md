@@ -6563,3 +6563,13 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - **Protecciones:** `MP01_MODIFIED=NO`; `ORACLE_INSTITUTIONAL_MODIFIED=NO`; `PRODUCTION_MODIFIED=NO`; `MAIN_MODIFIED=NO`; `FORMULAS_MODIFIED=NO`; `CATALOGS_MODIFIED=NO`; `ISSUE_60=NOT_STARTED`; `OWNER_ACCEPTANCE=PENDING`.
 - **CI:** `QUALITY_GATE_RUN_ID=PENDING_NEW_SHA`; `QUALITY_GATE_SHA=ceda15da`; `QUALITY_GATE_STATUS=PENDING_CI`; no se declara verde hasta verificar el run remoto exacto.
 - **Continuación:** leer una vez el Quality Gate del SHA `ceda15da`; si el runner confirma la corrección, registrar su evidencia sin cerrar Issues ni declarar aceptación del propietario.
+
+# ESTADO VIGENTE — Corrección del Quality Gate 46730529211 (COD, 2026-12-01 14:03 -06:00)
+
+- **Rama / base:** `desarrollo` @ `163348bc740d49d35c660fe53d19467770f711b3`, sincronizada con `origin/desarrollo`. Cambios locales ajenos preservados fuera del stage.
+- **Causa comprobada:** el job `142940480946` rechazó `minimatch@11.0.7` por permanecer en el rango vulnerable; el audit completo identificó además `ws@8.21.3` vulnerable. Ambos fueron defectos de dependencias, no del borrado de formularios.
+- **Corrección:** overrides y lockfile fijan `minimatch@11.0.10` y `ws@8.23.1`; el manifiesto P06 conserva validación fail-closed con `PACKAGE_SHA256=2505b8732c41740433f43634e0136eb6a3d966607c324af5fc375d6fd9ecfb9a`.
+- **Pruebas:** `NPM_AUDIT_PRODUCTION=PASS`; `NPM_AUDIT_FULL=PASS`; `P06_PACKAGE_INTEGRITY=PASS`; `CI_CONTRACT_TESTS=5/5 PASS`; `GIT_DIFF_CHECK=PASS`. `P06_PREFLIGHT_LOCAL=BLOCKED_PLAYWRIGHT_NOT_INSTALLED` por `node_modules` parcial; no se declaran pruebas Angular/E2E como PASS local.
+- **Protecciones:** `MP01_MODIFIED=NO`; `ORACLE_INSTITUTIONAL_MODIFIED=NO`; `PRODUCTION_MODIFIED=NO`; `MAIN_MODIFIED=NO`; `ISSUE_60=NOT_STARTED`; `OWNER_ACCEPTANCE=PENDING`.
+- **Estado:** `FINAL_SHA=PENDING_COMMIT`; `QUALITY_GATE_RUN_ID=PENDING_NEW_SHA`; `QUALITY_GATE_STATUS=PENDING_CI`; no se declara certificación ni gate verde antes de verificar el SHA publicado.
+- **Continuación exacta:** commit/push selectivo único, confirmar SHA remoto y consultar una vez el Quality Gate exacto sin polling indefinido.
