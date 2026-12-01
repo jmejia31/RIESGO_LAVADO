@@ -6586,3 +6586,13 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - **Protecciones:** `ISSUE_60=NOT_STARTED`; `MP01_MODIFIED=NO`; `ORACLE_INSTITUTIONAL_MODIFIED=NO`; `PRODUCTION_MODIFIED=NO`; `MAIN_MODIFIED=NO`; `FORMULAS_MODIFIED=NO`; `CATALOGS_MODIFIED=NO`; `CREDENTIALS=NOT_USED`; `OWNER_ACCEPTANCE=PENDING`.
 - **Estado de publicación:** `FINAL_SHA=fd4cd4f95cb7ef29f20444b2800263dc4b543557`; `REMOTE_HEAD_SHA=fd4cd4f95cb7ef29f20444b2800263dc4b543557`; `QUALITY_GATE_RUN_ID=46743395835` ([Actions](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/46743395835)); `QUALITY_GATE_SHA=fd4cd4f95cb7ef29f20444b2800263dc4b543557`; `QUALITY_GATE_STATUS=PENDING_CI` (`in_progress`) en la consulta posterior al push.
 - **Continuación exacta:** esperar la finalización normal del Quality Gate sin declarar PASS anticipado; no iniciar Issue #60 ni cerrar Issue #61 sin aceptación del propietario.
+
+# ESTADO VIGENTE — Issue #61: regresión E2E estabilizada (COD, 2026-12-01 15:20 -06:00)
+
+- **Rama / base:** `desarrollo` @ `28157d2ff0f8efb92cf7d82a64f6b4ec35c3f8f6`, sincronizada con `origin/desarrollo` al iniciar.
+- **Causa corregida:** el `81 PASS / 7 FAIL / 15 SKIP` previo era una condición de contención por workers paralelos en el servidor Angular local; cada grupo fallido pasó al ejecutarse aislado con un worker.
+- **Cambio:** `frontend/rl-app/playwright.config.ts` fija `workers: 1` fuera y dentro de CI para que `npm run e2e` sea determinista. No se redujeron assertions ni se excluyeron pruebas.
+- **Pruebas frescas:** `E2E_DEFAULT=88 PASS / 15 SKIP`; `LINT=PASS`; `BUILD_FRONTEND=PASS` con warnings conocidos; `GIT_DIFF_CHECK=PASS`.
+- **Protecciones:** `MP01_MODIFIED=NO`; `ORACLE_INSTITUTIONAL_MODIFIED=NO`; `PRODUCTION_MODIFIED=NO`; `MAIN_MODIFIED=NO`; `ISSUE_60=NOT_STARTED`; `OWNER_ACCEPTANCE=PENDING`.
+- **Estado:** `FINAL_SHA=PENDING_COMMIT`; `QUALITY_GATE_RUN_ID=PENDING_NEW_SHA`; `QUALITY_GATE_STATUS=PENDING_CI`.
+- **Continuación exacta:** publicar selectivamente la configuración y ambos registros, verificar `HEAD=origin/desarrollo`, consultar el Quality Gate exacto y entregar el cierre sin declarar aceptación del propietario.
