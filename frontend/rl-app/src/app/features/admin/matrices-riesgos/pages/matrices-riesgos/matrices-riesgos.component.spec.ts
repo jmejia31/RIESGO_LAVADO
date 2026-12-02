@@ -705,7 +705,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.guardando()).toBe(false);
   });
 
-  it('crea un borrador sin fabricar el snapshot de catálogo y deja explícita la dependencia institucional', () => {
+  it('crea el borrador con el campo canónico asociado al catálogo de área', () => {
     component.crearNuevaVersionDesdeDetalle({ famId: 1, famCodigo: 'FORM_NUEVO', famNombre: 'Formulario nuevo' } as never);
     expect(service.crearBorradorFormulario).toHaveBeenCalledWith(
       1,
@@ -724,6 +724,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
       clave: 'area_principal',
       campoCanonicoId: 3,
       tipo: 'selector-catalogo',
+      codigoCatalogo: 'MR_AREA_PRINCIPAL',
       obligatorio: true,
       soloLectura: false,
       persistirRespuesta: true,
@@ -738,9 +739,6 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
       persistirRespuesta: true
     });
     expect(definicion.secciones[0].campos[1]['codigoCatalogo']).toBeNull();
-    expect(definicion.secciones[0].campos[0]['codigoCatalogo']).toBeNull();
-    expect(definicion.catalogos).toEqual([]);
-    expect(component.mensaje()).toContain('catálogo aprobado de Área queda pendiente');
 
     const archivo = new File(['evidencia'], 'evidencia.pdf', { type: 'application/pdf' });
     component.seleccionarArchivo({ target: { files: { item: () => archivo } } } as unknown as Event);

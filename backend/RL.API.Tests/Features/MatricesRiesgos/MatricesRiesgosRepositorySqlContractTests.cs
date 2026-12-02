@@ -16,6 +16,23 @@ public sealed class MatricesRiesgosRepositorySqlContractTests
     }
 
     [Fact]
+    public void CrearBorrador_LeeSnapshotsRealesDeMP01V1YVerificaSuHashAntesDeInsertar()
+    {
+        string source = LeerRepositorioMatrices();
+        int crear = source.IndexOf("public Task<long> CrearBorradorFormularioAsync", StringComparison.Ordinal);
+        int insertar = source.IndexOf("INSERT INTO RL_MR_VERSIONES_FORMULARIO", crear, StringComparison.Ordinal);
+        int fuente = source.IndexOf("f.FAM_CODIGO = :familiaCodigo", crear, StringComparison.Ordinal);
+        int aplicar = source.IndexOf("CatalogosPlantillaInstitucional.Incorporar", crear, StringComparison.Ordinal);
+
+        Assert.True(crear >= 0 && fuente > crear && aplicar > fuente && insertar > aplicar,
+            "La creación del borrador debe integrar los snapshots de la versión original antes de persistir.");
+        Assert.Contains("v.VER_VERSION = :version", source, StringComparison.Ordinal);
+        Assert.Contains("new OracleParameter(\"familiaCodigo\", \"MP01\")", source, StringComparison.Ordinal);
+        Assert.Contains("new OracleParameter(\"version\", 1)", source, StringComparison.Ordinal);
+        Assert.Contains("incorporarCatalogosInstitucionales: false", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ActualizarEvaluacion_ObtieneEstadoPersistidoConHelperCanonicoDespuesDelLock()
     {
         string source = LeerRepositorioMatrices();

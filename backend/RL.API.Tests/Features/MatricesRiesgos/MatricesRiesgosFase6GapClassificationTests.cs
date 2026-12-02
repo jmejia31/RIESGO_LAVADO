@@ -95,8 +95,8 @@ public sealed class MatricesRiesgosFase6GapClassificationTests
         string v2Path = ObtenerRuta("database", "19_matrices_riesgos", "fase6", "matriz_riesgos_laft_v2_draft.json");
         string v2 = File.ReadAllText(v2Path);
 
-        Assert.Equal(V1Hash, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(v1))).ToLowerInvariant());
-        Assert.Equal(V2Hash, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(v2))).ToLowerInvariant());
+        Assert.Equal(V1Hash, HashNormalizado(v1));
+        Assert.Equal(V2Hash, HashNormalizado(v2));
 
         using var doc = System.Text.Json.JsonDocument.Parse(v2);
         var campos = doc.RootElement.GetProperty("secciones")[0].GetProperty("campos")
@@ -111,6 +111,12 @@ public sealed class MatricesRiesgosFase6GapClassificationTests
     }
 
     private static bool NoVacio(object? value) => !string.IsNullOrWhiteSpace(Convert.ToString(value, CultureInfo.InvariantCulture));
+
+    private static string HashNormalizado(string contenido)
+    {
+        string saltosUnix = contenido.Replace("\r\n", "\n", StringComparison.Ordinal);
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(saltosUnix))).ToLowerInvariant();
+    }
 
     private static string ObtenerRuta(params string[] partes)
     {
