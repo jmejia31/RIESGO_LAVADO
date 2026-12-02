@@ -62,3 +62,23 @@ Esta comprobación se ejecutó sobre `desarrollo`, base local/remota `aa0f7c21de
 - No se ejecutaron E2E conectadas, SQL/DDL, pruebas de Oracle, publicación de configuración, ni exportaciones de la misma evaluación sintética.
 
 **Dictamen de esta reanudación:** remanentes funcionales **NO COMPLETADOS**; `FIELD25=BLOCKED_CONTRACT`, `GOVERNED_PUBLICATION_XE=NOT_EXECUTED`, `SIX_BLOCK_SINGLE_EVALUATION=NOT_EXECUTED`. No se atribuye PASS a la publicación ni a la evaluación integral. No se modificó `main`, producción, Oracle institucional, MP01, fórmulas, catálogos ni Issue #61. Issue #60 sigue abierta.
+
+## Corrección funcional P0 de catálogos y guardado de borradores — 2026-12-02 11:52 -06:00
+
+**Base:** `892fe5bcefd061062f4bee868ce0de217aea2cca`, `desarrollo`, sincronizada con `origin/desarrollo` antes de editar. **SOURCE_CODE_SHA:** se registrará tras el commit funcional. **EVIDENCE_COMMIT_SHA:** se registrará en el comentario de cierre de la Issue después de publicar. El Excel de origen aportado por el propietario, en la carpeta de documentación del cliente, se verificó de solo lectura en copia descartable; SHA-256 `5c3fc00864947afe1e34d3d6ffdfc6da008eaa3c8f1c6c764161014d5ef9a385`. El archivo original no se modificó. La copia Excel estaba abierta por otra aplicación al repetir el chequeo y no se intentó cerrar ni sobrescribir.
+
+### Cambios y resultados comprobados
+
+- **P0-A catálogo:** se incorporó una lista de compatibilidad semántica común al inspector y al validador backend. Los campos canónicos 21, 25 y 29 rechazan `AREA`; solo aceptan códigos existentes del conjunto institucional `CONTROL_EFFECTIVENESS`. La validación también se aplica aunque el JSON manipulado incluya un snapshot físicamente existente. El inspector filtra las opciones incompatibles, conserva visible una asociación antigua incompatible como no seleccionable y muestra la dependencia pendiente; no crea ni asigna catálogos. Los campos 3/4 siguen usando AREA.
+- **P0-B borradores:** Guardar valida la estructura, identidad, claves y sintaxis que sí se proporcionó, pero permite conservar dependencias de catálogo o fórmula central aún no configuradas. Publicar sigue ejecutando la validación completa. El frontend excluye del conjunto FUS toda fórmula central que no sea versión `ACTIVE` y `PUBLISHED`. Ante error de sincronización FUS, consulta la definición persistida; si coincide, conserva el borrador y muestra el fallo de sincronización sin publicar ni declarar éxito total.
+- **Pruebas ejecutadas:** Angular completa `109 archivos / 1200 PASS / 0 FAIL`; suites focalizadas `5 archivos / 137 PASS`; .NET `FormularioValidadorTests=44/44 PASS`; pruebas de paridad del workbook y contrato 82 campos en checkout descartable `41/41 PASS`; ESLint (`src`) PASS; build Angular PASS; `git diff --check` PASS antes del stage. El build mantiene avisos preexistentes de presupuesto SCSS y dependencia CommonJS `exceljs`.
+- La suite completa inicialmente tuvo dos fallos: un test esperaba el error FUS sin servir el JSON actualizado en el mock de recuperación, y otro agotó el timeout de 5 s durante la corrida completa. Se corrigió el fixture para simular la respuesta persistida real; la repetición focal pasó y la corrida integral posterior pasó `1200/1200`. No se aumentó el timeout ni se redujeron aserciones.
+
+### Límites y estado de certificación
+
+- `FIELD25_PHYSICAL_BINDING=BLOCKED_CONTRACT`: la semántica autorizada es `CONTROL_EFFECTIVENESS`, pero no se demostró todavía el vínculo físico exacto de campo 25 con snapshot publicado y versión/hash autorizados. No se inventó ni modificó catálogo.
+- `GOVERNED_PUBLICATION_XE=NOT_EXECUTED_LOCAL`; `SIX_BLOCK_SINGLE_EVALUATION=NOT_EXECUTED`; no se usó Oracle institucional ni el servicio local no identificado. Deben ejecutarse en runner Oracle XE descartable con la configuración sintética autorizada. Las pruebas locales anteriores del workbook no sustituyen estos controles.
+- `MP01_MODIFIED=NO`; `ORACLE_INSTITUTIONAL_MODIFIED=NO`; `PRODUCTION_MODIFIED=NO`; `MAIN_MODIFIED=NO`; `FORMULAS_MODIFIED=NO`; `CATALOGS_MODIFIED=NO`; `WORKBOOK_ORIGINAL_MODIFIED=NO`.
+- `QUALITY_GATE_SHA=PENDING_COMMIT`; `QUALITY_GATE_RUN_ID=PENDING_PUSH`; `QUALITY_GATE_STATUS=PENDING_CI`. La aceptación independiente CHAT y la aceptación funcional del propietario permanecen pendientes.
+
+- WORD_UPDATE=BLOCKED_FILE_IN_USE; WORD_RENDER_ALL_PAGES=NOT_EXECUTED_THIS_UPDATE. Word 2013 está instalado, pero el documento seguía bloqueado por un proceso existente; una instancia aislada no pudo guardar cambios y el hash permaneció idéntico al original. No se alteró el documento ni se cerró la sesión preexistente.

@@ -13709,3 +13709,17 @@ Continuation 6B (2026-10-13 12:19 -06:00): CI `38443834113` paso la caracterizac
 - **Archivos propios:** expediente Markdown existente `docs/certificaciones/ISSUE-60-C60-EVIDENCIA-2026-12-02.md`, esta bitácora y `docs/0.0 Documentación/ESTADO_COLABORACION.md`. Sin Word duplicado ni cambios a #61.
 - **Estado / continuación:** `ISSUE60=OPEN`; revisión independiente y aceptación pendientes. Para desbloquear C60 hace falta una fuente aprobada/versionada que identifique el catálogo físico y su relación exacta con los snapshots publicados, más un runner Oracle XE desechable. No se requiere tocar MP01 ni pedir que el propietario ejecute pruebas técnicas. El gate para un SHA documental, si se publica, no acreditará los escenarios funcionales no ejecutados.
 - **Protecciones:** `MP01_MODIFIED=NO`; `INSTITUTIONAL_ORACLE_MODIFIED=NO`; `PRODUCTION_MODIFIED=NO`; `MAIN_MODIFIED=NO`; `FORMULAS_MODIFIED=NO`; `CATALOGS_MODIFIED=NO`; `ISSUE61_MODIFIED=NO`.
+
+## COD — Issue #60 P0 catálogos y guardado de borradores (2026-12-02 11:52 -06:00)
+
+- Base: `892fe5bcefd061062f4bee868ce0de217aea2cca`, `desarrollo`, fast-forward sincronizado con `origin/desarrollo` al inicio.
+- Se corrigió la compatibilidad semántica de catálogos en Angular y backend: AREA queda para campos 3/4; 21/25/29 requieren catálogo de efectividad autorizado. Opciones incompatibles no se autoasignan y quedan señaladas como dependencia pendiente.
+- Se separó guardar borrador de publicar: guardar permite dependencias institucionales pendientes; publicación mantiene el validador estricto. Solo fórmulas ACTIVE/PUBLISHED se envían a FUS. Si falla FUS, se lee el JSON persistido y no se declara sincronización ni se publica.
+- Validaciones frescas: Angular 109 archivos, 1200/1200 PASS; focal 5 archivos, 137/137 PASS; backend FormularioValidador 44/44 PASS; pruebas aisladas workbook/contrato 82 campos 41/41 PASS; ESLint src PASS; build Angular PASS; diff-check PASS. Warnings de build: presupuestos SCSS/CommonJS preexistentes.
+- El primer full suite dio dos fallos; el fixture de recuperación FUS se ajustó para reflejar JSON servido actualizado y el timeout histórico de una prueba no se cambió. Repetición focal y full pasaron.
+- Fuente workbook institucional cotejada en checkout temporal de solo lectura, SHA-256 `5c3fc00864947afe1e34d3d6ffdfc6da008eaa3c8f1c6c764161014d5ef9a385`; archivo original y borrado local rastreado preservados fuera del stage.
+- Pendiente: `FIELD25_PHYSICAL_BINDING=BLOCKED_CONTRACT`; publicación gobernada Oracle XE y evaluación sintética única de seis bloques `NOT_EXECUTED_LOCAL`, no sustituir por Oracle institucional. MP01, fórmulas y catálogos institucionales, Oracle institucional, producción y main no modificados.
+- SHA funcional, evidencia, run/Quality Gate y sincronización remota se completarán después de stage selectivo y publicación. La Issue #60 queda abierta hasta revisión independiente y aceptación expresa.
+- Continuación: consultar el run del SHA final, ejecutar lo que quede pendiente sobre runner XE descartable si el Quality Gate disponible lo soporta; documentar evidencias reales y límites. No modificar la Issue #61 ni iniciar cambios fuera del alcance.
+
+- SOURCE_CODE_SHA=2b3f1ceaff26aab795008068464a34b7798a72e7 (commit funcional); el EVIDENCE_COMMIT_SHA se identificará tras el commit documental y quedará enlazado en el comentario de la Issue #60.

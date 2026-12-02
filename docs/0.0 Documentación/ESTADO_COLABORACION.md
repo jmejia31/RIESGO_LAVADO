@@ -1,4 +1,4 @@
-﻿# ESTADO VIGENTE — Block 12 Full Matrix: aislamiento de contexto Angular aplicado (COD, 2026-11-26 08:32 -06:00)
+# ESTADO VIGENTE — Block 12 Full Matrix: aislamiento de contexto Angular aplicado (COD, 2026-11-26 08:32 -06:00)
 
 - **Base:** `desarrollo` @ `3cb71a1c15e64f1eafd5f9cb82d325054efe700b`; corrección publicada en `75b81bae6cd2d5bc2ffa0138193043f6f886bfb3`; Quality Gate fallido de referencia `45835827257`, job `139964382153`.
 - **Defecto observado:** el primer intento del escenario Full Matrix agotó 240 segundos esperando la respuesta exacta de Consolidado durante la fase de destinos; el retry pasó en 45.3 segundos. El gate quedó en `FAIL` por resultado `1 flaky`, no por un HTTP de negocio demostrado.
@@ -6674,3 +6674,14 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - **Límites:** backend 84 pruebas dio 80 PASS/4 FAIL por workbook oficial ausente en raíz; validador 82 no pudo ejecutarse por la misma precondición. El workbook raíz está eliminado en el checkout local y no se restauró. Oracle XE/publicación gobernada y la evaluación conectada única de seis bloques/PDF/Excel `NOT_EXECUTED`: Docker se bloqueó por acceso; el puerto 1521 por sí solo no identifica un XE descartable.
 - **Evidencia detallada:** [reanudación C60](../certificaciones/ISSUE-60-C60-EVIDENCIA-2026-12-02.md). `ISSUE60=OPEN`; la aprobación CHAT del gate anterior conserva solo el alcance certificado en ese SHA; esta reanudación no certifica los remanentes.
 - **Continuación exacta:** resolver con fuente autorizada/versionada el código/ID de catálogo de captura y su relación con snapshots; ejecutar publicación gobernada y viaje de seis bloques sobre un runner Oracle XE descartable. No tocar MP01, #61, fórmulas, catálogos, Oracle institucional, producción ni `main`.
+
+# ESTADO VIGENTE — Issue #60 P0 catálogos y guardado de borradores (COD, 2026-12-02 11:52 -06:00)
+
+- **Base:** `892fe5bcefd061062f4bee868ce0de217aea2cca`, rama `desarrollo`, sincronizada con `origin/desarrollo` al inicio. Se mantuvieron fuera del stage los archivos ajenos y la eliminación local rastreada del workbook raíz.
+- **P0-A:** validación semántica FE/backend bloquea AREA para 21/25/29, conserva selección incompatible existente solo como opción deshabilitada y muestra dependencia pendiente; no inventa catálogos. Tests incluyen JSON manipulado con snapshot AREA.
+- **P0-B:** guardar borrador permite catálogos y fórmulas pendientes sin omitir validación de estructura/sintaxis; publicar sigue estricto. FUS incluye solo fórmulas ACTIVE/PUBLISHED. En fallo FUS el cliente verifica el JSON persistido y preserva el contexto sin publicar.
+- **Pruebas frescas:** Angular completo 1200/1200; cinco suites focales 137/137; .NET validador 44/44; workbook/contrato 82 campos aislado 41/41; ESLint src y build Angular PASS. Warnings de build SCSS/CommonJS existentes. El fallo inicial de fixture FUS se corrigió y la full suite pasó; no se redujo el timeout del test de porcentajes.
+- **Fuente:** Excel del cliente verificado de solo lectura en checkout temporal, SHA-256 `5c3fc00864947afe1e34d3d6ffdfc6da008eaa3c8f1c6c764161014d5ef9a385`; original no modificado.
+- **Límites:** `FIELD25_PHYSICAL_BINDING=BLOCKED_CONTRACT`; `GOVERNED_PUBLICATION_XE=NOT_EXECUTED_LOCAL`; `SIX_BLOCK_SINGLE_EVALUATION=NOT_EXECUTED`. `MP01_MODIFIED=NO`; `ORACLE_INSTITUTIONAL_MODIFIED=NO`; `PRODUCTION_MODIFIED=NO`; `MAIN_MODIFIED=NO`; `FORMULAS_MODIFIED=NO`; `CATALOGS_MODIFIED=NO`.
+- **Publicación:** `SOURCE_CODE_SHA=2b3f1ceaff26aab795008068464a34b7798a72e7`; `FINAL_SHA=PENDING_PUSH`; `QUALITY_GATE_RUN_ID=PENDING`; `QUALITY_GATE_STATUS=PENDING_CI`. Revisión CHAT y aprobación propietario pendientes. Issue #60 permanece abierta.
+- **Continuación:** stage selectivo, publicar únicamente en `origin/desarrollo`, confirmar SHA remoto; verificar el gate exacto y, si el workflow lo permite, completar los escenarios restantes en Oracle XE descartable. No cerrar #60, alterar #61 ni atribuir certificación integral por los tests unitarios.
