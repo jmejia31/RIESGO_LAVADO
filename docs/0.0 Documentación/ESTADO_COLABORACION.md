@@ -1,4 +1,17 @@
-# ESTADO VIGENTE — corrección de expiración durante uso activo (COD, 2026-12-02 12:15 -06:00)
+# ESTADO VIGENTE — corrección de regresión del Quality Gate C60 (COD, 2026-12-02)
+
+- **Base / rama:** `desarrollo` @ `555afee69cc6a481d372486af568e191f8bb9568`, igual a `origin/desarrollo` al iniciar.
+- **Fallo investigado:** Quality Gate `46946410319` rechazó la prueba backend de 82 campos porque el fixture asignaba `CAT_SINTETICO` al campo canónico `area_principal`. La validación contractual ya requiere la clave canónica.
+- **Corrección:** fixture actualizado con claves canónicas; la publicación sintética espera rechazo solo por el snapshot de `area_consolidada` ausente de la fuente Excel. No se debilitó el validador ni se tocó código productivo.
+- **Verificación fresca:** clase `CampoCanonicoRegistryTests` 5/5; suite backend `1411 PASS / 20 SKIP / 0 FAIL`, total 1431. Copia temporal del Excel de cliente en salida ignorada, eliminada al finalizar; hash de fuente antes/después idéntico: `5c3fc00864947afe1e34d3d6ffdfc6da008eaa3c8f1c6c764161014d5ef9a385`.
+- **Evidencia:** [ISSUE60_QG_FIX_555AFEE6.md](../certificaciones/ISSUE60_QG_FIX_555AFEE6.md). Los escenarios Oracle XE omitidos no se declaran PASS.
+- **Estado de Issue #60:** `OPEN_INCOMPLETE`. La corrección cierra solo el fallo de la prueba en CI. Siguen pendientes CAT-03/04/07/08/09/10/11, publicación gobernada sintética en XE, evaluación única de seis bloques y pruebas E2E; `FIELD25_PHYSICAL_BINDING=BLOCKED_CONTRACT`. No se inventan valores ni snapshots para Área Consolidada.
+- **Protecciones:** MP01 real, Oracle institucional, `main`, producción, fórmulas y workbook original sin cambios. Se preserva el borrado local preexistente de `Matrices de Riesgos.xlsx` en la raíz y los archivos ajenos sin seguimiento.
+- **Publicación:** commit, SHA final, Quality Gate exacto y verificación remota pendientes.
+
+---
+
+# ESTADO HISTÓRICO — corrección de expiración durante uso activo (COD, 2026-12-02 12:15 -06:00)
 
 - **Base / rama:** `desarrollo` @ `f279633cb7b82ffec932d5be4066e657968c1e50`, sincronizada con `origin/desarrollo`. Commit funcional: `a7852fee24444f2401c2f5f0882c8f8e58d21510`.
 - **Hallazgo reproducible:** el monitor escuchaba `scroll` en `window` en fase de burbujeo; los `scroll` de elementos/paneles anidados no burbujean. La actividad de desplazamiento en paneles independientes podía no actualizar `rl_session_last_activity_at` y dejar vencer el timer aunque el usuario estuviera operando esa superficie.

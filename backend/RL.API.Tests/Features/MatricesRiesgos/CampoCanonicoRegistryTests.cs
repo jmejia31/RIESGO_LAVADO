@@ -18,11 +18,17 @@ public sealed class CampoCanonicoRegistryTests
     }
 
     [Fact]
-    public async Task Validador_AceptaConfiguracionSinteticaConLos82Campos()
+    public async Task Validador_RechazaPublicacionCuandoFaltaCatalogoCanonicoDeAreaConsolidada()
     {
         var result = await new FormularioValidador().ValidarDefinicionPublicableAsync(CrearConfiguracionCompleta());
 
-        Assert.True(result.Valido, string.Join(Environment.NewLine, result.Errores.Select(error => $"{error.Campo}: {error.Mensaje}")));
+        Assert.False(result.Valido);
+        Assert.Collection(result.Errores,
+            error =>
+            {
+                Assert.Equal("area_consolidada", error.Campo);
+                Assert.Contains("snapshot asociado", error.Mensaje, StringComparison.OrdinalIgnoreCase);
+            });
     }
 
     [Fact]
@@ -83,7 +89,7 @@ public sealed class CampoCanonicoRegistryTests
         {
             ["codigoFormulario"] = "SINTETICA_ISSUE_58",
             ["nombreFormulario"] = "Matriz sintética 82 campos",
-            ["catalogos"] = new[] { new Dictionary<string, object?> { ["codigo"] = "CAT_SINTETICO", ["nombre"] = "Catálogo sintético", ["elementos"] = new[] { new Dictionary<string, object?> { ["codigo"] = "1", ["valor"] = "Uno" } } } },
+            ["catalogos"] = CrearCatalogosSinteticos(),
             ["secciones"] = camposPorBloque
         });
     }
@@ -109,7 +115,11 @@ public sealed class CampoCanonicoRegistryTests
             ["obligatorio"] = !campo.Protegido && campo.Requiredness is not ("OPTIONAL" or "SYSTEM")
         };
 
-        if (campo.TipoBuilder is "selector-catalogo" or "catalogo-multiple") resultado["codigoCatalogo"] = "CAT_SINTETICO";
+        if (campo.TipoBuilder is "selector-catalogo" or "catalogo-multiple")
+        {
+            string? codigoCatalogo = ObtenerCodigoCatalogoSintetico(campo.Id);
+            if (codigoCatalogo is not null) resultado["codigoCatalogo"] = codigoCatalogo;
+        }
         if (campo.TipoBuilder == "formula")
         {
             resultado["formulaVersionId"] = 1000 + campo.Id;
@@ -118,4 +128,33 @@ public sealed class CampoCanonicoRegistryTests
         }
         return resultado;
     }
+
+    private static Dictionary<string, object?>[] CrearCatalogosSinteticos()
+    {
+        string[] catalogCodes = CampoCanonicoRegistry.Todos
+            .Where(campo => campo.TipoBuilder is "selector-catalogo" or "catalogo-multiple")
+            .Select(campo => ObtenerCodigoCatalogoSintetico(campo.Id) ?? "CAT_SINTETICO")
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+        return catalogCodes.Select(code => new Dictionary<string, object?>
+        {
+            ["codigo"] = code,
+            ["nombre"] = $"{code} sintético",
+            ["elementos"] = new[] { new Dictionary<string, object?> { ["codigo"] = "1", ["valor"] = "Uno" } }
+        }).ToArray();
+    }
+
+    private static string? ObtenerCodigoCatalogoSintetico(long campoId) => campoId switch
+    {
+        3 => "MR_AREA_PRINCIPAL",
+        4 => null, // El Excel fuente no registra valores ni catálogo para esta columna.
+        5 => "MR_TIPO_RIESGO",
+        10 => "MR_FRECUENCIA_1_5",
+        11 => "MR_IMPACTO_1_5",
+        15 => "MR_REGIMEN",
+        21 or 25 or 29 => "MR_EFECTIVIDAD_CONTROLES",
+        39 => "MR_RESPUESTA_RIESGO",
+        _ => "CAT_SINTETICO"
+    };
 }
