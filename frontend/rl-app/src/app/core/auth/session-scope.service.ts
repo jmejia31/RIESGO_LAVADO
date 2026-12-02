@@ -47,11 +47,14 @@ export class SessionScopeService implements OnDestroy {
     this.closeChanges$.complete();
   }
 
-  current(): number { return this.epoch; }
-  isCurrent(scope: number): boolean { return scope === this.epoch; }
+  current(): number {
+    this.epoch = Math.max(this.epoch, this.readEpoch());
+    return this.epoch;
+  }
+  isCurrent(scope: number): boolean { return scope === this.current(); }
 
   advance(): number {
-    this.epoch += 1;
+    this.epoch = this.current() + 1;
     localStorage.setItem(this.epochKey, String(this.epoch));
     return this.epoch;
   }
@@ -86,23 +89,39 @@ export class SessionScopeService implements OnDestroy {
 
   finishClose(id: string, outcome: SessionCloseOutcome): void {
     const current = this.readCloseState();
-    if (current?.id !== id || current.owner !== this.instanceId) return;
+    if (current?.id !== id || current.owner !== this.instanceId || current.status !== 'closing') return;
     this.stopHeartbeat();
     const state: SessionCloseState = {
       ...current,
       status: 'closed',
       outcome,
-      reconciliationRequired: false,
+      reconciliationRequired: outcome === 'local-only',
       heartbeatAt: Date.now()
     };
     this.persistCloseState(state);
     this.closeChanges$.next(state);
   }
 
+  needsReconciliation(id: string): boolean {
+    const state = this.readCloseState();
+    return state?.id === id && state.status === 'closed' && state.reconciliationRequired === true;
+  }
+
+  finishReconciliation(id: string, outcome: SessionCloseOutcome): void {
+    const state = this.readCloseState();
+    if (state?.id !== id || state.status !== 'closed' || !state.reconciliationRequired) return;
+    this.persistCloseState({ ...state, outcome, reconciliationRequired: false });
+  }
+
   /** Prevents a refresh from starting while another tab owns a live close. */
   hasActiveClose(): boolean {
     const state = this.readCloseState();
     return state?.status === 'closing' && this.isLeaseActive(state);
+  }
+
+  ownsClose(id: string): boolean {
+    const state = this.readCloseState();
+    return state?.id === id && state.owner === this.instanceId && state.status === 'closing';
   }
 
   /**

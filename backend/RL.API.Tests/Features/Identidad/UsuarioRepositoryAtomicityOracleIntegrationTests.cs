@@ -9,7 +9,7 @@ using Xunit;
 namespace RL.API.Tests.Features.Identidad;
 
 [Collection("MatricesRiesgosOracle")]
-public sealed class UsuarioRepositoryAtomicityOracleIntegrationTests
+public sealed partial class UsuarioRepositoryAtomicityOracleIntegrationTests
 {
     [P0FOracleRequiredFact]
     [Trait("Category", "P0FOracleIntegration")]

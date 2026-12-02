@@ -93,3 +93,59 @@ without sharing credentials with COD:
 - `FORM_DELETE_REGRESSION=NOT_TOUCHED`
 - `CREDENTIALS=NOT_USED`
 - `OWNER_ACCEPTANCE=PENDING`
+
+## Continuación funcional F61 (COD, 2026-12-02)
+
+Este registro agrega evidencia a la intervención histórica anterior. La
+[orden vigente del propietario](https://github.com/jmejia31/RIESGO_LAVADO/issues/61#issuecomment-7350060543)
+asigna a COD las comprobaciones sintéticas y difiere el refinamiento del Word.
+
+- `BASE_SHA=dc092fab2610373353fa19572472be0db6c17199`. El [Quality Gate de la base](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/46911666059) corresponde a la Issue #60.
+- `SOURCE_CODE_SHA` y `EVIDENCE_COMMIT_SHA` corresponden al mismo commit que incorpora esta sección. El SHA exacto, las referencias permanentes y el resultado definitivo del gate se registran en la Issue #61 tras la publicación.
+- `WORD_VISUAL_FINAL=DEFERRED_BY_OWNER_PRIORITY`, `OWNER_MANUAL_TECHNICAL_TESTS=NOT_REQUESTED`, `OWNER_ACCEPTANCE=PENDING`.
+- `AUTH05_REAL_INSTITUTIONAL=NOT_EXECUTED`, `AUTH06A_REAL_INSTITUTIONAL=NOT_EXECUTED`, `P06_REAL_CERTIFICATION=NOT_EXECUTED`. Las sesiones de este registro usan identidades sintéticas.
+
+### Hallazgos reproducidos y correcciones
+
+| Control | Observación primaria previa | Corrección y aserción |
+|---|---|---|
+| F61-01. Recarga durante el cierre | Chromium observó `closed` con `reconciliationRequired=false` después de la recarga. | Una finalización obsoleta ya no sobrescribe un cierre huérfano. Un fallo de transporte conserva la reconciliación pendiente. Dos consumidores esperaron el mismo cierre, con un propietario activo y un solicitante en espera. |
+| F61-01. Logout entre pestañas con refresh demorado | La traza sintética registró la secuencia `logout, refresh-response`. | Las operaciones que modifican cookies se coordinan en el navegador. La regresión exige `refresh-response, logout`, ausencia de cookie al terminar y login posterior válido. Las mutaciones diferidas se revalidan antes de enviar la solicitud. |
+| F61-02. Respuestas tardías de configuración | Dos errores HTTP 500 de una época anterior alcanzaron a los observadores Angular. | El contexto vigencia/secuencia protege al consumidor y la notificación global. Un error vigente conserva el contrato HTTP. Un GET temporal solo se reintenta mientras siga vigente. |
+
+### Ejecución y límites
+
+- Navegador Chromium con dos páginas de un mismo BrowserContext, navegador local `localhost:4203` y endpoints interceptados en el fixture. `node scripts/run-e2e.mjs e2e/issue61-session.spec.ts --reporter=line`. Se verifica el orden de solicitudes, la propagación local y el comportamiento de cookies en el navegador. Las respuestas sintéticas de esa capa no acreditan persistencia en Oracle.
+- Configuración Angular con HttpTestingController y el interceptor de resiliencia. Se verifica deduplicación, marca y tema, carga/guardado tardíos, logotipo asíncrono y recuperación de un GET de arranque. Los casos de inicio no reproducen un HTTP 500 de infraestructura institucional.
+- F61-03 usa ASP.NET Core, el controlador y los servicios reales, JWT, antiforgery, rate limiting y Oracle XE aislado. La prueba se incorpora al paso Oracle XE del Quality Gate bajo el filtro `FullyQualifiedName~UsuarioRepositoryAtomicityOracleIntegrationTests`.
+- Las pruebas de navegador y HTTP aportan evidencia separada. Los datos, contraseñas y cookies sintéticos se mantienen fuera de la evidencia versionada. Los artefactos operativos y trazas de navegador se quedan bajo custodia local.
+
+### Resultados primarios sanitizados
+
+| Ejecución local | Resultado observado |
+|---|---|
+| Chromium, `e2e/issue61-session.spec.ts` | 8 PASS, 0 FAIL. Cierre manual y simultáneo, recarga, reconciliación única, recuperación de red, renovación en otra pestaña, inactividad, arranque con GET temporal y descarte de dos HTTP 500 tardíos. |
+| Angular, `core/auth/*.spec.ts`, `core/configuration/*.spec.ts` e interceptor de resiliencia | 111 PASS, 0 FAIL, 7 archivos. Se verificó el caso de error tardío y las etapas asíncronas del branding. |
+| Backend, Identidad, revocación y rate limiting | 43 PASS, 0 FAIL. |
+| Backend, regresión desde checkout aislado con workbook verificado | 1.399 PASS, 20 SKIP por Oracle XE, 0 FAIL. Los dos casos XE de Identidad se ejecutaron por separado. |
+| Backend, `dotnet test backend/RL.API.Tests/RL.API.Tests.csproj -c Release --no-build --no-restore --filter FullyQualifiedName~UsuarioRepositoryAtomicityOracleIntegrationTests --logger "console;verbosity=normal"` | 2 PASS, 0 FAIL, 0 SKIP. Instancia local Oracle XE 11g descartable. |
+| Build Release, lint, build Angular, estructura, enlaces y diferencias de Git | Ejecutados y satisfactorios. Angular conserva advertencias de presupuesto SCSS y CommonJS. |
+
+Salida de la prueba de API real, posterior a todas sus aserciones:
+
+```text
+F61_HTTP_LOGIN=200 PROFILE=200 CSRF_MISSING=400 CSRF_INVALID=400
+REFRESH_CONCURRENT=200,401 LOGOUT=200 COOKIES_CLEARED=3
+ACTIVE_AFTER_LOGOUT=0 REVOKED_REFRESH=401 EFFECTIVE_LOGOUT_AUDITS=1
+NEW_LOGIN=200 NEW_REFRESH=200
+```
+
+El entorno HTTP de prueba usa Kestrel y autenticación efectiva contra Oracle;
+la verificación de inactividad que dispara ese mismo contrato se ejecutó en
+Chromium con reloj controlado y transporte sintético. Web Locks coordina el
+cierre entre pestañas en Chromium sobre localhost. Los navegadores sin la API
+conservan el flujo previo de transporte y quedan fuera de la evidencia de
+exclusión entre pestañas.
+
+`GITHUB_SIGNOFF_URL=NOT_ISSUED`. El dictamen independiente y la aceptación
+del propietario se registran por sus responsables. La Issue #61 queda abierta.

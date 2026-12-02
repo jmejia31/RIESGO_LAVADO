@@ -360,6 +360,8 @@ describe('AuthService', () => {
     service.login({ email: 'javier.qa@ihss.hn', password: 'NuevaClave123!' }).subscribe(nuevoLogin);
 
     logout.flush({ success: false }, { status: 503, statusText: 'Service Unavailable' });
+    const reconciliation = http.expectOne('http://localhost:5043/api/auth/logout');
+    reconciliation.flush({ success: false }, { status: 503, statusText: 'Service Unavailable' });
     const login = http.expectOne('http://localhost:5043/api/auth/login');
     const sesionPosterior = crearLoginResponse('access-despues-de-fallo', 'refresh-despues-de-fallo');
     login.flush({ success: true, datos: sesionPosterior });

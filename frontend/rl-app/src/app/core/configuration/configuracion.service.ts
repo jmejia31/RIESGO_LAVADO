@@ -2,7 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
-import { catchError, filter, finalize, from, map, Observable, of, shareReplay, switchMap, tap } from 'rxjs';
+import { catchError, EMPTY, filter, finalize, from, map, Observable, of, shareReplay, switchMap, tap, throwError } from 'rxjs';
 import { ConfigSistema, LoginSlide } from './configuracion.models';
 import { bestContrastForeground, createSystemTheme, DEFAULT_SYSTEM_ACCENT, DEFAULT_SYSTEM_PRIMARY, parseHexColor } from './system-theme.util';
 import { createHttpErrorScopeContext, HttpErrorScope } from '../http/http-error-scope';
@@ -51,9 +51,10 @@ export class ConfiguracionService {
     this.configuracionEnVueloScope = null;
 
     const operacionActual = ++this.secuenciaOperacion;
+    const esVigente = () => operacionActual === this.secuenciaOperacion && this.sessionScope.isCurrent(scope);
     let solicitud$: Observable<ConfigSistema>;
     solicitud$ = this.http.get<{ success: boolean, datos: ConfigSistema }>(`${this.apiUrl}/sistema`, {
-      context: createHttpErrorScopeContext(errorScope)
+      context: createHttpErrorScopeContext(errorScope, esVigente)
     })
       .pipe(
         map(res => {
@@ -64,22 +65,22 @@ export class ConfiguracionService {
           if (!cfg.timeoutSesion || cfg.timeoutSesion <= 0) cfg.timeoutSesion = 30;
           return cfg;
         }),
-        filter(() => this.sessionScope.isCurrent(scope)),
+        filter(esVigente),
         tap(cfg => {
-          if (operacionActual < this.secuenciaOperacion) return;
           this.configSistema.set(cfg);
           this.aplicarTemaSistema(cfg);
           this.aplicarMetadatosNavegador(cfg);
         }),
         switchMap(cfg => this.prepararLogoReporte(cfg).pipe(
           tap(logo => {
-            if (operacionActual < this.secuenciaOperacion || !this.sessionScope.isCurrent(scope)) return;
+            if (!esVigente()) return;
             this.aplicarBrandingReportes(cfg, logo);
           }),
           map(() => cfg),
           catchError(() => of(cfg))
         )),
-        filter(() => operacionActual >= this.secuenciaOperacion && this.sessionScope.isCurrent(scope)),
+        filter(esVigente),
+        catchError(error => esVigente() ? throwError(() => error) : EMPTY),
         finalize(() => {
           if (this.configuracionEnVuelo$ === solicitud$) {
             this.configuracionEnVuelo$ = null;
@@ -109,30 +110,32 @@ export class ConfiguracionService {
     this.configuracionEnVueloScope = null;
     const operacionActual = ++this.secuenciaOperacion;
     const scope = this.sessionScope.current();
+    const esVigente = () => operacionActual === this.secuenciaOperacion && this.sessionScope.isCurrent(scope);
     this.versionFavicon++;
     // Only a caller that already obtained an explicit institutional confirmation may
     // suppress the global HTTP interceptor's additional confirmation. All other callers
     // retain the default fail-closed confirmation behavior.
     return this.http.put<{ success: boolean, mensaje: string }>(`${this.apiUrl}/sistema`, config, {
       ...(confirmadaInstitucionalmente ? { headers: { [CONFIRMACION_CAMBIOS_HEADER]: '1' } } : {}),
-      context: createHttpErrorScopeContext('local')
+      context: createHttpErrorScopeContext('local', esVigente)
     })
       .pipe(
+        filter(esVigente),
         tap(() => {
-          if (operacionActual < this.secuenciaOperacion || !this.sessionScope.isCurrent(scope)) return;
           this.configSistema.set(config);
           this.aplicarTemaSistema(config);
           this.aplicarMetadatosNavegador(config);
         }),
         switchMap(response => this.prepararLogoReporte(config).pipe(
           tap(logo => {
-            if (operacionActual < this.secuenciaOperacion || !this.sessionScope.isCurrent(scope)) return;
+            if (!esVigente()) return;
             this.aplicarBrandingReportes(config, logo);
           }),
           map(() => response),
           catchError(() => of(response))
         )),
-        filter(() => operacionActual >= this.secuenciaOperacion && this.sessionScope.isCurrent(scope))
+        filter(esVigente),
+        catchError(error => esVigente() ? throwError(() => error) : EMPTY)
       );
   }
 

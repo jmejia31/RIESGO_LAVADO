@@ -63,6 +63,7 @@ describe('SessionScopeService', () => {
   it('libera el cierre al recargar o cerrar la pestaña propietaria', () => {
     const ticket = service.beginClose();
     window.dispatchEvent(new Event('pagehide'));
+    service.finishClose(ticket.id, 'local-only');
     const state = JSON.parse(localStorage.getItem('rl_session_close_state') ?? '{}') as { id?: string; status?: string; outcome?: string; reconciliationRequired?: boolean };
 
     expect(state.id).toBe(ticket.id);

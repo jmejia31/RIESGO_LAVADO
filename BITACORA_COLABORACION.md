@@ -13687,3 +13687,12 @@ Continuation 6B (2026-10-13 12:19 -06:00): CI `38443834113` paso la caracterizac
 - Se alinearon las expectativas exactas en `e2e/block7-oracle-real.spec.ts` y se añadió una comprobación real de cero, vacío, numeración y dos evidencias del mismo control. Se conservó el checkout institucional y las aserciones de HTTP/RBAC. No se cambió código funcional ni el expediente Word. La evidencia y el run del SHA definitivo se verifican en la Issue #60.
 
 - **09:09 -06:00:** el run `46909968016` expuso que el JSON omite propiedades nulas en el host de Oracle XE. El test exige presencia del control por ID, omisión de los atributos vacíos y diferenciación exacta del 0 % y su ordinal. Se conserva la semántica HTTP.
+
+## 2026-12-02 10:06 -06:00 — Issue #61, validación funcional F61 (COD)
+
+- **Rama y base:** `desarrollo` en `dc092fab2610373353fa19572472be0db6c17199`. Se preservaron la certificación de #60, la eliminación local del workbook y los archivos ajenos al stage.
+- **F61-01:** se reprodujo pérdida de la reconciliación tras recarga y aplicación de un refresh después del logout en otra pestaña. AuthService y SessionScopeService verifican el dueño del cierre y coordinan las operaciones de cookie entre pestañas. Chromium focal F61-01/F61-02, 8 PASS.
+- **F61-02:** se reprodujeron dos errores de configuración tardíos. El servicio de configuración y el contexto HTTP mantienen vigencia antes de reintentar, notificar o emitir. Angular focal 111 PASS. Lint y build satisfactorios.
+- **F61-03:** se agregó una prueba real de contratos de Identidad a la suite Oracle XE descartable y a su paso de CI. Backend focal 43 PASS, regresión backend 1.399 PASS / 20 SKIP Oracle, Oracle XE focal 2 PASS. Se observaron CSRF 400/400, refresh concurrente 200/401, logout 200, refresh revocado 401, cero tokens activos y una auditoría efectiva. No se modificó el backend funcional.
+- **Evidencia y continuidad:** [registro F61](docs/certificaciones/ISSUE-61-C61-EVIDENCIA-2026-12-02.md). El mismo commit contiene corrección y evidencia. SHA remoto y run integral se comprueban en la Issue #61. Permanecen pendientes revisión independiente y aceptación. El Word quedó diferido y no se pidió ejecutar pruebas técnicas al propietario.
+- **Protecciones:** sin mutaciones de MP01, Oracle institucional, fórmulas, catálogos, `main` ni producción. P06 institucional no se ejecutó.

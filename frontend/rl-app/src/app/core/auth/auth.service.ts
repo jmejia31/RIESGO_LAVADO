@@ -1,7 +1,7 @@
 import { Injectable, signal, computed, effect } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Router }      from '@angular/router';
-import { Observable, ReplaySubject, tap, catchError, EMPTY, of, throwError, finalize, shareReplay, switchMap, timer, defer, forkJoin, take, timeout } from 'rxjs';
+import { Observable, ReplaySubject, tap, catchError, EMPTY, of, throwError, finalize, shareReplay, switchMap, timer, defer, forkJoin, take, timeout, firstValueFrom, from, map } from 'rxjs';
 import { LoginRequest, LoginResponse, UsuarioInfo } from './auth.models';
 import { environment } from '../../../environments/environment';
 import { jwtDecode }   from 'jwt-decode';
@@ -23,6 +23,7 @@ export class AuthService {
   private readonly REFRESH_RETRY_MS = 30 * 1000;
   private readonly REFRESH_RACE_RETRY_MS = 250;
   private readonly CLOSE_RECONCILIATION_TIMEOUT_MS = 5_000;
+  private readonly SHARED_COOKIE_REQUEST_TIMEOUT_MS = 30_000;
 
   // Inactividad y renovación son relojes independientes: renovar un JWT nunca cuenta como actividad humana.
   private inactivityTimer: ReturnType<typeof setTimeout> | null = null;
@@ -90,9 +91,15 @@ export class AuthService {
     return defer(() => this.sessionScope.waitForClose().pipe(
       switchMap(closeState => this.reconciliarCierreAbandonado(closeState)),
       switchMap(() => this.logoutInProgress && this.logoutCompletion$
-        ? this.logoutCompletion$.pipe(take(1), switchMap(() => this.ejecutarLogin(dto)))
-        : this.ejecutarLogin(dto))
+        ? this.logoutCompletion$.pipe(take(1), switchMap(() => this.loginConCookieCompartida(dto)))
+        : this.loginConCookieCompartida(dto))
     ));
+  }
+
+  private loginConCookieCompartida(dto: LoginRequest): Observable<{ success: boolean; datos: LoginResponse }> {
+    return this.conCookieCompartida(() => this.sessionScope.hasActiveClose()
+      ? throwError(() => new Error('La sesión está en proceso de cierre.'))
+      : this.ejecutarLogin(dto));
   }
 
   private ejecutarLogin(dto: LoginRequest): Observable<{ success: boolean; datos: LoginResponse }> {
@@ -148,7 +155,12 @@ export class AuthService {
     const epoch = this.sessionEpoch;
     const scope = this.sessionScope.current();
 
-    const request$ = this.ejecutarRefreshConRecuperacion().pipe(
+    const request$ = this.conCookieCompartida(() => {
+      if (this.logoutInProgress || this.sessionScope.hasActiveClose() || !this.sessionScope.isCurrent(scope)) {
+        return throwError(() => new Error('La sesión cambió antes de la renovación.'));
+      }
+      return this.ejecutarRefreshConRecuperacion(scope);
+    }).pipe(
       tap(res => {
         // Evita que una respuesta tardía restaure una sesión que el usuario ya cerró o reemplazó.
         if (res.success && epoch === this.sessionEpoch && this.sessionScope.isCurrent(scope)) {
@@ -230,21 +242,23 @@ export class AuthService {
     return token ? { 'X-XSRF-TOKEN': decodeURIComponent(token) } : {};
   }
 
-  private ejecutarRefreshConRecuperacion(): Observable<RefreshResponse> {
+  private ejecutarRefreshConRecuperacion(scope: number): Observable<RefreshResponse> {
     return this.http.post<RefreshResponse>(
       `${this.API}/refresh`, null, { withCredentials: true, headers: this.xsrfHeaders(), context: createHttpErrorScopeContext('local') }
     ).pipe(
       catchError((error: unknown) => {
-        if (!(error instanceof HttpErrorResponse)) return throwError(() => error);
+        if (!(error instanceof HttpErrorResponse) || !this.sessionScope.isCurrent(scope)) {
+          return throwError(() => error);
+        }
 
         // A refresh 400 can mean an expired or desynchronized antiforgery
         // request token. Obtain a new pair and retry once; backend antiforgery
         // validation remains enabled.
         if (error.status === 400) {
           return this.http.get(`${this.API}/antiforgery`, { withCredentials: true, context: createHttpErrorScopeContext('local') }).pipe(
-            switchMap(() => this.http.post<RefreshResponse>(
+            switchMap(() => this.sessionScope.isCurrent(scope) ? this.http.post<RefreshResponse>(
               `${this.API}/refresh`, null, { withCredentials: true, headers: this.xsrfHeaders(), context: createHttpErrorScopeContext('local') }
-            ))
+            ) : throwError(() => error))
           );
         }
 
@@ -253,9 +267,9 @@ export class AuthService {
         // still treated as a definitive rejection.
         if (error.status === 401) {
           return timer(this.REFRESH_RACE_RETRY_MS).pipe(
-            switchMap(() => this.http.post<RefreshResponse>(
+            switchMap(() => this.sessionScope.isCurrent(scope) ? this.http.post<RefreshResponse>(
               `${this.API}/refresh`, null, { withCredentials: true, headers: this.xsrfHeaders(), context: createHttpErrorScopeContext('local') }
-            ))
+            ) : throwError(() => error))
           );
         }
 
@@ -290,14 +304,26 @@ export class AuthService {
   private reconciliarCierreAbandonado(closeState: SessionCloseState | null): Observable<void> {
     if (!closeState?.reconciliationRequired) return of(void 0);
 
-    // An orphaned close is not treated as a server revocation. Before a new
-    // login, attempt one explicit server reconciliation with the old cookie;
-    // a bounded failure remains local-only and never blocks the new login.
-    return this.enviarLogoutConRecuperacion().pipe(
-      timeout({ first: this.CLOSE_RECONCILIATION_TIMEOUT_MS }),
-      catchError(() => of(null)),
-      switchMap(() => of(void 0))
-    );
+    return this.conCookieCompartida(() => {
+      if (!this.sessionScope.needsReconciliation(closeState.id)) return of(void 0);
+      return this.enviarLogoutConRecuperacion().pipe(
+        timeout({ first: this.CLOSE_RECONCILIATION_TIMEOUT_MS }),
+        map(response => response.revocadaEnServidor ? 'revocada' as const : 'sin-sesion-servidor' as const),
+        catchError(() => of('local-only' as const)),
+        tap(outcome => this.sessionScope.finishReconciliation(closeState.id, outcome)),
+        map(() => void 0)
+      );
+    });
+  }
+
+  private conCookieCompartida<T>(operacion: () => Observable<T>): Observable<T> {
+    // La exclusión se mantiene hasta que el navegador aplica o descarta
+    // Set-Cookie y se libera si la pestaña propietaria desaparece.
+    return navigator.locks
+      ? defer(() => from(navigator.locks.request('rl-session-cookie', () => firstValueFrom(
+        operacion().pipe(timeout({ first: this.SHARED_COOKIE_REQUEST_TIMEOUT_MS }))
+      ))))
+      : defer(operacion);
   }
 
   private iniciarCierreSesion(razon?: 'expirada'): void {
@@ -337,7 +363,9 @@ export class AuthService {
     const esperarLogins$ = this.esperarLoginsEnVuelo();
     let outcome: LogoutOutcome = 'local-only';
     const revocacion$ = forkJoin([esperarRefresh$, esperarLogins$]).pipe(
-      switchMap(() => this.enviarLogoutConRecuperacion()),
+      switchMap(() => this.conCookieCompartida(() => this.sessionScope.ownsClose(closeTicket.id)
+        ? this.enviarLogoutConRecuperacion()
+        : EMPTY)),
       tap(response => {
         outcome = response.revocadaEnServidor ? 'revocada' : 'sin-sesion-servidor';
       })

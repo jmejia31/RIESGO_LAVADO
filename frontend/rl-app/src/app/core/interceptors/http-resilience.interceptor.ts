@@ -1,7 +1,7 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { finalize, retry, tap, throwError, timer } from 'rxjs';
-import { HTTP_ERROR_SCOPE } from '../http/http-error-scope';
+import { finalize, map, retry, tap, throwError, timer } from 'rxjs';
+import { HTTP_ERROR_IS_CURRENT, HTTP_ERROR_SCOPE } from '../http/http-error-scope';
 import { HTTP_LOADING_INTENT } from '../http/http-loading-intent';
 import { GlobalHttpStateService } from '../services/global-http-state.service';
 
@@ -19,6 +19,7 @@ export const httpResilienceInterceptor: HttpInterceptorFn = (req, next) => {
   const globalState = inject(GlobalHttpStateService);
   const loadingIntent = req.context.get(HTTP_LOADING_INTENT);
   const esGet = req.method.toUpperCase() === 'GET';
+  const esVigente = req.context.get(HTTP_ERROR_IS_CURRENT);
 
   globalState.iniciarPeticion(loadingIntent);
 
@@ -28,17 +29,19 @@ export const httpResilienceInterceptor: HttpInterceptorFn = (req, next) => {
       delay: (error: HttpErrorResponse, retryCount: number) => {
         const esErrorRedOTemporal = error.status === 0 || error.status === 503 || error.status === 504;
 
-        if (!esGet || !esErrorRedOTemporal) {
+        if (!esGet || !esErrorRedOTemporal || !esVigente()) {
           return throwError(() => error);
         }
 
         const delayMs = BASE_RETRY_DELAY_MS * Math.pow(2, retryCount - 1);
-        return timer(delayMs);
+        return timer(delayMs).pipe(map(() => {
+          if (!esVigente()) throw error;
+        }));
       }
     }),
     tap({
       error: (error: HttpErrorResponse) => {
-        if (req.context.get(HTTP_ERROR_SCOPE) === 'global') {
+        if (req.context.get(HTTP_ERROR_SCOPE) === 'global' && esVigente()) {
           globalState.notificarError(error);
         }
       }

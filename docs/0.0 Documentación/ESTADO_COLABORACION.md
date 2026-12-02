@@ -6656,3 +6656,11 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - **Regresión Oracle posterior (09:02 -06:00):** el Quality Gate `46907906075` se detuvo en la expectativa histórica del porcentaje del Bloque 9. El test de Oracle XE ahora exige el formato contractual y cubre cero, posición vacía y agrupación de dos evidencias por control. Código funcional `4c8b02afb1df9c2cfdf0a97e9ad9fbc5a83f3e9f`. La validación del nuevo commit queda vinculada en la Issue #60.
 
 - **Serialización del caso de vacío (09:09 -06:00):** el run `46909968016` mostró la omisión de valores nulos que configura el serializador. Se comprobó el contrato de configuración y se ajustó la prueba para exigir presencia del control y omisión de las dos propiedades de monitoreo vacías.
+
+# ESTADO VIGENTE — Issue #61, prioridad funcional F61 (COD, 2026-12-02 10:06 -06:00)
+
+- **Base:** `dc092fab2610373353fa19572472be0db6c17199` en `desarrollo`. La intervención conserva #60, MP01, Oracle institucional, producción y `main`.
+- **F61-01/F61-02:** los ocho casos de Chromium verifican cierre entre pestañas, recuperación de cierre huérfano y de red, renovación demorada, inactividad, arranque y errores tardíos de configuración. Las 111 pruebas Angular focales incluyen descarte de errores y branding tardíos.
+- **F61-03:** el fixture de API con Oracle XE descartable confirmó CSRF, cierre, rechazo del refresh revocado, rotación concurrente y auditoría efectiva. Dos pruebas XE aprobadas. P06 institucional queda fuera del alcance de esa evidencia.
+- **Publicación:** el SHA con las correcciones contiene el [registro F61](../certificaciones/ISSUE-61-C61-EVIDENCIA-2026-12-02.md). La Issue #61 contiene la referencia inmutable y el dictamen del Quality Gate del SHA publicado.
+- **Continuación:** revisión independiente y aceptación del propietario. Se difiere el refinamiento visual del Word conforme a la orden vigente. `OWNER_MANUAL_TECHNICAL_TESTS=NOT_REQUESTED`. La Issue #61 permanece abierta.

@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { vi } from 'vitest';
 import { Observable, throwError } from 'rxjs';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -9,6 +9,8 @@ import { ConfiguracionService } from './configuracion.service';
 import { ConfigSistema } from './configuracion.models';
 import { getInstitutionalReportBranding } from '../reporting/institutional-report-standard';
 import { SessionScopeService } from '../auth/session-scope.service';
+import { httpResilienceInterceptor } from '../interceptors/http-resilience.interceptor';
+import { GlobalHttpStateService } from '../services/global-http-state.service';
 
 const propiedadesTema = [
   '--ihss-primary-color', '--ihss-accent-color',
@@ -28,7 +30,7 @@ describe('ConfiguracionService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()]
+      providers: [provideHttpClient(withInterceptors([httpResilienceInterceptor])), provideHttpClientTesting()]
     });
     service = TestBed.inject(ConfiguracionService);
     http = TestBed.inject(HttpTestingController);
@@ -127,6 +129,80 @@ describe('ConfiguracionService', () => {
     expect(document.documentElement.style.getPropertyValue('--ihss-accent-rgb')).toBe('171 205 239');
     expect(document.documentElement.style.getPropertyValue('--ihss-700-rgb')).toBe('17 34 51');
     expect(document.documentElement.style.getPropertyValue('--ihss-modal-accent-rgb')).not.toBe('171 205 239');
+  });
+
+  it('ignora el error HTTP tardío de carga y guardado de la sesión anterior', () => {
+    const endpoint = 'http://localhost:5043/api/configuracion/sistema';
+    const next = vi.fn();
+    const error = vi.fn();
+    service.CargarConfiguracion().subscribe({ next, error });
+    const staleLoad = http.expectOne({ method: 'GET', url: endpoint });
+    service.GuardarConfiguracion({ nombreSistema: 'Anterior' } as ConfigSistema, true).subscribe({ next, error });
+    const staleSave = http.expectOne({ method: 'PUT', url: endpoint });
+
+    TestBed.inject(SessionScopeService).advance();
+    service.CargarConfiguracion().subscribe({ next, error });
+    http.expectOne({ method: 'GET', url: endpoint }).flush({
+      success: true,
+      datos: { nombreSistema: 'Vigente', colorPrimario: '#123456' }
+    });
+    for (const request of [staleLoad, staleSave]) {
+      request.flush({ mensaje: 'Error de configuración sintético' }, { status: 500, statusText: 'Internal Server Error' });
+    }
+
+    expect(error).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledOnce();
+    expect(service.configSistema()?.nombreSistema).toBe('Vigente');
+    expect(document.documentElement.style.getPropertyValue('--ihss-primary-rgb')).toBe('18 52 86');
+    expect(TestBed.inject(GlobalHttpStateService).ultimoError()).toBeNull();
+  });
+
+  it('descarta el éxito tardío del guardado que aún prepara un logo de la sesión anterior', () => {
+    const endpoint = 'http://localhost:5043/api/configuracion/sistema';
+    const next = vi.fn();
+    let releaseLogo!: () => void;
+    vi.spyOn(service as any, 'prepararLogoReporte').mockReturnValueOnce(new Observable(subscriber => {
+      releaseLogo = () => {
+        subscriber.next({ dataUrl: 'data:image/png;base64,obsoleto', aspectRatio: 1, status: 'disponible' });
+        subscriber.complete();
+      };
+    }));
+    service.GuardarConfiguracion({ nombreSistema: 'Anterior' } as ConfigSistema, true).subscribe(next);
+    http.expectOne({ method: 'PUT', url: endpoint }).flush({ success: true });
+    expect(next).not.toHaveBeenCalled();
+
+    TestBed.inject(SessionScopeService).advance();
+    service.CargarConfiguracion().subscribe();
+    http.expectOne({ method: 'GET', url: endpoint }).flush({
+      success: true,
+      datos: { nombreSistema: 'Vigente', colorPrimario: '#123456' }
+    });
+    const branding = getInstitutionalReportBranding();
+    releaseLogo();
+
+    expect(next).not.toHaveBeenCalled();
+    expect(service.configSistema()?.nombreSistema).toBe('Vigente');
+    expect(getInstitutionalReportBranding()).toEqual(branding);
+  });
+
+  it('descarta un reintento de arranque programado por la sesión anterior', async () => {
+    vi.useFakeTimers();
+    try {
+      const endpoint = 'http://localhost:5043/api/configuracion/sistema';
+      const next = vi.fn();
+      const error = vi.fn();
+      service.CargarConfiguracion().subscribe({ next, error });
+      http.expectOne(endpoint).flush({}, { status: 503, statusText: 'Service Unavailable' });
+      TestBed.inject(SessionScopeService).advance();
+      await vi.advanceTimersByTimeAsync(1000);
+
+      http.expectNone(endpoint);
+      expect(next).not.toHaveBeenCalled();
+      expect(error).not.toHaveBeenCalled();
+      expect(TestBed.inject(GlobalHttpStateService).ultimoError()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('omite una segunda confirmación solamente cuando la UI ya obtuvo consentimiento', () => {
