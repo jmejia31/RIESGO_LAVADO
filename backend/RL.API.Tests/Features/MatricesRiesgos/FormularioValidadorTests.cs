@@ -27,6 +27,32 @@ public sealed class FormularioValidadorTests
     }";
 
     [Fact]
+    public async Task ValidarDefinicionPublicable_IdentidadCompartidaEntreCampos_RetornaError()
+    {
+        const string config = """
+        {
+          "codigoFormulario": "COLISION_IDENTIDAD",
+          "nombreFormulario": "Prueba de colisiones",
+          "secciones": [
+            {
+              "clave": "sec1",
+              "titulo": "Sección 1",
+              "campos": [
+                { "clave": "campo_a", "rutaDatos": "identidad_compartida", "etiqueta": "Campo A", "tipo": "texto" },
+                { "clave": "campo_b", "rutaDatos": "identidad_compartida", "etiqueta": "Campo B", "tipo": "texto" }
+              ]
+            }
+          ]
+        }
+        """;
+
+        var result = await _validador.ValidarDefinicionPublicableAsync(config);
+
+        Assert.False(result.Valido);
+        Assert.Contains(result.Errores, error => error.Mensaje.Contains("colisiona con el campo 'campo_a'"));
+    }
+
+    [Fact]
     public async Task ValidarRespuestas_ConfigNula_RetornaError()
     {
         var result = await _validador.ValidarRespuestasAsync("{}", "");

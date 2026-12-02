@@ -156,7 +156,7 @@ public sealed class InstitutionalProjectionMapper
         if (field.Source.Equals("EXCEL_FORMULA", StringComparison.Ordinal))
             return FromFormulaJson(calculations, JsonKey(field), MissingReadState(CalculationPendingState));
         if (field.Number is 17 or 18 or 19)
-            return IsGtic(source, answers)
+            return IsGtic(answers)
                 ? FromJson(answers, JsonKey(field), optional: false, missingDraftState: MissingReadState(DraftInputPendingState))
                 : (null, "NOT_APPLICABLE");
         return FromJson(answers, JsonKey(field), optional: field.Requiredness == "OPTIONAL",
@@ -238,9 +238,35 @@ public sealed class InstitutionalProjectionMapper
         source.Controls.Where(control => type is null || control.ConTipo.Equals(type, StringComparison.OrdinalIgnoreCase))
             .OrderBy(control => control.ConId).ToArray();
 
-    private static bool IsGtic(InstitutionalProjectionSource source, IReadOnlyDictionary<string, JsonElement> answers) =>
-        answers.TryGetValue("tipo_riesgo", out JsonElement type) && type.ValueKind == JsonValueKind.String
-        && type.GetString()!.Contains("GTIC", StringComparison.OrdinalIgnoreCase);
+    private static bool IsGtic(IReadOnlyDictionary<string, JsonElement> answers)
+    {
+        // GTIC is an AREA key.  The risk-type catalog uses TEC for
+        // Tecnológico; matching the visible label or searching for "GTIC"
+        // in the risk type was an incorrect cross-catalog heuristic.
+        bool areaGtic = TryNormalizeCatalogKey(answers, "area_principal", "AREA") == "GTIC";
+        bool technologicalRisk = TryNormalizeCatalogKey(answers, "tipo_riesgo", "RISK_TYPE") == "TEC";
+        return areaGtic || technologicalRisk;
+    }
+
+    private static string? TryNormalizeCatalogKey(
+        IReadOnlyDictionary<string, JsonElement> answers,
+        string fieldKey,
+        string catalogId)
+    {
+        if (!answers.TryGetValue(fieldKey, out JsonElement value) || value.ValueKind != JsonValueKind.String)
+            return null;
+
+        try
+        {
+            return MatrizRiesgosCatalogoCanonico.NormalizarClave(catalogId, value.GetString() ?? string.Empty);
+        }
+        catch (InvalidOperationException)
+        {
+            // Canonical answer validation reports unknown/ambiguous catalog
+            // values.  Projection must fail closed for this optional block.
+            return null;
+        }
+    }
 
     private static bool MitigationApplies(InstitutionalProjectionSource source)
     {

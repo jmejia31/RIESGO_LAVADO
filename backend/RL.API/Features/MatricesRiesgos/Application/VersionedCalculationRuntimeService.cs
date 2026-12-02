@@ -32,7 +32,8 @@ public sealed class VersionedCalculationRuntimeService
         long versionFormularioId,
         string definitionJson,
         string answersJson,
-        IReadOnlyDictionary<string, bool>? controlPresence = null)
+        IReadOnlyDictionary<string, bool>? controlPresence = null,
+        IReadOnlyDictionary<string, FormulaValue>? supplementalContext = null)
     {
         IReadOnlyList<FormulaBindingDto> bindings = await _configuration.ListarFormulaBindingsPorVersionFormularioAsync(versionFormularioId);
         if (bindings.Count == 0) return new(false, null);
@@ -65,6 +66,13 @@ public sealed class VersionedCalculationRuntimeService
                     throw new InvalidOperationException("El contexto suplementario contiene una clave no autorizada.");
                 context[key] = present ? FormulaValue.TextValue("1") : FormulaValue.TextValue(string.Empty);
             }
+        if (supplementalContext is not null)
+            foreach ((string key, FormulaValue value) in supplementalContext)
+            {
+                if (!InstitutionalCalculationContextKeys.Reserved.Contains(key))
+                    throw new InvalidOperationException("El contexto suplementario contiene una clave no autorizada.");
+                context[key] = value;
+            }
 
         FormulaEvaluationResult result = _engine.EvaluateGoverned(definitionJson, answersJson, formulas, runtime, context);
         return new(true, result);
@@ -73,9 +81,16 @@ public sealed class VersionedCalculationRuntimeService
     public async Task<IReadOnlyList<FormulaDiagnostic>> ValidateForPublicationAsync(long versionFormularioId, string definitionJson)
     {
         IReadOnlyList<FormulaBindingDto> bindings = await _configuration.ListarFormulaBindingsPorVersionFormularioAsync(versionFormularioId);
-        if (bindings.Count == 0) return Array.Empty<FormulaDiagnostic>();
+        IReadOnlyList<CentralFormulaDeclaration> declarations = ReadCentralFormulaDeclarations(definitionJson);
+        if (bindings.Count == 0)
+        {
+            return declarations.Count == 0
+                ? Array.Empty<FormulaDiagnostic>()
+                : [new(FormulaErrorCode.FORMULA_ARGUMENT_INVALID, "RL_MR_FORMULA_USOS", "La definición declara fórmulas centrales pero no tiene vinculaciones persistidas.")];
+        }
         try
         {
+            ValidateCentralFormulaBindingParity(declarations, bindings);
             (IReadOnlyList<GovernedFormulaBinding> formulas, FormulaRuntimeOptions runtime, _) = await PrepareAsync(versionFormularioId, definitionJson, bindings);
             IReadOnlyList<FormulaDiagnostic> runtimeDiagnostics = _engine.ValidateGovernedDefinition(definitionJson, formulas, runtime);
             return _publicationGate.ValidatePublishedRuntimeBindings(formulas, runtime.Pinning!, runtimeDiagnostics).Errors;
@@ -85,6 +100,69 @@ public sealed class VersionedCalculationRuntimeService
             return [new(FormulaErrorCode.FORMULA_ARGUMENT_INVALID, "runtimeCalculo", exception.Message)];
         }
     }
+
+    private static void ValidateCentralFormulaBindingParity(
+        IReadOnlyList<CentralFormulaDeclaration> declarations,
+        IReadOnlyList<FormulaBindingDto> bindings)
+    {
+        // Historical inline definitions can still have repository bindings
+        // while they are being migrated.  The strict parity rule applies as
+        // soon as the definition declares a central formula identity.
+        if (declarations.Count == 0) return;
+
+        if (declarations.Count != bindings.Count)
+            throw new InvalidOperationException("La definición central y RL_MR_FORMULA_USOS no tienen la misma cantidad de vinculaciones.");
+
+        foreach (CentralFormulaDeclaration declaration in declarations)
+        {
+            int matches = bindings.Count(binding =>
+                binding.CampoClave.Equals(declaration.TargetField, StringComparison.OrdinalIgnoreCase)
+                && binding.FormulaVersionId == declaration.FormulaVersionId
+                && binding.FormulaCodigo.Equals(declaration.FormulaCodigo, StringComparison.OrdinalIgnoreCase)
+                && (!declaration.FormulaVersion.HasValue || binding.FormulaVersion == declaration.FormulaVersion.Value));
+            if (matches != 1)
+                throw new InvalidOperationException($"La vinculación central de '{declaration.TargetField}' no coincide exactamente con RL_MR_FORMULA_USOS.");
+        }
+    }
+
+    private static IReadOnlyList<CentralFormulaDeclaration> ReadCentralFormulaDeclarations(string json)
+    {
+        using JsonDocument document = JsonDocument.Parse(json);
+        JsonElement root = document.RootElement;
+        if (root.TryGetProperty("definicionFormulario", out JsonElement nested)) root = nested;
+        var declarations = new List<CentralFormulaDeclaration>();
+        if (!root.TryGetProperty("secciones", out JsonElement sections) || sections.ValueKind != JsonValueKind.Array)
+            return declarations;
+
+        foreach (JsonElement section in sections.EnumerateArray())
+        {
+            if (!section.TryGetProperty("campos", out JsonElement fields) || fields.ValueKind != JsonValueKind.Array) continue;
+            foreach (JsonElement field in fields.EnumerateArray())
+            {
+                string? target = GetText(field, "clave") ?? GetText(field, "rutaDatos") ?? GetText(field, "identificador");
+                if (string.IsNullOrWhiteSpace(target)) continue;
+                if (!field.TryGetProperty("formulaVersionId", out JsonElement versionId)
+                    || !versionId.TryGetInt64(out long parsedVersionId)
+                    || parsedVersionId <= 0)
+                    continue;
+                string? code = GetText(field, "formulaCodigo");
+                if (string.IsNullOrWhiteSpace(code)) continue;
+                int? version = field.TryGetProperty("formulaVersion", out JsonElement versionJson)
+                    && versionJson.TryGetInt32(out int parsedVersion)
+                    && parsedVersion > 0
+                    ? parsedVersion
+                    : null;
+                declarations.Add(new(target, parsedVersionId, code, version));
+            }
+        }
+        return declarations;
+    }
+
+    private sealed record CentralFormulaDeclaration(
+        string TargetField,
+        long FormulaVersionId,
+        string FormulaCodigo,
+        int? FormulaVersion);
 
     private async Task<(IReadOnlyList<GovernedFormulaBinding> Bindings, FormulaRuntimeOptions Runtime, HashSet<string> Targets)> PrepareAsync(
         long versionFormularioId,

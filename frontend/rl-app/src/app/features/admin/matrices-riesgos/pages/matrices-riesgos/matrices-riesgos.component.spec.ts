@@ -959,7 +959,8 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.valorCampoResidual(field(38))).toBe('Riesgo no significativo');
     expect(component.valorCampoResidual(field(39))).toBe('Mitigar');
 
-    // Fallback de riesgo residual cuando no viene F10
+    // F10 no puede sustituirse con el nombre del riesgo maestro cuando falta
+    // el resultado oficial de la fórmula.
     component.evaluacionSeleccionada.update(e => e ? { ...e, evaDataCalcJson: '{}' } : null);
     component.riesgoMaestroMatriz.set({
       rieId: 10,
@@ -970,7 +971,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
       rieUsrCreacion: 1,
       rieFechaCreacion: ''
     });
-    expect(component.valorCampoResidual(field(34))).toBe('Nombre del riesgo maestro');
+    expect(component.valorCampoResidual(field(34))).toBe('—');
 
     // Fallback de versión 1 histórica para frecuencia/impacto si no vienen en calculados
     component.evaluacionResumenSeleccionada.update(r => r ? { ...r, versionNumero: 1 } : null);

@@ -156,9 +156,12 @@ public static class InstitutionalCalculationContextKeys
     public const string PreventiveControl = "control_preventivo";
     public const string DetectiveControl = "control_detectivo";
     public const string CorrectiveControl = "control_correctivo";
+    // F10 consumes the official name of the selected master risk.  It is
+    // server-owned context and must never be accepted from EVA_DATA_JSON.
+    public const string RiskMasterName = "riesgo_inherente_descripcion";
     public static IReadOnlySet<string> Reserved { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        PreventiveControl, DetectiveControl, CorrectiveControl
+        PreventiveControl, DetectiveControl, CorrectiveControl, RiskMasterName
     };
 }
 

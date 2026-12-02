@@ -2383,7 +2383,9 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     if (field.ordinal === 34) {
       const desc = calculados['riesgo_residual_descripcion'];
       if (desc !== null && desc !== undefined && desc !== '') return String(desc);
-      return this.riesgoMaestroMatriz()?.rieNombre || this.riesgoMaestroMatriz()?.rieDescripcion || '—';
+      // F10 is authoritative.  The master risk name is field 8 and must not
+      // be used as a client-side substitute for a missing calculation.
+      return '—';
     }
 
     if (field.ordinal === 35) {

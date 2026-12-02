@@ -12,6 +12,56 @@ namespace RL.API.Tests.Features.MatricesRiesgos;
 public sealed class VersionedCalculationRuntimeServiceTests
 {
     [Fact]
+    public async Task ValidateForPublication_RejectsCentralFormulaWithoutPersistedUsage()
+    {
+        ICalculoConfiguracionRepository repository = InterfaceStub.Create<ICalculoConfiguracionRepository>(out InterfaceStub stub);
+        stub.On(nameof(ICalculoConfiguracionRepository.ListarFormulaBindingsPorVersionFormularioAsync), _ =>
+            Task.FromResult<IReadOnlyList<FormulaBindingDto>>(Array.Empty<FormulaBindingDto>()));
+        var service = new VersionedCalculationRuntimeService(repository, new DbDrivenCalculationRuntimeFactory(repository));
+
+        IReadOnlyList<FormulaDiagnostic> diagnostics = await service.ValidateForPublicationAsync(
+            63,
+            """{"secciones":[{"campos":[{"clave":"resultado","formulaVersionId":10,"formulaCodigo":"F01_TEST"}]}]}""");
+
+        Assert.Contains(diagnostics, diagnostic => diagnostic.Field.Equals("RL_MR_FORMULA_USOS", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Calculate_ResolvesRiskMasterNameOnlyFromServerContext()
+    {
+        ICalculoConfiguracionRepository repository = InterfaceStub.Create<ICalculoConfiguracionRepository>(out InterfaceStub stub);
+        stub.On(nameof(ICalculoConfiguracionRepository.ListarFormulaBindingsPorVersionFormularioAsync), _ =>
+            Task.FromResult<IReadOnlyList<FormulaBindingDto>>(
+            [new FormulaBindingDto
+            {
+                VersionFormularioId = 63, CampoClave = "resultado", FormulaVersionId = 10,
+                FormulaCodigo = "F10_TEST", FormulaVersion = 1,
+                Expresion = "riesgo_inherente_descripcion", TipoResultado = "TEXT",
+                EstadoVersion = "PUBLISHED", EstadoFormula = "ACTIVE", Hash = Hash()
+            }]));
+        stub.On(nameof(ICalculoConfiguracionRepository.ObtenerSnapshotRuntimeAsync), _ =>
+            Task.FromResult(new CalculationConfigurationSnapshotDto()));
+        var service = new VersionedCalculationRuntimeService(repository, new DbDrivenCalculationRuntimeFactory(repository));
+        string definition = """{"secciones":[{"campos":[{"clave":"resultado"}]}],"runtimeCalculo":{"funciones":{},"parametros":{},"catalogos":{}},"catalogos":[]}""";
+
+        GovernedCalculationResult result = await service.CalculateAsync(
+            63,
+            definition,
+            "{}",
+            supplementalContext: new Dictionary<string, FormulaValue>
+            {
+                [InstitutionalCalculationContextKeys.RiskMasterName] = FormulaValue.TextValue("Riesgo oficial")
+            });
+
+        Assert.True(result.Evaluation!.Success, string.Join("; ", result.Evaluation.Errors.Select(error => error.Message)));
+        Assert.Equal("Riesgo oficial", result.Evaluation.Values["resultado"]);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CalculateAsync(
+            63,
+            definition,
+            "{\"riesgo_inherente_descripcion\":\"spoof\"}"));
+    }
+
+    [Fact]
     public async Task Calculate_UsesFormulaUsageAndCatalogSnapshotFromRequestedVersion()
     {
         CatalogSnapshot catalog = new("CAT_VERSION_A", true,

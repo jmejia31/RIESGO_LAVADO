@@ -33,6 +33,36 @@ public sealed class InstitutionalProjectionMapperTests
         Assert.Equal(59, result.Fields[0].Value);
     }
 
+    [Theory]
+    [InlineData("GTIC", "Operativo")]
+    [InlineData("Sección de Cumplimiento", "Tecnológico")]
+    public void Map_UsesCanonicalAreaOrRiskTypeForGticConditionalFields(string area, string riskType)
+    {
+        InstitutionalProjectionSource source = CreateSource();
+        JsonObject answers = JsonNode.Parse(source.Evaluation.EvaDataJson)!.AsObject();
+        answers["area_principal"] = area;
+        answers["tipo_riesgo"] = riskType;
+        answers["amenazas_gtic"] = "Amenazas GTIC";
+        answers["vulnerabilidades_gtic"] = "Vulnerabilidades GTIC";
+        answers["activos_informacion_gtic"] = "Activos GTIC";
+        source = source with
+        {
+            Evaluation = new EvaluacionRiesgoDto
+            {
+                EvaId = source.Evaluation.EvaId,
+                EvaRiesgoId = source.Evaluation.EvaRiesgoId,
+                EvaDataJson = answers.ToJsonString(),
+                EvaDataCalcJson = source.Evaluation.EvaDataCalcJson
+            }
+        };
+
+        InstitutionalEvaluationProjectionDto result = new InstitutionalProjectionMapper().Map(source);
+
+        Assert.Equal("Amenazas GTIC", result.Fields[16].Value);
+        Assert.Equal("Vulnerabilidades GTIC", result.Fields[17].Value);
+        Assert.Equal("Activos GTIC", result.Fields[18].Value);
+    }
+
     [Fact]
     public void Map_ProjectsCatalogLabelsAndPreservesZeroAndFalseValues()
     {

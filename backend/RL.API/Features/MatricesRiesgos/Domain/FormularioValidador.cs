@@ -78,6 +78,7 @@ public sealed class FormularioValidador : IFormularioValidador
             }
 
             var fieldKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var fieldIdentityOwners = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var canonicalIds = new HashSet<long>();
             var catalogKeys = LeerCatalogos(root, result);
 
@@ -116,6 +117,26 @@ public sealed class FormularioValidador : IFormularioValidador
                     }
                     if (!fieldKeys.Add(key!))
                         result.Errores.Add(new FormularioValidationError(key!, "La clave del campo está duplicada."));
+                    foreach (string identity in new[]
+                    {
+                        key!,
+                        TryGetText(field, "rutaDatos", out string? rutaDatos) ? rutaDatos! : string.Empty,
+                        TryGetText(field, "identificador", out string? identificador) ? identificador! : string.Empty,
+                        TryGetText(field, "id", out string? id) ? id! : string.Empty
+                    }.Where(value => !string.IsNullOrWhiteSpace(value)))
+                    {
+                        if (fieldIdentityOwners.TryGetValue(identity, out string? owner)
+                            && !owner.Equals(key, StringComparison.OrdinalIgnoreCase))
+                        {
+                            result.Errores.Add(new FormularioValidationError(
+                                key!,
+                                $"La identidad '{identity}' colisiona con el campo '{owner}'."));
+                        }
+                        else
+                        {
+                            fieldIdentityOwners[identity] = key!;
+                        }
+                    }
                     if (!TryGetText(field, "etiqueta", out _))
                         result.Errores.Add(new FormularioValidationError(key!, "El campo requiere una etiqueta."));
                     if (!TryGetText(field, "tipo", out string? rawType))
