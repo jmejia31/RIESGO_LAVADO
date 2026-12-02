@@ -116,6 +116,10 @@ export class SessionScopeService implements OnDestroy {
 
     const close$ = this.closeChanges$.pipe(
       filter(change => change.id === state.id && change.status === 'closed'),
+      switchMap(change => {
+        const current = this.readCloseState();
+        return current?.id === change.id ? of(change) : this.waitForClose();
+      }),
       take(1)
     );
     const remainingMs = Math.max(1, state.heartbeatAt + SessionScopeService.CLOSE_LEASE_MS - Date.now() + 1);

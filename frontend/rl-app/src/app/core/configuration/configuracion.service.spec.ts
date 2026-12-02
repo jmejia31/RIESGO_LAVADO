@@ -261,6 +261,57 @@ describe('ConfiguracionService', () => {
     expect(getInstitutionalReportBranding().logoUrl).toBe(brandingBefore.logoUrl);
   });
 
+  it('no emite configuración obsoleta cuando el logo termina después del cambio de sesión', () => {
+    const resultados: ConfigSistema[] = [];
+    let liberarLogo!: () => void;
+    vi.spyOn(service as any, 'prepararLogoReporte').mockReturnValue(new Observable(subscriber => {
+      liberarLogo = () => {
+        subscriber.next({ dataUrl: 'data:image/png;base64,logo-obsoleto', aspectRatio: 2, status: 'disponible' });
+        subscriber.complete();
+      };
+    }));
+
+    service.CargarConfiguracion().subscribe(value => resultados.push(value));
+    http.expectOne('http://localhost:5043/api/configuracion/sistema').flush({
+      success: true,
+      datos: {
+        nombreInstitucion: 'IHSS',
+        nombreSistema: 'Sesión anterior',
+        logoUrl: '/uploads/logo-obsoleto.png',
+        timeoutSesion: 30
+      }
+    });
+
+    TestBed.inject(SessionScopeService).advance();
+    liberarLogo();
+
+    expect(resultados).toHaveLength(0);
+  });
+
+  it('no emite configuración obsoleta cuando falla el logo después del cambio de sesión', () => {
+    const resultados: ConfigSistema[] = [];
+    let fallarLogo!: () => void;
+    vi.spyOn(service as any, 'prepararLogoReporte').mockReturnValue(new Observable(subscriber => {
+      fallarLogo = () => subscriber.error(new Error('logo tardío'));
+    }));
+
+    service.CargarConfiguracion().subscribe(value => resultados.push(value));
+    http.expectOne('http://localhost:5043/api/configuracion/sistema').flush({
+      success: true,
+      datos: {
+        nombreInstitucion: 'IHSS',
+        nombreSistema: 'Sesión anterior',
+        logoUrl: '/uploads/logo-falla-tardia.png',
+        timeoutSesion: 30
+      }
+    });
+
+    TestBed.inject(SessionScopeService).advance();
+    fallarLogo();
+
+    expect(resultados).toHaveLength(0);
+  });
+
   it('si la URL HTTPS remota es inaccesible o falla en backend, conserva reportes sin logo y marca estado inaccesible', () => {
     service.CargarConfiguracion().subscribe();
     http.expectOne('http://localhost:5043/api/configuracion/sistema').flush({

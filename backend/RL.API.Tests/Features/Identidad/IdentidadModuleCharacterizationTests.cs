@@ -228,6 +228,42 @@ public sealed class IdentidadModuleCharacterizationTests
     }
 
     [Fact]
+    public async Task AuthService_Logout_NoConfirmaRevocacionSiLaActualizacionNoAfectaLaFila()
+    {
+        var repository = new UsuarioRepositoryFake
+        {
+            UsuarioIdPorRefreshToken = 27,
+            RevocationSucceeds = false
+        };
+        var auditoria = new AuditoriaRepositoryFake();
+        var service = CrearServicio(repository, auditoria, new ConfiguracionRepositoryFake());
+
+        var result = await service.LogoutAsync("refresh-concurrente");
+
+        Assert.False(result);
+        Assert.Empty(repository.TokensRevocados);
+        Assert.DoesNotContain(auditoria.Registros, item => item.Accion == "LOGOUT");
+    }
+
+    [Fact]
+    public async Task AuthService_Logout_AuditaSoloCuandoLaRevocacionAfectaLaFila()
+    {
+        var repository = new UsuarioRepositoryFake
+        {
+            UsuarioIdPorRefreshToken = 27,
+            RevocationSucceeds = true
+        };
+        var auditoria = new AuditoriaRepositoryFake();
+        var service = CrearServicio(repository, auditoria, new ConfiguracionRepositoryFake());
+
+        var result = await service.LogoutAsync("refresh-activo");
+
+        Assert.True(result);
+        Assert.Equal(new[] { "refresh-activo" }, repository.TokensRevocados);
+        Assert.Contains(auditoria.Registros, item => item.Accion == "LOGOUT");
+    }
+
+    [Fact]
     public void AuthController_Antiforgery_EmiteRequestTokenSinExponerSesion()
     {
         var antiforgery = new AntiforgeryFake();
@@ -506,6 +542,7 @@ public sealed class IdentidadModuleCharacterizationTests
         public string? RefreshTokenGuardado { get; private set; }
         public double RefreshTokenExpirationDays { get; private set; }
         public bool RotationSucceeds { get; init; } = true;
+        public bool RevocationSucceeds { get; init; } = true;
         public (int Intentos, DateTime? Bloqueo)? UltimoIntentoFallido { get; private set; }
         public List<string> TokensRevocados { get; } = new();
 
@@ -526,7 +563,12 @@ public sealed class IdentidadModuleCharacterizationTests
             RefreshTokenExpirationDays = expirationDays;
             return Task.FromResult(true);
         }
-        public Task RevocarRefreshTokenAsync(string token) { TokensRevocados.Add(token); return Task.CompletedTask; }
+        public Task<bool> RevocarRefreshTokenAsync(string token)
+        {
+            if (!RevocationSucceeds) return Task.FromResult(false);
+            TokensRevocados.Add(token);
+            return Task.FromResult(true);
+        }
         public Task RevocarTodosTokensAsync(long usrId) => Task.CompletedTask;
         public Task<UsuariosPaginadosDto> ListarPaginadoAsync(ConsultaUsuariosPaginadaDto dto) => Task.FromResult(new UsuariosPaginadosDto { Pagina = 1, TamanoPagina = dto.TamanoPagina, TotalRegistros = 0, TotalPaginas = 0 });
         public Task<bool> ActualizarAsync(long id, ActualizarUsuarioDto dto, string? hash, string? salt) => Task.FromResult(false);

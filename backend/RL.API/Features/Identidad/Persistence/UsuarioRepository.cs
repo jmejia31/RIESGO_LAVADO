@@ -409,7 +409,7 @@ public class UsuarioRepository : IUsuarioRepository
         }
     }
 
-    public async Task RevocarRefreshTokenAsync(string token)
+    public async Task<bool> RevocarRefreshTokenAsync(string token)
     {
         await using var conn = _db.CreateConnection();
         await conn.OpenAsync();
@@ -418,7 +418,7 @@ public class UsuarioRepository : IUsuarioRepository
         cmd.CommandText = "UPDATE RL_REFRESH_TOKENS SET RFT_REVOCADO = 1 WHERE RFT_TOKEN = :token OR RFT_TOKEN = :hash";
         cmd.Parameters.Add(new OracleParameter("token", token));
         cmd.Parameters.Add(new OracleParameter("hash", RefreshTokenSecurity.Hash(token)));
-        await cmd.ExecuteNonQueryAsync();
+        return await cmd.ExecuteNonQueryAsync() > 0;
     }
 
     public async Task RevocarTodosTokensAsync(long usrId)

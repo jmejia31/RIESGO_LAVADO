@@ -15,7 +15,7 @@ public interface IUsuarioRepository
     Task<string?> ObtenerRefreshTokenAsync(long usrId, string token);
     Task GuardarRefreshTokenAsync(long usrId, string token, double expirationDays, string? ip);
     Task<bool> RotarRefreshTokenAsync(long usrId, string tokenActual, string tokenNuevo, double expirationDays, string? ip);
-    Task RevocarRefreshTokenAsync(string token);
+    Task<bool> RevocarRefreshTokenAsync(string token);
     Task RevocarTodosTokensAsync(long usrId);
     Task<UsuariosPaginadosDto> ListarPaginadoAsync(ConsultaUsuariosPaginadaDto consulta);
     Task<bool> ActualizarAsync(long id, ActualizarUsuarioDto dto, string? hash, string? salt);

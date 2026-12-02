@@ -79,6 +79,7 @@ export class ConfiguracionService {
           map(() => cfg),
           catchError(() => of(cfg))
         )),
+        filter(() => operacionActual >= this.secuenciaOperacion && this.sessionScope.isCurrent(scope)),
         finalize(() => {
           if (this.configuracionEnVuelo$ === solicitud$) {
             this.configuracionEnVuelo$ = null;
@@ -130,7 +131,8 @@ export class ConfiguracionService {
           }),
           map(() => response),
           catchError(() => of(response))
-        ))
+        )),
+        filter(() => operacionActual >= this.secuenciaOperacion && this.sessionScope.isCurrent(scope))
       );
   }
 

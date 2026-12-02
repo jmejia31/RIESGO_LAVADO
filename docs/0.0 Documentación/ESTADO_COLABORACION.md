@@ -6631,3 +6631,15 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - **Protecciones:** `MP01_MODIFIED=NO`; `ORACLE_INSTITUTIONAL_MODIFIED=NO`; `PRODUCTION_MODIFIED=NO`; `MAIN_MODIFIED=NO`; `FORMULAS_MODIFIED=NO`; `CATALOGS_MODIFIED=NO`; `INSTITUTIONAL_ACTIVATION=NOT_AUTHORIZED`; `CREDENTIALS=NOT_USED`; `OWNER_ACCEPTANCE=PENDING`.
 - **Estado de publicación:** `FINAL_SHA=PENDING_COMMIT`; `REMOTE_HEAD_SHA=PENDING_PUSH`; `QUALITY_GATE_RUN_ID=PENDING_NEW_SHA`; `QUALITY_GATE_STATUS=PENDING_CI`. No declarar certificación ni gate verde antes de consultar evidencia primaria del SHA publicado.
 - **Continuación exacta:** stage selectivo, commit/push único a `origin/desarrollo`, verificar igualdad local/remota, consultar el Quality Gate exacto y entregar el handoff M0–M4. No iniciar otra activación institucional ni cerrar #61.
+
+# ESTADO VIGENTE — Issue #61 C61-01 a C61-05 (COD, 2026-12-02 08:02 -06:00)
+
+- **Rama / base:** `desarrollo` @ `5fcdbeee27d372729612e1a869af0be0c2d42b10`, coincidente con `origin/desarrollo` al iniciar. Se preservaron cambios de Issue #60 y archivos locales ajenos fuera del stage.
+- **C61-01:** lease compartido de cierre y recuperación local-only preservados; `waitForClose()` ya no acepta el cierre viejo cuando una nueva pestaña tomó el lease. Regresión sintética añadida.
+- **C61-02:** carga y guardado de configuración verifican época/secuencia también después del logo asíncrono; no se emiten respuestas ni efectos tardíos de una sesión anterior. Single-flight por sesión preservado.
+- **C61-03:** revocación de refresh token ahora informa el efecto real del `UPDATE`; el servicio no duplica auditoría ni confirma una segunda revocación. Prueba Oracle XE preparada para token revocado, búsqueda posterior nula y replay de revocación rechazado.
+- **Pruebas ejecutadas:** Angular `2 archivos / 35 PASS`; backend Identidad `19/19 PASS`. `ORACLE_XE_API=NOT_EXECUTED_NO_DISPOSABLE_XE`; `AUTH05_PROTECTED=NOT_EXECUTED`; `ANTIFORGERY_NEGATIVES=NOT_EXECUTED`.
+- **Word / evidencia:** expediente existente actualizado; evidencia sanitaria `docs/certificaciones/ISSUE-61-C61-EVIDENCIA-2026-12-02.md`; `WORD_RENDER_ALL_PAGES=NOT_EXECUTED_NO_OFFICE`. No se creó documento Word duplicado.
+- **Protecciones:** `ISSUE61=OPEN_UNTIL_ACCEPTED`; `ISSUE60=preserved`; `MP01_MODIFIED=NO`; `ORACLE_INSTITUTIONAL_MODIFIED=NO`; `PRODUCTION_MODIFIED=NO`; `MAIN_MODIFIED=NO`; `FORMULAS_MODIFIED=NO`; `CATALOGS_MODIFIED=NO`; `FORM_DELETE_REGRESSION=NOT_TOUCHED`; `CREDENTIALS=NOT_USED`; `OWNER_ACCEPTANCE=PENDING`.
+- **Publicación pendiente:** `FINAL_SHA=PENDING_COMMIT`; `REMOTE_HEAD_SHA=PENDING_PUSH`; `QUALITY_GATE_RUN_ID=PENDING_NEW_SHA`; `QUALITY_GATE_STATUS=PENDING_CI`.
+- **Continuación exacta:** stage selectivo, commit/push, verificación remota y consulta única del Quality Gate; luego el propietario debe ejecutar autenticación real con Oracle XE descartable, negativos antiforgery, revisión visual del Word y aceptación expresa. No iniciar ni cerrar Issues fuera de este alcance.

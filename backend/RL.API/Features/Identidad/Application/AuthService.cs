@@ -146,7 +146,8 @@ public class AuthService : IAuthService
         var usrId = await _usuarioRepo.BuscarUsuarioIdPorRefreshTokenAsync(refreshToken);
         if (!usrId.HasValue || usrId.Value <= 0) return false;
 
-        await _usuarioRepo.RevocarRefreshTokenAsync(refreshToken);
+        var revocada = await _usuarioRepo.RevocarRefreshTokenAsync(refreshToken);
+        if (!revocada) return false;
         await _auditoriaRepo.RegistrarAsync("RL_USUARIOS", usrId.Value.ToString(), "LOGOUT", null, null, usrId.Value, null, null, "Auth");
         return true;
     }

@@ -70,4 +70,47 @@ describe('SessionScopeService', () => {
     expect(state.outcome).toBe('local-only');
     expect(state.reconciliationRequired).toBe(true);
   });
+
+  it('no resuelve el cierre viejo mientras otra pestaña ya tiene un lease nuevo', () => {
+    const staleAt = Date.now() - SessionScopeService.CLOSE_LEASE_MS - 1;
+    const oldState = {
+      id: 'cierre-huerfano-anterior',
+      owner: 'pestana-anterior',
+      status: 'closing' as const,
+      startedAt: staleAt,
+      heartbeatAt: staleAt
+    };
+    localStorage.setItem('rl_session_close_state', JSON.stringify(oldState));
+
+    const resultados: SessionCloseState[] = [];
+    service.waitForClose().subscribe(state => {
+      if (state) resultados.push(state);
+    });
+
+    const replacement = new SessionScopeService();
+    const newTicket = replacement.beginClose();
+    const newState = JSON.parse(localStorage.getItem('rl_session_close_state') ?? '{}') as SessionCloseState;
+
+    window.dispatchEvent(new StorageEvent('storage', {
+      key: 'rl_session_close_state',
+      newValue: JSON.stringify({ ...oldState, status: 'closed', outcome: 'local-only', reconciliationRequired: true })
+    }));
+    window.dispatchEvent(new StorageEvent('storage', {
+      key: 'rl_session_close_state',
+      newValue: JSON.stringify(newState)
+    }));
+
+    expect(resultados).toHaveLength(0);
+
+    replacement.finishClose(newTicket.id, 'revocada');
+    window.dispatchEvent(new StorageEvent('storage', {
+      key: 'rl_session_close_state',
+      newValue: localStorage.getItem('rl_session_close_state')
+    }));
+
+    expect(resultados).toHaveLength(1);
+    expect(resultados[0].id).toBe(newTicket.id);
+    expect(resultados[0].outcome).toBe('revocada');
+    replacement.ngOnDestroy();
+  });
 });

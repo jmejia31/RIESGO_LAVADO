@@ -112,11 +112,17 @@ public sealed class UsuarioRepositoryAtomicityOracleIntegrationTests
                 "SELECT ROUND((MIN(RFT_EXPIRA) - SYSDATE) * 24) FROM RL_REFRESH_TOKENS WHERE RFT_USR_ID = :id AND RFT_REVOCADO = 0",
                 ("id", refreshUser)), 131, 133);
 
+            const string logoutToken = "synthetic-logout-refresh-token";
+            await repository.GuardarRefreshTokenAsync(refreshUser, logoutToken, 5.5, "127.0.0.1");
+            Assert.True(await repository.RevocarRefreshTokenAsync(logoutToken));
+            Assert.Null(await repository.BuscarUsuarioIdPorRefreshTokenAsync(logoutToken));
+            Assert.False(await repository.RevocarRefreshTokenAsync(logoutToken));
+
             bool replayAccepted = await repository.RotarRefreshTokenAsync(
                 refreshUser, currentRefreshToken, "synthetic-replay-refresh-token", 5.5, "127.0.0.1");
             Assert.False(replayAccepted);
 
-            Console.WriteLine("P0F_CREATE_NTH_MODULE_ROLLBACK=PASS; P0F_UPDATE_NTH_MODULE_ROLLBACK=PASS; P0F_OLD_MODULE_STATE_RESTORED=PASS; REFRESH_TOKEN_ROTATION_ATOMIC=PASS; REFRESH_TOKEN_REPLAY_REJECTED=PASS; REFRESH_TOKEN_DB_CLOCK_EXPIRY=PASS");
+            Console.WriteLine("P0F_CREATE_NTH_MODULE_ROLLBACK=PASS; P0F_UPDATE_NTH_MODULE_ROLLBACK=PASS; P0F_OLD_MODULE_STATE_RESTORED=PASS; REFRESH_TOKEN_ROTATION_ATOMIC=PASS; REFRESH_TOKEN_REPLAY_REJECTED=PASS; REFRESH_TOKEN_DB_CLOCK_EXPIRY=PASS; REFRESH_TOKEN_LOGOUT_REVOKED=PASS; REFRESH_TOKEN_LOGOUT_REPLAY_REJECTED=PASS");
         }
         finally
         {
