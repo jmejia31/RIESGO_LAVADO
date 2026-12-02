@@ -6,7 +6,9 @@
 - Collaborator: `COD`
 - Branch: `desarrollo`
 - Source base SHA: `5fcdbeee27d372729612e1a869af0be0c2d42b10`
-- Evidence commit SHA: `PENDING_COMMIT`
+- Evidence commit SHA: `e8ff15e93414a561c7e60c91832ccbf0855fcb97`
+- Published remote SHA: `e8ff15e93414a561c7e60c91832ccbf0855fcb97`
+- Quality Gate run: `46898974973` (`IN_PROGRESS` at handoff)
 - Issue: `61`, kept open until owner acceptance
 - Issue 60: preserved; no institutional activation performed
 
