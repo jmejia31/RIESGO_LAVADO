@@ -101,7 +101,7 @@ Este registro agrega evidencia a la intervención histórica anterior. La
 asigna a COD las comprobaciones sintéticas y difiere el refinamiento del Word.
 
 - `BASE_SHA=dc092fab2610373353fa19572472be0db6c17199`. El [Quality Gate de la base](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/46911666059) corresponde a la Issue #60.
-- `SOURCE_CODE_SHA` y `EVIDENCE_COMMIT_SHA` corresponden al mismo commit que incorpora esta sección. El SHA exacto, las referencias permanentes y el resultado definitivo del gate se registran en la Issue #61 tras la publicación.
+- `SOURCE_CODE_SHA=4434463693cd1dce6ae4c97d405b8d28e75c33ac`. El SHA final de evidencia y del gate se registra en la Issue #61 tras publicar el ajuste de orquestación.
 - `WORD_VISUAL_FINAL=DEFERRED_BY_OWNER_PRIORITY`, `OWNER_MANUAL_TECHNICAL_TESTS=NOT_REQUESTED`, `OWNER_ACCEPTANCE=PENDING`.
 - `AUTH05_REAL_INSTITUTIONAL=NOT_EXECUTED`, `AUTH06A_REAL_INSTITUTIONAL=NOT_EXECUTED`, `P06_REAL_CERTIFICATION=NOT_EXECUTED`. Las sesiones de este registro usan identidades sintéticas.
 
@@ -146,6 +146,17 @@ Chromium con reloj controlado y transporte sintético. Web Locks coordina el
 cierre entre pestañas en Chromium sobre localhost. Los navegadores sin la API
 conservan el flujo previo de transporte y quedan fuera de la evidencia de
 exclusión entre pestañas.
+
+### Aislamiento en CI
+
+El [run 46923267688](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/46923267688/job/143610826610)
+superó el paso Oracle dedicado. La cobertura general luego intentó iniciar un
+segundo fixture F61 sobre el esquema compartido ya poblado y recibió
+`Requires a clean disposable identity schema` (1 fallo, 1.408 aprobados,
+9 omitidos). La activación `RL_F61_AUTH_XE_REQUIRED=true` identifica el paso
+Oracle dedicado con esquema limpio. Ese paso exige dos pruebas efectivamente
+ejecutadas, cero omisiones y el marcador de los resultados HTTP y Oracle.
+La regresión general conserva los controles y la configuración de cobertura.
 
 `GITHUB_SIGNOFF_URL=NOT_ISSUED`. El dictamen independiente y la aceptación
 del propietario se registran por sus responsables. La Issue #61 queda abierta.

@@ -34,7 +34,7 @@ public sealed partial class UsuarioRepositoryAtomicityOracleIntegrationTests
 {
     private const string RefreshCookieName = "RL-RefreshToken";
 
-    [P0FOracleRequiredFact]
+    [F61AuthOracleRequiredFact]
     [Trait("Category", "P0FOracleIntegration")]
     public async Task AuthHttpEnforcesCsrfRotatesAndRevokesInDisposableOracleXe()
     {
@@ -237,5 +237,15 @@ public sealed partial class UsuarioRepositoryAtomicityOracleIntegrationTests
         if (csrf is not null)
             request.Headers.Add("X-XSRF-TOKEN", csrf);
         return await client.SendAsync(request);
+    }
+}
+
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class F61AuthOracleRequiredFactAttribute : FactAttribute
+{
+    public F61AuthOracleRequiredFactAttribute()
+    {
+        if (!string.Equals(Environment.GetEnvironmentVariable("RL_F61_AUTH_XE_REQUIRED"), "true", StringComparison.OrdinalIgnoreCase))
+            Skip = "Requires the dedicated, clean Oracle XE identity fixture.";
     }
 }

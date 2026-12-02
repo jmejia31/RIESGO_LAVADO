@@ -217,6 +217,7 @@ jobs:
       - name: Verify user and module assignment rollback against disposable Oracle XE
         env:
           RL_P0F_ORACLE_INTEGRATION_REQUIRED: 'true'
+          RL_F61_AUTH_XE_REQUIRED: 'true'
           P0F_ORACLE_CONNECTION_STRING: Data Source=(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=127.0.0.1)(PORT=1521))(CONNECT_DATA=(SERVICE_NAME=XE)));User Id=system;Password=${{ github.run_id }}-Block6-CI;
           Database__Profile: LOCAL_XE
           TZ: UTC
