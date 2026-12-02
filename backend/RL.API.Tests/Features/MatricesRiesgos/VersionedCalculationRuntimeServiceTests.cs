@@ -1,4 +1,5 @@
 using System.Text.Json;
+using RL.API.Features.Auditoria.Persistence;
 using RL.API.Features.MatricesRiesgos.Application;
 using RL.API.Features.MatricesRiesgos.Contracts;
 using RL.API.Features.MatricesRiesgos.Domain;
@@ -11,6 +12,27 @@ namespace RL.API.Tests.Features.MatricesRiesgos;
 
 public sealed class VersionedCalculationRuntimeServiceTests
 {
+    [Theory]
+    [InlineData("\"formulaModo\":\"central\"")]
+    [InlineData("\"formulaVersionId\":10,\"formulaCodigo\":\"F_TEST\"")]
+    [InlineData("\"formulaVersionId\":\"10\",\"formulaCodigo\":\"F_TEST\",\"formulaVersion\":1")]
+    [InlineData("\"formulaVersionId\":10,\"formulaCodigo\":\"F_TEST\",\"formulaVersion\":1")]
+    public async Task CentralDeclarationsWithoutUsableBindingsRejectPublicationAndCalculation(string metadata)
+    {
+        ICalculoConfiguracionRepository repository = InterfaceStub.Create<ICalculoConfiguracionRepository>(out InterfaceStub stub);
+        stub.On(nameof(ICalculoConfiguracionRepository.ListarFormulaBindingsPorVersionFormularioAsync), _ =>
+            Task.FromResult<IReadOnlyList<FormulaBindingDto>>([]));
+        var service = new VersionedCalculationRuntimeService(repository, new DbDrivenCalculationRuntimeFactory(repository));
+        string definition = $$"""{"secciones":[{"campos":[{"clave":"resultado",{{metadata}} }]}]}""";
+
+        Assert.NotEmpty(await service.ValidateForPublicationAsync(63, definition));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CalculateAsync(63, definition, "{}"));
+
+        const string manual = """{"secciones":[{"campos":[{"clave":"resultado","formulaModo":"manual","formula":"1+1"}]}]}""";
+        Assert.Empty(await service.ValidateForPublicationAsync(63, manual));
+        Assert.False((await service.CalculateAsync(63, manual, "{}")).IsGoverned);
+    }
+
     [Fact]
     public async Task ValidateForPublication_RejectsCentralFormulaWithoutPersistedUsage()
     {
@@ -21,9 +43,58 @@ public sealed class VersionedCalculationRuntimeServiceTests
 
         IReadOnlyList<FormulaDiagnostic> diagnostics = await service.ValidateForPublicationAsync(
             63,
-            """{"secciones":[{"campos":[{"clave":"resultado","formulaVersionId":10,"formulaCodigo":"F01_TEST"}]}]}""");
+            """{"secciones":[{"campos":[{"clave":"resultado","formulaVersionId":10,"formulaCodigo":"F01_TEST","formulaVersion":1}]}]}""");
 
         Assert.Contains(diagnostics, diagnostic => diagnostic.Field.Equals("RL_MR_FORMULA_USOS", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    public async Task Preview_UsesOfficialF10FromPersistedBindingWithoutInlineExpression(int declaredVersion, bool expectedSuccess)
+    {
+        var official = InstitutionalFormulaDataset.All.Single(formula => formula.Number == 10);
+        string definition = $$$"""
+            {"secciones":[{"campos":[{"clave":"{{{official.TargetField}}}","campoCanonicoId":34,
+            "tipo":"formula","formulaModo":"central","formulaVersionId":10,"formulaCodigo":"{{{official.Code}}}","formulaVersion":{{{declaredVersion}}} }]}],
+            "runtimeCalculo":{"funciones":{"IF":1},"parametros":{},"catalogos":{}},"catalogos":[]}
+            """;
+        var configuration = InterfaceStub.Create<ICalculoConfiguracionRepository>(out InterfaceStub config);
+        config.On(nameof(ICalculoConfiguracionRepository.ListarFormulaBindingsPorVersionFormularioAsync), _ =>
+            Task.FromResult<IReadOnlyList<FormulaBindingDto>>([new()
+            {
+                VersionFormularioId = 63, CampoClave = official.TargetField, FormulaVersionId = 10,
+                FormulaCodigo = official.Code, FormulaVersion = 1, Expresion = official.SemanticExpression,
+                TipoResultado = official.ResultType, EstadoVersion = "PUBLISHED", EstadoFormula = "ACTIVE", Hash = Hash()
+            }]));
+        config.On(nameof(ICalculoConfiguracionRepository.ObtenerSnapshotRuntimeAsync), _ =>
+            Task.FromResult(FullEffectivenessSnapshot()));
+        var evaluations = InterfaceStub.Create<IMatricesRiesgosRepository>(out InterfaceStub evaluation);
+        evaluation.On(nameof(IMatricesRiesgosRepository.ObtenerVersionFormularioAsync), _ =>
+            Task.FromResult<VersionFormularioDto?>(new() { VerId = 63, VerJson = definition }));
+        var risks = InterfaceStub.Create<IMatricesRiesgosGestionRepository>(out InterfaceStub risk);
+        risk.On(nameof(IMatricesRiesgosGestionRepository.ObtenerRiesgoAsync), _ =>
+            Task.FromResult<RiesgoDto?>(new() { RieId = 22, RieNombre = "Nombre oficial sintético", RieDescripcion = "Narrativa distinta" }));
+        var validator = InterfaceStub.Create<IFormularioValidador>(out InterfaceStub validation);
+        validation.On(nameof(IFormularioValidador.ValidarRespuestasAsync), _ => Task.FromResult(new FormularioValidationResult()));
+        var runtime = new VersionedCalculationRuntimeService(configuration, new DbDrivenCalculationRuntimeFactory(configuration));
+        var app = new MatricesRiesgosAppService(evaluations, validator, InterfaceStub.Create<IMatricesRiesgoService>(out _),
+            InterfaceStub.Create<IAuditoriaRepository>(out _), runtime, InterfaceStub.Create<IMatricesRiesgosMitigacionRepository>(out _),
+            riskRepository: risks);
+
+        var result = await app.PrevisualizarCalculoEvaluacionAsync(new() { EvaVersionId = 63, EvaRiesgoId = 22, EvaDataJson = "{}" });
+
+        Assert.Equal(expectedSuccess, result.Success);
+        Assert.Empty(evaluation.CallsTo(nameof(IMatricesRiesgosRepository.CrearEvaluacionAsync)));
+        if (!expectedSuccess)
+        {
+            Assert.Equal(400, result.StatusCode);
+            Assert.Empty(risk.CallsTo(nameof(IMatricesRiesgosGestionRepository.ObtenerRiesgoAsync)));
+            return;
+        }
+        using JsonDocument calculated = JsonDocument.Parse(result.Data!.EvaDataCalcJson!);
+        Assert.Equal("Nombre oficial sintético", calculated.RootElement.GetProperty(official.TargetField).GetString());
+        Assert.Equal(22L, Assert.Single(risk.CallsTo(nameof(IMatricesRiesgosGestionRepository.ObtenerRiesgoAsync))).Arguments[0]);
     }
 
     [Fact]
@@ -59,6 +130,37 @@ public sealed class VersionedCalculationRuntimeServiceTests
             63,
             definition,
             "{\"riesgo_inherente_descripcion\":\"spoof\"}"));
+    }
+
+    [Theory]
+    [InlineData(1, "frecuencia", "valor_riesgo_inherente", "alias")]
+    [InlineData(20, "manual", "tope_i", "destino")]
+    public async Task Calculate_RejectsIncompatibleInstitutionalBindingOrAliasCollision(
+        int number, string manualKey, string target, string diagnostic)
+    {
+        var official = InstitutionalFormulaDataset.All.Single(formula => formula.Number == number);
+        string definition = $$$"""
+            {"secciones":[{"campos":[{"clave":"{{{manualKey}}}"},{"clave":"frecuencia_inherente"},
+            {"clave":"impacto_inherente","tipo":"numero"},{"clave":"{{{target}}}","formulaModo":"central",
+            "formulaVersionId":10,"formulaCodigo":"{{{official.Code}}}","formulaVersion":1}]}],
+            "runtimeCalculo":{"funciones":{"IF":1},"parametros":{},"catalogos":{}},"catalogos":[]}
+            """;
+        var repository = InterfaceStub.Create<ICalculoConfiguracionRepository>(out InterfaceStub stub);
+        stub.On(nameof(ICalculoConfiguracionRepository.ListarFormulaBindingsPorVersionFormularioAsync), _ =>
+            Task.FromResult<IReadOnlyList<FormulaBindingDto>>([new()
+            {
+                VersionFormularioId = 63, CampoClave = target, FormulaVersionId = 10,
+                FormulaCodigo = official.Code, FormulaVersion = 1, Expresion = official.SemanticExpression,
+                TipoResultado = official.ResultType, EstadoVersion = "PUBLISHED", EstadoFormula = "ACTIVE", Hash = Hash()
+            }]));
+        stub.On(nameof(ICalculoConfiguracionRepository.ObtenerSnapshotRuntimeAsync), _ =>
+            Task.FromResult(FullEffectivenessSnapshot()));
+        var service = new VersionedCalculationRuntimeService(repository, new DbDrivenCalculationRuntimeFactory(repository));
+
+        Assert.Contains(await service.ValidateForPublicationAsync(63, definition),
+            result => result.Message.Contains(diagnostic, StringComparison.Ordinal));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => service.CalculateAsync(63, definition, "{}"));
+        Assert.Contains(diagnostic, error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -111,6 +213,12 @@ public sealed class VersionedCalculationRuntimeServiceTests
         string tamperedDefinition = definition.Replace(CatalogSnapshotHasher.Compute(catalog), new string('0', 64), StringComparison.Ordinal);
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.CalculateAsync(63, tamperedDefinition,
             "{\"escala\":\"SCALE_A\"}"));
+        System.Text.Json.Nodes.JsonNode unpinned = System.Text.Json.Nodes.JsonNode.Parse(definition)!;
+        unpinned["runtimeCalculo"]!["catalogos"] = new System.Text.Json.Nodes.JsonObject();
+        string unpinnedDefinition = unpinned.ToJsonString();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CalculateAsync(63, unpinnedDefinition,
+            "{\"escala\":\"SCALE_A\"}"));
+        Assert.NotEmpty(await service.ValidateForPublicationAsync(63, unpinnedDefinition));
         Assert.Contains(stub.CallsTo(nameof(ICalculoConfiguracionRepository.ListarFormulaBindingsPorVersionFormularioAsync)),
             call => (long)call.Arguments[0]! == 63);
     }

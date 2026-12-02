@@ -1625,6 +1625,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   }
 
   actualizarRespuesta(campo: CampoFormulario, valor: ValorRespuestaFormulario): void {
+    if (campo.persistirRespuesta === false || campo.soloLectura || campo.tipo === 'formula') return;
     this.respuestas.update(actuales => ({ ...actuales, [campo.clave]: valor }));
     const key = this.normalizarClaveContrato(campo.clave);
     if (this.erroresValidacionBloque()[key]) {
@@ -1688,25 +1689,16 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
   camposDeBloqueActual(): CampoFormulario[] {
     const bloque = this.bloqueEvaluacionActual();
-    const contract = MATRIX_FIELDS.filter(field => field.block === bloque && field.key);
-    const keys = new Set(contract.map(field => this.normalizarClaveContrato(field.key!)));
-    return this.seccionesModal().flatMap(section => section.campos).filter(field => {
-      const key = this.normalizarClaveContrato(field.clave);
+    return this.seccionesModal().flatMap(section => section.campos).flatMap(field => {
+      const contractField = this.campoContrato(field);
       const esControlesVinculados = field.campoCanonicoId === 32 || field.tipo === 'controles-vinculados';
-      const esMitigacionVinculada = (field.campoCanonicoId ?? 0) >= 40 && (field.campoCanonicoId ?? 0) <= 49
-        || field.tipo === 'mitigacion-vinculada';
-      return esControlesVinculados
-        ? bloque === 2
-        : esMitigacionVinculada
-          ? bloque === 4
-        : keys.has(key) || (!MATRIX_FIELDS.some(item => item.key && this.normalizarClaveContrato(item.key) === key) && bloque === 1);
-    }).map(field => {
-      const contractField = MATRIX_FIELDS.find(item => item.key && this.normalizarClaveContrato(item.key) === this.normalizarClaveContrato(field.clave));
-      return {
+      const bloqueCampo = esControlesVinculados ? 2 : field.tipo === 'mitigacion-vinculada' ? 4 : contractField?.block ?? 1;
+      if (bloqueCampo !== bloque) return [];
+      return [{
         ...field,
         soloLectura: field.soloLectura || (contractField !== undefined && !contractField.editable),
         obligatorio: this.esGTICCondicional(field.clave) ? false : field.obligatorio
-      };
+      }];
     });
   }
 
@@ -1719,6 +1711,12 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
   private normalizarClaveContrato(value: string): string {
     return value.toLocaleLowerCase('es-HN').replace(/[^a-z0-9]/g, '');
+  }
+
+  private campoContrato(campo: CampoFormulario): MatrixFieldContract | undefined {
+    const key = this.normalizarClaveContrato(campo.clave);
+    return MATRIX_FIELDS.find(field => field.ordinal === campo.campoCanonicoId)
+      ?? MATRIX_FIELDS.find(field => field.key && this.normalizarClaveContrato(field.key) === key);
   }
 
   irABloqueEvaluacion(bloque: BloqueEvaluacion): void {
@@ -1900,7 +1898,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   }
 
   valorRespuesta(campo: CampoFormulario): ValorRespuestaFormulario {
-    if (campo.campoCanonicoId === 32 || campo.tipo === 'controles-vinculados' || campo.persistirRespuesta === false) return null;
+    if (campo.campoCanonicoId === 32 || campo.tipo === 'controles-vinculados') return null;
     const campoMaestro = obtenerCampoMaestroRiesgo(campo);
     if (campoMaestro !== null) {
       const riesgo = this.riesgos().find(item => item.rieId === this.riesgoId());
@@ -1908,8 +1906,8 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       return campoMaestro === 8 ? riesgo.rieNombre : riesgo.rieDescripcion ?? null;
     }
 
-    if (campo.tipo === 'formula' || campo.soloLectura) {
-      const contractField = MATRIX_FIELDS.find(field => field.key && this.normalizarClaveContrato(field.key) === this.normalizarClaveContrato(campo.clave));
+    if (campo.tipo === 'formula' || campo.soloLectura || campo.persistirRespuesta === false) {
+      const contractField = this.campoContrato(campo);
       const projectionValue = contractField ? this.valorProyeccion(contractField.ordinal) : null;
       if (projectionValue !== null && projectionValue !== undefined) return projectionValue as ValorRespuestaFormulario;
 
@@ -1926,7 +1924,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         }
       }
     }
-    return this.respuestas()[campo.clave] ?? null;
+    return campo.persistirRespuesta === false ? null : this.respuestas()[campo.clave] ?? null;
   }
 
   opcionesCatalogo(campo: CampoFormulario): Array<{ codigo: string; valor: string }> {

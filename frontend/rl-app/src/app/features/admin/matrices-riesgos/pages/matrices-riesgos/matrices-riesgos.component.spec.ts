@@ -411,6 +411,33 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.riesgos()[0].rieDescripcion).toBe('Evaluación técnica del proveedor');
   });
 
+  it('lee el cálculo protegido y asigna campos relacionales a su bloque por identidad canónica', () => {
+    const field: CampoFormulario = {
+      campoCanonicoId: 34, clave: 'riesgo_residual_descripcion', etiqueta: 'Riesgo Residual',
+      tipo: 'formula', obligatorio: false, soloLectura: true, persistirRespuesta: false
+    };
+    component.calculoPreview.set({
+      listo: true, evaDataCalcJson: '{"riesgo_residual_descripcion":"Resultado oficial"}',
+      evaVri: null, evaEtp: null, evaVrr: null, obligatoriosPendientes: []
+    });
+    expect(component.valorRespuesta(field)).toBe('Resultado oficial');
+    component.actualizarRespuesta(field, 'Entrada manual');
+    expect(component.respuestas()[field.clave]).toBeUndefined();
+
+    const monitoring = {
+      campoCanonicoId: 74, clave: 'evidencias_control_preventivo', etiqueta: 'Evidencias',
+      tipo: 'texto', obligatorio: false, soloLectura: true, persistirRespuesta: false
+    };
+    component.versionVigente.set({
+      ...component.versionVigente()!,
+      verJson: JSON.stringify({ secciones: [{ clave: 'a', titulo: 'A', campos: [monitoring] }] })
+    });
+    component.bloqueEvaluacionActual.set(1);
+    expect(component.camposDeBloqueActual()).toEqual([]);
+    component.bloqueEvaluacionActual.set(6);
+    expect(component.camposDeBloqueActual().map(campo => campo.campoCanonicoId)).toEqual([74]);
+  });
+
   it('proyecta automáticamente los campos maestros 8/9 y los considera al validar guardado', () => {
     component.riesgos.set([{
       rieId: 5,

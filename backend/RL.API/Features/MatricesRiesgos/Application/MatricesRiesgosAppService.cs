@@ -1211,10 +1211,9 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
         {
             try
             {
-                IReadOnlyDictionary<string, FormulaValue>? supplementalContext =
-                    await CrearContextoRiesgoMaestroAsync(dto, definicionFormulario);
                 GovernedCalculationResult governed = await _versionedRuntime.CalculateAsync(
-                    versionFormularioId, definicionFormulario, dto.EvaDataJson, controlPresence, supplementalContext);
+                    versionFormularioId, definicionFormulario, dto.EvaDataJson, controlPresence,
+                    loadRiskMasterName: () => VersionedCalculationRuntimeService.LoadRiskMasterNameAsync(_riskRepository, dto.EvaRiesgoId));
                 if (governed.IsGoverned)
                 {
                     FormulaEvaluationResult calculation = governed.Evaluation!;
@@ -1278,30 +1277,6 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
         dto.EvaVrr = calculo.Data.Vrr;
         dto.EvaDataCalcJson = JsonSerializer.Serialize(calculo.Data);
         return null;
-    }
-
-    private async Task<IReadOnlyDictionary<string, FormulaValue>?> CrearContextoRiesgoMaestroAsync(
-        EvaluacionRiesgoDto dto,
-        string definicionFormulario)
-    {
-        if (!definicionFormulario.Contains(
-                InstitutionalCalculationContextKeys.RiskMasterName,
-                StringComparison.OrdinalIgnoreCase))
-            return null;
-
-        if (_riskRepository is null)
-            throw new InvalidOperationException("La evaluación requiere el contexto institucional del riesgo maestro.");
-        if (dto.EvaRiesgoId <= 0)
-            throw new InvalidOperationException("La evaluación no tiene un riesgo maestro válido.");
-
-        RiesgoDto? risk = await _riskRepository.ObtenerRiesgoAsync(dto.EvaRiesgoId);
-        if (risk is null || string.IsNullOrWhiteSpace(risk.RieNombre))
-            throw new InvalidOperationException("No se pudo recuperar el nombre oficial del riesgo maestro.");
-
-        return new Dictionary<string, FormulaValue>(StringComparer.OrdinalIgnoreCase)
-        {
-            [InstitutionalCalculationContextKeys.RiskMasterName] = FormulaValue.TextValue(risk.RieNombre)
-        };
     }
 
     private static IReadOnlyDictionary<string, bool> CrearContextoPresenciaControles(IReadOnlyList<ControlRiesgoDto> controls) =>

@@ -33,13 +33,24 @@ public sealed class VersionedCalculationRuntimeService
         string definitionJson,
         string answersJson,
         IReadOnlyDictionary<string, bool>? controlPresence = null,
-        IReadOnlyDictionary<string, FormulaValue>? supplementalContext = null)
+        IReadOnlyDictionary<string, FormulaValue>? supplementalContext = null,
+        Func<Task<string?>>? loadRiskMasterName = null)
     {
         IReadOnlyList<FormulaBindingDto> bindings = await _configuration.ListarFormulaBindingsPorVersionFormularioAsync(versionFormularioId);
+        IReadOnlyList<CentralFormulaDeclaration> declarations;
+        try
+        {
+            declarations = ReadCentralFormulaDeclarations(definitionJson);
+            ValidateCentralFormulaBindingParity(declarations, bindings);
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidOperationException("La definición del formulario contiene JSON inválido.", exception);
+        }
         if (bindings.Count == 0) return new(false, null);
 
         (IReadOnlyList<GovernedFormulaBinding> formulas, FormulaRuntimeOptions runtime, HashSet<string> targets) =
-            await PrepareAsync(versionFormularioId, definitionJson, bindings);
+            await PrepareAsync(versionFormularioId, definitionJson, bindings, declarations.Count > 0);
         IReadOnlyList<FormulaDiagnostic> diagnostics = _engine.ValidateGovernedDefinition(definitionJson, formulas, runtime);
         if (diagnostics.Count > 0)
             throw new InvalidOperationException(string.Join("; ", diagnostics.Select(diagnostic => $"{diagnostic.Field}: {diagnostic.Message}")));
@@ -74,6 +85,16 @@ public sealed class VersionedCalculationRuntimeService
                 context[key] = value;
             }
 
+        if (!context.ContainsKey(InstitutionalCalculationContextKeys.RiskMasterName)
+            && formulas.Any(formula => _engine.AnalyzeExpression(formula.Expression, runtime.Registry)
+                .ReferencedNames.Contains(InstitutionalCalculationContextKeys.RiskMasterName)))
+        {
+            string? officialName = loadRiskMasterName is null ? null : await loadRiskMasterName();
+            if (string.IsNullOrWhiteSpace(officialName))
+                throw new InvalidOperationException("No se pudo recuperar el nombre oficial del riesgo maestro requerido por el cálculo.");
+            context[InstitutionalCalculationContextKeys.RiskMasterName] = FormulaValue.TextValue(officialName);
+        }
+
         FormulaEvaluationResult result = _engine.EvaluateGoverned(definitionJson, answersJson, formulas, runtime, context);
         return new(true, result);
     }
@@ -81,17 +102,15 @@ public sealed class VersionedCalculationRuntimeService
     public async Task<IReadOnlyList<FormulaDiagnostic>> ValidateForPublicationAsync(long versionFormularioId, string definitionJson)
     {
         IReadOnlyList<FormulaBindingDto> bindings = await _configuration.ListarFormulaBindingsPorVersionFormularioAsync(versionFormularioId);
-        IReadOnlyList<CentralFormulaDeclaration> declarations = ReadCentralFormulaDeclarations(definitionJson);
-        if (bindings.Count == 0)
-        {
-            return declarations.Count == 0
-                ? Array.Empty<FormulaDiagnostic>()
-                : [new(FormulaErrorCode.FORMULA_ARGUMENT_INVALID, "RL_MR_FORMULA_USOS", "La definición declara fórmulas centrales pero no tiene vinculaciones persistidas.")];
-        }
         try
         {
+            IReadOnlyList<CentralFormulaDeclaration> declarations = ReadCentralFormulaDeclarations(definitionJson);
+            if (bindings.Count == 0 && declarations.Count > 0)
+                return [new(FormulaErrorCode.FORMULA_ARGUMENT_INVALID, "RL_MR_FORMULA_USOS", "La definición declara fórmulas centrales pero no tiene vinculaciones persistidas.")];
             ValidateCentralFormulaBindingParity(declarations, bindings);
-            (IReadOnlyList<GovernedFormulaBinding> formulas, FormulaRuntimeOptions runtime, _) = await PrepareAsync(versionFormularioId, definitionJson, bindings);
+            if (bindings.Count == 0) return [];
+            (IReadOnlyList<GovernedFormulaBinding> formulas, FormulaRuntimeOptions runtime, _) =
+                await PrepareAsync(versionFormularioId, definitionJson, bindings, declarations.Count > 0);
             IReadOnlyList<FormulaDiagnostic> runtimeDiagnostics = _engine.ValidateGovernedDefinition(definitionJson, formulas, runtime);
             return _publicationGate.ValidatePublishedRuntimeBindings(formulas, runtime.Pinning!, runtimeDiagnostics).Errors;
         }
@@ -119,7 +138,7 @@ public sealed class VersionedCalculationRuntimeService
                 binding.CampoClave.Equals(declaration.TargetField, StringComparison.OrdinalIgnoreCase)
                 && binding.FormulaVersionId == declaration.FormulaVersionId
                 && binding.FormulaCodigo.Equals(declaration.FormulaCodigo, StringComparison.OrdinalIgnoreCase)
-                && (!declaration.FormulaVersion.HasValue || binding.FormulaVersion == declaration.FormulaVersion.Value));
+                && binding.FormulaVersion == declaration.FormulaVersion);
             if (matches != 1)
                 throw new InvalidOperationException($"La vinculación central de '{declaration.TargetField}' no coincide exactamente con RL_MR_FORMULA_USOS.");
         }
@@ -129,8 +148,13 @@ public sealed class VersionedCalculationRuntimeService
     {
         using JsonDocument document = JsonDocument.Parse(json);
         JsonElement root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object)
+            throw new InvalidOperationException("La definición del formulario debe ser un objeto JSON.");
         if (root.TryGetProperty("definicionFormulario", out JsonElement nested)) root = nested;
         var declarations = new List<CentralFormulaDeclaration>();
+        var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (root.ValueKind != JsonValueKind.Object)
+            throw new InvalidOperationException("La definición interna del formulario debe ser un objeto JSON.");
         if (!root.TryGetProperty("secciones", out JsonElement sections) || sections.ValueKind != JsonValueKind.Array)
             return declarations;
 
@@ -139,19 +163,30 @@ public sealed class VersionedCalculationRuntimeService
             if (!section.TryGetProperty("campos", out JsonElement fields) || fields.ValueKind != JsonValueKind.Array) continue;
             foreach (JsonElement field in fields.EnumerateArray())
             {
-                string? target = GetText(field, "clave") ?? GetText(field, "rutaDatos") ?? GetText(field, "identificador");
-                if (string.IsNullOrWhiteSpace(target)) continue;
-                if (!field.TryGetProperty("formulaVersionId", out JsonElement versionId)
-                    || !versionId.TryGetInt64(out long parsedVersionId)
-                    || parsedVersionId <= 0)
+                string? mode = GetText(field, "formulaModo");
+                bool hasCentralMetadata = field.TryGetProperty("formulaId", out _)
+                    || field.TryGetProperty("formulaVersionId", out _)
+                    || field.TryGetProperty("formulaCodigo", out _)
+                    || field.TryGetProperty("formulaVersion", out _);
+                if (!string.Equals(mode, "central", StringComparison.OrdinalIgnoreCase) && !hasCentralMetadata)
                     continue;
+
+                string? target = GetText(field, "clave") ?? GetText(field, "rutaDatos") ?? GetText(field, "identificador");
                 string? code = GetText(field, "formulaCodigo");
-                if (string.IsNullOrWhiteSpace(code)) continue;
-                int? version = field.TryGetProperty("formulaVersion", out JsonElement versionJson)
-                    && versionJson.TryGetInt32(out int parsedVersion)
-                    && parsedVersion > 0
-                    ? parsedVersion
-                    : null;
+                if (string.Equals(mode, "manual", StringComparison.OrdinalIgnoreCase)
+                    || string.IsNullOrWhiteSpace(target)
+                    || string.IsNullOrWhiteSpace(code)
+                    || !field.TryGetProperty("formulaVersionId", out JsonElement versionId)
+                    || versionId.ValueKind != JsonValueKind.Number
+                    || !versionId.TryGetInt64(out long parsedVersionId)
+                    || parsedVersionId <= 0
+                    || !field.TryGetProperty("formulaVersion", out JsonElement versionJson)
+                    || versionJson.ValueKind != JsonValueKind.Number
+                    || !versionJson.TryGetInt32(out int version)
+                    || version <= 0)
+                    throw new InvalidOperationException($"La declaración central de '{target}' debe identificar el código, ID y número de versión de la fórmula.");
+                if (!targets.Add(target))
+                    throw new InvalidOperationException($"La declaración central de '{target}' está duplicada.");
                 declarations.Add(new(target, parsedVersionId, code, version));
             }
         }
@@ -162,12 +197,18 @@ public sealed class VersionedCalculationRuntimeService
         string TargetField,
         long FormulaVersionId,
         string FormulaCodigo,
-        int? FormulaVersion);
+        int FormulaVersion);
+
+    internal static async Task<string?> LoadRiskMasterNameAsync(IMatricesRiesgosGestionRepository? repository, long riskId) =>
+        repository is not null && riskId > 0
+            ? (await repository.ObtenerRiesgoAsync(riskId))?.RieNombre
+            : null;
 
     private async Task<(IReadOnlyList<GovernedFormulaBinding> Bindings, FormulaRuntimeOptions Runtime, HashSet<string> Targets)> PrepareAsync(
         long versionFormularioId,
         string definitionJson,
-        IReadOnlyList<FormulaBindingDto> sourceBindings)
+        IReadOnlyList<FormulaBindingDto> sourceBindings,
+        bool declaresCentralFormulas)
     {
         Dictionary<string, string> fields = ReadFieldKeys(definitionJson);
         var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -188,7 +229,8 @@ public sealed class VersionedCalculationRuntimeService
                 binding.TipoResultado, binding.EstadoVersion, binding.EstadoFormula, binding.Hash));
         }
 
-        (Dictionary<string, int> functions, Dictionary<string, int> parameters, IReadOnlyList<CatalogSnapshot> catalogs) = ReadRuntimePins(definitionJson);
+        (Dictionary<string, int> functions, Dictionary<string, int> parameters, IReadOnlyList<CatalogSnapshot> catalogs,
+            Dictionary<string, string> catalogPins) = ReadRuntimePins(definitionJson);
         ValidateEffectivenessCatalogParity(catalogs);
         var formulaVersions = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (IGrouping<string, GovernedFormulaBinding> group in formulas.GroupBy(binding => binding.FormulaCode, StringComparer.OrdinalIgnoreCase))
@@ -197,10 +239,23 @@ public sealed class VersionedCalculationRuntimeService
             if (versions.Length != 1) throw new InvalidOperationException($"Los bindings de '{group.Key}' fijan versiones incompatibles.");
             formulaVersions.Add(group.Key, versions[0]);
         }
-        var pinning = new CalculationPinning(functions, parameters,
-            catalogs.ToDictionary(catalog => catalog.Code, CatalogSnapshotHasher.Compute, StringComparer.OrdinalIgnoreCase),
+        var pinning = new CalculationPinning(functions, parameters, catalogPins,
             published: true, formulaVersions: formulaVersions);
         FormulaRuntimeOptions runtime = await _factory.CreatePublishedAsync(pinning, catalogs);
+        if (declaresCentralFormulas)
+        {
+            foreach (GovernedFormulaBinding binding in formulas)
+            {
+                InstitutionalFormulaDefinition? institutional = InstitutionalFormulaDataset.All.FirstOrDefault(definition =>
+                    definition.Code.Equals(binding.FormulaCode, StringComparison.OrdinalIgnoreCase));
+                if (institutional is null) continue;
+                if (!institutional.TargetField.Equals(binding.TargetField, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException($"La fórmula institucional '{binding.FormulaCode}' no corresponde al destino '{binding.TargetField}'.");
+                FormulaExpressionAnalysis analysis = _engine.AnalyzeExpression(binding.Expression, runtime.Registry);
+                if (analysis.ReferencedNames.Any(name => InstitutionalFormulaReferenceResolver.HasDeclaredAliasCollision(name, fields)))
+                    throw new InvalidOperationException($"La fórmula institucional '{binding.FormulaCode}' tiene un alias ambiguo con una clave canónica del formulario.");
+            }
+        }
         return (formulas, runtime, targets);
     }
 
@@ -256,7 +311,8 @@ public sealed class VersionedCalculationRuntimeService
         return fields;
     }
 
-    private static (Dictionary<string, int> Functions, Dictionary<string, int> Parameters, IReadOnlyList<CatalogSnapshot> Catalogs) ReadRuntimePins(string json)
+    private static (Dictionary<string, int> Functions, Dictionary<string, int> Parameters, IReadOnlyList<CatalogSnapshot> Catalogs,
+        Dictionary<string, string> CatalogPins) ReadRuntimePins(string json)
     {
         using JsonDocument document = JsonDocument.Parse(json);
         JsonElement root = document.RootElement;
@@ -267,18 +323,19 @@ public sealed class VersionedCalculationRuntimeService
         if (!runtime.TryGetProperty("catalogos", out JsonElement hashes) || hashes.ValueKind != JsonValueKind.Object)
             throw new InvalidOperationException("runtimeCalculo.catalogos debe declarar los snapshots fijados.");
         var catalogs = ReadCatalogs(root);
-        foreach (JsonProperty hash in hashes.EnumerateObject())
-            if (hash.Value.ValueKind != JsonValueKind.String || !Sha256.IsMatch(hash.Value.GetString() ?? string.Empty))
-                throw new InvalidOperationException($"El pin de catálogo '{hash.Name}' no contiene un SHA-256 válido.");
+        var catalogPins = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         Dictionary<string, CatalogSnapshot> byCode = catalogs.ToDictionary(catalog => catalog.Code, StringComparer.OrdinalIgnoreCase);
         foreach (JsonProperty hash in hashes.EnumerateObject())
         {
+            if (hash.Value.ValueKind != JsonValueKind.String || hash.Value.GetString() is not string digest
+                || !Sha256.IsMatch(digest) || !catalogPins.TryAdd(hash.Name, digest))
+                throw new InvalidOperationException($"El pin de catálogo '{hash.Name}' es inválido o está duplicado.");
             if (!byCode.TryGetValue(hash.Name, out CatalogSnapshot? catalog))
                 throw new InvalidOperationException($"Falta el snapshot versionado del catálogo '{hash.Name}'.");
-            if (!CatalogSnapshotHasher.Compute(catalog).Equals(hash.Value.GetString(), StringComparison.OrdinalIgnoreCase))
+            if (!CatalogSnapshotHasher.Compute(catalog).Equals(digest, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException($"El hash del snapshot '{hash.Name}' no coincide con runtimeCalculo.");
         }
-        return (functions, parameters, catalogs);
+        return (functions, parameters, catalogs, catalogPins);
     }
 
     private static Dictionary<string, int> ReadVersions(JsonElement runtime, string propertyName)

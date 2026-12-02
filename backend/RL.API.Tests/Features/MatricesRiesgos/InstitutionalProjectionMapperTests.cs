@@ -8,6 +8,42 @@ namespace RL.API.Tests.Features.MatricesRiesgos;
 
 public sealed class InstitutionalProjectionMapperTests
 {
+    [Theory]
+    [InlineData("PREVENTIVO", 72)]
+    [InlineData("DETECTIVO", 75)]
+    [InlineData("CORRECTIVO", 78)]
+    public void Map_PreservesMonitoringControlOrdinalsAndEvidenceGroups(string type, int firstField)
+    {
+        var mapper = new InstitutionalProjectionMapper();
+        var complete = new ControlMonitoreoMatrizDto
+        {
+            ControlId = 20, Tipo = type, EstadoMonitoreo = "ACTIVO", EfectividadMonitoreo = 0,
+            Evidencias = [new(2, "b.xlsx"), new(1, "a.pdf")]
+        };
+        var last = new ControlMonitoreoMatrizDto
+        {
+            ControlId = 40, Tipo = type, EstadoMonitoreo = "INACTIVO", EfectividadMonitoreo = 85,
+            Evidencias = [new(3, "c.pdf")]
+        };
+        InstitutionalProjectionSource source = CreateSource();
+        InstitutionalEvaluationProjectionDto result = mapper.Map(source with
+        {
+            Monitoring = new MatrizBloque6Dto
+            {
+                Controles = [last, new() { ControlId = 30, Tipo = type }, complete, new() { ControlId = 10, Tipo = type }]
+            }
+        });
+
+        string separator = Environment.NewLine;
+        Assert.Equal($"2. ACTIVO{separator}4. INACTIVO", result.Fields[firstField - 1].Value);
+        Assert.Equal($"2. 0%{separator}4. 85%", result.Fields[firstField].Value);
+        Assert.Equal($"2. a.pdf, b.xlsx{separator}4. c.pdf", result.Fields[firstField + 1].Value);
+
+        result = mapper.Map(source with { Monitoring = new MatrizBloque6Dto { Controles = [complete] } });
+        Assert.Equal("ACTIVO", result.Fields[firstField - 1].Value);
+        Assert.Equal(0m, result.Fields[firstField].Value);
+    }
+
     [Fact]
     public void Map_ReturnsExactly82FieldsInManifestOrder_WithExplicitControlAbsence()
     {

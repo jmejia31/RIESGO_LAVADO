@@ -115,8 +115,8 @@ public sealed class MatricesRiesgosMitigacionService : IMatricesRiesgosMitigacio
         IReadOnlyList<ControlRiesgoDto> current = await _repo.ListarControlesAsync(requested.ConEvaluacionId);
         List<ControlRiesgoDto> hypothetical = current.Append(ToControl(requested, 0)).ToList();
         string definition = await GetDefinitionAsync(evaluation.EvaVersionId);
-        IReadOnlyDictionary<string, FormulaValue>? riskContext = await CrearContextoRiesgoMaestroAsync(evaluation, definition);
-        GovernedCalculationResult result = await _runtime.CalculateAsync(evaluation.EvaVersionId, definition, evaluation.EvaDataJson, Presence(hypothetical), riskContext);
+        GovernedCalculationResult result = await _runtime.CalculateAsync(evaluation.EvaVersionId, definition, evaluation.EvaDataJson, Presence(hypothetical),
+            loadRiskMasterName: () => VersionedCalculationRuntimeService.LoadRiskMasterNameAsync(_riskRepository, evaluation.EvaRiesgoId));
         if (!result.IsGoverned) return null;
         EnsureCalculationSuccess(result);
         return await _repo.CrearControlGobernadoAtomicoAsync(requested, evaluation.EvaVersionRow,
@@ -129,8 +129,10 @@ public sealed class MatricesRiesgosMitigacionService : IMatricesRiesgosMitigacio
         if (evaluation is null) throw new InvalidOperationException("La evaluación asociada al control no existe.");
 
         string targetDefinition = await GetDefinitionAsync(evaluation.EvaVersionId);
-        IReadOnlyDictionary<string, FormulaValue>? targetRiskContext = await CrearContextoRiesgoMaestroAsync(evaluation, targetDefinition);
-        GovernedCalculationResult targetCalc = await _runtime.CalculateAsync(evaluation.EvaVersionId, targetDefinition, evaluation.EvaDataJson, supplementalContext: targetRiskContext);
+        var targetRiskName = new Lazy<Task<string?>>(() =>
+            VersionedCalculationRuntimeService.LoadRiskMasterNameAsync(_riskRepository, evaluation.EvaRiesgoId));
+        GovernedCalculationResult targetCalc = await _runtime.CalculateAsync(evaluation.EvaVersionId, targetDefinition, evaluation.EvaDataJson,
+            loadRiskMasterName: () => targetRiskName.Value);
 
         ControlRiesgoDto? existing = await _repo.ObtenerControlAsync(controlId);
         bool existingIsGoverned = false;
@@ -140,8 +142,8 @@ public sealed class MatricesRiesgosMitigacionService : IMatricesRiesgosMitigacio
             if (oldEvaluation is not null)
             {
                 string oldDefinition = await GetDefinitionAsync(oldEvaluation.EvaVersionId);
-                IReadOnlyDictionary<string, FormulaValue>? oldRiskContext = await CrearContextoRiesgoMaestroAsync(oldEvaluation, oldDefinition);
-                existingIsGoverned = (await _runtime.CalculateAsync(oldEvaluation.EvaVersionId, oldDefinition, oldEvaluation.EvaDataJson, supplementalContext: oldRiskContext)).IsGoverned;
+                existingIsGoverned = (await _runtime.CalculateAsync(oldEvaluation.EvaVersionId, oldDefinition, oldEvaluation.EvaDataJson,
+                    loadRiskMasterName: () => VersionedCalculationRuntimeService.LoadRiskMasterNameAsync(_riskRepository, oldEvaluation.EvaRiesgoId))).IsGoverned;
             }
         }
 
@@ -157,7 +159,8 @@ public sealed class MatricesRiesgosMitigacionService : IMatricesRiesgosMitigacio
         IReadOnlyList<ControlRiesgoDto> current = await _repo.ListarControlesAsync(requested.ConEvaluacionId);
         if (!current.Any(control => control.ConId == controlId)) return false;
         List<ControlRiesgoDto> hypothetical = current.Select(control => control.ConId == controlId ? ToControl(requested, controlId) : control).ToList();
-        GovernedCalculationResult result = await _runtime.CalculateAsync(evaluation.EvaVersionId, targetDefinition, evaluation.EvaDataJson, Presence(hypothetical), targetRiskContext);
+        GovernedCalculationResult result = await _runtime.CalculateAsync(evaluation.EvaVersionId, targetDefinition, evaluation.EvaDataJson, Presence(hypothetical),
+            loadRiskMasterName: () => targetRiskName.Value);
         if (!result.IsGoverned) return null;
         EnsureCalculationSuccess(result);
         return await _repo.ActualizarControlGobernadoAtomicoAsync(controlId, requested, evaluation.EvaVersionRow,
@@ -172,31 +175,6 @@ public sealed class MatricesRiesgosMitigacionService : IMatricesRiesgosMitigacio
             ? throw new InvalidOperationException("No se encontró la definición de la versión asociada para recalcular controles.")
             : version.VerJson;
     }
-
-    private async Task<IReadOnlyDictionary<string, FormulaValue>?> CrearContextoRiesgoMaestroAsync(
-        EvaluacionRiesgoDto evaluation,
-        string definition)
-    {
-        if (!definition.Contains(
-                InstitutionalCalculationContextKeys.RiskMasterName,
-                StringComparison.OrdinalIgnoreCase))
-            return null;
-
-        if (_riskRepository is null)
-            throw new InvalidOperationException("La evaluación requiere el contexto institucional del riesgo maestro.");
-        if (evaluation.EvaRiesgoId <= 0)
-            throw new InvalidOperationException("La evaluación no tiene un riesgo maestro válido.");
-
-        RiesgoDto? risk = await _riskRepository.ObtenerRiesgoAsync(evaluation.EvaRiesgoId);
-        if (risk is null || string.IsNullOrWhiteSpace(risk.RieNombre))
-            throw new InvalidOperationException("No se pudo recuperar el nombre oficial del riesgo maestro.");
-
-        return new Dictionary<string, FormulaValue>(StringComparer.OrdinalIgnoreCase)
-        {
-            [InstitutionalCalculationContextKeys.RiskMasterName] = FormulaValue.TextValue(risk.RieNombre)
-        };
-    }
-
 
     private static IReadOnlyDictionary<string, bool> Presence(IEnumerable<ControlRiesgoDto> controls) => new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase)
     {

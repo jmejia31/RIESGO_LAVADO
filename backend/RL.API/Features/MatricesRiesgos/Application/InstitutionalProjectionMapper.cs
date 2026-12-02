@@ -209,14 +209,37 @@ public sealed class InstitutionalProjectionMapper
             .Where(control => control.Tipo.Equals(type, StringComparison.OrdinalIgnoreCase))
             .OrderBy(control => control.ControlId).ToArray();
         if (controls.Length == 0) return (null, "ABSENT_CONTROL_PROJECTED");
-        string?[] values = within switch
+        if (controls.Length == 1)
         {
-            0 => controls.Select(control => control.EstadoMonitoreo).ToArray(),
-            1 => controls.Select(control => control.EfectividadMonitoreo?.ToString(CultureInfo.InvariantCulture)).ToArray(),
-            _ => controls.SelectMany(control => control.Evidencias.OrderBy(evidence => evidence.FechaCreacion).ThenBy(evidence => evidence.Id).Select(evidence => evidence.NombreArchivo)).ToArray()
-        };
-        string? joined = Join(values);
-        return joined is null ? (null, "OPERATIONAL_PENDING") : (Enumerate(joined.Split(Environment.NewLine)), "VALUE");
+            ControlMonitoreoMatrizDto control = controls[0];
+            object? value = within switch
+            {
+                0 => OptionalPlanText(control.EstadoMonitoreo),
+                1 => control.EfectividadMonitoreo,
+                _ => Join(FileNames(control))
+            };
+            return value is null ? (null, "OPERATIONAL_PENDING") : (value, "VALUE");
+        }
+
+        string? joined = Join(controls.Select((control, index) =>
+        {
+            string? value = within switch
+            {
+                0 => control.EstadoMonitoreo,
+                1 => control.EfectividadMonitoreo is decimal percentage
+                    ? percentage.ToString(CultureInfo.InvariantCulture) + "%"
+                    : null,
+                _ => string.Join(", ", FileNames(control))
+            };
+            return string.IsNullOrWhiteSpace(value) ? null : $"{index + 1}. {Text(value)}";
+        }));
+        return joined is null ? (null, "OPERATIONAL_PENDING") : (joined, "VALUE");
+
+        static IEnumerable<string> FileNames(ControlMonitoreoMatrizDto control) => control.Evidencias
+            .OrderBy(evidence => evidence.FechaCreacion)
+            .ThenBy(evidence => evidence.Id)
+            .Select(evidence => Text(evidence.NombreArchivo))
+            .Where(name => name.Length > 0);
     }
 
     private static string? OptionalPlanText(string? value) => string.IsNullOrWhiteSpace(value) ? null : Text(value);

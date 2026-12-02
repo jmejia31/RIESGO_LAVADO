@@ -207,6 +207,9 @@ public static class InstitutionalFormulaReferenceResolver
                 expanded.Add(alias);
         return expanded;
     }
+
+    internal static bool HasDeclaredAliasCollision(string reference, IReadOnlyDictionary<string, string> fields) =>
+        Aliases.TryGetValue(reference, out string? canonical) && fields.ContainsKey(reference) && fields.ContainsKey(canonical);
 }
 
 public interface ICalculationLookup
