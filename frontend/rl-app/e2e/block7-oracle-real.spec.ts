@@ -578,20 +578,23 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   expect(block6.controles).toHaveLength(4);
   for (let index = 0; index < evidenceItems.length; index++)
     expect(block6.controles.find(control => control.controlId === controlIds[index])?.evidencias.map(item => item.id)).toContain(evidenceItems[index].eviId);
-  const monitoringProjectionResponse = await request.get(`http://localhost:5043/api/matrices-riesgos/evaluaciones/${evaluation.id}/proyeccion-institucional`);
-  expect(monitoringProjectionResponse.ok(), await monitoringProjectionResponse.text()).toBeTruthy();
-  const monitoringProjection = (await monitoringProjectionResponse.json() as { datos: { fields: Array<{ fieldNumber: number; value: unknown }> } }).datos.fields;
+  const readMonitoringProjection = async () => {
+    const response = await request.get(`http://localhost:5043/api/matrices-riesgos/evaluaciones/${evaluation.id}/proyeccion-institucional`);
+    expect(response.ok(), await response.text()).toBeTruthy();
+    return (await response.json() as { datos: { fields: Array<{ fieldNumber: number; value: unknown }> } }).datos.fields;
+  };
+  const monitoringProjection = await readMonitoringProjection();
   expect(monitoringProjection.find(field => field.fieldNumber === 70)?.value).toContain('Señal activa de prueba');
   expect(monitoringProjection.find(field => field.fieldNumber === 71)?.value).toBe('MITIGADO');
   expect(monitoringProjection.find(field => field.fieldNumber === 72)?.value).toBe('1. SE_MANTIENE\n2. NO_SE_MANTIENE');
-  expect(monitoringProjection.find(field => field.fieldNumber === 73)?.value).toBe('1. 30\n2. 50');
+  expect(monitoringProjection.find(field => field.fieldNumber === 73)?.value).toBe('1. 30%\n2. 50%');
   expect(monitoringProjection.find(field => field.fieldNumber === 74)?.value).toBe(`1. ${block9EvidenceName('evidence-preventive-a.pdf')}\n2. ${block9EvidenceName('evidence-preventive-b.pdf')}`);
-  expect(monitoringProjection.find(field => field.fieldNumber === 75)?.value).toBe('1. SE_MANTIENE');
-  expect(monitoringProjection.find(field => field.fieldNumber === 76)?.value).toBe('1. 85');
-  expect(monitoringProjection.find(field => field.fieldNumber === 77)?.value).toBe(`1. ${block9EvidenceName('evidence-detective.pdf')}`);
-  expect(monitoringProjection.find(field => field.fieldNumber === 78)?.value).toBe('1. NO_SE_MANTIENE');
-  expect(monitoringProjection.find(field => field.fieldNumber === 79)?.value).toBe('1. 90');
-  expect(monitoringProjection.find(field => field.fieldNumber === 80)?.value).toBe(`1. ${block9EvidenceName('evidence-corrective.pdf')}`);
+  expect(monitoringProjection.find(field => field.fieldNumber === 75)?.value).toBe('SE_MANTIENE');
+  expect(monitoringProjection.find(field => field.fieldNumber === 76)?.value).toBe(85);
+  expect(monitoringProjection.find(field => field.fieldNumber === 77)?.value).toBe(block9EvidenceName('evidence-detective.pdf'));
+  expect(monitoringProjection.find(field => field.fieldNumber === 78)?.value).toBe('NO_SE_MANTIENE');
+  expect(monitoringProjection.find(field => field.fieldNumber === 79)?.value).toBe(90);
+  expect(monitoringProjection.find(field => field.fieldNumber === 80)?.value).toBe(block9EvidenceName('evidence-corrective.pdf'));
   expect(monitoringProjection.find(field => field.fieldNumber === 81)?.value).toBe('OBS-AREA-BOTH');
   expect(monitoringProjection.find(field => field.fieldNumber === 82)?.value).toBe('OBS-UGR-BOTH');
 
@@ -638,6 +641,24 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   await expect(monitoringUiPage.getByText(block9EvidenceName('ui-control-evidence.pdf'))).toBeVisible();
   const matrixUploadBody = await matrixUploadResponse.json() as { datos: { eviId: number } };
   const matrixUiEvidenceId = matrixUploadBody.datos.eviId;
+
+  const clearFirst = await request.put(`${monitoring}/controles/${controlIds[0]}`, { data: {
+    evaluacionId: evaluation.id, estadoMonitoreo: null, efectividadMonitoreo: null,
+  } });
+  expect(clearFirst.status(), await clearFirst.text()).toBe(200);
+  const zeroSecond = await request.put(`${monitoring}/controles/${controlIds[1]}`, { data: {
+    evaluacionId: evaluation.id, estadoMonitoreo: monitoringStates[1], efectividadMonitoreo: 0,
+  } });
+  expect(zeroSecond.status(), await zeroSecond.text()).toBe(200);
+  const monitoringWithGap = await block6For(bothHeaders);
+  expect(monitoringWithGap.controles.find(control => control.controlId === controlIds[0])?.efectividadMonitoreo).toBeNull();
+  expect(monitoringWithGap.controles.find(control => control.controlId === controlIds[1])?.efectividadMonitoreo).toBe(0);
+  const projectionWithGap = await readMonitoringProjection();
+  expect(projectionWithGap.find(field => field.fieldNumber === 72)?.value).toBe('2. NO_SE_MANTIENE');
+  expect(projectionWithGap.find(field => field.fieldNumber === 73)?.value).toBe('2. 0%');
+  expect(projectionWithGap.find(field => field.fieldNumber === 74)?.value).toBe(
+    `1. ${block9EvidenceName('evidence-preventive-a.pdf')}, ${block9EvidenceName('ui-control-evidence.pdf')}\n2. ${block9EvidenceName('evidence-preventive-b.pdf')}`,
+  );
 
   const matrixUiUnlink = await request.delete(`${evidenceApi}/vinculos`, {
     data: { evidenciaId: matrixUiEvidenceId, tipoEntidad: 'control', entidadId: controlIds[0] },
