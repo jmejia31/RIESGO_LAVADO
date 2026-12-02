@@ -1,3 +1,15 @@
+# ESTADO VIGENTE — corrección de expiración durante uso activo (COD, 2026-12-02 12:15 -06:00)
+
+- **Base / rama:** `desarrollo` @ `f279633cb7b82ffec932d5be4066e657968c1e50`, sincronizada con `origin/desarrollo`. Commit funcional: `a7852fee24444f2401c2f5f0882c8f8e58d21510`.
+- **Hallazgo reproducible:** el monitor escuchaba `scroll` en `window` en fase de burbujeo; los `scroll` de elementos/paneles anidados no burbujean. La actividad de desplazamiento en paneles independientes podía no actualizar `rl_session_last_activity_at` y dejar vencer el timer aunque el usuario estuviera operando esa superficie.
+- **Corrección:** se captura `scroll` desde `window` en fase de captura y se retira el listener con la misma opción. El timeout institucional permanece sin cambio. Los rechazos definitivos de refresh y los cierres disparados desde otra pestaña ahora tienen motivos de navegación/notificaciones distintos a la expiración por inactividad.
+- **Configuración observada localmente:** `GET /api/configuracion/sistema` respondió `timeoutSesion=30`; configuración local no secreta reporta JWT de 60 minutos y refresh de 7 días. La captura inicial no incluye telemetría que permita atribuir ese incidente concreto a un evento particular; el defecto de scroll sí se reprodujo con un evento no-burbujeante.
+- **Verificación fresca:** AuthService `28/28`; Angular `109 archivos / 1202 PASS`; E2E sintético de sesión `10/10 PASS` (incluye scroll anidado, renovación, logout y pestañas); ESLint `src e2e scripts` PASS; build PASS con avisos conocidos de presupuestos SCSS/CommonJS; `git diff --check` PASS.
+- **Alcance y límites:** no se tocaron backend, configuración institucional, tokens/cookies, MP01, Oracle, producción ni `main`. La expiración y revocación conservan los límites/controles existentes. La validación se hizo con sesiones sintéticas; no se leyeron credenciales ni se ejecutó una sesión institucional.
+- **Publicación / continuación:** documentación de esta intervención y `origin/desarrollo` se actualizarán en el cierre; identificar el SHA final remoto y el Quality Gate exacto tras el push. El Quality Gate de la entrega previa de la Issue #60 corresponde a otro SHA y sigue siendo independiente.
+
+---
+
 # ESTADO VIGENTE — Block 12 Full Matrix: aislamiento de contexto Angular aplicado (COD, 2026-11-26 08:32 -06:00)
 
 - **Base:** `desarrollo` @ `3cb71a1c15e64f1eafd5f9cb82d325054efe700b`; corrección publicada en `75b81bae6cd2d5bc2ffa0138193043f6f886bfb3`; Quality Gate fallido de referencia `45835827257`, job `139964382153`.

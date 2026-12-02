@@ -13723,3 +13723,14 @@ Continuation 6B (2026-10-13 12:19 -06:00): CI `38443834113` paso la caracterizac
 - Continuación: consultar el run del SHA final, ejecutar lo que quede pendiente sobre runner XE descartable si el Quality Gate disponible lo soporta; documentar evidencias reales y límites. No modificar la Issue #61 ni iniciar cambios fuera del alcance.
 
 - SOURCE_CODE_SHA=2b3f1ceaff26aab795008068464a34b7798a72e7 (commit funcional); el EVIDENCE_COMMIT_SHA se identificará tras el commit documental y quedará enlazado en el comentario de la Issue #60.
+
+## 2026-12-02 12:15 -06:00 — Sesión activa expirada durante scroll de panel (COD)
+
+- **Base / rama:** `desarrollo` @ `f279633cb7b82ffec932d5be4066e657968c1e50`, igual a `origin/desarrollo` al iniciar. Commit funcional local `a7852fee24444f2401c2f5f0882c8f8e58d21510`.
+- **Causa técnica demostrada:** el listener global de `scroll` estaba en fase de burbujeo. Los eventos nativos `scroll` de contenedores anidados no burbujean hasta `window`; por ello el scroll de paneles del sistema no renovaba la actividad persistida, aunque el timer de 30 minutos seguía contando.
+- **Cambio funcional:** captura de `scroll` en fase de captura, retiro del listener con `capture=true`, manteniendo los límites y condiciones del timeout. Además, `/login?razon=expirada` queda reservado al timeout real; un refresh definitivamente rechazado y un cierre desde otra pestaña tienen motivos/notificaciones propios para no atribuirlos falsamente a inactividad.
+- **Configuración observada, sin secretos:** endpoint local `timeoutSesion=30`; `appsettings.json` local indica JWT 60 min y refresh 7 días. La captura reportada no contiene trazas sanitizadas para probar cuál evento exacto inició ese incidente; no se afirma una atribución más específica que el defecto reproducido.
+- **Archivos funcionales:** `frontend/rl-app/src/app/core/auth/auth.service.ts`, `auth.service.spec.ts`, `frontend/rl-app/src/app/features/auth/pages/login/login.component.ts`, `frontend/rl-app/e2e/issue61-session.spec.ts`.
+- **Pruebas frescas:** AuthService `28/28`; Angular completo `109 archivos / 1202 PASS`; E2E sintético `issue61-session.spec.ts` `10/10 PASS`; ESLint `src e2e scripts` PASS; build Angular PASS (warnings preexistentes de SCSS/CommonJS); `git diff --check` PASS.
+- **Restricciones:** no se modificaron backend, seguridad JWT/CSRF/cookies, timeout institucional, MP01, fórmulas, catálogos, Oracle, producción ni `main`; no se consultaron credenciales. El cierre de sesión por una expiración real sigue funcionando y los escenarios de refresh/logout concurrente conservaron sus pruebas.
+- **Estado:** `LOCAL_FIX=VERIFIED`; `SOURCE_CODE_SHA=a7852fee24444f2401c2f5f0882c8f8e58d21510`; `FINAL_SHA`, Quality Gate y sincronía remota se anotarán tras completar publicación. Issue #60 gate anterior no se usó como certificación de este cambio.
