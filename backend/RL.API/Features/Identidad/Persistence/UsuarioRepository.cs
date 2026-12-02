@@ -415,7 +415,7 @@ public class UsuarioRepository : IUsuarioRepository
         await conn.OpenAsync();
 
         await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "UPDATE RL_REFRESH_TOKENS SET RFT_REVOCADO = 1 WHERE RFT_TOKEN = :token OR RFT_TOKEN = :hash";
+        cmd.CommandText = "UPDATE RL_REFRESH_TOKENS SET RFT_REVOCADO = 1 WHERE RFT_REVOCADO = 0 AND (RFT_TOKEN = :token OR RFT_TOKEN = :hash)";
         cmd.Parameters.Add(new OracleParameter("token", token));
         cmd.Parameters.Add(new OracleParameter("hash", RefreshTokenSecurity.Hash(token)));
         return await cmd.ExecuteNonQueryAsync() > 0;
