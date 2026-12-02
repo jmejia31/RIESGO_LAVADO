@@ -13685,3 +13685,5 @@ Continuation 6B (2026-10-13 12:19 -06:00): CI `38443834113` paso la caracterizac
 
 - El run `46907906075` del SHA funcional `4c8b02afb1df9c2cfdf0a97e9ad9fbc5a83f3e9f` ejecutó 1.408 pruebas backend con 9 omisiones y 0 fallos. El Bloque 9 falló al comparar el formato histórico sin unidad con el porcentaje del contrato. Bloque 12 UI reportó 2.006 resultados conservados en ese run.
 - Se alinearon las expectativas exactas en `e2e/block7-oracle-real.spec.ts` y se añadió una comprobación real de cero, vacío, numeración y dos evidencias del mismo control. Se conservó el checkout institucional y las aserciones de HTTP/RBAC. No se cambió código funcional ni el expediente Word. La evidencia y el run del SHA definitivo se verifican en la Issue #60.
+
+- **09:09 -06:00:** el run `46909968016` expuso que el JSON omite propiedades nulas en el host de Oracle XE. El test exige presencia del control por ID, omisión de los atributos vacíos y diferenciación exacta del 0 % y su ordinal. Se conserva la semántica HTTP.

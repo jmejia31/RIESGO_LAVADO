@@ -6654,3 +6654,5 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - **Publicación:** SHA de código y evidencia en el commit que agrega este registro. Revisar en Issue #60 el estado del Quality Gate del SHA publicado. Activación institucional y publicación a producción siguen `NOT_AUTHORIZED`.
 
 - **Regresión Oracle posterior (09:02 -06:00):** el Quality Gate `46907906075` se detuvo en la expectativa histórica del porcentaje del Bloque 9. El test de Oracle XE ahora exige el formato contractual y cubre cero, posición vacía y agrupación de dos evidencias por control. Código funcional `4c8b02afb1df9c2cfdf0a97e9ad9fbc5a83f3e9f`. La validación del nuevo commit queda vinculada en la Issue #60.
+
+- **Serialización del caso de vacío (09:09 -06:00):** el run `46909968016` mostró la omisión de valores nulos que configura el serializador. Se comprobó el contrato de configuración y se ajustó la prueba para exigir presencia del control y omisión de las dos propiedades de monitoreo vacías.

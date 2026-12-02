@@ -525,7 +525,7 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   const block6For = async (headers: Record<string, string>) => {
     const response = await request.get(`${monitoring}/evaluaciones/${evaluation.id}/bloque6`, { headers });
     expect(response.status(), await response.text()).toBe(200);
-    return (await response.json() as { datos: { observacionesArea: string | null; observacionesUgr: string | null; puedeEditarObservacionesArea: boolean; puedeEditarObservacionesUgr: boolean; controles: Array<{ controlId: number; estadoMonitoreo: string | null; efectividadMonitoreo: number | null; evidencias: Array<{ id: number; nombreArchivo: string }> }> } }).datos;
+    return (await response.json() as { datos: { observacionesArea: string | null; observacionesUgr: string | null; puedeEditarObservacionesArea: boolean; puedeEditarObservacionesUgr: boolean; controles: Array<{ controlId: number; estadoMonitoreo?: string; efectividadMonitoreo?: number; evidencias: Array<{ id: number; nombreArchivo: string }> }> } }).datos;
   };
   const areaOnly = await block6For(areaOnlyHeaders);
   expect([areaOnly.puedeEditarObservacionesArea, areaOnly.puedeEditarObservacionesUgr]).toEqual([true, false]);
@@ -651,7 +651,11 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   } });
   expect(zeroSecond.status(), await zeroSecond.text()).toBe(200);
   const monitoringWithGap = await block6For(bothHeaders);
-  expect(monitoringWithGap.controles.find(control => control.controlId === controlIds[0])?.efectividadMonitoreo).toBeNull();
+  const firstControl = monitoringWithGap.controles.find(control => control.controlId === controlIds[0]);
+  expect(firstControl).toMatchObject({ controlId: controlIds[0] });
+  // El serializador del API omite las propiedades nulas.
+  expect(firstControl).not.toHaveProperty('estadoMonitoreo');
+  expect(firstControl).not.toHaveProperty('efectividadMonitoreo');
   expect(monitoringWithGap.controles.find(control => control.controlId === controlIds[1])?.efectividadMonitoreo).toBe(0);
   const projectionWithGap = await readMonitoringProjection();
   expect(projectionWithGap.find(field => field.fieldNumber === 72)?.value).toBe('2. NO_SE_MANTIENE');
