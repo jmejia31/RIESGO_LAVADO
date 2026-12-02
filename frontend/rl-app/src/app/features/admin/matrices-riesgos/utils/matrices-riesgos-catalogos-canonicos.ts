@@ -23,8 +23,16 @@ const CATALOG_CODE_MAP: Readonly<Record<string, MatricesCatalogId>> = {
   MON_EFECTIVIDAD: 'MONITORING_EFFECTIVENESS'
 };
 
-const CANONICAL_FIELD_CATALOGS: Readonly<Record<number, MatricesCatalogId | 'AREA'>> = {
-  3: 'AREA', 4: 'AREA', 5: 'RISK_TYPE', 10: 'FREQUENCY', 11: 'IMPACT',
+type CatalogSemanticId = MatricesCatalogId | 'AREA' | 'AREA_CONSOLIDATED';
+
+const DECLARED_FIELD_CATALOG_SEMANTICS: Readonly<Record<string, CatalogSemanticId>> = {
+  MR_AREA_PRINCIPAL: 'AREA',
+  MR_AREA_CONSOLIDADA: 'AREA_CONSOLIDATED',
+  MR_EFECTIVIDAD_CONTROLES: 'CONTROL_EFFECTIVENESS'
+};
+
+const CANONICAL_FIELD_CATALOGS: Readonly<Record<number, CatalogSemanticId>> = {
+  3: 'AREA', 4: 'AREA_CONSOLIDATED', 5: 'RISK_TYPE', 10: 'FREQUENCY', 11: 'IMPACT',
   13: 'RISK_LEVEL', 15: 'REGIME', 21: 'CONTROL_EFFECTIVENESS',
   22: 'CONTROL_EFFECTIVENESS', 25: 'CONTROL_EFFECTIVENESS',
   26: 'CONTROL_EFFECTIVENESS', 29: 'CONTROL_EFFECTIVENESS',
@@ -39,7 +47,10 @@ export function catalogoCanonicoCompatibleConCampo(campoCanonicoId: number | und
   const esperado = CANONICAL_FIELD_CATALOGS[campoCanonicoId];
   if (!esperado) return false;
   const codigo = codigoCatalogo.trim();
+  const identidadDeclarada = DECLARED_FIELD_CATALOG_SEMANTICS[codigo];
+  if (identidadDeclarada) return identidadDeclarada === esperado;
   if (esperado === 'AREA') return codigo === 'AREA';
+  if (esperado === 'AREA_CONSOLIDATED') return false;
   return CATALOG_CODE_MAP[codigo] === esperado;
 }
 

@@ -56,13 +56,26 @@ describe('matrices-riesgos-catalogos-canonicos', () => {
     expect(snapshot.map(item => item.orden)).toEqual([...snapshot].sort((a, b) => a.orden - b.orden).map(item => item.orden));
   });
 
-  it('limita AREA a los campos canónicos de área y admite solo los alias de efectividad para 21, 25 y 29', () => {
-    for (const fieldId of [3, 4]) expect(catalogoCanonicoCompatibleConCampo(fieldId, 'AREA')).toBe(true);
+  it('aplica las identidades canónicas de catálogo por campo y rechaza asociaciones semánticamente incompatibles', () => {
+    expect(catalogoCanonicoCompatibleConCampo(3, 'MR_AREA_PRINCIPAL')).toBe(true);
+    expect(catalogoCanonicoCompatibleConCampo(3, 'AREA')).toBe(true);
+    expect(canonicalCatalogSnapshot('MR_AREA_PRINCIPAL')).toEqual([]);
+    expect(catalogoCanonicoCompatibleConCampo(4, 'MR_AREA_CONSOLIDADA')).toBe(true);
+    expect(catalogoCanonicoCompatibleConCampo(4, 'AREA')).toBe(false);
+    expect(canonicalCatalogSnapshot('MR_AREA_CONSOLIDADA')).toEqual([]);
+    expect(catalogoCanonicoCompatibleConCampo(14, 'MR_AREA_RESPONSABLE')).toBe(false);
+    expect(catalogoCanonicoCompatibleConCampo(5, 'MR_TIPO_RIESGO')).toBe(true);
+    expect(catalogoCanonicoCompatibleConCampo(10, 'MR_FRECUENCIA_1_5')).toBe(true);
+    expect(catalogoCanonicoCompatibleConCampo(11, 'MR_IMPACTO_1_5')).toBe(true);
+    expect(catalogoCanonicoCompatibleConCampo(15, 'MR_REGIMEN_AFECTADO')).toBe(true);
+    expect(catalogoCanonicoCompatibleConCampo(39, 'MR_RESPUESTA_RIESGO')).toBe(true);
     for (const fieldId of [21, 25, 29]) {
       expect(catalogoCanonicoCompatibleConCampo(fieldId, 'AREA')).toBe(false);
       expect(catalogoCanonicoCompatibleConCampo(fieldId, 'MR_EFECTIVIDAD_CONTROL')).toBe(true);
+      expect(catalogoCanonicoCompatibleConCampo(fieldId, 'MR_EFECTIVIDAD_CONTROLES')).toBe(true);
       expect(catalogoCanonicoCompatibleConCampo(fieldId, 'CAT_EFECTIVIDAD_ESCALA')).toBe(true);
     }
+    expect(canonicalCatalogSnapshot('MR_EFECTIVIDAD_CONTROLES')).toEqual([]);
     expect(catalogoCanonicoCompatibleConCampo(25, 'UNKNOWN_EFFECTIVENESS')).toBe(false);
   });
 });

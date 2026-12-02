@@ -590,6 +590,26 @@ public sealed class FormularioValidadorTests
     {
         Assert.False(MatrizRiesgosCatalogoCanonico.EsCatalogoCompatibleConCampo(campoCanonicoId, "AREA"));
         Assert.True(MatrizRiesgosCatalogoCanonico.EsCatalogoCompatibleConCampo(campoCanonicoId, "MR_EFECTIVIDAD_CONTROL"));
+        Assert.True(MatrizRiesgosCatalogoCanonico.EsCatalogoCompatibleConCampo(campoCanonicoId, "MR_EFECTIVIDAD_CONTROLES"));
+    }
+
+    [Theory]
+    [InlineData(3, "MR_AREA_PRINCIPAL")]
+    [InlineData(4, "MR_AREA_CONSOLIDADA")]
+    [InlineData(5, "MR_TIPO_RIESGO")]
+    [InlineData(10, "MR_FRECUENCIA_1_5")]
+    [InlineData(11, "MR_IMPACTO_1_5")]
+    [InlineData(15, "MR_REGIMEN_AFECTADO")]
+    [InlineData(39, "MR_RESPUESTA_RIESGO")]
+    public void CatalogoCanonico_AceptaIdentidadDeclaradaPorContrato(long campoCanonicoId, string codigoCatalogo)
+    {
+        Assert.True(MatrizRiesgosCatalogoCanonico.EsCatalogoCompatibleConCampo(campoCanonicoId, codigoCatalogo));
+    }
+
+    [Fact]
+    public void CatalogoCanonico_NoReinterpretaCampoDuenoComoCatalogoDeAreaResponsable()
+    {
+        Assert.False(MatrizRiesgosCatalogoCanonico.EsCatalogoCompatibleConCampo(14, "MR_AREA_RESPONSABLE"));
     }
 
     [Fact]

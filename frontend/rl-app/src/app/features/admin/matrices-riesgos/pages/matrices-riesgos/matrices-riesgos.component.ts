@@ -27,7 +27,7 @@ import {
   VersionFormularioDto
 } from '../../models/matrices-riesgos.models';
 import { CrearFormulaUsoDto, FormulaManualRegistroDto, FormulaVersionSelectorOption, RegistrarFormulasManualesDto } from '../../models/calculo-configuracion.models';
-import { CatalogoBuilderModel, FormBuilderModel, FormulaCoincidenciaEstado, construirCampoCanonicoBuilderModel, normalizarJsonABuilderModel, serializarBuilderModelAJson } from '../../models/form-builder.models';
+import { FormBuilderModel, FormulaCoincidenciaEstado, construirCampoCanonicoBuilderModel, normalizarJsonABuilderModel, serializarBuilderModelAJson } from '../../models/form-builder.models';
 import { obtenerCampoCanonico } from '../../models/campo-canonico-registry';
 import { ControlRiesgoDto, MatrizBloque6Dto, MitigacionBloque4Dto, PlanMitigacionDto, RiesgoDto } from '../../models/matrices-riesgos-fase11.models';
 import { GlobalHttpStateService } from '../../../../../core/services/global-http-state.service';
@@ -49,7 +49,7 @@ import {
 } from '../../utils/dynamic-form-renderer.util';
 import { sonJsonSemanticamenteEquivalentes } from '../../utils/form-builder-semantic-comparator.util';
 import { normalizarMojibakeVisibleUtf8 } from '../../utils/text-encoding.util';
-import { canonicalCatalogOptions, canonicalCatalogSelectOptions, canonicalCatalogSnapshot, canonicalRiskLevelLabel, canonicalRiskResponseLabel } from '../../utils/matrices-riesgos-catalogos-canonicos';
+import { canonicalCatalogOptions, canonicalCatalogSelectOptions, canonicalRiskLevelLabel, canonicalRiskResponseLabel } from '../../utils/matrices-riesgos-catalogos-canonicos';
 import { MATRIX_BLOCK_1_FIELDS, MATRIX_BLOCK_2_FIELDS, MATRIX_BLOCK_3_FIELDS, MATRIX_BLOCK_4_FIELDS, MATRIX_BLOCK_5_FIELDS, MATRIX_BLOCK_6_FIELDS, MATRIX_BLOCK_TITLES, MATRIX_FIELDS, MatrixFieldContract } from '../../models/matriz-institucional.contract';
 
 type TabMatrices = 'evaluaciones' | 'consolidado' | 'plantillas';
@@ -3505,22 +3505,10 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
     const descriptorArea = obtenerCampoCanonico(3);
     const descriptorDueno = obtenerCampoCanonico(14);
-    const areaSnapshot = canonicalCatalogSnapshot('AREA');
-    if (!descriptorArea || !descriptorDueno || areaSnapshot.length === 0) {
-      this.mostrarError('No se encontró el registro canónico o el catálogo institucional de áreas.');
+    if (!descriptorArea || !descriptorDueno) {
+      this.mostrarError('No se encontró el registro canónico de Área o Responsable del riesgo.');
       return;
     }
-
-    const catalogoArea: CatalogoBuilderModel = {
-      codigo: 'AREA',
-      nombre: 'Áreas organizacionales',
-      elementos: areaSnapshot.map(item => ({
-        codigo: item.codigo,
-        valor: item.valor,
-        orden: item.orden,
-        metadatosOriginales: item.dbKey ? { dbKey: item.dbKey } : undefined
-      }))
-    };
     const plantillaModelo: FormBuilderModel = {
       codigoFormulario: familia.famCodigo.trim().toUpperCase(),
       nombreFormulario: familia.famNombre.trim(),
@@ -3533,8 +3521,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         campos: [
           construirCampoCanonicoBuilderModel(descriptorArea, {
             id: 'campo_03_area',
-            orden: 1,
-            codigoCatalogo: catalogoArea.codigo
+            orden: 1
           }),
           construirCampoCanonicoBuilderModel(descriptorDueno, {
             id: 'campo_14_dueno_riesgo',
@@ -3542,7 +3529,9 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
           })
         ]
       }],
-      catalogos: [catalogoArea],
+      // Do not manufacture an institutional catalog snapshot from Angular's
+      // static manifest. A published catalog must come from the governed API.
+      catalogos: [],
       reglas: []
     };
     const plantillaBase = serializarBuilderModelAJson(plantillaModelo);
@@ -3558,7 +3547,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       next: verId => {
         this.guardando.set(false);
         this.globalState.limpiarError();
-        this.mostrarMensaje(`Formulario borrador creado exitosamente con ID #${verId}.`);
+        this.mostrarMensaje(`Formulario borrador creado exitosamente con ID #${verId}. El catálogo aprobado de Área queda pendiente de vinculación; la biblioteca vigente todavía no expone sus versiones y estado de aprobación.`);
         this.cargarVersiones();
       },
       error: error => {

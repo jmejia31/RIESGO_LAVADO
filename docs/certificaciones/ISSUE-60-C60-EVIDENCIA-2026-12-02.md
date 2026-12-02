@@ -82,3 +82,40 @@ Esta comprobación se ejecutó sobre `desarrollo`, base local/remota `aa0f7c21de
 - `QUALITY_GATE_SHA=PENDING_COMMIT`; `QUALITY_GATE_RUN_ID=PENDING_PUSH`; `QUALITY_GATE_STATUS=PENDING_CI`. La aceptación independiente CHAT y la aceptación funcional del propietario permanecen pendientes.
 
 - WORD_UPDATE=BLOCKED_FILE_IN_USE; WORD_RENDER_ALL_PAGES=NOT_EXECUTED_THIS_UPDATE. Word 2013 está instalado, pero el documento seguía bloqueado por un proceso existente; una instancia aislada no pudo guardar cambios y el hash permaneció idéntico al original. No se alteró el documento ni se cerró la sesión preexistente.
+
+## CAT-01 a CAT-11 — biblioteca reutilizable y verificación aislada (COD, 2026-12-02 12:52 -06:00)
+
+**Base local y remota verificada:** `b640e4b15eb9e58d8da5c933c335cfddf5219541`, rama `desarrollo`. Se preservaron la eliminación rastreada del workbook en la raíz y los archivos locales sin seguimiento.
+
+### Cambios funcionales y regresiones frescas
+
+- La compatibilidad canónica se distingue por significado: `MR_AREA_PRINCIPAL` solo es semánticamente compatible con campo 03; `MR_AREA_CONSOLIDADA` con campo 04; y `MR_EFECTIVIDAD_CONTROLES` con los campos 21/25/29. El código genérico `AREA` dejó de ser compatible con el campo 04 y permanece rechazado para 21/25/29. El campo 14 no se reinterpretó como catálogo de áreas responsables.
+- Se retiró de `crearNuevaVersionDesdeDetalle` el snapshot estático `AREA` fabricado desde el manifiesto Angular. La nueva versión borrador conserva sección y campos semilla 03/14, sin insertar los 82 campos ni afirmar que un catálogo está aprobado. Informa que la vinculación de Área queda pendiente porque el servicio existente no expone versión ni aprobación.
+- Angular focal: **55/55 PASS** en tres suites; ESLint focal de los cuatro archivos TypeScript modificados: **PASS**; build Angular: **PASS** con warnings existentes de presupuesto/CommonJS.
+- Backend `FormularioValidadorTests`: **52/52 PASS**; subconjunto de compatibilidad canónica: **11/11 PASS**. `git diff --check`: **PASS**.
+- En directorio temporal aislado, con copia de solo lectura del Excel del propietario: `Block5WorkbookFormulaParityTests=22/22 PASS`; `tools/validate_contract_82_fields.js=82/82 PASS`. La primera ejecución aislada del validador no incluyó dos archivos de apoyo y falló por `ENOENT`; se completó la copia aislada y la repetición final pasó. No se alteró ni se restauró el archivo borrado en el checkout activo.
+
+### Reconciliación del workbook
+
+El archivo `docs/0. Documentación del Cliente/Matrices de Riesgos.xlsx` se leyó sin modificarlo; SHA-256 `5c3fc00864947afe1e34d3d6ffdfc6da008eaa3c8f1c6c764161014d5ef9a385`, igual al hash contractual. La hoja `Listas` contiene tablas con conteos verificables `t_areas=22`, `t_tipos_riesgos=12`, `t_valores_frec_imp=5`, `t_regimenes=7`, `t_efectividad=6`, `t_resp_riesgo=4`, además de niveles, pesos y automatización. Frecuencia e impacto comparten la tabla de cinco valores. El workbook no acredita tablas separadas/versionadas para 35 áreas responsables ni una tabla de un elemento para área consolidada. La igualdad de valores de catálogo y sus códigos/IDs físicos autorizados tampoco se infiere solo de la hoja. No se publicaron valores de las listas ni copias del workbook.
+
+### Estado honesto de microfases y dependencias
+
+| Resultado | Estado de esta intervención | Evidencia/límite |
+| --- | --- | --- |
+| CAT-01/CAT-02 recuperación y conciliación | `PARTIAL` | Hash, hojas, tablas y conteos anteriores verificados; las 35 áreas responsables y el catálogo separado de área consolidada no se acreditan en el workbook aportado. |
+| CAT-03 biblioteca versionada aprobada | `NOT_IMPLEMENTED` | Las tablas existentes `RL_MR_CATALOGOS` y `RL_MR_ELEMENTOS_CATALOGO` solo tienen estado activo; no tienen versiones, aprobación ni snapshots. No se interpretó `CAT_ACTIVO=1` como aprobación. |
+| CAT-04 reutilización automática al crear versión/familia | `NOT_IMPLEMENTED` | El flujo no consume un endpoint de catálogos aprobados/versionados porque no existe ese contrato. Se evitó agregar snapshots estáticos o no aprobados. |
+| CAT-05/CAT-06 asociación y rechazo incompatible | `SEMANTIC_VALIDATION_PASS; APPROVED_VERSION_BINDING_PENDING` | Compatibilidad frontend/backend probada para los códigos declarados y rechazo de incompatibles; identidad física, versión aprobada y pin no demostrados. Campo 25 permanece `BLOCKED_CONTRACT`. |
+| CAT-07/CAT-08 borrador→aprobación→publicación y décimo catálogo | `NOT_IMPLEMENTED` | CRUD actual muta catálogos activos sin ciclo gobernado; no hay protocolo institucional de aprobación o roles específico que permita inferirlo con seguridad. |
+| CAT-09 inmutabilidad histórica / clonación exacta | `NOT_RECERTIFIED` | No se modificó lógica de snapshots o clonación en este cambio; las pruebas de esta intervención no recorrieron estos escenarios. |
+| CAT-10 runtime y paridad | `PARTIAL_INHERITED; NOT_RECERTIFIED` | Se reutilizan resultados previos documentados, pero esta intervención no ejecutó publicación de dependencias ni runtime Oracle XE. |
+| CAT-11 navegador real + Oracle XE | `NOT_EXECUTED` | La intervención no obtuvo runner Oracle XE ni navegador conectado. No se usó el Oracle local no identificado ni Oracle institucional. |
+| Publicación gobernada XE / evaluación única seis bloques | `NOT_EXECUTED` | Requiere el runner XE desechable; el gate de unit/build no se considerará sustituto. |
+| Evidencia 82 campos/34 fórmulas | `82/82 CONTRACT VALIDATOR PASS; RUNTIME TRACEABILITY PARTIAL` | Se ejecutó el validador estructural; el recorrido de cada campo y fórmula en una evaluación de seis bloques no se ejecutó. |
+| P0-A | `PASS_FOCAL` | Backend y Angular focales de compatibilidad canónica aprobados; no equivale a integración Oracle. |
+| P0-B guardado/readback y FUS solo publicado | `PRESERVED; NOT_FULLY_RECERTIFIED_THIS_UPDATE` | Se preservó el cambio previamente publicado; la regresión actual no repitió la matriz completa P0-B. |
+
+Archivos de código de esta reanudación: `backend/RL.API/Features/MatricesRiesgos/Domain/MatrizRiesgosCatalogoCanonico.cs`, `backend/RL.API.Tests/Features/MatricesRiesgos/FormularioValidadorTests.cs`, `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.ts`, su `.spec.ts`, y los dos archivos `matrices-riesgos-catalogos-canonicos.ts`/`.spec.ts`. No se modificaron tablas, seeds ni datos institucionales. MP01, Oracle institucional, main, producción y el Excel original permanecen sin modificación.
+
+`FINAL_SHA=PENDING_PUBLICATION`; `QUALITY_GATE_SHA=PENDING_PUBLICATION`; `QUALITY_GATE_RUN_ID=PENDING`; `QUALITY_GATE_STATUS=PENDING_CI`. Issue #60 permanece abierta para revisión CHAT y aceptación del propietario. La continuación requiere diseñar e implementar el ciclo versionado de catálogos con roles/auditoría autorizados y ejecutar sus migraciones/pruebas en XE descartable; resolver por fuente autorizada los catálogos físicos pendientes y completar CAT-07 a CAT-11. Estos pendientes no invalidan las pruebas focales recién aprobadas.

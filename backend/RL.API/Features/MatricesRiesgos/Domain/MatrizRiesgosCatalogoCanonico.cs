@@ -31,9 +31,15 @@ public static class MatrizRiesgosCatalogoCanonico
         ["MON_ESTADO_CONTROL"] = "MONITORING_CONTROL_STATUS",
         ["MON_EFECTIVIDAD"] = "MONITORING_EFFECTIVENESS"
     };
+    private static readonly IReadOnlyDictionary<string, string> DeclaredCatalogFieldSemantics = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["MR_AREA_PRINCIPAL"] = "AREA",
+        ["MR_AREA_CONSOLIDADA"] = "AREA_CONSOLIDATED",
+        ["MR_EFECTIVIDAD_CONTROLES"] = "CONTROL_EFFECTIVENESS"
+    };
     private static readonly IReadOnlyDictionary<long, string> CanonicalFieldCatalogs = new Dictionary<long, string>
     {
-        [3] = "AREA", [4] = "AREA", [5] = "RISK_TYPE", [10] = "FREQUENCY", [11] = "IMPACT",
+        [3] = "AREA", [4] = "AREA_CONSOLIDATED", [5] = "RISK_TYPE", [10] = "FREQUENCY", [11] = "IMPACT",
         [13] = "RISK_LEVEL", [15] = "REGIME", [21] = "CONTROL_EFFECTIVENESS",
         [22] = "CONTROL_EFFECTIVENESS", [25] = "CONTROL_EFFECTIVENESS", [26] = "CONTROL_EFFECTIVENESS",
         [29] = "CONTROL_EFFECTIVENESS", [30] = "CONTROL_EFFECTIVENESS", [38] = "RISK_LEVEL",
@@ -45,8 +51,12 @@ public static class MatrizRiesgosCatalogoCanonico
     {
         if (string.IsNullOrWhiteSpace(codigoCatalogo)
             || !CanonicalFieldCatalogs.TryGetValue(campoCanonicoId, out string? expected)) return false;
-        if (expected == "AREA") return string.Equals(codigoCatalogo.Trim(), "AREA", StringComparison.Ordinal);
-        return CatalogCodeMap.TryGetValue(codigoCatalogo.Trim(), out string? actual)
+        string codigo = codigoCatalogo.Trim();
+        if (DeclaredCatalogFieldSemantics.TryGetValue(codigo, out string? declaredSemantic))
+            return string.Equals(declaredSemantic, expected, StringComparison.Ordinal);
+        if (expected == "AREA") return string.Equals(codigo, "AREA", StringComparison.Ordinal);
+        if (expected == "AREA_CONSOLIDATED") return false;
+        return CatalogCodeMap.TryGetValue(codigo, out string? actual)
             && string.Equals(actual, expected, StringComparison.Ordinal);
     }
 

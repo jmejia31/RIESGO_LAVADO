@@ -13724,6 +13724,17 @@ Continuation 6B (2026-10-13 12:19 -06:00): CI `38443834113` paso la caracterizac
 
 - SOURCE_CODE_SHA=2b3f1ceaff26aab795008068464a34b7798a72e7 (commit funcional); el EVIDENCE_COMMIT_SHA se identificará tras el commit documental y quedará enlazado en el comentario de la Issue #60.
 
+## 2026-12-02 12:52 -06:00 — Issue #60, catálogo canónico y pruebas Excel aisladas (COD)
+
+- **Base / rama:** `desarrollo` @ `b640e4b15eb9e58d8da5c933c335cfddf5219541`, igual a `origin/desarrollo` al verificar inicio. Se conservaron el borrado local rastreado de `Matrices de Riesgos.xlsx` en la raíz y los archivos no relacionados sin seguimiento.
+- **Cambios:** mapa semántico CAT para área principal, área consolidada y efectividad; campo 04 ya no acepta `AREA`, 21/25/29 rechazan `AREA`; campo 14 no se convierte por inferencia en catálogo de responsable. Al crear una nueva versión se eliminó el snapshot AREA estático; el borrador inicia con sección/campos 03 y 14 y notifica dependencia de catálogo aprobada pendiente.
+- **Pruebas frescas:** Angular focal 55/55; `FormularioValidadorTests` 52/52 (subconjunto de compatibilidad 11/11); ESLint focal PASS; build Angular PASS con warnings existentes SCSS/CommonJS; `Block5WorkbookFormulaParityTests` 22/22 en raíz temporal; `validate_contract_82_fields.js` 82/82 en raíz temporal; `git diff --check` PASS. Una primera copia temporal incompleta del validador falló por archivo de apoyo ausente; se completó la copia aislada y la ejecución final pasó.
+- **Excel:** lectura sin cambios del archivo del cliente, hash `5c3fc00864947afe1e34d3d6ffdfc6da008eaa3c8f1c6c764161014d5ef9a385`. Las tablas verificadas incluyen áreas 22, tipos de riesgo 12, escala frecuencia/impacto 5, regímenes 7, efectividad 6 y respuesta 4. El Excel no acredita por sí solo los catálogos separados de 35 responsables y una opción de área consolidada ni los IDs/versiones físicas aprobados.
+- **Límites:** biblioteca CAT versionada con workflow de aprobación, autoincorporación de catálogos aprobados, CAT-07/08, inmutabilidad/clonación CAT-09, runtime completo CAT-10, navegador+Oracle XE CAT-11 y evaluación única seis bloques permanecen incompletos/no ejecutados. El modelo físico CRUD actual expone activo/inactivo, no estado aprobado/versionado. `FIELD25_PHYSICAL_BINDING=BLOCKED_CONTRACT`; no se inventaron datos ni snapshots. P0-A focal pasa; P0-B previo se preservó pero no fue recertificado integralmente en esta reanudación.
+- **Archivos de código:** validador canónico frontend/backend, pruebas de ambos y flujo de nueva versión de Matrices; también se actualizó el expediente C60 existente. No se creó Word adicional.
+- **Restricciones:** MP01, Oracle institucional, main, producción, fórmulas, catálogos físicos y Excel original sin cambios; #61 no se tocó. #60 permanece abierta.
+- **Publicación / continuación:** SHA y Quality Gate pendientes de commit/push selectivo. Debe completarse el diseño gobernado de versiones/aprobación con autorizaciones existentes y verificarlo en Oracle XE descartable antes de afirmar CAT-03/04/07/08/09/10/11.
+
 ## 2026-12-02 12:15 -06:00 — Sesión activa expirada durante scroll de panel (COD)
 
 - **Base / rama:** `desarrollo` @ `f279633cb7b82ffec932d5be4066e657968c1e50`, igual a `origin/desarrollo` al iniciar. Commit funcional local `a7852fee24444f2401c2f5f0882c8f8e58d21510`.
