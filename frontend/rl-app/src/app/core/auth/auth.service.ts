@@ -173,7 +173,7 @@ export class AuthService {
         // no debe expulsar a un usuario que continúa activo; se conserva la sesión y se reintenta.
         if (this.esFalloDefinitivoRefresh(error) && epoch === this.sessionEpoch && this.sessionScope.isCurrent(scope)) {
           this.limpiarSesion();
-          this.router.navigate(['/login'], { queryParams: { razon: 'expirada' } });
+          this.router.navigate(['/login'], { queryParams: { razon: 'renovacion-rechazada' } });
         }
         return throwError(() => error);
       }),
@@ -453,8 +453,12 @@ export class AuthService {
     const eventos = ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click'];
     eventos.forEach(evt => {
       const handler = () => this.registrarActividadUsuario();
-      window.addEventListener(evt, handler, { passive: true });
-      this.eventListeners.push(() => window.removeEventListener(evt, handler));
+      // Native scroll events do not bubble from nested panels. Capture them at
+      // window so scrolling inside an independently scrollable module counts
+      // as user activity just like scrolling the document itself.
+      const capture = evt === 'scroll';
+      window.addEventListener(evt, handler, { passive: true, capture });
+      this.eventListeners.push(() => window.removeEventListener(evt, handler, capture));
     });
 
     // Los timers se pausan con el navegador suspendido: revalidar el reloj real al regresar.
@@ -469,7 +473,7 @@ export class AuthService {
       if (!this.monitoringActive) return;
       if (event.key === 'access_token' && event.newValue === null) {
         this.limpiarSesion();
-        this.router.navigate(['/login'], { queryParams: { razon: 'expirada' } });
+        this.router.navigate(['/login'], { queryParams: { razon: 'sesion-cerrada' } });
       } else if (event.key === this.ACTIVIDAD_KEY) {
         this.programarCierrePorInactividad();
       }

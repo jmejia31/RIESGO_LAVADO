@@ -85,6 +85,26 @@ describe('AuthService', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/login'], { queryParams: { razon: 'expirada' } });
   });
 
+  it('cuenta el desplazamiento dentro de un panel interno como actividad del usuario', () => {
+    iniciarSesionActiva();
+    const panel = document.createElement('div');
+    document.body.appendChild(panel);
+
+    vi.advanceTimersByTime(29 * 60 * 1000);
+    // Element scroll events are non-bubbling, as they are for nested app panels.
+    panel.dispatchEvent(new Event('scroll'));
+    vi.advanceTimersByTime(29 * 60 * 1000);
+
+    expect(router.navigate).not.toHaveBeenCalledWith(['/login'], { queryParams: { razon: 'expirada' } });
+    http.expectNone('http://localhost:5043/api/auth/logout');
+
+    vi.advanceTimersByTime(60 * 1000);
+    const logout = http.expectOne('http://localhost:5043/api/auth/logout');
+    logout.flush({ success: true });
+    expect(router.navigate).toHaveBeenCalledWith(['/login'], { queryParams: { razon: 'expirada' } });
+    panel.remove();
+  });
+
   it('cierra la sesión exactamente por inactividad cuando transcurren 30 minutos sin acciones', () => {
     iniciarSesionActiva();
 
@@ -186,7 +206,7 @@ describe('AuthService', () => {
     expect(service.estaLogueado()).toBe(false);
     expect(service.getAccessToken()).toBeNull();
     expect(localStorage.getItem('refresh_token')).toBeNull();
-    expect(router.navigate).toHaveBeenCalledWith(['/login'], { queryParams: { razon: 'expirada' } });
+    expect(router.navigate).toHaveBeenCalledWith(['/login'], { queryParams: { razon: 'renovacion-rechazada' } });
   });
 
   it('rechaza la renovación cuando no existe refresh token', () => {
@@ -203,7 +223,16 @@ describe('AuthService', () => {
     retry.flush({ success: false, mensaje: 'Refresh rechazado' }, { status: 401, statusText: 'Unauthorized' });
 
     expect(error).toHaveBeenCalledOnce();
-    expect(router.navigate).toHaveBeenCalledWith(['/login'], { queryParams: { razon: 'expirada' } });
+    expect(router.navigate).toHaveBeenCalledWith(['/login'], { queryParams: { razon: 'renovacion-rechazada' } });
+  });
+
+  it('distingue el cierre iniciado en otra pestaña del timeout por inactividad', () => {
+    iniciarSesionActiva();
+    window.dispatchEvent(new StorageEvent('storage', { key: 'access_token', newValue: null }));
+
+    expect(service.estaLogueado()).toBe(false);
+    expect(router.navigate).toHaveBeenCalledWith(['/login'], { queryParams: { razon: 'sesion-cerrada' } });
+    expect(router.navigate).not.toHaveBeenCalledWith(['/login'], { queryParams: { razon: 'expirada' } });
   });
 
   it('renueva y reemplaza la sesión local', () => {

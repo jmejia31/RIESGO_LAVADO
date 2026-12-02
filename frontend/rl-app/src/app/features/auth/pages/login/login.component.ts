@@ -63,6 +63,10 @@ export class LoginComponent implements OnInit, OnDestroy {
     const razon = this.route.snapshot.queryParamMap.get('razon');
     if (razon === 'expirada') {
       void this.notification.notify({ title: 'Sesión expirada', message: 'Su sesión ha caducado por inactividad. Por favor, ingrese de nuevo.', icon: 'info', confirmIcon: 'refresh', confirmVariant: 'primary' });
+    } else if (razon === 'renovacion-rechazada') {
+      void this.notification.notify({ title: 'No se pudo renovar la sesión', message: 'El servidor rechazó la renovación. Inicie sesión nuevamente.', icon: 'warning', confirmIcon: 'refresh', confirmVariant: 'primary' });
+    } else if (razon === 'sesion-cerrada') {
+      void this.notification.notify({ title: 'Sesión cerrada', message: 'La sesión se cerró desde otra pestaña o dispositivo. Inicie sesión nuevamente.', icon: 'info', confirmIcon: 'refresh', confirmVariant: 'primary' });
     } else if (razon === 'cambio-password') {
       void this.notification.notify({ title: 'Cambio de contraseña requerido', message: 'Debe iniciar sesión y completar el cambio de contraseña provisional antes de acceder al sistema.', icon: 'warning', confirmIcon: 'lock', confirmVariant: 'primary' });
     }

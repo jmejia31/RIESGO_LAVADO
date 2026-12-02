@@ -344,3 +344,36 @@ test('F61-01 passes user inactivity through the same logout transport', async ({
   await expect.poll(async () => (await context.cookies()).some(cookie => cookie.name === 'qa61_session')).toBe(false);
   expect(unexpected).toEqual([]);
 });
+
+test('F61-01 counts non-bubbling scroll activity inside a nested panel', async ({ page, context }) => {
+  const { events, unexpected } = await fixture(context, serverLogout, route =>
+    route.fulfill({ json: { success: true, datos: { ...settings, timeoutSesion: 1 } } }));
+  await page.clock.install();
+  await login(page, initial);
+  await expect(page).toHaveTitle(/Sistema QA 61/);
+  await page.evaluate(() => {
+    const panel = document.createElement('div');
+    panel.id = 'nested-scroll-fixture';
+    panel.style.cssText = 'height:40px;overflow:auto';
+    panel.innerHTML = '<div style="height:200px"></div>';
+    document.body.appendChild(panel);
+  });
+
+  await page.clock.fastForward(50_000);
+  await page.locator('#nested-scroll-fixture').evaluate(element => element.dispatchEvent(new Event('scroll')));
+  await page.clock.fastForward(50_000);
+  await expect(page).not.toHaveURL(/\/login\?razon=expirada$/);
+  expect(events).toEqual(['login']);
+
+  await page.clock.fastForward(11_000);
+  await expect(page).toHaveURL(/\/login\?razon=expirada$/);
+  await expect.poll(() => events.slice()).toEqual(['login', 'logout']);
+  expect(unexpected).toEqual([]);
+});
+
+test('login distinguishes a rejected refresh from an inactivity timeout', async ({ page, context }) => {
+  await fixture(context, serverLogout);
+  await page.goto('/login?razon=renovacion-rechazada');
+  await expect(page.getByText('El servidor rechazó la renovación. Inicie sesión nuevamente.')).toBeVisible();
+  await expect(page.getByText('Su sesión ha caducado por inactividad. Por favor, ingrese de nuevo.')).toHaveCount(0);
+});
