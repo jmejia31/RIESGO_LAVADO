@@ -6606,3 +6606,16 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - **Protecciones:** `ISSUE_60=NOT_STARTED`; `MP01_MODIFIED=NO`; `ORACLE_INSTITUTIONAL_MODIFIED=NO`; `PRODUCTION_MODIFIED=NO`; `MAIN_MODIFIED=NO`; `CREDENTIALS=NOT_USED`; `OWNER_ACCEPTANCE=PENDING`.
 - **Estado:** `FINAL_SHA=PENDING_COMMIT`; `QUALITY_GATE_RUN_ID=PENDING_NEW_SHA`; `QUALITY_GATE_STATUS=PENDING_CI`. El run previo `46747868389` seguía en ejecución; no se declara PASS.
 - **Continuación exacta:** publicar selectivamente la prueba H08 y ambos registros, confirmar `HEAD=origin/desarrollo`, identificar el run del SHA final y reportar su estado real sin cerrar la Issue #61 ni la Issue #60.
+
+# ESTADO VIGENTE — Issue #61: cierre final del protocolo de sesión (COD, 2026-12-01 22:53 -06:00)
+
+- **Rama / base:** `desarrollo` @ `3f08a0ff43c897868c95a2f1dcb840329bb2ad83`. Los cambios y artefactos ajenos permanecen fuera del stage.
+- **P0-61-A:** cierre compartido con dueño, latido y concesión; recuperación segura de estados huérfanos como `local-only`; reconciliación explícita de servidor antes del login posterior; coordinación de dos pestañas y liberación en `pagehide`; sin revocación ficticia por timeout.
+- **P0-61-B:** login/refresh y aplicación asíncrona del logo verifican época de sesión compartida y secuencia local antes de escribir estado; las respuestas obsoletas no pueden reanimar ni sobreescribir otra identidad.
+- **Pruebas:** `ANGULAR_FOCAL=58/58 PASS`; `ANGULAR_FULL=108 archivos / 1,175 PASS`; `LINT=PASS`; `BUILD_FRONTEND=PASS` con warnings conocidos; `DB_PAGINATION_FOCAL=6/6 PASS`; `GIT_DIFF_CHECK=PASS`.
+- **Regresión observada:** una primera corrida integral tuvo un timeout aislado en `db-pagination.regression.spec.ts`; la focal pasó 6/6 y la repetición integral completa pasó 1,175/1,175. No se cambió esa prueba ni se redujo su timeout.
+- **Documentación:** expediente Word existente actualizado; estructura validada con `4 tablas`, filas `[6,83,10,15]` y 100 párrafos. `WORD_RENDER_ALL_PAGES=NOT_EXECUTED_NO_OFFICE` porque no existe `soffice.exe` ni `winword.exe` en el entorno.
+- **Evidencia pendiente:** `P06_REAL_CERTIFICATION=NOT_EXECUTED`; `AUTH05_SERVER_REVOCATION=NOT_EXECUTED`; la evidencia sintética del cliente no sustituye la comprobación autenticada con Oracle XE. `OWNER_ACCEPTANCE=PENDING`.
+- **Protecciones:** `ISSUE_60_START=BLOCKED_UNTIL_61_ACCEPTED`; `MP01_MODIFIED=NO`; `ORACLE_INSTITUTIONAL_MODIFIED=NO`; `PRODUCTION_MODIFIED=NO`; `MAIN_MODIFIED=NO`; `FORMULAS_MODIFIED=NO`; `CATALOGS_MODIFIED=NO`; `FORM_DELETE_REGRESSION=NOT_TOUCHED`; `CREDENTIALS=NOT_USED`.
+- **Estado de publicación:** `FINAL_SHA=PENDING_COMMIT`; `QUALITY_GATE_RUN_ID=PENDING_NEW_SHA`; `QUALITY_GATE_STATUS=PENDING_CI`. No se declara certificación ni gate verde antes de verificar el SHA remoto exacto.
+- **Continuación exacta:** stage selectivo de los archivos propios, commit/push a `origin/desarrollo`, confirmar igualdad local/remota, consultar una vez el Quality Gate del SHA final y entregar el estado real a revisión del propietario.

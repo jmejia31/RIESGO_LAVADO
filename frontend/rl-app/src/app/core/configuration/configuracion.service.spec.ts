@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { vi } from 'vitest';
-import { throwError } from 'rxjs';
+import { Observable, throwError } from 'rxjs';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { HTTP_ERROR_SCOPE } from '../http/http-error-scope';
@@ -232,6 +232,33 @@ describe('ConfiguracionService', () => {
     await vi.waitFor(() => expect(getInstitutionalReportBranding().logoUrl).toBe(expected));
     expect(getInstitutionalReportBranding().logoAspectRatio).toBe(2.5);
     expect(getInstitutionalReportBranding().logoStatus).toBe('disponible');
+  });
+
+  it('descarta el efecto tardío del logo cuando cambia la época de sesión', () => {
+    const brandingBefore = getInstitutionalReportBranding();
+    let liberarLogo!: () => void;
+    vi.spyOn(service as any, 'prepararLogoReporte').mockReturnValue(new Observable(subscriber => {
+      liberarLogo = () => {
+        subscriber.next({ dataUrl: 'data:image/png;base64,logo-obsoleto', aspectRatio: 2, status: 'disponible' });
+        subscriber.complete();
+      };
+    }));
+
+    service.CargarConfiguracion().subscribe();
+    http.expectOne('http://localhost:5043/api/configuracion/sistema').flush({
+      success: true,
+      datos: {
+        nombreInstitucion: 'IHSS',
+        nombreSistema: 'Sesión anterior',
+        logoUrl: '/uploads/logo-obsoleto.png',
+        timeoutSesion: 30
+      }
+    });
+
+    TestBed.inject(SessionScopeService).advance();
+    liberarLogo();
+
+    expect(getInstitutionalReportBranding().logoUrl).toBe(brandingBefore.logoUrl);
   });
 
   it('si la URL HTTPS remota es inaccesible o falla en backend, conserva reportes sin logo y marca estado inaccesible', () => {

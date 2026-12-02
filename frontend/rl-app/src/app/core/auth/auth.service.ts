@@ -1,13 +1,13 @@
 import { Injectable, signal, computed, effect } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Router }      from '@angular/router';
-import { Observable, ReplaySubject, tap, catchError, EMPTY, of, throwError, finalize, shareReplay, switchMap, timer, defer, forkJoin, take } from 'rxjs';
+import { Observable, ReplaySubject, tap, catchError, EMPTY, of, throwError, finalize, shareReplay, switchMap, timer, defer, forkJoin, take, timeout } from 'rxjs';
 import { LoginRequest, LoginResponse, UsuarioInfo } from './auth.models';
 import { environment } from '../../../environments/environment';
 import { jwtDecode }   from 'jwt-decode';
 import { ConfiguracionService } from '../configuration/configuracion.service';
 import { createHttpErrorScopeContext } from '../http/http-error-scope';
-import { SessionScopeService } from './session-scope.service';
+import { SessionCloseState, SessionScopeService } from './session-scope.service';
 
 type RefreshResponse = { success: boolean; datos: LoginResponse };
 type LogoutResponse = { success: boolean; revocadaEnServidor: boolean; mensaje?: string };
@@ -22,6 +22,7 @@ export class AuthService {
   private readonly MAX_REFRESH_TIMER_MS = 60 * 60 * 1000;
   private readonly REFRESH_RETRY_MS = 30 * 1000;
   private readonly REFRESH_RACE_RETRY_MS = 250;
+  private readonly CLOSE_RECONCILIATION_TIMEOUT_MS = 5_000;
 
   // Inactividad y renovación son relojes independientes: renovar un JWT nunca cuenta como actividad humana.
   private inactivityTimer: ReturnType<typeof setTimeout> | null = null;
@@ -87,6 +88,7 @@ export class AuthService {
     // está cerrando la sesión anterior. Así una respuesta tardía del logout
     // no puede borrar cookies de la identidad recién autenticada.
     return defer(() => this.sessionScope.waitForClose().pipe(
+      switchMap(closeState => this.reconciliarCierreAbandonado(closeState)),
       switchMap(() => this.logoutInProgress && this.logoutCompletion$
         ? this.logoutCompletion$.pipe(take(1), switchMap(() => this.ejecutarLogin(dto)))
         : this.ejecutarLogin(dto))
@@ -95,6 +97,7 @@ export class AuthService {
 
   private ejecutarLogin(dto: LoginRequest): Observable<{ success: boolean; datos: LoginResponse }> {
     this.sessionScope.markLoginStarted();
+    const scope = this.sessionScope.current();
     const epoch = ++this.sessionEpoch;
     this.iniciarLoginEnVuelo();
     return this.http.post<{ success: boolean; datos: LoginResponse }>(
@@ -103,7 +106,7 @@ export class AuthService {
       tap(res => {
         // Si el logout empezó mientras el login estaba en vuelo, la respuesta
         // solo se consume como transporte; jamás restaura esa sesión local.
-        if (res.success && !this.logoutInProgress && epoch === this.sessionEpoch) {
+        if (res.success && !this.logoutInProgress && epoch === this.sessionEpoch && this.sessionScope.isCurrent(scope)) {
           this.guardarSesion(res.datos, true);
         }
       }),
@@ -131,6 +134,9 @@ export class AuthService {
     if (this.logoutInProgress) {
       return throwError(() => new Error('La sesión está en proceso de cierre.'));
     }
+    if (this.sessionScope.hasActiveClose()) {
+      return throwError(() => new Error('La sesión está en proceso de cierre en otra pestaña.'));
+    }
     if (this.monitoringActive && this.verificarVencimientoInactividad()) {
       return throwError(() => new Error('Sesión expirada por inactividad.'));
     }
@@ -140,11 +146,12 @@ export class AuthService {
     }
 
     const epoch = this.sessionEpoch;
+    const scope = this.sessionScope.current();
 
     const request$ = this.ejecutarRefreshConRecuperacion().pipe(
       tap(res => {
         // Evita que una respuesta tardía restaure una sesión que el usuario ya cerró o reemplazó.
-        if (res.success && epoch === this.sessionEpoch) {
+        if (res.success && epoch === this.sessionEpoch && this.sessionScope.isCurrent(scope)) {
           this.nextRefreshAttemptAt = 0;
           this.guardarSesion(res.datos);
         }
@@ -152,7 +159,7 @@ export class AuthService {
       catchError((error: unknown) => {
         // Solo un rechazo explícito del refresh invalida la sesión. Un corte de red o un 5xx
         // no debe expulsar a un usuario que continúa activo; se conserva la sesión y se reintenta.
-        if (this.esFalloDefinitivoRefresh(error) && epoch === this.sessionEpoch) {
+        if (this.esFalloDefinitivoRefresh(error) && epoch === this.sessionEpoch && this.sessionScope.isCurrent(scope)) {
           this.limpiarSesion();
           this.router.navigate(['/login'], { queryParams: { razon: 'expirada' } });
         }
@@ -280,11 +287,24 @@ export class AuthService {
     );
   }
 
+  private reconciliarCierreAbandonado(closeState: SessionCloseState | null): Observable<void> {
+    if (!closeState?.reconciliationRequired) return of(void 0);
+
+    // An orphaned close is not treated as a server revocation. Before a new
+    // login, attempt one explicit server reconciliation with the old cookie;
+    // a bounded failure remains local-only and never blocks the new login.
+    return this.enviarLogoutConRecuperacion().pipe(
+      timeout({ first: this.CLOSE_RECONCILIATION_TIMEOUT_MS }),
+      catchError(() => of(null)),
+      switchMap(() => of(void 0))
+    );
+  }
+
   private iniciarCierreSesion(razon?: 'expirada'): void {
     if (this.logoutInProgress) return;
     this.logoutInProgress = true;
     this._ultimoCierreSesion.set(null);
-    const closeId = this.sessionScope.beginClose();
+    const closeTicket = this.sessionScope.beginClose();
     const completion = new ReplaySubject<LogoutOutcome>(1);
     this.logoutCompletion$ = completion;
 
@@ -293,6 +313,23 @@ export class AuthService {
     // cookie más reciente y revoque el token que realmente quedó vigente.
     const refreshEnVuelo = this.refreshRequest$;
     this.limpiarSesion();
+
+    if (!closeTicket.acquired) {
+      let outcome: LogoutOutcome = 'local-only';
+      this.sessionScope.waitForClose().pipe(
+        switchMap(state => of(state?.outcome ?? 'local-only' as LogoutOutcome)),
+        catchError(() => of('local-only' as LogoutOutcome)),
+        finalize(() => {
+          this.logoutInProgress = false;
+          this._ultimoCierreSesion.set(outcome);
+          completion.next(outcome);
+          completion.complete();
+          if (this.logoutCompletion$ === completion) this.logoutCompletion$ = null;
+        })
+      ).subscribe(value => outcome = value);
+      this.router.navigate(['/login'], razon ? { queryParams: { razon } } : undefined);
+      return;
+    }
 
     const esperarRefresh$ = refreshEnVuelo
       ? refreshEnVuelo.pipe(catchError(() => of(null)), switchMap(() => of(void 0)))
@@ -311,7 +348,7 @@ export class AuthService {
       finalize(() => {
         this.logoutInProgress = false;
         this._ultimoCierreSesion.set(outcome);
-        this.sessionScope.finishClose(closeId, outcome);
+        this.sessionScope.finishClose(closeTicket.id, outcome);
         completion.next(outcome);
         completion.complete();
         if (this.logoutCompletion$ === completion) this.logoutCompletion$ = null;

@@ -7,6 +7,7 @@ import { Router } from '@angular/router';
 import { ConfiguracionService } from '../configuration/configuracion.service';
 import { AuthService } from './auth.service';
 import { LoginResponse } from './auth.models';
+import { SessionScopeService } from './session-scope.service';
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -284,6 +285,54 @@ describe('AuthService', () => {
     expect(nuevoLogin).toHaveBeenCalledOnce();
     expect(service.getAccessToken()).toBe(nuevaSesion.accessToken);
     expect(service.ultimoCierreSesion()).toBe('revocada');
+  });
+
+  it('reconcilia en el servidor un cierre huérfano antes de permitir un nuevo login', () => {
+    const staleAt = Date.now() - SessionScopeService.CLOSE_LEASE_MS - 1;
+    localStorage.setItem('rl_session_close_state', JSON.stringify({
+      id: 'cierre-interrumpido-por-recarga',
+      owner: 'pestana-anterior',
+      status: 'closing',
+      startedAt: staleAt,
+      heartbeatAt: staleAt
+    }));
+
+    const resultado = vi.fn();
+    service.login({ email: 'javier.qa@ihss.hn', password: 'NuevaClave123!' }).subscribe(resultado);
+    vi.advanceTimersByTime(1);
+
+    const reconciliation = http.expectOne('http://localhost:5043/api/auth/logout');
+    reconciliation.flush({ success: true, revocadaEnServidor: true });
+
+    const login = http.expectOne('http://localhost:5043/api/auth/login');
+    const nuevaSesion = crearLoginResponse('access-despues-de-recarga', 'refresh-despues-de-recarga');
+    login.flush({ success: true, datos: nuevaSesion });
+
+    expect(resultado).toHaveBeenCalledOnce();
+    expect(service.getAccessToken()).toBe(nuevaSesion.accessToken);
+  });
+
+  it('descarta una respuesta de login cuyo alcance fue invalidado por otra pestaña', () => {
+    service.login({ email: 'ana@ihss.hn', password: 'ClaveSegura123!' }).subscribe();
+    const login = http.expectOne('http://localhost:5043/api/auth/login');
+    TestBed.inject(SessionScopeService).advance();
+
+    login.flush({ success: true, datos: crearLoginResponse('access-obsoleto-otra-pestana', 'refresh-obsoleto-otra-pestana') });
+
+    expect(service.getAccessToken()).toBeNull();
+    expect(localStorage.getItem('access_token')).toBeNull();
+  });
+
+  it('descarta una respuesta de refresh cuyo alcance fue invalidado por otra pestaña', () => {
+    iniciarSesionActiva();
+    const accessBeforeRefresh = service.getAccessToken();
+    service.refreshToken().subscribe();
+    const refresh = http.expectOne('http://localhost:5043/api/auth/refresh');
+    TestBed.inject(SessionScopeService).beginClose();
+
+    refresh.flush({ success: true, datos: crearLoginResponse('access-obsoleto-refresh', 'refresh-obsoleto-refresh') });
+
+    expect(service.getAccessToken()).toBe(accessBeforeRefresh);
   });
 
   it('ignora la respuesta de un login que estaba en vuelo cuando comenzó logout', () => {

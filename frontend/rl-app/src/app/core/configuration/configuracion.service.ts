@@ -73,7 +73,7 @@ export class ConfiguracionService {
         }),
         switchMap(cfg => this.prepararLogoReporte(cfg).pipe(
           tap(logo => {
-            if (operacionActual < this.secuenciaOperacion) return;
+            if (operacionActual < this.secuenciaOperacion || !this.sessionScope.isCurrent(scope)) return;
             this.aplicarBrandingReportes(cfg, logo);
           }),
           map(() => cfg),
