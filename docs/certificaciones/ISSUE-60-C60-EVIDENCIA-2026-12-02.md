@@ -38,3 +38,27 @@ El precheck debe identificar ambiente, roles, versiones activas y publicadas, ha
 
 1. Confirmar por el contrato autorizado si el selector 25 utiliza `MR_EFECTIVIDAD_CONTROLES` o cuál es la vinculación oficial a la escala, nivel y porcentaje. Indicar el código y versión del snapshot autorizados.
 2. Registrar la aceptación expresa del expediente después de la revisión independiente y de las pruebas sintéticas pendientes. La eliminación de formularios, la paridad del workbook y el render del expediente ya cuentan con evidencia.
+
+## Reanudación focal de remanentes — 2026-12-02 10:52 -06:00
+
+Esta comprobación se ejecutó sobre `desarrollo`, base local/remota `aa0f7c21de6b8b0cf74a8b51d95a935af632e39e`. No se modificó código, MP01 ni datos institucionales. La Issue #61 y sus archivos se preservaron.
+
+| Remanente | Estado de esta intervención | Evidencia / límite |
+| --- | --- | --- |
+| Campo 25: catálogo y enlace a F05/F06 | `BLOCKED_CONTRACT` | La fuente canónica declara `CONTROL_EFFECTIVENESS` y códigos `0..5`; el manifiesto de campos 21/25/29, que comparten `t_efectividad`, define captura `1..5`. Los campos 26/27 se derivan mediante F05/F06 y snapshots de nivel/porcentaje; el runtime exige hashes y paridad de `CAT_EFECTIVIDAD_ESCALA`, `_NIVEL` y `_PORCENTAJE`. El seed físico solo registra `CAT_EFECTIVIDAD_CONTROL`, sin sembrar elementos. No hay una fuente versionada que demuestre que ese código físico, el catálogo canónico y los tres snapshots publicados sean la misma versión autorizada; por ello no se añadió un alias ni se fabricó un pin. |
+| Códigos, nombres y ausencia de controles | `CONTRACT_DISCREPANCY_CONFIRMED` | La proyección define `Inexistente`/nivel 0/porcentaje 0 cuando no hay controles de ese tipo (`NO_CONTROLS_OF_TYPE`). Esto no es una opción de captura: el campo 25 admite 1..5 cuando existe control. También se observó que el normalizador reconoce `MR_EFECTIVIDAD_CONTROL` singular, mientras el handoff previo usa `MR_EFECTIVIDAD_CONTROLES` plural. Ninguno prueba identidad física ni autorización de snapshot. No se cambió ningún catálogo. |
+| Publicación gobernada de funciones/parámetros/fórmulas en XE | `NOT_EXECUTED` | Docker no pudo iniciarse en el entorno local (acceso denegado al ejecutable). El puerto loopback 1521 respondió, pero no se estableció que el servicio/sesión existente fuera el XE descartable dedicado; no se usó ni se modificó. |
+| Evaluación sintética única de seis bloques, con roundtrip y PDF/Excel | `NOT_EXECUTED` | Requiere fixture Oracle XE descartable y runner API/browser conectado. La suite aprobada previa cubre etapas y escenarios separados; no se contabiliza como este recorrido integrado. |
+| Evidencia individual de 82 campos/34 fórmulas | `PARTIAL_REUSED_NOT_RECERTIFIED` | Se conserva el JSON histórico de trazabilidad y los resultados CI aprobados que figuran arriba. En esta reanudación solo se reprodujeron las pruebas focales disponibles; no se convierte la evidencia anterior en ejecución nueva. |
+
+### Verificaciones ejecutadas en esta reanudación
+
+- Backend focal `VersionedCalculationRuntimeServiceTests` + `InstitutionalProjectionMapperTests`: **47/47 PASS**.
+- Suite Angular completa: **108 archivos / 1,182 PASS**. Prueba focal del normalizador: **16/16 PASS**.
+- ESLint directo (`node node_modules/eslint/bin/eslint.js src e2e scripts`): **PASS**. Build Angular: **PASS**, con warnings de presupuesto SCSS/CommonJS ya conocidos.
+- Validador contractual Bloque 9: **12/12 PASS**.
+- Una corrida backend más amplia de 84 pruebas terminó **80 PASS / 4 FAIL**; las cuatro fallas `Block5WorkbookFormulaParityTests` no encontraron el workbook oficial en la raíz porque `Matrices de Riesgos.xlsx` ya está eliminado en el checkout. `validate_contract_82_fields.js` tuvo la misma precondición ausente. El archivo del cliente sin seguimiento y el borrado preexistente no se alteraron ni se sustituyeron.
+- `ng lint` no es un target de este workspace; ESLint sí se ejecutó directamente y pasó. `npm` wrapper tampoco está disponible por ruta global rota; se usó el CLI local de Angular y el binario local de ESLint.
+- No se ejecutaron E2E conectadas, SQL/DDL, pruebas de Oracle, publicación de configuración, ni exportaciones de la misma evaluación sintética.
+
+**Dictamen de esta reanudación:** remanentes funcionales **NO COMPLETADOS**; `FIELD25=BLOCKED_CONTRACT`, `GOVERNED_PUBLICATION_XE=NOT_EXECUTED`, `SIX_BLOCK_SINGLE_EVALUATION=NOT_EXECUTED`. No se atribuye PASS a la publicación ni a la evaluación integral. No se modificó `main`, producción, Oracle institucional, MP01, fórmulas, catálogos ni Issue #61. Issue #60 sigue abierta.
