@@ -224,6 +224,7 @@ export interface CambiarEstadoConfiguracionDto {
 
 export interface FormulaVersionSelectorOption {
   formulaId: number;
+  estadoFormula?: string;
   formulaVersionId: number;
   codigo: string;
   nombre: string;

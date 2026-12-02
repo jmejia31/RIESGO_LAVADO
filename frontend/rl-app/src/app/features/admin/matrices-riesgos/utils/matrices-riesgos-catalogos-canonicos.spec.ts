@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalCatalogSelectOptions, canonicalCatalogSnapshot, canonicalMonitoringEffectivenessOptions, canonicalRiskLevelLabel, canonicalRiskResponseKey, canonicalRiskResponseLabel, normalizeCatalogKey } from './matrices-riesgos-catalogos-canonicos';
+import { canonicalCatalogSelectOptions, canonicalCatalogSnapshot, canonicalMonitoringEffectivenessOptions, canonicalRiskLevelLabel, canonicalRiskResponseKey, canonicalRiskResponseLabel, catalogoCanonicoCompatibleConCampo, normalizeCatalogKey } from './matrices-riesgos-catalogos-canonicos';
 
 describe('matrices-riesgos-catalogos-canonicos', () => {
   it.each([
@@ -54,5 +54,15 @@ describe('matrices-riesgos-catalogos-canonicos', () => {
     expect(snapshot[0]).toMatchObject({ codigo: 'G-IVM', orden: 1 });
     expect(snapshot[0].dbKey).toBe('Gerencia del Régimen de Invalidez, Vejez y Muerte');
     expect(snapshot.map(item => item.orden)).toEqual([...snapshot].sort((a, b) => a.orden - b.orden).map(item => item.orden));
+  });
+
+  it('limita AREA a los campos canónicos de área y admite solo los alias de efectividad para 21, 25 y 29', () => {
+    for (const fieldId of [3, 4]) expect(catalogoCanonicoCompatibleConCampo(fieldId, 'AREA')).toBe(true);
+    for (const fieldId of [21, 25, 29]) {
+      expect(catalogoCanonicoCompatibleConCampo(fieldId, 'AREA')).toBe(false);
+      expect(catalogoCanonicoCompatibleConCampo(fieldId, 'MR_EFECTIVIDAD_CONTROL')).toBe(true);
+      expect(catalogoCanonicoCompatibleConCampo(fieldId, 'CAT_EFECTIVIDAD_ESCALA')).toBe(true);
+    }
+    expect(catalogoCanonicoCompatibleConCampo(25, 'UNKNOWN_EFFECTIVENESS')).toBe(false);
   });
 });

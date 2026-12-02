@@ -11,6 +11,44 @@ namespace RL.API.Features.MatricesRiesgos.Domain;
 public static class MatrizRiesgosCatalogoCanonico
 {
     private static readonly IReadOnlyDictionary<string, CatalogDefinition> Catalogs = Load();
+    private static readonly IReadOnlyDictionary<string, string> CatalogCodeMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["MR_RESPUESTA_RIESGO"] = "RISK_RESPONSE",
+        ["CAT_NIVEL_RIESGO"] = "RISK_LEVEL",
+        ["MR_FRECUENCIA_1_5"] = "FREQUENCY",
+        ["MR_IMPACTO_1_5"] = "IMPACT",
+        ["MR_TIPO_RIESGO"] = "RISK_TYPE",
+        ["MR_REGIMEN"] = "REGIME",
+        ["MR_REGIMEN_AFECTADO"] = "REGIME",
+        ["MR_TIPO_CONTROL"] = "CONTROL_TYPE",
+        ["MR_PESO_CONTROL"] = "CONTROL_WEIGHT",
+        ["CAT_EFECTIVIDAD_ESCALA"] = "CONTROL_EFFECTIVENESS",
+        ["CAT_EFECTIVIDAD_NIVEL"] = "CONTROL_EFFECTIVENESS",
+        ["CAT_EFECTIVIDAD_PORCENTAJE"] = "CONTROL_EFFECTIVENESS",
+        ["MR_EFECTIVIDAD_CONTROL"] = "CONTROL_EFFECTIVENESS",
+        ["MR_AUTOMATIZACION"] = "CONTROL_AUTOMATION",
+        ["MON_ESTADO_RIESGO"] = "MONITORING_RISK_STATUS",
+        ["MON_ESTADO_CONTROL"] = "MONITORING_CONTROL_STATUS",
+        ["MON_EFECTIVIDAD"] = "MONITORING_EFFECTIVENESS"
+    };
+    private static readonly IReadOnlyDictionary<long, string> CanonicalFieldCatalogs = new Dictionary<long, string>
+    {
+        [3] = "AREA", [4] = "AREA", [5] = "RISK_TYPE", [10] = "FREQUENCY", [11] = "IMPACT",
+        [13] = "RISK_LEVEL", [15] = "REGIME", [21] = "CONTROL_EFFECTIVENESS",
+        [22] = "CONTROL_EFFECTIVENESS", [25] = "CONTROL_EFFECTIVENESS", [26] = "CONTROL_EFFECTIVENESS",
+        [29] = "CONTROL_EFFECTIVENESS", [30] = "CONTROL_EFFECTIVENESS", [38] = "RISK_LEVEL",
+        [39] = "RISK_RESPONSE", [71] = "MONITORING_RISK_STATUS", [72] = "MONITORING_CONTROL_STATUS",
+        [75] = "MONITORING_CONTROL_STATUS", [78] = "MONITORING_CONTROL_STATUS"
+    };
+
+    public static bool EsCatalogoCompatibleConCampo(long campoCanonicoId, string? codigoCatalogo)
+    {
+        if (string.IsNullOrWhiteSpace(codigoCatalogo)
+            || !CanonicalFieldCatalogs.TryGetValue(campoCanonicoId, out string? expected)) return false;
+        if (expected == "AREA") return string.Equals(codigoCatalogo.Trim(), "AREA", StringComparison.Ordinal);
+        return CatalogCodeMap.TryGetValue(codigoCatalogo.Trim(), out string? actual)
+            && string.Equals(actual, expected, StringComparison.Ordinal);
+    }
 
     public static string ObtenerEtiqueta(string catalogId, string value)
     {

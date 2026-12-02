@@ -316,6 +316,37 @@ describe('FormBuilderInspectorComponent — UI-FORM.4 Inspector Profesional', ()
       expect(fixture.nativeElement.textContent).toContain('La habilitación de valores manuales no pertenece a este contrato institucional');
     });
 
+    it('filtra catálogos por identidad canónica y conserva visible una vinculación incompatible heredada', () => {
+      component.catalogosDisponibles = [
+        { codigo: 'AREA', nombre: 'Áreas organizacionales', cantidadElementos: 22 },
+        { codigo: 'MR_EFECTIVIDAD_CONTROL', nombre: 'Efectividad de controles', cantidadElementos: 6 },
+        { codigo: 'MR_RESPUESTA_RIESGO', nombre: 'Respuesta al riesgo', cantidadElementos: 4 }
+      ];
+      component.campoActivo = { ...crearCampoMock('selector-catalogo'), campoCanonicoId: 25, codigoCatalogo: 'AREA' };
+      fixture.detectChanges();
+      abrirSeccion('datos');
+
+      const select = fixture.nativeElement.querySelector('#prop-catalogo-cmp_test_1') as HTMLSelectElement;
+      expect(Array.from(select.options).map(option => option.value)).toEqual(['AREA', 'MR_EFECTIVIDAD_CONTROL']);
+      expect(select.options[0].disabled).toBe(true);
+      expect(select.options[0].textContent).toContain('no compatible con este campo');
+      expect(component.campoActivo?.codigoCatalogo).toBe('AREA');
+      expect(fixture.nativeElement.textContent).not.toContain('Pendiente de asociar un catálogo institucional de efectividad');
+    });
+
+    it.each([21, 25, 29])('no ofrece AREA para el campo canónico de efectividad %s y muestra la dependencia institucional', fieldId => {
+      component.catalogosDisponibles = [
+        { codigo: 'AREA', nombre: 'Áreas organizacionales', cantidadElementos: 22 }
+      ];
+      component.campoActivo = { ...crearCampoMock('selector-catalogo'), campoCanonicoId: fieldId, codigoCatalogo: undefined };
+      fixture.detectChanges();
+      abrirSeccion('datos');
+
+      const select = fixture.nativeElement.querySelector('#prop-catalogo-cmp_test_1') as HTMLSelectElement;
+      expect(Array.from(select.options).map(option => option.value)).toEqual([]);
+      expect(fixture.nativeElement.textContent).toContain('Pendiente de asociar un catálogo institucional de efectividad');
+    });
+
     it('click en "Administrar Catálogos" emite navegarCatalogos', () => {
       component.campoActivo = crearCampoMock('selector-catalogo');
       fixture.detectChanges();

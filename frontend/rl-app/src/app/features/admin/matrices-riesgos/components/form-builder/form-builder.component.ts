@@ -719,15 +719,15 @@ export class FormBuilderComponent implements OnInit {
     }
   }
 
-  validarYObtenerErrores(permitirSeccionesVacias = false): boolean {
-    const errs = validarFormBuilderModel(this.model(), { permitirSeccionesVacias });
+  validarYObtenerErrores(permitirSeccionesVacias = false, permitirPendientesBorrador = false): boolean {
+    const errs = validarFormBuilderModel(this.model(), { permitirSeccionesVacias, permitirPendientesBorrador });
     this.erroresValidacion.set(errs);
     return errs.length === 0;
   }
 
   emitirGuardado(): void {
     if (this.bloqueadoParaMutacion) return;
-    if (!this.validarYObtenerErrores(true)) return;
+    if (!this.validarYObtenerErrores(true, true)) return;
     this.guardarJson.emit(serializarBuilderModelAJson(this.model()));
   }
 

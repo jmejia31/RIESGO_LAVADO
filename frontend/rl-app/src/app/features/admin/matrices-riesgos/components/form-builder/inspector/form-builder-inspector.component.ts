@@ -6,6 +6,7 @@ import { CampoCanonicoDescriptor, obtenerCampoCanonico, requiereCapturaManualCan
 import { CampoFormulario, RespuestasFormulario } from '../../../models/matrices-riesgos.models';
 import { FormulaVersionSelectorOption } from '../../../models/calculo-configuracion.models';
 import { evaluarFormulaCampo, FormulaErrorCode, ResultadoEvaluacionFormula } from '../../../utils/dynamic-formula-evaluator.util';
+import { catalogoCanonicoCompatibleConCampo } from '../../../utils/matrices-riesgos-catalogos-canonicos';
 
 export interface InspectorCatalogoOption {
   codigo: string;
@@ -177,6 +178,26 @@ export class FormBuilderInspectorComponent {
   get requiereFormula(): boolean {
     if (!this.campoActivo) return false;
     return this.definicionTipoActual?.requiereFormula ?? false;
+  }
+
+  get catalogosCompatibles(): InspectorCatalogoOption[] {
+    const canonicalId = this.campoCanonicoActual?.campoCanonicoId;
+    if (!canonicalId) return this.catalogosDisponibles;
+    return this.catalogosDisponibles.filter(catalogo => catalogoCanonicoCompatibleConCampo(canonicalId, catalogo.codigo));
+  }
+
+  get catalogoActualIncompatible(): InspectorCatalogoOption | null {
+    const code = this.campoActivo?.codigoCatalogo;
+    if (!code || !this.campoCanonicoActual || catalogoCanonicoCompatibleConCampo(this.campoCanonicoActual.campoCanonicoId, code)) return null;
+    return this.catalogosDisponibles.find(catalogo => catalogo.codigo === code) ?? {
+      codigo: code,
+      nombre: code,
+      cantidadElementos: 0
+    };
+  }
+
+  get catalogoCompatiblePendiente(): boolean {
+    return !!this.campoCanonicoActual && this.catalogosCompatibles.length === 0;
   }
 
   get esFormula(): boolean {

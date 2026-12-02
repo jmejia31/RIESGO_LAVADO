@@ -2,6 +2,7 @@ import { CAMPO_CONTROLES_VINCULADOS, CAMPOS_MITIGACION_BLOQUE_4, FormBuilderMode
 import { obtenerCampoCanonico, obtenerCampoCanonicoPorClave } from '../models/campo-canonico-registry';
 import { CampoFormulario, RespuestasFormulario } from '../models/matrices-riesgos.models';
 import { evaluarFormulaCampo } from './dynamic-formula-evaluator.util';
+import { catalogoCanonicoCompatibleConCampo } from './matrices-riesgos-catalogos-canonicos';
 
 export interface FormBuilderValidationError {
   campo: string;
@@ -10,6 +11,8 @@ export interface FormBuilderValidationError {
 
 export interface FormBuilderValidationOptions {
   permitirSeccionesVacias?: boolean;
+  /** Draft saves may retain catalog/formula dependencies that block publication. */
+  permitirPendientesBorrador?: boolean;
 }
 
 function etiquetaVisibleValida(etiqueta: string): boolean {
@@ -191,16 +194,18 @@ export function validarFormBuilderModel(model: FormBuilderModel, options: FormBu
         if (cmp.tipo === 'selector-catalogo' || cmp.tipo === 'catalogo-multiple') {
           const codigoCatalogo = cmp.codigoCatalogo?.trim();
           if (!codigoCatalogo) {
-            errores.push({ campo: cmp.clave || posicion, mensaje: `El campo "${cmp.etiqueta || cmp.clave}" requiere asociar un catálogo institucional.` });
+            if (!options.permitirPendientesBorrador) errores.push({ campo: cmp.clave || posicion, mensaje: `El campo "${cmp.etiqueta || cmp.clave}" requiere asociar un catálogo institucional.` });
           } else if (!codigosCatalogo.has(codigoCatalogo.toLowerCase())) {
-            errores.push({ campo: cmp.clave || posicion, mensaje: `El campo "${cmp.etiqueta || cmp.clave}" referencia el catálogo inexistente "${cmp.codigoCatalogo}".` });
+            if (!options.permitirPendientesBorrador) errores.push({ campo: cmp.clave || posicion, mensaje: `El campo "${cmp.etiqueta || cmp.clave}" referencia el catálogo inexistente "${cmp.codigoCatalogo}".` });
+          } else if (cmp.campoCanonicoId && !catalogoCanonicoCompatibleConCampo(cmp.campoCanonicoId, codigoCatalogo)) {
+            if (!options.permitirPendientesBorrador) errores.push({ campo: cmp.clave || posicion, mensaje: `El catálogo "${cmp.codigoCatalogo}" no es compatible con el contrato institucional del campo ${cmp.campoCanonicoId}.` });
           }
         }
 
         const formulaCentralSeleccionada = Number.isInteger(cmp.formulaVersionId)
           && (cmp.formulaVersionId ?? 0) > 0
           && !!cmp.formulaCodigo?.trim();
-        if (cmp.tipo === 'formula' && !cmp.formula?.trim() && !formulaCentralSeleccionada && !cmp.tipoOriginal) {
+        if (cmp.tipo === 'formula' && !cmp.formula?.trim() && !formulaCentralSeleccionada && !cmp.tipoOriginal && !options.permitirPendientesBorrador) {
           errores.push({ campo: cmp.clave || posicion, mensaje: `El campo calculado "${cmp.etiqueta || cmp.clave}" requiere una fórmula válida.` });
         }
       });

@@ -558,6 +558,41 @@ public sealed class FormularioValidadorTests
     }
 
     [Fact]
+    public async Task ValidarDefinicion_CampoCanonicoEfectividad_RechazaSnapshotAreaAunqueExista()
+    {
+        const string config = """
+        {
+          "secciones":[{"clave":"controles","titulo":"Controles","campos":[{
+            "clave":"escala_detectivo","etiqueta":"Escala de efectividad de control(es) detectivo(s)",
+            "tipo":"selector-catalogo","campoCanonicoId":25,"claveCanonica":"escalaControlDetectivo",
+            "fuenteInstitucional":"CONTROLS",
+            "atributoInstitucional":"RL_MR_EVALUACIONES.EVA_DATA_JSON -> escala_detectivo",
+            "cardinalidad":"1:1","modoInstitucional":"INPUT","tipoDatoInstitucional":"CATALOG",
+            "condicionalidad":"ONLY_WHEN_DETECTIVE_CONTROL_EXISTS","obligatorio":false,
+            "soloLectura":false,"persistirRespuesta":true,"codigoCatalogo":"AREA"
+          }]}],
+          "catalogos":[{"codigo":"AREA","nombre":"Áreas","elementos":[{"codigo":"G-IVM","valor":"Área institucional","orden":1}]}]
+        }
+        """;
+
+        var result = await _validador.ValidarDefinicionPublicableAsync(config);
+
+        Assert.False(result.Valido);
+        Assert.Contains(result.Errores, error => error.Campo == "escala_detectivo"
+            && error.Mensaje.Contains("no es compatible", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData(21)]
+    [InlineData(25)]
+    [InlineData(29)]
+    public void CatalogoCanonicoEfectividad_RechazaAreaEnLosTresTiposDeControl(long campoCanonicoId)
+    {
+        Assert.False(MatrizRiesgosCatalogoCanonico.EsCatalogoCompatibleConCampo(campoCanonicoId, "AREA"));
+        Assert.True(MatrizRiesgosCatalogoCanonico.EsCatalogoCompatibleConCampo(campoCanonicoId, "MR_EFECTIVIDAD_CONTROL"));
+    }
+
+    [Fact]
     public async Task ValidarDefinicion_CampoCanonicoArea_RechazaCapturaManualYContratoIncompleto()
     {
         const string config = """

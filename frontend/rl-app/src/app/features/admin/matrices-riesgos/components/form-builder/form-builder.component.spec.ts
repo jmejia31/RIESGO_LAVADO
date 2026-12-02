@@ -489,6 +489,33 @@ describe('FormBuilderComponent y Adaptador Normalizador (Fases 3 y 4)', () => {
     expect(component.guardarJson.emit).toHaveBeenCalledTimes(1);
   });
 
+  it('guarda borradores con dependencias institucionales pendientes y mantiene estricta la publicación', () => {
+    component.model.set({
+      codigoFormulario: 'DRAFT_PENDING_DEPENDENCIES',
+      nombreFormulario: 'Draft pending dependencies',
+      secciones: [{
+        id: 'draft-section', clave: 'draft', titulo: 'Draft', orden: 1,
+        columnasPorFila: 2,
+        campos: [
+          { id: 'catalog-field', clave: 'tipo_riesgo', etiqueta: 'Tipo de Riesgo', tipo: 'selector-catalogo', obligatorio: true, soloLectura: false, anchoColumnas: 1 },
+          { id: 'formula-field', clave: 'valor_riesgo_inherente', etiqueta: 'Valor del Riesgo Inherente', tipo: 'formula', obligatorio: false, soloLectura: true, anchoColumnas: 1 }
+        ]
+      }],
+      catalogos: []
+    });
+    component.puedePublicar = true;
+    const save = vi.spyOn(component.guardarJson, 'emit');
+    const publish = vi.spyOn(component.publicar, 'emit');
+
+    component.emitirGuardado();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(component.erroresValidacion()).toEqual([]);
+
+    component.emitirPublicar();
+    expect(publish).not.toHaveBeenCalled();
+    expect(component.erroresValidacion().some(error => error.mensaje.includes('requiere asociar'))).toBe(true);
+  });
+
   it('valida los casos semanticamente invalidos del contrato visual', () => {
     expect(validarFormBuilderModel(null as unknown as FormBuilderModel)[0].campo).toBe('Modelo');
     expect(validarFormBuilderModel({ codigoFormulario: 'X', nombreFormulario: 'X', secciones: [] })[0].campo).toBe('Secciones');

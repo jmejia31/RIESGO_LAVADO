@@ -23,6 +23,26 @@ const CATALOG_CODE_MAP: Readonly<Record<string, MatricesCatalogId>> = {
   MON_EFECTIVIDAD: 'MONITORING_EFFECTIVENESS'
 };
 
+const CANONICAL_FIELD_CATALOGS: Readonly<Record<number, MatricesCatalogId | 'AREA'>> = {
+  3: 'AREA', 4: 'AREA', 5: 'RISK_TYPE', 10: 'FREQUENCY', 11: 'IMPACT',
+  13: 'RISK_LEVEL', 15: 'REGIME', 21: 'CONTROL_EFFECTIVENESS',
+  22: 'CONTROL_EFFECTIVENESS', 25: 'CONTROL_EFFECTIVENESS',
+  26: 'CONTROL_EFFECTIVENESS', 29: 'CONTROL_EFFECTIVENESS',
+  30: 'CONTROL_EFFECTIVENESS', 38: 'RISK_LEVEL', 39: 'RISK_RESPONSE',
+  71: 'MONITORING_RISK_STATUS', 72: 'MONITORING_CONTROL_STATUS',
+  75: 'MONITORING_CONTROL_STATUS', 78: 'MONITORING_CONTROL_STATUS'
+};
+
+/** Checks a catalog binding against the semantic contract of a canonical field. */
+export function catalogoCanonicoCompatibleConCampo(campoCanonicoId: number | undefined, codigoCatalogo: string | undefined | null): boolean {
+  if (!campoCanonicoId || !codigoCatalogo?.trim()) return false;
+  const esperado = CANONICAL_FIELD_CATALOGS[campoCanonicoId];
+  if (!esperado) return false;
+  const codigo = codigoCatalogo.trim();
+  if (esperado === 'AREA') return codigo === 'AREA';
+  return CATALOG_CODE_MAP[codigo] === esperado;
+}
+
 function findItem(catalogId: MatricesCatalogId, value: unknown): CanonicalCatalogItem | null {
   if (typeof value !== 'string' && typeof value !== 'number') return null;
   const candidate = String(value).trim();

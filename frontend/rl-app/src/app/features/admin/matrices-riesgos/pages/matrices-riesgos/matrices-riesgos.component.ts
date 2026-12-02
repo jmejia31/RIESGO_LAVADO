@@ -351,6 +351,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   readonly versionEditando = signal<VersionFormularioDto | null>(null);
   readonly soloLecturaDefinicion = signal<boolean>(false);
   readonly formulasCentralDisponibles = signal<FormulaVersionSelectorOption[]>([]);
+  readonly formulasCentralesMetadataDisponible = signal(false);
   readonly formulaCoincidencias = signal<Readonly<Record<string, FormulaCoincidenciaEstado>>>({});
   definicionTecnica = '';
 
@@ -3046,9 +3047,14 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
   private cargarFormulasCentrales(): void {
     if (!this.calculoConfig) return;
+    this.formulasCentralesMetadataDisponible.set(false);
     this.calculoConfig.listarFormulas(false, 'local').subscribe({
       next: formulas => {
-        if (formulas.length === 0) { this.formulasCentralDisponibles.set([]); return; }
+        if (formulas.length === 0) {
+          this.formulasCentralDisponibles.set([]);
+          this.formulasCentralesMetadataDisponible.set(true);
+          return;
+        }
         from(formulas).pipe(
           mergeMap(
             (formula, index) => this.calculoConfig!.listarFormulaVersiones(formula.id, 'local').pipe(
@@ -3059,9 +3065,11 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
           toArray(),
           map(resultados => resultados.sort((a, b) => a.index - b.index))
         ).subscribe({
-          next: resultados => this.formulasCentralDisponibles.set(resultados.flatMap(({ formula, versiones }) => versiones
+          next: resultados => {
+            this.formulasCentralDisponibles.set(resultados.flatMap(({ formula, versiones }) => versiones
             .map(versionItem => ({
               formulaId: formula.id,
+              estadoFormula: formula.estado,
               formulaVersionId: versionItem.id,
               codigo: formula.codigo,
               nombre: formula.nombre,
@@ -3072,11 +3080,19 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
               hash: versionItem.hash,
               expresion: versionItem.expresion,
               descripcion: formula.descripcion
-            })))),
-          error: () => this.formulasCentralDisponibles.set([])
+            }))));
+            this.formulasCentralesMetadataDisponible.set(true);
+          },
+          error: () => {
+            this.formulasCentralDisponibles.set([]);
+            this.formulasCentralesMetadataDisponible.set(false);
+          }
         });
       },
-      error: () => this.formulasCentralDisponibles.set([])
+      error: () => {
+        this.formulasCentralDisponibles.set([]);
+        this.formulasCentralesMetadataDisponible.set(false);
+      }
     });
   }
 
@@ -3113,19 +3129,28 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         this.registrarFormulasManuales(jsonEnviado).subscribe({
           next: registros => {
             this.actualizarEstadoCoincidencias(registros);
-            this.sincronizarUsosFormula(version.verId, jsonEnviado).subscribe({
-            next: () => this.verificarDefinicionPersistida(version, jsonEnviado),
-            error: error => {
-              this.guardando.set(false);
-              this.operacionBuilderEnCurso.set(null);
-              this.mostrarError(this.obtenerMensajeErrorPublicacion(error, 'No se pudieron actualizar los usos de fórmula del borrador; la versión permanece en borrador.'));
+            if (!this.formulasCentralesMetadataDisponible()) {
+              this.verificarDefinicionPersistida(version, jsonEnviado, {
+                mensaje: 'El borrador se guardó y verificó, pero no se sincronizaron los usos de fórmula porque no se pudo confirmar el catálogo de versiones centrales. Recargue las fórmulas e intente sincronizar antes de publicar.'
+              });
+              return;
             }
+            const pendientes = this.tieneFormulasCentralesPendientes(jsonEnviado);
+            this.sincronizarUsosFormula(version.verId, jsonEnviado).subscribe({
+              next: () => this.verificarDefinicionPersistida(version, jsonEnviado, pendientes ? {
+                mensaje: 'Borrador guardado y verificado. Las fórmulas centrales no publicadas permanecen pendientes y no se registraron como usos ejecutables.'
+              } : undefined),
+              error: error => this.verificarDefinicionPersistida(version, jsonEnviado, {
+                mensaje: this.obtenerMensajeErrorPublicacion(error, 'La definición quedó guardada, pero no se pudieron sincronizar los usos de fórmula. Reintente la sincronización antes de publicar.'),
+                error: true
+              })
             });
           },
           error: error => {
-            this.guardando.set(false);
-            this.operacionBuilderEnCurso.set(null);
-            this.mostrarError(this.obtenerMensajeErrorPublicacion(error, 'La definición quedó guardada, pero no se pudo registrar la fórmula manual como borrador. Puede reintentar sin perder la edición.'));
+            this.verificarDefinicionPersistida(version, jsonEnviado, {
+              mensaje: this.obtenerMensajeErrorPublicacion(error, 'La definición quedó guardada, pero no se pudo registrar la fórmula manual como borrador. Puede reintentar sin perder la edición.'),
+              error: true
+            });
           }
         });
       },
@@ -3137,7 +3162,11 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     });
   }
 
-  private verificarDefinicionPersistida(version: VersionFormularioDto, jsonEnviado: string): void {
+  private verificarDefinicionPersistida(
+    version: VersionFormularioDto,
+    jsonEnviado: string,
+    estadoSincronizacion?: { mensaje: string; error?: boolean }
+  ): void {
     this.service.obtenerVersionFormulario(version.verId).subscribe({
       next: versionPersistida => {
         this.guardando.set(false);
@@ -3155,8 +3184,12 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
           versionPersistida.verVigente ||
           versionPersistida.verEstado !== 'DRAFT'
         );
-        this.globalState.limpiarError();
-        this.mostrarMensaje('Definición guardada correctamente y verificada.');
+        if (estadoSincronizacion?.error) this.mostrarError(estadoSincronizacion.mensaje);
+        else if (estadoSincronizacion) this.mostrarMensaje(estadoSincronizacion.mensaje);
+        else {
+          this.globalState.limpiarError();
+          this.mostrarMensaje('Definición guardada correctamente y verificada.');
+        }
         this.cargarVersiones();
       },
       error: getError => {
@@ -3170,6 +3203,15 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   private sincronizarUsosFormula(versionFormularioId: number, json: string): Observable<unknown> {
     if (!this.calculoConfig || typeof this.calculoConfig.reemplazarFormulaUsos !== 'function') return of(null);
     return this.calculoConfig.reemplazarFormulaUsos(versionFormularioId, this.extraerUsosFormula(versionFormularioId, json));
+  }
+
+  private tieneFormulasCentralesPendientes(json: string): boolean {
+    const modelo = normalizarJsonABuilderModel(json);
+    return modelo.secciones.flatMap(seccion => seccion.campos).some(campo => {
+      if (campo.tipo !== 'formula' || !Number.isInteger(campo.formulaVersionId) || (campo.formulaVersionId ?? 0) <= 0) return false;
+      const version = this.formulasCentralDisponibles().find(item => item.formulaVersionId === campo.formulaVersionId);
+      return !version || version.estadoFormula !== 'ACTIVE' || version.estado !== 'PUBLISHED';
+    });
   }
 
   private registrarFormulasManuales(json: string): Observable<FormulaManualRegistroDto[]> {
@@ -3214,7 +3256,11 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   private extraerUsosFormula(versionFormularioId: number, json: string): CrearFormulaUsoDto[] {
     const modelo = normalizarJsonABuilderModel(json);
     return modelo.secciones.flatMap(seccion => seccion.campos)
-      .filter((campo): campo is typeof campo & { formulaVersionId: number } => campo.tipo === 'formula' && Number.isInteger(campo.formulaVersionId) && (campo.formulaVersionId ?? 0) > 0)
+      .filter((campo): campo is typeof campo & { formulaVersionId: number } => {
+        if (campo.tipo !== 'formula' || !Number.isInteger(campo.formulaVersionId) || (campo.formulaVersionId ?? 0) <= 0) return false;
+        const version = this.formulasCentralDisponibles().find(item => item.formulaVersionId === campo.formulaVersionId);
+        return version?.estadoFormula === 'ACTIVE' && version.estado === 'PUBLISHED';
+      })
       .map(campo => ({
         versionFormularioId,
         campoClave: campo.clave.trim(),

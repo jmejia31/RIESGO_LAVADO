@@ -241,6 +241,7 @@ describe('MatricesRiesgosComponent — UI-FORM.5 Estados y Ciclo de Edición', (
       const jsonModificado = JSON.stringify({ ...JSON.parse(baseVersion.verJson), nombreFormulario: 'Sync failure' });
       component.definicionTecnica = jsonModificado;
       calculoConfigMock.reemplazarFormulaUsos.mockReturnValue(throwError(() => ({ status: 500, error: { detail: 'sync failed' } })));
+      service.obtenerVersionFormulario.mockReturnValue(of({ ...baseVersion, verJson: jsonModificado }));
 
       await component.guardarDefinicion();
 
@@ -250,6 +251,8 @@ describe('MatricesRiesgosComponent — UI-FORM.5 Estados y Ciclo de Edición', (
       expect(component.operacionBuilderEnCurso()).toBeNull();
       expect(service.publicarVersionFormulario).not.toHaveBeenCalled();
       expect(component.errorFormBuilder()).toContain('usos de fórmula');
+      expect(service.obtenerVersionFormulario).toHaveBeenCalledWith(baseVersion.verId);
+      expect(component.versionEditando()?.verJson).toBe(jsonModificado);
     });
 
   describe('4. Publicación y Reconciliación Autoritativa', () => {

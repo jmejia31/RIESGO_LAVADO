@@ -354,6 +354,10 @@ public sealed class FormularioValidador : IFormularioValidador
             {
                 result.Errores.Add(new FormularioValidationError(key, "La referencia de catálogo institucional no existe en el snapshot."));
             }
+            else if (!MatrizRiesgosCatalogoCanonico.EsCatalogoCompatibleConCampo(canonicalId, catalogCode))
+            {
+                result.Errores.Add(new FormularioValidationError(key, $"El catálogo '{catalogCode}' no es compatible con el contrato institucional del campo {canonicalId}."));
+            }
         }
     }
 

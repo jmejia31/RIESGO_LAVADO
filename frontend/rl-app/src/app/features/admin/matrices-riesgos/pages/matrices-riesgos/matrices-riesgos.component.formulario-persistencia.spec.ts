@@ -10,6 +10,11 @@ import { InstitutionalConfirmationService } from '../../../../../shared/confirma
 describe('MatricesRiesgosComponent — Persistencia Bidireccional de Plantilla (F6.3)', () => {
   let fixture: ComponentFixture<MatricesRiesgosComponent>;
   let component: MatricesRiesgosComponent;
+  let calculoConfig: {
+    listarFormulas: ReturnType<typeof vi.fn>;
+    reemplazarFormulaUsos: ReturnType<typeof vi.fn>;
+    registrarFormulasManuales: ReturnType<typeof vi.fn>;
+  };
   let service: {
     obtenerVersionFormulario: ReturnType<typeof vi.fn>;
     obtenerVersionVigenteFormulario: ReturnType<typeof vi.fn>;
@@ -89,13 +94,18 @@ describe('MatricesRiesgosComponent — Persistencia Bidireccional de Plantilla (
       obtenerConsolidado: vi.fn().mockReturnValue(of([])),
       obtenerConsolidadoPaginado: vi.fn().mockReturnValue(of({ items: [], pagina: 1, tamanoPagina: 10, totalRegistros: 0, totalPaginas: 0, totales: { totalRiesgos: 0, totalConEvaluacionOficial: 0, totalSinEvaluacionOficial: 0, totalAltoCritico: 0 } })),
     };
+    calculoConfig = {
+      listarFormulas: vi.fn().mockReturnValue(of([])),
+      reemplazarFormulaUsos: vi.fn().mockReturnValue(of({ success: true })),
+      registrarFormulasManuales: vi.fn().mockReturnValue(of([]))
+    };
 
     await TestBed.configureTestingModule({
       imports: [MatricesRiesgosComponent],
       providers: [
         { provide: AuthService, useValue: { tieneRol: vi.fn().mockReturnValue(true) } },
         { provide: MatricesRiesgosService, useValue: service },
-        { provide: CalculoConfiguracionService, useValue: { listarFormulas: vi.fn().mockReturnValue(of([])), reemplazarFormulaUsos: vi.fn().mockReturnValue(of({ success: true })) } },
+        { provide: CalculoConfiguracionService, useValue: calculoConfig },
         { provide: InstitutionalConfirmationService, useValue: { confirm: vi.fn().mockResolvedValue(true) } }
       ]
     }).compileComponents();
@@ -298,5 +308,51 @@ describe('MatricesRiesgosComponent — Persistencia Bidireccional de Plantilla (
     expect(component.definicionTecnica).toContain('MATRIZ_LAFT_BIDIRECCIONAL');
     expect(component.definicionTecnica).toContain('CAT_SECTOR');
     expect(component.definicionTecnica).toContain('G-IVM');
+  });
+
+  it('8. Persiste y relee un borrador con fórmula central DRAFT sin crear un uso ejecutable', async () => {
+    const jsonConFormulaPendiente = JSON.stringify({
+      codigoFormulario: 'MATRIZ_LAFT_BIDIRECCIONAL',
+      secciones: [{ clave: 'calculo', titulo: 'Cálculo', campos: [{
+        clave: 'valor_riesgo', etiqueta: 'Valor del riesgo', tipo: 'formula', formulaModo: 'central',
+        formulaCodigo: 'F01_VALOR_RIESGO_INHERENTE', formulaVersionId: 77, formulaVersion: 1,
+        formulaTipoResultado: 'DECIMAL', formula: 'frecuencia * impacto'
+      }] }],
+      catalogos: []
+    });
+    service.obtenerVersionFormulario.mockReturnValue(of({ ...versionMock, verJson: jsonConFormulaPendiente }));
+    component.abrirDefinicion(versionMock);
+    component.definicionTecnica = jsonConFormulaPendiente;
+    component.formulasCentralesMetadataDisponible.set(true);
+    component.formulasCentralDisponibles.set([{
+      formulaId: 1, formulaVersionId: 77, codigo: 'F01_VALOR_RIESGO_INHERENTE', nombre: 'VRI',
+      version: 1, estado: 'DRAFT', estadoFormula: 'ACTIVE', tipoResultado: 'DECIMAL', hash: 'draft-hash', expresion: 'frecuencia * impacto'
+    }]);
+
+    await component.guardarDefinicion();
+
+    expect(service.actualizarBorradorFormulario).toHaveBeenCalledWith(100, jsonConFormulaPendiente);
+    expect(calculoConfig.reemplazarFormulaUsos).toHaveBeenCalledWith(100, []);
+    expect(service.obtenerVersionFormulario).toHaveBeenCalledTimes(2);
+    expect(component.versionEditando()?.verJson).toBe(jsonConFormulaPendiente);
+    expect(component.mensajeFormBuilder()).toContain('permanecen pendientes');
+    expect(component.errorFormBuilder()).toBeFalsy();
+  });
+
+  it('9. Verifica la persistencia JSON aunque falle la sincronización FUS y comunica el estado parcial', async () => {
+    const json = JSON.stringify({ codigoFormulario: 'FORMULA_FUS_RETRY', secciones: [], catalogos: [] });
+    service.obtenerVersionFormulario.mockReturnValue(of({ ...versionMock, verJson: json }));
+    calculoConfig.reemplazarFormulaUsos.mockReturnValue(throwError(() => ({ status: 409, error: { mensaje: 'FUS no disponible' } })));
+    component.abrirDefinicion(versionMock);
+    component.definicionTecnica = json;
+    component.formulasCentralesMetadataDisponible.set(true);
+
+    await component.guardarDefinicion();
+
+    expect(service.actualizarBorradorFormulario).toHaveBeenCalledWith(100, json);
+    expect(service.obtenerVersionFormulario).toHaveBeenCalledTimes(2);
+    expect(component.versionEditando()?.verJson).toBe(json);
+    expect(component.errorFormBuilder()).toContain('La definición quedó guardada');
+    expect(component.mensajeFormBuilder()).toBeFalsy();
   });
 });
