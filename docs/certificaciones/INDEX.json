@@ -914,8 +914,40 @@
       "main_modified": false,
       "production_modified": false,
       "institutional_oracle_modified": false
+    },
+    {
+      "id": "ISSUE60-R1E-LEGACY-CATALOG-RECOVERY-20261203",
+      "path": "ISSUE-60-R1E-RECUPERACION-AUTORIZADA-2026-12-03.md",
+      "status": "PARTIAL_IMPLEMENTATION_SOURCE_AND_SYNTHETIC_XE_GATE_SUCCESS_EXTERNAL_EVIDENCE_PENDING",
+      "author": "COD",
+      "issue": "https://github.com/jmejia31/RIESGO_LAVADO/issues/60",
+      "base_sha": "6f5af9721605fcbef443cb07a90d6b252c6fb530",
+      "source_code_sha": "d23dd143a001c4769d5b410347ad00540b480107",
+      "evidence_commit_sha": "PENDING",
+      "evidence_sha256": "cad1d6b382cf644d4d83126ac48043b2729276eafa38a12bfb1be6a57c9e549b",
+      "github_evidence_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/ISSUE-60-R1E-RECUPERACION-AUTORIZADA-2026-12-03.md",
+      "github_evidence_index_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/INDEX.json",
+      "github_signoff_url": "https://github.com/jmejia31/RIESGO_LAVADO/issues/60",
+      "github_remote_verified": "SOURCE_CODE_SHA_AND_QUALITY_GATE_VERIFIED; DOCUMENT_COMMIT_PENDING",
+      "quality_gate_run_id": "47168747609",
+      "quality_gate_sha": "d23dd143a001c4769d5b410347ad00540b480107",
+      "quality_gate_url": "https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/47168747609",
+      "quality_gate_status": "SUCCESS",
+      "oracle_xe": "PASS_REPOSITORY_SUITE_9_OF_9; LOCAL_PROFILE_ABSENT",
+      "browser_api_e2e": "CI_E2E_106_PASS; OWNER_LOCAL_SESSION_AND_SERVICES_PROTECTED",
+      "backend_coverage_suite": "1447_PASS_11_SKIP_0_FAIL",
+      "frontend_suite": "1202_PASS",
+      "regression_exports": "2006_CALCULATIONS_5_PDF_EXCEL_PAIRS_PASS_IN_QG",
+      "security_scan": "QUALITY_GATE_NPM_AUDITS_PASS; NO_SEPARATE_SCAN",
+      "review_ready": "PARTIAL_IMPLEMENTATION_READY_FOR_INDEPENDENT_REVIEW; OWNER_DATA_PROVENANCE_AND_C60_REMAINDERS_PENDING",
+      "owner_acceptance": "PENDING",
+      "owner_environment_verified": "BLOCKED_NOT_ACCESSED_BY_ORDER",
+      "main_modified": false,
+      "production_modified": false,
+      "institutional_oracle_modified": false,
+      "issue_status": "OPEN"
     }
   ],
   "last_updated": "2026-12-03",
-  "last_update_note": "Code SHA c9d5795c has verified green gate 47058721842; synthetic Matrices XE suite 9/9 passed. CAT-07 approval lifecycle, authenticated browser and integral C60 evidence remain pending."
+      "last_update_note": "R1-E source code d23dd143a001c4769d5b410347ad00540b480107 is published; Quality Gate 47168747609 succeeded, including disposable Oracle XE repository tests and CI browser regression. Legacy snapshot recovery requires exact catalog creation audit proof. Physical owner catalog provenance, field 25, and remaining C60 scenarios remain pending."
 }
