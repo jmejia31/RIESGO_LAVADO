@@ -119,8 +119,54 @@ OWNER_ACCEPTANCE=PENDING
 ISSUE60=OPEN
 ```
 
-El Gate anterior R1-E no certifica esta modificación. El caso nuevo solo podrá acreditarse después de que el runner descartable ejecute el test Oracle XE focal y pase el Quality Gate del SHA final exacto. No declarar cierre ni aprobación funcional.
-
 ### Verificación cruzada de P06 después del run 47200363644
 
 La revisión del segundo `PACKAGE_HASH_MISMATCH` confirmó que `core.autocrlf=true` convertía dos scripts P06 de LF a CRLF en este checkout, mientras el runner Linux calcula hashes sobre LF. `.gitattributes` fija ambos archivos con `text eol=lf`; se verificó igualdad de bytes entre worktree y blobs Git. El preflight local volvió a terminar `P06_PACKAGE_INTEGRITY=PASS`, `P06_PLAYWRIGHT_DISCOVERY=6`, `P06_PREFLIGHT=PASS` y `P06_REAL_CERTIFICATION=NOT_EXECUTED`, digest `aea5476d8257d6178ecda7f54438a2005321f72a460fabad019aa93b972d4ed1`. Falta Gate remoto que pruebe esta corrección.
+
+## Addendum de cierre de regresiones y Quality Gate — 2026-12-03
+
+Este addendum actualiza los estados de CI pendientes de la sección anterior. No convierte los criterios funcionales que siguen pendientes en aceptación integral de la Issue #60.
+
+```ini
+BRANCH=desarrollo
+SOURCE_CODE_SHA=a9ab971da0acaf9a3079ff661e0e800491c03c65
+QUALITY_GATE_RUN_ID=47209910196
+QUALITY_GATE_SHA=a9ab971da0acaf9a3079ff661e0e800491c03c65
+QUALITY_GATE_STATUS=COMPLETED_SUCCESS
+QUALITY_GATE_URL=https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/47209910196
+REMOTE_HEAD_AT_CODE_GATE=a9ab971da0acaf9a3079ff661e0e800491c03c65
+XE_REPOSITORY_TESTS=9_PASS_0_FAIL_0_SKIP
+BACKEND_LOCAL=1438_PASS_21_SKIP_0_FAIL
+CATALOG_MULTI_ADD_SAME_DRAFT=PASS_IN_DISPOSABLE_XE
+WORKBOOK_SHA256=5c3fc00864947afe1e34d3d6ffdfc6da008eaa3c8f1c6c764161014d5ef9a385
+WORKBOOK_READ_ONLY=YES_ORIGINAL_UNMODIFIED
+MP01_REAL_MUTATIONS=0
+ORACLE_INSTITUTIONAL_WRITES=0
+MAIN_PRODUCTION_MODIFIED=NO
+ISSUE60=OPEN
+OWNER_ACCEPTANCE=PENDING
+```
+
+El run `47209910196` terminó `completed/success` para el mismo SHA `a9ab971…`. El job integral quedó exitoso. Sus pasos incluyen el caso `CatalogosBiblioteca_RecuperaInicialesPersisteNuevosYCreceEnVersionesYFamilias` y nueve pruebas de repositorio ejecutadas en Oracle XE descartable (`9 PASS / 0 FAIL / 0 SKIP`). La regresión incorporada en esta intervención demuestra guardar dos catálogos nuevos dentro de un borrador, verificar filas/revisiones/elementos y leerlos/reutilizarlos desde otra familia sintética. Las fallas anteriores de fixture se corrigieron en commits sucesivos; los runs fallidos previos no se presentan como aprobados ni como estado final.
+
+La suite backend local volvió a ejecutarse en Release: `1438 PASS / 21 SKIP / 0 FAIL`; los omitidos requieren Oracle XE opt-in local. El run remoto, no esa ejecución local, aporta la evidencia XE señalada arriba. El Excel institucional del cliente fue leído sin modificarlo: el SHA-256 observado fue `5c3fc00864947afe1e34d3d6ffdfc6da008eaa3c8f1c6c764161014d5ef9a385`; la verificación de encabezados encontró `82/82`, el universo `59 × 82` y el oráculo independiente evaluó 2,006 celdas de fórmula. Esto no equivale a trazabilidad funcional integral de los 82 campos y 34 fórmulas dentro de una sola evaluación.
+
+**Incidente de verificación que se declara:** al ejecutar el modo `dry-run` del reconciliador de baseline, la herramienta intentó abrir una conexión de solo lectura al Oracle institucional para obtener su preimagen autorizada y falló antes de leer o escribir datos. Se detuvo el proceso y se retiró el directorio temporal de extracción. No se ejecutará de nuevo ese validador contra Oracle institucional; las verificaciones dinámicas deben usar Oracle XE descartable. No hubo escrituras en Oracle institucional.
+
+### Estado de aceptación R1-F tras el Gate
+
+| Criterio | Estado verificable después del run 47209910196 |
+|---|---|
+| Persistir múltiples catálogos nuevos atómicamente y reutilizarlos en otra familia | `PASS` — prueba de integración en Oracle XE descartable incluida en el Gate. |
+| Suite backend local | `1438 PASS / 21 SKIP / 0 FAIL`. |
+| Quality Gate del SHA de código | `PASS` — run `47209910196`, SHA `a9ab971da0acaf9a3079ff661e0e800491c03c65`. |
+| Fuente Excel, integridad y conteo de fórmulas | `PASS` para hash, encabezados 82/82, universo 59×82 y oráculo 2,006 celdas; no prueba recorrido funcional integral. |
+| Catálogos originales reales 9/97, rollback 55/56 y procedencia física institucional | `PENDING_AUTHORIZED_READ_ONLY_SOURCE`; no se inventaron snapshots ni se hicieron escrituras institucionales. |
+| Campo 25 físico | `BLOCKED_CONTRACT`; requiere la fuente autorizada de identidad/revisión/hash. |
+| Evaluación única que recorra B1–B6 con persistencia, monitoreo, mitigación, observaciones y los mismos resultados exportados PDF/Excel | `NOT_EXECUTED`. |
+| Navegador autenticado/API del entorno del propietario y aceptación visual/funcional | `NOT_EXECUTED`; no se accedió al navegador ni se reiniciaron los servicios locales. |
+| Publicación gobernada completa de funciones, parámetros y 34 fórmulas sobre XE | `NOT_CERTIFIED_AS_A_COMPLETE_SCENARIO`; las pruebas de cálculos/exportación del Gate no demuestran por sí mismas dicho flujo gobernado. |
+
+Por tanto, el resultado queda `READY_FOR_INDEPENDENT_REVIEW_WITH_FUNCTIONAL_REMAINDERS`, no `ISSUE60_COMPLETE`, no aceptación del propietario y no certificación integral. Issue #60 permanece abierta. La Issue #61 y los datos reales de MP01 permanecieron fuera del cambio.
+
+El Gate anterior R1-E no certifica esta modificación. El caso nuevo solo podrá acreditarse después de que el runner descartable ejecute el test Oracle XE focal y pase el Quality Gate del SHA final exacto. No declarar cierre ni aprobación funcional.
