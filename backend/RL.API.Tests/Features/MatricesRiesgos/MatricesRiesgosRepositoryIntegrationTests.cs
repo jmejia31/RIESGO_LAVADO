@@ -361,7 +361,7 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             // after the catalog audit but before physical recovery. The exact
             // audited catalog snapshot remains intact in the stored draft.
             JsonObject unrelatedLegacyRoot = JsonNode.Parse(legacyJson)!.AsObject();
-            unrelatedLegacyRoot["secciones"]![0]!["campos"]![1]!["etiqueta"] = "Dueño responsable (edición previa)";
+            unrelatedLegacyRoot["definicionFormulario"]!["secciones"]![0]!["campos"]![1]!["etiqueta"] = "Dueño responsable (edición previa)";
             string unrelatedLegacyJson = unrelatedLegacyRoot.ToJsonString();
             Assert.NotEqual(HashSha256(legacyJson), HashSha256(unrelatedLegacyJson));
             await using (OracleConnection priorDraftEdit = CrearConexion())
