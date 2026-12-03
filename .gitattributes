@@ -3,3 +3,5 @@
 *.pdf binary
 *.png binary
 *.ico binary
+/frontend/rl-app/e2e/p06-safe-reporter.ts text eol=lf
+/tools/p06-diagnostic.ps1 text eol=lf

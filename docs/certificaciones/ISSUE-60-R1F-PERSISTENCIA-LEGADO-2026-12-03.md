@@ -57,7 +57,7 @@ Se cambió la autorización para basarse en la evidencia inmutable del catálogo
 | Agent Skills validator | PASS | El hook pre-push validó las 14 skills compartidas; ninguna skill fue modificada. |
 | NPM audit en el Gate `47195272733` | FAIL en `acedf3138596b0b4b5089841625748805208004c` | El log primario reportó `GHSA-qm7q-q8h9-jg8q` por `dompurify 3.4.17` arrastrado por `jspdf`. Se elevó el override y el lockfile a `3.4.18`, versión correctiva reportada por el advisory. El SHA del arreglo requiere un Gate nuevo; el run fallido no se presenta como PASS. |
 | P06 QA package en el Gate `47198159316` | FAIL: `PACKAGE_HASH_MISMATCH` | El log primario identificó una huella de paquete no sincronizada. La inspección local aisló 4 entradas: `p06-safe-reporter.ts`, `package-lock.json`, `package.json` y `p06-diagnostic.ps1`; dos pertenecían a commits anteriores del remoto. Se recalcularon los hashes de los 13 archivos y el digest, conservando el validador fail-closed. |
-| P06 paquete tras resincronización de huellas | PASS_PREFLIGHT | `P06_PACKAGE_INTEGRITY=PASS`, `P06_PLAYWRIGHT_DISCOVERY=6`, `P06_PREFLIGHT=PASS`, `P06_REAL_CERTIFICATION=NOT_EXECUTED`. Versión `P06-QA-REAL-2026-12-03-01`, digest `409430c612d0ab572ace70059e664451bc92f765d78a466fcd4d2458abbff0cd`. La certificación autenticada no se ejecuta ni se declara; exige nuevas attestaciones externas, independientes y firmadas que se vinculen a este digest. |
+| P06 paquete tras resincronización de huellas | PASS_PREFLIGHT | `P06_PACKAGE_INTEGRITY=PASS`, `P06_PLAYWRIGHT_DISCOVERY=6`, `P06_PREFLIGHT=PASS`, `P06_REAL_CERTIFICATION=NOT_EXECUTED`. Versión `P06-QA-REAL-2026-12-03-01`, digest `aea5476d8257d6178ecda7f54438a2005321f72a460fabad019aa93b972d4ed1`. La certificación autenticada no se ejecuta ni se declara; exige nuevas attestaciones externas, independientes y firmadas que se vinculen a este digest. |
 | Auditoría local de npm posterior | PARCIAL | Al regenerar el lockfile, npm informó `516 packages audited, 0 vulnerabilities`; la repetición directa de `npm audit` en esta continuación no alcanzó el endpoint de advisories. El veredicto de seguridad queda pendiente del Gate remoto actualizado. |
 | Angular lint / unitarias / build tras `dompurify 3.4.18` | PASS | Reejecución fresca: lint PASS; 109 archivos, 1,202 pruebas PASS; build PASS con warnings de presupuesto SCSS y CommonJS `exceljs` ya existentes. |
 | Oracle XE integración de biblioteca | NOT_EXECUTED_LOCAL | Docker daemon denegó acceso y no hay listener XE local. Requiere paso dedicado del workflow remoto. |
@@ -66,7 +66,7 @@ Se cambió la autorización para basarse en la evidencia inmutable del catálogo
 
 ### Seguimiento de bloqueo del Quality Gate
 
-El workflow `47195272733` falló en auditoría para `acedf3138596b0b4b5089841625748805208004c`; el override de `dompurify` y lockfile se actualizaron a `3.4.18`. El run siguiente, `47198159316`, alcanzó `P06_STATUS=BLOCKED / P06_BLOCK_REASON=PACKAGE_HASH_MISMATCH` debido a entradas de manifiesto obsoletas, y por la condición fail-closed omitió npm audit y los pasos posteriores. Se sincronizó la huella de los 13 archivos contra su contenido actual y el digest quedó `409430c612d0ab572ace70059e664451bc92f765d78a466fcd4d2458abbff0cd`; la verificación local terminó `P06_PACKAGE_INTEGRITY=PASS`, descubrimiento de seis escenarios y `P06_PREFLIGHT=PASS`. No se cambió la lógica de P06 ni se fabricaron attestaciones; el uso real autenticado requiere que el responsable independiente reemita las firmas externas para la nueva huella. El Gate remoto nuevo aún debe confirmar esta preparación y ejecutar auditoría npm.
+El workflow `47195272733` falló en auditoría para `acedf3138596b0b4b5089841625748805208004c`; el override de `dompurify` y lockfile se actualizaron a `3.4.18`. El run siguiente, `47198159316`, alcanzó `P06_STATUS=BLOCKED / P06_BLOCK_REASON=PACKAGE_HASH_MISMATCH` debido a entradas de manifiesto obsoletas, y por la condición fail-closed omitió npm audit y los pasos posteriores. Se sincronizó la huella de los 13 archivos contra su contenido actual y el digest quedó `aea5476d8257d6178ecda7f54438a2005321f72a460fabad019aa93b972d4ed1`; la verificación local terminó `P06_PACKAGE_INTEGRITY=PASS`, descubrimiento de seis escenarios y `P06_PREFLIGHT=PASS`. No se cambió la lógica de P06 ni se fabricaron attestaciones; el uso real autenticado requiere que el responsable independiente reemita las firmas externas para la nueva huella. El Gate remoto nuevo aún debe confirmar esta preparación y ejecutar auditoría npm.
 
 Las regresiones añadidas al test de repositorio XE cubren: (a) edición del catálogo después del audit de origen; (b) una edición ajena al catálogo que cambia el hash de definición antes de la recuperación; (c) identidad aportada por clave de mapa con `codigo` ausente del valor y hash auditado canónico; (d) verificación Oracle de nombre, tres elementos, etiqueta, hash y auditoría recuperados; (e) guardado idempotente; (f) borrador sin procedencia puede guardar cambios no relacionados; (g) un cambio al catálogo sin procedencia falla y conserva exactamente el JSON anterior y cero filas globales. Estas aserciones aún están **pendientes de ejecución física** en XE.
 
@@ -102,14 +102,14 @@ REAL_TWO_CATALOGS_RECOVERY=BLOCKED_OWNER_DATA_NOT_READ
 TRACEABILITY_82_34=PARTIAL_EXISTING_GATES_NOT_RERUN_AS_FUNCTIONAL_MATRIX
 FIELD25_PHYSICAL_BINDING=BLOCKED_CONTRACT
 SINGLE_EVALUATION_B1_B6_SAME_PDF_EXCEL=NOT_EXECUTED
-QUALITY_GATE_PREVIOUS_RUN=47198159316
-QUALITY_GATE_PREVIOUS_SHA=1005f5e89f999625b1dd8d43c3ff8136802668e6
-QUALITY_GATE_PREVIOUS_STATUS=FAIL_P06_PACKAGE_HASH_MISMATCH; NPM_AUDIT_SKIPPED
+QUALITY_GATE_PREVIOUS_RUN=47200363644
+QUALITY_GATE_PREVIOUS_SHA=71eabe26bb2ec64080af24ac718489f8cafee973
+QUALITY_GATE_PREVIOUS_STATUS=FAIL_P06_PACKAGE_HASH_MISMATCH_WINDOWS_EOL; NPM_AUDIT_SKIPPED
 DOMPURIFY_OVERRIDE=3.4.18
 P06_PACKAGE_VERSION=P06-QA-REAL-2026-12-03-01
-P06_PACKAGE_SHA256=409430c612d0ab572ace70059e664451bc92f765d78a466fcd4d2458abbff0cd
-QUALITY_GATE_FAILURE_CHAIN=47195272733_NPM_AUDIT;47198159316_P06_PACKAGE_HASH_MISMATCH
-QUALITY_GATE_FINAL_RUN=PENDING_AFTER_P06_MANIFEST_SYNC
+P06_PACKAGE_SHA256=aea5476d8257d6178ecda7f54438a2005321f72a460fabad019aa93b972d4ed1
+QUALITY_GATE_FAILURE_CHAIN=47195272733_NPM_AUDIT;47198159316_AND_47200363644_P06_PACKAGE_HASH_MISMATCH
+QUALITY_GATE_FINAL_RUN=PENDING_AFTER_CROSS_PLATFORM_EOL_FIX
 QUALITY_GATE_FINAL_STATUS=PENDING
 GITHUB_EVIDENCE_INDEX_URL=https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/INDEX.json
 MP01_REAL_MUTATIONS=0
@@ -120,3 +120,7 @@ ISSUE60=OPEN
 ```
 
 El Gate anterior R1-E no certifica esta modificación. El caso nuevo solo podrá acreditarse después de que el runner descartable ejecute el test Oracle XE focal y pase el Quality Gate del SHA final exacto. No declarar cierre ni aprobación funcional.
+
+### Verificación cruzada de P06 después del run 47200363644
+
+La revisión del segundo `PACKAGE_HASH_MISMATCH` confirmó que `core.autocrlf=true` convertía dos scripts P06 de LF a CRLF en este checkout, mientras el runner Linux calcula hashes sobre LF. `.gitattributes` fija ambos archivos con `text eol=lf`; se verificó igualdad de bytes entre worktree y blobs Git. El preflight local volvió a terminar `P06_PACKAGE_INTEGRITY=PASS`, `P06_PLAYWRIGHT_DISCOVERY=6`, `P06_PREFLIGHT=PASS` y `P06_REAL_CERTIFICATION=NOT_EXECUTED`, digest `aea5476d8257d6178ecda7f54438a2005321f72a460fabad019aa93b972d4ed1`. Falta Gate remoto que pruebe esta corrección.

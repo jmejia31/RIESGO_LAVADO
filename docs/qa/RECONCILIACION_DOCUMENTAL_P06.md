@@ -34,7 +34,7 @@ La Issue #25 sustituyó el requisito previo de cuenta Oracle RO independiente. E
 La huella del paquete se actualizó tras corregir la ordenación cultural del digest entre Windows PowerShell 5 y PowerShell 7:
 
 ```ini
-P06_PACKAGE_SHA256=409430c612d0ab572ace70059e664451bc92f765d78a466fcd4d2458abbff0cd
+P06_PACKAGE_SHA256=aea5476d8257d6178ecda7f54438a2005321f72a460fabad019aa93b972d4ed1
 P06_WINDOWS_POWERSHELL_PREFLIGHT=PASS
 P06_CONTRACT_TESTS=PASS
 AUTH_REAL_6_OF_6=PENDING_OPERATOR_PRIMARY_EVIDENCE

@@ -1,6 +1,6 @@
 {
   "version": "P06-QA-REAL-2026-12-03-01",
-  "packageSha256": "409430c612d0ab572ace70059e664451bc92f765d78a466fcd4d2458abbff0cd",
+  "packageSha256": "aea5476d8257d6178ecda7f54438a2005321f72a460fabad019aa93b972d4ed1",
   "files": [
     {
       "path": "backend/RL.API.Tests/Infrastructure/Health/P06OracleIdentityControllerContractTests.cs",
@@ -20,7 +20,7 @@
     },
     {
       "path": "frontend/rl-app/e2e/p06-safe-reporter.ts",
-      "sha256": "c4f0fdd3b8eb0b536b75e348d92a769a2e81ca258b5f3fc114880e5ef1b30055"
+      "sha256": "e98c6cfeccb871e44d51fa70ad6c52a88e8e5130d9292cfc82e1f86aac5057c1"
     },
     {
       "path": "frontend/rl-app/package-lock.json",
@@ -40,7 +40,7 @@
     },
     {
       "path": "tools/p06-diagnostic.ps1",
-      "sha256": "012d09944a3f1efb845f1d5c5593b3e16dd807ac55434198aea0be9340b5cc37"
+      "sha256": "a910824094157b88cb6e745eb6bf8218063846179f970b34f7d1bd98aab71e2d"
     },
     {
       "path": "tools/p06-qa-runner.ps1",

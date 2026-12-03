@@ -12,7 +12,7 @@ Este paquete prepara la ejecucion, pero no acredita aislamiento Windows, identid
 - `tools/qa/P06_OracleIdentity.sql`: consulta Oracle de solo lectura; no contiene credenciales ni ejecuta DDL/DML.
 - `tools/qa/P06_QA_PACKAGE_MANIFEST.json`: hashes individuales y digest del paquete.
 
-Digest del paquete versionado el 2026-12-03: `409430c612d0ab572ace70059e664451bc92f765d78a466fcd4d2458abbff0cd`. Versión: `P06-QA-REAL-2026-12-03-01`. El Quality Gate de `desarrollo` valida esta huella y descubre exactamente seis escenarios, sin secretos ni conexión a Oracle. La certificación real continúa bloqueada hasta que el responsable independiente vuelva a emitir las attestaciones externas ligadas al nuevo digest.
+Digest del paquete versionado el 2026-12-03: `aea5476d8257d6178ecda7f54438a2005321f72a460fabad019aa93b972d4ed1`. Versión: `P06-QA-REAL-2026-12-03-01`. El Quality Gate de `desarrollo` valida esta huella y descubre exactamente seis escenarios, sin secretos ni conexión a Oracle. La certificación real continúa bloqueada hasta que el responsable independiente vuelva a emitir las attestaciones externas ligadas al nuevo digest.
 
 ## Preflight sin credenciales
 
@@ -95,4 +95,4 @@ ORACLE_INDEPENDENT_RO=NOT_REQUIRED_BY_OWNER_DECISION
 QA_ORACLE_QUERY_MODE=SELECT_ONLY
 ```
 
-El texto histórico que exigía `READ_ONLY=YES` ya no es un criterio vigente; no debe convertirse una consulta SELECT-only en una certificación de privilegios RO. El digest actual del paquete es `409430c612d0ab572ace70059e664451bc92f765d78a466fcd4d2458abbff0cd`; cualquier certificación real debe usar attestaciones independientes vinculadas a esta versión.
+El texto histórico que exigía `READ_ONLY=YES` ya no es un criterio vigente; no debe convertirse una consulta SELECT-only en una certificación de privilegios RO. El digest actual del paquete es `aea5476d8257d6178ecda7f54438a2005321f72a460fabad019aa93b972d4ed1`; cualquier certificación real debe usar attestaciones independientes vinculadas a esta versión.
