@@ -13788,3 +13788,11 @@ Continuation 6B (2026-10-13 12:19 -06:00): CI `38443834113` paso la caracterizac
 - **Protecciones:** MP01 real, Excel original, Oracle institucional, `main`, producción, fórmulas y catálogos publicados sin cambios; Issue #61 sin cambios. Issue #60 permanece abierta y sin aceptación funcional del propietario.
 - **Publicación:** commit funcional `d99e8d0c`; expediente incorporado por `84ff32b6`. El commit de atestación y el push siguen pendientes.
 - **Continuación:** validar índice/enlaces, commit documental, publicar fast-forward en `origin/desarrollo` y verificar el Quality Gate del SHA publicado; continuar XE y el recorrido integral sin declarar certificación antes de obtener evidencia.
+
+## 2026-12-02 23:52 -06:00 — Issue #60, corrección ORA-00907 observada en XE CI (COD)
+
+- **Evidencia primaria:** run `47044840379`, SHA `d45548f44caa5bfe29d5272fbba1782d1815bc37`, terminó `FAILURE`. La prueba de biblioteca ejecutó en Oracle XE 11.2 y falló dentro de `LeerCatalogosBibliotecaAsync` con `ORA-00907`.
+- **Causa y arreglo:** las consultas de última revisión usaban `FETCH FIRST`, no compatible con Oracle 11g. Ambas se cambiaron a subconsulta ordenada y `ROWNUM = 1`; se añadió un contrato de prueba anti-regresión. Nuevo código `86bed7d8c316d77e701e617d858d6822f9ee6776`.
+- **Verificación posterior local:** contrato SQL focal `10/10 PASS`; XE no está disponible localmente, por lo que la confirmación física queda para el nuevo runner descartable. El gate del SHA corregido aún no se ha iniciado.
+- **Publicación:** el run fallido pertenece al SHA anterior y no se reporta como aprobado. Antes del nuevo push se actualizarán expediente, índice y estado; después se verificará el gate exacto del nuevo SHA.
+- **Continuación:** confirmar en XE el escenario 9/97 y crecimiento/reutilización de biblioteca; corregir si aparece otro defecto y continuar las fases C60 restantes. Issue #60 permanece abierta.

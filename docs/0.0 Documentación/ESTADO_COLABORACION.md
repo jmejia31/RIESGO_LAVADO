@@ -1,11 +1,11 @@
-# ESTADO VIGENTE — Issue #60 P0-CAT-FINAL-R1-A (COD, 2026-12-02 23:39 -06:00)
+# ESTADO VIGENTE — Issue #60 P0-CAT-FINAL-R1-A, corrección Oracle XE (COD, 2026-12-02 23:52 -06:00)
 
-- **Base / rama:** `desarrollo` @ `d6c4240fe3737211e5110ac782dc83c4b42e2be8`; commit funcional aislado `d99e8d0c5102a1e89e832a168c8a426a94d0c059`.
+- **Base / rama:** `desarrollo` @ `d6c4240fe3737211e5110ac782dc83c4b42e2be8`; código actualizado `86bed7d8c316d77e701e617d858d6822f9ee6776`.
 - **Cambio:** snapshots persistentes/versionados; recuperación inicial íntegra; actualización transaccional del JSON/hash, catálogos, elementos, revisión y auditoría; reintento idempotente e historial preservado. Migración aditiva 55 con rollback protegido. No hay cambios frontend ni migración ejecutada.
-- **Verificación fresca:** backend `1425 PASS / 0 FAIL / 21 SKIP`; focal 79/79; build Release PASS; frontend 1202/1202, lint/build PASS; validadores SQL/estructura/inventario/enlaces PASS. Oracle XE y navegador/API real no ejecutados localmente; el test XE nuevo quedó SKIP por falta del entorno.
+- **Verificación fresca:** backend antes del ajuste SQL `1,425 PASS / 0 FAIL / 21 SKIP`; post-fix SQL focal `10/10 PASS`; build Release previo PASS; frontend 1,202/1,202, lint/build PASS; validadores SQL/estructura/inventario/enlaces PASS. El run `47044840379` ejecutó Oracle XE 11.2 y falló con `ORA-00907` por `FETCH FIRST`, no soportado en esa versión. Se corrigió; nuevo gate pendiente.
 - **Pendiente:** pruebas XE/navegador/API y concurrencia física; publicación de funciones/parámetros/fórmulas; evaluación de seis bloques; trazabilidad individual 82/34 y paridad PDF/Excel. Detalle en [expediente R1-A](../certificaciones/ISSUE-60-P0-CAT-R1A-EVIDENCIA-2026-12-02.md). Issue #60 no está certificada integralmente.
 - **Protecciones:** MP01 real, Excel original, Oracle institucional, `main`, producción, fórmulas/catálogos publicados e Issue #61 sin cambios. Issue #60 sigue abierta; aceptación pendiente.
-- **Publicación:** commit funcional `d99e8d0c`; expediente `84ff32b6`. Falta commit de atestación y push; Quality Gate exacto pendiente. Siguiente paso: validar índice y enlaces, commit documental, push fast-forward a `origin/desarrollo` y observar el gate hasta su estado final.
+- **Publicación:** `origin/desarrollo` aún contiene el SHA del gate fallido al registrar este estado; commit `86bed7d8` y documentación corregida pendientes de push. No se declara verde.
 
 ---
 # ESTADO VIGENTE — corrección de regresión del Quality Gate C60 (COD, 2026-12-02)
