@@ -665,7 +665,7 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             Assert.Contains(JsonNode.Parse(read10.VerJson)!["catalogos"]!.AsArray(), c => c!["codigo"]!.GetValue<string>() == insertedCatalogCodes[13]);
             Assert.DoesNotContain(JsonNode.Parse(read10.VerJson)!["catalogos"]!.AsArray(), c => c!["codigo"]!.GetValue<string>() == legacyCode);
 
-            string withEleven = AgregarCatalogo(read10.VerJson, insertedCatalogCodes[10]);
+            string withEleven = AgregarCatalogoEnMapaAnidado(read10.VerJson, insertedCatalogCodes[10]);
             Assert.Equal(13, JsonNode.Parse(withEleven)!["definicionFormulario"]!["catalogos"]!.AsObject().Count);
             Assert.True(await repository.ActualizarBorradorFormularioAsync(version10, withEleven, HashSha256(withEleven), 1));
             long version10b = await repository.CrearBorradorFormularioAsync(family10, "TMR_FORM10B_" + suffix, emptyDraft, 1);
