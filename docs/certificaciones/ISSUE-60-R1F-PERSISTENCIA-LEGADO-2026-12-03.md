@@ -51,13 +51,20 @@ Se cambió la autorización para basarse en la evidencia inmutable del catálogo
 | Angular unitarias | `1202 PASS` en 109 archivos | Ejecución fresca en el worktree aislado. |
 | Angular lint | PASS | `npm run lint`. |
 | Angular build | PASS | Warnings existentes de presupuesto SCSS y CommonJS `exceljs`; sin errores. |
-| Validador de estructura | PASS | 118 rutas y 1,376 archivos rastreados. |
+| Validador de estructura | PASS | 118 rutas y 1,377 archivos rastreados en la verificación final de documentación. |
 | Validador de scripts de BD | PASS | Contratos/inventario; no ejecutó DDL. |
-| Validador de enlaces | PASS | 276 Markdown / 294 enlaces; ejecutado después del expediente. |
-| Agent Skills validator | NOT_EXECUTED | No hubo cambios en skills; el alias `python.exe` de Windows no tiene acceso. La skill no se modificó. |
+| Validador de enlaces | PASS | 277 Markdown / 294 enlaces; ejecutado después del expediente y las actualizaciones de handoff. |
+| Agent Skills validator | PASS | El hook pre-push validó las 14 skills compartidas; ninguna skill fue modificada. |
+| NPM audit en el Gate `47195272733` | FAIL en `acedf3138596b0b4b5089841625748805208004c` | El log primario reportó `GHSA-qm7q-q8h9-jg8q` por `dompurify 3.4.17` arrastrado por `jspdf`. Se elevó el override y el lockfile a `3.4.18`, versión correctiva reportada por el advisory. El SHA del arreglo requiere un Gate nuevo; el run fallido no se presenta como PASS. |
+| Auditoría local de npm posterior | PARCIAL | Al regenerar el lockfile, npm informó `516 packages audited, 0 vulnerabilities`; la repetición directa de `npm audit` en esta continuación no alcanzó el endpoint de advisories. El veredicto de seguridad queda pendiente del Gate remoto actualizado. |
+| Angular lint / unitarias / build tras `dompurify 3.4.18` | PASS | Reejecución fresca: lint PASS; 109 archivos, 1,202 pruebas PASS; build PASS con warnings de presupuesto SCSS y CommonJS `exceljs` ya existentes. |
 | Oracle XE integración de biblioteca | NOT_EXECUTED_LOCAL | Docker daemon denegó acceso y no hay listener XE local. Requiere paso dedicado del workflow remoto. |
 | Chromium autenticado y API | NOT_EXECUTED | La instancia/sesión local del propietario se preservó. |
-| `git diff --check` | PASS | Ejecutado después de cambios de código y expediente; se repetirá antes del commit. |
+| `git diff --check` | PASS | Se repetirá después de completar esta actualización documental y antes del commit. |
+
+### Seguimiento de bloqueo del Quality Gate
+
+El workflow `47195272733` se ejecutó para `acedf3138596b0b4b5089841625748805208004c`. Su Security Audit falló al resolver el advisory de DOMPurify; este fallo es real y no se atribuye a Oracle XE ni a las pruebas funcionales. Para corregirlo se actualizó únicamente el override de `dompurify` de `3.4.17` a `3.4.18` y su resolución en `package-lock.json`. La instalación que regeneró el lockfile reportó cero vulnerabilidades; la repetición directa de `npm audit` quedó limitada por indisponibilidad del endpoint npm en esta sesión. El nuevo commit y Gate del SHA exacto todavía están pendientes.
 
 Las regresiones añadidas al test de repositorio XE cubren: (a) edición del catálogo después del audit de origen; (b) una edición ajena al catálogo que cambia el hash de definición antes de la recuperación; (c) identidad aportada por clave de mapa con `codigo` ausente del valor y hash auditado canónico; (d) verificación Oracle de nombre, tres elementos, etiqueta, hash y auditoría recuperados; (e) guardado idempotente; (f) borrador sin procedencia puede guardar cambios no relacionados; (g) un cambio al catálogo sin procedencia falla y conserva exactamente el JSON anterior y cero filas globales. Estas aserciones aún están **pendientes de ejecución física** en XE.
 
@@ -93,7 +100,11 @@ REAL_TWO_CATALOGS_RECOVERY=BLOCKED_OWNER_DATA_NOT_READ
 TRACEABILITY_82_34=PARTIAL_EXISTING_GATES_NOT_RERUN_AS_FUNCTIONAL_MATRIX
 FIELD25_PHYSICAL_BINDING=BLOCKED_CONTRACT
 SINGLE_EVALUATION_B1_B6_SAME_PDF_EXCEL=NOT_EXECUTED
-QUALITY_GATE_FINAL_RUN=PENDING
+QUALITY_GATE_PREVIOUS_RUN=47195272733
+QUALITY_GATE_PREVIOUS_SHA=acedf3138596b0b4b5089841625748805208004c
+QUALITY_GATE_PREVIOUS_STATUS=FAIL_NPM_AUDIT_GHSA_QM7Q_Q8H9_JG8Q
+DOMPURIFY_OVERRIDE=3.4.18
+QUALITY_GATE_FINAL_RUN=PENDING_AFTER_SECURITY_FIX
 QUALITY_GATE_FINAL_STATUS=PENDING
 GITHUB_EVIDENCE_INDEX_URL=https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/INDEX.json
 MP01_REAL_MUTATIONS=0

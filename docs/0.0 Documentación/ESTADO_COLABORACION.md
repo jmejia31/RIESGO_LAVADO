@@ -6808,3 +6808,11 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - La regresión del repositorio cubre catálogo legado cuya identidad se deriva de la clave de mapa mientras el objeto no contiene `codigo`; contrasta hash auditado normalizado, edición previa a materialización, recuperación y rechazo/rollback sin procedencia. El cambio compila.
 - Backend Release: `1438 PASS / 21 SKIP / 0 FAIL`. El caso Oracle XE focal compila pero queda `1 SKIP` local por falta de perfil/servicio. Validadores de estructura, scripts DB, documentación y `git diff --check` reportaron PASS.
 - SHA fuente/publicación y Quality Gate pendientes. No se acreditó Chromium autenticado, API/XE en esta sesión ni el código servido por el propietario. CAT/C60 remanentes siguen como en el expediente R1-F; Issue #60 permanece abierta, aceptación pendiente.
+
+## Seguimiento R1-F — bloqueo de auditoría de dependencias (COD, 2026-12-03)
+
+- `Quality Gates` run `47195272733` terminó `failure` para `acedf3138596b0b4b5089841625748805208004c`, por el advisory `GHSA-qm7q-q8h9-jg8q` asociado a `dompurify 3.4.17` a través de `jspdf`.
+- Se preparó en el worktree aislado el cambio de override y lockfile a `dompurify 3.4.18`. Tras este cambio: Angular lint PASS, unitarias `1202/1202 PASS` (109 archivos), build PASS. La regeneración anterior del lockfile reportó cero vulnerabilidades; el `npm audit` directo de esta continuación no pudo consultar el endpoint npm. Falta verificar el resultado en un nuevo Gate.
+- Validadores finales: `git diff --check` PASS; estructura PASS (118 rutas/1,377 archivos); scripts BD PASS sin DDL; enlaces PASS (277 Markdown/294 enlaces); hook pre-push de Agent Skills PASS (14 skills).
+- No hay aún SHA de seguimiento publicado ni Gate verde. No se modificaron MP01, Oracle institucional, `main`, producción, Excel original, Issue #61, ni se accedió al navegador/sesión del propietario. Issue #60 OPEN; aceptación PENDING.
+- El test de integración Oracle XE permanece sin ejecución local, Docker no está disponible y el endpoint de advisories npm no respondió. Se necesita el Gate remoto para validar XE y auditoría sobre el SHA exacto. CAT/C60 restantes continúan según el expediente R1-F.
