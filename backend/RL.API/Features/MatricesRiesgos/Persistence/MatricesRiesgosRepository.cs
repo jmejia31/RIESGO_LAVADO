@@ -415,9 +415,12 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
     {
         const string sql = @"
             SELECT c.CAT_ID, c.CAT_CODIGO, c.CAT_NOMBRE,
-                   (SELECT r.CREV_SNAPSHOT_JSON FROM RL_MR_CATALOGOS_REVISIONES r
-                     WHERE r.CREV_CATALOGO_ID = c.CAT_ID
-                     ORDER BY r.CREV_VERSION DESC FETCH FIRST 1 ROWS ONLY) AS SNAPSHOT_JSON
+                   (SELECT snapshot.CREV_SNAPSHOT_JSON
+                      FROM (SELECT r.CREV_SNAPSHOT_JSON
+                              FROM RL_MR_CATALOGOS_REVISIONES r
+                             WHERE r.CREV_CATALOGO_ID = c.CAT_ID
+                             ORDER BY r.CREV_VERSION DESC) snapshot
+                     WHERE ROWNUM = 1) AS SNAPSHOT_JSON
               FROM RL_MR_CATALOGOS c
              WHERE c.CAT_ACTIVO = 1
                AND EXISTS (SELECT 1 FROM RL_MR_ELEMENTOS_CATALOGO e
@@ -466,9 +469,11 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
 
     private async Task<RevisionCatalogo?> LeerUltimaRevisionAsync(OracleConnection conn, OracleTransaction trans, long catalogoId)
     {
-        const string sql = @"SELECT CREV_VERSION, CREV_HASH, CREV_SNAPSHOT_JSON
-                               FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_CATALOGO_ID = :id
-                              ORDER BY CREV_VERSION DESC FETCH FIRST 1 ROWS ONLY";
+        const string sql = @"SELECT revision.CREV_VERSION, revision.CREV_HASH, revision.CREV_SNAPSHOT_JSON
+                               FROM (SELECT CREV_VERSION, CREV_HASH, CREV_SNAPSHOT_JSON
+                                       FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_CATALOGO_ID = :id
+                                      ORDER BY CREV_VERSION DESC) revision
+                              WHERE ROWNUM = 1";
         await using var cmd = CrearComando(sql, conn, trans);
         cmd.Parameters.Add(new OracleParameter("id", catalogoId));
         await using var reader = await cmd.ExecuteReaderAsync();

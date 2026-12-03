@@ -49,6 +49,17 @@ public sealed class MatricesRiesgosRepositorySqlContractTests
     }
 
     [Fact]
+    public void BibliotecaCatalogos_SeleccionaUltimaRevisionConSintaxisOracleXe11g()
+    {
+        string source = LeerRepositorioMatrices();
+
+        Assert.DoesNotContain("FETCH FIRST", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("ORDER BY r.CREV_VERSION DESC) snapshot", source, StringComparison.Ordinal);
+        Assert.Contains("ORDER BY CREV_VERSION DESC) revision", source, StringComparison.Ordinal);
+        Assert.Contains("WHERE ROWNUM = 1", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ActualizarEvaluacion_ObtieneEstadoPersistidoConHelperCanonicoDespuesDelLock()
     {
         string source = LeerRepositorioMatrices();
