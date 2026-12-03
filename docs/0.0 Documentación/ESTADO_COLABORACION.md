@@ -1,11 +1,11 @@
 # ESTADO VIGENTE — Issue #60 P0-CAT-FINAL-R1-A, Oracle XE 11g (COD, 2026-12-03 00:00 -06:00)
 
-- **Base / rama:** `desarrollo` @ `d6c4240fe3737211e5110ac782dc83c4b42e2be8`; código actual `b26e4d5d62098fccf0de37e9680a981eec8ce242`.
+- **Base / rama:** `desarrollo` @ `d6c4240fe3737211e5110ac782dc83c4b42e2be8`; código/prueba actual `845563ae46aa469a0bc7416e96b5a4ae939c6a72`.
 - **Cambio:** snapshots persistentes/versionados; recuperación inicial íntegra; actualización transaccional del JSON/hash, catálogos, elementos, revisión y auditoría; reintento idempotente e historial preservado. Migración aditiva 55 con rollback protegido. No hay cambios frontend ni migración ejecutada.
-- **Verificación fresca:** backend antes del ajuste SQL `1,425 PASS / 0 FAIL / 21 SKIP`; post-fix SQL focal `10/10 PASS`; build Release previo PASS; frontend 1,202/1,202, lint/build PASS; validadores SQL/estructura/inventario/enlaces PASS. Los runs `47044840379` y `47045963087` ejecutaron Oracle XE 11.2 y fallaron en secuencia con `ORA-00907` (`FETCH FIRST`) y `ORA-00904` (correlación desde vista derivada). Se corrigieron ambos patrones; contrato local 10/10. Nuevo gate aún no ejecutado.
+- **Verificación fresca:** backend antes del ajuste SQL `1,425 PASS / 0 FAIL / 21 SKIP`; post-fix SQL focal `10/10 PASS`; build Release previo PASS; frontend 1,202/1,202, lint/build PASS; validadores SQL/estructura/inventario/enlaces PASS. Los runs `47044840379` y `47045963087` encontraron `ORA-00907` y `ORA-00904`; el run `47046917238` ejecutó las consultas y detectó una expectativa invertida sobre inmutabilidad histórica. Se corrigió: versiones existentes no heredan catálogos aprobados después. Contratos locales 10/10; integración XE actualizada pendiente.
 - **Pendiente:** pruebas XE/navegador/API y concurrencia física; publicación de funciones/parámetros/fórmulas; evaluación de seis bloques; trazabilidad individual 82/34 y paridad PDF/Excel. Detalle en [expediente R1-A](../certificaciones/ISSUE-60-P0-CAT-R1A-EVIDENCIA-2026-12-02.md). Issue #60 no está certificada integralmente.
 - **Protecciones:** MP01 real, Excel original, Oracle institucional, `main`, producción, fórmulas/catálogos publicados e Issue #61 sin cambios. Issue #60 sigue abierta; aceptación pendiente.
-- **Publicación:** `origin/desarrollo` aún contiene el SHA del gate fallido al registrar este estado; commit `b26e4d5d` y documentación corregida pendientes de push. Los gates previos fallaron; no se declara verde.
+- **Publicación:** `origin/desarrollo` aún contiene el SHA del gate fallido al registrar este estado; commit `845563ae` y documentación corregida pendientes de push. Los tres gates previos fallaron; no se declara verde.
 
 ---
 # ESTADO VIGENTE — corrección de regresión del Quality Gate C60 (COD, 2026-12-02)

@@ -13804,3 +13804,11 @@ Continuation 6B (2026-10-13 12:19 -06:00): CI `38443834113` paso la caracterizac
 - **Prueba local:** `MatricesRiesgosRepositorySqlContractTests` `10/10 PASS`. No se pudo correr XE local por Docker denegado; los escenarios físicos previos identificaron y acotaron cada defecto real.
 - **Código actual:** `b26e4d5d62098fccf0de37e9680a981eec8ce242`; falta actualizar handoff final, publicar y ejecutar el nuevo Quality Gate exacto. Ninguno de los gates previos está verde.
 - **Protecciones / continuación:** MP01 real, Oracle institucional, `main`, producción, fórmulas, catálogos publicados e Issue #61 siguen intactos. Publicar en fast-forward y exigir al siguiente runner que pase el test completo `CatalogosBiblioteca_RecuperaInicialesPersisteNuevosYCreceEnVersionesYFamilias`; corregir lo que demuestre antes de informar resultado.
+
+## 2026-12-03 00:08 -06:00 — Issue #60, inmutabilidad del snapshot histórico (COD)
+
+- **Evidencia:** run `47046917238` sobre `1eb47836ee1e07662573d5f25131a9c0f2ba5ccc` superó la consulta Oracle XE y llegó a la aserción que comprueba la versión 9. La prueba esperaba el catálogo 10 en el borrador anterior (1) y observó 0.
+- **Análisis:** el catálogo 10 se incorpora después de crear versión 9. La biblioteca sí debe incluirlo para versiones nuevas, pero modificar retrospectivamente el JSON de versión 9 violaría preservación de snapshots. El comportamiento real era el correcto; la aserción era errónea.
+- **Ajuste:** la prueba ahora exige cero en la versión histórica e incluye comentario sobre la cronología. Ejecución local focal: 10/10 contratos PASS; prueba Oracle XE encontrada y SKIP local por falta del servicio.
+- **SHA código/prueba:** `845563ae46aa469a0bc7416e96b5a4ae939c6a72`. Gate actualizado pendiente de push/ejecución; los tres runs anteriores permanecen FAIL y no se declara certificación.
+- **Continuación:** ejecutar la integración en XE del nuevo SHA y corregir cualquier defecto demostrado; conservar historia y seguir con las microfases restantes de Issue #60.

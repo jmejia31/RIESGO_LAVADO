@@ -4,7 +4,7 @@
 **Fecha local:** 2026-12-02 23:40 -06:00
 **Rama objetivo:** `desarrollo`
 **Base:** `d6c4240fe3737211e5110ac782dc83c4b42e2be8`
-**SOURCE_CODE_SHA:** `b26e4d5d62098fccf0de37e9680a981eec8ce242` (commit de código actual)
+**SOURCE_CODE_SHA:** `845563ae46aa469a0bc7416e96b5a4ae939c6a72` (código y expectativa de prueba actual)
 **EVIDENCE_COMMIT_SHA:** `84ff32b6f6159626f53b59fb40be833e9cfc8bb4` (commit que incorpora el expediente; atestación complementaria publicada después)
 **Issue:** #60 permanece abierta; aceptación del propietario y dictamen independiente pendientes.
 
@@ -82,9 +82,9 @@ OWNER_ACCEPTANCE=PENDING
 
 ## Hallazgos de Quality Gate y correcciones
 
-1. Run [47044840379](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/47044840379), SHA `d45548f44caa5bfe29d5272fbba1782d1815bc37`, terminó `FAILURE`: prueba Oracle XE `CatalogosBiblioteca_RecuperaInicialesPersisteNuevosYCreceEnVersionesYFamilias` reportó `ORA-00907` en `LeerCatalogosBibliotecaAsync`. Causa: sintaxis `FETCH FIRST` no soportada por Oracle XE 11.2.
-2. Run [47045963087](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/47045963087), SHA `ad937aaaac004eb4247dc9f2df8eb4b1786b78e7`, terminó `FAILURE`: el mismo escenario reportó `ORA-00904: "C"."CAT_ID": invalid identifier`. Oracle 11 no permite esa correlación desde la vista derivada usada en el primer arreglo.
+1. Run [47044840379](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/47044840379), SHA `d45548f44caa5bfe29d5272fbba1782d1815bc37`, terminó `FAILURE`: prueba Oracle XE reportó `ORA-00907` en `LeerCatalogosBibliotecaAsync`; la sintaxis `FETCH FIRST` no es compatible con Oracle XE 11.2.
+2. Run [47045963087](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/47045963087), SHA `ad937aaaac004eb4247dc9f2df8eb4b1786b78e7`, terminó `FAILURE`: el mismo escenario reportó `ORA-00904: "C"."CAT_ID": invalid identifier`; Oracle 11 no acepta esa correlación desde la vista derivada.
+3. Run [47046917238](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/47046917238), SHA `1eb47836ee1e07662573d5f25131a9c0f2ba5ccc`, superó ambas consultas SQL y falló en la expectativa de inmutabilidad: esperaba el catálogo 10 dentro de la versión creada antes de aprobar ese catálogo (1 esperado, 0 real). La biblioteca mantuvo correctamente congelado el snapshot histórico; se corrigió la expectativa a cero y se explicó la cronología en la prueba.
 
-El código más reciente reemplaza ambas consultas. El listado de biblioteca usa una unión a una subconsulta con `ROW_NUMBER() OVER (PARTITION BY ... ORDER BY CREV_VERSION DESC)`; la lectura individual utiliza `MAX(CREV_VERSION)` correlacionado por catálogo. Se agregó prueba contractual que bloquea `FETCH FIRST` y revisa ambas formas. La prueba local `MatricesRiesgosRepositorySqlContractTests` pasó `10/10`; esto no sustituye la prueba física Oracle XE.
-
-`SOURCE_CODE_SHA=b26e4d5d62098fccf0de37e9680a981eec8ce242`; commit de código aún no publicado al registrar esta actualización. El Quality Gate que ejecuta el cambio actual sigue pendiente. Los dos runs fallidos anteriores no se consideran certificación.
+El código más reciente lee la revisión vigente con una unión analítica `ROW_NUMBER()` y usa `MAX(CREV_VERSION)` para consulta individual. La prueba SQL bloquea `FETCH FIRST`. Validación local post-fix: 10 contratos PASS; el test Oracle XE está descubierto, pero quedó SKIP por falta de XE local. Este resultado no sustituye la ejecución física en CI.
+`SOURCE_CODE_SHA=845563ae46aa469a0bc7416e96b5a4ae939c6a72`; la aserción histórica ahora espera cero y documenta el motivo. Prueba local: 10 contratos PASS y el test XE se descubre pero queda SKIP sin Oracle local. Nuevo Quality Gate aún pendiente; los tres runs anteriores no se consideran certificación.
