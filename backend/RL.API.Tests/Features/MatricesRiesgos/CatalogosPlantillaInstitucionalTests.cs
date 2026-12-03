@@ -85,6 +85,54 @@ public sealed class CatalogosPlantillaInstitucionalTests
         ]));
     }
 
+    [Fact]
+    public void AsociarCamposCanonicos_AplicaContratosAutorizadosYDejaCampo14Textual()
+    {
+        JsonObject root = JsonNode.Parse(CrearDestino())!.AsObject();
+        root["catalogos"] = new JsonArray(
+            new JsonObject { ["codigo"] = "MR_AREA_PRINCIPAL", ["nombre"] = "Área", ["elementos"] = new JsonArray(new JsonObject { ["codigo"] = "A", ["valor"] = "Área", ["orden"] = 1 }) },
+            new JsonObject { ["codigo"] = "MR_AREA_CONSOLIDADA", ["nombre"] = "Consolidada", ["elementos"] = new JsonArray(new JsonObject { ["codigo"] = "A", ["valor"] = "Área", ["orden"] = 1 }) },
+            new JsonObject { ["codigo"] = "MR_TIPO_RIESGO", ["nombre"] = "Riesgo", ["elementos"] = new JsonArray(new JsonObject { ["codigo"] = "R", ["valor"] = "Riesgo", ["orden"] = 1 }) },
+            new JsonObject { ["codigo"] = "MR_FRECUENCIA_1_5", ["nombre"] = "Frecuencia", ["elementos"] = new JsonArray(new JsonObject { ["codigo"] = "1", ["valor"] = "1", ["orden"] = 1 }) },
+            new JsonObject { ["codigo"] = "MR_IMPACTO_1_5", ["nombre"] = "Impacto", ["elementos"] = new JsonArray(new JsonObject { ["codigo"] = "1", ["valor"] = "1", ["orden"] = 1 }) },
+            new JsonObject { ["codigo"] = "MR_REGIMEN_AFECTADO", ["nombre"] = "Régimen", ["elementos"] = new JsonArray(new JsonObject { ["codigo"] = "I", ["valor"] = "I", ["orden"] = 1 }) },
+            new JsonObject { ["codigo"] = "MR_EFECTIVIDAD_CONTROLES", ["nombre"] = "Efectividad", ["elementos"] = new JsonArray(new JsonObject { ["codigo"] = "1", ["valor"] = "1", ["orden"] = 1 }) },
+            new JsonObject { ["codigo"] = "MR_RESPUESTA_RIESGO", ["nombre"] = "Respuesta", ["elementos"] = new JsonArray(new JsonObject { ["codigo"] = "E", ["valor"] = "Evitar", ["orden"] = 1 }) });
+        root["secciones"] = new JsonArray(new JsonObject { ["campos"] = new JsonArray(
+            new JsonObject { ["campoCanonicoId"] = 3, ["tipo"] = "selector-catalogo" },
+            new JsonObject { ["campoCanonicoId"] = 4, ["tipo"] = "selector-catalogo" },
+            new JsonObject { ["campoCanonicoId"] = 21, ["tipo"] = "selector-catalogo", ["codigoCatalogo"] = "MR_EFECTIVIDAD_CONTROLES" },
+            new JsonObject { ["campoCanonicoId"] = 25, ["tipo"] = "selector-catalogo" },
+            new JsonObject { ["campoCanonicoId"] = 29, ["tipo"] = "selector-catalogo" },
+            new JsonObject { ["campoCanonicoId"] = 39, ["tipo"] = "selector-catalogo" },
+            new JsonObject { ["campoCanonicoId"] = 14, ["tipo"] = "texto" }) });
+
+        JsonObject result = JsonNode.Parse(CatalogosPlantillaInstitucional.AsociarCamposCanonicos(root.ToJsonString()))!.AsObject();
+        JsonArray fields = result["secciones"]![0]!["campos"]!.AsArray();
+        Assert.Equal("MR_AREA_PRINCIPAL", fields[0]!["codigoCatalogo"]!.GetValue<string>());
+        Assert.Equal("MR_AREA_CONSOLIDADA", fields[1]!["codigoCatalogo"]!.GetValue<string>());
+        Assert.Equal("MR_EFECTIVIDAD_CONTROLES", fields[2]!["codigoCatalogo"]!.GetValue<string>());
+        Assert.Equal("MR_EFECTIVIDAD_CONTROLES", fields[3]!["codigoCatalogo"]!.GetValue<string>());
+        Assert.Equal("MR_EFECTIVIDAD_CONTROLES", fields[4]!["codigoCatalogo"]!.GetValue<string>());
+        Assert.Equal("MR_RESPUESTA_RIESGO", fields[5]!["codigoCatalogo"]!.GetValue<string>());
+        Assert.Null(fields[6]!["codigoCatalogo"]);
+        Assert.Equal("texto", fields[6]!["tipo"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void AsociarCamposCanonicos_RechazaCatalogoIncompatibleYDependenciaAusente()
+    {
+        JsonObject incompatible = JsonNode.Parse(CrearDestino())!.AsObject();
+        incompatible["catalogos"] = new JsonArray(new JsonObject { ["codigo"] = "AREA", ["nombre"] = "Área", ["elementos"] = new JsonArray(new JsonObject { ["codigo"] = "A", ["valor"] = "Área" }) });
+        incompatible["secciones"]![0]!["campos"] = new JsonArray(new JsonObject { ["campoCanonicoId"] = 21, ["codigoCatalogo"] = "AREA" });
+        Assert.Throws<InvalidOperationException>(() => CatalogosPlantillaInstitucional.ValidarAsociacionesCanonicas(incompatible.ToJsonString()));
+        Assert.Throws<InvalidOperationException>(() => CatalogosPlantillaInstitucional.AsociarCamposCanonicos(incompatible.ToJsonString()));
+
+        JsonObject ausente = JsonNode.Parse(CrearDestino())!.AsObject();
+        ausente["secciones"]![0]!["campos"] = new JsonArray(new JsonObject { ["campoCanonicoId"] = 25, ["tipo"] = "selector-catalogo" });
+        Assert.Throws<InvalidOperationException>(() => CatalogosPlantillaInstitucional.AsociarCamposCanonicos(ausente.ToJsonString()));
+    }
+
     private static string CrearFuente()
     {
         var catalogos = new JsonArray();

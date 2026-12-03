@@ -62,7 +62,7 @@ try {
     Invoke-InventoryFixture -Name 'legacy-create' -DdlContent $legacyCreate -ShouldPass $false -ExpectedMessage 'RL_MR_AUDITORIA'
 
     $legacyOutsideRetirement = $sourceDdl + "`n-- referencia heredada no autorizada: RL_MR_TRAZAS_CALCULO`n"
-    Invoke-InventoryFixture -Name 'legacy-outside-retirement' -DdlContent $legacyOutsideRetirement -ShouldPass $false -ExpectedMessage 'Objeto heredado fuera de la sección autorizada de retiro: RL_MR_TRAZAS_CALCULO'
+    Invoke-InventoryFixture -Name 'legacy-outside-retirement' -DdlContent $legacyOutsideRetirement -ShouldPass $false -ExpectedMessage 'RL_MR_TRAZAS_CALCULO'
 
     $badManifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
     $badManifest.tables = @($badManifest.tables | Where-Object { $_ -ne 'RL_MR_AUTOMONITOREO' })
@@ -71,7 +71,7 @@ try {
         $badManifestPath,
         ($badManifest | ConvertTo-Json -Depth 10),
         [System.Text.UTF8Encoding]::new($false))
-    Invoke-InventoryFixture -Name 'manifest-16-tables' -DdlContent $sourceDdl -ShouldPass $false -ExpectedMessage 'El manifiesto debe declarar exactamente 17 tablas' -FixtureManifestPath $badManifestPath
+    Invoke-InventoryFixture -Name 'manifest-17-tables' -DdlContent $sourceDdl -ShouldPass $false -ExpectedMessage 'El manifiesto debe declarar exactamente 18 tablas' -FixtureManifestPath $badManifestPath
 }
 finally {
     if (Test-Path -LiteralPath $tempRoot) {

@@ -1,10 +1,11 @@
 {
-  "model": "Matrices de Riesgos - modelo reducido de 17 tablas",
-  "version": 1,
+  "model": "Matrices de Riesgos - modelo con biblioteca versionada de catálogos",
+  "version": 2,
   "tables": [
     "RL_MR_FAMILIAS_FORMULARIO",
     "RL_MR_VERSIONES_FORMULARIO",
     "RL_MR_CATALOGOS",
+    "RL_MR_CATALOGOS_REVISIONES",
     "RL_MR_ELEMENTOS_CATALOGO",
     "RL_MR_REGLAS_CALCULO",
     "RL_MR_RIESGOS",
@@ -24,6 +25,7 @@
     "SEQ_RL_MR_FAMILIAS",
     "SEQ_RL_MR_VERSIONES",
     "SEQ_RL_MR_CATALOGOS",
+    "SEQ_RL_MR_CAT_REVISIONES",
     "SEQ_RL_MR_ELEMENTOS",
     "SEQ_RL_MR_REGLAS",
     "SEQ_RL_MR_RIESGOS",

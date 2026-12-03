@@ -16,20 +16,36 @@ public sealed class MatricesRiesgosRepositorySqlContractTests
     }
 
     [Fact]
-    public void CrearBorrador_LeeSnapshotsRealesDeMP01V1YVerificaSuHashAntesDeInsertar()
+    public void CrearBorrador_UsaBibliotecaPersistenteYReservaMP01V1ParaBootstrapInicial()
     {
         string source = LeerRepositorioMatrices();
         int crear = source.IndexOf("public Task<long> CrearBorradorFormularioAsync", StringComparison.Ordinal);
         int insertar = source.IndexOf("INSERT INTO RL_MR_VERSIONES_FORMULARIO", crear, StringComparison.Ordinal);
-        int fuente = source.IndexOf("f.FAM_CODIGO = :familiaCodigo", crear, StringComparison.Ordinal);
-        int aplicar = source.IndexOf("CatalogosPlantillaInstitucional.Incorporar", crear, StringComparison.Ordinal);
+        int biblioteca = source.IndexOf("LeerCatalogosBibliotecaAsync(conn, trans)", crear, StringComparison.Ordinal);
+        int bootstrap = source.IndexOf("AsegurarBibliotecaCanonicaAsync(conn, trans, usuarioId)", crear, StringComparison.Ordinal);
 
-        Assert.True(crear >= 0 && fuente > crear && aplicar > fuente && insertar > aplicar,
-            "La creación del borrador debe integrar los snapshots de la versión original antes de persistir.");
+        Assert.True(crear >= 0 && bootstrap > crear && biblioteca > bootstrap && insertar > biblioteca,
+            "La creación de versión debe leer la biblioteca persistente e integrarla antes de insertar el borrador.");
+        Assert.Contains("AsegurarBibliotecaCanonicaAsync", source, StringComparison.Ordinal);
+        Assert.Contains("CatalogosPlantillaInstitucional.SeleccionarFuente(candidatas)", source, StringComparison.Ordinal);
+        Assert.Contains("InventarioCatalogosInicial.Keys.All(disponibles.Contains)", source, StringComparison.Ordinal);
         Assert.Contains("v.VER_VERSION = :version", source, StringComparison.Ordinal);
         Assert.Contains("new OracleParameter(\"familiaCodigo\", \"MP01\")", source, StringComparison.Ordinal);
         Assert.Contains("new OracleParameter(\"version\", 1)", source, StringComparison.Ordinal);
         Assert.Contains("incorporarCatalogosInstitucionales: false", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void GuardadoDeBorrador_PersisteCatalogosEnLaMismaTransaccionYProtegeRevisionesObsoletas()
+    {
+        string source = LeerRepositorioMatrices();
+        int actualizar = source.IndexOf("public async Task<bool> ActualizarBorradorFormularioAsync", StringComparison.Ordinal);
+        int persistir = source.IndexOf("PersistirCambiosCatalogoAsync(conn, trans, jsonAnterior, jsonConfig, usuarioId)", actualizar, StringComparison.Ordinal);
+        int actualizarJson = source.IndexOf("UPDATE RL_MR_VERSIONES_FORMULARIO", persistir, StringComparison.Ordinal);
+        Assert.True(actualizar >= 0 && persistir > actualizar && actualizarJson > persistir);
+        Assert.Contains("InsertarRevisionCatalogoAsync", source, StringComparison.Ordinal);
+        Assert.Contains("vuelva a abrir la versión antes de actualizarlo", source, StringComparison.Ordinal);
+        Assert.Contains("await trans.RollbackAsync()", source, StringComparison.Ordinal);
     }
 
     [Fact]

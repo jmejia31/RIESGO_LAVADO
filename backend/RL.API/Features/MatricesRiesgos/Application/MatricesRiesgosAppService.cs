@@ -139,11 +139,23 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
             return ServiceResult.BadRequest($"La definición del formulario no es válida: {ex.Message}");
         }
 
-        bool actualizado = await _repo.ActualizarBorradorFormularioAsync(
-            versionId,
-            jsonConfig,
-            CalcularHashSha256(jsonConfig),
-            usuarioId);
+        bool actualizado;
+        try
+        {
+            actualizado = await _repo.ActualizarBorradorFormularioAsync(
+                versionId,
+                jsonConfig,
+                CalcularHashSha256(jsonConfig),
+                usuarioId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ServiceResult.Conflict(ex.Message);
+        }
+        catch (OracleException ex) when (ex.Number == 1)
+        {
+            return ServiceResult.Conflict("El catálogo fue creado o modificado por otra operación. Recargue el borrador y vuelva a intentarlo.");
+        }
 
         return actualizado
             ? ServiceResult.Ok("Borrador actualizado exitosamente.")

@@ -129,6 +129,7 @@ public static class MatricesOracleBootstrap
             "SEQ_RL_MR_FAMILIAS",
             "SEQ_RL_MR_VERSIONES",
             "SEQ_RL_MR_CATALOGOS",
+            "SEQ_RL_MR_CAT_REVISIONES",
             "SEQ_RL_MR_ELEMENTOS",
             "SEQ_RL_MR_REGLAS",
             "SEQ_RL_MR_RIESGOS",
@@ -284,6 +285,22 @@ public static class MatricesOracleBootstrap
                 CONSTRAINT FK_RL_MR_ELE_CAT FOREIGN KEY (ELE_CATALOGO_ID) REFERENCES RL_MR_CATALOGOS(CAT_ID),
                 CONSTRAINT UQ_RL_MR_ELE_COD UNIQUE (ELE_CATALOGO_ID, ELE_CODIGO),
                 CONSTRAINT CK_RL_MR_ELE_ACT CHECK (ELE_ACTIVO IN (0,1))
+            )");
+
+        await ExecuteIgnoreAsync(connection, @"
+            CREATE TABLE RL_MR_CATALOGOS_REVISIONES (
+                CREV_ID NUMBER(15) NOT NULL,
+                CREV_CATALOGO_ID NUMBER(15) NOT NULL,
+                CREV_VERSION NUMBER(10) NOT NULL,
+                CREV_HASH VARCHAR2(64 CHAR) NOT NULL,
+                CREV_SNAPSHOT_JSON CLOB NOT NULL,
+                CREV_USR_ID NUMBER(10) NOT NULL,
+                CREV_FECHA DATE DEFAULT SYSDATE NOT NULL,
+                CONSTRAINT PK_RL_MR_CAT_REV PRIMARY KEY (CREV_ID),
+                CONSTRAINT FK_RL_MR_CAT_REV_CAT FOREIGN KEY (CREV_CATALOGO_ID) REFERENCES RL_MR_CATALOGOS(CAT_ID),
+                CONSTRAINT UQ_RL_MR_CAT_REV_VER UNIQUE (CREV_CATALOGO_ID, CREV_VERSION),
+                CONSTRAINT CK_RL_MR_CAT_REV_VER CHECK (CREV_VERSION >= 1),
+                CONSTRAINT CK_RL_MR_CAT_REV_HASH CHECK (LENGTH(CREV_HASH) = 64)
             )");
 
         await ExecuteIgnoreAsync(connection, @"
@@ -693,11 +710,12 @@ public static class MatricesOracleBootstrap
             )");
         await ExecuteIgnoreAsync(connection, "ALTER TABLE RL_MR_PARAMETRO_VERSIONES DROP CONSTRAINT FK_RL_MR_PAV_USR");
 
-        // 6. Crear los 16 índices principales
+        // 6. Crear índices principales del modelo y sus revisiones de catálogo
         string[] indices =
         {
             "CREATE INDEX IDX_RL_MR_VER_VIG ON RL_MR_VERSIONES_FORMULARIO(VER_FAMILIA_ID,VER_VIGENTE,VER_ESTADO)",
             "CREATE INDEX IDX_RL_MR_ELE_CAT ON RL_MR_ELEMENTOS_CATALOGO(ELE_CATALOGO_ID)",
+            "CREATE INDEX IDX_RL_MR_CAT_REV_LATEST ON RL_MR_CATALOGOS_REVISIONES(CREV_CATALOGO_ID,CREV_VERSION DESC)",
             "CREATE INDEX IDX_RL_MR_EVA_RIE ON RL_MR_EVALUACIONES_RIESGO(EVA_RIESGO_ID)",
             "CREATE INDEX IDX_RL_MR_EVA_VER ON RL_MR_EVALUACIONES_RIESGO(EVA_VERSION_ID)",
             "CREATE INDEX IDX_RL_MR_FLU_EVA_FEC ON RL_MR_FLUJOS_EVALUACION(FLU_EVALUACION_ID,FLU_FECHA)",

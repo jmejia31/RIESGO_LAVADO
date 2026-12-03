@@ -35,11 +35,11 @@ $expectedSequences = Get-NormalizedArray -Values @($manifest.sequences)
 $retiredTables = Get-NormalizedArray -Values @($manifest.retired_tables)
 $retiredSequences = Get-NormalizedArray -Values @($manifest.retired_sequences)
 
-if ($expectedTables.Count -ne 17) {
-    Add-ValidationError "El manifiesto debe declarar exactamente 17 tablas; declara $($expectedTables.Count)."
+if ($expectedTables.Count -ne 18) {
+    Add-ValidationError "El manifiesto debe declarar exactamente 18 tablas; declara $($expectedTables.Count)."
 }
-if ($expectedSequences.Count -ne 17) {
-    Add-ValidationError "El manifiesto debe declarar exactamente 17 secuencias; declara $($expectedSequences.Count)."
+if ($expectedSequences.Count -ne 18) {
+    Add-ValidationError "El manifiesto debe declarar exactamente 18 secuencias; declara $($expectedSequences.Count)."
 }
 
 $tableManifestDuplicates = Get-Duplicates -Values $expectedTables
@@ -103,11 +103,11 @@ if ($missingSequences.Count -gt 0) {
 if ($extraSequences.Count -gt 0) {
     Add-ValidationError "Sobran secuencias activas: $($extraSequences -join ', ')."
 }
-if ($activeTableSet.Count -ne 17) {
-    Add-ValidationError "El DDL debe contener exactamente 17 CREATE TABLE únicos; contiene $($activeTableSet.Count)."
+if ($activeTableSet.Count -ne 18) {
+    Add-ValidationError "El DDL debe contener exactamente 18 CREATE TABLE únicos; contiene $($activeTableSet.Count)."
 }
-if ($activeSequenceSet.Count -ne 17) {
-    Add-ValidationError "El DDL debe contener exactamente 17 CREATE SEQUENCE únicos; contiene $($activeSequenceSet.Count)."
+if ($activeSequenceSet.Count -ne 18) {
+    Add-ValidationError "El DDL debe contener exactamente 18 CREATE SEQUENCE únicos; contiene $($activeSequenceSet.Count)."
 }
 
 $retirementMarker = '-- Secuencias del modelo reducido.'

@@ -11,6 +11,13 @@ namespace RL.API.Features.MatricesRiesgos.Domain;
 public static class CatalogosPlantillaInstitucional
 {
     public sealed record FuenteCandidata(string DefinicionJson, string Hash);
+    private static readonly IReadOnlyDictionary<long, string> AsociacionesCanonicas = new Dictionary<long, string>
+    {
+        [3] = "MR_AREA_PRINCIPAL", [4] = "MR_AREA_CONSOLIDADA", [5] = "MR_TIPO_RIESGO",
+        [10] = "MR_FRECUENCIA_1_5", [11] = "MR_IMPACTO_1_5", [15] = "MR_REGIMEN_AFECTADO",
+        [21] = "MR_EFECTIVIDAD_CONTROLES", [25] = "MR_EFECTIVIDAD_CONTROLES",
+        [29] = "MR_EFECTIVIDAD_CONTROLES", [39] = "MR_RESPUESTA_RIESGO"
+    };
     private static readonly IReadOnlyDictionary<string, int> Inventario = new Dictionary<string, int>(StringComparer.Ordinal)
     {
         ["MR_AREA_PRINCIPAL"] = 22,
@@ -71,6 +78,68 @@ public static class CatalogosPlantillaInstitucional
 
         return destino.ToJsonString();
     }
+
+    /// <summary>Applies only the field/catalog bindings explicitly approved for a new form version.</summary>
+    public static string AsociarCamposCanonicos(string definicion)
+    {
+        JsonObject root = JsonNode.Parse(definicion) as JsonObject
+            ?? throw new InvalidOperationException("La definición nueva debe ser un objeto JSON.");
+        if (root["secciones"] is not JsonArray secciones) return root.ToJsonString();
+
+        var catalogos = root["catalogos"] is JsonArray cats
+            ? cats.OfType<JsonObject>().ToDictionary(c => Texto(c, "codigo"), c => c, StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, JsonObject>(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonObject? seccion in secciones.OfType<JsonObject>())
+        {
+            if (seccion["campos"] is not JsonArray campos) continue;
+            foreach (JsonObject? campo in campos.OfType<JsonObject>())
+            {
+                if (!TryReadLong(campo, "campoCanonicoId", out long canonicalId)
+                    || !AsociacionesCanonicas.TryGetValue(canonicalId, out string? codigoEsperado)) continue;
+
+                string? propiedadCodigo = campo.ContainsKey("codigoCatalogo") ? "codigoCatalogo"
+                    : campo.ContainsKey("catalogoCodigo") ? "catalogoCodigo"
+                    : campo.ContainsKey("catalogo") ? "catalogo" : null;
+                if (!catalogos.ContainsKey(codigoEsperado))
+                    throw new InvalidOperationException($"Falta el snapshot institucional {codigoEsperado}, requerido por el campo {canonicalId}.");
+                campo[propiedadCodigo ?? "codigoCatalogo"] = codigoEsperado;
+            }
+        }
+        return root.ToJsonString();
+    }
+
+    public static void ValidarAsociacionesCanonicas(string definicion)
+    {
+        JsonObject root = JsonNode.Parse(definicion) as JsonObject
+            ?? throw new InvalidOperationException("La definición del formulario debe ser un objeto JSON.");
+        if (root["secciones"] is not JsonArray secciones) return;
+        foreach (JsonObject? seccion in secciones.OfType<JsonObject>())
+        {
+            if (seccion["campos"] is not JsonArray campos) continue;
+            foreach (JsonObject? campo in campos.OfType<JsonObject>())
+            {
+                if (!TryReadLong(campo, "campoCanonicoId", out long canonicalId)
+                    || !AsociacionesCanonicas.TryGetValue(canonicalId, out string? codigoEsperado)) continue;
+                string? codigo = campo["codigoCatalogo"]?.GetValue<string>()
+                    ?? campo["catalogoCodigo"]?.GetValue<string>()
+                    ?? campo["catalogo"]?.GetValue<string>();
+                if (!string.IsNullOrWhiteSpace(codigo)
+                    && !string.Equals(codigo, codigoEsperado, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException($"El campo institucional {canonicalId} requiere el catálogo {codigoEsperado}; se rechazó {codigo}.");
+            }
+        }
+    }
+
+    private static bool TryReadLong(JsonObject item, string property, out long value)
+    {
+        JsonNode? node = item[property];
+        if (node is not null && long.TryParse(node.ToString(), out value)) return true;
+        value = 0;
+        return false;
+    }
+
+    private static string Texto(JsonObject item, string property) =>
+        item[property]?.GetValue<string>() ?? string.Empty;
 
     /// <summary>
     /// Resolves duplicate MP01/v1 rows without selecting an arbitrary family. Only

@@ -137,24 +137,10 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
 
             if (incorporarCatalogosInstitucionales)
             {
-                const string sqlFuenteCatalogos = @"
-                    SELECT v.VER_JSON, v.VER_HASH
-                      FROM RL_MR_VERSIONES_FORMULARIO v
-                      JOIN RL_MR_FAMILIAS_FORMULARIO f ON f.FAM_ID = v.VER_FAMILIA_ID
-                     WHERE f.FAM_CODIGO = :familiaCodigo
-                       AND v.VER_VERSION = :version";
-                var candidatasFuente = new List<CatalogosPlantillaInstitucional.FuenteCandidata>();
-                await using (var cmdFuente = CrearComando(sqlFuenteCatalogos, conn, trans))
-                {
-                    cmdFuente.Parameters.Add(new OracleParameter("familiaCodigo", "MP01"));
-                    cmdFuente.Parameters.Add(new OracleParameter("version", 1));
-                    await using var readerFuente = await cmdFuente.ExecuteReaderAsync();
-                    while (await readerFuente.ReadAsync())
-                        candidatasFuente.Add(new CatalogosPlantillaInstitucional.FuenteCandidata(
-                            readerFuente.GetString(0), readerFuente.GetString(1)));
-                }
-                CatalogosPlantillaInstitucional.FuenteCandidata fuente = CatalogosPlantillaInstitucional.SeleccionarFuente(candidatasFuente);
-                jsonConfig = CatalogosPlantillaInstitucional.Incorporar(jsonConfig, fuente.DefinicionJson, fuente.Hash);
+                await AsegurarBibliotecaCanonicaAsync(conn, trans, usuarioId);
+                IReadOnlyList<string> biblioteca = await LeerCatalogosBibliotecaAsync(conn, trans);
+                jsonConfig = CatalogoSnapshotBiblioteca.Combinar(jsonConfig, biblioteca);
+                jsonConfig = CatalogosPlantillaInstitucional.AsociarCamposCanonicos(jsonConfig);
             }
 
             const string sqlMax = @"
@@ -240,13 +226,14 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         try
         {
             const string sqlLockVersion = @"
-                SELECT VER_FAMILIA_ID, VER_ESTADO, VER_VIGENTE
+                SELECT VER_FAMILIA_ID, VER_ESTADO, VER_VIGENTE, VER_JSON
                   FROM RL_MR_VERSIONES_FORMULARIO
                  WHERE VER_ID = :versionId
                  FOR UPDATE";
             long familiaId;
             string estado;
             bool vigente;
+            string jsonAnterior;
             await using (var cmdLockVersion = CrearComando(sqlLockVersion, conn, trans))
             {
                 cmdLockVersion.Parameters.Add(new OracleParameter("versionId", versionId));
@@ -260,6 +247,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 familiaId = readerVersion.GetInt64(0);
                 estado = readerVersion.GetString(1);
                 vigente = readerVersion.GetInt32(2) == 1;
+                jsonAnterior = readerVersion.GetString(3);
             }
 
             const string sqlLockFamily = @"
@@ -284,6 +272,20 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
 
                 familiaCodigo = readerFamily.GetString(0);
             }
+
+            // A client retry after a lost response must reconcile to the already
+            // committed draft without creating a duplicate audit or catalog revision.
+            if (string.Equals(jsonAnterior, jsonConfig, StringComparison.Ordinal))
+            {
+                if (!string.Equals(hash, CalcularHash(jsonAnterior), StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("El borrador persistido no coincide con su hash; no se confirmó el reintento.");
+                await trans.CommitAsync();
+                return true;
+            }
+
+            await AsegurarBibliotecaCanonicaAsync(conn, trans, usuarioId);
+            CatalogosPlantillaInstitucional.ValidarAsociacionesCanonicas(jsonConfig);
+            await PersistirCambiosCatalogoAsync(conn, trans, jsonAnterior, jsonConfig, usuarioId);
 
             const string sql = @"
                 UPDATE RL_MR_VERSIONES_FORMULARIO
@@ -323,6 +325,358 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             await trans.RollbackAsync();
             throw;
         }
+    }
+
+    private static readonly IReadOnlyDictionary<string, int> InventarioCatalogosInicial =
+        new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["MR_AREA_PRINCIPAL"] = 22,
+            ["MR_AREA_RESPONSABLE"] = 35,
+            ["MR_AREA_CONSOLIDADA"] = 1,
+            ["MR_TIPO_RIESGO"] = 12,
+            ["MR_FRECUENCIA_1_5"] = 5,
+            ["MR_IMPACTO_1_5"] = 5,
+            ["MR_REGIMEN_AFECTADO"] = 7,
+            ["MR_EFECTIVIDAD_CONTROLES"] = 6,
+            ["MR_RESPUESTA_RIESGO"] = 4
+        };
+
+    /// <summary>
+    /// MP01 v1 is consulted only while one of the nine original snapshots is
+    /// missing from the independent catalog library. Existing revisions are
+    /// immutable and are never replaced by this bootstrap.
+    /// </summary>
+    private async Task AsegurarBibliotecaCanonicaAsync(OracleConnection conn, OracleTransaction trans, long usuarioId)
+    {
+        var disponibles = new HashSet<string>(StringComparer.Ordinal);
+        const string sqlDisponibles = @"
+            SELECT c.CAT_CODIGO
+              FROM RL_MR_CATALOGOS c
+             WHERE c.CAT_ACTIVO = 1
+               AND EXISTS (SELECT 1 FROM RL_MR_CATALOGOS_REVISIONES r WHERE r.CREV_CATALOGO_ID = c.CAT_ID)";
+        await using (var cmd = CrearComando(sqlDisponibles, conn, trans))
+        await using (var reader = await cmd.ExecuteReaderAsync())
+            while (await reader.ReadAsync()) disponibles.Add(reader.GetString(0));
+
+        if (InventarioCatalogosInicial.Keys.All(disponibles.Contains)) return;
+
+        const string sqlFuente = @"
+            SELECT v.VER_JSON, v.VER_HASH
+              FROM RL_MR_VERSIONES_FORMULARIO v
+              JOIN RL_MR_FAMILIAS_FORMULARIO f ON f.FAM_ID = v.VER_FAMILIA_ID
+             WHERE f.FAM_CODIGO = :familiaCodigo AND v.VER_VERSION = :version";
+        var candidatas = new List<CatalogosPlantillaInstitucional.FuenteCandidata>();
+        await using (var cmd = CrearComando(sqlFuente, conn, trans))
+        {
+            cmd.Parameters.Add(new OracleParameter("familiaCodigo", "MP01"));
+            cmd.Parameters.Add(new OracleParameter("version", 1));
+            await using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+                candidatas.Add(new CatalogosPlantillaInstitucional.FuenteCandidata(reader.GetString(0), reader.GetString(1)));
+        }
+
+        CatalogosPlantillaInstitucional.FuenteCandidata fuente = CatalogosPlantillaInstitucional.SeleccionarFuente(candidatas);
+        IReadOnlyList<CatalogoSnapshotBiblioteca.Catalogo> canonicos = CatalogoSnapshotBiblioteca.Leer(fuente.DefinicionJson);
+        foreach (var catalogo in canonicos)
+        {
+            if (!InventarioCatalogosInicial.ContainsKey(catalogo.Codigo))
+                throw new InvalidOperationException($"La fuente inicial contiene un catálogo no autorizado: {catalogo.Codigo}.");
+            var actual = await LeerCatalogoPersistidoAsync(conn, trans, catalogo.Codigo, bloquear: true);
+            if (actual?.Revision is { } revision)
+            {
+                if (!JsonNode.DeepEquals(revision.Snapshot, catalogo.Snapshot))
+                    throw new InvalidOperationException($"El snapshot institucional de {catalogo.Codigo} ya tiene una revisión distinta; se preservó sin sobrescribirla.");
+                continue;
+            }
+
+            if (actual is null)
+            {
+                long id = await ObtenerSiguienteSecuenciaAsync(conn, trans, "SEQ_RL_MR_CATALOGOS");
+                await InsertarEncabezadoCatalogoAsync(conn, trans, id, catalogo);
+                await SincronizarElementosCatalogoAsync(conn, trans, id, catalogo.Elementos);
+                await InsertarRevisionCatalogoAsync(conn, trans, id, 1, catalogo.Snapshot, usuarioId);
+                continue;
+            }
+
+            // A legacy CRUD row may predate revisions. Bootstrap it only if its
+            // physical projection exactly matches the owner-designated snapshot.
+            if (!await ProyeccionFisicaCoincideAsync(conn, trans, actual.Id, catalogo))
+                throw new InvalidOperationException($"El catálogo {catalogo.Codigo} existente no coincide con la fuente inicial autorizada; requiere reconciliación, no se sobrescribió.");
+            await InsertarRevisionCatalogoAsync(conn, trans, actual.Id, 1, catalogo.Snapshot, usuarioId);
+        }
+
+        var verificados = await LeerCatalogosBibliotecaAsync(conn, trans);
+        var codigosVerificados = verificados.Select(json => CatalogoSnapshotBiblioteca.Leer("{\"catalogos\":[" + json + "]}")[0].Codigo).ToHashSet(StringComparer.Ordinal);
+        if (!InventarioCatalogosInicial.Keys.All(codigosVerificados.Contains))
+            throw new InvalidOperationException("La biblioteca persistente no contiene los nueve snapshots institucionales canónicos.");
+    }
+
+    private async Task<IReadOnlyList<string>> LeerCatalogosBibliotecaAsync(OracleConnection conn, OracleTransaction trans)
+    {
+        const string sql = @"
+            SELECT c.CAT_ID, c.CAT_CODIGO, c.CAT_NOMBRE,
+                   (SELECT r.CREV_SNAPSHOT_JSON FROM RL_MR_CATALOGOS_REVISIONES r
+                     WHERE r.CREV_CATALOGO_ID = c.CAT_ID
+                     ORDER BY r.CREV_VERSION DESC FETCH FIRST 1 ROWS ONLY) AS SNAPSHOT_JSON
+              FROM RL_MR_CATALOGOS c
+             WHERE c.CAT_ACTIVO = 1
+               AND EXISTS (SELECT 1 FROM RL_MR_ELEMENTOS_CATALOGO e
+                            WHERE e.ELE_CATALOGO_ID = c.CAT_ID AND e.ELE_ACTIVO = 1)
+             ORDER BY c.CAT_CODIGO";
+        var resultado = new List<string>();
+        await using var cmd = CrearComando(sql, conn, trans);
+        await using var reader = await cmd.ExecuteReaderAsync();
+        var encabezados = new List<(long Id, string Codigo, string Nombre, string? Snapshot)>();
+        while (await reader.ReadAsync())
+            encabezados.Add((reader.GetInt64(0), reader.GetString(1), reader.GetString(2), reader.IsDBNull(3) ? null : reader.GetString(3)));
+        foreach (var catalogo in encabezados)
+        {
+            if (catalogo.Snapshot is not null)
+            {
+                await ValidarHashUltimaRevisionAsync(conn, trans, catalogo.Id, catalogo.Snapshot);
+                resultado.Add(catalogo.Snapshot);
+                continue;
+            }
+            resultado.Add(await CrearSnapshotDesdeProyeccionAsync(conn, trans, catalogo.Id, catalogo.Codigo, catalogo.Nombre));
+        }
+        return resultado;
+    }
+
+    private sealed record RevisionCatalogo(int Version, string Hash, JsonObject Snapshot);
+    private sealed record CatalogoPersistido(long Id, string Codigo, string Nombre, RevisionCatalogo? Revision);
+
+    private async Task<CatalogoPersistido?> LeerCatalogoPersistidoAsync(
+        OracleConnection conn, OracleTransaction trans, string codigo, bool bloquear)
+    {
+        string sql = $@"SELECT CAT_ID, CAT_CODIGO, CAT_NOMBRE FROM RL_MR_CATALOGOS
+                         WHERE CAT_CODIGO = :codigo{(bloquear ? " FOR UPDATE" : string.Empty)}";
+        long id;
+        string nombre;
+        await using (var cmd = CrearComando(sql, conn, trans))
+        {
+            cmd.Parameters.Add(new OracleParameter("codigo", codigo));
+            await using var reader = await cmd.ExecuteReaderAsync();
+            if (!await reader.ReadAsync()) return null;
+            id = reader.GetInt64(0);
+            nombre = reader.GetString(2);
+        }
+        RevisionCatalogo? revision = await LeerUltimaRevisionAsync(conn, trans, id);
+        return new CatalogoPersistido(id, codigo, nombre, revision);
+    }
+
+    private async Task<RevisionCatalogo?> LeerUltimaRevisionAsync(OracleConnection conn, OracleTransaction trans, long catalogoId)
+    {
+        const string sql = @"SELECT CREV_VERSION, CREV_HASH, CREV_SNAPSHOT_JSON
+                               FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_CATALOGO_ID = :id
+                              ORDER BY CREV_VERSION DESC FETCH FIRST 1 ROWS ONLY";
+        await using var cmd = CrearComando(sql, conn, trans);
+        cmd.Parameters.Add(new OracleParameter("id", catalogoId));
+        await using var reader = await cmd.ExecuteReaderAsync();
+        if (!await reader.ReadAsync()) return null;
+        string json = reader.GetString(2);
+        JsonObject snapshot = JsonNode.Parse(json) as JsonObject
+            ?? throw new InvalidOperationException("La biblioteca contiene un snapshot de catálogo inválido.");
+        string hash = reader.GetString(1);
+        if (!string.Equals(hash, CatalogoSnapshotBiblioteca.CalcularHash(snapshot), StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("La revisión persistida de un catálogo no supera la verificación de integridad SHA-256.");
+        return new RevisionCatalogo(reader.GetInt32(0), hash, snapshot);
+    }
+
+    private async Task ValidarHashUltimaRevisionAsync(OracleConnection conn, OracleTransaction trans, long catalogoId, string json)
+    {
+        RevisionCatalogo? revision = await LeerUltimaRevisionAsync(conn, trans, catalogoId);
+        if (revision is null || !JsonNode.DeepEquals(revision.Snapshot, JsonNode.Parse(json)))
+            throw new InvalidOperationException("El snapshot leído no coincide con la última revisión íntegra del catálogo.");
+    }
+
+    private async Task PersistirCambiosCatalogoAsync(
+        OracleConnection conn, OracleTransaction trans, string jsonAnterior, string jsonNuevo, long usuarioId)
+    {
+        Dictionary<string, CatalogoSnapshotBiblioteca.Catalogo> anteriores = CatalogoSnapshotBiblioteca.Leer(jsonAnterior)
+            .ToDictionary(c => c.Codigo, StringComparer.OrdinalIgnoreCase);
+        foreach (var nuevo in CatalogoSnapshotBiblioteca.Leer(jsonNuevo))
+        {
+            anteriores.TryGetValue(nuevo.Codigo, out var anterior);
+            CatalogoPersistido? persistido = await LeerCatalogoPersistidoAsync(conn, trans, nuevo.Codigo, bloquear: true);
+            if (persistido is null)
+            {
+                if (anterior is not null)
+                    throw new InvalidOperationException($"El catálogo {nuevo.Codigo} del snapshot del borrador no existe en la biblioteca institucional; no se recreó silenciosamente.");
+                long nuevoId = await ObtenerSiguienteSecuenciaAsync(conn, trans, "SEQ_RL_MR_CATALOGOS");
+                await InsertarEncabezadoCatalogoAsync(conn, trans, nuevoId, nuevo);
+                await SincronizarElementosCatalogoAsync(conn, trans, nuevoId, nuevo.Elementos);
+                await InsertarRevisionCatalogoAsync(conn, trans, nuevoId, 1, nuevo.Snapshot, usuarioId);
+                continue;
+            }
+
+            if (persistido.Revision is null)
+            {
+                bool fisicoIgualNuevo = await ProyeccionFisicaCoincideAsync(conn, trans, persistido.Id, nuevo);
+                if (fisicoIgualNuevo)
+                {
+                    await InsertarRevisionCatalogoAsync(conn, trans, persistido.Id, 1, nuevo.Snapshot, usuarioId);
+                    continue;
+                }
+                if (anterior is null || !await ProyeccionFisicaCoincideAsync(conn, trans, persistido.Id, anterior))
+                    throw new InvalidOperationException($"El catálogo {nuevo.Codigo} carece de línea base coincidente; se rechazó la escritura para evitar pérdida de datos.");
+                await ActualizarCatalogoExistenteAsync(conn, trans, persistido.Id, nuevo);
+                await InsertarRevisionCatalogoAsync(conn, trans, persistido.Id, 1, nuevo.Snapshot, usuarioId);
+                continue;
+            }
+
+            if (JsonNode.DeepEquals(persistido.Revision.Snapshot, nuevo.Snapshot)) continue;
+
+            // Un snapshot antiguo que no fue editado localmente puede guardarse
+            // en su propia versión, pero nunca retrocede la biblioteca global.
+            if (anterior is not null && JsonNode.DeepEquals(anterior.Snapshot, nuevo.Snapshot)) continue;
+            if (anterior is null || !JsonNode.DeepEquals(anterior.Snapshot, persistido.Revision.Snapshot))
+                throw new InvalidOperationException($"El catálogo {nuevo.Codigo} fue editado desde una revisión obsoleta o sin línea base; vuelva a abrir la versión antes de actualizarlo.");
+
+            await ActualizarCatalogoExistenteAsync(conn, trans, persistido.Id, nuevo);
+            await InsertarRevisionCatalogoAsync(conn, trans, persistido.Id, persistido.Revision.Version + 1, nuevo.Snapshot, usuarioId);
+        }
+    }
+
+    private async Task InsertarEncabezadoCatalogoAsync(
+        OracleConnection conn, OracleTransaction trans, long id, CatalogoSnapshotBiblioteca.Catalogo catalogo)
+    {
+        const string sql = @"INSERT INTO RL_MR_CATALOGOS (CAT_ID, CAT_CODIGO, CAT_NOMBRE, CAT_ACTIVO)
+                             VALUES (:id, :codigo, :nombre, 1)";
+        await using var cmd = CrearComando(sql, conn, trans);
+        cmd.Parameters.Add(new OracleParameter("id", id));
+        cmd.Parameters.Add(new OracleParameter("codigo", catalogo.Codigo));
+        cmd.Parameters.Add(new OracleParameter("nombre", catalogo.Nombre));
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    private async Task ActualizarCatalogoExistenteAsync(
+        OracleConnection conn, OracleTransaction trans, long id, CatalogoSnapshotBiblioteca.Catalogo catalogo)
+    {
+        const string sql = "UPDATE RL_MR_CATALOGOS SET CAT_NOMBRE = :nombre, CAT_ACTIVO = 1 WHERE CAT_ID = :id";
+        await using (var cmd = CrearComando(sql, conn, trans))
+        {
+            cmd.Parameters.Add(new OracleParameter("nombre", catalogo.Nombre));
+            cmd.Parameters.Add(new OracleParameter("id", id));
+            await cmd.ExecuteNonQueryAsync();
+        }
+        await SincronizarElementosCatalogoAsync(conn, trans, id, catalogo.Elementos);
+    }
+
+    private async Task SincronizarElementosCatalogoAsync(OracleConnection conn, OracleTransaction trans, long catalogoId, JsonArray elementos)
+    {
+        var existentes = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        const string sqlLectura = "SELECT ELE_ID, ELE_CODIGO FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_CATALOGO_ID = :id FOR UPDATE";
+        await using (var cmd = CrearComando(sqlLectura, conn, trans))
+        {
+            cmd.Parameters.Add(new OracleParameter("id", catalogoId));
+            await using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync()) existentes[reader.GetString(1)] = reader.GetInt64(0);
+        }
+        var recibidos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonObject elemento in elementos.OfType<JsonObject>())
+        {
+            string codigo = CatalogoSnapshotBiblioteca.Texto(elemento, "codigo");
+            string valor = elemento["valor"]?.GetValue<string>() is { Length: > 0 } texto && !string.IsNullOrWhiteSpace(texto)
+                ? texto.Trim()
+                : CatalogoSnapshotBiblioteca.Texto(elemento, "nombre");
+            int orden = elemento["orden"]?.GetValue<int>() ?? 0;
+            bool activo = elemento["activo"]?.GetValue<bool>() ?? true;
+            recibidos.Add(codigo);
+            if (existentes.TryGetValue(codigo, out long elementoId))
+            {
+                const string sqlUpdate = @"UPDATE RL_MR_ELEMENTOS_CATALOGO SET ELE_VALOR=:valor, ELE_ORDEN=:orden, ELE_ACTIVO=:activo WHERE ELE_ID=:id";
+                await using var cmd = CrearComando(sqlUpdate, conn, trans);
+                cmd.Parameters.Add(new OracleParameter("valor", valor));
+                cmd.Parameters.Add(new OracleParameter("orden", orden));
+                cmd.Parameters.Add(new OracleParameter("activo", activo ? 1 : 0));
+                cmd.Parameters.Add(new OracleParameter("id", elementoId));
+                await cmd.ExecuteNonQueryAsync();
+                continue;
+            }
+
+            long nuevoId = await ObtenerSiguienteSecuenciaAsync(conn, trans, "SEQ_RL_MR_ELEMENTOS");
+            const string sqlInsert = @"INSERT INTO RL_MR_ELEMENTOS_CATALOGO (ELE_ID,ELE_CATALOGO_ID,ELE_CODIGO,ELE_VALOR,ELE_ORDEN,ELE_ACTIVO)
+                                       VALUES (:id,:catalogo,:codigo,:valor,:orden,:activo)";
+            await using var insert = CrearComando(sqlInsert, conn, trans);
+            insert.Parameters.Add(new OracleParameter("id", nuevoId));
+            insert.Parameters.Add(new OracleParameter("catalogo", catalogoId));
+            insert.Parameters.Add(new OracleParameter("codigo", codigo));
+            insert.Parameters.Add(new OracleParameter("valor", valor));
+            insert.Parameters.Add(new OracleParameter("orden", orden));
+            insert.Parameters.Add(new OracleParameter("activo", activo ? 1 : 0));
+            await insert.ExecuteNonQueryAsync();
+        }
+
+        foreach (var eliminado in existentes.Where(e => !recibidos.Contains(e.Key)))
+        {
+            await using var cmd = CrearComando("UPDATE RL_MR_ELEMENTOS_CATALOGO SET ELE_ACTIVO = 0 WHERE ELE_ID = :id", conn, trans);
+            cmd.Parameters.Add(new OracleParameter("id", eliminado.Value));
+            await cmd.ExecuteNonQueryAsync();
+        }
+    }
+
+    private async Task<bool> ProyeccionFisicaCoincideAsync(
+        OracleConnection conn, OracleTransaction trans, long id, CatalogoSnapshotBiblioteca.Catalogo esperado)
+    {
+        const string sql = @"SELECT CAT_NOMBRE FROM RL_MR_CATALOGOS WHERE CAT_ID=:id";
+        string? nombre;
+        await using (var cmd = CrearComando(sql, conn, trans))
+        {
+            cmd.Parameters.Add(new OracleParameter("id", id));
+            nombre = (await cmd.ExecuteScalarAsync())?.ToString();
+        }
+        if (!string.Equals(nombre, esperado.Nombre, StringComparison.Ordinal)) return false;
+        string fisico = await CrearSnapshotDesdeProyeccionAsync(conn, trans, id, esperado.Codigo, esperado.Nombre);
+        JsonArray fisicos = (JsonNode.Parse(fisico)! as JsonObject)!["elementos"]!.AsArray();
+        var pares = fisicos.OfType<JsonObject>().Select(e => (
+            CatalogoSnapshotBiblioteca.Texto(e, "codigo"),
+            CatalogoSnapshotBiblioteca.Texto(e, "valor"),
+            e["orden"]?.GetValue<int>() ?? 0)).OrderBy(e => e.Item1, StringComparer.Ordinal).ToArray();
+        var fuente = esperado.Elementos.OfType<JsonObject>().Select(e => (
+            CatalogoSnapshotBiblioteca.Texto(e, "codigo"),
+            e["valor"]?.GetValue<string>() is { Length: > 0 } valor ? valor.Trim() : CatalogoSnapshotBiblioteca.Texto(e, "nombre"),
+            e["orden"]?.GetValue<int>() ?? 0)).OrderBy(e => e.Item1, StringComparer.Ordinal).ToArray();
+        return pares.SequenceEqual(fuente);
+    }
+
+    private async Task<string> CrearSnapshotDesdeProyeccionAsync(
+        OracleConnection conn, OracleTransaction trans, long id, string codigo, string nombre)
+    {
+        const string sql = @"SELECT ELE_CODIGO,ELE_VALOR,ELE_ORDEN,ELE_ACTIVO FROM RL_MR_ELEMENTOS_CATALOGO
+                              WHERE ELE_CATALOGO_ID=:id ORDER BY ELE_ORDEN,ELE_CODIGO";
+        var elementos = new JsonArray();
+        await using var cmd = CrearComando(sql, conn, trans);
+        cmd.Parameters.Add(new OracleParameter("id", id));
+        await using var reader = await cmd.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            elementos.Add(new JsonObject
+            {
+                ["codigo"] = reader.GetString(0), ["valor"] = reader.GetString(1),
+                ["orden"] = reader.GetInt32(2), ["activo"] = reader.GetInt32(3) == 1
+            });
+        }
+        var snapshot = new JsonObject { ["codigo"] = codigo, ["nombre"] = nombre, ["elementos"] = elementos };
+        _ = CatalogoSnapshotBiblioteca.Leer("{\"catalogos\":[" + snapshot.ToJsonString() + "]}");
+        return snapshot.ToJsonString();
+    }
+
+    private async Task InsertarRevisionCatalogoAsync(
+        OracleConnection conn, OracleTransaction trans, long catalogoId, int version, JsonObject snapshot, long usuarioId)
+    {
+        string json = snapshot.ToJsonString();
+        long id = await ObtenerSiguienteSecuenciaAsync(conn, trans, "SEQ_RL_MR_CAT_REVISIONES");
+        const string sql = @"INSERT INTO RL_MR_CATALOGOS_REVISIONES
+            (CREV_ID,CREV_CATALOGO_ID,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON,CREV_USR_ID)
+            VALUES (:id,:catalogo,:version,:hash,:json,:usuario)";
+        await using var cmd = CrearComando(sql, conn, trans);
+        cmd.Parameters.Add(new OracleParameter("id", id));
+        cmd.Parameters.Add(new OracleParameter("catalogo", catalogoId));
+        cmd.Parameters.Add(new OracleParameter("version", version));
+        cmd.Parameters.Add(new OracleParameter("hash", CatalogoSnapshotBiblioteca.CalcularHash(snapshot)));
+        cmd.Parameters.Add(new OracleParameter("json", OracleDbType.Clob) { Value = json });
+        cmd.Parameters.Add(new OracleParameter("usuario", usuarioId));
+        await cmd.ExecuteNonQueryAsync();
     }
 
     public async Task<bool> PublicarVersionFormularioAsync(long versionId, string hash, long usuarioId)

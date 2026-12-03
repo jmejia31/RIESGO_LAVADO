@@ -238,7 +238,7 @@ jobs:
           echo 'P0F_USER_MODULE_ATOMICITY=PASS'
           echo 'REFRESH_TOKEN_HARDENING=PASS'
 
-      - name: Certify Matrices historical 8 repository tests against disposable Oracle XE
+      - name: Certify Matrices repository tests against disposable Oracle XE
         env:
           RL_ORACLE_INTEGRATION_REQUIRED: 'true'
           ConnectionStrings__OracleDB_LocalXE: Data Source=(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=127.0.0.1)(PORT=1521))(CONNECT_DATA=(SERVICE_NAME=XE)));User Id=system;Password=${{ github.run_id }}-Block6-CI;Pooling=true;Min Pool Size=0;Max Pool Size=5;
@@ -247,12 +247,12 @@ jobs:
         shell: bash
         run: |
           output="$(dotnet test backend/RL.API.Tests/RL.API.Tests.csproj --configuration Release --no-build --no-restore --filter FullyQualifiedName~MatricesRiesgosRepositoryIntegrationTests --logger 'console;verbosity=normal' 2>&1 | tee /dev/stderr)"
-          grep -Eq 'Total tests: *8' <<<"$output"
-          grep -Eq 'Passed: *8' <<<"$output"
+          grep -Eq 'Total tests: *9' <<<"$output"
+          grep -Eq 'Passed: *9' <<<"$output"
           ! grep -Eq 'Skipped: *[1-9]' <<<"$output"
-          echo 'HISTORICAL_8_EXECUTED=8'
-          echo 'HISTORICAL_8_PASSED=8'
-          echo 'HISTORICAL_8_SKIPPED=0'
+          echo 'MATRICES_XE_REPOSITORY_TESTS_EXECUTED=9'
+          echo 'MATRICES_XE_REPOSITORY_TESTS_PASSED=9'
+          echo 'MATRICES_XE_REPOSITORY_TESTS_SKIPPED=0'
 
       - name: Certify Matrices synthetic purge 9th test against disposable Oracle XE
         env:
@@ -268,8 +268,8 @@ jobs:
           ! grep -Eq 'Skipped: *[1-9]' <<<"$output"
           echo 'SYNTHETIC_PURGE_EXECUTED=1'
           echo 'SYNTHETIC_PURGE_PASSED=1'
-          echo 'M3_ORACLE_TOTAL_EXECUTED=9'
-          echo 'M3_ORACLE_TOTAL_PASSED=9'
+          echo 'M3_ORACLE_TOTAL_EXECUTED=10'
+          echo 'M3_ORACLE_TOTAL_PASSED=10'
 
       - name: Certify Package A coexistence tests against disposable Oracle XE
         env:

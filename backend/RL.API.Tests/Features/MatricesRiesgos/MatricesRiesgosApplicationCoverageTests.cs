@@ -107,6 +107,19 @@ public sealed class MatricesRiesgosApplicationCoverageTests
     }
 
     [Fact]
+    public async Task ActualizarBorrador_ConflictoDeCatalogoConcurrente_Retorna409()
+    {
+        MatricesRiesgosAppService service = CrearServicio(out InterfaceStub repo, out _, out _);
+        repo.On(nameof(IMatricesRiesgosRepository.ActualizarBorradorFormularioAsync), _ =>
+            throw new InvalidOperationException("El catálogo cambió durante otra operación."));
+
+        ServiceResult result = await service.ActualizarBorradorFormularioAsync(3, "{\"secciones\":[]}", 9);
+
+        Assert.False(result.Success);
+        Assert.Equal(409, result.StatusCode);
+    }
+
+    [Fact]
     public async Task PublicarVersion_NoExiste_Retorna404()
     {
         MatricesRiesgosAppService service = CrearServicio(out InterfaceStub repo, out _, out _);

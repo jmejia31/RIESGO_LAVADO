@@ -8,17 +8,17 @@ namespace RL.API.Tests.Features.MatricesRiesgos;
 public sealed class MatricesRiesgosOracleCertificationContractTests
 {
     [Fact]
-    public void InventarioOracle_DeclaraExactamenteDiecisieteTablasYSecuencias()
+    public void InventarioOracle_DeclaraExactamenteDieciochoTablasYSecuencias()
     {
-        Assert.Equal(17, MatricesRiesgosRepositoryIntegrationTests.TablasModelo17.Length);
-        Assert.Equal(17, MatricesRiesgosRepositoryIntegrationTests.SecuenciasModelo17.Length);
+        Assert.Equal(18, MatricesRiesgosRepositoryIntegrationTests.TablasModelo17.Length);
+        Assert.Equal(18, MatricesRiesgosRepositoryIntegrationTests.SecuenciasModelo17.Length);
         Assert.Equal(
-            17,
+            18,
             MatricesRiesgosRepositoryIntegrationTests.TablasModelo17
                 .Distinct(StringComparer.Ordinal)
                 .Count());
         Assert.Equal(
-            17,
+            18,
             MatricesRiesgosRepositoryIntegrationTests.SecuenciasModelo17
                 .Distinct(StringComparer.Ordinal)
                 .Count());
