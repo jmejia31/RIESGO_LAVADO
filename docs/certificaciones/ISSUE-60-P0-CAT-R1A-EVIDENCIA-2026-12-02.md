@@ -71,7 +71,7 @@ EVIDENCE_COMMIT_SHA=4ac7179ac169bc7f97dfdba566e8fee99ed436a7
 BACKUP_LOCAL_VERIFIED=REPORTED_PRIOR_INTERVENTION_NOT_RECHECKED
 UI_LAYOUT_UNCHANGED=YES_NO_FRONTEND_FILES_CHANGED
 QUALITY_GATE_RUN_ID=47050550982
-QUALITY_GATE_STATUS=SUCCESS_FOR_SOURCE_CODE_SHA; CATALOG_XE_TEST_SKIPPED
+QUALITY_GATE_STATUS=SUCCESS_FOR_SOURCE_CODE_SHA; MATRICES_XE=9_OF_9_PASS
 GITHUB_EVIDENCE_INDEX_URL=https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/INDEX.json
 GITHUB_SIGNOFF_URL=PENDING_INDEPENDENT_REVIEW
 GITHUB_REMOTE_VERIFIED=YES; ORIGIN_DESARROLLO_AT_59f77845db01c4202a622f6e8a1632722bc6befb
@@ -100,15 +100,15 @@ El guardado de borrador compara snapshots viejos/nuevos. Persiste únicamente ad
 
 Prueba focal después de este ajuste: `MatricesRiesgosRepositorySqlContractTests`, Release, `10 PASS / 0 FAIL / 0 SKIP`. `git diff --check`, validador documental (274 Markdown/293 enlaces), validador de estructura (118 rutas/1,374 archivos) y hook de skills (14 PASS) pasaron localmente. No se ejecutó XE local.
 
-El run `47050550982` terminó `SUCCESS` para los dos jobs. Su log registra explícitamente `SKIP` para `MatricesRiesgosRepositoryIntegrationTests.CatalogosBiblioteca_RecuperaInicialesPersisteNuevosYCreceEnVersionesYFamilias`; por tanto, **ese gate no demuestra recuperación física de nueve catálogos/97 elementos ni crecimiento 9→10→11**. El gate sí completó las pruebas independientes enumeradas en sus pasos (incluidos otros escenarios Oracle XE y cálculos workbook de 34 fórmulas/2,006 proyecciones), que no sustituyen una evaluación única de seis bloques ni sus exportaciones.
+El run `47050550982` terminó `SUCCESS` para los dos jobs. La suite general registra `SKIP` para integraciones sin entorno XE; después, el paso dedicado `Certify Matrices repository tests against disposable Oracle XE` estableció `RL_ORACLE_INTEGRATION_REQUIRED=true` y ejecutó esa clase: `9/9 PASS / 0 SKIP`, incluyendo `CatalogosBiblioteca_RecuperaInicialesPersisteNuevosYCreceEnVersionesYFamilias`. Esto acredita el fixture XE sintético de biblioteca y crecimiento, no la recuperación de los catálogos manuales reales ni un escenario de navegador/API. El gate también pasó pruebas independientes de otros bloques y cálculos workbook de 34 fórmulas/2,006 proyecciones, que no sustituyen una evaluación única de seis bloques ni sus exportaciones.
 
 ### Estado de aceptación
 
 | Criterio | Evidencia en esta continuación | Estado |
 | --- | --- | --- |
 | CAT-R1-01 biblioteca independiente | Implementación previa en el SHA base publicada; no re-ejecutada aquí | `IMPLEMENTED; INTEGRAL_XE_PENDING` |
-| CAT-R1-02 recuperación exacta 9/97 | Test sintético XE existente, pero explícitamente SKIP en run 47050550982 | `XE_PENDING` |
-| CAT-R1-03 crecimiento 9→10→11 | Test de repositorio XE explícitamente SKIP; navegador no verificado | `XE_AND_BROWSER_PENDING` |
+| CAT-R1-02 fixture sintético 9/97 | Run 47050550982, paso XE dedicado: suite Matrices `9/9 PASS`, incluye recuperación del fixture sintético | `PASS_SYNTHETIC_XE; REAL_SOURCE_RECONCILIATION_PENDING` |
+| CAT-R1-03 crecimiento/reutilización | Prueba de repositorio XE pasó dentro de `9/9`; navegador/API aún no verificado | `PASS_SYNTHETIC_XE; BROWSER_PENDING` |
 | CAT-R1-04 transacción/rollback | Guardas y contrato local; inyección XE del SHA actual no confirmada | `PENDING_GATE` |
 | CAT-R1-05 idempotencia/concurrencia/historia | Reintento e historia cubiertos por test existente; concurrencia/fallo físico pendientes | `PARTIAL; XE_PENDING` |
 | CAT-R1-06 asociaciones canónicas | Validación en guardado y pruebas previas heredadas; campo 25 físico no verificado | `PARTIAL; FIELD25_PENDING` |
@@ -123,6 +123,6 @@ Se abrió `C:\RIESGO_LAVADO\docs\0. Documentación del Cliente\Matrices de Riesg
 
 ### Verificación final del Quality Gate del código — 2026-12-03
 
-La API de GitHub devolvió `head_branch=desarrollo`, `head_sha=613af48deedeccc568da7809470de58b78f04410`, `status=completed` y `conclusion=success` para run `47050550982`. Los dos jobs concluyeron `success`. El log muestra los pasos de build Release, lint, gates del repositorio, pruebas y escenarios XE que sí fueron ejecutados. La prueba de biblioteca de catálogos 9/97 se omitió (`SKIP`); no se registra como verificación XE. La auditoría npm del workflow pasó; no se ejecutó un escaneo independiente.
+La API de GitHub devolvió `head_branch=desarrollo`, `head_sha=613af48deedeccc568da7809470de58b78f04410`, `status=completed` y `conclusion=success` para run `47050550982`. Ambos jobs concluyeron `success`. El paso dedicado `Certify Matrices repository tests against disposable Oracle XE` pasó `9/9` pruebas bajo `RL_ORACLE_INTEGRATION_REQUIRED=true`; el caso `CatalogosBiblioteca_RecuperaInicialesPersisteNuevosYCreceEnVersionesYFamilias` pasó. El `SKIP` de ese mismo caso en la suite general fue complementado por esta ejecución dedicada. La auditoría npm pasó; no se ejecutó un escaneo independiente.
 
-**Pendientes concretos:** ejecutar en Oracle XE descartable la integración de catálogo omitida; navegador/API para recuperación, persistencia, reapertura y reutilización; concurrencia y rollback físico; reconciliación física del campo 25; publicación gobernada de funciones/parámetros/fórmulas; y evaluación sintética única de seis bloques con trazabilidad y exportaciones PDF/Excel. Issue #60 permanece `OPEN`, aceptación del propietario `PENDING`.
+**Pendientes concretos:** navegador/API para recuperación, persistencia, reapertura y reutilización; pruebas de concurrencia/failure injection más allá de los casos cubiertos por la suite; reconciliación física del campo 25; publicación gobernada de funciones/parámetros/fórmulas; y evaluación sintética única de seis bloques con trazabilidad y exportaciones PDF/Excel. Issue #60 permanece `OPEN`, aceptación del propietario `PENDING`.
