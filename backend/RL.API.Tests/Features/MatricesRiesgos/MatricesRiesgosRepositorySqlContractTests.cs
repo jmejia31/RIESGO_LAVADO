@@ -49,11 +49,23 @@ public sealed class MatricesRiesgosRepositorySqlContractTests
         Assert.True(actualizar >= 0 && guard > actualizar && bootstrapGuard > guard && bootstrap > bootstrapGuard
             && persistir > bootstrap && actualizarJson > persistir && helper > 0,
             "El guardado debe persistir solo adiciones o ediciones de snapshots, reservar el bootstrap MP01 para cambios en catálogos canónicos y mantenerlo dentro de la transacción.");
-        Assert.Contains("JsonNode.DeepEquals(anterior.Snapshot, nuevo.Snapshot)", source, StringComparison.Ordinal);
+        Assert.Contains("SnapshotsEquivalentes(nuevo.Codigo, anterior.Snapshot, nuevo.Snapshot)", source, StringComparison.Ordinal);
         Assert.Contains("InventarioCatalogosInicial.ContainsKey(nuevo.Codigo)", source, StringComparison.Ordinal);
         Assert.Contains("InsertarRevisionCatalogoAsync", source, StringComparison.Ordinal);
+        Assert.Contains("RegistrarAuditoriaCatalogoAsync", source, StringComparison.Ordinal);
+        Assert.Contains("PersistirCambiosCatalogoAsync(conn, trans, jsonAnterior, jsonConfig, usuarioId)", source, StringComparison.Ordinal);
         Assert.Contains("vuelva a abrir la versión antes de actualizarlo", source, StringComparison.Ordinal);
         Assert.Contains("await trans.RollbackAsync()", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CrearVersion_NoPromueveSnapshotsJsonDeLaUltimaVersionDeLaFamilia()
+    {
+        string source = LeerRepositorioMatrices();
+
+        Assert.DoesNotContain("LeerUltimaDefinicionFamiliaAsync", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("CombinarFaltantes", source, StringComparison.Ordinal);
+        Assert.Contains("LeerCatalogosBibliotecaAsync(conn, trans)", source, StringComparison.Ordinal);
     }
 
     [Fact]

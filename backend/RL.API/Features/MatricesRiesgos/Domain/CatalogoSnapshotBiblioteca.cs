@@ -33,7 +33,7 @@ internal static class CatalogoSnapshotBiblioteca
         {
             if (item is not JsonObject snapshot)
                 throw new InvalidOperationException("Cada catálogo del borrador debe ser un objeto.");
-            string codigo = TextoAlternativo(snapshot, codigoMapa, "codigo", "identificador");
+            string codigo = LeerCodigo(snapshot, codigoMapa);
             string nombre = TextoAlternativo(snapshot, codigo, "nombre", "etiqueta", "descripcion", "codigo", "identificador");
             if (!codigos.Add(codigo))
                 throw new InvalidOperationException($"El código de catálogo {codigo} está duplicado en el borrador.");
@@ -68,7 +68,7 @@ internal static class CatalogoSnapshotBiblioteca
         {
             if (nodo is not JsonObject catalogo)
                 throw new InvalidOperationException("La definición contiene un catálogo inválido.");
-            string codigo = TextoAlternativo(catalogo, codigoMapa, "codigo", "identificador");
+            string codigo = LeerCodigo(catalogo, codigoMapa);
             if (!porCodigo.TryAdd(codigo, catalogo))
                 throw new InvalidOperationException($"La definición contiene el catálogo {codigo} más de una vez.");
         }
@@ -81,7 +81,7 @@ internal static class CatalogoSnapshotBiblioteca
             string codigo = validado[0].Codigo;
             if (porCodigo.TryGetValue(codigo, out var existente))
             {
-                if (!JsonNode.DeepEquals(existente, snapshot))
+                if (!SnapshotsEquivalentes(codigo, existente, snapshot))
                     throw new InvalidOperationException($"El borrador ya contiene un snapshot distinto de {codigo}; no se sobrescribió.");
                 continue;
             }
@@ -94,19 +94,28 @@ internal static class CatalogoSnapshotBiblioteca
         return root.ToJsonString();
     }
 
-    public static string CombinarFaltantes(string definicion, IEnumerable<string> snapshots)
+    public static JsonObject CrearSnapshotInstitucional(Catalogo catalogo)
     {
-        var codigosExistentes = Leer(definicion)
-            .Select(catalogo => catalogo.Codigo)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var faltantes = new List<string>();
-        foreach (string json in snapshots)
-        {
-            Catalogo catalogo = Leer("{\"catalogos\":[" + json + "]}").Single();
-            if (codigosExistentes.Add(catalogo.Codigo))
-                faltantes.Add(json);
-        }
-        return Combinar(definicion, faltantes);
+        var snapshot = (JsonObject)catalogo.Snapshot.DeepClone();
+        string codigo = LeerCodigo(snapshot, catalogo.Codigo);
+        if (!string.Equals(codigo, catalogo.Codigo, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("La identidad del snapshot no coincide con el código físico del catálogo.");
+        snapshot["codigo"] ??= catalogo.Codigo;
+        return snapshot;
+    }
+
+    public static bool SnapshotsEquivalentes(string codigo, JsonObject izquierda, JsonObject derecha)
+    {
+        Catalogo a = Leer("{\"catalogos\":{" + System.Text.Json.JsonSerializer.Serialize(codigo) + ":" + izquierda.ToJsonString() + "}}").Single();
+        Catalogo b = Leer("{\"catalogos\":{" + System.Text.Json.JsonSerializer.Serialize(codigo) + ":" + derecha.ToJsonString() + "}}").Single();
+        if (!string.Equals(a.Codigo, b.Codigo, StringComparison.OrdinalIgnoreCase)) return false;
+        var snapshotA = (JsonObject)a.Snapshot.DeepClone();
+        var snapshotB = (JsonObject)b.Snapshot.DeepClone();
+        snapshotA.Remove("codigo");
+        snapshotA.Remove("identificador");
+        snapshotB.Remove("codigo");
+        snapshotB.Remove("identificador");
+        return JsonNode.DeepEquals(snapshotA, snapshotB);
     }
 
     public static string CalcularHash(JsonNode snapshot) => Convert.ToHexString(
@@ -167,6 +176,29 @@ internal static class CatalogoSnapshotBiblioteca
         throw new InvalidOperationException($"El catálogo requiere una identidad estable ({string.Join("/", propiedades)} o clave de mapa).");
     }
 
+    private static string LeerCodigo(JsonObject item, string? claveMapa)
+    {
+        string? codigo = LeerIdentidad(item, "codigo");
+        string? identificador = LeerIdentidad(item, "identificador");
+        if (codigo is not null && identificador is not null
+            && !string.Equals(codigo, identificador, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("El catálogo contiene valores de identidad codigo e identificador contradictorios.");
+        string identidad = codigo ?? identificador ?? claveMapa?.Trim()
+            ?? throw new InvalidOperationException("El catálogo requiere una identidad estable (codigo/identificador o clave de mapa).");
+        if (!string.IsNullOrWhiteSpace(claveMapa)
+            && !string.Equals(identidad, claveMapa.Trim(), StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("La clave del mapa de catálogos contradice la identidad del snapshot.");
+        return identidad;
+    }
+
+    private static string? LeerIdentidad(JsonObject item, string propiedad)
+    {
+        if (item[propiedad] is null) return null;
+        if (item[propiedad] is not JsonValue value || !value.TryGetValue(out string? texto) || string.IsNullOrWhiteSpace(texto))
+            throw new InvalidOperationException($"La identidad {propiedad} del catálogo debe ser texto no vacío.");
+        return texto.Trim();
+    }
+
     public static void ValidarElementos(string codigo, JsonArray elementos)
     {
         if (elementos.Count == 0)
@@ -183,4 +215,3 @@ internal static class CatalogoSnapshotBiblioteca
         }
     }
 }
-

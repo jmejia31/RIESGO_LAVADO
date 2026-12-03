@@ -140,18 +140,6 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 await AsegurarBibliotecaCanonicaAsync(conn, trans, usuarioId);
                 IReadOnlyList<string> biblioteca = await LeerCatalogosBibliotecaAsync(conn, trans);
                 jsonConfig = CatalogoSnapshotBiblioteca.Combinar(jsonConfig, biblioteca);
-                string? definicionFamilia = await LeerUltimaDefinicionFamiliaAsync(conn, trans, familiaId);
-                if (definicionFamilia is not null)
-                {
-                    var codigosDisponibles = CatalogoSnapshotBiblioteca.Leer(jsonConfig)
-                        .Select(catalogo => catalogo.Codigo)
-                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
-                    IReadOnlyList<string> snapshotsPropios = CatalogoSnapshotBiblioteca.Leer(definicionFamilia)
-                        .Where(catalogo => !codigosDisponibles.Contains(catalogo.Codigo))
-                        .Select(catalogo => catalogo.Snapshot.ToJsonString())
-                        .ToArray();
-                    jsonConfig = CatalogoSnapshotBiblioteca.Combinar(jsonConfig, snapshotsPropios);
-                }
                 jsonConfig = CatalogosPlantillaInstitucional.AsociarCamposCanonicos(jsonConfig);
             }
 
@@ -370,7 +358,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         foreach (CatalogoSnapshotBiblioteca.Catalogo nuevo in CatalogoSnapshotBiblioteca.Leer(jsonNuevo))
         {
             if (anteriores.TryGetValue(nuevo.Codigo, out CatalogoSnapshotBiblioteca.Catalogo? anterior)
-                && JsonNode.DeepEquals(anterior.Snapshot, nuevo.Snapshot))
+                && CatalogoSnapshotBiblioteca.SnapshotsEquivalentes(nuevo.Codigo, anterior.Snapshot, nuevo.Snapshot))
                 continue;
 
             if (InventarioCatalogosInicial.ContainsKey(nuevo.Codigo))
@@ -424,7 +412,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             var actual = await LeerCatalogoPersistidoAsync(conn, trans, catalogo.Codigo, bloquear: true);
             if (actual?.Revision is { } revision)
             {
-                if (!JsonNode.DeepEquals(revision.Snapshot, catalogo.Snapshot))
+                if (!CatalogoSnapshotBiblioteca.SnapshotsEquivalentes(catalogo.Codigo, revision.Snapshot, catalogo.Snapshot))
                     throw new InvalidOperationException($"El snapshot institucional de {catalogo.Codigo} ya tiene una revisión distinta; se preservó sin sobrescribirla.");
                 continue;
             }
@@ -434,7 +422,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 long id = await ObtenerSiguienteSecuenciaAsync(conn, trans, "SEQ_RL_MR_CATALOGOS");
                 await InsertarEncabezadoCatalogoAsync(conn, trans, id, catalogo);
                 await SincronizarElementosCatalogoAsync(conn, trans, id, catalogo.Elementos);
-                await InsertarRevisionCatalogoAsync(conn, trans, id, 1, catalogo.Snapshot, usuarioId);
+                await InsertarRevisionCatalogoAsync(conn, trans, id, 1, CatalogoSnapshotBiblioteca.CrearSnapshotInstitucional(catalogo), usuarioId);
                 continue;
             }
 
@@ -442,7 +430,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             // physical projection exactly matches the owner-designated snapshot.
             if (!await ProyeccionFisicaCoincideAsync(conn, trans, actual.Id, catalogo))
                 throw new InvalidOperationException($"El catálogo {catalogo.Codigo} existente no coincide con la fuente inicial autorizada; requiere reconciliación, no se sobrescribió.");
-            await InsertarRevisionCatalogoAsync(conn, trans, actual.Id, 1, catalogo.Snapshot, usuarioId);
+            await InsertarRevisionCatalogoAsync(conn, trans, actual.Id, 1, CatalogoSnapshotBiblioteca.CrearSnapshotInstitucional(catalogo), usuarioId);
         }
 
         var verificados = await LeerCatalogosBibliotecaAsync(conn, trans);
@@ -487,20 +475,6 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             resultado.Add(await CrearSnapshotDesdeProyeccionAsync(conn, trans, catalogo.Id, catalogo.Codigo, catalogo.Nombre));
         }
         return resultado;
-    }
-
-    private async Task<string?> LeerUltimaDefinicionFamiliaAsync(
-        OracleConnection conn, OracleTransaction trans, long familiaId)
-    {
-        const string sql = @"SELECT VER_JSON
-                               FROM (SELECT VER_JSON,
-                                            ROW_NUMBER() OVER (ORDER BY VER_VERSION DESC, VER_ID DESC) AS RN
-                                       FROM RL_MR_VERSIONES_FORMULARIO
-                                      WHERE VER_FAMILIA_ID = :familiaId)
-                              WHERE RN = 1";
-        await using var cmd = CrearComando(sql, conn, trans);
-        cmd.Parameters.Add(new OracleParameter("familiaId", familiaId));
-        return (await cmd.ExecuteScalarAsync())?.ToString();
     }
 
     private sealed record RevisionCatalogo(int Version, string Hash, JsonObject Snapshot);
@@ -551,7 +525,10 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
     private async Task ValidarHashUltimaRevisionAsync(OracleConnection conn, OracleTransaction trans, long catalogoId, string json)
     {
         RevisionCatalogo? revision = await LeerUltimaRevisionAsync(conn, trans, catalogoId);
-        if (revision is null || !JsonNode.DeepEquals(revision.Snapshot, JsonNode.Parse(json)))
+        JsonObject snapshot = JsonNode.Parse(json) as JsonObject
+            ?? throw new InvalidOperationException("El snapshot leído no es un objeto JSON.");
+        string codigo = CatalogoSnapshotBiblioteca.Leer("{\"catalogos\":[" + json + "]}").Single().Codigo;
+        if (revision is null || !CatalogoSnapshotBiblioteca.SnapshotsEquivalentes(codigo, revision.Snapshot, snapshot))
             throw new InvalidOperationException("El snapshot leído no coincide con la última revisión íntegra del catálogo.");
     }
 
@@ -568,7 +545,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             // snapshots that predate the shared catalog library; an unrelated
             // form save must preserve those JSON snapshots without promoting
             // them or blocking a newly added catalog.
-            if (anterior is not null && JsonNode.DeepEquals(anterior.Snapshot, nuevo.Snapshot))
+            if (anterior is not null && CatalogoSnapshotBiblioteca.SnapshotsEquivalentes(nuevo.Codigo, anterior.Snapshot, nuevo.Snapshot))
                 continue;
 
             CatalogoPersistido? persistido = await LeerCatalogoPersistidoAsync(conn, trans, nuevo.Codigo, bloquear: true);
@@ -579,7 +556,9 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 long nuevoId = await ObtenerSiguienteSecuenciaAsync(conn, trans, "SEQ_RL_MR_CATALOGOS");
                 await InsertarEncabezadoCatalogoAsync(conn, trans, nuevoId, nuevo);
                 await SincronizarElementosCatalogoAsync(conn, trans, nuevoId, nuevo.Elementos);
-                await InsertarRevisionCatalogoAsync(conn, trans, nuevoId, 1, nuevo.Snapshot, usuarioId);
+                JsonObject nuevoSnapshot = CatalogoSnapshotBiblioteca.CrearSnapshotInstitucional(nuevo);
+                await InsertarRevisionCatalogoAsync(conn, trans, nuevoId, 1, nuevoSnapshot, usuarioId);
+                await RegistrarAuditoriaCatalogoAsync(conn, trans, nuevoId, "CREATE", null, nuevo.Codigo, 1, nuevoSnapshot, usuarioId);
                 continue;
             }
 
@@ -591,27 +570,61 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 bool fisicoIgualNuevo = await ProyeccionFisicaCoincideAsync(conn, trans, persistido.Id, nuevo);
                 if (fisicoIgualNuevo)
                 {
-                    await InsertarRevisionCatalogoAsync(conn, trans, persistido.Id, 1, nuevo.Snapshot, usuarioId);
+                    JsonObject nuevoSnapshot = CatalogoSnapshotBiblioteca.CrearSnapshotInstitucional(nuevo);
+                    await InsertarRevisionCatalogoAsync(conn, trans, persistido.Id, 1, nuevoSnapshot, usuarioId);
+                    await RegistrarAuditoriaCatalogoAsync(conn, trans, persistido.Id, "RECONCILE_REVISION", null, nuevo.Codigo, 1, nuevoSnapshot, usuarioId);
                     continue;
                 }
                 if (anterior is null || !await ProyeccionFisicaCoincideAsync(conn, trans, persistido.Id, anterior))
                     throw new InvalidOperationException($"El catálogo {nuevo.Codigo} carece de línea base coincidente; se rechazó la escritura para evitar pérdida de datos.");
                 await ActualizarCatalogoExistenteAsync(conn, trans, persistido.Id, nuevo);
-                await InsertarRevisionCatalogoAsync(conn, trans, persistido.Id, 1, nuevo.Snapshot, usuarioId);
+                JsonObject snapshotReconciliado = CatalogoSnapshotBiblioteca.CrearSnapshotInstitucional(nuevo);
+                await InsertarRevisionCatalogoAsync(conn, trans, persistido.Id, 1, snapshotReconciliado, usuarioId);
+                await RegistrarAuditoriaCatalogoAsync(conn, trans, persistido.Id, "UPDATE", null, nuevo.Codigo, 1, snapshotReconciliado, usuarioId);
                 continue;
             }
 
-            if (JsonNode.DeepEquals(persistido.Revision.Snapshot, nuevo.Snapshot)) continue;
+            if (CatalogoSnapshotBiblioteca.SnapshotsEquivalentes(nuevo.Codigo, persistido.Revision.Snapshot, nuevo.Snapshot)) continue;
 
             // Un snapshot antiguo que no fue editado localmente puede guardarse
             // en su propia versión, pero nunca retrocede la biblioteca global.
-            if (anterior is not null && JsonNode.DeepEquals(anterior.Snapshot, nuevo.Snapshot)) continue;
-            if (anterior is null || !JsonNode.DeepEquals(anterior.Snapshot, persistido.Revision.Snapshot))
+            if (anterior is not null && CatalogoSnapshotBiblioteca.SnapshotsEquivalentes(nuevo.Codigo, anterior.Snapshot, nuevo.Snapshot)) continue;
+            if (anterior is null || !CatalogoSnapshotBiblioteca.SnapshotsEquivalentes(nuevo.Codigo, anterior.Snapshot, persistido.Revision.Snapshot))
                 throw new InvalidOperationException($"El catálogo {nuevo.Codigo} fue editado desde una revisión obsoleta o sin línea base; vuelva a abrir la versión antes de actualizarlo.");
 
             await ActualizarCatalogoExistenteAsync(conn, trans, persistido.Id, nuevo);
-            await InsertarRevisionCatalogoAsync(conn, trans, persistido.Id, persistido.Revision.Version + 1, nuevo.Snapshot, usuarioId);
+            JsonObject revisionSiguiente = CatalogoSnapshotBiblioteca.CrearSnapshotInstitucional(nuevo);
+            await InsertarRevisionCatalogoAsync(conn, trans, persistido.Id, persistido.Revision.Version + 1, revisionSiguiente, usuarioId);
+            await RegistrarAuditoriaCatalogoAsync(conn, trans, persistido.Id, "UPDATE", persistido.Revision, nuevo.Codigo, persistido.Revision.Version + 1, revisionSiguiente, usuarioId);
         }
+    }
+
+    private Task RegistrarAuditoriaCatalogoAsync(
+        OracleConnection conn,
+        OracleTransaction trans,
+        long catalogoId,
+        string accion,
+        RevisionCatalogo? anterior,
+        string codigo,
+        int version,
+        JsonObject snapshot,
+        long usuarioId)
+    {
+        string? datosAnteriores = anterior is null ? null : JsonSerializer.Serialize(new
+        {
+            codigo,
+            version = anterior.Version,
+            hash = anterior.Hash
+        });
+        string datosNuevos = JsonSerializer.Serialize(new
+        {
+            codigo,
+            version,
+            hash = CatalogoSnapshotBiblioteca.CalcularHash(snapshot)
+        });
+        return _auditoriaRepository.RegistrarAsync(
+            conn, trans, "RL_MR_CATALOGOS", catalogoId.ToString(), accion,
+            datosAnteriores, datosNuevos, usuarioId, null, null, ModuloAuditoria);
     }
 
     private async Task InsertarEncabezadoCatalogoAsync(
@@ -3680,4 +3693,3 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
 
     private sealed record ReglaCalculoResuelta(string Codigo, string Version, string AlgoritmoId);
 }
-
