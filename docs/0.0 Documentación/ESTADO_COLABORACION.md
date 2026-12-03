@@ -6816,3 +6816,10 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - Validadores finales: `git diff --check` PASS; estructura PASS (118 rutas/1,377 archivos); scripts BD PASS sin DDL; enlaces PASS (277 Markdown/294 enlaces); hook pre-push de Agent Skills PASS (14 skills).
 - No hay aún SHA de seguimiento publicado ni Gate verde. No se modificaron MP01, Oracle institucional, `main`, producción, Excel original, Issue #61, ni se accedió al navegador/sesión del propietario. Issue #60 OPEN; aceptación PENDING.
 - El test de integración Oracle XE permanece sin ejecución local, Docker no está disponible y el endpoint de advisories npm no respondió. Se necesita el Gate remoto para validar XE y auditoría sobre el SHA exacto. CAT/C60 restantes continúan según el expediente R1-F.
+
+## Seguimiento R1-F — corrección del preflight P06 (COD, 2026-12-03)
+
+- El `Quality Gates` `47198159316` terminó `failure` para `1005f5e89f999625b1dd8d43c3ff8136802668e6`, con `P06_STATUS=BLOCKED / PACKAGE_HASH_MISMATCH`. La condición fail-closed impidió ejecutar los audits y los pasos posteriores.
+- La comparación identificó cuatro huellas desactualizadas en el manifiesto P06: `p06-safe-reporter.ts`, `package-lock.json`, `package.json`, `p06-diagnostic.ps1`. Se resincronizaron las huellas de los 13 archivos, manteniendo intactos los scripts y pruebas P06; nuevo digest `409430c612d0ab572ace70059e664451bc92f765d78a466fcd4d2458abbff0cd`, paquete `P06-QA-REAL-2026-12-03-01`.
+- Preflight local verificado: integridad PASS, descubrimiento Playwright de 6 pruebas, `P06_PREFLIGHT=PASS`; `P06_REAL_CERTIFICATION=NOT_EXECUTED`. Las attestaciones externas independientes y firmadas no se alteraron y deben ser reemitidas por su autoridad antes de certificación real.
+- El manifiesto y docs P06 cambiaron en el worktree; falta stage selectivo, commit/push y Gate de nuevo SHA. Su última auditoría npm se omitió por el bloqueo anterior; el nuevo Gate debe ejecutarla. No se modificaron MP01, Oracle institucional, `main`, producción, Excel original, Issue #61, ni se utilizó sesión/browser propietario. Issue #60 OPEN, aceptación PENDING.
