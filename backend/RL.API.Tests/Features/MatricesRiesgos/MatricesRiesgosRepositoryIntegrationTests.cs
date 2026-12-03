@@ -485,7 +485,7 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             VersionFormularioDto untrustedDraft = (await repository.ObtenerVersionFormularioAsync(untrustedVersionId))!;
             string untrustedJson = AgregarCatalogoEnMapaAnidado(untrustedDraft.VerJson, insertedCatalogCodes[12]);
             JsonObject unrelatedUntrustedRoot = JsonNode.Parse(untrustedJson)!.AsObject();
-            unrelatedUntrustedRoot["secciones"]![0]!["campos"]![1]!["etiqueta"] = "Campo no relacionado guardado";
+            unrelatedUntrustedRoot["definicionFormulario"]!["secciones"]![0]!["campos"]![1]!["etiqueta"] = "Campo no relacionado guardado";
             string unrelatedUntrustedJson = unrelatedUntrustedRoot.ToJsonString();
             JsonObject changedUntrustedRoot = JsonNode.Parse(unrelatedUntrustedJson)!.AsObject();
             changedUntrustedRoot["definicionFormulario"]!["catalogos"]![insertedCatalogCodes[12]]!["elementos"]!.AsArray().Add(new JsonObject
