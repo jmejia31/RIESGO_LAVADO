@@ -14,7 +14,7 @@
 - `QUALITY_GATE_SHA=d794dfd2d03db2a7efffc50a201cbd506819b17f`
 - `QUALITY_GATE_STATUS=SUCCESS`
 - Evidencia primaria: [Quality Gate 47143831277](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/47143831277), [job Oracle XE, prueba de repositorio](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/47143831277/job/144386429464#step:29:1).
-- `EVIDENCE_FILE_COMMIT_SHA=RECORDED_BY_GITHUB_AFTER_CREATE` (commit que incorpora este expediente; registrado también en el estado colaborativo y en la Issue #60).
+- `EVIDENCE_FILE_INTRODUCED_SHA=e4523ad91feb06728fd4197ac38a4d69260018ac` (commit que incorpora este expediente; registrado también en el estado colaborativo y en la Issue #60).
 - `GITHUB_REMOTE_VERIFIED=YES`: GitHub API devolvió el SHA certificado como cabeza de `desarrollo` antes de esta actualización documental.
 
 ## Cambio ejecutado
