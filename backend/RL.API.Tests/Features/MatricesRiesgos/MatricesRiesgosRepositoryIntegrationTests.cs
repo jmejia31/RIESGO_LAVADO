@@ -239,7 +239,7 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
         var targetVersions = new List<long>();
         var syntheticCatalogIds = new HashSet<long>();
         bool catalogPrecheckPassed = false;
-        var insertedCatalogCodes = new[] { "MR_AREA_PRINCIPAL", "MR_AREA_RESPONSABLE", "MR_AREA_CONSOLIDADA", "MR_TIPO_RIESGO", "MR_FRECUENCIA_1_5", "MR_IMPACTO_1_5", "MR_REGIMEN_AFECTADO", "MR_EFECTIVIDAD_CONTROLES", "MR_RESPUESTA_RIESGO", "TMR_CAT10_" + suffix, "TMR_CAT11_" + suffix, "TMR_CAT_HEADER_" + suffix, "TMR_CAT_UNTRUSTED_" + suffix };
+        var insertedCatalogCodes = new[] { "MR_AREA_PRINCIPAL", "MR_AREA_RESPONSABLE", "MR_AREA_CONSOLIDADA", "MR_TIPO_RIESGO", "MR_FRECUENCIA_1_5", "MR_IMPACTO_1_5", "MR_REGIMEN_AFECTADO", "MR_EFECTIVIDAD_CONTROLES", "MR_RESPUESTA_RIESGO", "TMR_CAT10_" + suffix, "TMR_CAT11_" + suffix, "TMR_CAT_HEADER_" + suffix, "TMR_CAT_UNTRUSTED_" + suffix, "TMR_LEGACY_RECOVERED_" + suffix };
 
         try
         {
@@ -251,11 +251,12 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                 Assert.Equal(0, Convert.ToInt32(await ObtenerEscalarAsync(seed,
                     "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_CODIGO IN ('MR_AREA_PRINCIPAL','MR_AREA_RESPONSABLE','MR_AREA_CONSOLIDADA','MR_TIPO_RIESGO','MR_FRECUENCIA_1_5','MR_IMPACTO_1_5','MR_REGIMEN_AFECTADO','MR_EFECTIVIDAD_CONTROLES','MR_RESPUESTA_RIESGO')")));
                 Assert.Equal(0, Convert.ToInt32(await ObtenerEscalarAsync(seed,
-                    "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_CODIGO IN (:catalogo10,:catalogo11,:catalogoHeader,:catalogoUntrusted)",
+                "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_CODIGO IN (:catalogo10,:catalogo11,:catalogoHeader,:catalogoUntrusted,:catalogoLegacy)",
                     new OracleParameter("catalogo10", insertedCatalogCodes[9]),
                     new OracleParameter("catalogo11", insertedCatalogCodes[10]),
                     new OracleParameter("catalogoHeader", insertedCatalogCodes[11]),
-                    new OracleParameter("catalogoUntrusted", insertedCatalogCodes[12]))));
+                    new OracleParameter("catalogoUntrusted", insertedCatalogCodes[12]),
+                    new OracleParameter("catalogoLegacy", insertedCatalogCodes[13]))));
                 catalogPrecheckPassed = true;
                 await using OracleTransaction transaction = seed.BeginTransaction();
                 sourceFamilyId = await SiguienteSecuenciaAsync(seed, transaction, "SEQ_RL_MR_FAMILIAS");
@@ -317,7 +318,7 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             syntheticCatalogIds.Add(legacyAuditCatalogId);
             syntheticCatalogIds.Add(retiredAuditCatalogId);
             VersionFormularioDto legacyDraft = (await repository.ObtenerVersionFormularioAsync(legacyVersionId))!;
-            string legacyJson = AgregarCatalogoEnMapaAnidado(legacyDraft.VerJson, insertedCatalogCodes[9]);
+            string legacyJson = AgregarCatalogoEnMapaAnidado(legacyDraft.VerJson, insertedCatalogCodes[13]);
             await using (OracleConnection persistedLegacyDraft = CrearConexion())
             {
                 await persistedLegacyDraft.OpenAsync();
@@ -328,14 +329,14 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                     new OracleParameter("id", legacyVersionId));
                 JsonObject legacyRootForAudit = JsonNode.Parse(legacyJson)!.AsObject();
                 JsonObject legacyCatalogMap = legacyRootForAudit["definicionFormulario"]!["catalogos"]!.AsObject();
-                JsonObject legacyCatalogSnapshot = legacyCatalogMap[insertedCatalogCodes[9]]!.AsObject();
+                JsonObject legacyCatalogSnapshot = legacyCatalogMap[insertedCatalogCodes[13]]!.AsObject();
                 // A map key may carry catalog identity without duplicating it
                 // in the value. The server-side audit stores the normalized
                 // institutional snapshot, which includes the canonical code.
                 legacyCatalogSnapshot.Remove("codigo");
                 legacyJson = legacyRootForAudit.ToJsonString();
                 JsonObject catalogSnapshotForAudit = (JsonObject)legacyCatalogSnapshot.DeepClone();
-                catalogSnapshotForAudit["codigo"] = insertedCatalogCodes[9];
+                catalogSnapshotForAudit["codigo"] = insertedCatalogCodes[13];
                 string catalogSnapshot = catalogSnapshotForAudit.ToJsonString();
                 await EjecutarAsync(persistedLegacyDraft,
                     "UPDATE RL_MR_VERSIONES_FORMULARIO SET VER_JSON=:json,VER_HASH=:hash WHERE VER_ID=:id AND VER_ESTADO='DRAFT' AND VER_VIGENTE=0",
@@ -345,7 +346,7 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                 string catalogAudit = JsonSerializer.Serialize(new
                 {
                     evento = "CATALOG_CREATED_FROM_DRAFT",
-                    codigo = insertedCatalogCodes[9],
+                    codigo = insertedCatalogCodes[13],
                     version = 1,
                     hash = HashSha256(catalogSnapshot),
                     versionFormularioOrigen = legacyVersionId,
@@ -378,7 +379,7 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             // recovery must persist this new content, not leave the successful
             // draft save as JSON-only.
             JsonObject editedLegacyRoot = JsonNode.Parse(unrelatedLegacyJson)!.AsObject();
-            JsonObject editedLegacyCatalog = editedLegacyRoot["definicionFormulario"]!["catalogos"]![insertedCatalogCodes[9]]!.AsObject();
+            JsonObject editedLegacyCatalog = editedLegacyRoot["definicionFormulario"]!["catalogos"]![insertedCatalogCodes[13]]!.AsObject();
             editedLegacyCatalog["nombre"] = "Catálogo sintético editado antes de recuperación";
             editedLegacyCatalog["elementos"]!.AsArray().Add(new JsonObject
             {
@@ -397,11 +398,11 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                 await recoveredLegacy.OpenAsync();
                 Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(recoveredLegacy,
                     "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_CODIGO=:codigo AND CAT_ACTIVO=1",
-                    new OracleParameter("codigo", insertedCatalogCodes[9]))));
+                    new OracleParameter("codigo", insertedCatalogCodes[13]))));
                 await using OracleCommand recoveredRevision = new(
                     "SELECT r.CREV_HASH,r.CREV_SNAPSHOT_JSON FROM RL_MR_CATALOGOS_REVISIONES r JOIN RL_MR_CATALOGOS c ON c.CAT_ID=r.CREV_CATALOGO_ID WHERE c.CAT_CODIGO=:codigo AND r.CREV_VERSION=1",
                     recoveredLegacy);
-                recoveredRevision.Parameters.Add(new OracleParameter("codigo", insertedCatalogCodes[9]));
+                recoveredRevision.Parameters.Add(new OracleParameter("codigo", insertedCatalogCodes[13]));
                 await using OracleDataReader recoveredRevisionReader = await recoveredRevision.ExecuteReaderAsync();
                 Assert.True(await recoveredRevisionReader.ReadAsync());
                 Assert.Equal(HashSha256(recoveredRevisionReader.GetString(1)), recoveredRevisionReader.GetString(0));
@@ -411,10 +412,10 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                 Assert.Equal("Opción tres editada", recoveredSnapshot["elementos"]![2]!["valor"]!.GetValue<string>());
                 Assert.Equal(3, Convert.ToInt32(await ObtenerEscalarAsync(recoveredLegacy,
                     "SELECT COUNT(*) FROM RL_MR_ELEMENTOS_CATALOGO e JOIN RL_MR_CATALOGOS c ON c.CAT_ID=e.ELE_CATALOGO_ID WHERE c.CAT_CODIGO=:codigo AND e.ELE_ACTIVO=1",
-                    new OracleParameter("codigo", insertedCatalogCodes[9]))));
+                    new OracleParameter("codigo", insertedCatalogCodes[13]))));
                 Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(recoveredLegacy,
                     "SELECT COUNT(*) FROM RL_AUDITORIA a JOIN RL_MR_CATALOGOS c ON a.AUD_REGISTRO_ID=TO_CHAR(c.CAT_ID) WHERE c.CAT_CODIGO=:codigo AND a.AUD_TABLA='RL_MR_CATALOGOS' AND a.AUD_ACCION='INSERT' AND DBMS_LOB.INSTR(a.AUD_DATOS_NVO,'LEGACY_CATALOG_RECOVERED')>0",
-                    new OracleParameter("codigo", insertedCatalogCodes[9]))));
+                    new OracleParameter("codigo", insertedCatalogCodes[13]))));
             }
 
             // Lost-response retry is idempotent: no second revision or
@@ -425,10 +426,10 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                 await recoveredRetry.OpenAsync();
                 Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(recoveredRetry,
                     "SELECT COUNT(*) FROM RL_MR_CATALOGOS_REVISIONES r JOIN RL_MR_CATALOGOS c ON c.CAT_ID=r.CREV_CATALOGO_ID WHERE c.CAT_CODIGO=:codigo",
-                    new OracleParameter("codigo", insertedCatalogCodes[9]))));
+                    new OracleParameter("codigo", insertedCatalogCodes[13]))));
                 Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(recoveredRetry,
                     "SELECT COUNT(*) FROM RL_AUDITORIA a JOIN RL_MR_CATALOGOS c ON a.AUD_REGISTRO_ID=TO_CHAR(c.CAT_ID) WHERE c.CAT_CODIGO=:codigo AND a.AUD_TABLA='RL_MR_CATALOGOS' AND a.AUD_ACCION='INSERT' AND DBMS_LOB.INSTR(a.AUD_DATOS_NVO,'LEGACY_CATALOG_RECOVERED')>0",
-                    new OracleParameter("codigo", insertedCatalogCodes[9]))));
+                    new OracleParameter("codigo", insertedCatalogCodes[13]))));
             }
 
             // A legacy physical header and elements with no revision may be
