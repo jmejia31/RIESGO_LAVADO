@@ -284,15 +284,13 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             }
 
             CatalogosPlantillaInstitucional.ValidarAsociacionesCanonicas(jsonConfig);
-            // A normal draft edit with no catalog snapshots must not require the
-            // legacy MP01 bootstrap source. Catalog persistence is part of this
-            // transaction only when the draft actually contains catalog data;
-            // creation of a new institutional version bootstraps and copies the
-            // independent library in CrearBorradorFormularioInternoAsync.
-            if (CatalogoSnapshotBiblioteca.Leer(jsonAnterior).Count > 0
-                || CatalogoSnapshotBiblioteca.Leer(jsonConfig).Count > 0)
+            // Keep ordinary form edits independent from the legacy MP01 source.
+            // Only actual catalog additions/edits need catalog persistence; an
+            // explicit omission from one draft is never a global delete request.
+            if (CatalogosTienenCambios(jsonAnterior, jsonConfig, out bool requiereBootstrapCanonico))
             {
-                await AsegurarBibliotecaCanonicaAsync(conn, trans, usuarioId);
+                if (requiereBootstrapCanonico)
+                    await AsegurarBibliotecaCanonicaAsync(conn, trans, usuarioId);
                 await PersistirCambiosCatalogoAsync(conn, trans, jsonAnterior, jsonConfig, usuarioId);
             }
 
@@ -349,6 +347,27 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             ["MR_EFECTIVIDAD_CONTROLES"] = 6,
             ["MR_RESPUESTA_RIESGO"] = 4
         };
+
+    private static bool CatalogosTienenCambios(string jsonAnterior, string jsonNuevo, out bool requiereBootstrapCanonico)
+    {
+        Dictionary<string, CatalogoSnapshotBiblioteca.Catalogo> anteriores = CatalogoSnapshotBiblioteca.Leer(jsonAnterior)
+            .ToDictionary(catalogo => catalogo.Codigo, StringComparer.OrdinalIgnoreCase);
+        requiereBootstrapCanonico = false;
+        bool hayCambios = false;
+
+        foreach (CatalogoSnapshotBiblioteca.Catalogo nuevo in CatalogoSnapshotBiblioteca.Leer(jsonNuevo))
+        {
+            if (anteriores.TryGetValue(nuevo.Codigo, out CatalogoSnapshotBiblioteca.Catalogo? anterior)
+                && JsonNode.DeepEquals(anterior.Snapshot, nuevo.Snapshot))
+                continue;
+
+            if (InventarioCatalogosInicial.ContainsKey(nuevo.Codigo))
+                requiereBootstrapCanonico = true;
+            hayCambios = true;
+        }
+
+        return hayCambios;
+    }
 
     /// <summary>
     /// MP01 v1 is consulted only while one of the nine original snapshots is

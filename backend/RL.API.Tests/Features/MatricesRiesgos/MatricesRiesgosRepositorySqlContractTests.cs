@@ -40,12 +40,17 @@ public sealed class MatricesRiesgosRepositorySqlContractTests
     {
         string source = LeerRepositorioMatrices();
         int actualizar = source.IndexOf("public async Task<bool> ActualizarBorradorFormularioAsync", StringComparison.Ordinal);
-        int guard = source.IndexOf("if (CatalogoSnapshotBiblioteca.Leer(jsonAnterior).Count > 0", actualizar, StringComparison.Ordinal);
-        int bootstrap = source.IndexOf("AsegurarBibliotecaCanonicaAsync(conn, trans, usuarioId)", guard, StringComparison.Ordinal);
+        int guard = source.IndexOf("CatalogosTienenCambios(jsonAnterior, jsonConfig, out bool requiereBootstrapCanonico)", actualizar, StringComparison.Ordinal);
+        int bootstrapGuard = source.IndexOf("if (requiereBootstrapCanonico)", guard, StringComparison.Ordinal);
+        int bootstrap = source.IndexOf("AsegurarBibliotecaCanonicaAsync(conn, trans, usuarioId)", bootstrapGuard, StringComparison.Ordinal);
         int persistir = source.IndexOf("PersistirCambiosCatalogoAsync(conn, trans, jsonAnterior, jsonConfig, usuarioId)", actualizar, StringComparison.Ordinal);
         int actualizarJson = source.IndexOf("UPDATE RL_MR_VERSIONES_FORMULARIO", persistir, StringComparison.Ordinal);
-        Assert.True(actualizar >= 0 && guard > actualizar && bootstrap > guard && persistir > bootstrap && actualizarJson > persistir,
-            "El guardado debe evitar la recuperación MP01 cuando el borrador no contiene snapshots, y persistir catálogos dentro de la transacción cuando sí los contiene.");
+        int helper = source.IndexOf("private static bool CatalogosTienenCambios", StringComparison.Ordinal);
+        Assert.True(actualizar >= 0 && guard > actualizar && bootstrapGuard > guard && bootstrap > bootstrapGuard
+            && persistir > bootstrap && actualizarJson > persistir && helper > 0,
+            "El guardado debe persistir solo adiciones o ediciones de snapshots, reservar el bootstrap MP01 para cambios en catálogos canónicos y mantenerlo dentro de la transacción.");
+        Assert.Contains("JsonNode.DeepEquals(anterior.Snapshot, nuevo.Snapshot)", source, StringComparison.Ordinal);
+        Assert.Contains("InventarioCatalogosInicial.ContainsKey(nuevo.Codigo)", source, StringComparison.Ordinal);
         Assert.Contains("InsertarRevisionCatalogoAsync", source, StringComparison.Ordinal);
         Assert.Contains("vuelva a abrir la versión antes de actualizarlo", source, StringComparison.Ordinal);
         Assert.Contains("await trans.RollbackAsync()", source, StringComparison.Ordinal);
