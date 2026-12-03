@@ -143,21 +143,18 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                       JOIN RL_MR_FAMILIAS_FORMULARIO f ON f.FAM_ID = v.VER_FAMILIA_ID
                      WHERE f.FAM_CODIGO = :familiaCodigo
                        AND v.VER_VERSION = :version";
-                string definicionFuente;
-                string hashFuente;
+                var candidatasFuente = new List<CatalogosPlantillaInstitucional.FuenteCandidata>();
                 await using (var cmdFuente = CrearComando(sqlFuenteCatalogos, conn, trans))
                 {
                     cmdFuente.Parameters.Add(new OracleParameter("familiaCodigo", "MP01"));
                     cmdFuente.Parameters.Add(new OracleParameter("version", 1));
                     await using var readerFuente = await cmdFuente.ExecuteReaderAsync();
-                    if (!await readerFuente.ReadAsync())
-                        throw new InvalidOperationException("No se encontró la definición fuente MP01 v1 para cargar los catálogos institucionales.");
-                    definicionFuente = readerFuente.GetString(0);
-                    hashFuente = readerFuente.GetString(1);
-                    if (await readerFuente.ReadAsync())
-                        throw new InvalidOperationException("La fuente MP01 v1 no es única; no se incorporaron catálogos al borrador.");
+                    while (await readerFuente.ReadAsync())
+                        candidatasFuente.Add(new CatalogosPlantillaInstitucional.FuenteCandidata(
+                            readerFuente.GetString(0), readerFuente.GetString(1)));
                 }
-                jsonConfig = CatalogosPlantillaInstitucional.Incorporar(jsonConfig, definicionFuente, hashFuente);
+                CatalogosPlantillaInstitucional.FuenteCandidata fuente = CatalogosPlantillaInstitucional.SeleccionarFuente(candidatasFuente);
+                jsonConfig = CatalogosPlantillaInstitucional.Incorporar(jsonConfig, fuente.DefinicionJson, fuente.Hash);
             }
 
             const string sqlMax = @"

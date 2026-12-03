@@ -57,6 +57,34 @@ public sealed class CatalogosPlantillaInstitucionalTests
         Assert.Throws<InvalidOperationException>(() => CatalogosPlantillaInstitucional.Incorporar(CrearDestino(), invalidSource, Hash(invalidSource)));
     }
 
+    [Fact]
+    public void SeleccionarFuente_IgnoraFilasHistoricasInvalidasYAdmiteDuplicadosConSnapshotsIdenticos()
+    {
+        string source = CrearFuente();
+        var selected = CatalogosPlantillaInstitucional.SeleccionarFuente(
+        [
+            new CatalogosPlantillaInstitucional.FuenteCandidata("{\"catalogos\":[]}", Hash("{\"catalogos\":[]}")),
+            new CatalogosPlantillaInstitucional.FuenteCandidata(source, Hash(source)),
+            new CatalogosPlantillaInstitucional.FuenteCandidata(source, Hash(source))
+        ]);
+
+        Assert.Equal(source, selected.DefinicionJson);
+    }
+
+    [Fact]
+    public void SeleccionarFuente_RechazaSnapshotsCanonicosDistintosSinEscogerArbitrariamente()
+    {
+        JsonObject source = JsonNode.Parse(CrearFuente())!.AsObject();
+        source["catalogos"]![0]!["nombre"] = "Nombre institucional conflictivo";
+        string conflictingSource = source.ToJsonString();
+
+        Assert.Throws<InvalidOperationException>(() => CatalogosPlantillaInstitucional.SeleccionarFuente(
+        [
+            new CatalogosPlantillaInstitucional.FuenteCandidata(CrearFuente(), Hash(CrearFuente())),
+            new CatalogosPlantillaInstitucional.FuenteCandidata(conflictingSource, Hash(conflictingSource))
+        ]));
+    }
+
     private static string CrearFuente()
     {
         var catalogos = new JsonArray();

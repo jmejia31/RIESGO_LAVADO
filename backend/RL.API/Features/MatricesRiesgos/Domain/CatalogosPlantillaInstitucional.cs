@@ -10,6 +10,7 @@ namespace RL.API.Features.MatricesRiesgos.Domain;
 /// <summary>Copies the catalog snapshots stored in the original MP01 v1 definition into a new draft.</summary>
 public static class CatalogosPlantillaInstitucional
 {
+    public sealed record FuenteCandidata(string DefinicionJson, string Hash);
     private static readonly IReadOnlyDictionary<string, int> Inventario = new Dictionary<string, int>(StringComparer.Ordinal)
     {
         ["MR_AREA_PRINCIPAL"] = 22,
@@ -69,6 +70,40 @@ public static class CatalogosPlantillaInstitucional
         }
 
         return destino.ToJsonString();
+    }
+
+    /// <summary>
+    /// Resolves duplicate MP01/v1 rows without selecting an arbitrary family. Only
+    /// candidates whose stored hash and complete canonical inventory validate are
+    /// considered; multiple candidates are accepted only when their snapshots are
+    /// byte-for-byte equivalent as JSON.
+    /// </summary>
+    public static FuenteCandidata SeleccionarFuente(IEnumerable<FuenteCandidata> candidatas)
+    {
+        ArgumentNullException.ThrowIfNull(candidatas);
+        var validas = new List<(FuenteCandidata Fuente, JsonNode Catalogos)>();
+        foreach (FuenteCandidata candidata in candidatas)
+        {
+            try
+            {
+                JsonObject incorporada = JsonNode.Parse(Incorporar("{\"catalogos\":[]}", candidata.DefinicionJson, candidata.Hash))!.AsObject();
+                validas.Add((candidata, incorporada["catalogos"]!.DeepClone()));
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or System.Text.Json.JsonException)
+            {
+                // Historical or synthetic MP01/v1 rows that do not match the
+                // owner-designated nine-catalog inventory are not a source.
+            }
+        }
+
+        if (validas.Count == 0)
+            throw new InvalidOperationException("No existe una definición MP01 v1 íntegra con los nueve catálogos y 97 elementos originales.");
+
+        JsonNode snapshots = validas[0].Catalogos;
+        if (validas.Skip(1).Any(c => !JsonNode.DeepEquals(snapshots, c.Catalogos)))
+            throw new InvalidOperationException("Hay definiciones MP01 v1 con snapshots canónicos diferentes; no se seleccionó una fuente arbitraria.");
+
+        return validas[0].Fuente;
     }
 
     private static JsonArray LeerCatalogos(JsonObject definicion, string origen)
