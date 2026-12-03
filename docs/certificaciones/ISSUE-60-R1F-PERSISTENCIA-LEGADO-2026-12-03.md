@@ -170,3 +170,7 @@ La suite backend local volvió a ejecutarse en Release: `1438 PASS / 21 SKIP / 0
 Por tanto, el resultado queda `READY_FOR_INDEPENDENT_REVIEW_WITH_FUNCTIONAL_REMAINDERS`, no `ISSUE60_COMPLETE`, no aceptación del propietario y no certificación integral. Issue #60 permanece abierta. La Issue #61 y los datos reales de MP01 permanecieron fuera del cambio.
 
 El Gate anterior R1-E no certifica esta modificación. El caso nuevo solo podrá acreditarse después de que el runner descartable ejecute el test Oracle XE focal y pase el Quality Gate del SHA final exacto. No declarar cierre ni aprobación funcional.
+
+### Gate de la publicación documental
+
+El expediente y el índice publicados en el commit `869f7c8393da4131b20c4f318d0123ddbe010ac7` fueron verificados por Quality Gate `47214975963`, estado `COMPLETED_SUCCESS`, SHA exacto `869f7c8393da4131b20c4f318d0123ddbe010ac7`. El Gate anterior `47209910196` certifica el SHA de código `a9ab971da0acaf9a3079ff661e0e800491c03c65` y sus pruebas XE. Esta atestación documental no cambia el alcance funcional ni cierra la Issue #60.

@@ -1,3 +1,9 @@
+# ESTADO VIGENTE — Gate documental verificado (COD, 2026-12-03 16:33 -06:00)
+
+- `DOCUMENTATION_SHA=869f7c8393da4131b20c4f318d0123ddbe010ac7`; Quality Gate `47214975963=COMPLETED_SUCCESS`, mismo SHA. Ambos jobs: SUCCESS.
+- El Gate de código `a9ab971da0acaf9a3079ff661e0e800491c03c65` también pasó en `47209910196`; evidencia XE `9/9 PASS` de repositorio.
+- Estado funcional: `ISSUE60=OPEN`, `OWNER_ACCEPTANCE=PENDING`; se mantienen los remanentes enumerados en el expediente R1-F. Sin cambios a MP01 real ni escrituras a Oracle institucional.
+
 # ESTADO VIGENTE — Issue #60 P0-CAT-FINAL-R1-A (COD, 2026-12-03 00:34 -06:00)
 
 - **Rama/base observada:** `desarrollo`; al iniciar esta continuación el remoto/local aislado coincidía en `a1f3e8f5d327540e51a1484df7659a31f3d64f0a`. Actualización publicada en dos commits: `9991d2d5027c4777dee2e47b8213ad8eddfb0bf8` y `613af48deedeccc568da7809470de58b78f04410`.

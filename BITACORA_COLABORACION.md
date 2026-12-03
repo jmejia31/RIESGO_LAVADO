@@ -1,3 +1,8 @@
+## 2026-12-03 16:33 -06:00 — Verificación del Gate documental de R1-F (COD)
+
+- El commit documental `869f7c8393da4131b20c4f318d0123ddbe010ac7` quedó remoto en `origin/desarrollo` y su Quality Gate `47214975963` terminó `COMPLETED_SUCCESS`; jobs de detección y job integral exitosos. Esto es el Gate del SHA documental indicado, no el del commit de código `a9ab971…`, cuyo Gate `47209910196` también fue exitoso.
+- No hubo cambios funcionales en este commit documental ni mutaciones a MP01/Oracle institucional. Issue #60 continúa abierta; remanentes y límites están en el expediente R1-F.
+
 ## 2026-11-24 18:31:19 -06:00 — Conciliación final R1–R4 después del Quality Gate 45510971382 (COD)
 
 - **Base / alcance:** rama `desarrollo` @ `1f11168fed66a84847a6ac70b930d95d7f504554`; orden Issue #49, comentario `#7147979196`. Intervención exclusivamente documental y administrativa; no se reabrió código funcional ni se repitieron suites aprobadas.
