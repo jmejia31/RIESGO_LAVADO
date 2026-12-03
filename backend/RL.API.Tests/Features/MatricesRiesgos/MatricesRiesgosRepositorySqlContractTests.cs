@@ -54,9 +54,9 @@ public sealed class MatricesRiesgosRepositorySqlContractTests
         string source = LeerRepositorioMatrices();
 
         Assert.DoesNotContain("FETCH FIRST", source, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("ORDER BY r.CREV_VERSION DESC) snapshot", source, StringComparison.Ordinal);
-        Assert.Contains("ORDER BY CREV_VERSION DESC) revision", source, StringComparison.Ordinal);
-        Assert.Contains("WHERE ROWNUM = 1", source, StringComparison.Ordinal);
+        Assert.Contains("ROW_NUMBER() OVER (PARTITION BY r.CREV_CATALOGO_ID", source, StringComparison.Ordinal);
+        Assert.Contains("SELECT MAX(r2.CREV_VERSION)", source, StringComparison.Ordinal);
+        Assert.Contains("r2.CREV_CATALOGO_ID = r.CREV_CATALOGO_ID", source, StringComparison.Ordinal);
     }
 
     [Fact]

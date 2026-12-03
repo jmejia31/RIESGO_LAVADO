@@ -415,13 +415,15 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
     {
         const string sql = @"
             SELECT c.CAT_ID, c.CAT_CODIGO, c.CAT_NOMBRE,
-                   (SELECT snapshot.CREV_SNAPSHOT_JSON
-                      FROM (SELECT r.CREV_SNAPSHOT_JSON
-                              FROM RL_MR_CATALOGOS_REVISIONES r
-                             WHERE r.CREV_CATALOGO_ID = c.CAT_ID
-                             ORDER BY r.CREV_VERSION DESC) snapshot
-                     WHERE ROWNUM = 1) AS SNAPSHOT_JSON
+                   ultima_revision.CREV_SNAPSHOT_JSON AS SNAPSHOT_JSON
               FROM RL_MR_CATALOGOS c
+              LEFT JOIN (SELECT CREV_CATALOGO_ID, CREV_SNAPSHOT_JSON
+                           FROM (SELECT r.CREV_CATALOGO_ID, r.CREV_SNAPSHOT_JSON,
+                                        ROW_NUMBER() OVER (PARTITION BY r.CREV_CATALOGO_ID
+                                                               ORDER BY r.CREV_VERSION DESC) AS RN
+                                   FROM RL_MR_CATALOGOS_REVISIONES r)
+                          WHERE RN = 1) ultima_revision
+                ON ultima_revision.CREV_CATALOGO_ID = c.CAT_ID
              WHERE c.CAT_ACTIVO = 1
                AND EXISTS (SELECT 1 FROM RL_MR_ELEMENTOS_CATALOGO e
                             WHERE e.ELE_CATALOGO_ID = c.CAT_ID AND e.ELE_ACTIVO = 1)
@@ -469,11 +471,12 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
 
     private async Task<RevisionCatalogo?> LeerUltimaRevisionAsync(OracleConnection conn, OracleTransaction trans, long catalogoId)
     {
-        const string sql = @"SELECT revision.CREV_VERSION, revision.CREV_HASH, revision.CREV_SNAPSHOT_JSON
-                               FROM (SELECT CREV_VERSION, CREV_HASH, CREV_SNAPSHOT_JSON
-                                       FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_CATALOGO_ID = :id
-                                      ORDER BY CREV_VERSION DESC) revision
-                              WHERE ROWNUM = 1";
+        const string sql = @"SELECT r.CREV_VERSION, r.CREV_HASH, r.CREV_SNAPSHOT_JSON
+                               FROM RL_MR_CATALOGOS_REVISIONES r
+                              WHERE r.CREV_CATALOGO_ID = :id
+                                AND r.CREV_VERSION = (SELECT MAX(r2.CREV_VERSION)
+                                                       FROM RL_MR_CATALOGOS_REVISIONES r2
+                                                      WHERE r2.CREV_CATALOGO_ID = r.CREV_CATALOGO_ID)";
         await using var cmd = CrearComando(sql, conn, trans);
         cmd.Parameters.Add(new OracleParameter("id", catalogoId));
         await using var reader = await cmd.ExecuteReaderAsync();
