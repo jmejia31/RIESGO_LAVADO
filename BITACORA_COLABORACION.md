@@ -13796,3 +13796,11 @@ Continuation 6B (2026-10-13 12:19 -06:00): CI `38443834113` paso la caracterizac
 - **Verificación posterior local:** contrato SQL focal `10/10 PASS`; XE no está disponible localmente, por lo que la confirmación física queda para el nuevo runner descartable. El gate del SHA corregido aún no se ha iniciado.
 - **Publicación:** el run fallido pertenece al SHA anterior y no se reporta como aprobado. Antes del nuevo push se actualizarán expediente, índice y estado; después se verificará el gate exacto del nuevo SHA.
 - **Continuación:** confirmar en XE el escenario 9/97 y crecimiento/reutilización de biblioteca; corregir si aparece otro defecto y continuar las fases C60 restantes. Issue #60 permanece abierta.
+
+## 2026-12-03 00:00 -06:00 — Issue #60, segunda corrección Oracle XE 11g (COD)
+
+- **Evidencia:** el gate `47045963087` sobre SHA `ad937aaaac004eb4247dc9f2df8eb4b1786b78e7` volvió a fallar el test XE de biblioteca con `ORA-00904` por la correlación externa de una vista derivada. El fallo previo `47044840379` había detectado `ORA-00907` por `FETCH FIRST`.
+- **Corrección:** la consulta global selecciona última revisión mediante `ROW_NUMBER()` y `LEFT JOIN`; la consulta por catálogo usa `MAX(CREV_VERSION)` correlacionado con el alias de tabla. Se añadió/ajustó el contrato SQL para ambos patrones y compatibilidad Oracle XE 11.2.
+- **Prueba local:** `MatricesRiesgosRepositorySqlContractTests` `10/10 PASS`. No se pudo correr XE local por Docker denegado; los escenarios físicos previos identificaron y acotaron cada defecto real.
+- **Código actual:** `b26e4d5d62098fccf0de37e9680a981eec8ce242`; falta actualizar handoff final, publicar y ejecutar el nuevo Quality Gate exacto. Ninguno de los gates previos está verde.
+- **Protecciones / continuación:** MP01 real, Oracle institucional, `main`, producción, fórmulas, catálogos publicados e Issue #61 siguen intactos. Publicar en fast-forward y exigir al siguiente runner que pase el test completo `CatalogosBiblioteca_RecuperaInicialesPersisteNuevosYCreceEnVersionesYFamilias`; corregir lo que demuestre antes de informar resultado.

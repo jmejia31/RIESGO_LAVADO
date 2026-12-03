@@ -4,7 +4,7 @@
 **Fecha local:** 2026-12-02 23:40 -06:00
 **Rama objetivo:** `desarrollo`
 **Base:** `d6c4240fe3737211e5110ac782dc83c4b42e2be8`
-**SOURCE_CODE_SHA:** `86bed7d8c316d77e701e617d858d6822f9ee6776` (commit de código final actual)
+**SOURCE_CODE_SHA:** `b26e4d5d62098fccf0de37e9680a981eec8ce242` (commit de código actual)
 **EVIDENCE_COMMIT_SHA:** `84ff32b6f6159626f53b59fb40be833e9cfc8bb4` (commit que incorpora el expediente; atestación complementaria publicada después)
 **Issue:** #60 permanece abierta; aceptación del propietario y dictamen independiente pendientes.
 
@@ -80,10 +80,11 @@ REVIEW_READY=NO_ORACLE_BROWSER_AND_C60_REMAINDERS_PENDING
 OWNER_ACCEPTANCE=PENDING
 ```
 
-## Hallazgo del Quality Gate y corrección posterior
+## Hallazgos de Quality Gate y correcciones
 
-El primer Quality Gate de esta intervención, run [47044840379](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/47044840379), SHA `d45548f44caa5bfe29d5272fbba1782d1815bc37`, terminó `FAILURE`. La prueba `CatalogosBiblioteca_RecuperaInicialesPersisteNuevosYCreceEnVersionesYFamilias` sí se ejecutó contra Oracle XE descartable y encontró `ORA-00907` en `LeerCatalogosBibliotecaAsync`: Oracle XE 11.2 no admite `FETCH FIRST` en las subconsultas usadas para tomar la revisión más reciente.
+1. Run [47044840379](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/47044840379), SHA `d45548f44caa5bfe29d5272fbba1782d1815bc37`, terminó `FAILURE`: prueba Oracle XE `CatalogosBiblioteca_RecuperaInicialesPersisteNuevosYCreceEnVersionesYFamilias` reportó `ORA-00907` en `LeerCatalogosBibliotecaAsync`. Causa: sintaxis `FETCH FIRST` no soportada por Oracle XE 11.2.
+2. Run [47045963087](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/47045963087), SHA `ad937aaaac004eb4247dc9f2df8eb4b1786b78e7`, terminó `FAILURE`: el mismo escenario reportó `ORA-00904: "C"."CAT_ID": invalid identifier`. Oracle 11 no permite esa correlación desde la vista derivada usada en el primer arreglo.
 
-Se reemplazaron ambas selecciones por subconsultas ordenadas limitadas con `ROWNUM = 1`, sintaxis compatible con Oracle 11g, y se agregó una prueba de contrato que impide reintroducir `FETCH FIRST` en este repositorio. Prueba local focal posterior: `MatricesRiesgosRepositorySqlContractTests` 10/10 PASS. El XE no está disponible localmente, así que la confirmación física queda para el nuevo Quality Gate.
+El código más reciente reemplaza ambas consultas. El listado de biblioteca usa una unión a una subconsulta con `ROW_NUMBER() OVER (PARTITION BY ... ORDER BY CREV_VERSION DESC)`; la lectura individual utiliza `MAX(CREV_VERSION)` correlacionado por catálogo. Se agregó prueba contractual que bloquea `FETCH FIRST` y revisa ambas formas. La prueba local `MatricesRiesgosRepositorySqlContractTests` pasó `10/10`; esto no sustituye la prueba física Oracle XE.
 
-`FINAL_SOURCE_CODE_SHA=86bed7d8c316d77e701e617d858d6822f9ee6776`; el gate de este SHA está pendiente de publicación/ejecución al registrar esta actualización. El run fallido anterior no se considera certificación.
+`SOURCE_CODE_SHA=b26e4d5d62098fccf0de37e9680a981eec8ce242`; commit de código aún no publicado al registrar esta actualización. El Quality Gate que ejecuta el cambio actual sigue pendiente. Los dos runs fallidos anteriores no se consideran certificación.
