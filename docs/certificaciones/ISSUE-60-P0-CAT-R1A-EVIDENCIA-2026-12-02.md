@@ -66,16 +66,16 @@ AGENT=COD
 ISSUE=60
 BRANCH=desarrollo
 BASE_SHA=d6c4240fe3737211e5110ac782dc83c4b42e2be8
-SOURCE_CODE_SHA=d99e8d0c
+SOURCE_CODE_SHA=613af48deedeccc568da7809470de58b78f04410
 EVIDENCE_COMMIT_SHA=PENDING
 BACKUP_LOCAL_VERIFIED=REPORTED_PRIOR_INTERVENTION_NOT_RECHECKED
 UI_LAYOUT_UNCHANGED=YES_NO_FRONTEND_FILES_CHANGED
-QUALITY_GATE_RUN_ID=PENDING_PUSH
-QUALITY_GATE_STATUS=PENDING
+QUALITY_GATE_RUN_ID=47050550982
+QUALITY_GATE_STATUS=SUCCESS_FOR_SOURCE_CODE_SHA; CATALOG_XE_TEST_SKIPPED
 GITHUB_EVIDENCE_INDEX_URL=https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/INDEX.json
 GITHUB_SIGNOFF_URL=PENDING_INDEPENDENT_REVIEW
-GITHUB_REMOTE_VERIFIED=PENDING_PUSH
-SECURITY_SCAN=PENDING_EXACT_SHA_GATE
+GITHUB_REMOTE_VERIFIED=YES_FOR_SOURCE_CODE_SHA; EVIDENCE_COMMIT_PENDING
+SECURITY_SCAN=QUALITY_GATE_DEPENDENCY_AUDIT_PASS; NO_SEPARATE_SCAN
 REVIEW_READY=NO_ORACLE_BROWSER_AND_C60_REMAINDERS_PENDING
 OWNER_ACCEPTANCE=PENDING
 ```
@@ -88,3 +88,41 @@ OWNER_ACCEPTANCE=PENDING
 
 El código más reciente lee la revisión vigente con una unión analítica `ROW_NUMBER()` y usa `MAX(CREV_VERSION)` para consulta individual. La prueba SQL bloquea `FETCH FIRST`. Validación local post-fix: 10 contratos PASS; el test Oracle XE está descubierto, pero quedó SKIP por falta de XE local. Este resultado no sustituye la ejecución física en CI.
 `SOURCE_CODE_SHA=845563ae46aa469a0bc7416e96b5a4ae939c6a72`; la aserción histórica ahora espera cero y documenta el motivo. Prueba local: 10 contratos PASS y el test XE se descubre pero queda SKIP sin Oracle local. Nuevo Quality Gate aún pendiente; los tres runs anteriores no se consideran certificación.
+## Adenda de continuación — 2026-12-03
+
+**SOURCE_CODE_SHA:** `613af48deedeccc568da7809470de58b78f04410`
+**Commits de código:** `9991d2d5027c4777dee2e47b8213ad8eddfb0bf8`, `613af48deedeccc568da7809470de58b78f04410`
+**Quality Gate:** [47050550982](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/47050550982), SHA exacto `613af48deedeccc568da7809470de58b78f04410`; GitHub API confirmó `completed/success`, ambos jobs completados correctamente.
+
+### Ajuste ejecutado y prueba local
+
+El guardado de borrador compara snapshots viejos/nuevos. Persiste únicamente adiciones o modificaciones reales; omitir un snapshot del JSON sigue sin interpretarse como borrado global. La recuperación de MP01 v1 solo se consulta cuando cambia o se agrega un catálogo canónico y sigue funcionando como recuperación inicial. Un cambio de texto/sección o un catálogo personalizado no activa el bootstrap heredado. Se mantiene la validación de asociaciones canónicas y las operaciones de catálogos siguen en la transacción de guardado.
+
+Prueba focal después de este ajuste: `MatricesRiesgosRepositorySqlContractTests`, Release, `10 PASS / 0 FAIL / 0 SKIP`. `git diff --check`, validador documental (274 Markdown/293 enlaces), validador de estructura (118 rutas/1,374 archivos) y hook de skills (14 PASS) pasaron localmente. No se ejecutó XE local.
+
+El run `47050550982` terminó `SUCCESS` para los dos jobs. Su log registra explícitamente `SKIP` para `MatricesRiesgosRepositoryIntegrationTests.CatalogosBiblioteca_RecuperaInicialesPersisteNuevosYCreceEnVersionesYFamilias`; por tanto, **ese gate no demuestra recuperación física de nueve catálogos/97 elementos ni crecimiento 9→10→11**. El gate sí completó las pruebas independientes enumeradas en sus pasos (incluidos otros escenarios Oracle XE y cálculos workbook de 34 fórmulas/2,006 proyecciones), que no sustituyen una evaluación única de seis bloques ni sus exportaciones.
+
+### Estado de aceptación
+
+| Criterio | Evidencia en esta continuación | Estado |
+| --- | --- | --- |
+| CAT-R1-01 biblioteca independiente | Implementación previa en el SHA base publicada; no re-ejecutada aquí | `IMPLEMENTED; INTEGRAL_XE_PENDING` |
+| CAT-R1-02 recuperación exacta 9/97 | Test sintético XE existente, pero explícitamente SKIP en run 47050550982 | `XE_PENDING` |
+| CAT-R1-03 crecimiento 9→10→11 | Test de repositorio XE explícitamente SKIP; navegador no verificado | `XE_AND_BROWSER_PENDING` |
+| CAT-R1-04 transacción/rollback | Guardas y contrato local; inyección XE del SHA actual no confirmada | `PENDING_GATE` |
+| CAT-R1-05 idempotencia/concurrencia/historia | Reintento e historia cubiertos por test existente; concurrencia/fallo físico pendientes | `PARTIAL; XE_PENDING` |
+| CAT-R1-06 asociaciones canónicas | Validación en guardado y pruebas previas heredadas; campo 25 físico no verificado | `PARTIAL; FIELD25_PENDING` |
+| CAT-R1-07 borrado implícito | La omisión de JSON no activa persistencia ni borrado global | `IMPLEMENTED; CROSS_REFERENCE_AUDIT_PENDING` |
+| CAT-R1-08 interfaz congelada | Ningún archivo frontend ni estilo/modales cambiado | `PASS_BY_DIFF` |
+| C60-R1-09 a R1-12 | No ejecutados en esta continuación | `PENDING` |
+
+No se declara aceptación funcional integral ni se cierra Issue #60. Sin navegador/API autenticados en esta continuación; no se atribuye al propietario trabajo técnico manual. Los criterios restantes requieren completar evidencia por CI/entorno sintético antes de elevar el estado.
+### Fuente Excel del cliente (solo lectura)
+
+Se abrió `C:\RIESGO_LAVADO\docs\0. Documentación del Cliente\Matrices de Riesgos.xlsx` como libro de solo lectura. SHA-256 observado: `5c3fc00864947afe1e34d3d6ffdfc6da008eaa3c8f1c6c764161014d5ef9a385`, coincidente con la huella registrada en la intervención previa. Hojas presentes: `Instructivo` (160×5), `Matriz Consolidada` (64×82), `Checklist Proveedores` (169×1), `Otras Tablas` (32×5), `Listas` (54×9), `Listas Automonitoreo` (7×4). La inspección confirmó tablas de áreas/nombres cortos, tipos de riesgo, respuesta, escalas de frecuencia/impacto, efectividad y regímenes. Algunas cadenas originales contienen el carácter de reemplazo U+FFFD (ejemplo celda `Listas!H2`), por lo que el Excel no permite recuperar fielmente esos caracteres para reemplazar los snapshots manuales. El libro original no se modificó. Esta inspección no acredita los 97 elementos completos ni el pin físico del campo 25.
+
+### Verificación final del Quality Gate del código — 2026-12-03
+
+La API de GitHub devolvió `head_branch=desarrollo`, `head_sha=613af48deedeccc568da7809470de58b78f04410`, `status=completed` y `conclusion=success` para run `47050550982`. Los dos jobs concluyeron `success`. El log muestra los pasos de build Release, lint, gates del repositorio, pruebas y escenarios XE que sí fueron ejecutados. La prueba de biblioteca de catálogos 9/97 se omitió (`SKIP`); no se registra como verificación XE. La auditoría npm del workflow pasó; no se ejecutó un escaneo independiente.
+
+**Pendientes concretos:** ejecutar en Oracle XE descartable la integración de catálogo omitida; navegador/API para recuperación, persistencia, reapertura y reutilización; concurrencia y rollback físico; reconciliación física del campo 25; publicación gobernada de funciones/parámetros/fórmulas; y evaluación sintética única de seis bloques con trazabilidad y exportaciones PDF/Excel. Issue #60 permanece `OPEN`, aceptación del propietario `PENDING`.

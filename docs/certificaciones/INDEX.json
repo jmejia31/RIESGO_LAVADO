@@ -893,17 +893,22 @@
     {
       "id": "ISSUE60-P0-CAT-R1A-20261202",
       "path": "ISSUE-60-P0-CAT-R1A-EVIDENCIA-2026-12-02.md",
-      "status": "IMPLEMENTED_WITH_XE_AND_INTEGRAL_VALIDATION_PENDING",
+      "status": "CODE_GATE_GREEN_CATALOG_XE_BROWSER_AND_INTEGRAL_VALIDATION_PENDING",
       "author": "COD",
       "issue": "https://github.com/jmejia31/RIESGO_LAVADO/issues/60",
       "base_sha": "d6c4240fe3737211e5110ac782dc83c4b42e2be8",
-      "source_code_sha": "845563ae46aa469a0bc7416e96b5a4ae939c6a72",
-      "evidence_commit_sha": "84ff32b6f6159626f53b59fb40be833e9cfc8bb4",
-      "evidence_sha256": "6a04c9675c186774035a5923009f6208b44a740682b4c0296d53690c54f44140",
+      "source_code_sha": "613af48deedeccc568da7809470de58b78f04410",
+      "evidence_commit_sha": "PENDING_EVIDENCE_COMMIT",
+      "evidence_sha256": "594ea71d17c26e97efb59dc042d5dcb56f310e0de345c871f7607cb72db11e7c",
       "github_evidence_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/ISSUE-60-P0-CAT-R1A-EVIDENCIA-2026-12-02.md",
-      "quality_gate_status": "PENDING_AFTER_HISTORICAL_SNAPSHOT_ASSERTION_FIX",
-      "oracle_xe": "NOT_EXECUTED_LOCAL_TEST_SKIPPED",
-      "browser_api_e2e": "NOT_EXECUTED",
+      "quality_gate_status": "SUCCESS_RUN_47050550982_FOR_SOURCE_CODE_SHA",
+      "quality_gate_run_id": "47050550982",
+      "quality_gate_sha": "613af48deedeccc568da7809470de58b78f04410",
+      "oracle_xe": "CATALOG_INTEGRATION_TEST_SKIPPED_IN_GATE",
+      "browser_api_e2e": "NOT_VERIFIED_IN_THIS_CONTINUATION",
+      "github_remote_verified": "SOURCE_SHA_VERIFIED_BY_GITHUB_API; EVIDENCE_COMMIT_PENDING",
+      "security_scan": "QUALITY_GATE_NPM_AUDIT_PASS; NO_SEPARATE_SCAN",
+      "review_ready": "NO_CATALOG_XE_BROWSER_AND_C60_REMAINDERS_PENDING",
       "issue_status": "OPEN",
       "owner_acceptance": "PENDING",
       "main_modified": false,
@@ -911,6 +916,6 @@
       "institutional_oracle_modified": false
     }
   ],
-  "last_updated": "2026-12-02",
-  "last_update_note": "Issue #60 P0-CAT-FINAL-R1-A evidence recorded; Oracle XE and integral evaluation remain pending."
+  "last_updated": "2026-12-03",
+  "last_update_note": "Source code SHA 613af48d has a verified green gate; catalog XE integration was skipped and browser/integral Issue #60 evidence remains pending."
 }
