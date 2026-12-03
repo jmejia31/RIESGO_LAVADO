@@ -304,7 +304,8 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             VersionFormularioDto read11 = (await repository.ObtenerVersionFormularioAsync(version11))!;
             Assert.Equal(11, JsonNode.Parse(read11.VerJson)!["catalogos"]!.AsArray().Count);
             Assert.Contains(JsonNode.Parse(read11.VerJson)!["catalogos"]!.AsArray(), c => c!["codigo"]!.GetValue<string>() == insertedCatalogCodes[10]);
-            Assert.Equal(1, JsonNode.Parse(read9.VerJson)!["catalogos"]!.AsArray().Count(c => c!["codigo"]!.GetValue<string>() == insertedCatalogCodes[9]));
+            // The tenth catalog was approved after version 9 was created; its historical snapshot must stay unchanged.
+            Assert.Equal(0, JsonNode.Parse(read9.VerJson)!["catalogos"]!.AsArray().Count(c => c!["codigo"]!.GetValue<string>() == insertedCatalogCodes[9]));
         }
         finally
         {
