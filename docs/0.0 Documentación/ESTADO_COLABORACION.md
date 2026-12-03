@@ -1,3 +1,13 @@
+# ESTADO VIGENTE — Issue #60 P0-CAT-FINAL-R1-A (COD, 2026-12-02 23:39 -06:00)
+
+- **Base / rama:** `desarrollo` @ `d6c4240fe3737211e5110ac782dc83c4b42e2be8`; commit funcional aislado `d99e8d0c5102a1e89e832a168c8a426a94d0c059`.
+- **Cambio:** snapshots persistentes/versionados; recuperación inicial íntegra; actualización transaccional del JSON/hash, catálogos, elementos, revisión y auditoría; reintento idempotente e historial preservado. Migración aditiva 55 con rollback protegido. No hay cambios frontend ni migración ejecutada.
+- **Verificación fresca:** backend `1425 PASS / 0 FAIL / 21 SKIP`; focal 79/79; build Release PASS; frontend 1202/1202, lint/build PASS; validadores SQL/estructura/inventario/enlaces PASS. Oracle XE y navegador/API real no ejecutados localmente; el test XE nuevo quedó SKIP por falta del entorno.
+- **Pendiente:** pruebas XE/navegador/API y concurrencia física; publicación de funciones/parámetros/fórmulas; evaluación de seis bloques; trazabilidad individual 82/34 y paridad PDF/Excel. Detalle en [expediente R1-A](../certificaciones/ISSUE-60-P0-CAT-R1A-EVIDENCIA-2026-12-02.md). Issue #60 no está certificada integralmente.
+- **Protecciones:** MP01 real, Excel original, Oracle institucional, `main`, producción, fórmulas/catálogos publicados e Issue #61 sin cambios. Issue #60 sigue abierta; aceptación pendiente.
+- **Publicación:** commit funcional local; documentación, push y Quality Gate exacto pendientes. Siguiente paso: validar índice y enlaces, commit documental, push fast-forward a `origin/desarrollo` y observar el gate hasta su estado final.
+
+---
 # ESTADO VIGENTE — corrección de regresión del Quality Gate C60 (COD, 2026-12-02)
 
 - **Base / rama:** `desarrollo` @ `555afee69cc6a481d372486af568e191f8bb9568`, igual a `origin/desarrollo` al iniciar.
