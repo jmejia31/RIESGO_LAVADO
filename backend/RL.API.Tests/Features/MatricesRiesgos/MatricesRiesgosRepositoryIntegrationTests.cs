@@ -328,7 +328,20 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                     new OracleParameter("id", legacyVersionId));
                 JsonObject legacyRootForAudit = JsonNode.Parse(legacyJson)!.AsObject();
                 JsonObject legacyCatalogMap = legacyRootForAudit["definicionFormulario"]!["catalogos"]!.AsObject();
-                string catalogSnapshot = legacyCatalogMap[insertedCatalogCodes[9]]!.ToJsonString();
+                JsonObject legacyCatalogSnapshot = legacyCatalogMap[insertedCatalogCodes[9]]!.AsObject();
+                // A map key may carry catalog identity without duplicating it
+                // in the value. The server-side audit stores the normalized
+                // institutional snapshot, which includes the canonical code.
+                legacyCatalogSnapshot.Remove("codigo");
+                legacyJson = legacyRootForAudit.ToJsonString();
+                JsonObject catalogSnapshotForAudit = (JsonObject)legacyCatalogSnapshot.DeepClone();
+                catalogSnapshotForAudit["codigo"] = insertedCatalogCodes[9];
+                string catalogSnapshot = catalogSnapshotForAudit.ToJsonString();
+                await EjecutarAsync(persistedLegacyDraft,
+                    "UPDATE RL_MR_VERSIONES_FORMULARIO SET VER_JSON=:json,VER_HASH=:hash WHERE VER_ID=:id AND VER_ESTADO='DRAFT' AND VER_VIGENTE=0",
+                    new OracleParameter("json", OracleDbType.Clob) { Value = legacyJson },
+                    new OracleParameter("hash", HashSha256(legacyJson)),
+                    new OracleParameter("id", legacyVersionId));
                 string catalogAudit = JsonSerializer.Serialize(new
                 {
                     evento = "CATALOG_CREATED_FROM_DRAFT",
@@ -344,10 +357,41 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                     new OracleParameter("datos", OracleDbType.Clob) { Value = catalogAudit });
             }
 
-            Assert.True(await repository.ActualizarBorradorFormularioAsync(legacyVersionId, legacyJson, HashSha256(legacyJson), 1));
+            // Simulate an older draft edit that changed unrelated form content
+            // after the catalog audit but before physical recovery. The exact
+            // audited catalog snapshot remains intact in the stored draft.
+            JsonObject unrelatedLegacyRoot = JsonNode.Parse(legacyJson)!.AsObject();
+            unrelatedLegacyRoot["secciones"]![0]!["campos"]![1]!["etiqueta"] = "Dueño responsable (edición previa)";
+            string unrelatedLegacyJson = unrelatedLegacyRoot.ToJsonString();
+            Assert.NotEqual(HashSha256(legacyJson), HashSha256(unrelatedLegacyJson));
+            await using (OracleConnection priorDraftEdit = CrearConexion())
+            {
+                await priorDraftEdit.OpenAsync();
+                await EjecutarAsync(priorDraftEdit,
+                    "UPDATE RL_MR_VERSIONES_FORMULARIO SET VER_JSON=:json,VER_HASH=:hash WHERE VER_ID=:id AND VER_ESTADO='DRAFT' AND VER_VIGENTE=0",
+                    new OracleParameter("json", OracleDbType.Clob) { Value = unrelatedLegacyJson },
+                    new OracleParameter("hash", HashSha256(unrelatedLegacyJson)),
+                    new OracleParameter("id", legacyVersionId));
+            }
+
+            // Now edit the catalog before its first physical recovery. The
+            // recovery must persist this new content, not leave the successful
+            // draft save as JSON-only.
+            JsonObject editedLegacyRoot = JsonNode.Parse(unrelatedLegacyJson)!.AsObject();
+            JsonObject editedLegacyCatalog = editedLegacyRoot["definicionFormulario"]!["catalogos"]![insertedCatalogCodes[9]]!.AsObject();
+            editedLegacyCatalog["nombre"] = "Catálogo sintético editado antes de recuperación";
+            editedLegacyCatalog["elementos"]!.AsArray().Add(new JsonObject
+            {
+                ["codigo"] = "TRES",
+                ["valor"] = "Opción tres editada",
+                ["orden"] = 3
+            });
+            string editedLegacyJson = editedLegacyRoot.ToJsonString();
+
+            Assert.True(await repository.ActualizarBorradorFormularioAsync(legacyVersionId, editedLegacyJson, HashSha256(editedLegacyJson), 1));
             VersionFormularioDto recoveredLegacyDraft = (await repository.ObtenerVersionFormularioAsync(legacyVersionId))!;
-            Assert.Equal(legacyJson, recoveredLegacyDraft.VerJson);
-            Assert.Equal(HashSha256(legacyJson), recoveredLegacyDraft.VerHash);
+            Assert.Equal(editedLegacyJson, recoveredLegacyDraft.VerJson);
+            Assert.Equal(HashSha256(editedLegacyJson), recoveredLegacyDraft.VerHash);
             await using (OracleConnection recoveredLegacy = CrearConexion())
             {
                 await recoveredLegacy.OpenAsync();
@@ -361,6 +405,13 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                 await using OracleDataReader recoveredRevisionReader = await recoveredRevision.ExecuteReaderAsync();
                 Assert.True(await recoveredRevisionReader.ReadAsync());
                 Assert.Equal(HashSha256(recoveredRevisionReader.GetString(1)), recoveredRevisionReader.GetString(0));
+                JsonObject recoveredSnapshot = JsonNode.Parse(recoveredRevisionReader.GetString(1))!.AsObject();
+                Assert.Equal("Catálogo sintético editado antes de recuperación", recoveredSnapshot["nombre"]!.GetValue<string>());
+                Assert.Equal(3, recoveredSnapshot["elementos"]!.AsArray().Count);
+                Assert.Equal("Opción tres editada", recoveredSnapshot["elementos"]![2]!["valor"]!.GetValue<string>());
+                Assert.Equal(3, Convert.ToInt32(await ObtenerEscalarAsync(recoveredLegacy,
+                    "SELECT COUNT(*) FROM RL_MR_ELEMENTOS_CATALOGO e JOIN RL_MR_CATALOGOS c ON c.CAT_ID=e.ELE_CATALOGO_ID WHERE c.CAT_CODIGO=:codigo AND e.ELE_ACTIVO=1",
+                    new OracleParameter("codigo", insertedCatalogCodes[9]))));
                 Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(recoveredLegacy,
                     "SELECT COUNT(*) FROM RL_AUDITORIA a JOIN RL_MR_CATALOGOS c ON a.AUD_REGISTRO_ID=TO_CHAR(c.CAT_ID) WHERE c.CAT_CODIGO=:codigo AND a.AUD_TABLA='RL_MR_CATALOGOS' AND a.AUD_ACCION='INSERT' AND DBMS_LOB.INSTR(a.AUD_DATOS_NVO,'LEGACY_CATALOG_RECOVERED')>0",
                     new OracleParameter("codigo", insertedCatalogCodes[9]))));
@@ -368,7 +419,7 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
 
             // Lost-response retry is idempotent: no second revision or
             // recovery audit is created for an already reconciled snapshot.
-            Assert.True(await repository.ActualizarBorradorFormularioAsync(legacyVersionId, legacyJson, HashSha256(legacyJson), 1));
+            Assert.True(await repository.ActualizarBorradorFormularioAsync(legacyVersionId, editedLegacyJson, HashSha256(editedLegacyJson), 1));
             await using (OracleConnection recoveredRetry = CrearConexion())
             {
                 await recoveredRetry.OpenAsync();
@@ -403,7 +454,7 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                     new OracleParameter("id", legacyElement2), new OracleParameter("catalogo", legacyHeaderId));
                 await transaction.CommitAsync();
             }
-            string withLegacyHeader = AgregarCatalogoEnMapaAnidado(legacyJson, insertedCatalogCodes[11]);
+            string withLegacyHeader = AgregarCatalogoEnMapaAnidado(editedLegacyJson, insertedCatalogCodes[11]);
             await using (OracleConnection savedLegacyHeader = CrearConexion())
             {
                 await savedLegacyHeader.OpenAsync();
@@ -433,6 +484,39 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             targetVersions.Add(untrustedVersionId);
             VersionFormularioDto untrustedDraft = (await repository.ObtenerVersionFormularioAsync(untrustedVersionId))!;
             string untrustedJson = AgregarCatalogoEnMapaAnidado(untrustedDraft.VerJson, insertedCatalogCodes[12]);
+            JsonObject unrelatedUntrustedRoot = JsonNode.Parse(untrustedJson)!.AsObject();
+            unrelatedUntrustedRoot["secciones"]![0]!["campos"]![1]!["etiqueta"] = "Campo no relacionado guardado";
+            string unrelatedUntrustedJson = unrelatedUntrustedRoot.ToJsonString();
+            JsonObject changedUntrustedRoot = JsonNode.Parse(unrelatedUntrustedJson)!.AsObject();
+            changedUntrustedRoot["definicionFormulario"]!["catalogos"]![insertedCatalogCodes[12]]!["elementos"]!.AsArray().Add(new JsonObject
+            {
+                ["codigo"] = "DOS",
+                ["valor"] = "Opción dos sin procedencia",
+                ["orden"] = 2
+            });
+            string changedUntrustedJson = changedUntrustedRoot.ToJsonString();
+            await using (OracleConnection untrustedDraftSeed = CrearConexion())
+            {
+                await untrustedDraftSeed.OpenAsync();
+                await EjecutarAsync(untrustedDraftSeed,
+                    "UPDATE RL_MR_VERSIONES_FORMULARIO SET VER_JSON=:json,VER_HASH=:hash WHERE VER_ID=:id",
+                    new OracleParameter("json", OracleDbType.Clob) { Value = untrustedJson },
+                    new OracleParameter("hash", HashSha256(untrustedJson)),
+                    new OracleParameter("id", untrustedVersionId));
+            }
+            Assert.True(await repository.ActualizarBorradorFormularioAsync(untrustedVersionId, unrelatedUntrustedJson, HashSha256(unrelatedUntrustedJson), 1));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => repository.ActualizarBorradorFormularioAsync(untrustedVersionId, changedUntrustedJson, HashSha256(changedUntrustedJson), 1));
+            await using (OracleConnection verifyUntrustedRollback = CrearConexion())
+            {
+                await verifyUntrustedRollback.OpenAsync();
+                string persistedJson = Convert.ToString(await ObtenerEscalarAsync(verifyUntrustedRollback,
+                    "SELECT VER_JSON FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id",
+                    new OracleParameter("id", untrustedVersionId)))!;
+                Assert.Equal(unrelatedUntrustedJson, persistedJson);
+                Assert.Equal(0, Convert.ToInt32(await ObtenerEscalarAsync(verifyUntrustedRollback,
+                    "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_CODIGO=:codigo",
+                    new OracleParameter("codigo", insertedCatalogCodes[12]))));
+            }
             await using (OracleConnection corruptDraft = CrearConexion())
             {
                 await corruptDraft.OpenAsync();

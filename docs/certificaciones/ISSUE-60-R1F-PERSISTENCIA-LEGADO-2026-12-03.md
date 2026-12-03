@@ -1,0 +1,106 @@
+# Issue #60 — R1-F: persistencia y recuperación previa a materialización
+
+**Autor:** COD · **Rama:** `desarrollo` · **Fecha local:** 2026-12-03 (America/Tegucigalpa)
+**Estado:** corrección de código y pruebas locales listas; integración Oracle XE y remanentes funcionales siguen pendientes.
+**Issue:** [#60](https://github.com/jmejia31/RIESGO_LAVADO/issues/60) · **Aceptación del propietario:** PENDING.
+
+## Continuidad, respaldo y límites
+
+```ini
+CHECKOUT_OFFICIAL=C:\RIESGO_LAVADO
+LOCAL_HEAD_BEFORE=882c93a47845fc2c512c5191438dcb6fb00f819e
+REMOTE_HEAD_BEFORE=8509d0b810c725a2ce1df33d7797f63957f11f8f
+LOCAL_DIVERGENCE=0_AHEAD_38_BEHIND
+ISOLATED_WORKTREE=C:\RIESGO_LAVADO\.codex-worktrees\issue60-r1f-8509d0b8
+ISOLATED_BASE_SHA=8509d0b810c725a2ce1df33d7797f63957f11f8f
+BACKUP_LOCAL_VERIFIED=YES_PRIVATE_BUNDLE_PATCH_UNTRACKED_AND_LOCAL_CONFIGS
+BACKUP_LOCAL_BUNDLE_SHA256=15c9cbc16d763558abad0674103c76ccc09f9e760b186236b7bf164051d1e813
+BACKUP_LOCAL_PATCH_SHA256=ecf999620e2c347f144b81bb806ad61367d6be07282e37c4024bda8301b23c8c
+BACKUP_LOCAL_RECOVERY_TEST=PASS
+BACKUP_REMOTE_VERIFIED=YES_72ae048401d1abfd3a5b2df08d8cae17e1afef27
+LOCAL_CHECKOUT_SYNC=BLOCKED_DIRTY_375_ENTRIES_AND_38_COMMITS_BEHIND; PRESERVED
+OWNER_ENVIRONMENT_VERIFIED=BLOCKED_SERVED_BUILD_AND_DB_PROFILE_NOT_READ
+SERVED_FRONTEND_SHA=UNKNOWN_PORT_4200_NOT_LISTENING_AT_READ_ONLY_CHECK
+SERVED_BACKEND_SHA=UNKNOWN_PORT_5043_PROCESS_PRESENT_BUT_BUILD_AND_DB_PROFILE_UNVERIFIED
+```
+
+Respaldo privado, con ACL restringida al usuario de esta sesión: `C:\Users\francisco.perez\AppData\Local\Temp\RIESGO_LAVADO-R1F-private-20261203-133105`. Incluye refs Git, parche de cambios rastreados, borrados preexistentes, archivos no rastreados/trabajos aislados y configuraciones locales en archivo privado. Se verificó el bundle con `git bundle verify` y la recuperación de una muestra del ZIP. No se publicó configuración, secretos ni datos institucionales. El respaldo remoto previo se verificó y quedó intacto; no se usó como base.
+
+El checkout compartido no se limpió ni sincronizó por tener cambios locales y estar 38 commits atrasado. Se trabajó en el worktree limpio del SHA remoto confirmado. `codex-graph` no encontró índice en ese worktree; no se atribuyen resultados de su índice contaminado del checkout compartido.
+
+No se consultó ni modificó el navegador/sesión, API, MP01, Oracle institucional, Excel original, `main`, producción ni Issue #61. No se reiniciaron servicios. Docker local está denegado y no existe listener Oracle en `1521`; por eso las pruebas físicas locales no se ejecutaron. No se toma como evidencia el build Git frente al runtime del propietario.
+
+## Defecto y cambio
+
+En `PersistirCambiosCatalogoAsync`, el flujo de recuperación de un catálogo ausente físicamente tenía dos errores comprobables por inspección:
+
+1. `ExisteAltaCatalogoAutorizadaAsync` exigía que el snapshot anterior auditado fuera idéntico al snapshot nuevo editado. Esto mezclaba la procedencia del dato anterior con la validación de su cambio actual y descartaba ediciones legítimas.
+2. También comparaba el hash histórico de toda la definición con la definición actual; una edición legítima posterior de otro campo cambiaba ese hash aunque el snapshot anterior del catálogo siguiera acreditado por auditoría.
+3. Ante falta de auditoría, un cambio al catálogo podía caer en `continue` y permitir que el guardado general confirmara JSON actualizado sin persistencia institucional del catálogo.
+
+Se cambió la autorización para basarse en la evidencia inmutable del catálogo anterior: código, evento permitido, versión origen, hash SHA-256 válido de definición registrado y hash exacto del snapshot previo. Para mapas cuya clave aporta el código, la verificación normaliza solo esa identidad antes de comparar el hash canónico auditado. La edición se aplica al snapshot nuevo dentro de la misma transacción que actualiza catálogo, elementos, revisión, hash, auditoría y borrador. Un catálogo sin procedencia puede permanecer sin cambios mientras se guardan otros campos; si se intenta cambiarlo como dato institucional, la operación ahora lanza error y revierte toda la transacción. Se conserva el bloqueo ante `DELETE`, históricos no autorizados y datos sin hash íntegro.
+
+**Límite:** el caso de producción del propietario no se reprodujo en Chromium/API/XE antes del cambio; por lo tanto `ROOT_CAUSE_REPRODUCED=NO`. Los defectos anteriores son diagnóstico estático del flujo y las regresiones agregadas están preparadas para ejecutarse en Oracle XE descartable.
+
+## Pruebas y validaciones ejecutadas en esta intervención
+
+| Comprobación | Resultado | Alcance |
+|---|---|---|
+| `dotnet test ... --filter FullyQualifiedName~MatricesRiesgosRepositoryIntegrationTests.CatalogosBiblioteca_RecuperaInicialesPersisteNuevosYCreceEnVersionesYFamilias` | `1 SKIP` | El test compila; requiere `RL_ORACLE_INTEGRATION_REQUIRED=true` y Oracle XE descartable. No es PASS físico. |
+| Backend Release completo | `1438 PASS / 21 SKIP / 0 FAIL` | Ejecución fresca después del cambio. Integraciones que dependen de Oracle XE permanecen omitidas. |
+| Angular unitarias | `1202 PASS` en 109 archivos | Ejecución fresca en el worktree aislado. |
+| Angular lint | PASS | `npm run lint`. |
+| Angular build | PASS | Warnings existentes de presupuesto SCSS y CommonJS `exceljs`; sin errores. |
+| Validador de estructura | PASS | 118 rutas y 1,376 archivos rastreados. |
+| Validador de scripts de BD | PASS | Contratos/inventario; no ejecutó DDL. |
+| Validador de enlaces | PASS | 276 Markdown / 294 enlaces; ejecutado después del expediente. |
+| Agent Skills validator | NOT_EXECUTED | No hubo cambios en skills; el alias `python.exe` de Windows no tiene acceso. La skill no se modificó. |
+| Oracle XE integración de biblioteca | NOT_EXECUTED_LOCAL | Docker daemon denegó acceso y no hay listener XE local. Requiere paso dedicado del workflow remoto. |
+| Chromium autenticado y API | NOT_EXECUTED | La instancia/sesión local del propietario se preservó. |
+| `git diff --check` | PASS | Ejecutado después de cambios de código y expediente; se repetirá antes del commit. |
+
+Las regresiones añadidas al test de repositorio XE cubren: (a) edición del catálogo después del audit de origen; (b) una edición ajena al catálogo que cambia el hash de definición antes de la recuperación; (c) identidad aportada por clave de mapa con `codigo` ausente del valor y hash auditado canónico; (d) verificación Oracle de nombre, tres elementos, etiqueta, hash y auditoría recuperados; (e) guardado idempotente; (f) borrador sin procedencia puede guardar cambios no relacionados; (g) un cambio al catálogo sin procedencia falla y conserva exactamente el JSON anterior y cero filas globales. Estas aserciones aún están **pendientes de ejecución física** en XE.
+
+## Matriz R1-F: 12 remanentes
+
+| ID | Estado en esta intervención | Evidencia primaria / pendiente concreto |
+|---|---|---|
+| CAT-R1-01 | BLOCKED | No hubo lectura autorizada de filas/identidades institucionales 9/97 ni del rollback 55/56. Los tests CI anteriores usan fixtures sintéticos y no acreditan fuente real. |
+| CAT-R1-02 | PARTIAL | Cambio + regresiones de legado agregadas; ejecución en XE pendiente. No se reejecutó reactivación/retirement completa. |
+| CAT-R1-03 | PARTIAL | Backend actual `1438/21/0`; test físico focal omitido. Evidencia anterior R1-E no sustituye la ejecución exacta del SHA nuevo. |
+| CAT-R1-04 | PARTIAL | Negativo de falta de procedencia y rollback añadido al test XE. Concurrencia, cancelación, fallo precommit/postcommit y pérdida de respuesta no se ejecutaron en XE en esta intervención. |
+| CAT-R1-05 | NOT_EXECUTED | Baja global segura y matriz de dependencias no se probaron; no se añadió UI ni se alteró H08. |
+| CAT-R1-06 | PARTIAL | Compatibilidad permanece en código existente; validación funcional de API/navegador para todos los campos requeridos no se repitió. |
+| CAT-R1-07 | PARTIAL | Se amplió el test de edición/reapertura de catálogo legado; Oracle XE pendiente. Clones e históricos reales no se tocaron. |
+| CAT-R1-08 | BLOCKED | No se usó la sesión del propietario y el frontend 4200 no escuchaba en la inspección. E2E Chromium responsive autenticado de este fixture no ejecutado. |
+| C60-R1-09 | PARTIAL | Suite backend PASS, Angular `1202 PASS`; trazabilidad positiva/negativa completa 82 campos/34 fórmulas y publicación gobernada XE no repetidas. |
+| C60-R1-10 | BLOCKED | No se dispone de fuente física autorizada del catálogo/ID/revisión/hash de campo 25. No se inventa ni se enlaza AREA; cadena sintética 25→F05→26 tampoco ejecutada aquí. |
+| C60-R1-11 | NOT_EXECUTED | No se ejecutó evaluación única B1–B6 ni par PDF/Excel del mismo fixture. |
+| C60-R1-12 | PARTIAL | Pruebas locales y validadores enumerados; falta Oracle XE de este SHA, navegador/API, regresión integral final, remoto y Gate exacto. Issue abierta. |
+
+## Entrega provisional
+
+```ini
+SOURCE_CODE_SHA=PENDING_COMMIT
+FINAL_SHA=PENDING
+ROOT_CAUSE_REPRODUCED=NO_STATIC_CAUSE_IDENTIFIED; XE_PRE_FIX_REPRODUCTION_NOT_EXECUTED
+DRAFT_SAVE_GLOBAL_HEADER_ELEMENTS_REVISION_HASH_AUDIT=REGRESSION_ADDED; XE_PENDING
+LEGACY_AUTHORIZED_EDIT_BEFORE_RECOVERY=REGRESSION_ADDED; XE_PENDING
+NO_UNAUTHORIZED_LEGACY_PROMOTION=REGRESSION_ADDED; XE_PENDING
+NO_GHOSTS_ROLLBACK_CONCURRENCY=PARTIAL_ROLLBACK_ASSERTION_ADDED; XE_CONCURRENCY_PENDING
+REAL_SOURCE_9_97=BLOCKED_SOURCE_NOT_READ
+REAL_TWO_CATALOGS_RECOVERY=BLOCKED_OWNER_DATA_NOT_READ
+TRACEABILITY_82_34=PARTIAL_EXISTING_GATES_NOT_RERUN_AS_FUNCTIONAL_MATRIX
+FIELD25_PHYSICAL_BINDING=BLOCKED_CONTRACT
+SINGLE_EVALUATION_B1_B6_SAME_PDF_EXCEL=NOT_EXECUTED
+QUALITY_GATE_FINAL_RUN=PENDING
+QUALITY_GATE_FINAL_STATUS=PENDING
+GITHUB_EVIDENCE_INDEX_URL=https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/INDEX.json
+MP01_REAL_MUTATIONS=0
+ORACLE_INSTITUTIONAL_WRITES=0
+MAIN_PRODUCTION_MODIFIED=NO
+OWNER_ACCEPTANCE=PENDING
+ISSUE60=OPEN
+```
+
+El Gate anterior R1-E no certifica esta modificación. El caso nuevo solo podrá acreditarse después de que el runner descartable ejecute el test Oracle XE focal y pase el Quality Gate del SHA final exacto. No declarar cierre ni aprobación funcional.

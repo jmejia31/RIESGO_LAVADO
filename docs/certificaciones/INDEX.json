@@ -947,8 +947,33 @@
       "production_modified": false,
       "institutional_oracle_modified": false,
       "issue_status": "OPEN"
+    },
+    {
+      "id": "ISSUE60-R1F-LEGACY-EDIT-RECOVERY-20261203",
+      "path": "ISSUE-60-R1F-PERSISTENCIA-LEGADO-2026-12-03.md",
+      "status": "PARTIAL_IMPLEMENTATION_XE_AND_FUNCTIONAL_REMAINDERS_PENDING",
+      "author": "COD",
+      "issue": "https://github.com/jmejia31/RIESGO_LAVADO/issues/60",
+      "base_sha": "8509d0b810c725a2ce1df33d7797f63957f11f8f",
+      "source_code_sha": "PENDING_COMMIT",
+      "evidence_commit_sha": "PENDING",
+      "evidence_sha256": "PENDING",
+      "github_evidence_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/ISSUE-60-R1F-PERSISTENCIA-LEGADO-2026-12-03.md",
+      "github_evidence_index_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/INDEX.json",
+      "quality_gate_status": "PENDING",
+      "oracle_xe": "LOCAL_NOT_EXECUTED_TEST_ADDED_REMOTE_RUN_PENDING",
+      "browser_api_e2e": "NOT_EXECUTED_OWNER_ENVIRONMENT_PROTECTED",
+      "backend": "1438_PASS_21_SKIP_0_FAIL",
+      "frontend": "1202_PASS_LINT_PASS_BUILD_PASS",
+      "owner_environment_verified": "BLOCKED",
+      "review_ready": "NO_XE_AND_R1F_REMAINDERS_PENDING",
+      "issue_status": "OPEN",
+      "owner_acceptance": "PENDING",
+      "main_modified": false,
+      "production_modified": false,
+      "institutional_oracle_modified": false
     }
   ],
   "last_updated": "2026-12-03",
-      "last_update_note": "R1-E source code d23dd143a001c4769d5b410347ad00540b480107 is published; Quality Gate 47168747609 succeeded, including disposable Oracle XE repository tests and CI browser regression. Legacy snapshot recovery requires exact catalog creation audit proof. Physical owner catalog provenance, field 25, and remaining C60 scenarios remain pending."
+  "last_update_note": "R1-F código y regresiones locales listos; Oracle XE y criterios funcionales pendientes de ejecución remota y revisión."
 }

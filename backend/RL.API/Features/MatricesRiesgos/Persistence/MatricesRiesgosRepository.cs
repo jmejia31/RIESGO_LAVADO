@@ -569,8 +569,12 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 // audit ties the exact snapshot to this source version.
                 if (anterior is not null
                     && !await ExisteAltaCatalogoAutorizadaAsync(
-                        conn, trans, versionId, nuevo, anterior.Snapshot, hashDefinicionAnterior))
+                        conn, trans, versionId, nuevo, anterior.Snapshot))
+                {
+                    if (!sinCambiosEnBorrador)
+                        throw new InvalidOperationException($"El catálogo {nuevo.Codigo} carece de procedencia auditable para recuperar o publicar sus cambios; se conservó el borrador sin modificar.");
                     continue;
+                }
 
                 long nuevoId = await ObtenerSiguienteSecuenciaAsync(conn, trans, "SEQ_RL_MR_CATALOGOS");
                 await InsertarEncabezadoCatalogoAsync(conn, trans, nuevoId, nuevo);
@@ -678,10 +682,14 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         OracleTransaction trans,
         long versionId,
         CatalogoSnapshotBiblioteca.Catalogo catalogo,
-        JsonObject snapshotAnterior,
-        string hashDefinicionOrigen)
+        JsonObject snapshotAnterior)
     {
-        string hashSnapshot = CatalogoSnapshotBiblioteca.CalcularHash(snapshotAnterior);
+        JsonObject snapshotAnteriorCanonico = (JsonObject)snapshotAnterior.DeepClone();
+        if (snapshotAnteriorCanonico["codigo"] is JsonValue codigoAnterior
+            && !string.Equals(codigoAnterior.GetValue<string>(), catalogo.Codigo, StringComparison.OrdinalIgnoreCase))
+            return false;
+        snapshotAnteriorCanonico["codigo"] ??= catalogo.Codigo;
+        string hashSnapshot = CatalogoSnapshotBiblioteca.CalcularHash(snapshotAnteriorCanonico);
         const string sql = @"
             SELECT AUD_ACCION, AUD_DATOS_NVO, AUD_DATOS_ANT
               FROM RL_AUDITORIA
@@ -721,15 +729,22 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 return false;
 
             string? evento = audit["evento"]?.GetValue<string>();
+            // Provenance is established by the server-side audit's source
+            // version and exact hash of the prior catalog snapshot. Do not
+            // compare its historical definition hash with today's draft hash:
+            // legitimate draft edits (including unrelated fields) change that
+            // whole-definition hash before a legacy catalog is recovered.
             return (accion is "INSERT" or "UPDATE")
                 && (evento is "CATALOG_CREATED_FROM_DRAFT" or "CATALOG_REVISION_UPDATED" or "CATALOG_REVISION_RECONCILED" or "CATALOG_LEGACY_RECONCILED" or "LEGACY_CATALOG_RECOVERED")
                 && audit["versionFormularioOrigen"]?.GetValue<long>() == versionId
-                && string.Equals(audit["hashDefinicionOrigen"]?.GetValue<string>(), hashDefinicionOrigen, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(audit["hash"]?.GetValue<string>(), hashSnapshot, StringComparison.OrdinalIgnoreCase)
-                && CatalogoSnapshotBiblioteca.SnapshotsEquivalentes(catalogo.Codigo, snapshotAnterior, catalogo.Snapshot);
+                && EsHashSha256Valido(audit["hashDefinicionOrigen"]?.GetValue<string>())
+                && string.Equals(audit["hash"]?.GetValue<string>(), hashSnapshot, StringComparison.OrdinalIgnoreCase);
         }
         return false;
     }
+
+    private static bool EsHashSha256Valido(string? hash) =>
+        hash is { Length: 64 } && hash.All(Uri.IsHexDigit);
 
     private async Task InsertarEncabezadoCatalogoAsync(
         OracleConnection conn, OracleTransaction trans, long id, CatalogoSnapshotBiblioteca.Catalogo catalogo)
