@@ -226,7 +226,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         try
         {
             const string sqlLockVersion = @"
-                SELECT VER_FAMILIA_ID, VER_ESTADO, VER_VIGENTE, VER_JSON
+                SELECT VER_FAMILIA_ID, VER_ESTADO, VER_VIGENTE, VER_JSON, VER_HASH
                   FROM RL_MR_VERSIONES_FORMULARIO
                  WHERE VER_ID = :versionId
                  FOR UPDATE";
@@ -234,6 +234,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             string estado;
             bool vigente;
             string jsonAnterior;
+            string hashPersistido;
             await using (var cmdLockVersion = CrearComando(sqlLockVersion, conn, trans))
             {
                 cmdLockVersion.Parameters.Add(new OracleParameter("versionId", versionId));
@@ -248,6 +249,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 estado = readerVersion.GetString(1);
                 vigente = readerVersion.GetInt32(2) == 1;
                 jsonAnterior = readerVersion.GetString(3);
+                hashPersistido = readerVersion.GetString(4);
             }
 
             const string sqlLockFamily = @"
@@ -273,17 +275,26 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 familiaCodigo = readerFamily.GetString(0);
             }
 
-            // A client retry after a lost response must reconcile to the already
-            // committed draft without creating a duplicate audit or catalog revision.
+            // A draft must be internally consistent before it can authorize a
+            // catalog reconciliation. The stored hash is the integrity anchor;
+            // recomputing only from the JSON would not detect a corrupt VER_HASH.
+            if (!string.Equals(hashPersistido, CalcularHash(jsonAnterior), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("El JSON del borrador no coincide con VER_HASH; no se reconciliaron catálogos.");
+
+            CatalogosPlantillaInstitucional.ValidarAsociacionesCanonicas(jsonConfig);
+
+            // An authenticated administrator may retry a previously saved
+            // draft unchanged. Reconcile only its own persisted snapshots, in
+            // this transaction, and never read another version as a fallback.
             if (string.Equals(jsonAnterior, jsonConfig, StringComparison.Ordinal))
             {
-                if (!string.Equals(hash, CalcularHash(jsonAnterior), StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException("El borrador persistido no coincide con su hash; no se confirmó el reintento.");
+                if (!string.Equals(hash, hashPersistido, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("El hash solicitado no coincide con el borrador persistido.");
+                await PersistirCambiosCatalogoAsync(conn, trans, jsonAnterior, jsonConfig, usuarioId, versionId, hashPersistido);
                 await trans.CommitAsync();
                 return true;
             }
 
-            CatalogosPlantillaInstitucional.ValidarAsociacionesCanonicas(jsonConfig);
             // Keep ordinary form edits independent from the legacy MP01 source.
             // Only actual catalog additions/edits need catalog persistence; an
             // explicit omission from one draft is never a global delete request.
@@ -291,8 +302,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             {
                 if (requiereBootstrapCanonico)
                     await AsegurarBibliotecaCanonicaAsync(conn, trans, usuarioId);
-                await PersistirCambiosCatalogoAsync(conn, trans, jsonAnterior, jsonConfig, usuarioId);
             }
+            await PersistirCambiosCatalogoAsync(conn, trans, jsonAnterior, jsonConfig, usuarioId, versionId, hashPersistido);
 
             const string sql = @"
                 UPDATE RL_MR_VERSIONES_FORMULARIO
@@ -533,37 +544,65 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
     }
 
     private async Task PersistirCambiosCatalogoAsync(
-        OracleConnection conn, OracleTransaction trans, string jsonAnterior, string jsonNuevo, long usuarioId)
+        OracleConnection conn,
+        OracleTransaction trans,
+        string jsonAnterior,
+        string jsonNuevo,
+        long usuarioId,
+        long versionId,
+        string hashDefinicionAnterior)
     {
         Dictionary<string, CatalogoSnapshotBiblioteca.Catalogo> anteriores = CatalogoSnapshotBiblioteca.Leer(jsonAnterior)
             .ToDictionary(c => c.Codigo, StringComparer.OrdinalIgnoreCase);
         foreach (var nuevo in CatalogoSnapshotBiblioteca.Leer(jsonNuevo))
         {
             anteriores.TryGetValue(nuevo.Codigo, out var anterior);
-
-            // Persist only explicit catalog edits. Old drafts may contain
-            // snapshots that predate the shared catalog library; an unrelated
-            // form save must preserve those JSON snapshots without promoting
-            // them or blocking a newly added catalog.
-            if (anterior is not null && CatalogoSnapshotBiblioteca.SnapshotsEquivalentes(nuevo.Codigo, anterior.Snapshot, nuevo.Snapshot))
-                continue;
+            bool sinCambiosEnBorrador = anterior is not null
+                && CatalogoSnapshotBiblioteca.SnapshotsEquivalentes(nuevo.Codigo, anterior.Snapshot, nuevo.Snapshot);
 
             CatalogoPersistido? persistido = await LeerCatalogoPersistidoAsync(conn, trans, nuevo.Codigo, bloquear: true);
             if (persistido is null)
             {
-                if (anterior is not null)
-                    throw new InvalidOperationException($"El catálogo {nuevo.Codigo} del snapshot del borrador no existe en la biblioteca institucional; no se recreó silenciosamente.");
+                // A catalog already present in the stored draft is not, by
+                // itself, proof that it was intentionally added to the shared
+                // library. Restore it only when its original catalog INSERT
+                // audit ties the exact snapshot to this source version.
+                if (anterior is not null
+                    && !await ExisteAltaCatalogoAutorizadaAsync(
+                        conn, trans, versionId, nuevo, anterior.Snapshot, hashDefinicionAnterior))
+                    continue;
+
                 long nuevoId = await ObtenerSiguienteSecuenciaAsync(conn, trans, "SEQ_RL_MR_CATALOGOS");
                 await InsertarEncabezadoCatalogoAsync(conn, trans, nuevoId, nuevo);
                 await SincronizarElementosCatalogoAsync(conn, trans, nuevoId, nuevo.Elementos);
                 JsonObject nuevoSnapshot = CatalogoSnapshotBiblioteca.CrearSnapshotInstitucional(nuevo);
                 await InsertarRevisionCatalogoAsync(conn, trans, nuevoId, 1, nuevoSnapshot, usuarioId);
-                await RegistrarAuditoriaCatalogoAsync(conn, trans, nuevoId, "CREATE", null, nuevo.Codigo, 1, nuevoSnapshot, usuarioId);
+                await RegistrarAuditoriaCatalogoAsync(
+                    conn,
+                    trans,
+                    nuevoId,
+                    "INSERT",
+                    null,
+                    nuevo.Codigo,
+                    1,
+                    nuevoSnapshot,
+                    usuarioId,
+                    versionId,
+                    anterior is null ? CalcularHash(jsonNuevo) : hashDefinicionAnterior,
+                    anterior is null ? "CATALOG_CREATED_FROM_DRAFT" : "LEGACY_CATALOG_RECOVERED");
                 continue;
             }
 
             if (!persistido.Activo)
+            {
+                if (sinCambiosEnBorrador) continue;
                 throw new InvalidOperationException($"El catálogo {nuevo.Codigo} está inactivo; editar un borrador histórico no puede reactivarlo.");
+            }
+
+            if (sinCambiosEnBorrador
+                && persistido.Revision is not null
+                && CatalogoSnapshotBiblioteca.SnapshotsEquivalentes(nuevo.Codigo, persistido.Revision.Snapshot, nuevo.Snapshot))
+                continue;
 
             if (persistido.Revision is null)
             {
@@ -572,15 +611,16 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 {
                     JsonObject nuevoSnapshot = CatalogoSnapshotBiblioteca.CrearSnapshotInstitucional(nuevo);
                     await InsertarRevisionCatalogoAsync(conn, trans, persistido.Id, 1, nuevoSnapshot, usuarioId);
-                    await RegistrarAuditoriaCatalogoAsync(conn, trans, persistido.Id, "RECONCILE_REVISION", null, nuevo.Codigo, 1, nuevoSnapshot, usuarioId);
+                    await RegistrarAuditoriaCatalogoAsync(conn, trans, persistido.Id, "UPDATE", null, nuevo.Codigo, 1, nuevoSnapshot, usuarioId, versionId, CalcularHash(jsonNuevo), "CATALOG_REVISION_RECONCILED");
                     continue;
                 }
+                if (sinCambiosEnBorrador) continue;
                 if (anterior is null || !await ProyeccionFisicaCoincideAsync(conn, trans, persistido.Id, anterior))
                     throw new InvalidOperationException($"El catálogo {nuevo.Codigo} carece de línea base coincidente; se rechazó la escritura para evitar pérdida de datos.");
                 await ActualizarCatalogoExistenteAsync(conn, trans, persistido.Id, nuevo);
                 JsonObject snapshotReconciliado = CatalogoSnapshotBiblioteca.CrearSnapshotInstitucional(nuevo);
                 await InsertarRevisionCatalogoAsync(conn, trans, persistido.Id, 1, snapshotReconciliado, usuarioId);
-                await RegistrarAuditoriaCatalogoAsync(conn, trans, persistido.Id, "UPDATE", null, nuevo.Codigo, 1, snapshotReconciliado, usuarioId);
+                await RegistrarAuditoriaCatalogoAsync(conn, trans, persistido.Id, "UPDATE", null, nuevo.Codigo, 1, snapshotReconciliado, usuarioId, versionId, CalcularHash(jsonNuevo), "CATALOG_LEGACY_RECONCILED");
                 continue;
             }
 
@@ -588,14 +628,14 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
 
             // Un snapshot antiguo que no fue editado localmente puede guardarse
             // en su propia versión, pero nunca retrocede la biblioteca global.
-            if (anterior is not null && CatalogoSnapshotBiblioteca.SnapshotsEquivalentes(nuevo.Codigo, anterior.Snapshot, nuevo.Snapshot)) continue;
+            if (sinCambiosEnBorrador) continue;
             if (anterior is null || !CatalogoSnapshotBiblioteca.SnapshotsEquivalentes(nuevo.Codigo, anterior.Snapshot, persistido.Revision.Snapshot))
                 throw new InvalidOperationException($"El catálogo {nuevo.Codigo} fue editado desde una revisión obsoleta o sin línea base; vuelva a abrir la versión antes de actualizarlo.");
 
             await ActualizarCatalogoExistenteAsync(conn, trans, persistido.Id, nuevo);
             JsonObject revisionSiguiente = CatalogoSnapshotBiblioteca.CrearSnapshotInstitucional(nuevo);
             await InsertarRevisionCatalogoAsync(conn, trans, persistido.Id, persistido.Revision.Version + 1, revisionSiguiente, usuarioId);
-            await RegistrarAuditoriaCatalogoAsync(conn, trans, persistido.Id, "UPDATE", persistido.Revision, nuevo.Codigo, persistido.Revision.Version + 1, revisionSiguiente, usuarioId);
+            await RegistrarAuditoriaCatalogoAsync(conn, trans, persistido.Id, "UPDATE", persistido.Revision, nuevo.Codigo, persistido.Revision.Version + 1, revisionSiguiente, usuarioId, versionId, CalcularHash(jsonNuevo), "CATALOG_REVISION_UPDATED");
         }
     }
 
@@ -608,7 +648,10 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         string codigo,
         int version,
         JsonObject snapshot,
-        long usuarioId)
+        long usuarioId,
+        long? versionFormularioOrigen = null,
+        string? hashDefinicionOrigen = null,
+        string evento = "CATALOG_REVISION_CREATED")
     {
         string? datosAnteriores = anterior is null ? null : JsonSerializer.Serialize(new
         {
@@ -618,13 +661,74 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         });
         string datosNuevos = JsonSerializer.Serialize(new
         {
+            evento,
             codigo,
             version,
-            hash = CatalogoSnapshotBiblioteca.CalcularHash(snapshot)
+            hash = CatalogoSnapshotBiblioteca.CalcularHash(snapshot),
+            versionFormularioOrigen,
+            hashDefinicionOrigen
         });
         return _auditoriaRepository.RegistrarAsync(
             conn, trans, "RL_MR_CATALOGOS", catalogoId.ToString(), accion,
             datosAnteriores, datosNuevos, usuarioId, null, null, ModuloAuditoria);
+    }
+
+    private static async Task<bool> ExisteAltaCatalogoAutorizadaAsync(
+        OracleConnection conn,
+        OracleTransaction trans,
+        long versionId,
+        CatalogoSnapshotBiblioteca.Catalogo catalogo,
+        JsonObject snapshotAnterior,
+        string hashDefinicionOrigen)
+    {
+        string hashSnapshot = CatalogoSnapshotBiblioteca.CalcularHash(snapshotAnterior);
+        const string sql = @"
+            SELECT AUD_ACCION, AUD_DATOS_NVO, AUD_DATOS_ANT
+              FROM RL_AUDITORIA
+             WHERE AUD_TABLA = 'RL_MR_CATALOGOS'
+               AND AUD_ACCION IN ('INSERT', 'UPDATE', 'DELETE')
+               AND (DBMS_LOB.INSTR(AUD_DATOS_NVO, :codigo) > 0
+                 OR DBMS_LOB.INSTR(AUD_DATOS_ANT, :codigo) > 0)
+             ORDER BY AUD_ID DESC";
+        await using var command = CrearComando(sql, conn, trans);
+        command.Parameters.Add(new OracleParameter("codigo", catalogo.Codigo));
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            string accion = reader.GetString(0);
+            string? datosNuevos = reader.IsDBNull(1) ? null : reader.GetString(1);
+            string? datosAnteriores = reader.IsDBNull(2) ? null : reader.GetString(2);
+            string? datos = datosNuevos ?? datosAnteriores;
+            if (string.IsNullOrWhiteSpace(datos)) continue;
+
+            JsonObject? audit;
+            try
+            {
+                audit = JsonNode.Parse(datos) as JsonObject;
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                continue;
+            }
+            if (audit is null
+                || !string.Equals(audit["codigo"]?.GetValue<string>(), catalogo.Codigo, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            // A later deletion record permanently prevents a stale draft from
+            // silently resurrecting the global catalog. Retirement/update
+            // events are not in the allowlist below and also fail closed.
+            if (accion is "DELETE")
+                return false;
+
+            string? evento = audit["evento"]?.GetValue<string>();
+            return (accion is "INSERT" or "UPDATE")
+                && (evento is "CATALOG_CREATED_FROM_DRAFT" or "CATALOG_REVISION_UPDATED" or "CATALOG_REVISION_RECONCILED" or "CATALOG_LEGACY_RECONCILED" or "LEGACY_CATALOG_RECOVERED")
+                && audit["versionFormularioOrigen"]?.GetValue<long>() == versionId
+                && string.Equals(audit["hashDefinicionOrigen"]?.GetValue<string>(), hashDefinicionOrigen, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(audit["hash"]?.GetValue<string>(), hashSnapshot, StringComparison.OrdinalIgnoreCase)
+                && CatalogoSnapshotBiblioteca.SnapshotsEquivalentes(catalogo.Codigo, snapshotAnterior, catalogo.Snapshot);
+        }
+        return false;
     }
 
     private async Task InsertarEncabezadoCatalogoAsync(

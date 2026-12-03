@@ -40,20 +40,27 @@ public sealed class MatricesRiesgosRepositorySqlContractTests
     {
         string source = LeerRepositorioMatrices();
         int actualizar = source.IndexOf("public async Task<bool> ActualizarBorradorFormularioAsync", StringComparison.Ordinal);
+        int hashPersistido = source.IndexOf("SELECT VER_FAMILIA_ID, VER_ESTADO, VER_VIGENTE, VER_JSON, VER_HASH", actualizar, StringComparison.Ordinal);
+        int recuperarReintento = source.IndexOf("PersistirCambiosCatalogoAsync(conn, trans, jsonAnterior, jsonConfig, usuarioId, versionId, hashPersistido)", actualizar, StringComparison.Ordinal);
         int guard = source.IndexOf("CatalogosTienenCambios(jsonAnterior, jsonConfig, out bool requiereBootstrapCanonico)", actualizar, StringComparison.Ordinal);
         int bootstrapGuard = source.IndexOf("if (requiereBootstrapCanonico)", guard, StringComparison.Ordinal);
         int bootstrap = source.IndexOf("AsegurarBibliotecaCanonicaAsync(conn, trans, usuarioId)", bootstrapGuard, StringComparison.Ordinal);
-        int persistir = source.IndexOf("PersistirCambiosCatalogoAsync(conn, trans, jsonAnterior, jsonConfig, usuarioId)", actualizar, StringComparison.Ordinal);
+        int persistir = source.IndexOf("await PersistirCambiosCatalogoAsync(conn, trans, jsonAnterior, jsonConfig, usuarioId, versionId, hashPersistido)", bootstrapGuard, StringComparison.Ordinal);
         int actualizarJson = source.IndexOf("UPDATE RL_MR_VERSIONES_FORMULARIO", persistir, StringComparison.Ordinal);
         int helper = source.IndexOf("private static bool CatalogosTienenCambios", StringComparison.Ordinal);
-        Assert.True(actualizar >= 0 && guard > actualizar && bootstrapGuard > guard && bootstrap > bootstrapGuard
+        Assert.True(actualizar >= 0 && hashPersistido > actualizar && recuperarReintento > hashPersistido && guard > recuperarReintento && bootstrapGuard > guard && bootstrap > bootstrapGuard
             && persistir > bootstrap && actualizarJson > persistir && helper > 0,
-            "El guardado debe persistir solo adiciones o ediciones de snapshots, reservar el bootstrap MP01 para cambios en catálogos canónicos y mantenerlo dentro de la transacción.");
+            "El guardado y el reintento deben verificar VER_HASH y reconciliar snapshots del borrador dentro de la transacción, reservando el bootstrap MP01 para cambios canónicos.");
         Assert.Contains("SnapshotsEquivalentes(nuevo.Codigo, anterior.Snapshot, nuevo.Snapshot)", source, StringComparison.Ordinal);
         Assert.Contains("InventarioCatalogosInicial.ContainsKey(nuevo.Codigo)", source, StringComparison.Ordinal);
         Assert.Contains("InsertarRevisionCatalogoAsync", source, StringComparison.Ordinal);
         Assert.Contains("RegistrarAuditoriaCatalogoAsync", source, StringComparison.Ordinal);
-        Assert.Contains("PersistirCambiosCatalogoAsync(conn, trans, jsonAnterior, jsonConfig, usuarioId)", source, StringComparison.Ordinal);
+        Assert.Contains("hashPersistido, CalcularHash(jsonAnterior)", source, StringComparison.Ordinal);
+        Assert.Contains("versionId, hashPersistido", source, StringComparison.Ordinal);
+        Assert.Contains("ExisteAltaCatalogoAutorizadaAsync", source, StringComparison.Ordinal);
+        Assert.Contains("CATALOG_CREATED_FROM_DRAFT", source, StringComparison.Ordinal);
+        Assert.Contains("hashDefinicionOrigen", source, StringComparison.Ordinal);
+        Assert.Contains("accion is \"INSERT\" or \"UPDATE\"", source, StringComparison.Ordinal);
         Assert.Contains("vuelva a abrir la versión antes de actualizarlo", source, StringComparison.Ordinal);
         Assert.Contains("await trans.RollbackAsync()", source, StringComparison.Ordinal);
     }
