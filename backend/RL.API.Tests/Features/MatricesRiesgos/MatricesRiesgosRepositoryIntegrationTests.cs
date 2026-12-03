@@ -336,8 +336,8 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                     new OracleParameter("id", version9));
             }
             saved9 = (await repository.ObtenerVersionFormularioAsync(version9))!;
-            Assert.Contains(JsonNode.Parse(saved9.VerJson)!["catalogos"]!.AsArray(),
-                c => c!["codigo"]!.GetValue<string>() == legacyCode);
+            Assert.Contains(JsonNode.Parse(saved9.VerJson)!["definicionFormulario"]!["catalogos"]!.AsObject(),
+                item => item.Key == legacyCode);
             await using (OracleConnection ownedNewCatalog = CrearConexion())
             {
                 await ownedNewCatalog.OpenAsync();
@@ -1986,3 +1986,4 @@ public sealed class MatricesOracleRequiredFactAttribute : FactAttribute
         }
     }
 }
+
