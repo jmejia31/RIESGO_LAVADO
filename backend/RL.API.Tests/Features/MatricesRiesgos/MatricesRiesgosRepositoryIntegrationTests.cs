@@ -276,9 +276,16 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             Assert.Equal("MR_AREA_PRINCIPAL", JsonNode.Parse(read9.VerJson)!["secciones"]![0]!["campos"]![0]!["codigoCatalogo"]!.GetValue<string>());
             Assert.Null(JsonNode.Parse(read9.VerJson)!["secciones"]![0]!["campos"]![1]!["codigoCatalogo"]);
 
-            string withTen = AgregarCatalogo(read9.VerJson, insertedCatalogCodes[9]);
+            string withTen = AgregarCatalogoEnMapaAnidado(read9.VerJson, insertedCatalogCodes[9]);
             Assert.True(await repository.ActualizarBorradorFormularioAsync(version9, withTen, HashSha256(withTen), 1));
             Assert.True(await repository.ActualizarBorradorFormularioAsync(version9, withTen, HashSha256(withTen), 1));
+            VersionFormularioDto saved9 = (await repository.ObtenerVersionFormularioAsync(version9))!;
+            JsonObject savedRoot = JsonNode.Parse(saved9.VerJson)!.AsObject();
+            Assert.Null(savedRoot["catalogos"]);
+            JsonObject savedDefinition = savedRoot["definicionFormulario"]!.AsObject();
+            JsonObject savedCatalogMap = savedDefinition["catalogos"]!.AsObject();
+            Assert.Equal(10, savedCatalogMap.Count);
+            Assert.Equal(2, savedCatalogMap[insertedCatalogCodes[9]]!["elementos"]!.AsArray().Count);
             await using (OracleConnection idempotency = CrearConexion())
             {
                 await idempotency.OpenAsync();
@@ -286,7 +293,21 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                     "SELECT COUNT(*) FROM RL_MR_CATALOGOS_REVISIONES r JOIN RL_MR_CATALOGOS c ON c.CAT_ID=r.CREV_CATALOGO_ID WHERE c.CAT_CODIGO=:codigo",
                     new OracleParameter("codigo", insertedCatalogCodes[9])));
                 Assert.Equal(1, revisionCount);
+                int elementCount = Convert.ToInt32(await ObtenerEscalarAsync(idempotency,
+                    "SELECT COUNT(*) FROM RL_MR_ELEMENTOS_CATALOGO e JOIN RL_MR_CATALOGOS c ON c.CAT_ID=e.ELE_CATALOGO_ID WHERE c.CAT_CODIGO=:codigo AND e.ELE_ACTIVO=1",
+                    new OracleParameter("codigo", insertedCatalogCodes[9])));
+                Assert.Equal(2, elementCount);
             }
+
+            long version9b = await repository.CrearBorradorFormularioAsync(family9, "TMR_FORM9B_" + suffix, emptyDraft, 1);
+            targetVersions.Add(version9b);
+            VersionFormularioDto read9b = (await repository.ObtenerVersionFormularioAsync(version9b))!;
+            JsonArray catalogs9b = JsonNode.Parse(read9b.VerJson)!["catalogos"]!.AsArray();
+            Assert.Equal(10, catalogs9b.Count);
+            JsonObject catalog10v2 = Assert.Single(catalogs9b.Where(c => c!["codigo"]!.GetValue<string>() == insertedCatalogCodes[9]))!.AsObject();
+            Assert.Equal(2, catalog10v2["elementos"]!.AsArray().Count);
+            Assert.Equal("Opción dos", catalog10v2["elementos"]![1]!["valor"]!.GetValue<string>());
+
             long family10 = await CrearFamiliaSinteticaAsync("TMR_CAT10F_" + suffix);
             targetFamilies.Add(family10);
             long version10 = await repository.CrearBorradorFormularioAsync(family10, "TMR_FORM10_" + suffix, emptyDraft, 1);
@@ -297,6 +318,13 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
 
             string withEleven = AgregarCatalogo(read10.VerJson, insertedCatalogCodes[10]);
             Assert.True(await repository.ActualizarBorradorFormularioAsync(version10, withEleven, HashSha256(withEleven), 1));
+            long version10b = await repository.CrearBorradorFormularioAsync(family10, "TMR_FORM10B_" + suffix, emptyDraft, 1);
+            targetVersions.Add(version10b);
+            VersionFormularioDto read10b = (await repository.ObtenerVersionFormularioAsync(version10b))!;
+            JsonArray catalogs10b = JsonNode.Parse(read10b.VerJson)!["catalogos"]!.AsArray();
+            Assert.Equal(11, catalogs10b.Count);
+            JsonObject catalog11v3 = Assert.Single(catalogs10b.Where(c => c!["codigo"]!.GetValue<string>() == insertedCatalogCodes[10]))!.AsObject();
+            Assert.Equal(2, catalog11v3["elementos"]!.AsArray().Count);
             long family11 = await CrearFamiliaSinteticaAsync("TMR_CAT11F_" + suffix);
             targetFamilies.Add(family11);
             long version11 = await repository.CrearBorradorFormularioAsync(family11, "TMR_FORM11_" + suffix, emptyDraft, 1);
@@ -1662,8 +1690,40 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             ["codigo"] = codigo,
             ["nombre"] = "Catálogo sintético adicional",
             ["extension"] = new JsonObject { ["fixture"] = "dynamic-growth" },
-            ["elementos"] = new JsonArray(new JsonObject { ["codigo"] = "UNO", ["valor"] = "Opción uno", ["orden"] = 1 })
+            ["elementos"] = new JsonArray(
+                new JsonObject { ["codigo"] = "UNO", ["valor"] = "Opción uno", ["orden"] = 1 },
+                new JsonObject { ["codigo"] = "DOS", ["valor"] = "Opción dos", ["orden"] = 2 })
         });
+        return root.ToJsonString();
+    }
+
+    private static string AgregarCatalogoEnMapaAnidado(string definicionJson, string codigo)
+    {
+        JsonObject root = JsonNode.Parse(definicionJson)!.AsObject();
+        JsonArray catalogosOriginales = (JsonArray)root["catalogos"]!.DeepClone();
+        JsonNode secciones = root["secciones"]!.DeepClone();
+        root.Remove("catalogos");
+        root.Remove("secciones");
+
+        var catalogos = new JsonObject();
+        foreach (JsonObject catalogo in catalogosOriginales.Select(item => item!.AsObject()))
+            catalogos.Add(catalogo["codigo"]!.GetValue<string>(), catalogo.DeepClone());
+
+        catalogos.Add(codigo, new JsonObject
+        {
+            ["codigo"] = codigo,
+            ["nombre"] = "Catálogo sintético adicional",
+            ["extension"] = new JsonObject { ["fixture"] = "dynamic-growth" },
+            ["elementos"] = new JsonArray(
+                new JsonObject { ["codigo"] = "UNO", ["valor"] = "Opción uno", ["orden"] = 1 },
+                new JsonObject { ["codigo"] = "DOS", ["valor"] = "Opción dos", ["orden"] = 2 })
+        });
+
+        root["definicionFormulario"] = new JsonObject
+        {
+            ["secciones"] = secciones,
+            ["catalogos"] = catalogos
+        };
         return root.ToJsonString();
     }
 

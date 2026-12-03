@@ -18,6 +18,51 @@ public sealed class CatalogoSnapshotBibliotecaTests
         Assert.True(item.Elementos[0]!["extensionElemento"]!.GetValue<bool>());
     }
 
+    [Theory]
+    [InlineData("root-array", "{\"catalogos\":[{\"codigo\":\"CAT_X\",\"nombre\":\"Catálogo X\",\"elementos\":[{\"codigo\":\"A\",\"valor\":\"Alpha\"}]}]}")]
+    [InlineData("root-map", "{\"catalogos\":{\"CAT_X\":{\"codigo\":\"CAT_X\",\"nombre\":\"Catálogo X\",\"elementos\":[{\"codigo\":\"A\",\"valor\":\"Alpha\"}]}}}")]
+    [InlineData("nested-array", "{\"definicionFormulario\":{\"catalogos\":[{\"codigo\":\"CAT_X\",\"nombre\":\"Catálogo X\",\"elementos\":[{\"codigo\":\"A\",\"valor\":\"Alpha\"}]}]}}")]
+    [InlineData("nested-map", "{\"definicionFormulario\":{\"catalogos\":{\"CAT_X\":{\"codigo\":\"CAT_X\",\"nombre\":\"Catálogo X\",\"elementos\":[{\"codigo\":\"A\",\"valor\":\"Alpha\"}]}}}}")]
+    public void Leer_AceptaFormasDeCatalogoSerializadasPorElConstructor(string _, string json)
+    {
+        CatalogoSnapshotBiblioteca.Catalogo catalogo = Assert.Single(CatalogoSnapshotBiblioteca.Leer(json));
+
+        Assert.Equal("CAT_X", catalogo.Codigo);
+        Assert.Equal("Catálogo X", catalogo.Nombre);
+        Assert.Equal("Alpha", catalogo.Elementos[0]!["valor"]!.GetValue<string>());
+        Assert.Equal("CAT_X", catalogo.Snapshot["codigo"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("root-array", "{\"catalogos\":[]}", "catalogos", "array")]
+    [InlineData("root-map", "{\"catalogos\":{}}", "catalogos", "map")]
+    [InlineData("nested-array", "{\"definicionFormulario\":{\"catalogos\":[]}}", "definicionFormulario.catalogos", "array")]
+    [InlineData("nested-map", "{\"definicionFormulario\":{\"catalogos\":{}}}", "definicionFormulario.catalogos", "map")]
+    public void Combinar_PreservaUbicacionYRepresentacionOriginal(string _, string borrador, string ubicacion, string forma)
+    {
+        const string snapshot = "{\"codigo\":\"CAT_NEW\",\"nombre\":\"Nuevo\",\"elementos\":[{\"codigo\":\"A\",\"valor\":\"Alpha\"}]}";
+
+        string merged = CatalogoSnapshotBiblioteca.Combinar(borrador, [snapshot]);
+        string repeated = CatalogoSnapshotBiblioteca.Combinar(merged, [snapshot]);
+        JsonObject root = JsonNode.Parse(repeated)!.AsObject();
+        JsonNode catalogos = ubicacion == "catalogos" ? root["catalogos"]! : root["definicionFormulario"]!["catalogos"]!;
+        Assert.Equal(forma, catalogos is JsonArray ? "array" : "map");
+        Assert.Equal("CAT_NEW", forma == "array"
+            ? catalogos[0]!["codigo"]!.GetValue<string>()
+            : catalogos["CAT_NEW"]!["codigo"]!.GetValue<string>());
+        Assert.Single(CatalogoSnapshotBiblioteca.Leer(repeated));
+    }
+
+    [Fact]
+    public void Leer_YCombinar_RechazanFormatoDesconocidoNuloOYUbicacionAmbigua()
+    {
+        Assert.Throws<InvalidOperationException>(() => CatalogoSnapshotBiblioteca.Leer("{\"catalogos\":null}"));
+        Assert.Throws<InvalidOperationException>(() => CatalogoSnapshotBiblioteca.Leer("{\"definicionFormulario\":\"no-es-un-objeto\"}"));
+        Assert.Throws<InvalidOperationException>(() => CatalogoSnapshotBiblioteca.Leer("{\"catalogos\":{\"CAT_X\":\"not-an-object\"}}"));
+        Assert.Throws<InvalidOperationException>(() => CatalogoSnapshotBiblioteca.Leer("{\"catalogos\":[],\"definicionFormulario\":{\"catalogos\":[]}}"));
+        Assert.Throws<InvalidOperationException>(() => CatalogoSnapshotBiblioteca.Combinar("{\"catalogos\":[],\"definicionFormulario\":{\"catalogos\":[]}}", []));
+    }
+
     [Fact]
     public void Combinar_IncorporaCatalogosNuevosEsIdempotenteYPreservaExtensiones()
     {
