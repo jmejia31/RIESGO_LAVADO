@@ -455,6 +455,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
              WHERE c.CAT_ACTIVO = 1
                AND EXISTS (SELECT 1 FROM RL_MR_ELEMENTOS_CATALOGO e
                             WHERE e.ELE_CATALOGO_ID = c.CAT_ID AND e.ELE_ACTIVO = 1)
+                AND EXISTS (SELECT 1 FROM RL_MR_CATALOGOS_REVISIONES r
+                             WHERE r.CREV_CATALOGO_ID = c.CAT_ID)
              ORDER BY c.CAT_CODIGO";
         var resultado = new List<string>();
         await using var cmd = CrearComando(sql, conn, trans);

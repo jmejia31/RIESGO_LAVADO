@@ -60,11 +60,15 @@ public sealed class MatricesRiesgosRepositorySqlContractTests
     public void BibliotecaCatalogos_SeleccionaUltimaRevisionConSintaxisOracleXe11g()
     {
         string source = LeerRepositorioMatrices();
+        int inicio = source.IndexOf("private async Task<IReadOnlyList<string>> LeerCatalogosBibliotecaAsync", StringComparison.Ordinal);
+        int fin = source.IndexOf("private sealed record RevisionCatalogo", inicio, StringComparison.Ordinal);
+        string consultaBiblioteca = source[inicio..fin];
 
         Assert.DoesNotContain("FETCH FIRST", source, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("ROW_NUMBER() OVER (PARTITION BY r.CREV_CATALOGO_ID", source, StringComparison.Ordinal);
         Assert.Contains("SELECT MAX(r2.CREV_VERSION)", source, StringComparison.Ordinal);
         Assert.Contains("r2.CREV_CATALOGO_ID = r.CREV_CATALOGO_ID", source, StringComparison.Ordinal);
+        Assert.Contains("EXISTS (SELECT 1 FROM RL_MR_CATALOGOS_REVISIONES r", consultaBiblioteca, StringComparison.Ordinal);
     }
 
     [Fact]
