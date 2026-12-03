@@ -646,11 +646,12 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             targetVersions.Add(version9b);
             VersionFormularioDto read9b = (await repository.ObtenerVersionFormularioAsync(version9b))!;
             JsonArray catalogs9b = JsonNode.Parse(read9b.VerJson)!["catalogos"]!.AsArray();
-            Assert.Equal(11, catalogs9b.Count);
+            Assert.Equal(12, catalogs9b.Count);
             JsonObject catalog10v2 = Assert.Single(catalogs9b.Where(c => c!["codigo"]!.GetValue<string>() == insertedCatalogCodes[9]))!.AsObject();
             Assert.Equal(2, catalog10v2["elementos"]!.AsArray().Count);
             Assert.Equal("Opción dos", catalog10v2["elementos"]![1]!["valor"]!.GetValue<string>());
             Assert.Contains(catalogs9b, c => c!["codigo"]!.GetValue<string>() == insertedCatalogCodes[11]);
+            Assert.Contains(catalogs9b, c => c!["codigo"]!.GetValue<string>() == insertedCatalogCodes[13]);
             Assert.DoesNotContain(catalogs9b, c => c!["codigo"]!.GetValue<string>() == legacyCode);
 
             long family10 = await CrearFamiliaSinteticaAsync("TMR_CAT10F_" + suffix);
@@ -658,18 +659,20 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             long version10 = await repository.CrearBorradorFormularioAsync(family10, "TMR_FORM10_" + suffix, emptyDraft, 1);
             targetVersions.Add(version10);
             VersionFormularioDto read10 = (await repository.ObtenerVersionFormularioAsync(version10))!;
-            Assert.Equal(11, JsonNode.Parse(read10.VerJson)!["catalogos"]!.AsArray().Count);
+            Assert.Equal(12, JsonNode.Parse(read10.VerJson)!["catalogos"]!.AsArray().Count);
             Assert.Contains(JsonNode.Parse(read10.VerJson)!["catalogos"]!.AsArray(), c => c!["codigo"]!.GetValue<string>() == insertedCatalogCodes[9]);
             Assert.Contains(JsonNode.Parse(read10.VerJson)!["catalogos"]!.AsArray(), c => c!["codigo"]!.GetValue<string>() == insertedCatalogCodes[11]);
+            Assert.Contains(JsonNode.Parse(read10.VerJson)!["catalogos"]!.AsArray(), c => c!["codigo"]!.GetValue<string>() == insertedCatalogCodes[13]);
             Assert.DoesNotContain(JsonNode.Parse(read10.VerJson)!["catalogos"]!.AsArray(), c => c!["codigo"]!.GetValue<string>() == legacyCode);
 
             string withEleven = AgregarCatalogo(read10.VerJson, insertedCatalogCodes[10]);
+            Assert.Equal(13, JsonNode.Parse(withEleven)!["definicionFormulario"]!["catalogos"]!.AsObject().Count);
             Assert.True(await repository.ActualizarBorradorFormularioAsync(version10, withEleven, HashSha256(withEleven), 1));
             long version10b = await repository.CrearBorradorFormularioAsync(family10, "TMR_FORM10B_" + suffix, emptyDraft, 1);
             targetVersions.Add(version10b);
             VersionFormularioDto read10b = (await repository.ObtenerVersionFormularioAsync(version10b))!;
             JsonArray catalogs10b = JsonNode.Parse(read10b.VerJson)!["catalogos"]!.AsArray();
-            Assert.Equal(12, catalogs10b.Count);
+            Assert.Equal(13, catalogs10b.Count);
             JsonObject catalog11v3 = Assert.Single(catalogs10b.Where(c => c!["codigo"]!.GetValue<string>() == insertedCatalogCodes[10]))!.AsObject();
             Assert.Equal(2, catalog11v3["elementos"]!.AsArray().Count);
             long family11 = await CrearFamiliaSinteticaAsync("TMR_CAT11F_" + suffix);
@@ -677,7 +680,7 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             long version11 = await repository.CrearBorradorFormularioAsync(family11, "TMR_FORM11_" + suffix, emptyDraft, 1);
             targetVersions.Add(version11);
             VersionFormularioDto read11 = (await repository.ObtenerVersionFormularioAsync(version11))!;
-            Assert.Equal(12, JsonNode.Parse(read11.VerJson)!["catalogos"]!.AsArray().Count);
+            Assert.Equal(13, JsonNode.Parse(read11.VerJson)!["catalogos"]!.AsArray().Count);
             Assert.Contains(JsonNode.Parse(read11.VerJson)!["catalogos"]!.AsArray(), c => c!["codigo"]!.GetValue<string>() == insertedCatalogCodes[10]);
             // Read both historical versions again from Oracle after later
             // catalog growth; neither is reconstructed from an earlier DTO.
