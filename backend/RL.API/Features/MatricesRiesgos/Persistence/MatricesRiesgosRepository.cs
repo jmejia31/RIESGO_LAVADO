@@ -140,6 +140,18 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 await AsegurarBibliotecaCanonicaAsync(conn, trans, usuarioId);
                 IReadOnlyList<string> biblioteca = await LeerCatalogosBibliotecaAsync(conn, trans);
                 jsonConfig = CatalogoSnapshotBiblioteca.Combinar(jsonConfig, biblioteca);
+                string? definicionFamilia = await LeerUltimaDefinicionFamiliaAsync(conn, trans, familiaId);
+                if (definicionFamilia is not null)
+                {
+                    var codigosDisponibles = CatalogoSnapshotBiblioteca.Leer(jsonConfig)
+                        .Select(catalogo => catalogo.Codigo)
+                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    IReadOnlyList<string> snapshotsPropios = CatalogoSnapshotBiblioteca.Leer(definicionFamilia)
+                        .Where(catalogo => !codigosDisponibles.Contains(catalogo.Codigo))
+                        .Select(catalogo => catalogo.Snapshot.ToJsonString())
+                        .ToArray();
+                    jsonConfig = CatalogoSnapshotBiblioteca.Combinar(jsonConfig, snapshotsPropios);
+                }
                 jsonConfig = CatalogosPlantillaInstitucional.AsociarCamposCanonicos(jsonConfig);
             }
 
@@ -477,16 +489,31 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         return resultado;
     }
 
+    private async Task<string?> LeerUltimaDefinicionFamiliaAsync(
+        OracleConnection conn, OracleTransaction trans, long familiaId)
+    {
+        const string sql = @"SELECT VER_JSON
+                               FROM (SELECT VER_JSON,
+                                            ROW_NUMBER() OVER (ORDER BY VER_VERSION DESC, VER_ID DESC) AS RN
+                                       FROM RL_MR_VERSIONES_FORMULARIO
+                                      WHERE VER_FAMILIA_ID = :familiaId)
+                              WHERE RN = 1";
+        await using var cmd = CrearComando(sql, conn, trans);
+        cmd.Parameters.Add(new OracleParameter("familiaId", familiaId));
+        return (await cmd.ExecuteScalarAsync())?.ToString();
+    }
+
     private sealed record RevisionCatalogo(int Version, string Hash, JsonObject Snapshot);
-    private sealed record CatalogoPersistido(long Id, string Codigo, string Nombre, RevisionCatalogo? Revision);
+    private sealed record CatalogoPersistido(long Id, string Codigo, string Nombre, bool Activo, RevisionCatalogo? Revision);
 
     private async Task<CatalogoPersistido?> LeerCatalogoPersistidoAsync(
         OracleConnection conn, OracleTransaction trans, string codigo, bool bloquear)
     {
-        string sql = $@"SELECT CAT_ID, CAT_CODIGO, CAT_NOMBRE FROM RL_MR_CATALOGOS
+        string sql = $@"SELECT CAT_ID, CAT_CODIGO, CAT_NOMBRE, CAT_ACTIVO FROM RL_MR_CATALOGOS
                          WHERE CAT_CODIGO = :codigo{(bloquear ? " FOR UPDATE" : string.Empty)}";
         long id;
         string nombre;
+        bool activo;
         await using (var cmd = CrearComando(sql, conn, trans))
         {
             cmd.Parameters.Add(new OracleParameter("codigo", codigo));
@@ -494,9 +521,10 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             if (!await reader.ReadAsync()) return null;
             id = reader.GetInt64(0);
             nombre = reader.GetString(2);
+            activo = reader.GetInt32(3) == 1;
         }
         RevisionCatalogo? revision = await LeerUltimaRevisionAsync(conn, trans, id);
-        return new CatalogoPersistido(id, codigo, nombre, revision);
+        return new CatalogoPersistido(id, codigo, nombre, activo, revision);
     }
 
     private async Task<RevisionCatalogo?> LeerUltimaRevisionAsync(OracleConnection conn, OracleTransaction trans, long catalogoId)
@@ -535,6 +563,14 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         foreach (var nuevo in CatalogoSnapshotBiblioteca.Leer(jsonNuevo))
         {
             anteriores.TryGetValue(nuevo.Codigo, out var anterior);
+
+            // Persist only explicit catalog edits. Old drafts may contain
+            // snapshots that predate the shared catalog library; an unrelated
+            // form save must preserve those JSON snapshots without promoting
+            // them or blocking a newly added catalog.
+            if (anterior is not null && JsonNode.DeepEquals(anterior.Snapshot, nuevo.Snapshot))
+                continue;
+
             CatalogoPersistido? persistido = await LeerCatalogoPersistidoAsync(conn, trans, nuevo.Codigo, bloquear: true);
             if (persistido is null)
             {
@@ -546,6 +582,9 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 await InsertarRevisionCatalogoAsync(conn, trans, nuevoId, 1, nuevo.Snapshot, usuarioId);
                 continue;
             }
+
+            if (!persistido.Activo)
+                throw new InvalidOperationException($"El catálogo {nuevo.Codigo} está inactivo; editar un borrador histórico no puede reactivarlo.");
 
             if (persistido.Revision is null)
             {
@@ -590,12 +629,13 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
     private async Task ActualizarCatalogoExistenteAsync(
         OracleConnection conn, OracleTransaction trans, long id, CatalogoSnapshotBiblioteca.Catalogo catalogo)
     {
-        const string sql = "UPDATE RL_MR_CATALOGOS SET CAT_NOMBRE = :nombre, CAT_ACTIVO = 1 WHERE CAT_ID = :id";
+        const string sql = "UPDATE RL_MR_CATALOGOS SET CAT_NOMBRE = :nombre WHERE CAT_ID = :id AND CAT_ACTIVO = 1";
         await using (var cmd = CrearComando(sql, conn, trans))
         {
             cmd.Parameters.Add(new OracleParameter("nombre", catalogo.Nombre));
             cmd.Parameters.Add(new OracleParameter("id", id));
-            await cmd.ExecuteNonQueryAsync();
+            if (await cmd.ExecuteNonQueryAsync() != 1)
+                throw new InvalidOperationException("El catálogo dejó de estar activo antes de confirmar la edición.");
         }
         await SincronizarElementosCatalogoAsync(conn, trans, id, catalogo.Elementos);
     }
@@ -656,24 +696,30 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
     private async Task<bool> ProyeccionFisicaCoincideAsync(
         OracleConnection conn, OracleTransaction trans, long id, CatalogoSnapshotBiblioteca.Catalogo esperado)
     {
-        const string sql = @"SELECT CAT_NOMBRE FROM RL_MR_CATALOGOS WHERE CAT_ID=:id";
+        const string sql = @"SELECT CAT_NOMBRE, CAT_ACTIVO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id";
         string? nombre;
+        bool activo;
         await using (var cmd = CrearComando(sql, conn, trans))
         {
             cmd.Parameters.Add(new OracleParameter("id", id));
-            nombre = (await cmd.ExecuteScalarAsync())?.ToString();
+            await using var reader = await cmd.ExecuteReaderAsync();
+            if (!await reader.ReadAsync()) return false;
+            nombre = reader.GetString(0);
+            activo = reader.GetInt32(1) == 1;
         }
-        if (!string.Equals(nombre, esperado.Nombre, StringComparison.Ordinal)) return false;
+        if (!activo || !string.Equals(nombre, esperado.Nombre, StringComparison.Ordinal)) return false;
         string fisico = await CrearSnapshotDesdeProyeccionAsync(conn, trans, id, esperado.Codigo, esperado.Nombre);
         JsonArray fisicos = (JsonNode.Parse(fisico)! as JsonObject)!["elementos"]!.AsArray();
         var pares = fisicos.OfType<JsonObject>().Select(e => (
             CatalogoSnapshotBiblioteca.Texto(e, "codigo"),
             CatalogoSnapshotBiblioteca.Texto(e, "valor"),
-            e["orden"]?.GetValue<int>() ?? 0)).OrderBy(e => e.Item1, StringComparer.Ordinal).ToArray();
+            e["orden"]?.GetValue<int>() ?? 0,
+            e["activo"]?.GetValue<bool>() ?? true)).OrderBy(e => e.Item1, StringComparer.Ordinal).ToArray();
         var fuente = esperado.Elementos.OfType<JsonObject>().Select(e => (
             CatalogoSnapshotBiblioteca.Texto(e, "codigo"),
             e["valor"]?.GetValue<string>() is { Length: > 0 } valor ? valor.Trim() : CatalogoSnapshotBiblioteca.Texto(e, "nombre"),
-            e["orden"]?.GetValue<int>() ?? 0)).OrderBy(e => e.Item1, StringComparer.Ordinal).ToArray();
+            e["orden"]?.GetValue<int>() ?? 0,
+            e["activo"]?.GetValue<bool>() ?? true)).OrderBy(e => e.Item1, StringComparer.Ordinal).ToArray();
         return pares.SequenceEqual(fuente);
     }
 
@@ -3634,3 +3680,4 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
 
     private sealed record ReglaCalculoResuelta(string Codigo, string Version, string AlgoritmoId);
 }
+

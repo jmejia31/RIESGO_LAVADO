@@ -77,6 +77,52 @@ public sealed class CatalogoSnapshotBibliotecaTests
     }
 
     [Fact]
+    public void CombinarFaltantes_PreservaBibliotecaYLlevaCatalogoManualDeFamilia()
+    {
+        const string definicion = """
+            {"catalogos":[{"codigo":"COMPARTIDO","nombre":"Aprobado","elementos":[{"codigo":"A","valor":"Actual"}]}]}
+            """;
+        const string snapshotCompartidoAntiguo = """
+            {"codigo":"COMPARTIDO","nombre":"Legado","elementos":[{"codigo":"A","valor":"Anterior"}]}
+            """;
+        const string snapshotManual = """
+            {"codigo":"MANUAL_FAMILIA","nombre":"Catálogo manual","extension":{"origen":"v1"},"elementos":[{"codigo":"X","valor":"Valor X"}]}
+            """;
+
+        string combinado = CatalogoSnapshotBiblioteca.CombinarFaltantes(
+            definicion, [snapshotCompartidoAntiguo, snapshotManual]);
+
+        CatalogoSnapshotBiblioteca.Catalogo[] catalogos = CatalogoSnapshotBiblioteca.Leer(combinado).ToArray();
+        Assert.Equal(2, catalogos.Length);
+        Assert.Equal("Actual", catalogos.Single(c => c.Codigo == "COMPARTIDO").Elementos[0]!["valor"]!.GetValue<string>());
+        var manual = catalogos.Single(c => c.Codigo == "MANUAL_FAMILIA");
+        Assert.Equal("v1", manual.Snapshot["extension"]!["origen"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void CombinarFaltantes_AdmiteMapaAnidadoSinDuplicarNiMoverSnapshots()
+    {
+        const string definicion = """
+            {"definicionFormulario":{"catalogos":{"MANUAL":{"nombre":"Manual","elementos":[{"codigo":"A","valor":"Uno"}]}}}}
+            """;
+        const string manualRepetido = """
+            {"codigo":"MANUAL","nombre":"Anterior","elementos":[{"codigo":"A","valor":"Otro"}]}
+            """;
+        const string manualNuevo = """
+            {"codigo":"OTRO","nombre":"Otro","elementos":[{"codigo":"B","valor":"Dos"}]}
+            """;
+
+        string combinado = CatalogoSnapshotBiblioteca.CombinarFaltantes(definicion, [manualRepetido, manualNuevo]);
+        JsonObject root = JsonNode.Parse(combinado)!.AsObject();
+        JsonObject catalogos = root["definicionFormulario"]!["catalogos"]!.AsObject();
+
+        Assert.Equal(2, catalogos.Count);
+        Assert.Equal("Uno", catalogos["MANUAL"]!["elementos"]![0]!["valor"]!.GetValue<string>());
+        Assert.Equal("Dos", catalogos["OTRO"]!["elementos"]![0]!["valor"]!.GetValue<string>());
+        Assert.Null(root["catalogos"]);
+    }
+
+    [Fact]
     public void Leer_RechazaCatalogosVaciosCodigosDuplicadosYElementosDuplicados()
     {
         Assert.Throws<InvalidOperationException>(() => CatalogoSnapshotBiblioteca.Leer("{\"catalogos\":[{\"codigo\":\"C\",\"nombre\":\"C\",\"elementos\":[]}]}"));
@@ -94,3 +140,4 @@ public sealed class CatalogoSnapshotBibliotecaTests
         Assert.Equal("Anterior", JsonNode.Parse(draft)!["catalogos"]![0]!["nombre"]!.GetValue<string>());
     }
 }
+

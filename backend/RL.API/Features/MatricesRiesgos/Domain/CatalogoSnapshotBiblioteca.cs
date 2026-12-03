@@ -94,6 +94,21 @@ internal static class CatalogoSnapshotBiblioteca
         return root.ToJsonString();
     }
 
+    public static string CombinarFaltantes(string definicion, IEnumerable<string> snapshots)
+    {
+        var codigosExistentes = Leer(definicion)
+            .Select(catalogo => catalogo.Codigo)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var faltantes = new List<string>();
+        foreach (string json in snapshots)
+        {
+            Catalogo catalogo = Leer("{\"catalogos\":[" + json + "]}").Single();
+            if (codigosExistentes.Add(catalogo.Codigo))
+                faltantes.Add(json);
+        }
+        return Combinar(definicion, faltantes);
+    }
+
     public static string CalcularHash(JsonNode snapshot) => Convert.ToHexString(
         SHA256.HashData(Encoding.UTF8.GetBytes(snapshot.ToJsonString()))).ToLowerInvariant();
 
@@ -168,3 +183,4 @@ internal static class CatalogoSnapshotBiblioteca
         }
     }
 }
+
