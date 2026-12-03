@@ -283,9 +283,18 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 return true;
             }
 
-            await AsegurarBibliotecaCanonicaAsync(conn, trans, usuarioId);
             CatalogosPlantillaInstitucional.ValidarAsociacionesCanonicas(jsonConfig);
-            await PersistirCambiosCatalogoAsync(conn, trans, jsonAnterior, jsonConfig, usuarioId);
+            // A normal draft edit with no catalog snapshots must not require the
+            // legacy MP01 bootstrap source. Catalog persistence is part of this
+            // transaction only when the draft actually contains catalog data;
+            // creation of a new institutional version bootstraps and copies the
+            // independent library in CrearBorradorFormularioInternoAsync.
+            if (CatalogoSnapshotBiblioteca.Leer(jsonAnterior).Count > 0
+                || CatalogoSnapshotBiblioteca.Leer(jsonConfig).Count > 0)
+            {
+                await AsegurarBibliotecaCanonicaAsync(conn, trans, usuarioId);
+                await PersistirCambiosCatalogoAsync(conn, trans, jsonAnterior, jsonConfig, usuarioId);
+            }
 
             const string sql = @"
                 UPDATE RL_MR_VERSIONES_FORMULARIO
