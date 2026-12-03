@@ -12,6 +12,7 @@
 BASE_SHA=6f5af9721605fcbef443cb07a90d6b252c6fb530
 SOURCE_CODE_SHA=d23dd143a001c4769d5b410347ad00540b480107
 EVIDENCE_COMMIT_SHA=63791e05e81f702f84e3115ed0b1b6968bc4ef7d
+EVIDENCE_ATTESTATION_COMMIT_SHA=930b571a1e7446294e6ad66ab311e2bcabc609a6
 QUALITY_GATE_RUN_ID=47168747609
 QUALITY_GATE_SHA=d23dd143a001c4769d5b410347ad00540b480107
 QUALITY_GATE_STATUS=SUCCESS
@@ -53,7 +54,7 @@ Archivos del commit de código:
 | Regresión del Gate definitivo | Backend coverage suite `1447 PASS / 11 SKIP / 0 FAIL`; frontend `1202 PASS` en 109 archivos; Chromium/Playwright `106 PASS`. El paso de exportaciones/cálculos reportó `2006` cálculos y 5 pares PDF/Excel; todos los pasos de la ejecución concluyeron SUCCESS. |
 | Validación estructural | PASS; 118 rutas y 1,375 archivos rastreados revisados. |
 | Validador de scripts de base | PASS; scripts versionados, sin ejecutar migraciones. |
-| Validador de enlaces/documentación | PASS; 275 Markdown y 294 enlaces locales. |
+| Validador de enlaces/documentación | PASS; 276 Markdown y 294 enlaces locales (ejecutado después de añadir el expediente). |
 | `git diff --check` | PASS usando el tratamiento CRLF del checkout (`core.whitespace=cr-at-eol`). |
 | Angular `npm ci` / lint / build / unit / Playwright local | NOT_EXECUTED localmente: el shim `npm` apunta a ruta inexistente y npm integrado no pudo descargar `zod` (`EACCES`). El Quality Gate remoto ejecutó las comprobaciones; frontend `1202 PASS`, Chromium/Playwright `106 PASS`. |
 | Oracle XE local / Chromium autenticado en el equipo / API local / reinicio de API | NOT_EXECUTED; R1-E prohíbe tocar los procesos y sesión locales del propietario y este clon no tiene perfil `LOCAL_XE`. La suite XE/Chromium sintética se ejecutó en GitHub Actions descartable. |
@@ -86,7 +87,7 @@ Los nuevos escenarios XE cubren: conciliación con una auditoría de alta sinté
 | BASE_SHA | PASS | remoto y clon aislado partieron de `6f5af972...`. |
 | BACKUP_LOCAL_VERIFIED | BLOCKED | no se encontró respaldo privado local; backup remoto anterior R1-D intacto. |
 | SOURCE_CODE_SHA | PASS | `d23dd143a001c4769d5b410347ad00540b480107`, publicado en `origin/desarrollo`; run exacto asociado exitoso. |
-| FINAL_SHA | PASS_FOR_SOURCE | `d23dd143a001c4769d5b410347ad00540b480107`; el expediente/índice se publicará en un commit documental separado. |
+| FINAL_SHA | PASS | código `d23dd143a001c4769d5b410347ad00540b480107`; expediente introducido en `63791e05` y atestación final publicada en `930b571a`. |
 | LEGACY_AUTHORIZED_RECONCILIATION_IDENTICAL_SAVE | PASS_SYNTHETIC_XE | ejecutado en el job XE dedicado del run `47168747609`. |
 | LEGACY_AUTHORIZED_EDIT | PASS_SYNTHETIC_XE | cambio de snapshot autorizado verificado dentro del test de integración. |
 | HEADER_WITHOUT_REVISION_RECONCILIATION | PASS_SYNTHETIC_XE | encabezado y elementos se conciliaron con la auditoría/procedencia exacta; revisión/hash verificados. |
@@ -121,9 +122,9 @@ Los nuevos escenarios XE cubren: conciliación con una auditoría de alta sinté
 | NEW_TESTS_DISCOVERED_AND_EXECUTED | PASS_FOR_CODED_XE_CASES | suite XE dedicada `9/9 PASS`, incluidos los nuevos escenarios, en run `47168747609`; local quedó omitida sin `LOCAL_XE`. |
 | SECURITY_AUDIT | PASS_BY_QUALITY_GATE | auditorías npm de producción y árbol completo pasaron en el Quality Gate; no hubo escaneo externo separado. |
 | QUALITY_GATE_SHA/RUN_ID/STATUS | PASS | run `47168747609`, SHA exacto `d23dd143a001c4769d5b410347ad00540b480107`, `SUCCESS` (54/54 pasos completados, cero fallos). |
-| GITHUB_EVIDENCE_INDEX_URL | PENDING_PUBLICATION | el índice y este expediente se publican en el commit documental. |
-| EVIDENCE_COMMIT_SHA | PENDING_PUBLICATION | expediente, índice, bitácora y estado preparados para un commit documental separado. |
-| GITHUB_REMOTE_VERIFIED | PARTIAL | GitHub Actions confirmó ejecución para el SHA de código; se verificará la presencia remota del expediente tras publicarlo. |
+| GITHUB_EVIDENCE_INDEX_URL | PASS | índice y expediente recuperados por GitHub API desde `desarrollo`. |
+| EVIDENCE_COMMIT_SHA | PASS | el expediente se introdujo por `63791e05e81f702f84e3115ed0b1b6968bc4ef7d`; atestación documental `930b571a1e7446294e6ad66ab311e2bcabc609a6`. |
+| GITHUB_REMOTE_VERIFIED | PASS_FOR_PUBLISHED_EVIDENCE | GitHub API devolvió el expediente y el índice desde `desarrollo`, y confirmó los metadatos de los commits de evidencia. |
 | OWNER_ENVIRONMENT_VERIFIED | BLOCKED | no acceso a sesión, servicios ni Oracle del propietario por prohibición expresa. |
 | LOCAL_CHECKOUT_SYNC_STATUS | PARTIAL | raíz compartida atrasada/sucia preservada; clon aislado estaba sincronizado con base remota. |
 | OWNER_ACCEPTANCE | PENDING | aceptación funcional exclusiva del propietario. |
