@@ -5,7 +5,7 @@
 **Rama objetivo:** `desarrollo`
 **Base:** `d6c4240fe3737211e5110ac782dc83c4b42e2be8`
 **SOURCE_CODE_SHA:** `d99e8d0c5102a1e89e832a168c8a426a94d0c059` (commit funcional)
-**EVIDENCE_COMMIT_SHA:** pendiente de publicación
+**EVIDENCE_COMMIT_SHA:** `84ff32b6f6159626f53b59fb40be833e9cfc8bb4` (commit que incorpora el expediente)
 **Issue:** #60 permanece abierta; aceptación del propietario y dictamen independiente pendientes.
 
 ## Implementación
@@ -74,7 +74,7 @@ QUALITY_GATE_RUN_ID=PENDING_PUSH
 QUALITY_GATE_STATUS=PENDING
 GITHUB_EVIDENCE_INDEX_URL=https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/INDEX.json
 GITHUB_SIGNOFF_URL=PENDING_INDEPENDENT_REVIEW
-GITHUB_REMOTE_VERIFIED=NO_PENDING_PUSH
+GITHUB_REMOTE_VERIFIED=PENDING_PUSH
 SECURITY_SCAN=PENDING_EXACT_SHA_GATE
 REVIEW_READY=NO_ORACLE_BROWSER_AND_C60_REMAINDERS_PENDING
 OWNER_ACCEPTANCE=PENDING
