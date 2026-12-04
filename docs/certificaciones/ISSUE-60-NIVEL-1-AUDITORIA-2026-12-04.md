@@ -86,12 +86,12 @@ LOCAL_REMOTE_HEAD_PARITY=YES
 PREVIOUS_WORK_PRESERVED=YES
 POINT_01=PASS
 POINT_02=PASS_WITH_LOCAL_DIFFS_PRESERVED
-POINT_03=PASS_BASELINE_BUILD_AND_REFRESH
+POINT_03=PASS_ROOT_CHECKOUT_BUILDS_AND_SERVICES; BROWSER_FINAL_RELOAD=NOT_VERIFIED
 POINT_04=PARTIAL_DISCREPANCIES_RECORDED
 POINT_05=PARTIAL_RESTORE_NOT_VERIFIED
-FRONTEND_REFRESH=PASS_SAME_SHA_PREEXISTING_WORKTREE
+FRONTEND_REFRESH=PASS_ROOT_CHECKOUT_PID_12260_HTTP200
 BACKEND_REFRESH=PASS_CHECKOUT_OFFICIAL
-SERVED_BUILD=c6d22f46d00f66da4a6bcfc65d27a51ef204c6ed
+SERVED_BUILD=ROOT_CHECKOUT_LOCAL_DIFFS; API_DLL_SHA256=3AB4E8FEEA68278CC21ECFFE9CFAB92EBDD5D7BAD3388915DDF10261AC15FAB2
 SCHEMA_INVENTORY_REAL=PARTIAL_DISCREPANCIES_RECORDED
 DATA_INVENTORY_REAL=512_ROWS_SNAPSHOTTED
 BACKUP_CODE_VERIFIED=YES
@@ -107,3 +107,11 @@ OWNER_ACCEPTANCE=PENDING
 ```
 
 Punto de continuación: entregar este expediente sanitizado a CHAT y al propietario para validar Nivel 1. Mantener niveles 2–8 bloqueados hasta una autorización expresa; no aplicar reparación estructural, catálogo, fórmula ni publicación durante la espera.
+
+### Addendum de refresh en checkout oficial (2026-12-04 12:09 -06:00)
+La primera documentación reflejaba el estado intermedio antes de completar el refresh desde la raíz oficial. Este addendum prevalece para el estado final del punto 03:
+- Frontend recompilado en `C:\RIESGO_LAVADO\frontend\rl-app` con CLI local (`ng.cmd build`): exit 0; bundle emitido en `dist/rl-app`, advertencias SCSS/CommonJS preexistentes. Se reinició ng serve desde ese checkout (PID 12260); `/` y `/main.js` respondieron HTTP 200; `main.js` 119.963 bytes.
+- Backend recompilado desde `C:\RIESGO_LAVADO` tras detener el proceso que bloqueaba el DLL: `dotnet build backend/RL.API/RL.API.csproj --no-restore`, 0 errores/0 advertencias en la compilación completada. API iniciada con el perfil `http` de `launchSettings.json` desde la raíz oficial; `/readyz` HTTP 200 `Healthy`. DLL servido SHA-256 `3AB4E8FEEA68278CC21ECFFE9CFAB92EBDD5D7BAD3388915DDF10261AC15FAB2`.
+- En el primer arranque posterior al build, readiness dio 503 por fallo transitorio de conexión Oracle (detalles sensibles enmascarados); no se cambió configuración. El arranque con perfil `http` quedó Healthy y se verificó nuevamente.
+- El bundle frontend y API actual reflejan el checkout raíz en SHA base `c6d22f4` MÁS sus modificaciones locales preexistentes preservadas; no se atribuyen al código publicado ni se registran como `SOURCE_CODE_SHA`. El backend binario y el bundle se actualizaron solo localmente; el commit remoto de Nivel 1 sigue siendo documental.
+- No se recargó de forma manual la pestaña autenticada del propietario tras el reinicio final. Quedó intacta; recarga visual final en la sesión del propietario = `NOT_VERIFIED`.

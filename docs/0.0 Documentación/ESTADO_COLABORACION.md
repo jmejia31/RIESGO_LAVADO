@@ -6924,3 +6924,11 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - **Validación:** build API baseline c6 0 errores/579 advertencias; build frontend con CLI local exitoso (advertencias de presupuesto/CommonJS). `npm run build` falló por instalación global incompleta; `ng.cmd build` sustituto se completó. Pruebas de código, Quality Gate integral y restore no ejecutados.
 - **Estado de entrega:** Nivel 1 PARTIAL/READY_FOR_INDEPENDENT_REVIEW; restaurabilidad pendiente; Issue #60 OPEN; no cerrar ni iniciar nivel 2.
 - **Validadores frescos:** estructura PASS (118 rutas, 1.383 archivos, 3 maestros SQL); validador de scripts de base PASS; enlaces de documentación PASS (278 Markdown, 296 enlaces); `git diff --check` PASS.
+
+# ESTADO VIGENTE — Addendum refresh oficial Issue #60 Nivel 1 (COD, 2026-12-04 12:09 -06:00)
+
+- Checkout oficial `C:\RIESGO_LAVADO`; rama `desarrollo`; refresh final hecho directamente desde raíz, sobre base publicada c6d22f4 con cambios locales previos preservados y aún no publicados.
+- Frontend compilado con CLI local: PASS, advertencias SCSS/CommonJS; ng serve PID 12260 en 4200. `/` y `/main.js` HTTP 200; main.js 119.963 bytes.
+- Backend recompilado desde raíz, build completado 0 warnings/0 errors; reiniciado con launch profile `http`, `/readyz` 200 Healthy. DLL SHA-256 `3AB4E8FEEA68278CC21ECFFE9CFAB92EBDD5D7BAD3388915DDF10261AC15FAB2`. El primer arranque dio 503 transitorio por conectividad Oracle; sin modificar configuración, el arranque explícito quedó sano.
+- No se manipuló la pestaña autenticada del propietario tras este refresh; confirmación visual en esa pestaña final queda NOT_VERIFIED.
+- El resto del inventario de Nivel 1 y sus límites están en `docs/certificaciones/ISSUE-60-NIVEL-1-AUDITORIA-2026-12-04.md`. ISSUE60 OPEN, nivel 1 PARTIAL para revisión; niveles 2–8 bloqueados.

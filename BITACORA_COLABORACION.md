@@ -14002,3 +14002,9 @@ Continuation 6B (2026-10-13 12:19 -06:00): CI `38443834113` paso la caracterizac
 - **Expediente:** `docs/certificaciones/ISSUE-60-NIVEL-1-AUDITORIA-2026-12-04.md`. Evidencia local completa y no sanitizada permanece bajo `%LOCALAPPDATA%\RIESGO_LAVADO\level1-audit`; nunca subirla a GitHub.
 - **Resultado:** Nivel 1 PARTIAL, listo para revisión independiente. Restaurabilidad Oracle no comprobada; no habilita nivel 2. Esperar validación y autorización expresa del propietario.
 - **Validadores frescos:** `validate_repository_structure.ps1` PASS (118 rutas, 1.383 archivos, 3 maestros); `validate_database_scripts.ps1` PASS; `validate_documentation_links.ps1` PASS (278 Markdown, 296 enlaces); `git diff --check` PASS.
+
+### Addendum de Nivel 1 — refresh oficial completado (2026-12-04 12:09 -06:00)
+- Se completó un refresh adicional desde `C:\RIESGO_LAVADO` para cumplir el mandato de checkout oficial. Frontend build local exit 0 (advertencias SCSS/CommonJS), ng serve PID 12260; `/` y `/main.js` HTTP 200, main.js 119.963 bytes.
+- API recompilada desde raíz oficial, 0 errores/0 advertencias en la compilación completada; se detuvo el bloqueo de DLL y se reinició con launch profile `http`. `/readyz` HTTP 200 `Healthy`, DLL SHA-256 `3AB4E8FEEA68278CC21ECFFE9CFAB92EBDD5D7BAD3388915DDF10261AC15FAB2`.
+- Primer arranque dio 503 por fallo temporal de conexión Oracle; sin cambiar `appsettings.json`, la reejecución con el perfil explícito quedó saludable. La pestaña autenticada del propietario no se manipuló después del refresh final.
+- Servicios actuales incluyen las modificaciones locales previas no confirmadas sobre base c6d22f4. No se publicaron ni se descartaron. `SOURCE_CODE_SHA` sigue referenciando la base versionada, no el runtime local dirty. Gate integral no ejecutado; Nivel 2 sigue bloqueado.
