@@ -1,6 +1,6 @@
 {
-  "version": "P06-QA-REAL-2026-12-03-01",
-  "packageSha256": "aea5476d8257d6178ecda7f54438a2005321f72a460fabad019aa93b972d4ed1",
+  "version": "P06-QA-REAL-2026-12-03-02",
+  "packageSha256": "f27970b74b758f0072eaef2823afc0179af26f90dc1344fea4aedf3625b2e668",
   "files": [
     {
       "path": "backend/RL.API.Tests/Infrastructure/Health/P06OracleIdentityControllerContractTests.cs",
@@ -24,11 +24,11 @@
     },
     {
       "path": "frontend/rl-app/package-lock.json",
-      "sha256": "d214a5b31597259dacac53a1f0e3bd067987f12d51b3597bab1afe06dd4bb5e0"
+      "sha256": "c355884119b0d43360e2678dc1a94d1ce0686508bafb167f5aa3d19ca36a172c"
     },
     {
       "path": "frontend/rl-app/package.json",
-      "sha256": "172a3af77ea61450b729a02fd8626301808b0bd268f9b9a8e9a63da160b61e46"
+      "sha256": "ccbb66ef155f296493675b00f377cd2f2266b45c16823bc34fb01def89ee38f8"
     },
     {
       "path": "frontend/rl-app/playwright.qa.config.ts",
