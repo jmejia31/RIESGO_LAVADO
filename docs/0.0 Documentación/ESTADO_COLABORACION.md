@@ -1,5 +1,7 @@
 # ESTADO VIGENTE — Issue #60 P0 persistencia global de catálogos (COD, 2026-12-04 08:45 -06:00)
 
+- **Seguimiento del Gate (08:59 -06:00):** run `47358679797` para `a5b8c6319ef08c3c4a2cdf791f2588c43bff3b41` terminó `FAIL` por contador obsoleto en workflow: Oracle XE informó 10/10 pruebas de repositorio aprobadas, pero el paso esperaba 9/9. Se corrigieron las expectativas a 10 y el total combinado con purga a 11; nueva publicación/SHA/Gate pendientes. El crecimiento físico 11→12→13 sí pasó en Oracle XE descartable. Reinicio API/browser, persistencia DRAFT de fórmula/función/parámetro y recuperación real de 11 siguen sin verificación.
+
 - **Base:** worktree aislado desde `origin/desarrollo` `2c56993fd4be4757e39936d78d4ca1928eaa60f9`; checkout oficial local sin tocar porque contiene modificaciones del propietario.
 - **Código implementado y pruebas locales:** catálogo global leído de tablas físicas/revisiones y hash; adiciones guardadas en borrador persisten encabezado, elementos, revisión y auditoría; biblioteca compatible entre familias y versiones, sin lista de nueve ni dependencia permanente de MP01 v1. Focal backend `22 PASS`; suite backend Release `1450 PASS / 22 SKIP / 0 FAIL`.
 - **Pendiente de infraestructura:** test de crecimiento sintético 11→12→13 compilado, omitido localmente sin Oracle XE. Navegador/API de este equipo no se intervino porque son servicios activos del propietario. El runner XE de GitHub y Gate del SHA final aún deben ejecutarse.

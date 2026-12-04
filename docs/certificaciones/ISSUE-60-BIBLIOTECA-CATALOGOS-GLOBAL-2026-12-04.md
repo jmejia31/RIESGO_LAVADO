@@ -84,3 +84,11 @@ Estas consultas no modifican datos. Para recuperar JSON legado se debe comparar 
 - El recorrido de navegador, reinicio de API aislada, Oracle XE, la persistencia de fórmulas/funciones/parámetros en tablas específicas y la prueba completa 11→12→13 siguen pendientes de runner XE con API aislada.
 - SHA de código, commit de evidencia, sincronización y Quality Gate: pendientes de publicación/verificación.
 - Issue #60 continúa abierta; aceptación funcional del propietario pendiente.
+
+## Seguimiento del Quality Gate — 2026-12-04
+
+- El primer push, `a5b8c6319ef08c3c4a2cdf791f2588c43bff3b41`, fue evaluado por el run `47358679797` y terminó rojo únicamente en la comprobación de conteo del paso Oracle XE de Matrices. El log demuestra `10/10 PASS` en `MatricesRiesgosRepositoryIntegrationTests`, incluido el escenario sintético 11→12→13; el script del workflow aún exigía 9/9 y registraba 10 como total incluyendo la purga. No hubo fallo de una prueba Oracle.
+- Corrección del workflow: actualizar la expectativa de repositorio a 10/10, renombrar la prueba de purga como la décima y el total combinado a 11. No se cambió ni omitió ninguna prueba, ni se relajó el requisito de cero skips.
+- `QUALITY_GATE_RUN_47358679797=FAIL_EXPECTATION_MISMATCH`; `QUALITY_GATE_SHA=a5b8c6319ef08c3c4a2cdf791f2588c43bff3b41`. El nuevo SHA y su Quality Gate quedan pendientes de publicación/verificación; no se declara verde todavía.
+- El proceso XE de GitHub sí ejecutó y aprobó el crecimiento físico 11→12→13, identidades, elementos, revisión/hash, auditoría y recuperación entre familias mediante repositorio nuevo. Esto no equivale a reiniciar un proceso API real ni a una prueba de navegador/API.
+- Persisten pendientes: recuperación de los 11 catálogos reales desde fuente institucional con lectura autorizada; API aislada reiniciada; DRAFT de fórmulas/funciones/parámetros físicamente verificado; recorrido integral con navegador/API. No se accedió ni escribió Oracle institucional.
