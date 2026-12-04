@@ -250,3 +250,66 @@ LEVEL_1_RESULT=PARTIAL_READY_FOR_INDEPENDENT_REVIEW
 LEVEL_2=LOCKED
 ISSUE60=OPEN
 ```
+
+## Addendum residual Nivel 1 — procedencia, metadatos y respaldo nuevo (2026-12-04 16:02 -06:00)
+
+Alcance limitado a los cuatro remanentes ordenados en la sección 0.A vigente. No se repitieron Quality Gates, inventarios de filas, comprobaciones HTTP ni la restauración anterior. No se cambió código funcional, Oracle institucional, MP01, Excel, otros módulos, `main` ni producción. La Issue #60 sigue abierta y el Nivel 2 bloqueado.
+
+### 1. Checkout y procedencia ejecutable
+
+- Checkout local: `C:\RIESGO_LAVADO`, rama `desarrollo`, `HEAD=origin/desarrollo=2d762d19ad10082dd8697df8b08e7bfa3a0b3b9b`, sin divergencia de commits. La rama remota fue contrastada por API de GitHub y devolvió el mismo SHA.
+- El árbol continúa con 14 cambios rastreados y archivos no rastreados preexistentes. Se preservaron; no se intentó clasificar autoría por inferencia ni limpiar el árbol.
+- El proceso backend identificado como PID 27220 es `dotnet`; la DLL de API del checkout tiene SHA-256 `3AB4E8FEEA68278CC21ECFFE9CFAB92EBDD5D7BAD3388915DDF10261AC15FAB2`, igual al binario de refresh ya registrado. La evidencia de módulos cargados ubicó `RL.API.dll` bajo `C:\RIESGO_LAVADO\backend\RL.API\bin\Debug\net10.0`.
+- El proceso frontend identificado como PID 12260 es `node`; sus módulos Angular/Vite se resolvieron desde `C:\RIESGO_LAVADO\frontend\rl-app\node_modules`. Esto acredita el entorno de dependencias, pero no el argumento/carpeta de ejecución ni el archivo de entrada exacto servido.
+- Windows denegó `Get-CimInstance Win32_Process` con `CimException: Acceso denegado`; por ello la procedencia total de ambos comandos y del bundle queda `PARTIAL`. No se reiniciaron servicios ni se tocó la sesión del propietario.
+- Acción mínima para cerrar este punto: desde la sesión interactiva del propietario ejecutar `Get-CimInstance Win32_Process -Filter "ProcessId=12260 OR ProcessId=27220" | Select-Object ProcessId,ExecutablePath,CommandLine` y compartir únicamente las rutas y argumentos no sensibles; redactar cualquier token o secreto que pudiera aparecer. No hace falta elevar permisos.
+
+### 2. Conciliación nominal Oracle (solo lectura)
+
+- Referencia estructural vigente confirmada por CHAT: 26 tablas y 26 secuencias del conjunto combinado de scripts 06 y 15; los objetos del script 55 no se cuentan dos veces.
+- La evidencia de diccionario Oracle ya capturada en la sesión de lectura muestra 25 tablas y 25 secuencias del módulo, sin objetos adicionales fuera del conjunto esperado. La diferencia nominal común es `RL_MR_CATALOGOS_REVISIONES` y `SEQ_RL_MR_CAT_REVISIONES`, ambas ausentes.
+- El índice explícito esperado para revisiones `IDX_RL_MR_CAT_REV_LATEST` también está ausente. Se observaron 22 índices explícitos `IDX_RL_MR_*`, todos `VALID`; no se contaron como sobrantes los índices auxiliares de PK/UQ.
+- La falta de la tabla de revisiones explica los cinco nombres de constraint no encontrados: `PK_RL_MR_CAT_REV`, `FK_RL_MR_CAT_REV_CAT`, `UQ_RL_MR_CAT_REV_VER`, `CK_RL_MR_CAT_REV_VER` y `CK_RL_MR_CAT_REV_HASH`.
+- Los seis checks físicos adicionales no son sobrantes sin fuente: están definidos en scripts de evolución versionados 10, 29 y 54: `CK_RL_MR_EVA_VERSION_ROW`, `CK_RL_MR_FAM_ARCHIVADA`, `CK_RL_MR_FAM_PREDET`, `CK_RL_MR_VER_FECHAS`, `CK_RL_MR_VER_HASH_FMT`, `CK_RL_MR_VER_VIG_PUB`. Las 311 constraints observadas están habilitadas y validadas. La lectura previa también registró cero dependencias de otros esquemas y cero grants directos de objetos `RL_MR_*`.
+- Un intento fresco de conexión para ampliar la extracción nominal terminó en `ORA-50000: Connection request timed out` antes de abrir sesión; no se ejecutó consulta ni escritura en ese intento. Por tanto no se presenta como completada una comparación adicional de definiciones de columnas, condiciones SQL o auditoría Oracle. No se hizo DDL/DML.
+
+### 3. VER_ID 95
+
+- La comparación de snapshots ya registrada confirma que `VER_ID=95` falta en el snapshot posterior, mientras `FAM_ID=22` permanece y conserva `VER_ID=61`. No aparece como huérfano: la fila de versión está ausente.
+- La tabla de auditoría de aplicación no se encontró en el esquema observado. No hay evidencia primaria disponible en esta ejecución para atribuir actor, hora o causa del borrado; el intento de consultar otra vista Oracle quedó bloqueado por el timeout de conexión. El estado correcto es `ABSENCE_CONFIRMED_CAUSE_UNDETERMINED`; no se modificó ni restauró información.
+- La comparación de contenido de los snapshots depende de lectura ACL del propietario. Habilitar lectura de los JSON listados abajo permitirá comprobar el delta exacto; si no existe auditoría Oracle habilitada para el evento, la causa histórica no puede inferirse de la ausencia.
+
+### 4. Restaurabilidad del snapshot nuevo de 506 filas
+
+- Archivo identificado: `C:\Users\francisco.perez\AppData\Local\RIESGO_LAVADO\level1-audit\oracle-matrices-readonly-snapshot-post-owner-20261204_150428.json`; metadatos accesibles indican 328.923 bytes. La captura anterior documenta 506 filas, 25 tablas, 240 CLOB, SHA-256 `E81C7882380215A6C8CD836B78DBD7394D6DBFC17C817FFBB2F3F1B38BFAC6A7` y hash agregado CLOB `C31AA4D9801C543B78E3C689771131D8998DDD5E43F65B2B20C9E0D16DC27FD2`. El archivo original no se alteró.
+- En esta ejecución `Get-Item` pudo leer metadatos, pero `Get-FileHash` y `Get-Content` devolvieron `Access is denied`. No fue posible cargar el contenido ni ejecutar la restauración en Oracle XE; el resultado nuevo queda `RESTORE_NEW_SNAPSHOT=BLOCKED_ACL`, sin reutilizar indebidamente el PASS del snapshot anterior.
+- Acción mínima del propietario: conceder lectura —sin cambiar el archivo— al principal del proceso `DESKTOP-LIIEAMD\CodexSandboxOffline` para el snapshot nuevo y el snapshot anterior necesario para el diff. Localizar primero solo esos JSON con:
+  `Get-ChildItem -LiteralPath "$env:LOCALAPPDATA\RIESGO_LAVADO\level1-audit" -Filter "oracle-matrices-readonly-snapshot*.json" -File | Select-Object -ExpandProperty FullName`
+  Luego, desde la cuenta propietaria, aplicar a cada una de esas dos rutas exactas:
+  `icacls "<ruta exacta del JSON>" /grant "DESKTOP-LIIEAMD\CodexSandboxOffline:(R)"`
+  No se requiere elevar permisos ni cambiar ACL de la carpeta completa. Después de la lectura/restauración se puede retirar esa ACE si el propietario lo desea.
+
+### Estado de los remanentes y gates
+
+Los Quality Gates previamente verificados por CHAT permanecen reutilizados; no se relanzaron. No se presenta la tarea residual como completa: faltan la atribución de la línea de comandos, la extracción Oracle de definiciones/auditoría tras recuperar conexión y la restauración XE de este snapshot. Se requiere primero la lectura de los JSON protegidos y disponibilidad de la conexión Oracle de solo lectura.
+
+```ini
+LOCAL_REMOTE_SHA=2d762d19ad10082dd8697df8b08e7bfa3a0b3b9b
+LOCAL_REMOTE_COMMIT_PARITY=YES
+WORKTREE_CLEAN=NO; PREEXISTING_CHANGES_PRESERVED
+BACKEND_RUNTIME_PROVENANCE=PARTIAL; DLL_SHA256=3AB4E8FEEA68278CC21ECFFE9CFAB92EBDD5D7BAD3388915DDF10261AC15FAB2
+FRONTEND_RUNTIME_PROVENANCE=PARTIAL; NODE_MODULES_FROM_OFFICIAL_CHECKOUT; COMMAND_LINE_DENIED
+ORACLE_READ_ONLY=PREVIOUS_METADATA_EVIDENCE_REUSED; FRESH_CONNECTION=TIMEOUT
+SCHEMA_TARGET=26_TABLES_26_SEQUENCES_FROM_SCRIPTS_06_AND_15
+SCHEMA_OBSERVED=25_TABLES_25_SEQUENCES
+REVISION_TABLE=RL_MR_CATALOGOS_REVISIONES_MISSING
+REVISION_SEQUENCE=SEQ_RL_MR_CAT_REVISIONES_MISSING
+REVISION_INDEX=IDX_RL_MR_CAT_REV_LATEST_MISSING
+REVISION_CONSTRAINTS=5_EXPECTED_MISSING
+VER_ID_95=ABSENT; FAMILY_22_REMAINS_WITH_VER_61; CAUSE_UNDETERMINED
+NEW_SNAPSHOT_506=ACCESS_RESTRICTED; RESTORE_NOT_EXECUTED
+QUALITY_GATES=CHAT_VERIFIED; NOT_REPEATED
+INSTITUTIONAL_DDL_DML=0
+LEVEL_1=PARTIAL; LEVEL_2=LOCKED
+ISSUE60=OPEN
+```
