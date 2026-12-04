@@ -4,7 +4,7 @@ Fecha de ejecución: 2026-12-04, America/Tegucigalpa
 Autor: COD (Codex)
 Estado: PARTIAL — evidencia primaria disponible para revisión de CHAT y del propietario. Issue #60 permanece abierta.
 SOURCE_CODE_SHA: c6d22f46d00f66da4a6bcfc65d27a51ef204c6ed
-EVIDENCE_COMMIT_SHA: se registrará en la publicación que incorpora este expediente.
+EVIDENCE_COMMIT_SHA: 750f79481053787215c00fd129f7a33b16a376c4
 ACTIVE_LEVEL=1; AUTHORIZED_IDS=01-05; LOCKED_IDS=06-42.
 
 ## Alcance y salvaguardas
@@ -81,7 +81,7 @@ ORACLE_REAL_READ_EXECUTED=YES
 API_SQL_SAME_DESTINATION=YES
 BASE_SHA=c6d22f46d00f66da4a6bcfc65d27a51ef204c6ed
 SOURCE_CODE_SHA=c6d22f46d00f66da4a6bcfc65d27a51ef204c6ed
-EVIDENCE_COMMIT_SHA=PENDING
+EVIDENCE_COMMIT_SHA=750f79481053787215c00fd129f7a33b16a376c4
 LOCAL_REMOTE_HEAD_PARITY=YES
 PREVIOUS_WORK_PRESERVED=YES
 POINT_01=PASS
