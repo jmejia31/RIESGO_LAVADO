@@ -20,6 +20,7 @@ public sealed class MatricesRiesgosAuthorizationContractTests
         nameof(MatricesRiesgosController.CrearBorradorFormulario),
         nameof(MatricesRiesgosController.ClonarVersionFormulario),
         nameof(MatricesRiesgosController.ActualizarBorradorFormulario),
+        nameof(MatricesRiesgosController.RecuperarCatalogosAprobados),
         nameof(MatricesRiesgosController.PublicarVersionFormulario),
         nameof(MatricesRiesgosController.CambiarEstadoVigenciaFormulario)
     };

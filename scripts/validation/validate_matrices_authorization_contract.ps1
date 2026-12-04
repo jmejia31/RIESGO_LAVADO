@@ -57,14 +57,28 @@ foreach ($entry in @(
 
 $adminAttribute = '[Authorize(Roles = SystemRoles.Administrador)]'
 $adminAttributeCount = ([regex]::Matches($controller, [regex]::Escape($adminAttribute))).Count
-# El controlador protege cinco operaciones del ciclo de versiones, además de
-# eliminación, tres operaciones CRUD de familias y el establecimiento de la
-# familia predeterminada. Todas son mutaciones administrativas válidas y deben
-# conservar el rol canónico.
-if ($adminAttributeCount -ne 10) { $errors.Add("MatricesRiesgosController debe contener exactamente 10 protecciones administrativas; actual=$adminAttributeCount.") }
-
-foreach ($method in @('CrearBorradorFormulario','ClonarVersionFormulario','ActualizarBorradorFormulario','PublicarVersionFormulario','CambiarEstadoVigenciaFormulario')) {
-    Require $controller $method "Falta la operación administrativa $method."
+$adminMethods = @(
+    'CrearBorradorFormulario',
+    'ClonarVersionFormulario',
+    'ActualizarBorradorFormulario',
+    'RecuperarCatalogosAprobados',
+    'PublicarVersionFormulario',
+    'CambiarEstadoVigenciaFormulario',
+    'EliminarVersionFormulario',
+    'CrearFamiliaFormulario',
+    'ActualizarFamiliaFormulario',
+    'DesactivarFamiliaFormulario',
+    'EstablecerFamiliaPredeterminada'
+)
+# Validar el rol en cada acción administrativa prevista, incluida la operación
+# explícita de recuperación idempotente de catálogos. El total exacto también
+# detecta protecciones administrativas inesperadas en este controlador.
+foreach ($method in $adminMethods) {
+    $adminMethodPattern = "(?s)\[Authorize\(Roles = SystemRoles\.Administrador\)\]\s*\[AuditRequired\([^\]]*\)\]\s*public\s+async\s+Task<IActionResult>\s+$([regex]::Escape($method))\b"
+    if ($controller -notmatch $adminMethodPattern) { $errors.Add("La operación $method debe tener autorización de administrador y auditoría asociadas a su método.") }
+}
+if ($adminAttributeCount -ne $adminMethods.Count) {
+    $errors.Add("MatricesRiesgosController debe contener las protecciones administrativas esperadas; actual=$adminAttributeCount, acciones explícitas=$($adminMethods.Count).")
 }
 foreach ($legacy in @('ADMIN, DBA, RIESGOS_ADMIN','RIESGOS_ADMIN')) {
     Forbid $controller $legacy "MatricesRiesgosController conserva rol heredado/inexistente '$legacy'."
