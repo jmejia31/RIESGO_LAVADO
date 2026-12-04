@@ -115,3 +115,90 @@ La primera documentación reflejaba el estado intermedio antes de completar el r
 - En el primer arranque posterior al build, readiness dio 503 por fallo transitorio de conexión Oracle (detalles sensibles enmascarados); no se cambió configuración. El arranque con perfil `http` quedó Healthy y se verificó nuevamente.
 - El bundle frontend y API actual reflejan el checkout raíz en SHA base `c6d22f4` MÁS sus modificaciones locales preexistentes preservadas; no se atribuyen al código publicado ni se registran como `SOURCE_CODE_SHA`. El backend binario y el bundle se actualizaron solo localmente; el commit remoto de Nivel 1 sigue siendo documental.
 - No se recargó de forma manual la pestaña autenticada del propietario tras el reinicio final. Quedó intacta; recarga visual final en la sesión del propietario = `NOT_VERIFIED`.
+
+## Addendum final Nivel 1 — restaurabilidad y conciliación detallada (2026-12-04 14:28 -06:00)
+
+Este addendum prevalece sobre estados parciales anteriores de los puntos 02, 04 y 05. No habilita niveles 2–8 ni autoriza DDL/DML institucional.
+
+### 01 — Identidad Oracle
+
+- Se reconectó en transacción `READ ONLY` y se confirmó `CURRENT_SCHEMA=RIESGO_LAVADO`, `DB_NAME=hpprod1`, `INSTANCE_NAME=hpprod1`; el perfil y esquema efectivos son los esperados. No se imprimió la cadena de conexión ni se ejecutó DDL/DML institucional.
+
+### 02 — Checkout y clasificación de pendientes
+
+- `C:\RIESGO_LAVADO` está en `desarrollo`; HEAD y la referencia local `origin/desarrollo` son `a436aa95c3e1269595b2328e578fa3d5925d76af` (0/0 commits de divergencia). GitHub devolvió ese mismo commit como el más reciente del repositorio. En esta ejecución `git ls-remote` no pudo conectar a `github.com:443`; por ello esa consulta directa no se presenta como verificación fresca del ref remoto.
+- El árbol sigue deliberadamente sucio: **14 cambios rastreados** (13 modificaciones y el borrado en raíz del Excel movido) y **26 archivos locales no rastreados**. `git status --short` los presenta como 31 entradas resumidas porque varias carpetas contienen archivos. Se conservaron el diff y el manifiesto respaldados antes, sin aplicar, eliminar, sobrescribir, stagear ni publicar cambios de código de niveles bloqueados.
+- Clasificación por alcance, no por autoría: los cambios backend/frontend y SQL pendientes se relacionan principalmente con catálogo/versionado; se reservan para niveles bloqueados. Los archivos `55–58` son scripts de migración/rollback también reservados. Artefactos de QA, logs, cachés/worktrees y archivos del cliente se conservaron localmente. Git no proporciona atribución fiable del autor de estos cambios no confirmados, así que la autoría individual queda `UNDETERMINED`.
+- El Excel está en `docs/0. Documentación del Cliente/Matrices de Riesgos.xlsx`, 189.226 bytes, SHA-256 `5C3FC00864947AFE1E34D3D6FFDFC6DA008EAA3C8F1C6C764161014D5EF9A385`, que coincide con el hash institucional esperado por el extractor. El original no se editó ni se devolvió a la raíz; el borrado raíz y la copia movida permanecen preservados.
+- `LOCAL_REMOTE_HEAD_PARITY=YES` para el estado confirmado en los refs locales y el commit observado mediante GitHub; `WORKTREE_CLEAN=NO`. No es seguro declarar sincronizado el **contenido ejecutable** mientras existan 13 modificaciones de código preexistentes; no se descartaron para simular limpieza.
+
+### 03 — Servicios de desarrollo
+
+- Comprobación fresca: `http://localhost:4200/` y `main.js` respondieron HTTP 200; `main.js` transfirió 119.963 bytes. `http://localhost:5043/readyz` respondió HTTP 200 `Healthy`; la DLL local conservó SHA-256 `3AB4E8FEEA68278CC21ECFFE9CFAB92EBDD5D7BAD3388915DDF10261AC15FAB2`, igual al del refresh registrado arriba.
+- No se cambió código fuente durante esta continuación y no se reiniciaron los servicios ni se manipuló la pestaña autenticada. La enumeración de procesos/puertos devolvió `Access denied`; por eso no se atribuye aquí el bundle a un PID/workdir verificado en esta ejecución. El checkout tiene código local sin confirmar, así que la salud HTTP no certifica por sí sola un runtime limpio igual al SHA publicado. `SERVICES_HEALTH=PASS`; `SERVED_SOURCE_PROVENANCE=PARTIAL`.
+
+### 04 — Auditoría estructural y datos de Matrices
+
+#### Inventario contra el contrato versionado
+
+La comparación se hizo con `MatricesRiesgosRepositoryIntegrationTests.cs`, `MatricesOracleBootstrap.cs`, los scripts versionados del modelo de snapshots y el inventario Oracle capturado en lectura. El bootstrap es una referencia versionada de prueba; sus diferencias se registran como discrepancias para que el nivel habilitado las analice, no como permiso para imponer su DDL en producción.
+
+| Objeto | Esperado por referencia versionada | Oracle observado | Diferencia comprobada |
+|---|---:|---:|---|
+| Tablas del módulo | 26 | 25 | Falta `RL_MR_CATALOGOS_REVISIONES`; no hay tabla RL_MR adicional frente a ese conjunto. |
+| Columnas | 220 en bootstrap | 219 | 14 esperadas ausentes y 20 presentes solo en Oracle (listas abajo). |
+| Secuencias | 26 | 25 | Falta `SEQ_RL_MR_CAT_REVISIONES`; no se encontró secuencia RL_MR adicional respecto del inventario esperado. |
+| Índices principales del contrato | 17 | 16 | Falta `IDX_RL_MR_CAT_REV_LATEST`. El conteo de restauración excluye los índices LOB `SYS_IL` que Oracle genera automáticamente. |
+| Constraints principales | 29 nombres explícitos en el arreglo del test | 311 nombres distintos en Oracle | Del arreglo principal faltan PK/FK/UQ de revisiones; los dos CHECK de hash/versión definidos para esa tabla tampoco existen mientras falte la tabla. No se atribuye equivalencia exhaustiva de los restantes constraints usando el arreglo principal, que no es un manifiesto completo. |
+| Foreign keys | 33 | 33 | Todas `ENABLED`/`VALIDATED`; 14 referencias cruzan al objeto compartido `RL_USUARIOS` y las restantes son internas a Matrices. |
+
+Columnas que espera el bootstrap y no aparecen en Oracle:
+
+`RL_MR_FUNCION_VERSIONES.FUV_EXPRESION`, `FUV_TIPO_RETORNO`, `FUV_FECHA_INICIO`, `FUV_FECHA_FIN`; `RL_MR_PARAMETROS_CALCULO.PAC_TIPO_DATO`; `RL_MR_FUNCION_ARGUMENTOS.FUA_OPCIONAL`, `FUA_VALOR_DEFECTO`; `RL_MR_FORMULA_USOS.FUS_ETAPA`, `FUS_ORDEN`, `FUS_ACTIVO`; `RL_MR_PARAMETRO_VERSIONES.PAV_VALOR_NUMERICO`, `PAV_VALOR_JSON`, `PAV_FECHA_INICIO`, `PAV_FECHA_FIN`.
+
+Columnas presentes en Oracle y ausentes del bootstrap:
+
+`RL_MR_FUNCION_VERSIONES.FUV_TIPO`, `FUV_TIPO_RESULTADO`, `FUV_SIGNATURE_JSON`, `FUV_DEFINICION_DSL`, `FUV_HANDLER_KEY`, `FUV_MIN_ARITY`, `FUV_MAX_ARITY`; `RL_MR_PARAMETROS_CALCULO.PAC_TIPO`, `PAC_METADATA_JSON`; `RL_MR_FUNCIONES.FUN_METADATA_JSON`; `RL_MR_FUNCION_ARGUMENTOS.FUA_CODIGO`, `FUA_REQUERIDO`, `FUA_VARIADIC`, `FUA_DEFAULT_JSON`; `RL_MR_PARAMETRO_VERSIONES.PAV_TIPO`, `PAV_VALOR_ENTERO`, `PAV_VALOR_DECIMAL`, `PAV_VALOR_BOOLEANO`, `PAV_VALOR_FECHA`, `PAV_HASH`.
+
+En columnas homónimas no apareció diferencia de nombre de tipo (0); sí hay cinco diferencias de capacidad/precisión: `RL_MR_ACTIVIDADES.ACT_DESCRIPCION` bootstrap 500 / Oracle 1000; `RL_MR_FAMILIAS_FORMULARIO.FAM_USR_ARCHIVADO` NUMBER(10,0) / NUMBER(15,0); `RL_MR_FUNCION_ARGUMENTOS.FUA_NOMBRE` 80 CHAR / 150 CHAR; `RL_MR_PARAMETRO_VERSIONES.PAV_VALOR_TEXTO` 1000 CHAR / 2000 CHAR; `RL_MR_PLANES.PLA_DESCRIPCION` 500 / 1000. No se infiere de esta comparación que el bootstrap sea la autoridad final para ampliar o reducir datos.
+
+El inventario físico registró además 66 índices distintos (85 filas de metadatos por columnas), 25 secuencias, 311 constraints distintos (332 filas de metadatos por columnas), 33 FKs, 0 objetos inválidos y ningún sinónimo, vista o trigger del módulo. Las 311 constraints distintas están `ENABLED`/`VALIDATED`; los conteos por columna explican las filas repetidas de restricciones compuestas. Las secuencias/tablas retiradas enumeradas en el contrato no reaparecen en el inventario. No se modificaron objetos de otros módulos; `RL_USUARIOS` solo se identificó como dependencia compartida.
+
+#### Catálogos, MP01 y cálculo
+
+- Hay **0 filas** en `RL_MR_CATALOGOS` y **0** en `RL_MR_ELEMENTOS_CATALOGO`; el objeto de revisiones falta. Por tanto, los catálogos configurados de MP01 v1 son snapshots dentro de `VER_JSON`, no registros normalizados en la biblioteca física con revisiones/publicación. Su origen como configuración manual es el reportado por el propietario; el snapshot por sí solo acredita presencia y contenido, no autor individual ni aprobación institucional.
+- MP01 v1, versión 96 `DRAFT`: 11 catálogos/103 elementos en `VER_JSON`: `MR_AREA_PRINCIPAL` 22; `MR_AREA_RESPONSABLE` 35; `MR_AREA_CONSOLIDADA` 1; `MR_TIPO_RIESGO` 12; `MR_FRECUENCIA_1_5` 5; `MR_IMPACTO_1_5` 5; `MR_REGIMEN_AFECTADO` 7; `MR_EFECTIVIDAD_CONTROLES` 6; `MR_RESPUESTA_RIESGO` 4; `MON_ESTADO_RIESGO` 3; `MON_ESTADO_CONTROL` 3. No se exportaron etiquetas ni valores de elementos reales.
+- MP01 v2, versión 142 `DRAFT`: 0 catálogos y 2 campos. Versión publicada ID 61: snapshot con 4 catálogos/18 elementos/12 campos. Estos números describen versiones JSON; no contradicen el cero de las tablas normalizadas.
+- El Excel local (hash arriba), su JSON extraído preexistente y el manifiesto canónico versionado coinciden exactamente en 82/82 encabezados; el JSON tiene 59 filas de riesgos. MP01 v1 guarda 80 campos en seis secciones con conteos `17,14,6,10,20,13`. De las 82 entradas del manifiesto, #1 `No.` y #2 `Código de Riesgo` están declaradas `SYSTEM` y se proyectan desde ordinal/identidad maestra, no como controles configurables dentro de `VER_JSON`. Las 78 etiquetas restantes coinciden literalmente; #27 y #31 usan en el borrador las etiquetas históricas de porcentaje detectivo/correctivo, cuyos keys aparecen en F06/F08 de `InstitutionalFormulaDataset.cs`. Con esa conciliación, **80 son configurables y 2 son proyecciones del sistema**; no hay evidencia de dos campos configurables perdidos. La equivalencia de esos dos aliases se respalda en labels y claves funcionales; no implica aprobar ni publicar fórmulas.
+- Cálculo: 34 fórmulas, 10 funciones, 3 parámetros y 18 argumentos existen en sus tablas/versiones; las versiones consultadas son `DRAFT`, FUS tiene 0 filas. No se alteraron estados ni se ejecutaron fórmulas.
+- El respaldo de 512 filas refleja el estado posterior a una eliminación previa comunicada en el expediente; no permite reconstruir el estado anterior de catálogos. El inventario del momento es verificable; autoría histórica individual de filas sin auditoría legible queda `UNDETERMINED`.
+
+### 05 — Restaurabilidad demostrada en Oracle XE aislado
+
+- El snapshot lógico capturado en lectura tiene 342.961 bytes y SHA-256 `6794C8FFB64E2700D969690C03F7CBC2B4257656999D48623346FD7017155094`; al terminar el restore se recalculó el hash y permaneció idéntico.
+- Se obtuvo DDL mediante `DBMS_METADATA` bajo sesión institucional de solo lectura, se creó un esquema temporal en el contenedor Oracle XE local, se restauraron los datos RL_MR y se verificaron conteos de fila, estructura y FKs. Para aislar las 14 FKs que apuntan a `RL_USUARIOS`, XE tuvo una tabla auxiliar temporal con únicamente las identidades referenciadas por el snapshot; no se restauraron datos de otros módulos.
+- Resultado final: `RESTORE_RESULT=PASS`, 25 tablas RL_MR, 512 filas, 219 columnas, 311 constraints, 66 índices no-LOB, 25 secuencias, 33 FKs `ENABLED/VALIDATED` y 244 valores CLOB comparados por SHA-256. Hash agregado privado de CLOB: `42705FABE6310E159A9A40CF5D15712B9F778420791D34C0FC33A3790883865C`. Reporte restringido (no subido) SHA-256 `495FFE74DF3D71E29CD508A95D210CF4E4FA70985AD64404F97BB1C5F850FBD6` bajo `%LOCALAPPDATA%\RIESGO_LAVADO\level1-audit`.
+- El esquema de restore (`CODL1R1204`) y la tabla auxiliar se eliminaron; una consulta a XE confirmó 0 usuarios temporales restantes. La copia original del snapshot quedó intacta. Este PASS demuestra restauración del snapshot **del esquema real existente** en XE, no corrección de las diferencias del contrato ni recuperación del estado anterior a la eliminación mencionada.
+
+### CI, límites y resultado actualizado
+
+- Quality Gate base `47394979034`: los dos jobs fueron revisados nuevamente mediante GitHub y concluyeron `SUCCESS`; el registro previo de revisión independiente de CHAT atribuye este gate al SHA de código `a436aa95c3e1269595b2328e578fa3d5925d76af`. No se repitió la suite por esta continuación de auditoría/documentación. El gate acredita CI del SHA base, no limpieza del worktree ni resolución de discrepancias Oracle.
+- Sin cambios al código fuente, MP01, datos institucionales, Excel original, otros módulos, `main`, producción o Issue #61. Nivel 1 permanece `PARTIAL_READY_FOR_INDEPENDENT_REVIEW`: restaurabilidad pasa; diferencias estructurales quedan inventariadas; el árbol sucio y la procedencia del runtime impiden declarar un baseline local limpio. Niveles 2–8 continúan bloqueados; Issue #60 sigue OPEN.
+
+```ini
+SOURCE_CODE_SHA=a436aa95c3e1269595b2328e578fa3d5925d76af
+QUALITY_GATE_RUN_ID=47394979034
+QUALITY_GATE_STATUS=SUCCESS (CHAT VERIFIED FOR SOURCE SHA)
+POINT_01=PASS
+POINT_02=PARTIAL (14 TRACKED + 26 UNTRACKED PRESERVED; AUTHORSHIP NOT FULLY ATTRIBUTABLE)
+POINT_03=PARTIAL (HTTP HEALTH PASS; RUNTIME SOURCE PROVENANCE NOT FULLY VERIFIED)
+POINT_04=PARTIAL (ALL OBSERVED DISCREPANCIES LISTED; NO DDL/DML)
+POINT_05=PASS (RESTORE VERIFIED IN ISOLATED XE; SNAPSHOT HASH UNCHANGED)
+LOCAL_REMOTE_COMMIT_PARITY=YES (REFS OBSERVED; DIRECT LS-REMOTE NETWORK CHECK FAILED)
+INSTITUTIONAL_DDL_DML=0
+LEVEL_1=PARTIAL_READY_FOR_INDEPENDENT_REVIEW
+LEVEL_2=LOCKED
+ISSUE60=OPEN
+OWNER_ACCEPTANCE=PENDING
+EVIDENCE_COMMIT_SHA=SET_AFTER_PUBLICATION
+```
