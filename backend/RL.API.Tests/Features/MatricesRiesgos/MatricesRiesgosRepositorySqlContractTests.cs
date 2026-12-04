@@ -16,7 +16,7 @@ public sealed class MatricesRiesgosRepositorySqlContractTests
     }
 
     [Fact]
-    public void CrearBorrador_CombinaBibliotecaPersistenteYFuenteMP01V1AntesDeInsertar()
+    public void CrearBorrador_CombinaLaBibliotecaPersistenteSinDependerDeUnaFamiliaOrigen()
     {
         string source = LeerRepositorioMatrices();
         int crear = source.IndexOf("public Task<long> CrearBorradorFormularioAsync", StringComparison.Ordinal);
@@ -24,10 +24,10 @@ public sealed class MatricesRiesgosRepositorySqlContractTests
         int biblioteca = source.IndexOf("FusionarBibliotecaAprobadaAsync(", crear, StringComparison.Ordinal);
 
         Assert.True(crear >= 0 && biblioteca > crear && insertar > biblioteca,
-            "La creación de versión debe combinar la biblioteca persistente y el snapshot MP01 v1 antes de insertar el borrador.");
-        Assert.Contains("AsegurarBibliotecaCanonicaAsync", source, StringComparison.Ordinal);
-        Assert.Contains("LegacyCatalogSnapshotSource.Select(sourceCandidates)", source, StringComparison.Ordinal);
-        Assert.Contains("WHERE f.FAM_CODIGO = 'MP01' AND v.VER_VERSION = 1", source, StringComparison.Ordinal);
+            "La creación debe leer los catálogos físicos disponibles antes de insertar el borrador.");
+        Assert.DoesNotContain("AsegurarBibliotecaCanonicaAsync", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("WHERE f.FAM_CODIGO = 'MP01' AND v.VER_VERSION = 1", source, StringComparison.Ordinal);
+        Assert.Contains("WHERE c.CAT_ACTIVO=1)", source, StringComparison.Ordinal);
         Assert.Contains("incorporarCatalogosInstitucionales: true", source, StringComparison.Ordinal);
     }
 
@@ -38,17 +38,13 @@ public sealed class MatricesRiesgosRepositorySqlContractTests
         int actualizar = source.IndexOf("public async Task<bool> ActualizarBorradorFormularioAsync", StringComparison.Ordinal);
         int hashPersistido = source.IndexOf("SELECT VER_FAMILIA_ID, VER_ESTADO, VER_VIGENTE, VER_JSON, VER_HASH", actualizar, StringComparison.Ordinal);
         int recuperarReintento = source.IndexOf("PersistirCambiosCatalogoAsync(conn, trans, jsonAnterior, jsonConfig, usuarioId, versionId, hashPersistido)", actualizar, StringComparison.Ordinal);
-        int guard = source.IndexOf("CatalogosTienenCambios(jsonAnterior, jsonConfig, out bool requiereBootstrapCanonico)", actualizar, StringComparison.Ordinal);
-        int bootstrapGuard = source.IndexOf("if (requiereBootstrapCanonico)", guard, StringComparison.Ordinal);
-        int bootstrap = source.IndexOf("AsegurarBibliotecaCanonicaAsync(conn, trans, usuarioId)", bootstrapGuard, StringComparison.Ordinal);
-        int persistir = source.IndexOf("await PersistirCambiosCatalogoAsync(conn, trans, jsonAnterior, jsonConfig, usuarioId, versionId, hashPersistido)", bootstrapGuard, StringComparison.Ordinal);
+        int persistir = source.IndexOf("await PersistirCambiosCatalogoAsync(conn, trans, jsonAnterior, jsonConfig, usuarioId, versionId, hashPersistido)", recuperarReintento, StringComparison.Ordinal);
         int actualizarJson = source.IndexOf("UPDATE RL_MR_VERSIONES_FORMULARIO", persistir, StringComparison.Ordinal);
-        int helper = source.IndexOf("private static bool CatalogosTienenCambios", StringComparison.Ordinal);
-        Assert.True(actualizar >= 0 && hashPersistido > actualizar && recuperarReintento > hashPersistido && guard > recuperarReintento && bootstrapGuard > guard && bootstrap > bootstrapGuard
-            && persistir > bootstrap && actualizarJson > persistir && helper > 0,
-            "El guardado y el reintento deben verificar VER_HASH y reconciliar snapshots del borrador dentro de la transacción, reservando el bootstrap MP01 para cambios canónicos.");
+        Assert.True(actualizar >= 0 && hashPersistido > actualizar && recuperarReintento > hashPersistido
+            && persistir > recuperarReintento && actualizarJson > persistir,
+            "El guardado y el reintento deben verificar VER_HASH y persistir los catálogos antes del JSON en una transacción.");
         Assert.Contains("SnapshotsEquivalentes(nuevo.Codigo, anterior.Snapshot, nuevo.Snapshot)", source, StringComparison.Ordinal);
-        Assert.Contains("InventarioCatalogosInicial.ContainsKey(nuevo.Codigo)", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("InventarioCatalogosInicial", source, StringComparison.Ordinal);
         Assert.Contains("InsertarRevisionCatalogoAsync", source, StringComparison.Ordinal);
         Assert.Contains("RegistrarAuditoriaCatalogoAsync", source, StringComparison.Ordinal);
         Assert.Contains("hashPersistido, CalcularHash(jsonAnterior)", source, StringComparison.Ordinal);
@@ -68,7 +64,10 @@ public sealed class MatricesRiesgosRepositorySqlContractTests
 
         Assert.DoesNotContain("LeerUltimaDefinicionFamiliaAsync", source, StringComparison.Ordinal);
         Assert.DoesNotContain("CombinarFaltantes", source, StringComparison.Ordinal);
-        Assert.Contains("LeerCatalogosBibliotecaAsync(conn, trans)", source, StringComparison.Ordinal);
+        int fusion = source.IndexOf("FusionarBibliotecaAprobadaAsync(", StringComparison.Ordinal);
+        int physicalLibrary = source.IndexOf("FROM RL_MR_CATALOGOS c JOIN RL_MR_CATALOGOS_REVISIONES", fusion, StringComparison.Ordinal);
+        Assert.True(fusion >= 0 && physicalLibrary > fusion,
+            "Las nuevas versiones deben consultar la biblioteca física global, no inferirla de otra familia.");
     }
 
     [Fact]

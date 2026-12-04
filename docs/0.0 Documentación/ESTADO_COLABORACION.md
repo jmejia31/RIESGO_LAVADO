@@ -1,3 +1,12 @@
+# ESTADO VIGENTE — Issue #60 P0 persistencia global de catálogos (COD, 2026-12-04 08:45 -06:00)
+
+- **Base:** worktree aislado desde `origin/desarrollo` `2c56993fd4be4757e39936d78d4ca1928eaa60f9`; checkout oficial local sin tocar porque contiene modificaciones del propietario.
+- **Código implementado y pruebas locales:** catálogo global leído de tablas físicas/revisiones y hash; adiciones guardadas en borrador persisten encabezado, elementos, revisión y auditoría; biblioteca compatible entre familias y versiones, sin lista de nueve ni dependencia permanente de MP01 v1. Focal backend `22 PASS`; suite backend Release `1450 PASS / 22 SKIP / 0 FAIL`.
+- **Pendiente de infraestructura:** test de crecimiento sintético 11→12→13 compilado, omitido localmente sin Oracle XE. Navegador/API de este equipo no se intervino porque son servicios activos del propietario. El runner XE de GitHub y Gate del SHA final aún deben ejecutarse.
+- **Recuperación de los 11 reales:** no se abrió Oracle institucional ni se ejecutaron escrituras. El inventario exacto no se ha confirmado desde esta ejecución. Consultas solo lectura e instrucciones de reconciliación están en `docs/certificaciones/ISSUE-60-BIBLIOTECA-CATALOGOS-GLOBAL-2026-12-04.md`; recuperación pendiente de procedencia y acceso autorizado.
+- **Fórmulas/funciones/parámetros:** controles de DRAFT y no ejecución permanecen en el código existente; verificación física XE/API de este flujo no se ejecutó. Issue #60 sigue OPEN y aceptación funcional pendiente. No cambios a MP01 real, Oracle institucional, `main`, producción ni Issue #61.
+- **Siguiente paso:** Stage selectivo del código y evidencia, commit y push fast-forward a `origin/desarrollo`, luego ejecutar/verificar workflow con Oracle XE para el SHA remoto exacto. Documentar cualquier fallo antes de atribuir PASS.
+
 # ESTADO VIGENTE — Gate documental verificado (COD, 2026-12-03 16:33 -06:00)
 
 - `DOCUMENTATION_SHA=869f7c8393da4131b20c4f318d0123ddbe010ac7`; Quality Gate `47214975963=COMPLETED_SUCCESS`, mismo SHA. Ambos jobs: SUCCESS.

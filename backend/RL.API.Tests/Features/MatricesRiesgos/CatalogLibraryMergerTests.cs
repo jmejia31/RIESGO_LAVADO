@@ -9,6 +9,22 @@ namespace RL.API.Tests.Features.MatricesRiesgos;
 public sealed class CatalogLibraryMergerTests
 {
     [Fact]
+    public void PersistedDraftCatalog_IsReusableAcrossFamiliesAndBindsOnlyItsCanonicalCode()
+    {
+        CatalogoMatricesDto draftCatalog = new(42, "MR_AREA_PRINCIPAL", "Áreas institucionales", true,
+            [new ElementoCatalogoMatricesDto(51, "AREA_1", "Área uno", 1, true)],
+            1, "DRAFT", "HASH-DRAFT", null);
+        JsonNode draft = JsonNode.Parse("""{"secciones":[{"campos":[{"campoCanonicoId":3,"tipo":"selector-catalogo"}]}],"catalogos":[]}""")!;
+
+        CatalogMergeResult result = CatalogLibraryMerger.IncludeApproved(draft, [draftCatalog], replaceForNewDraft: true);
+        JsonObject definition = Assert.IsType<JsonObject>(result.Definition);
+
+        Assert.Equal("MR_AREA_PRINCIPAL", definition["secciones"]![0]!["campos"]![0]!["codigoCatalogo"]!.GetValue<string>());
+        Assert.Equal("DRAFT", definition["catalogos"]![0]!["metadatosOriginales"]!["estadoAprobacion"]!.GetValue<string>());
+        Assert.Equal("HASH-DRAFT", definition["catalogos"]![0]!["metadatosOriginales"]!["catalogoHash"]!.GetValue<string>());
+    }
+
+    [Fact]
     public void ApprovedRevision_UpdatesGovernedValuesAndPreservesLegacyElementMetadata()
     {
         JsonObject legacy = JsonNode.Parse("""

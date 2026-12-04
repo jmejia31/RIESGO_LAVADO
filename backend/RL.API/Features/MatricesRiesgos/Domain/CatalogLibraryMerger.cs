@@ -3,7 +3,7 @@ using RL.API.Features.Catalogos.Contracts;
 
 namespace RL.API.Features.MatricesRiesgos.Domain;
 
-/// <summary>Applies an authoritative approved catalog library to a new or existing draft JSON.</summary>
+/// <summary>Applies the persisted, integrity-checked catalog library to a draft JSON.</summary>
 public static class CatalogLibraryMerger
 {
     private static readonly IReadOnlyDictionary<long, (string Role, string Code)> CanonicalBindings = new Dictionary<long, (string, string)>
@@ -54,7 +54,7 @@ public static class CatalogLibraryMerger
             additionByCode.Add(code, snapshot);
         }
 
-        CatalogoMatricesDto[] eligible = approved.Where(c => (c.Estado is "APPROVED" or "PERSISTED") && c.Activo).ToArray();
+        CatalogoMatricesDto[] eligible = approved.Where(c => (c.Estado is "APPROVED" or "PERSISTED" or "DRAFT" or "LEGACY_REVIEW") && c.Activo).ToArray();
         var duplicateCodes = eligible.GroupBy(c => c.Codigo.Trim(), StringComparer.OrdinalIgnoreCase)
             .Where(group => group.Count() != 1).Select(group => group.Key).ToArray();
         if (duplicateCodes.Length != 0)
@@ -104,8 +104,8 @@ public static class CatalogLibraryMerger
         }
         additions.AddRange(additionByCode.Values);
 
-        // A new form receives only server-approved snapshots. Recovery keeps every
-        // existing custom snapshot and adds approved ones without overwriting it.
+        // A new form receives every persisted active catalog snapshot. Recovery
+        // keeps existing custom snapshots and adds missing global snapshots.
         List<JsonObject> merged = replaceForNewDraft
             ? additions
             : existing.Select(item =>
@@ -158,8 +158,8 @@ public static class CatalogLibraryMerger
         {
             if (onlyUnbound && !string.IsNullOrWhiteSpace(ReadString(field, "codigoCatalogo"))) continue;
             if (!CanonicalBindings.TryGetValue(ReadLong(field, "campoCanonicoId"), out var contract)) continue;
-            CatalogoMatricesDto[] matches = approved.Where(c => (c.Estado is "APPROVED" or "PERSISTED") && c.Activo
-                && string.Equals(c.RolSemantico, contract.Role, StringComparison.Ordinal)
+            CatalogoMatricesDto[] matches = approved.Where(c => (c.Estado is "APPROVED" or "PERSISTED" or "DRAFT" or "LEGACY_REVIEW") && c.Activo
+                && (c.RolSemantico is null || string.Equals(c.RolSemantico, contract.Role, StringComparison.Ordinal))
                 && string.Equals(c.Codigo, contract.Code, StringComparison.OrdinalIgnoreCase)
                 && MatrizRiesgosCatalogoCanonico.EsCatalogoCompatibleConCampo(ReadLong(field, "campoCanonicoId"), c.Codigo)).ToArray();
             if (matches.Length == 1) field["codigoCatalogo"] = matches[0].Codigo;
