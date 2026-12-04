@@ -53,6 +53,7 @@ import {
 
 export type ApiResponse<T> = { success: boolean; datos: T; mensaje?: string };
 export type ApiMessage = { success: boolean; mensaje?: string; datos?: number };
+export type ResultadoRecuperacionCatalogos = { agregados: number; conflictos: string[]; hash: string };
 
 @Injectable({ providedIn: 'root' })
 export class MatricesRiesgosService {
@@ -249,6 +250,15 @@ export class MatricesRiesgosService {
       cuerpo,
       { ...this.confirmadoJson, context: createHttpErrorScopeContext('local') }
     );
+  }
+
+  recuperarCatalogosAprobados(versionId: number, hashEsperado: string): Observable<ResultadoRecuperacionCatalogos> {
+    return this.http
+      .post<ApiResponse<ResultadoRecuperacionCatalogos>>(`${this.apiUrl}/formularios/${versionId}/recuperar-catalogos`, { hashEsperado }, {
+        ...this.confirmadoJson,
+        context: createHttpErrorScopeContext('local')
+      })
+      .pipe(map(response => response.datos));
   }
 
   publicarVersionFormulario(id: number): Observable<ApiMessage> {

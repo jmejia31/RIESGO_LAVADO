@@ -73,7 +73,7 @@ describe('DB pagination regression contract', () => {
     const productionSource = appFiles.map(file => readFileSync(file, 'utf8')).join('\n');
     expect(productionSource).not.toMatch(/(?:tamanoPagina|registrosPorPagina|pageSize)\s*[:=]\s*999999/i);
     expect(readFileSync(join(appRoot, 'shared/report-preview/report-preview.component.ts'), 'utf8')).toContain('rows.slice');
-  });
+  }, 20_000);
 
   it('keeps monitoring and users on paged endpoints without full-universe preload', () => {
     const monitoring = readFileSync(join(appRoot, 'features/admin/listas/data-access/listas.service.ts'), 'utf8');

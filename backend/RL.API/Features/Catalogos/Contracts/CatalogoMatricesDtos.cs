@@ -2,9 +2,23 @@ namespace RL.API.Features.Catalogos.Contracts;
 
 public sealed record ElementoCatalogoMatricesDto(long Id, string Codigo, string Valor, int Orden, bool Activo);
 
-public sealed record CatalogoMatricesDto(long Id, string Codigo, string Nombre, bool Activo, IReadOnlyList<ElementoCatalogoMatricesDto> Elementos);
+public sealed record CatalogoMatricesDto(
+    long Id,
+    string Codigo,
+    string Nombre,
+    bool Activo,
+    IReadOnlyList<ElementoCatalogoMatricesDto> Elementos,
+    int Version = 1,
+    string Estado = "LEGACY_REVIEW",
+    string? Hash = null,
+    string? RolSemantico = null,
+    bool EsSnapshotLegado = false,
+    long? FuenteVersionId = null,
+    string? FuenteVersionHash = null);
 
-public sealed record CrearCatalogoMatricesDto(string Codigo, string Nombre);
-public sealed record ActualizarCatalogoMatricesDto(string Nombre, bool Activo);
+public sealed record CrearCatalogoMatricesDto(string Codigo, string Nombre, string? RolSemantico = null);
+public sealed record ActualizarCatalogoMatricesDto(string Nombre, bool Activo, string? RolSemantico = null);
 public sealed record CrearElementoCatalogoMatricesDto(string Codigo, string Valor, int Orden);
 public sealed record ActualizarElementoCatalogoMatricesDto(string Valor, int Orden, bool Activo);
+public sealed record CatalogoAprobacionDto(string? Comentario = null);
+public sealed record CatalogoBibliotecaAdministracionDto(bool FlujoGobernadoDisponible, IReadOnlyList<CatalogoMatricesDto> Catalogos);

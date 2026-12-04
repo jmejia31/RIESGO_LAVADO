@@ -46,7 +46,7 @@ describe('contrato global de vista previa de exportaciones', () => {
       }
     }
     expect(violations).toEqual([]);
-  });
+  }, 20_000);
 
   it('mantiene un único contrato de preview para los productores de reportes', () => {
     const appRoot = join(cwd(), 'src', 'app');

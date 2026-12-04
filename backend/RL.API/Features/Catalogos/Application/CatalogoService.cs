@@ -19,8 +19,13 @@ public class CatalogoService : ICatalogoService
     public Task<List<Modulo>> ObtenerModulosAsync() => _repo.ObtenerModulosAsync();
 
     public Task<List<CatalogoMatricesDto>> ListarMatricesAsync(bool incluirInactivos) => _repo.ListarMatricesAsync(incluirInactivos);
-    public Task<long> CrearCatalogoMatricesAsync(CrearCatalogoMatricesDto dto) => _repo.CrearCatalogoMatricesAsync(dto.Codigo, dto.Nombre);
-    public Task<bool> ActualizarCatalogoMatricesAsync(long id, ActualizarCatalogoMatricesDto dto) => _repo.ActualizarCatalogoMatricesAsync(id, dto.Nombre, dto.Activo);
-    public Task<long> CrearElementoCatalogoMatricesAsync(long catalogoId, CrearElementoCatalogoMatricesDto dto) => _repo.CrearElementoCatalogoMatricesAsync(catalogoId, dto.Codigo, dto.Valor, dto.Orden);
-    public Task<bool> ActualizarElementoCatalogoMatricesAsync(long id, ActualizarElementoCatalogoMatricesDto dto) => _repo.ActualizarElementoCatalogoMatricesAsync(id, dto.Valor, dto.Orden, dto.Activo);
+    public Task<List<CatalogoMatricesDto>> ListarBibliotecaAprobadaAsync() => _repo.ListarBibliotecaAprobadaAsync();
+    public Task<CatalogoBibliotecaAdministracionDto> ListarBibliotecaAdministracionAsync() => _repo.ListarBibliotecaAdministracionAsync();
+    public Task<long> CrearCatalogoMatricesAsync(CrearCatalogoMatricesDto dto, long usuarioId) => _repo.CrearCatalogoMatricesAsync(dto.Codigo, dto.Nombre, dto.RolSemantico, usuarioId);
+    public Task<long> CrearVersionCatalogoAsync(long catalogoId, long usuarioId) => _repo.CrearVersionCatalogoAsync(catalogoId, usuarioId);
+    public Task<bool> EnviarARevisionAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => _repo.EnviarARevisionAsync(catalogoId, usuarioId, dto.Comentario);
+    public Task<bool> AprobarCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => _repo.AprobarCatalogoAsync(catalogoId, usuarioId, dto.Comentario);
+    public Task<bool> ActualizarCatalogoMatricesAsync(long id, ActualizarCatalogoMatricesDto dto, long usuarioId) => _repo.ActualizarCatalogoMatricesAsync(id, dto.Nombre, dto.Activo, dto.RolSemantico, usuarioId);
+    public Task<long> CrearElementoCatalogoMatricesAsync(long catalogoId, CrearElementoCatalogoMatricesDto dto, long usuarioId) => _repo.CrearElementoCatalogoMatricesAsync(catalogoId, dto.Codigo, dto.Valor, dto.Orden, usuarioId);
+    public Task<bool> ActualizarElementoCatalogoMatricesAsync(long id, ActualizarElementoCatalogoMatricesDto dto, long usuarioId) => _repo.ActualizarElementoCatalogoMatricesAsync(id, dto.Valor, dto.Orden, dto.Activo, usuarioId);
 }

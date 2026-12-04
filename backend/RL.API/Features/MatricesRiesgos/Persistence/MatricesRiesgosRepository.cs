@@ -7,6 +7,8 @@ using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Oracle.ManagedDataAccess.Client;
 using RL.API.Features.Auditoria.Persistence;
+using CatalogoBibliotecaDto = RL.API.Features.Catalogos.Contracts.CatalogoMatricesDto;
+using ElementoCatalogoBibliotecaDto = RL.API.Features.Catalogos.Contracts.ElementoCatalogoMatricesDto;
 using RL.API.Features.MatricesRiesgos.Contracts;
 using RL.API.Features.MatricesRiesgos.Domain;
 using RL.API.Infrastructure.Database;
@@ -93,14 +95,15 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         long familiaId,
         string codigoFormulario,
         string jsonConfig,
-        long usuarioId) => CrearBorradorFormularioInternoAsync(familiaId, codigoFormulario, jsonConfig, usuarioId, incorporarCatalogosInstitucionales: true);
+        long usuarioId) => CrearBorradorFormularioInternoAsync(familiaId, codigoFormulario, jsonConfig, usuarioId, incorporarCatalogosInstitucionales: true, actualizarSnapshotsAprobados: false);
 
     private async Task<long> CrearBorradorFormularioInternoAsync(
         long familiaId,
         string codigoFormulario,
         string jsonConfig,
         long usuarioId,
-        bool incorporarCatalogosInstitucionales)
+        bool incorporarCatalogosInstitucionales,
+        bool actualizarSnapshotsAprobados = false)
     {
         ValidarJson(jsonConfig, nameof(jsonConfig));
 
@@ -137,10 +140,13 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
 
             if (incorporarCatalogosInstitucionales)
             {
-                await AsegurarBibliotecaCanonicaAsync(conn, trans, usuarioId);
-                IReadOnlyList<string> biblioteca = await LeerCatalogosBibliotecaAsync(conn, trans);
-                jsonConfig = CatalogoSnapshotBiblioteca.Combinar(jsonConfig, biblioteca);
-                jsonConfig = CatalogosPlantillaInstitucional.AsociarCamposCanonicos(jsonConfig);
+                CatalogMergeResult merge = await FusionarBibliotecaAprobadaAsync(
+                    conn, trans, jsonConfig,
+                    replaceForNewDraft: !actualizarSnapshotsAprobados,
+                    refreshGovernedSnapshots: actualizarSnapshotsAprobados);
+                if (merge.Conflicts.Count > 0)
+                    throw new InvalidOperationException($"La biblioteca aprobada contiene conflictos con la definición: {string.Join(", ", merge.Conflicts)}.");
+                jsonConfig = merge.Definition.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
             }
 
             const string sqlMax = @"
@@ -208,7 +214,144 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             origen.VerCodigo,
             jsonClonado,
             usuarioId,
-            incorporarCatalogosInstitucionales: false);
+            incorporarCatalogosInstitucionales: true,
+            actualizarSnapshotsAprobados: true);
+    }
+
+    private static async Task<CatalogMergeResult> FusionarBibliotecaAprobadaAsync(
+        OracleConnection conn,
+        OracleTransaction trans,
+        string jsonConfig,
+        bool replaceForNewDraft,
+        bool refreshGovernedSnapshots = false)
+    {
+        var sourceCandidates = new List<LegacyCatalogSnapshotSource.SourceCandidate>();
+        await using (var source = CrearComando(@"SELECT v.VER_ID, v.VER_JSON, v.VER_HASH
+            FROM RL_MR_VERSIONES_FORMULARIO v
+            JOIN RL_MR_FAMILIAS_FORMULARIO f ON f.FAM_ID = v.VER_FAMILIA_ID
+            WHERE f.FAM_CODIGO = 'MP01' AND v.VER_VERSION = 1", conn, trans))
+        await using (var sourceReader = await source.ExecuteReaderAsync())
+        {
+            while (await sourceReader.ReadAsync())
+                sourceCandidates.Add(new LegacyCatalogSnapshotSource.SourceCandidate(
+                    Convert.ToInt64(sourceReader[0]), sourceReader.GetString(1), sourceReader.GetString(2)));
+        }
+
+        LegacyCatalogSnapshotSource.ResolvedSource legacy = LegacyCatalogSnapshotSource.Select(sourceCandidates);
+        var approved = new List<CatalogoBibliotecaDto>();
+        if (await CatalogWorkflowSchema.AreSnapshotsAvailableAsync(conn, trans))
+        {
+            bool workflowDisponible = await CatalogWorkflowSchema.IsAvailableAsync(conn, trans);
+            string query = workflowDisponible
+                ? @"SELECT CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ESTADO,CAT_ROL_SEMANTICO,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON
+                    FROM (SELECT c.CAT_ID,c.CAT_CODIGO,c.CAT_NOMBRE,c.CAT_ESTADO,c.CAT_ROL_SEMANTICO,
+                                 r.CREV_VERSION,r.CREV_HASH,r.CREV_SNAPSHOT_JSON,
+                                 ROW_NUMBER() OVER (PARTITION BY c.CAT_ID ORDER BY r.CREV_VERSION DESC) AS RN
+                            FROM RL_MR_CATALOGOS c JOIN RL_MR_CATALOGOS_REVISIONES r ON r.CREV_CATALOGO_ID=c.CAT_ID
+                           WHERE c.CAT_ACTIVO=1 AND c.CAT_ESTADO IN ('APPROVED','LEGACY_REVIEW'))
+                    WHERE RN=1 ORDER BY CAT_CODIGO"
+                : @"SELECT CAT_ID,CAT_CODIGO,CAT_NOMBRE,'PERSISTED' AS CAT_ESTADO,CAST(NULL AS VARCHAR2(80)) AS CAT_ROL_SEMANTICO,
+                           CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON
+                    FROM (SELECT c.CAT_ID,c.CAT_CODIGO,c.CAT_NOMBRE,r.CREV_VERSION,r.CREV_HASH,r.CREV_SNAPSHOT_JSON,
+                                 ROW_NUMBER() OVER (PARTITION BY c.CAT_ID ORDER BY r.CREV_VERSION DESC) AS RN
+                            FROM RL_MR_CATALOGOS c JOIN RL_MR_CATALOGOS_REVISIONES r ON r.CREV_CATALOGO_ID=c.CAT_ID
+                           WHERE c.CAT_ACTIVO=1)
+                    WHERE RN=1 ORDER BY CAT_CODIGO";
+            await using (var headers = CrearComando(query, conn, trans))
+            await using (var reader = await headers.ExecuteReaderAsync())
+            {
+                while (await reader.ReadAsync())
+                {
+                    long id = Convert.ToInt64(reader[0]);
+                    string code = reader[1].ToString()!;
+                    string name = reader[2].ToString()!;
+                    string state = reader[3].ToString()!;
+                    int revision = Convert.ToInt32(reader[5]);
+                    string revisionHash = reader[6].ToString()!;
+                    string snapshotJson = reader.GetString(7);
+                    JsonNode snapshotNode = JsonNode.Parse(snapshotJson)
+                        ?? throw new InvalidOperationException($"La revisión del catálogo {code} está vacía.");
+                    if (!string.Equals(revisionHash, CatalogoSnapshotBiblioteca.CalcularHash(snapshotNode), StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException($"El hash de la revisión del catálogo {code} no coincide.");
+                    CatalogoSnapshotBiblioteca.Catalogo snapshot = CatalogoSnapshotBiblioteca.Leer("{\"catalogos\":[" + snapshotJson + "]}").Single();
+                    if (!string.Equals(snapshot.Codigo, code, StringComparison.OrdinalIgnoreCase)
+                        || !string.Equals(snapshot.Nombre, name, StringComparison.Ordinal))
+                        throw new InvalidOperationException($"La revisión del catálogo {code} no coincide con su identidad física.");
+                    string eligibleState = state == "APPROVED" ? "APPROVED" : "PERSISTED";
+                    var elements = snapshot.Elementos.OfType<JsonObject>().Select((item, index) => new ElementoCatalogoBibliotecaDto(
+                        0, ReadCatalogJsonText(item, "codigo", "code", "clave", "id")!,
+                        ReadCatalogJsonText(item, "valor", "value", "etiqueta", "label", "nombre")!,
+                        item["orden"]?.GetValue<int>() ?? index + 1,
+                        item["activo"]?.GetValue<bool>() ?? true)).ToArray();
+                    approved.Add(new CatalogoBibliotecaDto(id, code, name, true, elements, revision, eligibleState,
+                        revisionHash, reader.IsDBNull(4) ? null : reader[4].ToString()));
+                }
+            }
+        }
+
+        JsonNode definition = JsonNode.Parse(jsonConfig)
+            ?? throw new InvalidOperationException("La definición de formulario está vacía.");
+        return CatalogLibraryMerger.IncludeApproved(definition, approved, replaceForNewDraft, refreshGovernedSnapshots,
+            legacy.Catalogs, legacy.VersionId.ToString(System.Globalization.CultureInfo.InvariantCulture), legacy.Hash);
+    }
+
+    public async Task<ResultadoRecuperacionCatalogosDto?> RecuperarCatalogosAprobadosAsync(long versionId, string hashEsperado, long usuarioId)
+    {
+        await using var conn = _db.CreateConnection();
+        await conn.OpenAsync();
+        await using var trans = conn.BeginTransaction();
+        try
+        {
+            string json;
+            string hashActual;
+            string estado;
+            await using (var read = CrearComando("SELECT VER_JSON,VER_HASH,VER_ESTADO FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id FOR UPDATE", conn, trans))
+            {
+                read.Parameters.Add(new OracleParameter("id", versionId));
+                await using var reader = await read.ExecuteReaderAsync();
+                if (!await reader.ReadAsync()) { await trans.RollbackAsync(); return null; }
+                json = reader.GetString(0);
+                hashActual = reader.GetString(1);
+                estado = reader.GetString(2);
+            }
+            if (!string.Equals(estado, "DRAFT", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("La recuperación solo puede modificar borradores; no altera versiones publicadas ni históricas.");
+            if (!string.Equals(hashActual, hashEsperado, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("El borrador cambió desde que se abrió. Recargue la versión antes de recuperar catálogos.");
+
+            CatalogMergeResult merge = await FusionarBibliotecaAprobadaAsync(conn, trans, json, replaceForNewDraft: false);
+            if (merge.Conflicts.Count > 0)
+            {
+                await trans.RollbackAsync();
+                return new ResultadoRecuperacionCatalogosDto(0, merge.Conflicts, hashActual);
+            }
+            if (merge.Added == 0)
+            {
+                await trans.CommitAsync();
+                return new ResultadoRecuperacionCatalogosDto(0, Array.Empty<string>(), hashActual);
+            }
+
+            string jsonNuevo = merge.Definition.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
+            string hashNuevo = CalcularHash(jsonNuevo);
+            await using (var update = CrearComando("UPDATE RL_MR_VERSIONES_FORMULARIO SET VER_JSON=:json,VER_HASH=:hash WHERE VER_ID=:id AND VER_ESTADO='DRAFT' AND VER_VIGENTE=0", conn, trans))
+            {
+                update.Parameters.Add(new OracleParameter("json", OracleDbType.Clob) { Value = jsonNuevo });
+                update.Parameters.Add(new OracleParameter("hash", hashNuevo));
+                update.Parameters.Add(new OracleParameter("id", versionId));
+                if (await update.ExecuteNonQueryAsync() != 1)
+                    throw new InvalidOperationException("El borrador cambió durante la recuperación concurrente.");
+            }
+            await _auditoriaRepository.RegistrarAsync(conn, trans, "RL_MR_VERSIONES_FORMULARIO", versionId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                "RECUPERAR_CATALOGOS_APROBADOS", hashActual, JsonSerializer.Serialize(new { hash = hashNuevo, agregados = merge.Added }),
+                usuarioId, null, null, ModuloAuditoria);
+            await trans.CommitAsync();
+            return new ResultadoRecuperacionCatalogosDto(merge.Added, Array.Empty<string>(), hashNuevo);
+        }
+        catch
+        {
+            await trans.RollbackAsync();
+            throw;
+        }
     }
 
     public async Task<bool> ActualizarBorradorFormularioAsync(
@@ -3367,6 +3510,20 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         }
 
         return mappings;
+    }
+
+    private static string? ReadCatalogJsonText(JsonObject value, params string[] names)
+    {
+        foreach (string name in names)
+        {
+            if (value[name] is not JsonValue scalar) continue;
+            if (scalar.TryGetValue<string>(out string? text)) return text;
+            if (scalar.TryGetValue<long>(out long integer))
+                return integer.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (scalar.TryGetValue<decimal>(out decimal number))
+                return number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+        return null;
     }
 
     private static string? LeerTexto(JsonElement element, params string[] names)

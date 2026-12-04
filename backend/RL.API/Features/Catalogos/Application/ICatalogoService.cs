@@ -8,8 +8,13 @@ public interface ICatalogoService
     Task<List<KeyValuePair<int, string>>> ObtenerDominiosAsync();
     Task<List<Modulo>> ObtenerModulosAsync();
     Task<List<CatalogoMatricesDto>> ListarMatricesAsync(bool incluirInactivos);
-    Task<long> CrearCatalogoMatricesAsync(CrearCatalogoMatricesDto dto);
-    Task<bool> ActualizarCatalogoMatricesAsync(long id, ActualizarCatalogoMatricesDto dto);
-    Task<long> CrearElementoCatalogoMatricesAsync(long catalogoId, CrearElementoCatalogoMatricesDto dto);
-    Task<bool> ActualizarElementoCatalogoMatricesAsync(long id, ActualizarElementoCatalogoMatricesDto dto);
+    Task<List<CatalogoMatricesDto>> ListarBibliotecaAprobadaAsync();
+    Task<CatalogoBibliotecaAdministracionDto> ListarBibliotecaAdministracionAsync();
+    Task<long> CrearCatalogoMatricesAsync(CrearCatalogoMatricesDto dto, long usuarioId);
+    Task<long> CrearVersionCatalogoAsync(long catalogoId, long usuarioId);
+    Task<bool> EnviarARevisionAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto);
+    Task<bool> AprobarCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto);
+    Task<bool> ActualizarCatalogoMatricesAsync(long id, ActualizarCatalogoMatricesDto dto, long usuarioId);
+    Task<long> CrearElementoCatalogoMatricesAsync(long catalogoId, CrearElementoCatalogoMatricesDto dto, long usuarioId);
+    Task<bool> ActualizarElementoCatalogoMatricesAsync(long id, ActualizarElementoCatalogoMatricesDto dto, long usuarioId);
 }

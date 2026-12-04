@@ -73,6 +73,13 @@ public sealed class CachedMatricesRiesgosAppService : IMatricesRiesgosAppService
         return result;
     }
 
+    public async Task<ServiceResult<ResultadoRecuperacionCatalogosDto>> RecuperarCatalogosAprobadosAsync(long versionId, string hashEsperado, long usuarioId)
+    {
+        ServiceResult<ResultadoRecuperacionCatalogosDto> result = await _inner.RecuperarCatalogosAprobadosAsync(versionId, hashEsperado, usuarioId);
+        InvalidateIfSuccessful(result.Success);
+        return result;
+    }
+
     public async Task<ServiceResult> PublicarVersionFormularioAsync(long versionId, long usuarioId)
     {
         ServiceResult result = await _inner.PublicarVersionFormularioAsync(versionId, usuarioId);

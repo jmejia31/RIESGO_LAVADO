@@ -8,8 +8,13 @@ public interface ICatalogoRepository
     Task<List<KeyValuePair<int, string>>> ObtenerDominiosAsync();
     Task<List<Modulo>> ObtenerModulosAsync();
     Task<List<CatalogoMatricesDto>> ListarMatricesAsync(bool incluirInactivos);
-    Task<long> CrearCatalogoMatricesAsync(string codigo, string nombre);
-    Task<bool> ActualizarCatalogoMatricesAsync(long id, string nombre, bool activo);
-    Task<long> CrearElementoCatalogoMatricesAsync(long catalogoId, string codigo, string valor, int orden);
-    Task<bool> ActualizarElementoCatalogoMatricesAsync(long id, string valor, int orden, bool activo);
+    Task<List<CatalogoMatricesDto>> ListarBibliotecaAprobadaAsync();
+    Task<CatalogoBibliotecaAdministracionDto> ListarBibliotecaAdministracionAsync();
+    Task<long> CrearCatalogoMatricesAsync(string codigo, string nombre, string? rolSemantico, long usuarioId);
+    Task<long> CrearVersionCatalogoAsync(long catalogoId, long usuarioId);
+    Task<bool> EnviarARevisionAsync(long catalogoId, long usuarioId, string? comentario);
+    Task<bool> AprobarCatalogoAsync(long catalogoId, long usuarioId, string? comentario);
+    Task<bool> ActualizarCatalogoMatricesAsync(long id, string nombre, bool activo, string? rolSemantico, long usuarioId);
+    Task<long> CrearElementoCatalogoMatricesAsync(long catalogoId, string codigo, string valor, int orden, long usuarioId);
+    Task<bool> ActualizarElementoCatalogoMatricesAsync(long id, string valor, int orden, bool activo, long usuarioId);
 }

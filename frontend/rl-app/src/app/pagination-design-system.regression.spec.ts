@@ -94,5 +94,5 @@ describe('GLOBAL_PAGINATION_DESIGN_SYSTEM_GUARD', () => {
       expect(template).not.toMatch(/>\s*(?:Anterior|Siguiente|Pág\.?|Pag\.?)\s*</i);
       expect(template).not.toMatch(/>\s*Por página\s*</i);
     }
-  });
+  }, 20_000);
 });

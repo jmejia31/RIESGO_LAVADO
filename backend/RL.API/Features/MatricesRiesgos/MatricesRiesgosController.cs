@@ -95,6 +95,15 @@ public sealed class MatricesRiesgosController : ControllerBase
         }
     }
 
+    [HttpPost("formularios/{id:long}/recuperar-catalogos")]
+    [Authorize(Roles = SystemRoles.Administrador)]
+    [AuditRequired("Recuperación explícita de catálogos aprobados en borrador")]
+    public async Task<IActionResult> RecuperarCatalogosAprobados(long id, [FromBody] RecuperarCatalogosAprobadosDto dto)
+    {
+        var result = await _service.RecuperarCatalogosAprobadosAsync(id, dto.HashEsperado, ObtenerUsuarioId());
+        return Responder(result);
+    }
+
     [HttpPost("formularios/{id:long}/publicar")]
     [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Publicación y vigencia de versión de formulario")]

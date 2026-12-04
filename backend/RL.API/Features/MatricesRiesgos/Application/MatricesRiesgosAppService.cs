@@ -162,6 +162,21 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
             : ServiceResult.BadRequest("No se pudo actualizar. Verifique que la versión exista y permanezca en DRAFT.");
     }
 
+    public async Task<ServiceResult<ResultadoRecuperacionCatalogosDto>> RecuperarCatalogosAprobadosAsync(long versionId, string hashEsperado, long usuarioId)
+    {
+        if (string.IsNullOrWhiteSpace(hashEsperado)) return ServiceResult<ResultadoRecuperacionCatalogosDto>.BadRequest("Se requiere el hash actual del borrador para proteger la recuperación concurrente.");
+        try
+        {
+            ResultadoRecuperacionCatalogosDto? result = await _repo.RecuperarCatalogosAprobadosAsync(versionId, hashEsperado, usuarioId);
+            return result is null
+                ? ServiceResult<ResultadoRecuperacionCatalogosDto>.NotFound($"No se encontró el borrador de formulario ID {versionId}.")
+                : result.Conflictos.Count > 0
+                    ? ServiceResult<ResultadoRecuperacionCatalogosDto>.Conflict($"Hay códigos de catálogo con snapshots distintos: {string.Join(", ", result.Conflictos)}. No se reemplazó la configuración existente.")
+                    : ServiceResult<ResultadoRecuperacionCatalogosDto>.Ok(result, result.Agregados == 0 ? "El borrador ya contiene los catálogos aprobados disponibles." : $"Se agregaron {result.Agregados} catálogo(s) aprobado(s) al borrador.");
+        }
+        catch (InvalidOperationException ex) { return ServiceResult<ResultadoRecuperacionCatalogosDto>.Conflict(ex.Message); }
+    }
+
     public async Task<ServiceResult> PublicarVersionFormularioAsync(long versionId, long usuarioId)
     {
         VersionFormularioDto? version = await _repo.ObtenerVersionFormularioAsync(versionId);

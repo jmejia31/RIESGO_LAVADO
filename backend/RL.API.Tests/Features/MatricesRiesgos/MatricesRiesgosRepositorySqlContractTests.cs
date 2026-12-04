@@ -16,23 +16,19 @@ public sealed class MatricesRiesgosRepositorySqlContractTests
     }
 
     [Fact]
-    public void CrearBorrador_UsaBibliotecaPersistenteYReservaMP01V1ParaBootstrapInicial()
+    public void CrearBorrador_CombinaBibliotecaPersistenteYFuenteMP01V1AntesDeInsertar()
     {
         string source = LeerRepositorioMatrices();
         int crear = source.IndexOf("public Task<long> CrearBorradorFormularioAsync", StringComparison.Ordinal);
         int insertar = source.IndexOf("INSERT INTO RL_MR_VERSIONES_FORMULARIO", crear, StringComparison.Ordinal);
-        int biblioteca = source.IndexOf("LeerCatalogosBibliotecaAsync(conn, trans)", crear, StringComparison.Ordinal);
-        int bootstrap = source.IndexOf("AsegurarBibliotecaCanonicaAsync(conn, trans, usuarioId)", crear, StringComparison.Ordinal);
+        int biblioteca = source.IndexOf("FusionarBibliotecaAprobadaAsync(", crear, StringComparison.Ordinal);
 
-        Assert.True(crear >= 0 && bootstrap > crear && biblioteca > bootstrap && insertar > biblioteca,
-            "La creación de versión debe leer la biblioteca persistente e integrarla antes de insertar el borrador.");
+        Assert.True(crear >= 0 && biblioteca > crear && insertar > biblioteca,
+            "La creación de versión debe combinar la biblioteca persistente y el snapshot MP01 v1 antes de insertar el borrador.");
         Assert.Contains("AsegurarBibliotecaCanonicaAsync", source, StringComparison.Ordinal);
-        Assert.Contains("CatalogosPlantillaInstitucional.SeleccionarFuente(candidatas)", source, StringComparison.Ordinal);
-        Assert.Contains("InventarioCatalogosInicial.Keys.All(disponibles.Contains)", source, StringComparison.Ordinal);
-        Assert.Contains("v.VER_VERSION = :version", source, StringComparison.Ordinal);
-        Assert.Contains("new OracleParameter(\"familiaCodigo\", \"MP01\")", source, StringComparison.Ordinal);
-        Assert.Contains("new OracleParameter(\"version\", 1)", source, StringComparison.Ordinal);
-        Assert.Contains("incorporarCatalogosInstitucionales: false", source, StringComparison.Ordinal);
+        Assert.Contains("LegacyCatalogSnapshotSource.Select(sourceCandidates)", source, StringComparison.Ordinal);
+        Assert.Contains("WHERE f.FAM_CODIGO = 'MP01' AND v.VER_VERSION = 1", source, StringComparison.Ordinal);
+        Assert.Contains("incorporarCatalogosInstitucionales: true", source, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -81,4 +81,16 @@ describe('MatricesRiesgosService — obtención autoritativa de versión por ID 
     expect(req.request.method).toBe('GET');
     req.flush({ success: false, mensaje: 'Versión no encontrada.' }, { status: 404, statusText: 'Not Found' });
   });
+
+  it('recupera catálogos aprobados con el hash esperado del borrador', () => {
+    const esperado = { agregados: 9, conflictos: [], hash: 'hash-actualizado' };
+    service.recuperarCatalogosAprobados(42, 'hash-original').subscribe(resultado => {
+      expect(resultado).toEqual(esperado);
+    });
+
+    const req = httpMock.expectOne(`${baseUrl}/formularios/42/recuperar-catalogos`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ hashEsperado: 'hash-original' });
+    req.flush({ success: true, datos: esperado });
+  });
 });
