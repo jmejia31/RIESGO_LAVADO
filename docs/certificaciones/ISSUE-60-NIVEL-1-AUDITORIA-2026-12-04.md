@@ -206,3 +206,47 @@ GITHUB_REMOTE_VERIFIED=YES
 SECURITY_SCAN=BASE_SHA_GATE_47394979034_SUCCESS; NO_CODE_CHANGE_IN_THIS_CONTINUATION
 REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW
 ```
+
+## Addendum de cierre residual Nivel 1 (2026-12-04 15:15 -06:00)
+
+Este addendum prevalece sobre las comparaciones del bootstrap de pruebas y los estados previos de sincronización, intervención manual, runtime y CI. Mantiene el Nivel 2 bloqueado.
+
+### Puntos 01–03 — identidad, sincronización y runtime
+
+- **Oracle:** se reutiliza la verificación READ ONLY ya registrada: esquema `RIESGO_LAVADO`, destino `hpprod1`, Oracle 11g. No se ejecutó DDL ni DML institucional en esta continuación.
+- **Checkout:** `C:\RIESGO_LAVADO`, rama `desarrollo`, `HEAD=origin/desarrollo=759f06c588dfd80e951cd5d479e710576a7dd4e8` (0/0 commits). El manifiesto privado de continuidad confirmó que las 14 diferencias rastreadas y 26 archivos no rastreados conservan sus hashes respaldados; no fueron editados, stageados ni descartados. El árbol sigue sucio y la autoría individual no se atribuye sin evidencia. El Excel permanece en `docs/0. Documentación del Cliente/Matrices de Riesgos.xlsx`, SHA-256 `5C3FC00864947AFE1E34D3D6FFDFC6DA008EAA3C8F1C6C764161014D5EF9A385`; no se editó.
+- **Servicios:** observación HTTP reciente: `4200/main.js` HTTP 200, 119.963 bytes, SHA-256 `220637524D63294A6C94489F88A9A887F3CA20659271CA8185B86CF1BE821A90`; `5043/readyz` HTTP 200 `Healthy`. La enumeración de procesos fue denegada por Windows y el directorio de la evidencia de runtime tiene ACL que impide su lectura en esta ejecución. Por eso `RUNTIME_PROVENANCE=PARTIAL`: salud confirmada, proceso/binario cargado y checkout exacto no atribuibles de forma independiente. No se reiniciaron los servicios ni se manipuló la sesión autenticada.
+
+### Punto 04 — rectificación estructural y cambios del propietario
+
+- La comparación anterior de `26 tablas/220 columnas` describía el bootstrap de integración, no el modelo físico objetivo. Se retira como criterio estructural institucional. El DDL versionado en `HEAD` `database/19_matrices_riesgos/transicion/06_reconstruir_modelo_17_tablas.sql` declara 18 tablas, 18 secuencias, 17 índices nombrados y 69 restricciones nombradas. El manifiesto aprobado clasifica ese script como manual y destructivo, fuera de los maestros automáticos; no se ejecutó.
+- Contra el inventario Oracle de solo lectura conservado (25 tablas, 25 secuencias, 66 índices, 311 constraints distintos, 33 FKs), están confirmadas las ausencias de `RL_MR_CATALOGOS_REVISIONES`, `SEQ_RL_MR_CAT_REVISIONES` e `IDX_RL_MR_CAT_REV_LATEST`. La tabla faltante explica la ausencia de sus restricciones dependientes. El conteo muestra además objetos físicos fuera del objetivo reducido, pero la evidencia de inventario con nombres y definiciones está bajo ACL restringida y no estuvo accesible para reconciliar cada tabla, índice, constraint, columna y privilegio por nombre en esta continuación. Por tanto la comparación semántica completa queda `PARTIAL`; no se atribuyen como defectos las diferencias del bootstrap ni se declara equivalencia de constraints por conteo. Las 311 constraints físicas observadas estaban `ENABLED/VALIDATED`; las 33 FKs también. No se instaló ni alteró objeto alguno.
+- La lectura posterior a la intervención manual confirma FAM_ID `19` y `45` ausentes y VER_ID `24`, `88` y `91` ausentes. `MP01`, `MATRIZ_RIESGOS_LAFT` y las 59 evaluaciones permanecen. El snapshot actual difiere del original en seis filas y solo dos tablas: familias (-2) y versiones (-4); todas las demás tablas, incluidas evaluaciones, conservaron sus filas/hashes. Apareció también ausente VER_ID `95`, cuyo padre FAM_ID `22` sigue existiendo y conserva VER_ID `61`; esto excede la lista de tres versiones indicada por el propietario y queda como discrepancia no explicada. No se restauró ni corrigió ninguna fila. Los FKs observados habilitados/validados y la comprobación de huérfanos registrada no muestran huérfanos derivados.
+- Se capturó un nuevo snapshot lógico READ ONLY posterior a esa intervención para fijar la línea base, preservando el original: 328.923 bytes, SHA-256 `E81C7882380215A6C8CD836B78DBD7394D6DBFC17C817FFBB2F3F1B38BFAC6A7`, 25 tablas, 506 filas y 240 CLOB; hash agregado CLOB `C31AA4D9801C543B78E3C689771131D8998DDD5E43F65B2B20C9E0D16DC27FD2`. El snapshot original conserva SHA `6794C8FFB64E2700D969690C03F7CBC2B4257656999D48623346FD7017155094` y su restauración XE PASS se reutiliza. La copia nueva tiene hash verificado, pero no fue restaurada en XE; no se afirma restaurabilidad de esa copia nueva. Ambos archivos permanecen en custodia local ACL restringida y no se publican.
+- Otros chequeos READ ONLY ya registrados: cero códigos de familia duplicados, cero versiones duplicadas por familia, cero FKs deshabilitadas/no validadas y cero objetos RL_MR inválidos. No se ejecutaron escrituras institucionales ni consultas de otros módulos fuera de las dependencias compartidas necesarias.
+
+### Punto 05 — expediente, validación y estado
+
+- Se reutiliza la restauración original verificada en Oracle XE: 25 tablas, 512 filas, 219 columnas, 311 constraints, 66 índices, 25 secuencias, 33 FKs y 244 CLOB con hashes; no se repitió.
+- El CI existente `47421143964` terminó `completed/success` para SHA exacto `759f06c588dfd80e951cd5d479e710576a7dd4e8`. No se repitió suite completa. La documentación de cierre se publica selectivamente en un commit posterior y su CI exacto se verificará antes del handoff.
+- Handoff residual: puntos 01 y 05 PASS por evidencia reutilizada; puntos 02 y 03 PARTIAL por árbol sucio/procedencia de runtime; punto 04 PARTIAL por revisión semántica de metadatos bajo ACL y por VER_ID 95 inexplicado. `LEVEL_1=PARTIAL_READY_FOR_INDEPENDENT_REVIEW`; `LEVEL_2=LOCKED`; `ISSUE60=OPEN`. `INSTITUTIONAL_DDL_DML=0`.
+
+```ini
+POINT_01=PASS_READ_ONLY_IDENTITY_REUSED
+POINT_02=PARTIAL_14_TRACKED_26_UNTRACKED_HASHES_PRESERVED; REFS_0_0
+POINT_03=PARTIAL_HTTP_HEALTH_OK_RUNTIME_PROVENANCE_UNVERIFIED
+POINT_04=PARTIAL_VER_95_UNEXPLAINED; FULL_OBJECT_NAME_RECONCILIATION_RESTRICTED
+POINT_05=PASS_ORIGINAL_XE_RESTORE_REUSED; NEW_SNAPSHOT_HASHED_NOT_RESTORED
+LOCAL_REMOTE_SYNC=COMMIT_REFS_MATCH; WORKTREE_DIRTY_PRESERVED
+ORACLE_BASELINE_UPDATED=YES_READ_ONLY_SNAPSHOT_SHA256_E81C7882380215A6C8CD836B78DBD7394D6DBFC17C817FFBB2F3F1B38BFAC6A7
+OWNER_MANUAL_INTERVENTION_VERIFIED=TARGET_IDS_ABSENT; EXTRA_VER_95_REQUIRES_RECONCILIATION
+MP01_PRESERVED=YES
+INSTITUTIONAL_DDL_DML=0
+ORIGINAL_RESTORE_EVIDENCE_REUSED=YES
+QUALITY_GATE_RUN_ID=47421143964
+QUALITY_GATE_STATUS=SUCCESS_FOR_SHA_759f06c588dfd80e951cd5d479e710576a7dd4e8
+FINAL_SHA=759f06c588dfd80e951cd5d479e710576a7dd4e8
+LEVEL_1_RESULT=PARTIAL_READY_FOR_INDEPENDENT_REVIEW
+LEVEL_2=LOCKED
+ISSUE60=OPEN
+```
