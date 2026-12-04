@@ -48,6 +48,55 @@ public sealed class VersionedCalculationRuntimeServiceTests
         Assert.Contains(diagnostics, diagnostic => diagnostic.Field.Equals("RL_MR_FORMULA_USOS", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task ExplicitPublication_ReconcilesMissingUsagesFromUnchangedCentralDeclarations()
+    {
+        const string definition = """{"secciones":[{"campos":[{"clave":"resultado","formulaVersionId":10,"formulaCodigo":"F01_TEST","formulaVersion":1}]}]}""";
+        IReadOnlyList<FormulaBindingDto> persisted = [];
+        ICalculoConfiguracionRepository repository = InterfaceStub.Create<ICalculoConfiguracionRepository>(out InterfaceStub stub);
+        stub.On(nameof(ICalculoConfiguracionRepository.ListarFormulaBindingsPorVersionFormularioAsync), _ =>
+            Task.FromResult(persisted));
+        stub.On(nameof(ICalculoConfiguracionRepository.ReemplazarFormulaUsosAsync), args =>
+        {
+            Assert.Equal(63L, args[0]);
+            var usage = Assert.Single(Assert.IsAssignableFrom<IReadOnlyList<CrearFormulaUsoDto>>(args[1]));
+            Assert.Equal("resultado", usage.CampoClave);
+            Assert.Equal(10L, usage.FormulaVersionId);
+            persisted = [new FormulaBindingDto
+            {
+                VersionFormularioId = 63, CampoClave = usage.CampoClave, FormulaVersionId = usage.FormulaVersionId,
+                FormulaCodigo = "F01_TEST", FormulaVersion = 1, EstadoVersion = "PUBLISHED", EstadoFormula = "ACTIVE", Hash = Hash()
+            }];
+            return Task.FromResult(true);
+        });
+
+        var service = new VersionedCalculationRuntimeService(repository, new DbDrivenCalculationRuntimeFactory(repository));
+        IReadOnlyList<FormulaDiagnostic> errors = await service.ReconcileFormulaUsagesForPublicationAsync(63, definition, 9, "127.0.0.1");
+
+        Assert.Empty(errors);
+        Assert.Single(stub.CallsTo(nameof(ICalculoConfiguracionRepository.ReemplazarFormulaUsosAsync)));
+        Assert.Equal(2, stub.CallsTo(nameof(ICalculoConfiguracionRepository.ListarFormulaBindingsPorVersionFormularioAsync)).Count);
+    }
+
+    [Fact]
+    public async Task ExplicitPublication_DoesNotCreateExecutableUsageForDraftFormula()
+    {
+        const string definition = """{"secciones":[{"campos":[{"clave":"resultado","formulaVersionId":10,"formulaCodigo":"F01_TEST","formulaVersion":1}]}]}""";
+        ICalculoConfiguracionRepository repository = InterfaceStub.Create<ICalculoConfiguracionRepository>(out InterfaceStub stub);
+        stub.On(nameof(ICalculoConfiguracionRepository.ListarFormulaBindingsPorVersionFormularioAsync), _ =>
+            Task.FromResult<IReadOnlyList<FormulaBindingDto>>([]));
+        stub.On(nameof(ICalculoConfiguracionRepository.ReemplazarFormulaUsosAsync), _ =>
+            throw new InvalidOperationException("Solo se pueden vincular versiones de fórmula PUBLICADAS y activas.") );
+
+        var service = new VersionedCalculationRuntimeService(repository, new DbDrivenCalculationRuntimeFactory(repository));
+        IReadOnlyList<FormulaDiagnostic> errors = await service.ReconcileFormulaUsagesForPublicationAsync(63, definition, 9, null);
+
+        FormulaDiagnostic diagnostic = Assert.Single(errors);
+        Assert.Equal("RL_MR_FORMULA_USOS", diagnostic.Field);
+        Assert.Contains("no se publicaron fórmulas en borrador", diagnostic.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Single(stub.CallsTo(nameof(ICalculoConfiguracionRepository.ReemplazarFormulaUsosAsync)));
+    }
+
     [Theory]
     [InlineData(1, true)]
     [InlineData(2, false)]

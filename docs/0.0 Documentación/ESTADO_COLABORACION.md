@@ -6900,3 +6900,14 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - **Código:** `88f9d59dca6af8291fa35bf3c2eca377c627512f` en `origin/desarrollo`; Gate de código `47273118238=COMPLETED_SUCCESS`.
 - **Evidencia:** commit `ec444fa1e6c06f6d6e75eeb627b9827bf9ff51b3`; Gate del expediente `47275517303=COMPLETED_SUCCESS` para SHA exacto. Se ajustará el índice con el SHA documental y enlaces permanentes en el siguiente commit administrativo.
 - **R1-G:** `PARTIAL_WITH_FUNCTIONAL_REMAINDERS`; Issue #60 OPEN; aceptación del propietario PENDING. Los límites funcionales permanecen tal como están enumerados en el expediente. No ejecutar producción/institucional ni activar MP01.
+
+# ESTADO VIGENTE — Issue #60, continuación P0-B (COD, 2026-12-04 09:31 -06:00)
+
+- **Base de trabajo:** `ab2bd154f8945bee9cac9937411bc00886930f0e`, worktree aislado `.codex-worktrees/issue60-r1f-8509d0b8`; checkout oficial sin cambios de COD.
+- **Gate de base actualizado:** [`47360170863`](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/47360170863) terminó `completed/success` para SHA exacto `ab2bd154f8945bee9cac9937411bc00886930f0e`.
+- **Cambio local aún no publicado:** reconciliación idempotente de FUS desde declaraciones centrales persistidas cuando se acciona explícitamente publicar formulario, incluso con JSON sin cambios; rechaza la asociación si la fórmula exacta no está activa/publicada y expone el detalle. El guardado DRAFT no publica recursos. Diagnósticos de runtime en publicación incluyen código y mensaje.
+- **Pruebas frescas:** `VersionedCalculationRuntimeServiceTests` 23/23 PASS; suite backend Release 1452 PASS / 22 SKIP / 0 FAIL; `git diff --check` PASS. XE/browser/API local no ejecutados; los 22 skips dependen de infraestructura no presente.
+- **P0-A:** implementación global publicada anteriormente, con Gate base verde; todavía falta E2E autenticado/API/XE con reinicio y recuperar los 11 registros reales desde fuente autorizada.
+- **P0-B:** PARTIAL. FUS puede reconstruirse sin obligar al usuario a modificar el JSON, pero las versiones del inventario real permanecen reportadas como DRAFT y el servidor no expone una ruta de publicación explícita de fórmula mediante el único Publication Gate; funciones/parámetros también remiten su transición PUBLISHED a ese gate. No se han promovido los 47 recursos ni se certifica que la publicación del formulario funcione.
+- **Próximo paso obligatorio:** completar la ruta autorizada del Publication Gate y su integración transaccional, reproducir el rechazo en Oracle XE descartable y probar ambos accesos al formulario; después ejecutar E2E sintético/regresión y publicar Gate del SHA final.
+- **Salvaguardas:** MP01 real/82 campos/11 catálogos/34 fórmulas sin cambios; cero acceso/escritura a Oracle institucional, API/sesión del propietario, `main` o producción; Issue #61 permanece fuera de alcance. Issue #60 OPEN; aceptación final PENDING.

@@ -120,6 +120,55 @@ public sealed class VersionedCalculationRuntimeService
         }
     }
 
+    /// <summary>
+    /// Reconciles executable formula usages from the persisted central declarations
+    /// when an administrator explicitly publishes a form. Draft formulas are never
+    /// promoted here: the repository accepts only active, published formula versions.
+    /// </summary>
+    public async Task<IReadOnlyList<FormulaDiagnostic>> ReconcileFormulaUsagesForPublicationAsync(
+        long versionFormularioId,
+        string definitionJson,
+        long usuarioId,
+        string? ip)
+    {
+        try
+        {
+            IReadOnlyList<CentralFormulaDeclaration> declarations = ReadCentralFormulaDeclarations(definitionJson);
+            // Legacy inline formula usages are intentionally left alone during migration.
+            if (declarations.Count == 0) return [];
+
+            IReadOnlyList<FormulaBindingDto> current = await _configuration.ListarFormulaBindingsPorVersionFormularioAsync(versionFormularioId);
+            try
+            {
+                ValidateCentralFormulaBindingParity(declarations, current);
+                return [];
+            }
+            catch (InvalidOperationException)
+            {
+                IReadOnlyList<CrearFormulaUsoDto> expected = declarations.Select(declaration => new CrearFormulaUsoDto
+                {
+                    VersionFormularioId = versionFormularioId,
+                    CampoClave = declaration.TargetField,
+                    FormulaVersionId = declaration.FormulaVersionId
+                }).ToArray();
+
+                // This operation is transactional and rechecks that every formula
+                // version is ACTIVE/PUBLISHED. On any failure, the previous FUS set remains intact.
+                await _configuration.ReemplazarFormulaUsosAsync(versionFormularioId, expected, usuarioId, ip);
+                IReadOnlyList<FormulaBindingDto> persisted = await _configuration.ListarFormulaBindingsPorVersionFormularioAsync(versionFormularioId);
+                ValidateCentralFormulaBindingParity(declarations, persisted);
+                return [];
+            }
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or FormulaRuntimeException or JsonException or KeyNotFoundException)
+        {
+            return [new(
+                FormulaErrorCode.FORMULA_ARGUMENT_INVALID,
+                "RL_MR_FORMULA_USOS",
+                $"No se pudieron reconciliar las vinculaciones ejecutables con las declaraciones del formulario. Verifique que cada versión exacta esté PUBLICADA y activa; no se publicaron fórmulas en borrador. Detalle: {exception.Message}")];
+        }
+    }
+
     private static void ValidateCentralFormulaBindingParity(
         IReadOnlyList<CentralFormulaDeclaration> declarations,
         IReadOnlyList<FormulaBindingDto> bindings)

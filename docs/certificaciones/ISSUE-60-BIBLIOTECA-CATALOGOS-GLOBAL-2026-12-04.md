@@ -92,3 +92,21 @@ Estas consultas no modifican datos. Para recuperar JSON legado se debe comparar 
 - `QUALITY_GATE_RUN_47358679797=FAIL_EXPECTATION_MISMATCH`; `QUALITY_GATE_SHA=a5b8c6319ef08c3c4a2cdf791f2588c43bff3b41`. El nuevo SHA y su Quality Gate quedan pendientes de publicación/verificación; no se declara verde todavía.
 - El proceso XE de GitHub sí ejecutó y aprobó el crecimiento físico 11→12→13, identidades, elementos, revisión/hash, auditoría y recuperación entre familias mediante repositorio nuevo. Esto no equivale a reiniciar un proceso API real ni a una prueba de navegador/API.
 - Persisten pendientes: recuperación de los 11 catálogos reales desde fuente institucional con lectura autorizada; API aislada reiniciada; DRAFT de fórmulas/funciones/parámetros físicamente verificado; recorrido integral con navegador/API. No se accedió ni escribió Oracle institucional.
+
+## Continuación P0-B: reconciliación de FUS en publicación explícita (2026-12-04)
+
+### Cambios y evidencia fresca
+
+- Fuente de código: base `ab2bd154f8945bee9cac9937411bc00886930f0e`; diff actual todavía local, pendiente de commit/publicación.
+- `VersionedCalculationRuntimeService` deriva el conjunto esperado de `RL_MR_FORMULA_USOS` desde las declaraciones centrales exactas guardadas en el formulario. Al pulsar publicar, reemplaza el conjunto si falta o difiere, y vuelve a leerlo para comprobar paridad. La operación del repositorio es transaccional, solo permite formularios DRAFT y comprueba elegibilidad ACTIVE/PUBLISHED de cada fórmula. No se alteran expresiones, IDs, versiones ni JSON.
+- `MatricesRiesgosAppService` invoca la reconciliación en la acción de publicación y preserva el bloqueo si una versión no es elegible. La alerta de publicación ahora incluye el mensaje de diagnóstico del runtime.
+- Prueba focal backend `VersionedCalculationRuntimeServiceTests`: **23 PASS / 0 FAIL**. Suite backend Release: **1452 PASS / 22 SKIP / 0 FAIL**. `git diff --check`: PASS. Los skips no se atribuyen a pruebas ejecutadas.
+- Quality Gate de base verificado por GitHub: [`47360170863`](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/47360170863), SHA exacto `ab2bd154f8945bee9cac9937411bc00886930f0e`, `completed/success`. Este no es el Gate del diff actual.
+
+### Estado de aceptación y límites
+
+- **P0-B permanece PARTIAL/FAIL para el incidente real.** La prueba confirma que la reconciliación no promueve fórmulas DRAFT y el repositorio mantiene ese control. La revisión detectó que no hay una acción utilizable para publicar las versiones de fórmula mediante el Publication Gate; las rutas de funciones/parámetros también bloquean `PUBLISHED` y requieren dicho gate. Por consiguiente, el flujo no resuelve aún las 34 fórmulas DRAFT ni demuestra la publicación del formulario. El cambio no debe interpretarse como cierre del `FORMULA_ARGUMENT_INVALID` real.
+- La reconciliación de FUS sucede al comienzo del intento explícito de publicación, antes de la validación final del runtime y de la transacción de ciclo de vida del formulario. Aunque cada reemplazo de FUS es transaccional y solo inserta fórmulas ya elegibles, se necesita completar/revisar la coordinación transaccional exigida por G2 antes de certificar ausencia de éxito parcial.
+- No ejecutados en esta intervención: reproducción sobre Oracle XE, Chromium autenticado, API aislada, reinicio de API, publication gate de 34/10/3 dependencias, recorrido 82 campos/6 bloques, evaluación/reapertura, PDF/Excel, recuperación de catálogos reales, P06 real.
+- No se consultó la API ni la sesión del propietario y no hubo acceso a Oracle institucional. MP01 real (82 campos/11 catálogos/34 fórmulas), Excel original, `main`, producción e Issue #61 permanecen intactos.
+- Issue #60 continúa OPEN, aceptación final PENDING; el cambio local y su publicación/Gate definitivo siguen pendientes. Próximo trabajo: completar la ruta de publicación gobernada sin editar el JSON de diseño, cubrirla con XE sintético y resolver la atomicidad con FUS/formulario antes del handoff final.

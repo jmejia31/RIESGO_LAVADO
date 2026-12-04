@@ -216,11 +216,17 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
                 $"La definición no puede publicarse porque no cumple el contrato del formulario: {string.Join("; ", definicion.Errores.ConvertAll(e => e.Mensaje))}");
         }
 
+        IReadOnlyList<FormulaDiagnostic> bindingErrors =
+            await _versionedRuntime.ReconcileFormulaUsagesForPublicationAsync(versionId, version.VerJson, usuarioId, null);
+        if (bindingErrors.Count > 0)
+            return ServiceResult.BadRequest("La versión no puede publicarse: " +
+                string.Join("; ", bindingErrors.Select(error => $"{error.Field}: {error.Message}")));
+
         {
             IReadOnlyList<FormulaDiagnostic> runtimeErrors = await _versionedRuntime.ValidateForPublicationAsync(versionId, version.VerJson);
             if (runtimeErrors.Count > 0)
                 return ServiceResult.BadRequest("La versión no puede publicarse porque el runtime gobernado está incompleto: " +
-                    string.Join("; ", runtimeErrors.Select(error => $"{error.Field}: {error.Code}")));
+                    string.Join("; ", runtimeErrors.Select(error => $"{error.Field}: {error.Code} — {error.Message}")));
         }
 
         bool publicado = await _repo.PublicarVersionFormularioAsync(
