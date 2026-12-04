@@ -1280,9 +1280,9 @@ sealed class E2ECatalogoService : ICatalogoService
     public Task<List<KeyValuePair<int, string>>> ObtenerDominiosAsync() => Task.FromResult(new List<KeyValuePair<int, string>>());
     public Task<List<Modulo>> ObtenerModulosAsync() => Task.FromResult(new List<Modulo>());
     public Task<List<CatalogoMatricesCatalogDto>> ListarMatricesAsync(bool incluirInactivos) => Task.FromResult(new List<CatalogoMatricesCatalogDto>());
-    public Task<List<CatalogoMatricesDto>> ListarBibliotecaAprobadaAsync() => Task.FromResult(new List<CatalogoMatricesDto>());
+    public Task<List<CatalogoMatricesCatalogDto>> ListarBibliotecaAprobadaAsync() => Task.FromResult(new List<CatalogoMatricesCatalogDto>());
     public Task<CatalogoBibliotecaAdministracionDto> ListarBibliotecaAdministracionAsync() =>
-        Task.FromResult(new CatalogoBibliotecaAdministracionDto(false, Array.Empty<CatalogoMatricesDto>()));
+        Task.FromResult(new CatalogoBibliotecaAdministracionDto(false, Array.Empty<CatalogoMatricesCatalogDto>()));
     public Task<long> CrearCatalogoMatricesAsync(CrearCatalogoMatricesDto dto, long usuarioId) => Task.FromResult(0L);
     public Task<long> CrearVersionCatalogoAsync(long catalogoId, long usuarioId) => Task.FromResult(0L);
     public Task<bool> EnviarARevisionAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => Task.FromResult(false);
