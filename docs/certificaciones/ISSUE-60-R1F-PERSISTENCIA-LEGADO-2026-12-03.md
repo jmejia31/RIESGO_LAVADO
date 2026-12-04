@@ -171,6 +171,139 @@ Por tanto, el resultado queda `READY_FOR_INDEPENDENT_REVIEW_WITH_FUNCTIONAL_REMA
 
 El Gate anterior R1-E no certifica esta modificación. El caso nuevo solo podrá acreditarse después de que el runner descartable ejecute el test Oracle XE focal y pase el Quality Gate del SHA final exacto. No declarar cierre ni aprobación funcional.
 
+## Continuación R1-G — catálogo persistente y alcance realmente verificado (2026-12-03)
+
+```ini
+AGENT=COD
+ISSUE=60
+BRANCH=desarrollo
+BASE_REMOTE_SHA=b01536f933e372a82529adf2885b866903ef53e1
+SOURCE_CODE_SHA=46ed9bb4d6cf450f2d778be0c5b2ebb0a2da19c3
+SOURCE_CODE_COMMIT_PARENT=b01536f933e372a82529adf2885b866903ef53e1
+EVIDENCE_COMMIT_SHA=PENDING_DOCUMENTATION_COMMIT
+FINAL_REMOTE_SHA=PENDING_PUSH_AND_REMOTE_READ
+LOCAL_WORKTREE=C:\RIESGO_LAVADO\.codex-worktrees\issue60-r1f-8509d0b8
+LOCAL_CHECKOUT_SYNC=BLOCKED_OWNER_CHANGES_PRESERVED; ROOT_CHECKOUT_NOT_MODIFIED
+BACKUP_LOCAL_VERIFIED=REPORTED_IN_R1F; NOT_RECHECKED_IN_R1G
+OWNER_ENVIRONMENT_VERIFIED=NOT_ACCESSED
+QA_LOCAL_XE_ONLY_PRECONNECTION_GUARD=NO_CONNECTION_ATTEMPTED; LOCAL_XE_UNAVAILABLE
+CAT01_BOOTSTRAP_55_56_XE=NOT_EXECUTED
+CAT02_LEGACY_API_RECOVERY=CODE_AND_UNIT_COVERAGE_ADDED; API_XE_NOT_EXECUTED
+CAT03_CLEAN_9_10_11_BROWSER_API_XE=NOT_EXECUTED
+CAT03_SAME_AND_NEW_FAMILY_RESTART_NO_ORIGIN=NOT_EXECUTED
+CAT04_CONCURRENCY_RBAC_ROLLBACK_POSTCOMMIT=PARTIAL_UNIT_COVERAGE; XE_SCENARIOS_NOT_EXECUTED
+CAT05_GLOBAL_DELETE_DEPENDENCIES=NOT_EXECUTED
+CAT06_CANONICAL_ASSOCIATIONS=UNIT_COVERAGE_ADDED; FULL_API_XE_NOT_EXECUTED
+CAT07_EXISTING_DRAFT_RECOVERY_CLONE_HISTORY=PARTIAL_UNIT_COVERAGE; XE_NOT_EXECUTED
+CAT08_AUTHENTICATED_RESPONSIVE=BLOCKED_LOCAL_NETWORK_POLICY; NOT_CERTIFIED
+C60_09_GOVERNED_DEPENDENCIES_AND_FORM_PUBLICATION_XE=NOT_EXECUTED
+C60_09_TRACEABILITY_82_34=NOT_EXECUTED_AS_FUNCTIONAL_MATRIX
+C60_10_FIELD25_SYNTHETIC_CHAIN=NOT_EXECUTED
+C60_11_SINGLE_EVALUATION_ID=NOT_EXECUTED
+C60_11_B1_B6_PERSIST_REOPEN=NOT_EXECUTED
+C60_11_ROLE_AUTHORIZATION=NOT_EXECUTED
+C60_11_WORKBOOK_PARITY=NOT_EXECUTED_FOR_SINGLE_EVALUATION
+C60_11_SAME_EVALUATION_PDF_EXCEL=NOT_EXECUTED
+C60_12_FINAL_EVIDENCE_INDEX=THIS_ADDENDUM; INDEX_ENTRY_PENDING
+REAL_SOURCE_9_97=NOT_READ; OWNER_ORACLE_AND_ORIGINAL_MP01_UNTOUCHED
+REAL_TWO_CATALOGS_RECOVERY=NOT_EXECUTED
+FIELD25_PHYSICAL_BINDING=BLOCKED_EXTERNAL_AUTHORIZED_SOURCE
+DBA_READ_ONLY_QUERY_PACKAGE=NOT_PREPARED_OR_XE_VERIFIED
+REAL_PUBLICATION_PRECHECK_PROCEDURE=NOT_PREPARED_OR_XE_VERIFIED
+QUALITY_GATE_LOCAL=PASS_SKIP_E2E
+QUALITY_GATE_REMOTE=AWAITING_PUSH
+OWNER_ACCEPTANCE_POINTS_1_5=RECORDED_SCOPED_IN_PRIOR_EVIDENCE
+OWNER_ACCEPTANCE_FINAL=PENDING
+ISSUE60=OPEN
+```
+
+### Código y evidencia de pruebas
+
+El commit de código `46ed9bb4d6cf450f2d778be0c5b2ebb0a2da19c3` fue creado en un worktree aislado cuyo padre es el SHA remoto base. El checkout compartido `C:\RIESGO_LAVADO` no fue sincronizado ni modificado por esta continuación para preservar sus cambios locales. GitHub API volvió a observar `desarrollo` en `b01536f933e372a82529adf2885b866903ef53e1` antes de esta publicación; la lectura final remota todavía está pendiente.
+
+La implementación recupera snapshots con identidad y hash desde revisiones persistidas y desde snapshots originales de MP01 v1, fusiona de manera idempotente y conserva los snapshots existentes; añade cobertura de la biblioteca con el inventario sintético de nueve catálogos/97 elementos, extensiones del propietario, asociaciones, metadatos, historial y recuperación repetida. Corrige además la transición de aprobación `IN_REVIEW → APPROVED`: la ruta anterior comprobaba `IN_REVIEW` y su SQL solo actualizaba filas `DRAFT`, por lo que no podía aprobar; la ruta corregida inserta en la misma transacción el snapshot exacto, hash, revisión y auditoría. Se añadió una prueba de contrato para resguardar esa transición. La prueba SQL estática obsoleta se alineó al contrato de fusión vigente.
+
+Esto **no demuestra persistencia física, API, autenticación, navegador ni operación con Oracle XE**. En particular, la presencia de 9/97 en un fixture unitario no acredita que los nueve catálogos reales de MP01 ni los dos snapshots faltantes hayan sido leídos o recuperados. Tampoco se introdujo un panel de biblioteca o se tocó el diseño aprobado.
+
+### Ejecuciones de esta continuación y límites
+
+| Verificación | Observado | Clasificación |
+|---|---:|---|
+| Frontend unitario completo con cobertura | 1,203/1,203; 109 archivos; statements 68.69%, branches 60.95%, functions 68.27%, lines 70.84% | PASS local |
+| Angular ESLint (`src e2e scripts`) | exit 0 | PASS local |
+| Angular build | exit 0; advertencias existentes de presupuesto SCSS y CommonJS `exceljs` | PASS con warnings |
+| Backend Release completo | 1,449 PASS / 20 SKIP / 0 FAIL | PASS unitario; 20 integraciones XE omitidas |
+| Backend Release build con analizadores | build succeeded, 0 errores, 1,388 advertencias | PASS con advertencias |
+| Tres regresiones estáticas Angular afectadas por instrumentación de cobertura | 14/14 PASS tras ampliar solo el timeout de esas pruebas a 20 s | PASS; aserciones conservadas |
+| Quality Gates local `tools/run_quality_gates.ps1 -SkipE2E` | “Puertas de calidad correctas” | PASS local; E2E omitido por opción |
+| Validador estructura del repositorio | PASS; 118 rutas y 1,377 archivos rastreados | PASS |
+| Validador estático de scripts de base de datos | PASS; no ejecutó DDL | PASS estático |
+| Validador enlaces | PASS; 277 Markdown / 296 enlaces | PASS |
+| `git diff --check` / stage selectivo | sin errores de whitespace | PASS |
+| Oracle XE local | Docker denegó acceso; no se encontró listener XE | NOT_EXECUTED |
+| E2E Chromium local | Playwright detectó `net::ERR_NETWORK_ACCESS_DENIED`; se interrumpió tras confirmar el mismo error de infraestructura en múltiples escenarios | BLOCKED; no es PASS ni certificación completa de fallos funcionales |
+| API/DB real del propietario, sesión autenticada y UI a 1280/390 | no accedidos | NOT_EXECUTED por aislamiento del entorno propietario |
+
+No se abrió conexión a Oracle —institucional ni XE— en esta continuación. La suite Release marcó 20 pruebas de integración como `SKIP`; no se reinterpretan como aprobadas. No hubo `workflow_dispatch` disponible vía integración y el SHA de código aún debe publicarse para que el workflow `quality-gates.yml` produzca el Gate remoto. El E2E local no fue ocultado ni debilitado: se detuvo porque la política de red del proceso Chromium denegó recursos. El servicio del propietario y su sesión no se reiniciaron.
+
+### Matriz R1-G vigente
+
+| Microfase/criterio | Estado | Evidencia concreta o dependencia pendiente |
+|---|---|---|
+| G0 continuidad | `PARTIAL` | Base remota `b01536f` confirmada por GitHub; trabajo aislado y root preservado. El respaldo local solo está documentado como verificado en R1-F; no se repitió la prueba de restauración en R1-G. Checkout oficial continúa deliberadamente sin sincronizar por cambios del propietario. |
+| G1 CAT-R1-01/02/03/06/07 | `PARTIAL_CODE_AND_UNIT_TESTS` | Recuperación/merge, hash, identidad, asociaciones y aprobación cubiertos unitariamente. Falta bootstrap y recorridos 9→10→11, API/Chromium/XE, reinicio aislado, cancelación/concurrencia, rollback/post-commit, permisos, eliminación histórica, clones y recuperación real. |
+| G1 CAT-R1-04/05/08 | `NOT_EXECUTED` | No se ejecutaron matrices completas de concurrencia, RBAC, borrados y responsive autenticado. |
+| G2 C60-R1-09 | `NOT_EXECUTED` | Sin publicación gobernada de dependencias/fórmulas ni formulario sintético publicado en XE; el backend unitario no sustituye esta evidencia. |
+| G2 trazabilidad 82/34 | `NOT_EXECUTED_AS_INTEGRAL_RUNTIME` | No se produjo tabla funcional 82/82 + 34/34 con valores, fuente, persistencia, lectura y reporte para el mismo fixture. |
+| G2 C60-R1-10 / campo 25 | `NOT_EXECUTED` / `BLOCKED_EXTERNAL_REAL_IDENTITY` | La cadena sintética 25→F05→26 y 25→F06→27 no se ejecutó aquí; la identidad física real requiere fuente autorizada que no fue consultada. |
+| G3 C60-R1-11 | `NOT_EXECUTED` | No existe en esta intervención un ID de evaluación único con recorrido B1–B6, roles, persistencia/reapertura y exportaciones PDF/Excel de la misma evaluación. |
+| G4 | `NOT_EXECUTED` | No se preparó paquete SELECT ni recuperación idempotente probada en XE. No se ejecutaron consultas reales. Fuente autorizada/decisión exacta pendiente: lectura de metadatos 9/97, dos catálogos recientes, transición 55 e identidad/revisión/hash física del campo 25; debe provenir del DBA/owner por canal seguro. |
+| G5 | `PARTIAL` | Quality Gate local `-SkipE2E` y validadores locales PASS. Gate remoto del SHA publicado y revisión independiente pendientes. No cerrar Issue #60. |
+
+Los fallos de ejecución que surgieron no se dieron por aceptados sin revisión: tres timeouts de pruebas estáticas durante instrumentación se aislaron y corrigieron ampliando el timeout local de esos escenarios, conservando todos sus asertos; el subconjunto pasó 14/14 y luego la suite completa de cobertura pasó 1,203/1,203. El intento E2E sí exhibió un bloqueo de red reproducible y quedó documentado, no convertido en un resultado verde.
+
+**Conclusión R1-G de esta publicación:** `PARTIAL_IMPLEMENTATION_READY_FOR_REVIEW_WITH_FUNCTIONAL_REMAINDERS`. No es `R1-G_COMPLETE`, no acredita la biblioteca física ni el recorrido integral, y no autoriza activación institucional. Issue #60 continúa `OPEN`; aceptación final del propietario y revisión independiente permanecen pendientes.
+
+### Seguimiento del Quality Gate y corrección del advisory npm
+
+```ini
+SOURCE_CODE_SHA=b63a556bb566697fb206356e5d69e91fdf5a54a6
+CODE_COMMITS=46ed9bb4d6cf450f2d778be0c5b2ebb0a2da19c3;b63a556bb566697fb206356e5d69e91fdf5a54a6
+QUALITY_GATE_FIRST_RUN=47268291294
+QUALITY_GATE_FIRST_SHA=46ed9bb4d6cf450f2d778be0c5b2ebb0a2da19c3
+QUALITY_GATE_FIRST_STATUS=FAILURE_NPM_AUDIT
+QUALITY_GATE_CURRENT_RUN=47269592104
+QUALITY_GATE_CURRENT_SHA=b63a556bb566697fb206356e5d69e91fdf5a54a6
+QUALITY_GATE_CURRENT_STATUS=IN_PROGRESS
+REMOTE_SYNC=YES_FAST_FORWARD
+```
+
+El primer Gate falló antes de los pasos Oracle XE: `npm audit --omit=dev` encontró la vulnerabilidad anterior `GHSA-qm7q-q8h9-jg8q` (ya corregida en R1-F) y el nuevo bypass `GHSA-hrxw-jjj6-2g2j` de `SAFE_FOR_TEMPLATES` en DOMPurify. El log identificó `dompurify <3.5.0`, dependiente de `jspdf`, como causa bloqueante; el posterior control fail-closed detuvo los pasos de seguridad y tests. Se actualizó únicamente el override y lockfile de DOMPurify de `3.4.18` a `3.5.1`, versión publicada por el proyecto [Cure53](https://github.com/cure53/DOMPurify/releases/tag/3.5.1) para corregir bypasses de plantillas. El código del flujo de catálogos no cambió en ese segundo commit.
+
+Después de la actualización, una instalación limpia de 515 paquetes terminó sin scripts de terceros; ESLint pasó; `ng build` pasó con las advertencias de presupuesto SCSS y CommonJS ya descritas; la suite Angular pasó `1203/1203`; tanto `npm audit --omit=dev` como `npm audit` reportaron `0 vulnerabilities`. El intento inicial local de `npm ci` falló por desajuste temporal entre manifiesto y lockfile y por permisos de caché fuera del worktree; se regeneró el lockfile con `npm install`, se usó una caché temporal del worktree y el `npm ci` repetido terminó correctamente. No se ocultó ni se debilitó el audit.
+
+El nuevo Gate `47269592104` para el SHA exacto `b63a556bb566697fb206356e5d69e91fdf5a54a6` está `IN_PROGRESS` en la última lectura. El Gate `47268291294` permanece como fallo histórico y no se presenta como verde. El estado local completo `tools/run_quality_gates.ps1 -SkipE2E` corresponde al SHA anterior `46ed9bb4`; no se atribuye al SHA nuevo. La evidencia local fresca del SHA nuevo se limita a instalación, audit, lint, build y las 1203 pruebas frontend. Aún deben terminar el Gate remoto, sus pruebas Oracle XE y los pasos que el workflow alcance ejecutar.
+
+Este arreglo de seguridad no completa las microfases funcionales G1–G4: siguen pendientes los recorridos completos 9→10→11, publicación gobernada de funciones/parámetros/fórmulas, evaluación única sintética B1–B6 con permisos y PDF/Excel del mismo ID, y paquete DBA probado en XE. El E2E local anterior sigue bloqueado por `net::ERR_NETWORK_ACCESS_DENIED`; no equivale a que el E2E remoto esté aprobado. Issue #60 continúa `OPEN`.
+
+### Revisión P06 del Gate 47269592104
+
+El run `47269592104` terminó `FAILURE` para `b63a556bb566697fb206356e5d69e91fdf5a54a6`. El log primario identificó `P06_STATUS=BLOCKED / PACKAGE_HASH_MISMATCH`: el manifiesto versionado de P06 seguía enlazado a los bytes de `package.json` y `package-lock.json` previos al override DOMPurify 3.5.1. Por el orden fail-closed, los audits completos y Oracle XE fueron omitidos; no se presentan como ejecución ni como resultado negativo de esas pruebas.
+
+Se publicó `997dc269f01a7d10bb6836aaca29833cadc39ac2`, que versiona el manifiesto como `P06-QA-REAL-2026-12-03-02` y recalcula las huellas de los archivos afectados y el digest agregado `f27970b74b758f0072eaef2823afc0179af26f90dc1344fea4aedf3625b2e668`. Hashes locales coinciden; el CLI npm directo detectó los seis escenarios Playwright. El wrapper `p06-qa-runner.ps1` local no terminó por resolución npm de este host, por lo que el preflight completo se deja para CI.
+
+Quality Gate `47270647415` apunta al SHA exacto `997dc269f01a7d10bb6836aaca29833cadc39ac2` y estaba `IN_PROGRESS` al registrar este addendum. Su resultado, incluyendo audit y XE, está pendiente. Esta revisión de integridad no equivale a una aprobación independiente del paquete: la certificación real P06 sigue bloqueada hasta contar con atestaciones externas firmadas y válidas para el digest nuevo. Los recorridos funcionales R1-G G1–G4 también permanecen sin completar; Issue #60 sigue abierta y no se declara certificación funcional.
+
+### Resultado final de R1-G y correcciones sucesivas
+
+El Quality Gate `47273118238` terminó `COMPLETED_SUCCESS` para el SHA exacto de código `88f9d59dca6af8291fa35bf3c2eca377c627512f`. Todos los jobs y pasos reportados por GitHub Actions terminaron correctamente. La regresión local de autorización pasó `8/8`; el validador del contrato enumerado de autorizaciones pasó. El runner emitió `P06_PACKAGE_INTEGRITY=PASS`, `P06_PREFLIGHT=PASS`, descubrió seis escenarios, y ambos audits npm quedaron sin hallazgos bloqueantes. La certificación P06 real no se ejecutó porque faltan atestaciones externas firmadas válidas para el nuevo digest `f27970b74b758f0072eaef2823afc0179af26f90dc1344fea4aedf3625b2e668`.
+
+La suite backend Release de este Gate reportó `1458 PASS / 11 SKIP / 0 FAIL` (`1469` total). Entre las etapas Oracle XE descartables que terminaron correctamente: escenarios del repositorio de matrices y catálogo sintético, coexistencia, integridad física B3, recuperación transaccional durable, 5 pares PDF/Excel, `34` cálculos del workbook y `2006` resultados con persistencia, lectura API y exportaciones. El workflow además reportó `82/82` para el inventario contractual. Estos resultados se limitan a los pasos nombrados del run y no son una evaluación sintética única que cubra todo B1–B6.
+
+Los fallos anteriores fueron investigados y corregidos antes del Gate verde: (1) DOMPurify vulnerable detenido por auditoría (`47268291294`); actualización a `3.5.1`; (2) el hash P06 seguía asociado a los manifiestos previos (`47269592104`); revisión `P06-QA-REAL-2026-12-03-02`; (3) el validador de autorización fijaba 10 protecciones y omitía el endpoint nuevo correctamente protegido (`47270647415`); se enumeran/verifican las 11 acciones y se agrega la prueba del endpoint; (4) el adaptador E2E no implementaba los métodos nuevos de `ICatalogoService`, y luego el tipo DTO quedó ambiguo (`47271413661` y reejecución); se alineó el fake del host y se reutilizó el alias canónico. Los cuatro runs rojos se conservan como históricos, no se borran ni se presentan como verdes.
+
+**Conclusión técnica limitada:** el SHA de código tiene Gate integral verde y supera los escenarios CI ejecutados. `R1-G` permanece **PARCIAL**: no hay una prueba única del ciclo CAT `9→10→11` por UI/API tras reinicio; no se ejecutaron todas las permutaciones de concurrencia, RBAC y rollback; no se produjo un mismo ID de evaluación sintética B1–B6 con cierre/reapertura y PDF/Excel pareados; no se comprobó la identidad física real de campo 25; el P06 de credenciales/atestaciones sigue sin correr; no se obtuvo la aceptación funcional del propietario. El Gate de CI no sustituye esas pruebas ni autoriza activación institucional. Issue #60 permanece `OPEN`.
+
 ### Gate de la publicación documental
 
 El expediente y el índice publicados en el commit `869f7c8393da4131b20c4f318d0123ddbe010ac7` fueron verificados por Quality Gate `47214975963`, estado `COMPLETED_SUCCESS`, SHA exacto `869f7c8393da4131b20c4f318d0123ddbe010ac7`. El Gate anterior `47209910196` certifica el SHA de código `a9ab971da0acaf9a3079ff661e0e800491c03c65` y sus pruebas XE. Esta atestación documental no cambia el alcance funcional ni cierra la Issue #60.

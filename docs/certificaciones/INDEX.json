@@ -978,8 +978,39 @@
       "main_modified": false,
       "production_modified": false,
       "institutional_oracle_modified": false
+    },
+    {
+      "id": "ISSUE60-R1G-CATALOG-PERSISTENCE-20261203",
+      "path": "ISSUE-60-R1F-PERSISTENCIA-LEGADO-2026-12-03.md",
+      "status": "PARTIAL_IMPLEMENTATION_READY_WITH_FUNCTIONAL_REMAINDERS",
+      "author": "COD",
+      "issue": "https://github.com/jmejia31/RIESGO_LAVADO/issues/60",
+      "base_sha": "b01536f933e372a82529adf2885b866903ef53e1",
+      "source_code_sha": "88f9d59dca6af8291fa35bf3c2eca377c627512f",
+      "evidence_commit_sha": "PENDING_DOCUMENTATION_COMMIT",
+      "github_evidence_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/ISSUE-60-R1F-PERSISTENCIA-LEGADO-2026-12-03.md",
+      "github_evidence_index_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/INDEX.json",
+      "quality_gate_status": "COMPLETED_SUCCESS",
+      "oracle_xe": "DISPOSABLE_XE_GATE_SCENARIOS_PASS_34_FORMULAS_2006_RESULTS_5_PDF_EXCEL_PAIRS;11_BACKEND_TESTS_SKIPPED",
+      "browser_api_e2e": "P06_PREFLIGHT_PASS_6_DISCOVERED;REAL_P06_NOT_EXECUTED;OWNER_SESSION_NOT_ACCESSED",
+      "backend": "1458_PASS_11_SKIP_0_FAIL_1469_TOTAL_RELEASE",
+      "frontend": "P06_PREFLIGHT_6_DISCOVERED;PREVIOUS_1203_UNIT_PASS_AT_b63;FINAL_GATE_SUCCESS",
+      "local_quality_gate": "REMOTE_FULL_GATE_COMPLETED_SUCCESS",
+      "review_ready": "PARTIAL_WITH_FUNCTIONAL_REMAINDERS",
+      "owner_acceptance": "PENDING",
+      "issue_status": "OPEN",
+      "main_modified": false,
+      "production_modified": false,
+      "institutional_oracle_modified": false,
+      "mp01_real_modified": false,
+      "evidence_sha256": "97605a40a9067094493579f3422a8b0cfa1a7db8b003690fa7325e500d4da217",
+      "quality_gate_run_id": "47273118238",
+      "quality_gate_sha": "88f9d59dca6af8291fa35bf3c2eca377c627512f",
+      "first_quality_gate_run_id": "47268291294",
+      "first_quality_gate_sha": "46ed9bb4d6cf450f2d778be0c5b2ebb0a2da19c3",
+      "first_quality_gate_status": "FAILURE_NPM_AUDIT_FIXED"
     }
   ],
   "last_updated": "2026-12-03",
-  "last_update_note": "Gate XE 47209910196 exitoso en SHA a9ab971; persistencia sintética multi-catálogo verificada; los remanentes R1-F siguen abiertos."
+  "last_update_note": "R1-G code SHA 88f9d59d tiene Quality Gate 47273118238 COMPLETED_SUCCESS; remanentes CAT completa, evaluación única B1-B6, P06 real y campo 25 permanecen abiertos."
 }
