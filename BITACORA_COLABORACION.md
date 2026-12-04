@@ -18,6 +18,14 @@
 - **Documentación:** expediente existente, índice, bitácora y estado se actualizan en esta publicación; se publican únicamente esos cuatro archivos propios. Issue #60 queda OPEN y aceptación del propietario PENDING.
 - **Protecciones:** MP01 real, workbook original, Oracle institucional, `main`, producción, Issue #61 y sesión/browser del propietario no se modificaron ni se utilizaron. Issue #60 solamente; sin activación institucional.
 
+# 2026-12-03 23:57 -06:00 — Verificación del expediente y Gate documental R1-G (COD)
+
+- El expediente, bitácora, estado e índice fueron publicados en el commit documental `ec444fa1e6c06f6d6e75eeb627b9827bf9ff51b3`, que también contiene el addendum técnico del SHA `88f9d59dca6af8291fa35bf3c2eca377c627512f`.
+- Gate exacto del commit documental: `47275517303`, `COMPLETED_SUCCESS`, SHA `ec444fa1e6c06f6d6e75eeb627b9827bf9ff51b3`. Pasaron detección, el job integral, audits, `tools/run_quality_gates.ps1`, XE, contenedores, reportes y pasos finales. Gate de código conservado: `47273118238`, `COMPLETED_SUCCESS`, SHA `88f9d59dca6af8291fa35bf3c2eca377c627512f`.
+- Actualización administrativa de este registro: asignar en el índice el `EVIDENCE_COMMIT_SHA` real y enlaces permanentes al commit de evidencia; el expediente no cambia en esta actualización. Issue #60 permanece OPEN, aceptación PENDING y R1-G parcial por los escenarios funcionales descritos arriba.
+- Remanentes que CI no ejecutó: interfaz/API autenticada 9→10→11 tras reinicio; matriz integral de concurrencia/RBAC/rollback; misma evaluación sintética B1–B6 guardada/reabierta y exportada en PDF/Excel; atestaciones P06 reales; identidad física del campo 25 y aceptación del propietario. No se trasladan como aprobados.
+- Root checkout, MP01 real, workbook original, Oracle institucional, `main`, producción, Issue #61 y entorno autenticado propietario intactos.
+
 # 2026-12-03 22:53 -06:00 — Corrección del advisory npm del Gate R1-G de Issue #60 (COD)
 
 - El run `47268291294` para `46ed9bb4d6cf450f2d778be0c5b2ebb0a2da19c3` falló en `npm audit --omit=dev` antes de los pasos Oracle XE por DOMPurify `<3.5.0` (`GHSA-hrxw-jjj6-2g2j`). El control fail-closed detuvo los pasos posteriores; no se presenta como fallo XE ni como PASS.

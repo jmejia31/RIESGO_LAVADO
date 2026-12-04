@@ -6883,3 +6883,9 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - **P06:** `P06_PREFLIGHT=PASS` y seis escenarios descubiertos; `P06_REAL_CERTIFICATION=NOT_EXECUTED` porque no se generaron atestaciones externas firmadas para el digest nuevo. No se usaron credenciales.
 - **Remanentes funcionales R1-G:** siguen sin evidencia integral CAT 9→10→11 con navegador/API/reinicio, escenarios completos de concurrencia/RBAC/rollback, una evaluación única B1–B6 reabierta y exportada en PDF/Excel con mismo ID, identidad física del campo 25 y aprobación funcional del propietario. El Gate verde no se convierte en certificación funcional integral.
 - **Estado y salvaguardas:** Issue #60=`OPEN`; `OWNER_ACCEPTANCE=PENDING`; `R1-G=PARTIAL_WITH_FUNCTIONAL_REMAINDERS`. Sin cambios a MP01 real, Excel original, Oracle institucional, `main`, producción, Issue #61 ni entorno autenticado del propietario. Próximo punto: revisar evidencia independiente, completar los remanentes con infraestructura autorizada y obtener aceptación; no activar institucionalmente.
+
+# ESTADO VIGENTE — R1-G, Gate del expediente verificado (COD, 2026-12-03 23:57 -06:00)
+
+- **Código:** `88f9d59dca6af8291fa35bf3c2eca377c627512f` en `origin/desarrollo`; Gate de código `47273118238=COMPLETED_SUCCESS`.
+- **Evidencia:** commit `ec444fa1e6c06f6d6e75eeb627b9827bf9ff51b3`; Gate del expediente `47275517303=COMPLETED_SUCCESS` para SHA exacto. Se ajustará el índice con el SHA documental y enlaces permanentes en el siguiente commit administrativo.
+- **R1-G:** `PARTIAL_WITH_FUNCTIONAL_REMAINDERS`; Issue #60 OPEN; aceptación del propietario PENDING. Los límites funcionales permanecen tal como están enumerados en el expediente. No ejecutar producción/institucional ni activar MP01.

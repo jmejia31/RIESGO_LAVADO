@@ -987,9 +987,9 @@
       "issue": "https://github.com/jmejia31/RIESGO_LAVADO/issues/60",
       "base_sha": "b01536f933e372a82529adf2885b866903ef53e1",
       "source_code_sha": "88f9d59dca6af8291fa35bf3c2eca377c627512f",
-      "evidence_commit_sha": "PENDING_DOCUMENTATION_COMMIT",
-      "github_evidence_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/ISSUE-60-R1F-PERSISTENCIA-LEGADO-2026-12-03.md",
-      "github_evidence_index_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/INDEX.json",
+      "evidence_commit_sha": "ec444fa1e6c06f6d6e75eeb627b9827bf9ff51b3",
+      "github_evidence_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/ec444fa1e6c06f6d6e75eeb627b9827bf9ff51b3/docs/certificaciones/ISSUE-60-R1F-PERSISTENCIA-LEGADO-2026-12-03.md",
+      "github_evidence_index_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/ec444fa1e6c06f6d6e75eeb627b9827bf9ff51b3/docs/certificaciones/INDEX.json",
       "quality_gate_status": "COMPLETED_SUCCESS",
       "oracle_xe": "DISPOSABLE_XE_GATE_SCENARIOS_PASS_34_FORMULAS_2006_RESULTS_5_PDF_EXCEL_PAIRS;11_BACKEND_TESTS_SKIPPED",
       "browser_api_e2e": "P06_PREFLIGHT_PASS_6_DISCOVERED;REAL_P06_NOT_EXECUTED;OWNER_SESSION_NOT_ACCESSED",
@@ -1008,9 +1008,15 @@
       "quality_gate_sha": "88f9d59dca6af8291fa35bf3c2eca377c627512f",
       "first_quality_gate_run_id": "47268291294",
       "first_quality_gate_sha": "46ed9bb4d6cf450f2d778be0c5b2ebb0a2da19c3",
-      "first_quality_gate_status": "FAILURE_NPM_AUDIT_FIXED"
+      "first_quality_gate_status": "FAILURE_NPM_AUDIT_FIXED",
+      "evidence_quality_gate_run_id": "47275517303",
+      "evidence_quality_gate_sha": "ec444fa1e6c06f6d6e75eeb627b9827bf9ff51b3",
+      "evidence_quality_gate_status": "COMPLETED_SUCCESS",
+      "github_remote_verified": true,
+      "github_signoff_url": "PENDING_OWNER_ACCEPTANCE",
+      "security_scan": "FULL_NPM_AUDIT_PASS;PRODUCTION_NPM_AUDIT_PASS;P06_PREFLIGHT_PASS;REAL_P06_CERTIFICATION_NOT_EXECUTED"
     }
   ],
   "last_updated": "2026-12-03",
-  "last_update_note": "R1-G code SHA 88f9d59d tiene Quality Gate 47273118238 COMPLETED_SUCCESS; remanentes CAT completa, evaluación única B1-B6, P06 real y campo 25 permanecen abiertos."
+  "last_update_note": "R1-G code SHA 88f9d59d Gate 47273118238 verde; expediente ec444fa1 Gate 47275517303 verde; remanentes funcionales y aceptación pendientes."
 }
