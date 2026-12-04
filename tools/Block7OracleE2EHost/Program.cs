@@ -1278,12 +1278,18 @@ sealed class E2ECatalogoService : ICatalogoService
 {
     public Task<List<KeyValuePair<int, string>>> ObtenerRolesAsync() => Task.FromResult(new List<KeyValuePair<int, string>>());
     public Task<List<KeyValuePair<int, string>>> ObtenerDominiosAsync() => Task.FromResult(new List<KeyValuePair<int, string>>());
-    public Task<List<CatalogoModulo>> ObtenerModulosAsync() => Task.FromResult(new List<CatalogoModulo>());
+    public Task<List<Modulo>> ObtenerModulosAsync() => Task.FromResult(new List<Modulo>());
     public Task<List<CatalogoMatricesCatalogDto>> ListarMatricesAsync(bool incluirInactivos) => Task.FromResult(new List<CatalogoMatricesCatalogDto>());
-    public Task<long> CrearCatalogoMatricesAsync(CrearCatalogoMatricesDto dto) => Task.FromResult(0L);
-    public Task<bool> ActualizarCatalogoMatricesAsync(long id, ActualizarCatalogoMatricesDto dto) => Task.FromResult(false);
-    public Task<long> CrearElementoCatalogoMatricesAsync(long catalogoId, CrearElementoCatalogoMatricesDto dto) => Task.FromResult(0L);
-    public Task<bool> ActualizarElementoCatalogoMatricesAsync(long id, ActualizarElementoCatalogoMatricesDto dto) => Task.FromResult(false);
+    public Task<List<CatalogoMatricesDto>> ListarBibliotecaAprobadaAsync() => Task.FromResult(new List<CatalogoMatricesDto>());
+    public Task<CatalogoBibliotecaAdministracionDto> ListarBibliotecaAdministracionAsync() =>
+        Task.FromResult(new CatalogoBibliotecaAdministracionDto(false, Array.Empty<CatalogoMatricesDto>()));
+    public Task<long> CrearCatalogoMatricesAsync(CrearCatalogoMatricesDto dto, long usuarioId) => Task.FromResult(0L);
+    public Task<long> CrearVersionCatalogoAsync(long catalogoId, long usuarioId) => Task.FromResult(0L);
+    public Task<bool> EnviarARevisionAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => Task.FromResult(false);
+    public Task<bool> AprobarCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => Task.FromResult(false);
+    public Task<bool> ActualizarCatalogoMatricesAsync(long id, ActualizarCatalogoMatricesDto dto, long usuarioId) => Task.FromResult(false);
+    public Task<long> CrearElementoCatalogoMatricesAsync(long catalogoId, CrearElementoCatalogoMatricesDto dto, long usuarioId) => Task.FromResult(0L);
+    public Task<bool> ActualizarElementoCatalogoMatricesAsync(long id, ActualizarElementoCatalogoMatricesDto dto, long usuarioId) => Task.FromResult(false);
 }
 
 public sealed record ClobIntegrity(string State, int CharLength, string? Sha256);
