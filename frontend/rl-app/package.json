@@ -63,7 +63,11 @@
     "browserslist": "4.28.8",
     "qs": "6.16.0",
     "exceljs": {
-      "uuid": "11.1.1"
+      "uuid": "11.1.1",
+      "unzipper": "0.12.5"
+    },
+    "archiver-utils": {
+      "glob": "14.0.6"
     },
     "vite": "8.3.4",
     "picomatch": "file:vendor/picomatch-hardened-4.0.7-rl.2.tgz"

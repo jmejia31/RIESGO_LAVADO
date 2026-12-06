@@ -313,3 +313,15 @@ INSTITUTIONAL_DDL_DML=0
 LEVEL_1=PARTIAL; LEVEL_2=LOCKED
 ISSUE60=OPEN
 ```
+
+## Adenda — ejecución residual y vulnerabilidad glob (2026-12-06)
+
+Base local al iniciar: `0e4278f5074401f544d373abd31d261318752cb9`, rama `desarrollo`, igual a `origin/desarrollo`. Se ejecutó una validación aislada en snapshot de esa base con los manifiestos npm modificados, sin copiar el Excel del cliente ni datos Oracle.
+
+`GHSA-c6wh-w8c3-cv3g` afectaba el `glob@7.2.3` heredado por ExcelJS. La remediación probada actualiza los consumidores de `glob.sync` a `glob@14.0.6` y ExcelJS a `unzipper@0.12.5`, eliminando `fstream`/`rimraf` sin romper lectura/escritura XLSX. El override directo de rimraf se rechazó porque rompió la API callback para wildcard. El cambio de lock es incremental: 30 rutas de paquete relacionadas únicamente con glob/unzipper y sus dependencias; no se movieron las demás versiones del lock original.
+
+Evidencia de la copia aislada: `npm ci` PASS (503 paquetes); auditorías npm completa y de producción, 0 vulnerabilidades; `npm ls` verifica `glob@14.0.6`, `unzipper@0.12.5`, `cross-spawn@7.1.1`; round-trip ExcelJS XLSX PASS; lint PASS; build PASS con advertencias preexistentes SCSS/CommonJS; 109 archivos Angular y 1.203 pruebas PASS; mitigación picomatch 5/5 PASS; P06 preflight (6 pruebas descubiertas) y contratos PASS. No se ejecutó la certificación P06 real, E2E autenticada ni Oracle XE.
+
+Se verificó frontend HTTP 200 y API `/readyz` HTTP 200/Healthy. Los procesos de desarrollo no se reiniciaron ni se cambió la sesión del propietario. Hay dos procesos Angular en el puerto 4200; no se probó la procedencia completa del servidor que usa la pestaña. La consulta del snapshot reciente de 506 filas sigue bloqueada por ACL de lectura del directorio de custodia y el restore no se repitió. `VER_ID=95` permanece ausente con causa indeterminada; se reutilizó la evidencia estructural previa, sin DDL/DML Oracle institucional.
+
+Estado de certificación: `SECURITY_AUDIT=PASS` para el candidato aislado; el Quality Gate del SHA final y los puntos 02–05 no pueden marcarse PASS en esta adenda. `LEVEL_1=PARTIAL`, `LEVEL_2=LOCKED`, `ISSUE60=OPEN`. El detalle cronológico está en `BITACORA_COLABORACION.md`.
