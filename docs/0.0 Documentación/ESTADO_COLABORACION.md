@@ -6964,3 +6964,13 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - **Snapshot nuevo:** JSON posterior de 506 filas, SHA documentado E81C7882380215A6C8CD836B78DBD7394D6DBFC17C817FFBB2F3F1B38BFAC6A7, 328.923 bytes. ACL permite metadatos pero deniega contenido/hash; restore XE no ejecutado. Ver expediente para comando ACL mínimo dirigido solo a dos JSON.
 - **Validación:** no se repitieron gates ya aprobados, HTTP, inventarios completos ni restore original. No se ejecutaron pruebas nuevas. El expediente existente y bitácora recibieron addendum con evidencias y límites.
 - **Siguiente paso:** tras lectura ACL de los snapshots y disponibilidad de Oracle READ ONLY, comprobar el delta/auditoría de VER_ID 95 y restaurar una sola vez el snapshot de 506 filas en XE aislado; completar procedencia de procesos con salida no sensible de la sesión del propietario. No comenzar Nivel 2 ni cerrar Issue #60.
+
+# ESTADO VIGENTE — Issue #60, corrección residual GHSA cross-spawn (COD, 2026-12-06 14:34 -06:00)
+
+- **Orden:** residual-only. Único cambio funcional autorizado: cross-spawn 7.1.0 → 7.1.1 y lockfile. No avanzar niveles 2–8 ni corregir otras alertas.
+- **Base:** rama desarrollo, 2e580b787abf8bfefe009d4d64a0411d6ad5a9a3. El checkout conserva cambios ajenos previos; stage selectivo obligatorio.
+- **Pruebas aisladas:** npm 11.12.1, npm ci PASS, resolución efectiva cross-spawn 7.1.1, ESLint PASS y 1,207/1,207 pruebas PASS. Las auditorías aisladas observaron seis alertas MODERATE de otros paquetes y cero HIGH/CRITICAL; cross-spawn ya no aparece. No se ampliará el cambio sin autorización.
+- **Bloqueo local:** node_modules oficial no pudo restaurarse: proceso activo mantiene bloqueado Sass/Dart (EBUSY). No forzar ni detener el proceso. Reintento de npm audit bloqueado por acceso de red al registro; usar resultado de auditoría aislada ya obtenido y el Gate remoto nuevo como verificación de publicación.
+- **Refresh:** no se reiniciaron servicios; el cambio afecta tooling de desarrollo, no el runtime. Se preservó el frontend activo.
+- **Publicación:** SHA, sincronización remota y run de Quality Gate exacto se añadirán una vez ejecutados. Si el gate detecta alertas moderadas ajenas a la autorización, conservarlas e informar el paso bloqueante.
+- **Issue #60:** OPEN; Nivel 1 PARTIAL; Nivel 2 LOCKED. Evidencia previa del Nivel 1 se reutiliza; sin Oracle institucional, MP01 ni escrituras.
