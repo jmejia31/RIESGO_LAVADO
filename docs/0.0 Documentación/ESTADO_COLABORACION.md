@@ -6974,3 +6974,8 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - **Refresh:** no se reiniciaron servicios; el cambio afecta tooling de desarrollo, no el runtime. Se preservó el frontend activo.
 - **Publicación:** SHA, sincronización remota y run de Quality Gate exacto se añadirán una vez ejecutados. Si el gate detecta alertas moderadas ajenas a la autorización, conservarlas e informar el paso bloqueante.
 - **Issue #60:** OPEN; Nivel 1 PARTIAL; Nivel 2 LOCKED. Evidencia previa del Nivel 1 se reutiliza; sin Oracle institucional, MP01 ni escrituras.
+# ESTADO — Seguimiento del Gate cross-spawn (2026-12-06)
+
+- Gate 47698703117 para b3f641aeddd4e58fc7fa4fcd5e7954d68f44d926 = FAILURE. Causa primaria del bloqueo P06: hashes de package.json/package-lock aún no conciliados en el manifiesto protegido; los controles fail-closed omitieron las auditorías posteriores.
+- Manifiesto conciliado solo para esos dos archivos: versión P06-QA-REAL-2026-12-06-01, SHA agregado 907916612595c35045cd0517dee414e96e4a62dc38256a199870061d375c0109. Verificación local 13/13 hashes y digest PASS. Sin cambios de workflow ni pruebas.
+- Pendiente: publicar el ajuste, revisar Gate exacto del nuevo SHA y registrar resultado. Los seis advisories moderados ajenos continúan fuera del alcance autorizado.
