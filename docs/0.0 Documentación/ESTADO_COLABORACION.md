@@ -6979,3 +6979,10 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - Gate 47698703117 para b3f641aeddd4e58fc7fa4fcd5e7954d68f44d926 = FAILURE. Causa primaria del bloqueo P06: hashes de package.json/package-lock aún no conciliados en el manifiesto protegido; los controles fail-closed omitieron las auditorías posteriores.
 - Manifiesto conciliado solo para esos dos archivos: versión P06-QA-REAL-2026-12-06-01, SHA agregado 907916612595c35045cd0517dee414e96e4a62dc38256a199870061d375c0109. Verificación local 13/13 hashes y digest PASS. Sin cambios de workflow ni pruebas.
 - Pendiente: publicar el ajuste, revisar Gate exacto del nuevo SHA y registrar resultado. Los seis advisories moderados ajenos continúan fuera del alcance autorizado.
+
+# ESTADO FINAL — Issue #60 / cross-spawn (2026-12-06)
+
+- **Código:** override y lock cross-spawn 7.1.1; commit b3f641aeddd4e58fc7fa4fcd5e7954d68f44d926. Digest P06 conciliado en commit d2b4e47c4b178ef1a7c6eeaf5e5e64fab6de4881. Este último SHA es HEAD remoto desarrollo.
+- **Gate exacto:** [47699218475](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/47699218475), SHA d2b4e47c4b178ef1a7c6eeaf5e5e64fab6de4881 = FAILURE. Instalación reproducible PASS, P06 hash/discovery PASS (6 pruebas). Auditoría productiva FAIL por GHSA-c6wh-w8c3-cv3g, glob <=14.0.5, seis vulnerabilidades moderadas transitivas de ExcelJS/archiver; la auditoría completa y posteriores pasos de calidad se omitieron por fail-closed. El reporte no contiene GHSA de cross-spawn. No se actualizó esa cadena por falta de autorización.
+- **Local aislado:** npm ci, cross-spawn efectivo 7.1.1, ESLint y 1,207 unitarias PASS. Audit local final no repetible por red npm denegada. Instalación node_modules oficial sigue parcial por EBUSY en Sass/Dart mientras frontend está activo; no forzar, no detener servicios. Sin refresh requerido para paquete de tooling.
+- **Árbol:** solo los commits propios indicados se publicaron; cambios ajenos previos permanecen sin stage. Oracle/MP01 intactos. Issue #60 OPEN, Nivel 1 PARTIAL, Nivel 2 LOCKED. Continuar únicamente tras nueva instrucción para la cadena moderada no autorizada.
