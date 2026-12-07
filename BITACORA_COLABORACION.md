@@ -14168,3 +14168,9 @@ Puntos: 01 PASS; 02 PARTIAL (10 archivos ejecutables alineados a HEAD; cambios a
 - `tools/validate_documentation_links.ps1`: 282 Markdown / 297 enlaces, PASS. `git -c core.whitespace=cr-at-eol diff --check`: PASS. SHA-256 del expediente `C8A367E77CAC98778EFED3AC20C888CFD4BC9A4CE1F4CA253ED14285284616F5`, sidecar versionado junto al documento.
 - El expediente declara `SOURCE_CODE_SHA=efbb9c4eee9983acc535d870083eead58a33029d`, `EVIDENCE_COMMIT_SHA=f2bc90c7e96728d6b1f26fcd1ed98c113b6c0503`, Gate `47793487775=SUCCESS`, `SECURITY_SCAN=PASS`, `GITHUB_REMOTE_VERIFIED=YES` y `REVIEW_READY=NO`. Se añadió índice de evidencia y aceptación pendiente del propietario.
 - SHA-256 actualizado del expediente con el índice: `2A3597ADE3786EE3A1090EB2E2CCD1AB00535F7F47AAE43A0BEF22824152D566`. Sidecar recalculado; publicar esta actualización y verificar el blob final en GitHub.
+
+### Verificación remota de evidencia — 2026-12-07 04:12 -06:00
+
+- `HEAD=origin/desarrollo=059bc006387ccab5b40eec04d64b583b7cd43885`; divergencia `0/0`. Push selectivo aceptado; la validación automática de Agent Skills pasó (`14 skills`).
+- GitHub Contents API confirmó el expediente en la rama (`blob 3d92a0186205e0a46d4dad9caa460f8a791116b2`) y el sidecar (`blob 03a0c4c17f2281e1402b7eb21012e502c2045302`). SHA-256 del expediente coincide local con sidecar: `2A3597ADE3786EE3A1090EB2E2CCD1AB00535F7F47AAE43A0BEF22824152D566`.
+- Gate de código permanece `47793487775=SUCCESS` para `efbb9c4eee9983acc535d870083eead58a33029d`; no se repitió tras commits solo documentales.
