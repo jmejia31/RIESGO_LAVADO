@@ -157,3 +157,31 @@ LEVELS_AFTER_2=NOT_STARTED
 ```
 
 **SHA de fuente:** `78e0124ff47f2af1f3a23411ec125ae1a69bf6af` (código sin cambios desde el Gate aceptado). **HEAD de evidencia al iniciar este addendum:** `958acedd2928af63299e2298a8b00a59f5f12847`. La conexión y el postcheck institucional siguen pendientes; no se certifica aplicación institucional.
+
+## Estado terminal vigente — 2026-12-07 (COD)
+
+Esta sección es la clasificación vigente y supersede los estados parciales históricos anteriores de este expediente. El propietario confirmó Nivel 1 completo, y los puntos 06–08 están aceptados/reutilizados conforme a la orden actual.
+
+```ini
+LEVEL_1=TECHNICALLY_COMPLETE_REUSED
+POINT_06=PASS_REUSED
+POINT_07=PASS_REUSED
+POINT_08=PASS_REUSED
+POINT_09=AWAITING_OWNER_DBEAVER_OUTPUT
+POINT_10=AWAITING_OWNER_DBEAVER_OUTPUT
+POINT_11=PASS_XE
+MIGRATION_PACKAGE_FAIL_CLOSED=PASS_XE
+QUALITY_GATE_SHA=222601b7db32352a2bdc2e98d243ca635a96e388
+QUALITY_GATE_RUN_ID=47857839065
+QUALITY_GATE=SUCCESS
+INSTITUTIONAL_SQL_EXECUTOR=OWNER_MANUAL_DBEAVER
+CODEX_INSTITUTIONAL_SQL_EXECUTION=0
+INSTITUTIONAL_REAPPLY=0
+LEVEL_2=PARTIAL_PENDING_OWNER_READONLY_OUTPUT
+ISSUE62=OPEN
+LEVEL_3=NOT_STARTED
+```
+
+Evidencia primaria: [Quality Gate 47857839065](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/47857839065), SHA exacto `222601b7db32352a2bdc2e98d243ca635a96e388`, `SUCCESS`; commits de código y pruebas `56d21a2759769ca6287dea43213f7749e95cd5b8` y del validador `222601b7db32352a2bdc2e98d243ca635a96e388`. El expediente y este estado terminal están publicados en `desarrollo`.
+
+Acción única pendiente del propietario: ejecutar en DBeaver el script [62_readonly_level2_delta_integrity.sql](../../database/19_matrices_riesgos/transicion/62_readonly_level2_delta_integrity.sql) contra el esquema institucional aprobado y entregar su salida para cotejarla con el baseline custodiado. El script solo lee metadatos, conteos e integridad; el resultado XE no certifica el contenido institucional.
