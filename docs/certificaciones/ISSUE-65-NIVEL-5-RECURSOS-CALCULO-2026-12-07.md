@@ -4,9 +4,19 @@
 **Fecha local:** 2026-12-07 (America/Tegucigalpa)  
 **Rama:** `desarrollo`  
 **SOURCE_CODE_SHA:** `efbb9c4eee9983acc535d870083eead58a33029d`  
-**EVIDENCE_COMMIT_SHA:** se registrará en BITACORA al publicarse este expediente  
+**EVIDENCE_COMMIT_SHA:** `f2bc90c7e96728d6b1f26fcd1ed98c113b6c0503`
 **Estado de intervención:** `PARTIAL — no se promovieron recursos`  
 **Issue #65:** abierta; el propietario conserva la publicación del formulario, la evaluación integral y la certificación definitiva.
+
+## Índice de certificación
+
+- `GITHUB_EVIDENCE_INDEX_URL`: [expediente publicado en desarrollo](https://github.com/jmejia31/RIESGO_LAVADO/blob/f2bc90c7e96728d6b1f26fcd1ed98c113b6c0503/docs/certificaciones/ISSUE-65-NIVEL-5-RECURSOS-CALCULO-2026-12-07.md)
+- `GITHUB_SIGNOFF_URL`: [Issue #65; aceptación del propietario pendiente](https://github.com/jmejia31/RIESGO_LAVADO/issues/65)
+- `GITHUB_REMOTE_VERIFIED`: `YES`; GitHub Contents API devolvió el expediente en `desarrollo`.
+- `SOURCE_CODE_SHA`: `efbb9c4eee9983acc535d870083eead58a33029d`
+- `EVIDENCE_COMMIT_SHA`: `f2bc90c7e96728d6b1f26fcd1ed98c113b6c0503`
+- `SECURITY_SCAN`: `PASS` en el Quality Gate `47793487775` del SHA de código; no se alteraron controles.
+- `REVIEW_READY`: `NO`; los puntos funcionales no certificados siguen enumerados en este expediente.
 
 ## Alcance y protección
 
