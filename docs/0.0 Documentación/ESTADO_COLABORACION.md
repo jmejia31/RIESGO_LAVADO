@@ -1,4 +1,4 @@
-# ESTADO VIGENTE — Issue #62, Nivel 2 estructural Oracle (COD, 2026-12-07 00:30 -06:00)
+# ESTADO VIGENTE — Issue #62, Nivel 2 estructural Oracle (COD, 2026-12-07 00:16 -06:00)
 
 - **Base y publicación:** `desarrollo`, base `4f4362082fe5ff1e04639a704787b0143e739d70`; implementación `7fea69b38b9cfa15d5599027e3d8e77e9510862e` confirmada en `origin/desarrollo`. No se stagearon cambios locales ajenos.
 - **Puntos 06–11:** paquete incremental Oracle 11g para tabla, secuencia, índice, cinco restricciones, integridad de filas, transiciones y recuperación. Mantiene fuera de los maestros automáticos y no ejecuta seeds ni modifica catálogos.
@@ -7,6 +7,7 @@
 - **Gate:** run `47759888538` para el SHA de implementación `7fea69b38b9cfa15d5599027e3d8e77e9510862e`: `SUCCESS`, 55 pasos, 0 fallidos.
 - **Límite acumulado:** Nivel 1 de Issue #60 sigue PARTIAL por respaldo actualizado de 506 filas no restaurado/verificado y remanentes de procedencia/conciliación. No se aplicó DDL/DML institucional. La aplicación institucional de Nivel 2 requiere los precondicionantes de respaldo restaurable, identidad/privilegios y procedimiento DBA.
 - **Estado:** `LEVEL_2_XE_PACKAGE=PASS`; `LEVEL_1=PARTIAL`; `INSTITUTIONAL_DDL_DML=0`; `ISSUE62=OPEN`; no se iniciaron niveles posteriores. Expediente: `docs/certificaciones/ISSUE-62-NIVEL-2-CAT-REVISIONES-ORACLE-XE-2026-12-06.md`.
+- **Certificación remota:** Gate `47759888538=SUCCESS` para el SHA de código; evidencia publicada en `75c2c6e2f3aa2cf44ad30cb435916bc29286dfa2`; SHA-256 del expediente registrado en su sidecar.
 
 # ESTADO VIGENTE — Issue #60 Nivel 1 residual y seguridad npm (COD, 2026-12-06 15:45 -06:00)
 

@@ -1,12 +1,12 @@
 # Issue #62 — Nivel 2: historial de revisiones de catálogos
 
-**Autor:** COD (Codex)  
-**Rama:** `desarrollo`  
-**BASE_SHA:** `4f4362082fe5ff1e04639a704787b0143e739d70`  
-**SOURCE_CODE_SHA:** `7fea69b38b9cfa15d5599027e3d8e77e9510862e`  
-**EVIDENCE_COMMIT_SHA:** pendiente de publicación de este expediente  
-**QUALITY_GATE_RUN:** `47759888538` — `SUCCESS`  
-**QUALITY_GATE_SHA:** `7fea69b38b9cfa15d5599027e3d8e77e9510862e`  
+**Autor:** COD (Codex)
+**Rama:** `desarrollo`
+**BASE_SHA:** `4f4362082fe5ff1e04639a704787b0143e739d70`
+**SOURCE_CODE_SHA:** `7fea69b38b9cfa15d5599027e3d8e77e9510862e`
+**EVIDENCE_COMMIT_SHA:** `75c2c6e2f3aa2cf44ad30cb435916bc29286dfa2`
+**QUALITY_GATE_RUN:** `47759888538` — `SUCCESS`
+**QUALITY_GATE_SHA:** `7fea69b38b9cfa15d5599027e3d8e77e9510862e`
 **Ámbito:** Issue #62, puntos 06–11; migración manual incremental del historial de revisiones.
 
 ## Implementación
@@ -53,7 +53,7 @@ Por tanto, los puntos 06–11 quedan **implementados y probados en XE**, pero la
 
 - Commit de implementación publicado en `origin/desarrollo`: [7fea69b38b9cfa15d5599027e3d8e77e9510862e](https://github.com/jmejia31/RIESGO_LAVADO/commit/7fea69b38b9cfa15d5599027e3d8e77e9510862e).
 - Gate exacto de ese SHA: [run 47759888538](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/47759888538) — `SUCCESS` (55 pasos, 0 fallidos).
-- GitHub confirmó el commit y el push. El árbol de trabajo conserva modificaciones y archivos locales preexistentes, sin stage ni commit.
-- SHA-256 de este expediente: ver archivo sidecar `.sha256` junto a este Markdown.
+- GitHub confirmó el commit de evidencia `75c2c6e2f3aa2cf44ad30cb435916bc29286dfa2` en `origin/desarrollo`. El árbol de trabajo conserva modificaciones y archivos locales preexistentes, sin stage ni commit.
+- SHA-256 de este expediente: consta en el archivo sidecar `.sha256` junto a este Markdown.
 
 **Estado:** `LEVEL_1=PARTIAL`; `LEVEL_2_XE_PACKAGE=PASS`; `ISSUE62_XE_CI_STEP=SUCCESS`; `QUALITY_GATE=SUCCESS`; `INSTITUTIONAL_DDL_DML=0`; `ISSUE62=OPEN`; niveles posteriores no iniciados.
