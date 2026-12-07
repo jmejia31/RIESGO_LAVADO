@@ -1,3 +1,4 @@
+using System.Globalization;
 using Oracle.ManagedDataAccess.Client;
 
 namespace RL.API.Features.MatricesRiesgos.Domain;
@@ -29,7 +30,7 @@ public static class CatalogWorkflowSchema
               AND COLUMN_NAME IN (:c1,:c2,:c3,:c4,:c5,:c6,:c7,:c8)";
         for (var index = 0; index < RequiredCatalogColumns.Length; index++)
             command.Parameters.Add(new OracleParameter($"c{index + 1}", RequiredCatalogColumns[index]));
-        return Convert.ToInt32(await command.ExecuteScalarAsync()) == RequiredCatalogColumns.Length;
+        return Convert.ToInt32(await command.ExecuteScalarAsync(), CultureInfo.InvariantCulture) == RequiredCatalogColumns.Length;
     }
 
     public static async Task<bool> AreSnapshotsAvailableAsync(OracleConnection connection, OracleTransaction? transaction = null)
@@ -41,6 +42,6 @@ public static class CatalogWorkflowSchema
             FROM USER_TAB_COLUMNS
             WHERE TABLE_NAME = 'RL_MR_CATALOGOS_REVISIONES'
               AND COLUMN_NAME IN ('CREV_ID','CREV_CATALOGO_ID','CREV_VERSION','CREV_HASH','CREV_SNAPSHOT_JSON','CREV_USR_ID')";
-        return Convert.ToInt32(await command.ExecuteScalarAsync()) == 6;
+        return Convert.ToInt32(await command.ExecuteScalarAsync(), CultureInfo.InvariantCulture) == 6;
     }
 }
