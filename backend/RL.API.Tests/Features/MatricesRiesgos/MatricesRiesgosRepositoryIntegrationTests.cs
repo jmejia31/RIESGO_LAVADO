@@ -230,6 +230,148 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
 
     [MatricesOracleRequiredFact]
     [Trait("Category", "OracleIntegration")]
+    public async Task RecuperacionMp01V1_MaterializaOnceCatalogosConRollbackExactitudYReintentoIdempotente()
+    {
+        await ValidarEntornoEjecucionAsync();
+        const long usuarioId = 1;
+        string sourceJson = CrearFuenteOnceCatalogosSintetica();
+        string sourceHash = HashSha256(sourceJson);
+        string[] codes = JsonNode.Parse(sourceJson)!["catalogos"]!.AsArray()
+            .Select(item => item!["codigo"]!.GetValue<string>()).ToArray();
+        long familyId = 0;
+        long sourceVersionId = 0;
+        long conflictCatalogId = 0;
+        bool sourceSeeded = false;
+
+        try
+        {
+            await using (OracleConnection seed = CrearConexion())
+            {
+                await seed.OpenAsync();
+                Assert.Equal(0, Convert.ToInt32(await ObtenerEscalarAsync(seed,
+                    "SELECT COUNT(*) FROM RL_MR_FAMILIAS_FORMULARIO WHERE FAM_CODIGO='MP01'")));
+                Assert.Equal(0, Convert.ToInt32(await ObtenerEscalarAsync(seed,
+                    "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_CODIGO IN (" + string.Join(",", codes.Select((_, i) => ":c" + i)) + ")",
+                    codes.Select((code, i) => new OracleParameter("c" + i, code)).ToArray())));
+
+                await using OracleTransaction transaction = seed.BeginTransaction();
+                familyId = await SiguienteSecuenciaAsync(seed, transaction, "SEQ_RL_MR_FAMILIAS");
+                sourceVersionId = await SiguienteSecuenciaAsync(seed, transaction, "SEQ_RL_MR_VERSIONES");
+                await EjecutarAsync(seed, transaction,
+                    "INSERT INTO RL_MR_FAMILIAS_FORMULARIO (FAM_ID,FAM_CODIGO,FAM_NOMBRE,FAM_ACTIVO,FAM_ARCHIVADA) VALUES (:id,'MP01','Fuente sintética Nivel 3',1,0)",
+                    new OracleParameter("id", familyId));
+                await EjecutarAsync(seed, transaction,
+                    "INSERT INTO RL_MR_VERSIONES_FORMULARIO (VER_ID,VER_FAMILIA_ID,VER_CODIGO,VER_VERSION,VER_JSON,VER_HASH,VER_ESTADO,VER_VIGENTE,VER_USR_CREACION) VALUES (:id,:familia,'MP01',1,:json,:hash,'DRAFT',0,:usuario)",
+                    new OracleParameter("id", sourceVersionId), new OracleParameter("familia", familyId),
+                    CrearClob("json", sourceJson), new OracleParameter("hash", sourceHash), new OracleParameter("usuario", usuarioId));
+                conflictCatalogId = await SiguienteSecuenciaAsync(seed, transaction, "SEQ_RL_MR_CATALOGOS");
+                await EjecutarAsync(seed, transaction,
+                    "INSERT INTO RL_MR_CATALOGOS (CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ACTIVO) VALUES (:id,'MON_ESTADO_CONTROL','Homónimo sintético incompatible',1)",
+                    new OracleParameter("id", conflictCatalogId));
+                await transaction.CommitAsync();
+                sourceSeeded = true;
+            }
+
+            var db = new OracleDbContext(_connectionString!);
+            var repository = new MatricesRiesgosRepository(db, new AuditoriaRepository(db, new HttpContextAccessor()));
+            InvalidOperationException conflict = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => repository.RecuperarCatalogosLegadosMp01V1Async(usuarioId));
+            Assert.Contains("línea base coincidente", conflict.Message);
+            await using (OracleConnection afterRollback = CrearConexion())
+            {
+                await afterRollback.OpenAsync();
+                Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(afterRollback,
+                    "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_ID=:id AND CAT_NOMBRE='Homónimo sintético incompatible'",
+                    new OracleParameter("id", conflictCatalogId))));
+                Assert.Equal(0, Convert.ToInt32(await ObtenerEscalarAsync(afterRollback,
+                    "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_CODIGO=:code",
+                    new OracleParameter("code", codes[0]))));
+            }
+
+            await using (OracleConnection removeConflict = CrearConexion())
+            {
+                await removeConflict.OpenAsync();
+                await EjecutarAsync(removeConflict, "DELETE FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", new OracleParameter("id", conflictCatalogId));
+            }
+            conflictCatalogId = 0;
+
+            RecuperacionFuenteCatalogosDto recovered = await repository.RecuperarCatalogosLegadosMp01V1Async(usuarioId);
+            Assert.Equal(sourceVersionId, recovered.VersionFuenteId);
+            Assert.Equal(sourceHash, recovered.HashFuente);
+            Assert.Equal(11, recovered.CatalogosVerificados);
+            Assert.Equal(103, recovered.ElementosVerificados);
+            _output.WriteLine("ISSUE63_MP01_V1_SOURCE_11_CATALOGS_103_ITEMS=PASS");
+
+            await using (OracleConnection persisted = CrearConexion())
+            {
+                await persisted.OpenAsync();
+                Assert.Equal(11, Convert.ToInt32(await ObtenerEscalarAsync(persisted,
+                    "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_CODIGO IN (" + string.Join(",", codes.Select((_, i) => ":c" + i)) + ")",
+                    codes.Select((code, i) => new OracleParameter("c" + i, code)).ToArray())));
+                _output.WriteLine("ISSUE63_PHYSICAL_CATALOG_HEADERS=PASS");
+                Assert.Equal(103, Convert.ToInt32(await ObtenerEscalarAsync(persisted,
+                    "SELECT COUNT(*) FROM RL_MR_ELEMENTOS_CATALOGO e JOIN RL_MR_CATALOGOS c ON c.CAT_ID=e.ELE_CATALOGO_ID WHERE c.CAT_CODIGO IN (" + string.Join(",", codes.Select((_, i) => ":c" + i)) + ") AND e.ELE_ACTIVO=1",
+                    codes.Select((code, i) => new OracleParameter("c" + i, code)).ToArray())));
+                _output.WriteLine("ISSUE63_PHYSICAL_103_ITEMS=PASS");
+                Assert.Equal(11, Convert.ToInt32(await ObtenerEscalarAsync(persisted,
+                    "SELECT COUNT(*) FROM RL_MR_CATALOGOS_REVISIONES r JOIN RL_MR_CATALOGOS c ON c.CAT_ID=r.CREV_CATALOGO_ID WHERE c.CAT_CODIGO IN (" + string.Join(",", codes.Select((_, i) => ":c" + i)) + ") AND r.CREV_VERSION=1",
+                    codes.Select((code, i) => new OracleParameter("c" + i, code)).ToArray())));
+                _output.WriteLine("ISSUE63_SNAPSHOTS_HASHES_AND_AUDIT=PASS");
+                Assert.Equal(11, Convert.ToInt32(await ObtenerEscalarAsync(persisted,
+                    "SELECT COUNT(*) FROM RL_AUDITORIA a JOIN RL_MR_CATALOGOS c ON a.AUD_REGISTRO_ID=TO_CHAR(c.CAT_ID) WHERE c.CAT_CODIGO IN (" + string.Join(",", codes.Select((_, i) => ":c" + i)) + ") AND a.AUD_TABLA='RL_MR_CATALOGOS' AND DBMS_LOB.INSTR(a.AUD_DATOS_NVO,'OWNER_MP01_V1_CATALOG_RECOVERED')>0",
+                    codes.Select((code, i) => new OracleParameter("c" + i, code)).ToArray())));
+
+                foreach (JsonObject sourceCatalog in JsonNode.Parse(sourceJson)!["catalogos"]!.AsArray().OfType<JsonObject>())
+                {
+                    string code = sourceCatalog["codigo"]!.GetValue<string>();
+                    await using OracleCommand revision = new(
+                        "SELECT r.CREV_HASH,r.CREV_SNAPSHOT_JSON FROM RL_MR_CATALOGOS_REVISIONES r JOIN RL_MR_CATALOGOS c ON c.CAT_ID=r.CREV_CATALOGO_ID WHERE c.CAT_CODIGO=:code AND r.CREV_VERSION=1",
+                        persisted);
+                    revision.Parameters.Add(new OracleParameter("code", code));
+                    await using OracleDataReader revisionReader = await revision.ExecuteReaderAsync();
+                    Assert.True(await revisionReader.ReadAsync());
+                    string snapshotJson = revisionReader.GetString(1);
+                    Assert.Equal(revisionReader.GetString(0), HashSha256(JsonNode.Parse(snapshotJson)!.ToJsonString()));
+                    Assert.True(JsonNode.DeepEquals(sourceCatalog, JsonNode.Parse(snapshotJson)));
+                }
+
+                Assert.Equal(sourceJson, Convert.ToString(await ObtenerEscalarAsync(persisted,
+                    "SELECT VER_JSON FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id", new OracleParameter("id", sourceVersionId))));
+                Assert.Equal(sourceHash, Convert.ToString(await ObtenerEscalarAsync(persisted,
+                    "SELECT VER_HASH FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id", new OracleParameter("id", sourceVersionId))));
+            }
+
+            _ = await repository.RecuperarCatalogosLegadosMp01V1Async(usuarioId);
+            await using OracleConnection retry = CrearConexion();
+            await retry.OpenAsync();
+            Assert.Equal(11, Convert.ToInt32(await ObtenerEscalarAsync(retry,
+                "SELECT COUNT(*) FROM RL_MR_CATALOGOS_REVISIONES r JOIN RL_MR_CATALOGOS c ON c.CAT_ID=r.CREV_CATALOGO_ID WHERE c.CAT_CODIGO IN (" + string.Join(",", codes.Select((_, i) => ":c" + i)) + ")",
+                codes.Select((code, i) => new OracleParameter("c" + i, code)).ToArray())));
+            _output.WriteLine("ISSUE63_CONFLICT_ROLLBACK_AND_IDEMPOTENT_RETRY=PASS");
+            Assert.Equal(11, Convert.ToInt32(await ObtenerEscalarAsync(retry,
+                "SELECT COUNT(*) FROM RL_AUDITORIA a JOIN RL_MR_CATALOGOS c ON a.AUD_REGISTRO_ID=TO_CHAR(c.CAT_ID) WHERE c.CAT_CODIGO IN (" + string.Join(",", codes.Select((_, i) => ":c" + i)) + ") AND a.AUD_TABLA='RL_MR_CATALOGOS' AND DBMS_LOB.INSTR(a.AUD_DATOS_NVO,'OWNER_MP01_V1_CATALOG_RECOVERED')>0",
+                codes.Select((code, i) => new OracleParameter("c" + i, code)).ToArray())));
+        }
+        finally
+        {
+            if (sourceSeeded)
+            {
+                await using OracleConnection cleanup = CrearConexion();
+                await cleanup.OpenAsync();
+                string binds = string.Join(",", codes.Select((_, i) => ":c" + i));
+                OracleParameter[] parameters = codes.Select((code, i) => new OracleParameter("c" + i, code)).ToArray();
+                await EjecutarAsync(cleanup, $"DELETE FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_REGISTRO_ID IN (SELECT TO_CHAR(CAT_ID) FROM RL_MR_CATALOGOS WHERE CAT_CODIGO IN ({binds}))", parameters);
+                await EjecutarAsync(cleanup, $"DELETE FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_CATALOGO_ID IN (SELECT CAT_ID FROM RL_MR_CATALOGOS WHERE CAT_CODIGO IN ({binds}))", parameters);
+                await EjecutarAsync(cleanup, $"DELETE FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_CATALOGO_ID IN (SELECT CAT_ID FROM RL_MR_CATALOGOS WHERE CAT_CODIGO IN ({binds}))", parameters);
+                await EjecutarAsync(cleanup, $"DELETE FROM RL_MR_CATALOGOS WHERE CAT_CODIGO IN ({binds})", parameters);
+                await EjecutarAsync(cleanup, "DELETE FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id", new OracleParameter("id", sourceVersionId));
+                await EjecutarAsync(cleanup, "DELETE FROM RL_MR_FAMILIAS_FORMULARIO WHERE FAM_ID=:id", new OracleParameter("id", familyId));
+            }
+        }
+    }
+
+    [MatricesOracleRequiredFact]
+    [Trait("Category", "OracleIntegration")]
     public async Task CatalogosBiblioteca_RecuperaInicialesPersisteNuevosYCreceEnVersionesYFamilias()
     {
         await ValidarEntornoEjecucionAsync();
@@ -1502,18 +1644,22 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
 
     private static async Task ValidarContratoFisicoAsync(OracleConnection conn)
     {
-        string[] tablasActuales = await ObtenerNombresAsync(
+        string[] tablasActuales = (await ObtenerNombresAsync(
             conn,
-            "SELECT TABLE_NAME FROM USER_TABLES WHERE TABLE_NAME LIKE 'RL_MR_%' ORDER BY TABLE_NAME");
+            "SELECT TABLE_NAME FROM USER_TABLES WHERE TABLE_NAME LIKE 'RL_MR_%' ORDER BY TABLE_NAME"))
+            .OrderBy(x => x, StringComparer.Ordinal)
+            .ToArray();
         string[] tablasEsperadas = TablasModelo17
             .Concat(TablasConfiguracionCalculo)
             .OrderBy(x => x, StringComparer.Ordinal)
             .ToArray();
         Assert.Equal(tablasEsperadas, tablasActuales);
 
-        string[] secuenciasActuales = await ObtenerNombresAsync(
+        string[] secuenciasActuales = (await ObtenerNombresAsync(
             conn,
-            "SELECT SEQUENCE_NAME FROM USER_SEQUENCES WHERE SEQUENCE_NAME LIKE 'SEQ_RL_MR_%' ORDER BY SEQUENCE_NAME");
+            "SELECT SEQUENCE_NAME FROM USER_SEQUENCES WHERE SEQUENCE_NAME LIKE 'SEQ_RL_MR_%' ORDER BY SEQUENCE_NAME"))
+            .OrderBy(x => x, StringComparer.Ordinal)
+            .ToArray();
         string[] secuenciasEsperadas = SecuenciasModelo17
             .Concat(SecuenciasConfiguracionCalculo)
             .OrderBy(x => x, StringComparer.Ordinal)
@@ -2222,6 +2368,38 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             new JsonObject { ["campoCanonicoId"] = 3, ["clave"] = "area", ["etiqueta"] = "Área", ["tipo"] = "selector-catalogo" },
             new JsonObject { ["campoCanonicoId"] = 14, ["clave"] = "dueno", ["etiqueta"] = "Dueño", ["tipo"] = "texto" });
         return new JsonObject { ["secciones"] = new JsonArray(new JsonObject { ["campos"] = fields }), ["catalogos"] = catalogs }.ToJsonString();
+    }
+
+    private static string CrearFuenteOnceCatalogosSintetica()
+    {
+        (string Code, int Count)[] inventory =
+        [
+            ("MR_AREA_PRINCIPAL", 22), ("MR_AREA_RESPONSABLE", 35), ("MR_AREA_CONSOLIDADA", 1),
+            ("MR_TIPO_RIESGO", 12), ("MR_FRECUENCIA_1_5", 5), ("MR_IMPACTO_1_5", 5),
+            ("MR_REGIMEN_AFECTADO", 7), ("MR_EFECTIVIDAD_CONTROLES", 6), ("MR_RESPUESTA_RIESGO", 4),
+            ("MON_ESTADO_RIESGO", 3), ("MON_ESTADO_CONTROL", 3)
+        ];
+        var catalogs = new JsonArray();
+        foreach ((string code, int count) in inventory)
+        {
+            var elements = new JsonArray();
+            for (int index = 1; index <= count; index++)
+                elements.Add(new JsonObject
+                {
+                    ["codigo"] = code + "_" + index.ToString("D2"),
+                    ["valor"] = "Synthetic " + index,
+                    ["orden"] = index,
+                    ["metadata"] = new JsonObject { ["source"] = "Oracle XE Level 3 fixture" }
+                });
+            catalogs.Add(new JsonObject
+            {
+                ["codigo"] = code,
+                ["nombre"] = "Synthetic " + code,
+                ["elementos"] = elements,
+                ["metadata"] = new JsonObject { ["fixture"] = true }
+            });
+        }
+        return new JsonObject { ["catalogos"] = catalogs }.ToJsonString();
     }
 
     private static string AgregarCatalogo(string definicionJson, string codigo)

@@ -53,7 +53,7 @@ public sealed class CatalogLibraryMergerTests
     }
 
     [Fact]
-    public void OwnerDesignatedMp01Snapshot_RecoversAllNineCatalogsAndNinetySevenItemsWithoutChangingSnapshotData()
+    public void OwnerDesignatedMp01Snapshot_RecoversAllElevenCatalogsAndOneHundredThreeItemsWithoutChangingSnapshotData()
     {
         string sourceJson = CreateLegacySource();
         string hash = LegacyCatalogSnapshotSource.Hash(sourceJson);
@@ -67,9 +67,9 @@ public sealed class CatalogLibraryMergerTests
 
         JsonObject definition = Assert.IsType<JsonObject>(repeated.Definition);
         JsonArray catalogs = Assert.IsType<JsonArray>(definition["catalogos"]);
-        Assert.Equal(9, catalogs.Count);
-        Assert.Equal(97, catalogs.Sum(item => Assert.IsType<JsonArray>(item!["elementos"]).Count));
-        Assert.Equal(9, recovered.Added);
+        Assert.Equal(11, catalogs.Count);
+        Assert.Equal(103, catalogs.Sum(item => Assert.IsType<JsonArray>(item!["elementos"]).Count));
+        Assert.Equal(11, recovered.Added);
         Assert.Equal(0, repeated.Added);
         Assert.Empty(repeated.Conflicts);
         Assert.Equal("MR_AREA_PRINCIPAL", definition["secciones"]![0]!["campos"]![0]!["codigoCatalogo"]!.GetValue<string>());
@@ -99,7 +99,43 @@ public sealed class CatalogLibraryMergerTests
     }
 
     [Fact]
-    public void OwnerDesignatedMp01Snapshot_PreservesAdditionalSavedCatalogsAfterValidatingOriginalNine()
+    public void OwnerDesignatedMp01Snapshot_RequiresBothMonitoringCatalogsWithThreeItemsEach()
+    {
+        JsonObject source = JsonNode.Parse(CreateLegacySource())!.AsObject();
+        JsonArray catalogs = Assert.IsType<JsonArray>(source["catalogos"]);
+        catalogs.RemoveAt(catalogs.IndexOf(catalogs.Single(item => item!["codigo"]!.GetValue<string>() == "MON_ESTADO_RIESGO")));
+        string changed = source.ToJsonString();
+        string hash = LegacyCatalogSnapshotSource.Hash(changed);
+
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() =>
+            LegacyCatalogSnapshotSource.Read(changed, hash, hash));
+
+        Assert.Contains("MON_ESTADO_RIESGO", error.Message);
+        Assert.Contains("no contiene", error.Message);
+    }
+
+    [Fact]
+    public void OwnerDesignatedMp01Snapshot_PreservesExactSourceCountsWhenReferenceCountsDiffer()
+    {
+        JsonObject source = JsonNode.Parse(CreateLegacySource())!.AsObject();
+        JsonObject consolidated = Assert.IsType<JsonObject>(Assert.IsType<JsonArray>(source["catalogos"])
+            .Single(item => item!["codigo"]!.GetValue<string>() == "MR_AREA_CONSOLIDADA"));
+        JsonArray items = Assert.IsType<JsonArray>(consolidated["elementos"]);
+        items.Add(new JsonObject { ["codigo"] = "SOURCE_ONLY_A", ["valor"] = "Etiqueta original A", ["orden"] = 2 });
+        items.Add(new JsonObject { ["codigo"] = "SOURCE_ONLY_B", ["valor"] = "Etiqueta original B", ["orden"] = 3 });
+        string changed = source.ToJsonString();
+        string hash = LegacyCatalogSnapshotSource.Hash(changed);
+
+        IReadOnlyList<JsonObject> recovered = LegacyCatalogSnapshotSource.Read(changed, hash, hash);
+
+        Assert.Equal(11, recovered.Count);
+        Assert.Equal(105, recovered.Sum(catalog => catalog["elementos"]!.AsArray().Count));
+        Assert.Equal(3, recovered.Single(catalog => catalog["codigo"]!.GetValue<string>() == "MR_AREA_CONSOLIDADA")["elementos"]!.AsArray().Count);
+        Assert.True(JsonNode.DeepEquals(consolidated, recovered.Single(catalog => catalog["codigo"]!.GetValue<string>() == "MR_AREA_CONSOLIDADA")));
+    }
+
+    [Fact]
+    public void OwnerDesignatedMp01Snapshot_PreservesAdditionalSavedCatalogsAfterValidatingRequiredEleven()
     {
         JsonObject source = JsonNode.Parse(CreateLegacySource())!.AsObject();
         JsonArray sourceCatalogs = Assert.IsType<JsonArray>(source["catalogos"]);
@@ -128,7 +164,8 @@ public sealed class CatalogLibraryMergerTests
             ownerDesignatedLegacySnapshots: snapshots, legacySourceVersionId: "17", legacySourceHash: hash);
 
         JsonArray merged = Assert.IsType<JsonArray>(Assert.IsType<JsonObject>(result.Definition)["catalogos"]);
-        Assert.Equal(11, merged.Count);
+        Assert.Equal(13, merged.Count);
+        Assert.Equal(105, merged.Sum(item => item!["elementos"]!.AsArray().Count));
         JsonObject recovered = Assert.IsType<JsonObject>(merged.Single(item => item!["codigo"]!.GetValue<string>() == "OWNER_ADDED_10"));
         Assert.Equal("preservar", recovered["elementos"]![0]!["datoAdicional"]!.GetValue<string>());
         Assert.Equal("MP01-v1", recovered["metadatosOriginales"]!["origen"]!.GetValue<string>());
@@ -148,8 +185,8 @@ public sealed class CatalogLibraryMergerTests
         ]);
 
         Assert.Equal(2, resolved.VersionId);
-        Assert.Equal(9, resolved.Catalogs.Count);
-        Assert.Equal(97, resolved.Catalogs.Sum(catalog => catalog["elementos"]!.AsArray().Count));
+        Assert.Equal(11, resolved.Catalogs.Count);
+        Assert.Equal(103, resolved.Catalogs.Sum(catalog => catalog["elementos"]!.AsArray().Count));
     }
 
     [Fact]
@@ -180,7 +217,9 @@ public sealed class CatalogLibraryMergerTests
             ("MR_IMPACTO_1_5", "Escala de Impacto", 5),
             ("MR_REGIMEN_AFECTADO", "Regímenes afectados", 7),
             ("MR_EFECTIVIDAD_CONTROLES", "Escala de efectividad de controles", 6),
-            ("MR_RESPUESTA_RIESGO", "Respuesta al Riesgo", 4)
+            ("MR_RESPUESTA_RIESGO", "Respuesta al Riesgo", 4),
+            ("MON_ESTADO_RIESGO", "Estado del riesgo", 3),
+            ("MON_ESTADO_CONTROL", "Estado del control", 3)
         ];
         var catalogs = new JsonArray();
         foreach ((string code, string name, int count) in definitions)

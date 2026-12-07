@@ -184,7 +184,7 @@ public class CatalogoRepository : ICatalogoRepository
 
     private static async Task AgregarSnapshotsMp01Async(OracleConnection conn, List<CatalogoMatricesDto> result)
     {
-        // The nine owner-designated catalogs predate RL_MR_CATALOGOS. Expose them
+        // The eleven owner-designated catalogs predate RL_MR_CATALOGOS. Expose them
         // as read-only source snapshots so the constructor can show the actual
         // institutional inventory without inventing database identities.
         await using (var source = conn.CreateCommand())

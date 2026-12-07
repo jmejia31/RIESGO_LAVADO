@@ -248,11 +248,11 @@ jobs:
         shell: bash
         run: |
           output="$(dotnet test backend/RL.API.Tests/RL.API.Tests.csproj --configuration Release --no-build --no-restore --filter FullyQualifiedName~MatricesRiesgosRepositoryIntegrationTests --logger 'console;verbosity=normal' 2>&1 | tee /dev/stderr)"
-          grep -Eq 'Total tests: *10' <<<"$output"
-          grep -Eq 'Passed: *10' <<<"$output"
+          grep -Eq 'Total tests: *11' <<<"$output"
+          grep -Eq 'Passed: *11' <<<"$output"
           ! grep -Eq 'Skipped: *[1-9]' <<<"$output"
-          echo 'MATRICES_XE_REPOSITORY_TESTS_EXECUTED=10'
-          echo 'MATRICES_XE_REPOSITORY_TESTS_PASSED=10'
+          echo 'MATRICES_XE_REPOSITORY_TESTS_EXECUTED=11'
+          echo 'MATRICES_XE_REPOSITORY_TESTS_PASSED=11'
           echo 'MATRICES_XE_REPOSITORY_TESTS_SKIPPED=0'
 
       - name: Certify Issue 62 catalog revision migration against disposable Oracle XE

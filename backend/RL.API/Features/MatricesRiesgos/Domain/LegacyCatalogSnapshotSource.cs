@@ -9,17 +9,19 @@ public static class LegacyCatalogSnapshotSource
 {
     public sealed record SourceCandidate(long VersionId, string Json, string Hash);
     public sealed record ResolvedSource(long VersionId, string Json, string Hash, IReadOnlyList<JsonObject> Catalogs);
-    private static readonly IReadOnlyDictionary<string, int> ExpectedCatalogs = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+    private static readonly IReadOnlySet<string> RequiredCatalogs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        ["MR_AREA_PRINCIPAL"] = 22,
-        ["MR_AREA_RESPONSABLE"] = 35,
-        ["MR_AREA_CONSOLIDADA"] = 1,
-        ["MR_TIPO_RIESGO"] = 12,
-        ["MR_FRECUENCIA_1_5"] = 5,
-        ["MR_IMPACTO_1_5"] = 5,
-        ["MR_REGIMEN_AFECTADO"] = 7,
-        ["MR_EFECTIVIDAD_CONTROLES"] = 6,
-        ["MR_RESPUESTA_RIESGO"] = 4
+        "MR_AREA_PRINCIPAL",
+        "MR_AREA_RESPONSABLE",
+        "MR_AREA_CONSOLIDADA",
+        "MR_TIPO_RIESGO",
+        "MR_FRECUENCIA_1_5",
+        "MR_IMPACTO_1_5",
+        "MR_REGIMEN_AFECTADO",
+        "MR_EFECTIVIDAD_CONTROLES",
+        "MR_RESPUESTA_RIESGO",
+        "MON_ESTADO_RIESGO",
+        "MON_ESTADO_CONTROL"
     };
 
     public static IReadOnlyList<JsonObject> Read(string json, string storedHash, string computedHash)
@@ -33,8 +35,18 @@ public static class LegacyCatalogSnapshotSource
         JsonNode? catalogNode = definition["catalogos"] ?? definition["catálogos"];
         List<JsonObject> catalogs = catalogNode switch
         {
-            JsonArray array => array.OfType<JsonObject>().Select(item => (JsonObject)item.DeepClone()).ToList(),
-            JsonObject map => map.Select(entry => entry.Value is JsonObject item ? (JsonObject)item.DeepClone() : null).OfType<JsonObject>().ToList(),
+            JsonArray array => array.Select(item => item is JsonObject catalog
+                ? (JsonObject)catalog.DeepClone()
+                : throw new InvalidOperationException("MP01 v1 contiene una entrada de catálogo que no es un objeto JSON.")).ToList(),
+            JsonObject map => map.Select(entry =>
+            {
+                if (entry.Value is not JsonObject catalog)
+                    throw new InvalidOperationException("MP01 v1 contiene una entrada de catálogo que no es un objeto JSON.");
+                string? code = ReadString(catalog, "codigo", "code")?.Trim();
+                if (!string.Equals(entry.Key, code, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("La clave del mapa de catálogos contradice el código del snapshot MP01 v1.");
+                return (JsonObject)catalog.DeepClone();
+            }).ToList(),
             _ => throw new InvalidOperationException("MP01 v1 no contiene snapshots de catálogo recuperables.")
         };
 
@@ -50,18 +62,18 @@ public static class LegacyCatalogSnapshotSource
                 throw new InvalidOperationException($"El snapshot {code} no contiene elementos.");
         }
 
-        foreach ((string code, int expectedCount) in ExpectedCatalogs)
+        foreach (string code in RequiredCatalogs)
         {
             if (!byCode.TryGetValue(code, out JsonObject? catalog))
                 throw new InvalidOperationException($"MP01 v1 no contiene el catálogo institucional esperado {code}.");
             JsonArray items = (JsonArray)catalog["elementos"]!;
-            if (items.Count != expectedCount)
-                throw new InvalidOperationException($"El snapshot {code} tiene {items.Count} elementos; se esperaban {expectedCount}. No se recuperaron snapshots incompletos.");
             ValidateItems(code, items);
         }
+        foreach ((string code, JsonObject catalog) in byCode.Where(entry => !RequiredCatalogs.Contains(entry.Key)))
+            ValidateItems(code, (JsonArray)catalog["elementos"]!);
 
-        // MP01 v1 is the owner-designated source of the original nine, but it
-        // may also contain catalogs added later and saved in that draft.
+        // MP01 v1 is the owner-designated source of the original eleven; it may
+        // also contain additional catalogs saved in that draft. Keep extras.
         // Validate and preserve the full source inventory instead of silently
         // dropping those additional snapshots during version creation.
         return catalogs;
@@ -86,7 +98,7 @@ public static class LegacyCatalogSnapshotSource
         }
 
         if (valid.Count == 0)
-            throw new InvalidOperationException("No existe una definición MP01 v1 íntegra con los nueve catálogos y 97 elementos originales.");
+            throw new InvalidOperationException("No existe una definición MP01 v1 íntegra con los once catálogos requeridos.");
 
         JsonArray snapshots = new(valid[0].Catalogs.OrderBy(catalog => ReadString(catalog, "codigo", "code"), StringComparer.OrdinalIgnoreCase)
             .Select(catalog => (JsonNode?)catalog.DeepClone()).ToArray());

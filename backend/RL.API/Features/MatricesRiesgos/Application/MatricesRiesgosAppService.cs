@@ -177,6 +177,19 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
         catch (InvalidOperationException ex) { return ServiceResult<ResultadoRecuperacionCatalogosDto>.Conflict(ex.Message); }
     }
 
+    public async Task<ServiceResult<RecuperacionFuenteCatalogosDto>> RecuperarCatalogosLegadosMp01V1Async(long usuarioId)
+    {
+        try
+        {
+            RecuperacionFuenteCatalogosDto result = await _repo.RecuperarCatalogosLegadosMp01V1Async(usuarioId);
+            return ServiceResult<RecuperacionFuenteCatalogosDto>.Ok(result, "Se verificó y reconcilió la biblioteca física desde MP01 v1 sin modificar la versión fuente.");
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ServiceResult<RecuperacionFuenteCatalogosDto>.Conflict(ex.Message);
+        }
+    }
+
     public async Task<ServiceResult> PublicarVersionFormularioAsync(long versionId, long usuarioId)
     {
         VersionFormularioDto? version = await _repo.ObtenerVersionFormularioAsync(versionId);

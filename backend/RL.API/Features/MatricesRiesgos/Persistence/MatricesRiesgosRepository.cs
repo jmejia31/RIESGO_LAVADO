@@ -343,6 +343,50 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         }
     }
 
+    /// <summary>Materializes the owner-designated MP01 v1 catalog snapshots without changing that form version.</summary>
+    public async Task<RecuperacionFuenteCatalogosDto> RecuperarCatalogosLegadosMp01V1Async(long usuarioId)
+    {
+        await using var conn = _db.CreateConnection();
+        await conn.OpenAsync();
+        await using var trans = conn.BeginTransaction();
+        try
+        {
+            if (!await CatalogWorkflowSchema.AreSnapshotsAvailableAsync(conn, trans))
+                throw new InvalidOperationException("La recuperación requiere RL_MR_CATALOGOS_REVISIONES, creada por el paquete estructural del Nivel 2.");
+
+            const string sourceSql = @"SELECT v.VER_ID,v.VER_JSON,v.VER_HASH
+                FROM RL_MR_VERSIONES_FORMULARIO v
+                JOIN RL_MR_FAMILIAS_FORMULARIO f ON f.FAM_ID=v.VER_FAMILIA_ID
+                WHERE f.FAM_CODIGO='MP01' AND v.VER_VERSION=1 ORDER BY v.VER_ID";
+            var candidates = new List<LegacyCatalogSnapshotSource.SourceCandidate>();
+            await using (var source = CrearComando(sourceSql, conn, trans))
+            await using (var reader = await source.ExecuteReaderAsync())
+            {
+                while (await reader.ReadAsync())
+                    candidates.Add(new LegacyCatalogSnapshotSource.SourceCandidate(
+                        reader.GetInt64(0), reader.GetString(1), reader.GetString(2)));
+            }
+
+            LegacyCatalogSnapshotSource.ResolvedSource resolved = LegacyCatalogSnapshotSource.Select(candidates);
+            string sourceJson = resolved.Json;
+            string emptyDefinition = "{\"catalogos\":[]}";
+            await PersistirCambiosCatalogoAsync(
+                conn, trans, emptyDefinition, sourceJson, usuarioId, resolved.VersionId, resolved.Hash,
+                fuenteMp01Legada: true);
+
+            IReadOnlyList<CatalogoSnapshotBiblioteca.Catalogo> catalogs = CatalogoSnapshotBiblioteca.Leer(sourceJson);
+            await trans.CommitAsync();
+            return new RecuperacionFuenteCatalogosDto(
+                resolved.VersionId, resolved.Hash, catalogs.Count,
+                catalogs.Sum(catalog => catalog.Elementos.Count));
+        }
+        catch
+        {
+            await trans.RollbackAsync();
+            throw;
+        }
+    }
+
     public async Task<bool> ActualizarBorradorFormularioAsync(
         long versionId,
         string jsonConfig,
@@ -572,7 +616,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         string jsonNuevo,
         long usuarioId,
         long versionId,
-        string hashDefinicionAnterior)
+        string hashDefinicionAnterior,
+        bool fuenteMp01Legada = false)
     {
         Dictionary<string, CatalogoSnapshotBiblioteca.Catalogo> anteriores = CatalogoSnapshotBiblioteca.Leer(jsonAnterior)
             .ToDictionary(c => c.Codigo, StringComparer.OrdinalIgnoreCase);
@@ -599,7 +644,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 }
 
                 long nuevoId = await ObtenerSiguienteSecuenciaAsync(conn, trans, "SEQ_RL_MR_CATALOGOS");
-                await InsertarEncabezadoCatalogoAsync(conn, trans, nuevoId, nuevo, usuarioId);
+                await InsertarEncabezadoCatalogoAsync(conn, trans, nuevoId, nuevo, usuarioId, fuenteMp01Legada);
                 await SincronizarElementosCatalogoAsync(conn, trans, nuevoId, nuevo.Elementos);
                 JsonObject nuevoSnapshot = CatalogoSnapshotBiblioteca.CrearSnapshotInstitucional(nuevo);
                 await InsertarRevisionCatalogoAsync(conn, trans, nuevoId, 1, nuevoSnapshot, usuarioId);
@@ -615,7 +660,9 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                     usuarioId,
                     versionId,
                     anterior is null ? CalcularHash(jsonNuevo) : hashDefinicionAnterior,
-                    anterior is null ? "CATALOG_CREATED_FROM_DRAFT" : "LEGACY_CATALOG_RECOVERED");
+                    anterior is null
+                        ? (fuenteMp01Legada ? "OWNER_MP01_V1_CATALOG_RECOVERED" : "CATALOG_CREATED_FROM_DRAFT")
+                        : "LEGACY_CATALOG_RECOVERED");
                 continue;
             }
 
@@ -637,7 +684,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 {
                     JsonObject nuevoSnapshot = CatalogoSnapshotBiblioteca.CrearSnapshotInstitucional(nuevo);
                     await InsertarRevisionCatalogoAsync(conn, trans, persistido.Id, 1, nuevoSnapshot, usuarioId);
-                    await RegistrarAuditoriaCatalogoAsync(conn, trans, persistido.Id, "UPDATE", null, nuevo.Codigo, 1, nuevoSnapshot, usuarioId, versionId, CalcularHash(jsonNuevo), "CATALOG_REVISION_RECONCILED");
+                    await RegistrarAuditoriaCatalogoAsync(conn, trans, persistido.Id, "UPDATE", null, nuevo.Codigo, 1, nuevoSnapshot, usuarioId, versionId, CalcularHash(jsonNuevo), fuenteMp01Legada ? "OWNER_MP01_V1_CATALOG_RECONCILED" : "CATALOG_REVISION_RECONCILED");
                     continue;
                 }
                 if (sinCambiosEnBorrador) continue;
@@ -757,7 +804,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             // legitimate draft edits (including unrelated fields) change that
             // whole-definition hash before a legacy catalog is recovered.
             return (accion is "INSERT" or "UPDATE")
-                && (evento is "CATALOG_CREATED_FROM_DRAFT" or "CATALOG_REVISION_UPDATED" or "CATALOG_REVISION_RECONCILED" or "CATALOG_LEGACY_RECONCILED" or "LEGACY_CATALOG_RECOVERED")
+                && (evento is "CATALOG_CREATED_FROM_DRAFT" or "CATALOG_REVISION_UPDATED" or "CATALOG_REVISION_RECONCILED" or "CATALOG_LEGACY_RECONCILED" or "LEGACY_CATALOG_RECOVERED" or "OWNER_MP01_V1_CATALOG_RECOVERED" or "OWNER_MP01_V1_CATALOG_RECONCILED")
                 && audit["versionFormularioOrigen"]?.GetValue<long>() == versionId
                 && EsHashSha256Valido(audit["hashDefinicionOrigen"]?.GetValue<string>())
                 && string.Equals(audit["hash"]?.GetValue<string>(), hashSnapshot, StringComparison.OrdinalIgnoreCase);
@@ -769,7 +816,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         hash is { Length: 64 } && hash.All(Uri.IsHexDigit);
 
     private async Task InsertarEncabezadoCatalogoAsync(
-        OracleConnection conn, OracleTransaction trans, long id, CatalogoSnapshotBiblioteca.Catalogo catalogo, long usuarioId)
+        OracleConnection conn, OracleTransaction trans, long id, CatalogoSnapshotBiblioteca.Catalogo catalogo, long usuarioId,
+        bool fuenteMp01Legada = false)
     {
         bool workflowDisponible = await CatalogWorkflowSchema.IsAvailableAsync(conn, trans);
         JsonObject snapshot = CatalogoSnapshotBiblioteca.CrearSnapshotInstitucional(catalogo);
@@ -778,7 +826,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         string sql = workflowDisponible
             ? @"INSERT INTO RL_MR_CATALOGOS
                    (CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ACTIVO,CAT_VERSION,CAT_ESTADO,CAT_HASH,CAT_ROL_SEMANTICO,CAT_CREADOR_ID)
-                VALUES (:id,:codigo,:nombre,1,1,'DRAFT',:hash,:role,:creator)"
+                VALUES (:id,:codigo,:nombre,1,1,:state,:hash,:role,:creator)"
             : @"INSERT INTO RL_MR_CATALOGOS (CAT_ID, CAT_CODIGO, CAT_NOMBRE, CAT_ACTIVO)
                 VALUES (:id, :codigo, :nombre, 1)";
         await using var cmd = CrearComando(sql, conn, trans);
@@ -787,6 +835,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         cmd.Parameters.Add(new OracleParameter("nombre", catalogo.Nombre));
         if (workflowDisponible)
         {
+            cmd.Parameters.Add(new OracleParameter("state", fuenteMp01Legada ? "LEGACY_REVIEW" : "DRAFT"));
             cmd.Parameters.Add(new OracleParameter("hash", hash));
             cmd.Parameters.Add(new OracleParameter("role", (object?)role ?? DBNull.Value));
             cmd.Parameters.Add(new OracleParameter("creator", usuarioId));

@@ -104,6 +104,15 @@ public sealed class MatricesRiesgosController : ControllerBase
         return Responder(result);
     }
 
+    [HttpPost("catalogos/recuperar-legado-mp01-v1")]
+    [Authorize(Roles = SystemRoles.Administrador)]
+    [AuditRequired("Recuperación transaccional de catálogos originales desde MP01 v1")]
+    public async Task<IActionResult> RecuperarCatalogosLegadosMp01V1()
+    {
+        var result = await _service.RecuperarCatalogosLegadosMp01V1Async(ObtenerUsuarioId());
+        return Responder(result);
+    }
+
     [HttpPost("formularios/{id:long}/publicar")]
     [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Publicación y vigencia de versión de formulario")]
