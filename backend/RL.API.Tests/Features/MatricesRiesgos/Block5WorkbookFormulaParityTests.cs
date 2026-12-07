@@ -338,8 +338,13 @@ public sealed class Block5WorkbookFormulaParityTests
     {
         for (DirectoryInfo? directory = new(Directory.GetCurrentDirectory()); directory is not null; directory = directory.Parent)
         {
-            string candidate = Path.Combine(directory.FullName, "Matrices de Riesgos.xlsx");
-            if (File.Exists(candidate)) return candidate;
+            string[] candidates =
+            [
+                Path.Combine(directory.FullName, "Matrices de Riesgos.xlsx"),
+                Path.Combine(directory.FullName, "docs", "0. Documentación del Cliente", "Matrices de Riesgos.xlsx")
+            ];
+            string? candidate = candidates.FirstOrDefault(File.Exists);
+            if (candidate is not null) return candidate;
         }
         throw new FileNotFoundException("Official workbook is not available from the test working directory.");
     }
