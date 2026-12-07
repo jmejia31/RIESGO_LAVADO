@@ -136,6 +136,20 @@ Los instaladores heredados de 34 tablas fueron retirados de `19_matrices_riesgos
 
 Los scripts `02_register_modulo_matrices_riesgos.sql` y `instalacion/03` a `05` permanecen preparados para una fase Oracle posterior, pero no forman parte del flujo automático vigente.
 
+### Paquete manual incremental Issue #62 — historial de revisiones de catálogos
+
+Este paquete de transición está fuera de los maestros automáticos y no ejecuta seeds ni modifica los catálogos existentes. Orden para aplicación manual controlada, solo después de respaldo restaurable, identidad/esquema/privilegios confirmados, ventana y autorización DBA:
+
+```text
+19_matrices_riesgos/transicion/59_precheck_catalog_revision_history.sql
+19_matrices_riesgos/transicion/59_apply_catalog_revision_history.sql
+19_matrices_riesgos/transicion/61_postcheck_catalog_revision_history.sql
+```
+
+El apply es aditivo, detecta nombres homónimos incompatibles, conserva filas y puede completar una instalación parcial compatible mediante una nueva ejecución. Oracle realiza commit implícito de DDL; no se promete rollback transaccional de DDL. Ante fallo parcial se debe preservar el estado, repetir precheck y reanudar solo si las definiciones son compatibles. No recrear ni reiniciar una secuencia existente.
+
+`56_rollback_catalogos_snapshots_persistentes.sql` es rollback manual exclusivamente para XE descartable y fixtures vacíos; bloquea si la tabla contiene revisiones. Nunca ejecutar rollback en Oracle institucional. Validación de uso: `scripts/validation/validate_issue62_catalog_revision_package.ps1` y escenario sintético 25→26 de `tools/qa/run_issue62_catalog_revision_migration_xe.sh`.
+
 ## Módulos registrados
 
 | MOD_ID | Ruta | Módulo |

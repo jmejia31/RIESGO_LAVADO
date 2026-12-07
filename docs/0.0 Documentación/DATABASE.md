@@ -44,6 +44,12 @@ Producción debe suministrar su cadena/credencial desde el secret store de despl
 5. Registrar salida, validar objetos, constraints, índices, permisos y funcionalidad.
 6. Ejecutar en producción solo con aprobación.
 
+### Issue #62 — historial de revisiones de catálogos de Matrices
+
+El paquete `database/19_matrices_riesgos/transicion/59_precheck_catalog_revision_history.sql`, `59_apply_catalog_revision_history.sql` y `61_postcheck_catalog_revision_history.sql` es manual y no se invoca desde los maestros de instalación/actualización. El precheck valida el propietario actual, la clave padre y las definiciones previas; el apply agrega la tabla, secuencia, índice y restricciones faltantes sin tocar filas de catálogo; el postcheck acredita objetos, integridad y conteos del contrato. Ejecutarlos en ese orden y registrar su salida sanitizada.
+
+Antes de ejecutarlo en Oracle institucional deben existir respaldo restaurable, identidad del destino, privilegios mínimos, ventana aprobada y procedimiento DBA. DDL Oracle confirma implícitamente cada sentencia: si se interrumpe, no usar rollback transaccional; conservar el estado, volver a ejecutar el precheck y continuar únicamente si los objetos parciales coinciden exactamente con el contrato. `56_rollback_catalogos_snapshots_persistentes.sql` es solo una prueba de recuperación en XE descartable y bloquea cuando existen filas; no es una reversión autorizada para Oracle institucional. El runner sintético de CI debe probar doble ejecución, recuperación parcial, homónimo incompatible y conservación/bloqueo del rollback.
+
 Ejemplo:
 
 ```sql

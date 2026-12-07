@@ -161,6 +161,7 @@ jobs:
           ./tools/validate_external_writes.ps1 -SelfTest
           ./tools/validate_external_writes.ps1
           ./scripts/validation/validate_matrices_preoracle_readiness.ps1
+          ./scripts/validation/validate_issue62_catalog_revision_package.ps1
           ./scripts/validation/validate_matrices_phase9_oracle_dossier.ps1
           ./scripts/validation/validate_matrices_phase10_transition_package.ps1
           ./scripts/validation/validate_matrices_phase11_block1.ps1
@@ -253,6 +254,12 @@ jobs:
           echo 'MATRICES_XE_REPOSITORY_TESTS_EXECUTED=10'
           echo 'MATRICES_XE_REPOSITORY_TESTS_PASSED=10'
           echo 'MATRICES_XE_REPOSITORY_TESTS_SKIPPED=0'
+
+      - name: Certify Issue 62 catalog revision migration against disposable Oracle XE
+        env:
+          ORACLE_XE_IMAGE: gvenzl/oracle-xe:11.2.0.2-faststart
+        shell: bash
+        run: bash tools/qa/run_issue62_catalog_revision_migration_xe.sh
 
       - name: Certify Matrices synthetic purge 10th test against disposable Oracle XE
         env:
