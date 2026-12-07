@@ -56,8 +56,12 @@ El cambio no acredita el cierre del Nivel 4. La prueba de crecimiento física di
 - Corrección fail-closed: `ea80007bc5e821486c42c874d2ec4e3109150973`.
 - Alineación del bootstrap Oracle y conversión invariante: `73ea9944f8bdaf47103a23f95f18c1e6eddfa182`.
 - `LOCAL_REMOTE_SYNC=PASS` al verificar `HEAD=origin/desarrollo=73ea9944f8bdaf47103a23f95f18c1e6eddfa182` después del push.
-- `GITHUB_REMOTE_VERIFIED=PASS` para los dos commits de código; expediente y sidecar de hash se verificarán tras publicar esta documentación.
-- `GITHUB_EVIDENCE_INDEX_URL` y `EVIDENCE_COMMIT_SHA`: se incorporarán en addendum después del commit documental.
+- `GITHUB_REMOTE_VERIFIED=PASS`: la API de GitHub devolvió el expediente y sidecar desde `desarrollo`, y la ref remota coincide con `865bf4d50dd6cb9dd7c16083605f569834d0143f`.
+- `GITHUB_EVIDENCE_INDEX_URL=https://github.com/jmejia31/RIESGO_LAVADO/blob/865bf4d50dd6cb9dd7c16083605f569834d0143f/docs/certificaciones/ISSUE-64-NIVEL-4-PERSISTENCIA-GLOBAL-2026-12-07.md`.
+- `EVIDENCE_COMMIT_SHA=865bf4d50dd6cb9dd7c16083605f569834d0143f` (commit documental verificado por API; esta actualización deja registrada la lectura remota).
+- `EVIDENCE_SHA256=40b9ec2f0750b725d7a1b56872a9ef9748b67551f548a55182430176a20bbfc5`, cotejado localmente con el sidecar publicado.
+- `GITHUB_SIGNOFF_URL=NOT_AVAILABLE`; no se emitió una aprobación independiente de CHAT ni aceptación del propietario.
+- `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`; `SECURITY_SCAN=PASS` dentro del run `47785889463`.
 - `SECURITY_SCAN`: auditorías npm productiva y completa finalizaron con éxito dentro de `47785889463`.
 
 ## Siguiente punto exacto
@@ -72,4 +76,4 @@ El Quality Gate del SHA `73ea9944f8bdaf47103a23f95f18c1e6eddfa182` terminó `SUC
 - Resultado terminal: `QUALITY_GATE=SUCCESS` para `SOURCE_CODE_SHA=73ea9944f8bdaf47103a23f95f18c1e6eddfa182`. La evidencia primaria es el run enlazado arriba; la clasificación de los criterios es la evaluación de este expediente, no una certificación independiente.
 - Validación documental local: `tools/validate_documentation_links.ps1` revisó 281 Markdown y 297 enlaces locales, `PASS`; `git -c core.whitespace=cr-at-eol diff --check`, `PASS`.
 - Limitación funcional no resuelta por el Gate: no está probado el recorrido autenticado de UI + API + misma XE con crecimiento 11→12→13 ni el reinicio de API aislada en la misma fixture. MP01 v2 tampoco fue recuperada. El Nivel 4 sigue `PARTIAL`; no se publicó formulario ni se ejecutaron escrituras institucionales.
-- SHA-256 del expediente y commit documental se agregarán al publicar el archivo y su sidecar. Cambios locales ajenos continúan fuera del stage.
+- El sidecar publicado declara el SHA-256 del expediente. El commit documental `865bf4d50dd6cb9dd7c16083605f569834d0143f` y la lectura remota quedan registrados en `Commits y publicación`. Cambios locales ajenos continúan fuera del stage.
