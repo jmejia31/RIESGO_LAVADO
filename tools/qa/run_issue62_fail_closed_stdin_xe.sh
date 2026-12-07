@@ -18,11 +18,24 @@ if [[ "$(docker inspect --format '{{.Config.Image}}' "$container_id")" != "$imag
 fi
 
 remote_dir=/tmp/issue62-fail-closed
+runner_temp="${RUNNER_TEMP:-/tmp}"
+readonly_fixture_sql="$runner_temp/issue62-readonly-xe.sql"
+readonly_fixture_with_output="$runner_temp/issue62-readonly-xe-with-output.sql"
+sed \
+  -e "s/UPPER(v_session_user) <> 'RIESGO_LAVADO'/UPPER(v_session_user) <> 'CODEX62_GOOD'/" \
+  -e "s/UPPER(v_current_schema) <> 'RIESGO_LAVADO'/UPPER(v_current_schema) <> 'CODEX62_GOOD'/" \
+  -e "s/LOWER(v_service_name) <> 'hpprod1'/LOWER(v_service_name) <> 'xe'/" \
+  -e "s/LOWER(v_instance_name) <> 'hpprod1'/LOWER(v_instance_name) <> 'xe'/" \
+  database/19_matrices_riesgos/transicion/62_readonly_level2_delta_integrity.sql >"$readonly_fixture_sql"
+{
+  printf 'SET SERVEROUTPUT ON SIZE UNLIMITED\n'
+  cat "$readonly_fixture_sql"
+} >"$readonly_fixture_with_output"
 docker exec "$container_id" mkdir -p "$remote_dir"
 docker cp tools/qa/issue62_fail_closed_stdin_setup.sql "$container_id:$remote_dir/setup.sql"
 docker cp tools/qa/issue62_fail_closed_assert_invalid.sql "$container_id:$remote_dir/assert-invalid.sql"
 docker cp tools/qa/issue62_fail_closed_assert_valid.sql "$container_id:$remote_dir/assert-valid.sql"
-docker cp database/19_matrices_riesgos/transicion/62_readonly_level2_delta_integrity.sql \
+docker cp "$readonly_fixture_with_output" \
   "$container_id:$remote_dir/62_readonly_level2_delta_integrity.sql"
 docker cp database/19_matrices_riesgos/transicion/59_apply_catalog_revision_history.sql \
   "$container_id:$remote_dir/59_apply_catalog_revision_history.sql"
