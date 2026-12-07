@@ -1,10 +1,10 @@
 # Issue #63 — Nivel 3: recuperación institucional de catálogos
 
-**Autor:** COD (Codex)  
-**Fecha local:** 2026-12-07 (America/Tegucigalpa)  
-**Rama:** `desarrollo`  
-**SOURCE_CODE_SHA:** `2e92b6e7ddea8f246e31acef04aeccc73debe99a`  
-**EVIDENCE_COMMIT_SHA:** se fijará al commit que introduce el expediente; la atestación final se publicará inmediatamente después.  
+**Autor:** COD (Codex)
+**Fecha local:** 2026-12-07 (America/Tegucigalpa)
+**Rama:** `desarrollo`
+**SOURCE_CODE_SHA:** `2e92b6e7ddea8f246e31acef04aeccc73debe99a`
+**EVIDENCE_COMMIT_SHA:** `ef38980d1123d3ff7f62ba56fbd2a98cde42b2e2` (commit que introdujo el expediente; la atestación final se publica en un commit siguiente)
 **Estado:** implementación y prueba sintética XE completadas; aplicación institucional bloqueada por precondiciones de niveles 1 y 2 aún incompletas.
 
 ## Alcance y límites
@@ -55,7 +55,7 @@ No se ejecutó navegador ni servicio local: en esta verificación los puertos 42
 
 ## Publicación y Quality Gate
 
-La rama local y `origin/desarrollo` coinciden en `2e92b6e7ddea8f246e31acef04aeccc73debe99a`. El primer Quality Gate `47770709240` falló porque el validador contaba 12 protecciones administrativas frente a 11 acciones reconocidas; la nueva operación sí tenía autorización de administrador y auditoría, pero no estaba enumerada en la prueba estática. Se agregó su nombre al contrato y el validador local pasó. El Gate `47771549100` para el SHA final terminó **SUCCESS**; los dos jobs terminaron `success`. [Quality Gate](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/47771549100).
+El commit de código `2e92b6e7ddea8f246e31acef04aeccc73debe99a` y el expediente inicial `ef38980d1123d3ff7f62ba56fbd2a98cde42b2e2` están en `desarrollo`. El primer Quality Gate `47770709240` falló porque el validador contaba 12 protecciones administrativas frente a 11 acciones reconocidas; la nueva operación sí tenía autorización de administrador y auditoría, pero no estaba enumerada en la prueba estática. Se agregó su nombre al contrato y el validador local pasó. El Gate `47771549100` para el SHA final terminó **SUCCESS**; los dos jobs terminaron `success`. [Quality Gate](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/47771549100).
 
 ## Certificación acumulada y continuación
 
@@ -69,4 +69,4 @@ La rama local y `origin/desarrollo` coinciden en `2e92b6e7ddea8f246e31acef04aecc
 
 Para completar los puntos 15–17 en el destino institucional, se debe completar primero la restauración verificable del respaldo vigente del Nivel 1 y aplicar/verificar el paquete estructural autorizado del Nivel 2, con sus prechecks y controles DBA. Entonces se podrá usar la operación publicada, revisar su previsualización/conflictos y verificar los snapshots y auditoría. No es necesario volver a configurar el formulario.
 
-**Procedencia:** evidencia primaria de la consulta Oracle READ ONLY, pruebas sintéticas XE, logs GitHub Actions y comandos locales de build/validación ejecutados por COD el 2026-12-07. Interpretación de los bloqueos y estados: COD. La fuente completa y los datos institucionales permanecen restringidos; este expediente solo expone códigos y conteos. La verificación remota de publicación documental se añadirá en la atestación siguiente.
+**Procedencia:** evidencia primaria de la consulta Oracle READ ONLY, pruebas sintéticas XE, logs GitHub Actions y comandos locales de build/validación ejecutados por COD el 2026-12-07. Interpretación de los bloqueos y estados: COD. La fuente completa y los datos institucionales permanecen restringidos; este expediente solo expone códigos y conteos. La verificación remota del expediente y su hash está en el addendum de bitácora del commit de atestación documental.

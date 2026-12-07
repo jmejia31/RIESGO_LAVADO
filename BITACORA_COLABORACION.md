@@ -14110,3 +14110,11 @@ Puntos: 01 PASS; 02 PARTIAL (10 archivos ejecutables alineados a HEAD; cambios a
 - **Quality Gate:** run `47770709240` para el primer SHA terminó `FAIL`: el validador de autorización no enumeraba la nueva acción administrativa. La acción exige `ADMINISTRADOR` y auditoría. Se agregó al contrato estático; verificador local `VALIDACION AUTORIZACION MATRICES: CORRECTA`. Commit correctivo selectivo `2e92b6e7ddea8f246e31acef04aeccc73debe99a` publicado. Gate final `47771549100` para ese SHA terminó `SUCCESS`, ambos jobs `success` ([run](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/47771549100)).
 - **Preservación:** no cambios a MP01, Excel, DDL/DML Oracle institucional, otros módulos, `main` o producción. Issues #60, #62 y #63 quedan abiertas; no se inició nivel posterior.
 - **Evidencia:** `docs/certificaciones/ISSUE-63-NIVEL-3-RECUPERACION-CATALOGOS-2026-12-07.md`; source SHA y Gate exactos consignados. Sidecar SHA-256, commit de evidencia y verificación remota se registran en el addendum de publicación documental.
+
+### Addendum — atestación y publicación documental (2026-12-07 01:47 -06:00)
+
+- Quality Gate exacto de código: run `47771549100`, SHA `2e92b6e7ddea8f246e31acef04aeccc73debe99a`, `SUCCESS`; ambos jobs completados satisfactoriamente. El Gate inicial `47770709240` fue `FAIL` por el conteo estático de autorización; corregido y verificado localmente antes del segundo run.
+- Expediente y documentación se introdujeron selectivamente en commit `ef38980d1123d3ff7f62ba56fbd2a98cde42b2e2`; el addendum presente actualiza la atestación, su hash y el enlace remoto.
+- SHA-256 actual del expediente `docs/certificaciones/ISSUE-63-NIVEL-3-RECUPERACION-CATALOGOS-2026-12-07.md`: `FACA6E8600A5B048862375A48D4C2B8A5270EE724F264A6C5530013F4BF733B4`; ver [sidecar](docs/certificaciones/ISSUE-63-NIVEL-3-RECUPERACION-CATALOGOS-2026-12-07.sha256).
+- Se retiró únicamente el contenedor de prueba `rl-issue63-xe-debug`; se verificó que `rl-oracle-xe-local` continuara activo.
+- Validación de documentación local PASS (280 Markdown/296 enlaces), autorización PASS y `git diff --check` PASS. Los cambios locales ajenos siguen sin stage.
