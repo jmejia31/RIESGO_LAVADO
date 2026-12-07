@@ -3,6 +3,7 @@
 - **Resultado acumulado:** puntos 01–04 reutilizados como `PASS_REUSED` por aceptación CHAT; punto 05 completado. Snapshot institucional actual capturado en transacción READ ONLY, protegido fuera del repositorio: SHA-256 `FA590178E1F28EB208021D4F6E9BF69148F750F80EA07E2EBD10D351AA0672BC`; manifiesto `1019C321C41875910EC99D55F6AF48C4E5AE39CF485EBFF29EEE18E635371DC7`.
 - **Restauración XE:** 25 tablas, 219 columnas, 311 restricciones, 66 índices, 25 secuencias, 506 filas, 33 FK validadas; discrepancias filas=0 y CLOB=0. No se alteraron hashes. Charset diferente explica 42 longitudes `DATA_LENGTH` derivadas; tipo y semántica CHAR coinciden.
 - **Scripts:** `tools/phase1/capture_issue60_readonly_snapshot.ps1` y `restore_issue60_snapshot_to_local_xe.ps1`; commit de código `f7010d0c572cd2005b352b13446341aa305d49bf`. Validadores estructural/documental/DB, PowerShell parser y diff-check: PASS. Gate de este SHA no ejecutado.
+- **Publicación:** expediente y scripts publicados selectivamente; `origin/desarrollo=c329db35512e5393a8ef0b8d676a27ed3e0b2c92`, verificado mediante `git ls-remote`. SHA del expediente y sidecar se registran en el addendum.
 - **Límites:** Oracle institucional DDL/DML=0; snapshot con custodia local restringida, no versionado. Se preservan cambios locales preexistentes. `LEVEL_1=TECHNICALLY_COMPLETE`, `LEVEL_2=LOCKED`, `ISSUE60=OPEN`; esperando revisión independiente, sin cierre automático.
 
 # ESTADO VIGENTE — Issue #63, Nivel 3 recuperación de catálogos (COD, 2026-12-07 01:46 -06:00)

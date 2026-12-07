@@ -14196,5 +14196,11 @@ Puntos: 01 PASS; 02 PARTIAL (10 archivos ejecutables alineados a HEAD; cambios a
 - **Corrección:** se añadieron capturador y restaurador versionados. El restaurador verifica asociación y hash del artefacto, limita XE a un contenedor descartable con imagen/etiqueta/prefijo esperados, restaura en esquema aleatorio y compara metadatos, filas y CLOB. Se corrigió serialización exacta de números Oracle de precisión alta. La captura usa solo lectura; la restauración no contiene conexión de origen.
 - **Oracle XE:** resultado integral PASS: 506 filas verificadas, 0 discrepancias de fila, 240 celdas CLOB comparadas, 0 discrepancias CLOB, 33 FK validadas; esquema temporal eliminado. El contenedor temporal se retiró; la lista posterior mostró intactos los contenedores preexistentes (dos XE y uno MySQL). Charset de origen `WE8MSWIN1252` y destino `AL32UTF8`: 42 `DATA_LENGTH` en bytes difieren como derivación del charset, con tipo/CHAR_LENGTH/semántica iguales; no se afirma igualdad de esa métrica física dependiente de charset.
 - **Validaciones:** parser PowerShell de ambos scripts, diff-check, estructura (118 rutas/1400 rastreados), enlaces (283 Markdown/297 enlaces) y validador de base: PASS. No se ejecutó un Quality Gate para el nuevo SHA.
-- **Commits:** scripts en `f7010d0c572cd2005b352b13446341aa305d49bf`; commit de evidencia y sincronización remota se completarán selectivamente después de validar los documentos.
+- **Commits:** scripts en `f7010d0c572cd2005b352b13446341aa305d49bf`; expediente/bitácora/estado inicial en `c329db35512e5393a8ef0b8d676a27ed3e0b2c92`.
 - **Protecciones:** Oracle institucional solo lectura, `INSTITUTIONAL_DDL_DML=0`; no cambios a MP01, Excel, otros módulos, main o producción. Nivel 2 permanece bloqueado; Issue #60 abierta.
+
+### Publicación selectiva y verificación remota — 2026-12-07
+
+- `f7010d0c572cd2005b352b13446341aa305d49bf` contiene solo los dos scripts de captura/restauración. `c329db35512e5393a8ef0b8d676a27ed3e0b2c92` contiene el expediente y las actualizaciones de bitácora/estado.
+- `git push origin desarrollo` fue aceptado; `git ls-remote` confirmó `refs/heads/desarrollo=c329db35512e5393a8ef0b8d676a27ed3e0b2c92`. El hook de publicación validó Agent Skills: 14 PASS.
+- El Quality Gate y el escaneo de seguridad para el nuevo SHA no se ejecutaron. El checkout aún tiene cambios locales preexistentes y no relacionados, preservados y no incluidos en los commits selectivos.
