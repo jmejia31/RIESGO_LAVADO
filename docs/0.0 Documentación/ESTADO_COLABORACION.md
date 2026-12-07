@@ -7143,3 +7143,13 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - `POINT_11=PASS_XE`. `POINT_09/10=AWAITING_OWNER_DBEAVER_OUTPUT`: el script read-only está en `database/19_matrices_riesgos/transicion/62_readonly_level2_delta_integrity.sql`; falta ejecutar y cotejar su salida institucional.
 - `INSTITUTIONAL_SQL_EXECUTOR=OWNER_MANUAL_DBEAVER`; `CODEX_INSTITUTIONAL_SQL_EXECUTION=0`; `INSTITUTIONAL_REAPPLY=0`; no se inició Nivel 3. Issue #62 continúa abierta y Nivel 2 parcial hasta el cotejo manual.
 - Los cambios propios están publicados; el siguiente commit es únicamente documental para registrar el Gate terminal. Cambios ajenos siguen sin stage ni commit.
+# ESTADO VIGENTE — Issue #62, residual puntos 09–10 (COD, 2026-12-07)
+
+- **Base:** `C:\RIESGO_LAVADO`, rama `desarrollo`, `HEAD=origin/desarrollo=717f030e2b330f7af20dfa9902e52fdc2483e271` al iniciar. Cambios locales previos del propietario preservados.
+- **Aceptados/reutilizados:** #60 cerrado; #62 puntos 06–08 y 11 aceptados. No se repitió gate `47857839065=SUCCESS`, migración ni pruebas aprobadas.
+- **09–10:** comparador íntegro probado en Oracle XE 11.2 sintético; fixture igual, diferencia NULL/literal, modificación escalar, modificación CLOB e identidad errónea fail-closed. Los datos institucionales no se consultaron ni modificaron.
+- **Archivo para la única ejecución manual:** `C:\Users\francisco.perez\AppData\Local\RIESGO_LAVADO\level1-audit\62_readonly_level2_delta_integrity.sql`; hash `9919969B976A8404D85B12C96A9B3FA75D0063B83B66F0656558A7FECFEAC40B`; 936511 bytes. Contiene valores de baseline, queda en custodia privada y no debe publicarse.
+- **Próximo paso:** propietario ejecuta ese único archivo en DBeaver como SQL Script, DBMS Output habilitado; devuelve salida sanitizada con marcador final, conteos y deltas. Se exige cero diferencia escalar y CLOB, identidad correcta y ninguna discrepancia estructural inesperada. Hasta entonces `POINT_09/10=READY_FOR_OWNER_DBEAVER_EXECUTION` y Nivel 2 no se cierra.
+- **Estado de seguridad:** `CODEX_INSTITUTIONAL_SQL_EXECUTION=0`; `INSTITUTIONAL_DDL_DML=0`; `MIGRATION_REAPPLY=0`; Nivel 3 no iniciado.
+- **Quality Gate:** el `47857839065=SUCCESS` del SHA `222601b7db32352a2bdc2e98d243ca635a96e388` se reutilizó. El gate automático de esta entrega se consultará una sola vez tras el único push y se informará sin esperar su conclusión.
+- **Código/evidencia:** `SOURCE_CODE_SHA=4f9589c6`; expediente/bitácora/estado se stagean selectivamente en un commit documental y se publican juntos en un único push. `SECURITY_SCAN=NOT_RUN_SEPARATELY`; `REVIEW_READY=READY_FOR_OWNER_DBEAVER_EXECUTION`.

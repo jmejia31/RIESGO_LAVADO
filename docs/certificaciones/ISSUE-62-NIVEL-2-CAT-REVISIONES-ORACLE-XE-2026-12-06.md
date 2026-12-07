@@ -185,3 +185,26 @@ LEVEL_3=NOT_STARTED
 Evidencia primaria: [Quality Gate 47857839065](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/47857839065), SHA exacto `222601b7db32352a2bdc2e98d243ca635a96e388`, `SUCCESS`; commits de código y pruebas `56d21a2759769ca6287dea43213f7749e95cd5b8` y del validador `222601b7db32352a2bdc2e98d243ca635a96e388`. El expediente y este estado terminal están publicados en `desarrollo`.
 
 Acción única pendiente del propietario: ejecutar en DBeaver el script [62_readonly_level2_delta_integrity.sql](../../database/19_matrices_riesgos/transicion/62_readonly_level2_delta_integrity.sql) contra el esquema institucional aprobado y entregar su salida para cotejarla con el baseline custodiado. El script solo lee metadatos, conteos e integridad; el resultado XE no certifica el contenido institucional.
+
+## Addendum residual 09–10 — comparación íntegra del baseline (COD, 2026-12-07)
+
+Se amplió la comprobación existente para que la salida manual de DBeaver permita comparar el contenido contra el snapshot certificado del Nivel 1. El SQL versionado `database/19_matrices_riesgos/transicion/62_readonly_level2_delta_integrity.sql` queda como plantilla estructural. El ejecutable único para esta revisión es el SQL generado en custodia local, que concatena esa plantilla y las comparaciones exactas de contenido.
+
+**Baseline autorizado:** snapshot privado SHA-256 `FA590178E1F28EB208021D4F6E9BF69148F750F80EA07E2EBD10D351AA0672BC`; manifiesto vinculado SHA-256 `1019C321C41875910EC99D55F6AF48C4E5AE39CF485EBFF29EEE18E635371DC7`; 25 tablas previas a la delta Nivel 2, 506 filas y 1.470 comprobaciones de fragmentos/celdas CLOB. Los datos y el SQL derivado contienen valores institucionales y permanecen exclusivamente en custodia local; no se añadieron al repositorio ni a GitHub.
+
+**Archivo definitivo para el propietario:** `C:\Users\francisco.perez\AppData\Local\RIESGO_LAVADO\level1-audit\62_readonly_level2_delta_integrity.sql`, 936.511 bytes, SHA-256 `9919969B976A8404D85B12C96A9B3FA75D0063B83B66F0656558A7FECFEAC40B`. El generador versionado es `tools/phase2/generate_issue62_readonly_delta.ps1`; verifica hashes y asociación del manifiesto antes de generar. El archivo generado comprueba identidad antes de consultar contenido, establece transacción de solo lectura y no emite valores de filas. No moverlo ni adjuntarlo a GitHub.
+
+**Ejecución DBeaver:** abrir una conexión/ventana nueva con el perfil institucional autorizado y ejecutar el archivo anterior como *SQL Script* (no sentencia individual), con DBMS Output habilitado. Detener ante cualquier error `ORA-`/`SP2-`. Exigir `I62_IDENTITY=PASS`, el marcador final `I62_READONLY_DELTA_COMPLETE|BASELINE=FA590...|TABLES=25|ROWS=506|...`, conteo real esperado por tabla, duplicados de clave primaria en cero, todas las filas `DATA_CONTENT_DELTA` en cero, todas las filas `CLOB_CONTENT_DELTA` en cero y sin objetos inválidos o diferencias estructurales inesperadas. Comparar el resultado sanitizado contra la salida de `62_readonly_level2_delta_integrity.sql`; compartir solo marcadores, nombres de objetos/metadatos y conteos, nunca filas ni valores. Si aparece un delta, conservar la salida agregada y no corregir datos desde el script.
+
+**Pruebas ejecutadas en esta intervención:** Oracle XE 11.2 descartable, con fixtures enteramente sintéticos: baseline exacto PASS; `NULL` frente a literal `'<NULL>'` PASS; cambio escalar manteniendo el conteo PASS; cambio CLOB manteniendo el conteo PASS; identidad incorrecta fail-closed PASS. El contenedor efímero fue retirado. Parser PowerShell, `git diff --check`, validador de scripts de base, validador estructural y validador de enlaces PASS. No se ejecutó SQL institucional y no se repitió migración ni gate aceptado.
+
+```ini
+POINT_09=READY_FOR_OWNER_DBEAVER_EXECUTION
+POINT_10=READY_FOR_OWNER_DBEAVER_EXECUTION
+OWNER_INSTITUTIONAL_SQL_EXECUTION=REQUIRED
+CODEX_INSTITUTIONAL_SQL_EXECUTION=0
+INSTITUTIONAL_DDL_DML=0
+LEVEL_3=NOT_STARTED
+```
+
+`SOURCE_CODE_SHA=4f9589c6` (commit completo de herramientas y pruebas sintéticas). `EVIDENCE_COMMIT_SHA` se registrará al consolidar esta actualización documental. El Quality Gate `47857839065=SUCCESS` para `222601b7db32352a2bdc2e98d243ca635a96e388` es evidencia aceptada anterior; no se repetirá. El estado del gate automático del nuevo SHA se consultará una sola vez después del único push y se informará como observado, sin esperar su terminación. `SECURITY_SCAN=NOT_RUN_SEPARATELY`; `REVIEW_READY=READY_FOR_OWNER_DBEAVER_EXECUTION`.
