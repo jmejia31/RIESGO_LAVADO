@@ -14123,3 +14123,9 @@ Puntos: 01 PASS; 02 PARTIAL (10 archivos ejecutables alineados a HEAD; cambios a
 
 - El commit de atestación `790313c1f9f7964a806364e2d3dea20b98866f73` contiene la confirmación de `QUALITY_GATE=SUCCESS`, `GITHUB_REMOTE_VERIFIED=PASS`, ubicación del expediente y límites de revisión independiente. La API de GitHub devolvió el expediente desde `desarrollo`.
 - Tras añadir los campos de indexación y revisión, el SHA-256 vigente del expediente es `C6A2E32BCE7F301E81CEF701FF594F40D4ED42F7EA29EB7BBA660BC226F2E0CF`; el sidecar se reconcilió y verificó localmente. El nuevo commit documental publicará esta versión final y su verificación remota se repetirá después del push.
+
+### Cierre de publicación remota (2026-12-07 02:02 -06:00)
+
+- `origin/desarrollo` y `HEAD` se verificaron iguales en `63dad19e83f6a7e8517c65b8a9b9cbdfc70d22eb`. GitHub API devolvió el expediente y el sidecar desde la rama; blob del expediente `991b7d0edfa4bf5924e7196fda7f233e4309c229`.
+- El SHA-256 local del expediente coincide con el sidecar: `C6A2E32BCE7F301E81CEF701FF594F40D4ED42F7EA29EB7BBA660BC226F2E0CF`. Calidad del código sigue sustentada por el Gate `47771549100=SUCCESS` para `2e92b6e7ddea8f246e31acef04aeccc73debe99a`. Run documental de `63dad19e...` `47775933058` seguía en progreso durante esta verificación; no reemplaza ni invalida el Gate del SHA de código.
+- `rl-issue63-xe-debug` fue retirado; `rl-oracle-xe-local` permanece activo. No se modificaron datos institucionales ni los cambios preexistentes del propietario.
