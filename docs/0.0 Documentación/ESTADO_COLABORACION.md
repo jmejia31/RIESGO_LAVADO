@@ -1,3 +1,13 @@
+# ESTADO VIGENTE — Issue #62, Nivel 2 estructural Oracle (COD, 2026-12-07 00:30 -06:00)
+
+- **Base y publicación:** `desarrollo`, base `4f4362082fe5ff1e04639a704787b0143e739d70`; implementación `7fea69b38b9cfa15d5599027e3d8e77e9510862e` confirmada en `origin/desarrollo`. No se stagearon cambios locales ajenos.
+- **Puntos 06–11:** paquete incremental Oracle 11g para tabla, secuencia, índice, cinco restricciones, integridad de filas, transiciones y recuperación. Mantiene fuera de los maestros automáticos y no ejecuta seeds ni modifica catálogos.
+- **XE local:** imagen Oracle XE 11.2 descartable; baseline 25→26 tablas/secuencias, nombres exactos contractuales; idempotencia, rollback con filas protegido, rollback vacío, recuperación parcial con ID preexistente y rechazo de homónimo incompatible: PASS. El contenedor `rl-oracle-xe-local` preexistente quedó intacto; se retiró el contenedor temporal.
+- **Validadores:** específico Issue #62, scripts SQL, estructura (118 rutas/1,384 rastreados), enlaces (279 Markdown/296 enlaces) y `git diff --check`: PASS.
+- **Gate:** run `47759888538` para el SHA de implementación `7fea69b38b9cfa15d5599027e3d8e77e9510862e`: `SUCCESS`, 55 pasos, 0 fallidos.
+- **Límite acumulado:** Nivel 1 de Issue #60 sigue PARTIAL por respaldo actualizado de 506 filas no restaurado/verificado y remanentes de procedencia/conciliación. No se aplicó DDL/DML institucional. La aplicación institucional de Nivel 2 requiere los precondicionantes de respaldo restaurable, identidad/privilegios y procedimiento DBA.
+- **Estado:** `LEVEL_2_XE_PACKAGE=PASS`; `LEVEL_1=PARTIAL`; `INSTITUTIONAL_DDL_DML=0`; `ISSUE62=OPEN`; no se iniciaron niveles posteriores. Expediente: `docs/certificaciones/ISSUE-62-NIVEL-2-CAT-REVISIONES-ORACLE-XE-2026-12-06.md`.
+
 # ESTADO VIGENTE — Issue #60 Nivel 1 residual y seguridad npm (COD, 2026-12-06 15:45 -06:00)
 
 - **Base:** `desarrollo` @ `0e4278f5074401f544d373abd31d261318752cb9`, igual a `origin/desarrollo` al inicio. El checkout sigue teniendo cambios locales previos no clasificados por autoría; no se limpiaron ni se publicaron.
