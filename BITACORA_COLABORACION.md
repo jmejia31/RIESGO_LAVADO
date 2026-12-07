@@ -14280,3 +14280,11 @@ Puntos: 01 PASS; 02 PARTIAL (10 archivos ejecutables alineados a HEAD; cambios a
 - Sintaxis Bash, git diff --check y validador de scripts de base PASS. Commit de código: 2f921fa7.
 - Sin ejecución institucional, sin migración ni DDL/DML institucional. Se preservaron los cambios locales ajenos y no se añadieron al stage.
 - Pendiente de cierre: registrar el SHA completo publicado y el resultado observado del Quality Gate; 09–10 siguen esperando la salida manual de DBeaver.
+
+## Issue #62 — segunda corrección del runner XE (COD, 2026-12-07 11:42:48 -06:00)
+
+- El run 47878650301 pasó validaciones previas y falló solo al ejecutar la consulta read-only: Oracle XE 11g registró ORA-01466; DDL y comienzo de snapshot read-only compartían el mismo segundo.
+- Se añadió pausa de dos segundos entre la aserción post-migración y la sesión read-only. La pausa elimina la carrera del fixture, manteniendo intactos el SQL de solo lectura y la migración.
+- Oracle XE 11.2 efímero: recorrido fail-closed stdin, migración sintética, verificación de fixture y script read-only PASS; contenedor propio eliminado.
+- Bash syntax y git diff --check PASS. Commit correctivo: 88ab7ce8fa0227942b322699c66029276acd305e.
+- No hubo acceso a Oracle institucional. El nuevo push consolidado se observará una vez; por instrucción del propietario no se esperará Actions.

@@ -234,3 +234,28 @@ LEVEL_2=PARTIAL_PENDING_OWNER_READONLY_OUTPUT
 `
 
 El SHA del commit correctivo de código es 2f921fa7; el SHA completo y el Quality Gate del SHA publicado se registrarán tras el push. Los puntos 09–10 siguen pendientes exclusivamente de la salida institucional sanitizada de DBeaver.
+
+## Segundo ajuste correctivo — ORA-01466 en runner XE (COD, 2026-12-07)
+
+El run [47878650301](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/47878650301) confirmó que el ajuste de identidad resolvió la causa anterior, pero el chequeo read-only falló con ORA-01466. El log de Oracle XE registra que el inicio de la transacción read-only y el último DDL cayeron en el mismo segundo (precisión temporal de Oracle 11g). El SQL read-only exige SET TRANSACTION READ ONLY; el defecto era la secuencia temporal del fixture posterior a la migración, no el contrato de identidad ni la consulta institucional.
+
+Se añadió una espera explícita de dos segundos después de comprobar la migración y antes de abrir la sesión read-only. El SQL de solo lectura y el paquete de migración no cambiaron.
+
+La ejecución completa del runner, contra un contenedor Oracle XE 11.2 creado para esta prueba, terminó con N2_SP2_0310_STDIN_PRECHECK_FAIL_CLOSED=PASS, N2_VALID_STDIN_APPLY_PRESERVES_FIXTURE=PASS, ISSUE62_READONLY_DELTA_SCRIPT_XE=PASS e ISSUE62_FAIL_CLOSED_STDIN_XE=PASS. El contenedor se retiró. Sintaxis Bash y git diff --check: PASS. No se accedió ni escribió Oracle institucional.
+
+`ini
+FAILED_RUN=47878650301
+FAILED_STEP=Verify Issue 62 apply fails closed when SQL*Plus reads stdin against disposable Oracle XE
+FAILED_CAUSE=ORA-01466_READ_ONLY_SNAPSHOT_COLLIDED_WITH_SAME_SECOND_DDL_TIMESTAMP
+FIX=WAIT_2_SECONDS_BEFORE_READ_ONLY_SESSION
+LOCAL_ORACLE_XE_11G_RUNNER=PASS
+TEST_CONTAINER=REMOVED
+INSTITUTIONAL_SQL=0
+INSTITUTIONAL_DDL_DML=0
+SOURCE_FIX_COMMIT=88ab7ce8fa0227942b322699c66029276acd305e
+QUALITY_GATE_SHA=AWAITING_PUSH
+QUALITY_GATE_STATUS=NOT_WAITED
+LEVEL_2=PARTIAL_PENDING_OWNER_READONLY_OUTPUT
+`
+
+Esta evidencia supersede la explicación incompleta del addendum anterior: fueron dos causas distintas en el mismo paso, primero la identidad del fixture y luego la colisión temporal DDL/snapshot.

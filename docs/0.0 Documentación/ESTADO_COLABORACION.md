@@ -7161,3 +7161,11 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - Oracle XE descartable: runner integral PASS; Bash syntax, diff-check y validador de scripts SQL PASS. No se ejecutó SQL institucional.
 - Se añadieron la explicación y evidencia al expediente existente. Queda pendiente publicar el addendum, actualizar SHA-256 del expediente y observar el Gate del SHA final.
 - Nivel 2 permanece parcial por la salida manual de DBeaver de puntos 09–10; no iniciar Nivel 3.
+
+## Actualización de continuidad — ORA-01466 del runner Issue #62 (COD, 2026-12-07 11:42:48 -06:00)
+
+- Causa comprobada del segundo fallo de Actions: transacción read-only iniciada en el mismo segundo que el DDL del fixture XE (Oracle 11g, ORA-01466). Es independiente del fallo anterior de identidad, ya corregido.
+- Cambio acotado: espera explícita de 2 s antes de la sesión read-only; SQL institucional y scripts de migración sin cambios.
+- Runner integral local con Oracle XE 11.2 descartable PASS; contenedor creado en esta prueba retirado. Bash syntax y diff-check PASS. Sin ejecución Oracle institucional.
+- Código en commit 88ab7ce8fa0227942b322699c66029276acd305e; expediente y sidecar recalculados. Publicar en un único push consolidado y observar el Gate sin esperarlo.
+- Puntos 09–10 siguen pendientes de salida DBeaver. No iniciar Nivel 3.
