@@ -103,6 +103,7 @@ QUALITY_GATE_STATUS=NOT_RUN_LEVEL1_SCOPE
 LEVEL_1_RESULT=PARTIAL_READY_FOR_INDEPENDENT_REVIEW
 LEVEL_2=LOCKED
 ISSUE60=OPEN
+
 OWNER_ACCEPTANCE=PENDING
 ```
 
@@ -363,3 +364,45 @@ INSTITUTIONAL_DDL_DML=0
 LEVEL_1=PARTIAL
 LEVEL_2=LOCKED
 ISSUE60=OPEN
+
+## Addendum residual 02/05 — verificación de custodia y CLOB (COD, 2026-12-07 04:35 -06:00)
+
+Alcance exclusivo de la orden residual vigente. No se repitieron los puntos aceptados 01/03/04 ni las restauraciones anteriores de 512 filas.
+
+### Punto 02 — PASS
+
+- Checkout oficial `C:\RIESGO_LAVADO`, rama `desarrollo`: `HEAD=origin/desarrollo=375767d92f0c10420d16d7bfb5c51ce5c03dcedb`, divergencia `0/0`. Se preservaron las cuatro rutas rastreadas modificadas/eliminadas y las 31 entradas no rastreadas.
+- El parche custodiado contiene 14 rutas y tiene SHA-256 actual `5FF124BB2DE67CE871F8F826B3A7ED11F5BC9234EA0DFD6E122AE68702CED321`. En una copia Git aislada se aplicó desde la base exacta `c6d22f46d00f66da4a6bcfc65d27a51ef204c6ed`; los 14 estados/hash de archivos rastreados coincidieron con `checkout-state-c6d22f4/manifest.json` (`0` discrepancias). La huella histórica anotada `50B97A4F2B4DB11E93248DD9AFACA5D014ED4338C3820E7A3350D404FABDB491` no coincide con los bytes actuales y se trata como registro obsoleto, no como huella verificada.
+- Los 26 archivos listados en el manifiesto de respaldo existen y sus SHA-256 coinciden con el manifiesto. Las entradas actuales se clasificaron por impacto, sin atribuir autoría: cuatro rastreadas = una migración SQL ejecutable bajo invocación explícita, documentación y movimiento del Excel; 31 no rastreadas = cuatro scripts SQL de operación, una prueba Playwright y dos archivos de tooling ejecutables solo al invocarlos; el resto corresponde a documentos/datos institucionales, recursos fuera de los globs de Angular/MSBuild, cachés, worktrees, resultados, respaldos y logs. `angular.json` incluye solo `frontend/rl-app/public`; `RL.API.csproj` no incluye el directorio raíz `assets/`. No se stageó ni publicó ninguna de estas rutas.
+
+### Punto 05 — BLOCKED_EXTERNAL
+
+- La orden exige el snapshot de 506 filas con SHA-256 `CFFD0A889D8C075DC0256BA5CC137EAFA9D26E64CF8FAF7B40F881CE068421CE`. La búsqueda de solo lectura en toda la custodia `AppData/Local/RIESGO_LAVADO` no encontró ningún JSON con esa huella.
+- El archivo disponible `oracle-matrices-readonly-snapshot-post-owner-20261204_150428.json` mide 328,923 bytes, contiene 506 filas, pero su hash es `E81C7882380215A6C8CD836B78DBD7394D6DBFC17C817FFBB2F3F1B38BFAC6A7`; se excluyó como sustituto conforme a la orden. El snapshot anterior tiene SHA-256 `6794C8FFB64E2700D969690C03F7CBC2B4257656999D48623346FD7017155094` y corresponde a la restauración ya aprobada de 512 filas.
+- Causa raíz demostrada del impedimento de reproducción: el único restaurador custodiado (`restore_snapshot_xe.ps1`, SHA-256 `595F432D5B5F09A27FAA2356AEC4E5D299F74E1AF11AC359ABB5EB8B9F3845CD`) selecciona `oracle-matrices-readonly-snapshot.json` y exige 512 filas. No corresponde al snapshot `CFFD…` ni acredita la restauración de 506 filas descrita en el expediente anterior. Por falta del artefacto exacto y de un ejecutor asociado no se pueden identificar por PK/columna ni atribuir pérdida real a los cinco grupos CLOB; las discrepancias anteriores siguen sin causa de contenido demostrada y no se cambió ningún hash.
+- Prueba focal nueva en XE efímero, con parámetros ODP.NET CLOB: cuatro valores sintéticos `NULL`, CLOB vacío no nulo, Unicode + CR/LF + espacios finales y 6,304 caracteres. `4/4` contenidos se recuperaron exactamente; no hubo mismatch. Se eliminó la tabla fixture y se retiró solo el contenedor XE creado para esta prueba; los dos contenedores previos permanecieron activos. Esta prueba valida el binding probado, no sustituye el snapshot institucional ni explica sus cinco discrepancias.
+- Acción mínima del custodio: restaurar o localizar el archivo original exacto de 337,822 bytes con SHA-256 `CFFD…` y proporcionar su ruta local de solo lectura. No se necesita cambiar ACL si se entrega una ruta ya legible. Entonces se ejecutará el diagnóstico por PK/columna y una única restauración integral en XE descartable.
+
+### Resultado residual
+
+```ini
+POINT_01=PASS_REUSED
+POINT_02=PASS
+POINT_03=PASS_REUSED
+POINT_04=PASS_REUSED
+POINT_05=BLOCKED_EXTERNAL
+CODE_BACKUP_HASH_VERIFIED=YES; CURRENT_SHA256=5FF124BB2DE67CE871F8F826B3A7ED11F5BC9234EA0DFD6E122AE68702CED321; RECORDED_SHA_STALE
+CODE_BACKUP_RECOVERY_TEST=PASS; BASE=c6d22f46d00f66da4a6bcfc65d27a51ef204c6ed; 14_TRACKED_HASH_MISMATCHES=0
+EXECUTABLE_DIFFS_RECONCILED=PASS; 4_TRACKED_AND_31_UNTRACKED_CLASSIFIED; PRESERVED
+LOCAL_REMOTE_HEAD_PARITY=PASS; SHA=375767d92f0c10420d16d7bfb5c51ce5c03dcedb
+SNAPSHOT_SOURCE_SHA256=EXPECTED_CFFD_NOT_PRESENT; AVAILABLE_E81_NOT_USED
+CLOB_MISMATCH_ROOT_CAUSE=NOT_DETERMINABLE_WITHOUT_EXACT_CFFD_SNAPSHOT; CURRENT_RESTORER_TARGETS_512_ROW_BACKUP
+RESTORED_ROW_MISMATCHES=UNKNOWN
+RESTORED_CLOB_MISMATCHES=UNKNOWN
+RESTORE_CURRENT_XE=BLOCKED_EXTERNAL
+SOURCE_CODE_SHA=375767d92f0c10420d16d7bfb5c51ce5c03dcedb
+QUALITY_GATE_RUN_ID=47798807949
+QUALITY_GATE_STATUS=SUCCESS
+INSTITUTIONAL_DDL_DML=0
+LEVEL_1=PARTIAL; LEVEL_2=LOCKED; ISSUE60=OPEN
+```
