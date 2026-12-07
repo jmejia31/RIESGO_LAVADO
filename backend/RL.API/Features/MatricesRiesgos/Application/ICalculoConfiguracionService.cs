@@ -33,5 +33,6 @@ public interface ICalculoConfiguracionService
     Task<ServiceResult<long>> CrearParametroVersionAsync(long id, CrearParametroVersionDto dto, long usuarioId, string? ip);
     Task<ServiceResult> ActualizarParametroBorradorAsync(long id, ActualizarParametroBorradorDto dto, long usuarioId, string? ip);
     Task<ServiceResult> CambiarEstadoParametroVersionAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip);
+    Task<ServiceResult> PublicarVersionRecursoAsync(string tipo, long versionId, PublicarRecursoCalculoDto dto, long usuarioId, string? ip);
     Task<ServiceResult<IReadOnlyList<ParametroVersionDto>>> ListarParametroVersionesAsync(long id);
 }

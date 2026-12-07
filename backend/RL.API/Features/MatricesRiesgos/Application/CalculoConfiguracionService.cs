@@ -226,6 +226,193 @@ public sealed class CalculoConfiguracionService : ICalculoConfiguracionService
     public async Task<ServiceResult> CambiarEstadoParametroVersionAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip) =>
         await ChangeVersion(id, dto, (version, state, row) => _repository.CambiarEstadoParametroVersionAsync(version, new CambiarEstadoConfiguracionDto { Estado = state, VersionRow = row }, usuarioId, ip));
 
+    public async Task<ServiceResult> PublicarVersionRecursoAsync(string tipo, long versionId, PublicarRecursoCalculoDto dto, long usuarioId, string? ip)
+    {
+        try
+        {
+            string kind = tipo.Trim().ToUpperInvariant();
+            if (kind is not ("FORMULA" or "FUNCTION" or "PARAMETER") || versionId <= 0 || dto is null || usuarioId <= 0)
+                return ServiceResult.BadRequest("La identidad del recurso o del actor de publicación es inválida.");
+            if (!System.Text.RegularExpressions.Regex.IsMatch(dto.HashEsperado ?? string.Empty, "^[0-9A-Fa-f]{64}$")
+                || dto.VersionRow < 1 || string.IsNullOrWhiteSpace(dto.Motivo) || dto.Motivo.Trim().Length < 10)
+                return ServiceResult.BadRequest("La publicación requiere hash SHA-256, versión de fila y motivo válidos.");
+            if (dto.Dependencias is null || dto.Dependencias.Count > 500
+                || dto.Dependencias.Any(pin => pin is null || string.IsNullOrWhiteSpace(pin.Tipo) || string.IsNullOrWhiteSpace(pin.Codigo)
+                    || pin.Codigo.Trim().Length > 80 || pin.VersionId <= 0 || pin.Version <= 0
+                    || !System.Text.RegularExpressions.Regex.IsMatch(pin.Hash ?? string.Empty, "^[0-9A-Fa-f]{64}$")
+                    || !new[] { "FUNCTION", "PARAMETER", "CATALOG" }.Contains(pin.Tipo.Trim().ToUpperInvariant())))
+                return ServiceResult.BadRequest("La lista de dependencias contiene pins incompletos o inválidos.");
+            if (dto.Dependencias.GroupBy(pin => $"{pin.Tipo.Trim().ToUpperInvariant()}|{pin.Codigo.Trim()}", StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1))
+                return ServiceResult.BadRequest("No se permiten dependencias duplicadas para el mismo tipo y código.");
+
+            CalculationConfigurationSnapshotDto snapshot = await _repository.ObtenerSnapshotRuntimeAsync();
+            var registry = new DbDrivenFunctionRegistry(snapshot.Funciones, snapshot.VersionesFuncion, snapshot.ArgumentosFuncion);
+            var parameterVersions = new Dictionary<string, ParameterVersionDefinition>(StringComparer.OrdinalIgnoreCase);
+            var functionPins = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var parameterPins = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var catalogPins = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var requestedCatalogs = new List<CatalogRevisionSnapshot>();
+            IReadOnlyList<CatalogRevisionSnapshot> catalogRevisions = await _repository.ListarRevisionesCatalogoAprobadasAsync();
+
+            foreach (DependenciaRecursoCalculoDto pin in dto.Dependencias)
+            {
+                string dependencyType = pin.Tipo.Trim().ToUpperInvariant();
+                if (dependencyType == "FUNCTION")
+                {
+                    FuncionVersionDto? version = snapshot.VersionesFuncion.SingleOrDefault(item => item.Id == pin.VersionId);
+                    FuncionDto? master = version is null ? null : snapshot.Funciones.SingleOrDefault(item => item.Id == version.FuncionId);
+                    if (version is null || master is null || !master.Codigo.Equals(pin.Codigo, StringComparison.OrdinalIgnoreCase)
+                        || version.Version != pin.Version || !version.Estado.Equals("PUBLISHED", StringComparison.OrdinalIgnoreCase)
+                        || !version.Hash.Equals(pin.Hash, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException($"La dependencia de función {pin.Codigo}@{pin.Version} no coincide con una versión publicada e íntegra.");
+                    functionPins.Add(master.Codigo, version.Version);
+                }
+                else if (dependencyType == "PARAMETER")
+                {
+                    ParametroVersionDto? version = snapshot.VersionesParametro.SingleOrDefault(item => item.Id == pin.VersionId);
+                    ParametroDto? master = version is null ? null : snapshot.Parametros.SingleOrDefault(item => item.Id == version.ParametroId);
+                    if (version is null || master is null || !master.Codigo.Equals(pin.Codigo, StringComparison.OrdinalIgnoreCase)
+                        || version.Version != pin.Version || !version.Estado.Equals("PUBLISHED", StringComparison.OrdinalIgnoreCase)
+                        || !version.Hash.Equals(pin.Hash, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException($"La dependencia de parámetro {pin.Codigo}@{pin.Version} no coincide con una versión publicada e íntegra.");
+                    parameterPins.Add(master.Codigo, version.Version);
+                    FormulaValue value = version.Tipo.Trim().ToUpperInvariant() switch
+                    {
+                        "INTEGER" when version.ValorEntero.HasValue => FormulaValue.NumberValue(version.ValorEntero.Value),
+                        "DECIMAL" when version.ValorDecimal.HasValue => FormulaValue.NumberValue((double)version.ValorDecimal.Value),
+                        "BOOLEAN" when version.ValorBooleano.HasValue => FormulaValue.BooleanValue(version.ValorBooleano.Value),
+                        "TEXT" when version.ValorTexto is not null => FormulaValue.TextValue(version.ValorTexto),
+                        "DATE" when version.ValorFecha.HasValue => FormulaValue.DateValue(version.ValorFecha.Value),
+                        _ => throw new InvalidOperationException($"El valor publicado de {master.Codigo} no coincide con su tipo.")
+                    };
+                    parameterVersions.Add(master.Codigo, new ParameterVersionDefinition(master.Codigo, version.Version, version.Tipo, value, version.Estado, version.Hash));
+                }
+                else if (dependencyType == "CATALOG")
+                {
+                    CatalogRevisionSnapshot? revision = catalogRevisions.SingleOrDefault(item => item.RevisionId == pin.RevisionCatalogoId);
+                    if (revision is null || revision.CatalogId != pin.VersionId || revision.Version != pin.Version
+                        || !revision.Code.Equals(pin.Codigo, StringComparison.OrdinalIgnoreCase)
+                        || !revision.Hash.Equals(pin.Hash, StringComparison.OrdinalIgnoreCase)
+                        || !revision.RuntimeHash.Equals(pin.RuntimeHash, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException($"La revisión aprobada del catálogo {pin.Codigo} no coincide con sus hashes e identidad.");
+                    catalogPins.Add(revision.Code, revision.RuntimeHash);
+                    requestedCatalogs.Add(revision);
+                }
+                else throw new InvalidOperationException("Tipo de dependencia no admitido.");
+            }
+
+            var pinning = new CalculationPinning(functionPins, parameterPins, catalogPins, published: true);
+            ICalculationLookup lookup = new CatalogCalculationLookup(requestedCatalogs.Select(item => item.Snapshot));
+            var gate = new PublicationGate(_formulaEngine);
+            HashSet<string> knownFieldKeys = CampoCanonicoRegistry.Todos
+                .SelectMany(field => new[] { field.ClaveCanonica, field.ClaveActual, field.ClaveBuilder })
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            PublicationValidationResult validation;
+            if (kind == "FORMULA")
+            {
+                FormulaDto[] masters = (await _repository.ListarFormulasAsync(incluirInactivas: true)).ToArray();
+                (FormulaDto? master, FormulaVersionDto? version) = await FindFormulaVersion(masters, versionId);
+                if (master is null || version is null || !master.Estado.Equals("ACTIVE", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("No se encontró una versión de fórmula activa.");
+                if (version.VersionRow != dto.VersionRow || !version.Hash.Equals(dto.HashEsperado, StringComparison.OrdinalIgnoreCase))
+                    return ServiceResult.Conflict("La versión cambió desde que se cargó; actualice y vuelva a revisar.");
+                string formulaHash = CalculoConfiguracionValidation.Hash(version.Expresion.Trim() + "|" + version.TipoResultado.Trim().ToUpperInvariant());
+                if (!formulaHash.Equals(version.Hash, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("El hash de la versión de fórmula no coincide con su expresión y tipo.");
+                validation = gate.Validate(version, registry, parameterVersions, pinning, lookup, knownFields: knownFieldKeys);
+                EnsureExactPins(version.Expresion, registry, pinning, dto.Dependencias, knownFieldKeys);
+            }
+            else if (kind == "FUNCTION")
+            {
+                FuncionVersionDto? version = snapshot.VersionesFuncion.SingleOrDefault(item => item.Id == versionId);
+                FuncionDto? master = version is null ? null : snapshot.Funciones.SingleOrDefault(item => item.Id == version.FuncionId);
+                if (version is null || master is null || version.VersionRow != dto.VersionRow || !version.Hash.Equals(dto.HashEsperado, StringComparison.OrdinalIgnoreCase))
+                    return ServiceResult.Conflict("La versión cambió desde que se cargó; actualice y vuelva a revisar.");
+                FuncionArgumentoDto[] args = snapshot.ArgumentosFuncion.Where(item => item.FuncionVersionId == versionId).ToArray();
+                var candidate = new CrearFuncionVersionDto
+                {
+                    Tipo = version.Tipo, TipoResultado = version.TipoResultado, SignatureJson = version.SignatureJson,
+                    DefinicionDsl = version.DefinicionDsl, HandlerKey = version.HandlerKey, MinArity = version.MinArity,
+                    MaxArity = version.MaxArity,
+                    Argumentos = args.Select(item => new FuncionArgumentoGuardarDto
+                    {
+                        Posicion = item.Posicion, Codigo = item.Codigo, Nombre = item.Nombre, Tipo = item.Tipo,
+                        Requerido = item.Requerido, Variadic = item.Variadic, ValorDefaultJson = item.ValorDefaultJson,
+                        Descripcion = item.Descripcion
+                    }).ToList()
+                };
+                var normalized = CalculoConfiguracionValidation.ValidateFunctionVersion(candidate);
+                string functionHash = CalculoConfiguracionValidation.Hash(string.Join("|", normalized.Tipo,
+                    version.TipoResultado.Trim().ToUpperInvariant(), normalized.Handler, normalized.Dsl, normalized.Signature));
+                if (!functionHash.Equals(version.Hash, StringComparison.OrdinalIgnoreCase)
+                    || !string.Equals(normalized.Signature, version.SignatureJson, StringComparison.Ordinal))
+                    throw new InvalidOperationException("El hash o la firma de la versión de función no coincide con sus argumentos y definición.");
+                validation = gate.ValidateFunctionVersion(master.Codigo, version, args, registry, parameterVersions, pinning, lookup);
+                if (version.Tipo.Equals("COMPOSITE", StringComparison.OrdinalIgnoreCase)) EnsureExactPins(version.DefinicionDsl ?? string.Empty, registry, pinning, dto.Dependencias, args.Select(item => item.Codigo).ToHashSet(StringComparer.OrdinalIgnoreCase));
+            }
+            else
+            {
+                ParametroVersionDto? version = snapshot.VersionesParametro.SingleOrDefault(item => item.Id == versionId);
+                if (version is null || version.VersionRow != dto.VersionRow || !version.Hash.Equals(dto.HashEsperado, StringComparison.OrdinalIgnoreCase))
+                    return ServiceResult.Conflict("La versión cambió desde que se cargó; actualice y vuelva a revisar.");
+                validation = gate.ValidateParameterVersion(version, pinning);
+            }
+            if (!validation.CanPublish)
+                return ServiceResult.BadRequest("La versión no superó el Publication Gate: " + string.Join("; ", validation.Errors.Select(item => $"{item.Field}:{item.Code}")));
+
+            bool published = await _repository.PublicarRecursoCalculoAsync(kind, versionId, dto, usuarioId, ip);
+            return published ? ServiceResult.Ok("La versión superó Publication Gate y su publicación quedó auditada.")
+                : ServiceResult.Conflict("La versión o sus dependencias cambiaron durante la publicación; no se modificó ningún estado.");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException or FormulaRuntimeException or ArgumentException)
+        { return Failure(ex); }
+    }
+
+    private async Task<(FormulaDto? Master, FormulaVersionDto? Version)> FindFormulaVersion(IReadOnlyList<FormulaDto> masters, long versionId)
+    {
+        foreach (FormulaDto master in masters)
+        {
+            FormulaVersionDto? version = (await _repository.ListarFormulaVersionesAsync(master.Id)).SingleOrDefault(item => item.Id == versionId);
+            if (version is not null) return (master, version);
+        }
+        return (null, null);
+    }
+
+    private void EnsureExactPins(string expression, IFunctionRegistry registry, CalculationPinning pinning,
+        IReadOnlyList<DependenciaRecursoCalculoDto> dependencies, IReadOnlySet<string>? knownFields = null)
+    {
+        var expectedFunctions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var expectedParameters = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var expectedCatalogs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        Collect(expression, knownFields ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+        var actualFunctions = dependencies.Where(item => item.Tipo.Equals("FUNCTION", StringComparison.OrdinalIgnoreCase)).Select(item => item.Codigo).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var actualParameters = dependencies.Where(item => item.Tipo.Equals("PARAMETER", StringComparison.OrdinalIgnoreCase)).Select(item => item.Codigo).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (!expectedFunctions.SetEquals(actualFunctions) || !expectedParameters.SetEquals(actualParameters))
+            throw new InvalidOperationException("Los pins de función o parámetro no coinciden exactamente con las dependencias de la expresión.");
+        var actualCatalogs = dependencies.Where(item => item.Tipo.Equals("CATALOG", StringComparison.OrdinalIgnoreCase)).Select(item => item.Codigo).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (!expectedCatalogs.SetEquals(actualCatalogs))
+            throw new InvalidOperationException("Los pins de catálogo no coinciden exactamente con los LOOKUP directos de la expresión.");
+
+        void Collect(string source, IReadOnlySet<string> fields)
+        {
+            FormulaExpressionAnalysis analysis = _formulaEngine.AnalyzeExpression(source, registry);
+            foreach (string name in analysis.ReferencedNames.Where(name => !fields.Contains(name))) expectedParameters.Add(name);
+            if (analysis.ReferencedCatalogs is { } catalogs)
+                foreach (string catalog in catalogs) expectedCatalogs.Add(catalog);
+            foreach (string name in analysis.ReferencedFunctions)
+            {
+                int? version = pinning.FunctionVersion(name);
+                if (!version.HasValue) throw new InvalidOperationException($"La función {name} no tiene pin de versión.");
+                expectedFunctions.Add(name);
+                FunctionVersionDefinition definition = registry.Resolve(name, version, requirePinned: true);
+                if (!definition.IsComposite || string.IsNullOrWhiteSpace(definition.DefinitionDsl) || !visited.Add(definition.Identity)) continue;
+                var arguments = definition.Arguments.Select(argument => argument.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                Collect(definition.DefinitionDsl, arguments);
+            }
+        }
+    }
+
     public async Task<ServiceResult<IReadOnlyList<ParametroVersionDto>>> ListarParametroVersionesAsync(long id) => id <= 0
         ? ServiceResult<IReadOnlyList<ParametroVersionDto>>.BadRequest("El ID de parámetro es inválido.")
         : ServiceResult<IReadOnlyList<ParametroVersionDto>>.Ok(await _repository.ListarParametroVersionesAsync(id));

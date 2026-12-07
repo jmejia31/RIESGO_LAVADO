@@ -54,6 +54,7 @@ public static class CalculationDependencyGraph
 }
 
 public sealed record PublicationValidationResult(bool CanPublish, IReadOnlyList<FormulaDiagnostic> Errors, CalculationPinning? Pinning);
+public sealed record CatalogRevisionSnapshot(long CatalogId, long RevisionId, int Version, string Code, string Hash, string RuntimeHash, CatalogSnapshot Snapshot);
 
 /// <summary>
 /// Único punto de validación semántica previo a publicar una configuración.
@@ -145,6 +146,89 @@ public sealed class PublicationGate
             errors.Add(new(FormulaErrorCode.FORMULA_ARGUMENT_INVALID, "pinning", "La publicación requiere fijar todas las funciones utilizadas."));
         if (limits is not null && (limits.MaxFunctionDepth <= 0 || limits.MaxFunctionCalls <= 0 || limits.MaxDependencyDepth <= 0))
             errors.Add(new(FormulaErrorCode.FORMULA_LIMIT_EXCEEDED, "limits", "Los límites runtime deben ser positivos."));
+        return new(errors.Count == 0, errors, errors.Count == 0 ? pinning : null);
+    }
+
+    public PublicationValidationResult ValidateFunctionVersion(
+        string functionCode,
+        FuncionVersionDto function,
+        IReadOnlyList<FuncionArgumentoDto> arguments,
+        IFunctionRegistry registry,
+        IReadOnlyDictionary<string, ParameterVersionDefinition> parameters,
+        CalculationPinning pinning,
+        ICalculationLookup? lookup = null,
+        CalculationRuntimeLimits? limits = null)
+    {
+        var errors = new List<FormulaDiagnostic>();
+        if (!function.Estado.Equals("APPROVED", StringComparison.OrdinalIgnoreCase))
+            errors.Add(new(FormulaErrorCode.FORMULA_ARGUMENT_INVALID, "state", "Solo una versión de función aprobada puede publicarse."));
+        if (function.Tipo.Equals("NATIVE", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                FunctionVersionDefinition definition = registry.Resolve(functionCode, function.Version);
+                if (!definition.State.Equals("APPROVED", StringComparison.OrdinalIgnoreCase))
+                    errors.Add(new(FormulaErrorCode.FORMULA_ARGUMENT_INVALID, definition.Code, "La versión nativa no está aprobada."));
+                if (!definition.Hash.Equals(function.Hash, StringComparison.OrdinalIgnoreCase))
+                    errors.Add(new(FormulaErrorCode.FORMULA_ARGUMENT_INVALID, definition.Code, "El hash de función no coincide con la versión cargada."));
+                if (pinning.FunctionVersions.Count != 0 || pinning.ParameterVersions.Count != 0 || pinning.CatalogSnapshots.Count != 0)
+                    errors.Add(new(FormulaErrorCode.FORMULA_ARGUMENT_INVALID, "dependencies", "Una función nativa no admite dependencias declaradas."));
+            }
+            catch (Exception ex) when (ex is FormulaRuntimeException or InvalidOperationException)
+            { errors.Add(new(FormulaErrorCode.FORMULA_ARGUMENT_INVALID, "function", ex.Message)); }
+            return new(errors.Count == 0, errors, errors.Count == 0 ? pinning : null);
+        }
+
+        return Validate(new FormulaVersionDto
+        {
+            Id = function.Id,
+            FormulaId = function.FuncionId,
+            Version = function.Version,
+            Expresion = function.DefinicionDsl ?? string.Empty,
+            TipoResultado = function.TipoResultado,
+            Estado = function.Estado,
+            Hash = function.Hash
+        }, registry, parameters, pinning, lookup, limits,
+            arguments.Select(argument => argument.Codigo).ToHashSet(StringComparer.OrdinalIgnoreCase));
+    }
+
+    public PublicationValidationResult ValidateParameterVersion(ParametroVersionDto parameter, CalculationPinning pinning)
+    {
+        var errors = new List<FormulaDiagnostic>();
+        if (!parameter.Estado.Equals("APPROVED", StringComparison.OrdinalIgnoreCase))
+            errors.Add(new(FormulaErrorCode.FORMULA_ARGUMENT_INVALID, "state", "Solo una versión de parámetro aprobada puede publicarse."));
+        if (!System.Text.RegularExpressions.Regex.IsMatch(parameter.Hash ?? string.Empty, "^[0-9A-Fa-f]{64}$"))
+            errors.Add(new(FormulaErrorCode.FORMULA_ARGUMENT_INVALID, "hash", "La versión de parámetro no tiene un hash SHA-256 válido."));
+        if (pinning.FunctionVersions.Count != 0 || pinning.ParameterVersions.Count != 0 || pinning.CatalogSnapshots.Count != 0)
+            errors.Add(new(FormulaErrorCode.FORMULA_ARGUMENT_INVALID, "dependencies", "Una versión de parámetro no admite dependencias declaradas."));
+        try
+        {
+            var value = new CrearParametroVersionDto
+            {
+                Tipo = parameter.Tipo,
+                ValorEntero = parameter.ValorEntero,
+                ValorDecimal = parameter.ValorDecimal,
+                ValorBooleano = parameter.ValorBooleano,
+                ValorTexto = parameter.ValorTexto,
+                ValorFecha = parameter.ValorFecha
+            };
+            string type = CalculoConfiguracionValidation.ValidateParameterVersion(value);
+            string content = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                type,
+                value.ValorEntero,
+                value.ValorDecimal,
+                value.ValorBooleano,
+                value.ValorTexto,
+                value.ValorFecha
+            });
+            if (!CalculoConfiguracionValidation.Hash(content).Equals(parameter.Hash, StringComparison.OrdinalIgnoreCase))
+                errors.Add(new(FormulaErrorCode.FORMULA_ARGUMENT_INVALID, "hash", "El hash del parámetro no coincide con su contenido tipado."));
+        }
+        catch (InvalidOperationException ex)
+        {
+            errors.Add(new(FormulaErrorCode.FORMULA_ARGUMENT_INVALID, "value", ex.Message));
+        }
         return new(errors.Count == 0, errors, errors.Count == 0 ? pinning : null);
     }
 

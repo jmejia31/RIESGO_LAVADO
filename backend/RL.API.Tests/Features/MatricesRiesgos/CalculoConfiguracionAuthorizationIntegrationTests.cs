@@ -40,9 +40,9 @@ public sealed class CalculoConfiguracionAuthorizationIntegrationTests
             .Select(method => (Method: method, Http: method.GetCustomAttribute<HttpMethodAttribute>()))
             .Where(item => item.Http is not null)
             .ToArray();
-        Assert.Equal(27, endpoints.Length);
+        Assert.Equal(28, endpoints.Length);
         var mutationEndpoints = endpoints.Where(item => item.Http!.HttpMethods.Any(method => method != "GET")).ToArray();
-        Assert.Equal(16, mutationEndpoints.Length);
+        Assert.Equal(17, mutationEndpoints.Length);
         Assert.Equal(11, endpoints.Count(item => item.Http!.HttpMethods.All(method => method == "GET")));
         Assert.Equal(8, mutationEndpoints.Count(item => item.Http!.Template!.StartsWith("formulas", StringComparison.Ordinal)
             || item.Http.Template.StartsWith("formula-", StringComparison.Ordinal)));
@@ -53,7 +53,9 @@ public sealed class CalculoConfiguracionAuthorizationIntegrationTests
         Assert.All(endpoints, item =>
         {
             Assert.Null(item.Method.GetCustomAttribute<AllowAnonymousAttribute>());
-            if (!item.Http!.Template!.Contains("/metadatos", StringComparison.Ordinal))
+            bool adminOnly = item.Http!.Template!.Contains("/metadatos", StringComparison.Ordinal)
+                || item.Http.Template.Contains("/publicar", StringComparison.Ordinal);
+            if (!adminOnly)
                 Assert.Null(item.Method.GetCustomAttribute<AuthorizeAttribute>()?.Roles);
             else
                 Assert.Equal(SystemRoles.Administrador, item.Method.GetCustomAttribute<AuthorizeAttribute>()?.Roles);
@@ -63,7 +65,7 @@ public sealed class CalculoConfiguracionAuthorizationIntegrationTests
             .SelectMany(item => item.Http!.HttpMethods.Select(httpMethod =>
                 (item.Method, HttpMethod: httpMethod, Template: BuildRoute(item.Http.Template))))
             .ToArray();
-        Assert.Equal(16, mutations.Length);
+        Assert.Equal(17, mutations.Length);
 
         await using WebApplication app = await StartTestApplicationAsync();
         using var client = new HttpClient { BaseAddress = GetAddress(app) };
@@ -79,7 +81,8 @@ public sealed class CalculoConfiguracionAuthorizationIntegrationTests
             Assert.Equal(HttpStatusCode.Forbidden,
                 await SendAsync(client, mutation.HttpMethod, mutation.Template, CreateToken("ANALISTA", modules: null)));
 
-            bool adminOnly = mutation.Template.Contains("/metadatos", StringComparison.Ordinal);
+            bool adminOnly = mutation.Template.Contains("/metadatos", StringComparison.Ordinal)
+                || mutation.Template.Contains("/publicar", StringComparison.Ordinal);
             foreach (string role in new[] { "ANALISTA", "SUPERVISOR", "ADMINISTRADOR" })
             {
                 // Malformed JSON yields 400 only after both authentication and module authorization pass.

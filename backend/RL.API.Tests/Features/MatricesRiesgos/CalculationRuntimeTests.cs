@@ -222,6 +222,41 @@ public sealed class CalculationRuntimeTests
     }
 
     [Fact]
+    public void PublicationGate_ValidatesApprovedFunctionAndRejectsDraft()
+    {
+        var registry = Registry(Native("MIN", "MIN_V1", 1, null, "APPROVED", Arg(1, "VALUES", variadic: true)));
+        var function = new FuncionVersionDto { Id = 8, FuncionId = 3, Version = 1, Tipo = "NATIVE", TipoResultado = "DECIMAL", Estado = "APPROVED", Hash = Hash() };
+        var gate = new PublicationGate();
+        var pinning = new CalculationPinning(new Dictionary<string, int>(), new Dictionary<string, int>(), published: true);
+
+        Assert.True(gate.ValidateFunctionVersion("MIN", function, [new FuncionArgumentoDto { Posicion = 1, Codigo = "VALUES", Tipo = "DECIMAL", Requerido = true, Variadic = true }], registry,
+            new Dictionary<string, ParameterVersionDefinition>(), pinning).CanPublish);
+        function.Estado = "DRAFT";
+        Assert.False(gate.ValidateFunctionVersion("MIN", function, [], registry,
+            new Dictionary<string, ParameterVersionDefinition>(), pinning).CanPublish);
+    }
+
+    [Fact]
+    public void PublicationGate_VerifiesTypedParameterHashAndApprovalState()
+    {
+        var value = new CrearParametroVersionDto { Tipo = "INTEGER", ValorEntero = 5 };
+        string content = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            type = "INTEGER", value.ValorEntero, value.ValorDecimal, value.ValorBooleano, value.ValorTexto, value.ValorFecha
+        });
+        var parameter = new ParametroVersionDto { Id = 4, ParametroId = 2, Version = 1, Tipo = "INTEGER", ValorEntero = 5, Estado = "APPROVED", Hash = CalculoConfiguracionValidation.Hash(content) };
+        var gate = new PublicationGate();
+        var pinning = new CalculationPinning(new Dictionary<string, int>(), new Dictionary<string, int>(), published: true);
+
+        Assert.True(gate.ValidateParameterVersion(parameter, pinning).CanPublish);
+        parameter.ValorEntero = 6;
+        Assert.False(gate.ValidateParameterVersion(parameter, pinning).CanPublish);
+        parameter.ValorEntero = 5;
+        parameter.Estado = "DRAFT";
+        Assert.False(gate.ValidateParameterVersion(parameter, pinning).CanPublish);
+    }
+
+    [Fact]
     public void RuntimeLimits_RejectExcessiveCompositeDepth()
     {
         var registry = Registry(Composite("A", 1, "B(x)", 1, 1, Arg(1, "X")), Composite("B", 1, "C(x)", 1, 1, Arg(1, "X")), Composite("C", 1, "x+1", 1, 1, Arg(1, "X")));

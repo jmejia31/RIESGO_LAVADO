@@ -119,6 +119,12 @@ public sealed class CalculoConfiguracionController : ControllerBase
     [AuditRequired("Cambio de estado de versión de parámetro")]
     public async Task<IActionResult> CambiarEstadoParametroVersion(long id, [FromBody] CambiarEstadoConfiguracionDto dto) => Responder(await _service.CambiarEstadoParametroVersionAsync(id, dto, UsuarioId(), Ip()));
 
+    [HttpPost("recursos/{tipo}/{versionId:long}/publicar")]
+    [Authorize(Roles = SystemRoles.Administrador)]
+    [AuditRequired("Publicación versionada de recurso de cálculo")]
+    public async Task<IActionResult> PublicarVersionRecurso(string tipo, long versionId, [FromBody] PublicarRecursoCalculoDto dto) =>
+        Responder(await _service.PublicarVersionRecursoAsync(tipo, versionId, dto, UsuarioId(), Ip()));
+
     private long UsuarioId() => Convert.ToInt64(User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "0");
     private string? Ip() => HttpContext.GetClientIp();
 

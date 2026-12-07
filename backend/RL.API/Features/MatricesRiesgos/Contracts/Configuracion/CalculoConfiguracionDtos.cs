@@ -146,6 +146,25 @@ public sealed class CambiarEstadoConfiguracionDto
     public int VersionRow { get; set; }
 }
 
+public sealed class PublicarRecursoCalculoDto
+{
+    [Required, StringLength(64)] public string HashEsperado { get; set; } = string.Empty;
+    [Range(1, int.MaxValue)] public int VersionRow { get; set; }
+    [Required, StringLength(500), MinLength(10)] public string Motivo { get; set; } = string.Empty;
+    public List<DependenciaRecursoCalculoDto> Dependencias { get; set; } = new();
+}
+
+public sealed class DependenciaRecursoCalculoDto
+{
+    [Required, RegularExpression("^(FUNCTION|PARAMETER|CATALOG)$")] public string Tipo { get; set; } = string.Empty;
+    [Required, StringLength(80)] public string Codigo { get; set; } = string.Empty;
+    [Range(1, long.MaxValue)] public long VersionId { get; set; }
+    [Range(1, int.MaxValue)] public int Version { get; set; }
+    [Required, RegularExpression("^[0-9A-Fa-f]{64}$")] public string Hash { get; set; } = string.Empty;
+    public long? RevisionCatalogoId { get; set; }
+    public string? RuntimeHash { get; set; }
+}
+
 public sealed class FuncionDto
 {
     public long Id { get; set; }

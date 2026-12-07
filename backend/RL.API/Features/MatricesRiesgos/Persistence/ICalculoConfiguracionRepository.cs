@@ -1,4 +1,5 @@
 using RL.API.Features.MatricesRiesgos.Contracts;
+using RL.API.Features.MatricesRiesgos.Domain;
 
 namespace RL.API.Features.MatricesRiesgos.Persistence;
 
@@ -35,4 +36,6 @@ public interface ICalculoConfiguracionRepository
     Task<bool> ActualizarParametroBorradorAsync(long versionId, ActualizarParametroBorradorDto dto, long usuarioId, string? ip);
     Task<bool> CambiarEstadoParametroVersionAsync(long versionId, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip);
     Task<IReadOnlyList<ParametroVersionDto>> ListarParametroVersionesAsync(long parametroId);
+    Task<IReadOnlyList<CatalogRevisionSnapshot>> ListarRevisionesCatalogoAprobadasAsync();
+    Task<bool> PublicarRecursoCalculoAsync(string tipo, long versionId, PublicarRecursoCalculoDto dto, long usuarioId, string? ip);
 }

@@ -201,6 +201,8 @@ public sealed class CalculoConfiguracionContractTests
         Assert.Contains("DbDrivenCalculationRuntimeFactory", program);
         Assert.Contains("La publicación requiere validación del Publication Gate único.", service);
         Assert.DoesNotContain("formula-versiones/{id:long}/estado", Read("backend/RL.API/Features/MatricesRiesgos/CalculoConfiguracionController.cs"), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("SEQ_RL_MR_CALC_PUBLICACIONES.NEXTVAL", Read("backend/RL.API/Features/MatricesRiesgos/Persistence/CalculoConfiguracionRepository.cs"));
+        Assert.Contains("SEQ_RL_MR_CALC_PUB_DEPS.NEXTVAL", Read("backend/RL.API/Features/MatricesRiesgos/Persistence/CalculoConfiguracionRepository.cs"));
     }
 
     [Fact]
