@@ -59,10 +59,9 @@ El cambio no acredita el cierre del Nivel 4. La prueba de crecimiento física di
 - `GITHUB_REMOTE_VERIFIED=PASS`: la API de GitHub devolvió el expediente y sidecar desde `desarrollo`, y la ref remota coincide con `865bf4d50dd6cb9dd7c16083605f569834d0143f`.
 - `GITHUB_EVIDENCE_INDEX_URL=https://github.com/jmejia31/RIESGO_LAVADO/blob/865bf4d50dd6cb9dd7c16083605f569834d0143f/docs/certificaciones/ISSUE-64-NIVEL-4-PERSISTENCIA-GLOBAL-2026-12-07.md`.
 - `EVIDENCE_COMMIT_SHA=865bf4d50dd6cb9dd7c16083605f569834d0143f` (commit documental verificado por API; esta actualización deja registrada la lectura remota).
-- `EVIDENCE_SHA256=40b9ec2f0750b725d7a1b56872a9ef9748b67551f548a55182430176a20bbfc5`, cotejado localmente con el sidecar publicado.
+- `EVIDENCE_SHA256=CHECKSUM_SIDECAR`; el valor vigente está en el archivo `.md.sha256` junto al expediente (evita duplicar dentro del archivo el hash que debe calcularse sobre sí mismo).
 - `GITHUB_SIGNOFF_URL=NOT_AVAILABLE`; no se emitió una aprobación independiente de CHAT ni aceptación del propietario.
 - `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`; `SECURITY_SCAN=PASS` dentro del run `47785889463`.
-- `SECURITY_SCAN`: auditorías npm productiva y completa finalizaron con éxito dentro de `47785889463`.
 
 ## Siguiente punto exacto
 
