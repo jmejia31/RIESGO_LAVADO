@@ -57,3 +57,33 @@ Por tanto, los puntos 06–11 quedan **implementados y probados en XE**, pero la
 - SHA-256 de este expediente: consta en el archivo sidecar `.sha256` junto a este Markdown.
 
 **Estado:** `LEVEL_1=PARTIAL`; `LEVEL_2_XE_PACKAGE=PASS`; `ISSUE62_XE_CI_STEP=SUCCESS`; `QUALITY_GATE=SUCCESS`; `INSTITUTIONAL_DDL_DML=0`; `ISSUE62=OPEN`; niveles posteriores no iniciados.
+
+## Resultado residual — 2026-12-07 (COD)
+
+**Fuente operativa:** descripción vigente de [Issue #62](https://github.com/jmejia31/RIESGO_LAVADO/issues/62), leída el 2026-12-07. Se reutilizan el paquete y las pruebas XE aceptados; no se repitieron la migración, sus pruebas aprobadas ni el Quality Gate.
+
+- `LEVEL_1=TECHNICALLY_COMPLETE_REUSED`: expediente actual registra Punto 05 PASS, restauración XE del snapshot vigente con 0 diferencias de filas y CLOB. No se repitió la captura/restauración.
+- `LEVEL_2_XE_PACKAGE=PASS_REUSED`: scripts 59/59/61 y Gate `47803521974=SUCCESS` para `78e0124ff47f2af1f3a23411ec125ae1a69bf6af`, según la Issue vigente. La comparación Git confirma que desde ese SHA a `958acedd2928af63299e2298a8b00a59f5f12847` solo cambiaron expediente, bitácora, estado y herramientas del Punto 05; el código y paquete Nivel 2 no cambiaron.
+- `TRANSITION_09=PASS_STATIC_CONTRACT`: inspección de las transiciones 15, 28, 29, 47, 51, 54 y 55 frente a los scripts 59/61 y al código actual. La definición de revisiones en 06/55 coincide con el contrato de siete columnas de 59; las transiciones restantes revisadas afectan fórmulas/argumentos, familia, planes, controles/monitoreo y ciclo de vida, sin redefinir esa tabla. Las ocho columnas CAT_* de gobernanza son opcionales según la orden vigente; no se impusieron ni se cambió el modo base PERSISTED.
+- `INSTITUTIONAL_SCHEMA_COMPATIBLE=NOT_VERIFIED`; `ORACLE_POSTCHECK=BLOCKED_EXTERNAL`. La lectura/escritura institucional no se ejecutó. El intento autenticado previamente falló con `ORA-12546: TNS:permission denied`, por lo que no se obtuvo identidad de sesión ni salida del precheck/postcheck en este intento. La evidencia de respaldo vigente satisface la precondición de Nivel 1, pero no acredita acceso/privilegios ni ventana/procedimiento DBA.
+- `INSTITUTIONAL_DDL_DML=0`; `DATA_LOSS=0` en esta intervención: no se ejecutó SQL mutante institucional ni se modificaron objetos/datos. No se corrieron de nuevo las pruebas XE ya aceptadas.
+- Acción requerida para el DBA/administrador Oracle: habilitar la conexión autenticada de la cuenta de ejecución autorizada al servicio Oracle institucional, o ejecutar bajo su ventana aprobada, en ese orden, `59_precheck_catalog_revision_history.sql`, `59_apply_catalog_revision_history.sql` y `61_postcheck_catalog_revision_history.sql`; devolver la salida de los tres scripts y el conteo/hash de respaldo asociado. No hace falta recrear el paquete ni autorizar otra vez su alcance.
+
+```ini
+POINT_01=PASS_REUSED
+POINT_02=PASS_REUSED
+POINT_03=PASS_REUSED
+POINT_04=PASS_REUSED
+POINT_05=PASS_REUSED
+LEVEL_1=TECHNICALLY_COMPLETE_REUSED
+LEVEL_2_XE_PACKAGE=PASS_REUSED
+TRANSITION_09=PASS_STATIC_CONTRACT
+INSTITUTIONAL_SCHEMA_COMPATIBLE=NOT_VERIFIED
+ORACLE_POSTCHECK=BLOCKED_EXTERNAL
+DATA_LOSS=0
+LEVEL_2=PARTIAL_PENDING_DBA_POSTCHECK
+ISSUE62=OPEN
+LEVELS_AFTER_2=NOT_STARTED
+```
+
+**SHA de fuente:** `78e0124ff47f2af1f3a23411ec125ae1a69bf6af` (código sin cambios desde el Gate aceptado). **HEAD de evidencia al iniciar este addendum:** `958acedd2928af63299e2298a8b00a59f5f12847`. La conexión y el postcheck institucional siguen pendientes; no se certifica aplicación institucional.

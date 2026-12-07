@@ -14204,3 +14204,14 @@ Puntos: 01 PASS; 02 PARTIAL (10 archivos ejecutables alineados a HEAD; cambios a
 - `f7010d0c572cd2005b352b13446341aa305d49bf` contiene solo los dos scripts de captura/restauración. `c329db35512e5393a8ef0b8d676a27ed3e0b2c92` contiene el expediente y las actualizaciones de bitácora/estado.
 - `git push origin desarrollo` fue aceptado; `git ls-remote` confirmó `refs/heads/desarrollo=c329db35512e5393a8ef0b8d676a27ed3e0b2c92`. El hook de publicación validó Agent Skills: 14 PASS.
 - El Quality Gate y el escaneo de seguridad para el nuevo SHA no se ejecutaron. El checkout aún tiene cambios locales preexistentes y no relacionados, preservados y no incluidos en los commits selectivos.
+
+## 2026-12-07 07:37 -06:00 — Issue #62, cierre residual Nivel 2 (COD)
+
+- **Base:** checkout `C:\RIESGO_LAVADO`, rama `desarrollo`, HEAD/origin al inicio `958acedd2928af63299e2298a8b00a59f5f12847`. Se preservaron sin stage las modificaciones, eliminación y entradas no rastreadas preexistentes.
+- **Nivel 1:** reutilizado como `TECHNICALLY_COMPLETE`; expediente #60 contiene restauración vigente en XE, 0 discrepancias de filas/CLOB. No se repitió.
+- **Paquete Nivel 2:** `PASS_REUSED` conforme a Issue #62: run `47803521974` SUCCESS para `78e0124ff47f2af1f3a23411ec125ae1a69bf6af`. `git diff 78e0124..HEAD` mostró solo expediente #60, documentación/bitácora/estado y herramientas del punto 05; scripts de migración y backend no cambiaron.
+- **Punto 09:** comparación estática de transiciones 15/28/29/47/51/54/55 y contrato 59/61. La definición de revisión de 06/55 corresponde a la tabla de siete columnas que crea/valida el paquete. Las columnas CAT_* del flujo de gobernanza son opcionales; se preservó la compatibilidad base PERSISTED. No hubo cambios de código.
+- **Oracle institucional:** no se ejecutó precheck ni DDL/postcheck en esta intervención. Evidencia de intento autenticado previa: `ORA-12546: TNS:permission denied`. La restauración actual de respaldo ya satisface el punto 05, pero no está acreditada la sesión/privilegio/ventana DBA. Resultado: `INSTITUTIONAL_SCHEMA_COMPATIBLE=NOT_VERIFIED`, `ORACLE_POSTCHECK=BLOCKED_EXTERNAL`, `INSTITUTIONAL_DDL_DML=0`, `DATA_LOSS=0`.
+- **Acción precisa:** DBA/administrador Oracle habilita la conexión autenticada de la cuenta autorizada o ejecuta los tres scripts en la ventana aprobada (`59_precheck`, `59_apply`, `61_postcheck`) y entrega las salidas. No se repitieron pruebas XE/Gates aceptados ni se inició Nivel 3.
+- **Archivos propios de esta intervención:** expediente existente #62, esta bitácora y estado colaborativo. No se modificó el workbook, MP01, otros módulos, `main`, producción ni Oracle institucional.
+- **Punto de continuación:** aplicar únicamente el paquete #62 cuando el precheck y la ventana DBA estén acreditados; capturar postcheck real y actualizar este expediente. Issue #62 permanece abierta.
