@@ -14118,3 +14118,8 @@ Puntos: 01 PASS; 02 PARTIAL (10 archivos ejecutables alineados a HEAD; cambios a
 - SHA-256 actual del expediente `docs/certificaciones/ISSUE-63-NIVEL-3-RECUPERACION-CATALOGOS-2026-12-07.md`: `FACA6E8600A5B048862375A48D4C2B8A5270EE724F264A6C5530013F4BF733B4`; ver [sidecar](docs/certificaciones/ISSUE-63-NIVEL-3-RECUPERACION-CATALOGOS-2026-12-07.sha256).
 - Se retiró únicamente el contenedor de prueba `rl-issue63-xe-debug`; se verificó que `rl-oracle-xe-local` continuara activo.
 - Validación de documentación local PASS (280 Markdown/296 enlaces), autorización PASS y `git diff --check` PASS. Los cambios locales ajenos siguen sin stage.
+
+### Addendum de evidencia remota (2026-12-07 01:54 -06:00)
+
+- El commit de atestación `790313c1f9f7964a806364e2d3dea20b98866f73` contiene la confirmación de `QUALITY_GATE=SUCCESS`, `GITHUB_REMOTE_VERIFIED=PASS`, ubicación del expediente y límites de revisión independiente. La API de GitHub devolvió el expediente desde `desarrollo`.
+- Tras añadir los campos de indexación y revisión, el SHA-256 vigente del expediente es `C6A2E32BCE7F301E81CEF701FF594F40D4ED42F7EA29EB7BBA660BC226F2E0CF`; el sidecar se reconcilió y verificó localmente. El nuevo commit documental publicará esta versión final y su verificación remota se repetirá después del push.

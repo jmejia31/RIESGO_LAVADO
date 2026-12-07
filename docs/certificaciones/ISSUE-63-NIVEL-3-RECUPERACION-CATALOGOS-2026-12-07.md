@@ -4,7 +4,7 @@
 **Fecha local:** 2026-12-07 (America/Tegucigalpa)
 **Rama:** `desarrollo`
 **SOURCE_CODE_SHA:** `2e92b6e7ddea8f246e31acef04aeccc73debe99a`
-**EVIDENCE_COMMIT_SHA:** `ef38980d1123d3ff7f62ba56fbd2a98cde42b2e2` (commit que introdujo el expediente; la atestación final se publica en un commit siguiente)
+**EVIDENCE_COMMIT_SHA:** `790313c1f9f7964a806364e2d3dea20b98866f73` (atestación del expediente; el archivo se incorporó inicialmente en `ef38980d1123d3ff7f62ba56fbd2a98cde42b2e2`)
 **Estado:** implementación y prueba sintética XE completadas; aplicación institucional bloqueada por precondiciones de niveles 1 y 2 aún incompletas.
 
 ## Alcance y límites
@@ -56,6 +56,12 @@ No se ejecutó navegador ni servicio local: en esta verificación los puertos 42
 ## Publicación y Quality Gate
 
 El commit de código `2e92b6e7ddea8f246e31acef04aeccc73debe99a` y el expediente inicial `ef38980d1123d3ff7f62ba56fbd2a98cde42b2e2` están en `desarrollo`. El primer Quality Gate `47770709240` falló porque el validador contaba 12 protecciones administrativas frente a 11 acciones reconocidas; la nueva operación sí tenía autorización de administrador y auditoría, pero no estaba enumerada en la prueba estática. Se agregó su nombre al contrato y el validador local pasó. El Gate `47771549100` para el SHA final terminó **SUCCESS**; los dos jobs terminaron `success`. [Quality Gate](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/47771549100).
+
+- `GITHUB_EVIDENCE_INDEX_URL`: [expediente en `origin/desarrollo`](https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/ISSUE-63-NIVEL-3-RECUPERACION-CATALOGOS-2026-12-07.md).
+- `GITHUB_SIGNOFF_URL`: `NOT_ISSUED`; COD no se atribuye revisión independiente.
+- `GITHUB_REMOTE_VERIFIED`: `PASS`; la API de GitHub devolvió el archivo desde la rama `desarrollo` después del push.
+- `SECURITY_SCAN`: `PASS` en el Gate anterior; auditorías npm de producción y completa finalizaron correctamente.
+- `REVIEW_READY`: `READY_FOR_INDEPENDENT_REVIEW`, con la dependencia de aplicación institucional indicada arriba.
 
 ## Certificación acumulada y continuación
 
