@@ -68,6 +68,10 @@ grep -q 'MR_CATALOG_REVISION_MIGRATION=APPLIED_OR_ALREADY_CURRENT' /tmp/issue62-
 docker exec "$container_id" sqlplus -L -s CODEX62_GOOD/I62Synthetic2026@XE \
   "@$remote_dir/assert-valid.sql" | tee /tmp/issue62-fail-closed-valid-assert.log
 grep -q 'N2_VALID_STDIN_APPLY_PRESERVES_FIXTURE=PASS' /tmp/issue62-fail-closed-valid-assert.log
+# Oracle 11g stores DDL timing at one-second precision. Start the read-only
+# transaction after that timestamp advances, or its consistent snapshot can
+# raise ORA-01466 immediately after the migration even from a fresh session.
+sleep 2
 docker exec "$container_id" sqlplus -L -s CODEX62_GOOD/I62Synthetic2026@XE \
   "@$remote_dir/62_readonly_level2_delta_integrity.sql" \
   | tee /tmp/issue62-readonly-delta.log
