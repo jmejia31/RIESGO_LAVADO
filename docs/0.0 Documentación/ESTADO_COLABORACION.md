@@ -1,3 +1,14 @@
+# ESTADO VIGENTE — Issue #63, Nivel 3 recuperación de catálogos (COD, 2026-12-07 01:46 -06:00)
+
+- **Rama/SHA:** `desarrollo`, código final `2e92b6e7ddea8f246e31acef04aeccc73debe99a`; local y `origin/desarrollo` sincronizados. El checkout preserva cambios locales preexistentes no relacionados.
+- **Fuente real READ ONLY:** MP01 v1, `VER_ID=96`, estado `DRAFT`; SHA-256 de `VER_JSON` almacenado y calculado coincidente: `b1074c3dc0a8e27a3dc1b3abaa2ede6afbee60745ac39d2a709a5684760c52ed`. Censo real 11 catálogos/105 elementos. La referencia de 103 difiere en `MR_AREA_CONSOLIDADA` (fuente: 3; referencia: 1). Tablas normalizadas observadas: 0 catálogos/0 elementos; tabla de revisiones y secuencia siguen ausentes.
+- **Implementación:** operación administrativa transaccional de recuperación desde MP01 v1, hash verificado, conflictos no sobrescritos, revisión y auditoría, idempotencia; recuperados en estado `LEGACY_REVIEW`, sin autopublicación. No modifica el JSON/hash de MP01.
+- **Pruebas frescas:** merger 13/13; Oracle XE descartable 11/11 (incluye exactitud sintética, conflicto+rollback, revisión/auditoría e idempotencia); backend Release build PASS, 0 warnings/0 errors; validadores de estructura y scripts DB PASS; parser del auditor READ ONLY y `git diff --check` PASS.
+- **Límite institucional:** puntos 12–14 completados con observación READ ONLY; puntos 15–17 no aplicados en Oracle institucional. Nivel 1 sigue PARTIAL (respaldo vigente no verificado/restaurado) y Nivel 2 no aplicado (objetos requeridos ausentes). No ejecutar la recuperación institucional hasta satisfacer las precondiciones. `INSTITUTIONAL_DDL_DML=0`.
+- **Runtime:** no se refrescaron frontend/backend; 4200/5043 no tenían listeners y el startup API puede recuperar operaciones de varios módulos. Se evitó arrancarlo debido al bloqueo de módulos ajenos en solo lectura; frontend sin cambios.
+- **Quality Gate:** run inicial `47770709240` falló porque el contrato estático no enumeraba la nueva acción, protegida con `ADMINISTRADOR` y auditoría. Validador corregido y localmente PASS. Run final `47771549100`, SHA `2e92b6e7ddea8f246e31acef04aeccc73debe99a`, terminó `SUCCESS` (2/2 jobs).
+- **Estado acumulado:** `LEVEL_1=PARTIAL`; `LEVEL_2=XE_PACKAGE_PASS/INSTITUTIONAL_NOT_APPLIED`; `LEVEL_3=CODE_AND_SYNTHETIC_XE_PASS/INSTITUTIONAL_MATERIALIZATION_BLOCKED`; Issues #60/#62/#63 OPEN; no nivel posterior iniciado. Evidencia detallada: `docs/certificaciones/ISSUE-63-NIVEL-3-RECUPERACION-CATALOGOS-2026-12-07.md`.
+
 # ESTADO VIGENTE — Issue #62, Nivel 2 estructural Oracle (COD, 2026-12-07 00:16 -06:00)
 
 - **Base y publicación:** `desarrollo`, base `4f4362082fe5ff1e04639a704787b0143e739d70`; implementación `7fea69b38b9cfa15d5599027e3d8e77e9510862e` confirmada en `origin/desarrollo`. No se stagearon cambios locales ajenos.

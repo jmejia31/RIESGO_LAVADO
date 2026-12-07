@@ -1,0 +1,72 @@
+# Issue #63 — Nivel 3: recuperación institucional de catálogos
+
+**Autor:** COD (Codex)  
+**Fecha local:** 2026-12-07 (America/Tegucigalpa)  
+**Rama:** `desarrollo`  
+**SOURCE_CODE_SHA:** `2e92b6e7ddea8f246e31acef04aeccc73debe99a`  
+**EVIDENCE_COMMIT_SHA:** se fijará al commit que introduce el expediente; la atestación final se publicará inmediatamente después.  
+**Estado:** implementación y prueba sintética XE completadas; aplicación institucional bloqueada por precondiciones de niveles 1 y 2 aún incompletas.
+
+## Alcance y límites
+
+Se ejecutaron los puntos 12–17 de la Issue #63 hasta donde permiten las precondiciones acumuladas. Se leyó la fuente legítima MP01 v1 en Oracle institucional bajo transacción `READ ONLY`. No se ejecutó DDL/DML institucional, no se modificó MP01, su JSON/hash, ni el Excel, otros módulos, `main` o producción. Las Issues #60, #62 y #63 permanecen abiertas; no se inició un nivel posterior.
+
+Las certificaciones previas de #60 y #62 se reutilizan como antecedentes, no se presentan como pruebas repetidas en esta intervención. El Nivel 1 de #60 está registrado como parcial; la restaurabilidad del respaldo vigente permanece pendiente. La tabla y secuencia de revisiones del Nivel 2 siguen ausentes físicamente en el destino institucional. Por tanto, el endpoint nuevo falla de forma cerrada antes de materializar catálogos si falta dicha estructura.
+
+## Fuente institucional observada
+
+La consulta de solo lectura identificó el destino como `hpprod1|hpprod1|RIESGO_LAVADO`. MP01 v1 corresponde a `VER_ID=96`, estado `DRAFT`; el hash SHA-256 calculado sobre `VER_JSON` coincide con el hash almacenado:
+
+`b1074c3dc0a8e27a3dc1b3abaa2ede6afbee60745ac39d2a709a5684760c52ed`
+
+El censo real contiene once catálogos y **105 elementos**, no 103. La discrepancia respecto de la referencia anterior está localizada en `MR_AREA_CONSOLIDADA`: la fuente contiene 3 elementos, mientras la referencia decía 1. Los demás conteos observados son: `MR_AREA_PRINCIPAL` 22; `MR_AREA_RESPONSABLE` 35; `MR_TIPO_RIESGO` 12; `MR_FRECUENCIA_1_5` 5; `MR_IMPACTO_1_5` 5; `MR_REGIMEN_AFECTADO` 7; `MR_EFECTIVIDAD_CONTROLES` 6; `MR_RESPUESTA_RIESGO` 4; `MON_ESTADO_RIESGO` 3; `MON_ESTADO_CONTROL` 3. No se redujo ni completó el contenido para forzar el total histórico de 103.
+
+La auditoría validó la estructura de códigos/elementos y conservó la fuente mediante su hash; no publica etiquetas, valores institucionales ni el JSON. La definición original no fue reescrita.
+
+## Estado de los puntos
+
+| Punto | Resultado | Evidencia y límite |
+|---|---|---|
+| 12. Identificar y conciliar catálogos físicos | **PASS — inventario observado** | En las tablas normalizadas actuales: 0 encabezados y 0 elementos; ninguno de los once códigos requeridos existe allí. La tabla `RL_MR_CATALOGOS_REVISIONES` y `SEQ_RL_MR_CAT_REVISIONES` no existen en el destino. Se preserva el catálogo legítimo adicional `MR_NIVEL_RIESGO` si apareciera; no se ejecutó limpieza. |
+| 13. Recuperar definiciones exactas de MP01 v1 | **PASS — fuente íntegra identificada** | `VER_ID=96`, estado `DRAFT`; hash almacenado y recalculado coincidentes. Los once códigos canónicos se obtuvieron desde esa fuente autorizada, no de una lista estática Angular. |
+| 14. Recuperar/verificar elementos originales | **PASS — censo y estructura; discrepancy registrada** | Once catálogos, 105 elementos con estructura validada. La referencia de 103 no coincide porque `MR_AREA_CONSOLIDADA` tiene tres en el JSON real. El hash permite verificar que la fuente permanece íntegra; no se publican valores sensibles. |
+| 15. Materializar encabezados faltantes en Oracle institucional | **NOT RUN — precondiciones incompletas** | La API de recuperación exige la tabla de revisiones existente y aplica con transacción. No se invocó contra el Oracle institucional. |
+| 16. Materializar/reconciliar elementos institucionales | **NOT RUN — precondiciones incompletas** | Sin DML institucional. Persistencia exacta comprobada solo con fixtures sintéticos en XE descartable. |
+| 17. Revisiones, snapshots, hashes y auditoría oficial institucional | **NOT RUN — precondiciones incompletas** | Verificado en XE sintético, no en Oracle institucional. No se afirma recuperación real materializada. |
+
+## Implementación publicada
+
+El commit `7f142c11d5d2ed733420fe7d066dde7e82081ea0` agrega un flujo administrativo de recuperación desde MP01 v1 que valida el hash almacenado/calculado, carga los códigos reales, conserva las identidades físicas compatibles, registra elementos, revisión y auditoría en una transacción, rechaza colisiones y es idempotente. Los registros recuperados quedan en `LEGACY_REVIEW`; no se publican ni se vuelven ejecutables automáticamente. MP01 v1 permanece sin cambios. El commit final de código `2e92b6e7ddea8f246e31acef04aeccc73debe99a` incluye además la acción de recuperación en el contrato estático de autorización.
+
+Se eliminó la suposición de cantidades fijas por catálogo que rechazaba la fuente real de tres elementos para `MR_AREA_CONSOLIDADA`. No se fijó un total global de 103 o 105 dentro de la lógica.
+
+### Pruebas frescas ejecutadas
+
+- `CatalogLibraryMergerTests`: **13 PASS / 0 FAIL**.
+- Integración de repositorio con Oracle XE descartable: **11 PASS / 0 FAIL**. Incluye recuperación con datos sintéticos, detección de conflicto con rollback, exactitud de cabeceras/elementos, revisión/hash/auditoría y retry idempotente; no usa los datos institucionales como fixtures.
+- `dotnet build backend/RL.API/RL.API.csproj -c Release --no-restore`: **PASS**, 0 warnings, 0 errors.
+- `tools/validate_repository_structure.ps1`: **PASS**.
+- `tools/validate_database_scripts.ps1`: **PASS**.
+- Parser de PowerShell para `tools/qa/audit_issue63_mp01_source_readonly.ps1`: **PASS**.
+- `git diff --check`: **PASS**.
+- `scripts/validation/validate_matrices_authorization_contract.ps1`: **PASS** tras incorporar explícitamente la nueva acción administrativa protegida (autorización de administrador y auditoría).
+
+No se ejecutó navegador ni servicio local: en esta verificación los puertos 4200 y 5043 no tenían listeners, y el arranque del backend puede ejecutar el servicio de recuperación durable que opera sobre varios módulos. Se evitó iniciarlo para respetar el bloqueo de otros módulos en modo solo lectura. No hubo cambios frontend.
+
+## Publicación y Quality Gate
+
+La rama local y `origin/desarrollo` coinciden en `2e92b6e7ddea8f246e31acef04aeccc73debe99a`. El primer Quality Gate `47770709240` falló porque el validador contaba 12 protecciones administrativas frente a 11 acciones reconocidas; la nueva operación sí tenía autorización de administrador y auditoría, pero no estaba enumerada en la prueba estática. Se agregó su nombre al contrato y el validador local pasó. El Gate `47771549100` para el SHA final terminó **SUCCESS**; los dos jobs terminaron `success`. [Quality Gate](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/47771549100).
+
+## Certificación acumulada y continuación
+
+- `LEVEL_1_ISSUE_60=PARTIAL` (se reutilizan las evidencias previas; respaldo vigente y otros remanentes siguen pendientes).
+- `LEVEL_2_ISSUE_62=XE_PACKAGE_PASS / INSTITUTIONAL_NOT_APPLIED` (estructura institucional requerida no está aplicada).
+- `LEVEL_3_ISSUE_63=CODE_AND_SYNTHETIC_XE_PASS / INSTITUTIONAL_MATERIALIZATION_BLOCKED`.
+- `QUALITY_GATE_SHA=2e92b6e7ddea8f246e31acef04aeccc73debe99a`; `QUALITY_GATE_RUN=47771549100`; `QUALITY_GATE=SUCCESS`.
+- `INSTITUTIONAL_DDL_DML=0`.
+- `MP01_MODIFIED=NO`; `OTHER_MODULES_MODIFIED=NO`; `MAIN_OR_PRODUCTION_MODIFIED=NO`.
+- `ISSUE_60=OPEN`; `ISSUE_62=OPEN`; `ISSUE_63=OPEN`.
+
+Para completar los puntos 15–17 en el destino institucional, se debe completar primero la restauración verificable del respaldo vigente del Nivel 1 y aplicar/verificar el paquete estructural autorizado del Nivel 2, con sus prechecks y controles DBA. Entonces se podrá usar la operación publicada, revisar su previsualización/conflictos y verificar los snapshots y auditoría. No es necesario volver a configurar el formulario.
+
+**Procedencia:** evidencia primaria de la consulta Oracle READ ONLY, pruebas sintéticas XE, logs GitHub Actions y comandos locales de build/validación ejecutados por COD el 2026-12-07. Interpretación de los bloqueos y estados: COD. La fuente completa y los datos institucionales permanecen restringidos; este expediente solo expone códigos y conteos. La verificación remota de publicación documental se añadirá en la atestación siguiente.
