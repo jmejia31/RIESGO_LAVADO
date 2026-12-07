@@ -30,7 +30,16 @@ foreach($sql in @(@{name='precheck';text=$precheck},@{name='apply';text=$apply},
     if($sql.text -notmatch '(?im)^WHENEVER\s+SQLERROR\s+EXIT\s+SQL\.SQLCODE\s+ROLLBACK\s*$'){$errors.Add("$($sql.name) is not fail-closed on SQL errors")}
     if($sql.text -match '(?im)\b(DROP|TRUNCATE|DELETE\s+FROM)\b'){$errors.Add("Destructive SQL is forbidden in $($sql.name)")}
 }
-if($apply -notmatch '(?im)^@@59_precheck_catalog_revision_history\.sql\s*$'){$errors.Add('Apply script must execute its precheck first')}
+$applyPrecheck = [regex]::Match($apply, '(?ms)^DECLARE\r?\n.*?^/\s*$')
+$standalonePrecheck = [regex]::Match($precheck, '(?ms)^DECLARE\r?\n.*?^/\s*$')
+if($apply -match '(?im)^\s*@@' -or -not $applyPrecheck.Success -or -not $standalonePrecheck.Success -or
+   (($applyPrecheck.Value -replace '\s+', ' ').Trim()) -ne (($standalonePrecheck.Value -replace '\s+', ' ').Trim())){
+    $errors.Add('Apply script must embed the exact database precheck and must not rely on SQL*Plus includes')
+} else {
+    $precheckEnd = $apply.IndexOf($applyPrecheck.Value, [System.StringComparison]::Ordinal) + $applyPrecheck.Length
+    $firstRevisionDdl = $apply.IndexOf('CREATE TABLE RL_MR_CATALOGOS_REVISIONES', [System.StringComparison]::OrdinalIgnoreCase)
+    if($firstRevisionDdl -lt $precheckEnd){$errors.Add('Apply script reaches revision-table DDL before the inline precheck completes')}
+}
 if($apply -match '(?i)STANDARD_HASH|JSON_(VALUE|TABLE|QUERY)|GENERATED\s+ALWAYS\s+AS\s+IDENTITY|FETCH\s+FIRST'){$errors.Add('Apply script uses syntax incompatible with the Oracle 11g target')}
 if($apply -notmatch 'DBMS_SQL\.DEFINE_COLUMN_LONG' -or $apply -notmatch 'ENABLE VALIDATE'){$errors.Add('Existing constraint definitions must be checked and new constraints validated')}
 if($rollback.IndexOf('IF v_rows <> 0',[System.StringComparison]::OrdinalIgnoreCase) -lt 0 -or
@@ -52,5 +61,6 @@ foreach($relative in $masterFiles){
 
 if($errors.Count -gt 0){$errors | ForEach-Object {Write-Error $_}; exit 1}
 Write-Output 'ISSUE62_CATALOG_REVISION_PACKAGE_STATIC_VALIDATION=PASS'
+Write-Output 'INLINE_PRECHECK_BEFORE_DDL=PASS'
 Write-Output 'ORACLE_11G_IDENTIFIERS_AND_FAIL_CLOSED=PASS'
 Write-Output 'AUTOMATIC_MASTERS_EXCLUDED=PASS'

@@ -7129,3 +7129,9 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - **Archivos propios:** apply SQL 59; script read-only 62; validador `tools/validate_database_scripts.ps1`; fixtures/runner `tools/qa/issue62_fail_closed_*`; workflow QG; expediente existente #62 y sidecar; bitácora y este estado.
 - **Restricciones:** sin SQL institucional, sin re-aplicación, sin cambios a MP01 u otros módulos, sin `main`/producción. Nivel 3 no iniciado en esta intervención.
 - **Pendiente:** registrar SHA y Quality Gate remoto exacto tras push selectivo. Luego cotejar una salida DBeaver del propietario; Nivel 2 queda parcial hasta terminar ese cotejo.
+
+### Quality Gate y reparación del validador
+
+- El run `47856593191` del SHA `56d21a2759769ca6287dea43213f7749e95cd5b8` terminó `FAILURE` porque `validate_issue62_catalog_revision_package.ps1` todavía requería `@@59_precheck...`; los pasos XE se omitieron por el fallo previo.
+- El validador se corrigió para verificar la igualdad del precheck embebido con el independiente y su posición anterior al primer DDL. Validadores de paquete/SQL local y `git diff --check`: PASS.
+- **No declarar Gate verde** con el run anterior. Falta publicar el validador actualizado y esperar el Gate del nuevo SHA; luego actualizar el expediente y su sidecar.

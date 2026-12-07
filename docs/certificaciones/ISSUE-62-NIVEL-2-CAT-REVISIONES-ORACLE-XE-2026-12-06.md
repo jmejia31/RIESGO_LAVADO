@@ -87,6 +87,8 @@ El caso inválido provocó `ORA-20603` antes de cualquier DDL; no emitió `SP2-0
 
 `tools/validate_database_scripts.ps1`, `git diff --check` y `bash -n tools/qa/run_issue62_fail_closed_stdin_xe.sh` terminaron PASS. El nuevo runner quedó agregado a `quality-gates.yml`; aún no atribuir `QUALITY_GATE=SUCCESS` hasta el resultado terminal del run para el SHA publicado.
 
+El primer Gate remoto del commit `56d21a2759769ca6287dea43213f7749e95cd5b8` (`47856593191`) terminó `FAILURE` antes de las pruebas XE: un validador estático histórico exigía el include `@@` que se retiró para evitar SP2-0310. Se corrigió ese validador para exigir el bloque de precheck idéntico embebido y anterior al primer DDL. Los validadores local y del paquete ahora pasan; el Gate del nuevo SHA queda pendiente, y el fallo anterior no se reporta como Gate verde.
+
 ```ini
 LEVEL_1=TECHNICALLY_COMPLETE_REUSED
 POINT_06=PASS_REUSED
@@ -99,7 +101,7 @@ INSTITUTIONAL_SQL_EXECUTOR=OWNER_MANUAL_DBEAVER
 CODEX_INSTITUTIONAL_SQL_EXECUTION=0
 INSTITUTIONAL_REAPPLY=0
 MIGRATION_PACKAGE_FAIL_CLOSED=PASS_XE
-QUALITY_GATE=PENDING
+QUALITY_GATE=PENDING_AFTER_VALIDATOR_FIX
 LEVEL_2=PARTIAL_PENDING_OWNER_READONLY_OUTPUT
 ISSUE62=OPEN
 LEVEL_3=NOT_STARTED

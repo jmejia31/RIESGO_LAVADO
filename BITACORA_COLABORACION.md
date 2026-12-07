@@ -14248,3 +14248,9 @@ Puntos: 01 PASS; 02 PARTIAL (10 archivos ejecutables alineados a HEAD; cambios a
 - **Oracle y alcance:** `INSTITUTIONAL_SQL_EXECUTOR=OWNER_MANUAL_DBEAVER`; `CODEX_INSTITUTIONAL_SQL_EXECUTION=0`; `INSTITUTIONAL_REAPPLY=0`; MP01, datos institucionales y otros módulos sin cambios.
 - **Gate y publicación:** pendientes de SHA del commit selectivo y resultado remoto terminal; actualizar este registro y ESTADO con commit, run exacto y evidencia remota antes de cerrar.
 - **Riesgos/punto de continuación:** mantener #09–10 como `AWAITING_OWNER_DBEAVER_OUTPUT`; no afirmar igualdad de datos usando conteos sintéticos. Esperar salida del script, compararla con custodia FA590 y actualizar la certificación existente. No iniciar Nivel 3.
+
+### Corrección del validador detectada por el Gate — 2026-12-07
+
+- El Gate `47856593191` del commit `56d21a2759769ca6287dea43213f7749e95cd5b8` falló en `validate_issue62_catalog_revision_package.ps1` porque aún requería `@@59_precheck...`, patrón incompatible con la corrección contra SP2-0310. El job canceló las verificaciones XE posteriores; por ello ese run no certifica Gate.
+- Se actualizó el validador para comparar el bloque embebido con el precheck independiente y asegurar que antecede al primer DDL, además de rechazar includes SQL*Plus. Reejecución local del validador de paquete y del validador SQL: PASS; `git diff --check`: PASS.
+- Pendiente: publicar esta corrección selectivamente, verificar el nuevo Quality Gate terminal y luego registrar SHA/run exactos en expediente y estado.
