@@ -62,6 +62,7 @@ $adminMethods = @(
     'ClonarVersionFormulario',
     'ActualizarBorradorFormulario',
     'RecuperarCatalogosAprobados',
+    'RecuperarCatalogosLegadosMp01V1',
     'PublicarVersionFormulario',
     'CambiarEstadoVigenciaFormulario',
     'EliminarVersionFormulario',
