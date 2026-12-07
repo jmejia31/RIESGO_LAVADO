@@ -207,4 +207,4 @@ INSTITUTIONAL_DDL_DML=0
 LEVEL_3=NOT_STARTED
 ```
 
-`SOURCE_CODE_SHA=4f9589c6` (commit completo de herramientas y pruebas sintéticas). `EVIDENCE_COMMIT_SHA` se registrará al consolidar esta actualización documental. El Quality Gate `47857839065=SUCCESS` para `222601b7db32352a2bdc2e98d243ca635a96e388` es evidencia aceptada anterior; no se repetirá. El estado del gate automático del nuevo SHA se consultará una sola vez después del único push y se informará como observado, sin esperar su terminación. `SECURITY_SCAN=NOT_RUN_SEPARATELY`; `REVIEW_READY=READY_FOR_OWNER_DBEAVER_EXECUTION`.
+`SOURCE_CODE_SHA=4f9589c67b73ba866812727ec19667a7f2e1ae83`; `EVIDENCE_COMMIT_SHA=a2d380b0449d90818e59440f35754e0c04151449`. El Quality Gate `47857839065=SUCCESS` para `222601b7db32352a2bdc2e98d243ca635a96e388` es evidencia aceptada anterior; no se repetirá. El estado del gate automático del nuevo SHA se consultará una sola vez después del único push y se informará como observado, sin esperar su terminación. `SECURITY_SCAN=NOT_RUN_SEPARATELY`; `REVIEW_READY=READY_FOR_OWNER_DBEAVER_EXECUTION`.
