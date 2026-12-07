@@ -58,6 +58,53 @@ Por tanto, los puntos 06–11 quedan **implementados y probados en XE**, pero la
 
 **Estado:** `LEVEL_1=PARTIAL`; `LEVEL_2_XE_PACKAGE=PASS`; `ISSUE62_XE_CI_STEP=SUCCESS`; `QUALITY_GATE=SUCCESS`; `INSTITUTIONAL_DDL_DML=0`; `ISSUE62=OPEN`; niveles posteriores no iniciados.
 
+## Addendum residual vigente — puntos 09–11 (2026-12-07, COD)
+
+La orden residual actual confirma como aceptados los puntos 06–08 y reutiliza el Nivel 1 como completo. Esta aceptación posterior sustituye el estado histórico `LEVEL_1=PARTIAL` escrito en la sección original; no se repitieron esas verificaciones.
+
+### Puntos 09–10: comprobación de solo lectura
+
+Se preparó un único script, compatible con Oracle 11g y DBeaver en modo **Execute SQL Script**, en `database/19_matrices_riesgos/transicion/62_readonly_level2_delta_integrity.sql`. Identifica sesión/esquema/servicio/instancia; contrasta los nombres esperados de tablas y secuencias; lista tablas extra, columnas, restricciones, índices y atributos de secuencias; muestra conteos de filas sin valores de negocio; y calcula huérfanos de FK y anomalías de revisiones. No contiene DDL/DML, secuencias `NEXTVAL`, `COMMIT` ni cambios de sesión. El SQL se ejecutó en Oracle XE 11.2.0.2 aislado sin errores Oracle/SQL*Plus y el runner lo comprobó.
+
+El XE sintético solo demuestra que el script corre y reporta resultados; sus objetos/filas son fixtures, no evidencia de Oracle institucional. Los conteos no prueban por sí mismos igualdad de contenido. `POINT_09=AWAITING_OWNER_DBEAVER_OUTPUT` y `POINT_10=AWAITING_OWNER_DBEAVER_OUTPUT` hasta comparar una única salida institucional con el baseline custodiado del respaldo FA590. Codex no ejecutó consultas ni escrituras institucionales; el ejecutor institucional vigente es el propietario mediante DBeaver.
+
+**Acción única del propietario:** abrir el archivo indicado en DBeaver contra el esquema ya aprobado, ejecutar como script con DBMS Output habilitado y entregar la salida completa. La salida incluye identidad de sesión y conteos de filas; compartirla solo por el canal autorizado, no versionar datos institucionales.
+
+### Punto 11: precheck fail-closed al ejecutar desde stdin
+
+Se corrigió `59_apply_catalog_revision_history.sql`: el bloque de precheck se incorpora en línea antes del primer DDL, en vez de depender de `@@59_precheck...`. SQL*Plus puede emitir `SP2-0310` por un include ausente sin disparar `WHENEVER SQLERROR`; por ello el bloque obligatorio ahora se evalúa en la propia sesión cliente y el validador asegura que permanezca idéntico al precheck independiente.
+
+Prueba focal ejecutada por `tools/qa/run_issue62_fail_closed_stdin_xe.sh`, dentro de XE 11.2.0.2 descartable limpio, enviando el script de aplicación por stdin:
+
+```text
+N2_SP2_0310_STDIN_PRECHECK_FAIL_CLOSED=PASS
+N2_VALID_STDIN_APPLY_PRESERVES_FIXTURE=PASS
+ISSUE62_READONLY_DELTA_SCRIPT_XE=PASS
+ISSUE62_FAIL_CLOSED_STDIN_XE=PASS
+```
+
+El caso inválido provocó `ORA-20603` antes de cualquier DDL; no emitió `SP2-0310`; la tabla, secuencia e índice de revisiones siguieron ausentes y la fila fixture de catálogo se conservó. El caso válido sí aplicó el paquete en XE; el postassert verificó tabla, secuencia, índice válido, cinco restricciones habilitadas/validadas y la fila fixture sin cambios. La salida del script read-only fue revisada para rechazar cualquier `ORA-`/`SP2-`.
+
+`tools/validate_database_scripts.ps1`, `git diff --check` y `bash -n tools/qa/run_issue62_fail_closed_stdin_xe.sh` terminaron PASS. El nuevo runner quedó agregado a `quality-gates.yml`; aún no atribuir `QUALITY_GATE=SUCCESS` hasta el resultado terminal del run para el SHA publicado.
+
+```ini
+LEVEL_1=TECHNICALLY_COMPLETE_REUSED
+POINT_06=PASS_REUSED
+POINT_07=PASS_REUSED
+POINT_08=PASS_REUSED
+POINT_09=AWAITING_OWNER_DBEAVER_OUTPUT
+POINT_10=AWAITING_OWNER_DBEAVER_OUTPUT
+POINT_11=PASS_XE
+INSTITUTIONAL_SQL_EXECUTOR=OWNER_MANUAL_DBEAVER
+CODEX_INSTITUTIONAL_SQL_EXECUTION=0
+INSTITUTIONAL_REAPPLY=0
+MIGRATION_PACKAGE_FAIL_CLOSED=PASS_XE
+QUALITY_GATE=PENDING
+LEVEL_2=PARTIAL_PENDING_OWNER_READONLY_OUTPUT
+ISSUE62=OPEN
+LEVEL_3=NOT_STARTED
+```
+
 ## Resultado residual — 2026-12-07 (COD)
 
 **Fuente operativa:** descripción vigente de [Issue #62](https://github.com/jmejia31/RIESGO_LAVADO/issues/62), leída el 2026-12-07. Se reutilizan el paquete y las pruebas XE aceptados; no se repitieron la migración, sus pruebas aprobadas ni el Quality Gate.

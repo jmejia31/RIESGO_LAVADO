@@ -261,6 +261,12 @@ jobs:
         shell: bash
         run: bash tools/qa/run_issue62_catalog_revision_migration_xe.sh
 
+      - name: Verify Issue 62 apply fails closed when SQL*Plus reads stdin against disposable Oracle XE
+        env:
+          ORACLE_XE_IMAGE: gvenzl/oracle-xe:11.2.0.2-faststart
+        shell: bash
+        run: bash tools/qa/run_issue62_fail_closed_stdin_xe.sh
+
       - name: Certify Matrices synthetic purge 10th test against disposable Oracle XE
         env:
           RL_MATRICES_SYNTHETIC_PURGE_REQUIRED: 'true'

@@ -992,6 +992,49 @@ Valoraci\00BF\00BFn|Valoraci\00F3n
     }
 }
 
+$issue62TransitionRoot = Join-Path $databaseRoot '19_matrices_riesgos/transicion'
+$issue62ApplyPath = Join-Path $issue62TransitionRoot '59_apply_catalog_revision_history.sql'
+$issue62PrecheckPath = Join-Path $issue62TransitionRoot '59_precheck_catalog_revision_history.sql'
+$issue62ApplyFailClosed = $false
+$issue62ReadonlyPath = Join-Path $issue62TransitionRoot '62_readonly_level2_delta_integrity.sql'
+$issue62ReadonlySafe = $false
+if ((Test-Path -LiteralPath $issue62ApplyPath -PathType Leaf) -and (Test-Path -LiteralPath $issue62PrecheckPath -PathType Leaf)) {
+    $issue62ApplySql = Get-Content -LiteralPath $issue62ApplyPath -Raw
+    $issue62PrecheckSql = Get-Content -LiteralPath $issue62PrecheckPath -Raw
+    $issue62ApplyBlock = [regex]::Match($issue62ApplySql, '(?ms)^DECLARE\r?\n.*?^/\s*$')
+    $issue62PrecheckBlock = [regex]::Match($issue62PrecheckSql, '(?ms)^DECLARE\r?\n.*?^/\s*$')
+    if ($issue62ApplySql -match '(?m)^\s*@@' -or -not $issue62ApplySql.Contains('WHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK')) {
+        $errors.Add('Issue #62 apply must not depend on SQL*Plus includes and must terminate on PL/SQL errors.')
+    }
+    if (-not $issue62ApplyBlock.Success -or -not $issue62PrecheckBlock.Success -or
+        (($issue62ApplyBlock.Value -replace '\s+', ' ').Trim()) -ne (($issue62PrecheckBlock.Value -replace '\s+', ' ').Trim())) {
+        $errors.Add('Issue #62 apply must embed the exact read-only precheck block before any DDL.')
+    } else {
+        $precheckEnd = $issue62ApplySql.IndexOf($issue62ApplyBlock.Value, [System.StringComparison]::Ordinal) + $issue62ApplyBlock.Length
+        $firstRevisionDdl = $issue62ApplySql.IndexOf('CREATE TABLE RL_MR_CATALOGOS_REVISIONES', [System.StringComparison]::OrdinalIgnoreCase)
+        if ($firstRevisionDdl -lt $precheckEnd) {
+            $errors.Add('Issue #62 apply reaches revision-table DDL before its inline precheck completes.')
+        } else {
+            $issue62ApplyFailClosed = $true
+        }
+    }
+} else {
+    $errors.Add('Issue #62 precheck/apply scripts are required for fail-closed validation.')
+}
+if (Test-Path -LiteralPath $issue62ReadonlyPath -PathType Leaf) {
+    $issue62ReadonlySql = Get-ExecutableSql $issue62ReadonlyPath
+    if ($issue62ReadonlySql -match '(?im)\b(?:INSERT|UPDATE|MERGE|DELETE|CREATE|ALTER|DROP|TRUNCATE|COMMIT|ROLLBACK|NEXTVAL|SETVAL)\b' -or
+        $issue62ReadonlySql -notmatch 'USER_TABLES' -or
+        $issue62ReadonlySql -notmatch 'USER_SEQUENCES' -or
+        $issue62ReadonlySql -notmatch 'FOREIGN_KEY_ORPHANS' -or
+        $issue62ReadonlySql -notmatch 'RL_MR_ROW_COUNT') {
+        $errors.Add('Issue #62 09/10 focal script must be read-only and report object, data and referential-integrity diagnostics.')
+    } else {
+        $issue62ReadonlySafe = $true
+    }
+} else {
+    $errors.Add('Issue #62 09/10 focal read-only script is missing.')
+}
 $block6TransitionRoot = Join-Path $databaseRoot '19_matrices_riesgos/transicion'
 $block6ScriptNames = @(
     '50_precheck_bloque6_solo_lectura.sql',
@@ -1098,6 +1141,8 @@ Write-Host "JSON_UNICODE_ESCAPE_EQUIVALENCE=$(if ($jsonUnicodeEscapeEquivalence)
 Write-Host "JSON_SEMANTIC_DIFFERENCE_REJECTED=$(if ($jsonSemanticDifferenceRejected) { 'PASS' } else { 'FAIL' })"
 Write-Host "PARITY_FIELD_DIAGNOSTICS=$(if ($parityFieldDiagnosticsImplemented) { 'PASS' } else { 'FAIL' })"
 Write-Host "POSTCHECK_44_READ_ONLY=$(if ($postcheck44ReadOnly) { 'PASS' } else { 'FAIL' })"
+Write-Host "ISSUE62_APPLY_PREFLIGHT_SELF_CONTAINED=$(if ($issue62ApplyFailClosed) { 'PASS' } else { 'FAIL' })"
+Write-Host "ISSUE62_READONLY_DELTA_SAFE=$(if ($issue62ReadonlySafe) { 'PASS' } else { 'FAIL' })"
 Write-Host "BLOCK6_SCRIPTS=$(if ($block6Scripts.Count -eq 4) { '4/4' } else { "$($block6Scripts.Count)/4" })"
 Write-Host "BLOCK6_PRECHECK_POSTCHECK_READ_ONLY=$(if ($block6ReadOnly) { 'PASS' } else { 'FAIL' })"
 Write-Host "BLOCK6_FRESH_INSTALL_PARITY=$(if ($block6MigrationValidation) { 'PASS' } else { 'FAIL' })"

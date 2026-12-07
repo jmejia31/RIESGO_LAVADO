@@ -7119,3 +7119,13 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - Frontend `localhost:4200=200`; API `localhost:5043/readyz=200`, API ejecutada desde checkout oficial con DLL compilada que contiene el endpoint.
 - No lectura de Oracle institucional de los 47 recursos, no promoción de recursos, `PUBLISHED=0`, `INSTITUTIONAL_DDL_DML=0`. Niveles 1–4 conservan bloqueos institucionales/E2E en sus expedientes; por ello P31–32 y `LEVEL_5=TECHNICALLY_COMPLETE` no se certifican. MP01 no publicado; niveles 6–8 no iniciados; Issue #65 abierta.
 - Worktree mantiene cambios/archivos ajenos preexistentes sin stage. Pendiente: resultado terminal del Gate y publicar selectivamente el expediente, bitácora y estado.
+
+## ESTADO VIGENTE — Issue #62, residual 09–11 (COD, 2026-12-07)
+
+- **Base:** checkout oficial `C:\RIESGO_LAVADO`, rama `desarrollo`; `HEAD=origin/desarrollo=f5cbf90df131d10d8a2f6e9b0ddfef0fb5f10bd6` antes del cambio. Cambios locales preexistentes del propietario permanecen intactos y fuera del stage.
+- **Puntos aceptados/reutilizados:** Nivel 1 completo y puntos 06–08 reutilizados conforme a la orden vigente; no se repitieron sus respaldos, migraciones ni pruebas.
+- **Puntos 09–10:** script Oracle 11g de solo lectura preparado y ejecutado sin errores ORA/SP2 en XE sintético: `database/19_matrices_riesgos/transicion/62_readonly_level2_delta_integrity.sql`. Pendiente salida manual DBeaver y cotejo con baseline custodiado; resultados XE no representan el inventario institucional.
+- **Punto 11:** precheck inline antes de DDL corrige SP2-0310 al ejecutar desde stdin. Runner Oracle XE PASS para escenario inválido (ORA-20603, cero objetos de migración, fixture intacta) y válido (tabla, secuencia, índice válido, cinco restricciones y fixture preservada). Validador SQL, sintaxis Bash y `git diff --check` PASS.
+- **Archivos propios:** apply SQL 59; script read-only 62; validador `tools/validate_database_scripts.ps1`; fixtures/runner `tools/qa/issue62_fail_closed_*`; workflow QG; expediente existente #62 y sidecar; bitácora y este estado.
+- **Restricciones:** sin SQL institucional, sin re-aplicación, sin cambios a MP01 u otros módulos, sin `main`/producción. Nivel 3 no iniciado en esta intervención.
+- **Pendiente:** registrar SHA y Quality Gate remoto exacto tras push selectivo. Luego cotejar una salida DBeaver del propietario; Nivel 2 queda parcial hasta terminar ese cotejo.
