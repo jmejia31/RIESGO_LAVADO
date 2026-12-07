@@ -1,9 +1,30 @@
 -- Issue #62, puntos 09-10: delta estructural e integridad (SOLO LECTURA).
 -- Oracle 11g compatible. Ejecutar en DBeaver como SQL Script con DBMS Output habilitado.
--- No ejecuta DDL, DML, COMMIT, secuencias NEXTVAL ni cambia configuración.
--- Comparar las filas RL_MR_ROW_COUNT con el manifiesto/custodia del snapshot FA590178...;
--- los conteos no prueban igualdad de contenido y deben cotejarse con el baseline autorizado.
-SET SERVEROUTPUT ON SIZE UNLIMITED
+-- Esta versión versionada es la plantilla estructural. Para el cotejo exacto de contenido,
+-- generar el artefacto privado con tools/phase2/generate_issue62_readonly_delta.ps1.
+-- El artefacto privado contiene valores del respaldo y jamás se debe versionar/publicar.
+-- No ejecuta DDL, DML, COMMIT, secuencias NEXTVAL ni cambios de esquema.
+SET TRANSACTION READ ONLY;
+
+DECLARE
+  v_session_user VARCHAR2(128);
+  v_current_schema VARCHAR2(128);
+  v_service_name VARCHAR2(128);
+  v_instance_name VARCHAR2(128);
+BEGIN
+  v_session_user := SYS_CONTEXT('USERENV','SESSION_USER');
+  v_current_schema := SYS_CONTEXT('USERENV','CURRENT_SCHEMA');
+  v_service_name := SYS_CONTEXT('USERENV','SERVICE_NAME');
+  v_instance_name := SYS_CONTEXT('USERENV','INSTANCE_NAME');
+  IF UPPER(v_session_user) <> 'RIESGO_LAVADO'
+     OR UPPER(v_current_schema) <> 'RIESGO_LAVADO'
+     OR LOWER(v_service_name) <> 'hpprod1'
+     OR LOWER(v_instance_name) <> 'hpprod1' THEN
+    RAISE_APPLICATION_ERROR(-20061,'I62_WRONG_DATABASE_IDENTITY; no content query was executed');
+  END IF;
+  DBMS_OUTPUT.PUT_LINE('I62_IDENTITY=PASS');
+END;
+/
 
 SELECT SYS_CONTEXT('USERENV','SESSION_USER') session_user,
        SYS_CONTEXT('USERENV','CURRENT_SCHEMA') current_schema,
@@ -182,6 +203,21 @@ SELECT i.index_name, i.table_name, i.status, i.uniqueness,
   FROM USER_INDEXES i LEFT JOIN USER_IND_COLUMNS c ON c.index_name=i.index_name
  WHERE i.table_name LIKE 'RL_MR\_%' ESCAPE '\'
  ORDER BY i.table_name, i.index_name, c.column_position;
+
+SELECT object_type, object_name, status
+  FROM USER_OBJECTS
+ WHERE (object_name LIKE 'RL_MR\_%' ESCAPE '\'
+        OR object_name LIKE 'SEQ_RL_MR\_%' ESCAPE '\'
+        OR object_name='IDX_RL_MR_CAT_REV_LATEST')
+   AND status <> 'VALID'
+ ORDER BY object_type, object_name;
+
+-- Oracle 11g reports descending keys through USER_IND_COLUMNS.DESCEND.
+SELECT i.index_name, i.table_name, ic.column_position, ic.column_name, ic.descend
+  FROM USER_INDEXES i
+  JOIN USER_IND_COLUMNS ic ON ic.index_name=i.index_name AND ic.table_name=i.table_name
+ WHERE i.index_name='IDX_RL_MR_CAT_REV_LATEST'
+ ORDER BY ic.column_position;
 
 SELECT sequence_name, min_value, max_value, increment_by, cycle_flag,
        order_flag, cache_size, last_number
