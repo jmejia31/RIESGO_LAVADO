@@ -76,3 +76,35 @@ El commit de código `2e92b6e7ddea8f246e31acef04aeccc73debe99a` y el expediente 
 Para completar los puntos 15–17 en el destino institucional, se debe completar primero la restauración verificable del respaldo vigente del Nivel 1 y aplicar/verificar el paquete estructural autorizado del Nivel 2, con sus prechecks y controles DBA. Entonces se podrá usar la operación publicada, revisar su previsualización/conflictos y verificar los snapshots y auditoría. No es necesario volver a configurar el formulario.
 
 **Procedencia:** evidencia primaria de la consulta Oracle READ ONLY, pruebas sintéticas XE, logs GitHub Actions y comandos locales de build/validación ejecutados por COD el 2026-12-07. Interpretación de los bloqueos y estados: COD. La fuente completa y los datos institucionales permanecen restringidos; este expediente solo expone códigos y conteos. La verificación remota del expediente y su hash está en el addendum de bitácora del commit de atestación documental.
+
+## Cierre residual vigente — 2026-12-07 (COD)
+
+**Orden aplicada:** [Issue #63, puntos residuales 15–17](https://github.com/jmejia31/RIESGO_LAVADO/issues/63). Se reutilizan 12–14 tal como fueron aceptados; no se releyó MP01 ni se repitieron pruebas XE.
+
+- `POINT_12=PASS_REUSED`; `POINT_13=PASS_REUSED`; `POINT_14=PASS_REUSED`, según la aceptación vigente de CHAT: fuente MP01 v1 con hash previamente cotejado y 11 catálogos/105 elementos, incluido `MR_AREA_CONSOLIDADA=3`. El hash se conserva como antecedente; no se verificó de nuevo en Oracle en esta intervención.
+- `POINT_15=BLOCKED_EXTERNAL`; `POINT_16=BLOCKED_EXTERNAL`; `POINT_17=BLOCKED_EXTERNAL`. El expediente de Nivel 2 registra que `RL_MR_CATALOGOS_REVISIONES` y `SEQ_RL_MR_CAT_REVISIONES` faltaban en la última lectura física y que no se pudo ejecutar el postcheck institucional. La conexión autenticada anterior devolvió `ORA-12546: TNS:permission denied`. Sin el esquema requerido no se invocó el endpoint administrativo mutante.
+- El mecanismo existente permanece publicado y protegido: `POST /api/matrices-riesgos/catalogos/recuperar-legado-mp01-v1`, rol Administrador y auditoría requerida; su ejecución es transaccional y falla de forma cerrada si faltan tabla/secuencia de revisiones. No se recreó ni modificó el mecanismo.
+- `LEVEL_1=TECHNICALLY_COMPLETE_REUSED` conforme a su expediente actual. `LEVEL_2=NOT_TECHNICALLY_COMPLETE`: paquete XE aprobado, pero la aplicación/postcheck institucional permanece bloqueada según el addendum #62 publicado. Por ello, `INSTITUTIONAL_MATERIALIZATION=BLOCKED_EXTERNAL`, `LEVEL_3=NOT_CLOSED`.
+- `INSTITUTIONAL_DDL_DML=0`; `MP01_MODIFIED=NO`; `FORM_PUBLICATION=0`; no se tocaron históricos, datos del propietario ni otros módulos. No se repitió ningún Quality Gate: esta intervención no cambió código y las pruebas sintéticas aceptadas se reutilizan.
+
+**Acción externa concreta:** el DBA/administrador Oracle debe habilitar la sesión autenticada autorizada o ejecutar, en la ventana aprobada, el paquete existente de #62 (`59_precheck`, `59_apply`, `61_postcheck`) y entregar sus salidas. Una vez verificado el postcheck, podrá ejecutarse una sola vez la recuperación administrativa ya implementada, con el hash fuente esperado, y comprobar cabeceras, elementos, revisiones, snapshots, hashes y auditoría. No hace falta reconfigurar MP01 ni repetir la recuperación XE.
+
+```ini
+LEVEL_1=TECHNICALLY_COMPLETE_REUSED
+LEVEL_2_XE_PACKAGE=PASS_REUSED
+LEVEL_2=BLOCKED_EXTERNAL_PENDING_ORACLE_POSTCHECK
+POINT_12=PASS_REUSED
+POINT_13=PASS_REUSED
+POINT_14=PASS_REUSED
+POINT_15=BLOCKED_EXTERNAL
+POINT_16=BLOCKED_EXTERNAL
+POINT_17=BLOCKED_EXTERNAL
+INSTITUTIONAL_MATERIALIZATION=BLOCKED_EXTERNAL
+INSTITUTIONAL_DDL_DML=0
+MP01_MODIFIED=NO
+LEVEL_3=NOT_CLOSED
+ISSUE63=OPEN
+LEVELS_AFTER_3=NOT_STARTED
+```
+
+**BASE_SHA local/remoto:** `3169dcc1c680177671bc612ef8384c94f640afe4`; código sin cambios durante esta intervención. Estado remoto verificado antes de documentar, divergencia 0/0. Fuente física y datos institucionales permanecen restringidos.

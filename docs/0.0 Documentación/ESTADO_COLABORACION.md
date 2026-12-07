@@ -7100,3 +7100,12 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - **Acción pendiente, responsable DBA/administrador Oracle:** habilitar la conexión autenticada autorizada o ejecutar en su ventana aprobada `59_precheck_catalog_revision_history.sql`, `59_apply_catalog_revision_history.sql`, `61_postcheck_catalog_revision_history.sql`, y entregar las salidas verificables. No recrear paquete ni repetir pruebas XE certificadas.
 - **Estado:** `LEVEL_1=TECHNICALLY_COMPLETE`; `LEVEL_2_XE_PACKAGE=PASS_REUSED`; `LEVEL_2=PARTIAL_PENDING_DBA_POSTCHECK`; `ISSUE62=OPEN`; niveles posteriores no iniciados.
 - **Continuación:** solo tras precondiciones DBA/acceso, ejecutar los tres scripts en orden y documentar el postcheck real; preservar todos los cambios locales no relacionados.
+
+## ESTADO VIGENTE — Issue #63, Nivel 3 residual (COD, 2026-12-07 07:45 -06:00)
+
+- **Checkout:** rama `desarrollo`, `HEAD=origin/desarrollo=3169dcc1c680177671bc612ef8384c94f640afe4`, divergencia 0/0 al inicio. Se preservaron cambios locales ajenos.
+- **Puntos:** 12–14 `PASS_REUSED` por aceptación CHAT. 15–17 `BLOCKED_EXTERNAL`; no se ejecutó la recuperación institucional.
+- **Bloqueo acumulado:** Nivel 1 tiene restauración actual PASS reutilizada. Nivel 2 tiene paquete XE aprobado, pero postcheck institucional pendiente. Última lectura física reportó ausentes `RL_MR_CATALOGOS_REVISIONES` y `SEQ_RL_MR_CAT_REVISIONES`; la conexión Oracle autenticada anterior devolvió `ORA-12546: TNS:permission denied`.
+- **Seguridad/alcance:** endpoint administrativo existente no se invocó hasta que exista el postcheck. No DDL/DML institucional, no modificación MP01 y no nuevas pruebas XE/Gates. `LEVEL_3=NOT_CLOSED`; Issue #63 permanece abierta.
+- **Siguiente acción:** DBA/administrador habilita la sesión autorizada o ejecuta en ventana el paquete #62 y entrega precheck/apply/postcheck; luego ejecutar recuperación transaccional existente y verificar cabeceras, elementos, revisiones, snapshots, hashes y auditoría.
+- **Expediente:** `docs/certificaciones/ISSUE-63-NIVEL-3-RECUPERACION-CATALOGOS-2026-12-07.md`; se actualiza el addendum residual, sin crear un segundo informe.

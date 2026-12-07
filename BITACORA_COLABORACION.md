@@ -14215,3 +14215,13 @@ Puntos: 01 PASS; 02 PARTIAL (10 archivos ejecutables alineados a HEAD; cambios a
 - **Acción precisa:** DBA/administrador Oracle habilita la conexión autenticada de la cuenta autorizada o ejecuta los tres scripts en la ventana aprobada (`59_precheck`, `59_apply`, `61_postcheck`) y entrega las salidas. No se repitieron pruebas XE/Gates aceptados ni se inició Nivel 3.
 - **Archivos propios de esta intervención:** expediente existente #62, esta bitácora y estado colaborativo. No se modificó el workbook, MP01, otros módulos, `main`, producción ni Oracle institucional.
 - **Punto de continuación:** aplicar únicamente el paquete #62 cuando el precheck y la ventana DBA estén acreditados; capturar postcheck real y actualizar este expediente. Issue #62 permanece abierta.
+
+## 2026-12-07 07:45 -06:00 — Issue #63, cierre residual Nivel 3 (COD)
+
+- **Base Git:** `C:\RIESGO_LAVADO`, rama `desarrollo`; fetch verificado, `HEAD=origin/desarrollo=3169dcc1c680177671bc612ef8384c94f640afe4`, divergencia 0/0. Los cambios locales ajenos se conservaron.
+- **Orden vigente #63:** únicamente puntos 15–17; 12–14 aceptados por CHAT y reutilizados. No se volvió a leer MP01, ni se repitieron las suites XE o Gates previos.
+- **Precondición acumulada:** #60 tiene evidencia de restauración actual PASS en XE. #62 conserva el paquete XE aprobado, pero su aplicación/postcheck institucional sigue bloqueada; la última lectura física reportó ausentes `RL_MR_CATALOGOS_REVISIONES` y `SEQ_RL_MR_CAT_REVISIONES`. El intento de conexión autenticada previo terminó `ORA-12546: TNS:permission denied`.
+- **Resultado:** no se invocó `POST /api/matrices-riesgos/catalogos/recuperar-legado-mp01-v1` porque requiere esas estructuras y el postcheck previo. `POINT_15/16/17=BLOCKED_EXTERNAL`; `INSTITUTIONAL_DDL_DML=0`; `MP01_MODIFIED=NO`; `LEVEL_3=NOT_CLOSED`. La operación administrativa ya existente no fue recreada ni modificada.
+- **Acción mínima:** DBA/administrador Oracle habilita la sesión autorizada o ejecuta el paquete #62 en ventana aprobada y proporciona salidas precheck/apply/postcheck. Después se ejecuta el endpoint de recuperación existente y se cotejan revisiones/hash/auditoría institucional.
+- **Archivos propios:** expediente #63 existente, su sidecar SHA-256, bitácora y estado colaborativo. No se modificaron código, MP01, Excel, fórmulas, catálogos, otros módulos, `main` ni producción. No se ejecutaron Gates de nuevo porque no hubo cambio de código.
+- **Continuación exacta:** tras postcheck real de #62, ejecutar una sola recuperación administrativa #63 con fuente/hash vigente y verificar las filas/revisiones/auditoría antes de certificar 15–17. No iniciar nivel posterior.
