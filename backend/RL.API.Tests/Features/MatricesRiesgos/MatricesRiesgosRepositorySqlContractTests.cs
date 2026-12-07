@@ -27,7 +27,7 @@ public sealed class MatricesRiesgosRepositorySqlContractTests
             "La creación debe leer los catálogos físicos disponibles antes de insertar el borrador.");
         Assert.DoesNotContain("AsegurarBibliotecaCanonicaAsync", source, StringComparison.Ordinal);
         Assert.DoesNotContain("WHERE f.FAM_CODIGO = 'MP01' AND v.VER_VERSION = 1", source, StringComparison.Ordinal);
-        Assert.Contains("WHERE c.CAT_ACTIVO=1)", source, StringComparison.Ordinal);
+        Assert.Contains("c.CAT_ACTIVO=1 AND c.CAT_ESTADO IN ('APPROVED','LEGACY_REVIEW','DRAFT')", source, StringComparison.Ordinal);
         Assert.Contains("incorporarCatalogosInstitucionales: true", source, StringComparison.Ordinal);
     }
 
@@ -68,6 +68,20 @@ public sealed class MatricesRiesgosRepositorySqlContractTests
         int physicalLibrary = source.IndexOf("FROM RL_MR_CATALOGOS c JOIN RL_MR_CATALOGOS_REVISIONES", fusion, StringComparison.Ordinal);
         Assert.True(fusion >= 0 && physicalLibrary > fusion,
             "Las nuevas versiones deben consultar la biblioteca física global, no inferirla de otra familia.");
+    }
+
+    [Fact]
+    public void BibliotecaGlobal_NoDevuelveExitoCuandoFaltaEsquemaVersionado()
+    {
+        string source = LeerRepositorioMatrices();
+        int inicio = source.IndexOf("private static async Task<CatalogMergeResult> FusionarBibliotecaAprobadaAsync", StringComparison.Ordinal);
+        int fin = source.IndexOf("public async Task<ResultadoRecuperacionCatalogosDto?> RecuperarCatalogosAprobadosAsync", inicio, StringComparison.Ordinal);
+        string fusion = source[inicio..fin];
+
+        Assert.Contains("CatalogWorkflowSchema.EnsureLibraryAvailable(snapshotsAvailable, workflowAvailable)", fusion, StringComparison.Ordinal);
+        Assert.DoesNotContain("AS CAT_ESTADO", fusion, StringComparison.Ordinal);
+        Assert.DoesNotContain("CAST(NULL AS VARCHAR2(80))", fusion, StringComparison.Ordinal);
+        Assert.Contains("c.CAT_ESTADO IN ('APPROVED','LEGACY_REVIEW','DRAFT')", fusion, StringComparison.Ordinal);
     }
 
     [Fact]

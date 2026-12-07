@@ -11,6 +11,13 @@ public static class CatalogWorkflowSchema
         "CAT_CREADOR_ID", "CAT_APROBADOR_ID", "CAT_FECHA_APROBACION", "CAT_COMENTARIO_APROBACION"
     ];
 
+    public static void EnsureLibraryAvailable(bool snapshotsAvailable, bool versionedCatalogColumnsAvailable)
+    {
+        if (!snapshotsAvailable || !versionedCatalogColumnsAvailable)
+            throw new InvalidOperationException(
+                "No se pudo cargar la biblioteca institucional de catálogos: faltan la tabla/versiones de revisiones o las columnas de gobernanza requeridas. No se creó ni se guardó el borrador; aplique y verifique el paquete estructural autorizado.");
+    }
+
     public static async Task<bool> IsAvailableAsync(OracleConnection connection, OracleTransaction? transaction = null)
     {
         ArgumentNullException.ThrowIfNull(connection);
@@ -30,7 +37,10 @@ public static class CatalogWorkflowSchema
         ArgumentNullException.ThrowIfNull(connection);
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = "SELECT COUNT(*) FROM USER_TABLES WHERE TABLE_NAME = 'RL_MR_CATALOGOS_REVISIONES'";
-        return Convert.ToInt32(await command.ExecuteScalarAsync()) == 1;
+        command.CommandText = @"SELECT COUNT(DISTINCT COLUMN_NAME)
+            FROM USER_TAB_COLUMNS
+            WHERE TABLE_NAME = 'RL_MR_CATALOGOS_REVISIONES'
+              AND COLUMN_NAME IN ('CREV_ID','CREV_CATALOGO_ID','CREV_VERSION','CREV_HASH','CREV_SNAPSHOT_JSON','CREV_USR_ID')";
+        return Convert.ToInt32(await command.ExecuteScalarAsync()) == 6;
     }
 }

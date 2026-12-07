@@ -226,56 +226,47 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         bool refreshGovernedSnapshots = false)
     {
         var approved = new List<CatalogoBibliotecaDto>();
-        if (await CatalogWorkflowSchema.AreSnapshotsAvailableAsync(conn, trans))
-        {
-            bool workflowDisponible = await CatalogWorkflowSchema.IsAvailableAsync(conn, trans);
-            string query = workflowDisponible
-                ? @"SELECT CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ESTADO,CAT_ROL_SEMANTICO,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON
+        bool snapshotsAvailable = await CatalogWorkflowSchema.AreSnapshotsAvailableAsync(conn, trans);
+        bool workflowAvailable = await CatalogWorkflowSchema.IsAvailableAsync(conn, trans);
+        CatalogWorkflowSchema.EnsureLibraryAvailable(snapshotsAvailable, workflowAvailable);
+
+        const string query = @"SELECT CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ESTADO,CAT_ROL_SEMANTICO,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON
                     FROM (SELECT c.CAT_ID,c.CAT_CODIGO,c.CAT_NOMBRE,c.CAT_ESTADO,c.CAT_ROL_SEMANTICO,
                                  r.CREV_VERSION,r.CREV_HASH,r.CREV_SNAPSHOT_JSON,
                                  ROW_NUMBER() OVER (PARTITION BY c.CAT_ID ORDER BY r.CREV_VERSION DESC) AS RN
                             FROM RL_MR_CATALOGOS c JOIN RL_MR_CATALOGOS_REVISIONES r ON r.CREV_CATALOGO_ID=c.CAT_ID
                            WHERE c.CAT_ACTIVO=1 AND c.CAT_ESTADO IN ('APPROVED','LEGACY_REVIEW','DRAFT'))
-                    WHERE RN=1 ORDER BY CAT_CODIGO"
-                : @"SELECT CAT_ID,CAT_CODIGO,CAT_NOMBRE,'PERSISTED' AS CAT_ESTADO,CAST(NULL AS VARCHAR2(80)) AS CAT_ROL_SEMANTICO,
-                           CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON
-                    FROM (SELECT c.CAT_ID,c.CAT_CODIGO,c.CAT_NOMBRE,r.CREV_VERSION,r.CREV_HASH,r.CREV_SNAPSHOT_JSON,
-                                 ROW_NUMBER() OVER (PARTITION BY c.CAT_ID ORDER BY r.CREV_VERSION DESC) AS RN
-                            FROM RL_MR_CATALOGOS c JOIN RL_MR_CATALOGOS_REVISIONES r ON r.CREV_CATALOGO_ID=c.CAT_ID
-                           WHERE c.CAT_ACTIVO=1)
                     WHERE RN=1 ORDER BY CAT_CODIGO";
-            await using (var headers = CrearComando(query, conn, trans))
-            await using (var reader = await headers.ExecuteReaderAsync())
+        await using (var headers = CrearComando(query, conn, trans))
+        await using (var reader = await headers.ExecuteReaderAsync())
+        {
+            while (await reader.ReadAsync())
             {
-                while (await reader.ReadAsync())
-                {
-                    long id = Convert.ToInt64(reader[0]);
-                    string code = reader[1].ToString()!;
-                    string name = reader[2].ToString()!;
-                    string state = reader[3].ToString()!;
-                    int revision = Convert.ToInt32(reader[5]);
-                    string revisionHash = reader[6].ToString()!;
-                    string snapshotJson = reader.GetString(7);
-                    JsonNode snapshotNode = JsonNode.Parse(snapshotJson)
-                        ?? throw new InvalidOperationException($"La revisión del catálogo {code} está vacía.");
-                    if (!string.Equals(revisionHash, CatalogoSnapshotBiblioteca.CalcularHash(snapshotNode), StringComparison.OrdinalIgnoreCase))
-                        throw new InvalidOperationException($"El hash de la revisión del catálogo {code} no coincide.");
-                    CatalogoSnapshotBiblioteca.Catalogo snapshot = CatalogoSnapshotBiblioteca.Leer("{\"catalogos\":[" + snapshotJson + "]}").Single();
-                    if (!string.Equals(snapshot.Codigo, code, StringComparison.OrdinalIgnoreCase)
-                        || !string.Equals(snapshot.Nombre, name, StringComparison.Ordinal))
-                        throw new InvalidOperationException($"La revisión del catálogo {code} no coincide con su identidad física.");
-                    // A catalog is a shared capture resource once its owning draft
-                    // save has committed. DRAFT here means reusable configuration,
-                    // never an executable formula or an authorization to publish.
-                    string eligibleState = state;
-                    var elements = snapshot.Elementos.OfType<JsonObject>().Select((item, index) => new ElementoCatalogoBibliotecaDto(
-                        0, ReadCatalogJsonText(item, "codigo", "code", "clave", "id")!,
-                        ReadCatalogJsonText(item, "valor", "value", "etiqueta", "label", "nombre")!,
-                        item["orden"]?.GetValue<int>() ?? index + 1,
-                        item["activo"]?.GetValue<bool>() ?? true)).ToArray();
-                    approved.Add(new CatalogoBibliotecaDto(id, code, name, true, elements, revision, eligibleState,
-                        revisionHash, reader.IsDBNull(4) ? null : reader[4].ToString()));
-                }
+                long id = Convert.ToInt64(reader[0]);
+                string code = reader[1].ToString()!;
+                string name = reader[2].ToString()!;
+                string state = reader[3].ToString()!;
+                int revision = Convert.ToInt32(reader[5]);
+                string revisionHash = reader[6].ToString()!;
+                string snapshotJson = reader.GetString(7);
+                JsonNode snapshotNode = JsonNode.Parse(snapshotJson)
+                    ?? throw new InvalidOperationException($"La revisión del catálogo {code} está vacía.");
+                if (!string.Equals(revisionHash, CatalogoSnapshotBiblioteca.CalcularHash(snapshotNode), StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException($"El hash de la revisión del catálogo {code} no coincide.");
+                CatalogoSnapshotBiblioteca.Catalogo snapshot = CatalogoSnapshotBiblioteca.Leer("{\"catalogos\":[" + snapshotJson + "]}").Single();
+                if (!string.Equals(snapshot.Codigo, code, StringComparison.OrdinalIgnoreCase)
+                    || !string.Equals(snapshot.Nombre, name, StringComparison.Ordinal))
+                    throw new InvalidOperationException($"La revisión del catálogo {code} no coincide con su identidad física.");
+                // A catalog is a shared capture resource once its owning draft
+                // save has committed. DRAFT here means reusable configuration,
+                // never an executable formula or an authorization to publish.
+                var elements = snapshot.Elementos.OfType<JsonObject>().Select((item, index) => new ElementoCatalogoBibliotecaDto(
+                    0, ReadCatalogJsonText(item, "codigo", "code", "clave", "id")!,
+                    ReadCatalogJsonText(item, "valor", "value", "etiqueta", "label", "nombre")!,
+                    item["orden"]?.GetValue<int>() ?? index + 1,
+                    item["activo"]?.GetValue<bool>() ?? true)).ToArray();
+                approved.Add(new CatalogoBibliotecaDto(id, code, name, true, elements, revision, state,
+                    revisionHash, reader.IsDBNull(4) ? null : reader[4].ToString()));
             }
         }
 
@@ -352,7 +343,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         try
         {
             if (!await CatalogWorkflowSchema.AreSnapshotsAvailableAsync(conn, trans))
-                throw new InvalidOperationException("La recuperación requiere RL_MR_CATALOGOS_REVISIONES, creada por el paquete estructural del Nivel 2.");
+                throw new InvalidOperationException("La recuperación requiere RL_MR_CATALOGOS_REVISIONES con sus columnas de identidad, revisión, hash, snapshot y usuario, creada por el paquete estructural del Nivel 2.");
 
             const string sourceSql = @"SELECT v.VER_ID,v.VER_JSON,v.VER_HASH
                 FROM RL_MR_VERSIONES_FORMULARIO v
