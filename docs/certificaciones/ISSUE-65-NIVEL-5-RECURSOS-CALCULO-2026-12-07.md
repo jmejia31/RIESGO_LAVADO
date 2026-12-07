@@ -84,3 +84,46 @@ La publicación requiere primero una ruta administrativa de recursos que reutili
 ## Límites de esta evidencia
 
 Este expediente certifica resultados de pruebas locales reproducibles, no la identidad ni el contenido actual de Oracle institucional, no la elegibilidad individual de 47 versiones, no una publicación gobernada y no un recorrido integrado del sistema. `REVIEW_READY=NO`; `QUALITY_GATE=SUCCESS` para el SHA de código indicado.
+
+## Addendum de cierre residual — flujo administrativo (COD, 2026-12-07 08:50 -06:00)
+
+**SOURCE_CODE_SHA:** `9f8fd679a7f8a69037b9774d68d5d1ce5a1cd2b6`
+**EVIDENCE_COMMIT_SHA:** pendiente de publicación de este addendum.
+**Estado:** `PARTIAL`; la implementación del flujo está publicada, pero no se completó la certificación API+Oracle XE ni la publicación de los 47 recursos.
+
+### Cambio publicado
+
+Se añadió el endpoint administrativo `POST /api/matrices-riesgos/configuracion-calculo/recursos/{tipo}/{versionId}/publicar`. La operación exige rol Administrador y auditoría; invoca el `PublicationGate`, valida estado APPROVED y hash esperado, valida la selección explícita de versiones y hashes de dependencias directas y transitivas, y persiste pins inmutables en una transacción antes de hacer elegible la versión. Los reintentos solo se aceptan si coinciden exactamente con los hashes ya fijados. Las rutas de cambio de estado existentes no permiten promover directamente una versión a PUBLISHED.
+
+Se publicaron además las migraciones incrementales 62–64 para la tabla de publicación, dependencias y secuencias, con pre/postchecks, rollback que se niega a retirar datos y triggers de inmutabilidad. La migración, repetición idempotente, postcheck, rollback sobre esquema vacío y rechazo de UPDATE/DELETE se verificaron con fixtures sintéticos en Oracle XE descartable. No se afirma que la transacción del servicio/repositorio haya sido ejecutada de extremo a extremo contra esa XE.
+
+### Evidencia ejecutada en esta intervención
+
+| Comprobación | Resultado |
+| --- | --- |
+| Pruebas backend focalizadas Release | `48 PASS / 0 FAIL / 0 SKIP` |
+| Build backend Release | `0 warnings / 0 errors` |
+| Build backend Debug para servicio local | `0 errors`; 580 advertencias de analizadores preexistentes |
+| Validador de scripts de base de datos | `PASS` |
+| `git diff --check` | `PASS` |
+| Migración XE sintética | apply/reapply/postcheck/rollback vacío/reapply: `PASS` |
+| Inmutabilidad de pins XE | UPDATE de cabecera y DELETE de dependencia rechazados: `PASS` |
+| Servicios locales | API `http://localhost:5043/readyz=200`; frontend `http://localhost:4200=200` |
+| Git | Código `9f8fd679...` publicado en `origin/desarrollo`; el expediente documental aún requiere su commit final |
+| Quality Gate de este SHA | run [47845881475](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/47845881475), `in_progress` al redactar este addendum; no se declara SUCCESS terminal |
+| Oracle XE temporal | el contenedor propio `codex-issue65-xe-20261207` no existe al comprobarlo; no se retiró ningún contenedor ajeno |
+| Oracle institucional | `INSTITUTIONAL_DDL_DML=0`; no hubo publicación institucional |
+
+Las paridades aprobadas previamente (2,006 posiciones, 22/22) y las pruebas runtime/gobernanza (110/110) se reutilizan como evidencia anterior y no se repitieron.
+
+### Resultados y límites acumulados
+
+- **P25:** `PARTIAL`: se reutiliza la paridad ya aprobada; identidad, versión, hash y contenido actual de las 34 fórmulas no se contrastaron contra Oracle institucional en esta intervención.
+- **P26–27:** `NOT_VERIFIED`: las diez funciones, argumentos y tres parámetros físicos no se leyeron/conciliaron en Oracle institucional.
+- **P28–29:** `PARTIAL`: los pins sintéticos y el esquema XE están probados; falta ejecutar la transacción del servicio en una instancia XE con datos sintéticos y demostrar lectura/reutilización durable por API.
+- **P30:** `IMPLEMENTED_NOT_E2E_CERTIFIED`: existe endpoint administrativo protegido que integra el Gate y el registro transaccional de pins. Falta una prueba integrada API+XE que demuestre permisos, elegibilidad, rollback, auditoría y relectura de la publicación.
+- **P31–32:** `NOT_EXECUTED`: cero funciones, parámetros y fórmulas institucionales fueron publicadas por esta intervención. No se recrearon ni alteraron recursos existentes.
+- **Conteo de publicación:** `PUBLISHED_FUNCTIONS=0`, `PUBLISHED_PARAMETERS=0`, `PUBLISHED_FORMULAS=0`, `TOTAL_PUBLISHED_RESOURCES=0` en esta intervención. Los 47 recursos reales no se leyeron ni se publicaron.
+- **Niveles 1–4:** se conservan los estados y limitaciones documentados en sus expedientes; los bloqueos acumulados (postcheck estructural institucional, materialización de catálogos y E2E global) impiden afirmar que todas las precondiciones de publicación institucional estén satisfechas. No se modificó Oracle institucional.
+
+`LEVEL_5=PARTIAL`; `ISSUE65=OPEN`; no se publicó MP01 ni se iniciaron los niveles 6–8. El siguiente paso técnico es ejecutar la operación administrativa contra XE sintético real a través de API autenticada, validar la lectura de pins y rollback; solo tras evidenciar niveles acumulados y elegibilidad individual podrá considerarse cualquier publicación institucional con el actor autorizado.

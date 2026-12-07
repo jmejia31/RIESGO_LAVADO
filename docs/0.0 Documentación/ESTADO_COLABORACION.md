@@ -7109,3 +7109,13 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - **Seguridad/alcance:** endpoint administrativo existente no se invocó hasta que exista el postcheck. No DDL/DML institucional, no modificación MP01 y no nuevas pruebas XE/Gates. `LEVEL_3=NOT_CLOSED`; Issue #63 permanece abierta.
 - **Siguiente acción:** DBA/administrador habilita la sesión autorizada o ejecuta en ventana el paquete #62 y entrega precheck/apply/postcheck; luego ejecutar recuperación transaccional existente y verificar cabeceras, elementos, revisiones, snapshots, hashes y auditoría.
 - **Expediente:** `docs/certificaciones/ISSUE-63-NIVEL-3-RECUPERACION-CATALOGOS-2026-12-07.md`; se actualiza el addendum residual, sin crear un segundo informe.
+
+## ESTADO VIGENTE — Issue #65, Nivel 5 residual (COD, 2026-12-07 08:50 -06:00)
+
+- Código de publicación administrativa versionada publicado en `desarrollo`, SHA `9f8fd679a7f8a69037b9774d68d5d1ce5a1cd2b6`. El endpoint exige Administrador, auditoría, `PublicationGate`, hash y pins explícitos y los guarda transaccionalmente con protección histórica.
+- XE descartable: migración incremental 62–64 aplicada y repetida, postcheck PASS, rollback de esquema vacío PASS, reaplicación PASS, triggers rechazaron UPDATE/DELETE de datos de publicación. No se ejecutó aún una transacción completa del servicio/API contra XE.
+- Verificación: 48 pruebas Release PASS; build backend Release 0 warnings/0 errors; SQL validator y diff-check PASS. Paridad 2,006/22 y runtime/gobernanza 110/110 son evidencia previa reutilizada, no reejecutada.
+- Quality Gate `47845881475` para el SHA de código estaba `in_progress`; actualizar con resultado terminal antes de cerrar.
+- Frontend `localhost:4200=200`; API `localhost:5043/readyz=200`, API ejecutada desde checkout oficial con DLL compilada que contiene el endpoint.
+- No lectura de Oracle institucional de los 47 recursos, no promoción de recursos, `PUBLISHED=0`, `INSTITUTIONAL_DDL_DML=0`. Niveles 1–4 conservan bloqueos institucionales/E2E en sus expedientes; por ello P31–32 y `LEVEL_5=TECHNICALLY_COMPLETE` no se certifican. MP01 no publicado; niveles 6–8 no iniciados; Issue #65 abierta.
+- Worktree mantiene cambios/archivos ajenos preexistentes sin stage. Pendiente: resultado terminal del Gate y publicar selectivamente el expediente, bitácora y estado.
