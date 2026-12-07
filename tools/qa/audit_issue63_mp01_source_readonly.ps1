@@ -83,7 +83,10 @@ try {
     foreach ($catalog in $sourceCatalogs) {
         $code = Get-TextProperty $catalog @('codigo', 'code')
         if ([string]::IsNullOrWhiteSpace($code) -or $sourceByCode.ContainsKey($code)) { throw 'MP01 v1 has an empty or duplicate catalog code.' }
-        $items = if ($catalog.ContainsKey('elementos')) { @($catalog['elementos']) } else { @($catalog['elementosRespaldo']) }
+        # Keep the conditional's output inside the array subexpression. Without
+        # this outer wrapper PowerShell enumerates a singleton hashtable and
+        # .Count reports its property count instead of one catalog element.
+        $items = @(if ($catalog.ContainsKey('elementos')) { $catalog['elementos'] } else { $catalog['elementosRespaldo'] })
         $sourceByCode[$code] = [pscustomobject]@{ Snapshot = $catalog; Items = $items }
     }
     foreach ($code in $expected.Keys) {

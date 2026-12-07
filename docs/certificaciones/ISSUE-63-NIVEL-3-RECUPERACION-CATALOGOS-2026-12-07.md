@@ -1,5 +1,22 @@
 # Issue #63 — Nivel 3: recuperación institucional de catálogos
 
+## Rectificación residual de conteo y postcheck — 2026-12-07
+
+Esta rectificación supersede las cifras y el estado del cuerpo histórico que sigue debajo; conserva ese relato como antecedente y no reescribe los resultados que se reportaron entonces.
+
+- Se abrió el snapshot custodiado certificado `oracle-matrices-readonly-current-20261207_065218.json` en modo local de lectura. Su SHA-256 es `FA590178E1F28EB208021D4F6E9BF69148F750F80EA07E2EBD10D351AA0672BC`.
+- MP01 v1 `VER_ID=96` tiene 68,332 caracteres de `VER_JSON`; el SHA-256 recalculado UTF-8 coincide con el almacenado: `b1074c3dc0a8e27a3dc1b3abaa2ede6afbee60745ac39d2a709a5684760c52ed`.
+- Censo recalculado: 11 catálogos/103 elementos. Conteos: `MR_AREA_PRINCIPAL=22`, `MR_AREA_RESPONSABLE=35`, `MR_AREA_CONSOLIDADA=1`, `MR_TIPO_RIESGO=12`, `MR_FRECUENCIA_1_5=5`, `MR_IMPACTO_1_5=5`, `MR_REGIMEN_AFECTADO=7`, `MR_EFECTIVIDAD_CONTROLES=6`, `MR_RESPUESTA_RIESGO=4`, `MON_ESTADO_RIESGO=3`, `MON_ESTADO_CONTROL=3`.
+- La causa demostrada de la discrepancia fue el desenvolvimiento de PowerShell: un hashtable unitario producía tres propiedades con `.Count`. La corrección envuelve el resultado del condicional, sin insertar ni retirar elementos. La prueba sintética reproduce el fallo previo y pasa para arrays vacíos, unitarios, múltiples y fallback.
+- El SQL residual privado corrige las dos uniones que disparaban ORA-01799 con CTE/`ROW_NUMBER()`, preserva `LEFT JOIN` para detectar faltantes, y verifica cabeceras/filas, revisión vigente, hash recalculado según `SHA256(UTF-8(JsonNode.ToJsonString()))`, procedencia/auditoría, preservación de MP01 y estados aceptados por el modelo de persistencia. Expone los CLOB solo en el resultado local para comparación offline.
+- Prueba focal en Oracle XE 11.2.0.2 con fixtures `DUAL`: ambas uniones externas retornaron la revisión más reciente cuando existía y preservaron el catálogo sin revisión/auditoría; sin ORA-01799. Las CTE exactas de los datos esperados del SQL privado también ejecutaron: 11 catálogos, 103 elementos, diferencias bidireccionales=0. No se ejecutó el SQL institucional ni la recuperación.
+- El propietario reportó previamente que la materialización real terminó con `success=true`, 11 catálogos y 103 elementos activos; este resultado es evidencia reportada y no se repitió. La verificación institucional residual sigue sin ejecutarse por COD.
+- Auditor corregido: `tools/qa/audit_issue63_mp01_source_readonly.ps1`. Prueba focal: `tools/qa/test_issue63_mp01_item_count.ps1` (`ISSUE63_COUNT_TEST=PASS`).
+- SQL privado: `C:\RIESGO_LAVADO\database_custodia_local\Scripts_Manual\Issue-63\63_residual_catalog_recovery_readonly.sql`; SHA-256 `9EEE8959B9A7005C14578A4FDB14299F54DB00121746079BC0971971CF2D1DA0`. El postcheck antiguo se preservó sin modificación. La carpeta está excluida de Git.
+- Alcance protegido: sin cambios a MP01, Oracle institucional, recuperación, niveles 1/2, servicios o Nivel 4. Issue #63 permanece abierta y pendiente de revisión independiente/aceptación.
+
+---
+
 **Autor:** COD (Codex)
 **Fecha local:** 2026-12-07 (America/Tegucigalpa)
 **Rama:** `desarrollo`
