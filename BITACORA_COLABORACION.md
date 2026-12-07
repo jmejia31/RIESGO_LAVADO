@@ -14254,3 +14254,10 @@ Puntos: 01 PASS; 02 PARTIAL (10 archivos ejecutables alineados a HEAD; cambios a
 - El Gate `47856593191` del commit `56d21a2759769ca6287dea43213f7749e95cd5b8` falló en `validate_issue62_catalog_revision_package.ps1` porque aún requería `@@59_precheck...`, patrón incompatible con la corrección contra SP2-0310. El job canceló las verificaciones XE posteriores; por ello ese run no certifica Gate.
 - Se actualizó el validador para comparar el bloque embebido con el precheck independiente y asegurar que antecede al primer DDL, además de rechazar includes SQL*Plus. Reejecución local del validador de paquete y del validador SQL: PASS; `git diff --check`: PASS.
 - Pendiente: publicar esta corrección selectivamente, verificar el nuevo Quality Gate terminal y luego registrar SHA/run exactos en expediente y estado.
+
+### Resultado terminal — 2026-12-07
+
+- **Código:** validador y expediente corregidos en commit selectivo `222601b7db32352a2bdc2e98d243ca635a96e388`, publicado en `origin/desarrollo`. Quality Gate `47857839065=SUCCESS` para ese SHA; incluyó los pasos XE de migración #62 y el nuevo test de ejecución stdin.
+- **Run previo:** `47856593191=FAILURE` por el supuesto obsoleto del validador `@@`; quedó expresamente documentado y supersedido por la corrección y el Gate verde del SHA posterior.
+- **Resultado:** #11 `PASS_XE`; #09–10, script read-only probado en XE, siguen a la espera de salida DBeaver institucional para comparación contra baseline. No hubo SQL institucional ni re-aplicación. #62 no se declara completa aún.
+- **Sincronización:** al publicarse los commits propios, HEAD local y `origin/desarrollo` coincidieron en `222601b7...`; el push del expediente terminal genera un commit documental posterior. Cambios del propietario continúan fuera del stage.

@@ -7135,3 +7135,11 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - El run `47856593191` del SHA `56d21a2759769ca6287dea43213f7749e95cd5b8` terminó `FAILURE` porque `validate_issue62_catalog_revision_package.ps1` todavía requería `@@59_precheck...`; los pasos XE se omitieron por el fallo previo.
 - El validador se corrigió para verificar la igualdad del precheck embebido con el independiente y su posición anterior al primer DDL. Validadores de paquete/SQL local y `git diff --check`: PASS.
 - **No declarar Gate verde** con el run anterior. Falta publicar el validador actualizado y esperar el Gate del nuevo SHA; luego actualizar el expediente y su sidecar.
+
+### Resultado terminal vigente — 2026-12-07
+
+- Commit de implementación/validador `222601b7db32352a2bdc2e98d243ca635a96e388` publicado en `origin/desarrollo`; Quality Gate `47857839065=SUCCESS` para el mismo SHA (job integral completo, 56 pasos; los pasos XE de Issue #62 pasaron).
+- Runner fail-closed probado en Oracle XE 11.2.0.2: escenario inválido por stdin detiene antes de DDL, sin SP2-0310 y preserva fixture; caso válido y script read-only pasan. Gate inicial `47856593191=FAILURE` por el validador obsoleto quedó corregido/supersedido y permanece documentado.
+- `POINT_11=PASS_XE`. `POINT_09/10=AWAITING_OWNER_DBEAVER_OUTPUT`: el script read-only está en `database/19_matrices_riesgos/transicion/62_readonly_level2_delta_integrity.sql`; falta ejecutar y cotejar su salida institucional.
+- `INSTITUTIONAL_SQL_EXECUTOR=OWNER_MANUAL_DBEAVER`; `CODEX_INSTITUTIONAL_SQL_EXECUTION=0`; `INSTITUTIONAL_REAPPLY=0`; no se inició Nivel 3. Issue #62 continúa abierta y Nivel 2 parcial hasta el cotejo manual.
+- Los cambios propios están publicados; el siguiente commit es únicamente documental para registrar el Gate terminal. Cambios ajenos siguen sin stage ni commit.

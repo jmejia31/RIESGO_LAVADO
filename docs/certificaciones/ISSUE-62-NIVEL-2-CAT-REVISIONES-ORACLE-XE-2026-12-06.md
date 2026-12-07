@@ -101,11 +101,32 @@ INSTITUTIONAL_SQL_EXECUTOR=OWNER_MANUAL_DBEAVER
 CODEX_INSTITUTIONAL_SQL_EXECUTION=0
 INSTITUTIONAL_REAPPLY=0
 MIGRATION_PACKAGE_FAIL_CLOSED=PASS_XE
-QUALITY_GATE=PENDING_AFTER_VALIDATOR_FIX
+QUALITY_GATE=SUCCESS
 LEVEL_2=PARTIAL_PENDING_OWNER_READONLY_OUTPUT
 ISSUE62=OPEN
 LEVEL_3=NOT_STARTED
 ```
+
+### Cierre técnico del código y Gate remoto — 2026-12-07
+
+El validador corregido se publicó en el SHA `222601b7db32352a2bdc2e98d243ca635a96e388`. GitHub Actions run [`47857839065`](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/47857839065) terminó `SUCCESS` para ese SHA: job de clasificación y job integral, 56 pasos del job integral, incluidos los validadores Oracle y los runners XE de migración y stdin fail-closed. La verificación remota confirmó el SHA; el Gate fallido `47856593191` corresponde al commit anterior y queda supersedido, no oculto.
+
+```ini
+SOURCE_CODE_SHA=222601b7db32352a2bdc2e98d243ca635a96e388
+QUALITY_GATE_SHA=222601b7db32352a2bdc2e98d243ca635a96e388
+QUALITY_GATE_RUN_ID=47857839065
+QUALITY_GATE_STATUS=SUCCESS
+EVIDENCE_COMMIT_SHA=222601b7db32352a2bdc2e98d243ca635a96e388
+GITHUB_REMOTE_VERIFIED=YES
+POINT_09=AWAITING_OWNER_DBEAVER_OUTPUT
+POINT_10=AWAITING_OWNER_DBEAVER_OUTPUT
+POINT_11=PASS_XE
+LEVEL_2=PARTIAL_PENDING_OWNER_READONLY_OUTPUT
+ISSUE62=OPEN
+LEVEL_3=NOT_STARTED
+```
+
+**Cierre limitado:** los entregables y pruebas que dependían de COD están completos. La certificación institucional de 09–10 queda abierta hasta recibir la ejecución DBeaver del propietario y cotejarla con el baseline custodiado; este Gate verde no reemplaza ese cotejo.
 
 ## Resultado residual — 2026-12-07 (COD)
 
