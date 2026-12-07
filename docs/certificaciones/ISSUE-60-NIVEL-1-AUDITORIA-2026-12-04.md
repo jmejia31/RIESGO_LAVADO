@@ -412,3 +412,58 @@ REVIEW_READY=NO; POINT_05_BLOCKED_EXTERNAL
 INSTITUTIONAL_DDL_DML=0
 LEVEL_1=PARTIAL; LEVEL_2=LOCKED; ISSUE60=OPEN
 ```
+
+## Cierre residual definitivo del Punto 05 — respaldo actual restaurado (COD, 2026-12-07)
+
+Esta adenda reemplaza exclusivamente el resultado anterior del Punto 05. Los puntos 01–04 se reutilizan como `PASS_REUSED` por aceptación expresa de CHAT; no se repitieron sus consultas, inventarios ni pruebas. El snapshot CFFD anterior no se localizó y no se continuó buscándolo: según la orden, se generó una captura nueva, consistente y de solo lectura del Oracle actual.
+
+### Captura y custodia
+
+- Capturador versionado: [`capture_issue60_readonly_snapshot.ps1`](../../tools/phase1/capture_issue60_readonly_snapshot.ps1). Restaurador asociado al artefacto y su manifiesto: [`restore_issue60_snapshot_to_local_xe.ps1`](../../tools/phase1/restore_issue60_snapshot_to_local_xe.ps1).
+- El capturador obtiene la conexión desde la configuración de usuario en memoria, inicia `SET TRANSACTION READ ONLY` antes de leer y valida el destino permitido. No imprime credenciales. La copia y su manifiesto permanecen en custodia local restringida (`ACCESS_RESTRICTED`); no se publicaron dumps, datos ni secretos.
+- Archivo de snapshot: `oracle-matrices-readonly-current-20261207_065218.json`; longitud `588158` bytes; SHA-256 `FA590178E1F28EB208021D4F6E9BF69148F750F80EA07E2EBD10D351AA0672BC`.
+- Manifiesto asociado: `oracle-matrices-readonly-current-20261207_065218.json.manifest.json`; SHA-256 `1019C321C41875910EC99D55F6AF48C4E5AE39CF485EBFF29EEE18E635371DC7`. El restaurador verifica el nombre del snapshot, longitud y hash del archivo contra este manifiesto antes de cualquier restauración.
+- Inventario capturado en la transacción de solo lectura: 25 tablas, 219 columnas, 311 restricciones, 66 índices no-LOB, 25 secuencias, 506 filas y 240 celdas CLOB (199 valores CLOB no nulos). No se incluyó contenido de filas en este expediente.
+
+### Restauración y comparación en Oracle XE aislado
+
+- Restauración ejecutada desde el snapshot exacto anterior en un contenedor XE temporal etiquetado para esta prueba y con un esquema aleatorio efímero. El restaurador no acepta contenedores existentes: exige el prefijo, imagen y etiqueta de aislamiento; no contiene ni utiliza una conexión a Oracle institucional.
+- Resultado observado: `25` tablas, `219` columnas, `311` restricciones, `66` índices, `25` secuencias, `506` filas, `33` claves foráneas validadas; `RESTORED_ROW_MISMATCHES=0` y `RESTORED_CLOB_MISMATCHES=0`.
+- La comparación incluye definiciones de columnas, restricciones/checks, índices y expresiones, propiedades de secuencias, filas completas y hashes de contenido CLOB. También se corrigió la serialización de `NUMBER` de precisión alta, que anteriormente podía redondear `MAX_VALUE` al convertirlo por `System.Decimal`; ahora se conserva el valor decimal invariante exacto.
+- El charset del origen es `WE8MSWIN1252` y el de XE `AL32UTF8`. Por ello, 42 columnas con semántica `CHAR` presentan `DATA_LENGTH` en bytes derivado diferente; la comparación confirma el mismo tipo, `CHAR_LENGTH` y semántica de caracteres. No se reporta igualdad byte-por-byte de esa métrica dependiente del charset.
+- La restauración limpió su esquema temporal (`TEMP_SCHEMA_DROPPED`). El contenedor efímero ya no figura entre los contenedores activos; los contenedores preexistentes se dejaron intactos. La captura original y su manifiesto no se modificaron.
+
+### Validación del paquete y publicación
+
+- PowerShell parser de ambos scripts: PASS. `git diff --check`: PASS. `validate_repository_structure.ps1`: PASS (118 rutas requeridas; 1,400 archivos rastreados). `validate_documentation_links.ps1`: PASS (283 Markdown; 297 enlaces). `validate_database_scripts.ps1`: PASS.
+- Captura y restauración integral XE: PASS. Esta es evidencia primaria de ejecución local; no equivale a un Quality Gate remoto ni a aprobación independiente. No se repitió un Gate ya aprobado ni se declara un Gate para este SHA.
+- Commit fuente: `f7010d0c572cd2005b352b13446341aa305d49bf`. Los cambios de documentación de esta adenda se registrarán en un commit de evidencia separado. El checkout conserva modificaciones locales preexistentes y entradas no rastreadas; no se limpiaron ni stagearon.
+- Sin DDL/DML institucional (`INSTITUTIONAL_DDL_DML=0`); sin cambios a MP01, Excel original, otros módulos, `main` o producción.
+
+```ini
+POINT_01=PASS_REUSED
+POINT_02=PASS_REUSED
+POINT_03=PASS_REUSED
+POINT_04=PASS_REUSED
+POINT_05=PASS
+RESTORED_ROW_MISMATCHES=0
+RESTORED_CLOB_MISMATCHES=0
+RESTORE_CURRENT_XE=PASS
+SNAPSHOT_SHA256=FA590178E1F28EB208021D4F6E9BF69148F750F80EA07E2EBD10D351AA0672BC
+MANIFEST_SHA256=1019C321C41875910EC99D55F6AF48C4E5AE39CF485EBFF29EEE18E635371DC7
+INSTITUTIONAL_DDL_DML=0
+LEVEL_1=TECHNICALLY_COMPLETE
+LEVEL_2=LOCKED
+ISSUE60=OPEN
+QUALITY_GATE=NOT_RUN_FOR_THIS_SHA
+REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW
+```
+
+```ini
+SOURCE_CODE_SHA=f7010d0c572cd2005b352b13446341aa305d49bf
+EVIDENCE_COMMIT_SHA=RECORDED_AFTER_EVIDENCE_COMMIT
+GITHUB_EVIDENCE_INDEX_URL=PENDING_PUSH_TO_ORIGIN_DESARROLLO
+GITHUB_SIGNOFF_URL=PENDING_INDEPENDENT_CHAT_REVIEW_AND_OWNER_ACCEPTANCE
+GITHUB_REMOTE_VERIFIED=PENDING
+SECURITY_SCAN=NOT_RUN_FOR_THIS_RESIDUAL_CHANGE
+```
