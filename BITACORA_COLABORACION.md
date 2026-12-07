@@ -14271,3 +14271,12 @@ Puntos: 01 PASS; 02 PARTIAL (10 archivos ejecutables alineados a HEAD; cambios a
 - **Entrega al propietario:** abrir el SQL privado indicado y ejecutarlo una sola vez en DBeaver como SQL Script, DBMS Output habilitado, contra conexión autorizada. Se espera identidad correcta, 506 filas de baseline, cero duplicados, cero deltas escalares/CLOB, sin errores ORA/SP2 ni objetos inválidos; comparar también los metadatos de estructura. Compartir salida agregada, sin valores de filas.
 - **Limitaciones y protección:** Codex no ejecutó SQL institucional ni DDL/DML; los puntos 09–10 quedan `READY_FOR_OWNER_DBEAVER_EXECUTION` hasta recibir la salida. El gate automático del nuevo SHA se consultará una vez tras el push, sin esperar. Cambios preexistentes del propietario (Excel movido, SQL, expediente #60 y archivos no rastreados) se preservaron sin stage.
 - `SOURCE_CODE_SHA=4f9589c67b73ba866812727ec19667a7f2e1ae83`; `EVIDENCE_COMMIT_SHA=a2d380b0449d90818e59440f35754e0c04151449`. El único push incluirá el expediente, bitácora, estado y sidecar SHA-256. `SECURITY_SCAN=NOT_RUN_SEPARATELY`; `REVIEW_READY=READY_FOR_OWNER_DBEAVER_EXECUTION`.
+
+## Issue #62 — corrección del runner CI (COD, 2026-12-07 11:24:15 -06:00)
+
+- Falló el run 47875042035 solo en el paso read-only XE: el SQL correctamente exige la identidad institucional, pero el runner lo ejecutaba con CODEX62_GOOD@XE. También faltaba habilitar DBMS_OUTPUT en SQL*Plus.
+- Ajustado únicamente 	ools/qa/run_issue62_fail_closed_stdin_xe.sh: usa una copia temporal de prueba con identidad sintética XE y SERVEROUTPUT activado; no cambia el SQL institucional/versionado.
+- Oracle XE 11.2 descartable: runner completo PASS, incluidos fail-closed por stdin, fixture válido, consulta read-only, marcadores e integridad. Contenedor retirado.
+- Sintaxis Bash, git diff --check y validador de scripts de base PASS. Commit de código: 2f921fa7.
+- Sin ejecución institucional, sin migración ni DDL/DML institucional. Se preservaron los cambios locales ajenos y no se añadieron al stage.
+- Pendiente de cierre: registrar el SHA completo publicado y el resultado observado del Quality Gate; 09–10 siguen esperando la salida manual de DBeaver.

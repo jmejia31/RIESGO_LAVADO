@@ -7153,3 +7153,11 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - **Estado de seguridad:** `CODEX_INSTITUTIONAL_SQL_EXECUTION=0`; `INSTITUTIONAL_DDL_DML=0`; `MIGRATION_REAPPLY=0`; Nivel 3 no iniciado.
 - **Quality Gate:** el `47857839065=SUCCESS` del SHA `222601b7db32352a2bdc2e98d243ca635a96e388` se reutilizó. El gate automático de esta entrega se consultará una sola vez tras el único push y se informará sin esperar su conclusión.
 - **Código/evidencia:** `SOURCE_CODE_SHA=4f9589c67b73ba866812727ec19667a7f2e1ae83`; `EVIDENCE_COMMIT_SHA=a2d380b0449d90818e59440f35754e0c04151449`. Expediente, bitácora, estado y sidecar se publicarán en un único push. `SECURITY_SCAN=NOT_RUN_SEPARATELY`; `REVIEW_READY=READY_FOR_OWNER_DBEAVER_EXECUTION`.
+
+## Actualización de continuidad — Issue #62 CI (COD, 2026-12-07 11:24:15 -06:00)
+
+- El fallo de Actions 47875042035 quedó explicado y corregido: el fixture XE no correspondía a la identidad institucional que la consulta read-only exige. La validación fail-closed era correcta; fallaba el montaje de prueba.
+- Commit correctivo 2f921fa7 solo modifica el runner XE. La consulta institucional y la migración no cambiaron.
+- Oracle XE descartable: runner integral PASS; Bash syntax, diff-check y validador de scripts SQL PASS. No se ejecutó SQL institucional.
+- Se añadieron la explicación y evidencia al expediente existente. Queda pendiente publicar el addendum, actualizar SHA-256 del expediente y observar el Gate del SHA final.
+- Nivel 2 permanece parcial por la salida manual de DBeaver de puntos 09–10; no iniciar Nivel 3.

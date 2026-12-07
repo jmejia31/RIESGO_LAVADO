@@ -208,3 +208,29 @@ LEVEL_3=NOT_STARTED
 ```
 
 `SOURCE_CODE_SHA=4f9589c67b73ba866812727ec19667a7f2e1ae83`; `EVIDENCE_COMMIT_SHA=a2d380b0449d90818e59440f35754e0c04151449`. El Quality Gate `47857839065=SUCCESS` para `222601b7db32352a2bdc2e98d243ca635a96e388` es evidencia aceptada anterior; no se repetirá. El estado del gate automático del nuevo SHA se consultará una sola vez después del único push y se informará como observado, sin esperar su terminación. `SECURITY_SCAN=NOT_RUN_SEPARATELY`; `REVIEW_READY=READY_FOR_OWNER_DBEAVER_EXECUTION`.
+
+## Addendum correctivo del runner CI — 2026-12-07 (COD)
+
+El run [47875042035](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/47875042035) falló únicamente en el paso de validación de la consulta read-only del Nivel 2 contra XE. El fixture XE usa CODEX62_GOOD@XE, mientras que el SQL de DBeaver exige deliberadamente la identidad institucional RIESGO_LAVADO@hpprod1; esa protección estaba rechazando correctamente la identidad de prueba. El runner además no habilitaba SERVEROUTPUT, por lo que no podía verificar sus marcadores.
+
+Se corrigió 	ools/qa/run_issue62_fail_closed_stdin_xe.sh para preparar fuera del repositorio una copia temporal del script con la identidad sintética del fixture y SET SERVEROUTPUT ON SIZE UNLIMITED. El script versionado de solo lectura y sus guardas institucionales no se alteraron.
+
+Evidencia de esta intervención: ejecución completa del runner en Oracle XE 11.2 descartable PASS. Confirmó el rechazo fail-closed del caso inválido, preservación del fixture en el caso válido, identidad XE, integridad referencial y marcadores de la consulta read-only; el contenedor de prueba se retiró. También pasaron sintaxis Bash, git diff --check y 	ools/validate_database_scripts.ps1. No se ejecutó SQL institucional, migración institucional ni se tocaron datos reales.
+
+`ini
+PREVIOUS_GATE_RUN=47875042035
+PREVIOUS_GATE_STATUS=FAILURE
+FAILURE_CAUSE=CI_READONLY_FIXTURE_USED_INSTITUTIONAL_IDENTITY
+FIX=TEMPORARY_SYNTHETIC_IDENTITY_AND_SERVEROUTPUT
+LOCAL_XE_RUNNER=PASS
+BASH_SYNTAX=PASS
+DATABASE_SCRIPT_VALIDATOR=PASS
+INSTITUTIONAL_SQL=0
+INSTITUTIONAL_DDL_DML=0
+SOURCE_FIX_COMMIT=2f921fa747da0cca83b4b2dd4a1a059569a41d35
+QUALITY_GATE_FINAL_SHA=PENDING_PUSH
+QUALITY_GATE_FINAL_RUN=PENDING
+LEVEL_2=PARTIAL_PENDING_OWNER_READONLY_OUTPUT
+`
+
+El SHA del commit correctivo de código es 2f921fa7; el SHA completo y el Quality Gate del SHA publicado se registrarán tras el push. Los puntos 09–10 siguen pendientes exclusivamente de la salida institucional sanitizada de DBeaver.
