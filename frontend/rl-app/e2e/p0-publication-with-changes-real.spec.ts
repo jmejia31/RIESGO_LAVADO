@@ -50,7 +50,7 @@ test('P0 certifica guardado real y publicacion de una definicion modificada', as
   await titleInput.fill(editedTitle);
 
   const putResponse = page.waitForResponse(response => response.request().method() === 'PUT'
-    && new URL(response.url()).pathname === `/api/matrices-riesgos/formularios/${fixture.versionId}`);
+    && new URL(response.url()).pathname === `/api/matrices-riesgos/formularios/${fixture.versionId}/definicion-v2`);
   const publishPost = page.waitForResponse(response => response.request().method() === 'POST'
     && new URL(response.url()).pathname === `/api/matrices-riesgos/formularios/${fixture.versionId}/publicar`);
   const publishButton = builder.locator('#btn-publicar-builder');

@@ -141,6 +141,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
 
             if (incorporarCatalogosInstitucionales)
             {
+                await CatalogWorkflowSchema.LockCatalogIdentityWritesAsync(conn, trans);
                 // Serialize a new-version snapshot against global catalog retirement.
                 // Saves/retirements lock these catalog rows too, so a draft cannot
                 // capture an active library row after its retirement commits.
@@ -301,6 +302,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         CatalogLibrarySchemaState schemaState = await CatalogWorkflowSchema.InspectAsync(conn, trans);
         CatalogWorkflowSchema.EnsureLibraryAvailable(schemaState);
         await CatalogWorkflowSchema.EnsureCatalogRevisionsCompleteAsync(conn, trans);
+        await CatalogWorkflowSchema.EnsureCanonicalIdentityConsistencyAsync(conn, trans, schemaState);
 
         string query = schemaState == CatalogLibrarySchemaState.Governed
             ? @"SELECT CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ESTADO,CAT_ROL_SEMANTICO,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON
@@ -612,6 +614,10 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
 
             CatalogosPlantillaInstitucional.ValidarAsociacionesCanonicas(jsonConfig);
 
+            CatalogLibrarySchemaState catalogSchema = await CatalogWorkflowSchema.InspectAsync(conn, trans);
+            CatalogWorkflowSchema.EnsureLibraryAvailable(catalogSchema);
+            await CatalogWorkflowSchema.LockCatalogIdentityWritesAsync(conn, trans, cancellationToken);
+
             await BloquearCatalogosDelGuardadoAsync(conn, trans, jsonConfig, catalogosRetirar, cancellationToken);
             await RetirarCatalogosSolicitadosAsync(
                 conn, trans, catalogosRetirar, jsonAnterior, jsonConfig, versionId, hashPersistido, usuarioId, cancellationToken);
@@ -686,7 +692,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         {
             cancellationToken.ThrowIfCancellationRequested();
             await using var command = CrearComando(
-                "SELECT CAT_ID FROM RL_MR_CATALOGOS WHERE CAT_CODIGO=:codigo FOR UPDATE", conn, trans);
+                "SELECT CAT_ID FROM RL_MR_CATALOGOS WHERE UPPER(TRIM(CAT_CODIGO))=UPPER(TRIM(:codigo)) FOR UPDATE", conn, trans);
             command.Parameters.Add(new OracleParameter("codigo", codigo));
             await command.ExecuteScalarAsync(cancellationToken);
         }
@@ -710,8 +716,9 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             if (snapshot["metadatosOriginales"] is not null and not JsonObject)
                 throw new InvalidOperationException($"Los metadatos de identidad del catálogo {codigo} tienen un formato inválido.");
             JsonObject metadata = snapshot["metadatosOriginales"] as JsonObject ?? new JsonObject();
-            if (TryReadCatalogId(metadata, out long metadataCatalogId) && metadataCatalogId != persistido.Id)
-                throw new InvalidOperationException($"La identidad local del catálogo {codigo} no coincide con su registro físico; no se guardó el borrador.");
+            if (TryReadCatalogId(metadata, out long metadataCatalogId) && metadataCatalogId != persistido.Id
+                && !await EsVersionHistoricaRetiradaAsync(conn, trans, metadataCatalogId, codigo, cancellationToken))
+                throw new InvalidOperationException($"La identidad local del catálogo {codigo} no coincide con su registro físico ni con una versión histórica retirada del mismo código; no se guardó el borrador.");
 
             RevisionCatalogo? revision = await LeerRevisionCoincidenteAsync(
                 conn, trans, persistido.Id, catalogo, cancellationToken);
@@ -791,8 +798,13 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 activo = reader.GetInt32(1) == 1;
             }
             if (!activo) throw new InvalidOperationException($"El catálogo {codigo} ya fue retirado; recargue la versión antes de continuar.");
-            if (!codigo.Equals(solicitud.Codigo, StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(CatalogWorkflowSchema.CanonicalCatalogCode(codigo), CatalogWorkflowSchema.CanonicalCatalogCode(solicitud.Codigo), StringComparison.Ordinal))
                 throw new InvalidOperationException("La identidad del catálogo cambió; recargue la versión antes de guardar.");
+
+            CatalogoPersistido? identidadActual = await LeerCatalogoPersistidoAsync(
+                conn, trans, solicitud.Codigo, bloquear: true, cancellationToken);
+            if (identidadActual is null || identidadActual.Id != solicitud.CatalogoId || !identidadActual.Activo)
+                throw new InvalidOperationException($"La identidad institucional de {solicitud.Codigo} es ambigua o ya no está activa; no se retiró ni guardó el borrador.");
 
             RevisionCatalogo? revision = await LeerUltimaRevisionAsync(conn, trans, solicitud.CatalogoId);
             if (revision is null || revision.Version != solicitud.Revision
@@ -888,6 +900,20 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         }
     }
 
+    private static async Task<bool> EsVersionHistoricaRetiradaAsync(
+        OracleConnection conn, OracleTransaction trans, long catalogoId, string codigo,
+        CancellationToken cancellationToken)
+    {
+        await using var command = CrearComando(
+            "SELECT CAT_CODIGO,CAT_ACTIVO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", conn, trans);
+        command.Parameters.Add(new OracleParameter("id", catalogoId));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        return await reader.ReadAsync(cancellationToken)
+            && Convert.ToInt32(reader[1], System.Globalization.CultureInfo.InvariantCulture) == 0
+            && string.Equals(CatalogWorkflowSchema.CanonicalCatalogCode(reader.GetString(0)),
+                CatalogWorkflowSchema.CanonicalCatalogCode(codigo), StringComparison.Ordinal);
+    }
+
     private static HashSet<string> CamposAsociadosCatalogo(JsonNode node, string codigo)
     {
         var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -898,7 +924,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 bool referenciaDirecta = new[] { "codigoCatalogo", "catalogoCodigo", "catalogo" }
                     .Any(property => obj[property] is JsonValue value
                         && value.TryGetValue<string>(out string? valueCode)
-                        && string.Equals(valueCode?.Trim(), codigo, StringComparison.OrdinalIgnoreCase));
+                    && string.Equals(CatalogWorkflowSchema.CanonicalCatalogCode(valueCode ?? string.Empty), CatalogWorkflowSchema.CanonicalCatalogCode(codigo), StringComparison.Ordinal));
                 if (referenciaDirecta)
                 {
                     string? key = obj["clave"]?.GetValue<string>() ?? obj["campoClave"]?.GetValue<string>();
@@ -995,6 +1021,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             ?? throw new InvalidOperationException("La definición guardada no permite comprobar sus asociaciones de catálogo.");
         HashSet<string> snapshots = CatalogoSnapshotBiblioteca.Leer(jsonConfig)
             .Select(catalog => catalog.Codigo).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        CatalogLibrarySchemaState schemaState = await CatalogWorkflowSchema.InspectAsync(conn, trans);
+        CatalogWorkflowSchema.EnsureLibraryAvailable(schemaState);
         foreach (string code in CodigosCatalogoReferenciados(definition)
                      .Distinct(StringComparer.OrdinalIgnoreCase)
                      .OrderBy(code => code, StringComparer.OrdinalIgnoreCase))
@@ -1002,8 +1030,9 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             cancellationToken.ThrowIfCancellationRequested();
             if (!snapshots.Contains(code))
                 throw new InvalidOperationException($"El campo asociado al catálogo {code} no contiene un snapshot verificable.");
+            await CatalogWorkflowSchema.EnsureCatalogIdentityConsistencyAsync(conn, trans, code, schemaState, cancellationToken);
             await using var command = CrearComando(
-                "SELECT CAT_ACTIVO FROM RL_MR_CATALOGOS WHERE CAT_CODIGO=:codigo FOR UPDATE", conn, trans);
+                "SELECT CAT_ACTIVO FROM RL_MR_CATALOGOS WHERE UPPER(TRIM(CAT_CODIGO))=UPPER(TRIM(:codigo)) AND CAT_ACTIVO=1 FOR UPDATE", conn, trans);
             command.Parameters.Add(new OracleParameter("codigo", code));
             object? active = await command.ExecuteScalarAsync(cancellationToken);
             if (active is null || active is DBNull || Convert.ToInt32(active) != 1)
@@ -1034,7 +1063,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         {
             foreach (string key in new[] { "codigoCatalogo", "catalogoCodigo", "catalogo" })
                 if (obj[key] is JsonValue value && value.TryGetValue<string>(out string? actual)
-                    && string.Equals(actual, codigo, StringComparison.OrdinalIgnoreCase)) return true;
+                    && string.Equals(CatalogWorkflowSchema.CanonicalCatalogCode(actual ?? string.Empty), CatalogWorkflowSchema.CanonicalCatalogCode(codigo), StringComparison.Ordinal)) return true;
             foreach (JsonNode? child in obj.Select(pair => pair.Value))
                 if (child is not null && ReferenciaCampoCatalogo(child, codigo)) return true;
         }
@@ -1092,22 +1121,27 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         bool bloquear,
         CancellationToken cancellationToken = default)
     {
-        string sql = $@"SELECT CAT_ID, CAT_CODIGO, CAT_NOMBRE, CAT_ACTIVO FROM RL_MR_CATALOGOS
-                         WHERE CAT_CODIGO = :codigo{(bloquear ? " FOR UPDATE" : string.Empty)}";
-        long id;
-        string nombre;
-        bool activo;
+        CatalogLibrarySchemaState schemaState = await CatalogWorkflowSchema.InspectAsync(conn, trans);
+        CatalogWorkflowSchema.EnsureLibraryAvailable(schemaState);
+        string sql = $@"SELECT CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ACTIVO FROM RL_MR_CATALOGOS
+                         WHERE UPPER(TRIM(CAT_CODIGO))=UPPER(TRIM(:codigo)) ORDER BY CAT_ID{(bloquear ? " FOR UPDATE" : string.Empty)}";
+        var matches = new List<(long Id, string Code, string Name, bool Active)>();
         await using (var cmd = CrearComando(sql, conn, trans))
         {
             cmd.Parameters.Add(new OracleParameter("codigo", codigo));
             await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
-            if (!await reader.ReadAsync(cancellationToken)) return null;
-            id = reader.GetInt64(0);
-            nombre = reader.GetString(2);
-            activo = reader.GetInt32(3) == 1;
+            while (await reader.ReadAsync(cancellationToken))
+                matches.Add((reader.GetInt64(0), reader.GetString(1), reader.GetString(2), reader.GetInt32(3) == 1));
         }
-        RevisionCatalogo? revision = await LeerUltimaRevisionAsync(conn, trans, id);
-        return new CatalogoPersistido(id, codigo, nombre, activo, revision);
+        if (matches.Count == 0) return null;
+        CatalogWorkflowSchema.EnsureCanonicalIdentityConsistency(
+            matches.Select(match => (match.Code, match.Active)), schemaState);
+        var selected = matches.Count == 1 ? matches[0]
+            : matches.SingleOrDefault(match => match.Active);
+        if (selected.Id <= 0)
+            throw new InvalidOperationException($"El código canónico {CatalogWorkflowSchema.CanonicalCatalogCode(codigo)} tiene varias filas históricas sin una identidad activa única; no se eligió ninguna.");
+        RevisionCatalogo? revision = await LeerUltimaRevisionAsync(conn, trans, selected.Id);
+        return new CatalogoPersistido(selected.Id, selected.Code, selected.Name, selected.Active, revision);
     }
 
     private async Task<RevisionCatalogo?> LeerUltimaRevisionAsync(OracleConnection conn, OracleTransaction trans, long catalogoId)
@@ -1152,6 +1186,9 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         bool fuenteMp01Legada = false,
         CancellationToken cancellationToken = default)
     {
+        await CatalogWorkflowSchema.LockCatalogIdentityWritesAsync(conn, trans, cancellationToken);
+        CatalogLibrarySchemaState schemaState = await CatalogWorkflowSchema.InspectAsync(conn, trans);
+        CatalogWorkflowSchema.EnsureLibraryAvailable(schemaState);
         Dictionary<string, CatalogoSnapshotBiblioteca.Catalogo> anteriores = CatalogoSnapshotBiblioteca.Leer(jsonAnterior)
             .ToDictionary(c => c.Codigo, StringComparer.OrdinalIgnoreCase);
         foreach (var nuevo in CatalogoSnapshotBiblioteca.Leer(jsonNuevo)

@@ -6,6 +6,32 @@ namespace RL.API.Tests.Features.MatricesRiesgos;
 public sealed class CatalogWorkflowSchemaTests
 {
     [Fact]
+    public void CanonicalIdentity_BasePersistedRejectsDuplicatePhysicalRowsRegardlessOfCaseOrActiveState()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => CatalogWorkflowSchema.EnsureCanonicalIdentityConsistency(
+            new[] { ("prue", false), (" PRUE ", true) }, CatalogLibrarySchemaState.BasePersisted));
+        Assert.Contains("PRUE", error.Message, StringComparison.Ordinal);
+        Assert.Contains("reconciliación controlada", error.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void CanonicalIdentity_GovernedHistoryAllowsOneActivePhysicalIdentityAcrossCaseVariants()
+    {
+        CatalogWorkflowSchema.EnsureCanonicalIdentityConsistency(
+            new[] { ("MR_X", false), ("MR_X", true) }, CatalogLibrarySchemaState.Governed);
+        CatalogWorkflowSchema.EnsureCanonicalIdentityConsistency(
+            new[] { ("prue", false), ("PRUE", true) }, CatalogLibrarySchemaState.Governed);
+        Assert.Throws<InvalidOperationException>(() => CatalogWorkflowSchema.EnsureCanonicalIdentityConsistency(
+            new[] { ("MR_X", true), ("MR_X", true) }, CatalogLibrarySchemaState.Governed));
+    }
+
+    [Fact]
+    public void CanonicalCatalogCode_TrimsAndUsesInvariantCase()
+    {
+        Assert.Equal("PRUE", CatalogWorkflowSchema.CanonicalCatalogCode("  prue "));
+    }
+
+    [Fact]
     public void EsquemaBaseConRevisiones_SeReconoceComoBibliotecaPersistida()
     {
         CatalogLibrarySchemaState state = CatalogWorkflowSchema.Classify(

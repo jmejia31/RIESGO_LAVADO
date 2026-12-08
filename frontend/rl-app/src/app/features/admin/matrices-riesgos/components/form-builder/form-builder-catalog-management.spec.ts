@@ -4,6 +4,8 @@ import Swal from 'sweetalert2';
 import { FormBuilderComponent } from './form-builder.component';
 import { serializarBuilderModelAJson } from '../../models/form-builder.models';
 import { validarFormBuilderModel } from '../../utils/form-builder-validator.util';
+import { CatalogoService } from '../../../../../core/configuration/catalogo.service';
+import { of, throwError } from 'rxjs';
 
 describe('FormBuilderCatalogManagementSpec — Administración Visual de Catálogos (F6.2)', () => {
   let component: FormBuilderComponent;
@@ -99,6 +101,10 @@ describe('FormBuilderCatalogManagementSpec — Administración Visual de Catálo
         ? { ...item, metadatosOriginales: { catalogoId: 901, catalogoVersion: 3, catalogoHash: 'a'.repeat(64) } }
         : item)
     });
+    vi.spyOn(TestBed.inject(CatalogoService), 'bibliotecaMatrices').mockReturnValue(of([{
+      id: 901, codigo: catalog.codigo, nombre: catalog.nombre, activo: true, version: 3,
+      hash: 'a'.repeat(64), elementos: []
+    }]));
     vi.spyOn(Swal, 'fire').mockResolvedValue({ isConfirmed: true } as Awaited<ReturnType<typeof Swal.fire>>);
     const emitted = vi.fn();
     component.guardarJson.subscribe(emitted);
@@ -131,6 +137,10 @@ describe('FormBuilderCatalogManagementSpec — Administración Visual de Catálo
     fixture.detectChanges();
     component.ngOnChanges({ jsonDefinicion: new SimpleChange(jsonPlantillaConCatalogos, persistedJson, false) });
 
+    vi.spyOn(TestBed.inject(CatalogoService), 'bibliotecaMatrices').mockReturnValue(of([{
+      id: 901, codigo: 'CAT_TIPO_RIESGO', nombre: 'Tipos de Riesgo LA/FT', activo: true, version: 3,
+      hash: 'a'.repeat(64), elementos: []
+    }]));
     vi.spyOn(Swal, 'fire').mockResolvedValue({ isConfirmed: true } as Awaited<ReturnType<typeof Swal.fire>>);
     await component.eliminarCatalogo('CAT_TIPO_RIESGO');
     const emitted = vi.fn();
@@ -140,6 +150,63 @@ describe('FormBuilderCatalogManagementSpec — Administración Visual de Catálo
     expect(emitted).toHaveBeenLastCalledWith(expect.objectContaining({
       catalogosRetirar: [{ catalogoId: 901, codigo: 'CAT_TIPO_RIESGO', revision: 3, hash: 'a'.repeat(64) }]
     }));
+  });
+
+  it('resuelve metadatos faltantes desde la biblioteca antes de solicitar una baja global', async () => {
+    const current = component.model();
+    const target = current.catalogos![0];
+    component.model.set({
+      ...current,
+      secciones: current.secciones.map(section => ({
+        ...section,
+        campos: section.campos.map(({ codigoCatalogo: _codigo, ...field }) => ({ ...field, tipo: 'texto' as const }))
+      })),
+      catalogos: current.catalogos!.map(item => item.codigo === target.codigo
+        ? { ...item, metadatosOriginales: {} }
+        : item)
+    });
+    const service = TestBed.inject(CatalogoService);
+    vi.spyOn(service, 'bibliotecaMatrices').mockReturnValue(of([{
+      id: 901, codigo: 'cat_tipo_riesgo', nombre: target.nombre, activo: true, version: 3,
+      hash: 'b'.repeat(64), elementos: target.elementos.map((item, index) => ({
+        id: index + 1, codigo: item.codigo, valor: item.valor, orden: item.orden, activo: true
+      }))
+    }]));
+    vi.spyOn(Swal, 'fire').mockResolvedValue({ isConfirmed: true } as Awaited<ReturnType<typeof Swal.fire>>);
+    const emitted = vi.fn();
+    component.guardarJson.subscribe(emitted);
+
+    await component.eliminarCatalogo(target.codigo);
+    component.emitirGuardado();
+
+    expect(service.bibliotecaMatrices).toHaveBeenCalledOnce();
+    expect(emitted).toHaveBeenLastCalledWith(expect.objectContaining({
+      catalogosRetirar: [{ catalogoId: 901, codigo: target.codigo, revision: 3, hash: 'b'.repeat(64) }]
+    }));
+  });
+
+  it('conserva el catálogo local si falla la consulta de identidad institucional', async () => {
+    const current = component.model();
+    const target = current.catalogos![0];
+    component.model.set({
+      ...current,
+      secciones: current.secciones.map(section => ({
+        ...section,
+        campos: section.campos.map(({ codigoCatalogo: _codigo, ...field }) => ({ ...field, tipo: 'texto' as const }))
+      })),
+      catalogos: current.catalogos!.map(item => item.codigo === target.codigo
+        ? { ...item, metadatosOriginales: {} }
+        : item)
+    });
+    vi.spyOn(TestBed.inject(CatalogoService), 'bibliotecaMatrices').mockReturnValue(
+      throwError(() => new Error('biblioteca no disponible'))
+    );
+
+    await component.eliminarCatalogo(target.codigo);
+
+    expect(component.model().catalogos?.some(item => item.codigo === target.codigo)).toBe(true);
+    expect(component.feedbackCatalogo()?.tipo).toBe('error');
+    expect(component.feedbackCatalogo()?.mensaje).toContain('No se quitó del borrador');
   });
 
   it('2. Permite crear un catálogo nuevo con código y nombre', () => {

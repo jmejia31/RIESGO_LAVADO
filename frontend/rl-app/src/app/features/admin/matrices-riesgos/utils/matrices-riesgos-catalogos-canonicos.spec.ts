@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalCatalogSelectOptions, canonicalCatalogSnapshot, canonicalMonitoringEffectivenessOptions, canonicalRiskLevelLabel, canonicalRiskResponseKey, canonicalRiskResponseLabel, catalogoCanonicoCompatibleConCampo, normalizeCatalogKey } from './matrices-riesgos-catalogos-canonicos';
+import { canonicalCatalogCode, canonicalCatalogSelectOptions, canonicalCatalogSnapshot, canonicalMonitoringEffectivenessOptions, canonicalRiskLevelLabel, canonicalRiskResponseKey, canonicalRiskResponseLabel, catalogoCanonicoCompatibleConCampo, normalizeCatalogKey } from './matrices-riesgos-catalogos-canonicos';
 
 describe('matrices-riesgos-catalogos-canonicos', () => {
+  it('normaliza una identidad de catálogo con trim y mayúsculas invariantes', () => {
+    expect(canonicalCatalogCode('  prue ')).toBe(canonicalCatalogCode('PRUE'));
+    expect(canonicalCatalogCode(null)).toBe('');
+  });
   it.each([
     [1, 'Riesgo no significativo'], [2, 'Riesgo no significativo'],
     [3, 'Riesgo bajo'], [4, 'Riesgo bajo'], [5, 'Riesgo Medio'],
@@ -65,6 +69,7 @@ describe('matrices-riesgos-catalogos-canonicos', () => {
     expect(canonicalCatalogSnapshot('MR_AREA_CONSOLIDADA')).toEqual([]);
     expect(catalogoCanonicoCompatibleConCampo(14, 'MR_AREA_RESPONSABLE')).toBe(false);
     expect(catalogoCanonicoCompatibleConCampo(5, 'MR_TIPO_RIESGO')).toBe(true);
+    expect(catalogoCanonicoCompatibleConCampo(5, ' mr_tipo_riesgo ')).toBe(true);
     expect(catalogoCanonicoCompatibleConCampo(10, 'MR_FRECUENCIA_1_5')).toBe(true);
     expect(catalogoCanonicoCompatibleConCampo(11, 'MR_IMPACTO_1_5')).toBe(true);
     expect(catalogoCanonicoCompatibleConCampo(15, 'MR_REGIMEN_AFECTADO')).toBe(true);

@@ -25,6 +25,11 @@ const CATALOG_CODE_MAP: Readonly<Record<string, MatricesCatalogId>> = {
 
 type CatalogSemanticId = MatricesCatalogId | 'AREA' | 'AREA_CONSOLIDATED';
 
+/** Shared identity key for catalog codes across Angular, .NET and Oracle 11g. */
+export function canonicalCatalogCode(code: string | null | undefined): string {
+  return (code ?? '').trim().toUpperCase();
+}
+
 const DECLARED_FIELD_CATALOG_SEMANTICS: Readonly<Record<string, CatalogSemanticId>> = {
   MR_AREA_PRINCIPAL: 'AREA',
   MR_AREA_CONSOLIDADA: 'AREA_CONSOLIDATED',
@@ -46,7 +51,7 @@ export function catalogoCanonicoCompatibleConCampo(campoCanonicoId: number | und
   if (!campoCanonicoId || !codigoCatalogo?.trim()) return false;
   const esperado = CANONICAL_FIELD_CATALOGS[campoCanonicoId];
   if (!esperado) return false;
-  const codigo = codigoCatalogo.trim();
+  const codigo = canonicalCatalogCode(codigoCatalogo);
   const identidadDeclarada = DECLARED_FIELD_CATALOG_SEMANTICS[codigo];
   if (identidadDeclarada) return identidadDeclarada === esperado;
   if (esperado === 'AREA') return false;

@@ -66,6 +66,12 @@ export class CatalogoService {
     return this.http.get<CatalogoMatrices[]>(`${this.apiUrl}/matrices`, { params: { incluirInactivos } });
   }
 
+  bibliotecaMatrices(): Observable<CatalogoMatrices[]> {
+    return this.http.get<CatalogoMatrices[]>(`${this.apiUrl}/matrices/biblioteca`, {
+      context: createHttpErrorScopeContext('local')
+    });
+  }
+
   crearMatriz(codigo: string, nombre: string): Observable<number> {
     return this.http.post<number>(`${this.apiUrl}/matrices`, { codigo, nombre });
   }

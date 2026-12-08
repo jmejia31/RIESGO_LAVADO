@@ -102,6 +102,32 @@ public sealed class MatricesRiesgosRepositorySqlContractTests
     }
 
     [Fact]
+    public void AltaCatalogo_ReservaCodigosRetiradosYRechazaVariantesFisicas()
+    {
+        string source = LeerRepositorioCatalogos();
+        int start = source.IndexOf("public async Task<long> CrearCatalogoMatricesAsync", StringComparison.Ordinal);
+        int end = source.IndexOf("public async Task<long> CrearVersionCatalogoAsync", start, StringComparison.Ordinal);
+        string create = source[start..end];
+
+        Assert.Contains("UPPER(TRIM(CAT_CODIGO))=UPPER(TRIM(:codigo))", create, StringComparison.Ordinal);
+        Assert.Contains("otra variante física", create, StringComparison.Ordinal);
+        Assert.Contains("está retirado y permanece reservado", create, StringComparison.Ordinal);
+        Assert.Contains("ya existe activo", create, StringComparison.Ordinal);
+        Assert.Contains("LockCatalogIdentityWritesAsync", create, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AliasHistorico_IDInactivoSeVinculaSoloAlUnicoCatalogoActivoCanonico()
+    {
+        string source = LeerRepositorioMatrices();
+        Assert.Contains("EsVersionHistoricaRetiradaAsync", source, StringComparison.Ordinal);
+        Assert.Contains("EnsureCatalogIdentityConsistencyAsync(conn, trans, code, schemaState", source, StringComparison.Ordinal);
+        Assert.Contains("metadataCatalogId != persistido.Id", source, StringComparison.Ordinal);
+        Assert.Contains("no coincide con su registro físico ni con una versión histórica retirada del mismo código", source, StringComparison.Ordinal);
+        Assert.Contains("UPPER(TRIM(CAT_CODIGO))=UPPER(TRIM(:codigo))", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void BibliotecaGlobal_RechazaEsquemaParcialYUsaConsultaSegunModelo()
     {
         string source = LeerRepositorioMatrices();
@@ -131,10 +157,9 @@ public sealed class MatricesRiesgosRepositorySqlContractTests
         Assert.Contains("CatalogWorkflowSchema.EnsureCatalogRevisionsCompleteAsync(conn)", catalogos, StringComparison.Ordinal);
         Assert.Contains("'PERSISTED' AS CAT_ESTADO", catalogos, StringComparison.Ordinal);
         Assert.Contains("CAT_ESTADO,CAT_ROL_SEMANTICO", catalogos, StringComparison.Ordinal);
-        int emptyLegacySource = catalogos.IndexOf("if (candidates.Count == 0)", StringComparison.Ordinal);
-        int validateLegacySource = catalogos.IndexOf("LegacyCatalogSnapshotSource.Select(candidates)", StringComparison.Ordinal);
-        Assert.True(emptyLegacySource >= 0 && validateLegacySource > emptyLegacySource,
-            "La ausencia de MP01 v1 no debe impedir leer la biblioteca física persistida.");
+        Assert.DoesNotContain("AgregarSnapshotsMp01Async", catalogos, StringComparison.Ordinal);
+        Assert.DoesNotContain("OWNER_LEGACY", catalogos, StringComparison.Ordinal);
+        Assert.Contains("LegacyCatalogSnapshotSource.Select(candidates)", matrices, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -283,4 +308,5 @@ public sealed class MatricesRiesgosRepositorySqlContractTests
         Assert.True(File.Exists(path), $"No se encontró el repositorio de Catálogos en {path}.");
         return File.ReadAllText(path);
     }
+
 }

@@ -69,12 +69,17 @@ test('TX12 certifica fallo real de auditoría y rollback desde Angular', async (
   await expect(titleInput).toBeVisible();
   await titleInput.fill('TX12 cambio que debe revertirse');
   const putResponse = page.waitForResponse(response => response.request().method() === 'PUT'
-    && new URL(response.url()).pathname === `/api/matrices-riesgos/formularios/${fixture.versionId}`);
+    && new URL(response.url()).pathname === `/api/matrices-riesgos/formularios/${fixture.versionId}/definicion-v2`);
   await builder.locator('#btn-guardar-builder').click();
   const confirmationButton = page.getByRole('button', { name: 'Sí, guardar definición' });
   await expect(confirmationButton).toBeVisible();
   await confirmationButton.click();
   const put = await putResponse;
+  expect(put.request().postDataJSON()).toMatchObject({
+    jsonConfig: expect.any(String),
+    hashEsperado: original.hash,
+    catalogosRetirar: []
+  });
   expect(put.status()).toBe(500);
   const putBody = await put.text();
   expect(putBody).not.toContain('ORA-20991');

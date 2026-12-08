@@ -33,4 +33,7 @@ export interface CatalogoMatrices {
   nombre: string;
   activo: boolean;
   elementos: ElementoCatalogoMatrices[];
+  version?: number;
+  estado?: string;
+  hash?: string;
 }
