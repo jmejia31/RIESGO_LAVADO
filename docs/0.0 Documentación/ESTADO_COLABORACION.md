@@ -1,3 +1,11 @@
+# ESTADO VIGENTE — CHAT, corrección de contrato SQL Issue #64 (2026-12-08)
+
+- Base remota `1b35dc881cbdf01003cb14deed616dd259f226da`: Gate 48046964251 COMPLETED/FAILURE, paso 36, 1480 PASS / 1 FAIL / 13 SKIP. El P06 preflight, auditorías npm y build Release pasaron; no volver a modificar manifiesto por este fallo.
+- CHAT corrigió la única prueba fallida de guardado DRAFT, que buscaba una llamada obsoleta tras la propagación de CancellationToken. Se mantienen aserciones anteriores y se refuerzan ambas rutas, integridad, orden transaccional, cancelación y rollback. Verificación estática 7/7 (no xUnit); CI del commit de reparación pendiente de resultado. No se alteró código productivo ni controles.
+- #60/#62/#63 cerradas, 01–17 aceptados. #64 OPEN, Nivel 4 PARTIAL. Pendiente escenario integrado UI/API/misma XE con los remanentes de 18–24 y el flujo focal v2 institucional reservado al propietario. No repetir tareas aceptadas ni iniciar #65. No hay intervención sobre Oracle real, MP01, main, producción ni checkout Windows.
+
+---
+
 # ESTADO VIGENTE — CHAT, reparación Gate Issue #64 (2026-12-08)
 
 - Niveles 1–3 cerrados y aceptados (01–17); no repetir. Nivel 4 parcial, #64 abierta. Entrega funcional COD publicada en `4573ecf238d99a09582c6c475d42c10face55052`; no atribuir a CHAT ejecución local de sus pruebas.

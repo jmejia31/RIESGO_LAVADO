@@ -36,13 +36,41 @@ public sealed class MatricesRiesgosRepositorySqlContractTests
     {
         string source = LeerRepositorioMatrices();
         int actualizar = source.IndexOf("public async Task<bool> ActualizarBorradorFormularioAsync", StringComparison.Ordinal);
-        int hashPersistido = source.IndexOf("SELECT VER_FAMILIA_ID, VER_ESTADO, VER_VIGENTE, VER_JSON, VER_HASH", actualizar, StringComparison.Ordinal);
-        int recuperarReintento = source.IndexOf("PersistirCambiosCatalogoAsync(conn, trans, jsonAnterior, jsonConfig, usuarioId, versionId, hashPersistido)", actualizar, StringComparison.Ordinal);
-        int persistir = source.IndexOf("await PersistirCambiosCatalogoAsync(conn, trans, jsonAnterior, jsonConfig, usuarioId, versionId, hashPersistido)", recuperarReintento, StringComparison.Ordinal);
-        int actualizarJson = source.IndexOf("UPDATE RL_MR_VERSIONES_FORMULARIO", persistir, StringComparison.Ordinal);
-        Assert.True(actualizar >= 0 && hashPersistido > actualizar && recuperarReintento > hashPersistido
-            && persistir > recuperarReintento && actualizarJson > persistir,
-            "El guardado y el reintento deben verificar VER_HASH y persistir los catálogos antes del JSON en una transacción.");
+        Assert.True(actualizar >= 0, "No se encontró el método de guardado del borrador.");
+        int fin = source.IndexOf("private async Task<IReadOnlyList<string>> LeerCatalogosBibliotecaAsync", actualizar, StringComparison.Ordinal);
+        Assert.True(fin > actualizar, "No se encontró el límite del método de guardado.");
+
+        // Comparar el contrato dentro del método, sin depender de saltos de línea o indentación.
+        string guardado = string.Concat(source[actualizar..fin].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        const string llamada = "awaitPersistirCambiosCatalogoAsync(conn,trans,jsonAnterior,jsonConfig,usuarioId,versionId,hashPersistido,cancellationToken:cancellationToken);";
+        const string cancelar = "cancellationToken.ThrowIfCancellationRequested();";
+        const string commit = "awaittrans.CommitAsync();";
+
+        Assert.Equal(2, Cuenta(guardado, llamada));
+        Assert.Equal(2, Cuenta(guardado, commit));
+        int transaccion = guardado.IndexOf("awaitusingvartrans=conn.BeginTransaction();", StringComparison.Ordinal);
+        int hashPersistido = guardado.IndexOf("SELECTVER_FAMILIA_ID,VER_ESTADO,VER_VIGENTE,VER_JSON,VER_HASH", StringComparison.Ordinal);
+        int validarHash = guardado.IndexOf("if(!string.Equals(hashPersistido,CalcularHash(jsonAnterior),StringComparison.OrdinalIgnoreCase))", StringComparison.Ordinal);
+        int reintento = guardado.IndexOf("if(string.Equals(jsonAnterior,jsonConfig,StringComparison.Ordinal))", StringComparison.Ordinal);
+        int validarReintento = guardado.IndexOf("if(!string.Equals(hash,hashPersistido,StringComparison.OrdinalIgnoreCase))", StringComparison.Ordinal);
+        int recuperarReintento = guardado.IndexOf(llamada, StringComparison.Ordinal);
+        int persistir = guardado.LastIndexOf(llamada, StringComparison.Ordinal);
+        int actualizarJson = guardado.IndexOf("UPDATERL_MR_VERSIONES_FORMULARIOSETVER_JSON=:jsonConfig,VER_HASH=:hash", StringComparison.Ordinal);
+        int comandoJson = guardado.IndexOf("awaitusingvarcmd=CrearComando(sql,conn,trans);", StringComparison.Ordinal);
+        int ejecutarJson = guardado.IndexOf("awaitcmd.ExecuteNonQueryAsync(cancellationToken)", StringComparison.Ordinal);
+        int cancelarReintento = guardado.IndexOf(cancelar, recuperarReintento + llamada.Length, StringComparison.Ordinal);
+        int commitReintento = guardado.IndexOf(commit, StringComparison.Ordinal);
+        int cancelarGuardado = guardado.LastIndexOf(cancelar, StringComparison.Ordinal);
+        int commitGuardado = guardado.LastIndexOf(commit, StringComparison.Ordinal);
+
+        Assert.True(transaccion >= 0 && hashPersistido > transaccion && validarHash > hashPersistido
+            && reintento > validarHash && validarReintento > reintento && recuperarReintento > validarReintento
+            && cancelarReintento > recuperarReintento && commitReintento > cancelarReintento
+            && persistir > commitReintento && actualizarJson > persistir
+            && comandoJson > actualizarJson && ejecutarJson > comandoJson
+            && cancelarGuardado > ejecutarJson && commitGuardado > cancelarGuardado,
+            "El reintento y el guardado deben validar VER_HASH, persistir catálogos y comprobar cancelación antes de confirmar la misma transacción.");
+        Assert.Contains("catch{awaittrans.RollbackAsync();throw;}", guardado, StringComparison.Ordinal);
         Assert.Contains("SnapshotsEquivalentes(nuevo.Codigo, anterior.Snapshot, nuevo.Snapshot)", source, StringComparison.Ordinal);
         Assert.DoesNotContain("InventarioCatalogosInicial", source, StringComparison.Ordinal);
         Assert.Contains("InsertarRevisionCatalogoAsync", source, StringComparison.Ordinal);
