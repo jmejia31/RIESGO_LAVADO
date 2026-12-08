@@ -1,0 +1,63 @@
+{
+  "issue": 64,
+  "date": "2026-12-08",
+  "author": "COD",
+  "status": "READY_FOR_INDEPENDENT_REVIEW",
+  "source_code_sha": "6a51222ad32ddeb37dd4f965b24d3aa6938f6259",
+  "scope": "Resultados técnicos sanitizados. Las pruebas con escritura usaron exclusivamente Oracle XE 11.2.0.2 descartable.",
+  "failed_gate": {
+    "id": 48146723548,
+    "sha": "88fc4ef626a456fc177f6c77d081f51d8677589a",
+    "failing_tests": [
+      "CatalogosBiblioteca_RecuperaInicialesPersisteNuevosYCreceEnVersionesYFamilias",
+      "Borrador_ArchivadoConcurrenteBloqueaEliminacionYActualizacion"
+    ]
+  },
+  "release": { "passed": 1479, "failed": 0, "skipped": 24 },
+  "angular": { "files": 109, "passed": 1210, "failed": 0, "build": "PASS", "eslint": "PASS" },
+  "oracle_repository": {
+    "clean_fixture_code_sha": "1b3c95b2de0e7062e91800c67e4cb413878a7e69",
+    "repository_passed": 12,
+    "sql_contract_passed": 13,
+    "failed": 0,
+    "skipped": 0,
+    "final_source_focal_passed": 15,
+    "final_source_focal_oracle_passed": 2
+  },
+  "browser_and_http": {
+    "code_sha": "1b3c95b2de0e7062e91800c67e4cb413878a7e69",
+    "browsers": ["Chromium 1280x900", "Chromium 390x844"],
+    "matrix_endpoints": "API .NET real con JWT de prueba y Oracle XE real",
+    "old_client_to_new_api": 405,
+    "new_client_to_old_api": 404,
+    "wrapped_definition": 400,
+    "role_or_module_missing": [403, 403],
+    "stale_concurrent_edit": [200, 409],
+    "concurrent_double_create": [200, 409],
+    "duplicate_create_physical_rows": { "header": 1, "element": 1, "revision": 1, "audit": 1 },
+    "precommit_failure_http": 500,
+    "precommit_rollback_unchanged": ["draft hash", "catalog header", "draft audit"],
+    "post_rollback_retry": 200,
+    "lost_response_after_commit": "PASS_RETRY_WITH_SAME_HASH_NO_DUPLICATE_CATALOG_AUDIT",
+    "cancel_retirement": "PASS",
+    "retired_catalog_physical_rows": { "active_header": 0, "active_elements": 0, "revision": 1, "retirement_audits": 1, "creation_audits": 1 },
+    "version_clob_hash_matches": 4,
+    "historical_clone_exact_catalog": "PASS",
+    "new_family_excludes_retired": "PASS",
+    "api_process_restart_and_reuse": "PASS"
+  },
+  "recovery": {
+    "synthetic_xe_end_to_end": "PASS",
+    "synthetic_guards": ["ORA-20650 without actor", "ORA-20654 on changed hash"],
+    "synthetic_preserved": ["exact UTF-8", "second row", "single audit", "idempotent replay"],
+    "institutional": "READ_ONLY_EXPORT_PROCESSED",
+    "private_outer_hash_matches_VER_HASH": true,
+    "institutional_writes_by_COD": 0,
+    "institutional_application_and_uat": "OWNER_DBA_PENDING"
+  },
+  "provenance": {
+    "browser_transcript_sha256": "035539BCE90E9062465ABC9625AAAEDD2F8953D315DDEFF2CE8B10E3AFC629B5",
+    "clean_xe_transcript_sha256": "3526AA408A429B7BA3BCB0400CEB474E3BD7AC7CCD068E469DFAB936E5DC3DDD",
+    "angular_transcript_sha256": "A984B21BAD129A24E4396615ADB9FFDCA69E23B3207BDD1E34EDAF8DA6E3ECDD"
+  }
+}

@@ -305,7 +305,38 @@ Los scripts, instrucciones y hashes están en custodia local con acceso heredado
 - `ISSUE64=OPEN`; `LEVEL_4=PARTIAL_PENDING_OWNER_MP01_EXPORT_AND_INTEGRATED_REVIEW`; `LEVEL_5=NOT_STARTED`. No se esperó GitHub Actions. El Quality Gate del SHA de entrega queda sujeto a la revisión de CHAT; no se declara verde.
 - Hash del código y commit de evidencia: se consignan en el handoff final después de crear los commits selectivos. Las modificaciones ajenas del checkout, incluido el Excel eliminado localmente y los cambios Oracle/documentales preexistentes, permanecen fuera del stage.
 
-## Addendum COD — baja global de catálogo, hash esperado y clonación (2026-12-08)
+## Intervención vigente — MP01 v1, Gate 48146723548 y evidencia integrada (COD, 2026-12-08)
+
+**Código:** `6a51222ad32ddeb37dd4f965b24d3aa6938f6259`. **Estado:** `READY_FOR_INDEPENDENT_REVIEW`. Los addenda previos son antecedentes. La ejecución institucional y el UAT de MP01 v1 siguen siendo condiciones de cierre a cargo del propietario/DBA. La v2 institucional eliminada continúa fuera del alcance.
+
+### Recuperación focal
+
+Se utilizó la conexión institucional configurada y el extractor privado existente, en transacción de solo lectura. La fila confirmó ID96, familia 46, MP01 v1, borrador no vigente y coincidencia de SHA-256 UTF-8 externo con VER_HASH. El procesador extrajo la cadena interna exacta. La comparación privada con la fuente histórica comprobó 6 secciones, 80 campos, 44 referencias canónicas y 34 referencias de fórmula. No faltan claves históricas de campo ni de catálogo. El candidato actual tiene 12 catálogos y 104 elementos, frente a 11 y 103 históricos. Los cambios del catálogo adicional se conservan en el candidato actual.
+
+En XE 11g se ejecutó el procedimiento completo con una definición sintética de 6 secciones y 34 referencias de fórmula. Se obtuvo equivalencia UTF-8 exacta, rechazo con actor ausente y hash obsoleto, una sola auditoría, otra fila intacta y reintento idempotente. Para la aplicación del candidato real, el propietario/DBA verifica el destino y el actor, usa el SQL focal generado a partir de la exportación vigente y coteja el hash del postcheck con el manifiesto privado. La aceptación visual consiste en abrir MP01 v1 ID96 tras actualizar juntos frontend y backend de este SHA y contrastar su definición con el candidato privado. No hace falta guardar ni publicar el formulario para comprobarla. `ACCESS_RESTRICTED=TRUE`. El expediente público contiene únicamente resultados, sin CLOB institucional.
+
+### Código y verificación
+
+- El Gate [48146723548](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/48146723548) falló en la prueba de crecimiento por esperar que el JSON guardado omitiera los metadatos que permiten baja y reapertura, y en la prueba de carrera por enviar un hash ficticio. Las regresiones ahora exigen que solo se agregue la identidad física leída de Oracle y que la carrera reciba el hash real. Se corrigió además la proyección de catálogos cuyo código procede de la clave del mapa. El contador exacto del Gate sigue en 12.
+- Los cambios válidos persisten la revisión en la misma transacción antes de proyectar sus metadatos. Los reintentos obsoletos solo se aceptan si coinciden con un resultado durable. Guardados, altas y bajas usan un orden común por código y la baja debe pertenecer al snapshot de origen. Se incorporaron las expectativas de hash, cuerpo y ruta que faltaban en las suites generales.
+- Suite general Release del SHA de código: 1479 aprobadas, 0 fallidas, 24 omitidas por condiciones de integración. En XE limpio pasaron las 12 pruebas de repositorio y 13 contratos del delta funcional anterior al ajuste final de orden de inserción. Tras ese ajuste pasaron 15 focales, incluidas baja y reutilización en XE. Angular 109 archivos y 1210 pruebas aprobados, lint y build aprobados. El Excel de cliente se usó en la salida aislada de pruebas.
+- Navegador Chromium real, 1280×900 y 390×844, Angular compilado, API .NET autenticada y mismo esquema XE. Los únicos stubs fueron lecturas de la carcasa general fuera de Matrices. Se probó pérdida de respuesta posterior al commit, retry, retiro tras reapertura, cancelación, reutilización entre familias, clon exacto y reinicio del proceso de API. Una conexión Oracle independiente comprobó 4/4 hashes de formulario, una revisión y una auditoría por alta/baja. La prueba HTTP de fallo previo al commit usó un disparador exclusivo de la fixture XE para rechazar la auditoría final y verificar rollback. El disparador se retiró antes del reintento. Ninguno de estos recursos se instala en Oracle institucional.
+
+| Criterio | Evidencia técnica |
+|---|---|
+| 18 | Guardado de catálogo y elemento desde Chromium sin asociarlos a un campo. Revisión y auditoría físicas, reintento posterior a pérdida de respuesta y verificación independiente. |
+| 19 | Biblioteca física entre familias, catálogo activo disponible tras reiniciar la API y catálogo retirado ausente. Se reutiliza el crecimiento 11/103 a 13/106 acreditado en el expediente. |
+| 20 | Recuperación sintética de v2 vacía con conservación del diseño y reintento en la suite Oracle. v2 institucional N/A. |
+| 21 | Rechazos observados por contrato cruzado 404/405, envoltorio 400 y conflicto obsoleto 409. Suite cubre esquema parcial, revisión incompleta y estados del constructor. |
+| 22 | Asociación compatible conservada, 03/14 iniciales y dependencias entre familias cubiertas por regresiones XE y Angular, con el escenario previo de asociación por API conservado en el expediente. |
+| 23 | HTTP simultáneo 200/409 para dos editores y doble alta. Oracle confirmó una identidad/revisión/auditoría. RBAC 403 por rol/módulo; fallo precommit 500 sin persistencia; reintentos verificados. |
+| 24 | Baja lógica de cabecera y elementos, protección por dependencia entre familias, clausura de catálogo en versiones nuevas, persistencia tras reinicio, clon histórico exacto y cancelación. La matriz exhaustiva institucional de pins queda fuera de la evidencia sintética de esta corrida. |
+
+[Resultados técnicos sanitizados](ISSUE-64-EVIDENCIA-RESIDUAL-2026-12-08.json). El Gate del nuevo SHA queda pendiente de revisión CHAT. La intervención no cerró la Issue #64 ni inició Nivel 5.
+
+Para UAT local, el propietario controla la ventana de cambio y parte del checkout `C:\RIESGO_LAVADO` sincronizado en `desarrollo`. Desde ese checkout arranca la API con `dotnet run --project backend/RL.API/RL.API.csproj` con su configuración institucional autorizada. En otra terminal, desde `frontend/rl-app`, arranca Angular con `npm start`. Antes de abrir MP01 comprueba que el Swagger servido por la API en 5043 ofrece el PUT `/api/matrices-riesgos/formularios/{id}/definicion-v2` y que esa ruta aparece en el bundle servido por el frontend 4200. Reinicia su navegador o recarga sin caché para consumir ese bundle. El postcheck de la reparación aporta el hash del CLOB, y UAT confirma el mismo ID96, su diseño y su inventario privado al volver a abrirlo.
+
+## Addendum histórico COD — baja global de catálogo, hash esperado y clonación (2026-12-08)
 
 **Base observada:** `f103ea5004cefc4f8d6a2f1d4261663eb81a5b29` en `desarrollo`; `origin/desarrollo` se confirmó en ese SHA antes del cambio. La corrección introduce una intención explícita de baja global dentro del guardado normal del borrador. No se usa la omisión JSON como DELETE implícito. La baja conserva identidad, revisión y snapshot, desactiva catálogo/elementos, registra auditoría y excluye el catálogo retirado de nuevas versiones y clones. La eliminación se bloquea cuando el borrador aún lo asocia o existe una dependencia almacenada comprobable. La edición exige el hash esperado del borrador leído; una edición obsoleta distinta entra en conflicto, mientras que el reintento idéntico ya confirmado es idempotente.
 

@@ -1,4 +1,13 @@
-# ESTADO VIGENTE — COD, Issue #64 residual, MP01 v1 y baja global (2026-12-08 13:46 -06:00)
+# ESTADO VIGENTE — COD, Issue #64, recuperación focal preparada y regresiones (2026-12-08 14:30 -06:00)
+
+- Código validado en `desarrollo`: `6a51222ad32ddeb37dd4f965b24d3aa6938f6259`. Se repararon los dos fallos del Gate 48146723548 y las expectativas incompatibles con el contrato versionado que expusieron las suites generales. Se conserva el control de 12 pruebas Oracle con cero omitidas.
+- MP01 v1 ID96: extracción autorizada de solo lectura procesada; SHA del envoltorio coincide con VER_HASH y el candidato privado conserva 6 secciones, 80 campos, 34 referencias de fórmula y 12 catálogos con 104 elementos. La comparación histórica no perdió claves de campo ni de catálogo. Procedimiento ejecutado exitosamente solo en XE sintético. Queda la aplicación institucional reservada al propietario/DBA y su verificación visual. MP01 v2 real es N/A.
+- Verificación: Angular 1210/1210, lint y compilación aprobados; backend Release 1479 PASS, 0 FAIL y 24 omitidas por entorno; XE limpio 12/12 más 13 contratos de SQL. Tras ordenar las inserciones de catálogo, regresión focal 15/15. Chromium autenticado desktop/móvil, API .NET y XE verificaron guardado, baja, historial, reinicio, RBAC y concurrencia; conexión independiente comprobó el estado físico.
+- [Expediente y matriz 18–24](../certificaciones/ISSUE-64-NIVEL-4-PERSISTENCIA-GLOBAL-2026-12-07.md) y [resultados sanitizados](../certificaciones/ISSUE-64-EVIDENCIA-RESIDUAL-2026-12-08.json). Gate del SHA publicado, revisión CHAT y UAT del propietario pendientes. Issue #64 abierta. Nivel 5 sin iniciar.
+
+---
+
+# ANTECEDENTE — COD, Issue #64 residual, MP01 v1 y baja global (2026-12-08 13:46 -06:00)
 
 - Rama `desarrollo`; base confirmada local/remota por GitHub API `9760b1ae51118f42a1b780a6454ccc99e2da97ec`. Código local selectivo: `d95901a3fd7968c7757a98498eb572ac37dd4c98`; expediente/sidecar: `b8c68ed5220cdd5b06c4025254adf06cc8e6e682`. Un push consolidado queda pendiente de la verificación de cierre.
 - Contrato seguro: PUT `/formularios/{id}/definicion-v2`; API rechaza cuerpos-envelope y definiciones inválidas; el frontend se bloquea ante respuesta persistida vacía/incompatible. Retiro global explícito exige hash/identidad, chequeo de dependencias, transacción y auditoría; excluye retirados de nuevas versiones y preserva snapshots exactos de clon histórico.
