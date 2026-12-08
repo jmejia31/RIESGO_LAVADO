@@ -4,6 +4,15 @@ Estado: `PREPARATION_READY_EXTERNAL_EXECUTION`.
 
 Este paquete prepara la ejecucion, pero no acredita aislamiento Windows, identidad Oracle ni autenticacion real. El modo `CERTIFICATION` se bloquea si falta cualquier attestacion externa.
 
+## Versión vigente del paquete — 2026-12-08 (CHAT)
+
+- Manifiesto: `P06-QA-REAL-2026-12-08-01`.
+- SHA-256 del paquete: `fa8048bab5bea2eeb74f8c7fafd45aa3b0a3dcb856ec27d43ec4a484a0631995`.
+- Cambio respecto de la versión 2026-12-06-01: únicamente la huella de `backend/RL.API/Program.cs` por la configuración opcional de claves Data Protection en instancias de prueba, publicada en `4573ecf238d99a09582c6c475d42c10face55052`. Se conserva el repositorio predeterminado sin configuración y el cifrado DPAPI cuando se habilita la ubicación en Windows.
+- Revisión CHAT: SHA-256 recalculado sobre los 13 blobs de Git, 12 coinciden con el manifiesto previo; los bytes de Program.cs previo reproducen su huella registrada y los nuevos reproducen la huella actualizada. Digest de ambos paquetes calculado con el orden ordinal y LF del runner.
+- El run 48041308026 del SHA anterior falló correctamente por PACKAGE_HASH_MISMATCH. La reparación no modifica el runner, sus tests, controles, workflows ni atestaciones. El preflight/CI del nuevo SHA debe ejecutarse; no se declara verde de antemano.
+- Toda atestación, firma o aprobación ligada a un digest anterior se conserva como histórica, no se reutiliza para certificar la versión nueva. No se ejecutó certificación institucional ni se autorizó una nueva ejecución real. Las referencias a versiones anteriores que siguen se mantienen como antecedente.
+
 ## Archivos y controles
 
 - `frontend/rl-app/playwright.qa.config.ts`: `workers=1`, `retries=0`, screenshots/traces/videos/HAR/HTML/storage state desactivados.
@@ -95,4 +104,4 @@ ORACLE_INDEPENDENT_RO=NOT_REQUIRED_BY_OWNER_DECISION
 QA_ORACLE_QUERY_MODE=SELECT_ONLY
 ```
 
-El texto histórico que exigía `READ_ONLY=YES` ya no es un criterio vigente; no debe convertirse una consulta SELECT-only en una certificación de privilegios RO. El digest actual del paquete es `aea5476d8257d6178ecda7f54438a2005321f72a460fabad019aa93b972d4ed1`; cualquier certificación real debe usar attestaciones independientes vinculadas a esta versión.
+El texto histórico que exigía `READ_ONLY=YES` ya no es un criterio vigente; no debe convertirse una consulta SELECT-only en una certificación de privilegios RO. El digest citado en este antecedente era `aea5476d8257d6178ecda7f54438a2005321f72a460fabad019aa93b972d4ed1`; cualquier certificación real debe usar attestaciones independientes vinculadas al manifiesto vigente indicado al inicio.

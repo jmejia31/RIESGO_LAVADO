@@ -1,3 +1,14 @@
+# ESTADO VIGENTE — CHAT, reparación Gate Issue #64 (2026-12-08)
+
+- Niveles 1–3 cerrados y aceptados (01–17); no repetir. Nivel 4 parcial, #64 abierta. Entrega funcional COD publicada en `4573ecf238d99a09582c6c475d42c10face55052`; no atribuir a CHAT ejecución local de sus pruebas.
+- Gate 48041308026 FALLÓ en P06 por hash de Program.cs desactualizado; npm audit quedó omitido y su guardia final falló correctamente. CHAT contrastó los 13 blobs y recalculó la huella individual y agregado: `fa8048bab5bea2eeb74f8c7fafd45aa3b0a3dcb856ec27d43ec4a484a0631995`; versión P06-QA-REAL-2026-12-08-01. Se corrigió manifiesto/guía sin cambiar controles. Atestaciones anteriores no autorizan el digest nuevo.
+- El nuevo Gate debe validar el commit de reparación. No declarar verde hasta resultado real; no rerun ciego. Evidencias y estado publicados en Issue #64; mantener el checkout Windows y cambios locales ajenos intactos al sincronizar.
+- Remanentes reales: revisar pruebas/trazas publicadas, cerrar brechas UI/transacción/concurrencia/retry/históricos y preparar recuperación focal MP01 v2 real para el propietario. No repetir Docker, arranque, cancelación, crecimiento ni pruebas aceptadas por rutina. No ejecutar SQL institucional ni iniciar Nivel 5.
+
+---
+
+## Antecedentes (preservados; no son órdenes activas)
+
 
 # ESTADO VIGENTE — Issue #64, Nivel 4 residual (COD, 2026-12-07 15:29 -06:00)
 
