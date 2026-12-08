@@ -1,3 +1,11 @@
+# ESTADO VIGENTE — CHAT, Nivel 4 recuperación focal v2 (2026-12-08)
+
+- Base `624e4b3a333e7a6b86842feadc51b9f85ddf84a5`: Gate 48058852241 SUCCESS verificado por API y logs, backend 1481/0/13, frontend 1203 PASS, E2E 106 PASS/7 SKIP, XE repositorio 11/11. El smoke posterior COD solo leyó familias; el segundo XE estaba vacío, sin nueva certificación.
+- Delta CHAT: preservar diseño al recuperar biblioteca en v2; rechazar hash corrupto o borrador vigente, no cambiar creación/clon. Regresión unitaria y ampliación de fixture XE existente 11/103 con v2 vacía, recuperación normal, auditoría/identidades/huellas y retry. Ejecución nueva pendiente de CI; no se afirma PASS de pruebas nuevas. No repetir gates previos.
+- #64 OPEN / Nivel 4 PARTIAL: pendiente validación integrada autenticada en misma XE, campo 03 en constructor, remanentes 18–24 y recuperación focal v2 real por propietario con precondiciones. No iniciar #65, no repetir niveles 1–3. No tocar Oracle institucional, MP01 real, Excel, main, producción ni servicios del propietario.
+
+---
+
 # ESTADO VIGENTE — CHAT, corrección de contrato SQL Issue #64 (2026-12-08)
 
 - Base remota `1b35dc881cbdf01003cb14deed616dd259f226da`: Gate 48046964251 COMPLETED/FAILURE, paso 36, 1480 PASS / 1 FAIL / 13 SKIP. El P06 preflight, auditorías npm y build Release pasaron; no volver a modificar manifiesto por este fallo.

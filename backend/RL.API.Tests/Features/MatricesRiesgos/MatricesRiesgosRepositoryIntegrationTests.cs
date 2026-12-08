@@ -240,6 +240,15 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             .Select(item => item!["codigo"]!.GetValue<string>()).ToArray();
         long familyId = 0;
         long sourceVersionId = 0;
+        long targetVersionId = 0;
+        const string targetJson = """
+            {"secciones":[{"id":"identificacion","titulo":"Diseño sintético previo","campos":[
+              {"campoCanonicoId":3,"clave":"area_principal","tipo":"texto","etiqueta":"Área"},
+              {"campoCanonicoId":4,"clave":"area_consolidada","tipo":"selector-catalogo"},
+              {"campoCanonicoId":14,"clave":"dueno_riesgo","tipo":"texto","etiqueta":"Responsable"}]}],
+             "catalogos":[],"reglas":[{"id":"fixture"}]}
+            """;
+        string targetHash = HashSha256(targetJson);
         long conflictCatalogId = 0;
         bool sourceSeeded = false;
 
@@ -264,6 +273,13 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                     "INSERT INTO RL_MR_VERSIONES_FORMULARIO (VER_ID,VER_FAMILIA_ID,VER_CODIGO,VER_VERSION,VER_JSON,VER_HASH,VER_ESTADO,VER_VIGENTE,VER_USR_CREACION) VALUES (:id,:familia,'MP01',1,:json,:hash,'DRAFT',0,:usuario)",
                     new OracleParameter("id", sourceVersionId), new OracleParameter("familia", familyId),
                     CrearClob("json", sourceJson), new OracleParameter("hash", sourceHash), new OracleParameter("usuario", usuarioId));
+                // Seed the pre-existing empty v2 before recovering the physical library.
+                // Only the fixture is inserted here; the operation under test is the normal repository recovery.
+                targetVersionId = await SiguienteSecuenciaAsync(seed, transaction, "SEQ_RL_MR_VERSIONES");
+                await EjecutarAsync(seed, transaction,
+                    "INSERT INTO RL_MR_VERSIONES_FORMULARIO (VER_ID,VER_FAMILIA_ID,VER_CODIGO,VER_VERSION,VER_JSON,VER_HASH,VER_ESTADO,VER_VIGENTE,VER_USR_CREACION) VALUES (:id,:familia,'MP01',2,:json,:hash,'DRAFT',0,:usuario)",
+                    new OracleParameter("id", targetVersionId), new OracleParameter("familia", familyId),
+                    CrearClob("json", targetJson), new OracleParameter("hash", targetHash), new OracleParameter("usuario", usuarioId));
                 conflictCatalogId = await SiguienteSecuenciaAsync(seed, transaction, "SEQ_RL_MR_CATALOGOS");
                 await EjecutarAsync(seed, transaction,
                     "INSERT INTO RL_MR_CATALOGOS (CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ACTIVO) VALUES (:id,'MON_ESTADO_CONTROL','Homónimo sintético incompatible',1)",
@@ -351,6 +367,94 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             Assert.Equal(11, Convert.ToInt32(await ObtenerEscalarAsync(retry,
                 "SELECT COUNT(*) FROM RL_AUDITORIA a JOIN RL_MR_CATALOGOS c ON a.AUD_REGISTRO_ID=TO_CHAR(c.CAT_ID) WHERE c.CAT_CODIGO IN (" + string.Join(",", codes.Select((_, i) => ":c" + i)) + ") AND a.AUD_TABLA='RL_MR_CATALOGOS' AND DBMS_LOB.INSTR(a.AUD_DATOS_NVO,'OWNER_MP01_V1_CATALOG_RECOVERED')>0",
                 codes.Select((code, i) => new OracleParameter("c" + i, code)).ToArray())));
+            // Residual Issue #64: reuse the same 11/103 physical fixture in the
+            // same XE, rather than treating a new empty schema as acceptance data.
+            VersionFormularioDto before = Assert.IsType<VersionFormularioDto>(await repository.ObtenerVersionFormularioAsync(targetVersionId));
+            Assert.Equal(targetHash, before.VerHash);
+            Assert.Equal(targetJson, before.VerJson);
+            Assert.Equal(2, before.VerVersion);
+            Assert.Equal("DRAFT", before.VerEstado);
+            Assert.False(before.VerVigente);
+            Assert.Empty(JsonNode.Parse(before.VerJson)!["catalogos"]!.AsArray());
+
+            // Even a caller that sends the stored hash must not be allowed to
+            // recover a draft whose JSON no longer matches that hash.
+            string corruptHash = new string('0', 64);
+            await using (OracleConnection corruptFixture = CrearConexion())
+            {
+                await corruptFixture.OpenAsync();
+                await EjecutarAsync(corruptFixture, "UPDATE RL_MR_VERSIONES_FORMULARIO SET VER_HASH=:hash WHERE VER_ID=:id",
+                    new OracleParameter("hash", corruptHash), new OracleParameter("id", targetVersionId));
+                InvalidOperationException corrupt = await Assert.ThrowsAsync<InvalidOperationException>(
+                    () => repository.RecuperarCatalogosAprobadosAsync(targetVersionId, corruptHash, usuarioId));
+                Assert.Contains("no coincide con VER_HASH", corrupt.Message, StringComparison.Ordinal);
+                Assert.Equal(targetJson, Convert.ToString(await ObtenerEscalarAsync(corruptFixture,
+                    "SELECT VER_JSON FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id", new OracleParameter("id", targetVersionId))));
+                await EjecutarAsync(corruptFixture, "UPDATE RL_MR_VERSIONES_FORMULARIO SET VER_HASH=:hash WHERE VER_ID=:id",
+                    new OracleParameter("hash", targetHash), new OracleParameter("id", targetVersionId));
+            }
+
+            ResultadoRecuperacionCatalogosDto recovery = Assert.IsType<ResultadoRecuperacionCatalogosDto>(
+                await repository.RecuperarCatalogosAprobadosAsync(targetVersionId, before.VerHash, usuarioId));
+            Assert.Equal(11, recovery.Agregados);
+            Assert.Empty(recovery.Conflictos);
+            Assert.NotEqual(targetHash, recovery.Hash);
+            VersionFormularioDto after = Assert.IsType<VersionFormularioDto>(await repository.ObtenerVersionFormularioAsync(targetVersionId));
+            Assert.Equal(targetVersionId, after.VerId);
+            Assert.Equal(familyId, after.VerFamiliaId);
+            Assert.Equal(2, after.VerVersion);
+            Assert.Equal("DRAFT", after.VerEstado);
+            Assert.False(after.VerVigente);
+            Assert.Equal(recovery.Hash, after.VerHash);
+            Assert.Equal(HashSha256(after.VerJson), after.VerHash);
+            JsonNode afterDesign = JsonNode.Parse(after.VerJson)!;
+            JsonArray recoveredCatalogs = afterDesign["catalogos"]!.AsArray();
+            Assert.Equal(11, recoveredCatalogs.Count);
+            Assert.Equal(103, recoveredCatalogs.Sum(catalog => catalog!["elementos"]!.AsArray().Count));
+            Assert.Equal(codes.OrderBy(code => code, StringComparer.Ordinal).ToArray(),
+                recoveredCatalogs.Select(catalog => catalog!["codigo"]!.GetValue<string>()).OrderBy(code => code, StringComparer.Ordinal).ToArray());
+            JsonNode beforeDesign = JsonNode.Parse(targetJson)!;
+            beforeDesign.AsObject().Remove("catalogos");
+            afterDesign.AsObject().Remove("catalogos");
+            Assert.True(JsonNode.DeepEquals(beforeDesign, afterDesign));
+
+            // A stale hash is rejected; a retry using the current hash is read-only.
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => repository.RecuperarCatalogosAprobadosAsync(targetVersionId, targetHash, usuarioId));
+            ResultadoRecuperacionCatalogosDto repeated = Assert.IsType<ResultadoRecuperacionCatalogosDto>(
+                await repository.RecuperarCatalogosAprobadosAsync(targetVersionId, after.VerHash, usuarioId));
+            Assert.Equal(0, repeated.Agregados);
+            Assert.Empty(repeated.Conflictos);
+            Assert.Equal(after.VerHash, repeated.Hash);
+            await using (OracleConnection independent = CrearConexion())
+            {
+                await independent.OpenAsync();
+                Assert.Equal(after.VerJson, Convert.ToString(await ObtenerEscalarAsync(independent,
+                    "SELECT VER_JSON FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id", new OracleParameter("id", targetVersionId))));
+                Assert.Equal(after.VerHash, Convert.ToString(await ObtenerEscalarAsync(independent,
+                    "SELECT VER_HASH FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id", new OracleParameter("id", targetVersionId))));
+                Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(independent,
+                    "SELECT COUNT(*) FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id AND VER_FAMILIA_ID=:familia AND VER_VERSION=2 AND VER_ESTADO='DRAFT' AND VER_VIGENTE=0",
+                    new OracleParameter("id", targetVersionId), new OracleParameter("familia", familyId))));
+                Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(independent,
+                    "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_VERSIONES_FORMULARIO' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='RECUPERAR_CATALOGOS_APROBADOS'",
+                    new OracleParameter("id", targetVersionId.ToString(System.Globalization.CultureInfo.InvariantCulture)))));
+                foreach (JsonObject catalog in recoveredCatalogs.OfType<JsonObject>())
+                {
+                    string code = catalog["codigo"]!.GetValue<string>();
+                    JsonObject metadata = catalog["metadatosOriginales"]!.AsObject();
+                    Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(independent,
+                        "SELECT COUNT(*) FROM RL_MR_CATALOGOS c JOIN RL_MR_CATALOGOS_REVISIONES r ON r.CREV_CATALOGO_ID=c.CAT_ID WHERE c.CAT_CODIGO=:code AND c.CAT_ID=:id AND r.CREV_VERSION=:revision AND r.CREV_HASH=:hash",
+                        new OracleParameter("code", code), new OracleParameter("id", metadata["catalogoId"]!.GetValue<long>()),
+                        new OracleParameter("revision", metadata["catalogoVersion"]!.GetValue<int>()),
+                        new OracleParameter("hash", metadata["catalogoHash"]!.GetValue<string>()))));
+                }
+                Assert.Equal(sourceJson, Convert.ToString(await ObtenerEscalarAsync(independent,
+                    "SELECT VER_JSON FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id", new OracleParameter("id", sourceVersionId))));
+                Assert.Equal(sourceHash, Convert.ToString(await ObtenerEscalarAsync(independent,
+                    "SELECT VER_HASH FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id", new OracleParameter("id", sourceVersionId))));
+            }
+            _output.WriteLine("ISSUE64_V2_PERSISTED_11_103_DESIGN_IDENTITY_HASH_RETRY=PASS");
         }
         finally
         {
@@ -364,6 +468,9 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                 await EjecutarAsync(cleanup, $"DELETE FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_CATALOGO_ID IN (SELECT CAT_ID FROM RL_MR_CATALOGOS WHERE CAT_CODIGO IN ({binds}))", parameters);
                 await EjecutarAsync(cleanup, $"DELETE FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_CATALOGO_ID IN (SELECT CAT_ID FROM RL_MR_CATALOGOS WHERE CAT_CODIGO IN ({binds}))", parameters);
                 await EjecutarAsync(cleanup, $"DELETE FROM RL_MR_CATALOGOS WHERE CAT_CODIGO IN ({binds})", parameters);
+                await EjecutarAsync(cleanup, "DELETE FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_VERSIONES_FORMULARIO' AND AUD_REGISTRO_ID=:id",
+                    new OracleParameter("id", targetVersionId.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                await EjecutarAsync(cleanup, "DELETE FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id", new OracleParameter("id", targetVersionId));
                 await EjecutarAsync(cleanup, "DELETE FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id", new OracleParameter("id", sourceVersionId));
                 await EjecutarAsync(cleanup, "DELETE FROM RL_MR_FAMILIAS_FORMULARIO WHERE FAM_ID=:id", new OracleParameter("id", familyId));
             }

@@ -223,7 +223,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         OracleTransaction trans,
         string jsonConfig,
         bool replaceForNewDraft,
-        bool refreshGovernedSnapshots = false)
+        bool refreshGovernedSnapshots = false,
+        bool preserveFieldBindings = false)
     {
         var approved = new List<CatalogoBibliotecaDto>();
         CatalogLibrarySchemaState schemaState = await CatalogWorkflowSchema.InspectAsync(conn, trans);
@@ -280,7 +281,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
 
         JsonNode definition = JsonNode.Parse(jsonConfig)
             ?? throw new InvalidOperationException("La definición de formulario está vacía.");
-        return CatalogLibraryMerger.IncludeApproved(definition, approved, replaceForNewDraft, refreshGovernedSnapshots);
+        return CatalogLibraryMerger.IncludeApproved(definition, approved, replaceForNewDraft, refreshGovernedSnapshots,
+            preserveFieldBindings: preserveFieldBindings);
     }
 
     public async Task<ResultadoRecuperacionCatalogosDto?> RecuperarCatalogosAprobadosAsync(long versionId, string hashEsperado, long usuarioId)
@@ -293,7 +295,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             string json;
             string hashActual;
             string estado;
-            await using (var read = CrearComando("SELECT VER_JSON,VER_HASH,VER_ESTADO FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id FOR UPDATE", conn, trans))
+            bool vigente;
+            await using (var read = CrearComando("SELECT VER_JSON,VER_HASH,VER_ESTADO,VER_VIGENTE FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id FOR UPDATE", conn, trans))
             {
                 read.Parameters.Add(new OracleParameter("id", versionId));
                 await using var reader = await read.ExecuteReaderAsync();
@@ -301,13 +304,17 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 json = reader.GetString(0);
                 hashActual = reader.GetString(1);
                 estado = reader.GetString(2);
+                vigente = reader.GetInt32(3) == 1;
             }
-            if (!string.Equals(estado, "DRAFT", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("La recuperación solo puede modificar borradores; no altera versiones publicadas ni históricas.");
+            if (vigente || !string.Equals(estado, "DRAFT", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("La recuperación solo puede modificar borradores no vigentes; no altera versiones publicadas ni históricas.");
+            if (!string.Equals(hashActual, CalcularHash(json), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("El JSON del borrador no coincide con VER_HASH; no se recuperaron catálogos.");
             if (!string.Equals(hashActual, hashEsperado, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("El borrador cambió desde que se abrió. Recargue la versión antes de recuperar catálogos.");
 
-            CatalogMergeResult merge = await FusionarBibliotecaAprobadaAsync(conn, trans, json, replaceForNewDraft: false);
+            CatalogMergeResult merge = await FusionarBibliotecaAprobadaAsync(conn, trans, json,
+                replaceForNewDraft: false, preserveFieldBindings: true);
             if (merge.Conflicts.Count > 0)
             {
                 await trans.RollbackAsync();

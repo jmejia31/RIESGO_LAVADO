@@ -27,7 +27,8 @@ public static class CatalogLibraryMerger
         bool refreshGovernedSnapshots = false,
         IReadOnlyList<JsonObject>? ownerDesignatedLegacySnapshots = null,
         string? legacySourceVersionId = null,
-        string? legacySourceHash = null)
+        string? legacySourceHash = null,
+        bool preserveFieldBindings = false)
     {
         ArgumentNullException.ThrowIfNull(definition);
         JsonObject target = FindDefinitionObject(definition);
@@ -131,8 +132,13 @@ public static class CatalogLibraryMerger
         }
         else target["catalogos"] = new JsonArray(merged.Select(item => (JsonNode?)item).ToArray());
 
-        BindInitialCanonicalFields(target, approved, onlyUnbound: !replaceForNewDraft);
-        BindLegacyCanonicalFields(target, ownerDesignatedLegacySnapshots, onlyUnbound: !replaceForNewDraft);
+        // A library-only recovery must not change the existing form design or
+        // silently associate fields that the administrator left unbound.
+        if (!preserveFieldBindings)
+        {
+            BindInitialCanonicalFields(target, approved, onlyUnbound: !replaceForNewDraft);
+            BindLegacyCanonicalFields(target, ownerDesignatedLegacySnapshots, onlyUnbound: !replaceForNewDraft);
+        }
         return new CatalogMergeResult(definition, additions.Count, conflicts);
     }
 

@@ -287,6 +287,37 @@ public sealed class CatalogLibraryMergerTests
     }
 
     [Fact]
+    public void LibraryOnlyRecovery_PreservesExistingFormDesignAndIsIdempotent()
+    {
+        CatalogoMatricesDto[] library = CreateLibrary(9);
+        JsonNode draft = JsonNode.Parse("""
+            {"identidad":"v2","definicionFormulario":{"secciones":[{"id":"s1","titulo":"Diseño previo","campos":[
+              {"campoCanonicoId":3,"tipo":"texto","etiqueta":"Área sin asociación"},
+              {"campoCanonicoId":4,"tipo":"selector-catalogo"},
+              {"campoCanonicoId":5,"tipo":"selector-catalogo","codigoCatalogo":"MR_TIPO_RIESGO"},
+              {"campoCanonicoId":14,"tipo":"texto"}]}],"catalogos":[],"reglas":[{"id":"R1"}]}}
+            """)!;
+        JsonNode expectedDesign = draft.DeepClone();
+        expectedDesign["definicionFormulario"]!.AsObject().Remove("catalogos");
+
+        CatalogMergeResult recovered = CatalogLibraryMerger.IncludeApproved(
+            draft, library, replaceForNewDraft: false, preserveFieldBindings: true);
+        Assert.Equal(9, recovered.Added);
+        Assert.Empty(recovered.Conflicts);
+        Assert.Equal(9, recovered.Definition["definicionFormulario"]!["catalogos"]!.AsArray().Count);
+        JsonNode actualDesign = recovered.Definition.DeepClone();
+        actualDesign["definicionFormulario"]!.AsObject().Remove("catalogos");
+        Assert.True(JsonNode.DeepEquals(expectedDesign, actualDesign));
+
+        string firstJson = recovered.Definition.ToJsonString();
+        CatalogMergeResult repeated = CatalogLibraryMerger.IncludeApproved(
+            recovered.Definition, library, replaceForNewDraft: false, preserveFieldBindings: true);
+        Assert.Equal(0, repeated.Added);
+        Assert.Empty(repeated.Conflicts);
+        Assert.Equal(firstJson, repeated.Definition.ToJsonString());
+    }
+
+    [Fact]
     public void Recovery_AddsNewlyApprovedCatalogWithoutReplacingPriorApprovedSnapshots()
     {
         JsonNode draft = JsonNode.Parse("{\"catalogos\":[]}")!;
