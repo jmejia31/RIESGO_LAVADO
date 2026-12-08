@@ -90,14 +90,8 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
             return ServiceResult<long>.BadRequest("La definición del formulario es obligatoria.");
         }
 
-        try
-        {
-            using JsonDocument _ = JsonDocument.Parse(jsonConfig);
-        }
-        catch (JsonException ex)
-        {
-            return ServiceResult<long>.BadRequest($"La definición del formulario no es válida: {ex.Message}");
-        }
+        string? errorDefinicion = ValidarDefinicionFormulario(jsonConfig, codigoFormulario);
+        if (errorDefinicion is not null) return ServiceResult<long>.BadRequest(errorDefinicion);
 
         try
         {
@@ -143,14 +137,8 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
             || item.Hash.Length != 64 || !item.Hash.All(Uri.IsHexDigit)))
             return ServiceResult.BadRequest("La solicitud de baja contiene una identidad, revisión o hash de catálogo inválidos.");
 
-        try
-        {
-            using JsonDocument _ = JsonDocument.Parse(jsonConfig);
-        }
-        catch (JsonException ex)
-        {
-            return ServiceResult.BadRequest($"La definición del formulario no es válida: {ex.Message}");
-        }
+        string? errorDefinicion = ValidarDefinicionFormulario(jsonConfig);
+        if (errorDefinicion is not null) return ServiceResult.BadRequest(errorDefinicion);
 
         bool actualizado;
         try
@@ -180,6 +168,53 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
         return actualizado
             ? ServiceResult.Ok("Borrador actualizado exitosamente.")
             : ServiceResult.BadRequest("No se pudo actualizar. Verifique que la versión exista y permanezca en DRAFT.");
+    }
+
+    private static string? ValidarDefinicionFormulario(string jsonConfig, string? codigoEsperado = null)
+    {
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(jsonConfig);
+            JsonElement root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+                return "La definición debe ser un objeto JSON de formulario, no una cadena o envoltorio HTTP.";
+
+            if (root.TryGetProperty("jsonConfig", out _)
+                || root.TryGetProperty("hashEsperado", out _)
+                || root.TryGetProperty("catalogosRetirar", out _))
+                return "El cuerpo recibido corresponde a una solicitud de guardado, no a una definición de formulario. No se guardó ningún cambio.";
+
+            JsonElement definition = root;
+            bool hasNestedDefinition = root.TryGetProperty("definicionFormulario", out JsonElement nested);
+            if (hasNestedDefinition)
+            {
+                if (nested.ValueKind != JsonValueKind.Object)
+                    return "La propiedad definicionFormulario debe contener un objeto JSON válido.";
+                definition = nested;
+            }
+
+            if (!string.IsNullOrWhiteSpace(codigoEsperado))
+            {
+                JsonElement[] owners = hasNestedDefinition ? new[] { root, definition } : new[] { root };
+                foreach (JsonElement owner in owners)
+                {
+                    if (!owner.TryGetProperty("codigoFormulario", out JsonElement code)) continue;
+                    if (code.ValueKind != JsonValueKind.String
+                        || !string.Equals(code.GetString()?.Trim(), codigoEsperado.Trim(), StringComparison.OrdinalIgnoreCase))
+                        return "El código del formulario no coincide con la familia de destino. No se guardó ningún cambio.";
+                }
+            }
+
+            if (!definition.TryGetProperty("secciones", out JsonElement sections)
+                || sections.ValueKind != JsonValueKind.Array)
+                return "La definición no contiene una colección de secciones válida; no se guardó ningún cambio.";
+
+            return null;
+        }
+        catch (JsonException)
+        {
+            return "La definición del formulario contiene JSON inválido. No se guardó ningún cambio.";
+        }
     }
 
     public async Task<ServiceResult<ResultadoRecuperacionCatalogosDto>> RecuperarCatalogosAprobadosAsync(long versionId, string hashEsperado, long usuarioId)

@@ -154,6 +154,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 if (merge.Conflicts.Count > 0)
                     throw new InvalidOperationException($"La biblioteca aprobada contiene conflictos con la definición: {string.Join(", ", merge.Conflicts)}.");
                 jsonConfig = merge.Definition.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
+                jsonConfig = await AgregarMetadatosPersistidosAsync(conn, trans, jsonConfig, CancellationToken.None);
                 await BloquearAsociacionesCatalogoAsync(conn, trans, jsonConfig, CancellationToken.None);
             }
 
@@ -224,40 +225,40 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         JsonObject root = JsonNode.Parse(jsonConfig) as JsonObject
             ?? throw new InvalidOperationException("No se pudo comprobar la identidad de los catálogos del clon.");
         JsonObject target = root["definicionFormulario"] as JsonObject ?? root;
-        bool catalogKeyAccented = target["catalogos"] is null && target["catálogos"] is not null;
         JsonNode? catalogNode = target["catalogos"] ?? target["catálogos"];
         if (catalogNode is null) return jsonConfig;
 
-        IEnumerable<(string Key, JsonObject Snapshot)> entries = catalogNode switch
+        IEnumerable<JsonObject> entries = catalogNode switch
         {
-            JsonArray array => array.OfType<JsonObject>().Select((snapshot, index) => (index.ToString(System.Globalization.CultureInfo.InvariantCulture), snapshot)).ToArray(),
-            JsonObject map => map.Select(pair => (pair.Key, pair.Value as JsonObject)).Where(pair => pair.Item2 is not null).Select(pair => (pair.Key, pair.Item2!)).ToArray(),
+            JsonArray array => array.Select(snapshot => snapshot as JsonObject
+                ?? throw new InvalidOperationException("La colección de catálogos del clon contiene una entrada inválida.")),
+            JsonObject map => map.Select(pair => pair.Value as JsonObject
+                ?? throw new InvalidOperationException("La colección de catálogos del clon contiene una entrada inválida.")),
             _ => throw new InvalidOperationException("La colección de catálogos del clon tiene un formato no verificable.")
         };
-        var remove = new List<string>();
-        foreach ((string key, JsonObject snapshot) in entries)
+        foreach (JsonObject snapshot in entries)
         {
             JsonObject? metadata = snapshot["metadatosOriginales"] as JsonObject;
             if (!TryReadCatalogId(metadata, out long catalogId)) continue;
             await using var check = CrearComando(
-                "SELECT CAT_ACTIVO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id FOR UPDATE", conn, trans);
+                "SELECT CAT_ACTIVO,CAT_CODIGO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id FOR UPDATE", conn, trans);
             check.Parameters.Add(new OracleParameter("id", catalogId));
-            object? active = await check.ExecuteScalarAsync();
-            if (active is null || active is DBNull)
+            await using var reader = await check.ExecuteReaderAsync();
+            if (!await reader.ReadAsync())
                 throw new InvalidOperationException("Un snapshot persistido del clon ya no tiene identidad física verificable; no se creó el clon.");
-            if (Convert.ToInt32(active) == 0) remove.Add(key);
+            bool activo = reader.GetInt32(0) == 1;
+            string codigoFisico = reader.GetString(1);
+            if (!codigoFisico.Equals(CatalogoSnapshotBiblioteca.Leer("{\"catalogos\":[" + snapshot.ToJsonString() + "]}").Single().Codigo,
+                    StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("La identidad del snapshot del clon contradice el catálogo físico; no se creó el clon.");
+            if (!activo && ReferenciaCampoCatalogo(root, codigoFisico))
+                throw new InvalidOperationException($"No se puede crear el clon exacto: depende del catálogo retirado {codigoFisico}. La definición original se conservó.");
         }
-        IEnumerable<string> orderedRemovals = catalogNode is JsonArray
-            ? remove.OrderByDescending(value => int.Parse(value, System.Globalization.CultureInfo.InvariantCulture))
-            : remove;
-        foreach (string key in orderedRemovals)
-        {
-            if (catalogNode is JsonArray array && int.TryParse(key, out int index)) array.RemoveAt(index);
-            else if (catalogNode is JsonObject map) map.Remove(key);
-        }
-        target.Remove("catálogos");
-        if (catalogKeyAccented) target["catalogos"] = catalogNode.DeepClone();
-        return root.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
+        // Keep retired snapshots in an exact clone as immutable historical
+        // content. The ordinary association gate rejects a clone if a field
+        // still depends on a retired catalog; unused historical snapshots do
+        // not become available in the global library.
+        return jsonConfig;
     }
 
     private static bool TryReadCatalogId(JsonObject? metadata, out long catalogId)
@@ -294,6 +295,9 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         bool preserveFieldBindings = false)
     {
         var approved = new List<CatalogoBibliotecaDto>();
+        var exactApprovedSnapshots = new List<(string Code, JsonObject Snapshot)>();
+        HashSet<string> originalCatalogCodes = CatalogoSnapshotBiblioteca.Leer(jsonConfig)
+            .Select(catalog => catalog.Codigo).ToHashSet(StringComparer.OrdinalIgnoreCase);
         CatalogLibrarySchemaState schemaState = await CatalogWorkflowSchema.InspectAsync(conn, trans);
         CatalogWorkflowSchema.EnsureLibraryAvailable(schemaState);
         await CatalogWorkflowSchema.EnsureCatalogRevisionsCompleteAsync(conn, trans);
@@ -333,6 +337,16 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 if (!string.Equals(snapshot.Codigo, code, StringComparison.OrdinalIgnoreCase)
                     || !string.Equals(snapshot.Nombre, name, StringComparison.Ordinal))
                     throw new InvalidOperationException($"La revisión del catálogo {code} no coincide con su identidad física.");
+                JsonObject exactSnapshot = (JsonObject)snapshot.Snapshot.DeepClone();
+                JsonObject identityMetadata = exactSnapshot["metadatosOriginales"] as JsonObject ?? new JsonObject();
+                identityMetadata["catalogoId"] = id;
+                identityMetadata["catalogoVersion"] = revision;
+                identityMetadata["catalogoHash"] = revisionHash;
+                if (reader.IsDBNull(4)) identityMetadata.Remove("rolSemantico");
+                else identityMetadata["rolSemantico"] = reader[4].ToString();
+                identityMetadata["estadoAprobacion"] = state;
+                exactSnapshot["metadatosOriginales"] = identityMetadata;
+                exactApprovedSnapshots.Add((code, exactSnapshot));
                 // A catalog is a shared capture resource once its owning draft
                 // save has committed. DRAFT here means reusable configuration,
                 // never an executable formula or an authorization to publish.
@@ -348,8 +362,46 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
 
         JsonNode definition = JsonNode.Parse(jsonConfig)
             ?? throw new InvalidOperationException("La definición de formulario está vacía.");
-        return CatalogLibraryMerger.IncludeApproved(definition, approved, replaceForNewDraft, refreshGovernedSnapshots,
+        CatalogMergeResult merge = CatalogLibraryMerger.IncludeApproved(definition, approved, replaceForNewDraft, refreshGovernedSnapshots,
             preserveFieldBindings: preserveFieldBindings);
+        if (merge.Conflicts.Count > 0) return merge;
+
+        // The DTO projection deliberately contains only fields understood by
+        // the library API. New drafts still need the exact persisted revision
+        // snapshot so institution-specific extension metadata is not lost.
+        if (merge.Definition is not JsonObject mergedRoot)
+            throw new InvalidOperationException("La definición fusionada de la biblioteca no es un objeto JSON.");
+        JsonObject mergedOwner = mergedRoot["definicionFormulario"] as JsonObject ?? mergedRoot;
+        JsonNode? mergedCatalogs = mergedOwner["catalogos"] ?? mergedOwner["catálogos"];
+        foreach ((string code, JsonObject exactSnapshot) in exactApprovedSnapshots)
+        {
+            bool isNewCatalogForDefinition = !originalCatalogCodes.Contains(code);
+            if (!replaceForNewDraft && !isNewCatalogForDefinition) continue;
+            switch (mergedCatalogs)
+            {
+                case JsonArray array:
+                    for (int index = 0; index < array.Count; index++)
+                    {
+                        if (array[index] is JsonObject item
+                            && string.Equals(item["codigo"]?.GetValue<string>() ?? item["identificador"]?.GetValue<string>(),
+                                code, StringComparison.OrdinalIgnoreCase))
+                        {
+                            array[index] = exactSnapshot.DeepClone();
+                            break;
+                        }
+                    }
+                    break;
+                case JsonObject map:
+                    string? key = map.FirstOrDefault(entry => entry.Value is JsonObject item
+                        && string.Equals(item["codigo"]?.GetValue<string>() ?? item["identificador"]?.GetValue<string>(),
+                            code, StringComparison.OrdinalIgnoreCase)).Key;
+                    if (key is not null) map[key] = exactSnapshot.DeepClone();
+                    break;
+                default:
+                    throw new InvalidOperationException("La biblioteca fusionada no contiene una colección verificable de catálogos.");
+            }
+        }
+        return merge;
     }
 
     public async Task<ResultadoRecuperacionCatalogosDto?> RecuperarCatalogosAprobadosAsync(long versionId, string hashEsperado, long usuarioId)
@@ -471,6 +523,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
     {
         cancellationToken.ThrowIfCancellationRequested();
         ValidarJson(jsonConfig, nameof(jsonConfig));
+        if (!string.Equals(hash, CalcularHash(jsonConfig), StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("El hash solicitado no corresponde al JSON recibido.");
 
         await using var conn = _db.CreateConnection();
         await conn.OpenAsync(cancellationToken);
@@ -479,7 +533,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         try
         {
             const string sqlLockVersion = @"
-                SELECT VER_FAMILIA_ID, VER_ESTADO, VER_VIGENTE, VER_JSON, VER_HASH
+                SELECT VER_FAMILIA_ID, VER_ESTADO, VER_VIGENTE, VER_JSON, VER_HASH, VER_CODIGO
                   FROM RL_MR_VERSIONES_FORMULARIO
                  WHERE VER_ID = :versionId
                  FOR UPDATE";
@@ -488,6 +542,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             bool vigente;
             string jsonAnterior;
             string hashPersistido;
+            string codigoVersion;
             await using (var cmdLockVersion = CrearComando(sqlLockVersion, conn, trans))
             {
                 cmdLockVersion.Parameters.Add(new OracleParameter("versionId", versionId));
@@ -503,7 +558,11 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 vigente = readerVersion.GetInt32(2) == 1;
                 jsonAnterior = readerVersion.GetString(3);
                 hashPersistido = readerVersion.GetString(4);
+                codigoVersion = readerVersion.GetString(5);
             }
+
+            if (!DefinicionCoincideConCodigoFormulario(jsonConfig, codigoVersion))
+                throw new InvalidOperationException("El código de la definición no coincide con la versión que se está editando; no se guardó ningún cambio.");
 
             const string sqlLockFamily = @"
                 SELECT FAM_CODIGO, FAM_ACTIVO, FAM_ARCHIVADA
@@ -534,13 +593,21 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             if (!string.Equals(hashPersistido, CalcularHash(jsonAnterior), StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("El JSON del borrador no coincide con VER_HASH; no se reconciliaron catálogos.");
 
+            // Catalog identity/revision/hash metadata is projected from the
+            // physical library before retry detection. This makes a lost
+            // response idempotent even when the first save enriched a newly
+            // persisted catalog snapshot.
+            string jsonConMetadatosActuales = await AgregarMetadatosPersistidosAsync(
+                conn, trans, jsonConfig, cancellationToken);
+            string hashJsonConMetadatosActuales = CalcularHash(jsonConMetadatosActuales);
+
             if (!string.Equals(hashPersistido, hashEsperado, StringComparison.OrdinalIgnoreCase))
             {
                 // A lost HTTP response may replay the exact committed operation.
                 // Accept only if the exact resulting JSON/hash is already durable
                 // and every requested retirement is already audited.
-                if (string.Equals(jsonAnterior, jsonConfig, StringComparison.Ordinal)
-                    && string.Equals(hashPersistido, hash, StringComparison.OrdinalIgnoreCase)
+                if (string.Equals(jsonAnterior, jsonConMetadatosActuales, StringComparison.Ordinal)
+                    && string.Equals(hashPersistido, hashJsonConMetadatosActuales, StringComparison.OrdinalIgnoreCase)
                     && await BajasYaConfirmadasAsync(conn, trans, catalogosRetirar, versionId, hashEsperado, cancellationToken))
                 {
                     await trans.RollbackAsync();
@@ -554,10 +621,9 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             // An authenticated administrator may retry a previously saved
             // draft unchanged. Reconcile only its own persisted snapshots, in
             // this transaction, and never read another version as a fallback.
-            if (string.Equals(jsonAnterior, jsonConfig, StringComparison.Ordinal))
+            if (string.Equals(jsonAnterior, jsonConMetadatosActuales, StringComparison.Ordinal)
+                && string.Equals(hashPersistido, hashJsonConMetadatosActuales, StringComparison.OrdinalIgnoreCase))
             {
-                if (!string.Equals(hash, hashPersistido, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException("El hash solicitado no coincide con el borrador persistido.");
                 await PersistirCambiosCatalogoAsync(
                     conn, trans, jsonAnterior, jsonConfig, usuarioId, versionId, hashPersistido,
                     cancellationToken: cancellationToken);
@@ -567,7 +633,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             }
 
             await RetirarCatalogosSolicitadosAsync(
-                conn, trans, catalogosRetirar, jsonConfig, versionId, hashPersistido, usuarioId, cancellationToken);
+                conn, trans, catalogosRetirar, jsonAnterior, jsonConfig, versionId, hashPersistido, usuarioId, cancellationToken);
 
             // Keep ordinary form edits independent from the legacy MP01 source.
             // Only actual catalog additions/edits need catalog persistence; an
@@ -575,7 +641,10 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             await PersistirCambiosCatalogoAsync(
                 conn, trans, jsonAnterior, jsonConfig, usuarioId, versionId, hashPersistido,
                 cancellationToken: cancellationToken);
-            await BloquearAsociacionesCatalogoAsync(conn, trans, jsonConfig, cancellationToken);
+            string jsonPersistido = await AgregarMetadatosPersistidosAsync(
+                conn, trans, jsonConfig, cancellationToken);
+            string hashPersistidoNuevo = CalcularHash(jsonPersistido);
+            await BloquearAsociacionesCatalogoAsync(conn, trans, jsonPersistido, cancellationToken);
 
             const string sql = @"
                 UPDATE RL_MR_VERSIONES_FORMULARIO
@@ -585,8 +654,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                    AND VER_VIGENTE = 0
                    AND VER_ESTADO = 'DRAFT'";
             await using var cmd = CrearComando(sql, conn, trans);
-            cmd.Parameters.Add(new OracleParameter("jsonConfig", OracleDbType.Clob) { Value = jsonConfig });
-            cmd.Parameters.Add(new OracleParameter("hash", hash));
+            cmd.Parameters.Add(new OracleParameter("jsonConfig", OracleDbType.Clob) { Value = jsonPersistido });
+            cmd.Parameters.Add(new OracleParameter("hash", hashPersistidoNuevo));
             cmd.Parameters.Add(new OracleParameter("versionId", versionId));
             if (await cmd.ExecuteNonQueryAsync(cancellationToken) != 1)
             {
@@ -618,15 +687,95 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         }
     }
 
+    private async Task<string> AgregarMetadatosPersistidosAsync(
+        OracleConnection conn, OracleTransaction trans, string jsonConfig, CancellationToken cancellationToken)
+    {
+        JsonObject root = JsonNode.Parse(jsonConfig) as JsonObject
+            ?? throw new InvalidOperationException("La definición no es un objeto y no permite reconciliar identidades de catálogo.");
+        JsonObject owner = root["definicionFormulario"] as JsonObject ?? root;
+        JsonNode? rawCatalogos = owner["catalogos"] ?? owner["catálogos"];
+        if (rawCatalogos is null) return jsonConfig;
+
+        IEnumerable<JsonObject> snapshots = rawCatalogos switch
+        {
+            JsonArray array => array.Select(item => item as JsonObject
+                ?? throw new InvalidOperationException("La definición contiene un snapshot de catálogo inválido.")),
+            JsonObject map => map.Select(pair => pair.Value as JsonObject
+                ?? throw new InvalidOperationException("La definición contiene un snapshot de catálogo inválido.")),
+            _ => throw new InvalidOperationException("La colección de catálogos no es verificable.")
+        };
+
+        foreach (JsonObject snapshot in snapshots)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string codigo = CatalogoSnapshotBiblioteca.Leer("{\"catalogos\":[" + snapshot.ToJsonString() + "]}").Single().Codigo;
+            CatalogoSnapshotBiblioteca.Catalogo catalogo = CatalogoSnapshotBiblioteca.Leer(
+                "{\"catalogos\":[" + snapshot.ToJsonString() + "]}").Single();
+            CatalogoPersistido? persistido = await LeerCatalogoPersistidoAsync(
+                conn, trans, codigo, bloquear: false, cancellationToken);
+            if (persistido is null || !persistido.Activo) continue;
+            if (snapshot["metadatosOriginales"] is not null and not JsonObject)
+                throw new InvalidOperationException($"Los metadatos de identidad del catálogo {codigo} tienen un formato inválido.");
+            JsonObject metadata = snapshot["metadatosOriginales"] as JsonObject ?? new JsonObject();
+            if (TryReadCatalogId(metadata, out long metadataCatalogId) && metadataCatalogId != persistido.Id)
+                throw new InvalidOperationException($"La identidad local del catálogo {codigo} no coincide con su registro físico; no se guardó el borrador.");
+
+            RevisionCatalogo? revision = await LeerRevisionCoincidenteAsync(
+                conn, trans, persistido.Id, catalogo, cancellationToken);
+            if (revision is null)
+                throw new InvalidOperationException($"El snapshot del catálogo {codigo} no coincide con una revisión íntegra persistida; no se inventó ni se reasignó una identidad.");
+
+            metadata["catalogoId"] = persistido.Id;
+            metadata["catalogoVersion"] = revision.Version;
+            metadata["catalogoHash"] = revision.Hash;
+            snapshot["metadatosOriginales"] = metadata;
+        }
+
+        return root.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
+    }
+
+    private static async Task<RevisionCatalogo?> LeerRevisionCoincidenteAsync(
+        OracleConnection conn,
+        OracleTransaction trans,
+        long catalogoId,
+        CatalogoSnapshotBiblioteca.Catalogo catalogo,
+        CancellationToken cancellationToken)
+    {
+        const string sql = @"SELECT CREV_VERSION, CREV_HASH, CREV_SNAPSHOT_JSON
+                               FROM RL_MR_CATALOGOS_REVISIONES
+                              WHERE CREV_CATALOGO_ID=:id
+                              ORDER BY CREV_VERSION DESC";
+        await using var command = CrearComando(sql, conn, trans);
+        command.Parameters.Add(new OracleParameter("id", catalogoId));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        RevisionCatalogo? coincidente = null;
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int version = reader.GetInt32(0);
+            string hash = reader.GetString(1);
+            string json = reader.GetString(2);
+            JsonObject snapshot = JsonNode.Parse(json) as JsonObject
+                ?? throw new InvalidOperationException($"La revisión {version} del catálogo {catalogo.Codigo} no es un objeto JSON.");
+            string recalculado = CatalogoSnapshotBiblioteca.CalcularHash(snapshot);
+            if (!string.Equals(hash, recalculado, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"La revisión {version} del catálogo {catalogo.Codigo} no supera su verificación SHA-256.");
+            if (coincidente is null && CatalogoSnapshotBiblioteca.SnapshotsEquivalentes(
+                    catalogo.Codigo, catalogo.Snapshot, snapshot))
+                coincidente = new RevisionCatalogo(version, hash, snapshot);
+        }
+        return coincidente;
+    }
+
     private async Task RetirarCatalogosSolicitadosAsync(
         OracleConnection conn, OracleTransaction trans, IReadOnlyList<BajaCatalogoBorradorDto> solicitudes,
-        string jsonNuevo, long versionId, string hashDefinicionAnterior, long usuarioId,
+        string jsonAnterior, string jsonNuevo, long versionId, string hashDefinicionAnterior, long usuarioId,
         CancellationToken cancellationToken)
     {
         if (solicitudes.Count == 0) return;
         CatalogLibrarySchemaState schema = await CatalogWorkflowSchema.InspectAsync(conn, trans);
         CatalogWorkflowSchema.EnsureLibraryAvailable(schema);
-        foreach (BajaCatalogoBorradorDto solicitud in solicitudes)
+        foreach (BajaCatalogoBorradorDto solicitud in solicitudes.OrderBy(item => item.CatalogoId))
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (CatalogoSnapshotBiblioteca.Leer(jsonNuevo).Any(c => c.Codigo.Equals(solicitud.Codigo, StringComparison.OrdinalIgnoreCase)))
@@ -660,6 +809,9 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 || await ExisteDependenciaActivaCatalogoAsync(conn, trans, versionId, codigo, cancellationToken))
                 throw new InvalidOperationException($"No se puede retirar el catálogo {codigo}: todavía tiene asociaciones activas en esta u otra versión. Quite o cambie esas asociaciones y vuelva a guardar.");
 
+            await ValidarDependenciasPersistidasCatalogoAsync(
+                conn, trans, versionId, solicitud.CatalogoId, codigo, jsonAnterior, cancellationToken);
+
             const string retireHeader = "UPDATE RL_MR_CATALOGOS SET CAT_ACTIVO=0";
             string updateHeader = schema == CatalogLibrarySchemaState.Governed
                 ? retireHeader + ",CAT_ESTADO='RETIRED' WHERE CAT_ID=:id AND CAT_ACTIVO=1"
@@ -680,6 +832,102 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 codigo, revision.Version, revision.Snapshot, usuarioId, versionId, hashDefinicionAnterior,
                 "CATALOG_RETIRED_FROM_DRAFT");
         }
+    }
+
+    private async Task ValidarDependenciasPersistidasCatalogoAsync(
+        OracleConnection conn,
+        OracleTransaction trans,
+        long versionId,
+        long catalogoId,
+        string codigo,
+        string jsonAnterior,
+        CancellationToken cancellationToken)
+    {
+        JsonNode definicionAnterior = JsonNode.Parse(jsonAnterior)
+            ?? throw new InvalidOperationException("No se pudo verificar la definición anterior para proteger dependencias.");
+        HashSet<string> camposVinculados = CamposAsociadosCatalogo(definicionAnterior, codigo);
+        if (camposVinculados.Count > 0)
+        {
+            await using var usages = CrearComando(
+                "SELECT FUS_CAMPO_CLAVE FROM RL_MR_FORMULA_USOS WHERE FUS_VERSION_FORMULARIO_ID=:versionId",
+                conn, trans);
+            usages.Parameters.Add(new OracleParameter("versionId", versionId));
+            await using var reader = await usages.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+                if (camposVinculados.Contains(reader.GetString(0)))
+                    throw new InvalidOperationException($"No se puede retirar el catálogo {codigo}: el campo asociado conserva una fórmula persistida.");
+        }
+
+        await using (var evaluations = CrearComando(
+            "SELECT COUNT(*) FROM RL_MR_EVALUACIONES_RIESGO WHERE EVA_VERSION_ID=:versionId", conn, trans))
+        {
+            evaluations.Parameters.Add(new OracleParameter("versionId", versionId));
+            if (Convert.ToInt32(await evaluations.ExecuteScalarAsync(cancellationToken)) > 0)
+                throw new InvalidOperationException($"No se puede retirar el catálogo {codigo}: la versión tiene evaluaciones históricas que deben conservarse.");
+        }
+
+        int pinTables;
+        await using (var tableCheck = CrearComando(
+            "SELECT COUNT(*) FROM USER_TABLES WHERE TABLE_NAME IN ('RL_MR_CALC_PUBLICACIONES','RL_MR_CALC_PUBLICACION_DEPS')",
+            conn, trans))
+            pinTables = Convert.ToInt32(await tableCheck.ExecuteScalarAsync(cancellationToken));
+        if (pinTables == 1)
+            throw new InvalidOperationException("El esquema de pins de publicación de recursos de cálculo está incompleto; se bloqueó la baja global.");
+        if (pinTables == 2)
+        {
+            const string pinsSql = @"SELECT COUNT(*)
+                FROM RL_MR_CALC_PUBLICACION_DEPS d
+                JOIN RL_MR_CALC_PUBLICACIONES p ON p.RCP_ID=d.RCD_PUBLICACION_ID
+                WHERE d.RCD_TIPO='CATALOG'
+                  AND (d.RCD_VERSION_ID=:catalogId OR d.RCD_CODIGO=:catalogCode
+                    OR d.RCD_REVISION_ID IN (SELECT r.CREV_ID FROM RL_MR_CATALOGOS_REVISIONES r WHERE r.CREV_CATALOGO_ID=:catalogRevisionId))";
+            await using var pins = CrearComando(pinsSql, conn, trans);
+            pins.Parameters.Add(new OracleParameter("catalogId", catalogoId));
+            pins.Parameters.Add(new OracleParameter("catalogCode", codigo));
+            pins.Parameters.Add(new OracleParameter("catalogRevisionId", catalogoId));
+            if (Convert.ToInt32(await pins.ExecuteScalarAsync(cancellationToken)) > 0)
+                throw new InvalidOperationException($"No se puede retirar el catálogo {codigo}: una publicación de cálculo conserva un pin de identidad o revisión inmutable.");
+        }
+    }
+
+    private static HashSet<string> CamposAsociadosCatalogo(JsonNode node, string codigo)
+    {
+        var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void Visit(JsonNode? current)
+        {
+            if (current is JsonObject obj)
+            {
+                bool referenciaDirecta = new[] { "codigoCatalogo", "catalogoCodigo", "catalogo" }
+                    .Any(property => obj[property] is JsonValue value
+                        && value.TryGetValue<string>(out string? valueCode)
+                        && string.Equals(valueCode?.Trim(), codigo, StringComparison.OrdinalIgnoreCase));
+                if (referenciaDirecta)
+                {
+                    string? key = obj["clave"]?.GetValue<string>() ?? obj["campoClave"]?.GetValue<string>();
+                    if (!string.IsNullOrWhiteSpace(key)) result.Add(key.Trim());
+                }
+                foreach (JsonNode? child in obj.Select(pair => pair.Value)) Visit(child);
+            }
+            else if (current is JsonArray array)
+                foreach (JsonNode? child in array) Visit(child);
+        }
+        Visit(node);
+        return result;
+    }
+
+    private static bool DefinicionCoincideConCodigoFormulario(string json, string codigoEsperado)
+    {
+        using JsonDocument document = JsonDocument.Parse(json);
+        JsonElement root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object) return false;
+        bool hasNested = root.TryGetProperty("definicionFormulario", out JsonElement nested);
+        JsonElement[] owners = hasNested && nested.ValueKind == JsonValueKind.Object ? new[] { root, nested } : new[] { root };
+        foreach (JsonElement owner in owners)
+            if (owner.TryGetProperty("codigoFormulario", out JsonElement code)
+                && (code.ValueKind != JsonValueKind.String
+                    || !string.Equals(code.GetString()?.Trim(), codigoEsperado.Trim(), StringComparison.OrdinalIgnoreCase)))
+                return false;
+        return true;
     }
 
     private async Task<bool> BajasYaConfirmadasAsync(
@@ -749,7 +997,9 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             ?? throw new InvalidOperationException("La definición guardada no permite comprobar sus asociaciones de catálogo.");
         HashSet<string> snapshots = CatalogoSnapshotBiblioteca.Leer(jsonConfig)
             .Select(catalog => catalog.Codigo).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (string code in CodigosCatalogoReferenciados(definition).Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (string code in CodigosCatalogoReferenciados(definition)
+                     .Distinct(StringComparer.OrdinalIgnoreCase)
+                     .OrderBy(code => code, StringComparer.OrdinalIgnoreCase))
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!snapshots.Contains(code))
@@ -767,7 +1017,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
     {
         if (node is JsonObject obj)
         {
-            foreach (string key in new[] { "codigoCatalogo", "catalogoCodigo" })
+            foreach (string key in new[] { "codigoCatalogo", "catalogoCodigo", "catalogo" })
                 if (obj[key] is JsonValue value && value.TryGetValue<string>(out string? code)
                     && !string.IsNullOrWhiteSpace(code)) yield return code.Trim();
             foreach (JsonNode? child in obj.Select(pair => pair.Value))
@@ -784,7 +1034,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
     {
         if (node is JsonObject obj)
         {
-            foreach (string key in new[] { "codigoCatalogo", "catalogoCodigo" })
+            foreach (string key in new[] { "codigoCatalogo", "catalogoCodigo", "catalogo" })
                 if (obj[key] is JsonValue value && value.TryGetValue<string>(out string? actual)
                     && string.Equals(actual, codigo, StringComparison.OrdinalIgnoreCase)) return true;
             foreach (JsonNode? child in obj.Select(pair => pair.Value))

@@ -166,6 +166,17 @@ public sealed class MatricesRiesgosControllerTests
         Assert.Equal(contenido, llamada.Arguments[1]);
     }
 
+    [Fact]
+    public void ActualizarBorrador_UsaRutaDeContratoVersionada()
+    {
+        var route = typeof(MatricesRiesgosController).GetMethod(nameof(MatricesRiesgosController.ActualizarBorradorFormulario))!
+            .GetCustomAttributes(typeof(HttpPutAttribute), inherit: true)
+            .Cast<HttpPutAttribute>()
+            .Single();
+
+        Assert.Equal("formularios/{id:long}/definicion-v2", route.Template);
+    }
+
     private static MatricesRiesgosController CrearController(out InterfaceStub serviceStub)
     {
         IMatricesRiesgosAppService service = InterfaceStub.Create<IMatricesRiesgosAppService>(out serviceStub);

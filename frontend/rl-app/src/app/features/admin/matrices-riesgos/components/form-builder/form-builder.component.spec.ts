@@ -43,6 +43,18 @@ describe('FormBuilderComponent y Adaptador Normalizador (Fases 3 y 4)', () => {
     expect(component).toBeTruthy();
   });
 
+  it('bloquea mutaciones si el servidor devolvió un envoltorio DTO en lugar de la definición', () => {
+    component.jsonDefinicion = JSON.stringify({
+      jsonConfig: jsonPruebaValido,
+      hashEsperado: 'a'.repeat(64),
+      catalogosRetirar: []
+    });
+    component.ngOnInit();
+
+    expect(component.bloqueadoParaMutacion).toBe(true);
+    expect(component.erroresValidacion()[0]?.mensaje).toContain('respuesta incompatible');
+  });
+
   it('mantiene un único Inspector y lo expone como panel responsive con cierre por Escape', () => {
     component.toggleInspectorResponsive();
     fixture.detectChanges();

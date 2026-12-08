@@ -3180,6 +3180,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         }
 
         this.versionEditando.set(versionPersistida);
+        this.definicionTecnica = versionPersistida.verJson;
         this.soloLecturaDefinicion.set(
           !this.esAdministrador() ||
           versionPersistida.verVigente ||

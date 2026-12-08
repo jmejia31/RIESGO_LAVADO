@@ -54,6 +54,18 @@ describe('form-builder-semantic-comparator.util', () => {
     expect(sonJsonSemanticamenteEquivalentes(json1, json2)).toBe(true);
   });
 
+  it('ignora solo la proyección de identidad física de catálogos al verificar guardado', () => {
+    const local = JSON.stringify({ catalogos: [{ codigo: 'CAT_TEST', elementos: [], metadatosOriginales: { fuente: 'manual' } }] });
+    const persistido = JSON.stringify({ catalogos: [{ codigo: 'CAT_TEST', elementos: [], metadatosOriginales: {
+      fuente: 'manual', catalogoId: 901, catalogoVersion: 2, catalogoHash: 'a'.repeat(64)
+    } }] });
+    expect(sonJsonSemanticamenteEquivalentes(local, persistido)).toBe(true);
+    const cambioDeFuente = JSON.stringify({ catalogos: [{ codigo: 'CAT_TEST', elementos: [], metadatosOriginales: {
+      fuente: 'otra'
+    } }] });
+    expect(sonJsonSemanticamenteEquivalentes(local, cambioDeFuente)).toBe(false);
+  });
+
   it('retorna false ante cadenas JSON inválidas', () => {
     expect(sonJsonSemanticamenteEquivalentes('{ clave: invalida }', '{"clave": "valida"}')).toBe(false);
     expect(sonJsonSemanticamenteEquivalentes('{"clave": "valida"}', '{ clave: invalida }')).toBe(false);

@@ -250,7 +250,7 @@ export class MatricesRiesgosService {
     catalogosRetirar: Array<{ catalogoId: number; codigo: string; revision: number; hash: string }> = []
   ): Observable<ApiMessage> {
     return this.http.put<ApiMessage>(
-      `${this.apiUrl}/formularios/${id}`,
+      `${this.apiUrl}/formularios/${id}/definicion-v2`,
       { jsonConfig: definicion, hashEsperado, catalogosRetirar },
       { ...this.confirmadoJson, context: createHttpErrorScopeContext('local') }
     );

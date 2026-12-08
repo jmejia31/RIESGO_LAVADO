@@ -48,6 +48,62 @@ public sealed class MatricesRiesgosApplicationTests
     }
 
     [Fact]
+    public async Task CrearBorrador_EnvoltorioDeSolicitudHttp_NoLlegaAlRepositorio()
+    {
+        MatricesRiesgosAppService service = CrearServicio(out InterfaceStub repo, out _, out _);
+
+        ServiceResult<long> result = await service.CrearBorradorFormularioAsync(
+            46, "MP01", "{\"jsonConfig\":\"{\\\"secciones\\\":[]}\",\"hashEsperado\":\"abc\"}", 99);
+
+        Assert.False(result.Success);
+        Assert.Equal(400, result.StatusCode);
+        Assert.Empty(repo.CallsTo(nameof(IMatricesRiesgosRepository.CrearBorradorFormularioAsync)));
+    }
+
+    [Fact]
+    public async Task CrearBorrador_DefinicionAnidadaValida_ConservaContrato()
+    {
+        MatricesRiesgosAppService service = CrearServicio(out InterfaceStub repo, out _, out _);
+        repo.On(nameof(IMatricesRiesgosRepository.CrearBorradorFormularioAsync), _ => Task.FromResult(96L));
+
+        ServiceResult<long> result = await service.CrearBorradorFormularioAsync(
+            46, "MP01", "{\"definicionFormulario\":{\"secciones\":[],\"catalogos\":[]}}", 99);
+
+        Assert.True(result.Success);
+        Assert.Equal(96, result.Data);
+    }
+
+    [Fact]
+    public async Task CrearBorrador_CodigoDeDefinicionContradictorio_NoLlegaAlRepositorio()
+    {
+        MatricesRiesgosAppService service = CrearServicio(out InterfaceStub repo, out _, out _);
+
+        ServiceResult<long> result = await service.CrearBorradorFormularioAsync(
+            46, "MP01", "{\"codigoFormulario\":\"OTRA_FAMILIA\",\"secciones\":[]}", 99);
+
+        Assert.False(result.Success);
+        Assert.Equal(400, result.StatusCode);
+        Assert.Empty(repo.CallsTo(nameof(IMatricesRiesgosRepository.CrearBorradorFormularioAsync)));
+    }
+
+    [Fact]
+    public async Task ActualizarBorrador_EnvoltorioDeSolicitudHttp_NoLlegaAlRepositorio()
+    {
+        MatricesRiesgosAppService service = CrearServicio(out InterfaceStub repo, out _, out _);
+
+        ServiceResult result = await service.ActualizarBorradorFormularioAsync(
+            96,
+            "{\"jsonConfig\":\"{\\\"secciones\\\":[]}\",\"hashEsperado\":\"abc\"}",
+            new string('a', 64),
+            Array.Empty<BajaCatalogoBorradorDto>(),
+            99);
+
+        Assert.False(result.Success);
+        Assert.Equal(400, result.StatusCode);
+        Assert.Empty(repo.CallsTo(nameof(IMatricesRiesgosRepository.ActualizarBorradorFormularioAsync)));
+    }
+
+    [Fact]
     public async Task CrearEvaluacion_VersionNoPublicada_RetornaBadRequest()
     {
         MatricesRiesgosAppService service = CrearServicio(out InterfaceStub repo, out _, out _);

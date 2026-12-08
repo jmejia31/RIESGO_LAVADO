@@ -102,10 +102,13 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     catalogos: []
   });
   private readonly bajasCatalogoPendientes = new Map<number, { catalogoId: number; codigo: string; revision: number; hash: string }>();
+  private readonly definicionCargadaValida = signal(true);
 
   ngOnChanges(changes: SimpleChanges): void {
     const hashChange = changes['hashVersionPersistido'];
     if (hashChange && !hashChange.firstChange) this.bajasCatalogoPendientes.clear();
+    const definicionChange = changes['jsonDefinicion'];
+    if (definicionChange && !definicionChange.firstChange) this.cargarDefinicionRecibida();
   }
 
   /** Controles base conservados para el inspector y los contratos históricos. */
@@ -159,15 +162,50 @@ export class FormBuilderComponent implements OnInit, OnChanges {
   get bloqueadoParaMutacion(): boolean {
     return this.soloLectura
       || this.procesando
+      || !this.definicionCargadaValida()
       || this.operacion !== null;
   }
 
   ngOnInit(): void {
+    this.cargarDefinicionRecibida();
+  }
+
+  private cargarDefinicionRecibida(): void {
+    if (!this.esDefinicionCargadaValida(this.jsonDefinicion)) {
+      this.definicionCargadaValida.set(false);
+      this.erroresValidacion.set([{
+        campo: 'Definición del formulario',
+        mensaje: 'El servidor devolvió una respuesta incompatible o incompleta. El contenido original se conserva y no se permite guardar sobre una definición vacía.'
+      }]);
+      return;
+    }
+    this.definicionCargadaValida.set(true);
+    this.erroresValidacion.set([]);
     const parsed = normalizarJsonABuilderModel(this.jsonDefinicion, this.versionCodigo, 'Formulario Dinámico');
     if (!parsed.catalogos) parsed.catalogos = [];
     this.model.set(parsed);
     if (parsed.secciones.length > 0) this.seccionActivaId.set(parsed.secciones[0].id);
     if (parsed.catalogos.length > 0) this.catalogoActivoCodigo.set(parsed.catalogos[0].codigo);
+  }
+
+  private esDefinicionCargadaValida(json: string): boolean {
+    // A genuinely new draft can start empty, but a persisted version always
+    // carries a hash. Treat an empty server response for an existing version
+    // as a load failure and keep editing disabled.
+    if (!json.trim()) return !this.hashVersionPersistido.trim();
+    try {
+      const root: unknown = JSON.parse(json);
+      if (!root || typeof root !== 'object' || Array.isArray(root)) return false;
+      const rootObject = root as Record<string, unknown>;
+      if ('jsonConfig' in rootObject || 'hashEsperado' in rootObject || 'catalogosRetirar' in rootObject) return false;
+      const definition = rootObject['definicionFormulario'];
+      const model = definition && typeof definition === 'object' && !Array.isArray(definition)
+        ? definition as Record<string, unknown>
+        : rootObject;
+      return Array.isArray(model['secciones']);
+    } catch {
+      return false;
+    }
   }
 
   cambiarVista(vista: 'secciones' | 'catalogos' | 'preview'): void {
@@ -555,7 +593,14 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     const current = this.model();
     const catalogo = (current.catalogos ?? []).find(c => c.codigo.trim().toLowerCase() === codigo.trim().toLowerCase());
     if (!catalogo) return;
-    const metadata = catalogo.metadatosOriginales ?? {};
+    const metadataOriginal = catalogo.metadatosOriginales ?? {};
+    // Persisted library snapshots nest server-owned identity under this
+    // envelope. Keep the full original metadata on the catalog, while reading
+    // identity from the authoritative nested projection when present.
+    const metadataAnidado = metadataOriginal['metadatosOriginales'];
+    const metadata = metadataAnidado && typeof metadataAnidado === 'object' && !Array.isArray(metadataAnidado)
+      ? metadataAnidado as Record<string, unknown>
+      : metadataOriginal;
     const catalogoId = Number(metadata['catalogoId']);
     let baja: { catalogoId: number; codigo: string; revision: number; hash: string } | null = null;
     if (Number.isFinite(catalogoId) && catalogoId > 0) {

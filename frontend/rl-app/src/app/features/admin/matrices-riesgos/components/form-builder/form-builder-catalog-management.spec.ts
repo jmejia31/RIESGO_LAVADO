@@ -116,6 +116,32 @@ describe('FormBuilderCatalogManagementSpec — Administración Visual de Catálo
     expect(emitted).toHaveBeenLastCalledWith(expect.objectContaining({ catalogosRetirar: [] }));
   });
 
+  it('actualiza la identidad física del catálogo en el constructor abierto tras guardar', async () => {
+    const persisted = JSON.parse(jsonPlantillaConCatalogos) as {
+      catalogos: Array<Record<string, unknown>>;
+      secciones: Array<{ campos: Array<Record<string, unknown>> }>;
+    };
+    persisted.catalogos[0]['metadatosOriginales'] = {
+      catalogoId: 901, catalogoVersion: 3, catalogoHash: 'a'.repeat(64)
+    };
+    delete persisted.secciones[0].campos[0]['codigoCatalogo'];
+    persisted.secciones[0].campos[0]['tipo'] = 'texto';
+    const persistedJson = JSON.stringify(persisted);
+    fixture.componentRef.setInput('jsonDefinicion', persistedJson);
+    fixture.detectChanges();
+    component.ngOnChanges({ jsonDefinicion: new SimpleChange(jsonPlantillaConCatalogos, persistedJson, false) });
+
+    vi.spyOn(Swal, 'fire').mockResolvedValue({ isConfirmed: true } as Awaited<ReturnType<typeof Swal.fire>>);
+    await component.eliminarCatalogo('CAT_TIPO_RIESGO');
+    const emitted = vi.fn();
+    component.guardarJson.subscribe(emitted);
+    component.emitirGuardado();
+
+    expect(emitted).toHaveBeenLastCalledWith(expect.objectContaining({
+      catalogosRetirar: [{ catalogoId: 901, codigo: 'CAT_TIPO_RIESGO', revision: 3, hash: 'a'.repeat(64) }]
+    }));
+  });
+
   it('2. Permite crear un catálogo nuevo con código y nombre', () => {
     component.cambiarVista('catalogos');
     component.iniciarNuevoCatalogo();

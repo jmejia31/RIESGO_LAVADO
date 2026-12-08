@@ -1051,6 +1051,22 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             VersionFormularioDto secondFamily = (await repository.ObtenerVersionFormularioAsync(versionB))!;
             Assert.Contains(JsonNode.Parse(secondFamily.VerJson)!["catalogos"]!.AsArray(), item =>
                 string.Equals(item!["codigo"]!.GetValue<string>(), code, StringComparison.Ordinal));
+            JsonObject secondFamilyCatalog = JsonNode.Parse(secondFamily.VerJson)!["catalogos"]!.AsArray().OfType<JsonObject>()
+                .Single(item => string.Equals(item["codigo"]?.GetValue<string>(), code, StringComparison.OrdinalIgnoreCase));
+            Assert.Equal("dynamic-growth", secondFamilyCatalog["extension"]!["fixture"]!.GetValue<string>());
+            Assert.True((secondFamilyCatalog["metadatosOriginales"]?["catalogoId"]?.GetValue<long>() ?? 0) > 0);
+            JsonObject associatedFamilyB = JsonNode.Parse(secondFamily.VerJson)!.AsObject();
+            associatedFamilyB["secciones"]!.AsArray()[0]!["campos"]!.AsArray().Add(new JsonObject
+            {
+                ["clave"] = "campo_sintetico_catalogo_b",
+                ["etiqueta"] = "Campo sintético asociado en otra familia",
+                ["tipo"] = "selector-catalogo",
+                ["codigoCatalogo"] = code
+            });
+            string associatedFamilyBJson = associatedFamilyB.ToJsonString();
+            Assert.True(await repository.ActualizarBorradorFormularioAsync(versionB, associatedFamilyBJson,
+                HashSha256(associatedFamilyBJson), secondFamily.VerHash, Array.Empty<BajaCatalogoBorradorDto>(), 1));
+            VersionFormularioDto associatedFamilyBSaved = (await repository.ObtenerVersionFormularioAsync(versionB))!;
 
             JsonObject associatedRoot = JsonNode.Parse(withCatalog)!.AsObject();
             associatedRoot["secciones"]!.AsArray()[0]!["campos"]!.AsArray().Add(new JsonObject
@@ -1081,6 +1097,29 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                 revisionHash = reader.GetString(2);
             }
 
+            JsonObject savedA = JsonNode.Parse((await repository.ObtenerVersionFormularioAsync(versionA))!.VerJson)!.AsObject();
+            JsonObject savedCatalogA = savedA["catalogos"]!.AsArray().OfType<JsonObject>()
+                .Single(item => string.Equals(item["codigo"]?.GetValue<string>(), code, StringComparison.OrdinalIgnoreCase));
+            JsonObject savedMetadataA = savedCatalogA["metadatosOriginales"]!.AsObject();
+            Assert.Equal(catalogId, savedMetadataA["catalogoId"]!.GetValue<long>());
+            Assert.Equal(revision, savedMetadataA["catalogoVersion"]!.GetValue<int>());
+            Assert.Equal(revisionHash, savedMetadataA["catalogoHash"]!.GetValue<string>());
+            await using (OracleConnection independentDraft = CrearConexion())
+            {
+                await independentDraft.OpenAsync();
+                await using var command = new OracleCommand(
+                    "SELECT VER_JSON,VER_HASH FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id", independentDraft);
+                command.Parameters.Add(new OracleParameter("id", versionA));
+                await using var reader = await command.ExecuteReaderAsync();
+                Assert.True(await reader.ReadAsync());
+                string persistedJson = reader.GetString(0);
+                Assert.Equal(reader.GetString(1), HashSha256(persistedJson));
+                JsonObject persistedRoot = JsonNode.Parse(persistedJson)!.AsObject();
+                JsonObject persistedCatalog = persistedRoot["catalogos"]!.AsArray().OfType<JsonObject>()
+                    .Single(item => string.Equals(item["codigo"]?.GetValue<string>(), code, StringComparison.OrdinalIgnoreCase));
+                Assert.Equal(catalogId, persistedCatalog["metadatosOriginales"]!["catalogoId"]!.GetValue<long>());
+            }
+
             JsonObject removedRoot = JsonNode.Parse(associatedJson)!.AsObject();
             JsonArray catalogs = removedRoot["catalogos"]!.AsArray();
             JsonNode catalogNode = Assert.Single(catalogs.Where(item => item!["codigo"]!.GetValue<string>() == code))!;
@@ -1098,6 +1137,21 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             }
             removedRoot["secciones"]!.AsArray()[0]!["campos"]!.AsArray().RemoveAt(2);
             removedJson = removedRoot.ToJsonString();
+            await Assert.ThrowsAsync<InvalidOperationException>(() => repository.ActualizarBorradorFormularioAsync(
+                versionA, removedJson, HashSha256(removedJson), beforeRetire.VerHash, new[] { intent }, 1));
+            await using (OracleConnection stillReferenced = CrearConexion())
+            {
+                await stillReferenced.OpenAsync();
+                Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(stillReferenced,
+                    "SELECT CAT_ACTIVO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", new OracleParameter("id", catalogId))));
+            }
+            JsonObject unbindFamilyB = JsonNode.Parse(associatedFamilyBJson)!.AsObject();
+            unbindFamilyB["secciones"]!.AsArray()[0]!["campos"]!.AsArray().RemoveAt(2);
+            string unboundFamilyBJson = unbindFamilyB.ToJsonString();
+            Assert.True(await repository.ActualizarBorradorFormularioAsync(versionB, unboundFamilyBJson,
+                HashSha256(unboundFamilyBJson), associatedFamilyBSaved.VerHash, Array.Empty<BajaCatalogoBorradorDto>(), 1));
+            JsonObject originalFamilyBSnapshot = JsonNode.Parse(unboundFamilyBJson)!["catalogos"]!.AsArray().OfType<JsonObject>()
+                .Single(item => string.Equals(item["codigo"]?.GetValue<string>(), code, StringComparison.OrdinalIgnoreCase));
             Assert.True(await repository.ActualizarBorradorFormularioAsync(versionA, removedJson, HashSha256(removedJson),
                 beforeRetire.VerHash, new[] { intent }, 1));
 
@@ -1132,8 +1186,10 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             long cloneId = await repository.ClonarVersionFormularioAsync(versionB, 1);
             versions.Add(cloneId);
             string cloneJson = (await repository.ObtenerVersionFormularioAsync(cloneId))!.VerJson;
-            Assert.DoesNotContain(JsonNode.Parse(cloneJson)!["catalogos"]!.AsArray(), item =>
-                string.Equals(item!["codigo"]!.GetValue<string>(), code, StringComparison.Ordinal));
+            JsonObject clonedSnapshot = JsonNode.Parse(cloneJson)!["catalogos"]!.AsArray().OfType<JsonObject>()
+                .Single(item => string.Equals(item["codigo"]?.GetValue<string>(), code, StringComparison.OrdinalIgnoreCase));
+            Assert.True(JsonNode.DeepEquals(originalFamilyBSnapshot, clonedSnapshot),
+                "La clonación exacta debe preservar el snapshot, aunque el catálogo esté retirado globalmente.");
 
             JsonObject staleRoot = JsonNode.Parse(removedJson)!.AsObject();
             staleRoot["residualStaleWrite"] = true;
@@ -1167,7 +1223,7 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
 
     [MatricesOracleRequiredFact]
     [Trait("Category", "OracleIntegration")]
-    public async Task BibliotecaGlobal_CreceDeOnceATreceEntreFamiliasYSobreviveNuevoRepositorio()
+    public async Task BibliotecaGlobal_CreceIncrementalmenteEntreFamiliasYSobreviveNuevoRepositorio()
     {
         await ValidarEntornoEjecucionAsync();
         string suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
@@ -1175,12 +1231,15 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
         var families = new List<long>();
         var versions = new List<long>();
         var catalogIds = new HashSet<long>();
+        int baselineActiveCatalogCount;
         await using (OracleConnection precheck = CrearConexion())
         {
             await precheck.OpenAsync();
             Assert.Equal(0, Convert.ToInt32(await ObtenerEscalarAsync(precheck,
                 "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_CODIGO LIKE :prefix",
                 new OracleParameter("prefix", $"TMR_GROW_{suffix}_%"))));
+            baselineActiveCatalogCount = Convert.ToInt32(await ObtenerEscalarAsync(precheck,
+                "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_ACTIVO=1"));
         }
 
         try
@@ -1204,7 +1263,7 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             long versionB = await repository.CrearBorradorFormularioAsync(familyB, "TMR_GROW_FORM_B_" + suffix, emptyDraft, 1);
             versions.Add(versionB);
             VersionFormularioDto draftB = (await repository.ObtenerVersionFormularioAsync(versionB))!;
-            Assert.Equal(11, JsonNode.Parse(draftB.VerJson)!["catalogos"]!.AsArray().Count);
+            Assert.Equal(baselineActiveCatalogCount + 11, JsonNode.Parse(draftB.VerJson)!["catalogos"]!.AsArray().Count);
             string twelve = AgregarCatalogo(draftB.VerJson, codes[11]);
             Assert.True(await repository.ActualizarBorradorFormularioAsync(versionB, twelve, HashSha256(twelve), 1));
             await VerificarBibliotecaFisicaAsync(codes.Take(12).ToArray());
@@ -1217,7 +1276,7 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             long versionC = await repository.CrearBorradorFormularioAsync(familyC, "TMR_GROW_FORM_C_" + suffix, emptyDraft, 1);
             versions.Add(versionC);
             VersionFormularioDto draftC = (await repository.ObtenerVersionFormularioAsync(versionC))!;
-            Assert.Equal(12, JsonNode.Parse(draftC.VerJson)!["catalogos"]!.AsArray().Count);
+            Assert.Equal(baselineActiveCatalogCount + 12, JsonNode.Parse(draftC.VerJson)!["catalogos"]!.AsArray().Count);
             string thirteen = AgregarCatalogo(draftC.VerJson, codes[12]);
             Assert.True(await repository.ActualizarBorradorFormularioAsync(versionC, thirteen, HashSha256(thirteen), 1));
             await VerificarBibliotecaFisicaAsync(codes);
@@ -1227,7 +1286,7 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             long versionD = await repository.CrearBorradorFormularioAsync(familyD, "TMR_GROW_FORM_D_" + suffix, emptyDraft, 1);
             versions.Add(versionD);
             VersionFormularioDto draftD = (await repository.ObtenerVersionFormularioAsync(versionD))!;
-            Assert.Equal(13, JsonNode.Parse(draftD.VerJson)!["catalogos"]!.AsArray().Count);
+            Assert.Equal(baselineActiveCatalogCount + 13, JsonNode.Parse(draftD.VerJson)!["catalogos"]!.AsArray().Count);
             Assert.All(codes, code => Assert.Contains(JsonNode.Parse(draftD.VerJson)!["catalogos"]!.AsArray(),
                 catalog => string.Equals(catalog!["codigo"]!.GetValue<string>(), code, StringComparison.Ordinal)));
 

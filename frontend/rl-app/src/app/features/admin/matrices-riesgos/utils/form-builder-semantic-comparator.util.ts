@@ -27,7 +27,17 @@ export function canonicalizarValor(valor: unknown): unknown {
   const resultado: Record<string, unknown> = {};
 
   for (const clave of clavesOrdenadas) {
-    resultado[clave] = canonicalizarValor(obj[clave]);
+    const valorClave = obj[clave];
+    if (clave === 'metadatosOriginales' && valorClave && typeof valorClave === 'object' && !Array.isArray(valorClave)) {
+      const metadatos = { ...(valorClave as Record<string, unknown>) };
+      delete metadatos['catalogoId'];
+      delete metadatos['catalogoVersion'];
+      delete metadatos['catalogoHash'];
+      if (Object.keys(metadatos).length === 0) continue;
+      resultado[clave] = canonicalizarValor(metadatos);
+      continue;
+    }
+    resultado[clave] = canonicalizarValor(valorClave);
   }
 
   return resultado;

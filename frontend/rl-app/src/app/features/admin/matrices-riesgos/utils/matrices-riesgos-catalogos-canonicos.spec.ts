@@ -58,7 +58,7 @@ describe('matrices-riesgos-catalogos-canonicos', () => {
 
   it('aplica las identidades canónicas de catálogo por campo y rechaza asociaciones semánticamente incompatibles', () => {
     expect(catalogoCanonicoCompatibleConCampo(3, 'MR_AREA_PRINCIPAL')).toBe(true);
-    expect(catalogoCanonicoCompatibleConCampo(3, 'AREA')).toBe(true);
+    expect(catalogoCanonicoCompatibleConCampo(3, 'AREA')).toBe(false);
     expect(canonicalCatalogSnapshot('MR_AREA_PRINCIPAL')).toEqual([]);
     expect(catalogoCanonicoCompatibleConCampo(4, 'MR_AREA_CONSOLIDADA')).toBe(true);
     expect(catalogoCanonicoCompatibleConCampo(4, 'AREA')).toBe(false);

@@ -78,7 +78,9 @@ public sealed class MatricesRiesgosController : ControllerBase
         }
     }
 
-    [HttpPut("formularios/{id:long}")]
+    // Contrato versionado: un cliente nuevo contra una API antigua recibe 404,
+    // sin permitir que el cuerpo DTO se persista como si fuera la definición.
+    [HttpPut("formularios/{id:long}/definicion-v2")]
     [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Actualización de borrador de formulario")]
     public async Task<IActionResult> ActualizarBorradorFormulario(

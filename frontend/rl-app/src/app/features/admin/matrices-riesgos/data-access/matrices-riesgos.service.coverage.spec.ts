@@ -58,7 +58,7 @@ describe('MatricesRiesgosService cobertura complementaria', () => {
   it('actualiza un borrador de formulario', () => {
     service.actualizarBorradorFormulario(10, '{"secciones":[]}', 'a'.repeat(64)).subscribe();
 
-    const request = http.expectOne(`${apiUrl}/formularios/10`);
+    const request = http.expectOne(`${apiUrl}/formularios/10/definicion-v2`);
     expect(request.request.method).toBe('PUT');
     expect(request.request.body).toEqual({
       jsonConfig: '{"secciones":[]}',
