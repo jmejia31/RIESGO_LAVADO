@@ -7263,3 +7263,6 @@ ISSUE64=OPEN
 LEVEL_4=PARTIAL
 LEVEL_5=NOT_STARTED
 ```
+### Aclaración de integración remota — 2026-12-08 (COD)
+
+El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate fallido. La revisión CHAT actualizó el paquete P06 a `P06-QA-REAL-2026-12-08-01` y su manifiesto ahora incluye el SHA-256 revisado de `Program.cs` con la configuración opcional de Data Protection. Por ello se conserva dicha configuración; el fallo del run `48041308026` correspondió al manifiesto anterior y la actualización remota es la solución revisada. La pasada local registrada arriba solo validó el paquete antiguo y no es evidencia del nuevo manifiesto. Deben repetirse el preflight focal y el build tras integrar `origin/desarrollo`. El Gate del SHA corregido permanece pendiente y no se atribuye como SUCCESS.
