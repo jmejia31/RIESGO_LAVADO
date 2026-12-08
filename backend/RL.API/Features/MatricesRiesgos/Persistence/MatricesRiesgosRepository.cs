@@ -1154,7 +1154,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
     {
         Dictionary<string, CatalogoSnapshotBiblioteca.Catalogo> anteriores = CatalogoSnapshotBiblioteca.Leer(jsonAnterior)
             .ToDictionary(c => c.Codigo, StringComparer.OrdinalIgnoreCase);
-        foreach (var nuevo in CatalogoSnapshotBiblioteca.Leer(jsonNuevo))
+        foreach (var nuevo in CatalogoSnapshotBiblioteca.Leer(jsonNuevo)
+                     .OrderBy(catalogo => catalogo.Codigo, StringComparer.OrdinalIgnoreCase))
         {
             anteriores.TryGetValue(nuevo.Codigo, out var anterior);
             bool sinCambiosEnBorrador = anterior is not null
