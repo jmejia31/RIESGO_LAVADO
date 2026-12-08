@@ -267,6 +267,44 @@ LEVEL_5=NOT_STARTED
 QUALITY_GATE_NEW_SHA=PENDING_CHAT_REVIEW
 ```
 
+## Addendum residual — contrato seguro, baja global y recuperación focal MP01 v1 (COD, 2026-12-08)
+
+**Estado:** `PARTIAL — FOCAL_CODE_AND_XE_PASS; OWNER_MP01_EXPORT_AND_INTEGRATED_ACCEPTANCE_PENDING`
+
+**Base local:** rama `desarrollo`, `9760b1ae51118f42a1b780a6454ccc99e2da97ec`; los cambios descritos aún no estaban publicados al redactar este addendum.
+
+**SOURCE_CODE_SHA:** `d95901a3fd7968c7757a98498eb572ac37dd4c98`.
+
+### Correcciones y evidencia nueva
+
+- El guardado de definición usa `PUT /formularios/{id}/definicion-v2`. El backend rechaza cuerpos-envelope (`jsonConfig`, `hashEsperado`, `catalogosRetirar`), JSON inválido, código de formulario contradictorio y una colección `secciones` ausente; no delega esos cuerpos al repositorio. La interfaz reconoce respuestas vacías o incompatibles para versiones persistidas y bloquea guardar sobre una definición vacía. Después del guardado vuelve a cargar la definición devuelta por el servidor.
+- El retiro global sigue siendo una intención explícita dentro del guardado normal. El repositorio valida identidad, revisión y hash esperado, bloquea las filas en orden determinista, verifica dependencias y evaluaciones, conserva revisión/snapshot, desactiva cabecera y elementos y registra auditoría dentro de la transacción. Los catálogos inactivos quedan fuera de la biblioteca de nuevas versiones. Un clon conserva el snapshot histórico exacto; si el formulario clonado aún depende de un catálogo retirado, el clon falla cerrado.
+- La proyección de catálogos nuevos usa el snapshot físico persistido completo, incluidos metadatos de extensión, y liga ID/revisión/hash solo después de validar el hash de revisión. El workflow de XE espera `12/12`, que coincide con los doce casos del test de repositorio, sin reducir el conjunto.
+- Backend Release, pruebas focales de controller/application más dos regresiones en Oracle XE sintético: `34 PASS / 0 FAIL / 0 SKIP`. Las dos pruebas XE cubren retiro global con dependencia entre familias, rollback sin cambios, identidad/revisión/hash/auditoría consultados por conexión independiente, retry idempotente, conflicto optimista, exclusión en una familia nueva, clon histórico exacto y crecimiento/reutilización entre familias con la instancia de repositorio reabierta.
+- Angular: cinco archivos focales, `116 PASS / 0 FAIL`; compilación de pruebas completada. El comando `npm` del entorno apunta a un `npm-cli.js` ausente; se ejecutó el CLI Angular directamente. Un intento con `pnpm` apartó paquetes existentes a `node_modules/.ignored`; se canceló, se devolvieron todos los paquetes apartados y se verificó su presencia. No quedó cambio de lockfile ni cambio funcional en dependencias.
+- El procesador privado de recuperación MP01 se validó con export sintético: hash del wrapper, extracción exacta de la cadena JSON, hash del candidato, separación de salidas y guardas de identidad/hash/CLOB, rollback, auditoría y postcheck: `PASS`. No se procesó un export institucional ni se ejecutó el SQL que genera.
+
+### MP01 v1: recuperación preparada, no ejecutada
+
+La sesión no dispone del CLOB institucional actual ni de un export actual de `VER_ID=96`. El candidato histórico en custodia no se usó como fuente ni fue restaurado. El paquete privado permite que el propietario/DBA exporte la fila actual en modo `READ ONLY`; el procesador solo genera la recuperación focal si el hash de la exportación coincide con `VER_HASH`. El SQL resultante exige la fila exacta MP01 v1/ID96 en DRAFT y no vigente, compara el CLOB completo, solicita un actor administrador activo, limita la actualización a esa fila y registra auditoría; cualquier conflicto o postcheck fallido hace rollback. La ejecución corresponde al propietario/DBA. Por tanto `MP01_V1_RECOVERY=PREPARED_OWNER_EXPORT_REQUIRED`, no `PASS`.
+
+Los scripts, instrucciones y hashes están en custodia local con acceso heredado para `francisco.perez`; `database_custodia_local` queda ignorada por Git y tiene cero archivos rastreados. `ACCESS_RESTRICTED=TRUE`; no se incorporó export, definición ni SQL generado con datos a este repositorio.
+
+| Artefacto estático privado | Bytes | SHA-256 |
+|---|---:|---|
+| `extraer_MP01_v1_ID96_readonly.sql` | 2717 | `AB69D4B7746DBD7F53AED4AC57B8EE1D13D75DD4EA48E68F80297296BB05C0E0` |
+| `procesar_MP01_v1_ID96_export.ps1` | 15536 | `A426532DF0AE93F99864DEDACB01ABD91A4B93B46D80455828C1012CD50CD1F3` |
+| `README_MP01_v1_ID96.txt` | 3645 | `FA4852DCF17677D2D23B44658300637A74C55C03BF2DCE7AD3B7969B7187B792` |
+| `MANIFIESTO_PAQUETE_MP01_V1.txt` | 661 | `667894346555F52BC0695DBF35975AAC67EE474F5F6FA3765792BD0279D92D6F` |
+
+### Límites y estado
+
+- Evidencia nueva de Chromium autenticado contra API y esta misma XE, doble transacción concurrente sobre el mismo catálogo, RBAC HTTP, matriz íntegra de pins/dependencias históricas y aceptación visual no se produjo en esta intervención. Se conservan como evidencia heredada únicamente los resultados previos indicados en sus addenda; no se presentan como repetidos ni como prueba de la nueva ruta de baja.
+- `INSTITUTIONAL_SQL=0`; `INSTITUTIONAL_DDL_DML=0`; `MP01_MUTATION=0`; `FORM_PUBLICATION=0`; servicios del propietario sin reiniciar. MP01 v2 institucional continúa `NOT_APPLICABLE` según la orden del propietario.
+- Criterios 18–19: `PASS_FOCAL_XE`; 21: `PASS_FOCAL_UNIT_UI`; 22: `PASS_FOCAL_ASSOCIATION`; 23: `PARTIAL` (rollback, hash obsoleto, retry e integridad atómica probados; carrera simultánea no repetida); 24: `PARTIAL` (futuras versiones y clon histórico exacto cubiertos; matriz completa de dependencias/Chromium pendiente); MP01 v1: `OWNER_EXPORT_AND_EXECUTION_PENDING`.
+- `ISSUE64=OPEN`; `LEVEL_4=PARTIAL_PENDING_OWNER_MP01_EXPORT_AND_INTEGRATED_REVIEW`; `LEVEL_5=NOT_STARTED`. No se esperó GitHub Actions. El Quality Gate del SHA de entrega queda sujeto a la revisión de CHAT; no se declara verde.
+- Hash del código y commit de evidencia: se consignan en el handoff final después de crear los commits selectivos. Las modificaciones ajenas del checkout, incluido el Excel eliminado localmente y los cambios Oracle/documentales preexistentes, permanecen fuera del stage.
+
 ## Addendum COD — baja global de catálogo, hash esperado y clonación (2026-12-08)
 
 **Base observada:** `f103ea5004cefc4f8d6a2f1d4261663eb81a5b29` en `desarrollo`; `origin/desarrollo` se confirmó en ese SHA antes del cambio. La corrección introduce una intención explícita de baja global dentro del guardado normal del borrador. No se usa la omisión JSON como DELETE implícito. La baja conserva identidad, revisión y snapshot, desactiva catálogo/elementos, registra auditoría y excluye el catálogo retirado de nuevas versiones y clones. La eliminación se bloquea cuando el borrador aún lo asocia o existe una dependencia almacenada comprobable. La edición exige el hash esperado del borrador leído; una edición obsoleta distinta entra en conflicto, mientras que el reintento idéntico ya confirmado es idempotente.
