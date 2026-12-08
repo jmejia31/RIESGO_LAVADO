@@ -118,11 +118,35 @@ public static class CatalogosPlantillaInstitucional
             if (seccion["campos"] is not JsonArray campos) continue;
             foreach (JsonObject? campo in campos.OfType<JsonObject>())
             {
-                if (!TryReadLong(campo, "campoCanonicoId", out long canonicalId)
-                    || !AsociacionesCanonicas.TryGetValue(canonicalId, out string? codigoEsperado)) continue;
+                if (!TryReadLong(campo, "campoCanonicoId", out long canonicalId)) continue;
+
+                CampoCanonicoRegistro canonico;
+                try
+                {
+                    canonico = CampoCanonicoRegistry.Get(canonicalId);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    throw new InvalidOperationException(
+                        $"El campo canónico {canonicalId} no está registrado; no se aceptó su asociación a catálogo.", ex);
+                }
+
+                string tipoEsperado = canonico.TipoBuilder;
+                string? tipoDeclarado = campo["tipo"]?.GetValue<string>();
+                if (!string.IsNullOrWhiteSpace(tipoDeclarado)
+                    && !string.Equals(tipoDeclarado, tipoEsperado, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException(
+                        $"El campo institucional {canonicalId} requiere el tipo {tipoEsperado}; se rechazó {tipoDeclarado}.");
+
                 string? codigo = campo["codigoCatalogo"]?.GetValue<string>()
                     ?? campo["catalogoCodigo"]?.GetValue<string>()
                     ?? campo["catalogo"]?.GetValue<string>();
+                bool admiteCatalogo = tipoEsperado is "selector-catalogo" or "catalogo-multiple";
+                if (!admiteCatalogo && !string.IsNullOrWhiteSpace(codigo))
+                    throw new InvalidOperationException(
+                        $"El campo institucional {canonicalId} no admite catálogo; se rechazó {codigo}.");
+
+                if (!AsociacionesCanonicas.TryGetValue(canonicalId, out string? codigoEsperado)) continue;
                 if (!string.IsNullOrWhiteSpace(codigo)
                     && !string.Equals(codigo, codigoEsperado, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException($"El campo institucional {canonicalId} requiere el catálogo {codigoEsperado}; se rechazó {codigo}.");

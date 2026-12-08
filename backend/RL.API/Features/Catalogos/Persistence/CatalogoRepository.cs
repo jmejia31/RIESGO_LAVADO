@@ -119,9 +119,11 @@ public class CatalogoRepository : ICatalogoRepository
         await using var conn = _db.CreateConnection();
         await conn.OpenAsync();
         var result = new List<CatalogoMatricesDto>();
-        if (await CatalogWorkflowSchema.AreSnapshotsAvailableAsync(conn))
+        CatalogLibrarySchemaState schemaState = await CatalogWorkflowSchema.InspectAsync(conn);
+        CatalogWorkflowSchema.EnsureLibraryAvailable(schemaState);
+        await CatalogWorkflowSchema.EnsureCatalogRevisionsCompleteAsync(conn);
         {
-            bool workflowDisponible = await CatalogWorkflowSchema.IsAvailableAsync(conn);
+            bool workflowDisponible = schemaState == CatalogLibrarySchemaState.Governed;
             string sql = workflowDisponible
                 ? @"SELECT CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_VERSION,CAT_ESTADO,CAT_ROL_SEMANTICO,
                            CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON
@@ -200,6 +202,8 @@ public class CatalogoRepository : ICatalogoRepository
                 candidates.Add(new LegacyCatalogSnapshotSource.SourceCandidate(
                     Convert.ToInt64(sourceReader[0]), sourceReader.GetString(1), sourceReader.GetString(2)));
             await sourceReader.CloseAsync();
+            if (candidates.Count == 0)
+                return;
             LegacyCatalogSnapshotSource.ResolvedSource sourceResolved = LegacyCatalogSnapshotSource.Select(candidates);
             IReadOnlyList<JsonObject> legacySnapshots = sourceResolved.Catalogs;
             var approvedCodes = result.Where(item => item.Activo && item.Estado is "APPROVED" or "PERSISTED")
@@ -289,6 +293,33 @@ public class CatalogoRepository : ICatalogoRepository
             long newId = Convert.ToInt64(id.Value.ToString(), System.Globalization.CultureInfo.InvariantCulture);
             await AuditarAsync(conn, trans, newId, "CATALOG_DRAFT_CREATED", null, new { codigo = codigoNormalizado, nombre = nombre.Trim(), version, rolSemantico }, usuarioId);
             await trans.CommitAsync(); return newId;
+        }
+        catch (OracleException ex) when (ex.Number == 1)
+        {
+            // Two requests can both observe no pending draft before either inserts.
+            // The unique constraint remains the authority; after it rejects the loser,
+            // return the winner's identity only when its complete proposal matches.
+            await trans.RollbackAsync();
+            await using var concurrentDraft = conn.CreateCommand();
+            concurrentDraft.CommandText = @"SELECT CAT_ID,CAT_NOMBRE,CAT_ROL_SEMANTICO
+                FROM RL_MR_CATALOGOS
+                WHERE CAT_CODIGO=:codigo AND CAT_ESTADO IN ('DRAFT','IN_REVIEW') AND CAT_ACTIVO=0";
+            concurrentDraft.Parameters.Add(new OracleParameter("codigo", codigo.Trim().ToUpperInvariant()));
+            await using var reader = await concurrentDraft.ExecuteReaderAsync();
+            if (await reader.ReadAsync())
+            {
+                long concurrentId = Convert.ToInt64(reader[0], System.Globalization.CultureInfo.InvariantCulture);
+                string concurrentName = reader.GetString(1);
+                string? concurrentRole = reader.IsDBNull(2) ? null : reader.GetString(2);
+                if (string.Equals(concurrentName, nombre.Trim(), StringComparison.Ordinal)
+                    && string.Equals(concurrentRole, rolSemantico?.Trim(), StringComparison.Ordinal))
+                    return concurrentId;
+
+                throw new InvalidOperationException(
+                    "Una solicitud concurrente registró una propuesta distinta para el código solicitado; no se creó otra versión.", ex);
+            }
+
+            throw;
         }
         catch { await trans.RollbackAsync(); throw; }
     }

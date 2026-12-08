@@ -66,9 +66,10 @@ public sealed class CachedMatricesRiesgosAppService : IMatricesRiesgosAppService
     public async Task<ServiceResult> ActualizarBorradorFormularioAsync(
         long versionId,
         string jsonConfig,
-        long usuarioId)
+        long usuarioId,
+        CancellationToken cancellationToken = default)
     {
-        ServiceResult result = await _inner.ActualizarBorradorFormularioAsync(versionId, jsonConfig, usuarioId);
+        ServiceResult result = await _inner.ActualizarBorradorFormularioAsync(versionId, jsonConfig, usuarioId, cancellationToken);
         InvalidateIfSuccessful(result.Success);
         return result;
     }

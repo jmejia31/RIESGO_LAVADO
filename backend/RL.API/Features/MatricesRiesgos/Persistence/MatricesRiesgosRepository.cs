@@ -226,17 +226,25 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         bool refreshGovernedSnapshots = false)
     {
         var approved = new List<CatalogoBibliotecaDto>();
-        bool snapshotsAvailable = await CatalogWorkflowSchema.AreSnapshotsAvailableAsync(conn, trans);
-        bool workflowAvailable = await CatalogWorkflowSchema.IsAvailableAsync(conn, trans);
-        CatalogWorkflowSchema.EnsureLibraryAvailable(snapshotsAvailable, workflowAvailable);
+        CatalogLibrarySchemaState schemaState = await CatalogWorkflowSchema.InspectAsync(conn, trans);
+        CatalogWorkflowSchema.EnsureLibraryAvailable(schemaState);
+        await CatalogWorkflowSchema.EnsureCatalogRevisionsCompleteAsync(conn, trans);
 
-        const string query = @"SELECT CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ESTADO,CAT_ROL_SEMANTICO,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON
+        string query = schemaState == CatalogLibrarySchemaState.Governed
+            ? @"SELECT CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ESTADO,CAT_ROL_SEMANTICO,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON
                     FROM (SELECT c.CAT_ID,c.CAT_CODIGO,c.CAT_NOMBRE,c.CAT_ESTADO,c.CAT_ROL_SEMANTICO,
                                  r.CREV_VERSION,r.CREV_HASH,r.CREV_SNAPSHOT_JSON,
                                  ROW_NUMBER() OVER (PARTITION BY c.CAT_ID ORDER BY r.CREV_VERSION DESC) AS RN
                             FROM RL_MR_CATALOGOS c JOIN RL_MR_CATALOGOS_REVISIONES r ON r.CREV_CATALOGO_ID=c.CAT_ID
                            WHERE c.CAT_ACTIVO=1 AND c.CAT_ESTADO IN ('APPROVED','LEGACY_REVIEW','DRAFT'))
-                    WHERE RN=1 ORDER BY CAT_CODIGO";
+                    WHERE RN=1 ORDER BY CAT_CODIGO"
+            : @"SELECT CAT_ID,CAT_CODIGO,CAT_NOMBRE,'PERSISTED' AS CAT_ESTADO,
+                       CAST(NULL AS VARCHAR2(80)) AS CAT_ROL_SEMANTICO,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON
+                  FROM (SELECT c.CAT_ID,c.CAT_CODIGO,c.CAT_NOMBRE,r.CREV_VERSION,r.CREV_HASH,r.CREV_SNAPSHOT_JSON,
+                               ROW_NUMBER() OVER (PARTITION BY c.CAT_ID ORDER BY r.CREV_VERSION DESC) AS RN
+                          FROM RL_MR_CATALOGOS c JOIN RL_MR_CATALOGOS_REVISIONES r ON r.CREV_CATALOGO_ID=c.CAT_ID
+                         WHERE c.CAT_ACTIVO=1)
+                 WHERE RN=1 ORDER BY CAT_CODIGO";
         await using (var headers = CrearComando(query, conn, trans))
         await using (var reader = await headers.ExecuteReaderAsync())
         {
@@ -382,12 +390,14 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         long versionId,
         string jsonConfig,
         string hash,
-        long usuarioId)
+        long usuarioId,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ValidarJson(jsonConfig, nameof(jsonConfig));
 
         await using var conn = _db.CreateConnection();
-        await conn.OpenAsync();
+        await conn.OpenAsync(cancellationToken);
         await using var trans = conn.BeginTransaction();
 
         try
@@ -405,8 +415,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             await using (var cmdLockVersion = CrearComando(sqlLockVersion, conn, trans))
             {
                 cmdLockVersion.Parameters.Add(new OracleParameter("versionId", versionId));
-                await using var readerVersion = await cmdLockVersion.ExecuteReaderAsync();
-                if (!await readerVersion.ReadAsync())
+                await using var readerVersion = await cmdLockVersion.ExecuteReaderAsync(cancellationToken);
+                if (!await readerVersion.ReadAsync(cancellationToken))
                 {
                     await trans.RollbackAsync();
                     return false;
@@ -428,8 +438,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             await using (var cmdLockFamily = CrearComando(sqlLockFamily, conn, trans))
             {
                 cmdLockFamily.Parameters.Add(new OracleParameter("familiaId", familiaId));
-                await using var readerFamily = await cmdLockFamily.ExecuteReaderAsync();
-                if (!await readerFamily.ReadAsync()
+                await using var readerFamily = await cmdLockFamily.ExecuteReaderAsync(cancellationToken);
+                if (!await readerFamily.ReadAsync(cancellationToken)
                     || readerFamily.GetInt32(1) != 1
                     || readerFamily.GetInt32(2) == 1
                     || !estado.Equals("DRAFT", StringComparison.OrdinalIgnoreCase)
@@ -457,7 +467,10 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             {
                 if (!string.Equals(hash, hashPersistido, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException("El hash solicitado no coincide con el borrador persistido.");
-                await PersistirCambiosCatalogoAsync(conn, trans, jsonAnterior, jsonConfig, usuarioId, versionId, hashPersistido);
+                await PersistirCambiosCatalogoAsync(
+                    conn, trans, jsonAnterior, jsonConfig, usuarioId, versionId, hashPersistido,
+                    cancellationToken: cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
                 await trans.CommitAsync();
                 return true;
             }
@@ -465,7 +478,9 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             // Keep ordinary form edits independent from the legacy MP01 source.
             // Only actual catalog additions/edits need catalog persistence; an
             // explicit omission from one draft is never a global delete request.
-            await PersistirCambiosCatalogoAsync(conn, trans, jsonAnterior, jsonConfig, usuarioId, versionId, hashPersistido);
+            await PersistirCambiosCatalogoAsync(
+                conn, trans, jsonAnterior, jsonConfig, usuarioId, versionId, hashPersistido,
+                cancellationToken: cancellationToken);
 
             const string sql = @"
                 UPDATE RL_MR_VERSIONES_FORMULARIO
@@ -478,7 +493,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             cmd.Parameters.Add(new OracleParameter("jsonConfig", OracleDbType.Clob) { Value = jsonConfig });
             cmd.Parameters.Add(new OracleParameter("hash", hash));
             cmd.Parameters.Add(new OracleParameter("versionId", versionId));
-            if (await cmd.ExecuteNonQueryAsync() != 1)
+            if (await cmd.ExecuteNonQueryAsync(cancellationToken) != 1)
             {
                 await trans.RollbackAsync();
                 return false;
@@ -497,6 +512,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 null,
                 ModuloAuditoria);
 
+            cancellationToken.ThrowIfCancellationRequested();
             await trans.CommitAsync();
             return true;
         }
@@ -549,7 +565,11 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
     private sealed record CatalogoPersistido(long Id, string Codigo, string Nombre, bool Activo, RevisionCatalogo? Revision);
 
     private async Task<CatalogoPersistido?> LeerCatalogoPersistidoAsync(
-        OracleConnection conn, OracleTransaction trans, string codigo, bool bloquear)
+        OracleConnection conn,
+        OracleTransaction trans,
+        string codigo,
+        bool bloquear,
+        CancellationToken cancellationToken = default)
     {
         string sql = $@"SELECT CAT_ID, CAT_CODIGO, CAT_NOMBRE, CAT_ACTIVO FROM RL_MR_CATALOGOS
                          WHERE CAT_CODIGO = :codigo{(bloquear ? " FOR UPDATE" : string.Empty)}";
@@ -559,8 +579,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         await using (var cmd = CrearComando(sql, conn, trans))
         {
             cmd.Parameters.Add(new OracleParameter("codigo", codigo));
-            await using var reader = await cmd.ExecuteReaderAsync();
-            if (!await reader.ReadAsync()) return null;
+            await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+            if (!await reader.ReadAsync(cancellationToken)) return null;
             id = reader.GetInt64(0);
             nombre = reader.GetString(2);
             activo = reader.GetInt32(3) == 1;
@@ -608,7 +628,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         long usuarioId,
         long versionId,
         string hashDefinicionAnterior,
-        bool fuenteMp01Legada = false)
+        bool fuenteMp01Legada = false,
+        CancellationToken cancellationToken = default)
     {
         Dictionary<string, CatalogoSnapshotBiblioteca.Catalogo> anteriores = CatalogoSnapshotBiblioteca.Leer(jsonAnterior)
             .ToDictionary(c => c.Codigo, StringComparer.OrdinalIgnoreCase);
@@ -618,7 +639,9 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             bool sinCambiosEnBorrador = anterior is not null
                 && CatalogoSnapshotBiblioteca.SnapshotsEquivalentes(nuevo.Codigo, anterior.Snapshot, nuevo.Snapshot);
 
-            CatalogoPersistido? persistido = await LeerCatalogoPersistidoAsync(conn, trans, nuevo.Codigo, bloquear: true);
+            cancellationToken.ThrowIfCancellationRequested();
+            CatalogoPersistido? persistido = await LeerCatalogoPersistidoAsync(
+                conn, trans, nuevo.Codigo, bloquear: true, cancellationToken);
             if (persistido is null)
             {
                 // A catalog already present in the stored draft is not, by

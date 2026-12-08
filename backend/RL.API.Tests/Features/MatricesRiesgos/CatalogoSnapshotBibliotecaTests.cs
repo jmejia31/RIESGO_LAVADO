@@ -64,6 +64,25 @@ public sealed class CatalogoSnapshotBibliotecaTests
             "{\"catalogos\":{\"CAT_MAP\":{\"codigo\":\"OTRO\",\"nombre\":\"Mapa\",\"elementos\":[{\"codigo\":\"A\",\"valor\":\"Uno\"}]}}}"));
     }
 
+    [Fact]
+    public void SnapshotsEquivalentes_IgnoraMetadatosAgregadosPorLaBibliotecaYConservaMetadatosDeOrigen()
+    {
+        JsonObject draftSnapshot = JsonNode.Parse("""
+            {"codigo":"CAT_X","nombre":"Catálogo X","elementos":[{"codigo":"A","valor":"Uno","orden":1}],"metadatosOriginales":{"catalogoId":12,"catalogoVersion":3,"catalogoHash":"HASH-DRAFT","rolSemantico":"AREA","estadoAprobacion":"PERSISTED","sourceKey":"ORIGINAL-7"}}
+            """)!.AsObject();
+        JsonObject revisionSnapshot = JsonNode.Parse("""
+            {"codigo":"CAT_X","nombre":"Catálogo X","elementos":[{"codigo":"A","valor":"Uno","orden":1}],"metadatosOriginales":{"sourceKey":"ORIGINAL-7"}}
+            """)!.AsObject();
+
+        Assert.True(CatalogoSnapshotBiblioteca.SnapshotsEquivalentes("CAT_X", draftSnapshot, revisionSnapshot));
+
+        revisionSnapshot["metadatosOriginales"]!["sourceKey"] = "ALTERED";
+        Assert.False(CatalogoSnapshotBiblioteca.SnapshotsEquivalentes("CAT_X", draftSnapshot, revisionSnapshot));
+        revisionSnapshot["metadatosOriginales"]!["sourceKey"] = "ORIGINAL-7";
+        revisionSnapshot["elementos"]![0]!["valor"] = "Changed";
+        Assert.False(CatalogoSnapshotBiblioteca.SnapshotsEquivalentes("CAT_X", draftSnapshot, revisionSnapshot));
+    }
+
     [Theory]
     [InlineData("root-array", "{\"catalogos\":[]}", "catalogos", "array")]
     [InlineData("root-map", "{\"catalogos\":{}}", "catalogos", "map")]

@@ -1,4 +1,14 @@
-# ESTADO VIGENTE — Issue #63, verificación residual de recuperación (COD, 2026-12-07)
+
+# ESTADO VIGENTE — Issue #64, Nivel 4 residual (COD, 2026-12-07 15:29 -06:00)
+
+- **Niveles aceptados:** según la Issue vigente consultada en GitHub, #60 y #62 `CLOSED_COMPLETED`; #63 `CLOSED_COMPLETED_SCOPED`; aceptados 01–17. No repetir. Checkout oficial rama `desarrollo`, base `HEAD=origin/desarrollo=80a169ffffb4cc0434a878b27ca6677ec33472d6`, sin divergencia de commits. Cambios locales previos del propietario continúan intactos.
+- **Corrección local Level 4:** clasificación explícita del esquema de catálogos (base PERSISTED, gobernanza completa, incompleto/inconsistente), proyección física compatible sin columnas opcionales, validación de revisiones por catálogo activo y biblioteca que no requiere MP01 v1 para existir. Seguridad fail-closed preservada y cero DDL/DML.
+- **Archivos funcionales/pruebas:** `CatalogWorkflowSchema.cs`, `MatricesRiesgosRepository.cs`, `CatalogoRepository.cs`, `CatalogWorkflowSchemaTests.cs`, `MatricesRiesgosRepositorySqlContractTests.cs`.
+- **Pruebas frescas:** cuatro clases focales; `49 PASS / 0 FAIL / 0 SKIP` en configuración Release; `git -c core.whitespace=cr-at-eol diff --check=PASS`. Gate `47908342070=SUCCESS` es el gate del baseline remoto, reutilizado; no es gate del delta local.
+- **Bloqueo integrado:** Docker CLI existe, pero el proceso Codex no tiene permiso al pipe del daemon `npipe:////./pipe/docker_engine` ni a `.docker/config.json`. No se alteraron permisos ni contenedores. No se ejecutó E2E Chromium/API/XE, crecimiento 11→12→13, reinicio, asociación, rollback ni recuperación sintética de v2. Acción mínima externa: habilitar el grupo/permisos Docker para la cuenta de sesión y reiniciar la sesión de Codex; después probar solo con XE descartable propio.
+- **Publicación bloqueada:** `git add`/commit no pudo crear `.git/index.lock` por `Permission denied`. No se elevó permiso. Código y documentación quedan en el checkout oficial local, sin stage/commit/push. Actual `HEAD=origin/desarrollo=80a169...`; delta local pendiente. `QUALITY_GATE=NOT_RUN` para este delta. El dueño de la revisión CI sigue siendo CHAT.
+- **Aceptación:** #64 sigue abierta. `LEVEL_1/2=CLOSED_COMPLETED_REUSED`, `LEVEL_3=CLOSED_COMPLETED_SCOPED_REUSED`, `LEVEL_4=PARTIAL`, criterios 18–24 aún requieren recorrido integrado. #65/Nivel 5 no iniciado. Sin acceso a Oracle institucional, MP01 real, frontend session, Excel, otros módulos, main o producción.
+- **Punto de continuación:** resolver el permiso del daemon y `.git/index.lock` en la sesión de desarrollo; luego correr el E2E existente con Chromium contra frontend/API aislados y mismo XE sintético, 1280/390, sin cambiar el backend activo del propietario; verificar en conexión independiente y preparar la recuperación sintética v2. No ejecutar operación institucional.# ESTADO VIGENTE — Issue #63, verificación residual de recuperación (COD, 2026-12-07)
 
 - **Conteo rectificado:** el snapshot certificado `FA590178E1F28EB208021D4F6E9BF69148F750F80EA07E2EBD10D351AA0672BC` contiene MP01 v1 `VER_ID=96`, 11 catálogos y **103 elementos**. El `VER_JSON` recalcula al hash almacenado `b1074c3dc0a8e27a3dc1b3abaa2ede6afbee60745ac39d2a709a5684760c52ed`. `MR_AREA_CONSOLIDADA=1`. El reporte anterior de 105/3 queda supersedido: PowerShell desenvuelve el hashtable unitario y su `.Count` cuenta tres propiedades; el conteo correcto envuelve el resultado completo del condicional.
 - **Resultado de la recuperación:** el propietario reportó 11 catálogos físicos activos, 103 elementos, una identidad por código y POST administrativo exitoso; esa evidencia institucional es reportada por el propietario, no repetida por COD. MP01 v1 no se modificó y conserva el hash anterior.
@@ -7178,3 +7188,57 @@ Continuacion 6B (2026-10-13 12:19 -06:00): el run `38443834113` ya paso la consi
 - Runner integral local con Oracle XE 11.2 descartable PASS; contenedor creado en esta prueba retirado. Bash syntax y diff-check PASS. Sin ejecución Oracle institucional.
 - Código en commit 88ab7ce8fa0227942b322699c66029276acd305e; expediente y sidecar recalculados. Publicar en un único push consolidado y observar el Gate sin esperarlo.
 - Puntos 09–10 siguen pendientes de salida DBeaver. No iniciar Nivel 3.
+
+## Issue #64 — evidencia integrada nueva (COD, 2026-12-07 16:28 -06:00)
+
+- Docker XE: acceso desde la sesión Codex verificado con el ejecutable oficial y desktop-linux. Preservados los tres contenedores preexistentes; el XE temporal propio se retiró.
+- Pruebas nuevas: 8 pruebas de esquema y 1 prueba de integración de repositorio, todas PASS. No se repitieron las 49 pruebas focales previamente aprobadas.
+- Evidencia integrada sintética: API autenticada + Angular/Chromium + XE: inicio 11/103; guardado de C12 en familia A; reutilización 12 en B; guardado de C13 en B; reutilización 13 en C. Lectura física independiente: 13 catálogos, 106 elementos, 13 revisiones, cero faltantes o hashes distintos. Versiones DRAFT, cero publicación. Después del reinicio de API aislada en la misma XE, la versión reabrió DRAFT con 13/106; DB reconfirmó persistencia. Chromium 1280×900 y 390×844, errores HTTP/JS de Matrices cero.
+- Servicios propietarios: pruebas detenidas en puertos 4201/5143; los procesos del propietario permanecieron en 4200/5043. Data Protection emitió acceso denegado en AppData durante arranque aislado, sin impedir health/rutas autenticadas; no se alteraron permisos.
+- Límites: este tramo no ejecutó el fixture contractual 25→26, recuperación sintética de v2, asociaciones e incompatibilidades, concurrencia/cancelación ni clonación. 18–19 tienen evidencia del subrecorrido de persistencia/reutilización, pero el Nivel 4 completo permanece PARTIAL; #64 OPEN; Nivel 5 NOT_STARTED. Niveles 1–3 se reutilizan como cerrados, sin reauditoría.
+- Git: cambios locales sin stage/commit/push; autorización específica de Git pendiente. Gate 47908342070 solo corresponde al baseline 80a169ffffb4cc0434a878b27ca6677ec33472d6, no al delta local.
+- Continuación: cubrir las pruebas sintéticas de Nivel 4 que faltan. Preservar cambios ajenos. Stage/commit/push solo tras autorización específica del propietario.
+
+## Estado actual — continuación Issue #64, Nivel 4 — 2026-12-08 04:02 -06:00
+
+- Issue #64 actualizada leída directamente: niveles 1–3 cerrados; Nivel 4 parcial; no repetir pruebas aceptadas; completar únicamente evidencias 18–24 restantes y publicar una sola vez.
+- HEAD=origin/desarrollo=80a169ffffb4cc0434a878b27ca6677ec33472d6. git fetch no pudo escribir .git/FETCH_HEAD por ACL; el cuerpo de la Issue confirma el SHA remoto y se observó divergencia 0/0. Preservar todo el delta local y archivos ajenos.
+- Incidente dotnet y cancelación: véase el addendum más reciente del expediente #64. La API sintética está operativa en 5146 (PID 36396); JWT positivo/negativo comprobado; API del propietario 5043 y frontend 4200 permanecen activos. XE descartable de prueba preservado.
+- Aceptado y no repetido: conflicto puerto, JWT/Data Protection, 25→26 reportado PASS, cancelación con rollback, 44 pruebas focales y escenarios E2E/11→13 previos. Esta intervención debe verificar trazas antes de lanzar cualquier caso y evitar doble conteo.
+- Prioridad restante: recuperación sintética v2; asociaciones incompatibles y negativas; concurrencia/doble alta/RBAC/rollback/reintento idempotente; clonación/origen ausente/históricos; transacciones negativas no cubiertas. No usar MP01 v1 otra vez ni ejecutar SQL institucional.
+- Git stage selectivo/commit/push está autorizado en el hilo; no usar git add -A, reset, clean ni force. El único push se hará tras cerrar la evidencia independiente y revisar cada diff. Gate del delta no ejecutado; no esperar Actions.
+- Estado acumulado: LEVEL_1/2=CLOSED_COMPLETED_REUSED; LEVEL_3=CLOSED_COMPLETED_SCOPED_REUSED; LEVEL_4=PARTIAL; ISSUE64=OPEN; LEVEL_5=NOT_STARTED. No publicar formularios ni modificar Oracle institucional.
+
+## Continuación residual Issue #64 — pruebas y correcciones sintéticas (COD, 2026-12-08)
+
+- Orden vigente leída desde GitHub: Issue #64 sigue OPEN; niveles 1–3 cerrados y aceptados; alcance activo limitado a criterios 18–24. Se reutilizó la evidencia ya aprobada (incluye transición 25→26, flujo de cancelación con rollback, API JWT/Data Protection aislados, 11→13 y Chromium). No se repitieron niveles 1–3, restauraciones ni publicación de formulario.
+- Reproducción/corrección de asociaciones: la API aceptaba un catálogo en el campo canónico 14, de tipo texto. `CatalogosPlantillaInstitucional.ValidarAsociacionesCanonicas` ahora verifica el registro canónico, tipo declarado y capacidad de catálogo; el caso inválido responde HTTP 409 y deja sin cambio el hash y el JSON del borrador sintético. La asociación válida del campo selector 21 respondió HTTP 200 y persistió como DRAFT. La prueba anterior de clonación/versiones conserva el hash de origen.
+- Concurrencia/doble alta: el escenario real de XE reprodujo dos solicitudes simultáneas con el mismo código: una tuvo éxito y la perdedora daba HTTP 500, aunque solo quedaba una fila. `CatalogoRepository.CrearCatalogoMatricesAsync` ahora captura únicamente ORA-00001; revierte la transacción perdedora, vuelve a leer la propuesta pendiente y comparte la identidad solo si código, nombre y rol semántico coinciden exactamente. La misma carrera después del cambio devolvió HTTP 200 a ambas solicitudes con el mismo ID, una sola fila física y reintento secuencial con el mismo ID. Un conflicto con propuesta distinta no reutiliza la identidad.
+- Recuperación sintética de versión 2: se creó en XE un catálogo sintético, se aprobó por actores de prueba distintos y se creó una familia sintética. La versión 2 DRAFT se dejó vacía por el endpoint normal y se ejecutó la recuperación existente: `agregados=2`, sin conflictos; una segunda solicitud con hash actualizado devolvió `agregados=0`, mismo hash y mismo contenido. Una consulta independiente Oracle confirmó ambos snapshots, estado DRAFT y `VER_VIGENTE=0`. MP01 v1 no se consultó ni se recuperó.
+- Negativos y protección: asociar catálogo al campo de texto devolvió 409 y no escribió; clonar desde origen inexistente devolvió 404 sin crear versión; el acceso con JWT del módulo equivocado devolvió 403 (evidencia sintética previa reutilizada); la asociación válida devolvió 200. No se publicó formulario ni se modificaron datos institucionales.
+- Middleware de errores: revisión del código confirma que solo absorbe `OperationCanceledException` cuando `HttpContext.RequestAborted.IsCancellationRequested` está marcado. La cancelación sin ese marcador pasa al manejo general: se registra como excepción y devuelve respuesta segura 500; el test focal lo verifica. La cancelación real del cliente y rollback bloqueado son evidencia aceptada anterior, no repetida.
+- Pruebas ejecutadas en esta intervención: `dotnet test backend/RL.API.Tests/RL.API.Tests.csproj --configuration Release --no-restore --verbosity quiet --filter 'FullyQualifiedName~CatalogApprovalRevisionContractTests|FullyQualifiedName~CatalogosPlantillaInstitucionalTests|FullyQualifiedName~ErrorHandlingMiddlewareTests'` → 27 PASS, 0 FAIL, 0 SKIP. Warning de LF/CRLF de Git únicamente. `git diff --check` sobre los cambios focales → PASS. Se recompiló la API sintética y quedó escuchando en 5146 con `/readyz=200`; Oracle XE sintético sigue en 1524. Los servicios del propietario permanecieron en 4200/5043.
+- Alcance aún parcial: esta intervención no repitió navegador; se reutiliza exclusivamente la evidencia Chromium aceptada anteriormente. No se ejecutó aquí una carrera concurrente de edición de la misma versión, ni una desconexión post-commit, ni todas las validaciones negativas de UI. El punto 20 de MP01 v2 real sigue reservado al propietario por el flujo autorizado; este resultado solo acredita recuperación sintética. No hay evidencia nueva para declarar completos todos los criterios 18–24.
+- Seguridad/alcance: Oracle institucional DDL/DML/SQL=0; MP01 real/v1 intacta; otros módulos sin cambios; publicación de formulario=0; Nivel 5 no iniciado. El endpoint 5146 usa XE y JWT sintéticos; no divulgar credenciales.
+- Estado de código/documentación antes del commit: `HEAD=origin/desarrollo=80a169ffffb4cc0434a878b27ca6677ec33472d6`; delta focal aún local. Quality Gate del delta nuevo no ejecutado; no se espera Actions conforme a la orden. La publicación consolidada solo incluirá rutas revisadas de Nivel 4 y esta documentación; se excluirán la eliminación local de Excel, documentos del cliente, scripts de otros niveles, artefactos de rendimiento, temporales y demás cambios ajenos.
+
+```ini
+SYNTHETIC_V2_RECOVERY=PASS_IDEMPOTENT
+CATALOG_ASSOCIATION_VALID=PASS
+CATALOG_ASSOCIATION_INCOMPATIBLE=HTTP_409_NO_WRITE
+CONCURRENT_IDENTICAL_CREATE=PASS_ONE_PHYSICAL_ID
+RBAC_WRONG_MODULE=HTTP_403_REUSED
+CLONE_MISSING_ORIGIN=HTTP_404_NO_WRITE
+DRAFT_AND_HISTORY_PRESERVED=PASS_SYNTHETIC
+MIDDLEWARE_CLIENT_CANCEL_ONLY=PASS
+FOCAL_TESTS=27_PASS_0_FAIL_0_SKIP
+API_SYNTHETIC_READY=5146_200
+ORACLE_XE_SYNTHETIC=1524
+INSTITUTIONAL_ORACLE_SQL=0
+MP01_V1_RECOVERY=0
+FORM_PUBLICATION=0
+LEVEL_4=PARTIAL
+ISSUE64=OPEN
+LEVEL_5=NOT_STARTED
+QUALITY_GATE_DELTA=NOT_RUN
+```

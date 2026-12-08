@@ -12,7 +12,11 @@ public interface IMatricesRiesgosAppService
     Task<ServiceResult<VersionFormularioDto>> ObtenerVersionFormularioAsync(long versionId);
     Task<ServiceResult<long>> CrearBorradorFormularioAsync(long familiaId, string codigoFormulario, string jsonConfig, long usuarioId);
     Task<ServiceResult<long>> ClonarVersionFormularioAsync(long versionOrigenId, long usuarioId);
-    Task<ServiceResult> ActualizarBorradorFormularioAsync(long versionId, string jsonConfig, long usuarioId);
+    Task<ServiceResult> ActualizarBorradorFormularioAsync(
+        long versionId,
+        string jsonConfig,
+        long usuarioId,
+        CancellationToken cancellationToken = default);
     Task<ServiceResult<ResultadoRecuperacionCatalogosDto>> RecuperarCatalogosAprobadosAsync(long versionId, string hashEsperado, long usuarioId);
     Task<ServiceResult<RecuperacionFuenteCatalogosDto>> RecuperarCatalogosLegadosMp01V1Async(long usuarioId);
     Task<ServiceResult> PublicarVersionFormularioAsync(long versionId, long usuarioId);

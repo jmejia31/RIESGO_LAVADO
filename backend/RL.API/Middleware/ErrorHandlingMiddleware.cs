@@ -33,6 +33,10 @@ public class ErrorHandlingMiddleware
         {
             await _next(context);
         }
+        catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+        {
+            _logger.LogDebug("La solicitud HTTP fue cancelada por el cliente. TraceId: {TraceId}", context.TraceIdentifier);
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Excepción no controlada en la petición HTTP. TraceId: {TraceId}", context.TraceIdentifier);

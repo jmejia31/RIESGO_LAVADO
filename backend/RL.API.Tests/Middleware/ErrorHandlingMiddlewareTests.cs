@@ -13,6 +13,45 @@ namespace RL.API.Tests.Middleware;
 [SupportedOSPlatform("windows")]
 public sealed class ErrorHandlingMiddlewareTests
 {
+    [Fact]
+    public async Task Invoke_RequestAborted_NoRegistraCancelacionComoErrorInterno()
+    {
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        var logger = new CapturingLogger<ErrorHandlingMiddleware>();
+        var context = new DefaultHttpContext
+        {
+            TraceIdentifier = "trace-request-aborted",
+            RequestAborted = cancellation.Token,
+            Response = { Body = new MemoryStream() }
+        };
+        var middleware = new ErrorHandlingMiddleware(
+            _ => throw new OperationCanceledException(cancellation.Token),
+            logger);
+
+        await middleware.Invoke(context);
+
+        Assert.Null(logger.Exception);
+        Assert.DoesNotContain("Excepción no controlada", logger.Message, StringComparison.Ordinal);
+        Assert.Equal(StatusCodes.Status200OK, context.Response.StatusCode);
+        Assert.Equal(0, context.Response.Body.Length);
+    }
+
+    [Fact]
+    public async Task Invoke_OperationCanceledSinRequestAborted_ConservaElErrorInterno()
+    {
+        var exception = new OperationCanceledException("La operación fue cancelada por el servidor.");
+        var logger = new CapturingLogger<ErrorHandlingMiddleware>();
+
+        var (context, body) = await EjecutarAsync(exception, "trace-server-cancellation", logger: logger);
+
+        Assert.Equal(StatusCodes.Status500InternalServerError, context.Response.StatusCode);
+        Assert.Same(exception, logger.Exception);
+        Assert.Contains("trace-server-cancellation", logger.Message, StringComparison.Ordinal);
+        Assert.Contains("Ocurrió un error interno en el servidor", body, StringComparison.Ordinal);
+        Assert.DoesNotContain(exception.Message, body, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("Development")]
     [InlineData("Production")]

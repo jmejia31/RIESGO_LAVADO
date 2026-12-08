@@ -29,7 +29,12 @@ public interface IMatricesRiesgosRepository
     Task<VersionFormularioDto?> ObtenerVersionFormularioAsync(long versionId);
     Task<long> CrearBorradorFormularioAsync(long familiaId, string codigoFormulario, string jsonConfig, long usuarioId);
     Task<long> ClonarVersionFormularioAsync(long versionOrigenId, long usuarioId);
-    Task<bool> ActualizarBorradorFormularioAsync(long versionId, string jsonConfig, string hash, long usuarioId);
+    Task<bool> ActualizarBorradorFormularioAsync(
+        long versionId,
+        string jsonConfig,
+        string hash,
+        long usuarioId,
+        CancellationToken cancellationToken = default);
     Task<ResultadoRecuperacionCatalogosDto?> RecuperarCatalogosAprobadosAsync(long versionId, string hashEsperado, long usuarioId);
     Task<RecuperacionFuenteCatalogosDto> RecuperarCatalogosLegadosMp01V1Async(long usuarioId);
     Task<bool> PublicarVersionFormularioAsync(long versionId, string hash, long usuarioId);

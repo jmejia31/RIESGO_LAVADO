@@ -51,8 +51,13 @@ public sealed class SafeMatricesRiesgosRepository : IMatricesRiesgosRepository
     public Task<long> ClonarVersionFormularioAsync(long versionOrigenId, long usuarioId) =>
         _inner.ClonarVersionFormularioAsync(versionOrigenId, usuarioId);
 
-    public Task<bool> ActualizarBorradorFormularioAsync(long versionId, string jsonConfig, string hash, long usuarioId) =>
-        _inner.ActualizarBorradorFormularioAsync(versionId, jsonConfig, hash, usuarioId);
+    public Task<bool> ActualizarBorradorFormularioAsync(
+        long versionId,
+        string jsonConfig,
+        string hash,
+        long usuarioId,
+        CancellationToken cancellationToken = default) =>
+        _inner.ActualizarBorradorFormularioAsync(versionId, jsonConfig, hash, usuarioId, cancellationToken);
 
     public Task<ResultadoRecuperacionCatalogosDto?> RecuperarCatalogosAprobadosAsync(long versionId, string hashEsperado, long usuarioId) =>
         _inner.RecuperarCatalogosAprobadosAsync(versionId, hashEsperado, usuarioId);

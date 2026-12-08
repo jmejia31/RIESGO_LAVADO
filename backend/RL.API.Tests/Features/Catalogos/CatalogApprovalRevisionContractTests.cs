@@ -24,6 +24,26 @@ public sealed class CatalogApprovalRevisionContractTests
             "El catálogo y su snapshot versionado deben confirmarse en una sola transacción.");
     }
 
+    [Fact]
+    public void ConcurrentIdenticalDraftCreation_RecoversTheWinnerOnlyAfterUniqueConflictAndRollback()
+    {
+        string source = ReadCatalogRepository();
+        int create = source.IndexOf("public async Task<long> CrearCatalogoMatricesAsync", System.StringComparison.Ordinal);
+        int end = source.IndexOf("public async Task<long> CrearVersionCatalogoAsync", create, System.StringComparison.Ordinal);
+        Assert.True(create >= 0 && end > create);
+        string method = source[create..end];
+        int duplicateCatch = method.IndexOf("catch (OracleException ex) when (ex.Number == 1)", System.StringComparison.Ordinal);
+        int lookup = method.IndexOf("WHERE CAT_CODIGO=:codigo AND CAT_ESTADO IN ('DRAFT','IN_REVIEW') AND CAT_ACTIVO=0", duplicateCatch, System.StringComparison.Ordinal);
+        int rollback = method.IndexOf("await trans.RollbackAsync()", duplicateCatch, System.StringComparison.Ordinal);
+        int exactMatch = method.IndexOf("string.Equals(concurrentName, nombre.Trim(), StringComparison.Ordinal)", duplicateCatch, System.StringComparison.Ordinal);
+        int identityReturn = method.IndexOf("return concurrentId", exactMatch, System.StringComparison.Ordinal);
+
+        Assert.True(duplicateCatch >= 0, "ORA-00001 must be handled narrowly in draft creation.");
+        Assert.True(rollback > duplicateCatch && lookup > rollback, "The losing transaction must roll back before rereading the winner.");
+        Assert.True(exactMatch > lookup && identityReturn > exactMatch, "Only an identical pending proposal may reuse the concurrent identity.");
+        Assert.Contains("string.Equals(concurrentRole, rolSemantico?.Trim(), StringComparison.Ordinal)", method, System.StringComparison.Ordinal);
+    }
+
     private static string ReadCatalogRepository()
     {
         DirectoryInfo? directory = new(AppContext.BaseDirectory);

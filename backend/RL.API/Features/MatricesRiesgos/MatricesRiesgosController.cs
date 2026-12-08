@@ -81,12 +81,23 @@ public sealed class MatricesRiesgosController : ControllerBase
     [HttpPut("formularios/{id:long}")]
     [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Actualización de borrador de formulario")]
-    public async Task<IActionResult> ActualizarBorradorFormulario(long id, [FromBody] JToken jsonConfig)
+    public async Task<IActionResult> ActualizarBorradorFormulario(
+        long id,
+        [FromBody] JToken jsonConfig,
+        CancellationToken cancellationToken = default)
     {
         try
         {
-            var result = await _service.ActualizarBorradorFormularioAsync(id, jsonConfig.ToString(Formatting.None), ObtenerUsuarioId());
+            var result = await _service.ActualizarBorradorFormularioAsync(
+                id,
+                jsonConfig.ToString(Formatting.None),
+                ObtenerUsuarioId(),
+                cancellationToken);
             return Responder(result);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {

@@ -123,8 +123,10 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
     public async Task<ServiceResult> ActualizarBorradorFormularioAsync(
         long versionId,
         string jsonConfig,
-        long usuarioId)
+        long usuarioId,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(jsonConfig))
         {
             return ServiceResult.BadRequest("La definición del formulario es obligatoria.");
@@ -146,11 +148,16 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
                 versionId,
                 jsonConfig,
                 CalcularHashSha256(jsonConfig),
-                usuarioId);
+                usuarioId,
+                cancellationToken);
         }
         catch (InvalidOperationException ex)
         {
             return ServiceResult.Conflict(ex.Message);
+        }
+        catch (OracleException ex) when (cancellationToken.IsCancellationRequested && ex.Number == 1013)
+        {
+            throw new OperationCanceledException("La actualización del borrador fue cancelada.", ex, cancellationToken);
         }
         catch (OracleException ex) when (ex.Number == 1)
         {

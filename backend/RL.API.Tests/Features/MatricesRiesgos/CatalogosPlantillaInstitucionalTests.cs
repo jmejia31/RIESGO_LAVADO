@@ -133,6 +133,45 @@ public sealed class CatalogosPlantillaInstitucionalTests
         Assert.Throws<InvalidOperationException>(() => CatalogosPlantillaInstitucional.AsociarCamposCanonicos(ausente.ToJsonString()));
     }
 
+    [Fact]
+    public void ValidarAsociacionesCanonicas_RechazaCatalogoEnCampoTexto()
+    {
+        JsonObject definicion = JsonNode.Parse(CrearDestino())!.AsObject();
+        definicion["secciones"]![0]!["campos"] = new JsonArray(new JsonObject
+        {
+            ["campoCanonicoId"] = 14,
+            ["tipo"] = "texto",
+            ["codigoCatalogo"] = "MR_EFECTIVIDAD_CONTROLES"
+        });
+        definicion["catalogos"] = new JsonArray(new JsonObject
+        {
+            ["codigo"] = "MR_EFECTIVIDAD_CONTROLES",
+            ["nombre"] = "Escala sintética",
+            ["elementos"] = new JsonArray(new JsonObject { ["codigo"] = "1", ["valor"] = "Uno" })
+        });
+
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(
+            () => CatalogosPlantillaInstitucional.ValidarAsociacionesCanonicas(definicion.ToJsonString()));
+
+        Assert.Contains("no admite catálogo", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ValidarAsociacionesCanonicas_RechazaTipoSelectorEnCampoTextoAunqueNoDeclareCatalogo()
+    {
+        JsonObject definicion = JsonNode.Parse(CrearDestino())!.AsObject();
+        definicion["secciones"]![0]!["campos"] = new JsonArray(new JsonObject
+        {
+            ["campoCanonicoId"] = 14,
+            ["tipo"] = "selector-catalogo"
+        });
+
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(
+            () => CatalogosPlantillaInstitucional.ValidarAsociacionesCanonicas(definicion.ToJsonString()));
+
+        Assert.Contains("requiere el tipo texto", error.Message, StringComparison.Ordinal);
+    }
+
     private static string CrearFuente()
     {
         var catalogos = new JsonArray();

@@ -71,17 +71,39 @@ public sealed class MatricesRiesgosRepositorySqlContractTests
     }
 
     [Fact]
-    public void BibliotecaGlobal_NoDevuelveExitoCuandoFaltaEsquemaVersionado()
+    public void BibliotecaGlobal_RechazaEsquemaParcialYUsaConsultaSegunModelo()
     {
         string source = LeerRepositorioMatrices();
         int inicio = source.IndexOf("private static async Task<CatalogMergeResult> FusionarBibliotecaAprobadaAsync", StringComparison.Ordinal);
         int fin = source.IndexOf("public async Task<ResultadoRecuperacionCatalogosDto?> RecuperarCatalogosAprobadosAsync", inicio, StringComparison.Ordinal);
         string fusion = source[inicio..fin];
 
-        Assert.Contains("CatalogWorkflowSchema.EnsureLibraryAvailable(snapshotsAvailable, workflowAvailable)", fusion, StringComparison.Ordinal);
-        Assert.DoesNotContain("AS CAT_ESTADO", fusion, StringComparison.Ordinal);
-        Assert.DoesNotContain("CAST(NULL AS VARCHAR2(80))", fusion, StringComparison.Ordinal);
+        Assert.Contains("CatalogWorkflowSchema.InspectAsync(conn, trans)", fusion, StringComparison.Ordinal);
+        Assert.Contains("CatalogWorkflowSchema.EnsureLibraryAvailable(schemaState)", fusion, StringComparison.Ordinal);
+        Assert.Contains("CatalogWorkflowSchema.EnsureCatalogRevisionsCompleteAsync(conn, trans)", fusion, StringComparison.Ordinal);
+        Assert.Contains("schemaState == CatalogLibrarySchemaState.Governed", fusion, StringComparison.Ordinal);
+        Assert.Contains("'PERSISTED' AS CAT_ESTADO", fusion, StringComparison.Ordinal);
+        Assert.Contains("CAST(NULL AS VARCHAR2(80)) AS CAT_ROL_SEMANTICO", fusion, StringComparison.Ordinal);
         Assert.Contains("c.CAT_ESTADO IN ('APPROVED','LEGACY_REVIEW','DRAFT')", fusion, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void LectoresDeBiblioteca_CompartenClasificacionBasePersistidaOGobernada()
+    {
+        string matrices = LeerRepositorioMatrices();
+        string catalogos = LeerRepositorioCatalogos();
+
+        Assert.Contains("CatalogWorkflowSchema.InspectAsync(conn, trans)", matrices, StringComparison.Ordinal);
+        Assert.Contains("CatalogWorkflowSchema.EnsureLibraryAvailable(schemaState)", matrices, StringComparison.Ordinal);
+        Assert.Contains("CatalogWorkflowSchema.InspectAsync(conn)", catalogos, StringComparison.Ordinal);
+        Assert.Contains("CatalogWorkflowSchema.EnsureLibraryAvailable(schemaState)", catalogos, StringComparison.Ordinal);
+        Assert.Contains("CatalogWorkflowSchema.EnsureCatalogRevisionsCompleteAsync(conn)", catalogos, StringComparison.Ordinal);
+        Assert.Contains("'PERSISTED' AS CAT_ESTADO", catalogos, StringComparison.Ordinal);
+        Assert.Contains("CAT_ESTADO,CAT_ROL_SEMANTICO", catalogos, StringComparison.Ordinal);
+        int emptyLegacySource = catalogos.IndexOf("if (candidates.Count == 0)", StringComparison.Ordinal);
+        int validateLegacySource = catalogos.IndexOf("LegacyCatalogSnapshotSource.Select(candidates)", StringComparison.Ordinal);
+        Assert.True(emptyLegacySource >= 0 && validateLegacySource > emptyLegacySource,
+            "La ausencia de MP01 v1 no debe impedir leer la biblioteca física persistida.");
     }
 
     [Fact]
@@ -216,6 +238,18 @@ public sealed class MatricesRiesgosRepositorySqlContractTests
             "MatricesRiesgosRepository.cs");
 
         Assert.True(File.Exists(path), $"No se encontró el repositorio de Matrices en {path}.");
+        return File.ReadAllText(path);
+    }
+
+    private static string LeerRepositorioCatalogos()
+    {
+        DirectoryInfo? directory = new(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "RIESGO_LAVADO.sln")))
+            directory = directory.Parent;
+
+        Assert.NotNull(directory);
+        string path = Path.Combine(directory!.FullName, "backend", "RL.API", "Features", "Catalogos", "Persistence", "CatalogoRepository.cs");
+        Assert.True(File.Exists(path), $"No se encontró el repositorio de Catálogos en {path}.");
         return File.ReadAllText(path);
     }
 }

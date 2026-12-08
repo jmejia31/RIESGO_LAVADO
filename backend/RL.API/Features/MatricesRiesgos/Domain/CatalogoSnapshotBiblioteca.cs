@@ -115,7 +115,24 @@ internal static class CatalogoSnapshotBiblioteca
         snapshotA.Remove("identificador");
         snapshotB.Remove("codigo");
         snapshotB.Remove("identificador");
+        QuitarMetadatosDeProyeccion(snapshotA);
+        QuitarMetadatosDeProyeccion(snapshotB);
         return JsonNode.DeepEquals(snapshotA, snapshotB);
+    }
+
+    private static void QuitarMetadatosDeProyeccion(JsonObject snapshot)
+    {
+        if (snapshot["metadatosOriginales"] is not JsonObject metadata) return;
+
+        // The library projection adds these values from the current physical
+        // revision. They identify that projection, not the catalog content a
+        // draft is editing. Keep every other original metadata property exact.
+        metadata.Remove("catalogoId");
+        metadata.Remove("catalogoVersion");
+        metadata.Remove("catalogoHash");
+        metadata.Remove("rolSemantico");
+        metadata.Remove("estadoAprobacion");
+        if (metadata.Count == 0) snapshot.Remove("metadatosOriginales");
     }
 
     public static string CalcularHash(JsonNode snapshot) => Convert.ToHexString(
