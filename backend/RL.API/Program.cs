@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Serilog;
@@ -33,21 +32,6 @@ using System.Runtime.Versioning;
 [assembly: SupportedOSPlatform("windows")]
 
 var builder = WebApplication.CreateBuilder(args);
-
-// Las instancias aisladas pueden escoger una ubicación privada para sus claves;
-// si no se configura, ASP.NET Core conserva su repositorio predeterminado.
-var dataProtectionKeysPath = builder.Configuration["DataProtection:KeysPath"];
-if (!string.IsNullOrWhiteSpace(dataProtectionKeysPath))
-{
-    if (!OperatingSystem.IsWindows())
-        throw new InvalidOperationException("DataProtection:KeysPath requiere cifrado DPAPI en este entorno.");
-
-    var resolvedDataProtectionKeysPath = Path.GetFullPath(dataProtectionKeysPath);
-    Directory.CreateDirectory(resolvedDataProtectionKeysPath);
-    builder.Services.AddDataProtection()
-        .PersistKeysToFileSystem(new DirectoryInfo(resolvedDataProtectionKeysPath))
-        .ProtectKeysWithDpapi();
-}
 
 // Proceso de arranque: configura la bitácora técnica del API antes de registrar servicios.
 // Los eventos funcionales y sensibles se registran por RL_AUDITORIA desde los servicios/repositorios.

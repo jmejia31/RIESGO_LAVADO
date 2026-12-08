@@ -147,3 +147,24 @@ ISSUE64=OPEN
 LEVEL_5=NOT_STARTED
 QUALITY_GATE_DELTA=NOT_RUN
 ```
+## Corrección posterior al Gate fallido — 2026-12-08 (COD)
+
+- **Gate del commit anterior:** GitHub Actions `48041308026`, SHA `4573ecf238d99a09582c6c475d42c10face55052`, terminó FAILURE. El diagnóstico fue `P06_PREFLIGHT=PACKAGE_HASH_MISMATCH`: el cambio de `Program.cs` para personalizar Data Protection alteró un archivo incluido en el paquete P06 con integridad fijada; por dependencia, la auditoría completa de npm quedó omitida. Esto no demuestra una vulnerabilidad, pero tampoco permite declarar `SECURITY_AUDIT=PASS` para ese run.
+- **Corrección:** se retiró exclusivamente ese bloque de `Program.cs`, restaurando el contenido esperado por el manifiesto firmado. No se cambió el manifiesto, firma, workflow ni controles. El preflight local, con el npm oficial de `C:\Program Files\nodejs` seleccionado solo para este proceso PowerShell, produjo `P06_PACKAGE_INTEGRITY=PASS`, SHA del paquete `83d82701a5534f942f6fcfa9e39bf64c72d98ed000ad07e7e1e1629b31fac648`, seis pruebas Playwright descubiertas y `P06_PREFLIGHT=PASS` (`P06_REAL_CERTIFICATION=NOT_EXECUTED`). El `dotnet build` Release de la API a una carpeta de salida aislada compiló con 0 advertencias y 0 errores.
+- **Estado de infraestructura observado:** contenedor `codex-issue64-residual-20261207` activo en 1524; Docker CLI/Engine accesibles. Frontend/backend del propietario siguen escuchando en 4200/5043. La API sintética en 5146 está detenida tras retirar la versión cuyo binario/configuración correspondía al cambio rechazado. No se reinició ni terminó ningún servicio del propietario ni se modificó contenedor alguno.
+- **Límites de esta corrección:** no se repitieron las 27 pruebas focales ni los recorridos previos aceptados. No se ejecutó Chromium adicional, auditoría completa de npm, escenario integrado completo en la misma XE, ni recuperación institucional de MP01 v2. Por tanto, criterios 18–24 y Nivel 4 siguen `PARTIAL`; Issue #64 permanece abierta y Nivel 5 no iniciado.
+- **Seguridad y preservación:** SQL/DML/DDL Oracle institucional=0; MP01 real/v1 no recuperada; publicación de formulario=0. Cambios ajenos locales permanecen sin stage. El SHA corregido requiere commit y publicación selectiva; el nuevo Quality Gate todavía no existe.
+
+```ini
+PREVIOUS_GATE_48041308026=FAIL_PACKAGE_HASH_MISMATCH
+P06_LOCAL_PREFLIGHT=PASS
+P06_FULL_NPM_AUDIT=NOT_RUN
+API_RELEASE_BUILD=PASS_0_WARNINGS_0_ERRORS
+OWNER_FRONTEND_4200=RUNNING
+OWNER_BACKEND_5043=RUNNING
+SYNTHETIC_API_5146=STOPPED
+SYNTHETIC_XE_CONTAINER_1524=RUNNING
+ISSUE64=OPEN
+LEVEL_4=PARTIAL
+LEVEL_5=NOT_STARTED
+```
