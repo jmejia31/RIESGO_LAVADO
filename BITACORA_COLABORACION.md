@@ -14369,6 +14369,15 @@ ISSUE64=OPEN
 LEVEL_5=NOT_STARTED
 QUALITY_GATE_DELTA=NOT_RUN
 ```
+
+## CHAT — Issue #64: reparación quirúrgica del Gate P06 (2026-12-08)
+
+- Base remota `4573ecf238d99a09582c6c475d42c10face55052` (entrega COD), verificada por API. Run [48041308026](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/48041308026) COMPLETED/FAILURE, job 147391132763, paso 8 P06 `PACKAGE_HASH_MISMATCH`; paso 50 audit npm falla porque el paso de auditoría quedó omitido, no por vulnerabilidad nueva demostrada.
+- Causa: COD añadió configuración opcional de claves Data Protection en Program.cs sin actualizar su entrada P06. Revisión del diff y cálculo independiente SHA-256 sobre los 13 blobs exactos (longitudes comprobadas): 12/13 huellas permanecen intactas, una discrepancia legítima en Program.cs. Huella anterior `02b0a7c4869645264f4e6735b46fa4a1f553a78de6f4d1db72a1860b13f723ef` reproducida desde el blob padre; huella nueva `0db901f605f68dd2ab8014620b6fc6406adc91d5f565506141c87a2219b54237`. Digest anterior `83d82701a5534f942f6fcfa9e39bf64c72d98ed000ad07e7e1e1629b31fac648` reproducido, nuevo `fa8048bab5bea2eeb74f8c7fafd45aa3b0a3dcb856ec27d43ec4a484a0631995`, orden ordinal de paths/LF idéntico al contrato. El manifiesto previo debe rechazar el nuevo Program.cs.
+- Reparación: versión P06-QA-REAL-2026-12-08-01, única huella individual modificada y digest agregado recalculado; guía P06 alineada. No se modifica Program.cs ni runner, validaciones, tests, dependencias, workflow, firmas/atestaciones, secretos u otros módulos. Las aprobaciones anteriores no certifican el digest nuevo.
+- Archivos del commit: tools/qa/P06_QA_PACKAGE_MANIFEST.json, docs/qa/P06_EJECUTOR_CONFIABLE.md, BITACORA_COLABORACION.md y docs/0.0 Documentación/ESTADO_COLABORACION.md. Publicación remota única y fast-forward desde la base indicada; resultado del nuevo Gate se registra en Issue #64 cuando esté disponible. No se ejecutaron suites locales .NET/Chromium/Oracle desde CHAT. No repetir CI fallido a ciegas.
+- #60/#62/#63 cerradas y reutilizadas. #64 sigue parcial: evidencias sintéticas COD publicadas, revisión independiente aún no equivale a reproducción E2E; no se certifica 18–24 ni MP01 v2 real. Quedan brechas concretas del contrato, incluidas UI constructor, concurrencia de edición, postcommit/retry y preservación de históricos/dependencias. No se inició #65 ni se modificaron MP01, Oracle institucional, main, producción, contenedores o checkout Windows.
+
 ## Corrección posterior al Gate fallido — 2026-12-08 (COD)
 
 - **Gate del commit anterior:** GitHub Actions `48041308026`, SHA `4573ecf238d99a09582c6c475d42c10face55052`, terminó FAILURE. El diagnóstico fue `P06_PREFLIGHT=PACKAGE_HASH_MISMATCH`: el cambio de `Program.cs` para personalizar Data Protection alteró un archivo incluido en el paquete P06 con integridad fijada; por dependencia, la auditoría completa de npm quedó omitida. Esto no demuestra una vulnerabilidad, pero tampoco permite declarar `SECURITY_AUDIT=PASS` para ese run.
@@ -14393,3 +14402,11 @@ LEVEL_5=NOT_STARTED
 ### Aclaración de integración remota — 2026-12-08 (COD)
 
 El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate fallido. La revisión CHAT actualizó el paquete P06 a `P06-QA-REAL-2026-12-08-01` y su manifiesto ahora incluye el SHA-256 revisado de `Program.cs` con la configuración opcional de Data Protection. Por ello se conserva dicha configuración; el fallo del run `48041308026` correspondió al manifiesto anterior y la actualización remota es la solución revisada. La pasada local registrada arriba solo validó el paquete antiguo y no es evidencia del nuevo manifiesto. Deben repetirse el preflight focal y el build tras integrar `origin/desarrollo`. El Gate del SHA corregido permanece pendiente y no se atribuye como SUCCESS.
+
+### Verificación tras integrar el manifiesto revisado — 2026-12-08 (COD)
+
+- Integrado el cambio remoto CHAT `50ad9afed4ce5965dde5ae37e64745847b167821`, que actualiza la versión/digest P06 para el cambio Data Protection de `Program.cs`; no se alteraron sus controles.
+- Repetición focal con el manifiesto vigente: `P06_PACKAGE_INTEGRITY=PASS`, digest `fa8048bab5bea2eeb74f8c7fafd45aa3b0a3dcb856ec27d43ec4a484a0631995`, seis pruebas descubiertas, `P06_PREFLIGHT=PASS`. `P06_REAL_CERTIFICATION=NOT_EXECUTED`; no equivale a la suite completa ni a auditoría npm.
+- Build Release de `RL.API.csproj` con salida aislada: exit 0, 0 advertencias y 0 errores. La compilación no tocó la salida bloqueada por procesos propietarios.
+- Docker XE residual sigue disponible. No se repitió Chromium ni se levantó una segunda API en este tramo. Run 48041308026 es del SHA anterior; el resultado del SHA que se publique ahora queda pendiente y no se declara SUCCESS.
+- Nivel 4 continúa parcial: queda pendiente la evidencia integrada única Chromium + frontend/API sintéticos + Oracle XE con todas las ramas exigidas; la recuperación de MP01 v2 institucional corresponde al propietario mediante su flujo gobernado. Issue #64 abierta; Nivel 5 sin iniciar.

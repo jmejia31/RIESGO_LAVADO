@@ -1,3 +1,14 @@
+# ESTADO VIGENTE — CHAT, reparación Gate Issue #64 (2026-12-08)
+
+- Niveles 1–3 cerrados y aceptados (01–17); no repetir. Nivel 4 parcial, #64 abierta. Entrega funcional COD publicada en `4573ecf238d99a09582c6c475d42c10face55052`; no atribuir a CHAT ejecución local de sus pruebas.
+- Gate 48041308026 FALLÓ en P06 por hash de Program.cs desactualizado; npm audit quedó omitido y su guardia final falló correctamente. CHAT contrastó los 13 blobs y recalculó la huella individual y agregado: `fa8048bab5bea2eeb74f8c7fafd45aa3b0a3dcb856ec27d43ec4a484a0631995`; versión P06-QA-REAL-2026-12-08-01. Se corrigió manifiesto/guía sin cambiar controles. Atestaciones anteriores no autorizan el digest nuevo.
+- El nuevo Gate debe validar el commit de reparación. No declarar verde hasta resultado real; no rerun ciego. Evidencias y estado publicados en Issue #64; mantener el checkout Windows y cambios locales ajenos intactos al sincronizar.
+- Remanentes reales: revisar pruebas/trazas publicadas, cerrar brechas UI/transacción/concurrencia/retry/históricos y preparar recuperación focal MP01 v2 real para el propietario. No repetir Docker, arranque, cancelación, crecimiento ni pruebas aceptadas por rutina. No ejecutar SQL institucional ni iniciar Nivel 5.
+
+---
+
+## Antecedentes (preservados; no son órdenes activas)
+
 
 # ESTADO VIGENTE — Issue #64, Nivel 4 residual (COD, 2026-12-07 15:29 -06:00)
 
@@ -7266,3 +7277,10 @@ LEVEL_5=NOT_STARTED
 ### Aclaración de integración remota — 2026-12-08 (COD)
 
 El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate fallido. La revisión CHAT actualizó el paquete P06 a `P06-QA-REAL-2026-12-08-01` y su manifiesto ahora incluye el SHA-256 revisado de `Program.cs` con la configuración opcional de Data Protection. Por ello se conserva dicha configuración; el fallo del run `48041308026` correspondió al manifiesto anterior y la actualización remota es la solución revisada. La pasada local registrada arriba solo validó el paquete antiguo y no es evidencia del nuevo manifiesto. Deben repetirse el preflight focal y el build tras integrar `origin/desarrollo`. El Gate del SHA corregido permanece pendiente y no se atribuye como SUCCESS.
+### Verificación tras integrar el manifiesto revisado — 2026-12-08 (COD)
+
+- Integrado el cambio remoto CHAT `50ad9afed4ce5965dde5ae37e64745847b167821`, que actualiza la versión/digest P06 para el cambio Data Protection de `Program.cs`; no se alteraron sus controles.
+- Repetición focal con el manifiesto vigente: `P06_PACKAGE_INTEGRITY=PASS`, digest `fa8048bab5bea2eeb74f8c7fafd45aa3b0a3dcb856ec27d43ec4a484a0631995`, seis pruebas descubiertas, `P06_PREFLIGHT=PASS`. `P06_REAL_CERTIFICATION=NOT_EXECUTED`; no equivale a la suite completa ni a auditoría npm.
+- Build Release de `RL.API.csproj` con salida aislada: exit 0, 0 advertencias y 0 errores. La compilación no tocó la salida bloqueada por procesos propietarios.
+- Docker XE residual sigue disponible. No se repitió Chromium ni se levantó una segunda API en este tramo. Run 48041308026 es del SHA anterior; el resultado del SHA que se publique ahora queda pendiente y no se declara SUCCESS.
+- Nivel 4 continúa parcial: queda pendiente la evidencia integrada única Chromium + frontend/API sintéticos + Oracle XE con todas las ramas exigidas; la recuperación de MP01 v2 institucional corresponde al propietario mediante su flujo gobernado. Issue #64 abierta; Nivel 5 sin iniciar.
