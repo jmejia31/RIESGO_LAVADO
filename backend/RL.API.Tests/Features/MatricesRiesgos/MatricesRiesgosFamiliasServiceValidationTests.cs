@@ -133,6 +133,8 @@ public sealed class MatricesRiesgosFamiliasServiceValidationTests
         ServiceResult result = await service.ActualizarBorradorFormularioAsync(
             versionId: 10,
             jsonConfig: "{\"secciones\":[]}",
+            hashEsperado: new string('a', 64),
+            catalogosRetirar: Array.Empty<BajaCatalogoBorradorDto>(),
             usuarioId: 1);
 
         Assert.False(result.Success);

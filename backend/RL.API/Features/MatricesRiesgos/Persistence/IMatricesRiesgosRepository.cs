@@ -33,6 +33,8 @@ public interface IMatricesRiesgosRepository
         long versionId,
         string jsonConfig,
         string hash,
+        string hashEsperado,
+        IReadOnlyList<BajaCatalogoBorradorDto> catalogosRetirar,
         long usuarioId,
         CancellationToken cancellationToken = default);
     Task<ResultadoRecuperacionCatalogosDto?> RecuperarCatalogosAprobadosAsync(long versionId, string hashEsperado, long usuarioId);

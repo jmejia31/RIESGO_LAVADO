@@ -56,11 +56,15 @@ describe('MatricesRiesgosService cobertura complementaria', () => {
   });
 
   it('actualiza un borrador de formulario', () => {
-    service.actualizarBorradorFormulario(10, '{"secciones":[]}').subscribe();
+    service.actualizarBorradorFormulario(10, '{"secciones":[]}', 'a'.repeat(64)).subscribe();
 
     const request = http.expectOne(`${apiUrl}/formularios/10`);
     expect(request.request.method).toBe('PUT');
-    expect(request.request.body).toEqual({ secciones: [] });
+    expect(request.request.body).toEqual({
+      jsonConfig: '{"secciones":[]}',
+      hashEsperado: 'a'.repeat(64),
+      catalogosRetirar: []
+    });
     expect(request.request.headers.get(CONFIRMACION_CAMBIOS_HEADER)).toBe('1');
     expect(request.request.headers.get('Content-Type')).toBe('application/json');
     request.flush({ success: true });

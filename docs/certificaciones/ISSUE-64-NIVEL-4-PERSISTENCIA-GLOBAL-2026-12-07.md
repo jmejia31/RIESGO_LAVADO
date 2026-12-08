@@ -266,3 +266,18 @@ LEVEL_4=PARTIAL_PENDING_OWNER_UAT_AND_CHAT_REVIEW
 LEVEL_5=NOT_STARTED
 QUALITY_GATE_NEW_SHA=PENDING_CHAT_REVIEW
 ```
+
+## Addendum COD — baja global de catálogo, hash esperado y clonación (2026-12-08)
+
+**Base observada:** `f103ea5004cefc4f8d6a2f1d4261663eb81a5b29` en `desarrollo`; `origin/desarrollo` se confirmó en ese SHA antes del cambio. La corrección introduce una intención explícita de baja global dentro del guardado normal del borrador. No se usa la omisión JSON como DELETE implícito. La baja conserva identidad, revisión y snapshot, desactiva catálogo/elementos, registra auditoría y excluye el catálogo retirado de nuevas versiones y clones. La eliminación se bloquea cuando el borrador aún lo asocia o existe una dependencia almacenada comprobable. La edición exige el hash esperado del borrador leído; una edición obsoleta distinta entra en conflicto, mientras que el reintento idéntico ya confirmado es idempotente.
+
+**Evidencia ejecutada en esta intervención:**
+
+- Oracle XE sintético, prueba focal `CatalogoRetirado_ActualizaBibliotecaGlobalYElRetryExactoEsIdempotente`: `1 PASS`. Creó datos sintéticos, comprobó asociación bloqueada sin cambio físico, baja confirmada tras quitar asociación, lectura independiente de catálogo/elementos/revisión/auditoría, reintento idéntico, exclusión en nueva familia y clon, y conflicto de hash obsoleto. La prueba elimina solo sus registros `TMR_RETIRE_*`.
+- Backend, clases focales de controller/validación/roundtrip/cobertura: `30 PASS`.
+- Angular, tres specs focales del constructor/servicio: `90 PASS`. Incluye confirmación de baja persistida, intención enviada al guardado normal, retención tras fallo y limpieza tras hash nuevo.
+- `git diff --check` validado con tratamiento CRLF (`core.whitespace=cr-at-eol`) en los archivos frontend afectados.
+
+**Matriz residual:** criterio 21 `PASS_FOCAL` para diagnósticos de constructor, conflicto y estados; no se afirma recorrido HTTP real. Criterio 23 `PARTIAL`: hash optimista, conflicto, retry y atomicidad de la baja comprobados en XE; doble transacción simultánea, RBAC HTTP, fallo inducido precommit y pérdida de respuesta postcommit no se ejecutaron en esta intervención. Criterio 24 `PARTIAL`: exclusión de retirados en familia nueva y clon probada en XE; no se ejecutó Chromium autenticado contra API real ni la matriz completa de evaluaciones, fórmulas/pins e históricos. Los escenarios previos 11→13, reinicio aislado, 1280×900/390×844 y asociaciones se reutilizan únicamente como evidencia heredada y no acreditan esta nueva baja.
+
+**Límites:** no se ejecutó SQL institucional, no se alteró MP01 v1, no se recuperó MP01 v2, no se publicó formulario, no se reiniciaron servicios del propietario y no se modificó otro módulo. No se esperó GitHub Actions. `ISSUE64=OPEN`; `LEVEL_4=PARTIAL_PENDING_API_CHROMIUM_AND_REMAINING_TRANSACTIONAL_EVIDENCE`; `LEVEL_5=NOT_STARTED`; Gate del SHA de entrega queda para revisión CHAT. `SOURCE_CODE_BASE_SHA=f103ea5004cefc4f8d6a2f1d4261663eb81a5b29`; el SHA exacto de código y evidencia se registra en el handoff de esta entrega.

@@ -33,7 +33,7 @@ import { ControlRiesgoDto, MatrizBloque6Dto, MitigacionBloque4Dto, PlanMitigacio
 import { GlobalHttpStateService } from '../../../../../core/services/global-http-state.service';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 
-import { FormBuilderComponent } from '../../components/form-builder/form-builder.component';
+import { FormBuilderComponent, GuardadoDefinicionBuilder } from '../../components/form-builder/form-builder.component';
 import { DynamicFieldRendererComponent } from '../../components/dynamic-field-renderer/dynamic-field-renderer.component';
 import { FamiliaDetalleModalComponent } from '../../components/familia-detalle-modal/familia-detalle-modal.component';
 import { FamiliaCrearModalComponent } from '../../components/familia-crear-modal/familia-crear-modal.component';
@@ -3096,13 +3096,14 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     });
   }
 
-  async guardarDefinicion(): Promise<void> {
+  async guardarDefinicion(solicitud?: GuardadoDefinicionBuilder): Promise<void> {
     if (!this.esAdministrador() || this.soloLecturaDefinicion()) return;
     const version = this.versionEditando();
     if (!version) return;
     if (this.guardando()) return;
 
-    const jsonEnviado = this.definicionTecnica;
+    const jsonEnviado = solicitud?.json ?? this.definicionTecnica;
+    const catalogosRetirar = solicitud?.catalogosRetirar ?? [];
     try {
       JSON.parse(jsonEnviado);
     } catch (error) {
@@ -3124,7 +3125,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
     this.guardando.set(true);
     this.operacionBuilderEnCurso.set('guardar');
-    this.service.actualizarBorradorFormulario(version.verId, jsonEnviado).subscribe({
+    this.service.actualizarBorradorFormulario(version.verId, jsonEnviado, version.verHash, catalogosRetirar).subscribe({
       next: () => {
         this.registrarFormulasManuales(jsonEnviado).subscribe({
           next: registros => {
@@ -3299,7 +3300,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         publicar();
         return;
       }
-      this.service.actualizarBorradorFormulario(version.verId, definicionActual).subscribe({
+      this.service.actualizarBorradorFormulario(version.verId, definicionActual, version.verHash).subscribe({
         next: () => this.registrarFormulasManuales(definicionActual).subscribe({
           next: registros => {
             this.actualizarEstadoCoincidencias(registros);

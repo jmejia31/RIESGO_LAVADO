@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnInit, Output, computed, inject, signal } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
@@ -46,6 +46,11 @@ export interface FeedbackCatalogo {
   mensaje: string;
 }
 
+export interface GuardadoDefinicionBuilder {
+  json: string;
+  catalogosRetirar: Array<{ catalogoId: number; codigo: string; revision: number; hash: string }>;
+}
+
 import { ActionIconComponent } from '../../../../../shared/components/action-icon/action-icon.component';
 import { InstitutionalTooltipDirective } from '../../../../../shared/components/institutional-tooltip/institutional-tooltip.directive';
 import { obtenerCampoCanonico } from '../../models/campo-canonico-registry';
@@ -66,13 +71,14 @@ import { obtenerCampoCanonico } from '../../models/campo-canonico-registry';
   templateUrl: './form-builder.component.html',
   styleUrls: ['./form-builder.component.scss']
 })
-export class FormBuilderComponent implements OnInit {
+export class FormBuilderComponent implements OnInit, OnChanges {
   private readonly confirmation = inject(InstitutionalConfirmationService);
   @Input() jsonDefinicion: string = '';
   @Input() soloLectura: boolean = false;
   @Input() esAdministrador: boolean = false;
   @Input() versionCodigo: string = 'V1.0';
   @Input() versionNumero: number = 1;
+  @Input() hashVersionPersistido = '';
   @Input() estadoVersion?: EstadoFormulario;
   @Input() puedePublicar: boolean = false;
   @Input() procesando: boolean = false;
@@ -82,7 +88,7 @@ export class FormBuilderComponent implements OnInit {
   @Input() errorFeedback: string | null = null;
   @Input() mensajeFeedback: string | null = null;
 
-  @Output() guardarJson = new EventEmitter<string>();
+  @Output() guardarJson = new EventEmitter<GuardadoDefinicionBuilder>();
   @Output() publicar = new EventEmitter<string>();
   @Output() formulaCoincidenciaInvalidada = new EventEmitter<string>();
   @Output() cerrarErrorFeedback = new EventEmitter<void>();
@@ -95,6 +101,12 @@ export class FormBuilderComponent implements OnInit {
     secciones: [],
     catalogos: []
   });
+  private readonly bajasCatalogoPendientes = new Map<number, { catalogoId: number; codigo: string; revision: number; hash: string }>();
+
+  ngOnChanges(changes: SimpleChanges): void {
+    const hashChange = changes['hashVersionPersistido'];
+    if (hashChange && !hashChange.firstChange) this.bajasCatalogoPendientes.clear();
+  }
 
   /** Controles base conservados para el inspector y los contratos históricos. */
   readonly tiposControles: TipoControlDefinicion[] = [...TIPOS_CONTROLES_DISPONIBLES];
@@ -532,7 +544,7 @@ export class FormBuilderComponent implements OnInit {
     this.feedbackCatalogo.set({ tipo: 'exito', mensaje: `Catálogo "${nombreLimpio}" (${codigoLimpio}) actualizado exitosamente.` });
   }
 
-  eliminarCatalogo(codigo: string): void {
+  async eliminarCatalogo(codigo: string): Promise<void> {
     if (this.bloqueadoParaMutacion) return;
     const camposEnUso = this.camposQueUsanCatalogo(codigo);
     if (camposEnUso.length > 0) {
@@ -541,6 +553,26 @@ export class FormBuilderComponent implements OnInit {
       return;
     }
     const current = this.model();
+    const catalogo = (current.catalogos ?? []).find(c => c.codigo.trim().toLowerCase() === codigo.trim().toLowerCase());
+    if (!catalogo) return;
+    const metadata = catalogo.metadatosOriginales ?? {};
+    const catalogoId = Number(metadata['catalogoId']);
+    let baja: { catalogoId: number; codigo: string; revision: number; hash: string } | null = null;
+    if (Number.isFinite(catalogoId) && catalogoId > 0) {
+      const revision = Number(metadata['catalogoVersion']);
+      const hash = typeof metadata['catalogoHash'] === 'string' ? metadata['catalogoHash'] : '';
+      if (!Number.isInteger(revision) || revision < 1 || !/^[a-f\d]{64}$/i.test(hash)) {
+        this.feedbackCatalogo.set({ tipo: 'error', mensaje: `No se puede retirar ${codigo}: faltan identidad, revisión o hash verificables. Recargue la versión.` });
+        return;
+      }
+      const confirmado = await this.confirmation.confirm({
+        title: 'Retirar catálogo institucional',
+        message: `“${catalogo.nombre}” dejará de estar disponible en nuevas versiones y familias. El retiro se aplicará únicamente al guardar este borrador; su historial y snapshots se conservarán.`,
+        confirmLabel: 'Retirar al guardar', cancelLabel: 'Cancelar', confirmIcon: 'delete', confirmVariant: 'danger'
+      });
+      if (!confirmado) return;
+      baja = { catalogoId, codigo: catalogo.codigo, revision, hash };
+    }
     const catalogosFiltrados = (current.catalogos ?? []).filter(c => c.codigo.trim().toLowerCase() !== codigo.trim().toLowerCase());
     this.model.set({ ...current, catalogos: catalogosFiltrados });
     if (this.catalogoActivoCodigo()?.trim().toLowerCase() === codigo.trim().toLowerCase()) {
@@ -548,7 +580,10 @@ export class FormBuilderComponent implements OnInit {
     }
     this.catalogoEnEdicion.set(null);
     this.elementoEnEdicion.set(null);
-    this.feedbackCatalogo.set({ tipo: 'exito', mensaje: `Catálogo "${codigo}" eliminado correctamente.` });
+    if (baja) this.bajasCatalogoPendientes.set(baja.catalogoId, baja);
+    this.feedbackCatalogo.set({ tipo: 'info', mensaje: baja
+      ? `Retiro de “${codigo}” pendiente. Se aplicará junto con el guardado del borrador.`
+      : `“${codigo}” se quitó de este borrador local; todavía no estaba guardado en la biblioteca institucional.` });
   }
 
   iniciarNuevoElemento(): void {
@@ -733,7 +768,7 @@ export class FormBuilderComponent implements OnInit {
   emitirGuardado(): void {
     if (this.bloqueadoParaMutacion) return;
     if (!this.validarYObtenerErrores(true, true)) return;
-    this.guardarJson.emit(serializarBuilderModelAJson(this.model()));
+    this.guardarJson.emit({ json: serializarBuilderModelAJson(this.model()), catalogosRetirar: [...this.bajasCatalogoPendientes.values()] });
   }
 
   emitirPublicar(): void {

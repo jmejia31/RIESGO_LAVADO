@@ -123,6 +123,8 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
     public async Task<ServiceResult> ActualizarBorradorFormularioAsync(
         long versionId,
         string jsonConfig,
+        string hashEsperado,
+        IReadOnlyList<BajaCatalogoBorradorDto> catalogosRetirar,
         long usuarioId,
         CancellationToken cancellationToken = default)
     {
@@ -131,6 +133,15 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
         {
             return ServiceResult.BadRequest("La definición del formulario es obligatoria.");
         }
+
+        if (string.IsNullOrWhiteSpace(hashEsperado) || hashEsperado.Length != 64 || !hashEsperado.All(Uri.IsHexDigit))
+            return ServiceResult.BadRequest("Se requiere el hash SHA-256 de la versión que abrió el editor.");
+
+        if (catalogosRetirar is null || catalogosRetirar.Any(item => item is null
+            || item.CatalogoId <= 0 || string.IsNullOrWhiteSpace(item.Codigo)
+            || item.Revision <= 0 || string.IsNullOrWhiteSpace(item.Hash)
+            || item.Hash.Length != 64 || !item.Hash.All(Uri.IsHexDigit)))
+            return ServiceResult.BadRequest("La solicitud de baja contiene una identidad, revisión o hash de catálogo inválidos.");
 
         try
         {
@@ -148,6 +159,8 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
                 versionId,
                 jsonConfig,
                 CalcularHashSha256(jsonConfig),
+                hashEsperado,
+                catalogosRetirar,
                 usuarioId,
                 cancellationToken);
         }

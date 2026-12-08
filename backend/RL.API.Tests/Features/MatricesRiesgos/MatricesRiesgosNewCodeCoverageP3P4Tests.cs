@@ -256,14 +256,16 @@ public sealed class MatricesRiesgosNewCodeCoverageP3P4Tests
             Task.FromResult(ServiceResult.Ok("Borrador actualizado")));
 
         JToken documento = JToken.Parse("{\"secciones\":[]}");
-        IActionResult okResult = await controller.ActualizarBorradorFormulario(10, documento);
+        IActionResult okResult = await controller.ActualizarBorradorFormulario(10, new ActualizarBorradorFormularioDto
+        { JsonConfig = documento.ToString(Newtonsoft.Json.Formatting.None), HashEsperado = new string('a', 64) });
         Assert.IsType<OkObjectResult>(okResult);
 
         // 2. Rama Catch Exception -> 500 (Líneas 89-92)
         serviceStub.On(nameof(IMatricesRiesgosAppService.ActualizarBorradorFormularioAsync), _ =>
             throw new InvalidOperationException("Error interno en base de datos"));
 
-        IActionResult errResult = await controller.ActualizarBorradorFormulario(10, documento);
+        IActionResult errResult = await controller.ActualizarBorradorFormulario(10, new ActualizarBorradorFormularioDto
+        { JsonConfig = documento.ToString(Newtonsoft.Json.Formatting.None), HashEsperado = new string('a', 64) });
         ObjectResult objResult = Assert.IsType<ObjectResult>(errResult);
         Assert.Equal(500, objResult.StatusCode);
     }

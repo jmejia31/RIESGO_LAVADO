@@ -83,14 +83,16 @@ public sealed class MatricesRiesgosController : ControllerBase
     [AuditRequired("Actualización de borrador de formulario")]
     public async Task<IActionResult> ActualizarBorradorFormulario(
         long id,
-        [FromBody] JToken jsonConfig,
+        [FromBody] ActualizarBorradorFormularioDto solicitud,
         CancellationToken cancellationToken = default)
     {
         try
         {
             var result = await _service.ActualizarBorradorFormularioAsync(
                 id,
-                jsonConfig.ToString(Formatting.None),
+                solicitud.JsonConfig,
+                solicitud.HashEsperado,
+                solicitud.CatalogosRetirar,
                 ObtenerUsuarioId(),
                 cancellationToken);
             return Responder(result);

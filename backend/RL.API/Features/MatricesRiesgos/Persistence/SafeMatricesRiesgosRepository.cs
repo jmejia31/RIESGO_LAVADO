@@ -55,9 +55,11 @@ public sealed class SafeMatricesRiesgosRepository : IMatricesRiesgosRepository
         long versionId,
         string jsonConfig,
         string hash,
+        string hashEsperado,
+        IReadOnlyList<BajaCatalogoBorradorDto> catalogosRetirar,
         long usuarioId,
         CancellationToken cancellationToken = default) =>
-        _inner.ActualizarBorradorFormularioAsync(versionId, jsonConfig, hash, usuarioId, cancellationToken);
+        _inner.ActualizarBorradorFormularioAsync(versionId, jsonConfig, hash, hashEsperado, catalogosRetirar, usuarioId, cancellationToken);
 
     public Task<ResultadoRecuperacionCatalogosDto?> RecuperarCatalogosAprobadosAsync(long versionId, string hashEsperado, long usuarioId) =>
         _inner.RecuperarCatalogosAprobadosAsync(versionId, hashEsperado, usuarioId);

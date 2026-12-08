@@ -87,7 +87,9 @@ public sealed class MatricesRiesgosFormularioRoundTripTests
             Assert.Equal(77L, args[0]);
             jsonRecibido = Assert.IsType<string>(args[1]);
             hashRecibido = Assert.IsType<string>(args[2]);
-            Assert.Equal(99L, args[3]);
+            Assert.Equal(new string('a', 64), args[3]);
+            Assert.Empty(Assert.IsAssignableFrom<IReadOnlyList<BajaCatalogoBorradorDto>>(args[4]));
+            Assert.Equal(99L, args[5]);
             return Task.FromResult(true);
         });
 

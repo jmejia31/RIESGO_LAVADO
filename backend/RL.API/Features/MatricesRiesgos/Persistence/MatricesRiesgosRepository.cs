@@ -103,7 +103,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         string jsonConfig,
         long usuarioId,
         bool incorporarCatalogosInstitucionales,
-        bool actualizarSnapshotsAprobados = false)
+        bool actualizarSnapshotsAprobados = false,
+        bool excluirCatalogosRetiradosDeClon = false)
     {
         ValidarJson(jsonConfig, nameof(jsonConfig));
 
@@ -140,6 +141,12 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
 
             if (incorporarCatalogosInstitucionales)
             {
+                // Serialize a new-version snapshot against global catalog retirement.
+                // Saves/retirements lock these catalog rows too, so a draft cannot
+                // capture an active library row after its retirement commits.
+                await BloquearCatalogosElegiblesAsync(conn, trans);
+                if (excluirCatalogosRetiradosDeClon)
+                    jsonConfig = await QuitarSnapshotsRetiradosDelClonAsync(conn, trans, jsonConfig);
                 CatalogMergeResult merge = await FusionarBibliotecaAprobadaAsync(
                     conn, trans, jsonConfig,
                     replaceForNewDraft: !actualizarSnapshotsAprobados,
@@ -147,6 +154,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 if (merge.Conflicts.Count > 0)
                     throw new InvalidOperationException($"La biblioteca aprobada contiene conflictos con la definición: {string.Join(", ", merge.Conflicts)}.");
                 jsonConfig = merge.Definition.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
+                await BloquearAsociacionesCatalogoAsync(conn, trans, jsonConfig, CancellationToken.None);
             }
 
             const string sqlMax = @"
@@ -202,6 +210,64 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         }
     }
 
+    private static async Task BloquearCatalogosElegiblesAsync(OracleConnection conn, OracleTransaction trans)
+    {
+        await using var command = CrearComando(
+            "SELECT CAT_ID FROM RL_MR_CATALOGOS WHERE CAT_ACTIVO=1 ORDER BY CAT_ID FOR UPDATE", conn, trans);
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync()) { _ = reader.GetInt64(0); }
+    }
+
+    private static async Task<string> QuitarSnapshotsRetiradosDelClonAsync(
+        OracleConnection conn, OracleTransaction trans, string jsonConfig)
+    {
+        JsonObject root = JsonNode.Parse(jsonConfig) as JsonObject
+            ?? throw new InvalidOperationException("No se pudo comprobar la identidad de los catálogos del clon.");
+        JsonObject target = root["definicionFormulario"] as JsonObject ?? root;
+        bool catalogKeyAccented = target["catalogos"] is null && target["catálogos"] is not null;
+        JsonNode? catalogNode = target["catalogos"] ?? target["catálogos"];
+        if (catalogNode is null) return jsonConfig;
+
+        IEnumerable<(string Key, JsonObject Snapshot)> entries = catalogNode switch
+        {
+            JsonArray array => array.OfType<JsonObject>().Select((snapshot, index) => (index.ToString(System.Globalization.CultureInfo.InvariantCulture), snapshot)).ToArray(),
+            JsonObject map => map.Select(pair => (pair.Key, pair.Value as JsonObject)).Where(pair => pair.Item2 is not null).Select(pair => (pair.Key, pair.Item2!)).ToArray(),
+            _ => throw new InvalidOperationException("La colección de catálogos del clon tiene un formato no verificable.")
+        };
+        var remove = new List<string>();
+        foreach ((string key, JsonObject snapshot) in entries)
+        {
+            JsonObject? metadata = snapshot["metadatosOriginales"] as JsonObject;
+            if (!TryReadCatalogId(metadata, out long catalogId)) continue;
+            await using var check = CrearComando(
+                "SELECT CAT_ACTIVO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id FOR UPDATE", conn, trans);
+            check.Parameters.Add(new OracleParameter("id", catalogId));
+            object? active = await check.ExecuteScalarAsync();
+            if (active is null || active is DBNull)
+                throw new InvalidOperationException("Un snapshot persistido del clon ya no tiene identidad física verificable; no se creó el clon.");
+            if (Convert.ToInt32(active) == 0) remove.Add(key);
+        }
+        IEnumerable<string> orderedRemovals = catalogNode is JsonArray
+            ? remove.OrderByDescending(value => int.Parse(value, System.Globalization.CultureInfo.InvariantCulture))
+            : remove;
+        foreach (string key in orderedRemovals)
+        {
+            if (catalogNode is JsonArray array && int.TryParse(key, out int index)) array.RemoveAt(index);
+            else if (catalogNode is JsonObject map) map.Remove(key);
+        }
+        target.Remove("catálogos");
+        if (catalogKeyAccented) target["catalogos"] = catalogNode.DeepClone();
+        return root.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
+    }
+
+    private static bool TryReadCatalogId(JsonObject? metadata, out long catalogId)
+    {
+        catalogId = 0;
+        if (metadata?["catalogoId"] is not JsonValue value) return false;
+        return value.TryGetValue<long>(out catalogId)
+            || (value.TryGetValue<int>(out int id) && (catalogId = id) > 0);
+    }
+
     public async Task<long> ClonarVersionFormularioAsync(long versionOrigenId, long usuarioId)
     {
         VersionFormularioDto origen = await ObtenerVersionFormularioAsync(versionOrigenId)
@@ -215,7 +281,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             jsonClonado,
             usuarioId,
             incorporarCatalogosInstitucionales: true,
-            actualizarSnapshotsAprobados: true);
+            actualizarSnapshotsAprobados: true,
+            excluirCatalogosRetiradosDeClon: true);
     }
 
     private static async Task<CatalogMergeResult> FusionarBibliotecaAprobadaAsync(
@@ -397,6 +464,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         long versionId,
         string jsonConfig,
         string hash,
+        string hashEsperado,
+        IReadOnlyList<BajaCatalogoBorradorDto> catalogosRetirar,
         long usuarioId,
         CancellationToken cancellationToken = default)
     {
@@ -465,6 +534,21 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             if (!string.Equals(hashPersistido, CalcularHash(jsonAnterior), StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("El JSON del borrador no coincide con VER_HASH; no se reconciliaron catálogos.");
 
+            if (!string.Equals(hashPersistido, hashEsperado, StringComparison.OrdinalIgnoreCase))
+            {
+                // A lost HTTP response may replay the exact committed operation.
+                // Accept only if the exact resulting JSON/hash is already durable
+                // and every requested retirement is already audited.
+                if (string.Equals(jsonAnterior, jsonConfig, StringComparison.Ordinal)
+                    && string.Equals(hashPersistido, hash, StringComparison.OrdinalIgnoreCase)
+                    && await BajasYaConfirmadasAsync(conn, trans, catalogosRetirar, versionId, hashEsperado, cancellationToken))
+                {
+                    await trans.RollbackAsync();
+                    return true;
+                }
+                throw new InvalidOperationException("El borrador cambió desde que se abrió. Sus cambios locales se conservaron; recargue la versión antes de guardar.");
+            }
+
             CatalogosPlantillaInstitucional.ValidarAsociacionesCanonicas(jsonConfig);
 
             // An authenticated administrator may retry a previously saved
@@ -482,12 +566,16 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 return true;
             }
 
+            await RetirarCatalogosSolicitadosAsync(
+                conn, trans, catalogosRetirar, jsonConfig, versionId, hashPersistido, usuarioId, cancellationToken);
+
             // Keep ordinary form edits independent from the legacy MP01 source.
             // Only actual catalog additions/edits need catalog persistence; an
             // explicit omission from one draft is never a global delete request.
             await PersistirCambiosCatalogoAsync(
                 conn, trans, jsonAnterior, jsonConfig, usuarioId, versionId, hashPersistido,
                 cancellationToken: cancellationToken);
+            await BloquearAsociacionesCatalogoAsync(conn, trans, jsonConfig, cancellationToken);
 
             const string sql = @"
                 UPDATE RL_MR_VERSIONES_FORMULARIO
@@ -528,6 +616,184 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             await trans.RollbackAsync();
             throw;
         }
+    }
+
+    private async Task RetirarCatalogosSolicitadosAsync(
+        OracleConnection conn, OracleTransaction trans, IReadOnlyList<BajaCatalogoBorradorDto> solicitudes,
+        string jsonNuevo, long versionId, string hashDefinicionAnterior, long usuarioId,
+        CancellationToken cancellationToken)
+    {
+        if (solicitudes.Count == 0) return;
+        CatalogLibrarySchemaState schema = await CatalogWorkflowSchema.InspectAsync(conn, trans);
+        CatalogWorkflowSchema.EnsureLibraryAvailable(schema);
+        foreach (BajaCatalogoBorradorDto solicitud in solicitudes)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (CatalogoSnapshotBiblioteca.Leer(jsonNuevo).Any(c => c.Codigo.Equals(solicitud.Codigo, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException($"El catálogo {solicitud.Codigo} no puede retirarse mientras permanezca en la definición que se va a guardar.");
+
+            const string lockSql = "SELECT CAT_CODIGO,CAT_ACTIVO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id FOR UPDATE";
+            string codigo;
+            bool activo;
+            await using (var lockCatalog = CrearComando(lockSql, conn, trans))
+            {
+                lockCatalog.Parameters.Add(new OracleParameter("id", solicitud.CatalogoId));
+                await using var reader = await lockCatalog.ExecuteReaderAsync(cancellationToken);
+                if (!await reader.ReadAsync(cancellationToken))
+                    throw new InvalidOperationException($"No existe el catálogo {solicitud.Codigo}; no se retiró ni se guardó el borrador.");
+                codigo = reader.GetString(0);
+                activo = reader.GetInt32(1) == 1;
+            }
+            if (!activo) throw new InvalidOperationException($"El catálogo {codigo} ya fue retirado; recargue la versión antes de continuar.");
+            if (!codigo.Equals(solicitud.Codigo, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("La identidad del catálogo cambió; recargue la versión antes de guardar.");
+
+            RevisionCatalogo? revision = await LeerUltimaRevisionAsync(conn, trans, solicitud.CatalogoId);
+            if (revision is null || revision.Version != solicitud.Revision
+                || !string.Equals(revision.Hash, solicitud.Hash, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"El catálogo {codigo} cambió desde que fue cargado; recargue la versión antes de retirarlo.");
+            await ValidarHashUltimaRevisionAsync(conn, trans, solicitud.CatalogoId, revision.Snapshot.ToJsonString());
+
+            JsonNode definicionNueva = JsonNode.Parse(jsonNuevo)
+                ?? throw new InvalidOperationException("No se pudo verificar la definición que se va a guardar; no se retiró ningún catálogo.");
+            if (ReferenciaCampoCatalogo(definicionNueva, codigo)
+                || await ExisteDependenciaActivaCatalogoAsync(conn, trans, versionId, codigo, cancellationToken))
+                throw new InvalidOperationException($"No se puede retirar el catálogo {codigo}: todavía tiene asociaciones activas en esta u otra versión. Quite o cambie esas asociaciones y vuelva a guardar.");
+
+            const string retireHeader = "UPDATE RL_MR_CATALOGOS SET CAT_ACTIVO=0";
+            string updateHeader = schema == CatalogLibrarySchemaState.Governed
+                ? retireHeader + ",CAT_ESTADO='RETIRED' WHERE CAT_ID=:id AND CAT_ACTIVO=1"
+                : retireHeader + " WHERE CAT_ID=:id AND CAT_ACTIVO=1";
+            await using (var update = CrearComando(updateHeader, conn, trans))
+            {
+                update.Parameters.Add(new OracleParameter("id", solicitud.CatalogoId));
+                if (await update.ExecuteNonQueryAsync(cancellationToken) != 1)
+                    throw new InvalidOperationException($"No se pudo retirar el catálogo {codigo}; el guardado se canceló.");
+            }
+            await using (var deactivateElements = CrearComando(
+                "UPDATE RL_MR_ELEMENTOS_CATALOGO SET ELE_ACTIVO=0 WHERE ELE_CATALOGO_ID=:id AND ELE_ACTIVO=1", conn, trans))
+            {
+                deactivateElements.Parameters.Add(new OracleParameter("id", solicitud.CatalogoId));
+                await deactivateElements.ExecuteNonQueryAsync(cancellationToken);
+            }
+            await RegistrarAuditoriaCatalogoAsync(conn, trans, solicitud.CatalogoId, "UPDATE", revision,
+                codigo, revision.Version, revision.Snapshot, usuarioId, versionId, hashDefinicionAnterior,
+                "CATALOG_RETIRED_FROM_DRAFT");
+        }
+    }
+
+    private async Task<bool> BajasYaConfirmadasAsync(
+        OracleConnection conn, OracleTransaction trans, IReadOnlyList<BajaCatalogoBorradorDto> solicitudes,
+        long versionId, string hashEsperado, CancellationToken cancellationToken)
+    {
+        foreach (BajaCatalogoBorradorDto solicitud in solicitudes)
+        {
+            await using var check = CrearComando(@"SELECT c.CAT_CODIGO,c.CAT_ACTIVO
+                FROM RL_MR_CATALOGOS c WHERE c.CAT_ID=:id", conn, trans);
+            check.Parameters.Add(new OracleParameter("id", solicitud.CatalogoId));
+            await using var reader = await check.ExecuteReaderAsync(cancellationToken);
+            if (!await reader.ReadAsync(cancellationToken) || reader.GetInt32(1) != 0
+                || !reader.GetString(0).Equals(solicitud.Codigo, StringComparison.OrdinalIgnoreCase)
+                )
+                return false;
+            await reader.DisposeAsync();
+            await using var audit = CrearComando(@"SELECT AUD_DATOS_NVO FROM RL_AUDITORIA
+                WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='UPDATE'
+                  AND DBMS_LOB.INSTR(AUD_DATOS_NVO,'CATALOG_RETIRED_FROM_DRAFT')>0 ORDER BY AUD_ID DESC", conn, trans);
+            audit.Parameters.Add(new OracleParameter("id", solicitud.CatalogoId.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            await using var auditReader = await audit.ExecuteReaderAsync(cancellationToken);
+            bool replayFound = false;
+            while (await auditReader.ReadAsync(cancellationToken))
+            {
+                JsonObject? data;
+                try { data = JsonNode.Parse(auditReader.GetString(0)) as JsonObject; }
+                catch (System.Text.Json.JsonException) { continue; }
+                if (data?["evento"]?.GetValue<string>() == "CATALOG_RETIRED_FROM_DRAFT"
+                    && data["codigo"]?.GetValue<string>()?.Equals(solicitud.Codigo, StringComparison.OrdinalIgnoreCase) == true
+                    && data["versionFormularioOrigen"]?.GetValue<long>() == versionId
+                    && data["hashDefinicionOrigen"]?.GetValue<string>()?.Equals(hashEsperado, StringComparison.OrdinalIgnoreCase) == true
+                    && data["version"]?.GetValue<int>() == solicitud.Revision
+                    && data["hash"]?.GetValue<string>()?.Equals(solicitud.Hash, StringComparison.OrdinalIgnoreCase) == true)
+                { replayFound = true; break; }
+            }
+            if (!replayFound) return false;
+        }
+        return true;
+    }
+
+    private async Task<bool> ExisteDependenciaActivaCatalogoAsync(
+        OracleConnection conn, OracleTransaction trans, long versionExcluida, string codigo,
+        CancellationToken cancellationToken)
+    {
+        const string sql = @"SELECT VER_JSON FROM RL_MR_VERSIONES_FORMULARIO
+            WHERE VER_ID<>:versionId";
+        await using var command = CrearComando(sql, conn, trans);
+        command.Parameters.Add(new OracleParameter("versionId", versionExcluida));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            JsonNode? root;
+            try { root = JsonNode.Parse(reader.GetString(0)); }
+            catch (System.Text.Json.JsonException ex)
+            { throw new InvalidOperationException("No se pudo verificar de forma segura el uso de catálogos en otra versión; no se retiró el catálogo.", ex); }
+            if (root is not null && ReferenciaCampoCatalogo(root, codigo)) return true;
+        }
+        return false;
+    }
+
+    private async Task BloquearAsociacionesCatalogoAsync(
+        OracleConnection conn, OracleTransaction trans, string jsonConfig, CancellationToken cancellationToken)
+    {
+        JsonNode definition = JsonNode.Parse(jsonConfig)
+            ?? throw new InvalidOperationException("La definición guardada no permite comprobar sus asociaciones de catálogo.");
+        HashSet<string> snapshots = CatalogoSnapshotBiblioteca.Leer(jsonConfig)
+            .Select(catalog => catalog.Codigo).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (string code in CodigosCatalogoReferenciados(definition).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!snapshots.Contains(code))
+                throw new InvalidOperationException($"El campo asociado al catálogo {code} no contiene un snapshot verificable.");
+            await using var command = CrearComando(
+                "SELECT CAT_ACTIVO FROM RL_MR_CATALOGOS WHERE CAT_CODIGO=:codigo FOR UPDATE", conn, trans);
+            command.Parameters.Add(new OracleParameter("codigo", code));
+            object? active = await command.ExecuteScalarAsync(cancellationToken);
+            if (active is null || active is DBNull || Convert.ToInt32(active) != 1)
+                throw new InvalidOperationException($"El catálogo asociado {code} no está activo o no existe; no se guardaron cambios.");
+        }
+    }
+
+    private static IEnumerable<string> CodigosCatalogoReferenciados(JsonNode node)
+    {
+        if (node is JsonObject obj)
+        {
+            foreach (string key in new[] { "codigoCatalogo", "catalogoCodigo" })
+                if (obj[key] is JsonValue value && value.TryGetValue<string>(out string? code)
+                    && !string.IsNullOrWhiteSpace(code)) yield return code.Trim();
+            foreach (JsonNode? child in obj.Select(pair => pair.Value))
+                if (child is not null)
+                    foreach (string code in CodigosCatalogoReferenciados(child)) yield return code;
+        }
+        else if (node is JsonArray array)
+            foreach (JsonNode? child in array)
+                if (child is not null)
+                    foreach (string code in CodigosCatalogoReferenciados(child)) yield return code;
+    }
+
+    private static bool ReferenciaCampoCatalogo(JsonNode node, string codigo)
+    {
+        if (node is JsonObject obj)
+        {
+            foreach (string key in new[] { "codigoCatalogo", "catalogoCodigo" })
+                if (obj[key] is JsonValue value && value.TryGetValue<string>(out string? actual)
+                    && string.Equals(actual, codigo, StringComparison.OrdinalIgnoreCase)) return true;
+            foreach (JsonNode? child in obj.Select(pair => pair.Value))
+                if (child is not null && ReferenciaCampoCatalogo(child, codigo)) return true;
+        }
+        else if (node is JsonArray array)
+            foreach (JsonNode? child in array)
+                if (child is not null && ReferenciaCampoCatalogo(child, codigo)) return true;
+        return false;
     }
 
     private async Task<IReadOnlyList<string>> LeerCatalogosBibliotecaAsync(OracleConnection conn, OracleTransaction trans)
@@ -689,6 +955,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
 
             if (!persistido.Activo)
             {
+                if (ReferenciaCampoCatalogo(JsonNode.Parse(jsonNuevo)!, nuevo.Codigo))
+                    throw new InvalidOperationException($"El catálogo {nuevo.Codigo} fue retirado y no puede volver a asociarse ni guardarse como dependencia activa.");
                 if (sinCambiosEnBorrador) continue;
                 throw new InvalidOperationException($"El catálogo {nuevo.Codigo} está inactivo; editar un borrador histórico no puede reactivarlo.");
             }

@@ -654,7 +654,7 @@ describe('FormBuilderComponent y Adaptador Normalizador (Fases 3 y 4)', () => {
   describe('UI-FORM.5 — Estados y Ciclo de Edición del Form Builder', () => {
     it('emitirGuardado emite guardarJson cuando el modelo es válido y no está procesando', () => {
       let jsonEmitido = '';
-      component.guardarJson.subscribe(j => jsonEmitido = j);
+      component.guardarJson.subscribe(j => jsonEmitido = j.json);
 
       component.soloLectura = false;
       component.procesando = false;

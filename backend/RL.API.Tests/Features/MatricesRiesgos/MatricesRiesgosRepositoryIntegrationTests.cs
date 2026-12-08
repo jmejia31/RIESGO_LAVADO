@@ -1021,6 +1021,152 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
 
     [MatricesOracleRequiredFact]
     [Trait("Category", "OracleIntegration")]
+    public async Task CatalogoRetirado_ActualizaBibliotecaGlobalYElRetryExactoEsIdempotente()
+    {
+        await ValidarEntornoEjecucionAsync();
+        string suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        string code = "TMR_RETIRE_" + suffix;
+        var families = new List<long>();
+        var versions = new List<long>();
+        long catalogId = 0;
+        try
+        {
+            var db = new OracleDbContext(_connectionString!);
+            var repository = new MatricesRiesgosRepository(db, new AuditoriaRepository(db, new HttpContextAccessor()));
+            const string emptyDraft = "{\"secciones\":[{\"campos\":[{\"campoCanonicoId\":3,\"clave\":\"area\",\"etiqueta\":\"Área\",\"tipo\":\"texto\"},{\"campoCanonicoId\":14,\"clave\":\"dueno\",\"etiqueta\":\"Dueño\",\"tipo\":\"texto\"}]}],\"catalogos\":[]}";
+
+            long familyA = await CrearFamiliaSinteticaAsync("TMR_RETIRE_A_" + suffix);
+            families.Add(familyA);
+            long versionA = await repository.CrearBorradorFormularioAsync(familyA, "TMR_RETIRE_FORM_A_" + suffix, emptyDraft, 1);
+            versions.Add(versionA);
+            VersionFormularioDto initial = (await repository.ObtenerVersionFormularioAsync(versionA))!;
+            string withCatalog = AgregarCatalogo(initial.VerJson, code);
+            Assert.True(await repository.ActualizarBorradorFormularioAsync(versionA, withCatalog,
+                HashSha256(withCatalog), initial.VerHash, Array.Empty<BajaCatalogoBorradorDto>(), 1));
+
+            long familyB = await CrearFamiliaSinteticaAsync("TMR_RETIRE_B_" + suffix);
+            families.Add(familyB);
+            long versionB = await repository.CrearBorradorFormularioAsync(familyB, "TMR_RETIRE_FORM_B_" + suffix, emptyDraft, 1);
+            versions.Add(versionB);
+            VersionFormularioDto secondFamily = (await repository.ObtenerVersionFormularioAsync(versionB))!;
+            Assert.Contains(JsonNode.Parse(secondFamily.VerJson)!["catalogos"]!.AsArray(), item =>
+                string.Equals(item!["codigo"]!.GetValue<string>(), code, StringComparison.Ordinal));
+
+            JsonObject associatedRoot = JsonNode.Parse(withCatalog)!.AsObject();
+            associatedRoot["secciones"]!.AsArray()[0]!["campos"]!.AsArray().Add(new JsonObject
+            {
+                ["clave"] = "campo_sintetico_catalogo",
+                ["etiqueta"] = "Campo sintético asociado",
+                ["tipo"] = "selector-catalogo",
+                ["codigoCatalogo"] = code
+            });
+            string associatedJson = associatedRoot.ToJsonString();
+            VersionFormularioDto catalogSaved = (await repository.ObtenerVersionFormularioAsync(versionA))!;
+            Assert.True(await repository.ActualizarBorradorFormularioAsync(versionA, associatedJson,
+                HashSha256(associatedJson), catalogSaved.VerHash, Array.Empty<BajaCatalogoBorradorDto>(), 1));
+
+            int revision;
+            string revisionHash;
+            await using (OracleConnection read = CrearConexion())
+            {
+                await read.OpenAsync();
+                await using var command = new OracleCommand(@"SELECT c.CAT_ID,r.CREV_VERSION,r.CREV_HASH
+                    FROM RL_MR_CATALOGOS c JOIN RL_MR_CATALOGOS_REVISIONES r ON r.CREV_CATALOGO_ID=c.CAT_ID
+                    WHERE c.CAT_CODIGO=:code AND r.CREV_VERSION=(SELECT MAX(r2.CREV_VERSION) FROM RL_MR_CATALOGOS_REVISIONES r2 WHERE r2.CREV_CATALOGO_ID=c.CAT_ID)", read);
+                command.Parameters.Add(new OracleParameter("code", code));
+                await using var reader = await command.ExecuteReaderAsync();
+                Assert.True(await reader.ReadAsync());
+                catalogId = reader.GetInt64(0);
+                revision = reader.GetInt32(1);
+                revisionHash = reader.GetString(2);
+            }
+
+            JsonObject removedRoot = JsonNode.Parse(associatedJson)!.AsObject();
+            JsonArray catalogs = removedRoot["catalogos"]!.AsArray();
+            JsonNode catalogNode = Assert.Single(catalogs.Where(item => item!["codigo"]!.GetValue<string>() == code))!;
+            catalogs.Remove(catalogNode);
+            string removedJson = removedRoot.ToJsonString();
+            VersionFormularioDto beforeRetire = (await repository.ObtenerVersionFormularioAsync(versionA))!;
+            var intent = new BajaCatalogoBorradorDto { CatalogoId = catalogId, Codigo = code, Revision = revision, Hash = revisionHash };
+            await Assert.ThrowsAsync<InvalidOperationException>(() => repository.ActualizarBorradorFormularioAsync(
+                versionA, removedJson, HashSha256(removedJson), beforeRetire.VerHash, new[] { intent }, 1));
+            await using (OracleConnection stillActive = CrearConexion())
+            {
+                await stillActive.OpenAsync();
+                Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(stillActive,
+                    "SELECT CAT_ACTIVO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", new OracleParameter("id", catalogId))));
+            }
+            removedRoot["secciones"]!.AsArray()[0]!["campos"]!.AsArray().RemoveAt(2);
+            removedJson = removedRoot.ToJsonString();
+            Assert.True(await repository.ActualizarBorradorFormularioAsync(versionA, removedJson, HashSha256(removedJson),
+                beforeRetire.VerHash, new[] { intent }, 1));
+
+            await using (OracleConnection independent = CrearConexion())
+            {
+                await independent.OpenAsync();
+                Assert.Equal(0, Convert.ToInt32(await ObtenerEscalarAsync(independent,
+                    "SELECT CAT_ACTIVO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", new OracleParameter("id", catalogId))));
+                Assert.Equal(0, Convert.ToInt32(await ObtenerEscalarAsync(independent,
+                    "SELECT COUNT(*) FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_CATALOGO_ID=:id AND ELE_ACTIVO=1", new OracleParameter("id", catalogId))));
+                Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(independent,
+                    "SELECT COUNT(*) FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_CATALOGO_ID=:id AND CREV_VERSION=:version AND CREV_HASH=:hash",
+                    new OracleParameter("id", catalogId), new OracleParameter("version", revision), new OracleParameter("hash", revisionHash))));
+                Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(independent,
+                    "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_REGISTRO_ID=:id AND DBMS_LOB.INSTR(AUD_DATOS_NVO,'CATALOG_RETIRED_FROM_DRAFT')>0",
+                    new OracleParameter("id", catalogId.ToString(System.Globalization.CultureInfo.InvariantCulture)))));
+            }
+
+            VersionFormularioDto committed = (await repository.ObtenerVersionFormularioAsync(versionA))!;
+            Assert.Equal(HashSha256(removedJson), committed.VerHash);
+            Assert.NotEqual(beforeRetire.VerHash, committed.VerHash);
+            Assert.True(await repository.ActualizarBorradorFormularioAsync(versionA, removedJson, HashSha256(removedJson),
+                beforeRetire.VerHash, new[] { intent }, 1));
+            Assert.Equal(committed.VerHash, (await repository.ObtenerVersionFormularioAsync(versionA))!.VerHash);
+
+            long familyC = await CrearFamiliaSinteticaAsync("TMR_RETIRE_C_" + suffix);
+            families.Add(familyC);
+            long versionC = await repository.CrearBorradorFormularioAsync(familyC, "TMR_RETIRE_FORM_C_" + suffix, emptyDraft, 1);
+            versions.Add(versionC);
+            Assert.DoesNotContain(JsonNode.Parse((await repository.ObtenerVersionFormularioAsync(versionC))!.VerJson)!["catalogos"]!.AsArray(), item =>
+                string.Equals(item!["codigo"]!.GetValue<string>(), code, StringComparison.Ordinal));
+            long cloneId = await repository.ClonarVersionFormularioAsync(versionB, 1);
+            versions.Add(cloneId);
+            string cloneJson = (await repository.ObtenerVersionFormularioAsync(cloneId))!.VerJson;
+            Assert.DoesNotContain(JsonNode.Parse(cloneJson)!["catalogos"]!.AsArray(), item =>
+                string.Equals(item!["codigo"]!.GetValue<string>(), code, StringComparison.Ordinal));
+
+            JsonObject staleRoot = JsonNode.Parse(removedJson)!.AsObject();
+            staleRoot["residualStaleWrite"] = true;
+            string staleDifferentJson = staleRoot.ToJsonString();
+            Assert.NotEqual(removedJson, staleDifferentJson);
+            Assert.NotEqual(committed.VerHash, HashSha256(staleDifferentJson));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => repository.ActualizarBorradorFormularioAsync(
+                versionA, staleDifferentJson, HashSha256(staleDifferentJson), beforeRetire.VerHash, Array.Empty<BajaCatalogoBorradorDto>(), 1));
+            Assert.Equal(committed.VerHash, (await repository.ObtenerVersionFormularioAsync(versionA))!.VerHash);
+        }
+        finally
+        {
+            await using OracleConnection cleanup = CrearConexion();
+            await cleanup.OpenAsync();
+            foreach (long version in versions)
+            {
+                await EjecutarAsync(cleanup, "DELETE FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_VERSIONES_FORMULARIO' AND AUD_REGISTRO_ID=:id", new OracleParameter("id", version.ToString()));
+                await EjecutarAsync(cleanup, "DELETE FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id", new OracleParameter("id", version));
+            }
+            foreach (long family in families)
+                await EjecutarAsync(cleanup, "DELETE FROM RL_MR_FAMILIAS_FORMULARIO WHERE FAM_ID=:id", new OracleParameter("id", family));
+            if (catalogId > 0)
+            {
+                await EjecutarAsync(cleanup, "DELETE FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_REGISTRO_ID=:id", new OracleParameter("id", catalogId.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                await EjecutarAsync(cleanup, "DELETE FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_CATALOGO_ID=:id", new OracleParameter("id", catalogId));
+                await EjecutarAsync(cleanup, "DELETE FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_CATALOGO_ID=:id", new OracleParameter("id", catalogId));
+                await EjecutarAsync(cleanup, "DELETE FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", new OracleParameter("id", catalogId));
+            }
+        }
+    }
+
+    [MatricesOracleRequiredFact]
+    [Trait("Category", "OracleIntegration")]
     public async Task BibliotecaGlobal_CreceDeOnceATreceEntreFamiliasYSobreviveNuevoRepositorio()
     {
         await ValidarEntornoEjecucionAsync();

@@ -155,7 +155,11 @@ public sealed class MatricesRiesgosControllerTests
         const string contenido = "{\"secciones\":[{\"clave\":\"prueba1\"}]}";
         JToken documento = JToken.Parse(contenido);
 
-        IActionResult result = await controller.ActualizarBorradorFormulario(17, documento);
+        IActionResult result = await controller.ActualizarBorradorFormulario(17, new ActualizarBorradorFormularioDto
+        {
+            JsonConfig = documento.ToString(Newtonsoft.Json.Formatting.None),
+            HashEsperado = new string('a', 64)
+        });
 
         Assert.IsType<OkObjectResult>(result);
         StubInvocation llamada = Assert.Single(service.CallsTo(nameof(IMatricesRiesgosAppService.ActualizarBorradorFormularioAsync)));

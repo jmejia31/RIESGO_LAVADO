@@ -7320,3 +7320,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Se reutiliza sin repetición la evidencia integrada ya aceptada en el expediente: 11/103→12/105→13/106, Chromium en 1280×900 y 390×844, persistencia entre familias y tras reinicio de API aislada, asociación compatible/incompatible y recuperación sintética idempotente.
 - Orden vigente: MP01 v2 fue ejemplo eliminado y no requiere recuperación institucional (`NOT_APPLICABLE`). El GET `/api/configuracion/sistema` 500 es de Configuración, consulta `RL_CONFIG_SISTEMA`; la causa precisa no se puede establecer sin body/logs. No se hizo ninguna llamada nueva ni se reinició el servicio.
 - Preservar todos los cambios ajenos; no modificar MP01 v1, Excel original, otros módulos, main, producción ni Oracle institucional. Sin publicación de formulario. Nivel 4 sigue parcial para UAT del propietario y revisión CHAT; Issue #64 abierta; Nivel 5 no iniciado. Un único push selectivo pendiente; Gate del SHA nuevo no se esperará ni se declarará SUCCESS.
+
+## Estado COD — 2026-12-08 11:14 -06:00 — Issue #64
+
+- Base `f103ea5004cefc4f8d6a2f1d4261663eb81a5b29`; delta residual para baja global segura de catálogos, hash esperado, exclusión en nuevas familias/clones y feedback de UI.
+- Evidencia fresca: Oracle XE sintético 1/1; backend focal 30/30; Angular focal 90/90. Foco, no suites generales.
+- Issue #64: criterio 21 PASS focal; criterios 23 y 24 PARTIAL. Faltan API HTTP autenticada + Chromium para esta nueva operación, carreras HTTP, RBAC, fallo precommit/pérdida postcommit y completar matriz de históricos/dependencias. Evidencia anterior de 11→13 y layouts se conserva como heredada.
+- No SQL institucional, no MP01, no publicación de formulario, no servicios del propietario ni otros módulos. Issue abierta, Nivel 4 parcial; Nivel 5 no iniciado. Gate nuevo pendiente de revisión CHAT.
+- Pendiente inmediato: stage selectivo, commit/push único de este delta; conservar el resto de cambios preexistentes sin tocar.

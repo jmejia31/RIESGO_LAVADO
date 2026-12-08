@@ -15,6 +15,8 @@ public interface IMatricesRiesgosAppService
     Task<ServiceResult> ActualizarBorradorFormularioAsync(
         long versionId,
         string jsonConfig,
+        string hashEsperado,
+        IReadOnlyList<BajaCatalogoBorradorDto> catalogosRetirar,
         long usuarioId,
         CancellationToken cancellationToken = default);
     Task<ServiceResult<ResultadoRecuperacionCatalogosDto>> RecuperarCatalogosAprobadosAsync(long versionId, string hashEsperado, long usuarioId);

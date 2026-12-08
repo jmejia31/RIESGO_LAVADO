@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { SimpleChange } from '@angular/core';
+import Swal from 'sweetalert2';
 import { FormBuilderComponent } from './form-builder.component';
 import { serializarBuilderModelAJson } from '../../models/form-builder.models';
 import { validarFormBuilderModel } from '../../utils/form-builder-validator.util';
@@ -82,6 +84,36 @@ describe('FormBuilderCatalogManagementSpec — Administración Visual de Catálo
     expect(component.catalogosList()[0].codigo).toBe('CAT_TIPO_RIESGO');
     expect(component.catalogosList()[0].elementos).toHaveLength(3);
     expect(component.catalogosList()[1].codigo).toBe('CAT_CONTROLES');
+  });
+
+  it('solicita la baja global explícita y no presenta éxito hasta guardar el borrador', async () => {
+    const current = component.model();
+    const catalog = current.catalogos![0];
+    component.model.set({
+      ...current,
+      secciones: current.secciones.map(section => ({
+        ...section,
+        campos: section.campos.map(({ codigoCatalogo: _codigo, ...field }) => ({ ...field, tipo: 'texto' as const }))
+      })),
+      catalogos: current.catalogos!.map(item => item.codigo === catalog.codigo
+        ? { ...item, metadatosOriginales: { catalogoId: 901, catalogoVersion: 3, catalogoHash: 'a'.repeat(64) } }
+        : item)
+    });
+    vi.spyOn(Swal, 'fire').mockResolvedValue({ isConfirmed: true } as Awaited<ReturnType<typeof Swal.fire>>);
+    const emitted = vi.fn();
+    component.guardarJson.subscribe(emitted);
+
+    await component.eliminarCatalogo(catalog.codigo);
+    expect(component.feedbackCatalogo()?.tipo).toBe('info');
+    expect(component.feedbackCatalogo()?.mensaje).toContain('pendiente');
+    component.emitirGuardado();
+    expect(emitted).toHaveBeenLastCalledWith(expect.objectContaining({
+      catalogosRetirar: [{ catalogoId: 901, codigo: catalog.codigo, revision: 3, hash: 'a'.repeat(64) }]
+    }));
+
+    component.ngOnChanges({ hashVersionPersistido: new SimpleChange('hash-anterior', 'hash-confirmado', false) });
+    component.emitirGuardado();
+    expect(emitted).toHaveBeenLastCalledWith(expect.objectContaining({ catalogosRetirar: [] }));
   });
 
   it('2. Permite crear un catálogo nuevo con código y nombre', () => {
@@ -245,7 +277,8 @@ describe('FormBuilderCatalogManagementSpec — Administración Visual de Catálo
 
     // Procedemos a eliminarlo
     component.eliminarCatalogo('CAT_TEMPORAL');
-    expect(component.feedbackCatalogo()?.tipo).toBe('exito');
+    expect(component.feedbackCatalogo()?.tipo).toBe('info');
+    expect(component.feedbackCatalogo()?.mensaje).toContain('borrador local');
     expect(component.catalogosList()).toHaveLength(2);
     expect(component.catalogosList().some(c => c.codigo === 'CAT_TEMPORAL')).toBe(false);
   });
