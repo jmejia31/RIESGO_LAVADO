@@ -97,6 +97,10 @@ public static class CatalogosPlantillaInstitucional
                 if (!TryReadLong(campo, "campoCanonicoId", out long canonicalId)
                     || !AsociacionesCanonicas.TryGetValue(canonicalId, out string? codigoEsperado)) continue;
 
+                // Area is intentionally born as a text input. Its catalog binding
+                // is an explicit builder choice and is never inferred on create.
+                if (canonicalId == 3) continue;
+
                 string? propiedadCodigo = campo.ContainsKey("codigoCatalogo") ? "codigoCatalogo"
                     : campo.ContainsKey("catalogoCodigo") ? "catalogoCodigo"
                     : campo.ContainsKey("catalogo") ? "catalogo" : null;
@@ -112,6 +116,7 @@ public static class CatalogosPlantillaInstitucional
     {
         JsonObject root = JsonNode.Parse(definicion) as JsonObject
             ?? throw new InvalidOperationException("La definición del formulario debe ser un objeto JSON.");
+        if (root["definicionFormulario"] is JsonObject nested) root = nested;
         if (root["secciones"] is not JsonArray secciones) return;
         foreach (JsonObject? seccion in secciones.OfType<JsonObject>())
         {
@@ -133,15 +138,35 @@ public static class CatalogosPlantillaInstitucional
 
                 string tipoEsperado = canonico.TipoBuilder;
                 string? tipoDeclarado = campo["tipo"]?.GetValue<string>();
-                if (!string.IsNullOrWhiteSpace(tipoDeclarado)
-                    && !string.Equals(tipoDeclarado, tipoEsperado, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException(
-                        $"El campo institucional {canonicalId} requiere el tipo {tipoEsperado}; se rechazó {tipoDeclarado}.");
-
                 string? codigo = campo["codigoCatalogo"]?.GetValue<string>()
                     ?? campo["catalogoCodigo"]?.GetValue<string>()
                     ?? campo["catalogo"]?.GetValue<string>();
+                string[] codigosDeclarados = new[] { "codigoCatalogo", "catalogoCodigo", "catalogo" }
+                    .Select(propiedad => campo[propiedad]?.GetValue<string>())
+                    .Where(valor => !string.IsNullOrWhiteSpace(valor))
+                    .Select(valor => valor!.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
+                if (codigosDeclarados.Length > 1)
+                    throw new InvalidOperationException($"El campo canónico {canonicalId} declara códigos de catálogo en conflicto.");
+                bool areaTextualInicial = canonicalId == 3
+                    && string.Equals(tipoDeclarado, "texto", StringComparison.OrdinalIgnoreCase)
+                    && string.IsNullOrWhiteSpace(codigo);
+                bool tipoValido = areaTextualInicial
+                    || string.IsNullOrWhiteSpace(tipoDeclarado)
+                    || string.Equals(tipoDeclarado, tipoEsperado, StringComparison.OrdinalIgnoreCase);
+                if (!tipoValido)
+                    throw new InvalidOperationException(
+                        $"El campo institucional {canonicalId} requiere el tipo {tipoEsperado}; se rechazó {tipoDeclarado}.");
+
                 bool admiteCatalogo = tipoEsperado is "selector-catalogo" or "catalogo-multiple";
+                if (canonicalId == 3 && !areaTextualInicial
+                    && string.Equals(tipoDeclarado, "selector-catalogo", StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(codigo, "MR_AREA_PRINCIPAL", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("El campo canónico 3 solo admite MR_AREA_PRINCIPAL y requiere una asociación explícita.");
+                if (canonicalId == 3 && string.Equals(tipoDeclarado, "selector-catalogo", StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(codigo, "MR_AREA_PRINCIPAL", StringComparison.Ordinal))
+                    throw new InvalidOperationException("El campo canónico 3 solo admite la identidad exacta MR_AREA_PRINCIPAL.");
                 if (!admiteCatalogo && !string.IsNullOrWhiteSpace(codigo))
                     throw new InvalidOperationException(
                         $"El campo institucional {canonicalId} no admite catálogo; se rechazó {codigo}.");

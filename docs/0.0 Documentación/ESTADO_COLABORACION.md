@@ -7300,3 +7300,14 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Build Release de `RL.API.csproj` con salida aislada: exit 0, 0 advertencias y 0 errores. La compilación no tocó la salida bloqueada por procesos propietarios.
 - Docker XE residual sigue disponible. No se repitió Chromium ni se levantó una segunda API en este tramo. Run 48041308026 es del SHA anterior; el resultado del SHA que se publique ahora queda pendiente y no se declara SUCCESS.
 - Nivel 4 continúa parcial: queda pendiente la evidencia integrada única Chromium + frontend/API sintéticos + Oracle XE con todas las ramas exigidas; la recuperación de MP01 v2 institucional corresponde al propietario mediante su flujo gobernado. Issue #64 abierta; Nivel 5 sin iniciar.
+
+## Estado vivo — Issue #64, continuación integrada Nivel 4 (COD, 2026-12-08)
+
+- Chromium/Angular/API Matrices/Oracle XE sintético: crecimiento 11/103→12/105→13/106 mediante guardado normal, reutilización entre familias y tras reinicio aislado de API; viewports 1280×900 y 390×844.
+- Oracle independiente: 13 cabeceras, 106 elementos, 13 revisiones; hashes de revisión 13/13 y definiciones 4/4 recalculados coincidentes. Recuperación v2 sintética idempotente, preservó diseño e insertó una auditoría.
+- Campo 03 textual inicial y sin vínculo; asociación exacta a MR_AREA_PRINCIPAL aceptada, incompatible 409 sin escritura. Campo 14 permanece texto. Se corrigió el formulario de alta desde acciones.
+- Pruebas focales: backend 62 PASS, integración XE 2 PASS, Angular 147 PASS. Concurrencia, rollback/cancelación, RBAC, clonación e históricos son evidencia previa aceptada y reutilizada.
+- La carcasa UI usó respuestas sintéticas solo para endpoints generales ajenos; `/api/matrices-riesgos/*` fueron reales. GET de solo lectura a configuración general del backend del propietario respondió 500 antes del aislamiento; sin escritura ni reinicio. Procesos propios detenidos.
+- MP01 v2 institucional queda para el propietario. Issue #64 sigue OPEN; `LEVEL_4=READY_FOR_OWNER_REVIEW`; Gate del nuevo SHA pendiente revisión CHAT; Nivel 5 no iniciado.
+
+- Registro completado: 2026-12-08 08:58:16 -06:00 (hora local America/Tegucigalpa).

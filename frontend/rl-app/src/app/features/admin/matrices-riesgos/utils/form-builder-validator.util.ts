@@ -142,7 +142,14 @@ export function validarFormBuilderModel(model: FormBuilderModel, options: FormBu
           if (protegido && (!cmp.soloLectura || cmp.persistirRespuesta !== false)) {
             errores.push({ campo: cmp.clave || posicion, mensaje: `El campo ${descriptor.campoCanonicoId} es institucionalmente protegido: debe ser solo lectura y no persistir respuesta escalar.` });
           }
-          if ((descriptor.modo === 'CALCULATED' || descriptor.modo === 'SYSTEM') && cmp.tipo !== descriptor.tipoBuilder) {
+          const areaTextInitial = descriptor.campoCanonicoId === 3
+            && cmp.tipo === 'texto'
+            && !cmp.codigoCatalogo?.trim();
+          const areaSelector = descriptor.campoCanonicoId === 3
+            && cmp.tipo === 'selector-catalogo'
+            && cmp.codigoCatalogo?.trim() === 'MR_AREA_PRINCIPAL';
+          if ((descriptor.modo === 'CALCULATED' || descriptor.modo === 'SYSTEM')
+            && cmp.tipo !== descriptor.tipoBuilder && !areaTextInitial && !areaSelector) {
             errores.push({ campo: cmp.clave || posicion, mensaje: `El tipo del campo ${descriptor.campoCanonicoId} debe conservar la representación institucional ${descriptor.tipoBuilder}.` });
           }
           if (descriptor.modo === 'CALCULATED' && cmp.permiteValorManual) {
@@ -199,6 +206,19 @@ export function validarFormBuilderModel(model: FormBuilderModel, options: FormBu
             if (!options.permitirPendientesBorrador) errores.push({ campo: cmp.clave || posicion, mensaje: `El campo "${cmp.etiqueta || cmp.clave}" referencia el catálogo inexistente "${cmp.codigoCatalogo}".` });
           } else if (cmp.campoCanonicoId && !catalogoCanonicoCompatibleConCampo(cmp.campoCanonicoId, codigoCatalogo)) {
             if (!options.permitirPendientesBorrador) errores.push({ campo: cmp.clave || posicion, mensaje: `El catálogo "${cmp.codigoCatalogo}" no es compatible con el contrato institucional del campo ${cmp.campoCanonicoId}.` });
+          }
+        }
+
+        if (descriptor?.campoCanonicoId === 3) {
+          const areaCode = cmp.codigoCatalogo?.trim();
+          if (cmp.tipo === 'texto' && areaCode) {
+            errores.push({ campo: cmp.clave || posicion, mensaje: 'El campo 03 textual no puede conservar una asociación a catálogo.' });
+          }
+          if (cmp.tipo === 'selector-catalogo' && areaCode && areaCode !== 'MR_AREA_PRINCIPAL') {
+            errores.push({ campo: cmp.clave || posicion, mensaje: 'El campo 03 solo admite el catálogo MR_AREA_PRINCIPAL.' });
+          }
+          if (cmp.tipo !== 'texto' && cmp.tipo !== 'selector-catalogo') {
+            errores.push({ campo: cmp.clave || posicion, mensaje: 'El campo 03 solo puede iniciar como texto o asociarse explícitamente al selector de áreas.' });
           }
         }
 

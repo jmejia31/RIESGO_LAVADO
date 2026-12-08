@@ -49,7 +49,7 @@ export function catalogoCanonicoCompatibleConCampo(campoCanonicoId: number | und
   const codigo = codigoCatalogo.trim();
   const identidadDeclarada = DECLARED_FIELD_CATALOG_SEMANTICS[codigo];
   if (identidadDeclarada) return identidadDeclarada === esperado;
-  if (esperado === 'AREA') return codigo === 'AREA';
+  if (esperado === 'AREA') return false;
   if (esperado === 'AREA_CONSOLIDATED') return false;
   return CATALOG_CODE_MAP[codigo] === esperado;
 }

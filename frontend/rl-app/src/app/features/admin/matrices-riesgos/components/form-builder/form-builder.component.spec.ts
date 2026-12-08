@@ -63,6 +63,16 @@ describe('FormBuilderComponent y Adaptador Normalizador (Fases 3 y 4)', () => {
     expect(component.inspectorResponsiveAbierto()).toBe(false);
   });
 
+  it('abre el formulario de alta de catálogo desde Acciones sin limpiar el estado de edición', () => {
+    component.cambiarVista('secciones');
+    component.iniciarNuevoCatalogoDesdeAcciones();
+    fixture.detectChanges();
+
+    expect(component.vistaActiva()).toBe('catalogos');
+    expect(component.catalogoEnEdicion()).toMatchObject({ esNuevo: true });
+    expect(fixture.nativeElement.querySelector('#input-catalogo-codigo')).toBeTruthy();
+  });
+
   it('bloquea la visualización del editor JSON técnico si esAdministrador es false', () => {
     component.esAdministrador = false;
     component.toggleModoJson();
@@ -341,8 +351,7 @@ describe('FormBuilderComponent y Adaptador Normalizador (Fases 3 y 4)', () => {
     expect(campos[0]).toMatchObject({
       campoCanonicoId: 3,
       clave: 'area_principal',
-      tipo: 'selector-catalogo',
-      codigoCatalogo: 'AREA',
+      tipo: 'texto',
       obligatorio: true,
       soloLectura: false,
       persistirRespuesta: true,
@@ -357,6 +366,7 @@ describe('FormBuilderComponent y Adaptador Normalizador (Fases 3 y 4)', () => {
       persistirRespuesta: true
     });
     expect(campos[1].codigoCatalogo).toBeUndefined();
+    expect(campos[0].codigoCatalogo).toBeUndefined();
   });
 
   it('no marca como obligatorios los campos canónicos derivados o vinculados', () => {

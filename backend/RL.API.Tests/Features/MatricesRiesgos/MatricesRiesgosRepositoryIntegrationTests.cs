@@ -516,7 +516,7 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                 await EjecutarAsync(seed, transaction,
                     "INSERT INTO RL_MR_FAMILIAS_FORMULARIO (FAM_ID,FAM_CODIGO,FAM_NOMBRE,FAM_ACTIVO,FAM_ARCHIVADA) VALUES (:id,'MP01','Fuente inicial sintética',1,0)",
                     new OracleParameter("id", sourceFamilyId));
-                const string sourceDraftJson = "{\"secciones\":[{\"campos\":[{\"campoCanonicoId\":3,\"clave\":\"area\",\"etiqueta\":\"Área\",\"tipo\":\"selector-catalogo\"},{\"campoCanonicoId\":14,\"clave\":\"dueno\",\"etiqueta\":\"Dueño\",\"tipo\":\"texto\"}]}],\"catalogos\":[]}";
+                const string sourceDraftJson = "{\"secciones\":[{\"campos\":[{\"campoCanonicoId\":3,\"clave\":\"area\",\"etiqueta\":\"Área\",\"tipo\":\"texto\"},{\"campoCanonicoId\":14,\"clave\":\"dueno\",\"etiqueta\":\"Dueño\",\"tipo\":\"texto\"}]}],\"catalogos\":[]}";
                 await EjecutarAsync(seed, transaction,
                     "INSERT INTO RL_MR_VERSIONES_FORMULARIO (VER_ID,VER_FAMILIA_ID,VER_CODIGO,VER_VERSION,VER_JSON,VER_HASH,VER_ESTADO,VER_VIGENTE,VER_USR_CREACION) VALUES (:id,:familia,'MP01',1,:json,:hash,'DRAFT',0,1)",
                     new OracleParameter("id", sourceVersionId),
@@ -531,7 +531,7 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             Assert.True(await repository.ActualizarBorradorFormularioAsync(sourceVersionId, sourceJson, HashSha256(sourceJson), 1));
             long family9 = await CrearFamiliaSinteticaAsync("TMR_CAT9_" + suffix);
             targetFamilies.Add(family9);
-            const string emptyDraft = "{\"secciones\":[{\"campos\":[{\"campoCanonicoId\":3,\"clave\":\"area\",\"etiqueta\":\"Área\",\"tipo\":\"selector-catalogo\"},{\"campoCanonicoId\":14,\"clave\":\"dueno\",\"etiqueta\":\"Dueño\",\"tipo\":\"texto\"}]}],\"catalogos\":[]}";
+            const string emptyDraft = "{\"secciones\":[{\"campos\":[{\"campoCanonicoId\":3,\"clave\":\"area\",\"etiqueta\":\"Área\",\"tipo\":\"texto\"},{\"campoCanonicoId\":14,\"clave\":\"dueno\",\"etiqueta\":\"Dueño\",\"tipo\":\"texto\"}]}],\"catalogos\":[]}";
             long version9 = await repository.CrearBorradorFormularioAsync(family9, "TMR_FORM9_" + suffix, emptyDraft, 1);
             targetVersions.Add(version9);
             if (catalogPrecheckPassed)
@@ -549,7 +549,8 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             VersionFormularioDto read9 = (await repository.ObtenerVersionFormularioAsync(version9))!;
             Assert.Equal(9, JsonNode.Parse(read9.VerJson)!["catalogos"]!.AsArray().Count);
             Assert.Equal(97, JsonNode.Parse(read9.VerJson)!["catalogos"]!.AsArray().Sum(c => c!["elementos"]!.AsArray().Count));
-            Assert.Equal("MR_AREA_PRINCIPAL", JsonNode.Parse(read9.VerJson)!["secciones"]![0]!["campos"]![0]!["codigoCatalogo"]!.GetValue<string>());
+            Assert.Equal("texto", JsonNode.Parse(read9.VerJson)!["secciones"]![0]!["campos"]![0]!["tipo"]!.GetValue<string>());
+            Assert.Null(JsonNode.Parse(read9.VerJson)!["secciones"]![0]!["campos"]![0]!["codigoCatalogo"]);
             Assert.Null(JsonNode.Parse(read9.VerJson)!["secciones"]![0]!["campos"]![1]!["codigoCatalogo"]);
 
             long family9Control = await CrearFamiliaSinteticaAsync("TMR_CAT9C_" + suffix);
@@ -1040,7 +1041,7 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
         {
             var db = new OracleDbContext(_connectionString!);
             var repository = new MatricesRiesgosRepository(db, new AuditoriaRepository(db, new HttpContextAccessor()));
-            const string emptyDraft = "{\"secciones\":[{\"campos\":[{\"campoCanonicoId\":3,\"clave\":\"area\",\"etiqueta\":\"Área\",\"tipo\":\"selector-catalogo\"},{\"campoCanonicoId\":14,\"clave\":\"dueno\",\"etiqueta\":\"Dueño\",\"tipo\":\"texto\"}]}],\"catalogos\":[]}";
+            const string emptyDraft = "{\"secciones\":[{\"campos\":[{\"campoCanonicoId\":3,\"clave\":\"area\",\"etiqueta\":\"Área\",\"tipo\":\"texto\"},{\"campoCanonicoId\":14,\"clave\":\"dueno\",\"etiqueta\":\"Dueño\",\"tipo\":\"texto\"}]}],\"catalogos\":[]}";
 
             long familyA = await CrearFamiliaSinteticaAsync("TMR_GROW_A_" + suffix);
             families.Add(familyA);
@@ -2472,7 +2473,7 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             catalogs.Add(new JsonObject { ["codigo"] = code, ["nombre"] = "Synthetic " + code, ["elementos"] = items, ["metadata"] = new JsonObject { ["fixture"] = true } });
         }
         var fields = new JsonArray(
-            new JsonObject { ["campoCanonicoId"] = 3, ["clave"] = "area", ["etiqueta"] = "Área", ["tipo"] = "selector-catalogo" },
+            new JsonObject { ["campoCanonicoId"] = 3, ["clave"] = "area", ["etiqueta"] = "Área", ["tipo"] = "selector-catalogo", ["codigoCatalogo"] = "MR_AREA_PRINCIPAL" },
             new JsonObject { ["campoCanonicoId"] = 14, ["clave"] = "dueno", ["etiqueta"] = "Dueño", ["tipo"] = "texto" });
         return new JsonObject { ["secciones"] = new JsonArray(new JsonObject { ["campos"] = fields }), ["catalogos"] = catalogs }.ToJsonString();
     }

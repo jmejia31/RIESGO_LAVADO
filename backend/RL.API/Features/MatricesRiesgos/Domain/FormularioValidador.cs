@@ -303,7 +303,17 @@ public sealed class FormularioValidador : IFormularioValidador
         ValidarPropiedadInstitucional(field, key, "tipoDatoInstitucional", expected.TipoDato, result);
         ValidarPropiedadInstitucional(field, key, "condicionalidad", expected.Condicionalidad, result);
 
-        if (!string.Equals(normalizedType, expected.TipoBuilder, StringComparison.OrdinalIgnoreCase))
+        bool areaTextInitial = canonicalId == 3
+            && string.Equals(normalizedType, "texto", StringComparison.OrdinalIgnoreCase)
+            && !TryGetText(field, "codigoCatalogo", out _)
+            && !TryGetText(field, "catalogoCodigo", out _)
+            && !TryGetText(field, "catalogo", out _);
+        bool areaSelector = canonicalId == 3
+            && string.Equals(normalizedType, "selector-catalogo", StringComparison.OrdinalIgnoreCase)
+            && TryGetText(field, "codigoCatalogo", out string? areaCatalog)
+            && string.Equals(areaCatalog, "MR_AREA_PRINCIPAL", StringComparison.Ordinal);
+        if (!string.Equals(normalizedType, expected.TipoBuilder, StringComparison.OrdinalIgnoreCase)
+            && !areaTextInitial && !areaSelector)
             result.Errores.Add(new FormularioValidationError(key, $"El campo canónico {canonicalId} requiere representación {expected.TipoBuilder}."));
 
         if (expected.Protegido)
@@ -340,7 +350,7 @@ public sealed class FormularioValidador : IFormularioValidador
             result.Errores.Add(new FormularioValidationError(key, "Los campos canónicos de captura no pueden ser de solo lectura."));
         if (field.TryGetProperty("persistirRespuesta", out JsonElement persistInput) && persistInput.ValueKind != JsonValueKind.True)
             result.Errores.Add(new FormularioValidationError(key, "Los campos canónicos de captura deben persistir la respuesta."));
-        if (expected.TipoDato.Equals("CATALOG", StringComparison.OrdinalIgnoreCase))
+        if (expected.TipoDato.Equals("CATALOG", StringComparison.OrdinalIgnoreCase) && !areaTextInitial)
         {
             if (field.TryGetProperty("permiteValorManual", out JsonElement manualInput) && manualInput.ValueKind == JsonValueKind.True)
                 result.Errores.Add(new FormularioValidationError(key, "Los catálogos institucionales no admiten valores manuales."));

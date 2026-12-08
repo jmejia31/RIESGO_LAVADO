@@ -3521,8 +3521,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         campos: [
           construirCampoCanonicoBuilderModel(descriptorArea, {
             id: 'campo_03_area',
-            orden: 1,
-            codigoCatalogo: 'MR_AREA_PRINCIPAL'
+            orden: 1
           }),
           construirCampoCanonicoBuilderModel(descriptorDueno, {
             id: 'campo_14_dueno_riesgo',

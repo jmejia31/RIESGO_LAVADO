@@ -86,7 +86,7 @@ public sealed class CatalogosPlantillaInstitucionalTests
     }
 
     [Fact]
-    public void AsociarCamposCanonicos_AplicaContratosAutorizadosYDejaCampo14Textual()
+    public void AsociarCamposCanonicos_AplicaContratosAutorizadosYDeja03Y14SinAsociacionAutomatica()
     {
         JsonObject root = JsonNode.Parse(CrearDestino())!.AsObject();
         root["catalogos"] = new JsonArray(
@@ -109,7 +109,7 @@ public sealed class CatalogosPlantillaInstitucionalTests
 
         JsonObject result = JsonNode.Parse(CatalogosPlantillaInstitucional.AsociarCamposCanonicos(root.ToJsonString()))!.AsObject();
         JsonArray fields = result["secciones"]![0]!["campos"]!.AsArray();
-        Assert.Equal("MR_AREA_PRINCIPAL", fields[0]!["codigoCatalogo"]!.GetValue<string>());
+        Assert.Null(fields[0]!["codigoCatalogo"]);
         Assert.Equal("MR_AREA_CONSOLIDADA", fields[1]!["codigoCatalogo"]!.GetValue<string>());
         Assert.Equal("MR_EFECTIVIDAD_CONTROLES", fields[2]!["codigoCatalogo"]!.GetValue<string>());
         Assert.Equal("MR_EFECTIVIDAD_CONTROLES", fields[3]!["codigoCatalogo"]!.GetValue<string>());
@@ -154,6 +154,29 @@ public sealed class CatalogosPlantillaInstitucionalTests
             () => CatalogosPlantillaInstitucional.ValidarAsociacionesCanonicas(definicion.ToJsonString()));
 
         Assert.Contains("no admite catálogo", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ValidarAsociacionesCanonicas_AceptaAreaTextualInicialYSelectorConSuCatalogoExplicito()
+    {
+        JsonObject definition = JsonNode.Parse(CrearDestino())!.AsObject();
+        definition["secciones"]![0]!["campos"] = new JsonArray(new JsonObject
+        {
+            ["campoCanonicoId"] = 3,
+            ["tipo"] = "texto"
+        });
+        CatalogosPlantillaInstitucional.ValidarAsociacionesCanonicas(definition.ToJsonString());
+
+        definition["catalogos"] = new JsonArray(new JsonObject { ["codigo"] = "MR_AREA_PRINCIPAL" });
+        definition["secciones"]![0]!["campos"]![0]!["tipo"] = "selector-catalogo";
+        definition["secciones"]![0]!["campos"]![0]!["codigoCatalogo"] = "MR_AREA_PRINCIPAL";
+        CatalogosPlantillaInstitucional.ValidarAsociacionesCanonicas(definition.ToJsonString());
+
+        definition["secciones"]![0]!["campos"]![0]!["codigoCatalogo"] = "MR_AREA_RESPONSABLE";
+        Assert.Throws<InvalidOperationException>(() => CatalogosPlantillaInstitucional.ValidarAsociacionesCanonicas(definition.ToJsonString()));
+
+        definition["secciones"]![0]!["campos"]![0]!["codigoCatalogo"] = "AREA";
+        Assert.Throws<InvalidOperationException>(() => CatalogosPlantillaInstitucional.ValidarAsociacionesCanonicas(definition.ToJsonString()));
     }
 
     [Fact]

@@ -8,7 +8,6 @@ public static class CatalogLibraryMerger
 {
     private static readonly IReadOnlyDictionary<long, (string Role, string Code)> CanonicalBindings = new Dictionary<long, (string, string)>
     {
-        [3] = ("AREA", "MR_AREA_PRINCIPAL"),
         [4] = ("AREA_CONSOLIDATED", "MR_AREA_CONSOLIDADA"),
         [5] = ("RISK_TYPE", "MR_TIPO_RIESGO"),
         [10] = ("FREQUENCY", "MR_FRECUENCIA_1_5"),

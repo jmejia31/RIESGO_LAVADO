@@ -54,7 +54,9 @@ public static class MatrizRiesgosCatalogoCanonico
         string codigo = codigoCatalogo.Trim();
         if (DeclaredCatalogFieldSemantics.TryGetValue(codigo, out string? declaredSemantic))
             return string.Equals(declaredSemantic, expected, StringComparison.Ordinal);
-        if (expected == "AREA") return string.Equals(codigo, "AREA", StringComparison.Ordinal);
+        // The legacy role alias is not an institutional catalog identity.
+        // Field 03 may only bind the exact MR_AREA_PRINCIPAL catalog code.
+        if (expected == "AREA") return false;
         if (expected == "AREA_CONSOLIDATED") return false;
         return CatalogCodeMap.TryGetValue(codigo, out string? actual)
             && string.Equals(actual, expected, StringComparison.Ordinal);

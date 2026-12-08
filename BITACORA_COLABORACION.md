@@ -14431,3 +14431,14 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Archivos modificados: CatalogLibraryMerger.cs, MatricesRiesgosRepository.cs, CatalogLibraryMergerTests.cs, MatricesRiesgosRepositoryIntegrationTests.cs y ambos archivos de handoff. Sin cambios de workflow, P06, SQL institucional, Excel, UI, metodología, otros módulos, main ni producción. Publicación única fast-forward sobre base remota; el commit que contiene este registro identifica el SHA del delta.
 - CHAT no dispone de dotnet, Docker ni Oracle en el entorno actual; revisó alcance y anclajes, no ejecutó las pruebas nuevas. El nuevo Gate debe probarlas. No se certifica ni el nuevo delta ni el punto 20 por anticipado. La ampliación es de repositorio XE, no sustituye Chromium/API/misma XE ni la preparación/ejecución real por propietario. Campo 03 en creación/constructor requiere resolución separada de representación y asociación (no se modifica en este delta); permanecen los remanentes 18–24, #64 OPEN y Nivel 4 PARTIAL. Niveles 1–3 aceptados, Nivel 5 no iniciado.
 
+## Continuación integrada Issue #64 — 2026-12-08 (COD)
+
+- Base `desarrollo`, `HEAD=origin/desarrollo=53ecdcdd58cf5c54fd741b30eb60c9798ab030e2`. Cambios ajenos del propietario fueron preservados y no se ejecutó stage masivo.
+- Corregido el manejador “Crear nuevo catálogo” para cambiar la pestaña antes de iniciar el estado de alta. Los campos 03/14 de versiones nuevas nacen como texto y sin asociación; 03 admite el vínculo explícito exacto.
+- Evidencia Chromium + Angular + API Matrices real + Oracle XE sintético: guardado normal 11/103→12/105→13/106 entre familias, reutilización tras reinicio de API. Oracle independiente confirmó 13 cabeceras, 106 elementos, 13 revisiones; hashes 13/13 y VER_JSON 4/4 coincidentes.
+- Recuperación sintética v2 DRAFT/no vigente preservó diseño; primera llamada añadió 13, retry 0, hash estable y una auditoría. Asociación compatible HTTP 200; incompatible HTTP 409 sin escritura. Focales ejecutados: backend 62 PASS, integración XE 2 PASS, Angular 147 PASS. Concurrencia, rollback/cancelación, RBAC, clonación e históricos reutilizan pruebas aceptadas.
+- Para la carcasa UI solo se simularon dos endpoints generales ajenos; las rutas Matrices fueron reales. Hubo GET de solo lectura a `/api/configuracion/sistema` del backend propietario que devolvió 500; sin escrituras ni reinicios del servicio. Procesos propios de prueba detenidos.
+- MP01 v2 institucional queda para el propietario. Oracle institucional, Excel, otros módulos, `main`, producción y publicación de formularios intactos. Issue abierta, Nivel 5 no iniciado, Gate del nuevo SHA pendiente revisión CHAT.
+
+
+- Registro completado: 2026-12-08 08:58:16 -06:00 (hora local America/Tegucigalpa).

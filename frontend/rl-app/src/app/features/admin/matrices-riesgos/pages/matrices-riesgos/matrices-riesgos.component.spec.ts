@@ -705,7 +705,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.guardando()).toBe(false);
   });
 
-  it('crea el borrador con el campo canónico asociado al catálogo de área', () => {
+  it('crea el borrador con los campos 03 y 14 textuales y sin asociación automática', () => {
     component.crearNuevaVersionDesdeDetalle({ famId: 1, famCodigo: 'FORM_NUEVO', famNombre: 'Formulario nuevo' } as never);
     expect(service.crearBorradorFormulario).toHaveBeenCalledWith(
       1,
@@ -723,8 +723,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(definicion.secciones[0].campos[0]).toMatchObject({
       clave: 'area_principal',
       campoCanonicoId: 3,
-      tipo: 'selector-catalogo',
-      codigoCatalogo: 'MR_AREA_PRINCIPAL',
+      tipo: 'texto',
       obligatorio: true,
       soloLectura: false,
       persistirRespuesta: true,
@@ -739,6 +738,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
       persistirRespuesta: true
     });
     expect(definicion.secciones[0].campos[1]['codigoCatalogo']).toBeNull();
+    expect(definicion.secciones[0].campos[0]['codigoCatalogo']).toBeNull();
 
     const archivo = new File(['evidencia'], 'evidencia.pdf', { type: 'application/pdf' });
     component.seleccionarArchivo({ target: { files: { item: () => archivo } } } as unknown as Event);

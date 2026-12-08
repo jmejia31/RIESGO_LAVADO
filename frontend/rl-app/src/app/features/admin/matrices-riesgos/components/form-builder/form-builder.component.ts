@@ -284,7 +284,7 @@ export class FormBuilderComponent implements OnInit {
       ? construirCampoCanonicoBuilderModel(descriptor, {
         id: `cmp_${Date.now()}_${totalCampos}`,
         orden,
-        codigoCatalogo: descriptor.campoCanonicoId === 3 ? 'AREA' : undefined
+        codigoCatalogo: undefined
       })
       : {
         id: `cmp_${Date.now()}_${totalCampos}`,
@@ -452,6 +452,11 @@ export class FormBuilderComponent implements OnInit {
     this.feedbackCatalogo.set(null);
     this.elementoEnEdicion.set(null);
     this.catalogoEnEdicion.set({ codigoOriginal: null, codigo: '', nombre: '', esNuevo: true });
+  }
+
+  iniciarNuevoCatalogoDesdeAcciones(): void {
+    this.cambiarVista('catalogos');
+    this.iniciarNuevoCatalogo();
   }
 
   iniciarEdicionCatalogo(cat: CatalogoBuilderModel): void {

@@ -183,7 +183,13 @@ export class FormBuilderInspectorComponent {
   get catalogosCompatibles(): InspectorCatalogoOption[] {
     const canonicalId = this.campoCanonicoActual?.campoCanonicoId;
     if (!canonicalId) return this.catalogosDisponibles;
+    if (canonicalId === 3) return this.catalogosDisponibles.filter(catalogo => catalogo.codigo === 'MR_AREA_PRINCIPAL');
     return this.catalogosDisponibles.filter(catalogo => catalogoCanonicoCompatibleConCampo(canonicalId, catalogo.codigo));
+  }
+
+  get tiposControlCampoActivo(): TipoControlDefinicion[] {
+    if (this.campoCanonicoActual?.campoCanonicoId !== 3) return this.tiposControles;
+    return this.tiposControles.filter(tipo => tipo.tipo === 'texto' || tipo.tipo === 'selector-catalogo');
   }
 
   get catalogoActualIncompatible(): InspectorCatalogoOption | null {
@@ -438,6 +444,17 @@ export class FormBuilderInspectorComponent {
 
   alCambiarTipo(nuevoTipo: TipoControlBuilder): void {
     if (this.soloLectura || !this.campoActivo) return;
+    if (this.campoCanonicoActual?.campoCanonicoId === 3) {
+      if (nuevoTipo !== 'texto' && nuevoTipo !== 'selector-catalogo') return;
+      this.campoActivo.tipo = nuevoTipo;
+      if (nuevoTipo === 'texto') {
+        this.campoActivo.codigoCatalogo = undefined;
+        this.campoActivo.catalogoFuente = undefined;
+      }
+      this.cdr.markForCheck();
+      this.propiedadCambiada.emit();
+      return;
+    }
     if (this.campoCanonicoActual && nuevoTipo !== this.campoCanonicoActual.tipoBuilder) {
       this.aplicarInvariantesCampoCanonico();
       this.cdr.markForCheck();
@@ -502,7 +519,17 @@ export class FormBuilderInspectorComponent {
     this.campoActivo.tipoDatoInstitucional = descriptor.tipoDato;
     this.campoActivo.condicionalidad = descriptor.condicionalidad;
     this.campoActivo.representacion = descriptor.representacion;
-    this.campoActivo.tipo = descriptor.tipoBuilder;
+    if (descriptor.campoCanonicoId !== 3) this.campoActivo.tipo = descriptor.tipoBuilder;
+    else if (this.campoActivo.tipo === 'texto') {
+      this.campoActivo.codigoCatalogo = undefined;
+      this.campoActivo.catalogoFuente = undefined;
+    } else {
+      this.campoActivo.tipo = 'selector-catalogo';
+      if (this.campoActivo.codigoCatalogo !== 'MR_AREA_PRINCIPAL') {
+        this.campoActivo.codigoCatalogo = undefined;
+        this.campoActivo.catalogoFuente = undefined;
+      }
+    }
     if (this.campoCanonicoProtegido) {
       this.campoActivo.persistirRespuesta = false;
       this.campoActivo.obligatorio = false;

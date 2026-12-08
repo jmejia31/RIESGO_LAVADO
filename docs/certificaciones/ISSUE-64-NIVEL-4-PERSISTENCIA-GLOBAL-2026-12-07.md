@@ -178,3 +178,61 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Build Release de `RL.API.csproj` con salida aislada: exit 0, 0 advertencias y 0 errores. La compilación no tocó la salida bloqueada por procesos propietarios.
 - Docker XE residual sigue disponible. No se repitió Chromium ni se levantó una segunda API en este tramo. Run 48041308026 es del SHA anterior; el resultado del SHA que se publique ahora queda pendiente y no se declara SUCCESS.
 - Nivel 4 continúa parcial: queda pendiente la evidencia integrada única Chromium + frontend/API sintéticos + Oracle XE con todas las ramas exigidas; la recuperación de MP01 v2 institucional corresponde al propietario mediante su flujo gobernado. Issue #64 abierta; Nivel 5 sin iniciar.
+
+## Continuación integrada del Nivel 4 — 2026-12-08 (COD)
+
+**Base:** `desarrollo`, `SOURCE_CODE_SHA=53ecdcdd58cf5c54fd741b30eb60c9798ab030e2`; `HEAD=origin/desarrollo` al inicio. Esta evidencia complementa y sustituye los estados parciales anteriores únicamente para los casos aquí cubiertos. Los niveles 1–3 y las pruebas aceptadas de concurrencia, cancelación/rollback, RBAC, clonación e históricos se reutilizan; no se repitieron.
+
+### Evidencia nueva
+
+- Recorrido autenticado real con Chromium, Angular, API .NET Release de Matrices de Riesgos y Oracle XE descartable: viewports 1280×900 y 390×844. Angular de prueba en 4201, API aislada en 5146 y XE aislada en 1525. Las rutas `/api/matrices-riesgos/*` fueron reales y sin mocks. Para la carcasa general solo `/api/configuracion/sistema` y `/api/catalogos/modulos` usaron respuestas sintéticas, pues la XE no tenía fixtures de esos servicios ajenos.
+- Procedencia del fixture de recuperación inicial: definición sintética de 11 catálogos/103 elementos, SHA-256 `19F06EC091BF73A7E60189CD36046471B637C750B5A36654E768994095E2E480`; no contiene el Excel ni datos Oracle institucionales.
+- Partiendo del fixture sintético 11 catálogos/103 elementos: la familia A, versión 124, creó C12 y guardó normalmente el borrador; API 200 y lectura Oracle independiente 12/105. La familia B, versión 126, creó C13 y guardó normalmente; API 200 y lectura independiente 13/106. Ambos catálogos se guardaron sin asociación a campo.
+- Tras reiniciar exclusivamente la API aislada conectada a la misma XE, las versiones 124 y 126 reabrieron con sus catálogos. Otra familia, versión 127, recibió la biblioteca global 13/106.
+- Oracle independiente confirmó 13 cabeceras, 106 elementos y 13 revisiones. Los 13 hashes de revisión coincidieron con `CAT_HASH` y SHA-256 UTF-8 recalculado sobre los snapshots. Los `VER_HASH` de las versiones sintéticas 124, 126, 127 y 129 coincidieron con SHA-256 recalculado (4/4). Cero discrepancias. Versiones y recursos permanecieron DRAFT; publicación automática=0.
+- Recuperación sintética de v2: versión 129 DRAFT/no vigente, con catálogos retirados solo para ese fixture. El endpoint existente restauró 13 sin cambiar secciones, campos ni reglas. Primera llamada 200/13 agregados/0 conflictos; reintento 200/0 agregados/hash estable; una auditoría. MP01 v2 institucional no se modificó.
+- Asociación explícita del campo canónico 03 con `MR_AREA_PRINCIPAL`: HTTP 200. Un catálogo incompatible fue rechazado HTTP 409 sin cambio de JSON/hash. Los campos 03 y 14 nacen como texto y sin asociación; 14 permaneció así. El alta desde el menú de acciones no mostraba el formulario porque el cambio de pestaña borraba el estado; se corrigió el orden del manejador y se agregó regresión.
+- Pruebas focales ejecutadas: backend dominio 62/62 PASS; integración Oracle de biblioteca 2/2 PASS; Angular `ng test` 147/147 PASS en cuatro archivos. No se cuenta una invocación preliminar directa de Vitest que carecía de inicialización TestBed.
+- Concurrencia/doble alta, cancelación/rollback, reintento, RBAC, clonación con origen ausente, históricos y dependencias: `PASS_REUSED` conforme a evidencia previa aceptada; no se repitieron.
+
+### Estado de criterios y límites
+
+| Criterio | Resultado |
+|---|---|
+| 18 — Guardado físico de borrador | `PASS`, crecimiento 11/103 → 12/105 → 13/106 desde guardados normales y conexión independiente. |
+| 19 — Biblioteca global | `PASS`, familias/versiones distintas y reapertura después del reinicio. |
+| 20 — Recuperación v2 | `PASS_SYNTHETIC`; `MP01_V2_INSTITUTIONAL=OWNER_ACTION`. |
+| 21 — Éxito y alta | `PASS` para el flujo probado; menú corregido y borrador guardado. |
+| 22 — Asociaciones | `PASS`, vínculo exacto permitido, incompatible 409 sin escritura, campo 14 textual. |
+| 23 — Transacción/concurrencia/rollback/reintento | `PASS_REUSED`, pruebas previamente aceptadas. |
+| 24 — Reapertura/históricos/clonación | `PASS` sintético para reinicio/recuperación; clonación e históricos `PASS_REUSED`. |
+
+- El frontend de prueba registró respuestas 500 de solo lectura para `GET /api/configuracion/sistema` en el backend del propietario antes de aislar esa ruta con respuesta sintética. No se modificó ese servicio ni sus datos. Los procesos Angular/API propios se detuvieron al terminar; no se reiniciaron servicios del propietario.
+- Oracle institucional, MP01 real, Excel, otros módulos, `main`, producción y formularios publicados permanecieron intactos. `INSTITUTIONAL_SQL_DDL_DML=0`; `FORM_PUBLICATION=0`; Nivel 5 no iniciado.
+- La recuperación institucional real de MP01 v2 corresponde al propietario y sigue sin ejecutarse por COD. Issue #64 permanece abierta para revisión y aceptación del propietario.
+- Gate base aceptado: `48067278487=SUCCESS` para SHA `53ecdcdd58cf5c54fd741b30eb60c9798ab030e2`. No se esperó el Gate del SHA nuevo por instrucción; CHAT debe revisarlo. No se anticipa un resultado SUCCESS.
+
+```ini
+SYNTHETIC_CATALOG_GROWTH=11_103_TO_12_105_TO_13_106
+CROSS_FAMILY_REUSE=PASS
+API_RESTART_PERSISTENCE=PASS
+SNAPSHOT_AND_VERSION_HASHES=PASS_17_OF_17
+SYNTHETIC_V2_RECOVERY=PASS_IDEMPOTENT
+FIELD_03_VALID=PASS
+FIELD_03_INCOMPATIBLE=HTTP_409_NO_WRITE
+FIELD_14=TEXT_UNBOUND
+BACKEND_FOCAL=62_PASS
+ORACLE_LIBRARY_INTEGRATION=2_PASS
+ANGULAR_FOCAL=147_PASS
+CHROMIUM_VIEWPORTS=1280x900,390x844
+INSTITUTIONAL_ORACLE_WRITES=0
+REAL_MP01_MODIFIED=0
+FORM_PUBLICATION=0
+MP01_V2_INSTITUTIONAL=OWNER_ACTION
+ISSUE64=OPEN
+LEVEL_4=READY_FOR_OWNER_REVIEW
+LEVEL_5=NOT_STARTED
+QUALITY_GATE_FINAL=PENDING_CHAT_REVIEW
+```
+
+- Registro completado: 2026-12-08 08:58:16 -06:00 (hora local America/Tegucigalpa).

@@ -98,6 +98,27 @@ describe('FormBuilderInspectorComponent — UI-FORM.4 Inspector Profesional', ()
       expect(opciones.length).toBe(20);
     });
 
+    it('permite campo 03 textual inicial y solo ofrece la asociación exacta MR_AREA_PRINCIPAL al cambiarlo a selector', () => {
+      component.catalogosDisponibles = [
+        { codigo: 'MR_AREA_PRINCIPAL', nombre: 'Áreas principales', cantidadElementos: 22 },
+        { codigo: 'AREA', nombre: 'Alias heredado', cantidadElementos: 22 },
+        { codigo: 'MR_AREA_RESPONSABLE', nombre: 'Áreas responsables', cantidadElementos: 35 }
+      ];
+      component.campoActivo = {
+        ...crearCampoMock('texto'), campoCanonicoId: 3, clave: 'area_principal',
+        codigoCatalogo: undefined, catalogoFuente: undefined
+      };
+      fixture.detectChanges();
+      const typeSelect = fixture.nativeElement.querySelector('#prop-tipo-cmp_test_1') as HTMLSelectElement;
+      expect(typeSelect.disabled).toBe(false);
+      expect(Array.from(typeSelect.options).map(option => option.value).sort()).toEqual(['selector-catalogo', 'texto']);
+      expect(component.catalogosCompatibles.map(catalogo => catalogo.codigo)).toEqual(['MR_AREA_PRINCIPAL']);
+
+      component.alCambiarTipo('selector-catalogo');
+      expect(component.campoActivo?.tipo).toBe('selector-catalogo');
+      expect(component.campoActivo?.codigoCatalogo).toBeUndefined();
+    });
+
     it('cambiar tipo a "formula" asegura soloLectura = true de forma inmutable', () => {
       component.campoActivo!.soloLectura = false;
       let emitido = false;

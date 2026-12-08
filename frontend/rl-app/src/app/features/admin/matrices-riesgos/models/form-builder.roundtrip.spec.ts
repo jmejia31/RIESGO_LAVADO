@@ -2,6 +2,25 @@ import { CAMPO_CONTROLES_VINCULADOS, CAMPOS_MITIGACION_BLOQUE_4, duplicarSeccion
 import { validarFormBuilderModel } from '../utils/form-builder-validator.util';
 
 describe('Contrato bidireccional del Form Builder', () => {
+  it('conserva 03 textual al crear y permite la asociación explícita exacta al reabrir', () => {
+    const source = JSON.stringify({ secciones: [{ clave: 'identificacion', titulo: 'Identificación', campos: [{
+      clave: 'area_principal', etiqueta: 'Área', tipo: 'texto', campoCanonicoId: 3,
+      claveCanonica: 'area', obligatorio: true, soloLectura: false, persistirRespuesta: true
+    }] }], catalogos: [] });
+    const model = normalizarJsonABuilderModel(source);
+    expect(model.secciones[0].campos[0].tipo).toBe('texto');
+    expect(model.secciones[0].campos[0].codigoCatalogo).toBeUndefined();
+    const initial = JSON.parse(serializarBuilderModelAJson(model));
+    expect(initial.secciones[0].campos[0].tipo).toBe('texto');
+    expect(initial.secciones[0].campos[0].codigoCatalogo).toBeUndefined();
+
+    model.catalogos = [{ codigo: 'MR_AREA_PRINCIPAL', nombre: 'Áreas principales', elementos: [] }];
+    model.secciones[0].campos[0].tipo = 'selector-catalogo';
+    model.secciones[0].campos[0].codigoCatalogo = 'MR_AREA_PRINCIPAL';
+    const saved = serializarBuilderModelAJson(model);
+    const reopened = normalizarJsonABuilderModel(saved);
+    expect(reopened.secciones[0].campos[0]).toMatchObject({ tipo: 'selector-catalogo', codigoCatalogo: 'MR_AREA_PRINCIPAL' });
+  });
   it('persiste el campo 32 como vínculo institucional no escalar y lo recupera sin alias editable', () => {
     const model: FormBuilderModel = {
       codigoFormulario: 'MP01',

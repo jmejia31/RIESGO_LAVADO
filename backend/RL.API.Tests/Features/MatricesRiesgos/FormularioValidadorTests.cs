@@ -516,7 +516,7 @@ public sealed class FormularioValidadorTests
     }
 
     [Fact]
-    public async Task ValidarDefinicion_CampoCanonicoArea_ExigeContratoDeCapturaYSnapshot()
+    public async Task ValidarDefinicion_CampoCanonicoAreaTextualInicial_NoExigeSnapshot()
     {
         const string config = """
         {
@@ -526,7 +526,7 @@ public sealed class FormularioValidadorTests
             "campos":[{
               "clave":"area_principal",
               "etiqueta":"Área",
-              "tipo":"selector-catalogo",
+              "tipo":"texto",
               "campoCanonicoId":3,
               "claveCanonica":"area",
               "fuenteInstitucional":"EVALUATION",
@@ -539,15 +539,10 @@ public sealed class FormularioValidadorTests
               "obligatorio":true,
               "soloLectura":false,
               "persistirRespuesta":true,
-              "permiteValorManual":false,
-              "codigoCatalogo":"AREA"
+              "permiteValorManual":false
             }]
           }],
-          "catalogos":[{
-            "codigo":"AREA",
-            "nombre":"Áreas organizacionales",
-            "elementos":[{"codigo":"G-IVM","valor":"Gerencia del Régimen de Invalidez, Vejez y Muerte","orden":1}]
-          }]
+          "catalogos":[]
         }
         """;
 
@@ -555,6 +550,13 @@ public sealed class FormularioValidadorTests
 
         Assert.True(result.Valido);
         Assert.Empty(result.Errores);
+
+        string selectorConfig = config
+            .Replace("\"tipo\":\"texto\"", "\"tipo\":\"selector-catalogo\"", StringComparison.Ordinal)
+            .Replace("\"permiteValorManual\":false", "\"permiteValorManual\":false,\"codigoCatalogo\":\"MR_AREA_PRINCIPAL\"", StringComparison.Ordinal)
+            .Replace("\"catalogos\":[]", "\"catalogos\":[{\"codigo\":\"MR_AREA_PRINCIPAL\",\"nombre\":\"Áreas principales\",\"elementos\":[]}]", StringComparison.Ordinal);
+        var selectorResult = await _validador.ValidarDefinicionPublicableAsync(selectorConfig);
+        Assert.True(selectorResult.Valido, string.Join("; ", selectorResult.Errores.Select(error => error.Mensaje)));
     }
 
     [Fact]

@@ -232,7 +232,9 @@ export function construirCampoCanonicoBuilderModel(
   const clave = esControlesVinculados
     ? CAMPO_CONTROLES_VINCULADOS.clave
     : mitigacion?.clave ?? claveFormularioCanonica(descriptor);
-  const tipo = descriptor.tipoBuilder;
+  // Field 03 starts as a normal text input. The administrator may explicitly
+  // switch it to the institutional area selector later in the inspector.
+  const tipo = descriptor.campoCanonicoId === 3 ? 'texto' : descriptor.tipoBuilder;
   const obligatorio = esControlesVinculados || esMitigacionVinculada
     ? false
     : requiereCapturaManualCanonica(descriptor);
@@ -589,9 +591,12 @@ export function normalizarJsonABuilderModel(jsonStr: string, defaultCodigo: stri
           ?? (typeof cmp['claveCanonica'] === 'string' && cmp['claveCanonica'].trim()
             ? obtenerCampoCanonicoPorClave(cmp['claveCanonica'])
             : undefined);
-        const tipoResuelto = descriptor
-          ? { tipo: descriptor.tipoBuilder as TipoControlBuilder }
-          : normalizarTipoBuilder(cmp['tipo']);
+        const tipoNormalizado = normalizarTipoBuilder(cmp['tipo']);
+        const tipoResuelto = descriptor?.campoCanonicoId === 3
+          ? tipoNormalizado
+          : descriptor
+            ? { tipo: descriptor.tipoBuilder as TipoControlBuilder }
+            : tipoNormalizado;
         const esControlesVinculados = tipoResuelto.tipo === CAMPO_CONTROLES_VINCULADOS.tipo;
         const definicionMitigacion = tipoResuelto.tipo === 'mitigacion-vinculada'
           ? obtenerCampoMitigacionVinculada(descriptor?.campoCanonicoId ?? cmp['campoCanonicoId'])
@@ -745,7 +750,9 @@ function serializarCampo(campo: CampoBuilderModel, index: number): JsonObject {
         ? definicionMitigacion.etiqueta
         : descriptor?.etiquetaCanonica ?? campo.etiqueta
   );
-  raw['tipo'] = descriptor ? descriptor.tipoBuilder : serializarTipo(campo);
+  raw['tipo'] = descriptor?.campoCanonicoId === 3
+    ? campo.tipo === 'texto' && !campo.codigoCatalogo ? 'texto' : descriptor.tipoBuilder
+    : descriptor ? descriptor.tipoBuilder : serializarTipo(campo);
   const campoProtegido = !!descriptor && !esCapturaManualCanonica(descriptor);
   raw['obligatorio'] = esControlesVinculados || esMitigacionVinculada || campoProtegido
     ? false
