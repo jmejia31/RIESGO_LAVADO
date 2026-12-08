@@ -14,14 +14,26 @@ public sealed class CatalogLibraryMergerTests
         CatalogoMatricesDto draftCatalog = new(42, "MR_AREA_PRINCIPAL", "Áreas institucionales", true,
             [new ElementoCatalogoMatricesDto(51, "AREA_1", "Área uno", 1, true)],
             1, "DRAFT", "HASH-DRAFT", null);
-        JsonNode draft = JsonNode.Parse("""{"secciones":[{"campos":[{"campoCanonicoId":3,"tipo":"selector-catalogo"}]}],"catalogos":[]}""")!;
+        JsonNode draft = JsonNode.Parse("""{"secciones":[{"campos":[{"campoCanonicoId":3,"tipo":"texto"}]}],"catalogos":[]}""")!;
 
         CatalogMergeResult result = CatalogLibraryMerger.IncludeApproved(draft, [draftCatalog], replaceForNewDraft: true);
         JsonObject definition = Assert.IsType<JsonObject>(result.Definition);
 
-        Assert.Equal("MR_AREA_PRINCIPAL", definition["secciones"]![0]!["campos"]![0]!["codigoCatalogo"]!.GetValue<string>());
+        JsonObject areaField = Assert.IsType<JsonObject>(definition["secciones"]![0]!["campos"]![0]);
+        Assert.Equal("texto", areaField["tipo"]!.GetValue<string>());
+        Assert.Null(areaField["codigoCatalogo"]);
         Assert.Equal("DRAFT", definition["catalogos"]![0]!["metadatosOriginales"]!["estadoAprobacion"]!.GetValue<string>());
         Assert.Equal("HASH-DRAFT", definition["catalogos"]![0]!["metadatosOriginales"]!["catalogoHash"]!.GetValue<string>());
+
+        areaField["tipo"] = "selector-catalogo";
+        areaField["codigoCatalogo"] = "MR_AREA_PRINCIPAL";
+        CatalogMergeResult reused = CatalogLibraryMerger.IncludeApproved(
+            definition, [draftCatalog], replaceForNewDraft: false, preserveFieldBindings: true);
+
+        JsonObject reusedDefinition = Assert.IsType<JsonObject>(reused.Definition);
+        Assert.Equal("MR_AREA_PRINCIPAL", reusedDefinition["secciones"]![0]!["campos"]![0]!["codigoCatalogo"]!.GetValue<string>());
+        Assert.Equal(0, reused.Added);
+        Assert.Empty(reused.Conflicts);
     }
 
     [Fact]
@@ -58,7 +70,7 @@ public sealed class CatalogLibraryMergerTests
         string sourceJson = CreateLegacySource();
         string hash = LegacyCatalogSnapshotSource.Hash(sourceJson);
         IReadOnlyList<JsonObject> snapshots = LegacyCatalogSnapshotSource.Read(sourceJson, hash, hash);
-        JsonNode draft = JsonNode.Parse("""{"secciones":[{"campos":[{"campoCanonicoId":3},{"campoCanonicoId":10},{"campoCanonicoId":14,"tipo":"texto"}]}],"catalogos":[]}""")!;
+        JsonNode draft = JsonNode.Parse("""{"secciones":[{"campos":[{"campoCanonicoId":3,"tipo":"texto"},{"campoCanonicoId":10},{"campoCanonicoId":14,"tipo":"texto"}]}],"catalogos":[]}""")!;
 
         CatalogMergeResult recovered = CatalogLibraryMerger.IncludeApproved(draft, [], replaceForNewDraft: false,
             ownerDesignatedLegacySnapshots: snapshots, legacySourceVersionId: "702", legacySourceHash: hash);
@@ -72,7 +84,8 @@ public sealed class CatalogLibraryMergerTests
         Assert.Equal(11, recovered.Added);
         Assert.Equal(0, repeated.Added);
         Assert.Empty(repeated.Conflicts);
-        Assert.Equal("MR_AREA_PRINCIPAL", definition["secciones"]![0]!["campos"]![0]!["codigoCatalogo"]!.GetValue<string>());
+        Assert.Equal("texto", definition["secciones"]![0]!["campos"]![0]!["tipo"]!.GetValue<string>());
+        Assert.Null(definition["secciones"]![0]!["campos"]![0]!["codigoCatalogo"]);
         Assert.Equal("MR_FRECUENCIA_1_5", definition["secciones"]![0]!["campos"]![1]!["codigoCatalogo"]!.GetValue<string>());
         Assert.Equal("texto", definition["secciones"]![0]!["campos"]![2]!["tipo"]!.GetValue<string>());
         JsonObject area = Assert.IsType<JsonObject>(catalogs.Single(item => item!["codigo"]!.GetValue<string>() == "MR_AREA_PRINCIPAL"));
@@ -243,7 +256,7 @@ public sealed class CatalogLibraryMergerTests
     {
         CatalogoMatricesDto[] library = CreateLibrary(9);
         JsonNode definition = JsonNode.Parse("""
-            {"secciones":[{"campos":[{"campoCanonicoId":3},{"campoCanonicoId":4},{"campoCanonicoId":5},{"campoCanonicoId":14,"clave":"dueno_riesgo"}]}],"catalogos":[]}
+            {"secciones":[{"campos":[{"campoCanonicoId":3,"tipo":"texto"},{"campoCanonicoId":4},{"campoCanonicoId":5},{"campoCanonicoId":14,"clave":"dueno_riesgo","tipo":"texto"}]}],"catalogos":[]}
             """)!;
 
         CatalogMergeResult result = CatalogLibraryMerger.IncludeApproved(definition, library, replaceForNewDraft: true);
@@ -253,10 +266,12 @@ public sealed class CatalogLibraryMergerTests
         JsonObject root = Assert.IsType<JsonObject>(result.Definition);
         JsonArray catalogs = Assert.IsType<JsonArray>(root["catalogos"]);
         Assert.Equal(9, catalogs.Count);
-        Assert.Equal("MR_AREA_PRINCIPAL", root["secciones"]![0]! ["campos"]![0]!["codigoCatalogo"]!.GetValue<string>());
+        Assert.Equal("texto", root["secciones"]![0]! ["campos"]![0]!["tipo"]!.GetValue<string>());
+        Assert.Null(root["secciones"]![0]! ["campos"]![0]!["codigoCatalogo"]);
         Assert.Equal("MR_AREA_CONSOLIDADA", root["secciones"]![0]! ["campos"]![1]!["codigoCatalogo"]!.GetValue<string>());
         Assert.Equal("MR_TIPO_RIESGO", root["secciones"]![0]! ["campos"]![2]!["codigoCatalogo"]!.GetValue<string>());
         Assert.Equal("dueno_riesgo", root["secciones"]![0]! ["campos"]![3]!["clave"]!.GetValue<string>());
+        Assert.Equal("texto", root["secciones"]![0]! ["campos"]![3]!["tipo"]!.GetValue<string>());
         Assert.Null(root["secciones"]![0]! ["campos"]![3]!["codigoCatalogo"]);
     }
 

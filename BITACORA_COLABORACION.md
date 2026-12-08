@@ -14442,3 +14442,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 
 
 - Registro completado: 2026-12-08 08:58:16 -06:00 (hora local America/Tegucigalpa).
+
+# 2026-12-08 09:43 -06:00 — Issue #64, corrección de pruebas obsoletas del Gate (COD)
+
+- Orden vigente Issue #64 consultada. Se preservan las funciones de catálogo aprobadas; solo se corrige la expectativa stale de auto-vinculación del campo canónico 03. MP01 v2 institucional es `NOT_APPLICABLE` porque fue un ejemplo eliminado; no se recuperó ni restauró.
+- Cambios propios limitados a `backend/RL.API.Tests/Features/MatricesRiesgos/CatalogLibraryMergerTests.cs`, expediente #64 y sidecar, esta bitácora y el estado colaborativo. Las tres aserciones ahora exigen campo 03 `texto` sin vínculo inicial, preservan vínculo explícito compatible, 11/103 e idempotencia, y campo 14 texto sin catálogo. Sin código productivo.
+- Pruebas ejecutadas: focal `3/3 PASS`; suite backend Debug `1474 PASS / 0 FAIL / 23 SKIP`; suite backend Release `1474 PASS / 0 FAIL / 23 SKIP`. Directorios de salida aislados para no tocar el DLL que mantiene abierto el backend propietario. Excel temporal copiado desde `docs/0. Documentación del Cliente/Matrices de Riesgos.xlsx` con SHA idéntico `5C3FC00864947AFE1E34D3D6FFDFC6DA008EAA3C8F1C6C764161014D5EF9A385`; la copia raíz fue retirada y se conserva la eliminación preexistente.
+- Reutilizada, no repetida, evidencia integrada de `53ecdcdd58cf5c54fd741b30eb60c9798ab030e2` de Chromium/Angular/API Matrices/XE para 11/103→12/105→13/106, asociaciones, reinicio aislado, hashes, recuperación sintética y viewports. Revisión del backend atribuye GET `/api/configuracion/sistema` a otro módulo y consulta `RL_CONFIG_SISTEMA`; solo se dispone del HTTP 500, sin excepción/log para probar causa. No se tocó.
+- Sin SQL institucional, modificación de MP01, publicación de formulario ni reinicio de servicios propietarios. Cambios ajenos siguen sin stage. `ISSUE64=OPEN`, Nivel 4 parcial pendiente UAT del propietario y revisión CHAT; Nivel 5 no iniciado. Gate nuevo pendiente; no se espera Actions.
+- Rama `desarrollo`; base local/remota inicial `f92c758228fd359b7d97fafe9a3682e2c85b10de`. Stage selectivo y un único push autorizados; se verificarán rutas/diffs antes de publicar.

@@ -7311,3 +7311,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - MP01 v2 institucional queda para el propietario. Issue #64 sigue OPEN; `LEVEL_4=READY_FOR_OWNER_REVIEW`; Gate del nuevo SHA pendiente revisión CHAT; Nivel 5 no iniciado.
 
 - Registro completado: 2026-12-08 08:58:16 -06:00 (hora local America/Tegucigalpa).
+
+## Estado vigente — Issue #64, corrección de expectativas del Gate (COD, 2026-12-08 09:43 -06:00)
+
+- Base observada: `HEAD=origin/desarrollo=f92c758228fd359b7d97fafe9a3682e2c85b10de`; sin divergencia de commits al iniciar esta corrección.
+- Se actualizaron exclusivamente tres expectativas obsoletas de `CatalogLibraryMergerTests`: campo canónico 03 inicia como `texto` y sin asociación; una asociación compatible debe seleccionarse explícitamente y permanece al reutilizar la biblioteca. También se mantiene la verificación de 11/103, idempotencia y campo 14 texto/no asociado. No cambió código productivo.
+- Verificación nueva: focal 3/3; suite backend Debug 1474/0/23; suite backend Release 1474/0/23. El Excel se copió temporalmente desde la carpeta del cliente para las pruebas y se retiró la copia raíz tras validar SHA coincidente. La salida de dotnet fue aislada y no se reemplazó el binario bloqueado del backend propietario.
+- Se reutiliza sin repetición la evidencia integrada ya aceptada en el expediente: 11/103→12/105→13/106, Chromium en 1280×900 y 390×844, persistencia entre familias y tras reinicio de API aislada, asociación compatible/incompatible y recuperación sintética idempotente.
+- Orden vigente: MP01 v2 fue ejemplo eliminado y no requiere recuperación institucional (`NOT_APPLICABLE`). El GET `/api/configuracion/sistema` 500 es de Configuración, consulta `RL_CONFIG_SISTEMA`; la causa precisa no se puede establecer sin body/logs. No se hizo ninguna llamada nueva ni se reinició el servicio.
+- Preservar todos los cambios ajenos; no modificar MP01 v1, Excel original, otros módulos, main, producción ni Oracle institucional. Sin publicación de formulario. Nivel 4 sigue parcial para UAT del propietario y revisión CHAT; Issue #64 abierta; Nivel 5 no iniciado. Un único push selectivo pendiente; Gate del SHA nuevo no se esperará ni se declarará SUCCESS.

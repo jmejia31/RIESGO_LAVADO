@@ -236,3 +236,33 @@ QUALITY_GATE_FINAL=PENDING_CHAT_REVIEW
 ```
 
 - Registro completado: 2026-12-08 08:58:16 -06:00 (hora local America/Tegucigalpa).
+
+## Addendum de cierre técnico de la regresión del Gate — 2026-12-08 (COD)
+
+- **Orden vigente:** se consultó la descripción actual de la Issue #64 y la orden definitiva del propietario. Se preservan los flujos ya aceptados de creación de versiones, carga automática de la biblioteca, guardado normal y reutilización global de catálogos. No se reinició el Nivel 4 ni se inició el Nivel 5.
+- **MP01 v2:** la orden vigente aclara que la única versión institucional a conservar es MP01 v1; la antigua v2 fue un ejemplo eliminado. `MP01_V2_INSTITUTIONAL_RECOVERY=NOT_APPLICABLE`. Se retira como acción pendiente cualquier recuperación real/restauración institucional de esa versión. La recuperación sintética documentada previamente es evidencia histórica y no implica recuperar datos reales.
+- **Causa del Gate 48088839257:** sus tres fallos estaban en aserciones de `CatalogLibraryMergerTests` que exigían asociación automática del campo canónico 03. La implementación no tiene mapeo automático para dicho campo; el contrato validado por el propietario es que 03 comienza `texto`, sin asociación, y el catálogo se vincula solo tras la selección explícita de un tipo selector y un catálogo compatible. El fallo era una expectativa de prueba desactualizada, no una regresión del flujo funcional.
+- **Corrección de pruebas:** se actualizaron únicamente tres casos en `backend/RL.API.Tests/Features/MatricesRiesgos/CatalogLibraryMergerTests.cs`. Las pruebas ahora verifican campo 03 textual y sin vínculo al iniciar, asociación explícita preservada en una reutilización posterior, 11 catálogos/103 elementos y su idempotencia, y campo 14 textual/sin catálogo. No cambió código de producción, formularios, esquemas ni datos.
+- **Validación ejecutada:** tres pruebas focales: `3 PASS / 0 FAIL / 0 SKIP`. Suite backend completa en Debug: `1474 PASS / 0 FAIL / 23 SKIP` (1497 total). Suite backend completa en Release: `1474 PASS / 0 FAIL / 23 SKIP` (1497 total). Para ambas suites se usó un directorio de compilación aislado, sin sobrescribir el ensamblado bloqueado por la API del propietario. La suite Release se ejecutó con una copia temporal del Excel institucional ubicado en `docs/0. Documentación del Cliente/Matrices de Riesgos.xlsx`; el SHA-256 del original y la copia temporal coincidió (`5C3FC00864947AFE1E34D3D6FFDFC6DA008EAA3C8F1C6C764161014D5EF9A385`). El archivo temporal raíz fue retirado al terminar y la eliminación local preexistente del Excel raíz se conserva.
+- **Evidencia integrada reutilizada, no repetida:** el recorrido Chromium/Angular/API Matrices/Oracle XE descrito arriba y asociado al delta `53ecdcdd58cf5c54fd741b30eb60c9798ab030e2` conserva sus resultados previamente aceptados: crecimiento 11/103→12/105→13/106, reutilización entre familias, reapertura tras reinicio de API aislada, hashes, recuperación sintética, asociaciones y viewports 1280×900/390×844. Es evidencia heredada; la única verificación nueva fue la corrección de expectativas y la suite backend indicada. La última orden confirma que MP01 v2 institucional no forma parte de aceptación.
+- **GET `/api/configuracion/sistema` 500:** pertenece al servicio `ConfiguracionController`/`ConfiguracionRepository`, que consulta `RL_CONFIG_SISTEMA`; no es una ruta ni una dependencia de la biblioteca de Matrices. En esta intervención no se invocó ni reinició el backend del propietario. La evidencia disponible solo reporta el estado HTTP; no incluye body, excepción, stderr ni evento correlacionable. La causa exacta no queda demostrada y no se modificó otro módulo ni se atribuye el 500 a esta corrección.
+- **Protección y alcance:** no se ejecutó SQL institucional ni hubo escrituras institucionales; MP01 v1, Excel original, otros módulos, `main`, producción y servicios del propietario se preservaron. No se publicó formulario. Los cambios locales ajenos siguen fuera del stage.
+- **Estado:** `ISSUE64=OPEN`; `LEVEL_4=PARTIAL_PENDING_OWNER_UAT_AND_CHAT_REVIEW`; `LEVEL_5=NOT_STARTED`. El Quality Gate de la revisión anterior falló por las tres aserciones; este delta corregido se publica sin esperar GitHub Actions. No se declara verde el Gate del SHA nuevo.
+
+```ini
+GATE_48088839257=FAIL_STALE_FIELD03_ASSERTIONS
+FIELD03_INITIAL=TEXT_UNBOUND
+FIELD03_EXPLICIT_COMPATIBLE_BINDING=PRESERVED
+MP01_V2_INSTITUTIONAL_RECOVERY=NOT_APPLICABLE
+FOCAL_TESTS=3_PASS_0_FAIL_0_SKIP
+BACKEND_DEBUG=1474_PASS_0_FAIL_23_SKIP
+BACKEND_RELEASE=1474_PASS_0_FAIL_23_SKIP
+EXCEL_TEMP_COPY_SHA256=5C3FC00864947AFE1E34D3D6FFDFC6DA008EAA3C8F1C6C764161014D5EF9A385
+OWNER_API_AND_FRONTEND_RESTARTED=0
+INSTITUTIONAL_ORACLE_SQL=0
+FORM_PUBLICATION=0
+ISSUE64=OPEN
+LEVEL_4=PARTIAL_PENDING_OWNER_UAT_AND_CHAT_REVIEW
+LEVEL_5=NOT_STARTED
+QUALITY_GATE_NEW_SHA=PENDING_CHAT_REVIEW
+```
