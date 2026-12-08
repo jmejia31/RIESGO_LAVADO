@@ -7348,3 +7348,10 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Issue #64: criterio 21 PASS focal; criterios 23 y 24 PARTIAL. Faltan API HTTP autenticada + Chromium para esta nueva operación, carreras HTTP, RBAC, fallo precommit/pérdida postcommit y completar matriz de históricos/dependencias. Evidencia anterior de 11→13 y layouts se conserva como heredada.
 - No SQL institucional, no MP01, no publicación de formulario, no servicios del propietario ni otros módulos. Issue abierta, Nivel 4 parcial; Nivel 5 no iniciado. Gate nuevo pendiente de revisión CHAT.
 - Pendiente inmediato: stage selectivo, commit/push único de este delta; conservar el resto de cambios preexistentes sin tocar.
+
+## Estado COD — 2026-12-08 16:44:44 -06:00 — Issue #64, identidad canónica
+
+- Commit de código cea3fcdc2110c89a4f89cfba9b80200cd123b8c6 sobre baseline feaf0f353b4fc4de15b6ad1e49a015eeb5439677. El delta canonicaliza códigos, bloquea variantes y reactivación de retirados, quita fallback MP01 de la biblioteca física, permite resolver un ID histórico inactivo solo si existe un único activo canónico y corrige diagnósticos del constructor. Se actualizan TX12 y el segundo matcher E2E.
+- Verificación local: backend focal 26/26; Angular focal 61/61; ESLint PASS; npm build PASS con warnings de budgets SCSS/CommonJS. Sin E2E nuevo.
+- Intento de lectura Oracle: timeout ORA-50000 antes de abrir sesión; sin consultas ni escrituras. MP01 v1 e IDs 37/38 siguen sin verificación independiente de COD; capturas del propietario son evidencia reportada.
+- Gate del nuevo SHA, Chromium/API/XE afectado, revisión CHAT y aceptación del propietario: pendientes. Se conservan cambios ajenos sin stage. Issue #64 OPEN; Nivel 4 PARTIAL; Nivel 5 no iniciado.

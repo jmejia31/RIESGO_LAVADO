@@ -13,8 +13,18 @@
       "Borrador_ArchivadoConcurrenteBloqueaEliminacionYActualizacion"
     ]
   },
-  "release": { "passed": 1479, "failed": 0, "skipped": 24 },
-  "angular": { "files": 109, "passed": 1210, "failed": 0, "build": "PASS", "eslint": "PASS" },
+  "release": {
+    "passed": 1479,
+    "failed": 0,
+    "skipped": 24
+  },
+  "angular": {
+    "files": 109,
+    "passed": 1210,
+    "failed": 0,
+    "build": "PASS",
+    "eslint": "PASS"
+  },
   "oracle_repository": {
     "clean_fixture_code_sha": "1b3c95b2de0e7062e91800c67e4cb413878a7e69",
     "repository_passed": 12,
@@ -26,21 +36,48 @@
   },
   "browser_and_http": {
     "code_sha": "1b3c95b2de0e7062e91800c67e4cb413878a7e69",
-    "browsers": ["Chromium 1280x900", "Chromium 390x844"],
+    "browsers": [
+      "Chromium 1280x900",
+      "Chromium 390x844"
+    ],
     "matrix_endpoints": "API .NET real con JWT de prueba y Oracle XE real",
     "old_client_to_new_api": 405,
     "new_client_to_old_api": 404,
     "wrapped_definition": 400,
-    "role_or_module_missing": [403, 403],
-    "stale_concurrent_edit": [200, 409],
-    "concurrent_double_create": [200, 409],
-    "duplicate_create_physical_rows": { "header": 1, "element": 1, "revision": 1, "audit": 1 },
+    "role_or_module_missing": [
+      403,
+      403
+    ],
+    "stale_concurrent_edit": [
+      200,
+      409
+    ],
+    "concurrent_double_create": [
+      200,
+      409
+    ],
+    "duplicate_create_physical_rows": {
+      "header": 1,
+      "element": 1,
+      "revision": 1,
+      "audit": 1
+    },
     "precommit_failure_http": 500,
-    "precommit_rollback_unchanged": ["draft hash", "catalog header", "draft audit"],
+    "precommit_rollback_unchanged": [
+      "draft hash",
+      "catalog header",
+      "draft audit"
+    ],
     "post_rollback_retry": 200,
     "lost_response_after_commit": "PASS_RETRY_WITH_SAME_HASH_NO_DUPLICATE_CATALOG_AUDIT",
     "cancel_retirement": "PASS",
-    "retired_catalog_physical_rows": { "active_header": 0, "active_elements": 0, "revision": 1, "retirement_audits": 1, "creation_audits": 1 },
+    "retired_catalog_physical_rows": {
+      "active_header": 0,
+      "active_elements": 0,
+      "revision": 1,
+      "retirement_audits": 1,
+      "creation_audits": 1
+    },
     "version_clob_hash_matches": 4,
     "historical_clone_exact_catalog": "PASS",
     "new_family_excludes_retired": "PASS",
@@ -48,8 +85,16 @@
   },
   "recovery": {
     "synthetic_xe_end_to_end": "PASS",
-    "synthetic_guards": ["ORA-20650 without actor", "ORA-20654 on changed hash"],
-    "synthetic_preserved": ["exact UTF-8", "second row", "single audit", "idempotent replay"],
+    "synthetic_guards": [
+      "ORA-20650 without actor",
+      "ORA-20654 on changed hash"
+    ],
+    "synthetic_preserved": [
+      "exact UTF-8",
+      "second row",
+      "single audit",
+      "idempotent replay"
+    ],
     "institutional": "READ_ONLY_EXPORT_PROCESSED",
     "private_outer_hash_matches_VER_HASH": true,
     "institutional_writes_by_COD": 0,
@@ -59,5 +104,45 @@
     "browser_transcript_sha256": "035539BCE90E9062465ABC9625AAAEDD2F8953D315DDEFF2CE8B10E3AFC629B5",
     "clean_xe_transcript_sha256": "3526AA408A429B7BA3BCB0400CEB474E3BD7AC7CCD068E469DFAB936E5DC3DDD",
     "angular_transcript_sha256": "A984B21BAD129A24E4396615ADB9FFDCA69E23B3207BDD1E34EDAF8DA6E3ECDD"
+  },
+  "cod_continuacion_2026_12_08": {
+    "source_code_sha": "cea3fcdc2110c89a4f89cfba9b80200cd123b8c6",
+    "baseline_sha": "feaf0f353b4fc4de15b6ad1e49a015eeb5439677",
+    "scope": "Issue 64 residual; cambios selectivos de identidad canónica, retiro global y diagnóstico de UI; MP01 preservada",
+    "tests": {
+      "backend_release_focused": "26 passed; 0 failed; 0 skipped",
+      "angular_focused": "61 passed; 0 failed; 4 files",
+      "eslint": "PASS",
+      "angular_build": "PASS_WITH_EXISTING_SCSS_BUDGET_AND_COMMONJS_WARNINGS",
+      "git_diff_check": "PASS"
+    },
+    "tx12": {
+      "matcher": "/formularios/{id}/definicion-v2",
+      "chromium_execution": "NOT_RUN"
+    },
+    "institutional_read": {
+      "connection": "ORA-50000 timeout before session",
+      "queries": 0,
+      "mp01_v1_current_integrity": "NOT_VERIFIED",
+      "ids_37_38": "NOT_VERIFIED_BY_COD"
+    },
+    "owner_provided_id_37_38": "Screenshots report ID37 prue inactive and ID38 PRUE active; not independently queried; no rows changed",
+    "writes": {
+      "institutional_ddl": 0,
+      "institutional_dml": 0,
+      "mp01_restore_or_publish": 0,
+      "other_modules": 0
+    },
+    "not_run": [
+      "authenticated Chromium/API/XE TX12",
+      "real HTTP concurrency and dependency race in disposable XE",
+      "current MP01 v1/ID37/ID38 read-only verification",
+      "final GitHub Actions Quality Gate",
+      "CHAT independent review",
+      "owner visual acceptance"
+    ],
+    "issue64": "OPEN",
+    "level4": "PARTIAL_READY_FOR_INDEPENDENT_REVIEW",
+    "level5": "NOT_STARTED"
   }
 }
