@@ -1,3 +1,14 @@
+# ESTADO VIGENTE — COD, Issue #64 residual, MP01 v1 y baja global (2026-12-08 13:46 -06:00)
+
+- Rama `desarrollo`; base confirmada local/remota por GitHub API `9760b1ae51118f42a1b780a6454ccc99e2da97ec`. Código local selectivo: `d95901a3fd7968c7757a98498eb572ac37dd4c98`; expediente/sidecar: `b8c68ed5220cdd5b06c4025254adf06cc8e6e682`. Un push consolidado queda pendiente de la verificación de cierre.
+- Contrato seguro: PUT `/formularios/{id}/definicion-v2`; API rechaza cuerpos-envelope y definiciones inválidas; el frontend se bloquea ante respuesta persistida vacía/incompatible. Retiro global explícito exige hash/identidad, chequeo de dependencias, transacción y auditoría; excluye retirados de nuevas versiones y preserva snapshots exactos de clon histórico.
+- Evidencia nueva: Release focal `34 PASS / 0 FAIL / 0 SKIP` (incluye dos tests Oracle XE), Angular focal 5 specs `116 PASS / 0 FAIL`, procesador offline MP01 sintético y guardas de recuperación `PASS`, diff-check `PASS`. La cadena de test fue apuntada solo en memoria al puerto 1522 del XE sintético. Dependencias frontend movidas temporalmente por intento de pnpm fueron restauradas y verificadas.
+- MP01 v1/ID96: recuperación aún no ejecutada. No hay export actual del CLOB en la sesión; el paquete local privado produce el candidato y SQL guardado únicamente desde el export actual cuyo SHA coincide con VER_HASH. El propietario/DBA debe seguir el README privado. MP01 v2 institucional es N/A. Sin SQL institucional ni cambio de MP01.
+- Sin nueva prueba Chromium autenticada + API real/XE ni carrera HTTP simultánea/RBAC HTTP/pérdida postcommit/matriz completa de pins. Evidencia anterior se mantiene como heredada. `LEVEL_4=PARTIAL`; 18–19 `PASS_FOCAL_XE`, 21–22 `PASS_FOCAL`, 23–24 parciales; #64 abierta; Nivel 5 bloqueado/no iniciado. Quality Gate del SHA nuevo queda a CHAT; no se esperó Actions.
+- Cambios del propietario permanecen fuera del stage; servicios locales no se reiniciaron. El shell no pudo consultar GitHub por HTTPS; GitHub API confirmó la ref inicial. Próximo paso: un solo push fast-forward y verificación de `origin/desarrollo`; no cerrar #64.
+
+---
+
 # ESTADO VIGENTE — CHAT, Nivel 4 recuperación focal v2 (2026-12-08)
 
 - Base `624e4b3a333e7a6b86842feadc51b9f85ddf84a5`: Gate 48058852241 SUCCESS verificado por API y logs, backend 1481/0/13, frontend 1203 PASS, E2E 106 PASS/7 SKIP, XE repositorio 11/11. El smoke posterior COD solo leyó familias; el segundo XE estaba vacío, sin nueva certificación.
