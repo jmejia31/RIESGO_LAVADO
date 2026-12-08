@@ -208,7 +208,7 @@ describe('MatricesRiesgosComponent — Persistencia Bidireccional de Plantilla (
 
     await component.guardarDefinicion();
 
-    expect(service.actualizarBorradorFormulario).toHaveBeenCalledWith(100, jsonModificado);
+    expect(service.actualizarBorradorFormulario).toHaveBeenCalledWith(100, jsonModificado, 'sha_test_100', []);
     expect(service.obtenerVersionFormulario).toHaveBeenCalledWith(100);
     // El guardado exitoso conserva el constructor abierto y reactiva Publicar.
     expect(component.versionEditando()?.verId).toBe(100);
@@ -244,7 +244,7 @@ describe('MatricesRiesgosComponent — Persistencia Bidireccional de Plantilla (
 
     await component.guardarDefinicion();
 
-    expect(service.actualizarBorradorFormulario).toHaveBeenCalledWith(100, jsonEnviado);
+    expect(service.actualizarBorradorFormulario).toHaveBeenCalledWith(100, jsonEnviado, 'sha_test_100', []);
     // No debe haber cerrado el modal
     expect(component.versionEditando()).not.toBeNull();
     expect(component.definicionTecnica).toBe(jsonEnviado);
@@ -331,7 +331,7 @@ describe('MatricesRiesgosComponent — Persistencia Bidireccional de Plantilla (
 
     await component.guardarDefinicion();
 
-    expect(service.actualizarBorradorFormulario).toHaveBeenCalledWith(100, jsonConFormulaPendiente);
+    expect(service.actualizarBorradorFormulario).toHaveBeenCalledWith(100, jsonConFormulaPendiente, 'sha_test_100', []);
     expect(calculoConfig.reemplazarFormulaUsos).toHaveBeenCalledWith(100, []);
     expect(service.obtenerVersionFormulario).toHaveBeenCalledTimes(2);
     expect(component.versionEditando()?.verJson).toBe(jsonConFormulaPendiente);
@@ -349,7 +349,7 @@ describe('MatricesRiesgosComponent — Persistencia Bidireccional de Plantilla (
 
     await component.guardarDefinicion();
 
-    expect(service.actualizarBorradorFormulario).toHaveBeenCalledWith(100, json);
+    expect(service.actualizarBorradorFormulario).toHaveBeenCalledWith(100, json, 'sha_test_100', []);
     expect(service.obtenerVersionFormulario).toHaveBeenCalledTimes(2);
     expect(component.versionEditando()?.verJson).toBe(json);
     expect(component.errorFormBuilder()).toContain('La definición quedó guardada');

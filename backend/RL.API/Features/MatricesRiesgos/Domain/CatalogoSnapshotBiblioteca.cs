@@ -16,6 +16,14 @@ internal static class CatalogoSnapshotBiblioteca
     {
         var root = JsonNode.Parse(json) as JsonObject
             ?? throw new InvalidOperationException("La definición del formulario debe ser un objeto JSON.");
+        return LeerCatalogos(root, copiar: true);
+    }
+
+    public static IReadOnlyList<Catalogo> LeerParaActualizar(JsonObject root) =>
+        LeerCatalogos(root, copiar: false);
+
+    private static IReadOnlyList<Catalogo> LeerCatalogos(JsonObject root, bool copiar)
+    {
         var (_, rawCatalogos) = LocalizarCatalogos(root);
         if (rawCatalogos is null)
             return Array.Empty<Catalogo>();
@@ -42,7 +50,9 @@ internal static class CatalogoSnapshotBiblioteca
                 ?? snapshot["elementosRespaldo"] as JsonArray
                 ?? throw new InvalidOperationException($"El catálogo {codigo} no contiene su colección de elementos.");
             ValidarElementos(codigo, elementos);
-            resultado.Add(new Catalogo(codigo, nombre, (JsonObject)snapshot.DeepClone(), (JsonArray)elementos.DeepClone()));
+            resultado.Add(copiar
+                ? new Catalogo(codigo, nombre, (JsonObject)snapshot.DeepClone(), (JsonArray)elementos.DeepClone())
+                : new Catalogo(codigo, nombre, snapshot, elementos));
         }
         return resultado;
     }

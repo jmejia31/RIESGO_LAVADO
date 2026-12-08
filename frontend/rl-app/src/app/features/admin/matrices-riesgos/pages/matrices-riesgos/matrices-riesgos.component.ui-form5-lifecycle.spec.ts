@@ -201,7 +201,7 @@ describe('MatricesRiesgosComponent — UI-FORM.5 Estados y Ciclo de Edición', (
 
       await component.guardarDefinicion();
 
-      expect(service.actualizarBorradorFormulario).toHaveBeenCalledWith(200, jsonModificado);
+      expect(service.actualizarBorradorFormulario).toHaveBeenCalledWith(200, jsonModificado, 'hash_test_200', []);
       expect(service.publicarVersionFormulario).not.toHaveBeenCalled();
       expect(component.mensajeFormBuilder()).toContain('Definición guardada correctamente');
       expect(component.versionEditando()?.verId).toBe(200);
@@ -245,7 +245,7 @@ describe('MatricesRiesgosComponent — UI-FORM.5 Estados y Ciclo de Edición', (
 
       await component.guardarDefinicion();
 
-      expect(service.actualizarBorradorFormulario).toHaveBeenCalledWith(200, jsonModificado);
+      expect(service.actualizarBorradorFormulario).toHaveBeenCalledWith(200, jsonModificado, 'hash_test_200', []);
       expect(component.versionEditando()?.verId).toBe(200);
       expect(component.guardando()).toBe(false);
       expect(component.operacionBuilderEnCurso()).toBeNull();
@@ -340,7 +340,7 @@ describe('MatricesRiesgosComponent — UI-FORM.5 Estados y Ciclo de Edición', (
       component.publicarVersionDesdeBuilder(baseVersion, jsonActual);
       await new Promise(resolve => setTimeout(resolve, 50));
 
-      expect(service.actualizarBorradorFormulario).toHaveBeenCalledWith(200, jsonActual);
+      expect(service.actualizarBorradorFormulario).toHaveBeenCalledWith(200, jsonActual, 'hash_test_200');
       expect(service.publicarVersionFormulario).toHaveBeenCalledWith(200);
       expect(component.versionEditando()?.verEstado).toBe('PUBLISHED');
       expect(component.versionEditando()?.verVigente).toBe(true);

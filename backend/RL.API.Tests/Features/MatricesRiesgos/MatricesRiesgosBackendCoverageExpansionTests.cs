@@ -97,9 +97,10 @@ public sealed class CachedMatricesRiesgosAppServiceCoverageTests
         var cache = new RecordingApplicationCache();
         var service = new CachedMatricesRiesgosAppService(inner, cache, new ApplicationCacheSettings());
 
-        Assert.True((await service.CrearBorradorFormularioAsync(1, "MATRIZ_V2", "{}", 1)).Success);
+        const string definicion = "{\"secciones\":[]}";
+        Assert.True((await service.CrearBorradorFormularioAsync(1, "MATRIZ_V2", definicion, 1)).Success);
         Assert.True((await service.ClonarVersionFormularioAsync(7, 1)).Success);
-        Assert.True((await service.ActualizarBorradorFormularioAsync(7, "{}", 1)).Success);
+        Assert.True((await service.ActualizarBorradorFormularioAsync(7, definicion, 1)).Success);
         Assert.True((await service.PublicarVersionFormularioAsync(7, 1)).Success);
         Assert.True((await service.CambiarEstadoVigenciaFormularioAsync(9, true, 1)).Success);
         Assert.True((await service.EliminarVersionFormularioAsync(8)).Success);
@@ -592,7 +593,7 @@ public sealed class MatricesRiesgosAppServiceBoundaryCoverageTests
 
         Assert.False(result.Success);
         Assert.Equal(400, result.StatusCode);
-        Assert.Contains("no es válida", result.Message);
+        Assert.Contains("JSON inválido", result.Message);
         Assert.Empty(repo.Invocations);
     }
 

@@ -41,7 +41,7 @@ public sealed class MatricesRiesgosPhase07BackendCoverageTests
 
         Assert.False(result.Success);
         Assert.Equal(400, result.StatusCode);
-        Assert.Contains("no es válida", result.Message);
+        Assert.Contains("JSON inválido", result.Message);
     }
 
     [Fact]

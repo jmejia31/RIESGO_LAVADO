@@ -699,7 +699,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     component.definicionTecnica = '{"codigoFormulario":"FORM_A","secciones":[]}';
     service.obtenerVersionFormulario.mockReturnValue(of({ ...version, verJson: component.definicionTecnica }));
     await component.guardarDefinicion();
-    expect(service.actualizarBorradorFormulario).toHaveBeenCalledWith(10, component.definicionTecnica);
+    expect(service.actualizarBorradorFormulario).toHaveBeenCalledWith(10, component.definicionTecnica, version.verHash, []);
     expect(component.versionEditando()?.verId).toBe(10);
     expect(component.versionEditando()?.verEstado).toBe('DRAFT');
     expect(component.guardando()).toBe(false);

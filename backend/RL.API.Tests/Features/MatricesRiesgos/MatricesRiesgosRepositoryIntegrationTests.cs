@@ -573,11 +573,11 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             Assert.Equal(11, JsonNode.Parse(withPair)!["definicionFormulario"]!["catalogos"]!.AsObject().Count);
             Assert.True(await repository.ActualizarBorradorFormularioAsync(versionPair, withPair, HashSha256(withPair), 1));
             VersionFormularioDto savedPair = (await repository.ObtenerVersionFormularioAsync(versionPair))!;
-            Assert.Equal(withPair, savedPair.VerJson);
-            Assert.Equal(HashSha256(withPair), savedPair.VerHash);
+            Assert.Equal(HashSha256(savedPair.VerJson), savedPair.VerHash);
             await using (OracleConnection verifyPair = CrearConexion())
             {
                 await verifyPair.OpenAsync();
+                await AssertMetadatosCatalogosGuardadosAsync(verifyPair, withPair, savedPair.VerJson, insertedCatalogCodes.Skip(14));
                 foreach (string code in insertedCatalogCodes.Skip(14))
                 {
                     Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(verifyPair,
@@ -683,11 +683,11 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
 
             Assert.True(await repository.ActualizarBorradorFormularioAsync(legacyVersionId, editedLegacyJson, HashSha256(editedLegacyJson), 1));
             VersionFormularioDto recoveredLegacyDraft = (await repository.ObtenerVersionFormularioAsync(legacyVersionId))!;
-            Assert.Equal(editedLegacyJson, recoveredLegacyDraft.VerJson);
-            Assert.Equal(HashSha256(editedLegacyJson), recoveredLegacyDraft.VerHash);
+            Assert.Equal(HashSha256(recoveredLegacyDraft.VerJson), recoveredLegacyDraft.VerHash);
             await using (OracleConnection recoveredLegacy = CrearConexion())
             {
                 await recoveredLegacy.OpenAsync();
+                await AssertMetadatosCatalogosGuardadosAsync(recoveredLegacy, editedLegacyJson, recoveredLegacyDraft.VerJson, [insertedCatalogCodes[13]]);
                 Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(recoveredLegacy,
                     "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_CODIGO=:codigo AND CAT_ACTIVO=1",
                     new OracleParameter("codigo", insertedCatalogCodes[13]))));
@@ -1623,10 +1623,11 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             var repository = new MatricesRiesgosRepository(
                 new OracleDbContext(_connectionString!),
                 auditoriaDelete);
+            const string updateJson = "{\"sections\":[{\"id\":\"should-not-commit\"}]}";
             Task<bool> updateTask = repository.ActualizarBorradorFormularioAsync(
                 updateFixture.VersionId,
-                "{\"sections\":[{\"id\":\"should-not-commit\"}]}",
-                "H07".PadRight(64, '0'),
+                updateJson,
+                HashSha256(updateJson),
                 updateFixture.UsuarioId);
             await Task.Delay(250);
             await EjecutarAsync(blocker, blockerTransaction,
@@ -2773,6 +2774,36 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             ["catalogos"] = catalogos
         };
         return root.ToJsonString();
+    }
+
+    private static async Task AssertMetadatosCatalogosGuardadosAsync(
+        OracleConnection connection, string submitted, string stored, IEnumerable<string> newCodes)
+    {
+        JsonNode expected = JsonNode.Parse(submitted)!;
+        foreach (string code in newCodes)
+        {
+            await using var lookup = new OracleCommand(
+                """
+                SELECT c.CAT_ID, r.CREV_VERSION, r.CREV_HASH, r.CREV_SNAPSHOT_JSON
+                  FROM RL_MR_CATALOGOS c
+                  JOIN RL_MR_CATALOGOS_REVISIONES r ON r.CREV_CATALOGO_ID=c.CAT_ID
+                 WHERE c.CAT_CODIGO=:codigo AND c.CAT_ACTIVO=1
+                """, connection);
+            lookup.Parameters.Add(new OracleParameter("codigo", code));
+            await using OracleDataReader reader = await lookup.ExecuteReaderAsync();
+            Assert.True(await reader.ReadAsync());
+            Assert.Equal(1, reader.GetInt32(1));
+            Assert.Equal(HashSha256(reader.GetString(3)), reader.GetString(2));
+            expected["definicionFormulario"]!["catalogos"]![code]!["metadatosOriginales"] = new JsonObject
+            {
+                ["catalogoId"] = reader.GetInt64(0),
+                ["catalogoVersion"] = reader.GetInt32(1),
+                ["catalogoHash"] = reader.GetString(2)
+            };
+            Assert.False(await reader.ReadAsync());
+        }
+        Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(stored)),
+            "El JSON guardado debe conservar exactamente el diseño y añadir solo la identidad física verificada.");
     }
 
     private static string HashSha256(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant();

@@ -108,19 +108,15 @@ public sealed class MatricesRiesgosPhase13UatContractTests
     [Fact]
     public void Plantillas_AceptanDocumentoJsonEnLugarDeTextoPlano()
     {
-        foreach (string methodName in new[]
-        {
-            nameof(MatricesRiesgosController.CrearBorradorFormulario),
-            nameof(MatricesRiesgosController.ActualizarBorradorFormulario)
-        })
-        {
-            MethodInfo method = typeof(MatricesRiesgosController).GetMethod(methodName)!;
-            ParameterInfo body = Assert.Single(method.GetParameters().Where(parameter => parameter.Name == "jsonConfig"));
+        Type controller = typeof(MatricesRiesgosController);
+        MethodInfo create = controller.GetMethod(nameof(MatricesRiesgosController.CrearBorradorFormulario))!;
+        ParameterInfo createBody = Assert.Single(create.GetParameters(), p => p.GetCustomAttribute<FromBodyAttribute>() is not null);
+        Assert.Equal(typeof(JToken), createBody.ParameterType);
 
-            Type expectedType = typeof(JToken);
-            Assert.Equal(expectedType, body.ParameterType);
-            Assert.NotNull(body.GetCustomAttribute<FromBodyAttribute>());
-        }
+        MethodInfo save = controller.GetMethod(nameof(MatricesRiesgosController.ActualizarBorradorFormulario))!;
+        ParameterInfo saveBody = Assert.Single(save.GetParameters(), p => p.GetCustomAttribute<FromBodyAttribute>() is not null);
+        Assert.Equal("ActualizarBorradorFormularioDto", saveBody.ParameterType.Name);
+        Assert.Equal("formularios/{id:long}/definicion-v2", save.GetCustomAttribute<HttpPutAttribute>()?.Template);
     }
 
     private static bool EsMutacionHttp(MethodInfo method) =>
