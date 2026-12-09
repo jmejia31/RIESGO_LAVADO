@@ -99,7 +99,9 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             Assert.Equal(HttpStatusCode.OK, baseDepsResp.StatusCode);
             var baseDeps = await ReadDataAsync<List<DependenciaRecursoCalculoDto>>(baseDepsResp);
             var baseCatCodes = baseDeps.Where(d => d.Tipo == "CATALOG").Select(d => d.Codigo).OrderBy(c => c).ToArray();
-            Assert.Equal(["CAT_DRAFT_CALC", "CAT_EFECTIVIDAD_ESCALA", "CAT_EFECTIVIDAD_NIVEL", "CAT_EFECTIVIDAD_PORCENTAJE", "CAT_NIVEL_RIESGO"], baseCatCodes);
+            Assert.Equal<string>(
+                new[] { "CAT_DRAFT_CALC", "CAT_EFECTIVIDAD_ESCALA", "CAT_EFECTIVIDAD_NIVEL", "CAT_EFECTIVIDAD_PORCENTAJE", "CAT_NIVEL_RIESGO" }.AsEnumerable(),
+                baseCatCodes.AsEnumerable());
 
             // 5. Verify partial/inconsistent catalog schema fails closed (HTTP 400).
             await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS ADD (CAT_ESTADO VARCHAR2(20) DEFAULT 'APPROVED' NOT NULL)");
@@ -112,7 +114,9 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             Assert.Equal(HttpStatusCode.OK, govDepsResp.StatusCode);
             var govDeps = await ReadDataAsync<List<DependenciaRecursoCalculoDto>>(govDepsResp);
             var govCatCodes = govDeps.Where(d => d.Tipo == "CATALOG").Select(d => d.Codigo).OrderBy(c => c).ToArray();
-            Assert.Equal(["CAT_EFECTIVIDAD_ESCALA", "CAT_EFECTIVIDAD_NIVEL", "CAT_EFECTIVIDAD_PORCENTAJE", "CAT_NIVEL_RIESGO"], govCatCodes);
+            Assert.Equal<string>(
+                new[] { "CAT_EFECTIVIDAD_ESCALA", "CAT_EFECTIVIDAD_NIVEL", "CAT_EFECTIVIDAD_PORCENTAJE", "CAT_NIVEL_RIESGO" }.AsEnumerable(),
+                govCatCodes.AsEnumerable());
             _output.WriteLine("ISSUE65_XE_CATALOG_MODES=PASS");
 
             // 7. Verify non-admin (Analista) gets 403 Forbidden on governance and publish endpoints.
