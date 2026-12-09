@@ -378,6 +378,17 @@ Para UAT local, el propietario controla la ventana de cambio y parte del checkou
 
 `SOURCE_CODE_BASE_SHA=9b89c06ad93fdf9b4d4d387e9307b1c27691739c`; `SOURCE_CODE_SHA=4d56fd418ff972354f141b62382c0fcfdd0f8577`; `EVIDENCE_COMMIT_SHA=ecf9b0d65f4b49e0546ae59435162091836b5a75`. El SHA del cierre que registra estos identificadores se publica inmediatamente después; el Gate de la entrega debe comprobarlo CHAT.
 
+## Addendum COD — remanentes de lock y dependencias (2026-12-09 06:38 -06:00)
+
+**Base de código:** `b70f256a0f900f13a339fe44f86fab66cd5162ef`, rama `desarrollo`. **SOURCE_CODE_SHA:** `d70cf7f5c14ce1f396f98975fe5faf7377ac5319`. Este addendum conserva la evidencia histórica anterior; no la sustituye ni certifica el Nivel 4.
+
+- Se actualizó la prueba contractual que dependía de un bloqueo por fila obsoleto. El guardado y la creación de versiones toman el lock global de catálogo antes de bloquear familia y versión, y revalidan la relación de familia al adquirir `FOR UPDATE`.
+- Las escrituras que hacen persistentes dependencias (uso de fórmula, publicación versionada y evaluación) toman lock `ROW SHARE`; la baja global toma lock exclusivo en su transacción. El guard de retiro falla cerrado ante uso de fórmula/evaluación huérfano, JSON no verificable, esquema parcial de pins, asociaciones activas e identidad canónica obligatoria. También contrasta pins directos de catálogo por identidad, código y revisión. No elimina filas históricas.
+- Se añadieron/extendieron pruebas automatizadas para la contención crear-versión/guardar, protecciones por fórmula/evaluación, y carrera entre alta de un uso de fórmula y baja global. La propia fixture conserva la versión de fórmula publicada hasta concluir la carrera y cubre la ruta en que cualquiera de las dos transacciones obtiene primero el lock.
+- **No ejecutado por instrucción expresa del propietario:** tests (incluida la suite Oracle XE), build, Docker, Playwright, GitHub Actions, SQL institucional y pruebas funcionales. `git -c core.whitespace=cr-at-eol diff --check=PASS`; este resultado no certifica compilación ni ejecución.
+- **Estado real:** `QUALITY_GATE=PENDING_CI`; revisión CHAT y UAT Javier pendientes; `ISSUE64=OPEN`; `LEVEL_4=PARTIAL_NOT_CERTIFIED`; `LEVEL_5=NOT_STARTED`. Los criterios 18–24 no se declaran PASS hasta Gate exacto y aceptación requeridos por la Issue vigente.
+- Alcance institucional: `INSTITUTIONAL_DDL_DML=0`, `MP01_RESTORE_OR_MUTATION=0`; no se tocaron servicios del propietario. El stage de código fue selectivo y dejó todos los otros cambios locales fuera.
+
 ## Addendum COD — bloqueo de biblioteca vacía (2026-12-09 00:40 -06:00)
 
 **Base:** `65ed96a610b72a69fafdae62472d6d4ad701561a` en `desarrollo`. **Código:** commit `3a8a07b0387b71fb0f54cc832e47cbc36a223d52`.

@@ -246,5 +246,31 @@
     "level5": "NOT_STARTED",
     "institutional_ddl_dml": 0,
     "mp01_mutation_or_recovery": 0
+  },
+  "cod_lock_dependency_residual_2026_12_09": {
+    "source_code_base_sha": "b70f256a0f900f13a339fe44f86fab66cd5162ef",
+    "source_code_sha": "d70cf7f5c14ce1f396f98975fe5faf7377ac5319",
+    "branch": "desarrollo",
+    "changes": [
+      "Reconciled the stale lock contract assertion with the transactional catalog table lock.",
+      "Aligned draft-save and new-version creation lock order as catalog, family, version.",
+      "Serialized formula usage, calculation publication, evaluation and global catalog retirement dependencies with compatible table locks.",
+      "Retirement fails closed for formula usages, evaluations, active associations, historical references, publication pins, orphan references and partial pin schemas.",
+      "Added CI regressions for create-version versus draft-save contention and formula-usage creation versus catalog retirement; protected evaluation history."
+    ],
+    "tests_added_or_updated": "Not executed locally by explicit owner instruction; CI execution pending.",
+    "local_build_or_tests": "NOT_RUN_BY_OWNER_REQUEST",
+    "diff_check": "PASS_WITH_CRLF_RULE",
+    "institutional_oracle_ddl_dml": 0,
+    "mp01_restore_or_mutation": 0,
+    "owner_services_touched": false,
+    "quality_gate": "PENDING_CI",
+    "chat_review": "PENDING",
+    "owner_acceptance": "PENDING",
+    "issue64": "OPEN",
+    "level4": "PARTIAL_NOT_CERTIFIED",
+    "issue65_started": false,
+    "level5": "NOT_STARTED",
+    "evidence_commit_sha": "CONTAINING_DOCUMENTATION_COMMIT_REPORTED_IN_DELIVERY"
   }
 }

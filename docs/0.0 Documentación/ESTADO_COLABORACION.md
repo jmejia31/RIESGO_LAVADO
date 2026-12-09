@@ -1,4 +1,14 @@
-# ESTADO VIGENTE — COD, Issue #64, identidad canónica y regresiones (2026-12-08 18:42 -06:00)
+# ESTADO VIGENTE — COD, Issue #64, locks y dependencias (2026-12-09 06:38 -06:00)
+
+- Continuación desde `b70f256a0f900f13a339fe44f86fab66cd5162ef` en `desarrollo`, igual a `origin/desarrollo` al inicio. Commit selectivo de código/pruebas: `d70cf7f5` (`fix(matrices): serialize catalog dependencies and version writes`).
+- Se corrigió la aserción obsoleta del test de lock; creación y guardado de versiones comparten el orden de bloqueo catálogo → familia → versión. Se agregó el lock compatible para altas de dependencias de fórmula, publicación de recursos y evaluaciones; el retiro global comprueba usos, evaluaciones, asociaciones, historial y pins, falla cerrado con referencias huérfanas/esquema parcial y mantiene los catálogos canónicos obligatorios.
+- Regresiones de CI añadidas/ajustadas: contención entre crear versión y guardar borrador; protección de fórmulas/evaluaciones y carrera entre crear uso persistido y retirar catálogo. **No se ejecutaron tests, builds, Docker, Playwright, XE ni suites locales**, conforme a la orden del propietario. `git -c core.whitespace=cr-at-eol diff --check` pasó; esto solo valida whitespace, no compilación ni comportamiento.
+- La documentación y evidencia del delta están en el expediente #64 y el JSON residual del 2026-12-08; sus SHA-256 se recalculan tras esta actualización. `QUALITY_GATE=PENDING_CI`; revisión CHAT y UAT Javier pendientes. Issue #64 abierta, Nivel 4 no certificado; #65/Nivel 5 no iniciado.
+- SQL institucional/DDL/DML=0; MP01 restauración/alteración=0; Excel y cambios ajenos del checkout no staged ni modificados por este delta. Un único push consolidado pendiente.
+
+---
+
+# ESTADO ANTERIOR — COD, Issue #64, identidad canónica y regresiones (2026-12-08 18:42 -06:00)
 
 - Base local y remota al iniciar: `9b89c06ad93fdf9b4d4d387e9307b1c27691739c`, rama `desarrollo`. La aserción del reintento concurrente quedó alineada con `UPPER(TRIM(CAT_CODIGO))`, manteniendo rollback, manejo ORA-00001 y reutilización de un único ganador exacto. La biblioteca excluye solo códigos con más de una fila activa; no escoge ni modifica identidades históricas.
 - La metadata de un snapshot histórico solo se acepta si existe revisión ligada al mismo `CAT_ID`, con hash recalculado válido y metadata opcional coincidente. XE sintético comprobó histórico retirado frente a identidad activa variante, colisión activa aislada y rechazo de re-alta de código retirado con espacios/cambio de caso.
