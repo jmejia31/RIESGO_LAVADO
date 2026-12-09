@@ -14703,3 +14703,19 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
   3. Pasado `IReadOnlyDictionary<string, bool> allPresent` con las tres claves `InstitutionalCalculationContextKeys` (`PreventiveControl`, `DetectiveControl`, `CorrectiveControl`) como cuarto argumento en los escenarios positivos (y omitido en los 5 casos de rechazo).
   4. Conservados los 6 casos numéricos (`0..5`), la paridad con códigos textuales, el escenario combinado `0.715` y los 5 rechazos (`-1`, `6`, `99`, `2.5`, `2.0`).
 - **Restricciones cumplidas:** `FormulaEngine.cs`, Script 66, `CalculoConfiguracionPublicationOracleIntegrationTests.cs`, pruebas aprobadas previas, frontend y workflow intactos; sin compilaciones ni pruebas locales; Quality Gate previo no cancelado. `git -c core.whitespace=cr-at-eol diff --cached --check` = `PASS`.
+
+---
+
+## 2026-12-09 15:06 -06:00 — ANTIG — Corrección Oracle 11g (`ORA-06550`) en Script 66 y diagnóstico `OracleException` (Gate `48403345088`)
+
+- **Rama / Base:** `desarrollo` sobre `539422bc38c3bce2db5dc7e2e95cad5d229793ce` (Gate `48403345088`: analizadores, Release, seguridad y repositorios XE en PASS; fallo únicamente en paso 32 por `ORA-06550` al compilar Script 66 en Oracle 11g).
+- **Commit funcional (`SOURCE_CODE_SHA`):** `ec504e9ea53c4874681ec82eccafc205f604c0b6`.
+- **Archivos modificados:**
+  1. `database/19_matrices_riesgos/transicion/66_materializar_catalogos_calculo_p28_basepersisted.sql`: eliminadas todas las referencias a colecciones/registros PL/SQL dentro de sentencias SQL incompatibles con Oracle 11g:
+     - `p_items.COUNT` → escalar `v_item_count` y payload `v_audit_payload` construido en PL/SQL antes del `INSERT` de auditoría.
+     - `p_items(i).codigo` / `.valor` / `.orden` → escalares `v_item_code`, `v_item_val`, `v_item_ord` antes del `SELECT` de validación y del `INSERT` en `RL_MR_ELEMENTOS_CATALOGO`.
+     - `v_expected_cats(i).codigo` / `.nombre` / `.expected_hash` / `.snapshot_json` / `.item_count` → escalares `v_exp_*` antes del `SELECT` del postcheck.
+     - `v_created_ids(i)` → escalar `v_aud_reg_id` antes del `SELECT` de coherencia de auditoría.
+     - Auditoría estática de las 41 sentencias SQL del script: 0 referencias a colecciones/registros PL/SQL en SQL; 4/4 snapshots, 27 elementos y 4 hashes SHA-256 preservados byte a byte.
+  2. `backend/RL.API.Tests/Features/MatricesRiesgos/CalculoConfiguracionPublicationOracleIntegrationTests.cs`: añadidos `AssertOracleErrorCode` y `FormatOracleException` para conservar `Number`, `Message` y todo el detalle de `OracleException.Errors` (incluyendo líneas/columnas del compilador PL/SQL) ante cualquier `OracleException` inesperada, manteniendo la exigencia estricta de `ORA-20670` (actor no autorizado), `ORA-20687` (nombre divergente) y `ORA-20688` (CLOB divergente).
+- **Restricciones cumplidas:** `FormulaEngine.cs`, `VersionedCalculationRuntimeServiceTests.cs`, fórmulas, funciones, parámetros, catálogos, frontend, `PublicationGate` y workflow intactos; sin ejecuciones ni compilaciones locales; sin ejecución institucional.
