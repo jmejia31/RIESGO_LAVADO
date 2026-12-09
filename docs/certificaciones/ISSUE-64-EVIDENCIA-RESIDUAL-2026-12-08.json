@@ -406,5 +406,41 @@
     "issue64": "OPEN",
     "level4": "PARTIAL_NOT_CERTIFIED",
     "evidence_commit_sha": "CONTAINING_DOCUMENTARY_COMMIT_REPORTED_IN_HANDOFF"
+  },
+  "antig_issue64_h08_definicion_v2_2026_12_09": {
+    "baseline_sha": "96cfcf2fe9d70d815afd1589ce0f891382a50527",
+    "source_code_sha": "4ecd7e9f4051d119c905bcc61ddfb74c60a20fad",
+    "author": "ANTIG",
+    "branch": "desarrollo",
+    "failed_ci_reference": {
+      "run_id": 48329582874,
+      "job_id": 148394145742,
+      "previous_steps_observed_pass": [
+        "backend_release_suite_including_CalculoConfiguracionAuthorizationIntegrationTests",
+        "block7_block12_browser_suite_3_of_3",
+        "tx12_causal_audit_fault_and_rollback_tokens"
+      ],
+      "failed_spec": "frontend/rl-app/e2e/h08-family-lifecycle-real.spec.ts",
+      "failure_reason": "publishVersionThroughBuilder waited 30000ms for PUT /api/matrices-riesgos/formularios/\\d+$ while Angular builder issued PUT /api/matrices-riesgos/formularios/{id}/definicion-v2"
+    },
+    "fix": {
+      "file": "frontend/rl-app/e2e/h08-family-lifecycle-real.spec.ts",
+      "staged_from_clean_head_blob": true,
+      "updated_matcher": "/\\/api\\/matrices-riesgos\\/formularios\\/\\d+\\/definicion-v2$/",
+      "updated_error_message": "PUT /formularios/{id}/definicion-v2",
+      "production_code_modified": false
+    },
+    "local_tests_builds_and_environments": "NOT_RUN_BY_OWNER_AND_ORDER_PROHIBITION",
+    "static_review_and_diff_check": "PASS",
+    "institutional_oracle_ddl_dml": 0,
+    "mp01_mutation_or_restore": 0,
+    "issue65_modified": false,
+    "preexisting_local_changes_preserved_unstaged": true,
+    "quality_gate": "PENDING_GITHUB_ACTIONS",
+    "chat_review": "PENDING",
+    "owner_acceptance": "PENDING",
+    "issue64": "OPEN",
+    "level4": "PARTIAL_NOT_CERTIFIED",
+    "evidence_commit_sha": "CONTAINING_DOCUMENTARY_COMMIT_REPORTED_IN_HANDOFF"
   }
 }
