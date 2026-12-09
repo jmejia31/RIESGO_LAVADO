@@ -1,10 +1,10 @@
-# ESTADO VIGENTE — COD, Issue #64, fixture Oracle XE y dependencias (2026-12-09)
+# ESTADO VIGENTE — COD, Issue #64, contrato de reemplazo de usos (2026-12-09)
 
-- Base `d8093200150e43eef90cf055b769fc8d1648aae5`, rama `desarrollo`, sincronizada con `origin/desarrollo` al inicio. El commit `ae8a95553c4748d79fcdd8c964007fbbfe75e6db` contiene el delta residual y corrige únicamente fixtures/contratos de pruebas indicados por la Issue #64; no modifica el mecanismo de bloqueos ni el SQL productivo.
-- `SiguienteSecuenciaAsync` acepta la unión estricta de las listas blancas existentes; la fixture de fórmula usa `HashSha256("1|DECIMAL")`; los callbacks de carrera hacen fallar si el repositorio devuelve `false`. Se amplió el contrato estático de pins para identidad por ID, código y revisión, esquema parcial/completo e inmutabilidad.
-- **No se ejecutaron tests, builds, Docker, Playwright, XE local ni GitHub Actions**, conforme a la orden. Se hizo revisión estática del diff y diff-check; CI permanece pendiente, sin afirmar PASS.
-- Rectificación de incidente: la instrucción vigente reporta peticiones previas a `localhost:5043` (PID 16816), HTTP 200 para borrador 100000002 y evidencia 200000004, archivo `block9-…ui-control-evidence.pdf`. Destino físico e impacto no verificados. Esta nota supersede afirmaciones previas de ausencia de solicitudes/escrituras, sin afirmar que exista contaminación. No se hicieron peticiones nuevas ni acciones de limpieza/reinicio. Propietario/DBA decide y verifica por lectura.
-- Expediente #64 y JSON residual actualizados; sidecars SHA-256 regenerados. `QUALITY_GATE=PENDING_CI`, revisión CHAT y aceptación funcional de Javier pendientes. Issue #64 abierta; Nivel 4 no certificado; Nivel 5 no iniciado. Oracle institucional DDL/DML=0; MP01 no restaurada ni modificada. Cambios locales ajenos/Excel permanecen fuera del stage. Un único push selectivo pendiente.
+- Base `670a07f4e0ec5edb2970a9ceae56f84badd975ec`, rama `desarrollo`, sincronizada al inicio. El commit `df199310d9ff6cf3cb4461f2910d7a4378dce6fa` corrige solo `CalculoConfiguracionContractTests.cs`; no cambia código productivo.
+- El SELECT contractual ahora incluye `VER_ESTADO,VER_JSON`. El método de prueba verifica orden del lock de dependencias/versión, validación DRAFT/campo/fórmula antes de borrar y uso transaccional de locks, DELETE, INSERT, auditoría, commit y rollback.
+- Reutilizado según Issue: Oracle XE 16/16 PASS en Gate `48307852808`; backend general 1501 PASS, 1 FAIL, 18 SKIP, donde falló esa expectativa obsoleta. No se ejecutaron tests/builds ni se prepararon entornos en esta intervención. Diff-check con CRLF aprobado; Gate del nuevo SHA pendiente de CI.
+- El expediente y JSON residual se actualizaron con el SHA de código y la evidencia reportada; hashes en sidecars. Incidente 5043 mantiene ubicación e impacto desconocidos; no se hicieron peticiones nuevas ni escrituras institucionales. Issue #64 abierta, Nivel 4 sin certificar; Nivel 5 no iniciado.
+- Cambios locales ajenos, Excel, MP01 y datos institucionales preservados; stage selectivo y un único push pendientes.
 
 ---
 

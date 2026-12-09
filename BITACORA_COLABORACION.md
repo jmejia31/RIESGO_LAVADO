@@ -14531,3 +14531,10 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Archivos actualizados: dos pruebas backend, expediente #64, evidencia JSON y sidecars, estado colaborativo y esta bitácora. Cambios ajenos y Excel siguen fuera del stage.
 - Revisión estática y diff-check únicamente. No tests/builds, Docker, Playwright, XE ni Actions, conforme a la orden. Quality Gate pendiente de CI; revisión CHAT y aceptación Javier pendientes. Oracle institucional DDL/DML=0; MP01 no restaurada/modificada. Issue #64 abierta; Nivel 4 sin certificar; #65/Nivel 5 no iniciado.
 - Publicación: commit selectivo y un solo push a `origin/desarrollo`; SHA y verificación remota se consignan en el resultado de esta entrega.
+## 2026-12-09 — Issue #64, contrato de reemplazo de usos de fórmula (COD)
+
+- Base `670a07f4e0ec5edb2970a9ceae56f84badd975ec`, rama `desarrollo`. La Issue reportó Gate `48307852808`: XE 16/16 PASS; backend general 1501 PASS, 1 FAIL, 18 SKIP. La falla era una aserción obsoleta en `CalculoConfiguracionContractTests.cs` que esperaba `SELECT VER_ESTADO`.
+- Commit de código/prueba `df199310d9ff6cf3cb4461f2910d7a4378dce6fa`: contrato actualizado a `SELECT VER_ESTADO,VER_JSON`; assertions del orden de locks, validaciones previas a DELETE y transacción completa. Código productivo sin cambios.
+- No tests/builds ni entornos locales, conforme a la orden. Revisión estática y diff-check CRLF únicamente. Evidencia del Gate reutilizada como reportada por la Issue, no como ejecución de esta intervención.
+- Expediente, JSON/sidecar, estado y bitácora actualizados. CI del SHA de entrega, CHAT y aceptación de Javier pendientes. Issue #64 abierta; Nivel 4 no certificado; Nivel 5 no iniciado. Oracle institucional DDL/DML=0; MP01 intacta; cambios locales ajenos fuera del stage.
+- Stage selectivo y único push a `origin/desarrollo`; SHAs y verificación remota quedan en el handoff final.

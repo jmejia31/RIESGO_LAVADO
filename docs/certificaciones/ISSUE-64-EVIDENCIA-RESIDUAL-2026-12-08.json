@@ -311,5 +311,29 @@
     "institutional_ddl_dml": 0,
     "mp01_restore_or_mutation": 0,
     "evidence_commit_sha": "REPORTED_IN_DELIVERY_HANDOFF"
+  },
+  "cod_issue64_contract_correction_2026_12_09": {
+    "source_code_sha": "df199310d9ff6cf3cb4461f2910d7a4378dce6fa",
+    "baseline_sha": "670a07f4e0ec5edb2970a9ceae56f84badd975ec",
+    "reported_gate": { "run": 48307852808, "job": 148316983980, "oracle_xe_passed": 16, "oracle_xe_failed": 0, "backend_passed": 1501, "backend_failed": 1, "backend_skipped": 18, "backend_total": 1520 },
+    "reported_failure": "CalculoConfiguracionContractTests.FormulaUsageReplacement_IsDraftOnlyAndAtomicAtTheUsageBoundary expected the obsolete SELECT VER_ESTADO-only lock.",
+    "correction": [
+      "Expected SELECT VER_ESTADO,VER_JSON for the version lock.",
+      "Contract asserts dependency lock before version lock, DRAFT/field/published-formula checks before DELETE, and transactional lock/delete/insert/audit/commit/rollback."
+    ],
+    "production_code_changed": false,
+    "local_tests_builds_or_environments": "NOT_RUN_BY_OWNER_REQUEST",
+    "static_diff_review": "COMPLETED",
+    "crlf_aware_diff_check": "PASS",
+    "quality_gate_for_delivery_sha": "PENDING_GITHUB_ACTIONS",
+    "chat_review": "PENDING",
+    "owner_acceptance": "PENDING",
+    "issue64": "OPEN",
+    "level4": "NOT_CERTIFIED",
+    "issue65_started": false,
+    "level5": "NOT_STARTED",
+    "institutional_ddl_dml": 0,
+    "mp01_restore_or_mutation": 0,
+    "evidence_commit_sha": "REPORTED_IN_DELIVERY_HANDOFF"
   }
 }
