@@ -178,7 +178,7 @@ public static class CatalogosPlantillaInstitucional
                     && string.Equals(tipoDeclarado, "texto", StringComparison.OrdinalIgnoreCase)
                     && !string.IsNullOrWhiteSpace(codigo);
                 if (dualTextualConCatalogo)
-                    throw new InvalidOperationException($"El campo institucional {canonicalId} en representación texto no admite asociación a catálogo; se rechazó {codigo}.");
+                    throw new InvalidOperationException($"El campo institucional {canonicalId} en representación texto no admite catálogo; se rechazó {codigo}.");
 
                 bool dualSelectorDeclarado = esDualTextoSelector
                     && string.Equals(tipoDeclarado, "selector-catalogo", StringComparison.OrdinalIgnoreCase);

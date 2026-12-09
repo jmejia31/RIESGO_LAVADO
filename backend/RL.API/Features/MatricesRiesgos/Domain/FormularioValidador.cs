@@ -324,7 +324,7 @@ public sealed class FormularioValidador : IFormularioValidador
         if (dualCatalog is not null
             && string.Equals(normalizedType, "texto", StringComparison.OrdinalIgnoreCase)
             && declaredCatalogCodes.Length > 0)
-            result.Errores.Add(new FormularioValidationError(key, $"El campo institucional {canonicalId} en representación texto no admite asociación a catálogo."));
+            result.Errores.Add(new FormularioValidationError(key, $"El campo institucional {canonicalId} en representación texto no admite catálogo."));
 
         bool dualSelectorDeclarado = dualCatalog is not null
             && string.Equals(normalizedType, "selector-catalogo", StringComparison.OrdinalIgnoreCase);
