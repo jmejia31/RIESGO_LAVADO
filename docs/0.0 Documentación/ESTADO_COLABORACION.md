@@ -1,4 +1,15 @@
-# ESTADO VIGENTE — COD, Issue #64, contrato de reemplazo de usos (2026-12-09)
+# ESTADO VIGENTE — COD, Issue #65, ciclo de publicación gobernada (2026-12-09)
+
+- Checkout `C:\RIESGO_LAVADO`, rama `desarrollo`; base remota integrada `e59a473ea8c7123f489a028274cf17c624669340`. El fix del contrato #64 ya está publicado: `SELECT VER_ESTADO,VER_JSON ... FOR UPDATE`; el test conserva locks/validaciones/transacción. Se reutiliza el Gate reportado `48307852808`, sin repetirlo.
+- Código y pruebas de Level 5 publicados en `be3264720cd9284a6a9644052029a879001a2bbc` (API de lifecycle de fórmula, autorización administrativa de versiones de función/parámetro, distinción de actores por auditoría, opciones de dependencias persistidas, pins exactos y acción del administrador enlazada al Publication Gate existente). Expediente #65 y sidecar se actualizan en este mismo cierre.
+- Stage selectivo. No ejecutar tests/builds/lint, Docker, XE ni Playwright conforme a la orden del propietario. `git diff --cached --check` fue la única validación local y terminó sin errores. CI del nuevo SHA, auditoría de seguridad, CHAT y UAT de Javier pendientes.
+- No se consultó ni modificó Oracle institucional: DDL/DML=0, publicación de recursos=0. No se conciliaron los 47 recursos reales, sus hashes, argumentos o elegibilidad. Los resultados 22/22 y 2,006 posiciones del SHA/Gate `47793487775` se citan como evidencia heredada, no ejecutada en este delta.
+- Issue #65 continúa abierta; criterios 25–29 parciales/no verificados, 30 implementado sin E2E, 31–32 no publicados. Nivel 5 no certificado; Nivel 6 no iniciado. Issue #64 conserva certificación independiente y permanece según su estado remoto.
+- Commit de código: `be3264720cd9284a6a9644052029a879001a2bbc`; commit de expediente/bitácora/estado y sidecar SHA, así como verificación de publicación remota: consignados en el handoff final. Se preservan todos los cambios locales ajenos fuera del stage.
+
+---
+
+# ANTECEDENTE — COD, Issue #64, contrato de reemplazo de usos (2026-12-09)
 
 - Base `670a07f4e0ec5edb2970a9ceae56f84badd975ec`, rama `desarrollo`, sincronizada al inicio. El commit `df199310d9ff6cf3cb4461f2910d7a4378dce6fa` corrige solo `CalculoConfiguracionContractTests.cs`; no cambia código productivo.
 - El SELECT contractual ahora incluye `VER_ESTADO,VER_JSON`. El método de prueba verifica orden del lock de dependencias/versión, validación DRAFT/campo/fórmula antes de borrar y uso transaccional de locks, DELETE, INSERT, auditoría, commit y rollback.

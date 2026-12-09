@@ -127,3 +127,54 @@ Las paridades aprobadas previamente (2,006 posiciones, 22/22) y las pruebas runt
 - **Niveles 1–4:** se conservan los estados y limitaciones documentados en sus expedientes; los bloqueos acumulados (postcheck estructural institucional, materialización de catálogos y E2E global) impiden afirmar que todas las precondiciones de publicación institucional estén satisfechas. No se modificó Oracle institucional.
 
 `LEVEL_5=PARTIAL`; `ISSUE65=OPEN`; no se publicó MP01 ni se iniciaron los niveles 6–8. El siguiente paso técnico es ejecutar la operación administrativa contra XE sintético real a través de API autenticada, validar la lectura de pins y rollback; solo tras evidenciar niveles acumulados y elegibilidad individual podrá considerarse cualquier publicación institucional con el actor autorizado.
+
+## Addendum — Issue #65, ciclo administrativo versionado (COD, 2026-12-09 07:49 -06:00)
+
+```ini
+SOURCE_CODE_SHA=be3264720cd9284a6a9644052029a879001a2bbc
+EVIDENCE_COMMIT_SHA=se registra en la bitácora después de publicar
+BRANCH=desarrollo
+ISSUE64_CONTRACT_FIX=PASS_REUSED_FROM_e59a473e
+LOCAL_TESTS=NOT_RUN_BY_ORDER
+LOCAL_BUILDS=NOT_RUN_BY_ORDER
+LOCAL_ENVIRONMENTS=NOT_PREPARED
+INSTITUTIONAL_ORACLE_READS=0
+INSTITUTIONAL_ORACLE_DDL_DML=0
+INSTITUTIONAL_RESOURCE_PUBLICATION=0
+QUALITY_GATE=PENDING_GITHUB_ACTIONS
+SECURITY_SCAN=NOT_RUN_FOR_THIS_SHA
+OWNER_FUNCTIONAL_ACCEPTANCE=PENDING
+CHAT_INDEPENDENT_REVIEW=PENDING
+LEVEL_5=IMPLEMENTED_PENDING_EVIDENCE_AND_ACCEPTANCE
+ISSUE65=OPEN
+LEVEL_6=NOT_STARTED
+```
+
+El fix residual de Issue #64 no necesitó otro cambio: `origin/desarrollo` ya contiene `df199310` y `e59a473e`; la aserción contractual espera `SELECT VER_ESTADO,VER_JSON ... FOR UPDATE`, y el test conserva las verificaciones de orden de locks, estado DRAFT, campo y fórmula antes del borrado, y commit/rollback/auditoría. La evidencia del Gate `48307852808` se reutiliza como reportada por la Issue; no se repitió.
+
+### Delta técnico de este SHA
+
+- Se incorporó la transición administrativa de versión de fórmula, con rol Administrador y auditoría, manteniendo bloqueada la promoción directa a `PUBLISHED` fuera del Publication Gate.
+- Se aplicó el mismo control administrativo a las transiciones versionadas de funciones y parámetros. La aprobación exige creador distinto; además se comprueba que la revisión y la aprobación correspondan a actores distintos mediante la auditoría de la transición previa. La publicación vuelve a comprobar el actor aprobador y continúa por el Gate/repositorio transaccional existente.
+- La administración existente obtiene opciones de dependencias publicadas y revisiones persistidas; la selección de fórmula/función/parámetro envía hash, row-version, motivo y pins explícitos por el servicio existente. La selección de otro recurso limpia el contexto anterior. No se agregó otro gate ni se modificó el motor, y no se publicó ningún recurso real.
+- El repositorio consulta el esquema físico compatible de catálogos (`CAT_ID`, `CAT_CODIGO`, `CAT_ACTIVO`) y la última revisión persistida; dejó de requerir `CAT_ESTADO='APPROVED'`, columna ausente del esquema institucional observado. La publicación verifica identidad activa, revisión vigente, snapshot y hashes. Pins extra para funciones nativas/parámetros se rechazan.
+- Se añadieron contratos backend y specs Angular para rutas de estado de fórmula, rol, opciones de pins y POST de publicación. **Se añadieron, pero no ejecutaron**, conforme a la orden del propietario.
+
+### Estado de evidencia por criterio
+
+| Criterio | Estado de esta entrega | Evidencia y límite |
+|---|---|---|
+| 25 — fórmulas | `PARTIAL_REUSED` | Se conserva como antecedente la paridad 22/22 y 2,006/2,006 del expediente/Gate `47793487775`; no se leyó Oracle institucional ni se reconciliaron IDs, CLOB, versiones y hashes actuales. |
+| 26 — funciones/argumentos | `NOT_VERIFIED` | No se consultaron registros institucionales ni se ejecutó publicación API+XE. |
+| 27 — parámetros | `NOT_VERIFIED` | No se consultaron las tres identidades/versiones/valores actuales de Oracle. |
+| 28 — catálogos/dependencias | `IMPLEMENTED_NOT_E2E_VERIFIED` | El código propone revisiones persistidas y valida pins; no se certificaron dependencias reales de las 47 versiones. |
+| 29 — persistencia/reutilización | `PARTIAL_REUSED` | No se alteró el flujo existente de borradores. No se ejecutó recorrido API+XE, reinicio ni comprobación física en este SHA. |
+| 30 — publicación gobernada | `IMPLEMENTED_NOT_E2E_VERIFIED` | Acción administrativa y ciclo versionado conectados al Publication Gate existente; pruebas añadidas, sin ejecución local ni CI observado. |
+| 31 — funciones/parámetros | `NOT_PUBLISHED` | No se publicaron recursos institucionales. |
+| 32 — fórmulas | `NOT_PUBLISHED` | No se publicaron recursos institucionales. |
+
+### Verificación y límites
+
+Revisión de código/diff únicamente; `git diff --cached --check` pasó sin errores. No se ejecutaron tests, builds, lint, XE, Docker, Playwright ni suites generales por instrucción expresa. No se realizó lectura Oracle institucional. La corrección del repositorio no certifica que la tabla de revisiones esté instalada en el destino institucional ni que los 47 recursos sean elegibles.
+
+El estado máximo de esta entrega es `READY_FOR_INDEPENDENT_REVIEW` del delta de código, no certificación de 25–32. GitHub Actions debe compilar y ejecutar las pruebas añadidas; CHAT debe revisar ese Gate. Javier/DBA debe aportar la conciliación de solo lectura de identidades, hashes, argumentos y valores y confirmar qué versiones son elegibles. Solo el actor autorizado puede efectuar publicaciones institucionales gobernadas. Los Gates anteriores son antecedentes de sus SHAs, no pruebas de `be3264720cd9284a6a9644052029a879001a2bbc`.
