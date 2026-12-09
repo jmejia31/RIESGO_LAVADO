@@ -737,8 +737,11 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
       soloLectura: false,
       persistirRespuesta: true
     });
-    expect(definicion.secciones[0].campos[1]['codigoCatalogo']).toBeNull();
-    expect(definicion.secciones[0].campos[0]['codigoCatalogo']).toBeNull();
+    for (const campo of [definicion.secciones[0].campos[1], definicion.secciones[0].campos[0]]) {
+      expect('codigoCatalogo' in campo).toBe(false);
+      expect('catalogoCodigo' in campo).toBe(false);
+      expect('catalogo' in campo).toBe(false);
+    }
 
     const archivo = new File(['evidencia'], 'evidencia.pdf', { type: 'application/pdf' });
     component.seleccionarArchivo({ target: { files: { item: () => archivo } } } as unknown as Event);
