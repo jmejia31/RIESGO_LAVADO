@@ -62,23 +62,72 @@ public sealed class CalculoConfiguracionPublicationTests
 
         Assert.Equal(13, stub.CallsTo(nameof(ICalculoConfiguracionRepository.PublicarRecursoCalculoAsync)).Count);
 
-        ServiceResult extraPin = await service.PublicarVersionRecursoAsync(
+        // Escenario A — Concurrencia: VersionRow desactualizada debe devolver HTTP 409 sin invocar persistencia.
+        ParametroVersionDto targetParam = snapshot.VersionesParametro[0];
+        ServiceResult staleConcurrency = await service.PublicarVersionRecursoAsync(
             "PARAMETER",
-            snapshot.VersionesParametro[0].Id,
+            targetParam.Id,
             new PublicarRecursoCalculoDto
             {
-                HashEsperado = snapshot.VersionesParametro[0].Hash,
-                VersionRow = 1,
-                Motivo = "Intento con dependencia extra en parámetro",
+                HashEsperado = targetParam.Hash,
+                VersionRow = targetParam.VersionRow - 1,
+                Motivo = "Intento con VersionRow desactualizada en parámetro",
+                Dependencias = []
+            },
+            usuarioId: 300,
+            ip: "127.0.0.1");
+
+        Assert.False(staleConcurrency.Success);
+        Assert.Equal(409, staleConcurrency.StatusCode);
+        Assert.Equal("La versión cambió desde que se cargó; actualice y vuelva a revisar.", staleConcurrency.Message);
+        Assert.Equal(13, stub.CallsTo(nameof(ICalculoConfiguracionRepository.PublicarRecursoCalculoAsync)).Count);
+
+        // Escenario B — Dependencia adicional no permitida en parámetro:
+        // parámetro APPROVED con VersionRow real + función IF PUBLISHED con publicación durable válida.
+        CalculationConfigurationSnapshotDto basePublished = BuildSeed25BaseSnapshot(state: "PUBLISHED");
+        FuncionVersionDto publishedIf = basePublished.VersionesFuncion.Single(v => v.FuncionId == 1);
+        var extraPinSnapshot = new CalculationConfigurationSnapshotDto
+        {
+            Funciones = basePublished.Funciones,
+            VersionesFuncion = basePublished.VersionesFuncion,
+            ArgumentosFuncion = basePublished.ArgumentosFuncion,
+            Parametros = snapshot.Parametros,
+            VersionesParametro = snapshot.VersionesParametro
+        };
+        string emptyDepHash = CalculoConfiguracionValidation.ComputeDependenciesHash([]);
+        ICalculoConfiguracionRepository extraRepo = InterfaceStub.Create<ICalculoConfiguracionRepository>(out InterfaceStub extraStub);
+        extraStub.On(nameof(ICalculoConfiguracionRepository.ObtenerSnapshotRuntimeAsync), _ => Task.FromResult(extraPinSnapshot));
+        extraStub.On(nameof(ICalculoConfiguracionRepository.ObtenerPublicacionRecursoAsync), args =>
+        {
+            string kind = (string)args[0]!;
+            long vId = (long)args[1]!;
+            if (kind == "FUNCTION" && vId == publishedIf.Id)
+            {
+                return Task.FromResult<PersistedResourcePublication?>(
+                    new PersistedResourcePublication(publishedIf.Id, "FUNCTION", publishedIf.Id, "IF", publishedIf.Version, publishedIf.Hash, emptyDepHash, []));
+            }
+            return Task.FromResult<PersistedResourcePublication?>(null);
+        });
+        extraStub.On(nameof(ICalculoConfiguracionRepository.PublicarRecursoCalculoAsync), _ => Task.FromResult(true));
+
+        var extraService = new CalculoConfiguracionService(extraRepo);
+        ServiceResult extraPin = await extraService.PublicarVersionRecursoAsync(
+            "PARAMETER",
+            targetParam.Id,
+            new PublicarRecursoCalculoDto
+            {
+                HashEsperado = targetParam.Hash,
+                VersionRow = targetParam.VersionRow,
+                Motivo = "Intento con dependencia adicional no permitida en parámetro",
                 Dependencias =
                 [
                     new DependenciaRecursoCalculoDto
                     {
                         Tipo = "FUNCTION",
                         Codigo = "IF",
-                        VersionId = snapshot.VersionesFuncion[0].Id,
-                        Version = 1,
-                        Hash = snapshot.VersionesFuncion[0].Hash
+                        VersionId = publishedIf.Id,
+                        Version = publishedIf.Version,
+                        Hash = publishedIf.Hash
                     }
                 ]
             },
@@ -87,6 +136,8 @@ public sealed class CalculoConfiguracionPublicationTests
 
         Assert.False(extraPin.Success);
         Assert.Equal(400, extraPin.StatusCode);
+        Assert.Equal("Una versión de parámetro no admite dependencias adicionales.", extraPin.Message);
+        Assert.Empty(extraStub.CallsTo(nameof(ICalculoConfiguracionRepository.PublicarRecursoCalculoAsync)));
     }
 
     [Fact]
