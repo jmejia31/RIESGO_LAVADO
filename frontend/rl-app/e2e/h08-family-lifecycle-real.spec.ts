@@ -160,7 +160,7 @@ test('H08 certifica secuencialmente Angular real, vigencia, evaluaciones, integr
     await detail.getByRole('button', { name: 'Editar definición de la versión' }).click();
     await expect(page.locator('#titulo-modal-builder')).toBeVisible();
     const saveResponse = page.waitForResponse(response => response.request().method() === 'PUT'
-      && /\/api\/matrices-riesgos\/formularios\/\d+$/.test(new URL(response.url()).pathname));
+      && /\/api\/matrices-riesgos\/formularios\/\d+\/definicion-v2$/.test(new URL(response.url()).pathname));
     const syncResponse = page.waitForResponse(response => response.request().method() === 'PUT'
       && /\/api\/matrices-riesgos\/configuracion-calculo\/formula-usos\/versiones-formulario\/\d+$/.test(new URL(response.url()).pathname));
     const readbackResponse = page.waitForResponse(response => response.request().method() === 'GET'
@@ -172,7 +172,7 @@ test('H08 certifica secuencialmente Angular real, vigencia, evaluaciones, integr
     const save = await saveResponse;
     if (save.status() < 200 || save.status() >= 300) {
       const responseBody = (await save.text()).slice(0, 2000);
-      throw new Error(`PUT /formularios returned HTTP ${save.status()}: ${responseBody}`);
+      throw new Error(`PUT /formularios/{id}/definicion-v2 returned HTTP ${save.status()}: ${responseBody}`);
     }
     const sync = await syncResponse;
     const saveReadback = await readbackResponse;
