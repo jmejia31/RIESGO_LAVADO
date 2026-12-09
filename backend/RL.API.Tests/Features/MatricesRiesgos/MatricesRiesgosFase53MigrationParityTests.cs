@@ -302,6 +302,11 @@ public sealed class MatricesRiesgosFase53MigrationParityTests
         {
             string candidato = Path.Combine(new[] { dir.FullName }.Concat(segmentos).ToArray());
             if (File.Exists(candidato)) return candidato;
+            if (segmentos.Length == 1 && string.Equals(segmentos[0], "Matrices de Riesgos.xlsx", StringComparison.Ordinal))
+            {
+                candidato = Path.Combine(dir.FullName, "docs", "0. Documentación del Cliente", segmentos[0]);
+                if (File.Exists(candidato)) return candidato;
+            }
             dir = dir.Parent;
         }
         return Path.Combine(segmentos);

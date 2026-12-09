@@ -91,23 +91,19 @@ public static class CatalogWorkflowSchema
             var rows = group.ToArray();
             if (rows.Length <= 1) continue;
 
-            // Governed catalogs intentionally keep immutable versions as rows.
-            // That is unambiguous only when their technical code spelling is
-            // identical and at most one revision is active. The persisted-only
-            // model has no row-version contract, so any duplicate identity is
-            // ambiguous, including an active row beside a retired one.
-            bool validGovernedHistory = schemaState == CatalogLibrarySchemaState.Governed
-                && rows.Count(row => row.Active) <= 1;
-            if (!validGovernedHistory)
+            // Historical rows are never selected by order or rewritten. The
+            // global library remains available when an identity has at most
+            // one active physical row, even in the persisted-only schema.
+            if (rows.Count(row => row.Active) > 1)
                 throw new InvalidOperationException(
-                    $"La biblioteca contiene más de una identidad física para el código canónico {group.Key}. No se eligió ni modificó ningún registro; se requiere reconciliación controlada.");
+                    $"La biblioteca contiene más de una identidad activa para el código canónico {group.Key}. No se eligió ni modificó ningún registro; se requiere reconciliación controlada.");
         }
     }
 
     /// <summary>
-    /// Serializes catalog identity writes across API instances using a stable
-    /// row in the existing family table. This avoids an unsafe SELECT FOR
-    /// UPDATE on a missing catalog row and requires no schema change.
+    /// Serializes catalog identity writes across API instances using the
+    /// lowest physical catalog row, which survives logical retirement.
+    /// Family rows may be archived or removed and are not a stable mutex.
     /// </summary>
     public static async Task LockCatalogIdentityWritesAsync(
         OracleConnection connection, OracleTransaction transaction, CancellationToken cancellationToken = default)
@@ -116,11 +112,11 @@ public static class CatalogWorkflowSchema
         ArgumentNullException.ThrowIfNull(transaction);
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = @"SELECT FAM_ID FROM RL_MR_FAMILIAS_FORMULARIO
-            WHERE FAM_ID=(SELECT MIN(FAM_ID) FROM RL_MR_FAMILIAS_FORMULARIO) FOR UPDATE";
+        command.CommandText = @"SELECT CAT_ID FROM RL_MR_CATALOGOS
+            WHERE CAT_ID=(SELECT MIN(CAT_ID) FROM RL_MR_CATALOGOS) FOR UPDATE";
         object? result = await command.ExecuteScalarAsync(cancellationToken);
         if (result is null or DBNull)
-            throw new InvalidOperationException("No se pudo adquirir el bloqueo transaccional de identidad de catálogos; la operación se canceló sin cambios.");
+            throw new InvalidOperationException("No se pudo adquirir el bloqueo transaccional de identidad de catálogos porque no existe una fila física estable; la operación se canceló sin cambios.");
     }
 
     public static async Task EnsureCanonicalIdentityConsistencyAsync(

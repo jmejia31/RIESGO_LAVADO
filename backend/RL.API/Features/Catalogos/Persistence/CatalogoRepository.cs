@@ -122,7 +122,6 @@ public class CatalogoRepository : ICatalogoRepository
         CatalogLibrarySchemaState schemaState = await CatalogWorkflowSchema.InspectAsync(conn);
         CatalogWorkflowSchema.EnsureLibraryAvailable(schemaState);
         await CatalogWorkflowSchema.EnsureCatalogRevisionsCompleteAsync(conn);
-        await CatalogWorkflowSchema.EnsureCanonicalIdentityConsistencyAsync(conn, null, schemaState);
         {
             bool workflowDisponible = schemaState == CatalogLibrarySchemaState.Governed;
             string sql = workflowDisponible
@@ -132,14 +131,20 @@ public class CatalogoRepository : ICatalogoRepository
                                    r.CREV_VERSION,r.CREV_HASH,r.CREV_SNAPSHOT_JSON,
                                    ROW_NUMBER() OVER (PARTITION BY c.CAT_ID ORDER BY r.CREV_VERSION DESC) AS RN
                               FROM RL_MR_CATALOGOS c JOIN RL_MR_CATALOGOS_REVISIONES r ON r.CREV_CATALOGO_ID=c.CAT_ID
-                             WHERE c.CAT_ACTIVO=1 AND c.CAT_ESTADO IN ('APPROVED','LEGACY_REVIEW','DRAFT'))
+                             WHERE c.CAT_ACTIVO=1 AND c.CAT_ESTADO IN ('APPROVED','LEGACY_REVIEW','DRAFT')
+                               AND (SELECT COUNT(*) FROM RL_MR_CATALOGOS identity_row
+                                     WHERE identity_row.CAT_ACTIVO=1
+                                       AND UPPER(TRIM(identity_row.CAT_CODIGO))=UPPER(TRIM(c.CAT_CODIGO)))=1)
                      WHERE RN=1 ORDER BY CAT_CODIGO"
                 : @"SELECT CAT_ID,CAT_CODIGO,CAT_NOMBRE,CREV_VERSION,'PERSISTED' AS CAT_ESTADO,
                            CAST(NULL AS VARCHAR2(80)) AS CAT_ROL_SEMANTICO,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON
                       FROM (SELECT c.CAT_ID,c.CAT_CODIGO,c.CAT_NOMBRE,r.CREV_VERSION,r.CREV_HASH,r.CREV_SNAPSHOT_JSON,
                                    ROW_NUMBER() OVER (PARTITION BY c.CAT_ID ORDER BY r.CREV_VERSION DESC) AS RN
                               FROM RL_MR_CATALOGOS c JOIN RL_MR_CATALOGOS_REVISIONES r ON r.CREV_CATALOGO_ID=c.CAT_ID
-                             WHERE c.CAT_ACTIVO=1)
+                             WHERE c.CAT_ACTIVO=1
+                               AND (SELECT COUNT(*) FROM RL_MR_CATALOGOS identity_row
+                                     WHERE identity_row.CAT_ACTIVO=1
+                                       AND UPPER(TRIM(identity_row.CAT_CODIGO))=UPPER(TRIM(c.CAT_CODIGO)))=1)
                      WHERE RN=1 ORDER BY CAT_CODIGO";
             await using var cmd = conn.CreateCommand();
             cmd.CommandText = sql;
@@ -291,23 +296,31 @@ public class CatalogoRepository : ICatalogoRepository
             // return the winner's identity only when its complete proposal matches.
             await trans.RollbackAsync();
             await using var concurrentDraft = conn.CreateCommand();
-            concurrentDraft.CommandText = @"SELECT CAT_ID,CAT_NOMBRE,CAT_ROL_SEMANTICO
+            concurrentDraft.CommandText = @"SELECT CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ROL_SEMANTICO
                 FROM RL_MR_CATALOGOS
                 WHERE UPPER(TRIM(CAT_CODIGO))=UPPER(TRIM(:codigo)) AND CAT_ESTADO IN ('DRAFT','IN_REVIEW') AND CAT_ACTIVO=0";
             concurrentDraft.Parameters.Add(new OracleParameter("codigo", codigo.Trim().ToUpperInvariant()));
             await using var reader = await concurrentDraft.ExecuteReaderAsync();
-            if (await reader.ReadAsync())
+            var candidates = new List<(long Id, string Code, string Name, string? Role)>();
+            while (await reader.ReadAsync())
             {
-                long concurrentId = Convert.ToInt64(reader[0], System.Globalization.CultureInfo.InvariantCulture);
-                string concurrentName = reader.GetString(1);
-                string? concurrentRole = reader.IsDBNull(2) ? null : reader.GetString(2);
-                if (string.Equals(concurrentName, nombre.Trim(), StringComparison.Ordinal)
-                    && string.Equals(concurrentRole, rolSemantico?.Trim(), StringComparison.Ordinal))
-                    return concurrentId;
-
-                throw new InvalidOperationException(
-                    "Una solicitud concurrente registró una propuesta distinta para el código solicitado; no se creó otra versión.", ex);
+                candidates.Add((Convert.ToInt64(reader[0], System.Globalization.CultureInfo.InvariantCulture),
+                    reader.GetString(1), reader.GetString(2), reader.IsDBNull(3) ? null : reader.GetString(3)));
             }
+
+            string canonicalCode = codigo.Trim().ToUpperInvariant();
+            if (candidates.Count == 1
+                && string.Equals(candidates[0].Code, canonicalCode, StringComparison.Ordinal)
+                && string.Equals(candidates[0].Name, nombre.Trim(), StringComparison.Ordinal)
+                && string.Equals(candidates[0].Role, rolSemantico?.Trim(), StringComparison.Ordinal))
+                return candidates[0].Id;
+
+            if (candidates.Count > 1)
+                throw new InvalidOperationException(
+                    "El conflicto concurrente dejó varias propuestas para el código canónico; no se seleccionó ni reutilizó una identidad arbitraria.", ex);
+            if (candidates.Count == 1)
+                throw new InvalidOperationException(
+                    "Una solicitud concurrente registró una propuesta distinta o una variante física del código solicitado; no se creó otra versión.", ex);
 
             throw;
         }
@@ -451,6 +464,23 @@ public class CatalogoRepository : ICatalogoRepository
             }
             if (estado != "IN_REVIEW" || creador == usuarioId) throw new InvalidOperationException("La aprobación requiere un catálogo en revisión y un aprobador distinto de su creador.");
             await CatalogWorkflowSchema.EnsureCatalogIdentityConsistencyAsync(conn, trans, codigo, catalogSchema);
+            var canonicalRows = new List<(long Id, string Code, bool Active)>();
+            await using (var identity = conn.CreateCommand())
+            {
+                identity.Transaction = trans;
+                identity.CommandText = @"SELECT CAT_ID,CAT_CODIGO,CAT_ACTIVO FROM RL_MR_CATALOGOS
+                    WHERE UPPER(TRIM(CAT_CODIGO))=UPPER(TRIM(:codigo)) ORDER BY CAT_ID FOR UPDATE";
+                identity.Parameters.Add(new OracleParameter("codigo", codigo));
+                await using var reader = await identity.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                    canonicalRows.Add((Convert.ToInt64(reader[0], System.Globalization.CultureInfo.InvariantCulture),
+                        reader.GetString(1), Convert.ToInt32(reader[2], System.Globalization.CultureInfo.InvariantCulture) == 1));
+            }
+            var activeCanonicalRows = canonicalRows.Where(row => row.Active).ToArray();
+            if (activeCanonicalRows.Length > 1
+                || activeCanonicalRows.Any(row => !string.Equals(row.Code, codigo, StringComparison.Ordinal))
+                || (activeCanonicalRows.Length == 0 && canonicalRows.Any(row => row.Id != catalogoId)))
+                throw new InvalidOperationException($"La identidad canónica de {codigo} tiene una colisión histórica o física incompatible; la aprobación se canceló sin reactivar ni renombrar identidades.");
             int count;
             await using (var countCmd = conn.CreateCommand())
             {

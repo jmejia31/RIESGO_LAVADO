@@ -302,7 +302,6 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         CatalogLibrarySchemaState schemaState = await CatalogWorkflowSchema.InspectAsync(conn, trans);
         CatalogWorkflowSchema.EnsureLibraryAvailable(schemaState);
         await CatalogWorkflowSchema.EnsureCatalogRevisionsCompleteAsync(conn, trans);
-        await CatalogWorkflowSchema.EnsureCanonicalIdentityConsistencyAsync(conn, trans, schemaState);
 
         string query = schemaState == CatalogLibrarySchemaState.Governed
             ? @"SELECT CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ESTADO,CAT_ROL_SEMANTICO,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON
@@ -310,14 +309,20 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                                  r.CREV_VERSION,r.CREV_HASH,r.CREV_SNAPSHOT_JSON,
                                  ROW_NUMBER() OVER (PARTITION BY c.CAT_ID ORDER BY r.CREV_VERSION DESC) AS RN
                             FROM RL_MR_CATALOGOS c JOIN RL_MR_CATALOGOS_REVISIONES r ON r.CREV_CATALOGO_ID=c.CAT_ID
-                           WHERE c.CAT_ACTIVO=1 AND c.CAT_ESTADO IN ('APPROVED','LEGACY_REVIEW','DRAFT'))
+                           WHERE c.CAT_ACTIVO=1 AND c.CAT_ESTADO IN ('APPROVED','LEGACY_REVIEW','DRAFT')
+                             AND (SELECT COUNT(*) FROM RL_MR_CATALOGOS identity_row
+                                   WHERE identity_row.CAT_ACTIVO=1
+                                     AND UPPER(TRIM(identity_row.CAT_CODIGO))=UPPER(TRIM(c.CAT_CODIGO)))=1)
                     WHERE RN=1 ORDER BY CAT_CODIGO"
             : @"SELECT CAT_ID,CAT_CODIGO,CAT_NOMBRE,'PERSISTED' AS CAT_ESTADO,
                        CAST(NULL AS VARCHAR2(80)) AS CAT_ROL_SEMANTICO,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON
                   FROM (SELECT c.CAT_ID,c.CAT_CODIGO,c.CAT_NOMBRE,r.CREV_VERSION,r.CREV_HASH,r.CREV_SNAPSHOT_JSON,
                                ROW_NUMBER() OVER (PARTITION BY c.CAT_ID ORDER BY r.CREV_VERSION DESC) AS RN
                           FROM RL_MR_CATALOGOS c JOIN RL_MR_CATALOGOS_REVISIONES r ON r.CREV_CATALOGO_ID=c.CAT_ID
-                         WHERE c.CAT_ACTIVO=1)
+                         WHERE c.CAT_ACTIVO=1
+                           AND (SELECT COUNT(*) FROM RL_MR_CATALOGOS identity_row
+                                 WHERE identity_row.CAT_ACTIVO=1
+                                   AND UPPER(TRIM(identity_row.CAT_CODIGO))=UPPER(TRIM(c.CAT_CODIGO)))=1)
                  WHERE RN=1 ORDER BY CAT_CODIGO";
         await using (var headers = CrearComando(query, conn, trans))
         await using (var reader = await headers.ExecuteReaderAsync())
@@ -716,9 +721,32 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             if (snapshot["metadatosOriginales"] is not null and not JsonObject)
                 throw new InvalidOperationException($"Los metadatos de identidad del catálogo {codigo} tienen un formato inválido.");
             JsonObject metadata = snapshot["metadatosOriginales"] as JsonObject ?? new JsonObject();
-            if (TryReadCatalogId(metadata, out long metadataCatalogId) && metadataCatalogId != persistido.Id
-                && !await EsVersionHistoricaRetiradaAsync(conn, trans, metadataCatalogId, codigo, cancellationToken))
-                throw new InvalidOperationException($"La identidad local del catálogo {codigo} no coincide con su registro físico ni con una versión histórica retirada del mismo código; no se guardó el borrador.");
+            if (metadata.ContainsKey("catalogoId") && !TryReadCatalogId(metadata, out _))
+                throw new InvalidOperationException($"La identidad física del catálogo {codigo} tiene un formato inválido; no se reasignó.");
+            if (TryReadCatalogId(metadata, out long metadataCatalogId) && metadataCatalogId != persistido.Id)
+            {
+                if (await EsVersionHistoricaRetiradaAsync(conn, trans, metadataCatalogId, codigo, cancellationToken))
+                {
+                    RevisionCatalogo? historicalRevision = await LeerRevisionCoincidenteAsync(
+                        conn, trans, metadataCatalogId, catalogo, cancellationToken);
+                    if (historicalRevision is null)
+                        throw new InvalidOperationException($"El snapshot histórico {metadataCatalogId} de {codigo} no coincide con una revisión íntegra de esa identidad; no se reasignó ni guardó.");
+
+                    if (metadata.ContainsKey("catalogoVersion")
+                        && (metadata["catalogoVersion"] is not JsonValue versionValue
+                            || !versionValue.TryGetValue<int>(out int pinnedVersion)
+                            || pinnedVersion != historicalRevision.Version))
+                        throw new InvalidOperationException($"La versión fijada del snapshot histórico {metadataCatalogId} de {codigo} no coincide con su revisión física; no se reasignó ni guardó.");
+                    if (metadata.ContainsKey("catalogoHash")
+                        && (metadata["catalogoHash"] is not JsonValue hashValue
+                            || !hashValue.TryGetValue<string>(out string? pinnedHash)
+                            || !string.Equals(pinnedHash, historicalRevision.Hash, StringComparison.OrdinalIgnoreCase)))
+                        throw new InvalidOperationException($"El hash fijado del snapshot histórico {metadataCatalogId} de {codigo} no coincide con su revisión física; no se reasignó ni guardó.");
+
+                    continue; // Preserve only a revision-verified snapshot pinned to its historical physical ID.
+                }
+                throw new InvalidOperationException($"La identidad local del catálogo {codigo} no coincide con su registro físico; no se reasignó el snapshot a otra identidad.");
+            }
 
             RevisionCatalogo? revision = await LeerRevisionCoincidenteAsync(
                 conn, trans, persistido.Id, catalogo, cancellationToken);
@@ -889,7 +917,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 FROM RL_MR_CALC_PUBLICACION_DEPS d
                 JOIN RL_MR_CALC_PUBLICACIONES p ON p.RCP_ID=d.RCD_PUBLICACION_ID
                 WHERE d.RCD_TIPO='CATALOG'
-                  AND (d.RCD_VERSION_ID=:catalogId OR d.RCD_CODIGO=:catalogCode
+                  AND (d.RCD_VERSION_ID=:catalogId OR UPPER(TRIM(d.RCD_CODIGO))=UPPER(TRIM(:catalogCode))
                     OR d.RCD_REVISION_ID IN (SELECT r.CREV_ID FROM RL_MR_CATALOGOS_REVISIONES r WHERE r.CREV_CATALOGO_ID=:catalogRevisionId))";
             await using var pins = CrearComando(pinsSql, conn, trans);
             pins.Parameters.Add(new OracleParameter("catalogId", catalogoId));
@@ -1009,7 +1037,9 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             try { root = JsonNode.Parse(reader.GetString(0)); }
             catch (System.Text.Json.JsonException ex)
             { throw new InvalidOperationException("No se pudo verificar de forma segura el uso de catálogos en otra versión; no se retiró el catálogo.", ex); }
-            if (root is not null && ReferenciaCampoCatalogo(root, codigo)) return true;
+            if (root is not JsonObject and not JsonArray)
+                throw new InvalidOperationException("Una versión no contiene una definición de formulario verificable; se bloqueó la baja global del catálogo.");
+            if (ReferenciaCampoCatalogo(root, codigo)) return true;
         }
         return false;
     }
@@ -1136,10 +1166,12 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         if (matches.Count == 0) return null;
         CatalogWorkflowSchema.EnsureCanonicalIdentityConsistency(
             matches.Select(match => (match.Code, match.Active)), schemaState);
-        var selected = matches.Count == 1 ? matches[0]
-            : matches.SingleOrDefault(match => match.Active);
+        var activeMatches = matches.Where(match => match.Active).ToArray();
+        var selected = activeMatches.Length == 1
+            ? activeMatches[0]
+            : matches.Count == 1 ? matches[0] : default;
         if (selected.Id <= 0)
-            throw new InvalidOperationException($"El código canónico {CatalogWorkflowSchema.CanonicalCatalogCode(codigo)} tiene varias filas históricas sin una identidad activa única; no se eligió ninguna.");
+            throw new InvalidOperationException($"El código canónico {CatalogWorkflowSchema.CanonicalCatalogCode(codigo)} tiene varias filas históricas y ninguna identidad activa única; permanece reservado y no se eligió ninguna.");
         RevisionCatalogo? revision = await LeerUltimaRevisionAsync(conn, trans, selected.Id);
         return new CatalogoPersistido(selected.Id, selected.Code, selected.Name, selected.Active, revision);
     }
@@ -1245,6 +1277,14 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                     throw new InvalidOperationException($"El catálogo {nuevo.Codigo} fue retirado y no puede volver a asociarse ni guardarse como dependencia activa.");
                 if (sinCambiosEnBorrador) continue;
                 throw new InvalidOperationException($"El catálogo {nuevo.Codigo} está inactivo; editar un borrador histórico no puede reactivarlo.");
+            }
+
+            if (TryReadCatalogId(nuevo.Snapshot["metadatosOriginales"] as JsonObject ?? new JsonObject(), out long snapshotCatalogId)
+                && snapshotCatalogId != persistido.Id
+                && await EsVersionHistoricaRetiradaAsync(conn, trans, snapshotCatalogId, nuevo.Codigo, cancellationToken))
+            {
+                if (sinCambiosEnBorrador) continue;
+                throw new InvalidOperationException($"El snapshot histórico {snapshotCatalogId} de {nuevo.Codigo} no puede editar ni sustituir la identidad física {persistido.Id}; cree una versión desde la biblioteca vigente.");
             }
 
             if (sinCambiosEnBorrador

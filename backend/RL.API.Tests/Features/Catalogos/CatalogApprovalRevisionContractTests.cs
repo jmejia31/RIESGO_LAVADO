@@ -33,15 +33,35 @@ public sealed class CatalogApprovalRevisionContractTests
         Assert.True(create >= 0 && end > create);
         string method = source[create..end];
         int duplicateCatch = method.IndexOf("catch (OracleException ex) when (ex.Number == 1)", System.StringComparison.Ordinal);
-        int lookup = method.IndexOf("WHERE CAT_CODIGO=:codigo AND CAT_ESTADO IN ('DRAFT','IN_REVIEW') AND CAT_ACTIVO=0", duplicateCatch, System.StringComparison.Ordinal);
+        int lookup = method.IndexOf("WHERE UPPER(TRIM(CAT_CODIGO))=UPPER(TRIM(:codigo)) AND CAT_ESTADO IN ('DRAFT','IN_REVIEW') AND CAT_ACTIVO=0", duplicateCatch, System.StringComparison.Ordinal);
         int rollback = method.IndexOf("await trans.RollbackAsync()", duplicateCatch, System.StringComparison.Ordinal);
-        int exactMatch = method.IndexOf("string.Equals(concurrentName, nombre.Trim(), StringComparison.Ordinal)", duplicateCatch, System.StringComparison.Ordinal);
-        int identityReturn = method.IndexOf("return concurrentId", exactMatch, System.StringComparison.Ordinal);
+        int reread = method.IndexOf("while (await reader.ReadAsync())", lookup, System.StringComparison.Ordinal);
+        int uniqueWinner = method.IndexOf("candidates.Count == 1", reread, System.StringComparison.Ordinal);
+        int codeMatch = method.IndexOf("string.Equals(candidates[0].Code, canonicalCode, StringComparison.Ordinal)", uniqueWinner, System.StringComparison.Ordinal);
+        int exactMatch = method.IndexOf("string.Equals(candidates[0].Name, nombre.Trim(), StringComparison.Ordinal)", codeMatch, System.StringComparison.Ordinal);
+        int identityReturn = method.IndexOf("return candidates[0].Id", exactMatch, System.StringComparison.Ordinal);
 
         Assert.True(duplicateCatch >= 0, "ORA-00001 must be handled narrowly in draft creation.");
         Assert.True(rollback > duplicateCatch && lookup > rollback, "The losing transaction must roll back before rereading the winner.");
-        Assert.True(exactMatch > lookup && identityReturn > exactMatch, "Only an identical pending proposal may reuse the concurrent identity.");
-        Assert.Contains("string.Equals(concurrentRole, rolSemantico?.Trim(), StringComparison.Ordinal)", method, System.StringComparison.Ordinal);
+        Assert.True(reread > lookup && uniqueWinner > reread, "The retry must enumerate candidates and reject ambiguous identities.");
+        Assert.True(codeMatch > uniqueWinner && exactMatch > codeMatch && identityReturn > exactMatch,
+            "Only one exact physical code and proposal may reuse the concurrent identity.");
+        Assert.Contains("string.Equals(candidates[0].Role, rolSemantico?.Trim(), StringComparison.Ordinal)", method, System.StringComparison.Ordinal);
+        Assert.Contains("candidates.Count > 1", method, System.StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Approval_RejectsCanonicalCollisionWithoutRewritingHistoricalIdentity()
+    {
+        string source = ReadCatalogRepository();
+        int start = source.IndexOf("public async Task<bool> AprobarCatalogoAsync", System.StringComparison.Ordinal);
+        int end = source.IndexOf("public async Task<bool> ActualizarCatalogoMatricesAsync", start, System.StringComparison.Ordinal);
+        string method = source[start..end];
+        Assert.Contains("UPPER(TRIM(CAT_CODIGO))=UPPER(TRIM(:codigo)) ORDER BY CAT_ID FOR UPDATE", method, System.StringComparison.Ordinal);
+        Assert.Contains("activeCanonicalRows.Length > 1", method, System.StringComparison.Ordinal);
+        Assert.Contains("activeCanonicalRows.Any(row => !string.Equals(row.Code, codigo, StringComparison.Ordinal))", method, System.StringComparison.Ordinal);
+        Assert.Contains("canonicalRows.Any(row => row.Id != catalogoId)", method, System.StringComparison.Ordinal);
+        Assert.Contains("la aprobación se canceló sin reactivar ni renombrar identidades", method, System.StringComparison.Ordinal);
     }
 
     private static string ReadCatalogRepository()

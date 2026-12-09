@@ -117,14 +117,35 @@ public sealed class MatricesRiesgosRepositorySqlContractTests
     }
 
     [Fact]
-    public void AliasHistorico_IDInactivoSeVinculaSoloAlUnicoCatalogoActivoCanonico()
+    public void AliasHistorico_IDInactivoNuncaSeReasignaPorCodigoYSnapshotEquivalente()
     {
         string source = LeerRepositorioMatrices();
         Assert.Contains("EsVersionHistoricaRetiradaAsync", source, StringComparison.Ordinal);
+        Assert.Contains("LeerRevisionCoincidenteAsync(", source, StringComparison.Ordinal);
+        Assert.Contains("metadataCatalogId, catalogo, cancellationToken", source, StringComparison.Ordinal);
+        Assert.Contains("historicalRevision is null", source, StringComparison.Ordinal);
+        Assert.Contains("metadata.ContainsKey(\"catalogoId\") && !TryReadCatalogId", source, StringComparison.Ordinal);
         Assert.Contains("EnsureCatalogIdentityConsistencyAsync(conn, trans, code, schemaState", source, StringComparison.Ordinal);
         Assert.Contains("metadataCatalogId != persistido.Id", source, StringComparison.Ordinal);
-        Assert.Contains("no coincide con su registro físico ni con una versión histórica retirada del mismo código", source, StringComparison.Ordinal);
+        Assert.Contains("Preserve only a revision-verified snapshot pinned to its historical physical ID", source, StringComparison.Ordinal);
+        Assert.Contains("no se reasignó el snapshot a otra identidad", source, StringComparison.Ordinal);
+        Assert.Contains("El snapshot histórico", source, StringComparison.Ordinal);
         Assert.Contains("UPPER(TRIM(CAT_CODIGO))=UPPER(TRIM(:codigo))", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RetiroGlobal_ValidaTodaVersionYFallaCerradoAnteJsonNoVerificable()
+    {
+        string source = LeerRepositorioMatrices();
+        int start = source.IndexOf("private async Task<bool> ExisteDependenciaActivaCatalogoAsync", StringComparison.Ordinal);
+        int end = source.IndexOf("private async Task BloquearAsociacionesCatalogoAsync", start, StringComparison.Ordinal);
+        string dependencies = source[start..end];
+
+        Assert.Contains("FROM RL_MR_VERSIONES_FORMULARIO", dependencies, StringComparison.Ordinal);
+        Assert.Contains("No se pudo verificar de forma segura el uso de catálogos", dependencies, StringComparison.Ordinal);
+        Assert.Contains("Una versión no contiene una definición de formulario verificable", dependencies, StringComparison.Ordinal);
+        Assert.Contains("UPPER(TRIM(d.RCD_CODIGO))=UPPER(TRIM(:catalogCode))", source, StringComparison.Ordinal);
+        Assert.Contains("esquema de pins de publicación de recursos de cálculo está incompleto", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -138,10 +159,23 @@ public sealed class MatricesRiesgosRepositorySqlContractTests
         Assert.Contains("CatalogWorkflowSchema.InspectAsync(conn, trans)", fusion, StringComparison.Ordinal);
         Assert.Contains("CatalogWorkflowSchema.EnsureLibraryAvailable(schemaState)", fusion, StringComparison.Ordinal);
         Assert.Contains("CatalogWorkflowSchema.EnsureCatalogRevisionsCompleteAsync(conn, trans)", fusion, StringComparison.Ordinal);
+        Assert.DoesNotContain("EnsureCanonicalIdentityConsistencyAsync(conn, trans, schemaState)", fusion, StringComparison.Ordinal);
+        Assert.Contains("UPPER(TRIM(identity_row.CAT_CODIGO))=UPPER(TRIM(c.CAT_CODIGO)))=1", fusion, StringComparison.Ordinal);
         Assert.Contains("schemaState == CatalogLibrarySchemaState.Governed", fusion, StringComparison.Ordinal);
         Assert.Contains("'PERSISTED' AS CAT_ESTADO", fusion, StringComparison.Ordinal);
         Assert.Contains("CAST(NULL AS VARCHAR2(80)) AS CAT_ROL_SEMANTICO", fusion, StringComparison.Ordinal);
         Assert.Contains("c.CAT_ESTADO IN ('APPROVED','LEGACY_REVIEW','DRAFT')", fusion, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BibliotecaGlobal_AislaColisionesActivasSinBloquearCatalogosNoAmbiguos()
+    {
+        string matrices = LeerRepositorioMatrices();
+        string catalogs = LeerRepositorioCatalogos();
+        Assert.Contains("UPPER(TRIM(identity_row.CAT_CODIGO))=UPPER(TRIM(c.CAT_CODIGO)))=1", matrices, StringComparison.Ordinal);
+        Assert.Contains("UPPER(TRIM(identity_row.CAT_CODIGO))=UPPER(TRIM(c.CAT_CODIGO)))=1", catalogs, StringComparison.Ordinal);
+        Assert.DoesNotContain("EnsureCanonicalIdentityConsistencyAsync(conn, null, schemaState)", catalogs, StringComparison.Ordinal);
+        Assert.Contains("EnsureCatalogIdentityConsistencyAsync(conn, trans, code, schemaState", matrices, StringComparison.Ordinal);
     }
 
     [Fact]

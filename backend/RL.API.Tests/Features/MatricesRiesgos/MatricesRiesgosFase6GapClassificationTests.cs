@@ -125,6 +125,11 @@ public sealed class MatricesRiesgosFase6GapClassificationTests
         {
             string candidato = Path.Combine(new[] { ruta }.Concat(partes).ToArray());
             if (File.Exists(candidato)) return candidato;
+            if (partes.Length == 1 && string.Equals(partes[0], "Matrices de Riesgos.xlsx", StringComparison.Ordinal))
+            {
+                candidato = Path.Combine(ruta, "docs", "0. Documentación del Cliente", partes[0]);
+                if (File.Exists(candidato)) return candidato;
+            }
             DirectoryInfo? parent = Directory.GetParent(ruta);
             if (parent is null) break;
             ruta = parent.FullName;

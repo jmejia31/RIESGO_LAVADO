@@ -1,3 +1,4 @@
+using System.IO;
 using RL.API.Features.MatricesRiesgos.Domain;
 using Xunit;
 
@@ -6,12 +7,14 @@ namespace RL.API.Tests.Features.MatricesRiesgos;
 public sealed class CatalogWorkflowSchemaTests
 {
     [Fact]
-    public void CanonicalIdentity_BasePersistedRejectsDuplicatePhysicalRowsRegardlessOfCaseOrActiveState()
+    public void CanonicalIdentity_HistoricalVariantBesideOneActiveIdentityDoesNotBlockEitherSchema()
     {
-        var error = Assert.Throws<InvalidOperationException>(() => CatalogWorkflowSchema.EnsureCanonicalIdentityConsistency(
-            new[] { ("prue", false), (" PRUE ", true) }, CatalogLibrarySchemaState.BasePersisted));
-        Assert.Contains("PRUE", error.Message, StringComparison.Ordinal);
-        Assert.Contains("reconciliación controlada", error.Message, StringComparison.OrdinalIgnoreCase);
+        CatalogWorkflowSchema.EnsureCanonicalIdentityConsistency(
+            new[] { ("prue", false), (" PRUE ", true) }, CatalogLibrarySchemaState.BasePersisted);
+        CatalogWorkflowSchema.EnsureCanonicalIdentityConsistency(
+            new[] { ("prue", false), (" PRUE ", true) }, CatalogLibrarySchemaState.Governed);
+        CatalogWorkflowSchema.EnsureCanonicalIdentityConsistency(
+            new[] { ("PRUE", false), ("prue", false) }, CatalogLibrarySchemaState.BasePersisted);
     }
 
     [Fact]
@@ -23,6 +26,28 @@ public sealed class CatalogWorkflowSchemaTests
             new[] { ("prue", false), ("PRUE", true) }, CatalogLibrarySchemaState.Governed);
         Assert.Throws<InvalidOperationException>(() => CatalogWorkflowSchema.EnsureCanonicalIdentityConsistency(
             new[] { ("MR_X", true), ("MR_X", true) }, CatalogLibrarySchemaState.Governed));
+    }
+
+    [Theory]
+    [InlineData(CatalogLibrarySchemaState.BasePersisted)]
+    [InlineData(CatalogLibrarySchemaState.Governed)]
+    public void CanonicalIdentity_RejectsTwoActivePhysicalVariants(CatalogLibrarySchemaState schemaState)
+    {
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() =>
+            CatalogWorkflowSchema.EnsureCanonicalIdentityConsistency(
+                new[] { ("prue", true), (" PRUE ", true), ("MR_OTHER", true) }, schemaState));
+
+        Assert.Contains("PRUE", error.Message, StringComparison.Ordinal);
+        Assert.Contains("más de una identidad activa", error.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void CatalogIdentityMutex_UsesPersistentCatalogRowRatherThanMutableFamilyRow()
+    {
+        string source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "backend", "RL.API", "Features", "MatricesRiesgos", "Domain", "CatalogWorkflowSchema.cs"));
+        Assert.Contains("SELECT CAT_ID FROM RL_MR_CATALOGOS", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("SELECT FAM_ID FROM RL_MR_FAMILIAS_FORMULARIO", source, StringComparison.Ordinal);
+        Assert.Contains("WHERE CAT_ID=(SELECT MIN(CAT_ID) FROM RL_MR_CATALOGOS) FOR UPDATE", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -39,6 +64,15 @@ public sealed class CatalogWorkflowSchemaTests
 
         Assert.Equal(CatalogLibrarySchemaState.BasePersisted, state);
         CatalogWorkflowSchema.EnsureLibraryAvailable(state);
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        DirectoryInfo? directory = new(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "RIESGO_LAVADO.sln")))
+            directory = directory.Parent;
+        Assert.NotNull(directory);
+        return directory!.FullName;
     }
 
     [Fact]
