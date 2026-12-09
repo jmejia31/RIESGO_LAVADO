@@ -14496,3 +14496,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **No ejecutado:** TX12 Playwright real: su fixture mutante apunta a `127.0.0.1:5043`, puerto ocupado por la API del propietario, que no se manipuló. No hubo lectura Oracle institucional; el estado actual de MP01/IDs 37–38 y la matriz institucional de dependencias no se verificaron. Sin carrera HTTP de retiro frente a nueva dependencia, nuevo Gate, revisión CHAT ni UAT focal. No declarar PASS de esos puntos.
 - **Preservación:** DDL/DML institucional=0; restauración/escritura MP01=0; servicios 4200/5043, Excel, contenedores XE y cambios ajenos del propietario preservados; estos últimos quedan fuera del stage. #64 abierta; Nivel 5 no iniciado.
 - **Estado:** pruebas de código aplicables PASS; `LEVEL_4=PARTIAL_READY_FOR_INDEPENDENT_REVIEW`. Punto de continuación: publicar el delta selectivo en `origin/desarrollo`, verificar SHA remoto y hashes canónicos del expediente; CHAT verifica Gate y evidencia, Javier completa UAT/aceptación.
+
+## 2026-12-09 00:40 -06:00 — Issue #64, fix de bloqueo con biblioteca vacía (COD)
+
+- Base `65ed96a610b72a69fafdae62472d6d4ad701561a`; commit de código `3a8a07b0387b71fb0f54cc832e47cbc36a223d52` en `desarrollo`.
+- `CatalogWorkflowSchema.LockCatalogIdentityWritesAsync` usa lock de tabla Oracle transaccional con espera acotada, válido aunque la biblioteca no tenga filas. Nueva versión lo adquiere antes del lock de familia. Fixtures de conflicto ahora crean cabecera/elemento/revisión propios y se añadió verificación de liberación por commit/rollback.
+- Evidencia local existente del mismo árbol: suite Oracle XE limpia `16/16`, `0 fallos`, `0 omitidas`; SHA-256 del log `C354996214DC96C6F8775383BC49959500A59E5FAB2ABA5C564A63788D645E00`. `git diff --check=PASS`.
+- TX12 del runner aislado pasó sus marcadores funcionales y rollback; SHA-256 del log `E0955EF60130886BC7E1920B805130C3541268F68BF6FAD62EC296D94A56E3F9`. En la corrida combinada, Block7 E2E falló antes de generar el 409 esperado: el navegador mostró cierre de sesión y el PUT concurrente no ocurrió. Se registra como falla observada; sus cambios E2E locales no se incluyeron en este commit.
+- Stage selectivo: solo `CatalogWorkflowSchema.cs`, `MatricesRiesgosRepository.cs` y `MatricesRiesgosRepositoryIntegrationTests.cs`. Quedaron fuera el Excel movido, los archivos del propietario, las pruebas E2E y demás modificaciones locales.
+- Sin SQL institucional ni acciones sobre MP01; sin tráfico, reinicio o detención de la API propietaria en 5043. `QUALITY_GATE=CHAT_REVIEW_PENDING`, `LEVEL_4=PARTIAL`, Issue abierta, Nivel 5 no iniciado.
+- Continuación: verificar publicación remota del commit y revisión CHAT del Gate; Javier realiza UAT/aceptación manual.

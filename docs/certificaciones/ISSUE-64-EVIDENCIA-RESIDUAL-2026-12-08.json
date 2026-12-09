@@ -157,8 +157,17 @@
       "rollback_ora00001_unique_winner_guards_preserved": true
     },
     "tests_this_continuation": {
-      "backend_release": {"passed": 1490, "failed": 0, "skipped": 27, "total": 1517},
-      "focused_oracle_xe_and_contracts": {"passed": 38, "failed": 0, "skipped": 0},
+      "backend_release": {
+        "passed": 1490,
+        "failed": 0,
+        "skipped": 27,
+        "total": 1517
+      },
+      "focused_oracle_xe_and_contracts": {
+        "passed": 38,
+        "failed": 0,
+        "skipped": 0
+      },
       "repository_xe_integration_cases": 4,
       "frontend_build_lint": "NOT_RERUN_NO_FRONTEND_SOURCE_CHANGED"
     },
@@ -184,5 +193,34 @@
     "level4": "PARTIAL_READY_FOR_INDEPENDENT_REVIEW",
     "level5": "NOT_STARTED",
     "quality_gate_for_delivery_sha": "PENDING_CHAT_REVIEW"
+  },
+  "cod_continuacion_2026_12_09_empty_catalog_lock": {
+    "base_sha": "65ed96a610b72a69fafdae62472d6d4ad701561a",
+    "source_code_sha": "3a8a07b0387b71fb0f54cc832e47cbc36a223d52",
+    "scope": "Issue 64: Oracle transaction lock works for empty RL_MR_CATALOGOS; common lock ordering; two independent integration fixtures.",
+    "repository_xe": {
+      "passed": 16,
+      "failed": 0,
+      "skipped": 0,
+      "same_tree": true,
+      "log_sha256": "C354996214DC96C6F8775383BC49959500A59E5FAB2ABA5C564A63788D645E00"
+    },
+    "tx12": {
+      "markers": "PASS",
+      "log_sha256": "E0955EF60130886BC7E1920B805130C3541268F68BF6FAD62EC296D94A56E3F9",
+      "scope_note": "Local isolated runner; not an independent result on the published source SHA."
+    },
+    "broader_block7_e2e": {
+      "result": "FAIL",
+      "observed": "Browser session closed before stale concurrent draft PUT; expected HTTP 409 was not emitted.",
+      "included_in_source_commit": false
+    },
+    "institutional_oracle_ddl_dml": 0,
+    "mp01_mutation_or_recovery": 0,
+    "owner_api_5043_touched": false,
+    "issue64": "OPEN",
+    "level4": "PARTIAL",
+    "quality_gate": "CHAT_REVIEW_PENDING",
+    "level5": "NOT_STARTED"
   }
 }

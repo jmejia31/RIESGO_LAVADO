@@ -7366,3 +7366,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Verificación local: backend focal 26/26; Angular focal 61/61; ESLint PASS; npm build PASS con warnings de budgets SCSS/CommonJS. Sin E2E nuevo.
 - Intento de lectura Oracle: timeout ORA-50000 antes de abrir sesión; sin consultas ni escrituras. MP01 v1 e IDs 37/38 siguen sin verificación independiente de COD; capturas del propietario son evidencia reportada.
 - Gate del nuevo SHA, Chromium/API/XE afectado, revisión CHAT y aceptación del propietario: pendientes. Se conservan cambios ajenos sin stage. Issue #64 OPEN; Nivel 4 PARTIAL; Nivel 5 no iniciado.
+
+## Estado COD — Issue #64, lock Oracle con biblioteca vacía (2026-12-09 00:40 -06:00)
+
+- Rama `desarrollo`; commit de código local `3a8a07b0387b71fb0f54cc832e47cbc36a223d52`, base `65ed96a610b72a69fafdae62472d6d4ad701561a`.
+- Corregido el lock de identidad de catálogos para que funcione antes de la primera fila y conserve serialización entre instancias; orden de lock compartido fijado antes del lock de familia.
+- XE de la suite de repositorio, mismo árbol: `16 PASS / 0 FAIL / 0 SKIP`; TX12 aislado: marcadores PASS. El runner ampliado observó fallo independiente de Block7 E2E por cierre de sesión antes de emitir el 409 concurrente; no se ocultó ni se incorporó esa E2E local al commit.
+- Una sola revisión focal. No repetir la clase XE ni TX12 sin un cambio/regresión. No se ejecutó el Gate local completo. CHAT revisa el Gate remoto.
+- Excel movido y todas las demás modificaciones locales ajenas siguen fuera del stage. Oracle institucional/MP01/puerto 5043 sin intervención. Issue #64 abierta; Nivel 4 parcial; Nivel 5 no iniciado. Javier conserva la aceptación visual/manual.
