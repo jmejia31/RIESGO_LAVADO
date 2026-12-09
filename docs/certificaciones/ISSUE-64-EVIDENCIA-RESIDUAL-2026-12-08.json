@@ -442,5 +442,39 @@
     "issue64": "OPEN",
     "level4": "PARTIAL_NOT_CERTIFIED",
     "evidence_commit_sha": "CONTAINING_DOCUMENTARY_COMMIT_REPORTED_IN_HANDOFF"
+  },
+  "antig_issue64_ux_action_icon_configuracion_calculo_2026_12_09": {
+    "baseline_sha": "64570319d7492be46280cb2669b37389ff0e6c00",
+    "source_code_sha": "acc8a7930eec912ff3992d63f9f5aa46d5dfd8e9",
+    "author": "ANTIG",
+    "branch": "desarrollo",
+    "failed_ci_reference": {
+      "run_id": 48331938914,
+      "h08_observed_gates_pass": ["H08_A_GATE", "H08_B_GATE", "H08_C_GATE", "H08_D_PRESERVATION"],
+      "frontend_unit_summary": "108/109 files passed, 1215/1216 tests passed",
+      "failed_spec": "frontend/rl-app/src/app/ux-action-icon-only.regression.spec.ts",
+      "violations_count": 32,
+      "affected_template_lines": [94, 118, 132, 186]
+    },
+    "fix": {
+      "files": [
+        "frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/configuracion-calculo/configuracion-calculo.component.html",
+        "frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/configuracion-calculo/configuracion-calculo.component.ts"
+      ],
+      "helper_added": "iconoAccionEstado(estado: EstadoConfiguracion): ActionIconName",
+      "canonical_icons_added": ["approve", "back", "validate", "confirm", "publish", "cancel"],
+      "visible_labels_and_contracts_preserved": true
+    },
+    "local_tests_builds_and_environments": "NOT_RUN_BY_OWNER_AND_ORDER_PROHIBITION",
+    "static_ux_rule_and_diff_check": "PASS",
+    "institutional_oracle_ddl_dml": 0,
+    "mp01_mutation_or_restore": 0,
+    "preexisting_local_changes_preserved_unstaged": true,
+    "quality_gate": "PENDING_GITHUB_ACTIONS",
+    "chat_review": "PENDING",
+    "owner_acceptance": "PENDING",
+    "issue64": "OPEN",
+    "level4": "PARTIAL_NOT_CERTIFIED",
+    "evidence_commit_sha": "CONTAINING_DOCUMENTARY_COMMIT_REPORTED_IN_HANDOFF"
   }
 }
