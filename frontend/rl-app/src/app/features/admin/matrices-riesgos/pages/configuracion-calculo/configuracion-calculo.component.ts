@@ -82,7 +82,7 @@ interface RecursoAprobadoSeleccionado {
   version: VersionRecursoCalculo;
 }
 
-import { ActionIconComponent } from '../../../../../shared/components/action-icon/action-icon.component';
+import { ActionIconComponent, ActionIconName } from '../../../../../shared/components/action-icon/action-icon.component';
 import { InstitutionalTooltipDirective } from '../../../../../shared/components/institutional-tooltip/institutional-tooltip.directive';
 
 @Component({
@@ -592,6 +592,9 @@ export class ConfiguracionCalculoComponent implements OnInit {
   esPublicado(estado: string): boolean { return estado === 'PUBLISHED'; }
   etiquetaAccionEstado(estado: EstadoConfiguracion): string {
     return estado === 'IN_REVIEW' ? 'Enviar a revisión' : estado === 'APPROVED' ? 'Aprobar' : estado === 'DRAFT' ? 'Devolver a borrador' : this.estadoLabel(estado);
+  }
+  iconoAccionEstado(estado: EstadoConfiguracion): ActionIconName {
+    return estado === 'APPROVED' ? 'approve' : estado === 'DRAFT' ? 'back' : estado === 'IN_REVIEW' ? 'validate' : 'confirm';
   }
 
   private crearFormulaDto(): CrearFormulaDto { return { codigo: this.formulaForm.codigo.trim().toUpperCase(), nombre: this.formulaForm.nombre.trim(), descripcion: this.formulaForm.descripcion.trim() || null, versionInicial: { expresion: this.formulaForm.expresion.trim(), tipoResultado: this.formulaForm.tipoResultado } }; }
