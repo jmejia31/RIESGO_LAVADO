@@ -116,6 +116,23 @@ public static class CatalogWorkflowSchema
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// Orders dependency creation against global catalog retirement without
+    /// serializing independent dependency writers with each other. Oracle's
+    /// ROW SHARE table lock conflicts with the retirement/identity EXCLUSIVE
+    /// lock and is held until commit or rollback.
+    /// </summary>
+    public static async Task LockCatalogDependencyWritesAsync(
+        OracleConnection connection, OracleTransaction transaction, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(transaction);
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "LOCK TABLE RL_MR_CATALOGOS IN ROW SHARE MODE WAIT 30";
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
     public static async Task EnsureCanonicalIdentityConsistencyAsync(
         OracleConnection connection, OracleTransaction? transaction, CatalogLibrarySchemaState schemaState,
         CancellationToken cancellationToken = default)

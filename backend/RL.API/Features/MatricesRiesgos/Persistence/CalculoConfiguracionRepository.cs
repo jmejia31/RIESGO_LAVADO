@@ -120,14 +120,18 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
         await using var c = _db.CreateConnection(); await c.OpenAsync(); await using var tx = c.BeginTransaction();
         try
         {
-            const string formVersionSql = "SELECT VER_ESTADO FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id FOR UPDATE";
+            await CatalogWorkflowSchema.LockCatalogDependencyWritesAsync(c, tx);
+            const string formVersionSql = "SELECT VER_ESTADO,VER_JSON FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id FOR UPDATE";
             await using var formVersionCommand = Command(formVersionSql, c, tx);
             formVersionCommand.Parameters.Add(P("id", dto.VersionFormularioId));
             await using var formVersionReader = await formVersionCommand.ExecuteReaderAsync();
             if (!await formVersionReader.ReadAsync()) throw new KeyNotFoundException("La versión de formulario no existe.");
             string formVersionState = formVersionReader.GetString(0);
+            string formVersionJson = formVersionReader.GetString(1);
             if (!formVersionState.Equals("DRAFT", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Los usos de fórmula solo pueden modificarse en una versión de formulario en borrador.");
+            EnsureFormulaUsageFieldExists(formVersionJson, fieldKey);
+            await formVersionReader.DisposeAsync();
 
             await EnsurePublishedFormulaVersion(c, tx, dto.FormulaVersionId);
 
@@ -145,7 +149,9 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
         await using var c = _db.CreateConnection(); await c.OpenAsync(); await using var tx = c.BeginTransaction();
         try
         {
-            const string lockSql = "SELECT VER_ESTADO FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id FOR UPDATE";
+            await CatalogWorkflowSchema.LockCatalogDependencyWritesAsync(c, tx);
+            const string lockSql = "SELECT VER_ESTADO,VER_JSON FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id FOR UPDATE";
+            string formVersionJson;
             {
                 await using var lockCommand = Command(lockSql, c, tx);
                 lockCommand.Parameters.Add(P("id", versionFormularioId));
@@ -153,10 +159,14 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
                 if (!await lockReader.ReadAsync()) throw new KeyNotFoundException("La versión de formulario no existe.");
                 if (!lockReader.GetString(0).Equals("DRAFT", StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException("Los usos de fórmula solo pueden modificarse en una versión de formulario en borrador.");
+                formVersionJson = lockReader.GetString(1);
             }
 
             foreach (CrearFormulaUsoDto uso in usos)
+            {
+                EnsureFormulaUsageFieldExists(formVersionJson, uso.CampoClave.Trim());
                 await EnsurePublishedFormulaVersion(c, tx, uso.FormulaVersionId);
+            }
 
             var existingIds = new List<long>();
             await using (var existingCommand = Command("SELECT FUS_ID FROM RL_MR_FORMULA_USOS WHERE FUS_VERSION_FORMULARIO_ID=:id FOR UPDATE", c, tx))
@@ -468,6 +478,7 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
         await using var transaction = connection.BeginTransaction();
         try
         {
+            await CatalogWorkflowSchema.LockCatalogDependencyWritesAsync(connection, transaction);
             string select = $"SELECT v.{stateColumn},v.{rowColumn},v.{hashColumn},m.{codeColumn},v.{versionColumn},m.{masterStateColumn} FROM {table} v JOIN {masterTable} m ON m.{masterIdColumn}=v.{versionMasterIdColumn} WHERE v.{idColumn}=:id FOR UPDATE";
             await using var read = Command(select, connection, transaction);
             read.Parameters.Add(P("id", versionId));
@@ -666,6 +677,40 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
         await using var reader = await command.ExecuteReaderAsync();
         if (!await reader.ReadAsync() || reader.IsDBNull(0)) throw new InvalidOperationException("No existe un maestro de fórmulas activo para serializar el registro manual.");
     }
+
+    private static void EnsureFormulaUsageFieldExists(string definitionJson, string fieldKey)
+    {
+        JsonNode root;
+        try
+        {
+            root = JsonNode.Parse(definitionJson)
+                ?? throw new InvalidOperationException("La definición del formulario no contiene un JSON verificable.");
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidOperationException("No se pudo verificar el campo del uso de fórmula; no se guardó ningún uso.", ex);
+        }
+
+        bool found = false;
+        void Visit(JsonNode? node)
+        {
+            if (node is JsonObject obj)
+            {
+                foreach (string property in new[] { "clave", "campoClave", "fieldKey" })
+                    if (obj[property] is JsonValue value && value.TryGetValue<string>(out string? key)
+                        && string.Equals(key?.Trim(), fieldKey, StringComparison.OrdinalIgnoreCase))
+                        found = true;
+                foreach (JsonNode? child in obj.Select(pair => pair.Value)) Visit(child);
+            }
+            else if (node is JsonArray array)
+                foreach (JsonNode? child in array) Visit(child);
+        }
+
+        Visit(root);
+        if (!found)
+            throw new InvalidOperationException($"El campo '{fieldKey}' ya no existe en el borrador del formulario; recárguelo antes de asociar una fórmula.");
+    }
+
     private static async Task EnsurePublishedFormulaVersion(OracleConnection c, OracleTransaction tx, long versionId)
     {
         await using var command = Command("SELECT v.FOV_ID FROM RL_MR_FORMULA_VERSIONES v JOIN RL_MR_FORMULAS f ON f.FOR_ID=v.FOV_FORMULA_ID WHERE v.FOV_ID=:id AND v.FOV_ESTADO='PUBLISHED' AND f.FOR_ESTADO='ACTIVE'", c, tx);

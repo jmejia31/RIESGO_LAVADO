@@ -545,37 +545,25 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
 
         try
         {
-            const string sqlLockVersion = @"
-                SELECT VER_FAMILIA_ID, VER_ESTADO, VER_VIGENTE, VER_JSON, VER_HASH, VER_CODIGO
-                  FROM RL_MR_VERSIONES_FORMULARIO
-                 WHERE VER_ID = :versionId
-                 FOR UPDATE";
+            // Keep one lock order across new-version creation and draft saves:
+            // shared catalog library, family, then version. The family id is
+            // immutable; after acquiring the family lock, the version row is
+            // re-read and checked under FOR UPDATE.
             long familiaId;
-            string estado;
-            bool vigente;
-            string jsonAnterior;
-            string hashPersistido;
-            string codigoVersion;
-            await using (var cmdLockVersion = CrearComando(sqlLockVersion, conn, trans))
+            await using (var familyLookup = CrearComando(
+                "SELECT VER_FAMILIA_ID FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:versionId", conn, trans))
             {
-                cmdLockVersion.Parameters.Add(new OracleParameter("versionId", versionId));
-                await using var readerVersion = await cmdLockVersion.ExecuteReaderAsync(cancellationToken);
-                if (!await readerVersion.ReadAsync(cancellationToken))
+                familyLookup.Parameters.Add(new OracleParameter("versionId", versionId));
+                object? familyValue = await familyLookup.ExecuteScalarAsync(cancellationToken);
+                if (familyValue is null || familyValue is DBNull)
                 {
-                    await trans.RollbackAsync();
+                    await trans.RollbackAsync(cancellationToken);
                     return false;
                 }
-
-                familiaId = readerVersion.GetInt64(0);
-                estado = readerVersion.GetString(1);
-                vigente = readerVersion.GetInt32(2) == 1;
-                jsonAnterior = readerVersion.GetString(3);
-                hashPersistido = readerVersion.GetString(4);
-                codigoVersion = readerVersion.GetString(5);
+                familiaId = Convert.ToInt64(familyValue, System.Globalization.CultureInfo.InvariantCulture);
             }
 
-            if (!DefinicionCoincideConCodigoFormulario(jsonConfig, codigoVersion))
-                throw new InvalidOperationException("El código de la definición no coincide con la versión que se está editando; no se guardó ningún cambio.");
+            await CatalogWorkflowSchema.LockCatalogIdentityWritesAsync(conn, trans, cancellationToken);
 
             const string sqlLockFamily = @"
                 SELECT FAM_CODIGO, FAM_ACTIVO, FAM_ARCHIVADA
@@ -589,15 +577,52 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 await using var readerFamily = await cmdLockFamily.ExecuteReaderAsync(cancellationToken);
                 if (!await readerFamily.ReadAsync(cancellationToken)
                     || readerFamily.GetInt32(1) != 1
-                    || readerFamily.GetInt32(2) == 1
-                    || !estado.Equals("DRAFT", StringComparison.OrdinalIgnoreCase)
-                    || vigente)
+                    || readerFamily.GetInt32(2) == 1)
                 {
-                    await trans.RollbackAsync();
+                    await trans.RollbackAsync(cancellationToken);
+                    return false;
+                }
+                familiaCodigo = readerFamily.GetString(0);
+            }
+
+            const string sqlLockVersion = @"
+                SELECT VER_FAMILIA_ID, VER_ESTADO, VER_VIGENTE, VER_JSON, VER_HASH, VER_CODIGO
+                  FROM RL_MR_VERSIONES_FORMULARIO
+                 WHERE VER_ID = :versionId
+                 FOR UPDATE";
+            string estado;
+            bool vigente;
+            string jsonAnterior;
+            string hashPersistido;
+            string codigoVersion;
+            await using (var cmdLockVersion = CrearComando(sqlLockVersion, conn, trans))
+            {
+                cmdLockVersion.Parameters.Add(new OracleParameter("versionId", versionId));
+                await using var readerVersion = await cmdLockVersion.ExecuteReaderAsync(cancellationToken);
+                if (!await readerVersion.ReadAsync(cancellationToken))
+                {
+                    await trans.RollbackAsync(cancellationToken);
                     return false;
                 }
 
-                familiaCodigo = readerFamily.GetString(0);
+                if (readerVersion.GetInt64(0) != familiaId)
+                {
+                    await trans.RollbackAsync(cancellationToken);
+                    return false;
+                }
+                estado = readerVersion.GetString(1);
+                vigente = readerVersion.GetInt32(2) == 1;
+                jsonAnterior = readerVersion.GetString(3);
+                hashPersistido = readerVersion.GetString(4);
+                codigoVersion = readerVersion.GetString(5);
+            }
+
+            if (!DefinicionCoincideConCodigoFormulario(jsonConfig, codigoVersion))
+                throw new InvalidOperationException("El código de la definición no coincide con la versión que se está editando; no se guardó ningún cambio.");
+            if (!estado.Equals("DRAFT", StringComparison.OrdinalIgnoreCase) || vigente)
+            {
+                await trans.RollbackAsync(cancellationToken);
+                return false;
             }
 
             // A draft must be internally consistent before it can authorize a
@@ -627,7 +652,6 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
 
             CatalogLibrarySchemaState catalogSchema = await CatalogWorkflowSchema.InspectAsync(conn, trans);
             CatalogWorkflowSchema.EnsureLibraryAvailable(catalogSchema);
-            await CatalogWorkflowSchema.LockCatalogIdentityWritesAsync(conn, trans, cancellationToken);
 
             await BloquearCatalogosDelGuardadoAsync(conn, trans, jsonConfig, catalogosRetirar, cancellationToken);
             await RetirarCatalogosSolicitadosAsync(
@@ -834,6 +858,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             if (!activo) throw new InvalidOperationException($"El catálogo {codigo} ya fue retirado; recargue la versión antes de continuar.");
             if (!string.Equals(CatalogWorkflowSchema.CanonicalCatalogCode(codigo), CatalogWorkflowSchema.CanonicalCatalogCode(solicitud.Codigo), StringComparison.Ordinal))
                 throw new InvalidOperationException("La identidad del catálogo cambió; recargue la versión antes de guardar.");
+            if (CatalogosPlantillaInstitucional.EsCatalogoCanonicoObligatorio(codigo))
+                throw new InvalidOperationException($"No se puede retirar el catálogo canónico obligatorio {codigo}; la identidad institucional debe conservarse.");
 
             CatalogoPersistido? identidadActual = await LeerCatalogoPersistidoAsync(
                 conn, trans, solicitud.Codigo, bloquear: true, cancellationToken);
@@ -890,24 +916,54 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         JsonNode definicionAnterior = JsonNode.Parse(jsonAnterior)
             ?? throw new InvalidOperationException("No se pudo verificar la definición anterior para proteger dependencias.");
         HashSet<string> camposVinculados = CamposAsociadosCatalogo(definicionAnterior, codigo);
-        if (camposVinculados.Count > 0)
+
+        // Formula usages are versioned dependencies. Check every retained
+        // version's definition, including historical families, rather than
+        // only the draft currently requesting retirement.
+        const string formulaUsageSql = @"
+            SELECT u.FUS_VERSION_FORMULARIO_ID,u.FUS_CAMPO_CLAVE,v.VER_JSON
+              FROM RL_MR_FORMULA_USOS u
+              LEFT JOIN RL_MR_VERSIONES_FORMULARIO v ON v.VER_ID=u.FUS_VERSION_FORMULARIO_ID";
+        await using (var usages = CrearComando(formulaUsageSql, conn, trans))
         {
-            await using var usages = CrearComando(
-                "SELECT FUS_CAMPO_CLAVE FROM RL_MR_FORMULA_USOS WHERE FUS_VERSION_FORMULARIO_ID=:versionId",
-                conn, trans);
-            usages.Parameters.Add(new OracleParameter("versionId", versionId));
             await using var reader = await usages.ExecuteReaderAsync(cancellationToken);
             while (await reader.ReadAsync(cancellationToken))
-                if (camposVinculados.Contains(reader.GetString(0)))
-                    throw new InvalidOperationException($"No se puede retirar el catálogo {codigo}: el campo asociado conserva una fórmula persistida.");
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                long usageVersionId = reader.GetInt64(0);
+                string fieldKey = reader.GetString(1);
+                if (reader.IsDBNull(2))
+                    throw new InvalidOperationException("Un uso de fórmula apunta a una versión inexistente; se bloqueó la baja global del catálogo.");
+                string versionJson = reader.GetString(2);
+                JsonNode usageDefinition = JsonNode.Parse(versionJson)
+                    ?? throw new InvalidOperationException("Una versión con uso de fórmula no contiene una definición verificable; se bloqueó la baja global.");
+                HashSet<string> boundFields = CamposAsociadosCatalogo(usageDefinition, codigo);
+                if ((usageVersionId == versionId && camposVinculados.Contains(fieldKey))
+                    || boundFields.Contains(fieldKey))
+                    throw new InvalidOperationException($"No se puede retirar el catálogo {codigo}: el campo {fieldKey} conserva un uso de fórmula persistido en una versión.");
+            }
         }
 
-        await using (var evaluations = CrearComando(
-            "SELECT COUNT(*) FROM RL_MR_EVALUACIONES_RIESGO WHERE EVA_VERSION_ID=:versionId", conn, trans))
+        const string evaluationsSql = @"
+            SELECT e.EVA_VERSION_ID,v.VER_JSON
+              FROM RL_MR_EVALUACIONES_RIESGO e
+              LEFT JOIN RL_MR_VERSIONES_FORMULARIO v ON v.VER_ID=e.EVA_VERSION_ID";
+        await using (var evaluations = CrearComando(evaluationsSql, conn, trans))
         {
-            evaluations.Parameters.Add(new OracleParameter("versionId", versionId));
-            if (Convert.ToInt32(await evaluations.ExecuteScalarAsync(cancellationToken)) > 0)
-                throw new InvalidOperationException($"No se puede retirar el catálogo {codigo}: la versión tiene evaluaciones históricas que deben conservarse.");
+            await using var reader = await evaluations.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                long evaluationVersionId = reader.GetInt64(0);
+                if (reader.IsDBNull(1))
+                    throw new InvalidOperationException("Una evaluación apunta a una versión inexistente; se bloqueó la baja global del catálogo.");
+                if (evaluationVersionId == versionId)
+                    throw new InvalidOperationException($"No se puede retirar el catálogo {codigo}: la versión tiene evaluaciones históricas que deben conservarse.");
+                JsonNode evaluationDefinition = JsonNode.Parse(reader.GetString(1))
+                    ?? throw new InvalidOperationException("Una versión con evaluaciones no contiene una definición verificable; se bloqueó la baja global.");
+                if (ReferenciaCampoCatalogo(evaluationDefinition, codigo))
+                    throw new InvalidOperationException($"No se puede retirar el catálogo {codigo}: una evaluación histórica depende de una versión que lo conserva asociado.");
+            }
         }
 
         int pinTables;
@@ -919,9 +975,22 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             throw new InvalidOperationException("El esquema de pins de publicación de recursos de cálculo está incompleto; se bloqueó la baja global.");
         if (pinTables == 2)
         {
+            const string pinColumnSql = @"
+                SELECT
+                  (SELECT COUNT(DISTINCT COLUMN_NAME) FROM USER_TAB_COLUMNS WHERE TABLE_NAME='RL_MR_CALC_PUBLICACIONES'
+                    AND COLUMN_NAME IN ('RCP_ID','RCP_RECURSO_TIPO','RCP_VERSION_ID','RCP_CODIGO','RCP_VERSION','RCP_HASH','RCP_DEPENDENCIAS_HASH','RCP_MOTIVO','RCP_USR_ID','RCP_FECHA','RCP_VERSION_ROW')),
+                  (SELECT COUNT(DISTINCT COLUMN_NAME) FROM USER_TAB_COLUMNS WHERE TABLE_NAME='RL_MR_CALC_PUBLICACION_DEPS'
+                    AND COLUMN_NAME IN ('RCD_ID','RCD_PUBLICACION_ID','RCD_TIPO','RCD_CODIGO','RCD_VERSION_ID','RCD_VERSION','RCD_HASH','RCD_REVISION_ID','RCD_RUNTIME_HASH'))
+                FROM DUAL";
+            await using (var columns = CrearComando(pinColumnSql, conn, trans))
+            await using (var reader = await columns.ExecuteReaderAsync(cancellationToken))
+            {
+                if (!await reader.ReadAsync(cancellationToken) || reader.GetInt32(0) != 11 || reader.GetInt32(1) != 9)
+                    throw new InvalidOperationException("El esquema de dependencias publicadas está incompleto o es incompatible; se bloqueó la baja global.");
+            }
+
             const string pinsSql = @"SELECT COUNT(*)
                 FROM RL_MR_CALC_PUBLICACION_DEPS d
-                JOIN RL_MR_CALC_PUBLICACIONES p ON p.RCP_ID=d.RCD_PUBLICACION_ID
                 WHERE d.RCD_TIPO='CATALOG'
                   AND (d.RCD_VERSION_ID=:catalogId OR UPPER(TRIM(d.RCD_CODIGO))=UPPER(TRIM(:catalogCode))
                     OR d.RCD_REVISION_ID IN (SELECT r.CREV_ID FROM RL_MR_CATALOGOS_REVISIONES r WHERE r.CREV_CATALOGO_ID=:catalogRevisionId))";
@@ -1618,6 +1687,13 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
 
         try
         {
+            long? familiaBloqueada = await BloquearFamiliaDeVersionAsync(conn, trans, versionId);
+            if (familiaBloqueada is null)
+            {
+                await trans.RollbackAsync();
+                return false;
+            }
+
             const string sqlSelect = @"
                 SELECT VER_FAMILIA_ID, VER_ESTADO, VER_VIGENTE
                   FROM RL_MR_VERSIONES_FORMULARIO
@@ -1635,6 +1711,11 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             }
 
             long familiaId = readerVersion.GetInt64(0);
+            if (familiaId != familiaBloqueada.Value)
+            {
+                await trans.RollbackAsync();
+                return false;
+            }
             string estadoAnterior = readerVersion.GetString(1);
             bool vigenteAnterior = readerVersion.GetInt32(2) == 1;
             await readerVersion.DisposeAsync();
@@ -1770,6 +1851,13 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
 
         try
         {
+            long? familiaBloqueada = await BloquearFamiliaDeVersionAsync(conn, trans, versionId);
+            if (familiaBloqueada is null)
+            {
+                await trans.RollbackAsync();
+                return false;
+            }
+
             const string sqlLockVersion = @"
                 SELECT VER_FAMILIA_ID, VER_ESTADO, VER_VIGENTE
                   FROM RL_MR_VERSIONES_FORMULARIO
@@ -1791,6 +1879,11 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 }
 
                 familiaId = readerVersion.GetInt64(0);
+                if (familiaId != familiaBloqueada.Value)
+                {
+                    await trans.RollbackAsync();
+                    return false;
+                }
                 estado = readerVersion.GetString(1);
                 estadoVigenciaActual = readerVersion.GetInt32(2) == 1;
             }
@@ -1964,6 +2057,13 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
 
         try
         {
+            long? familiaBloqueada = await BloquearFamiliaDeVersionAsync(conn, trans, versionId);
+            if (familiaBloqueada is null)
+            {
+                await trans.RollbackAsync();
+                return false;
+            }
+
             const string sqlLockVersion = @"
                 SELECT VER_FAMILIA_ID, VER_ESTADO, VER_VIGENTE
                   FROM RL_MR_VERSIONES_FORMULARIO
@@ -1983,6 +2083,11 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 }
 
                 familiaId = readerVersion.GetInt64(0);
+                if (familiaId != familiaBloqueada.Value)
+                {
+                    await trans.RollbackAsync();
+                    return false;
+                }
                 estado = readerVersion.GetString(1);
                 vigente = readerVersion.GetInt32(2) == 1;
             }
@@ -2704,6 +2809,11 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
 
         try
         {
+            // Evaluation creation makes a version/catalog dependency durable.
+            // This compatible lock prevents it racing a global catalog retire,
+            // while still allowing independent dependency writers concurrently.
+            await CatalogWorkflowSchema.LockCatalogDependencyWritesAsync(conn, trans);
+
             ReglaCalculoResuelta regla = await ResolverReglaVersionFormularioAsync(
                 conn,
                 trans,
@@ -4173,6 +4283,28 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
     {
         using var sha = System.Security.Cryptography.SHA256.Create();
         return Convert.ToHexString(sha.ComputeHash(Encoding.UTF8.GetBytes(contenido))).ToLowerInvariant();
+    }
+
+    private static async Task<long?> BloquearFamiliaDeVersionAsync(
+        OracleConnection conn, OracleTransaction trans, long versionId)
+    {
+        long familiaId;
+        await using (var lookup = CrearComando(
+            "SELECT VER_FAMILIA_ID FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:versionId", conn, trans))
+        {
+            lookup.Parameters.Add(new OracleParameter("versionId", versionId));
+            object? value = await lookup.ExecuteScalarAsync();
+            if (value is null || value is DBNull) return null;
+            familiaId = Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        await using var family = CrearComando(
+            "SELECT FAM_ID FROM RL_MR_FAMILIAS_FORMULARIO WHERE FAM_ID=:familyId FOR UPDATE", conn, trans);
+        family.Parameters.Add(new OracleParameter("familyId", familiaId));
+        object? locked = await family.ExecuteScalarAsync();
+        return locked is null || locked is DBNull
+            ? null
+            : Convert.ToInt64(locked, System.Globalization.CultureInfo.InvariantCulture);
     }
 
     private static OracleCommand CrearComando(string sql, OracleConnection conn, OracleTransaction? transaction = null)

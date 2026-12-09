@@ -18,6 +18,8 @@ public static class CatalogosPlantillaInstitucional
         [21] = "MR_EFECTIVIDAD_CONTROLES", [25] = "MR_EFECTIVIDAD_CONTROLES",
         [29] = "MR_EFECTIVIDAD_CONTROLES", [39] = "MR_RESPUESTA_RIESGO"
     };
+    private static readonly HashSet<string> CatalogosCanonicosObligatorios =
+        AsociacionesCanonicas.Values.ToHashSet(StringComparer.OrdinalIgnoreCase);
     private static readonly IReadOnlyDictionary<string, int> Inventario = new Dictionary<string, int>(StringComparer.Ordinal)
     {
         ["MR_AREA_PRINCIPAL"] = 22,
@@ -30,6 +32,9 @@ public static class CatalogosPlantillaInstitucional
         ["MR_EFECTIVIDAD_CONTROLES"] = 6,
         ["MR_RESPUESTA_RIESGO"] = 4
     };
+
+    public static bool EsCatalogoCanonicoObligatorio(string codigo) =>
+        CatalogosCanonicosObligatorios.Contains((codigo ?? string.Empty).Trim());
 
     public static string Incorporar(string definicionDestino, string definicionOrigen, string hashOrigen)
     {

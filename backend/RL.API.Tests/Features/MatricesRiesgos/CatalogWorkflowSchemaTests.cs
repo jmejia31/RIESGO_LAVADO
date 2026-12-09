@@ -42,12 +42,13 @@ public sealed class CatalogWorkflowSchemaTests
     }
 
     [Fact]
-    public void CatalogIdentityMutex_UsesPersistentCatalogRowRatherThanMutableFamilyRow()
+    public void CatalogIdentityMutex_UsesTransactionalCatalogTableLockIndependentOfRows()
     {
         string source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "backend", "RL.API", "Features", "MatricesRiesgos", "Domain", "CatalogWorkflowSchema.cs"));
-        Assert.Contains("SELECT CAT_ID FROM RL_MR_CATALOGOS", source, StringComparison.Ordinal);
+        Assert.Contains("LOCK TABLE RL_MR_CATALOGOS IN EXCLUSIVE MODE WAIT 30", source, StringComparison.Ordinal);
+        Assert.Contains("LOCK TABLE RL_MR_CATALOGOS IN ROW SHARE MODE WAIT 30", source, StringComparison.Ordinal);
         Assert.DoesNotContain("SELECT FAM_ID FROM RL_MR_FAMILIAS_FORMULARIO", source, StringComparison.Ordinal);
-        Assert.Contains("WHERE CAT_ID=(SELECT MIN(CAT_ID) FROM RL_MR_CATALOGOS) FOR UPDATE", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("MIN(CAT_ID)", source, StringComparison.Ordinal);
     }
 
     [Fact]

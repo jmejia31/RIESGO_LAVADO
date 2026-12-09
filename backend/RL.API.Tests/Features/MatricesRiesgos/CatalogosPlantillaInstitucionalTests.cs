@@ -195,6 +195,15 @@ public sealed class CatalogosPlantillaInstitucionalTests
         Assert.Contains("requiere el tipo texto", error.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void CatalogosCanonicosObligatorios_UsanIdentidadNormalizadaDeLaPaleta()
+    {
+        Assert.True(CatalogosPlantillaInstitucional.EsCatalogoCanonicoObligatorio(" mr_area_principal "));
+        Assert.True(CatalogosPlantillaInstitucional.EsCatalogoCanonicoObligatorio("MR_EFECTIVIDAD_CONTROLES"));
+        Assert.False(CatalogosPlantillaInstitucional.EsCatalogoCanonicoObligatorio("MR_AREA_RESPONSABLE"));
+        Assert.False(CatalogosPlantillaInstitucional.EsCatalogoCanonicoObligatorio("CATALOGO_SINTETICO"));
+    }
+
     private static string CrearFuente()
     {
         var catalogos = new JsonArray();

@@ -221,7 +221,7 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
 
     [MatricesOracleRequiredFact]
     [Trait("Category", "OracleIntegration")]
-    public async Task AltaConcurrenteDeVariantesEnFamiliasDistintas_CreaUnaIdentidadFisica()
+    public async Task AltaConcurrenteDeVariantesYCreaVersionConGuardado_RespetaUnOrdenDeBloqueo()
     {
         await ValidarEntornoEjecucionAsync();
         string suffix = Guid.NewGuid().ToString("N")[..10].ToUpperInvariant();
@@ -230,7 +230,6 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
         var families = new List<long>();
         var versions = new List<long>();
         long catalogId = 0;
-
         try
         {
             long familyA = await CrearFamiliaSinteticaAsync("TMR_RACE_A_" + suffix);
@@ -274,6 +273,30 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                 JsonObject persisted = JsonNode.Parse(savedDraft.VerJson)!["catalogos"]!.AsArray().OfType<JsonObject>().Single(item =>
                     string.Equals(item["codigo"]?.GetValue<string>()?.Trim(), code, StringComparison.OrdinalIgnoreCase));
                 Assert.Equal(catalogId, persisted["metadatosOriginales"]!["catalogoId"]!.GetValue<long>());
+            }
+
+            // A new version and a draft update in the same family use distinct
+            // Oracle connections. Their common catalog -> family -> version
+            // order prevents the former family/catalog cycle.
+            VersionFormularioDto beforeConcurrentSave = (await repository.ObtenerVersionFormularioAsync(versionA))!;
+            JsonObject concurrentDefinition = JsonNode.Parse(beforeConcurrentSave.VerJson)!.AsObject();
+            concurrentDefinition["lockOrderRegression"] = suffix;
+            string concurrentJson = concurrentDefinition.ToJsonString();
+            Task<bool> saveExisting = repository.ActualizarBorradorFormularioAsync(versionA, concurrentJson,
+                HashSha256(concurrentJson), beforeConcurrentSave.VerHash, Array.Empty<BajaCatalogoBorradorDto>(), 1);
+            Task<long> createSameFamily = repository.CrearBorradorFormularioAsync(
+                familyA, "TMR_RACE_FORM_NEXT_" + suffix, emptyDraft, 1);
+            await Task.WhenAll(saveExisting, createSameFamily).WaitAsync(TimeSpan.FromSeconds(45));
+            Assert.True(await saveExisting);
+            versions.Add(await createSameFamily);
+            VersionFormularioDto concurrentSaved = (await repository.ObtenerVersionFormularioAsync(versionA))!;
+            Assert.Equal(HashSha256(concurrentJson), concurrentSaved.VerHash);
+            await using (OracleConnection independentSameFamily = CrearConexion())
+            {
+                await independentSameFamily.OpenAsync();
+                Assert.Equal(2, Convert.ToInt32(await ObtenerEscalarAsync(independentSameFamily,
+                    "SELECT COUNT(*) FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_FAMILIA_ID=:familyId",
+                    new OracleParameter("familyId", familyA))));
             }
         }
         finally
@@ -1424,10 +1447,15 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
         var families = new List<long>();
         var versions = new List<long>();
         long catalogId = 0;
+        long formulaId = 0, formulaVersionId = 0, formulaUsageId = 0;
+        long evaluationId = 0, riskId = 0;
+        long formulaUserId = 0;
         try
         {
             var db = new OracleDbContext(_connectionString!);
-            var repository = new MatricesRiesgosRepository(db, new AuditoriaRepository(db, new HttpContextAccessor()));
+            var auditRepository = new AuditoriaRepository(db, new HttpContextAccessor());
+            var repository = new MatricesRiesgosRepository(db, auditRepository);
+            var calculationRepository = new CalculoConfiguracionRepository(db, auditRepository);
             const string emptyDraft = "{\"secciones\":[{\"campos\":[{\"campoCanonicoId\":3,\"clave\":\"area\",\"etiqueta\":\"Área\",\"tipo\":\"texto\"},{\"campoCanonicoId\":14,\"clave\":\"dueno\",\"etiqueta\":\"Dueño\",\"tipo\":\"texto\"}]}],\"catalogos\":[]}";
 
             long familyA = await CrearFamiliaSinteticaAsync("TMR_RETIRE_A_" + suffix);
@@ -1547,8 +1575,168 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                 HashSha256(unboundFamilyBJson), associatedFamilyBSaved.VerHash, Array.Empty<BajaCatalogoBorradorDto>(), 1));
             JsonObject originalFamilyBSnapshot = JsonNode.Parse(unboundFamilyBJson)!["catalogos"]!.AsArray().OfType<JsonObject>()
                 .Single(item => string.Equals(item["codigo"]?.GetValue<string>(), code, StringComparison.OrdinalIgnoreCase));
-            Assert.True(await repository.ActualizarBorradorFormularioAsync(versionA, removedJson, HashSha256(removedJson),
-                beforeRetire.VerHash, new[] { intent }, 1));
+
+            // Evaluations are immutable historical dependencies and must block
+            // retirement without changing the draft hash or catalog state.
+            await using (OracleConnection evaluationSeed = CrearConexion())
+            {
+                await evaluationSeed.OpenAsync();
+                await using OracleTransaction transaction = evaluationSeed.BeginTransaction();
+                long userId = await ObtenerUsuarioValidoAsync(evaluationSeed, transaction);
+                riskId = await SiguienteSecuenciaAsync(evaluationSeed, transaction, "SEQ_RL_MR_RIESGOS");
+                evaluationId = await SiguienteSecuenciaAsync(evaluationSeed, transaction, "SEQ_RL_MR_EVALUACIONES");
+                await EjecutarAsync(evaluationSeed, transaction,
+                    "INSERT INTO RL_MR_RIESGOS (RIE_ID,RIE_CODIGO,RIE_NOMBRE,RIE_ACTIVO,RIE_USR_CREACION) VALUES (:id,:code,'Fixture retiro',1,:userId)",
+                    new OracleParameter("id", riskId), new OracleParameter("code", "TMR_RETIRE_RISK_" + suffix), new OracleParameter("userId", userId));
+                await EjecutarAsync(evaluationSeed, transaction,
+                    "INSERT INTO RL_MR_EVALUACIONES_RIESGO (EVA_ID,EVA_RIESGO_ID,EVA_VERSION_ID,EVA_DATOS_JSON,EVA_CALCULOS_JSON,EVA_USR_REGISTRO,EVA_VERSION_ROW,EVA_ACTIVO) VALUES (:id,:riskId,:versionId,'{}','{}',:userId,1,1)",
+                    new OracleParameter("id", evaluationId), new OracleParameter("riskId", riskId),
+                    new OracleParameter("versionId", versionA), new OracleParameter("userId", userId));
+                await transaction.CommitAsync();
+            }
+            VersionFormularioDto beforeEvaluationBlockedRetire = (await repository.ObtenerVersionFormularioAsync(versionA))!;
+            await Assert.ThrowsAsync<InvalidOperationException>(() => repository.ActualizarBorradorFormularioAsync(
+                versionA, removedJson, HashSha256(removedJson), beforeEvaluationBlockedRetire.VerHash, new[] { intent }, 1));
+            Assert.Equal(beforeEvaluationBlockedRetire.VerHash, (await repository.ObtenerVersionFormularioAsync(versionA))!.VerHash);
+            await using (OracleConnection evaluationProtected = CrearConexion())
+            {
+                await evaluationProtected.OpenAsync();
+                Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(evaluationProtected,
+                    "SELECT CAT_ACTIVO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", new OracleParameter("id", catalogId))));
+                await EjecutarAsync(evaluationProtected, "DELETE FROM RL_MR_EVALUACIONES_RIESGO WHERE EVA_ID=:id", new OracleParameter("id", evaluationId));
+                await EjecutarAsync(evaluationProtected, "DELETE FROM RL_MR_RIESGOS WHERE RIE_ID=:id", new OracleParameter("id", riskId));
+            }
+            evaluationId = riskId = 0;
+
+            // A persisted formula usage in the field bound by the original draft
+            // must protect the catalog, even when another family was unbound.
+            await using (OracleConnection formulaSeed = CrearConexion())
+            {
+                await formulaSeed.OpenAsync();
+                await using OracleTransaction transaction = formulaSeed.BeginTransaction();
+                formulaUserId = await ObtenerUsuarioValidoAsync(formulaSeed, transaction);
+                formulaId = await SiguienteSecuenciaAsync(formulaSeed, transaction, "SEQ_RL_MR_FORMULAS");
+                formulaVersionId = await SiguienteSecuenciaAsync(formulaSeed, transaction, "SEQ_RL_MR_FORMULA_VERSIONES");
+                await EjecutarAsync(formulaSeed, transaction,
+                    "INSERT INTO RL_MR_FORMULAS (FOR_ID,FOR_CODIGO,FOR_NOMBRE,FOR_USR_CREACION) VALUES (:id,:code,'Fixture retiro',:userId)",
+                    new OracleParameter("id", formulaId), new OracleParameter("code", "TMR_RETIRE_FORMULA_" + suffix), new OracleParameter("userId", formulaUserId));
+                await EjecutarAsync(formulaSeed, transaction,
+                    "INSERT INTO RL_MR_FORMULA_VERSIONES (FOV_ID,FOV_FORMULA_ID,FOV_VERSION,FOV_EXPRESION,FOV_TIPO_RESULTADO,FOV_ESTADO,FOV_HASH,FOV_USR_CREACION) VALUES (:id,:formulaId,1,'1','DECIMAL','PUBLISHED',:hash,:userId)",
+                    new OracleParameter("id", formulaVersionId), new OracleParameter("formulaId", formulaId),
+                    new OracleParameter("hash", HashSha256("1")), new OracleParameter("userId", formulaUserId));
+                await transaction.CommitAsync();
+            }
+            Assert.True(await calculationRepository.CrearFormulaUsoAsync(new CrearFormulaUsoDto
+            {
+                VersionFormularioId = versionA,
+                CampoClave = "campo_sintetico_catalogo",
+                FormulaVersionId = formulaVersionId
+            }, formulaUserId, null));
+            await using (OracleConnection formulaUsageRead = CrearConexion())
+            {
+                await formulaUsageRead.OpenAsync();
+                formulaUsageId = Convert.ToInt64(await ObtenerEscalarAsync(formulaUsageRead,
+                    "SELECT FUS_ID FROM RL_MR_FORMULA_USOS WHERE FUS_VERSION_FORMULARIO_ID=:versionId AND FUS_CAMPO_CLAVE=:fieldKey",
+                    new OracleParameter("versionId", versionA), new OracleParameter("fieldKey", "campo_sintetico_catalogo")));
+            }
+            VersionFormularioDto beforeFormulaBlockedRetire = (await repository.ObtenerVersionFormularioAsync(versionA))!;
+            await Assert.ThrowsAsync<InvalidOperationException>(() => repository.ActualizarBorradorFormularioAsync(
+                versionA, removedJson, HashSha256(removedJson), beforeFormulaBlockedRetire.VerHash, new[] { intent }, 1));
+            Assert.Equal(beforeFormulaBlockedRetire.VerHash, (await repository.ObtenerVersionFormularioAsync(versionA))!.VerHash);
+            await using (OracleConnection formulaProtected = CrearConexion())
+            {
+                await formulaProtected.OpenAsync();
+                Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(formulaProtected,
+                    "SELECT CAT_ACTIVO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", new OracleParameter("id", catalogId))));
+                await EjecutarAsync(formulaProtected,
+                    "DELETE FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_FORMULA_USOS' AND AUD_REGISTRO_ID=:id",
+                    new OracleParameter("id", formulaUsageId.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                await EjecutarAsync(formulaProtected, "DELETE FROM RL_MR_FORMULA_USOS WHERE FUS_ID=:id", new OracleParameter("id", formulaUsageId));
+            }
+
+            // Race a new persistent usage against retirement on independent
+            // connections. Exactly one operation may commit: either retirement
+            // observes and rejects the usage, or the resumed usage writer sees
+            // that its field was removed and rejects without a ghost FUS row.
+            static async Task<Exception?> CaptureAsync(Func<Task> operation)
+            {
+                try { await operation(); return null; }
+                catch (Exception exception) { return exception; }
+            }
+            Task<Exception?> usageRace = CaptureAsync(async () =>
+            {
+                await calculationRepository.CrearFormulaUsoAsync(new CrearFormulaUsoDto
+                {
+                    VersionFormularioId = versionA,
+                    CampoClave = "campo_sintetico_catalogo",
+                    FormulaVersionId = formulaVersionId
+                }, formulaUserId, null);
+            });
+            Task<Exception?> retirementRace = CaptureAsync(async () =>
+            {
+                await repository.ActualizarBorradorFormularioAsync(versionA, removedJson, HashSha256(removedJson),
+                    beforeRetire.VerHash, new[] { intent }, 1);
+            });
+            await Task.WhenAll(usageRace, retirementRace).WaitAsync(TimeSpan.FromSeconds(45));
+            Exception? usageRaceError = await usageRace;
+            Exception? retirementRaceError = await retirementRace;
+            Assert.NotEqual(usageRaceError is null, retirementRaceError is null);
+            if (usageRaceError is null)
+            {
+                Assert.IsType<InvalidOperationException>(retirementRaceError);
+                await using OracleConnection usageWins = CrearConexion();
+                await usageWins.OpenAsync();
+                Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(usageWins,
+                    "SELECT CAT_ACTIVO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", new OracleParameter("id", catalogId))));
+                Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(usageWins,
+                    "SELECT COUNT(*) FROM RL_MR_FORMULA_USOS WHERE FUS_VERSION_FORMULARIO_ID=:versionId AND FUS_CAMPO_CLAVE=:fieldKey",
+                    new OracleParameter("versionId", versionA), new OracleParameter("fieldKey", "campo_sintetico_catalogo"))));
+                formulaUsageId = Convert.ToInt64(await ObtenerEscalarAsync(usageWins,
+                    "SELECT FUS_ID FROM RL_MR_FORMULA_USOS WHERE FUS_VERSION_FORMULARIO_ID=:versionId AND FUS_CAMPO_CLAVE=:fieldKey",
+                    new OracleParameter("versionId", versionA), new OracleParameter("fieldKey", "campo_sintetico_catalogo")));
+                await EjecutarAsync(usageWins,
+                    "DELETE FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_FORMULA_USOS' AND AUD_REGISTRO_ID=:id",
+                    new OracleParameter("id", formulaUsageId.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                await EjecutarAsync(usageWins, "DELETE FROM RL_MR_FORMULA_USOS WHERE FUS_VERSION_FORMULARIO_ID=:versionId AND FUS_CAMPO_CLAVE=:fieldKey",
+                    new OracleParameter("versionId", versionA), new OracleParameter("fieldKey", "campo_sintetico_catalogo"));
+            }
+            else
+            {
+                Assert.IsType<InvalidOperationException>(usageRaceError);
+                Assert.Null(retirementRaceError);
+                formulaUsageId = 0;
+                await using OracleConnection retirementWins = CrearConexion();
+                await retirementWins.OpenAsync();
+                Assert.Equal(0, Convert.ToInt32(await ObtenerEscalarAsync(retirementWins,
+                    "SELECT CAT_ACTIVO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", new OracleParameter("id", catalogId))));
+                Assert.Equal(0, Convert.ToInt32(await ObtenerEscalarAsync(retirementWins,
+                    "SELECT COUNT(*) FROM RL_MR_FORMULA_USOS WHERE FUS_VERSION_FORMULARIO_ID=:versionId AND FUS_CAMPO_CLAVE=:fieldKey",
+                    new OracleParameter("versionId", versionA), new OracleParameter("fieldKey", "campo_sintetico_catalogo"))));
+            }
+            if (formulaUsageId > 0)
+                await using (OracleConnection clearUsage = CrearConexion())
+                {
+                    await clearUsage.OpenAsync();
+                    await EjecutarAsync(clearUsage, "DELETE FROM RL_MR_FORMULA_USOS WHERE FUS_ID=:id", new OracleParameter("id", formulaUsageId));
+                }
+            await using (OracleConnection clearFormula = CrearConexion())
+            {
+                await clearFormula.OpenAsync();
+                await EjecutarAsync(clearFormula, "DELETE FROM RL_MR_FORMULA_VERSIONES WHERE FOV_ID=:id", new OracleParameter("id", formulaVersionId));
+                await EjecutarAsync(clearFormula, "DELETE FROM RL_MR_FORMULAS WHERE FOR_ID=:id", new OracleParameter("id", formulaId));
+            }
+            formulaUsageId = formulaVersionId = formulaId = 0;
+
+            if (usageRaceError is null)
+                Assert.True(await repository.ActualizarBorradorFormularioAsync(versionA, removedJson, HashSha256(removedJson),
+                    beforeRetire.VerHash, new[] { intent }, 1));
+            else
+                await using (OracleConnection alreadyRetired = CrearConexion())
+                {
+                    await alreadyRetired.OpenAsync();
+                    Assert.Equal(0, Convert.ToInt32(await ObtenerEscalarAsync(alreadyRetired,
+                        "SELECT CAT_ACTIVO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", new OracleParameter("id", catalogId))));
+                }
 
             await using (OracleConnection independent = CrearConexion())
             {
@@ -1639,6 +1827,20 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
         {
             await using OracleConnection cleanup = CrearConexion();
             await cleanup.OpenAsync();
+            if (evaluationId > 0)
+                await EjecutarAsync(cleanup, "DELETE FROM RL_MR_EVALUACIONES_RIESGO WHERE EVA_ID=:id", new OracleParameter("id", evaluationId));
+            if (riskId > 0)
+                await EjecutarAsync(cleanup, "DELETE FROM RL_MR_RIESGOS WHERE RIE_ID=:id", new OracleParameter("id", riskId));
+            if (formulaUsageId > 0)
+            {
+                await EjecutarAsync(cleanup, "DELETE FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_FORMULA_USOS' AND AUD_REGISTRO_ID=:id",
+                    new OracleParameter("id", formulaUsageId.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                await EjecutarAsync(cleanup, "DELETE FROM RL_MR_FORMULA_USOS WHERE FUS_ID=:id", new OracleParameter("id", formulaUsageId));
+            }
+            if (formulaVersionId > 0)
+                await EjecutarAsync(cleanup, "DELETE FROM RL_MR_FORMULA_VERSIONES WHERE FOV_ID=:id", new OracleParameter("id", formulaVersionId));
+            if (formulaId > 0)
+                await EjecutarAsync(cleanup, "DELETE FROM RL_MR_FORMULAS WHERE FOR_ID=:id", new OracleParameter("id", formulaId));
             foreach (long version in versions)
             {
                 await EjecutarAsync(cleanup, "DELETE FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_VERSIONES_FORMULARIO' AND AUD_REGISTRO_ID=:id", new OracleParameter("id", version.ToString()));

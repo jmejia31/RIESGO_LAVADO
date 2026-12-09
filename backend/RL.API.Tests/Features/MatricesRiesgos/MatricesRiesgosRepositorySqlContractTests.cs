@@ -149,6 +149,45 @@ public sealed class MatricesRiesgosRepositorySqlContractTests
     }
 
     [Fact]
+    public void RetiroGlobal_ProtegePinsDirectosYTransitivosYBloqueaEsquemaParcial()
+    {
+        string source = LeerRepositorioMatrices();
+        int start = source.IndexOf("private async Task ValidarDependenciasPersistidasCatalogoAsync", StringComparison.Ordinal);
+        int end = source.IndexOf("private static async Task<bool> EsVersionHistoricaRetiradaAsync", start, StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start, "No se encontró el guard de dependencias persistidas.");
+        string guard = source[start..end];
+
+        Assert.Contains("FROM RL_MR_FORMULA_USOS u", guard, StringComparison.Ordinal);
+        Assert.Contains("LEFT JOIN RL_MR_VERSIONES_FORMULARIO v", guard, StringComparison.Ordinal);
+        Assert.Contains("FROM RL_MR_EVALUACIONES_RIESGO e", guard, StringComparison.Ordinal);
+        Assert.Contains("USER_TABLES", guard, StringComparison.Ordinal);
+        Assert.Contains("pinTables == 1", guard, StringComparison.Ordinal);
+        Assert.Contains("reader.GetInt32(0) != 11 || reader.GetInt32(1) != 9", guard, StringComparison.Ordinal);
+        Assert.Contains("d.RCD_VERSION_ID=:catalogId", guard, StringComparison.Ordinal);
+        Assert.Contains("d.RCD_CODIGO", guard, StringComparison.Ordinal);
+        Assert.Contains("d.RCD_REVISION_ID", guard, StringComparison.Ordinal);
+        Assert.Contains("LockCatalogDependencyWritesAsync", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DependenciasDeCatalogo_ObtienenBloqueoCompatibleAntesDeBloquearElRecurso()
+    {
+        string calculation = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "backend", "RL.API", "Features", "MatricesRiesgos", "Persistence", "CalculoConfiguracionRepository.cs"));
+        foreach (string methodName in new[] { "CrearFormulaUsoAsync", "ReemplazarFormulaUsosAsync", "PublicarRecursoCalculoAsync" })
+        {
+            int start = calculation.IndexOf(methodName, StringComparison.Ordinal);
+            int end = calculation.IndexOf("\n    public ", start + methodName.Length, StringComparison.Ordinal);
+            if (end < 0) end = calculation.Length;
+            Assert.True(start >= 0, $"No se encontró {methodName}.");
+            string method = calculation[start..end];
+            int dependencyLock = method.IndexOf("LockCatalogDependencyWritesAsync", StringComparison.Ordinal);
+            int rowLock = method.IndexOf("FOR UPDATE", StringComparison.Ordinal);
+            Assert.True(dependencyLock >= 0 && rowLock > dependencyLock,
+                $"{methodName} debe tomar el lock compatible de catálogo antes de bloquear el recurso.");
+        }
+    }
+
+    [Fact]
     public void BibliotecaGlobal_RechazaEsquemaParcialYUsaConsultaSegunModelo()
     {
         string source = LeerRepositorioMatrices();
@@ -341,6 +380,15 @@ public sealed class MatricesRiesgosRepositorySqlContractTests
         string path = Path.Combine(directory!.FullName, "backend", "RL.API", "Features", "Catalogos", "Persistence", "CatalogoRepository.cs");
         Assert.True(File.Exists(path), $"No se encontró el repositorio de Catálogos en {path}.");
         return File.ReadAllText(path);
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        DirectoryInfo? directory = new(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "RIESGO_LAVADO.sln")))
+            directory = directory.Parent;
+        Assert.NotNull(directory);
+        return directory!.FullName;
     }
 
 }
