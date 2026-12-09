@@ -404,3 +404,18 @@ Para UAT local, el propietario controla la ventana de cambio y parte del checkou
 En el Gate `48245935769` del SHA `f99406733f69bfffbef36950c6225f7a7e36ce85`, la suite Oracle XE finalizó con `16/16 PASS`, `0 FAIL`, `0 SKIP`. El paso 29 falló después de las pruebas porque sus cuatro verificaciones/indicadores aún exigían 15. El workflow se ajusta a 16 en esas cuatro líneas; conserva el mismo filtro, exige que todas pasen y prohíbe omisiones. La evidencia XE reutilizada corresponde al mismo árbol de código (`3a8a07b0387b71fb0f54cc832e47cbc36a223d52`), log SHA-256 `C354996214DC96C6F8775383BC49959500A59E5FAB2ABA5C564A63788D645E00`.
 
 La corrección del workflow queda pendiente de ejecución remota sobre el nuevo SHA y revisión independiente CHAT. No es certificación del Nivel 4: siguen pendientes el Gate verde del SHA final y la aceptación/UAT de Javier. No hubo operaciones Oracle institucionales ni cambios de MP01; el Nivel 5 no se inició.
+
+## Addendum COD — corrección del fixture XE y cobertura residual de dependencias (2026-12-09)
+
+**Base:** `d8093200150e43eef90cf055b769fc8d1648aae5`, rama `desarrollo`. La orden vigente identifica el Gate `48304262727`, job `148304478148`: 15 pruebas XE pasaron y una falló antes de alcanzar las suites generales/TX12.
+
+- Se corrigió `SiguienteSecuenciaAsync` para aceptar únicamente las secuencias incluidas en las dos listas blancas ya existentes (`SecuenciasModelo17` y `SecuenciasConfiguracionCalculo`). No se amplió la lista operativa del modelo ni se alteró SQL productivo.
+- La fixture ahora calcula el hash de fórmula sobre `1|DECIMAL`, conforme al contrato de expresión y tipo de resultado. Los callbacks de la carrera retiro/alta de uso convierten un `false` en fallo explícito; así la aserción de exclusión mutua no confunde una operación rechazada silenciosamente con éxito.
+- Se completó cobertura contractual de pins: tabla parcial falla cerrado; con ambas tablas se comprueban las columnas esperadas y la dependencia de catálogo por ID, código canónico o ID de revisión. Las pruebas exigen que el guard no muta ni elimina pins. La carrera física existente sigue verificando alta persistente frente a retiro, incluido el resultado durable de cada lado.
+- **No se ejecutaron** tests, builds, Docker, Playwright, XE local ni GitHub Actions, por orden expresa. La verificación se limita a revisión estática del diff y `git diff --check`; el resultado del Gate nuevo queda a GitHub Actions/CHAT.
+
+### Rectificación del incidente de aislamiento Block7
+
+Esta rectificación **sustituye** las frases anteriores de este expediente que afirmaban que el API del propietario en 5043 no fue consultado o que no hubo peticiones. La orden vigente informa que COD reportó solicitudes a `localhost:5043` con PID `16816`: HTTP 200 para el borrador `100000002` y la evidencia `200000004`, asociada al archivo `block9-…ui-control-evidence.pdf`. La ruta física de destino y el impacto sobre datos permanecen **UNKNOWN / NOT VERIFIED**. No se concluye que no hubo escrituras ni que exista contaminación confirmada. En esta intervención no se enviaron solicitudes, no se ejecutó SQL ni limpieza, y no se reinició ni eliminó servicio alguno. La verificación de solo lectura y cualquier decisión de remediación quedan al propietario/DBA; se preservan las trazas y cambios locales del harness.
+
+**Estado de entrega:** `QUALITY_GATE=PENDING_CI`; `CHAT_REVIEW=PENDING`; `OWNER_FUNCTIONAL_ACCEPTANCE=PENDING`; `ISSUE64=OPEN`; `LEVEL_4=NOT_CERTIFIED`; `LEVEL_5=NOT_STARTED`. `SOURCE_CODE_SHA=ae8a95553c4748d79fcdd8c964007fbbfe75e6db`. Los hashes de este expediente y del JSON residual constan en sus sidecars `.sha256`.

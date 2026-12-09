@@ -217,7 +217,7 @@
     },
     "institutional_oracle_ddl_dml": 0,
     "mp01_mutation_or_recovery": 0,
-    "owner_api_5043_touched": false,
+    "owner_api_5043_touched": true,
     "issue64": "OPEN",
     "level4": "PARTIAL",
     "quality_gate": "CHAT_REVIEW_PENDING",
@@ -272,5 +272,44 @@
     "issue65_started": false,
     "level5": "NOT_STARTED",
     "evidence_commit_sha": "CONTAINING_DOCUMENTATION_COMMIT_REPORTED_IN_DELIVERY"
+  },
+  "cod_incident_correction_2026_12_09": {
+    "supersedes_previous_owner_api_5043_touched_false": true,
+    "source": "Issue 64 vigente, orden del propietario/CHAT",
+    "requests_reported": [
+      { "destination": "localhost:5043", "pid": 16816, "http_status": 200, "resource": "draft 100000002" },
+      { "destination": "localhost:5043", "pid": 16816, "http_status": 200, "resource": "evidence 200000004", "file": "block9-…ui-control-evidence.pdf" }
+    ],
+    "physical_destination": "UNKNOWN_NOT_VERIFIED",
+    "data_impact": "UNKNOWN_NOT_VERIFIED",
+    "absence_of_writes_claim": "WITHDRAWN",
+    "contamination_claim": "NOT_ESTABLISHED",
+    "actions_this_continuation": { "new_requests": 0, "sql": 0, "cleanup": 0, "service_restart_or_delete": 0 },
+    "owner_or_dba_read_only_verification": "PENDING"
+  },
+  "cod_issue64_residual_fixture_and_dependency_coverage_2026_12_09": {
+    "source_code_sha": "ae8a95553c4748d79fcdd8c964007fbbfe75e6db",
+    "baseline_sha": "d8093200150e43eef90cf055b769fc8d1648aae5",
+    "failed_gate_reported_by_issue": { "run": 48304262727, "job": 148304478148, "xe_passed": 15, "xe_failed": 1 },
+    "changes": [
+      "SiguienteSecuenciaAsync accepts only names in the existing model or calculation sequence allowlists.",
+      "Formula fixture hash uses expression and result type: 1|DECIMAL.",
+      "Concurrent usage and retirement callbacks fail explicitly when a repository operation returns false.",
+      "Static dependency contract covers publication pins by catalog ID, canonical code, and revision; partial schema fails closed; pin records are never mutated by retirement."
+    ],
+    "production_code_or_lock_order_changed": false,
+    "local_tests_builds_and_environments": "NOT_RUN_BY_OWNER_REQUEST",
+    "static_diff_review": "COMPLETED",
+    "crlf_aware_diff_check": "PASS",
+    "quality_gate_for_delivery_sha": "PENDING_GITHUB_ACTIONS",
+    "chat_review": "PENDING",
+    "owner_functional_acceptance": "PENDING",
+    "issue64": "OPEN",
+    "level4": "NOT_CERTIFIED",
+    "issue65_started": false,
+    "level5": "NOT_STARTED",
+    "institutional_ddl_dml": 0,
+    "mp01_restore_or_mutation": 0,
+    "evidence_commit_sha": "REPORTED_IN_DELIVERY_HANDOFF"
   }
 }
