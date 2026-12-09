@@ -1623,7 +1623,7 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                 await EjecutarAsync(formulaSeed, transaction,
                     "INSERT INTO RL_MR_FORMULA_VERSIONES (FOV_ID,FOV_FORMULA_ID,FOV_VERSION,FOV_EXPRESION,FOV_TIPO_RESULTADO,FOV_ESTADO,FOV_HASH,FOV_USR_CREACION) VALUES (:id,:formulaId,1,'1','DECIMAL','PUBLISHED',:hash,:userId)",
                     new OracleParameter("id", formulaVersionId), new OracleParameter("formulaId", formulaId),
-                    new OracleParameter("hash", HashSha256("1")), new OracleParameter("userId", formulaUserId));
+                    new OracleParameter("hash", HashSha256("1|DECIMAL")), new OracleParameter("userId", formulaUserId));
                 await transaction.CommitAsync();
             }
             Assert.True(await calculationRepository.CrearFormulaUsoAsync(new CrearFormulaUsoDto
@@ -1665,17 +1665,19 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             }
             Task<Exception?> usageRace = CaptureAsync(async () =>
             {
-                await calculationRepository.CrearFormulaUsoAsync(new CrearFormulaUsoDto
+                if (!await calculationRepository.CrearFormulaUsoAsync(new CrearFormulaUsoDto
                 {
                     VersionFormularioId = versionA,
                     CampoClave = "campo_sintetico_catalogo",
                     FormulaVersionId = formulaVersionId
-                }, formulaUserId, null);
+                }, formulaUserId, null))
+                    throw new InvalidOperationException("La creación de la dependencia de fórmula devolvió false.");
             });
             Task<Exception?> retirementRace = CaptureAsync(async () =>
             {
-                await repository.ActualizarBorradorFormularioAsync(versionA, removedJson, HashSha256(removedJson),
-                    beforeRetire.VerHash, new[] { intent }, 1);
+                if (!await repository.ActualizarBorradorFormularioAsync(versionA, removedJson, HashSha256(removedJson),
+                    beforeRetire.VerHash, new[] { intent }, 1))
+                    throw new InvalidOperationException("El retiro del catálogo devolvió false.");
             });
             await Task.WhenAll(usageRace, retirementRace).WaitAsync(TimeSpan.FromSeconds(45));
             Exception? usageRaceError = await usageRace;
@@ -3217,7 +3219,8 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
         OracleTransaction transaction,
         string secuencia)
     {
-        if (!SecuenciasModelo17.Contains(secuencia, StringComparer.Ordinal))
+        if (!SecuenciasModelo17.Contains(secuencia, StringComparer.Ordinal)
+            && !SecuenciasConfiguracionCalculo.Contains(secuencia, StringComparer.Ordinal))
         {
             throw new InvalidOperationException("Secuencia no autorizada en la certificación Oracle.");
         }

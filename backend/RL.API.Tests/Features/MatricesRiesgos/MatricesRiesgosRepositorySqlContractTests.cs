@@ -163,9 +163,13 @@ public sealed class MatricesRiesgosRepositorySqlContractTests
         Assert.Contains("USER_TABLES", guard, StringComparison.Ordinal);
         Assert.Contains("pinTables == 1", guard, StringComparison.Ordinal);
         Assert.Contains("reader.GetInt32(0) != 11 || reader.GetInt32(1) != 9", guard, StringComparison.Ordinal);
+        Assert.Contains("if (pinTables == 2)", guard, StringComparison.Ordinal);
         Assert.Contains("d.RCD_VERSION_ID=:catalogId", guard, StringComparison.Ordinal);
-        Assert.Contains("d.RCD_CODIGO", guard, StringComparison.Ordinal);
-        Assert.Contains("d.RCD_REVISION_ID", guard, StringComparison.Ordinal);
+        Assert.Contains("WHERE d.RCD_TIPO='CATALOG'", guard, StringComparison.Ordinal);
+        Assert.Contains("UPPER(TRIM(d.RCD_CODIGO))=UPPER(TRIM(:catalogCode))", guard, StringComparison.Ordinal);
+        Assert.Contains("d.RCD_REVISION_ID IN (SELECT r.CREV_ID FROM RL_MR_CATALOGOS_REVISIONES r WHERE r.CREV_CATALOGO_ID=:catalogRevisionId)", guard, StringComparison.Ordinal);
+        Assert.DoesNotContain("DELETE FROM RL_MR_CALC_PUBLICACION_DEPS", guard, StringComparison.Ordinal);
+        Assert.DoesNotContain("UPDATE RL_MR_CALC_PUBLICACION_DEPS", guard, StringComparison.Ordinal);
         Assert.Contains("LockCatalogDependencyWritesAsync", source, StringComparison.Ordinal);
     }
 
