@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { CalculoConfiguracionService } from '../../data-access/calculo-configuracion.service';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
+import { DependenciaRecursoCalculoDto } from '../../models/calculo-configuracion.models';
 import { ConfiguracionCalculoComponent } from './configuracion-calculo.component';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 
@@ -15,7 +16,7 @@ describe('ConfiguracionCalculoComponent', () => {
     listarFormulaVersiones: vi.fn(() => of([])), listarFormulaUsages: vi.fn(() => of([])),
     listarFuncionVersiones: vi.fn(() => of([])), listarFuncionArgumentos: vi.fn(() => of([])),
     listarParametroVersiones: vi.fn(() => of([])),
-    listarDependenciasPublicables: vi.fn(() => of([])), publicarRecurso: vi.fn(() => of({ success: true })),
+    listarDependenciasPublicables: vi.fn(() => of<DependenciaRecursoCalculoDto[]>([])), publicarRecurso: vi.fn(() => of({ success: true })),
     crearFormula: vi.fn(() => of(10)), crearFormulaVersion: vi.fn(() => of(11)), actualizarFormulaBorrador: vi.fn(() => of({ success: true })), cambiarEstadoFormula: vi.fn(() => of({ success: true })),
     cambiarEstadoFormulaVersion: vi.fn(() => of({ success: true })),
     crearFuncion: vi.fn(() => of(12)), crearFuncionVersion: vi.fn(() => of(13)), actualizarFuncionBorrador: vi.fn(() => of({ success: true })), cambiarEstadoFuncionVersion: vi.fn(() => of({ success: true })),
@@ -293,8 +294,8 @@ describe('ConfiguracionCalculoComponent', () => {
   });
 
   it('ignora respuestas obsoletas de dependencias al cancelar o cambiar de selección', () => {
-    const firstDeps$ = new Subject<Array<{ tipo: 'FUNCTION' | 'PARAMETER' | 'CATALOG'; codigo: string; versionId: number; version: number; hash: string }>>();
-    const secondDeps$ = new Subject<Array<{ tipo: 'FUNCTION' | 'PARAMETER' | 'CATALOG'; codigo: string; versionId: number; version: number; hash: string }>>();
+    const firstDeps$ = new Subject<DependenciaRecursoCalculoDto[]>();
+    const secondDeps$ = new Subject<DependenciaRecursoCalculoDto[]>();
     config.listarDependenciasPublicables.mockReturnValueOnce(firstDeps$).mockReturnValueOnce(secondDeps$);
 
     const v1 = { id: 101, formulaId: 1, version: 1, expresion: '1+1', tipoResultado: 'DECIMAL', estado: 'APPROVED' as const, hash: 'a'.repeat(64), versionRow: 3 };
@@ -320,8 +321,8 @@ describe('ConfiguracionCalculoComponent', () => {
 
   it('protege publicación contra cambio de selección durante confirmación y contra error persistido', async () => {
     config.publicarRecurso.mockClear();
-    const dep = { tipo: 'FUNCTION' as const, codigo: 'IF', versionId: 10, version: 1, hash: 'd'.repeat(64) };
-    config.listarDependenciasPublicables.mockReturnValue(of([dep]));
+    const dep: DependenciaRecursoCalculoDto = { tipo: 'FUNCTION', codigo: 'IF', versionId: 10, version: 1, hash: 'd'.repeat(64) };
+    config.listarDependenciasPublicables.mockReturnValueOnce(of([dep])).mockReturnValueOnce(of([dep]));
     const approved = { id: 201, formulaId: 1, version: 1, expresion: 'IF(TRUE,1,0)', tipoResultado: 'DECIMAL', estado: 'APPROVED' as const, hash: 'a'.repeat(64), versionRow: 3 };
 
     let resolveConfirm!: (value: boolean) => void;
