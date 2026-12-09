@@ -609,9 +609,13 @@ public sealed class FormularioValidadorTests
     }
 
     [Fact]
-    public void CatalogoCanonico_NoReinterpretaCampoDuenoComoCatalogoDeAreaResponsable()
+    public void CatalogoCanonico_Campo14SoloEsCompatibleConIdentidadExactaMrAreaResponsable()
     {
-        Assert.False(MatrizRiesgosCatalogoCanonico.EsCatalogoCompatibleConCampo(14, "MR_AREA_RESPONSABLE"));
+        Assert.True(MatrizRiesgosCatalogoCanonico.EsCatalogoCompatibleConCampo(14, "MR_AREA_RESPONSABLE"));
+        Assert.False(MatrizRiesgosCatalogoCanonico.EsCatalogoCompatibleConCampo(14, "MR_AREA_PRINCIPAL"));
+        Assert.False(MatrizRiesgosCatalogoCanonico.EsCatalogoCompatibleConCampo(14, "AREA"));
+        Assert.False(MatrizRiesgosCatalogoCanonico.EsCatalogoCompatibleConCampo(14, "mr_area_responsable"));
+        Assert.False(MatrizRiesgosCatalogoCanonico.EsCatalogoCompatibleConCampo(3, "MR_AREA_RESPONSABLE"));
     }
 
     [Fact]
@@ -797,6 +801,81 @@ public sealed class FormularioValidadorTests
 
         Assert.False(result.Valido);
         Assert.Contains(result.Errores, error => error.Campo == "plan_mitigacion_descripcion" && error.Mensaje.Contains("no admite respuestas escalares"));
+    }
+
+    [Fact]
+    public async Task ValidarDefinicion_CampoCanonico14Dueno_AlternaTextoYSelectorConMrAreaResponsableYManual()
+    {
+        const string textoConfig = """
+        {
+          "secciones":[{
+            "clave":"identificacion",
+            "titulo":"Identificación",
+            "campos":[{
+              "clave":"dueno_riesgo",
+              "etiqueta":"Responsable o dueño del riesgo",
+              "tipo":"texto",
+              "campoCanonicoId":14,
+              "claveCanonica":"duenoRiesgo",
+              "fuenteInstitucional":"EVALUATION",
+              "atributoInstitucional":"RL_MR_EVALUACIONES.EVA_DATA_JSON -> dueno_riesgo",
+              "fuenteVinculada":"RL_MR_EVALUACIONES.EVA_DATA_JSON -> dueno_riesgo",
+              "cardinalidad":"1:1",
+              "modoInstitucional":"INPUT",
+              "tipoDatoInstitucional":"TEXT",
+              "condicionalidad":"APPLIES_ALWAYS",
+              "obligatorio":true,
+              "soloLectura":false,
+              "persistirRespuesta":true
+            }]
+          }],
+          "catalogos":[]
+        }
+        """;
+
+        var textoResult = await _validador.ValidarDefinicionPublicableAsync(textoConfig);
+        Assert.True(textoResult.Valido, string.Join("; ", textoResult.Errores.Select(error => error.Mensaje)));
+
+        string selectorStrictConfig = textoConfig
+            .Replace("\"tipo\":\"texto\"", "\"tipo\":\"selector-catalogo\",\"codigoCatalogo\":\"MR_AREA_RESPONSABLE\"", StringComparison.Ordinal)
+            .Replace("\"catalogos\":[]", "\"catalogos\":[{\"codigo\":\"MR_AREA_RESPONSABLE\",\"nombre\":\"Áreas responsables\",\"elementos\":[{\"codigo\":\"GTIC\",\"valor\":\"Gerencia de Tecnología\",\"orden\":1}]}]", StringComparison.Ordinal);
+        var strictResult = await _validador.ValidarDefinicionPublicableAsync(selectorStrictConfig);
+        Assert.True(strictResult.Valido, string.Join("; ", strictResult.Errores.Select(error => error.Mensaje)));
+
+        string selectorManualConfig = selectorStrictConfig
+            .Replace("\"persistirRespuesta\":true", "\"persistirRespuesta\":true,\"permiteValorManual\":true", StringComparison.Ordinal);
+        var manualResult = await _validador.ValidarDefinicionPublicableAsync(selectorManualConfig);
+        Assert.True(manualResult.Valido, string.Join("; ", manualResult.Errores.Select(error => error.Mensaje)));
+
+        var manualAnswerResult = await _validador.ValidarRespuestasAsync(
+            """{"dueno_riesgo":"Oficialía de Cumplimiento (manual)"}""",
+            selectorManualConfig);
+        Assert.True(manualAnswerResult.Valido, string.Join("; ", manualAnswerResult.Errores.Select(error => error.Mensaje)));
+
+        var wrongCatalogResult = await _validador.ValidarDefinicionPublicableAsync(
+            selectorStrictConfig
+                .Replace("\"codigoCatalogo\":\"MR_AREA_RESPONSABLE\"", "\"codigoCatalogo\":\"MR_AREA_PRINCIPAL\"", StringComparison.Ordinal)
+                .Replace("\"codigo\":\"MR_AREA_RESPONSABLE\"", "\"codigo\":\"MR_AREA_PRINCIPAL\"", StringComparison.Ordinal));
+        Assert.False(wrongCatalogResult.Valido);
+
+        var missingSnapshotResult = await _validador.ValidarDefinicionPublicableAsync(
+            textoConfig.Replace("\"tipo\":\"texto\"", "\"tipo\":\"selector-catalogo\",\"codigoCatalogo\":\"MR_AREA_RESPONSABLE\"", StringComparison.Ordinal));
+        Assert.False(missingSnapshotResult.Valido);
+
+        var conflictConfig = selectorStrictConfig.Replace(
+            "\"codigoCatalogo\":\"MR_AREA_RESPONSABLE\"",
+            "\"codigoCatalogo\":\"MR_AREA_RESPONSABLE\",\"catalogoCodigo\":\"MR_AREA_PRINCIPAL\"",
+            StringComparison.Ordinal);
+        var conflictResult = await _validador.ValidarDefinicionPublicableAsync(conflictConfig);
+        Assert.False(conflictResult.Valido);
+
+        var staleTextCatalogResult = await _validador.ValidarDefinicionPublicableAsync(
+            textoConfig.Replace("\"tipo\":\"texto\"", "\"tipo\":\"texto\",\"codigoCatalogo\":\"MR_AREA_RESPONSABLE\"", StringComparison.Ordinal));
+        Assert.False(staleTextCatalogResult.Valido);
+
+        var invalidTypeResult = await _validador.ValidarDefinicionPublicableAsync(
+            textoConfig.Replace("\"tipo\":\"texto\"", "\"tipo\":\"numero\"", StringComparison.Ordinal));
+        Assert.False(invalidTypeResult.Valido);
     }
 
     [Fact]

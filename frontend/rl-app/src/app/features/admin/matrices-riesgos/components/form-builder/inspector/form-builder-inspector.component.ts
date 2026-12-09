@@ -180,15 +180,25 @@ export class FormBuilderInspectorComponent {
     return this.definicionTipoActual?.requiereFormula ?? false;
   }
 
+  get permiteAlternarTextoSelector(): boolean {
+    const canonicalId = this.campoCanonicoActual?.campoCanonicoId;
+    return canonicalId === 3 || canonicalId === 14;
+  }
+
+  get permiteValorManualCanonico(): boolean {
+    return this.campoCanonicoActual?.campoCanonicoId === 14;
+  }
+
   get catalogosCompatibles(): InspectorCatalogoOption[] {
     const canonicalId = this.campoCanonicoActual?.campoCanonicoId;
     if (!canonicalId) return this.catalogosDisponibles;
     if (canonicalId === 3) return this.catalogosDisponibles.filter(catalogo => catalogo.codigo === 'MR_AREA_PRINCIPAL');
+    if (canonicalId === 14) return this.catalogosDisponibles.filter(catalogo => catalogo.codigo === 'MR_AREA_RESPONSABLE');
     return this.catalogosDisponibles.filter(catalogo => catalogoCanonicoCompatibleConCampo(canonicalId, catalogo.codigo));
   }
 
   get tiposControlCampoActivo(): TipoControlDefinicion[] {
-    if (this.campoCanonicoActual?.campoCanonicoId !== 3) return this.tiposControles;
+    if (!this.permiteAlternarTextoSelector) return this.tiposControles;
     return this.tiposControles.filter(tipo => tipo.tipo === 'texto' || tipo.tipo === 'selector-catalogo');
   }
 
@@ -444,12 +454,15 @@ export class FormBuilderInspectorComponent {
 
   alCambiarTipo(nuevoTipo: TipoControlBuilder): void {
     if (this.soloLectura || !this.campoActivo) return;
-    if (this.campoCanonicoActual?.campoCanonicoId === 3) {
+    if (this.permiteAlternarTextoSelector) {
       if (nuevoTipo !== 'texto' && nuevoTipo !== 'selector-catalogo') return;
       this.campoActivo.tipo = nuevoTipo;
       if (nuevoTipo === 'texto') {
         this.campoActivo.codigoCatalogo = undefined;
         this.campoActivo.catalogoFuente = undefined;
+        if (this.campoCanonicoActual?.campoCanonicoId === 14) {
+          this.campoActivo.permiteValorManual = undefined;
+        }
       }
       this.cdr.markForCheck();
       this.propiedadCambiada.emit();
@@ -519,13 +532,20 @@ export class FormBuilderInspectorComponent {
     this.campoActivo.tipoDatoInstitucional = descriptor.tipoDato;
     this.campoActivo.condicionalidad = descriptor.condicionalidad;
     this.campoActivo.representacion = descriptor.representacion;
-    if (descriptor.campoCanonicoId !== 3) this.campoActivo.tipo = descriptor.tipoBuilder;
-    else if (this.campoActivo.tipo === 'texto') {
+    const expectedDualCatalog = descriptor.campoCanonicoId === 3
+      ? 'MR_AREA_PRINCIPAL'
+      : descriptor.campoCanonicoId === 14
+        ? 'MR_AREA_RESPONSABLE'
+        : null;
+    if (!expectedDualCatalog) {
+      this.campoActivo.tipo = descriptor.tipoBuilder;
+    } else if (this.campoActivo.tipo === 'texto') {
       this.campoActivo.codigoCatalogo = undefined;
       this.campoActivo.catalogoFuente = undefined;
+      if (descriptor.campoCanonicoId === 14) this.campoActivo.permiteValorManual = undefined;
     } else {
       this.campoActivo.tipo = 'selector-catalogo';
-      if (this.campoActivo.codigoCatalogo !== 'MR_AREA_PRINCIPAL') {
+      if (this.campoActivo.codigoCatalogo !== expectedDualCatalog) {
         this.campoActivo.codigoCatalogo = undefined;
         this.campoActivo.catalogoFuente = undefined;
       }

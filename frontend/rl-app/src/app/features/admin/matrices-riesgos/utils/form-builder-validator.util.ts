@@ -222,6 +222,19 @@ export function validarFormBuilderModel(model: FormBuilderModel, options: FormBu
           }
         }
 
+        if (descriptor?.campoCanonicoId === 14) {
+          const ownerCode = cmp.codigoCatalogo?.trim();
+          if (cmp.tipo === 'texto' && ownerCode) {
+            errores.push({ campo: cmp.clave || posicion, mensaje: 'El campo 14 textual no puede conservar una asociación a catálogo.' });
+          }
+          if (cmp.tipo === 'selector-catalogo' && ownerCode && ownerCode !== 'MR_AREA_RESPONSABLE') {
+            errores.push({ campo: cmp.clave || posicion, mensaje: 'El campo 14 solo admite el catálogo MR_AREA_RESPONSABLE.' });
+          }
+          if (cmp.tipo !== 'texto' && cmp.tipo !== 'selector-catalogo') {
+            errores.push({ campo: cmp.clave || posicion, mensaje: 'El campo 14 solo puede iniciar como texto o asociarse explícitamente a lista desplegable.' });
+          }
+        }
+
         const formulaCentralSeleccionada = Number.isInteger(cmp.formulaVersionId)
           && (cmp.formulaVersionId ?? 0) > 0
           && !!cmp.formulaCodigo?.trim();

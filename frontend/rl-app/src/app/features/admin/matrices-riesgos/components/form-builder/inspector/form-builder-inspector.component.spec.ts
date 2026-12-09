@@ -119,6 +119,50 @@ describe('FormBuilderInspectorComponent — UI-FORM.4 Inspector Profesional', ()
       expect(component.campoActivo?.codigoCatalogo).toBeUndefined();
     });
 
+    it('permite campo 14 textual inicial, alternar a selector MR_AREA_RESPONSABLE con escritura manual y limpiar al volver a texto', () => {
+      component.catalogosDisponibles = [
+        { codigo: 'MR_AREA_PRINCIPAL', nombre: 'Áreas principales', cantidadElementos: 22 },
+        { codigo: 'MR_AREA_RESPONSABLE', nombre: 'Áreas responsables', cantidadElementos: 35 },
+        { codigo: 'AREA', nombre: 'Alias heredado', cantidadElementos: 22 }
+      ];
+      component.campoActivo = {
+        ...crearCampoMock('texto'),
+        campoCanonicoId: 14,
+        clave: 'dueno_riesgo',
+        tipoDatoInstitucional: 'TEXT',
+        obligatorio: true,
+        codigoCatalogo: undefined,
+        catalogoFuente: undefined
+      };
+      fixture.detectChanges();
+
+      const typeSelect = fixture.nativeElement.querySelector('#prop-tipo-cmp_test_1') as HTMLSelectElement;
+      expect(typeSelect.disabled).toBe(false);
+      expect(Array.from(typeSelect.options).map(option => option.value).sort()).toEqual(['selector-catalogo', 'texto']);
+      expect(component.catalogosCompatibles.map(catalogo => catalogo.codigo)).toEqual(['MR_AREA_RESPONSABLE']);
+
+      component.alCambiarTipo('selector-catalogo');
+      fixture.detectChanges();
+      abrirSeccion('datos');
+      expect(component.campoActivo?.tipo).toBe('selector-catalogo');
+      expect(component.campoActivo?.codigoCatalogo).toBeUndefined();
+
+      const manual = fixture.nativeElement.querySelector('#prop-manual-cmp_test_1') as HTMLInputElement;
+      expect(manual).not.toBeNull();
+      expect(manual.disabled).toBe(false);
+      component.campoActivo.codigoCatalogo = 'MR_AREA_RESPONSABLE';
+      component.campoActivo.permiteValorManual = true;
+      component.alCambiarPropiedad();
+      expect(component.campoActivo.codigoCatalogo).toBe('MR_AREA_RESPONSABLE');
+      expect(component.campoActivo.permiteValorManual).toBe(true);
+
+      component.alCambiarTipo('texto');
+      expect(component.campoActivo.tipo).toBe('texto');
+      expect(component.campoActivo.codigoCatalogo).toBeUndefined();
+      expect(component.campoActivo.catalogoFuente).toBeUndefined();
+      expect(component.campoActivo.permiteValorManual).toBeUndefined();
+    });
+
     it('cambiar tipo a "formula" asegura soloLectura = true de forma inmutable', () => {
       component.campoActivo!.soloLectura = false;
       let emitido = false;

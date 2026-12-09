@@ -34,13 +34,14 @@ public static class MatrizRiesgosCatalogoCanonico
     private static readonly IReadOnlyDictionary<string, string> DeclaredCatalogFieldSemantics = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["MR_AREA_PRINCIPAL"] = "AREA",
+        ["MR_AREA_RESPONSABLE"] = "RESPONSIBLE_AREA",
         ["MR_AREA_CONSOLIDADA"] = "AREA_CONSOLIDATED",
         ["MR_EFECTIVIDAD_CONTROLES"] = "CONTROL_EFFECTIVENESS"
     };
     private static readonly IReadOnlyDictionary<long, string> CanonicalFieldCatalogs = new Dictionary<long, string>
     {
         [3] = "AREA", [4] = "AREA_CONSOLIDATED", [5] = "RISK_TYPE", [10] = "FREQUENCY", [11] = "IMPACT",
-        [13] = "RISK_LEVEL", [15] = "REGIME", [21] = "CONTROL_EFFECTIVENESS",
+        [13] = "RISK_LEVEL", [14] = "RESPONSIBLE_AREA", [15] = "REGIME", [21] = "CONTROL_EFFECTIVENESS",
         [22] = "CONTROL_EFFECTIVENESS", [25] = "CONTROL_EFFECTIVENESS", [26] = "CONTROL_EFFECTIVENESS",
         [29] = "CONTROL_EFFECTIVENESS", [30] = "CONTROL_EFFECTIVENESS", [38] = "RISK_LEVEL",
         [39] = "RISK_RESPONSE", [71] = "MONITORING_RISK_STATUS", [72] = "MONITORING_CONTROL_STATUS",
@@ -55,8 +56,9 @@ public static class MatrizRiesgosCatalogoCanonico
         if (DeclaredCatalogFieldSemantics.TryGetValue(codigo, out string? declaredSemantic))
             return string.Equals(declaredSemantic, expected, StringComparison.Ordinal);
         // The legacy role alias is not an institutional catalog identity.
-        // Field 03 may only bind the exact MR_AREA_PRINCIPAL catalog code.
+        // Field 03 may only bind MR_AREA_PRINCIPAL and field 14 may only bind MR_AREA_RESPONSABLE.
         if (expected == "AREA") return false;
+        if (expected == "RESPONSIBLE_AREA") return false;
         if (expected == "AREA_CONSOLIDATED") return false;
         return CatalogCodeMap.TryGetValue(codigo, out string? actual)
             && string.Equals(actual, expected, StringComparison.Ordinal);

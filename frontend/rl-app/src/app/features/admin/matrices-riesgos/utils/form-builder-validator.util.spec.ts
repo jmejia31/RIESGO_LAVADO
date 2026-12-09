@@ -68,4 +68,34 @@ describe('form-builder-validator canonical catalog contracts', () => {
       permitirPendientesBorrador: true
     })).toEqual([]);
   });
+
+  it('permite campo 14 textual inicial o selector con MR_AREA_RESPONSABLE y rechaza catálogos incompatibles, inexistentes o en texto', () => {
+    const descriptor14 = obtenerCampoCanonico(14)!;
+    const baseField = construirCampoCanonicoBuilderModel(descriptor14, { id: 'field-14', orden: 1 });
+    const textModel: FormBuilderModel = {
+      codigoFormulario: 'SYNTHETIC_FIELD14',
+      nombreFormulario: 'Synthetic field 14',
+      secciones: [{ id: 'sec-1', clave: 'identificacion', titulo: 'Identificación', orden: 1, columnasPorFila: 2, campos: [baseField] }],
+      catalogos: [{ codigo: 'MR_AREA_RESPONSABLE', nombre: 'Áreas responsables', elementos: [{ codigo: 'GTIC', valor: 'GTIC', orden: 1 }] }]
+    };
+    expect(validarFormBuilderModel(textModel)).toEqual([]);
+
+    baseField.tipo = 'selector-catalogo';
+    expect(validarFormBuilderModel(textModel).some(error => error.mensaje.includes('requiere asociar'))).toBe(true);
+
+    baseField.codigoCatalogo = 'MR_AREA_RESPONSABLE';
+    baseField.permiteValorManual = true;
+    expect(validarFormBuilderModel(textModel)).toEqual([]);
+
+    baseField.codigoCatalogo = 'MR_AREA_PRINCIPAL';
+    expect(validarFormBuilderModel(textModel).some(error => error.mensaje.includes('MR_AREA_RESPONSABLE'))).toBe(true);
+
+    baseField.codigoCatalogo = 'NO_EXISTE';
+    textModel.catalogos = [];
+    expect(validarFormBuilderModel(textModel).some(error => error.mensaje.includes('inexistente'))).toBe(true);
+
+    baseField.tipo = 'texto';
+    baseField.codigoCatalogo = 'MR_AREA_RESPONSABLE';
+    expect(validarFormBuilderModel(textModel).some(error => error.mensaje.includes('textual no puede conservar'))).toBe(true);
+  });
 });

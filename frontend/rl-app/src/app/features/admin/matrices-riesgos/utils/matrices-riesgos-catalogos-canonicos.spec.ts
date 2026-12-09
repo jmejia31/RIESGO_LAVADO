@@ -67,7 +67,10 @@ describe('matrices-riesgos-catalogos-canonicos', () => {
     expect(catalogoCanonicoCompatibleConCampo(4, 'MR_AREA_CONSOLIDADA')).toBe(true);
     expect(catalogoCanonicoCompatibleConCampo(4, 'AREA')).toBe(false);
     expect(canonicalCatalogSnapshot('MR_AREA_CONSOLIDADA')).toEqual([]);
-    expect(catalogoCanonicoCompatibleConCampo(14, 'MR_AREA_RESPONSABLE')).toBe(false);
+    expect(catalogoCanonicoCompatibleConCampo(14, 'MR_AREA_RESPONSABLE')).toBe(true);
+    expect(catalogoCanonicoCompatibleConCampo(14, 'MR_AREA_PRINCIPAL')).toBe(false);
+    expect(catalogoCanonicoCompatibleConCampo(14, 'AREA')).toBe(false);
+    expect(catalogoCanonicoCompatibleConCampo(3, 'MR_AREA_RESPONSABLE')).toBe(false);
     expect(catalogoCanonicoCompatibleConCampo(5, 'MR_TIPO_RIESGO')).toBe(true);
     expect(catalogoCanonicoCompatibleConCampo(5, ' mr_tipo_riesgo ')).toBe(true);
     expect(catalogoCanonicoCompatibleConCampo(10, 'MR_FRECUENCIA_1_5')).toBe(true);

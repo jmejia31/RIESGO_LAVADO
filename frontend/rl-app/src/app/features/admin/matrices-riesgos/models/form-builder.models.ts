@@ -232,9 +232,9 @@ export function construirCampoCanonicoBuilderModel(
   const clave = esControlesVinculados
     ? CAMPO_CONTROLES_VINCULADOS.clave
     : mitigacion?.clave ?? claveFormularioCanonica(descriptor);
-  // Field 03 starts as a normal text input. The administrator may explicitly
-  // switch it to the institutional area selector later in the inspector.
-  const tipo = descriptor.campoCanonicoId === 3 ? 'texto' : descriptor.tipoBuilder;
+  // Fields 03 and 14 start as normal text inputs. The administrator may explicitly
+  // switch them to their authorized institutional selector later in the inspector.
+  const tipo = descriptor.campoCanonicoId === 3 || descriptor.campoCanonicoId === 14 ? 'texto' : descriptor.tipoBuilder;
   const obligatorio = esControlesVinculados || esMitigacionVinculada
     ? false
     : requiereCapturaManualCanonica(descriptor);
@@ -592,7 +592,7 @@ export function normalizarJsonABuilderModel(jsonStr: string, defaultCodigo: stri
             ? obtenerCampoCanonicoPorClave(cmp['claveCanonica'])
             : undefined);
         const tipoNormalizado = normalizarTipoBuilder(cmp['tipo']);
-        const tipoResuelto = descriptor?.campoCanonicoId === 3
+        const tipoResuelto = descriptor?.campoCanonicoId === 3 || descriptor?.campoCanonicoId === 14
           ? tipoNormalizado
           : descriptor
             ? { tipo: descriptor.tipoBuilder as TipoControlBuilder }
@@ -752,7 +752,9 @@ function serializarCampo(campo: CampoBuilderModel, index: number): JsonObject {
   );
   raw['tipo'] = descriptor?.campoCanonicoId === 3
     ? campo.tipo === 'texto' && !campo.codigoCatalogo ? 'texto' : descriptor.tipoBuilder
-    : descriptor ? descriptor.tipoBuilder : serializarTipo(campo);
+    : descriptor?.campoCanonicoId === 14
+      ? campo.tipo === 'selector-catalogo' ? 'selector-catalogo' : 'texto'
+      : descriptor ? descriptor.tipoBuilder : serializarTipo(campo);
   const campoProtegido = !!descriptor && !esCapturaManualCanonica(descriptor);
   raw['obligatorio'] = esControlesVinculados || esMitigacionVinculada || campoProtegido
     ? false
@@ -811,10 +813,26 @@ function serializarCampo(campo: CampoBuilderModel, index: number): JsonObject {
   if (campo.textoAyuda !== undefined || 'textoAyuda' in raw) raw['textoAyuda'] = campo.textoAyuda ?? raw['textoAyuda'];
 
   const catalogoFuente = campo.catalogoFuente ?? ('codigoCatalogo' in raw ? 'codigoCatalogo' : 'catalogo' in raw ? 'catalogo' : 'codigoCatalogo');
-  if (campo.codigoCatalogo) raw[catalogoFuente] = campo.codigoCatalogo;
-  else if (esNuevo || catalogoFuente in raw) raw[catalogoFuente] = null;
+  const esDualTextoSelector = descriptor?.campoCanonicoId === 3 || descriptor?.campoCanonicoId === 14;
+  if (esDualTextoSelector && campo.tipo === 'texto') {
+    delete raw['codigoCatalogo'];
+    delete raw['catalogoCodigo'];
+    delete raw['catalogo'];
+    if (descriptor?.campoCanonicoId === 14) delete raw['permiteValorManual'];
+  } else if (esDualTextoSelector && campo.codigoCatalogo) {
+    for (const key of ['codigoCatalogo', 'catalogoCodigo', 'catalogo']) {
+      if (key !== catalogoFuente) delete raw[key];
+    }
+    raw[catalogoFuente] = campo.codigoCatalogo;
+  } else if (campo.codigoCatalogo) {
+    raw[catalogoFuente] = campo.codigoCatalogo;
+  } else if (esNuevo || catalogoFuente in raw) {
+    raw[catalogoFuente] = null;
+  }
   if (descriptor?.tipoDato === 'CATALOG' && esCapturaManualCanonica(descriptor)) {
     raw['permiteValorManual'] = false;
+  } else if (descriptor?.campoCanonicoId === 14 && campo.tipo === 'texto') {
+    delete raw['permiteValorManual'];
   } else if (campo.permiteValorManual || 'permiteValorManual' in raw) {
     raw['permiteValorManual'] = !!campo.permiteValorManual;
   }

@@ -21,6 +21,43 @@ describe('Contrato bidireccional del Form Builder', () => {
     const reopened = normalizarJsonABuilderModel(saved);
     expect(reopened.secciones[0].campos[0]).toMatchObject({ tipo: 'selector-catalogo', codigoCatalogo: 'MR_AREA_PRINCIPAL' });
   });
+
+  it('conserva 14 textual al crear, permite asociar MR_AREA_RESPONSABLE con valor manual al reabrir y limpia al regresar a texto', () => {
+    const source = JSON.stringify({ secciones: [{ clave: 'identificacion', titulo: 'Identificación', campos: [{
+      clave: 'dueno_riesgo', etiqueta: 'Responsable o dueño del riesgo', tipo: 'texto', campoCanonicoId: 14,
+      claveCanonica: 'duenoRiesgo', obligatorio: true, soloLectura: false, persistirRespuesta: true
+    }] }], catalogos: [] });
+    const model = normalizarJsonABuilderModel(source);
+    expect(model.secciones[0].campos[0].tipo).toBe('texto');
+    expect(model.secciones[0].campos[0].codigoCatalogo).toBeUndefined();
+
+    const initial = JSON.parse(serializarBuilderModelAJson(model));
+    expect(initial.secciones[0].campos[0].tipo).toBe('texto');
+    expect(initial.secciones[0].campos[0].codigoCatalogo).toBeUndefined();
+
+    model.catalogos = [{ codigo: 'MR_AREA_RESPONSABLE', nombre: 'Áreas responsables', elementos: [] }];
+    model.secciones[0].campos[0].tipo = 'selector-catalogo';
+    model.secciones[0].campos[0].codigoCatalogo = 'MR_AREA_RESPONSABLE';
+    model.secciones[0].campos[0].permiteValorManual = true;
+    const saved = serializarBuilderModelAJson(model);
+    const reopened = normalizarJsonABuilderModel(saved);
+    expect(reopened.secciones[0].campos[0]).toMatchObject({
+      tipo: 'selector-catalogo',
+      codigoCatalogo: 'MR_AREA_RESPONSABLE',
+      permiteValorManual: true,
+      campoCanonicoId: 14,
+      clave: 'dueno_riesgo'
+    });
+
+    reopened.secciones[0].campos[0].tipo = 'texto';
+    reopened.secciones[0].campos[0].codigoCatalogo = undefined;
+    reopened.secciones[0].campos[0].permiteValorManual = undefined;
+    const revertedJson = serializarBuilderModelAJson(reopened);
+    const revertedRaw = JSON.parse(revertedJson) as { secciones: Array<{ campos: Array<Record<string, unknown>> }> };
+    expect(revertedRaw.secciones[0].campos[0]['tipo']).toBe('texto');
+    expect(revertedRaw.secciones[0].campos[0]['codigoCatalogo']).toBeUndefined();
+    expect(revertedRaw.secciones[0].campos[0]['permiteValorManual']).toBeUndefined();
+  });
   it('persiste el campo 32 como vínculo institucional no escalar y lo recupera sin alias editable', () => {
     const model: FormBuilderModel = {
       codigoFormulario: 'MP01',

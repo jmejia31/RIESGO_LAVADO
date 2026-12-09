@@ -11,6 +11,11 @@ namespace RL.API.Features.MatricesRiesgos.Domain;
 public static class CatalogosPlantillaInstitucional
 {
     public sealed record FuenteCandidata(string DefinicionJson, string Hash);
+    private static readonly IReadOnlyDictionary<long, string> CatalogosDualesTextoSelector = new Dictionary<long, string>
+    {
+        [3] = "MR_AREA_PRINCIPAL",
+        [14] = "MR_AREA_RESPONSABLE"
+    };
     private static readonly IReadOnlyDictionary<long, string> AsociacionesCanonicas = new Dictionary<long, string>
     {
         [3] = "MR_AREA_PRINCIPAL", [4] = "MR_AREA_CONSOLIDADA", [5] = "MR_TIPO_RIESGO",
@@ -122,6 +127,16 @@ public static class CatalogosPlantillaInstitucional
         JsonObject root = JsonNode.Parse(definicion) as JsonObject
             ?? throw new InvalidOperationException("La definición del formulario debe ser un objeto JSON.");
         if (root["definicionFormulario"] is JsonObject nested) root = nested;
+        var catalogosEnDefinicion = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (root["catalogos"] is JsonArray listaCatalogos)
+        {
+            foreach (JsonNode? nodo in listaCatalogos)
+            {
+                string? codigoCat = nodo?["codigo"]?.GetValue<string>()?.Trim();
+                if (!string.IsNullOrWhiteSpace(codigoCat) && !catalogosEnDefinicion.Add(codigoCat))
+                    throw new InvalidOperationException($"El catálogo {codigoCat} está duplicado en la definición.");
+            }
+        }
         if (root["secciones"] is not JsonArray secciones) return;
         foreach (JsonObject? seccion in secciones.OfType<JsonObject>())
         {
@@ -154,24 +169,37 @@ public static class CatalogosPlantillaInstitucional
                     .ToArray();
                 if (codigosDeclarados.Length > 1)
                     throw new InvalidOperationException($"El campo canónico {canonicalId} declara códigos de catálogo en conflicto.");
-                bool areaTextualInicial = canonicalId == 3
+
+                bool esDualTextoSelector = CatalogosDualesTextoSelector.TryGetValue(canonicalId, out string? catalogoDualEsperado);
+                bool dualTextualInicial = esDualTextoSelector
                     && string.Equals(tipoDeclarado, "texto", StringComparison.OrdinalIgnoreCase)
                     && string.IsNullOrWhiteSpace(codigo);
-                bool tipoValido = areaTextualInicial
+                bool dualTextualConCatalogo = esDualTextoSelector
+                    && string.Equals(tipoDeclarado, "texto", StringComparison.OrdinalIgnoreCase)
+                    && !string.IsNullOrWhiteSpace(codigo);
+                if (dualTextualConCatalogo)
+                    throw new InvalidOperationException($"El campo institucional {canonicalId} en representación texto no admite asociación a catálogo; se rechazó {codigo}.");
+
+                bool dualSelectorDeclarado = esDualTextoSelector
+                    && string.Equals(tipoDeclarado, "selector-catalogo", StringComparison.OrdinalIgnoreCase);
+                bool tipoValido = dualTextualInicial
+                    || dualSelectorDeclarado
                     || string.IsNullOrWhiteSpace(tipoDeclarado)
                     || string.Equals(tipoDeclarado, tipoEsperado, StringComparison.OrdinalIgnoreCase);
                 if (!tipoValido)
                     throw new InvalidOperationException(
                         $"El campo institucional {canonicalId} requiere el tipo {tipoEsperado}; se rechazó {tipoDeclarado}.");
 
-                bool admiteCatalogo = tipoEsperado is "selector-catalogo" or "catalogo-multiple";
-                if (canonicalId == 3 && !areaTextualInicial
-                    && string.Equals(tipoDeclarado, "selector-catalogo", StringComparison.OrdinalIgnoreCase)
-                    && !string.Equals(codigo, "MR_AREA_PRINCIPAL", StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException("El campo canónico 3 solo admite MR_AREA_PRINCIPAL y requiere una asociación explícita.");
-                if (canonicalId == 3 && string.Equals(tipoDeclarado, "selector-catalogo", StringComparison.OrdinalIgnoreCase)
-                    && !string.Equals(codigo, "MR_AREA_PRINCIPAL", StringComparison.Ordinal))
-                    throw new InvalidOperationException("El campo canónico 3 solo admite la identidad exacta MR_AREA_PRINCIPAL.");
+                bool admiteCatalogo = tipoEsperado is "selector-catalogo" or "catalogo-multiple" || dualSelectorDeclarado;
+                if (dualSelectorDeclarado)
+                {
+                    if (!string.Equals(codigo, catalogoDualEsperado, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException($"El campo canónico {canonicalId} solo admite {catalogoDualEsperado} y requiere una asociación explícita.");
+                    if (!string.Equals(codigo, catalogoDualEsperado, StringComparison.Ordinal))
+                        throw new InvalidOperationException($"El campo canónico {canonicalId} solo admite la identidad exacta {catalogoDualEsperado}.");
+                    if (canonicalId == 14 && !catalogosEnDefinicion.Contains(catalogoDualEsperado!))
+                        throw new InvalidOperationException($"El catálogo institucional {catalogoDualEsperado} requerido por el campo {canonicalId} no existe en la definición.");
+                }
                 if (!admiteCatalogo && !string.IsNullOrWhiteSpace(codigo))
                     throw new InvalidOperationException(
                         $"El campo institucional {canonicalId} no admite catálogo; se rechazó {codigo}.");

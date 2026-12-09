@@ -303,17 +303,33 @@ public sealed class FormularioValidador : IFormularioValidador
         ValidarPropiedadInstitucional(field, key, "tipoDatoInstitucional", expected.TipoDato, result);
         ValidarPropiedadInstitucional(field, key, "condicionalidad", expected.Condicionalidad, result);
 
-        bool areaTextInitial = canonicalId == 3
+        string[] declaredCatalogCodes = new[] { "codigoCatalogo", "catalogoCodigo", "catalogo" }
+            .Select(propiedad => TryGetText(field, propiedad, out string? value) ? value!.Trim() : null)
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Select(value => value!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (declaredCatalogCodes.Length > 1)
+            result.Errores.Add(new FormularioValidationError(key, $"El campo canónico {canonicalId} declara códigos de catálogo en conflicto."));
+
+        string? dualCatalog = canonicalId switch
+        {
+            3 => "MR_AREA_PRINCIPAL",
+            14 => "MR_AREA_RESPONSABLE",
+            _ => null
+        };
+        bool dualTextInitial = dualCatalog is not null
             && string.Equals(normalizedType, "texto", StringComparison.OrdinalIgnoreCase)
-            && !TryGetText(field, "codigoCatalogo", out _)
-            && !TryGetText(field, "catalogoCodigo", out _)
-            && !TryGetText(field, "catalogo", out _);
-        bool areaSelector = canonicalId == 3
-            && string.Equals(normalizedType, "selector-catalogo", StringComparison.OrdinalIgnoreCase)
-            && TryGetText(field, "codigoCatalogo", out string? areaCatalog)
-            && string.Equals(areaCatalog, "MR_AREA_PRINCIPAL", StringComparison.Ordinal);
+            && declaredCatalogCodes.Length == 0;
+        if (dualCatalog is not null
+            && string.Equals(normalizedType, "texto", StringComparison.OrdinalIgnoreCase)
+            && declaredCatalogCodes.Length > 0)
+            result.Errores.Add(new FormularioValidationError(key, $"El campo institucional {canonicalId} en representación texto no admite asociación a catálogo."));
+
+        bool dualSelectorDeclarado = dualCatalog is not null
+            && string.Equals(normalizedType, "selector-catalogo", StringComparison.OrdinalIgnoreCase);
         if (!string.Equals(normalizedType, expected.TipoBuilder, StringComparison.OrdinalIgnoreCase)
-            && !areaTextInitial && !areaSelector)
+            && !dualTextInitial && !dualSelectorDeclarado)
             result.Errores.Add(new FormularioValidationError(key, $"El campo canónico {canonicalId} requiere representación {expected.TipoBuilder}."));
 
         if (expected.Protegido)
@@ -350,9 +366,12 @@ public sealed class FormularioValidador : IFormularioValidador
             result.Errores.Add(new FormularioValidationError(key, "Los campos canónicos de captura no pueden ser de solo lectura."));
         if (field.TryGetProperty("persistirRespuesta", out JsonElement persistInput) && persistInput.ValueKind != JsonValueKind.True)
             result.Errores.Add(new FormularioValidationError(key, "Los campos canónicos de captura deben persistir la respuesta."));
-        if (expected.TipoDato.Equals("CATALOG", StringComparison.OrdinalIgnoreCase) && !areaTextInitial)
+        if ((expected.TipoDato.Equals("CATALOG", StringComparison.OrdinalIgnoreCase) && !dualTextInitial)
+            || dualSelectorDeclarado)
         {
-            if (field.TryGetProperty("permiteValorManual", out JsonElement manualInput) && manualInput.ValueKind == JsonValueKind.True)
+            if (expected.TipoDato.Equals("CATALOG", StringComparison.OrdinalIgnoreCase)
+                && field.TryGetProperty("permiteValorManual", out JsonElement manualInput)
+                && manualInput.ValueKind == JsonValueKind.True)
                 result.Errores.Add(new FormularioValidationError(key, "Los catálogos institucionales no admiten valores manuales."));
             if (!TryGetText(field, "codigoCatalogo", out string? catalogCode)
                 && !TryGetText(field, "catalogoCodigo", out catalogCode)
@@ -363,6 +382,10 @@ public sealed class FormularioValidador : IFormularioValidador
             else if (!catalogKeys.Contains(catalogCode!))
             {
                 result.Errores.Add(new FormularioValidationError(key, "La referencia de catálogo institucional no existe en el snapshot."));
+            }
+            else if (dualCatalog is not null && !string.Equals(catalogCode, dualCatalog, StringComparison.Ordinal))
+            {
+                result.Errores.Add(new FormularioValidationError(key, $"El campo canónico {canonicalId} solo admite la identidad exacta {dualCatalog}."));
             }
             else if (!MatrizRiesgosCatalogoCanonico.EsCatalogoCompatibleConCampo(canonicalId, catalogCode))
             {
