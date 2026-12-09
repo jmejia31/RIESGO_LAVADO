@@ -7416,3 +7416,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Corregidos los cierres faltantes de bloques `@else if` y `@if` en la plantilla de Configuración de cálculo. El reporte de Javier correspondía al contenido anterior al arreglo completo.
 - `npm run build`: PASS; `Application bundle generation complete` a las 14:28:56Z. Advertencias no bloqueantes: presupuesto SCSS excedido y dependencia CommonJS `exceljs`. Sin pruebas funcionales ni verificación visual.
 - Commit de código `078a189b`, derivado de `baf3d0b040f3a021cbe37fc5c7f4340dbdf27e7e`. Push/verificación remota pendientes. Resto del trabajo local preservado fuera del stage. Issue #64 abierta; Nivel 4 pendiente de certificación; Nivel 5 preservado.
+
+## Continuación ANTIG — 2026-12-09 — Issue #64 remanentes P01 y P02
+
+- **Base remota:** `0379fbfb1b1e3b2a43116252498a72edab318890`, rama `desarrollo`. **Commit de código:** `9a7dd38bc7b6931ba7d1e3c39c07e6c22d9f0574`.
+- **P01:** corregido `CalculoConfiguracionAuthorizationIntegrationTests.cs` (`30` endpoints = `12` GET + `18` mutaciones, conjunto explícito de `6` rutas `ADMINISTRADOR`, cobertura positiva/negativa real de `GET recursos/dependencias-publicables` con stub controlado). Controlador productivo sin cambios.
+- **P02:** alineado `lifecycleDefinition = CreateDefinition(lifecycleRuleCode, lifecycleFamilyCode)` en `tools/Block7OracleE2EHost/Program.cs`; añadida correlación causal `traceId` ↔ `ORA-20991` / trigger `TRG_TX12_FAIL_*` entre `Block7OracleE2EHost`, `tx12-audit-rollback-real.spec.ts` (con diagnóstico sanitizado ante status inesperado y sin fuga ORA) y validación de ventana de log en `tools/run_block7_oracle_e2e.sh`.
+- **Verificación local:** revisión estática y `git -c core.whitespace=cr-at-eol diff --cached --check` (`PASS`). Sin ejecución local de pruebas, builds, Playwright, Docker, XE ni acceso institucional, conforme a la orden vigente. Modificaciones locales previas y avances de Issue #65 preservados fuera del stage.
+- **Siguiente paso:** push consolidado único a `origin/desarrollo`; GitHub Actions ejecuta el Gate del SHA final; CHAT revisa; Javier/DBA completan UAT, lecturas institucionales y verificación del incidente `5043`. Issue #64 permanece `OPEN`.

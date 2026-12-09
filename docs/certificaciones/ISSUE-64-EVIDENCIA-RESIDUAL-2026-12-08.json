@@ -365,5 +365,46 @@
     "mp01_restore_or_mutation": 0,
     "owner_local_changes_staged": false,
     "evidence_commit_sha": "REPORTED_IN_FINAL_HANDOFF"
+  },
+  "antig_issue64_p01_p02_2026_12_09": {
+    "baseline_sha": "0379fbfb1b1e3b2a43116252498a72edab318890",
+    "source_code_sha": "9a7dd38bc7b6931ba7d1e3c39c07e6c22d9f0574",
+    "author": "ANTIG",
+    "branch": "desarrollo",
+    "scope": "Issue #64 residual P01 (authorization test contract) and P02 (TX12 causal ORA-20991 correlation and H08 fixture alignment)",
+    "p01": {
+      "file": "backend/RL.API.Tests/Features/MatricesRiesgos/CalculoConfiguracionAuthorizationIntegrationTests.cs",
+      "controller_endpoints": 30,
+      "get_endpoints": 12,
+      "mutation_endpoints": 18,
+      "mutation_breakdown": { "formulas": 9, "funciones": 4, "parametros": 4, "publicacion": 1 },
+      "explicit_admin_only_routes": 6,
+      "admin_get_tested_with_controlled_stub": true,
+      "production_controller_modified": false
+    },
+    "p02": {
+      "files": [
+        "tools/Block7OracleE2EHost/Program.cs",
+        "frontend/rl-app/e2e/tx12-audit-rollback-real.spec.ts",
+        "tools/run_block7_oracle_e2e.sh"
+      ],
+      "h08_lifecycle_definition_aligned_to_ver_codigo": true,
+      "tx12_causal_ora20991_trace_correlation": true,
+      "tx12_window_log_audit_enforced": true,
+      "sanitized_unexpected_status_diagnostic": true,
+      "client_error_ora_leakage_forbidden": true
+    },
+    "local_tests_builds_and_environments": "NOT_RUN_BY_OWNER_AND_ORDER_PROHIBITION",
+    "static_review_and_diff_check": "PASS",
+    "institutional_oracle_ddl_dml": 0,
+    "mp01_mutation_or_restore": 0,
+    "issue65_modified": false,
+    "preexisting_local_changes_preserved_unstaged": true,
+    "quality_gate": "PENDING_GITHUB_ACTIONS",
+    "chat_review": "PENDING",
+    "owner_acceptance": "PENDING",
+    "issue64": "OPEN",
+    "level4": "PARTIAL_NOT_CERTIFIED",
+    "evidence_commit_sha": "CONTAINING_DOCUMENTARY_COMMIT_REPORTED_IN_HANDOFF"
   }
 }
