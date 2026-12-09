@@ -7410,3 +7410,9 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Pruebas y builds no ejecutados por orden. La compilación posterior y selección visual quedan para la recarga automática/verificación de Javier. Revisión estática y diff-check únicamente; Gate, revisión CHAT y aceptación pendientes.
 - Issue 64 abierta; Nivel 4 no certificado. Issue 65 continúa autorizada y sus avances se preservan. MP01, Oracle institucional y servicios no intervenidos. Cambios locales del propietario fuera del stage.
 - Expediente y JSON actualizados; sidecars SHA-256 verificados. Punto de continuación: un push a origin/desarrollo, confirmar el remoto y entregar el SHA.
+
+## Continuación COD — 2026-12-09 08:29 -06:00 — Desbloqueo de compilación Angular
+
+- Corregidos los cierres faltantes de bloques `@else if` y `@if` en la plantilla de Configuración de cálculo. El reporte de Javier correspondía al contenido anterior al arreglo completo.
+- `npm run build`: PASS; `Application bundle generation complete` a las 14:28:56Z. Advertencias no bloqueantes: presupuesto SCSS excedido y dependencia CommonJS `exceljs`. Sin pruebas funcionales ni verificación visual.
+- Commit de código `078a189b`, derivado de `baf3d0b040f3a021cbe37fc5c7f4340dbdf27e7e`. Push/verificación remota pendientes. Resto del trabajo local preservado fuera del stage. Issue #64 abierta; Nivel 4 pendiente de certificación; Nivel 5 preservado.

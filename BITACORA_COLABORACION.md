@@ -14558,3 +14558,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - No se tocaron datos institucionales, MP01, servicios ni archivos ajenos. Se preservó el avance publicado de Issue 65; cambios locales del propietario fuera del stage.
 - SOURCE_CODE_SHA=e40e430e9016cb2010b7c17ba9ebc123bbdc9364; ISSUE64=OPEN; LEVEL_4=NOT_CERTIFIED; ISSUE65=AUTHORIZED_AND_PRESERVED; Oracle institucional DDL/DML=0.
 - Un push consolidado queda pendiente; el SHA del expediente y el estado remoto se informan al cierre.
+
+## 2026-12-09 08:29 -06:00 — Corrección local de compilación Angular (COD)
+
+- Continuación desde `baf3d0b040f3a021cbe37fc5c7f4340dbdf27e7e` en `C:\RIESGO_LAVADO`, rama `desarrollo`.
+- El `ng serve -o` ejecutado por Javier confirmó que el primer ajuste estaba incompleto: faltaba cerrar el bloque `@else if` de funciones y el `@if` de revisión de dependencias. Se corrigieron esos dos cierres en `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/configuracion-calculo/configuracion-calculo.component.html`; no se tocaron rutas ni guardas.
+- Verificación ejecutada en esta intervención: `npm run build` terminó con `Application bundle generation complete` (2026-12-09 14:28:56Z). Persisten avisos no bloqueantes de presupuesto SCSS y CommonJS `exceljs`. `git diff --check` pasó. No se ejecutaron pruebas unitarias, E2E, API, Docker, XE ni validación visual.
+- Código: commit `078a189b` (`fix(matrices-riesgos): corregir bloques del template Angular`), basado en `baf3d0b040f3a021cbe37fc5c7f4340dbdf27e7e`. Pendiente el push de esta corrección. No se alteraron las demás modificaciones locales preexistentes.
+- La salida exitosa del build confirma que Angular ya compila la vista que contiene el módulo; la navegación visual del propietario, Quality Gate y aceptación funcional siguen pendientes. Issue #64 permanece abierta; Nivel 4 no certificado; Nivel 5 preservado y sin nuevas intervenciones.
