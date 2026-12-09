@@ -114,6 +114,13 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
 
         try
         {
+            if (incorporarCatalogosInstitucionales)
+            {
+                // Acquire the shared-library lock before the family row so every
+                // create/save path follows the same lock order across instances.
+                await CatalogWorkflowSchema.LockCatalogIdentityWritesAsync(conn, trans);
+            }
+
             // Serializa la asignación de VER_VERSION dentro de la misma
             // transacción que calcula MAX+1. La UQ familia/versión queda como
             // última defensa frente a cualquier consumidor externo.
@@ -141,7 +148,6 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
 
             if (incorporarCatalogosInstitucionales)
             {
-                await CatalogWorkflowSchema.LockCatalogIdentityWritesAsync(conn, trans);
                 // Serialize a new-version snapshot against global catalog retirement.
                 // Saves/retirements lock these catalog rows too, so a draft cannot
                 // capture an active library row after its retirement commits.

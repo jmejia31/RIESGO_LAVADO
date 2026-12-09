@@ -101,9 +101,9 @@ public static class CatalogWorkflowSchema
     }
 
     /// <summary>
-    /// Serializes catalog identity writes across API instances using the
-    /// lowest physical catalog row, which survives logical retirement.
-    /// Family rows may be archived or removed and are not a stable mutex.
+    /// Serializes catalog identity writes across API instances with an Oracle
+    /// transaction-scoped table lock. Unlike a row lock, this also works before
+    /// the first catalog exists and does not depend on a mutable sentinel row.
     /// </summary>
     public static async Task LockCatalogIdentityWritesAsync(
         OracleConnection connection, OracleTransaction transaction, CancellationToken cancellationToken = default)
@@ -112,11 +112,8 @@ public static class CatalogWorkflowSchema
         ArgumentNullException.ThrowIfNull(transaction);
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = @"SELECT CAT_ID FROM RL_MR_CATALOGOS
-            WHERE CAT_ID=(SELECT MIN(CAT_ID) FROM RL_MR_CATALOGOS) FOR UPDATE";
-        object? result = await command.ExecuteScalarAsync(cancellationToken);
-        if (result is null or DBNull)
-            throw new InvalidOperationException("No se pudo adquirir el bloqueo transaccional de identidad de catálogos porque no existe una fila física estable; la operación se canceló sin cambios.");
+        command.CommandText = "LOCK TABLE RL_MR_CATALOGOS IN EXCLUSIVE MODE WAIT 30";
+        await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
     public static async Task EnsureCanonicalIdentityConsistencyAsync(

@@ -14,6 +14,7 @@ using RL.API.Features.Auditoria.Contracts;
 using RL.API.Features.Auditoria.Persistence;
 using RL.API.Features.Catalogos.Persistence;
 using RL.API.Features.MatricesRiesgos.Contracts;
+using RL.API.Features.MatricesRiesgos.Domain;
 using RL.API.Features.MatricesRiesgos.Persistence;
 using RL.API.Infrastructure.Database;
 using RL.API.Tests.Support;
@@ -306,6 +307,7 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
         string activeCode = retiredCode.ToUpperInvariant();
         string name = "Catálogo histórico sintético " + suffix;
         long retiredId = 0, activeId = 0, retiredElementId = 0, activeElementId = 0;
+        long independentId = 0, independentElementId = 0;
         var revisionIds = new List<long>();
         var families = new List<long>();
         var versions = new List<long>();
@@ -323,7 +325,10 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                 activeElementId = await SiguienteSecuenciaAsync(seed, transaction, "SEQ_RL_MR_ELEMENTOS");
                 long retiredRevisionId = await SiguienteSecuenciaAsync(seed, transaction, "SEQ_RL_MR_CAT_REVISIONES");
                 long activeRevisionId = await SiguienteSecuenciaAsync(seed, transaction, "SEQ_RL_MR_CAT_REVISIONES");
-                revisionIds.AddRange([retiredRevisionId, activeRevisionId]);
+                independentId = await SiguienteSecuenciaAsync(seed, transaction, "SEQ_RL_MR_CATALOGOS");
+                independentElementId = await SiguienteSecuenciaAsync(seed, transaction, "SEQ_RL_MR_ELEMENTOS");
+                long independentRevisionId = await SiguienteSecuenciaAsync(seed, transaction, "SEQ_RL_MR_CAT_REVISIONES");
+                revisionIds.AddRange([retiredRevisionId, activeRevisionId, independentRevisionId]);
 
                 string retiredSnapshot = JsonSerializer.Serialize(new
                 {
@@ -334,6 +339,13 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                 {
                     codigo = activeCode, nombre = name,
                     elementos = new[] { new { codigo = "VALOR", valor = "Vigente", orden = 1, activo = true } }
+                });
+                string independentCode = "TMR_OTHER_" + suffix;
+                string independentName = "Catálogo independiente " + suffix;
+                string independentSnapshot = JsonSerializer.Serialize(new
+                {
+                    codigo = independentCode, nombre = independentName,
+                    elementos = new[] { new { codigo = "INDEPENDIENTE", valor = "Disponible", orden = 1, activo = true } }
                 });
 
                 await EjecutarAsync(seed, transaction,
@@ -354,6 +366,15 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                 await EjecutarAsync(seed, transaction,
                     "INSERT INTO RL_MR_CATALOGOS_REVISIONES (CREV_ID,CREV_CATALOGO_ID,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON,CREV_USR_ID) VALUES (:id,:catalogId,1,:hash,:snapshot,:userId)",
                     new OracleParameter("id", activeRevisionId), new OracleParameter("catalogId", activeId), new OracleParameter("hash", HashSha256(JsonNode.Parse(activeSnapshot)!.ToJsonString())), CrearClob("snapshot", activeSnapshot), new OracleParameter("userId", userId));
+                await EjecutarAsync(seed, transaction,
+                    "INSERT INTO RL_MR_CATALOGOS (CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ACTIVO) VALUES (:id,:code,:name,1)",
+                    new OracleParameter("id", independentId), new OracleParameter("code", independentCode), new OracleParameter("name", independentName));
+                await EjecutarAsync(seed, transaction,
+                    "INSERT INTO RL_MR_ELEMENTOS_CATALOGO (ELE_ID,ELE_CATALOGO_ID,ELE_CODIGO,ELE_VALOR,ELE_ORDEN,ELE_ACTIVO) VALUES (:id,:catalogId,'INDEPENDIENTE','Disponible',1,1)",
+                    new OracleParameter("id", independentElementId), new OracleParameter("catalogId", independentId));
+                await EjecutarAsync(seed, transaction,
+                    "INSERT INTO RL_MR_CATALOGOS_REVISIONES (CREV_ID,CREV_CATALOGO_ID,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON,CREV_USR_ID) VALUES (:id,:catalogId,1,:hash,:snapshot,:userId)",
+                    new OracleParameter("id", independentRevisionId), new OracleParameter("catalogId", independentId), new OracleParameter("hash", HashSha256(JsonNode.Parse(independentSnapshot)!.ToJsonString())), CrearClob("snapshot", independentSnapshot), new OracleParameter("userId", userId));
                 await transaction.CommitAsync();
             }
 
@@ -363,7 +384,18 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             var catalog = Assert.Single(library.Where(item =>
                 string.Equals(item.Codigo.Trim(), activeCode, StringComparison.OrdinalIgnoreCase)));
             Assert.Equal(activeId, catalog.Id);
-            Assert.True(library.Count > 1, "La identidad histórica ambigua no debe ocultar los demás catálogos activos.");
+            var independentCatalog = Assert.Single(library.Where(item => item.Id == independentId));
+            Assert.Equal("TMR_OTHER_" + suffix, independentCatalog.Codigo);
+            Assert.Equal("Catálogo independiente " + suffix, independentCatalog.Nombre);
+            Assert.Equal(HashSha256(JsonSerializer.Serialize(new
+            {
+                codigo = "TMR_OTHER_" + suffix,
+                nombre = "Catálogo independiente " + suffix,
+                elementos = new[] { new { codigo = "INDEPENDIENTE", valor = "Disponible", orden = 1, activo = true } }
+            })), independentCatalog.Hash);
+            var independentElement = Assert.Single(independentCatalog.Elementos);
+            Assert.Equal("INDEPENDIENTE", independentElement.Codigo);
+            Assert.Equal("Disponible", independentElement.Valor);
 
             await using OracleConnection independent = CrearConexion();
             await independent.OpenAsync();
@@ -373,6 +405,9 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(independent,
                 "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE UPPER(TRIM(CAT_CODIGO))=:code AND CAT_ACTIVO=1",
                 new OracleParameter("code", activeCode))));
+            Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(independent,
+                "SELECT COUNT(*) FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_ID=:elementId AND ELE_CATALOGO_ID=:catalogId AND ELE_CODIGO='INDEPENDIENTE' AND ELE_VALOR='Disponible' AND ELE_ORDEN=1 AND ELE_ACTIVO=1",
+                new OracleParameter("elementId", independentElementId), new OracleParameter("catalogId", independentId))));
 
             long familyId = await CrearFamiliaSinteticaAsync("TMR_HIST_FORM_FAMILY_" + suffix);
             families.Add(familyId);
@@ -406,9 +441,9 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                 await EjecutarAsync(cleanup, "DELETE FROM RL_MR_FAMILIAS_FORMULARIO WHERE FAM_ID=:id", new OracleParameter("id", family));
             if (revisionIds.Count > 0)
                 await EjecutarAsync(cleanup, $"DELETE FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_ID IN ({string.Join(',', revisionIds)})");
-            foreach (long elementId in new[] { retiredElementId, activeElementId }.Where(id => id > 0))
+            foreach (long elementId in new[] { retiredElementId, activeElementId, independentElementId }.Where(id => id > 0))
                 await EjecutarAsync(cleanup, "DELETE FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_ID=:id", new OracleParameter("id", elementId));
-            foreach (long catalogId in new[] { retiredId, activeId }.Where(id => id > 0))
+            foreach (long catalogId in new[] { retiredId, activeId, independentId }.Where(id => id > 0))
                 await EjecutarAsync(cleanup, "DELETE FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", new OracleParameter("id", catalogId));
         }
     }
@@ -421,9 +456,9 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
         string suffix = Guid.NewGuid().ToString("N")[..10].ToUpperInvariant();
         string code = "TMR_AMBIG_" + suffix;
         string name = "Colisión sintética " + suffix;
-        long[] catalogIds = [0, 0];
-        long[] elementIds = [0, 0];
-        long[] revisionIds = [0, 0];
+        long[] catalogIds = [0, 0, 0];
+        long[] elementIds = [0, 0, 0];
+        long[] revisionIds = [0, 0, 0];
         var families = new List<long>();
         var versions = new List<long>();
 
@@ -456,16 +491,51 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                         new OracleParameter("id", revisionIds[index]), new OracleParameter("catalogId", catalogIds[index]),
                         new OracleParameter("hash", HashSha256(JsonNode.Parse(snapshot)!.ToJsonString())), CrearClob("snapshot", snapshot), new OracleParameter("userId", userId));
                 }
+                catalogIds[2] = await SiguienteSecuenciaAsync(seed, transaction, "SEQ_RL_MR_CATALOGOS");
+                elementIds[2] = await SiguienteSecuenciaAsync(seed, transaction, "SEQ_RL_MR_ELEMENTOS");
+                revisionIds[2] = await SiguienteSecuenciaAsync(seed, transaction, "SEQ_RL_MR_CAT_REVISIONES");
+                string unrelatedCode = "TMR_OTHER_" + suffix;
+                string unrelatedName = "Catálogo independiente " + suffix;
+                string unrelatedValue = "Sin conflicto";
+                string unrelatedSnapshot = JsonSerializer.Serialize(new
+                {
+                    codigo = unrelatedCode, nombre = unrelatedName,
+                    elementos = new[] { new { codigo = "OTRO", valor = unrelatedValue, orden = 1, activo = true } }
+                });
+                await EjecutarAsync(seed, transaction,
+                    "INSERT INTO RL_MR_CATALOGOS (CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ACTIVO) VALUES (:id,:code,:name,1)",
+                    new OracleParameter("id", catalogIds[2]), new OracleParameter("code", unrelatedCode), new OracleParameter("name", unrelatedName));
+                await EjecutarAsync(seed, transaction,
+                    "INSERT INTO RL_MR_ELEMENTOS_CATALOGO (ELE_ID,ELE_CATALOGO_ID,ELE_CODIGO,ELE_VALOR,ELE_ORDEN,ELE_ACTIVO) VALUES (:id,:catalogId,'OTRO',:value,1,1)",
+                    new OracleParameter("id", elementIds[2]), new OracleParameter("catalogId", catalogIds[2]), new OracleParameter("value", unrelatedValue));
+                await EjecutarAsync(seed, transaction,
+                    "INSERT INTO RL_MR_CATALOGOS_REVISIONES (CREV_ID,CREV_CATALOGO_ID,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON,CREV_USR_ID) VALUES (:id,:catalogId,1,:hash,:snapshot,:userId)",
+                    new OracleParameter("id", revisionIds[2]), new OracleParameter("catalogId", catalogIds[2]),
+                    new OracleParameter("hash", HashSha256(JsonNode.Parse(unrelatedSnapshot)!.ToJsonString())), CrearClob("snapshot", unrelatedSnapshot), new OracleParameter("userId", userId));
                 await transaction.CommitAsync();
             }
 
+            await using OracleConnection independent = CrearConexion();
+            await independent.OpenAsync();
             var db = new OracleDbContext(_connectionString!);
             var repository = new CatalogoRepository(db, new AuditoriaRepository(db, new HttpContextAccessor()));
             var library = await repository.ListarBibliotecaAprobadaAsync();
             Assert.DoesNotContain(library, item => string.Equals(item.Codigo.Trim(), code, StringComparison.OrdinalIgnoreCase));
-            Assert.NotEmpty(library);
-            await using OracleConnection independent = CrearConexion();
-            await independent.OpenAsync();
+            var unrelatedCatalog = Assert.Single(library.Where(item => item.Id == catalogIds[2]));
+            Assert.Equal("TMR_OTHER_" + suffix, unrelatedCatalog.Codigo);
+            Assert.Equal("Catálogo independiente " + suffix, unrelatedCatalog.Nombre);
+            Assert.Equal(HashSha256(JsonSerializer.Serialize(new
+            {
+                codigo = "TMR_OTHER_" + suffix,
+                nombre = "Catálogo independiente " + suffix,
+                elementos = new[] { new { codigo = "OTRO", valor = "Sin conflicto", orden = 1, activo = true } }
+            })), unrelatedCatalog.Hash);
+            var unrelatedElement = Assert.Single(unrelatedCatalog.Elementos);
+            Assert.Equal("OTRO", unrelatedElement.Codigo);
+            Assert.Equal("Sin conflicto", unrelatedElement.Valor);
+            Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(independent,
+                "SELECT COUNT(*) FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_ID=:elementId AND ELE_CATALOGO_ID=:catalogId AND ELE_CODIGO='OTRO' AND ELE_VALOR='Sin conflicto' AND ELE_ORDEN=1 AND ELE_ACTIVO=1",
+                new OracleParameter("elementId", elementIds[2]), new OracleParameter("catalogId", catalogIds[2]))));
             Assert.Equal(2, Convert.ToInt32(await ObtenerEscalarAsync(independent,
                 "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE UPPER(TRIM(CAT_CODIGO))=:code AND CAT_ACTIVO=1",
                 new OracleParameter("code", code))));
@@ -503,6 +573,42 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                 await EjecutarAsync(cleanup, "DELETE FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_ID=:id", new OracleParameter("id", id));
             foreach (long id in catalogIds.Where(id => id > 0))
                 await EjecutarAsync(cleanup, "DELETE FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", new OracleParameter("id", id));
+        }
+    }
+
+    [MatricesOracleRequiredFact]
+    [Trait("Category", "OracleIntegration")]
+    public async Task BloqueoBiblioteca_TransaccionalConTablaVaciaYLiberadoPorCommitORollback()
+    {
+        await ValidarEntornoEjecucionAsync();
+        await using (OracleConnection check = CrearConexion())
+        {
+            await check.OpenAsync();
+            Assert.Equal(0, Convert.ToInt32(await ObtenerEscalarAsync(check, "SELECT COUNT(*) FROM RL_MR_CATALOGOS")));
+        }
+
+        foreach (bool commit in new[] { false, true })
+        {
+            await using OracleConnection holder = CrearConexion();
+            await holder.OpenAsync();
+            await using OracleTransaction holderTransaction = holder.BeginTransaction();
+            await CatalogWorkflowSchema.LockCatalogIdentityWritesAsync(holder, holderTransaction);
+
+            await using OracleConnection contender = CrearConexion();
+            await contender.OpenAsync();
+            await using OracleTransaction contenderTransaction = contender.BeginTransaction();
+            Task waitingForLibraryLock = CatalogWorkflowSchema.LockCatalogIdentityWritesAsync(contender, contenderTransaction);
+            await Task.Delay(300);
+            Assert.False(waitingForLibraryLock.IsCompleted,
+                "Una conexión independiente debe esperar el lock exclusivo aunque la biblioteca no tenga filas.");
+
+            if (commit)
+                await holderTransaction.CommitAsync();
+            else
+                await holderTransaction.RollbackAsync();
+
+            await waitingForLibraryLock.WaitAsync(TimeSpan.FromSeconds(15));
+            await contenderTransaction.RollbackAsync();
         }
     }
 
