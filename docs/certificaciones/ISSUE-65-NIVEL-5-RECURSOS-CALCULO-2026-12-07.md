@@ -178,3 +178,174 @@ El fix residual de Issue #64 no necesitó otro cambio: `origin/desarrollo` ya co
 Revisión de código/diff únicamente; `git diff --cached --check` pasó sin errores. No se ejecutaron tests, builds, lint, XE, Docker, Playwright ni suites generales por instrucción expresa. No se realizó lectura Oracle institucional. La corrección del repositorio no certifica que la tabla de revisiones esté instalada en el destino institucional ni que los 47 recursos sean elegibles.
 
 El estado máximo de esta entrega es `READY_FOR_INDEPENDENT_REVIEW` del delta de código, no certificación de 25–32. GitHub Actions debe compilar y ejecutar las pruebas añadidas; CHAT debe revisar ese Gate. Javier/DBA debe aportar la conciliación de solo lectura de identidades, hashes, argumentos y valores y confirmar qué versiones son elegibles. Solo el actor autorizado puede efectuar publicaciones institucionales gobernadas. Los Gates anteriores son antecedentes de sus SHAs, no pruebas de `be3264720cd9284a6a9644052029a879001a2bbc`.
+
+---
+
+## Addendum 2026-12-09 (ANTIG) — Remanentes programables 25–32, pruebas físicas XE en CI y paquete de conciliación institucional
+
+```ini
+AUTHOR=ANTIG
+BRANCH=desarrollo
+BASE_REMOTE_SHA=bf920d36f4027a3a4da25900fd3d38a082872a5b
+REMOTE_BACKUP_BRANCH=origin/respaldo/nivel-5-pre-antig-20261209-bf920d36
+SOURCE_CODE_SHA=5eda391d096a424d7fc4c51410ed8cf8c7e36599
+LOCAL_TESTS=NOT_RUN_BY_ORDER
+LOCAL_BUILDS=NOT_RUN_BY_ORDER
+LOCAL_ENVIRONMENTS=NOT_PREPARED
+INSTITUTIONAL_ORACLE_READS=0
+INSTITUTIONAL_ORACLE_DDL_DML=0
+INSTITUTIONAL_RESOURCE_PUBLICATION=0
+QUALITY_GATE=PENDING_GITHUB_ACTIONS
+SECURITY_SCAN=NOT_RUN_FOR_THIS_SHA
+OWNER_FUNCTIONAL_ACCEPTANCE=PENDING
+CHAT_INDEPENDENT_REVIEW=PENDING
+LEVEL_5=PROGRAMMABLE_REMNANTS_COMPLETED_PENDING_CI_AND_INSTITUTIONAL_EXECUTION
+ISSUE65=OPEN
+LEVEL_6=NOT_STARTED
+```
+
+### 1. Defectos corregidos en `SOURCE_CODE_SHA=5eda391d096a424d7fc4c51410ed8cf8c7e36599`
+
+1. **P26 — Contrato unificado de las 10 funciones institucionales y 18 argumentos (sin alterar semilla 25):**
+   - `CalculoConfiguracionValidation.cs`: habilitado el tipo `VALUE` estrictamente en contextos nativos autorizados (`LOOKUP_V1` resultado y arg 2 `INPUT`; `IF_V1` ramas `TRUE_VALUE`/`FALSE_VALUE`; `IFERROR_V1` ramas `VALUE`/`FALLBACK`) manteniendo rechazo estricto en funciones compuestas o posiciones arbitrarias. Agregada `ValidatePersistedFunctionVersionForPublication` con verificación exacta byte-a-byte (hash completo + firma histórica compacta + 18 argumentos exactos) para las 10 funciones nativas v1 de `25_carga_formula_institucional_315.sql`, exigiendo formato canónico estricto en cualquier versión nueva o compuesta.
+   - `CalculationRuntime.cs`: `NativeFunctionCatalog.MatchesContract` acepta el código histórico `"CATALOG"` (junto a `"CATALOG_CODE"`) únicamente en posición 1 de `LOOKUP` (`TEXT`, requerido, no variádico), rechazando alias arbitrarios.
+2. **P27 — Normalización decimal determinista y paridad SHA-256 de los 3 parámetros peso:**
+   - `CalculoConfiguracionValidation.cs`, `CalculationRuntimeGovernance.cs`, `CalculoConfiguracionRepository.cs`: introducidas `NormalizeDecimal` y `ComputeParameterHash` (`CultureInfo.InvariantCulture`, eliminación determinista de ceros decimales a la derecha). `0.70m` y `0.7m` producen el mismo SHA-256 `143d1489ed404f91b1e986dbe4cfab1deef58d07f03d241c4963e8e6051d4a76` y `0.15m` produce `352c5d8cd8171821e3393510210b47f820673ea6dfb4d9636b37c905a92154ca`, alineando Oracle `NUMBER(28,10)`, semillas, borrador y `PublicationGate`.
+3. **P28 — Integración de `CatalogWorkflowSchema` y eliminación de sustitución silenciosa en memoria:**
+   - `CalculoConfiguracionRepository.cs`: `ListarRevisionesCatalogoPersistidasAsync`, `ObtenerRevisionCatalogoPorIdAsync` y `ValidatePublicationDependencyAsync` inspeccionan el esquema real con `CatalogWorkflowSchema.InspectAsync` / `EnsureLibraryAvailable` / `EnsureCatalogRevisionsCompleteAsync` / `EnsureCatalogIdentityConsistencyAsync` (fail-closed ante esquema parcial/inconsistente, modo `Governed` con `CAT_ESTADO='APPROVED'` y `CAT_ROL_SEMANTICO`, modo `BasePersisted` sin consultar `CAT_ESTADO`, unicidad canónica `=1` y exclusión de roles de captura y semánticas incompatibles).
+   - `DbDrivenCalculationRuntimeFactory.cs`: eliminada la sustitución silenciosa en memoria de `CAT_NIVEL_RIESGO`; todo catálogo fijado se valida con `ValidateCalculationCatalogSnapshot` (1..9 canónico para `CAT_NIVEL_RIESGO`, enteros no negativos en `CAT_EFECTIVIDAD_NIVEL`, proporciones `[0,1]` en `CAT_EFECTIVIDAD_PORCENTAJE`, etiquetas no vacías en `CAT_EFECTIVIDAD_ESCALA`).
+4. **P30.A — Reconciliación durable exacta de reintentos sobre versiones ya `PUBLISHED`:**
+   - `CalculoConfiguracionService.cs` y `CalculoConfiguracionRepository.cs`: las versiones ya `PUBLISHED` se encaminan a `VerifyDurableExactRetryAsync` sin reejecutar promoción ni exigir última revisión vigente de catálogos. Se acredita identidad, `HashEsperado`, `VersionRow` original (`previousVersionRow` en `RL_AUDITORIA`), actor, motivo normalizado, cabecera `RL_MR_CALC_PUBLICACIONES`, conjunto exacto de pins en `RL_MR_CALC_PUBLICACION_DEPS` y hash recalculado; si coincide exactamente responde `200` con cero escrituras/auditorías; cualquier divergencia o registro incompleto responde `409 Conflict`.
+5. **P30.B — Cierre transitivo durable y preservación de revisiones históricas congeladas:**
+   - `ICalculoConfiguracionRepository.cs`, `CalculoConfiguracionService.cs`, `CalculoConfiguracionRepository.cs`: cada dependencia `FUNCTION`/`PARAMETER` se contrasta contra su registro físico durable en `RL_MR_CALC_PUBLICACIONES`/`RL_MR_CALC_PUBLICACION_DEPS` (tanto en servicio como bajo bloqueos en transacción), detectando dependencias faltantes, alteradas o conflictos transitivos, y resolviendo revisiones históricas de catálogos transitivamente congelados (`allowFrozenHistoricalRevision`) sin degradar la exigencia de última revisión vigente para selecciones directas nuevas.
+   - Corregido `knownFieldKeys` en `CalculoConfiguracionService.cs` para incluir `InstitutionalCalculationContextKeys.Reserved` y `InstitutionalFormulaReferenceResolver.ExpandAllowedNames(...)`, destrabando la validación de las 11 fórmulas oficiales que referencian `frecuencia`, `impacto`, `control_preventivo/detectivo/correctivo` y `riesgo_inherente_descripcion`.
+6. **P30.C — Endurecimiento UI existente `configuracion-calculo` (sin rediseño ni wizard nuevo):**
+   - `configuracion-calculo.component.ts/.html/.spec.ts`: protegida contra doble clic, respuestas obsoletas de detalle/dependencias (`solicitudDetalleSeq`, `solicitudPublicacionSeq`), cambio de selección o cancelación durante la carga/confirmación (`cancelarPublicacion()`, `cargandoDependencias`) y conservación de estado `APPROVED` ante fallo del servidor.
+7. **P30.D / P31 / P32 — Compatibilidad `CK_RL_AUD_ACCION`, precheck de esquema de pins y cobertura CI física:**
+   - `CalculoConfiguracionRepository.cs`: corregido `AUD_ACCION` de `"PUBLISH"` (que violaba `CK_RL_AUD_ACCION` en `RL_AUDITORIA`) a `"UPDATE"` registrando `"accionNegocio": "PUBLISH"`, `previousVersionRow`, `versionRow`, `publicationId`, `hash`, `dependencyHash` y `motivo` en `AUD_DATOS_NVO`. Añadido `EnsurePublicationPinsSchemaReadyAsync` de solo lectura (2 tablas, 20 columnas, 2 secuencias, 2 triggers habilitados; cero auto-DDL).
+   - Añadidos tests unitarios/contrato (`CalculoConfiguracionContractTests.cs`, `CalculoConfiguracionValidationTests.cs`, `CalculationRuntimeTests.cs`, `CalculoConfiguracionPublicationTests.cs`) y suite física API + Repositorio + Auditoría + Oracle XE aislado (`CalculoConfiguracionPublicationOracleIntegrationTests.cs`) cableada como paso bloqueante en `.github/workflows/quality-gates.yml`.
+
+### 2. Estado de evidencia por criterio (25–32)
+
+| Criterio | Estado tras `5eda391d` | Evidencia y límite real |
+|---|---|---|
+| 25 — 34 fórmulas | `PROGRAMMABLE_READY_PENDING_CI_AND_ORACLE_CONCILIATION` | Paridad 22/22 y 2,006/2,006 heredada (`47793487775`); paquete de conciliación solo lectura (`65_*.sql`) y prueba XE física listos para CI y ejecución DBA. |
+| 26 — 10 funciones / 18 args | `PROGRAMMABLE_READY_PENDING_CI_AND_ORACLE_CONCILIATION` | Compatibilidad exacta de firmas históricas + `VALUE` + `LOOKUP.CATALOG` implementada y cubierta en pruebas unitarias y XE de CI; pendiente ejecución CI y lectura institucional. |
+| 27 — 3 parámetros peso | `PROGRAMMABLE_READY_PENDING_CI_AND_ORACLE_CONCILIATION` | Normalización decimal determinista (`0.70`→`0.7`) alineada con semilla 25 y `PublicationGate`; pendiente ejecución CI y conciliación institucional. |
+| 28 — catálogos / dependencias | `PROGRAMMABLE_READY_PENDING_CI_AND_INSTITUTIONAL_DECISION` | `CatalogWorkflowSchema` dual (`BasePersisted`/`Governed`, fail-closed parcial), validación semántica estricta y sin sustitución en memoria; pendiente materialización gobernada de los 4 catálogos de cálculo en Oracle institucional. |
+| 29 — borradores / persistencia | `PROGRAMMABLE_READY_PENDING_CI` | Flujo de borradores preservado y cubierto en prueba física API+XE de CI (`DRAFT`/`IN_REVIEW`/`APPROVED`/reapertura/`409` concurrencia/auditoría); pendiente corrida CI. |
+| 30 — publicación gobernada (A/B/C/D) | `PROGRAMMABLE_READY_PENDING_CI_AND_UAT` | Reintento durable exacto, cierre transitivo con históricos congelados, endurecimiento UI, `CK_RL_AUD_ACCION` (`UPDATE`+`accionNegocio=PUBLISH`) y rollback físico por fallo de auditoría cubiertos para CI; pendiente CI y UAT visual de Javier. |
+| 31 — publicación 10 funciones + 3 parámetros | `NOT_PUBLISHED_INSTITUTIONALLY` | Cubierto sintéticamente 13/13 en XE de CI; cero publicaciones institucionales (reservado a Javier/operación autorizada). |
+| 32 — publicación 34 fórmulas | `NOT_PUBLISHED_INSTITUTIONALLY` | Cubierto sintéticamente 34/34 (total 47/47) en XE de CI; cero publicaciones institucionales (reservado a Javier/operación autorizada). |
+
+---
+
+### 3. Entregable 4 — Paquete de conciliación institucional, matriz 47 recursos, orden topológico y propuesta P28
+
+#### 3.1 Script único de solo lectura Oracle 11g (Javier/DBA)
+
+- Script versionado: `database/19_matrices_riesgos/transicion/65_conciliacion_y_postcheck_nivel5_solo_lectura.sql` (estrictamente `SELECT` + `DBMS_OUTPUT`, cero DDL/DML/`COMMIT`/`ROLLBACK`/`NEXTVAL`, directivas `WHENEVER SQLERROR EXIT SQL.SQLCODE` y `WHENEVER OSERROR EXIT FAILURE`).
+- **Procedimiento de conciliación CLOB y SHA-256 UTF-8 (sin truncamiento):**
+  1. Ejecutar el script con `SPOOL conciliacion_nivel5_real.txt` bajo el esquema institucional autorizado (`RIESGO_LAVADO`).
+  2. La Sección A verifica el estado real de las 8 tablas de cálculo, el esquema de pins `62–63` (2 tablas, 20 columnas, 2 secuencias, 2 triggers habilitados), el modo de `CatalogWorkflowSchema` (`BASE_PERSISTED`/`GOVERNED`/`INCONSISTENT`), la unicidad canónica de catálogos y `CK_RL_AUD_ACCION`.
+  3. Las Secciones B1–B4 exportan los 47 registros y 18 argumentos, fragmentando íntegramente `FUV_SIGNATURE_JSON` (`FN_SIG_BEGIN`/`CHUNK`/`END`) y `FOV_EXPRESION` (`FOR_EXPR_BEGIN`/`CHUNK`/`END`) en bloques de 1,000 caracteres sin truncamiento. Al reconstruir cada CLOB en UTF-8 y calcular:
+     - Función: `SHA256(FUV_TIPO + "|" + UPPER(FUV_TIPO_RESULTADO) + "|" + NVL(FUV_HANDLER_KEY,'') + "|" + NVL(FUV_DEFINICION_DSL,'') + "|" + FUV_SIGNATURE_JSON)`
+     - Parámetro: `SHA256('{"type":"DECIMAL","ValorEntero":null,"ValorDecimal":' + val_sin_ceros_finales + ',"ValorBooleano":null,"ValorTexto":null,"ValorFecha":null}')`
+     - Fórmula: `SHA256(TRIM(FOV_EXPRESION) + "|" + UPPER(FOV_TIPO_RESULTADO))`
+     el hash recalculado debe coincidir exactamente con la columna `*_HASH` y con la tabla de la sección 3.3.
+  4. La Sección D sirve también como **postcheck post-publicación** sin asumir `DRAFT`: admite `DRAFT`, `IN_REVIEW`, `APPROVED`, `PUBLISHED`, `RETIRED`, `ARCHIVED` y valida que cada versión `PUBLISHED` posea cabecera íntegra en `RL_MR_CALC_PUBLICACIONES`, sus pins en `RL_MR_CALC_PUBLICACION_DEPS` y auditoría `UPDATE`/`accionNegocio="PUBLISH"` en `RL_AUDITORIA`.
+
+#### 3.2 Orden topológico obligatorio de publicación (47 recursos + 4 catálogos P28)
+
+1. **Precondición estructural (DBA autorizado, ventana controlada):** aplicar `database/19_matrices_riesgos/transicion/62_apply_resource_publication_pins.sql` (ejecuta precheck `62` y postcheck `63`) y confirmar `PINS_SCHEMA_READY=YES` en el script `65`.
+2. **Precondición P28 (catálogos de cálculo):** materializar/aprobar los 4 catálogos de cálculo (`CAT_NIVEL_RIESGO`, `CAT_EFECTIVIDAD_ESCALA`, `CAT_EFECTIVIDAD_NIVEL`, `CAT_EFECTIVIDAD_PORCENTAJE`) como catálogos activos con revisión persistida íntegra y rol de cálculo, sin alterar los 11 catálogos de captura existentes.
+3. **Fase 1 — 13 recursos base sin dependencias (`Dependencias = []`, orden indiferente entre sí):**
+   - 10 funciones nativas: `IF`, `IFERROR`, `ROUND`, `ROUNDDOWN`, `MAX`, `MIN`, `MOD`, `OR`, `AND`, `LOOKUP`.
+   - 3 parámetros de peso: `PESO_PREVENTIVO` (`0.70`), `PESO_DETECTIVO` (`0.15`), `PESO_CORRECTIVO` (`0.15`).
+   - Cada recurso recorre `DRAFT -> IN_REVIEW` (Admin A) `-> APPROVED` (Admin B distinto del creador y de Admin A) `-> PUBLISHED` vía Publication Gate (Admin C distinto de Admin B).
+4. **Fase 2 — 34 fórmulas institucionales (`F01`–`F34`, tras completar Fase 1 y P28):**
+   - Todas las fórmulas referencian únicamente funciones nativas de Fase 1, parámetros de Fase 1 (`F09`) y catálogos de cálculo P28 (`F02`, `F03`–`F08`, `F14`), más campos/variables de contexto. Pueden publicarse en orden `F01`→`F34` usando exactamente los pins de la tabla 3.3.
+
+#### 3.3 Matriz completa de conciliación de los 47 recursos (semilla 25 vs dato real pendiente de Javier/DBA)
+
+##### A. 10 Funciones nativas (18 argumentos totales)
+
+| # | Tipo | Código | Versión / Handler | Resultado | SHA-256 esperado (semilla 25) | Argumentos esperados (`pos:cod:tipo`) | Dependencias | Orden | Dato real Oracle (Javier/DBA) |
+|---|---|---|---|---|---|---|---|---|---|
+| F01 | `FUNCTION` | `IF` | v1 (`IF_V1`) | `DECIMAL` | `9f3ed01e28f8a0186af06d4593c547d1fbbf8d5aad7d3715acc47cd4ec74cce5` | `1:CONDITION:BOOLEAN, 2:TRUE_VALUE:DECIMAL, 3:FALSE_VALUE:DECIMAL` | `Ninguna` | `Fase 1` | _Pendiente Oracle (Javier/DBA)_ |
+| F02 | `FUNCTION` | `IFERROR` | v1 (`IFERROR_V1`) | `DECIMAL` | `64773a17625b23dd78f0b793870d03bf39b6557b4229421143f34c92373da91e` | `1:VALUE:DECIMAL, 2:FALLBACK:DECIMAL` | `Ninguna` | `Fase 1` | _Pendiente Oracle (Javier/DBA)_ |
+| F03 | `FUNCTION` | `ROUND` | v1 (`ROUND_V1`) | `DECIMAL` | `f5f79bf4c6c82242296087f0f380066b0424be21bfb1550f89e412c8af7e7b19` | `1:VALUE:DECIMAL, 2:DIGITS:INTEGER` | `Ninguna` | `Fase 1` | _Pendiente Oracle (Javier/DBA)_ |
+| F04 | `FUNCTION` | `ROUNDDOWN` | v1 (`ROUNDDOWN_V1`) | `DECIMAL` | `033e03ffab642f7d213c3222954979f5b9a6870bf345dee0fe90eef1f62fac88` | `1:VALUE:DECIMAL, 2:DIGITS:INTEGER` | `Ninguna` | `Fase 1` | _Pendiente Oracle (Javier/DBA)_ |
+| F05 | `FUNCTION` | `MAX` | v1 (`MAX_V1`) | `DECIMAL` | `8330ba1d886ada42be00159254588d383d263bcc78236f49cbaf9deb99a871d0` | `1:VALUES:DECIMAL*` | `Ninguna` | `Fase 1` | _Pendiente Oracle (Javier/DBA)_ |
+| F06 | `FUNCTION` | `MIN` | v1 (`MIN_V1`) | `DECIMAL` | `fcdb1eacde731f2e4d15d9f23839a326b20d3ec538dccbcae3083c01eac5143d` | `1:VALUES:DECIMAL*` | `Ninguna` | `Fase 1` | _Pendiente Oracle (Javier/DBA)_ |
+| F07 | `FUNCTION` | `MOD` | v1 (`MOD_V1`) | `DECIMAL` | `2b66d28d9d96a66a8514684f0440a3d3335a988d0b3e7fee18fbc96f6e661817` | `1:VALUE:DECIMAL, 2:DIVISOR:DECIMAL` | `Ninguna` | `Fase 1` | _Pendiente Oracle (Javier/DBA)_ |
+| F08 | `FUNCTION` | `OR` | v1 (`OR_V1`) | `BOOLEAN` | `f95176a968ca3bb693b978c7a70ace4bd2e8de4d7208eaa073e04b2fe9dd4da0` | `1:VALUES:BOOLEAN*` | `Ninguna` | `Fase 1` | _Pendiente Oracle (Javier/DBA)_ |
+| F09 | `FUNCTION` | `AND` | v1 (`AND_V1`) | `BOOLEAN` | `248c542f72b5898e7258fad9239d1a2fcaf8b179100d88d43438ad6951a0523f` | `1:VALUES:BOOLEAN*` | `Ninguna` | `Fase 1` | _Pendiente Oracle (Javier/DBA)_ |
+| F10 | `FUNCTION` | `LOOKUP` | v1 (`LOOKUP_V1`) | `VALUE` | `4d8c042bd06b24c8a0e77b394fb8e9dceeabd9ea172dcd83ea03d2679389139b` | `1:CATALOG:TEXT, 2:INPUT:VALUE, 3:RESULT_FIELD:TEXT?` | `Ninguna` | `Fase 1` | _Pendiente Oracle (Javier/DBA)_ |
+
+##### B. 3 Parámetros de cálculo (pesos)
+
+| # | Tipo | Código | Versión / Valor | Tipo dato | SHA-256 esperado (semilla 25) | Valor normalizado | Dependencias | Orden | Dato real Oracle (Javier/DBA) |
+|---|---|---|---|---|---|---|---|---|---|
+| P01 | `PARAMETER` | `PESO_PREVENTIVO` | v1 (`0.70`) | `DECIMAL` | `143d1489ed404f91b1e986dbe4cfab1deef58d07f03d241c4963e8e6051d4a76` | `DECIMAL=0.70` | `Ninguna` | `Fase 1` | _Pendiente Oracle (Javier/DBA)_ |
+| P02 | `PARAMETER` | `PESO_DETECTIVO` | v1 (`0.15`) | `DECIMAL` | `352c5d8cd8171821e3393510210b47f820673ea6dfb4d9636b37c905a92154ca` | `DECIMAL=0.15` | `Ninguna` | `Fase 1` | _Pendiente Oracle (Javier/DBA)_ |
+| P03 | `PARAMETER` | `PESO_CORRECTIVO` | v1 (`0.15`) | `DECIMAL` | `352c5d8cd8171821e3393510210b47f820673ea6dfb4d9636b37c905a92154ca` | `DECIMAL=0.15` | `Ninguna` | `Fase 1` | _Pendiente Oracle (Javier/DBA)_ |
+
+##### C. 34 Fórmulas institucionales
+
+| # | Tipo | Código | Celda fuente | Resultado | SHA-256 esperado (semilla 25) | Dependencias directas exactas (pins) | Orden | Dato real Oracle (Javier/DBA) |
+|---|---|---|---|---|---|---|---|---|
+| 01 | `FORMULA` | `F01_VALOR_RIESGO_INHERENTE` | `Matriz Consolidada!L2` | `DECIMAL` | `4d18e5b0def31fe31cb2a130fd9a6c4987d4622548c3e0c0226e2f9ca3079b76` | `FN: IF` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 02 | `FORMULA` | `F02_NIVEL_RIESGO_INHERENTE` | `Matriz Consolidada!M2` | `TEXT` | `e8b622e7a2e9b6aaeeeb4ab6cbbafd2bd4089cb81239a9c5819cfdca799637f4` | `FN: IFERROR, LOOKUP; CAT: CAT_NIVEL_RIESGO` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 03 | `FORMULA` | `F03_NIVEL_CONTROL_PREVENTIVO` | `Matriz Consolidada!V2` | `DECIMAL` | `4ab2bb371650334a4a4956ccbafa77c55e3f42ee871744272c0c7077041c1bfc` | `FN: IFERROR, LOOKUP; CAT: CAT_EFECTIVIDAD_NIVEL` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 04 | `FORMULA` | `F04_PORCENTAJE_CONTROL_PREVENTIVO` | `Matriz Consolidada!W2` | `DECIMAL` | `df068525ab4d9261cabf30e7e01b078b16ffb51134aba6526bf6e0299c768c76` | `FN: IFERROR, LOOKUP; CAT: CAT_EFECTIVIDAD_PORCENTAJE` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 05 | `FORMULA` | `F05_NIVEL_CONTROL_DETECTIVO` | `Matriz Consolidada!Z2` | `DECIMAL` | `aba136e7bd6b10955a29d574d22c96f0737422e73acda2c4b375f07b7f4c4de3` | `FN: IFERROR, LOOKUP; CAT: CAT_EFECTIVIDAD_NIVEL` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 06 | `FORMULA` | `F06_PORCENTAJE_CONTROL_DETECTIVO` | `Matriz Consolidada!AA2` | `DECIMAL` | `c4b13375f90d5915c7d5b44df87f7bbf1a475ec2e2bc260b2f95cae8c57facf0` | `FN: IFERROR, LOOKUP; CAT: CAT_EFECTIVIDAD_PORCENTAJE` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 07 | `FORMULA` | `F07_NIVEL_CONTROL_CORRECTIVO` | `Matriz Consolidada!AD2` | `DECIMAL` | `6b10a89e4bbd6dd8ee872e0d9e5c3392dbd545b5ef6f41095a32e491941ca26d` | `FN: IFERROR, LOOKUP; CAT: CAT_EFECTIVIDAD_NIVEL` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 08 | `FORMULA` | `F08_PORCENTAJE_CONTROL_CORRECTIVO` | `Matriz Consolidada!AE2` | `DECIMAL` | `cb7756582716adee8e61d41af22565d078cc2e57ece722f8b245f6a7f13097fe` | `FN: IFERROR, LOOKUP; CAT: CAT_EFECTIVIDAD_PORCENTAJE` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 09 | `FORMULA` | `F09_EFECTIVIDAD_TOTAL_PONDERADA` | `Matriz Consolidada!AG2` | `DECIMAL` | `c6a70b2ef9a27b61bcfff37f730c1ab95b4655b57ef9bb48a9dfbaeeda628ebc` | `FN: AND, IF; PAR: PESO_CORRECTIVO, PESO_DETECTIVO, PESO_PREVENTIVO` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 10 | `FORMULA` | `F10_RIESGO_RESIDUAL_DESCRIPCION` | `Matriz Consolidada!AH2` | `TEXT` | `fa18c6ecf6db6a55883c88d3374e7f29609066c6aa7e34b3cb1c3d5dd4d5eb24` | `FN: IF` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 11 | `FORMULA` | `F11_FRECUENCIA_RESIDUAL` | `Matriz Consolidada!AI2` | `DECIMAL` | `090bee0e85550f4ce01c60d26082cf87a59f634e317bc7b0767c6ec174136271` | `FN: IF, IFERROR, MIN, OR` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 12 | `FORMULA` | `F12_IMPACTO_RESIDUAL` | `Matriz Consolidada!AJ2` | `DECIMAL` | `b4371b28486ad3906890bdb7678ca0d494bdf5e6ab6668c37ce7b05e3a6397b0` | `FN: IF, IFERROR, MIN, OR` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 13 | `FORMULA` | `F13_VALOR_RIESGO_RESIDUAL` | `Matriz Consolidada!AK2` | `DECIMAL` | `f6848c9bb59c11c853cd0e592768d4fc4206803d09f80786b7853ac8c4732977` | `FN: IFERROR, MAX, ROUND` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 14 | `FORMULA` | `F14_NIVEL_RIESGO_RESIDUAL` | `Matriz Consolidada!AL2` | `TEXT` | `4c60cce6797ede52f926f1508d21dfaa0b326bef9df20464f775d10061f95cae` | `FN: IFERROR, LOOKUP; CAT: CAT_NIVEL_RIESGO` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 15 | `FORMULA` | `F15_FRECUENCIA_RESIDUAL_AUX` | `Matriz Consolidada!AX2` | `DECIMAL` | `53c5cdf1f3cb537471f620ffa2ab0820dca063d609586d76b574ffb288517226` | `FN: IFERROR` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 16 | `FORMULA` | `F16_IMPACTO_RESIDUAL_AUX` | `Matriz Consolidada!AY2` | `DECIMAL` | `3846ff70e3887a79c2a66b99c9ee731db4aad812f85cc5f0153d18dd3637c6d9` | `FN: IFERROR` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 17 | `FORMULA` | `F17_SUMA_RESIDUAL_REDONDEADA_AUX` | `Matriz Consolidada!AZ2` | `DECIMAL` | `29231b5f2060a265fc8e7826bea77c8932aef8caee71477d0a07a2b710b78d3b` | `FN: IFERROR` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 18 | `FORMULA` | `F18_F_BASE_AUX` | `Matriz Consolidada!BA2` | `DECIMAL` | `93d3722c8433cecc920df12826e11c2ba336040eb937b80b79ba35e8be06005e` | `FN: IFERROR, MAX, ROUNDDOWN` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 19 | `FORMULA` | `F19_I_BASE_AUX` | `Matriz Consolidada!BB2` | `DECIMAL` | `efe5cd2e3a144168da27007151da7bf33beeb7c077fa3e14875e9835cd1d96a9` | `FN: IFERROR, MAX, ROUNDDOWN` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 20 | `FORMULA` | `F20_TOPE_F_AUX` | `Matriz Consolidada!BC2` | `DECIMAL` | `a4440bc9fedafbf9d7599e1b8958b6286b50cb672e1e2bab4b9ea550056bb76b` | `FN: IF` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 21 | `FORMULA` | `F21_TOPE_I_AUX` | `Matriz Consolidada!BD2` | `DECIMAL` | `c2b5422891e028690d6d965372c3d0b1b70a0dd0c49c6d37003b454eff884982` | `FN: IF` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 22 | `FORMULA` | `F22_CAPACIDAD_F_AUX` | `Matriz Consolidada!BE2` | `DECIMAL` | `e17b6e298e6e900bbdff5a87faba5eefcef2f1d64d09d244be8fa6c910dcd871` | `FN: IF, MAX, OR` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 23 | `FORMULA` | `F23_CAPACIDAD_I_AUX` | `Matriz Consolidada!BF2` | `DECIMAL` | `6b6043e35ca0df3e54eccad0b931f56a17bf4a79fd819d8a048e6c10a23e6244` | `FN: IF, MAX, OR` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 24 | `FORMULA` | `F24_RESTO_AUX` | `Matriz Consolidada!BG2` | `DECIMAL` | `3ce9b2228b152340b86a06fc714feb929496343f2841a38128183349bafce35c` | `FN: IF, MAX, OR` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 25 | `FORMULA` | `F25_PREFIERE_I_AUX` | `Matriz Consolidada!BH2` | `DECIMAL` | `bee24640968d48ca2ad88ee9a1701d4147a43b14ce565d25a5171f823c674451` | `FN: IF, MOD, OR` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 26 | `FORMULA` | `F26_INCREMENTO_I_AUX` | `Matriz Consolidada!BI2` | `DECIMAL` | `6c56d0746308ce4feb55dce02f89a707778f52b60f9c2c3567ceff53d2ec53a1` | `FN: IF, MIN, OR` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 27 | `FORMULA` | `F27_INCREMENTO_F_AUX` | `Matriz Consolidada!BJ2` | `DECIMAL` | `a13de9cd39f2e89f2439a4ff64544d9d747a07c0205831b6085134b267255121` | `FN: IF, MAX, MIN, OR` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 28 | `FORMULA` | `F28_VALOR_RIESGO_RESIDUAL_AUX` | `Matriz Consolidada!BK2` | `DECIMAL` | `0cbe76a06c29252c7947fbd004998b92871a85ed612e525b3fe366cdb414bd26` | `FN: IFERROR, MAX, ROUND` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 29 | `FORMULA` | `F29_VERIFICACION_RIESGO_RESIDUAL` | `Matriz Consolidada!BL2` | `DECIMAL` | `26458fbc1dbe6213aaf0991d4e94979798c5ed7dd60d2e35e7bfb6b2fd44cd1c` | `FN: IFERROR` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 30 | `FORMULA` | `F30_VRR_2` | `Matriz Consolidada!BM2` | `DECIMAL` | `7d5d5f18438b5164beb90e20b71d3d78fd07e28272d6c4b9d546159653978982` | `FN: IFERROR` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 31 | `FORMULA` | `F31_VERIFICAR_VRR_2` | `Matriz Consolidada!BN2` | `DECIMAL` | `3987d16696bce41f691c4a52899f1b4b635a4910bc16dd11feade2b5479e07c2` | `FN: IFERROR` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 32 | `FORMULA` | `F32_VERIFICAR_FRECUENCIA` | `Matriz Consolidada!BO2` | `DECIMAL` | `6d8e37f04cd007fae24f5ce872d0e5a72ffe42248f2ef04d67a09e4422c850cb` | `FN: IFERROR` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 33 | `FORMULA` | `F33_VERIFICAR_IMPACTO` | `Matriz Consolidada!BP2` | `DECIMAL` | `b30444a0cdd1ffaa0b4cde7a1b54e51cba97eccc584104bd42ea51aead6cc6ab` | `FN: IFERROR` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+| 34 | `FORMULA` | `F34_DIFERENCIA_VRI_VRR` | `Matriz Consolidada!BQ2` | `DECIMAL` | `6267d4721727998c131b463adef6a58eafda2e91129b683997cf88fd83310527` | `FN: IFERROR` | `Fase 2` | _Pendiente Oracle (Javier/DBA)_ |
+
+#### 3.4 Propuesta técnica P28 — Materialización controlada de los 4 catálogos de cálculo
+
+Los 11 catálogos de captura recuperados en Nivel 3 (`MR_*`) deben permanecer intactos y excluidos como dependencias de cálculo por rol semántico. Para habilitar `F02`, `F03`–`F08` y `F14` con trazabilidad real y sin sustitución en memoria, se requiere materializar en `RL_MR_CATALOGOS` + `RL_MR_CATALOGOS_REVISIONES` (y sus elementos en `RL_MR_ELEMENTOS_CATALOGO`) exactamente los 4 catálogos canónicos definidos en `backend/RL.API/Features/MatricesRiesgos/Contracts/matriz_riesgos_catalogos_manifest.json` y `MatrizRiesgosCatalogoCanonico`:
+
+- **`CAT_NIVEL_RIESGO`** (`9` elementos activos, rol sugerido `CALCULO`): `1`→`Bajo`, `2`→`Bajo`, `3`→`Bajo`, `4`→`Medio`, `5`→`Medio`, `6`→`Medio`, `7`→`Alto`, `8`→`Alto`, `9`→`Alto`
+- **`CAT_EFECTIVIDAD_ESCALA`** (`6` elementos activos, rol sugerido `CALCULO`): `Inexistente`→`Inexistente`, `Inefectivo`→`Inefectivo`, `Razonable`→`Razonable`, `Parcialmente Efectivo`→`Parcialmente Efectivo`, `Moderado`→`Moderado`, `Alta Efectividad`→`Alta Efectividad`
+- **`CAT_EFECTIVIDAD_NIVEL`** (`6` elementos activos, rol sugerido `CALCULO`): `Inexistente`→`0`, `Inefectivo`→`1`, `Razonable`→`2`, `Parcialmente Efectivo`→`3`, `Moderado`→`4`, `Alta Efectividad`→`5`
+- **`CAT_EFECTIVIDAD_PORCENTAJE`** (`6` elementos activos, rol sugerido `CALCULO`): `Inexistente`→`0`, `Inefectivo`→`0`, `Razonable`→`0.3`, `Parcialmente Efectivo`→`0.5`, `Moderado`→`0.85`, `Alta Efectividad`→`0.9`
+
+- **Restricción de seguridad:** si en Oracle institucional existiera un `CAT_NIVEL_RIESGO` heredado de 4 niveles (`Bajo`/`Medio`/`Alto`/`Crítico`), no debe sobrescribirse silenciosamente ni usarse para cálculo; el código lo excluye/rechaza en modo fail-closed hasta su conciliación gobernada con los 9 niveles canónicos (`1..9`).
+- **Precondición operativa:** esta materialización no ha sido ejecutada ni generada como DML automático en esta intervención; requiere validación previa del reporte del script `65` por Javier/DBA y aprobación explícita de CHAT/Javier antes de cualquier escritura en Oracle institucional.
+
+### 4. Acciones institucionales concretas pendientes (Javier / DBA / CHAT)
+
+1. **GitHub Actions (automático sobre `5eda391d`):** verificar compilación Release, suite backend, suite Angular (incluyendo specs endurecidos de `configuracion-calculo`), validadores y el nuevo paso bloqueante `Certify Issue 65 Level 5 calculation governance and 47-resource publication against disposable Oracle XE` (`47/47`, reintento exacto, pin transitivo histórico congelado, rollback por auditoría, triggers de inmutabilidad y modos `BasePersisted`/`Governed`/parcial).
+2. **Javier / DBA (solo lectura inmediata):** ejecutar `database/19_matrices_riesgos/transicion/65_conciliacion_y_postcheck_nivel5_solo_lectura.sql` sobre Oracle institucional y adjuntar la salida sanitizada en Issue #65 para llenar la columna `Dato real Oracle` de los 47 recursos, verificar los 4 catálogos P28 y confirmar `PINS_SCHEMA_READY`.
+3. **Javier / DBA (tras visto bueno de conciliación):** aplicar en ventana autorizada `62_apply_resource_publication_pins.sql` (con precheck `62` y postcheck `63`) y definir la materialización gobernada de los 4 catálogos de cálculo P28.
+4. **Javier (aceptación funcional y visual + publicación real):** con actores administrativos distintos (`creador != revisor != aprobador != publicador`), probar la UI `configuracion-calculo` y ejecutar la publicación gobernada real en orden Fase 1 (13 recursos base) → Fase 2 (34 fórmulas), cerrando con una nueva lectura de la Sección D del script `65`.
+5. **CHAT:** realizar revisión independiente del Quality Gate del SHA publicado y del paquete de conciliación antes de certificar Nivel 5 o cerrar Issue #65.

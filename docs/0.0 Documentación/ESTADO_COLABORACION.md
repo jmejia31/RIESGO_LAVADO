@@ -1,4 +1,14 @@
-# ESTADO VIGENTE — COD, Issue #65, ciclo de publicación gobernada (2026-12-09)
+# ESTADO VIGENTE — ANTIG, Issue #65, remanentes programables Nivel 5 (2026-12-09)
+
+- Checkout `C:\RIESGO_LAVADO`, rama `desarrollo`; base remota `bf920d36f4027a3a4da25900fd3d38a082872a5b` (respaldo remoto `origin/respaldo/nivel-5-pre-antig-20261209-bf920d36` preservado). Issue #64 cerrada/congelada sin tocar; Nivel 6 sin iniciar.
+- Código, pruebas unitarias/contrato, suite física API+Oracle XE aislado, workflow bloqueante de CI y script solo lectura `65` publicados en `SOURCE_CODE_SHA=5eda391d096a424d7fc4c51410ed8cf8c7e36599` (17 archivos selectivos). Resueltos los defectos de P26 (`VALUE`/firmas semilla 25/`LOOKUP.CATALOG`), P27 (normalización decimal `0.70`→`0.7`), P28 (`CatalogWorkflowSchema` dual/fail-closed y retiro de sustitución en memoria de `CAT_NIVEL_RIESGO`), P30.A (reintento durable exacto `200`/`409`), P30.B (cierre transitivo durable con históricos congelados y `knownFieldKeys`), P30.C (endurecimiento UI `configuracion-calculo`) y P30.D (`AUD_ACCION='UPDATE'`+`accionNegocio='PUBLISH'` para `CK_RL_AUD_ACCION` y precheck solo lectura del esquema de pins `62–63`).
+- Expediente `docs/certificaciones/ISSUE-65-NIVEL-5-RECURSOS-CALCULO-2026-12-07.md` actualizado con el Entregable 4 (matriz completa de 47 recursos, orden topológico Fase 1→Fase 2, procedimiento CLOB/SHA-256 UTF-8, propuesta P28 y acciones institucionales) y sidecar `.sha256` recalculado (`9F656FFBEA6D1808739D01E53EE86C767D14F930577F94D744032407C3822115`).
+- Restricciones cumplidas: cero compilaciones/pruebas/Docker/XE/Playwright locales por orden expresa; cero lecturas/escrituras/publicaciones en Oracle institucional; revisión estática + `git -c core.whitespace=cr-at-eol diff --cached --check` (`PASS`); cambios locales ajenos preservados fuera del stage.
+- Pendientes: Quality Gate remoto en GitHub Actions para este SHA, conciliación solo lectura con `database/19_matrices_riesgos/transicion/65_conciliacion_y_postcheck_nivel5_solo_lectura.sql` (Javier/DBA), aplicación autorizada de `62–63` y decisión/materialización P28 de los 4 catálogos de cálculo, UAT y publicación gobernada real (Javier) y revisión independiente (CHAT). Issue #65 permanece `OPEN`.
+
+---
+
+# ANTECEDENTE — COD, Issue #65, ciclo de publicación gobernada (2026-12-09)
 
 - Checkout `C:\RIESGO_LAVADO`, rama `desarrollo`; base remota integrada `e59a473ea8c7123f489a028274cf17c624669340`. El fix del contrato #64 ya está publicado: `SELECT VER_ESTADO,VER_JSON ... FOR UPDATE`; el test conserva locks/validaciones/transacción. Se reutiliza el Gate reportado `48307852808`, sin repetirlo.
 - Código y pruebas de Level 5 publicados en `be3264720cd9284a6a9644052029a879001a2bbc` (API de lifecycle de fórmula, autorización administrativa de versiones de función/parámetro, distinción de actores por auditoría, opciones de dependencias persistidas, pins exactos y acción del administrador enlazada al Publication Gate existente). Expediente #65 y sidecar se actualizan en este mismo cierre.
