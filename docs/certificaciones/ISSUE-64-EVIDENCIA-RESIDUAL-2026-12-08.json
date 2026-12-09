@@ -144,5 +144,44 @@
     "issue64": "OPEN",
     "level4": "PARTIAL_READY_FOR_INDEPENDENT_REVIEW",
     "level5": "NOT_STARTED"
+  },
+  "cod_continuacion_2026_12_08_gate_48180634342": {
+    "baseline_sha": "9b89c06ad93fdf9b4d4d387e9307b1c27691739c",
+    "source_code_sha": "4d56fd418ff972354f141b62382c0fcfdd0f8577",
+    "scope": "Issue 64 residual: retry contract, canonical collision isolation, retired identity reservation, same-ID historical revision/hash verification",
+    "gate_48180634342": {
+      "reported_by_chat": "FAILURE",
+      "cause": "Stale test assertion expected raw CAT_CODIGO equality instead of UPPER(TRIM(CAT_CODIGO))",
+      "test_contract_updated": true,
+      "rollback_ora00001_unique_winner_guards_preserved": true
+    },
+    "tests_this_continuation": {
+      "backend_release": {"passed": 1490, "failed": 0, "skipped": 27, "total": 1517},
+      "focused_oracle_xe_and_contracts": {"passed": 38, "failed": 0, "skipped": 0},
+      "repository_xe_integration_cases": 4,
+      "frontend_build_lint": "NOT_RERUN_NO_FRONTEND_SOURCE_CHANGED"
+    },
+    "functional_guards": {
+      "library_ambiguous_active_identity": "FILTER_ONLY_AMBIGUOUS_CODE; KEEP_OTHER_CATALOGS_AVAILABLE",
+      "historical_ids": "NO_RENUMBER_NO_DELETE_NO_ARBITRARY_REASSIGNMENT",
+      "retired_code_variant_recreation": "REJECTED_IN_XE",
+      "historical_snapshot_metadata": "ACCEPT_ONLY_WITH_SAME_ID_REVISION_AND_VALID_HASH"
+    },
+    "tx12": {
+      "matcher": "/api/matrices-riesgos/formularios/{id}/definicion-v2",
+      "authenticated_playwright": "NOT_RUN",
+      "reason": "Fixture-mutating test targets 127.0.0.1:5043, occupied by the owner's API; owner services were preserved"
+    },
+    "institutional_read": {
+      "queries_this_continuation": 0,
+      "mp01_current_integrity": "NOT_VERIFIED",
+      "ids_37_38_and_dependency_matrix": "NOT_VERIFIED",
+      "institutional_ddl_dml": 0,
+      "mp01_restore_or_write": 0
+    },
+    "issue64": "OPEN",
+    "level4": "PARTIAL_READY_FOR_INDEPENDENT_REVIEW",
+    "level5": "NOT_STARTED",
+    "quality_gate_for_delivery_sha": "PENDING_CHAT_REVIEW"
   }
 }

@@ -361,3 +361,19 @@ Para UAT local, el propietario controla la ventana de cambio y parte del checkou
 - **No ejecutado:** E2E autenticado TX12, carreras HTTP reales en XE, lectura focal actual de ID96/151 y dependencias, matriz de pins/históricos con XE, Gate del nuevo SHA y revisión CHAT. No se reiniciaron servicios del propietario ni alteraron contenedores preexistentes.
 - **Seguridad/alcance:** consultas institucionales ejecutadas 0; DDL/DML institucional 0; recuperación/guardado/publicación de MP01 0; otros módulos, Excel y main intactos; Issue #64 abierta, Nivel 5 no iniciado.
 - **Estado:** corrección local y pruebas focales verdes, pero criterios 18–24 no quedan certificados integralmente. LEVEL_4=PARTIAL / READY_FOR_INDEPENDENT_REVIEW; siguen pendientes lectura independiente autorizada, E2E afectado, Gate del SHA publicado, revisión CHAT y aceptación del propietario.
+
+## Addendum de auditoría — continuación desde 9b89c06a (2026-12-08 18:42 -06:00, COD)
+
+**Orden revisada:** [Issue #64](https://github.com/jmejia31/RIESGO_LAVADO/issues/64), incluida la auditoría CHAT del [Gate 48180634342](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/48180634342). El checkout local/remoto antes del delta estaba en `9b89c06ad93fdf9b4d4d387e9307b1c27691739c`.
+
+**Cambios y evidencia de esta continuación:**
+
+- Se adaptó la prueba contractual al predicado canónico del reintento. Se mantienen rollback antes de la relectura, manejo específico de ORA-00001, enumeración de candidatos y reutilización solo de una coincidencia única de código físico, nombre y rol. Se agregaron negativos sintéticos de candidato ambiguo, colisión activa y variante de código retirado.
+- La biblioteca continúa disponible si hay otras identidades no ambiguas; filtra el código con más de una fila activa y nunca escoge un ID. La validación por código canónico bloquea operaciones ambiguas sin renumerar, eliminar o modificar históricos.
+- Los snapshots históricos solo conservan metadata del `CAT_ID` retirado si ese ID tiene una revisión verificable, hash recalculado correcto y metadata opcional coincidente. Revisión inexistente/incompatible o ID malformado falla cerrado.
+- Oracle XE descartable: regresión focal `38 PASS / 0 FAIL / 0 SKIP`, incluyendo cuatro pruebas físicas de repositorio. Suite backend Release `1490 PASS / 0 FAIL / 27 SKIP` (1517 total). El workflow preserva controles y actualiza el conteo de pruebas de repositorio XE a 15, correspondiente al inventario probado.
+- No se modificó frontend en esta continuación; build/lint anteriores son evidencia heredada, no se reejecutaron. TX12 ya observa `/definicion-v2`, pero no se ejecutó Playwright: el fixture mutante apunta a `127.0.0.1:5043`, en uso por la API del propietario, preservada sin reinicio ni manipulación.
+
+**Pendientes:** no hubo lectura Oracle institucional en esta continuación, por lo que no se certifica integridad actual de MP01 v1, situación real ID37/ID38 ni matriz institucional de pins/dependencias. Tampoco se ejecutaron Chromium/API/XE TX12, carrera HTTP de retiro frente a una nueva dependencia, Gate del SHA nuevo, revisión CHAT ni UAT focal del propietario. No se realizó DDL/DML institucional, ni se modificó o restauró MP01. `LEVEL_4=PARTIAL_READY_FOR_INDEPENDENT_REVIEW`; Issue #64 abierta; Nivel 5 no iniciado.
+
+`SOURCE_CODE_BASE_SHA=9b89c06ad93fdf9b4d4d387e9307b1c27691739c`; `SOURCE_CODE_SHA=4d56fd418ff972354f141b62382c0fcfdd0f8577`. El commit que contiene el expediente y la evidencia, hashes canónicos incluidos, se registrará en la bitácora; el Gate de la entrega debe comprobarlo CHAT.

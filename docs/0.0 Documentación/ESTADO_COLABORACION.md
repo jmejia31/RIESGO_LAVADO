@@ -1,4 +1,15 @@
-# ESTADO VIGENTE — COD, Issue #64, recuperación focal preparada y regresiones (2026-12-08 14:30 -06:00)
+# ESTADO VIGENTE — COD, Issue #64, identidad canónica y regresiones (2026-12-08 18:42 -06:00)
+
+- Base local y remota al iniciar: `9b89c06ad93fdf9b4d4d387e9307b1c27691739c`, rama `desarrollo`. La aserción del reintento concurrente quedó alineada con `UPPER(TRIM(CAT_CODIGO))`, manteniendo rollback, manejo ORA-00001 y reutilización de un único ganador exacto. La biblioteca excluye solo códigos con más de una fila activa; no escoge ni modifica identidades históricas.
+- La metadata de un snapshot histórico solo se acepta si existe revisión ligada al mismo `CAT_ID`, con hash recalculado válido y metadata opcional coincidente. XE sintético comprobó histórico retirado frente a identidad activa variante, colisión activa aislada y rechazo de re-alta de código retirado con espacios/cambio de caso.
+- Verificación actual: backend Release `1490 PASS / 0 FAIL / 27 SKIP` de 1517; regresión focal Oracle XE descartable `38 PASS / 0 FAIL / 0 SKIP`, incluidos cuatro casos de repositorio. El Angular build/lint previo es evidencia heredada aplicable; no se reejecutó porque no cambió frontend. TX12 E2E no se ejecutó.
+- El E2E TX12 apunta a fixture mutante en `127.0.0.1:5043`, ocupado por la API del propietario; se preservó esa API y el frontend 4200. La lectura Oracle institucional de MP01/IDs 37–38 no se reprodujo por el timeout de conexión previamente reportado; no se emitieron consultas ni escrituras institucionales en esta continuación.
+- Issue #64 abierta, Nivel 4 parcial; Gate del SHA de entrega, revisión CHAT, lectura institucional y UAT focal del propietario pendientes. MP01, Oracle institucional, servicios locales, Excel, contenedores XE preexistentes y cambios ajenos del checkout permanecen intactos. Nivel 5 no iniciado.
+- Commit de código/pruebas en `desarrollo`: `4d56fd41c8121e1077a808f51d3d0f3fa27f27f0`. Validadores adicionales completados: estructura (118 rutas/1420 archivos rastreados), base de datos, documentación (283 Markdown/303 enlaces), parseo JSON y hash canónico de evidencia.
+
+---
+
+# ESTADO ANTERIOR — COD, Issue #64, recuperación focal preparada y regresiones (2026-12-08 14:30 -06:00)
 
 - Código validado en `desarrollo`: `6a51222ad32ddeb37dd4f965b24d3aa6938f6259`. Se repararon los dos fallos del Gate 48146723548 y las expectativas incompatibles con el contrato versionado que expusieron las suites generales. Se conserva el control de 12 pruebas Oracle con cero omitidas.
 - MP01 v1 ID96: extracción autorizada de solo lectura procesada; SHA del envoltorio coincide con VER_HASH y el candidato privado conserva 6 secciones, 80 campos, 34 referencias de fórmula y 12 catálogos con 104 elementos. La comparación histórica no perdió claves de campo ni de catálogo. Procedimiento ejecutado exitosamente solo en XE sintético. Queda la aplicación institucional reservada al propietario/DBA y su verificación visual. MP01 v2 real es N/A.
