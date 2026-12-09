@@ -476,5 +476,50 @@
     "issue64": "OPEN",
     "level4": "PARTIAL_NOT_CERTIFIED",
     "evidence_commit_sha": "CONTAINING_DOCUMENTARY_COMMIT_REPORTED_IN_HANDOFF"
+  },
+  "antig_issue64_campo14_dueno_riesgo_selector_2026_12_09": {
+    "baseline_sha": "1459cb689dde653996cc0c84a1be98e799d57482",
+    "source_code_sha": "289465c1ea08cd509c2ba21bd48f13cdc94d573e",
+    "author": "ANTIG",
+    "branch": "desarrollo",
+    "scope": "Allow canonical field 14 (dueno_riesgo) to keep texto as initial type and explicitly toggle to selector-catalogo with exact MR_AREA_RESPONSABLE and optional manual input, plus reversible return to texto",
+    "contract_preserved": {
+      "canonical_id": 14,
+      "technical_key": "dueno_riesgo",
+      "required": true,
+      "institutional_data_type": "TEXT",
+      "cardinality": "1:1",
+      "initial_type": "texto",
+      "auto_binding": false,
+      "manual_value_option_preserved": true,
+      "field_03_and_other_80_fields_untouched": true
+    },
+    "modified_files": [
+      "backend/RL.API/Features/MatricesRiesgos/Domain/MatrizRiesgosCatalogoCanonico.cs",
+      "backend/RL.API/Features/MatricesRiesgos/Domain/CatalogosPlantillaInstitucional.cs",
+      "backend/RL.API/Features/MatricesRiesgos/Domain/FormularioValidador.cs",
+      "backend/RL.API.Tests/Features/MatricesRiesgos/CatalogosPlantillaInstitucionalTests.cs",
+      "backend/RL.API.Tests/Features/MatricesRiesgos/FormularioValidadorTests.cs",
+      "frontend/rl-app/src/app/features/admin/matrices-riesgos/utils/matrices-riesgos-catalogos-canonicos.ts",
+      "frontend/rl-app/src/app/features/admin/matrices-riesgos/utils/matrices-riesgos-catalogos-canonicos.spec.ts",
+      "frontend/rl-app/src/app/features/admin/matrices-riesgos/models/form-builder.models.ts",
+      "frontend/rl-app/src/app/features/admin/matrices-riesgos/models/form-builder.roundtrip.spec.ts",
+      "frontend/rl-app/src/app/features/admin/matrices-riesgos/utils/form-builder-validator.util.ts",
+      "frontend/rl-app/src/app/features/admin/matrices-riesgos/utils/form-builder-validator.util.spec.ts",
+      "frontend/rl-app/src/app/features/admin/matrices-riesgos/components/form-builder/inspector/form-builder-inspector.component.ts",
+      "frontend/rl-app/src/app/features/admin/matrices-riesgos/components/form-builder/inspector/form-builder-inspector.component.html",
+      "frontend/rl-app/src/app/features/admin/matrices-riesgos/components/form-builder/inspector/form-builder-inspector.component.spec.ts"
+    ],
+    "local_tests_builds_and_environments": "NOT_RUN_BY_ORDER",
+    "static_review_and_diff_check": "PASS",
+    "mp01_direct_modification": 0,
+    "institutional_oracle_ddl_dml": 0,
+    "preexisting_local_changes_preserved_unstaged": true,
+    "quality_gate": "PENDING_GITHUB_ACTIONS",
+    "chat_review": "PENDING",
+    "owner_acceptance": "PENDING",
+    "issue64": "OPEN",
+    "level4": "PARTIAL_NOT_CERTIFIED",
+    "evidence_commit_sha": "CONTAINING_DOCUMENTARY_COMMIT_REPORTED_IN_HANDOFF"
   }
 }

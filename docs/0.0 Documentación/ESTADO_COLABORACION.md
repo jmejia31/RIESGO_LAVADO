@@ -7438,3 +7438,10 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Hallazgo y corrección:** en el run `48331938914`, `H08` aprobó íntegramente y Vitest aprobó `1215/1216`, fallando solo `ux-action-icon-only.regression.spec.ts` sobre `8` botones en `configuracion-calculo.component.html` (`94`, `118`, `132`, `186`). Se añadieron `aria-label`, `title` y `<app-action-icon>` (`publish`, `cancel`, `iconoAccionEstado(estado)` en `configuracion-calculo.component.ts`), sin tocar otros módulos ni código backend.
 - **Verificación local:** validación estática de botones (`39/39` sin violaciones) y `git -c core.whitespace=cr-at-eol diff --cached --check` (`PASS`); sin ejecución local de builds ni pruebas.
 - **Siguiente paso:** push único a `origin/desarrollo`; GitHub Actions ejecuta el Gate del SHA final; CHAT revisa; Javier/DBA completan UAT, lecturas institucionales e incidente `5043`. Issue #64 sigue `OPEN`.
+
+## Continuación ANTIG — 2026-12-09 — Campo institucional 14 (`dueno_riesgo`) dual Texto / Selector (`MR_AREA_RESPONSABLE`)
+
+- **Base remota:** `1459cb689dde653996cc0c84a1be98e799d57482`, rama `desarrollo`. **Commit de código:** `289465c1ea08cd509c2ba21bd48f13cdc94d573e`.
+- **Alcance:** el campo `14` (`dueno_riesgo`) conserva `texto` como tipo inicial, permite alternar entre `Texto` y `Lista desplegable` en el inspector con selección explícita exclusiva de `MR_AREA_RESPONSABLE` y opción de captura manual (`permiteValorManual`), y limpia las asociaciones al regresar a `texto`, alineando Angular, serialización/deserialización, validadores y dominio `.NET` + pruebas de regresión. Campo `03`, restantes `80` campos, MP01, Oracle institucional e Issue #65 intactos.
+- **Verificación local:** revisión estática focal y `git -c core.whitespace=cr-at-eol diff --cached --check` (`PASS`); sin compilaciones, pruebas, Docker ni Playwright locales por orden expresa.
+- **Siguiente paso:** push único a `origin/desarrollo`; GitHub Actions valida `289465c1ea08cd509c2ba21bd48f13cdc94d573e`; Javier ejecuta aceptación visual/funcional y CHAT revisa. Issue #64 sigue `OPEN`.
