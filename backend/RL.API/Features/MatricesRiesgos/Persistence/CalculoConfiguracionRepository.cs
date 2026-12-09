@@ -73,8 +73,8 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
         await using var c = _db.CreateConnection(); await c.OpenAsync(); await using var tx = c.BeginTransaction();
         try
         {
-            const string sql = "UPDATE RL_MR_FORMULA_VERSIONES SET FOV_EXPRESION=:expression,FOV_TIPO_RESULTADO=:resultType,FOV_HASH=:hash,FOV_VERSION_ROW=FOV_VERSION_ROW+1 WHERE FOV_ID=:id AND FOV_ESTADO='DRAFT' AND FOV_VERSION_ROW=:row";
-            int n = await Execute(c, tx, sql, PClob("expression", dto.Expresion), P("resultType", dto.TipoResultado.Trim().ToUpperInvariant()), P("hash", hash), P("id", versionId), P("row", dto.VersionRow));
+            const string sql = "UPDATE RL_MR_FORMULA_VERSIONES SET FOV_EXPRESION=:expression,FOV_TIPO_RESULTADO=:resultType,FOV_HASH=:hash,FOV_VERSION_ROW=FOV_VERSION_ROW+1 WHERE FOV_ID=:id AND FOV_ESTADO='DRAFT' AND FOV_VERSION_ROW=:p_version_row";
+            int n = await Execute(c, tx, sql, PClob("expression", dto.Expresion), P("resultType", dto.TipoResultado.Trim().ToUpperInvariant()), P("hash", hash), P("id", versionId), P("p_version_row", dto.VersionRow));
             if (n != 1) { await tx.RollbackAsync(); return false; }
             await _auditoria.RegistrarAsync(c, tx, "RL_MR_FORMULA_VERSIONES", versionId.ToString(), "UPDATE", null, AuditJson(versionId, dto.VersionRow + 1, "DRAFT"), usuarioId, null, ip, Modulo);
             await tx.CommitAsync(); return true;
@@ -100,8 +100,8 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
             await reader.CloseAsync();
 
             int changed = await Execute(c, tx,
-                "UPDATE RL_MR_FORMULAS SET FOR_NOMBRE=:name,FOR_DESCRIPCION=:description,FOR_VERSION_ROW=FOR_VERSION_ROW+1 WHERE FOR_ID=:id AND FOR_VERSION_ROW=:row",
-                P("name", dto.Nombre), P("description", (object?)dto.Descripcion ?? DBNull.Value), P("id", formulaId), P("row", dto.VersionRow));
+                "UPDATE RL_MR_FORMULAS SET FOR_NOMBRE=:name,FOR_DESCRIPCION=:description,FOR_VERSION_ROW=FOR_VERSION_ROW+1 WHERE FOR_ID=:id AND FOR_VERSION_ROW=:p_version_row",
+                P("name", dto.Nombre), P("description", (object?)dto.Descripcion ?? DBNull.Value), P("id", formulaId), P("p_version_row", dto.VersionRow));
             if (changed != 1) { await tx.RollbackAsync(); return false; }
 
             await _auditoria.RegistrarAsync(
@@ -355,7 +355,7 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
     public async Task<bool> CambiarEstadoFormulaAsync(long formulaId, string estado, int versionRow, long usuarioId, string? ip)
     {
         await using var c = _db.CreateConnection(); await c.OpenAsync(); await using var tx = c.BeginTransaction();
-        try { int n=await Execute(c,tx,"UPDATE RL_MR_FORMULAS SET FOR_ESTADO=:state,FOR_VERSION_ROW=FOR_VERSION_ROW+1 WHERE FOR_ID=:id AND FOR_VERSION_ROW=:row",P("state",estado),P("id",formulaId),P("row",versionRow)); if(n!=1){await tx.RollbackAsync();return false;} await _auditoria.RegistrarAsync(c,tx,"RL_MR_FORMULAS",formulaId.ToString(),"UPDATE",null,AuditJson(formulaId,versionRow+1,estado),usuarioId,null,ip,Modulo); await tx.CommitAsync();return true; }
+        try { int n=await Execute(c,tx,"UPDATE RL_MR_FORMULAS SET FOR_ESTADO=:state,FOR_VERSION_ROW=FOR_VERSION_ROW+1 WHERE FOR_ID=:id AND FOR_VERSION_ROW=:p_version_row",P("state",estado),P("id",formulaId),P("p_version_row",versionRow)); if(n!=1){await tx.RollbackAsync();return false;} await _auditoria.RegistrarAsync(c,tx,"RL_MR_FORMULAS",formulaId.ToString(),"UPDATE",null,AuditJson(formulaId,versionRow+1,estado),usuarioId,null,ip,Modulo); await tx.CommitAsync();return true; }
         catch { await tx.RollbackAsync(); throw; }
     }
 
@@ -385,9 +385,9 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
         await using var c = _db.CreateConnection(); await c.OpenAsync(); await using var tx = c.BeginTransaction();
         try
         {
-            const string update = "UPDATE RL_MR_FUNCION_VERSIONES SET FUV_TIPO=:type,FUV_TIPO_RESULTADO=:resultType,FUV_SIGNATURE_JSON=:signature,FUV_DEFINICION_DSL=:dsl,FUV_HANDLER_KEY=:handler,FUV_MIN_ARITY=:minArity,FUV_MAX_ARITY=:maxArity,FUV_HASH=:hash,FUV_VERSION_ROW=FUV_VERSION_ROW+1 WHERE FUV_ID=:id AND FUV_ESTADO='DRAFT' AND FUV_VERSION_ROW=:row";
+            const string update = "UPDATE RL_MR_FUNCION_VERSIONES SET FUV_TIPO=:type,FUV_TIPO_RESULTADO=:resultType,FUV_SIGNATURE_JSON=:signature,FUV_DEFINICION_DSL=:dsl,FUV_HANDLER_KEY=:handler,FUV_MIN_ARITY=:minArity,FUV_MAX_ARITY=:maxArity,FUV_HASH=:hash,FUV_VERSION_ROW=FUV_VERSION_ROW+1 WHERE FUV_ID=:id AND FUV_ESTADO='DRAFT' AND FUV_VERSION_ROW=:p_version_row";
             string hash = CalculoConfiguracionValidation.Hash(string.Join("|", normalized.Tipo, dto.TipoResultado.Trim().ToUpperInvariant(), normalized.Handler, normalized.Dsl, normalized.Signature));
-            int n = await Execute(c, tx, update, P("type", normalized.Tipo), P("resultType", dto.TipoResultado.Trim().ToUpperInvariant()), PClob("signature", normalized.Signature), PClob("dsl", (object?)normalized.Dsl ?? DBNull.Value), P("handler", (object?)normalized.Handler ?? DBNull.Value), P("minArity", dto.MinArity), P("maxArity", (object?)dto.MaxArity ?? DBNull.Value), P("hash", hash), P("id", versionId), P("row", dto.VersionRow));
+            int n = await Execute(c, tx, update, P("type", normalized.Tipo), P("resultType", dto.TipoResultado.Trim().ToUpperInvariant()), PClob("signature", normalized.Signature), PClob("dsl", (object?)normalized.Dsl ?? DBNull.Value), P("handler", (object?)normalized.Handler ?? DBNull.Value), P("minArity", dto.MinArity), P("maxArity", (object?)dto.MaxArity ?? DBNull.Value), P("hash", hash), P("id", versionId), P("p_version_row", dto.VersionRow));
             if (n != 1) { await tx.RollbackAsync(); return false; }
             await Execute(c, tx, "DELETE FROM RL_MR_FUNCION_ARGUMENTOS WHERE FUA_FUNCION_VERSION_ID=:id", P("id", versionId));
             foreach (var arg in dto.Argumentos)
@@ -442,8 +442,8 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
         try
         {
             string hash = CalculoConfiguracionValidation.ComputeParameterHash(type, dto.ValorEntero, dto.ValorDecimal, dto.ValorBooleano, dto.ValorTexto, dto.ValorFecha);
-            const string sql = "UPDATE RL_MR_PARAMETRO_VERSIONES SET PAV_TIPO=:type,PAV_VALOR_ENTERO=:integerValue,PAV_VALOR_DECIMAL=:decimalValue,PAV_VALOR_BOOLEANO=:booleanValue,PAV_VALOR_TEXTO=:textValue,PAV_VALOR_FECHA=:dateValue,PAV_HASH=:hash,PAV_VERSION_ROW=PAV_VERSION_ROW+1 WHERE PAV_ID=:id AND PAV_ESTADO='DRAFT' AND PAV_VERSION_ROW=:row";
-            int n = await Execute(c, tx, sql, P("type", type), P("integerValue", (object?)dto.ValorEntero ?? DBNull.Value), P("decimalValue", (object?)dto.ValorDecimal ?? DBNull.Value), P("booleanValue", dto.ValorBooleano.HasValue ? (dto.ValorBooleano.Value ? 1 : 0) : (object)DBNull.Value), P("textValue", (object?)dto.ValorTexto ?? DBNull.Value), P("dateValue", (object?)dto.ValorFecha ?? DBNull.Value), P("hash", hash), P("id", versionId), P("row", dto.VersionRow));
+            const string sql = "UPDATE RL_MR_PARAMETRO_VERSIONES SET PAV_TIPO=:type,PAV_VALOR_ENTERO=:integerValue,PAV_VALOR_DECIMAL=:decimalValue,PAV_VALOR_BOOLEANO=:booleanValue,PAV_VALOR_TEXTO=:textValue,PAV_VALOR_FECHA=:dateValue,PAV_HASH=:hash,PAV_VERSION_ROW=PAV_VERSION_ROW+1 WHERE PAV_ID=:id AND PAV_ESTADO='DRAFT' AND PAV_VERSION_ROW=:p_version_row";
+            int n = await Execute(c, tx, sql, P("type", type), P("integerValue", (object?)dto.ValorEntero ?? DBNull.Value), P("decimalValue", (object?)dto.ValorDecimal ?? DBNull.Value), P("booleanValue", dto.ValorBooleano.HasValue ? (dto.ValorBooleano.Value ? 1 : 0) : (object)DBNull.Value), P("textValue", (object?)dto.ValorTexto ?? DBNull.Value), P("dateValue", (object?)dto.ValorFecha ?? DBNull.Value), P("hash", hash), P("id", versionId), P("p_version_row", dto.VersionRow));
             if (n != 1) { await tx.RollbackAsync(); return false; }
             await _auditoria.RegistrarAsync(c, tx, "RL_MR_PARAMETRO_VERSIONES", versionId.ToString(), "UPDATE", null, AuditJson(versionId, dto.VersionRow + 1, "DRAFT"), usuarioId, null, ip, Modulo);
             await tx.CommitAsync(); return true;
@@ -632,8 +632,8 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
 
             CalculoConfiguracionValidation.ValidateVersionTransition(state, "PUBLISHED");
             int changed = await Execute(connection, transaction,
-                $"UPDATE {table} SET {stateColumn}='PUBLISHED',{rowColumn}={rowColumn}+1 WHERE {idColumn}=:id AND {stateColumn}='APPROVED' AND {rowColumn}=:row AND LOWER({hashColumn})=LOWER(:hash)",
-                P("id", versionId), P("row", dto.VersionRow), P("hash", dto.HashEsperado));
+                $"UPDATE {table} SET {stateColumn}='PUBLISHED',{rowColumn}={rowColumn}+1 WHERE {idColumn}=:id AND {stateColumn}='APPROVED' AND {rowColumn}=:p_version_row AND LOWER({hashColumn})=LOWER(:hash)",
+                P("id", versionId), P("p_version_row", dto.VersionRow), P("hash", dto.HashEsperado));
             if (changed != 1) { await transaction.RollbackAsync(); return false; }
 
             await _auditoria.RegistrarAsync(
@@ -1106,8 +1106,8 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
                 await EnsureDifferentGovernanceActorAsync(c, tx, table, id, userId, "IN_REVIEW");
 
             string targetState=requestedState.Trim().ToUpperInvariant();
-            string update=$"UPDATE {table} SET {stateColumn}=:state,{rowColumn}={rowColumn}+1 WHERE {idColumn}=:id AND {rowColumn}=:row AND {stateColumn}=:currentState";
-            int n=await Execute(c,tx,update,P("state",targetState),P("id",id),P("row",dto.VersionRow),P("currentState",currentState));
+            string update=$"UPDATE {table} SET {stateColumn}=:state,{rowColumn}={rowColumn}+1 WHERE {idColumn}=:id AND {rowColumn}=:p_version_row AND {stateColumn}=:currentState";
+            int n=await Execute(c,tx,update,P("state",targetState),P("id",id),P("p_version_row",dto.VersionRow),P("currentState",currentState));
             if(n!=1){await tx.RollbackAsync();return false;}
             await _auditoria.RegistrarAsync(c,tx,table,id.ToString(),"UPDATE",null,AuditJson(id,dto.VersionRow+1,targetState),userId,null,ip,Modulo);
             await tx.CommitAsync();return true;
