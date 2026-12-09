@@ -267,6 +267,29 @@ jobs:
         shell: bash
         run: bash tools/qa/run_issue62_fail_closed_stdin_xe.sh
 
+      - name: Certify Issue 65 Level 5 calculation governance and 47-resource publication against disposable Oracle XE
+        env:
+          RL_ISSUE65_ORACLE_INTEGRATION_REQUIRED: 'true'
+          ISSUE65_ORACLE_CONNECTION_STRING: Data Source=(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=127.0.0.1)(PORT=1521))(CONNECT_DATA=(SERVICE_NAME=XE)));User Id=system;Password=${{ github.run_id }}-Block6-CI;
+          Database__Profile: LOCAL_XE
+          TZ: UTC
+        shell: bash
+        run: |
+          output="$(dotnet test backend/RL.API.Tests/RL.API.Tests.csproj --configuration Release --no-build --no-restore --filter FullyQualifiedName~CalculoConfiguracionPublicationOracleIntegrationTests --logger 'console;verbosity=detailed' 2>&1 | tee /dev/stderr)"
+          grep -Eq 'Total tests: *1' <<<"$output"
+          grep -Eq 'Passed: *1' <<<"$output"
+          ! grep -Eq 'Skipped: *[1-9]' <<<"$output"
+          grep -q 'ISSUE65_XE_CATALOG_MODES=PASS' <<<"$output"
+          grep -q 'ISSUE65_XE_SCHEMA_PRECHECK=PASS' <<<"$output"
+          grep -q 'ISSUE65_XE_P29_DRAFT_LIFECYCLE=PASS' <<<"$output"
+          grep -q 'ISSUE65_XE_47_PUBLISHED=47/47' <<<"$output"
+          grep -q 'ISSUE65_XE_IMMUTABILITY_TRIGGERS=PASS' <<<"$output"
+          grep -q 'ISSUE65_XE_RETRY_IDEMPOTENT=PASS' <<<"$output"
+          grep -q 'ISSUE65_XE_TRANSITIVE_HISTORICAL_PIN=PASS' <<<"$output"
+          grep -q 'ISSUE65_XE_AUDIT_ROLLBACK=PASS' <<<"$output"
+          grep -q 'ISSUE65_XE_CERTIFICATION=PASS' <<<"$output"
+          echo 'ISSUE65_LEVEL5_ORACLE_XE=PASS'
+
       - name: Certify Matrices synthetic purge 10th test against disposable Oracle XE
         env:
           RL_MATRICES_SYNTHETIC_PURGE_REQUIRED: 'true'

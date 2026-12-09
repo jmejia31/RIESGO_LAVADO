@@ -55,6 +55,15 @@ public static class CalculationDependencyGraph
 
 public sealed record PublicationValidationResult(bool CanPublish, IReadOnlyList<FormulaDiagnostic> Errors, CalculationPinning? Pinning);
 public sealed record CatalogRevisionSnapshot(long CatalogId, long RevisionId, int Version, string Code, string Hash, string RuntimeHash, CatalogSnapshot Snapshot);
+public sealed record PersistedResourcePublication(
+    long PublicationId,
+    string ResourceType,
+    long VersionId,
+    string Code,
+    int Version,
+    string Hash,
+    string DependenciesHash,
+    IReadOnlyList<DependenciaRecursoCalculoDto> Dependencies);
 
 /// <summary>
 /// Único punto de validación semántica previo a publicar una configuración.
@@ -213,16 +222,14 @@ public sealed class PublicationGate
                 ValorFecha = parameter.ValorFecha
             };
             string type = CalculoConfiguracionValidation.ValidateParameterVersion(value);
-            string content = System.Text.Json.JsonSerializer.Serialize(new
-            {
+            string expectedHash = CalculoConfiguracionValidation.ComputeParameterHash(
                 type,
                 value.ValorEntero,
                 value.ValorDecimal,
                 value.ValorBooleano,
                 value.ValorTexto,
-                value.ValorFecha
-            });
-            if (!CalculoConfiguracionValidation.Hash(content).Equals(parameter.Hash, StringComparison.OrdinalIgnoreCase))
+                value.ValorFecha);
+            if (!expectedHash.Equals(parameter.Hash, StringComparison.OrdinalIgnoreCase))
                 errors.Add(new(FormulaErrorCode.FORMULA_ARGUMENT_INVALID, "hash", "El hash del parámetro no coincide con su contenido tipado."));
         }
         catch (InvalidOperationException ex)

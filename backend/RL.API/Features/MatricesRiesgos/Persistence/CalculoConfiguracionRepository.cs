@@ -1,5 +1,6 @@
 using System.Data;
 using System.Data.Common;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Oracle.ManagedDataAccess.Client;
@@ -440,9 +441,9 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
         await using var c = _db.CreateConnection(); await c.OpenAsync(); await using var tx = c.BeginTransaction();
         try
         {
-            string value = JsonSerializer.Serialize(new { type, dto.ValorEntero, dto.ValorDecimal, dto.ValorBooleano, dto.ValorTexto, dto.ValorFecha });
+            string hash = CalculoConfiguracionValidation.ComputeParameterHash(type, dto.ValorEntero, dto.ValorDecimal, dto.ValorBooleano, dto.ValorTexto, dto.ValorFecha);
             const string sql = "UPDATE RL_MR_PARAMETRO_VERSIONES SET PAV_TIPO=:type,PAV_VALOR_ENTERO=:integerValue,PAV_VALOR_DECIMAL=:decimalValue,PAV_VALOR_BOOLEANO=:booleanValue,PAV_VALOR_TEXTO=:textValue,PAV_VALOR_FECHA=:dateValue,PAV_HASH=:hash,PAV_VERSION_ROW=PAV_VERSION_ROW+1 WHERE PAV_ID=:id AND PAV_ESTADO='DRAFT' AND PAV_VERSION_ROW=:row";
-            int n = await Execute(c, tx, sql, P("type", type), P("integerValue", (object?)dto.ValorEntero ?? DBNull.Value), P("decimalValue", (object?)dto.ValorDecimal ?? DBNull.Value), P("booleanValue", dto.ValorBooleano.HasValue ? (dto.ValorBooleano.Value ? 1 : 0) : (object)DBNull.Value), P("textValue", (object?)dto.ValorTexto ?? DBNull.Value), P("dateValue", (object?)dto.ValorFecha ?? DBNull.Value), P("hash", CalculoConfiguracionValidation.Hash(value)), P("id", versionId), P("row", dto.VersionRow));
+            int n = await Execute(c, tx, sql, P("type", type), P("integerValue", (object?)dto.ValorEntero ?? DBNull.Value), P("decimalValue", (object?)dto.ValorDecimal ?? DBNull.Value), P("booleanValue", dto.ValorBooleano.HasValue ? (dto.ValorBooleano.Value ? 1 : 0) : (object)DBNull.Value), P("textValue", (object?)dto.ValorTexto ?? DBNull.Value), P("dateValue", (object?)dto.ValorFecha ?? DBNull.Value), P("hash", hash), P("id", versionId), P("row", dto.VersionRow));
             if (n != 1) { await tx.RollbackAsync(); return false; }
             await _auditoria.RegistrarAsync(c, tx, "RL_MR_PARAMETRO_VERSIONES", versionId.ToString(), "UPDATE", null, AuditJson(versionId, dto.VersionRow + 1, "DRAFT"), usuarioId, null, ip, Modulo);
             await tx.CommitAsync(); return true;
@@ -457,6 +458,59 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
         await using var c=_db.CreateConnection();await c.OpenAsync();await using var cmd=Command("SELECT PAV_ID,PAV_PARAMETRO_ID,PAV_VERSION,PAV_TIPO,PAV_VALOR_ENTERO,PAV_VALOR_DECIMAL,PAV_VALOR_BOOLEANO,PAV_VALOR_TEXTO,PAV_VALOR_FECHA,PAV_ESTADO,PAV_HASH,PAV_VERSION_ROW FROM RL_MR_PARAMETRO_VERSIONES WHERE PAV_PARAMETRO_ID=:id ORDER BY PAV_VERSION DESC",c);cmd.Parameters.Add(new OracleParameter("id",parametroId));var x=new List<ParametroVersionDto>();await using var r=await cmd.ExecuteReaderAsync();while(await r.ReadAsync())x.Add(new ParametroVersionDto{Id=r.GetInt64(0),ParametroId=r.GetInt64(1),Version=r.GetInt32(2),Tipo=r.GetString(3),ValorEntero=NullableInt(r,4),ValorDecimal=NullableDecimal(r,5),ValorBooleano=NullableBool(r,6),ValorTexto=NullString(r,7),ValorFecha=NullableDate(r,8),Estado=r.GetString(9),Hash=r.GetString(10),VersionRow=r.GetInt32(11)});return x;
     }
 
+    public async Task<PersistedResourcePublication?> ObtenerPublicacionRecursoAsync(string tipo, long versionId)
+    {
+        string kind = tipo.Trim().ToUpperInvariant();
+        if (kind is not ("FORMULA" or "FUNCTION" or "PARAMETER") || versionId <= 0)
+            throw new ArgumentException("Identidad de recurso de cálculo inválida.", nameof(tipo));
+
+        await using var connection = _db.CreateConnection();
+        await connection.OpenAsync();
+        await EnsurePublicationPinsSchemaReadyAsync(connection, null);
+        return await ReadPersistedPublicationAsync(connection, null, kind, versionId);
+    }
+
+    public async Task<CatalogRevisionSnapshot?> ObtenerRevisionCatalogoPorIdAsync(long catalogId, long revisionId)
+    {
+        if (catalogId <= 0 || revisionId <= 0) return null;
+        await using var connection = _db.CreateConnection();
+        await connection.OpenAsync();
+        CatalogLibrarySchemaState schemaState = await CatalogWorkflowSchema.InspectAsync(connection);
+        CatalogWorkflowSchema.EnsureLibraryAvailable(schemaState);
+
+        bool governed = schemaState == CatalogLibrarySchemaState.Governed;
+        string sql = governed
+            ? @"SELECT c.CAT_ID,c.CAT_CODIGO,c.CAT_ACTIVO,c.CAT_ESTADO,c.CAT_ROL_SEMANTICO,r.CREV_ID,r.CREV_VERSION,r.CREV_HASH,r.CREV_SNAPSHOT_JSON
+                  FROM RL_MR_CATALOGOS_REVISIONES r JOIN RL_MR_CATALOGOS c ON c.CAT_ID=r.CREV_CATALOGO_ID
+                 WHERE r.CREV_ID=:revisionId AND c.CAT_ID=:catalogId"
+            : @"SELECT c.CAT_ID,c.CAT_CODIGO,c.CAT_ACTIVO,'PERSISTED' AS CAT_ESTADO,CAST(NULL AS VARCHAR2(80)) AS CAT_ROL_SEMANTICO,
+                       r.CREV_ID,r.CREV_VERSION,r.CREV_HASH,r.CREV_SNAPSHOT_JSON
+                  FROM RL_MR_CATALOGOS_REVISIONES r JOIN RL_MR_CATALOGOS c ON c.CAT_ID=r.CREV_CATALOGO_ID
+                 WHERE r.CREV_ID=:revisionId AND c.CAT_ID=:catalogId";
+        await using var command = Command(sql, connection);
+        command.Parameters.Add(P("revisionId", revisionId));
+        command.Parameters.Add(P("catalogId", catalogId));
+        await using var reader = await command.ExecuteReaderAsync();
+        if (!await reader.ReadAsync()) return null;
+
+        long id = reader.GetInt64(0);
+        string code = reader.GetString(1);
+        int active = Convert.ToInt32(reader.GetValue(2), CultureInfo.InvariantCulture);
+        string state = reader.GetString(3);
+        string? semanticRole = NullString(reader, 4);
+        long revId = reader.GetInt64(5);
+        int version = Convert.ToInt32(reader.GetValue(6), CultureInfo.InvariantCulture);
+        string hash = reader.GetString(7);
+        string json = reader.GetString(8);
+        await reader.CloseAsync();
+
+        await CatalogWorkflowSchema.EnsureCatalogIdentityConsistencyAsync(connection, null, code, schemaState);
+        if (active != 1 || (governed && state is "RETIRED" or "REJECTED"))
+            throw new InvalidOperationException($"El catálogo '{code}' está inactivo o retirado y no puede sostener una dependencia publicada.");
+
+        return ParseAndValidateCatalogRevision(id, revId, version, code, hash, json, semanticRole);
+    }
+
     public async Task<bool> PublicarRecursoCalculoAsync(string tipo, long versionId, PublicarRecursoCalculoDto dto, long usuarioId, string? ip)
     {
         string kind = tipo.Trim().ToUpperInvariant();
@@ -467,12 +521,11 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
             "PARAMETER" => ("RL_MR_PARAMETRO_VERSIONES","PAV_ID","PAV_ESTADO","PAV_VERSION_ROW","PAV_HASH","PAV_PARAMETRO_ID","RL_MR_PARAMETROS_CALCULO","PAC_ID","PAC_ESTADO","PAC_CODIGO","PAV_VERSION"),
             _ => throw new ArgumentException("Tipo de recurso de cálculo no reconocido.", nameof(tipo))
         };
-        if (dto.Dependencias.Select(x => $"{x.Tipo}:{x.Codigo}").Distinct(StringComparer.OrdinalIgnoreCase).Count() != dto.Dependencias.Count)
-            throw new InvalidOperationException("La solicitud repite dependencias del mismo recurso.");
 
-        string dependencyHash = CalculoConfiguracionValidation.Hash(string.Join("\n", dto.Dependencias
-            .OrderBy(x => x.Tipo, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Codigo, StringComparer.OrdinalIgnoreCase)
-            .Select(x => string.Join("|", x.Tipo.ToUpperInvariant(), x.Codigo.Trim().ToUpperInvariant(), x.VersionId, x.Version, x.Hash.ToLowerInvariant(), x.RevisionCatalogoId, x.RuntimeHash?.ToLowerInvariant()))));
+        IReadOnlyList<DependenciaRecursoCalculoDto> canonicalDependencies =
+            CalculoConfiguracionValidation.CanonicalizePublicationDependencies(dto.Dependencias);
+        string dependencyHash = CalculoConfiguracionValidation.ComputeDependenciesHash(canonicalDependencies);
+        string trimmedMotivo = dto.Motivo.Trim();
 
         await using var connection = _db.CreateConnection();
         await connection.OpenAsync();
@@ -480,6 +533,8 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
         try
         {
             await CatalogWorkflowSchema.LockCatalogDependencyWritesAsync(connection, transaction);
+            await EnsurePublicationPinsSchemaReadyAsync(connection, transaction);
+
             string select = $"SELECT v.{stateColumn},v.{rowColumn},v.{hashColumn},m.{codeColumn},v.{versionColumn},m.{masterStateColumn} FROM {table} v JOIN {masterTable} m ON m.{masterIdColumn}=v.{versionMasterIdColumn} WHERE v.{idColumn}=:id FOR UPDATE";
             await using var read = Command(select, connection, transaction);
             read.Parameters.Add(P("id", versionId));
@@ -496,11 +551,9 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
 
             if (state.Equals("PUBLISHED", StringComparison.OrdinalIgnoreCase))
             {
-                await using var existing = Command("SELECT RCP_HASH,RCP_DEPENDENCIAS_HASH FROM RL_MR_CALC_PUBLICACIONES WHERE RCP_RECURSO_TIPO=:kind AND RCP_VERSION_ID=:id", connection, transaction);
-                existing.Parameters.Add(P("kind", kind)); existing.Parameters.Add(P("id", versionId));
-                await using var prior = await existing.ExecuteReaderAsync();
-                bool same = await prior.ReadAsync() && prior.GetString(0).Equals(hash, StringComparison.OrdinalIgnoreCase)
-                    && prior.GetString(1).Equals(dependencyHash, StringComparison.OrdinalIgnoreCase);
+                bool same = await VerifyDurableExactRetryAsync(
+                    connection, transaction, kind, table, versionId, code, version, row, hash,
+                    dto.HashEsperado, dto.VersionRow, trimmedMotivo, canonicalDependencies, dependencyHash, usuarioId);
                 await transaction.RollbackAsync();
                 return same;
             }
@@ -510,31 +563,103 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
 
             await EnsureDifferentGovernanceActorAsync(connection, transaction, table, versionId, usuarioId, "APPROVED");
 
-            foreach (DependenciaRecursoCalculoDto dependency in dto.Dependencias)
-                await ValidatePublicationDependencyAsync(connection, transaction, dependency);
+            var requestByKey = canonicalDependencies.ToDictionary(
+                item => $"{item.Tipo}|{item.Codigo}", StringComparer.Ordinal);
+            var requiredTransitivePins = new Dictionary<string, DependenciaRecursoCalculoDto>(StringComparer.Ordinal);
+            var frozenCatalogRevisions = new HashSet<(long CatalogId, long RevisionId)>();
+
+            foreach (DependenciaRecursoCalculoDto dependency in canonicalDependencies.Where(item => item.Tipo is "FUNCTION" or "PARAMETER"))
+            {
+                await ValidatePublicationDependencyAsync(connection, transaction, dependency, allowFrozenHistoricalRevision: false);
+                PersistedResourcePublication? persisted = await ReadPersistedPublicationAsync(connection, transaction, dependency.Tipo, dependency.VersionId);
+                if (persisted is null)
+                    throw new InvalidOperationException($"La dependencia publicada {dependency.Codigo}@{dependency.Version} carece de publicación física verificable en RL_MR_CALC_PUBLICACIONES.");
+                if (!persisted.Code.Equals(dependency.Codigo, StringComparison.OrdinalIgnoreCase)
+                    || persisted.Version != dependency.Version
+                    || !persisted.Hash.Equals(dependency.Hash, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException($"La publicación física de {dependency.Codigo}@{dependency.Version} no coincide con su identidad o hash.");
+
+                IReadOnlyList<DependenciaRecursoCalculoDto> persistedDeps =
+                    CalculoConfiguracionValidation.CanonicalizePublicationDependencies(persisted.Dependencies);
+                if (!CalculoConfiguracionValidation.ComputeDependenciesHash(persistedDeps).Equals(persisted.DependenciesHash, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException($"Los pins durables de la dependencia {dependency.Codigo}@{dependency.Version} están incompletos o alterados.");
+
+                if (dependency.Tipo == "PARAMETER" && persistedDeps.Count != 0)
+                    throw new InvalidOperationException($"El parámetro publicado {dependency.Codigo}@{dependency.Version} contiene dependencias inválidas.");
+
+                foreach (DependenciaRecursoCalculoDto transitive in persistedDeps)
+                {
+                    string key = $"{transitive.Tipo}|{transitive.Codigo}";
+                    if (requiredTransitivePins.TryGetValue(key, out DependenciaRecursoCalculoDto? existingPin))
+                    {
+                        if (!PinsEqual(existingPin, transitive))
+                            throw new InvalidOperationException($"Conflicto de dependencias transitivas para {transitive.Tipo} {transitive.Codigo}: dos dependencias fijan versiones o hashes distintos.");
+                    }
+                    else
+                    {
+                        requiredTransitivePins.Add(key, transitive);
+                    }
+
+                    if (!requestByKey.TryGetValue(key, out DependenciaRecursoCalculoDto? requestedPin) || !PinsEqual(requestedPin, transitive))
+                        throw new InvalidOperationException($"La solicitud debe conservar exactamente el pin transitivo durable de {transitive.Tipo} {transitive.Codigo}@{transitive.Version}.");
+
+                    if (transitive.Tipo == "CATALOG" && transitive.RevisionCatalogoId.HasValue)
+                        frozenCatalogRevisions.Add((transitive.VersionId, transitive.RevisionCatalogoId.Value));
+                }
+            }
+
+            foreach (DependenciaRecursoCalculoDto dependency in canonicalDependencies.Where(item => item.Tipo == "CATALOG"))
+            {
+                bool allowFrozen = dependency.RevisionCatalogoId.HasValue
+                    && frozenCatalogRevisions.Contains((dependency.VersionId, dependency.RevisionCatalogoId.Value));
+                await ValidatePublicationDependencyAsync(connection, transaction, dependency, allowFrozenHistoricalRevision: allowFrozen);
+            }
 
             long publicationId = await Next(connection, transaction, "SEQ_RL_MR_CALC_PUBLICACIONES");
             await Execute(connection, transaction,
                 "INSERT INTO RL_MR_CALC_PUBLICACIONES(RCP_ID,RCP_RECURSO_TIPO,RCP_VERSION_ID,RCP_CODIGO,RCP_VERSION,RCP_HASH,RCP_DEPENDENCIAS_HASH,RCP_MOTIVO,RCP_USR_ID,RCP_FECHA,RCP_VERSION_ROW) VALUES(:id,:kind,:versionId,:code,:version,:hash,:dependenciesHash,:reason,:userId,SYSDATE,1)",
-                P("id", publicationId), P("kind", kind), P("versionId", versionId), P("code", code), P("version", version), P("hash", hash), P("dependenciesHash", dependencyHash), P("reason", dto.Motivo.Trim()), P("userId", usuarioId));
+                P("id", publicationId), P("kind", kind), P("versionId", versionId), P("code", code.Trim().ToUpperInvariant()), P("version", version), P("hash", hash.ToLowerInvariant()), P("dependenciesHash", dependencyHash), P("reason", trimmedMotivo), P("userId", usuarioId));
 
-            foreach (DependenciaRecursoCalculoDto dependency in dto.Dependencias)
+            foreach (DependenciaRecursoCalculoDto dependency in canonicalDependencies)
             {
                 long dependencyId = await Next(connection, transaction, "SEQ_RL_MR_CALC_PUB_DEPS");
                 await Execute(connection, transaction,
                     "INSERT INTO RL_MR_CALC_PUBLICACION_DEPS(RCD_ID,RCD_PUBLICACION_ID,RCD_TIPO,RCD_CODIGO,RCD_VERSION_ID,RCD_VERSION,RCD_HASH,RCD_REVISION_ID,RCD_RUNTIME_HASH) VALUES(:id,:publicationId,:type,:code,:versionId,:version,:hash,:revisionId,:runtimeHash)",
-                    P("id", dependencyId), P("publicationId", publicationId), P("type", dependency.Tipo.Trim().ToUpperInvariant()), P("code", dependency.Codigo.Trim().ToUpperInvariant()),
+                    P("id", dependencyId), P("publicationId", publicationId), P("type", dependency.Tipo), P("code", dependency.Codigo),
                     P("versionId", dependency.VersionId), P("version", dependency.Version), P("hash", dependency.Hash),
                     P("revisionId", (object?)dependency.RevisionCatalogoId ?? DBNull.Value), P("runtimeHash", (object?)dependency.RuntimeHash ?? DBNull.Value));
             }
 
             CalculoConfiguracionValidation.ValidateVersionTransition(state, "PUBLISHED");
             int changed = await Execute(connection, transaction,
-                $"UPDATE {table} SET {stateColumn}='PUBLISHED',{rowColumn}={rowColumn}+1 WHERE {idColumn}=:id AND {stateColumn}='APPROVED' AND {rowColumn}=:row AND {hashColumn}=:hash",
+                $"UPDATE {table} SET {stateColumn}='PUBLISHED',{rowColumn}={rowColumn}+1 WHERE {idColumn}=:id AND {stateColumn}='APPROVED' AND {rowColumn}=:row AND LOWER({hashColumn})=LOWER(:hash)",
                 P("id", versionId), P("row", dto.VersionRow), P("hash", dto.HashEsperado));
             if (changed != 1) { await transaction.RollbackAsync(); return false; }
-            await _auditoria.RegistrarAsync(connection, transaction, table, versionId.ToString(), "PUBLISH",
-                AuditJson(versionId, row, "APPROVED"), JsonSerializer.Serialize(new { versionId, versionRow = row + 1, estado = "PUBLISHED", publicationId, hash, dependencyHash, motivo = dto.Motivo.Trim() }), usuarioId, null, ip, Modulo);
+
+            await _auditoria.RegistrarAsync(
+                connection,
+                transaction,
+                table,
+                versionId.ToString(CultureInfo.InvariantCulture),
+                "UPDATE",
+                AuditJson(versionId, row, "APPROVED"),
+                JsonSerializer.Serialize(new
+                {
+                    accionNegocio = "PUBLISH",
+                    versionId,
+                    previousVersionRow = row,
+                    versionRow = row + 1,
+                    estado = "PUBLISHED",
+                    state = "PUBLISHED",
+                    publicationId,
+                    hash = hash.ToLowerInvariant(),
+                    dependencyHash,
+                    motivo = trimmedMotivo
+                }),
+                usuarioId,
+                null,
+                ip,
+                Modulo);
             await transaction.CommitAsync();
             return true;
         }
@@ -545,36 +670,84 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
     {
         await using var connection = _db.CreateConnection();
         await connection.OpenAsync();
-        const string sql = @"SELECT c.CAT_ID,c.CAT_CODIGO,r.CREV_ID,r.CREV_VERSION,r.CREV_HASH,r.CREV_SNAPSHOT_JSON
-            FROM RL_MR_CATALOGOS c JOIN RL_MR_CATALOGOS_REVISIONES r ON r.CREV_CATALOGO_ID=c.CAT_ID
-            WHERE c.CAT_ACTIVO=1
-              AND r.CREV_VERSION=(SELECT MAX(r2.CREV_VERSION) FROM RL_MR_CATALOGOS_REVISIONES r2 WHERE r2.CREV_CATALOGO_ID=c.CAT_ID)
-            ORDER BY c.CAT_CODIGO";
+        CatalogLibrarySchemaState schemaState = await CatalogWorkflowSchema.InspectAsync(connection);
+        CatalogWorkflowSchema.EnsureLibraryAvailable(schemaState);
+        await CatalogWorkflowSchema.EnsureCatalogRevisionsCompleteAsync(connection);
+
+        bool governed = schemaState == CatalogLibrarySchemaState.Governed;
+        string sql = governed
+            ? @"SELECT c.CAT_ID,c.CAT_CODIGO,c.CAT_ROL_SEMANTICO,c.CAT_HASH,r.CREV_ID,r.CREV_VERSION,r.CREV_HASH,r.CREV_SNAPSHOT_JSON
+                  FROM RL_MR_CATALOGOS c JOIN RL_MR_CATALOGOS_REVISIONES r ON r.CREV_CATALOGO_ID=c.CAT_ID
+                 WHERE c.CAT_ACTIVO=1
+                   AND c.CAT_ESTADO='APPROVED'
+                   AND (SELECT COUNT(*) FROM RL_MR_CATALOGOS identity_row
+                         WHERE identity_row.CAT_ACTIVO=1
+                           AND UPPER(TRIM(identity_row.CAT_CODIGO))=UPPER(TRIM(c.CAT_CODIGO)))=1
+                   AND r.CREV_VERSION=(SELECT MAX(r2.CREV_VERSION) FROM RL_MR_CATALOGOS_REVISIONES r2 WHERE r2.CREV_CATALOGO_ID=c.CAT_ID)
+                 ORDER BY c.CAT_CODIGO"
+            : @"SELECT c.CAT_ID,c.CAT_CODIGO,CAST(NULL AS VARCHAR2(80)) AS CAT_ROL_SEMANTICO,CAST(NULL AS VARCHAR2(64)) AS CAT_HASH,
+                       r.CREV_ID,r.CREV_VERSION,r.CREV_HASH,r.CREV_SNAPSHOT_JSON
+                  FROM RL_MR_CATALOGOS c JOIN RL_MR_CATALOGOS_REVISIONES r ON r.CREV_CATALOGO_ID=c.CAT_ID
+                 WHERE c.CAT_ACTIVO=1
+                   AND (SELECT COUNT(*) FROM RL_MR_CATALOGOS identity_row
+                         WHERE identity_row.CAT_ACTIVO=1
+                           AND UPPER(TRIM(identity_row.CAT_CODIGO))=UPPER(TRIM(c.CAT_CODIGO)))=1
+                   AND r.CREV_VERSION=(SELECT MAX(r2.CREV_VERSION) FROM RL_MR_CATALOGOS_REVISIONES r2 WHERE r2.CREV_CATALOGO_ID=c.CAT_ID)
+                 ORDER BY c.CAT_CODIGO";
+
         await using var command = Command(sql, connection);
         var result = new List<CatalogRevisionSnapshot>();
         await using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
         {
-            long catalogId = reader.GetInt64(0); string code = reader.GetString(1); long revisionId = reader.GetInt64(2);
-            int version = reader.GetInt32(3); string hash = reader.GetString(4); string json = reader.GetString(5);
-            JsonNode node = JsonNode.Parse(json) ?? throw new InvalidOperationException($"Revisión de catálogo {code} inválida.");
-            if (!CatalogoSnapshotBiblioteca.CalcularHash(node).Equals(hash, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException($"El hash de la revisión persistida de {code} no coincide con su snapshot.");
-            JsonObject snapshot = node as JsonObject ?? throw new InvalidOperationException($"Snapshot de catálogo {code} inválido.");
-            JsonArray elements = snapshot["elementos"] as JsonArray ?? throw new InvalidOperationException($"El catálogo {code} no contiene elementos.");
-            var runtimeElements = elements.Select((element,index) => new RL.API.Features.Catalogos.Contracts.ElementoCatalogoMatricesDto(
-                index + 1, element?["codigo"]?.GetValue<string>() ?? string.Empty, element?["valor"]?.GetValue<string>() ?? string.Empty,
-                element?["orden"]?.GetValue<int>() ?? index + 1, element?["activo"]?.GetValue<bool>() ?? true)).ToArray();
-            var runtime = new CatalogSnapshot(code, true, runtimeElements);
-            result.Add(new CatalogRevisionSnapshot(catalogId, revisionId, version, code, hash, CatalogSnapshotHasher.Compute(runtime), runtime));
+            long catalogId = reader.GetInt64(0);
+            string code = reader.GetString(1);
+            string? semanticRole = NullString(reader, 2);
+            string? catalogHash = NullString(reader, 3);
+            long revisionId = reader.GetInt64(4);
+            int version = Convert.ToInt32(reader.GetValue(5), CultureInfo.InvariantCulture);
+            string hash = reader.GetString(6);
+            string json = reader.GetString(7);
+
+            if (governed && !string.IsNullOrWhiteSpace(catalogHash) && !catalogHash.Equals(hash, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"El hash vigente del catálogo {code} no coincide con su última revisión persistida.");
+
+            if (!CalculoConfiguracionValidation.IsCatalogRoleEligibleForCalculation(semanticRole))
+                continue;
+
+            JsonNode? parsed = JsonNode.Parse(json);
+            if (parsed is JsonObject snapshotObj)
+            {
+                string? snapshotRole = snapshotObj["metadatosOriginales"]?["rolSemantico"]?.GetValue<string>();
+                if (!CalculoConfiguracionValidation.IsCatalogRoleEligibleForCalculation(snapshotRole))
+                    continue;
+            }
+
+            CatalogRevisionSnapshot candidate = ParseAndValidateCatalogRevision(
+                catalogId, revisionId, version, code, hash, json, semanticRole, validateCalculationSemantics: false);
+            try
+            {
+                CalculoConfiguracionValidation.ValidateCalculationCatalogSnapshot(candidate.Snapshot);
+            }
+            catch (InvalidOperationException)
+            {
+                // Semantically ineligible catalogs (e.g., legacy four-band risk display)
+                // are not offered as calculation candidates; explicit publication still fails closed.
+                continue;
+            }
+            result.Add(candidate);
         }
         return result;
     }
 
-    private static async Task ValidatePublicationDependencyAsync(OracleConnection connection, OracleTransaction transaction, DependenciaRecursoCalculoDto dependency)
+    private static async Task ValidatePublicationDependencyAsync(
+        OracleConnection connection,
+        OracleTransaction transaction,
+        DependenciaRecursoCalculoDto dependency,
+        bool allowFrozenHistoricalRevision)
     {
         string kind = dependency.Tipo.Trim().ToUpperInvariant();
-        if (!System.Text.RegularExpressions.Regex.IsMatch(dependency.Hash ?? string.Empty, "^[0-9A-Fa-f]{64}$"))
+        if (!CalculoConfiguracionValidation.IsValidSha256(dependency.Hash))
             throw new InvalidOperationException("La dependencia no tiene un hash válido.");
         if (kind == "FUNCTION" || kind == "PARAMETER")
         {
@@ -593,32 +766,296 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
                 throw new InvalidOperationException("Una dependencia de cálculo no admite metadatos de revisión de catálogo.");
             return;
         }
-        if (kind != "CATALOG" || !dependency.RevisionCatalogoId.HasValue || string.IsNullOrWhiteSpace(dependency.RuntimeHash))
+        if (kind != "CATALOG" || !dependency.RevisionCatalogoId.HasValue || !CalculoConfiguracionValidation.IsValidSha256(dependency.RuntimeHash))
             throw new InvalidOperationException("La dependencia de catálogo requiere una revisión y un hash runtime exactos.");
 
-        await using var catalog = Command(@"SELECT c.CAT_ID,c.CAT_CODIGO,c.CAT_ACTIVO,r.CREV_VERSION,r.CREV_HASH,r.CREV_SNAPSHOT_JSON
-            FROM RL_MR_CATALOGOS_REVISIONES r JOIN RL_MR_CATALOGOS c ON c.CAT_ID=r.CREV_CATALOGO_ID
-            WHERE r.CREV_ID=:revisionId AND c.CAT_ID=:catalogId AND c.CAT_ACTIVO=1
-              AND r.CREV_VERSION=(SELECT MAX(r2.CREV_VERSION) FROM RL_MR_CATALOGOS_REVISIONES r2 WHERE r2.CREV_CATALOGO_ID=c.CAT_ID)
-            FOR UPDATE OF c.CAT_ID", connection, transaction);
-        catalog.Parameters.Add(P("revisionId", dependency.RevisionCatalogoId.Value)); catalog.Parameters.Add(P("catalogId", dependency.VersionId));
+        CatalogLibrarySchemaState schemaState = await CatalogWorkflowSchema.InspectAsync(connection, transaction);
+        CatalogWorkflowSchema.EnsureLibraryAvailable(schemaState);
+        await CatalogWorkflowSchema.EnsureCatalogIdentityConsistencyAsync(connection, transaction, dependency.Codigo, schemaState);
+
+        bool governed = schemaState == CatalogLibrarySchemaState.Governed;
+        string latestFilter = allowFrozenHistoricalRevision
+            ? string.Empty
+            : " AND r.CREV_VERSION=(SELECT MAX(r2.CREV_VERSION) FROM RL_MR_CATALOGOS_REVISIONES r2 WHERE r2.CREV_CATALOGO_ID=c.CAT_ID)";
+        string catalogSql = governed
+            ? $@"SELECT c.CAT_ID,c.CAT_CODIGO,c.CAT_ACTIVO,c.CAT_ESTADO,c.CAT_ROL_SEMANTICO,c.CAT_HASH,r.CREV_VERSION,r.CREV_HASH,r.CREV_SNAPSHOT_JSON
+                   FROM RL_MR_CATALOGOS_REVISIONES r JOIN RL_MR_CATALOGOS c ON c.CAT_ID=r.CREV_CATALOGO_ID
+                  WHERE r.CREV_ID=:revisionId AND c.CAT_ID=:catalogId AND c.CAT_ACTIVO=1{latestFilter}
+                    FOR UPDATE OF c.CAT_ID"
+            : $@"SELECT c.CAT_ID,c.CAT_CODIGO,c.CAT_ACTIVO,'PERSISTED' AS CAT_ESTADO,CAST(NULL AS VARCHAR2(80)) AS CAT_ROL_SEMANTICO,CAST(NULL AS VARCHAR2(64)) AS CAT_HASH,
+                        r.CREV_VERSION,r.CREV_HASH,r.CREV_SNAPSHOT_JSON
+                   FROM RL_MR_CATALOGOS_REVISIONES r JOIN RL_MR_CATALOGOS c ON c.CAT_ID=r.CREV_CATALOGO_ID
+                  WHERE r.CREV_ID=:revisionId AND c.CAT_ID=:catalogId AND c.CAT_ACTIVO=1{latestFilter}
+                    FOR UPDATE OF c.CAT_ID";
+
+        await using var catalog = Command(catalogSql, connection, transaction);
+        catalog.Parameters.Add(P("revisionId", dependency.RevisionCatalogoId.Value));
+        catalog.Parameters.Add(P("catalogId", dependency.VersionId));
         await using var revision = await catalog.ExecuteReaderAsync();
-        if (!await revision.ReadAsync() || !revision.GetString(1).Equals(dependency.Codigo, StringComparison.OrdinalIgnoreCase)
-            || revision.GetInt32(2) != 1 || revision.GetInt32(3) != dependency.Version || !revision.GetString(4).Equals(dependency.Hash, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException($"La revisión persistida vigente del catálogo {dependency.Codigo} no coincide con los pins solicitados.");
-        string snapshotJson = revision.GetString(5);
-        JsonNode snapshotNode = JsonNode.Parse(snapshotJson) ?? throw new InvalidOperationException("Snapshot de catálogo inválido.");
-        if (!CatalogoSnapshotBiblioteca.CalcularHash(snapshotNode).Equals(dependency.Hash, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("El hash almacenado de la revisión de catálogo no coincide con el snapshot.");
-        JsonObject snapshot = snapshotNode as JsonObject ?? throw new InvalidOperationException("Snapshot de catálogo inválido.");
-        JsonArray elements = snapshot["elementos"] as JsonArray ?? throw new InvalidOperationException("La revisión no contiene elementos.");
-        var runtimeElements = elements.Select((element, index) => new RL.API.Features.Catalogos.Contracts.ElementoCatalogoMatricesDto(
-            index + 1, element?["codigo"]?.GetValue<string>() ?? string.Empty, element?["valor"]?.GetValue<string>() ?? string.Empty,
-            element?["orden"]?.GetValue<int>() ?? index + 1, element?["activo"]?.GetValue<bool>() ?? true)).ToArray();
-        var runtimeSnapshot = new CatalogSnapshot(dependency.Codigo, true, runtimeElements);
-        if (!CatalogSnapshotHasher.Compute(runtimeSnapshot).Equals(dependency.RuntimeHash, StringComparison.OrdinalIgnoreCase))
+        if (!await revision.ReadAsync())
+            throw new InvalidOperationException($"La revisión persistida del catálogo {dependency.Codigo} no existe, no está activa o dejó de ser vigente.");
+
+        string code = revision.GetString(1);
+        int active = Convert.ToInt32(revision.GetValue(2), CultureInfo.InvariantCulture);
+        string catalogState = revision.GetString(3);
+        string? semanticRole = NullString(revision, 4);
+        string? catalogHash = NullString(revision, 5);
+        int revisionVersion = Convert.ToInt32(revision.GetValue(6), CultureInfo.InvariantCulture);
+        string revisionHash = revision.GetString(7);
+        string snapshotJson = revision.GetString(8);
+
+        if (!code.Equals(dependency.Codigo, StringComparison.OrdinalIgnoreCase)
+            || active != 1
+            || revisionVersion != dependency.Version
+            || !revisionHash.Equals(dependency.Hash, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"La revisión persistida del catálogo {dependency.Codigo} no coincide con los pins solicitados.");
+
+        if (governed)
+        {
+            if (!allowFrozenHistoricalRevision && !catalogState.Equals("APPROVED", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"El catálogo '{code}' debe estar aprobado (APPROVED) para ser fijado como nueva dependencia de cálculo.");
+            if (allowFrozenHistoricalRevision && catalogState is "RETIRED" or "REJECTED")
+                throw new InvalidOperationException($"El catálogo '{code}' fue retirado o rechazado y no puede sostener una dependencia publicada.");
+            if (!allowFrozenHistoricalRevision && !string.IsNullOrWhiteSpace(catalogHash)
+                && !catalogHash.Equals(revisionHash, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"El hash del catálogo '{code}' no coincide con su revisión vigente.");
+        }
+
+        CatalogRevisionSnapshot validated = ParseAndValidateCatalogRevision(
+            dependency.VersionId, dependency.RevisionCatalogoId.Value, revisionVersion, code, revisionHash, snapshotJson, semanticRole);
+        if (!validated.RuntimeHash.Equals(dependency.RuntimeHash, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("El hash runtime no coincide con el snapshot versionado del catálogo.");
     }
+
+    private static CatalogRevisionSnapshot ParseAndValidateCatalogRevision(
+        long catalogId,
+        long revisionId,
+        int version,
+        string code,
+        string hash,
+        string snapshotJson,
+        string? semanticRole,
+        bool validateCalculationSemantics = true)
+    {
+        if (!CalculoConfiguracionValidation.IsCatalogRoleEligibleForCalculation(semanticRole))
+            throw new InvalidOperationException($"El catálogo '{code}' tiene rol semántico '{semanticRole}', incompatible con dependencias de cálculo.");
+
+        JsonNode snapshotNode = JsonNode.Parse(snapshotJson) ?? throw new InvalidOperationException($"Revisión de catálogo {code} inválida.");
+        if (!CatalogoSnapshotBiblioteca.CalcularHash(snapshotNode).Equals(hash, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"El hash de la revisión persistida de {code} no coincide con su snapshot.");
+
+        JsonObject snapshot = snapshotNode as JsonObject ?? throw new InvalidOperationException($"Snapshot de catálogo {code} inválido.");
+        string? snapshotRole = snapshot["metadatosOriginales"]?["rolSemantico"]?.GetValue<string>();
+        if (!CalculoConfiguracionValidation.IsCatalogRoleEligibleForCalculation(snapshotRole))
+            throw new InvalidOperationException($"El snapshot del catálogo '{code}' declara un rol incompatible con cálculo ('{snapshotRole}').");
+
+        string? snapshotCode = snapshot["codigo"]?.GetValue<string>() ?? snapshot["identificador"]?.GetValue<string>();
+        if (!string.IsNullOrWhiteSpace(snapshotCode) && !snapshotCode.Trim().Equals(code.Trim(), StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"La identidad del snapshot '{snapshotCode}' no coincide con el catálogo físico '{code}'.");
+
+        JsonArray elements = snapshot["elementos"] as JsonArray ?? throw new InvalidOperationException($"El catálogo {code} no contiene elementos.");
+        var runtimeElements = elements.Select((element, index) => new RL.API.Features.Catalogos.Contracts.ElementoCatalogoMatricesDto(
+            index + 1,
+            element?["codigo"]?.GetValue<string>()?.Trim() ?? string.Empty,
+            element?["valor"]?.GetValue<string>()?.Trim() ?? string.Empty,
+            element?["orden"]?.GetValue<int>() ?? index + 1,
+            element?["activo"]?.GetValue<bool>() ?? true)).ToArray();
+        var runtime = new CatalogSnapshot(code.Trim().ToUpperInvariant(), true, runtimeElements);
+        if (validateCalculationSemantics)
+            CalculoConfiguracionValidation.ValidateCalculationCatalogSnapshot(runtime);
+        return new CatalogRevisionSnapshot(catalogId, revisionId, version, code.Trim().ToUpperInvariant(), hash.ToLowerInvariant(), CatalogSnapshotHasher.Compute(runtime), runtime);
+    }
+
+    private static async Task EnsurePublicationPinsSchemaReadyAsync(OracleConnection connection, OracleTransaction? transaction)
+    {
+        await using var command = Command(@"SELECT
+                (SELECT COUNT(*) FROM USER_TABLES WHERE TABLE_NAME IN ('RL_MR_CALC_PUBLICACIONES','RL_MR_CALC_PUBLICACION_DEPS')),
+                (SELECT COUNT(*) FROM USER_TAB_COLUMNS WHERE
+                    (TABLE_NAME='RL_MR_CALC_PUBLICACIONES' AND COLUMN_NAME IN ('RCP_ID','RCP_RECURSO_TIPO','RCP_VERSION_ID','RCP_CODIGO','RCP_VERSION','RCP_HASH','RCP_DEPENDENCIAS_HASH','RCP_MOTIVO','RCP_USR_ID','RCP_FECHA','RCP_VERSION_ROW')) OR
+                    (TABLE_NAME='RL_MR_CALC_PUBLICACION_DEPS' AND COLUMN_NAME IN ('RCD_ID','RCD_PUBLICACION_ID','RCD_TIPO','RCD_CODIGO','RCD_VERSION_ID','RCD_VERSION','RCD_HASH','RCD_REVISION_ID','RCD_RUNTIME_HASH'))),
+                (SELECT COUNT(*) FROM USER_SEQUENCES WHERE SEQUENCE_NAME IN ('SEQ_RL_MR_CALC_PUBLICACIONES','SEQ_RL_MR_CALC_PUB_DEPS')),
+                (SELECT COUNT(*) FROM USER_TRIGGERS WHERE TRIGGER_NAME IN ('TRG_RL_MR_CALC_PUB_IMM','TRG_RL_MR_CALC_PIN_IMM') AND STATUS='ENABLED')
+            FROM DUAL", connection, transaction);
+        await using var reader = await command.ExecuteReaderAsync();
+        if (!await reader.ReadAsync()
+            || Convert.ToInt32(reader.GetValue(0), CultureInfo.InvariantCulture) != 2
+            || Convert.ToInt32(reader.GetValue(1), CultureInfo.InvariantCulture) != 20
+            || Convert.ToInt32(reader.GetValue(2), CultureInfo.InvariantCulture) != 2
+            || Convert.ToInt32(reader.GetValue(3), CultureInfo.InvariantCulture) != 2)
+        {
+            throw new InvalidOperationException(
+                "El esquema de publicaciones y pins durables (RL_MR_CALC_PUBLICACIONES / RL_MR_CALC_PUBLICACION_DEPS, secuencias y triggers de inmutabilidad) está ausente o incompleto; aplique los scripts 62–63 mediante DBA autorizado antes de publicar.");
+        }
+    }
+
+    private static async Task<PersistedResourcePublication?> ReadPersistedPublicationAsync(
+        OracleConnection connection,
+        OracleTransaction? transaction,
+        string kind,
+        long versionId)
+    {
+        long publicationId;
+        string code, hash, depHash;
+        int version;
+        await using (var header = Command(
+            "SELECT RCP_ID,RCP_CODIGO,RCP_VERSION,RCP_HASH,RCP_DEPENDENCIAS_HASH FROM RL_MR_CALC_PUBLICACIONES WHERE RCP_RECURSO_TIPO=:kind AND RCP_VERSION_ID=:versionId",
+            connection, transaction))
+        {
+            header.Parameters.Add(P("kind", kind));
+            header.Parameters.Add(P("versionId", versionId));
+            await using var reader = await header.ExecuteReaderAsync();
+            if (!await reader.ReadAsync()) return null;
+            publicationId = reader.GetInt64(0);
+            code = reader.GetString(1);
+            version = Convert.ToInt32(reader.GetValue(2), CultureInfo.InvariantCulture);
+            hash = reader.GetString(3);
+            depHash = reader.GetString(4);
+        }
+
+        var dependencies = new List<DependenciaRecursoCalculoDto>();
+        await using (var deps = Command(
+            "SELECT RCD_TIPO,RCD_CODIGO,RCD_VERSION_ID,RCD_VERSION,RCD_HASH,RCD_REVISION_ID,RCD_RUNTIME_HASH FROM RL_MR_CALC_PUBLICACION_DEPS WHERE RCD_PUBLICACION_ID=:pubId ORDER BY RCD_TIPO,RCD_CODIGO",
+            connection, transaction))
+        {
+            deps.Parameters.Add(P("pubId", publicationId));
+            await using var reader = await deps.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                dependencies.Add(new DependenciaRecursoCalculoDto
+                {
+                    Tipo = reader.GetString(0),
+                    Codigo = reader.GetString(1),
+                    VersionId = reader.GetInt64(2),
+                    Version = Convert.ToInt32(reader.GetValue(3), CultureInfo.InvariantCulture),
+                    Hash = reader.GetString(4),
+                    RevisionCatalogoId = reader.IsDBNull(5) ? null : reader.GetInt64(5),
+                    RuntimeHash = NullString(reader, 6)
+                });
+            }
+        }
+
+        return new PersistedResourcePublication(publicationId, kind, versionId, code, version, hash, depHash, dependencies);
+    }
+
+    private static async Task<bool> VerifyDurableExactRetryAsync(
+        OracleConnection connection,
+        OracleTransaction transaction,
+        string kind,
+        string table,
+        long versionId,
+        string code,
+        int version,
+        int currentRow,
+        string currentHash,
+        string expectedHash,
+        int requestedVersionRow,
+        string requestedMotivo,
+        IReadOnlyList<DependenciaRecursoCalculoDto> canonicalDependencies,
+        string dependencyHash,
+        long usuarioId)
+    {
+        if (!currentHash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
+            return false;
+        if (currentRow != requestedVersionRow + 1)
+            return false;
+
+        long publicationId;
+        string pubCode, pubHash, pubDepHash, pubMotivo;
+        int pubVersion;
+        long pubUserId;
+        await using (var header = Command(
+            "SELECT RCP_ID,RCP_CODIGO,RCP_VERSION,RCP_HASH,RCP_DEPENDENCIAS_HASH,RCP_MOTIVO,RCP_USR_ID FROM RL_MR_CALC_PUBLICACIONES WHERE RCP_RECURSO_TIPO=:kind AND RCP_VERSION_ID=:id",
+            connection, transaction))
+        {
+            header.Parameters.Add(P("kind", kind));
+            header.Parameters.Add(P("id", versionId));
+            await using var reader = await header.ExecuteReaderAsync();
+            if (!await reader.ReadAsync()) return false;
+            publicationId = reader.GetInt64(0);
+            pubCode = reader.GetString(1);
+            pubVersion = Convert.ToInt32(reader.GetValue(2), CultureInfo.InvariantCulture);
+            pubHash = reader.GetString(3);
+            pubDepHash = reader.GetString(4);
+            pubMotivo = reader.GetString(5);
+            pubUserId = reader.GetInt64(6);
+        }
+
+        if (!pubCode.Equals(code, StringComparison.OrdinalIgnoreCase)
+            || pubVersion != version
+            || !pubHash.Equals(currentHash, StringComparison.OrdinalIgnoreCase)
+            || !pubDepHash.Equals(dependencyHash, StringComparison.OrdinalIgnoreCase)
+            || pubUserId != usuarioId
+            || !string.Equals(pubMotivo.Trim(), requestedMotivo, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        PersistedResourcePublication? persisted = await ReadPersistedPublicationAsync(connection, transaction, kind, versionId);
+        if (persisted is null) return false;
+        IReadOnlyList<DependenciaRecursoCalculoDto> persistedDeps =
+            CalculoConfiguracionValidation.CanonicalizePublicationDependencies(persisted.Dependencies);
+        if (!CalculoConfiguracionValidation.ComputeDependenciesHash(persistedDeps).Equals(pubDepHash, StringComparison.OrdinalIgnoreCase)
+            || !CalculoConfiguracionValidation.ArePublicationDependencySetsEqual(persistedDeps, canonicalDependencies))
+        {
+            return false;
+        }
+
+        // Verify original attempt versionRow and actor against the immutable publication audit record.
+        await using var audit = Command(@"SELECT AUD_USR_ID,AUD_DATOS_ANT,AUD_DATOS_NVO FROM RL_AUDITORIA
+            WHERE AUD_TABLA=:tableName AND AUD_REGISTRO_ID=:recordId AND AUD_ACCION='UPDATE'
+            ORDER BY AUD_ID DESC", connection, transaction);
+        audit.Parameters.Add(P("tableName", table));
+        audit.Parameters.Add(P("recordId", versionId.ToString(CultureInfo.InvariantCulture)));
+        await using var auditReader = await audit.ExecuteReaderAsync();
+        while (await auditReader.ReadAsync())
+        {
+            if (auditReader.IsDBNull(0) || auditReader.IsDBNull(2)) continue;
+            long auditUser = auditReader.GetInt64(0);
+            string? anteriorJson = NullString(auditReader, 1);
+            string nuevoJson = auditReader.GetString(2);
+            try
+            {
+                using JsonDocument nuevoDoc = JsonDocument.Parse(nuevoJson);
+                JsonElement root = nuevoDoc.RootElement;
+                if (!root.TryGetProperty("publicationId", out JsonElement pubProp) || !pubProp.TryGetInt64(out long auditedPubId) || auditedPubId != publicationId)
+                    continue;
+                if (auditUser != usuarioId) return false;
+                if (!root.TryGetProperty("estado", out JsonElement stateProp) || !string.Equals(stateProp.GetString(), "PUBLISHED", StringComparison.OrdinalIgnoreCase))
+                    return false;
+                if (!root.TryGetProperty("hash", out JsonElement hashProp) || !string.Equals(hashProp.GetString(), pubHash, StringComparison.OrdinalIgnoreCase))
+                    return false;
+                if (!root.TryGetProperty("dependencyHash", out JsonElement depProp) || !string.Equals(depProp.GetString(), pubDepHash, StringComparison.OrdinalIgnoreCase))
+                    return false;
+                if (!root.TryGetProperty("versionRow", out JsonElement newRowProp) || !newRowProp.TryGetInt32(out int auditedNewRow) || auditedNewRow != currentRow)
+                    return false;
+                bool previousRowMatches = root.TryGetProperty("previousVersionRow", out JsonElement prevRowProp)
+                    && prevRowProp.TryGetInt32(out int auditedPrevRow) && auditedPrevRow == requestedVersionRow;
+                if (!previousRowMatches && !string.IsNullOrWhiteSpace(anteriorJson))
+                {
+                    using JsonDocument antDoc = JsonDocument.Parse(anteriorJson);
+                    previousRowMatches = antDoc.RootElement.TryGetProperty("version", out JsonElement antRow)
+                        && antRow.TryGetInt32(out int antRowVal) && antRowVal == requestedVersionRow
+                        && antDoc.RootElement.TryGetProperty("state", out JsonElement antState)
+                        && string.Equals(antState.GetString(), "APPROVED", StringComparison.OrdinalIgnoreCase);
+                }
+                return previousRowMatches;
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    private static bool PinsEqual(DependenciaRecursoCalculoDto a, DependenciaRecursoCalculoDto b) =>
+        string.Equals(a.Tipo.Trim(), b.Tipo.Trim(), StringComparison.OrdinalIgnoreCase)
+        && string.Equals(a.Codigo.Trim(), b.Codigo.Trim(), StringComparison.OrdinalIgnoreCase)
+        && a.VersionId == b.VersionId
+        && a.Version == b.Version
+        && string.Equals(a.Hash.Trim(), b.Hash.Trim(), StringComparison.OrdinalIgnoreCase)
+        && a.RevisionCatalogoId == b.RevisionCatalogoId
+        && string.Equals(a.RuntimeHash?.Trim() ?? string.Empty, b.RuntimeHash?.Trim() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
 
     private async Task InsertFormulaVersion(OracleConnection c,OracleTransaction tx,long formulaId,int version,CrearFormulaVersionDto dto,long usuarioId,long? id=null)
     { id ??= await Next(c,tx,"SEQ_RL_MR_FORMULA_VERSIONES");await Execute(c,tx,"INSERT INTO RL_MR_FORMULA_VERSIONES(FOV_ID,FOV_FORMULA_ID,FOV_VERSION,FOV_EXPRESION,FOV_TIPO_RESULTADO,FOV_ESTADO,FOV_HASH,FOV_FECHA_CREACION,FOV_USR_CREACION,FOV_VERSION_ROW) VALUES(:id,:formulaId,:version,:expression,:resultType,'DRAFT',:hash,SYSDATE,:userId,1)",P("id",id.Value),P("formulaId",formulaId),P("version",version),PClob("expression",dto.Expresion),P("resultType",dto.TipoResultado.Trim().ToUpperInvariant()),P("hash",FormulaHash(dto.Expresion,dto.TipoResultado)),P("userId",usuarioId)); }
@@ -627,7 +1064,7 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
     { string hash=CalculoConfiguracionValidation.Hash(string.Join("|",normalized.Tipo,dto.TipoResultado.Trim().ToUpperInvariant(),normalized.Handler,normalized.Dsl,normalized.Signature));await Execute(c,tx,"INSERT INTO RL_MR_FUNCION_VERSIONES(FUV_ID,FUV_FUNCION_ID,FUV_VERSION,FUV_TIPO,FUV_TIPO_RESULTADO,FUV_SIGNATURE_JSON,FUV_DEFINICION_DSL,FUV_HANDLER_KEY,FUV_MIN_ARITY,FUV_MAX_ARITY,FUV_ESTADO,FUV_HASH,FUV_FECHA_CREACION,FUV_USR_CREACION,FUV_VERSION_ROW) VALUES(:id,:functionId,:version,:type,:resultType,:signature,:dsl,:handler,:minArity,:maxArity,'DRAFT',:hash,SYSDATE,:userId,1)",P("id",id),P("functionId",functionId),P("version",version),P("type",normalized.Tipo),P("resultType",dto.TipoResultado.Trim().ToUpperInvariant()),PClob("signature",normalized.Signature),PClob("dsl",(object?)normalized.Dsl??DBNull.Value),P("handler",(object?)normalized.Handler??DBNull.Value),P("minArity",dto.MinArity),P("maxArity",(object?)dto.MaxArity??DBNull.Value),P("hash",hash),P("userId",userId));foreach(var arg in dto.Argumentos){long argId=await Next(c,tx,"SEQ_RL_MR_FUNCION_ARGUMENTOS");await Execute(c,tx,"INSERT INTO RL_MR_FUNCION_ARGUMENTOS(FUA_ID,FUA_FUNCION_VERSION_ID,FUA_POSICION,FUA_CODIGO,FUA_NOMBRE,FUA_TIPO,FUA_REQUERIDO,FUA_VARIADIC,FUA_DEFAULT_JSON,FUA_DESCRIPCION) VALUES(:id,:versionId,:position,:code,:name,:type,:required,:variadic,:defaultJson,:description)",P("id",argId),P("versionId",id),P("position",arg.Posicion),P("code",arg.Codigo.Trim().ToUpperInvariant()),P("name",arg.Nombre),P("type",arg.Tipo.Trim().ToUpperInvariant()),P("required",arg.Requerido?1:0),P("variadic",arg.Variadic?1:0),PClob("defaultJson",(object?)arg.ValorDefaultJson??DBNull.Value),P("description",(object?)arg.Descripcion??DBNull.Value));}}
 
     private static async Task InsertParameterVersion(OracleConnection c,OracleTransaction tx,long parameterId,int version,CrearParametroVersionDto dto,string type,long id,long userId)
-    {string value=JsonSerializer.Serialize(new{type, dto.ValorEntero,dto.ValorDecimal,dto.ValorBooleano,dto.ValorTexto,dto.ValorFecha});await Execute(c,tx,"INSERT INTO RL_MR_PARAMETRO_VERSIONES(PAV_ID,PAV_PARAMETRO_ID,PAV_VERSION,PAV_TIPO,PAV_VALOR_ENTERO,PAV_VALOR_DECIMAL,PAV_VALOR_BOOLEANO,PAV_VALOR_TEXTO,PAV_VALOR_FECHA,PAV_ESTADO,PAV_HASH,PAV_FECHA_CREACION,PAV_USR_CREACION,PAV_VERSION_ROW) VALUES(:id,:parameterId,:version,:type,:integerValue,:decimalValue,:booleanValue,:textValue,:dateValue,'DRAFT',:hash,SYSDATE,:userId,1)",P("id",id),P("parameterId",parameterId),P("version",version),P("type",type),P("integerValue",(object?)dto.ValorEntero??DBNull.Value),P("decimalValue",(object?)dto.ValorDecimal??DBNull.Value),P("booleanValue",dto.ValorBooleano.HasValue?(dto.ValorBooleano.Value?1:0):(object)DBNull.Value),P("textValue",(object?)dto.ValorTexto??DBNull.Value),P("dateValue",(object?)dto.ValorFecha??DBNull.Value),P("hash",CalculoConfiguracionValidation.Hash(value)),P("userId",userId));}
+    {string hash=CalculoConfiguracionValidation.ComputeParameterHash(type,dto.ValorEntero,dto.ValorDecimal,dto.ValorBooleano,dto.ValorTexto,dto.ValorFecha);await Execute(c,tx,"INSERT INTO RL_MR_PARAMETRO_VERSIONES(PAV_ID,PAV_PARAMETRO_ID,PAV_VERSION,PAV_TIPO,PAV_VALOR_ENTERO,PAV_VALOR_DECIMAL,PAV_VALOR_BOOLEANO,PAV_VALOR_TEXTO,PAV_VALOR_FECHA,PAV_ESTADO,PAV_HASH,PAV_FECHA_CREACION,PAV_USR_CREACION,PAV_VERSION_ROW) VALUES(:id,:parameterId,:version,:type,:integerValue,:decimalValue,:booleanValue,:textValue,:dateValue,'DRAFT',:hash,SYSDATE,:userId,1)",P("id",id),P("parameterId",parameterId),P("version",version),P("type",type),P("integerValue",(object?)dto.ValorEntero??DBNull.Value),P("decimalValue",(object?)dto.ValorDecimal??DBNull.Value),P("booleanValue",dto.ValorBooleano.HasValue?(dto.ValorBooleano.Value?1:0):(object)DBNull.Value),P("textValue",(object?)dto.ValorTexto??DBNull.Value),P("dateValue",(object?)dto.ValorFecha??DBNull.Value),P("hash",hash),P("userId",userId));}
 
     private enum VersionResource { Formula, Function, Parameter }
 
@@ -781,8 +1218,8 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
     private static string AuditJson(object code,int version,string state)=>JsonSerializer.Serialize(new{code,version,state});
     private static string AuditFormulaMetadataJson(string code,string nombre,string? descripcion,int versionRow)=>JsonSerializer.Serialize(new{code,nombre,descripcion,versionRow});
     private static string? NullString(DbDataReader r,int i)=>r.IsDBNull(i)?null:r.GetString(i);
-    private static int? NullableInt(DbDataReader r,int i)=>r.IsDBNull(i)?null:Convert.ToInt32(r.GetValue(i));
-    private static bool? NullableBool(DbDataReader r,int i)=>r.IsDBNull(i)?null:Convert.ToInt32(r.GetValue(i))==1;
-    private static decimal? NullableDecimal(DbDataReader r,int i)=>r.IsDBNull(i)?null:Convert.ToDecimal(r.GetValue(i));
+    private static int? NullableInt(DbDataReader r,int i)=>r.IsDBNull(i)?null:Convert.ToInt32(r.GetValue(i),CultureInfo.InvariantCulture);
+    private static bool? NullableBool(DbDataReader r,int i)=>r.IsDBNull(i)?null:Convert.ToInt32(r.GetValue(i),CultureInfo.InvariantCulture)==1;
+    private static decimal? NullableDecimal(DbDataReader r,int i)=>r.IsDBNull(i)?null:Convert.ToDecimal(r.GetValue(i),CultureInfo.InvariantCulture);
     private static DateTime? NullableDate(DbDataReader r,int i)=>r.IsDBNull(i)?null:r.GetDateTime(i);
 }

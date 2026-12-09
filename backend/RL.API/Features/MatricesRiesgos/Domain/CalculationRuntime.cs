@@ -554,10 +554,26 @@ public static class NativeFunctionCatalog
         foreach (FunctionArgumentDefinition required in expected.Arguments.Where(argument => argument.Required))
         {
             FunctionArgumentDefinition? actual = definition.Arguments.FirstOrDefault(argument => argument.Position == required.Position);
-            if (actual is null || !actual.Code.Equals(required.Code, StringComparison.OrdinalIgnoreCase) || !actual.Type.Equals(required.Type, StringComparison.OrdinalIgnoreCase) || actual.Required != required.Required || actual.Variadic != required.Variadic)
+            if (actual is null || !MatchesNativeArgumentCode(definition.Code, required.Position, required.Code, actual.Code)
+                || !actual.Type.Equals(required.Type, StringComparison.OrdinalIgnoreCase)
+                || actual.Required != required.Required || actual.Variadic != required.Variadic)
                 return false;
         }
-        return definition.Arguments.All(actual => expected.Arguments.Any(item => item.Position == actual.Position && item.Code.Equals(actual.Code, StringComparison.OrdinalIgnoreCase) && item.Type.Equals(actual.Type, StringComparison.OrdinalIgnoreCase) && item.Variadic == actual.Variadic));
+        return definition.Arguments.All(actual => expected.Arguments.Any(item =>
+            item.Position == actual.Position
+            && MatchesNativeArgumentCode(definition.Code, item.Position, item.Code, actual.Code)
+            && item.Type.Equals(actual.Type, StringComparison.OrdinalIgnoreCase)
+            && item.Variadic == actual.Variadic));
+    }
+
+    private static bool MatchesNativeArgumentCode(string functionCode, int position, string expectedCode, string actualCode)
+    {
+        if (actualCode.Equals(expectedCode, StringComparison.OrdinalIgnoreCase)) return true;
+        // Official institutional seed 25 declares LOOKUP position 1 as CATALOG,
+        // while the runtime catalog uses CATALOG_CODE. No other alias is accepted.
+        return functionCode.Equals("LOOKUP", StringComparison.OrdinalIgnoreCase)
+            && position == 1
+            && actualCode.Equals("CATALOG", StringComparison.OrdinalIgnoreCase);
     }
 
     private static FunctionVersionDefinition ExpectedDefinition(string code) => CreateDefaultDefinitions().Single(definition => definition.Code.Equals(code, StringComparison.OrdinalIgnoreCase));

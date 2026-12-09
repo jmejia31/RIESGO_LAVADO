@@ -38,5 +38,7 @@ public interface ICalculoConfiguracionRepository
     Task<bool> CambiarEstadoParametroVersionAsync(long versionId, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip);
     Task<IReadOnlyList<ParametroVersionDto>> ListarParametroVersionesAsync(long parametroId);
     Task<IReadOnlyList<CatalogRevisionSnapshot>> ListarRevisionesCatalogoPersistidasAsync();
+    Task<CatalogRevisionSnapshot?> ObtenerRevisionCatalogoPorIdAsync(long catalogId, long revisionId);
+    Task<PersistedResourcePublication?> ObtenerPublicacionRecursoAsync(string tipo, long versionId);
     Task<bool> PublicarRecursoCalculoAsync(string tipo, long versionId, PublicarRecursoCalculoDto dto, long usuarioId, string? ip);
 }

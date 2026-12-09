@@ -102,6 +102,9 @@ export class ConfiguracionCalculoComponent implements OnInit {
   readonly cargando = signal(true);
   readonly guardando = signal(false);
   readonly confirmando = signal(false);
+  readonly cargandoDependencias = signal(false);
+  private solicitudDetalleSeq = 0;
+  private solicitudPublicacionSeq = 0;
   readonly error = signal<string | null>(null);
   readonly mensaje = signal<string | null>(null);
   readonly busqueda = signal('');
@@ -163,13 +166,12 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   seleccionarTab(tab: ConfigTab): void {
+    this.solicitudDetalleSeq++;
     this.tab.set(tab);
     this.busqueda.set('');
     this.mensaje.set(null);
     this.error.set(null);
-    this.recursoPublicacion.set(null);
-    this.dependenciasPublicables.set([]);
-    this.dependenciasSeleccionadas.set([]);
+    this.limpiarContextoPublicacion();
   }
 
   cambiarInactivas(): void { this.cargar(); }
@@ -202,6 +204,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
   parametrosFiltrados(): ParametroDto[] { return this.filtrar(this.parametros()); }
 
   seleccionarFormula(item: FormulaDto): void {
+    const seq = ++this.solicitudDetalleSeq;
     this.limpiarContextoPublicacion();
     this.preservarScrollMaster(() => {
       this.formulaSeleccionada.set(item);
@@ -209,27 +212,44 @@ export class ConfiguracionCalculoComponent implements OnInit {
       this.modoFormulaMetadata.set(false);
     });
     forkJoin({ versiones: this.config.listarFormulaVersiones(item.id, 'local'), usos: this.config.listarFormulaUsages(item.id) }).subscribe({
-      next: data => { this.formulaVersiones.set(data.versiones); this.formulaUsages.set(data.usos); },
-      error: error => this.error.set(this.mensajeError(error, 'No se pudo cargar el detalle de la fórmula.'))
+      next: data => {
+        if (seq !== this.solicitudDetalleSeq) return;
+        this.formulaVersiones.set(data.versiones);
+        this.formulaUsages.set(data.usos);
+      },
+      error: error => {
+        if (seq !== this.solicitudDetalleSeq) return;
+        this.error.set(this.mensajeError(error, 'No se pudo cargar el detalle de la fórmula.'));
+      }
     });
   }
 
   seleccionarFuncion(item: FuncionDto): void {
+    const seq = ++this.solicitudDetalleSeq;
     this.limpiarContextoPublicacion();
     this.preservarScrollMaster(() => {
       this.funcionSeleccionada.set(item);
       this.modoFuncion.set('none');
     });
     this.config.listarFuncionVersiones(item.id).subscribe({
-      next: versiones => { this.funcionVersiones.set(versiones); this.funcionArgumentos.set([]); },
-      error: error => this.error.set(this.mensajeError(error, 'No se pudo cargar el detalle de la función.'))
+      next: versiones => {
+        if (seq !== this.solicitudDetalleSeq) return;
+        this.funcionVersiones.set(versiones);
+        this.funcionArgumentos.set([]);
+      },
+      error: error => {
+        if (seq !== this.solicitudDetalleSeq) return;
+        this.error.set(this.mensajeError(error, 'No se pudo cargar el detalle de la función.'));
+      }
     });
   }
 
   seleccionarFuncionVersion(item: FuncionVersionDto): void {
+    const seq = ++this.solicitudDetalleSeq;
     this.funcionVersionEditando.set(item.estado === 'DRAFT' ? item : null);
     this.config.listarFuncionArgumentos(item.id).subscribe({
       next: argumentos => {
+        if (seq !== this.solicitudDetalleSeq) return;
         this.funcionArgumentos.set(argumentos);
         if (item.estado === 'DRAFT') {
           this.funcionForm = {
@@ -257,19 +277,29 @@ export class ConfiguracionCalculoComponent implements OnInit {
           this.modoFuncion.set('edit');
         }
       },
-      error: error => this.error.set(this.mensajeError(error, 'No se pudieron cargar los argumentos de la función.'))
+      error: error => {
+        if (seq !== this.solicitudDetalleSeq) return;
+        this.error.set(this.mensajeError(error, 'No se pudieron cargar los argumentos de la función.'));
+      }
     });
   }
 
   seleccionarParametro(item: ParametroDto): void {
+    const seq = ++this.solicitudDetalleSeq;
     this.limpiarContextoPublicacion();
     this.preservarScrollMaster(() => {
       this.parametroSeleccionado.set(item);
       this.modoParametro.set('none');
     });
     this.config.listarParametroVersiones(item.id).subscribe({
-      next: versiones => this.parametroVersiones.set(versiones),
-      error: error => this.error.set(this.mensajeError(error, 'No se pudo cargar el detalle del parámetro.'))
+      next: versiones => {
+        if (seq !== this.solicitudDetalleSeq) return;
+        this.parametroVersiones.set(versiones);
+      },
+      error: error => {
+        if (seq !== this.solicitudDetalleSeq) return;
+        this.error.set(this.mensajeError(error, 'No se pudo cargar el detalle del parámetro.'));
+      }
     });
   }
 
@@ -490,8 +520,10 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   async cambiarCicloVersion(kind: TipoRecursoPublicacion, codigo: string, item: VersionRecursoCalculo, estado: EstadoConfiguracion): Promise<void> {
-    if (estado === 'PUBLISHED' || !this.estadosVersionPermitidos(item.estado).includes(estado)) return;
+    if (this.operacionEnCurso() || estado === 'PUBLISHED' || !this.estadosVersionPermitidos(item.estado).includes(estado)) return;
+    const seq = this.solicitudDetalleSeq;
     if (!await this.confirmar(`¿${this.estadoLabel(estado)} la versión ${codigo} v${item.version}?`)) return;
+    if (seq !== this.solicitudDetalleSeq || this.guardando()) return;
     const dto: CambiarEstadoConfiguracionDto = { estado, versionRow: item.versionRow };
     const request = kind === 'FORMULA'
       ? this.config.cambiarEstadoFormulaVersion(item.id, dto)
@@ -508,17 +540,32 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   prepararPublicacion(tipo: TipoRecursoPublicacion, codigo: string, version: VersionRecursoCalculo): void {
-    if (version.estado !== 'APPROVED') return;
+    if (version.estado !== 'APPROVED' || this.operacionEnCurso()) return;
+    const seq = ++this.solicitudPublicacionSeq;
     this.error.set(null);
     this.mensaje.set(null);
     this.recursoPublicacion.set({ tipo, codigo, version });
     this.dependenciasSeleccionadas.set([]);
     this.motivoPublicacion = '';
     this.dependenciasPublicables.set([]);
+    this.cargandoDependencias.set(true);
     this.config.listarDependenciasPublicables().subscribe({
-      next: opciones => this.dependenciasPublicables.set(opciones),
-      error: error => { this.recursoPublicacion.set(null); this.fallar(error, 'No se pudieron cargar las dependencias publicadas y persistidas.'); }
+      next: opciones => {
+        if (seq !== this.solicitudPublicacionSeq) return;
+        this.cargandoDependencias.set(false);
+        this.dependenciasPublicables.set(opciones);
+      },
+      error: error => {
+        if (seq !== this.solicitudPublicacionSeq) return;
+        this.cargandoDependencias.set(false);
+        this.recursoPublicacion.set(null);
+        this.fallar(error, 'No se pudieron cargar las dependencias publicadas y persistidas.');
+      }
     });
+  }
+
+  cancelarPublicacion(): void {
+    this.limpiarContextoPublicacion();
   }
 
   claveDependencia(item: DependenciaRecursoCalculoDto): string {
@@ -537,17 +584,28 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   async publicarVersionAprobada(): Promise<void> {
+    if (this.operacionEnCurso() || this.cargandoDependencias()) return;
     const target = this.recursoPublicacion();
-    if (!target || target.version.estado !== 'APPROVED' || this.motivoPublicacion.trim().length < 10) {
+    const seq = this.solicitudPublicacionSeq;
+    const motivo = this.motivoPublicacion.trim();
+    if (!target || target.version.estado !== 'APPROVED' || motivo.length < 10) {
       this.error.set('La publicación requiere una versión aprobada y un motivo de al menos 10 caracteres.');
       return;
     }
     const dependencies = this.dependenciasPublicables().filter(item => this.dependenciaSeleccionada(item));
     if (!await this.confirmarGuardado('Publicar versión de cálculo', `Publication Gate verificará ${target.codigo} v${target.version.version}, su hash, ${dependencies.length} pins explícitos y sus dependencias. Esta acción no publica el formulario.`)) return;
+    const current = this.recursoPublicacion();
+    if (seq !== this.solicitudPublicacionSeq || this.guardando() || !current
+      || current.tipo !== target.tipo
+      || current.version.id !== target.version.id
+      || current.version.versionRow !== target.version.versionRow
+      || current.version.hash !== target.version.hash) {
+      return;
+    }
     const dto: PublicarRecursoCalculoDto = {
       hashEsperado: target.version.hash,
       versionRow: target.version.versionRow,
-      motivo: this.motivoPublicacion.trim(),
+      motivo,
       dependencias: dependencies
     };
     this.ejecutar(this.config.publicarRecurso(target.tipo, target.version.id, dto)).subscribe({
@@ -561,19 +619,31 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   private recargarVersiones(tipo: TipoRecursoPublicacion): void {
+    const seq = ++this.solicitudDetalleSeq;
     if (tipo === 'FORMULA' && this.formulaSeleccionada()) {
       const item = this.formulaSeleccionada()!;
-      this.config.listarFormulaVersiones(item.id, 'local').subscribe({ next: values => this.formulaVersiones.set(values), error: error => this.fallar(error, 'El estado se guardó, pero no se pudo recargar la fórmula.') });
+      this.config.listarFormulaVersiones(item.id, 'local').subscribe({
+        next: values => { if (seq === this.solicitudDetalleSeq) this.formulaVersiones.set(values); },
+        error: error => { if (seq === this.solicitudDetalleSeq) this.fallar(error, 'El estado se guardó, pero no se pudo recargar la fórmula.'); }
+      });
     } else if (tipo === 'FUNCTION' && this.funcionSeleccionada()) {
       const item = this.funcionSeleccionada()!;
-      this.config.listarFuncionVersiones(item.id).subscribe({ next: values => this.funcionVersiones.set(values), error: error => this.fallar(error, 'El estado se guardó, pero no se pudo recargar la función.') });
+      this.config.listarFuncionVersiones(item.id).subscribe({
+        next: values => { if (seq === this.solicitudDetalleSeq) this.funcionVersiones.set(values); },
+        error: error => { if (seq === this.solicitudDetalleSeq) this.fallar(error, 'El estado se guardó, pero no se pudo recargar la función.'); }
+      });
     } else if (tipo === 'PARAMETER' && this.parametroSeleccionado()) {
       const item = this.parametroSeleccionado()!;
-      this.config.listarParametroVersiones(item.id).subscribe({ next: values => this.parametroVersiones.set(values), error: error => this.fallar(error, 'El estado se guardó, pero no se pudo recargar el parámetro.') });
+      this.config.listarParametroVersiones(item.id).subscribe({
+        next: values => { if (seq === this.solicitudDetalleSeq) this.parametroVersiones.set(values); },
+        error: error => { if (seq === this.solicitudDetalleSeq) this.fallar(error, 'El estado se guardó, pero no se pudo recargar el parámetro.'); }
+      });
     }
   }
 
   private limpiarContextoPublicacion(): void {
+    this.solicitudPublicacionSeq++;
+    this.cargandoDependencias.set(false);
     this.recursoPublicacion.set(null);
     this.dependenciasSeleccionadas.set([]);
     this.dependenciasPublicables.set([]);

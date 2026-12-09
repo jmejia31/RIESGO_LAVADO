@@ -1,6 +1,9 @@
 using RL.API.Features.Catalogos.Contracts;
+using RL.API.Features.MatricesRiesgos.Application;
 using RL.API.Features.MatricesRiesgos.Contracts;
 using RL.API.Features.MatricesRiesgos.Domain;
+using RL.API.Features.MatricesRiesgos.Persistence;
+using RL.API.Tests.Support;
 using Xunit;
 using CatalogElement = RL.API.Features.Catalogos.Contracts.ElementoCatalogoMatricesDto;
 
@@ -392,6 +395,57 @@ public sealed class CalculationRuntimeTests
         var unpinnedFormula = new FormulaVersionDto { Id = 1, FormulaId = 1, Version = 1, Expresion = "MIN(1)", TipoResultado = "DECIMAL", Estado = "APPROVED", Hash = Hash() };
         var unpinned = gate.Validate(unpinnedFormula, registry, new Dictionary<string, ParameterVersionDefinition>(), new(new Dictionary<string, int>(), new Dictionary<string, int>(), published: false));
         Assert.False(unpinned.CanPublish);
+    }
+
+    [Fact]
+    public void NativeLookup_AcceptsHistoricalCatalogArgCodeAndRejectsArbitraryAlias()
+    {
+        var seed25Lookup = new FunctionVersionDefinition(
+            "LOOKUP", 1, "NATIVE", "VALUE", "LOOKUP_V1", null, 2, 3, "PUBLISHED", Hash(),
+            [
+                new FunctionArgumentDefinition(1, "CATALOG", "TEXT", true, false, null),
+                new FunctionArgumentDefinition(2, "INPUT", "VALUE", true, false, null),
+                new FunctionArgumentDefinition(3, "RESULT_FIELD", "TEXT", false, false, null)
+            ]);
+        Assert.True(NativeFunctionCatalog.MatchesContract(seed25Lookup));
+
+        var invalidLookup = seed25Lookup with
+        {
+            Arguments =
+            [
+                new FunctionArgumentDefinition(1, "ARBITRARY_CODE", "TEXT", true, false, null),
+                new FunctionArgumentDefinition(2, "INPUT", "VALUE", true, false, null),
+                new FunctionArgumentDefinition(3, "RESULT_FIELD", "TEXT", false, false, null)
+            ]
+        };
+        Assert.False(NativeFunctionCatalog.MatchesContract(invalidLookup));
+    }
+
+    [Fact]
+    public async Task DbDrivenFactory_DoesNotSilentlySubstituteInvalidCatNivelRiesgo()
+    {
+        ICalculoConfiguracionRepository configuration = InterfaceStub.Create<ICalculoConfiguracionRepository>(out InterfaceStub stub);
+        stub.On(nameof(ICalculoConfiguracionRepository.ObtenerSnapshotRuntimeAsync), _ =>
+            Task.FromResult(new CalculationConfigurationSnapshotDto()));
+
+        var invalidRiskCatalog = new CatalogSnapshot("CAT_NIVEL_RIESGO", true,
+        [
+            new CatalogElement(1, "BAJO", "Bajo", 1, true),
+            new CatalogElement(2, "ALTO", "Alto", 2, true)
+        ]);
+        var pinning = new CalculationPinning(
+            new Dictionary<string, int>(),
+            new Dictionary<string, int>(),
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["CAT_NIVEL_RIESGO"] = CatalogSnapshotHasher.Compute(invalidRiskCatalog)
+            },
+            published: true);
+
+        var factory = new DbDrivenCalculationRuntimeFactory(configuration);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            factory.CreatePublishedAsync(pinning, [invalidRiskCatalog]));
     }
 
     private static InMemoryFunctionRegistry Registry(params FunctionVersionDefinition[] definitions) => new(definitions);

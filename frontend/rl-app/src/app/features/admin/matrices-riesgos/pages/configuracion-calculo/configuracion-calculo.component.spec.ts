@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { CalculoConfiguracionService } from '../../data-access/calculo-configuracion.service';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
 import { ConfiguracionCalculoComponent } from './configuracion-calculo.component';
@@ -290,5 +290,78 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(tabs[1].classList.contains('institutional-selection__item')).toBe(true);
     expect(tabs[0].getAttribute('aria-selected')).toBe('false');
     expect(tabs[0].classList.contains('institutional-selection__item')).toBe(true);
+  });
+
+  it('ignora respuestas obsoletas de dependencias al cancelar o cambiar de selección', () => {
+    const firstDeps$ = new Subject<Array<{ tipo: 'FUNCTION' | 'PARAMETER' | 'CATALOG'; codigo: string; versionId: number; version: number; hash: string }>>();
+    const secondDeps$ = new Subject<Array<{ tipo: 'FUNCTION' | 'PARAMETER' | 'CATALOG'; codigo: string; versionId: number; version: number; hash: string }>>();
+    config.listarDependenciasPublicables.mockReturnValueOnce(firstDeps$).mockReturnValueOnce(secondDeps$);
+
+    const v1 = { id: 101, formulaId: 1, version: 1, expresion: '1+1', tipoResultado: 'DECIMAL', estado: 'APPROVED' as const, hash: 'a'.repeat(64), versionRow: 3 };
+    const v2 = { id: 102, formulaId: 1, version: 2, expresion: '2+2', tipoResultado: 'DECIMAL', estado: 'APPROVED' as const, hash: 'b'.repeat(64), versionRow: 2 };
+
+    component.prepararPublicacion('FORMULA', 'F01', v1);
+    expect(component.cargandoDependencias()).toBe(true);
+
+    component.prepararPublicacion('FORMULA', 'F02', v2);
+    firstDeps$.next([{ tipo: 'FUNCTION', codigo: 'STALE_FN', versionId: 99, version: 1, hash: 'c'.repeat(64) }]);
+    expect(component.dependenciasPublicables()).toEqual([]);
+    expect(component.cargandoDependencias()).toBe(true);
+
+    secondDeps$.next([{ tipo: 'FUNCTION', codigo: 'IF', versionId: 10, version: 1, hash: 'd'.repeat(64) }]);
+    expect(component.cargandoDependencias()).toBe(false);
+    expect(component.dependenciasPublicables()).toHaveLength(1);
+    expect(component.dependenciasPublicables()[0].codigo).toBe('IF');
+
+    component.cancelarPublicacion();
+    expect(component.recursoPublicacion()).toBeNull();
+    expect(component.dependenciasPublicables()).toEqual([]);
+  });
+
+  it('protege publicación contra cambio de selección durante confirmación y contra error persistido', async () => {
+    config.publicarRecurso.mockClear();
+    const dep = { tipo: 'FUNCTION' as const, codigo: 'IF', versionId: 10, version: 1, hash: 'd'.repeat(64) };
+    config.listarDependenciasPublicables.mockReturnValue(of([dep]));
+    const approved = { id: 201, formulaId: 1, version: 1, expresion: 'IF(TRUE,1,0)', tipoResultado: 'DECIMAL', estado: 'APPROVED' as const, hash: 'a'.repeat(64), versionRow: 3 };
+
+    let resolveConfirm!: (value: boolean) => void;
+    confirmation.confirm.mockImplementationOnce(() => new Promise<boolean>(resolve => { resolveConfirm = resolve; }));
+
+    component.prepararPublicacion('FORMULA', 'F01', approved);
+    component.seleccionarDependencia(dep, true);
+    component.motivoPublicacion = 'Publicación gobernada de prueba';
+
+    const pending = component.publicarVersionAprobada();
+    // Change selection while confirmation dialog is open
+    component.cancelarPublicacion();
+    resolveConfirm(true);
+    await pending;
+    expect(config.publicarRecurso).not.toHaveBeenCalled();
+
+    // Now test server rejection: does not clear error or pretend PUBLISHED
+    confirmation.confirm.mockResolvedValueOnce(true);
+    config.publicarRecurso.mockReturnValueOnce(throwError(() => ({ error: { mensaje: 'Falla de auditoría simulada' } })));
+    component.prepararPublicacion('FORMULA', 'F01', approved);
+    component.seleccionarDependencia(dep, true);
+    component.motivoPublicacion = 'Publicación gobernada de prueba';
+    await component.publicarVersionAprobada();
+
+    expect(config.publicarRecurso).toHaveBeenCalledTimes(1);
+    expect(component.error()).toContain('Falla de auditoría simulada');
+    expect(component.recursoPublicacion()?.version.estado).toBe('APPROVED');
+
+    // Now test persisted success sends exact payload
+    confirmation.confirm.mockResolvedValueOnce(true);
+    config.publicarRecurso.mockReturnValueOnce(of({ success: true }));
+    await component.publicarVersionAprobada();
+
+    expect(config.publicarRecurso).toHaveBeenCalledWith('FORMULA', 201, {
+      hashEsperado: 'a'.repeat(64),
+      versionRow: 3,
+      motivo: 'Publicación gobernada de prueba',
+      dependencias: [dep]
+    });
+    expect(component.recursoPublicacion()).toBeNull();
+    expect(component.mensaje()).toContain('Publication Gate');
   });
 });

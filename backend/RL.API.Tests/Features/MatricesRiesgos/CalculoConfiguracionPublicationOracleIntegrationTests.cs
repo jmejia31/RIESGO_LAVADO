@@ -1,0 +1,840 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Json;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Oracle.ManagedDataAccess.Client;
+using RL.API.Core.Security;
+using RL.API.Features.Auditoria.Contracts;
+using RL.API.Features.Auditoria.Persistence;
+using RL.API.Features.MatricesRiesgos;
+using RL.API.Features.MatricesRiesgos.Application;
+using RL.API.Features.MatricesRiesgos.Contracts;
+using RL.API.Features.MatricesRiesgos.Domain;
+using RL.API.Features.MatricesRiesgos.Persistence;
+using RL.API.Infrastructure.Database;
+using RL.API.Tests.Support;
+using Xunit;
+using Xunit.Abstractions;
+using CatalogElement = RL.API.Features.Catalogos.Contracts.ElementoCatalogoMatricesDto;
+
+namespace RL.API.Tests.Features.MatricesRiesgos;
+
+/// <summary>
+/// Opt-in physical Oracle XE integration test for Issue #65 (Level 5 criteria 25-32).
+/// Runs inside an ephemeral isolated Oracle XE schema user and exercises real HTTP API,
+/// CalculoConfiguracionController/Service/Repository, AuditoriaRepository, and real SQL scripts.
+/// </summary>
+public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
+{
+    private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
+    private readonly ITestOutputHelper _output;
+
+    public CalculoConfiguracionPublicationOracleIntegrationTests(ITestOutputHelper output) => _output = output;
+
+    [Fact]
+    [Trait("Category", "Issue65OracleIntegration")]
+    public async Task EndToEndLevel5GovernancePublicationRetryTransitiveAndRollbackOnDisposableXe()
+    {
+        if (!string.Equals(Environment.GetEnvironmentVariable("RL_ISSUE65_ORACLE_INTEGRATION_REQUIRED"), "true", StringComparison.OrdinalIgnoreCase))
+        {
+            _output.WriteLine("ISSUE65_ORACLE_INTEGRATION_EXECUTED=NO (Oracle disposable not configured)");
+            return;
+        }
+
+        string adminConnectionString = OracleTestDatabaseProfile.RequireLocalXeConnection(
+            Environment.GetEnvironmentVariable("ISSUE65_ORACLE_CONNECTION_STRING"));
+        string suffix = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)[..8].ToUpperInvariant();
+        string schemaUser = $"RL_I65_{suffix}";
+        string schemaPassword = $"I65_{suffix}_Pwd";
+
+        OracleConnection.ClearAllPools();
+        await using var adminConn = CreateConnection(adminConnectionString);
+        await OpenWithRetryAsync(adminConn);
+        await ExecuteAsync(adminConn, $"CREATE USER {schemaUser} IDENTIFIED BY \"{schemaPassword}\"");
+        await ExecuteAsync(adminConn, $"GRANT CREATE SESSION, CREATE TABLE, CREATE SEQUENCE, CREATE TRIGGER, UNLIMITED TABLESPACE TO {schemaUser}");
+
+        string isolatedConnectionString = ReplaceCredentials(adminConnectionString, schemaUser, schemaPassword);
+        WebApplication? app = null;
+
+        try
+        {
+            await using var schemaConn = CreateConnection(isolatedConnectionString);
+            await OpenWithRetryAsync(schemaConn);
+
+            // 1. Minimal institutional prerequisite tables including REAL CK_RL_AUD_ACCION constraint.
+            await CreatePrerequisiteObjectsAsync(schemaConn);
+
+            // 2. Apply real calculation DDL + VALUE contract + seed 25 intact (47 resources).
+            await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/15_ddl_configuracion_calculo_312.sql");
+            await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/28_ddl_argumento_value_315.sql");
+            await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/25_carga_formula_institucional_315.sql");
+
+            Assert.Equal(10, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_MR_FUNCIONES"));
+            Assert.Equal(18, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_MR_FUNCION_ARGUMENTOS"));
+            Assert.Equal(3, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_MR_PARAMETROS_CALCULO"));
+            Assert.Equal(34, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_MR_FORMULAS"));
+
+            // 3. Seed canonical calculation catalogs in BasePersisted schema first.
+            var seededCatalogIds = await SeedCatalogsBasePersistedAsync(schemaConn);
+
+            var auditToggle = new AuditFailureToggle();
+            app = await CreateApiHostAsync(isolatedConnectionString, auditToggle);
+            using var http = new HttpClient { BaseAddress = new Uri(ResolveAddress(app)) };
+
+            // 4. Verify BasePersisted schema lists eligible calculation catalogs (excludes capture-role MR_AREA_RESPONSABLE).
+            var baseDepsResp = await SendAsync(http, HttpMethod.Get, "/api/matrices-riesgos/configuracion-calculo/recursos/dependencias-publicables", 1004, SystemRoles.Administrador);
+            Assert.Equal(HttpStatusCode.OK, baseDepsResp.StatusCode);
+            var baseDeps = await ReadDataAsync<List<DependenciaRecursoCalculoDto>>(baseDepsResp);
+            var baseCatCodes = baseDeps.Where(d => d.Tipo == "CATALOG").Select(d => d.Codigo).OrderBy(c => c).ToArray();
+            Assert.Equal(["CAT_DRAFT_CALC", "CAT_EFECTIVIDAD_ESCALA", "CAT_EFECTIVIDAD_NIVEL", "CAT_EFECTIVIDAD_PORCENTAJE", "CAT_NIVEL_RIESGO"], baseCatCodes);
+
+            // 5. Verify partial/inconsistent catalog schema fails closed (HTTP 400).
+            await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS ADD (CAT_ESTADO VARCHAR2(20) DEFAULT 'APPROVED' NOT NULL)");
+            var partialDepsResp = await SendAsync(http, HttpMethod.Get, "/api/matrices-riesgos/configuracion-calculo/recursos/dependencias-publicables", 1004, SystemRoles.Administrador);
+            Assert.Equal(HttpStatusCode.BadRequest, partialDepsResp.StatusCode);
+
+            // 6. Upgrade to full Governed catalog schema (8 columns) and verify APPROVED + role filtering.
+            await UpgradeCatalogsToGovernedAsync(schemaConn, seededCatalogIds);
+            var govDepsResp = await SendAsync(http, HttpMethod.Get, "/api/matrices-riesgos/configuracion-calculo/recursos/dependencias-publicables", 1004, SystemRoles.Administrador);
+            Assert.Equal(HttpStatusCode.OK, govDepsResp.StatusCode);
+            var govDeps = await ReadDataAsync<List<DependenciaRecursoCalculoDto>>(govDepsResp);
+            var govCatCodes = govDeps.Where(d => d.Tipo == "CATALOG").Select(d => d.Codigo).OrderBy(c => c).ToArray();
+            Assert.Equal(["CAT_EFECTIVIDAD_ESCALA", "CAT_EFECTIVIDAD_NIVEL", "CAT_EFECTIVIDAD_PORCENTAJE", "CAT_NIVEL_RIESGO"], govCatCodes);
+            _output.WriteLine("ISSUE65_XE_CATALOG_MODES=PASS");
+
+            // 7. Verify non-admin (Analista) gets 403 Forbidden on governance and publish endpoints.
+            var forbiddenDeps = await SendAsync(http, HttpMethod.Get, "/api/matrices-riesgos/configuracion-calculo/recursos/dependencias-publicables", 1005, "Analista");
+            Assert.Equal(HttpStatusCode.Forbidden, forbiddenDeps.StatusCode);
+
+            // 8. Verify fail-closed precheck BEFORE pins schema 62 is applied (no auto-DDL).
+            long ifVersionId = await ScalarLongAsync(schemaConn, "SELECT v.FUV_ID FROM RL_MR_FUNCION_VERSIONES v JOIN RL_MR_FUNCIONES f ON f.FUN_ID=v.FUV_FUNCION_ID WHERE f.FUN_CODIGO='IF' AND v.FUV_VERSION=1");
+            string ifHash = await ScalarTextAsync(schemaConn, "SELECT FUV_HASH FROM RL_MR_FUNCION_VERSIONES WHERE FUV_ID=:id", ("id", ifVersionId));
+            // Promote IF to APPROVED (1001 created -> 1002 reviews -> 1003 approves).
+            Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/funcion-versiones/{ifVersionId}/estado",
+                new CambiarEstadoConfiguracionDto { Estado = "IN_REVIEW", VersionRow = 1 }, 1002, SystemRoles.Administrador)).StatusCode);
+            // Same actor (1002) cannot approve!
+            Assert.Equal(HttpStatusCode.BadRequest, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/funcion-versiones/{ifVersionId}/estado",
+                new CambiarEstadoConfiguracionDto { Estado = "APPROVED", VersionRow = 2 }, 1002, SystemRoles.Administrador)).StatusCode);
+            // Creator (1001) cannot approve!
+            Assert.Equal(HttpStatusCode.BadRequest, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/funcion-versiones/{ifVersionId}/estado",
+                new CambiarEstadoConfiguracionDto { Estado = "APPROVED", VersionRow = 2 }, 1001, SystemRoles.Administrador)).StatusCode);
+            // Distinct approver (1003) succeeds.
+            Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/funcion-versiones/{ifVersionId}/estado",
+                new CambiarEstadoConfiguracionDto { Estado = "APPROVED", VersionRow = 2 }, 1003, SystemRoles.Administrador)).StatusCode);
+            // Direct PATCH to PUBLISHED is rejected (HTTP 400).
+            Assert.Equal(HttpStatusCode.BadRequest, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/funcion-versiones/{ifVersionId}/estado",
+                new CambiarEstadoConfiguracionDto { Estado = "PUBLISHED", VersionRow = 3 }, 1004, SystemRoles.Administrador)).StatusCode);
+            // Publish without pins tables MUST fail closed (HTTP 400) and NOT create tables!
+            var noPinsSchemaResp = await SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/recursos/FUNCTION/{ifVersionId}/publicar",
+                new PublicarRecursoCalculoDto { HashEsperado = ifHash, VersionRow = 3, Motivo = "Intento previo a migración 62 de pins durables", Dependencias = [] }, 1004, SystemRoles.Administrador);
+            Assert.Equal(HttpStatusCode.BadRequest, noPinsSchemaResp.StatusCode);
+            Assert.Equal(0, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM USER_TABLES WHERE TABLE_NAME IN ('RL_MR_CALC_PUBLICACIONES','RL_MR_CALC_PUBLICACION_DEPS')"));
+            Assert.Equal("APPROVED", await ScalarTextAsync(schemaConn, "SELECT FUV_ESTADO FROM RL_MR_FUNCION_VERSIONES WHERE FUV_ID=:id", ("id", ifVersionId)));
+            _output.WriteLine("ISSUE65_XE_SCHEMA_PRECHECK=PASS");
+
+            // 9. Execute real scripts 62_precheck, 62_apply, 63_postcheck, 64_rollback (empty), and re-apply 62+63.
+            await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/62_precheck_resource_publication_pins.sql");
+            await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/62_apply_resource_publication_pins.sql");
+            await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/63_postcheck_resource_publication_pins.sql");
+            await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/64_rollback_resource_publication_pins.sql");
+            Assert.Equal(0, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM USER_TABLES WHERE TABLE_NAME IN ('RL_MR_CALC_PUBLICACIONES','RL_MR_CALC_PUBLICACION_DEPS')"));
+            await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/62_apply_resource_publication_pins.sql");
+            await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/63_postcheck_resource_publication_pins.sql");
+
+            // 10. P29: Draft create, edit, concurrency conflict, reopen for synthetic Parameter.
+            var createParamResp = await SendJsonAsync(http, HttpMethod.Post, "/api/matrices-riesgos/configuracion-calculo/parametros",
+                new CrearParametroDto
+                {
+                    Codigo = "P_I65_DRAFT_TEST",
+                    Nombre = "Parámetro sintético borrador",
+                    VersionInicial = new CrearParametroVersionDto { Tipo = "DECIMAL", ValorDecimal = 0.25m }
+                }, 1001, SystemRoles.Administrador);
+            Assert.Equal(HttpStatusCode.OK, createParamResp.StatusCode);
+            long draftParamId = await ReadDataAsync<long>(createParamResp);
+            var draftParamVersions = await ReadDataAsync<List<ParametroVersionDto>>(
+                await SendAsync(http, HttpMethod.Get, $"/api/matrices-riesgos/configuracion-calculo/parametros/{draftParamId}/versiones", 1001, SystemRoles.Administrador));
+            long draftParamVerId = Assert.Single(draftParamVersions).Id;
+            Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Put, $"/api/matrices-riesgos/configuracion-calculo/parametro-versiones/{draftParamVerId}",
+                new ActualizarParametroBorradorDto { Tipo = "DECIMAL", ValorDecimal = 0.30m, VersionRow = 1 }, 1001, SystemRoles.Administrador)).StatusCode);
+            // Stale versionRow -> 409 Conflict!
+            Assert.Equal(HttpStatusCode.Conflict, (await SendJsonAsync(http, HttpMethod.Put, $"/api/matrices-riesgos/configuracion-calculo/parametro-versiones/{draftParamVerId}",
+                new ActualizarParametroBorradorDto { Tipo = "DECIMAL", ValorDecimal = 0.35m, VersionRow = 1 }, 1001, SystemRoles.Administrador)).StatusCode);
+            // Reopen DRAFT -> IN_REVIEW -> DRAFT -> IN_REVIEW -> APPROVED -> DRAFT!
+            Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/parametro-versiones/{draftParamVerId}/estado",
+                new CambiarEstadoConfiguracionDto { Estado = "IN_REVIEW", VersionRow = 2 }, 1002, SystemRoles.Administrador)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/parametro-versiones/{draftParamVerId}/estado",
+                new CambiarEstadoConfiguracionDto { Estado = "DRAFT", VersionRow = 3 }, 1002, SystemRoles.Administrador)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/parametro-versiones/{draftParamVerId}/estado",
+                new CambiarEstadoConfiguracionDto { Estado = "IN_REVIEW", VersionRow = 4 }, 1002, SystemRoles.Administrador)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/parametro-versiones/{draftParamVerId}/estado",
+                new CambiarEstadoConfiguracionDto { Estado = "APPROVED", VersionRow = 5 }, 1003, SystemRoles.Administrador)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/parametro-versiones/{draftParamVerId}/estado",
+                new CambiarEstadoConfiguracionDto { Estado = "DRAFT", VersionRow = 6 }, 1003, SystemRoles.Administrador)).StatusCode);
+            _output.WriteLine("ISSUE65_XE_P29_DRAFT_LIFECYCLE=PASS");
+
+            // 11. Phase 1 (P26 + P27 + P31): Publish ALL 10 intact seed 25 functions & ALL 3 weight parameters.
+            // Same actor as approver (1003) cannot publish IF!
+            Assert.Equal(HttpStatusCode.BadRequest, (await SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/recursos/FUNCTION/{ifVersionId}/publicar",
+                new PublicarRecursoCalculoDto { HashEsperado = ifHash, VersionRow = 3, Motivo = "Aprobador intentando auto-publicar IF", Dependencias = [] }, 1003, SystemRoles.Administrador)).StatusCode);
+            // Publisher (1004) publishes IF!
+            Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/recursos/FUNCTION/{ifVersionId}/publicar",
+                new PublicarRecursoCalculoDto { HashEsperado = ifHash, VersionRow = 3, Motivo = "Publicación gobernada de función nativa IF", Dependencias = [] }, 1004, SystemRoles.Administrador)).StatusCode);
+
+            var allFunctions = await ReadDataAsync<List<FuncionDto>>(
+                await SendAsync(http, HttpMethod.Get, "/api/matrices-riesgos/configuracion-calculo/funciones", 1004, SystemRoles.Administrador));
+            foreach (FuncionDto fn in allFunctions.Where(f => !f.Codigo.Equals("IF", StringComparison.OrdinalIgnoreCase)))
+            {
+                var versions = await ReadDataAsync<List<FuncionVersionDto>>(
+                    await SendAsync(http, HttpMethod.Get, $"/api/matrices-riesgos/configuracion-calculo/funciones/{fn.Id}/versiones", 1004, SystemRoles.Administrador));
+                FuncionVersionDto v = Assert.Single(versions);
+                Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/funcion-versiones/{v.Id}/estado",
+                    new CambiarEstadoConfiguracionDto { Estado = "IN_REVIEW", VersionRow = v.VersionRow }, 1002, SystemRoles.Administrador)).StatusCode);
+                Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/funcion-versiones/{v.Id}/estado",
+                    new CambiarEstadoConfiguracionDto { Estado = "APPROVED", VersionRow = v.VersionRow + 1 }, 1003, SystemRoles.Administrador)).StatusCode);
+                var pubResp = await SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/recursos/FUNCTION/{v.Id}/publicar",
+                    new PublicarRecursoCalculoDto { HashEsperado = v.Hash, VersionRow = v.VersionRow + 2, Motivo = $"Publicación gobernada de función nativa {fn.Codigo}", Dependencias = [] }, 1004, SystemRoles.Administrador);
+                Assert.True(pubResp.StatusCode == HttpStatusCode.OK, $"Function {fn.Codigo} publish failed ({pubResp.StatusCode}): {await pubResp.Content.ReadAsStringAsync()}");
+            }
+
+            var allParams = await ReadDataAsync<List<ParametroDto>>(
+                await SendAsync(http, HttpMethod.Get, "/api/matrices-riesgos/configuracion-calculo/parametros", 1004, SystemRoles.Administrador));
+            foreach (ParametroDto param in allParams.Where(p => p.Codigo.StartsWith("PESO_", StringComparison.OrdinalIgnoreCase)))
+            {
+                var versions = await ReadDataAsync<List<ParametroVersionDto>>(
+                    await SendAsync(http, HttpMethod.Get, $"/api/matrices-riesgos/configuracion-calculo/parametros/{param.Id}/versiones", 1004, SystemRoles.Administrador));
+                ParametroVersionDto v = Assert.Single(versions);
+                Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/parametro-versiones/{v.Id}/estado",
+                    new CambiarEstadoConfiguracionDto { Estado = "IN_REVIEW", VersionRow = v.VersionRow }, 1002, SystemRoles.Administrador)).StatusCode);
+                Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/parametro-versiones/{v.Id}/estado",
+                    new CambiarEstadoConfiguracionDto { Estado = "APPROVED", VersionRow = v.VersionRow + 1 }, 1003, SystemRoles.Administrador)).StatusCode);
+                var pubResp = await SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/recursos/PARAMETER/{v.Id}/publicar",
+                    new PublicarRecursoCalculoDto { HashEsperado = v.Hash, VersionRow = v.VersionRow + 2, Motivo = $"Publicación gobernada de parámetro peso {param.Codigo}", Dependencias = [] }, 1004, SystemRoles.Administrador);
+                Assert.True(pubResp.StatusCode == HttpStatusCode.OK, $"Parameter {param.Codigo} publish failed ({pubResp.StatusCode}): {await pubResp.Content.ReadAsStringAsync()}");
+            }
+
+            // 12. Phase 2 (P32): Publish ALL 34 intact seed 25 formulas via real HTTP API with exact pins!
+            var availableDeps = await ReadDataAsync<List<DependenciaRecursoCalculoDto>>(
+                await SendAsync(http, HttpMethod.Get, "/api/matrices-riesgos/configuracion-calculo/recursos/dependencias-publicables", 1004, SystemRoles.Administrador));
+            var depLookup = availableDeps.ToDictionary(d => $"{d.Tipo}|{d.Codigo}", StringComparer.OrdinalIgnoreCase);
+            Assert.Equal(10, availableDeps.Count(d => d.Tipo == "FUNCTION"));
+            Assert.Equal(3, availableDeps.Count(d => d.Tipo == "PARAMETER"));
+            Assert.Equal(4, availableDeps.Count(d => d.Tipo == "CATALOG"));
+
+            var knownFields = InstitutionalFormulaReferenceResolver
+                .ExpandAllowedNames(CampoCanonicoRegistry.Todos
+                    .SelectMany(f => new[] { f.ClaveCanonica, f.ClaveActual, f.ClaveBuilder })
+                    .Concat(InstitutionalCalculationContextKeys.Reserved))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var engine = new FormulaEngine();
+            var nativeRegistry = new InMemoryFunctionRegistry(NativeFunctionCatalog.CreateDefaultDefinitions());
+
+            var allFormulas = await ReadDataAsync<List<FormulaDto>>(
+                await SendAsync(http, HttpMethod.Get, "/api/matrices-riesgos/configuracion-calculo/formulas", 1004, SystemRoles.Administrador));
+            Assert.Equal(34, allFormulas.Count);
+
+            long f09VersionId = 0;
+            string f09Hash = string.Empty;
+            int f09ApprovedRow = 0;
+            List<DependenciaRecursoCalculoDto> f09Deps = [];
+            string f09Motivo = string.Empty;
+
+            foreach (FormulaDto formula in allFormulas.OrderBy(f => f.Codigo, StringComparer.Ordinal))
+            {
+                var versions = await ReadDataAsync<List<FormulaVersionDto>>(
+                    await SendAsync(http, HttpMethod.Get, $"/api/matrices-riesgos/configuracion-calculo/formulas/{formula.Id}/versiones", 1004, SystemRoles.Administrador));
+                FormulaVersionDto v = Assert.Single(versions);
+                FormulaExpressionAnalysis analysis = engine.AnalyzeExpression(v.Expresion, nativeRegistry);
+
+                var deps = new List<DependenciaRecursoCalculoDto>();
+                foreach (string fnName in analysis.ReferencedFunctions)
+                    deps.Add(depLookup[$"FUNCTION|{fnName}"]);
+                foreach (string paramName in analysis.ReferencedNames.Where(n => !knownFields.Contains(n)))
+                    deps.Add(depLookup[$"PARAMETER|{paramName}"]);
+                if (analysis.ReferencedCatalogs is not null)
+                    foreach (string catCode in analysis.ReferencedCatalogs)
+                        deps.Add(depLookup[$"CATALOG|{catCode}"]);
+
+                Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/formula-versiones/{v.Id}/estado",
+                    new CambiarEstadoConfiguracionDto { Estado = "IN_REVIEW", VersionRow = v.VersionRow }, 1002, SystemRoles.Administrador)).StatusCode);
+                Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/formula-versiones/{v.Id}/estado",
+                    new CambiarEstadoConfiguracionDto { Estado = "APPROVED", VersionRow = v.VersionRow + 1 }, 1003, SystemRoles.Administrador)).StatusCode);
+
+                string motivo = $"Publicación institucional verificada de {formula.Codigo}";
+                var pubResp = await SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/recursos/FORMULA/{v.Id}/publicar",
+                    new PublicarRecursoCalculoDto { HashEsperado = v.Hash, VersionRow = v.VersionRow + 2, Motivo = motivo, Dependencias = deps }, 1004, SystemRoles.Administrador);
+                Assert.True(pubResp.StatusCode == HttpStatusCode.OK, $"Formula {formula.Codigo} publish failed ({pubResp.StatusCode}): {await pubResp.Content.ReadAsStringAsync()}");
+
+                if (formula.Codigo.Equals("F09_EFECTIVIDAD_TOTAL_PONDERADA", StringComparison.OrdinalIgnoreCase))
+                {
+                    f09VersionId = v.Id;
+                    f09Hash = v.Hash;
+                    f09ApprovedRow = v.VersionRow + 2;
+                    f09Deps = deps;
+                    f09Motivo = motivo;
+                }
+            }
+
+            // Independent DB verification of all 47 published resources & CK_RL_AUD_ACCION audit compliance!
+            await using var verifyConn = CreateConnection(isolatedConnectionString);
+            await OpenWithRetryAsync(verifyConn);
+            Assert.Equal(47, await ScalarIntAsync(verifyConn, "SELECT COUNT(*) FROM RL_MR_CALC_PUBLICACIONES"));
+            Assert.Equal(10, await ScalarIntAsync(verifyConn, "SELECT COUNT(*) FROM RL_MR_CALC_PUBLICACIONES WHERE RCP_RECURSO_TIPO='FUNCTION'"));
+            Assert.Equal(3, await ScalarIntAsync(verifyConn, "SELECT COUNT(*) FROM RL_MR_CALC_PUBLICACIONES WHERE RCP_RECURSO_TIPO='PARAMETER'"));
+            Assert.Equal(34, await ScalarIntAsync(verifyConn, "SELECT COUNT(*) FROM RL_MR_CALC_PUBLICACIONES WHERE RCP_RECURSO_TIPO='FORMULA'"));
+            Assert.Equal(47, await ScalarIntAsync(verifyConn, "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_ACCION='UPDATE' AND DBMS_LOB.INSTR(AUD_DATOS_NVO, '\"accionNegocio\":\"PUBLISH\"') > 0"));
+            _output.WriteLine("ISSUE65_XE_47_PUBLISHED=47/47");
+
+            // 13. Verify immutability triggers physically block UPDATE/DELETE on RL_MR_CALC_PUBLICACIONES and DEPS.
+            OracleException pubMut = await Assert.ThrowsAsync<OracleException>(() =>
+                ExecuteAsync(verifyConn, "UPDATE RL_MR_CALC_PUBLICACIONES SET RCP_MOTIVO='tamper' WHERE ROWNUM=1"));
+            Assert.Equal(20657, pubMut.Number);
+            OracleException depMut = await Assert.ThrowsAsync<OracleException>(() =>
+                ExecuteAsync(verifyConn, "DELETE FROM RL_MR_CALC_PUBLICACION_DEPS WHERE ROWNUM=1"));
+            Assert.Equal(20658, depMut.Number);
+            _output.WriteLine("ISSUE65_XE_IMMUTABILITY_TRIGGERS=PASS");
+
+            // 14. P30.A: Exact retry reconciliation (idempotent 200, ZERO writes/audits) + strict 409 on any difference.
+            int pubBeforeRetry = await ScalarIntAsync(verifyConn, "SELECT COUNT(*) FROM RL_MR_CALC_PUBLICACIONES");
+            int depBeforeRetry = await ScalarIntAsync(verifyConn, "SELECT COUNT(*) FROM RL_MR_CALC_PUBLICACION_DEPS");
+            int audBeforeRetry = await ScalarIntAsync(verifyConn, "SELECT COUNT(*) FROM RL_AUDITORIA");
+
+            var reorderedDeps = f09Deps.AsEnumerable().Reverse().Select(d => new DependenciaRecursoCalculoDto
+            {
+                Tipo = d.Tipo, Codigo = d.Codigo.ToLowerInvariant(), VersionId = d.VersionId, Version = d.Version,
+                Hash = d.Hash.ToUpperInvariant(), RevisionCatalogoId = d.RevisionCatalogoId, RuntimeHash = d.RuntimeHash?.ToUpperInvariant()
+            }).ToList();
+
+            var retryOk = await SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/recursos/FORMULA/{f09VersionId}/publicar",
+                new PublicarRecursoCalculoDto { HashEsperado = f09Hash.ToUpperInvariant(), VersionRow = f09ApprovedRow, Motivo = "  " + f09Motivo + "  ", Dependencias = reorderedDeps },
+                1004, SystemRoles.Administrador);
+            Assert.Equal(HttpStatusCode.OK, retryOk.StatusCode);
+            Assert.Equal(pubBeforeRetry, await ScalarIntAsync(verifyConn, "SELECT COUNT(*) FROM RL_MR_CALC_PUBLICACIONES"));
+            Assert.Equal(depBeforeRetry, await ScalarIntAsync(verifyConn, "SELECT COUNT(*) FROM RL_MR_CALC_PUBLICACION_DEPS"));
+            Assert.Equal(audBeforeRetry, await ScalarIntAsync(verifyConn, "SELECT COUNT(*) FROM RL_AUDITORIA"));
+
+            // Different motivo -> 409
+            Assert.Equal(HttpStatusCode.Conflict, (await SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/recursos/FORMULA/{f09VersionId}/publicar",
+                new PublicarRecursoCalculoDto { HashEsperado = f09Hash, VersionRow = f09ApprovedRow, Motivo = "Motivo distinto en reintento rechazado", Dependencias = f09Deps },
+                1004, SystemRoles.Administrador)).StatusCode);
+            // Different actor -> 409
+            Assert.Equal(HttpStatusCode.Conflict, (await SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/recursos/FORMULA/{f09VersionId}/publicar",
+                new PublicarRecursoCalculoDto { HashEsperado = f09Hash, VersionRow = f09ApprovedRow, Motivo = f09Motivo, Dependencias = f09Deps },
+                1002, SystemRoles.Administrador)).StatusCode);
+            // Different versionRow -> 409
+            Assert.Equal(HttpStatusCode.Conflict, (await SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/recursos/FORMULA/{f09VersionId}/publicar",
+                new PublicarRecursoCalculoDto { HashEsperado = f09Hash, VersionRow = f09ApprovedRow + 1, Motivo = f09Motivo, Dependencias = f09Deps },
+                1004, SystemRoles.Administrador)).StatusCode);
+            // Different dependencies -> 409
+            Assert.Equal(HttpStatusCode.Conflict, (await SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/recursos/FORMULA/{f09VersionId}/publicar",
+                new PublicarRecursoCalculoDto { HashEsperado = f09Hash, VersionRow = f09ApprovedRow, Motivo = f09Motivo, Dependencias = f09Deps.Skip(1).ToList() },
+                1004, SystemRoles.Administrador)).StatusCode);
+            _output.WriteLine("ISSUE65_XE_RETRY_IDEMPOTENT=PASS");
+
+            // 15. P30.B: Transitive composite pin preservation across historical catalog revision!
+            var createCompResp = await SendJsonAsync(http, HttpMethod.Post, "/api/matrices-riesgos/configuracion-calculo/funciones",
+                new CrearFuncionDto
+                {
+                    Codigo = "FN_I65_EFF_WRAP",
+                    Nombre = "Envoltorio compuesto de efectividad",
+                    Categoria = "CONTROL",
+                    VersionInicial = new CrearFuncionVersionDto
+                    {
+                        Tipo = "COMPOSITE",
+                        TipoResultado = "DECIMAL",
+                        DefinicionDsl = "LOOKUP(\"CAT_EFECTIVIDAD_NIVEL\", ESCALA, \"NUMBER\")",
+                        MinArity = 1,
+                        MaxArity = 1,
+                        Argumentos = [new FuncionArgumentoGuardarDto { Posicion = 1, Codigo = "ESCALA", Nombre = "Escala", Tipo = "TEXT", Requerido = true, Variadic = false }]
+                    }
+                }, 1001, SystemRoles.Administrador);
+            Assert.Equal(HttpStatusCode.OK, createCompResp.StatusCode);
+            long compFnId = await ReadDataAsync<long>(createCompResp);
+            var compFnVer = Assert.Single(await ReadDataAsync<List<FuncionVersionDto>>(
+                await SendAsync(http, HttpMethod.Get, $"/api/matrices-riesgos/configuracion-calculo/funciones/{compFnId}/versiones", 1001, SystemRoles.Administrador)));
+            Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/funcion-versiones/{compFnVer.Id}/estado",
+                new CambiarEstadoConfiguracionDto { Estado = "IN_REVIEW", VersionRow = 1 }, 1002, SystemRoles.Administrador)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/funcion-versiones/{compFnVer.Id}/estado",
+                new CambiarEstadoConfiguracionDto { Estado = "APPROVED", VersionRow = 2 }, 1003, SystemRoles.Administrador)).StatusCode);
+
+            DependenciaRecursoCalculoDto lookupPin = depLookup["FUNCTION|LOOKUP"];
+            DependenciaRecursoCalculoDto effNivelRev1Pin = depLookup["CATALOG|CAT_EFECTIVIDAD_NIVEL"];
+            Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/recursos/FUNCTION/{compFnVer.Id}/publicar",
+                new PublicarRecursoCalculoDto
+                {
+                    HashEsperado = compFnVer.Hash, VersionRow = 3,
+                    Motivo = "Publicación de función compuesta congelando CAT_EFECTIVIDAD_NIVEL rev 1",
+                    Dependencias = [lookupPin, effNivelRev1Pin]
+                }, 1004, SystemRoles.Administrador)).StatusCode);
+
+            // Advance CAT_EFECTIVIDAD_NIVEL to rev 2 (rev 1 is now historical!).
+            DependenciaRecursoCalculoDto effNivelRev2Pin = await AddCatalogRevision2Async(schemaConn, seededCatalogIds["CAT_EFECTIVIDAD_NIVEL"]);
+
+            var createConsumerResp = await SendJsonAsync(http, HttpMethod.Post, "/api/matrices-riesgos/configuracion-calculo/formulas",
+                new CrearFormulaDto
+                {
+                    Codigo = "F_I65_COMP_CONSUMER",
+                    Nombre = "Consumidor compuesto con revisión congelada",
+                    VersionInicial = new CrearFormulaVersionDto { Expresion = "FN_I65_EFF_WRAP(escala_preventivo)", TipoResultado = "DECIMAL" }
+                }, 1001, SystemRoles.Administrador);
+            Assert.Equal(HttpStatusCode.OK, createConsumerResp.StatusCode);
+            long consumerId = await ReadDataAsync<long>(createConsumerResp);
+            var consumerVer = Assert.Single(await ReadDataAsync<List<FormulaVersionDto>>(
+                await SendAsync(http, HttpMethod.Get, $"/api/matrices-riesgos/configuracion-calculo/formulas/{consumerId}/versiones", 1001, SystemRoles.Administrador)));
+            Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/formula-versiones/{consumerVer.Id}/estado",
+                new CambiarEstadoConfiguracionDto { Estado = "IN_REVIEW", VersionRow = 1 }, 1002, SystemRoles.Administrador)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/formula-versiones/{consumerVer.Id}/estado",
+                new CambiarEstadoConfiguracionDto { Estado = "APPROVED", VersionRow = 2 }, 1003, SystemRoles.Administrador)).StatusCode);
+
+            var compFnPin = new DependenciaRecursoCalculoDto
+            {
+                Tipo = "FUNCTION", Codigo = "FN_I65_EFF_WRAP", VersionId = compFnVer.Id, Version = 1, Hash = compFnVer.Hash
+            };
+            // Substituting rev 2 instead of frozen rev 1 -> REJECTED (HTTP 400)!
+            Assert.Equal(HttpStatusCode.BadRequest, (await SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/recursos/FORMULA/{consumerVer.Id}/publicar",
+                new PublicarRecursoCalculoDto
+                {
+                    HashEsperado = consumerVer.Hash, VersionRow = 3,
+                    Motivo = "Intento con rev 2 en vez de rev 1 congelada",
+                    Dependencias = [compFnPin, lookupPin, effNivelRev2Pin]
+                }, 1004, SystemRoles.Administrador)).StatusCode);
+            // Preserving transitively frozen rev 1 -> ACCEPTED (HTTP 200)!
+            var consumerPubOk = await SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/recursos/FORMULA/{consumerVer.Id}/publicar",
+                new PublicarRecursoCalculoDto
+                {
+                    HashEsperado = consumerVer.Hash, VersionRow = 3,
+                    Motivo = "Publicación conservando pin transitivo congelado rev 1",
+                    Dependencias = [compFnPin, lookupPin, effNivelRev1Pin]
+                }, 1004, SystemRoles.Administrador);
+            Assert.True(consumerPubOk.StatusCode == HttpStatusCode.OK, $"Transitive frozen publish failed: {await consumerPubOk.Content.ReadAsStringAsync()}");
+            Assert.Equal(effNivelRev1Pin.RevisionCatalogoId, await ScalarLongAsync(verifyConn,
+                "SELECT d.RCD_REVISION_ID FROM RL_MR_CALC_PUBLICACION_DEPS d JOIN RL_MR_CALC_PUBLICACIONES p ON p.RCP_ID=d.RCD_PUBLICACION_ID WHERE p.RCP_CODIGO='F_I65_COMP_CONSUMER' AND d.RCD_TIPO='CATALOG' AND d.RCD_CODIGO='CAT_EFECTIVIDAD_NIVEL'"));
+            _output.WriteLine("ISSUE65_XE_TRANSITIVE_HISTORICAL_PIN=PASS");
+
+            // 16. P30.D: Real rollback on shared-transaction audit failure -> zero ghost rows!
+            var rbParamResp = await SendJsonAsync(http, HttpMethod.Post, "/api/matrices-riesgos/configuracion-calculo/parametros",
+                new CrearParametroDto
+                {
+                    Codigo = "P_I65_AUDIT_ROLLBACK",
+                    Nombre = "Parámetro prueba rollback auditoría",
+                    VersionInicial = new CrearParametroVersionDto { Tipo = "DECIMAL", ValorDecimal = 0.50m }
+                }, 1001, SystemRoles.Administrador);
+            Assert.Equal(HttpStatusCode.OK, rbParamResp.StatusCode);
+            long rbParamId = await ReadDataAsync<long>(rbParamResp);
+            var rbParamVer = Assert.Single(await ReadDataAsync<List<ParametroVersionDto>>(
+                await SendAsync(http, HttpMethod.Get, $"/api/matrices-riesgos/configuracion-calculo/parametros/{rbParamId}/versiones", 1001, SystemRoles.Administrador)));
+            Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/parametro-versiones/{rbParamVer.Id}/estado",
+                new CambiarEstadoConfiguracionDto { Estado = "IN_REVIEW", VersionRow = 1 }, 1002, SystemRoles.Administrador)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/parametro-versiones/{rbParamVer.Id}/estado",
+                new CambiarEstadoConfiguracionDto { Estado = "APPROVED", VersionRow = 2 }, 1003, SystemRoles.Administrador)).StatusCode);
+
+            int pubBeforeRb = await ScalarIntAsync(verifyConn, "SELECT COUNT(*) FROM RL_MR_CALC_PUBLICACIONES");
+            int depBeforeRb = await ScalarIntAsync(verifyConn, "SELECT COUNT(*) FROM RL_MR_CALC_PUBLICACION_DEPS");
+            auditToggle.FailNextSharedWrite = true;
+            var rbResult = await SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/recursos/PARAMETER/{rbParamVer.Id}/publicar",
+                new PublicarRecursoCalculoDto { HashEsperado = rbParamVer.Hash, VersionRow = 3, Motivo = "Prueba de rollback real por fallo de auditoría", Dependencias = [] },
+                1004, SystemRoles.Administrador);
+            Assert.False(rbResult.IsSuccessStatusCode);
+            Assert.Equal(pubBeforeRb, await ScalarIntAsync(verifyConn, "SELECT COUNT(*) FROM RL_MR_CALC_PUBLICACIONES"));
+            Assert.Equal(depBeforeRb, await ScalarIntAsync(verifyConn, "SELECT COUNT(*) FROM RL_MR_CALC_PUBLICACION_DEPS"));
+            Assert.Equal("APPROVED", await ScalarTextAsync(verifyConn, "SELECT PAV_ESTADO FROM RL_MR_PARAMETRO_VERSIONES WHERE PAV_ID=:id", ("id", rbParamVer.Id)));
+            Assert.Equal(3, await ScalarIntAsync(verifyConn, "SELECT PAV_VERSION_ROW FROM RL_MR_PARAMETRO_VERSIONES WHERE PAV_ID=:id", ("id", rbParamVer.Id)));
+            _output.WriteLine("ISSUE65_XE_AUDIT_ROLLBACK=PASS");
+            _output.WriteLine("ISSUE65_XE_CERTIFICATION=PASS");
+        }
+        finally
+        {
+            if (app is not null)
+            {
+                await app.StopAsync();
+                await app.DisposeAsync();
+            }
+
+            OracleConnection.ClearAllPools();
+            await DropSchemaUserWithRetryAsync(adminConn, schemaUser);
+        }
+    }
+
+    private static async Task CreatePrerequisiteObjectsAsync(OracleConnection conn)
+    {
+        await ExecuteAsync(conn, "CREATE TABLE RL_USUARIOS (USR_ID NUMBER(10) PRIMARY KEY, USR_EMAIL VARCHAR2(255))");
+        await ExecuteAsync(conn, "INSERT INTO RL_USUARIOS(USR_ID, USR_EMAIL) VALUES (1001, 'creator@test.local')");
+        await ExecuteAsync(conn, "INSERT INTO RL_USUARIOS(USR_ID, USR_EMAIL) VALUES (1002, 'reviewer@test.local')");
+        await ExecuteAsync(conn, "INSERT INTO RL_USUARIOS(USR_ID, USR_EMAIL) VALUES (1003, 'approver@test.local')");
+        await ExecuteAsync(conn, "INSERT INTO RL_USUARIOS(USR_ID, USR_EMAIL) VALUES (1004, 'publisher@test.local')");
+        await ExecuteAsync(conn, "INSERT INTO RL_USUARIOS(USR_ID, USR_EMAIL) VALUES (1005, 'analyst@test.local')");
+
+        await ExecuteAsync(conn, @"CREATE TABLE RL_AUDITORIA (
+            AUD_ID NUMBER(15) PRIMARY KEY,
+            AUD_TABLA VARCHAR2(128) NOT NULL,
+            AUD_REGISTRO_ID VARCHAR2(100) NOT NULL,
+            AUD_ACCION VARCHAR2(20) NOT NULL,
+            AUD_DATOS_ANT CLOB,
+            AUD_DATOS_NVO CLOB,
+            AUD_USR_ID NUMBER(10),
+            AUD_USR_EMAIL VARCHAR2(255),
+            AUD_IP VARCHAR2(64),
+            AUD_FECHA DATE DEFAULT SYSDATE NOT NULL,
+            AUD_MODULO VARCHAR2(80),
+            CONSTRAINT CK_RL_AUD_ACCION CHECK (AUD_ACCION IN ('INSERT','UPDATE','DELETE','LOGIN','LOGOUT'))
+        )");
+        await ExecuteAsync(conn, "CREATE SEQUENCE SEQ_RL_AUDITORIA START WITH 1 INCREMENT BY 1 NOCYCLE CACHE 20");
+        await ExecuteAsync(conn, "CREATE TABLE RL_MR_VERSIONES_FORMULARIO (VER_ID NUMBER(15) PRIMARY KEY)");
+
+        // BasePersisted catalog schema (no governance columns yet).
+        await ExecuteAsync(conn, @"CREATE TABLE RL_MR_CATALOGOS (
+            CAT_ID NUMBER(15) PRIMARY KEY,
+            CAT_CODIGO VARCHAR2(80 CHAR) NOT NULL,
+            CAT_NOMBRE VARCHAR2(150 CHAR) NOT NULL,
+            CAT_ACTIVO NUMBER(1) DEFAULT 1 NOT NULL
+        )");
+        await ExecuteAsync(conn, @"CREATE TABLE RL_MR_CATALOGOS_REVISIONES (
+            CREV_ID NUMBER(15) PRIMARY KEY,
+            CREV_CATALOGO_ID NUMBER(15) NOT NULL,
+            CREV_VERSION NUMBER(10) NOT NULL,
+            CREV_HASH VARCHAR2(64 CHAR) NOT NULL,
+            CREV_SNAPSHOT_JSON CLOB NOT NULL,
+            CREV_USR_ID NUMBER(10) NOT NULL,
+            CONSTRAINT FK_CREV_CAT FOREIGN KEY (CREV_CATALOGO_ID) REFERENCES RL_MR_CATALOGOS(CAT_ID)
+        )");
+        await ExecuteAsync(conn, "COMMIT");
+    }
+
+    private static async Task<Dictionary<string, long>> SeedCatalogsBasePersistedAsync(OracleConnection conn)
+    {
+        var ids = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        long catSeq = 10;
+        long revSeq = 100;
+
+        async Task SeedOne(string code, string name, (string Code, string Value, int Order)[] elements, string? rolSemantico = null)
+        {
+            long catId = ++catSeq;
+            long revId = ++revSeq;
+            ids[code] = catId;
+            var obj = new JsonObject
+            {
+                ["codigo"] = code,
+                ["nombre"] = name,
+                ["activo"] = true,
+                ["elementos"] = new JsonArray(elements.Select(e => (JsonNode)new JsonObject
+                {
+                    ["codigo"] = e.Code,
+                    ["valor"] = e.Value,
+                    ["orden"] = e.Order,
+                    ["activo"] = true
+                }).ToArray())
+            };
+            if (!string.IsNullOrWhiteSpace(rolSemantico))
+                obj["metadatosOriginales"] = new JsonObject { ["rolSemantico"] = rolSemantico };
+
+            string json = obj.ToJsonString();
+            string hash = ComputeNodeSha256(json);
+
+            await ExecuteAsync(conn, "INSERT INTO RL_MR_CATALOGOS(CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ACTIVO) VALUES(:id,:code,:name,1)",
+                ("id", catId), ("code", code), ("name", name));
+            await ExecuteAsync(conn, "INSERT INTO RL_MR_CATALOGOS_REVISIONES(CREV_ID,CREV_CATALOGO_ID,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON,CREV_USR_ID) VALUES(:revId,:catId,1,:hash,:json,1001)",
+                ("revId", revId), ("catId", catId), ("hash", hash), ("json", json));
+        }
+
+        CatalogSnapshot canonicalRisk = MatrizRiesgosCatalogoCanonico.CrearSnapshotNivelRiesgo();
+        await SeedOne("CAT_NIVEL_RIESGO", "Nivel de Riesgo 1..9",
+            canonicalRisk.Elements.Select(e => (e.Codigo, e.Valor, e.Orden)).ToArray());
+
+        string[] scales = ["Inexistente", "Inefectivo", "Razonable", "Parcialmente Efectivo", "Moderado", "Alta Efectividad"];
+        string[] levels = ["0", "1", "2", "3", "4", "5"];
+        string[] pcts = ["0", "0", "0.3", "0.5", "0.85", "0.9"];
+        await SeedOne("CAT_EFECTIVIDAD_ESCALA", "Escala Efectividad", scales.Select((s, i) => (s, s, i + 1)).ToArray());
+        await SeedOne("CAT_EFECTIVIDAD_NIVEL", "Nivel Efectividad", scales.Select((s, i) => (s, levels[i], i + 1)).ToArray());
+        await SeedOne("CAT_EFECTIVIDAD_PORCENTAJE", "Porcentaje Efectividad", scales.Select((s, i) => (s, pcts[i], i + 1)).ToArray());
+
+        // Capture catalog: must be excluded from calculation candidates by role!
+        await SeedOne("MR_AREA_RESPONSABLE", "Área Responsable", [("G1", "Gerencia Riesgos", 1)], rolSemantico: "CAPTURA");
+        // Draft calculation catalog: will be excluded once Governed mode is enabled.
+        await SeedOne("CAT_DRAFT_CALC", "Catálogo Borrador Cálculo", [("A", "1", 1)]);
+
+        await ExecuteAsync(conn, "COMMIT");
+        return ids;
+    }
+
+    private static async Task UpgradeCatalogsToGovernedAsync(OracleConnection conn, Dictionary<string, long> ids)
+    {
+        await ExecuteAsync(conn, @"ALTER TABLE RL_MR_CATALOGOS ADD (
+            CAT_VERSION NUMBER(10) DEFAULT 1 NOT NULL,
+            CAT_HASH VARCHAR2(64),
+            CAT_ROL_SEMANTICO VARCHAR2(80),
+            CAT_CREADOR_ID NUMBER(10),
+            CAT_APROBADOR_ID NUMBER(10),
+            CAT_FECHA_APROBACION DATE,
+            CAT_COMENTARIO_APROBACION VARCHAR2(500)
+        )");
+        await ExecuteAsync(conn, @"UPDATE RL_MR_CATALOGOS c
+            SET CAT_HASH=(SELECT r.CREV_HASH FROM RL_MR_CATALOGOS_REVISIONES r WHERE r.CREV_CATALOGO_ID=c.CAT_ID AND r.CREV_VERSION=1),
+                CAT_ROL_SEMANTICO='CALCULO',
+                CAT_ESTADO='APPROVED',
+                CAT_CREADOR_ID=1001,
+                CAT_APROBADOR_ID=1003,
+                CAT_FECHA_APROBACION=SYSDATE");
+        await ExecuteAsync(conn, "UPDATE RL_MR_CATALOGOS SET CAT_ROL_SEMANTICO='CAPTURA' WHERE CAT_ID=:id", ("id", ids["MR_AREA_RESPONSABLE"]));
+        await ExecuteAsync(conn, "UPDATE RL_MR_CATALOGOS SET CAT_ESTADO='DRAFT' WHERE CAT_ID=:id", ("id", ids["CAT_DRAFT_CALC"]));
+        await ExecuteAsync(conn, "COMMIT");
+    }
+
+    private static async Task<DependenciaRecursoCalculoDto> AddCatalogRevision2Async(OracleConnection conn, long catalogId)
+    {
+        string[] scales = ["Inexistente", "Inefectivo", "Razonable", "Parcialmente Efectivo", "Moderado", "Alta Efectividad"];
+        string[] levelsV2 = ["0", "1", "2", "3", "4", "6"];
+        var obj = new JsonObject
+        {
+            ["codigo"] = "CAT_EFECTIVIDAD_NIVEL",
+            ["nombre"] = "Nivel Efectividad v2",
+            ["activo"] = true,
+            ["elementos"] = new JsonArray(scales.Select((s, i) => (JsonNode)new JsonObject
+            {
+                ["codigo"] = s,
+                ["valor"] = levelsV2[i],
+                ["orden"] = i + 1,
+                ["activo"] = true
+            }).ToArray())
+        };
+        string json = obj.ToJsonString();
+        string hash = ComputeNodeSha256(json);
+        const long rev2Id = 2002;
+        await ExecuteAsync(conn, "INSERT INTO RL_MR_CATALOGOS_REVISIONES(CREV_ID,CREV_CATALOGO_ID,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON,CREV_USR_ID) VALUES(:revId,:catId,2,:hash,:json,1001)",
+            ("revId", rev2Id), ("catId", catalogId), ("hash", hash), ("json", json));
+        await ExecuteAsync(conn, "UPDATE RL_MR_CATALOGOS SET CAT_VERSION=2, CAT_HASH=:hash WHERE CAT_ID=:catId",
+            ("hash", hash), ("catId", catalogId));
+        await ExecuteAsync(conn, "COMMIT");
+
+        var runtime = new CatalogSnapshot("CAT_EFECTIVIDAD_NIVEL", true,
+            scales.Select((s, i) => new CatalogElement(i + 1, s, levelsV2[i], i + 1, true)).ToArray());
+        return new DependenciaRecursoCalculoDto
+        {
+            Tipo = "CATALOG", Codigo = "CAT_EFECTIVIDAD_NIVEL", VersionId = catalogId, Version = 2,
+            Hash = hash, RevisionCatalogoId = rev2Id, RuntimeHash = CatalogSnapshotHasher.Compute(runtime)
+        };
+    }
+
+    private static async Task<WebApplication> CreateApiHostAsync(string connectionString, AuditFailureToggle auditToggle)
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
+        builder.Services.AddAuthentication("Issue65TestAuth")
+            .AddScheme<AuthenticationSchemeOptions, HeaderTestAuthHandler>("Issue65TestAuth", _ => { });
+        builder.Services.AddAuthorization();
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddControllers().AddApplicationPart(typeof(CalculoConfiguracionController).Assembly);
+        builder.Services.AddSingleton(new OracleDbContext(WithoutPooling(connectionString)));
+        builder.Services.AddSingleton(auditToggle);
+        builder.Services.AddScoped<AuditoriaRepository>();
+        builder.Services.AddScoped<IAuditoriaRepository>(sp =>
+            new ToggleableAuditoriaRepository(sp.GetRequiredService<AuditoriaRepository>(), sp.GetRequiredService<AuditFailureToggle>()));
+        builder.Services.AddScoped<ICalculoConfiguracionRepository, CalculoConfiguracionRepository>();
+        builder.Services.AddScoped<ICalculoConfiguracionService, CalculoConfiguracionService>();
+        builder.Services.AddScoped<DbDrivenCalculationRuntimeFactory>();
+
+        var app = builder.Build();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapControllers();
+        await app.StartAsync();
+        return app;
+    }
+
+    private static string ResolveAddress(WebApplication app)
+    {
+        var feature = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()
+            ?? throw new InvalidOperationException("No server addresses feature available.");
+        return feature.Addresses.First();
+    }
+
+    private static async Task<HttpResponseMessage> SendAsync(HttpClient http, HttpMethod method, string path, long userId, string role)
+    {
+        using var req = new HttpRequestMessage(method, path);
+        req.Headers.Add("X-Test-UserId", userId.ToString(CultureInfo.InvariantCulture));
+        req.Headers.Add("X-Test-Role", role);
+        req.Headers.Add("X-Test-Modulos", "10");
+        return await http.SendAsync(req);
+    }
+
+    private static async Task<HttpResponseMessage> SendJsonAsync<T>(HttpClient http, HttpMethod method, string path, T payload, long userId, string role)
+    {
+        using var req = new HttpRequestMessage(method, path) { Content = JsonContent.Create(payload) };
+        req.Headers.Add("X-Test-UserId", userId.ToString(CultureInfo.InvariantCulture));
+        req.Headers.Add("X-Test-Role", role);
+        req.Headers.Add("X-Test-Modulos", "10");
+        return await http.SendAsync(req);
+    }
+
+    private static async Task<T> ReadDataAsync<T>(HttpResponseMessage response)
+    {
+        string raw = await response.Content.ReadAsStringAsync();
+        using JsonDocument doc = JsonDocument.Parse(raw);
+        return JsonSerializer.Deserialize<T>(doc.RootElement.GetProperty("datos").GetRawText(), WebJson)
+            ?? throw new InvalidOperationException($"Empty 'datos' payload: {raw}");
+    }
+
+    private static async Task ExecutePlSqlScriptAsync(OracleConnection conn, string relativePath)
+    {
+        string fullPath = Path.Combine(FindRepositoryRoot(), relativePath.Replace('/', Path.DirectorySeparatorChar));
+        string raw = (await File.ReadAllTextAsync(fullPath)).Replace("\r\n", "\n").Replace("\r", "\n");
+        string[] lines = raw.Split('\n');
+        int start = Array.FindIndex(lines, l => l.TrimStart().StartsWith("DECLARE", StringComparison.OrdinalIgnoreCase));
+        int end = Array.FindIndex(lines, start + 1, l => l.Trim() == "/");
+        if (start < 0 || end <= start)
+            throw new InvalidOperationException($"Could not locate PL/SQL block in {relativePath}.");
+        string block = string.Join("\n", lines[start..end]);
+        await ExecuteAsync(conn, block);
+    }
+
+    private static string ComputeNodeSha256(string json)
+    {
+        JsonNode node = JsonNode.Parse(json) ?? throw new InvalidOperationException("Invalid JSON");
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(node.ToJsonString()))).ToLowerInvariant();
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        DirectoryInfo? dir = new(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "AGENTS.md"))) dir = dir.Parent;
+        return dir?.FullName ?? throw new InvalidOperationException("Repository root not found.");
+    }
+
+    private static string ReplaceCredentials(string connectionString, string userId, string password)
+    {
+        var csb = new OracleConnectionStringBuilder(connectionString)
+        {
+            UserID = userId,
+            Password = password,
+            Pooling = false
+        };
+        return csb.ConnectionString;
+    }
+
+    private static string WithoutPooling(string connectionString)
+    {
+        var csb = new OracleConnectionStringBuilder(connectionString) { Pooling = false };
+        return csb.ConnectionString;
+    }
+
+    private static OracleConnection CreateConnection(string connectionString) =>
+        new(WithoutPooling(connectionString)) { UseHourOffsetForUnsupportedTimezone = true };
+
+    private static async Task OpenWithRetryAsync(OracleConnection connection)
+    {
+        for (int attempt = 1; attempt <= 5; attempt++)
+        {
+            try { await connection.OpenAsync(); return; }
+            catch (OracleException) when (attempt < 5) { await Task.Delay(attempt * 500); }
+        }
+    }
+
+    private static async Task ExecuteAsync(OracleConnection connection, string sql, params (string Name, object Value)[] parameters)
+    {
+        await using var cmd = new OracleCommand(sql, connection) { BindByName = true };
+        foreach ((string name, object value) in parameters) cmd.Parameters.Add(new OracleParameter(name, value));
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    private static async Task<int> ScalarIntAsync(OracleConnection connection, string sql, params (string Name, object Value)[] parameters) =>
+        checked((int)await ScalarLongAsync(connection, sql, parameters));
+
+    private static async Task<long> ScalarLongAsync(OracleConnection connection, string sql, params (string Name, object Value)[] parameters)
+    {
+        await using var cmd = new OracleCommand(sql, connection) { BindByName = true };
+        foreach ((string name, object value) in parameters) cmd.Parameters.Add(new OracleParameter(name, value));
+        return Convert.ToInt64(await cmd.ExecuteScalarAsync(), CultureInfo.InvariantCulture);
+    }
+
+    private static async Task<string> ScalarTextAsync(OracleConnection connection, string sql, params (string Name, object Value)[] parameters)
+    {
+        await using var cmd = new OracleCommand(sql, connection) { BindByName = true };
+        foreach ((string name, object value) in parameters) cmd.Parameters.Add(new OracleParameter(name, value));
+        return Convert.ToString(await cmd.ExecuteScalarAsync(), CultureInfo.InvariantCulture) ?? string.Empty;
+    }
+
+    private static async Task DropSchemaUserWithRetryAsync(OracleConnection adminConn, string schemaUser)
+    {
+        for (int attempt = 1; attempt <= 5; attempt++)
+        {
+            try
+            {
+                await ExecuteAsync(adminConn, $"DROP USER {schemaUser} CASCADE");
+                return;
+            }
+            catch (OracleException ex) when (ex.Number == 1940 && attempt < 5)
+            {
+                await Task.Delay(attempt * 400);
+            }
+            catch (OracleException ex) when (ex.Number == 1918)
+            {
+                return;
+            }
+        }
+    }
+
+    private sealed class AuditFailureToggle
+    {
+        public bool FailNextSharedWrite { get; set; }
+    }
+
+    private sealed class ToggleableAuditoriaRepository : IAuditoriaRepository
+    {
+        private readonly IAuditoriaRepository _inner;
+        private readonly AuditFailureToggle _toggle;
+
+        public ToggleableAuditoriaRepository(IAuditoriaRepository inner, AuditFailureToggle toggle)
+        {
+            _inner = inner;
+            _toggle = toggle;
+        }
+
+        public Task RegistrarAsync(string tabla, string registroId, string accion, string? datosAnt, string? datosNvo, long? usrId, string? email, string? ip, string? modulo) =>
+            _inner.RegistrarAsync(tabla, registroId, accion, datosAnt, datosNvo, usrId, email, ip, modulo);
+
+        public Task RegistrarAsync(OracleConnection connection, OracleTransaction? transaction, string tabla, string registroId, string accion, string? datosAnt, string? datosNvo, long? usrId, string? email, string? ip, string? modulo)
+        {
+            if (_toggle.FailNextSharedWrite)
+            {
+                _toggle.FailNextSharedWrite = false;
+                throw new InvalidOperationException("Fallo sintético controlado de auditoría para verificar rollback físico.");
+            }
+            return _inner.RegistrarAsync(connection, transaction, tabla, registroId, accion, datosAnt, datosNvo, usrId, email, ip, modulo);
+        }
+
+        public Task<(List<AuditoriaDto> Datos, int Total)> ObtenerBitacoraPaginadaAsync(int pagina, int limite, string? buscar, string? accion, string? modulo, string? tabla, DateTime? fechaInicio, DateTime? fechaFin) =>
+            _inner.ObtenerBitacoraPaginadaAsync(pagina, limite, buscar, accion, modulo, tabla, fechaInicio, fechaFin);
+    }
+
+    private sealed class HeaderTestAuthHandler : AuthenticationHandler<AuthenticationSchemeOptions>
+    {
+        public HeaderTestAuthHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
+            : base(options, logger, encoder) { }
+
+        protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+        {
+            string userId = Request.Headers["X-Test-UserId"].FirstOrDefault() ?? "1001";
+            string role = Request.Headers["X-Test-Role"].FirstOrDefault() ?? SystemRoles.Administrador;
+            string modulos = Request.Headers["X-Test-Modulos"].FirstOrDefault() ?? "10";
+            var claims = new[]
+            {
+                new Claim(ClaimTypes.NameIdentifier, userId),
+                new Claim(ClaimTypes.Role, role),
+                new Claim("modulos", modulos)
+            };
+            var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name));
+            return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name)));
+        }
+    }
+}

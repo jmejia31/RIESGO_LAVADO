@@ -213,22 +213,45 @@ public sealed class CalculoConfiguracionContractTests
     }
 
     [Fact]
-    public void CatalogPublication_UsesPersistedRevisionSchemaWithoutOptionalCatalogGovernanceColumns()
+    public void CatalogPublication_UsesCatalogWorkflowSchemaContractForBaseAndGovernedModes()
     {
         string repository = Read("backend/RL.API/Features/MatricesRiesgos/Persistence/CalculoConfiguracionRepository.cs");
         int listingStart = repository.IndexOf("ListarRevisionesCatalogoPersistidasAsync", StringComparison.Ordinal);
         int listingEnd = repository.IndexOf("private static async Task ValidatePublicationDependencyAsync", listingStart, StringComparison.Ordinal);
         Assert.True(listingStart >= 0 && listingEnd > listingStart);
         string listing = repository[listingStart..listingEnd];
-        Assert.DoesNotContain("c.CAT_ESTADO", listing, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("c.CAT_ACTIVO=1", listing, StringComparison.Ordinal);
-        Assert.Contains("MAX(r2.CREV_VERSION)", listing, StringComparison.Ordinal);
+        Assert.Contains("CatalogWorkflowSchema.InspectAsync(connection)", listing, StringComparison.Ordinal);
+        Assert.Contains("CatalogWorkflowSchema.EnsureLibraryAvailable(schemaState)", listing, StringComparison.Ordinal);
+        Assert.Contains("CatalogWorkflowSchema.EnsureCatalogRevisionsCompleteAsync(connection)", listing, StringComparison.Ordinal);
+        Assert.Contains("c.CAT_ESTADO='APPROVED'", listing, StringComparison.Ordinal);
+        int listingBaseStart = listing.IndexOf(": @\"SELECT", StringComparison.Ordinal);
+        Assert.True(listingBaseStart > 0);
+        string listingBaseBranch = listing[listingBaseStart..];
+        Assert.DoesNotContain("c.CAT_ESTADO", listingBaseBranch, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("c.CAT_ACTIVO=1", listingBaseBranch, StringComparison.Ordinal);
+        Assert.Contains("MAX(r2.CREV_VERSION)", listingBaseBranch, StringComparison.Ordinal);
+        Assert.Contains("UPPER(TRIM(identity_row.CAT_CODIGO))=UPPER(TRIM(c.CAT_CODIGO)))=1", listing, StringComparison.Ordinal);
+
         int dependencyStart = repository.IndexOf("private static async Task ValidatePublicationDependencyAsync", StringComparison.Ordinal);
-        int dependencyEnd = repository.IndexOf("private async Task InsertFormulaVersion", dependencyStart, StringComparison.Ordinal);
+        int dependencyEnd = repository.IndexOf("private static CatalogRevisionSnapshot ParseAndValidateCatalogRevision", dependencyStart, StringComparison.Ordinal);
+        Assert.True(dependencyStart >= 0 && dependencyEnd > dependencyStart);
         string validation = repository[dependencyStart..dependencyEnd];
-        Assert.DoesNotContain("c.CAT_ESTADO", validation, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("c.CAT_ACTIVO=1", validation, StringComparison.Ordinal);
+        Assert.Contains("CatalogWorkflowSchema.InspectAsync(connection, transaction)", validation, StringComparison.Ordinal);
+        Assert.Contains("CatalogWorkflowSchema.EnsureLibraryAvailable(schemaState)", validation, StringComparison.Ordinal);
+        Assert.Contains("CatalogWorkflowSchema.EnsureCatalogIdentityConsistencyAsync(connection, transaction, dependency.Codigo, schemaState)", validation, StringComparison.Ordinal);
+        Assert.Contains("allowFrozenHistoricalRevision", validation, StringComparison.Ordinal);
+        int validationBaseStart = validation.IndexOf(": $@\"SELECT", StringComparison.Ordinal);
+        int validationBaseEnd = validation.IndexOf("await using var catalog =", validationBaseStart, StringComparison.Ordinal);
+        Assert.True(validationBaseStart > 0 && validationBaseEnd > validationBaseStart);
+        string validationBaseSql = validation[validationBaseStart..validationBaseEnd];
+        Assert.DoesNotContain("c.CAT_ESTADO", validationBaseSql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("c.CAT_ACTIVO=1", validationBaseSql, StringComparison.Ordinal);
         Assert.Contains("MAX(r2.CREV_VERSION)", validation, StringComparison.Ordinal);
+
+        Assert.Contains("EnsurePublicationPinsSchemaReadyAsync", repository, StringComparison.Ordinal);
+        Assert.Contains("VerifyDurableExactRetryAsync", repository, StringComparison.Ordinal);
+        Assert.Contains("accionNegocio = \"PUBLISH\"", repository, StringComparison.Ordinal);
+        Assert.Contains("versionId.ToString(CultureInfo.InvariantCulture),\n                \"UPDATE\",", repository, StringComparison.Ordinal);
     }
 
     [Fact]
