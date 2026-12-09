@@ -14689,3 +14689,17 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
   4. `backend/RL.API.Tests/Features/MatricesRiesgos/CalculoConfiguracionPublicationOracleIntegrationTests.cs`: ejecuta realmente el Script 66 en Oracle XE descartable (CI paso 32 sin modificar `.github/workflows/quality-gates.yml`), validando rechazo de actor no autorizado (`1005` -> `ORA-20670`), primera materialización (4 catálogos, 27 elementos, 4 revisiones, 4 auditorías), reejecución idempotente segura (0 duplicados), rechazo sin sobrescritura de nombre (`ORA-20687`) y CLOB divergente (`ORA-20688`), y verificación real de elegibilidad y hashes exactos vía `GET /api/matrices-riesgos/configuracion-calculo/recursos/dependencias-publicables`.
 - **Verificación local:** exclusivamente revisión estática, verificación SHA-256 exacta de los 4 snapshots (27 elementos), paridad EOL y `git -c core.whitespace=cr-at-eol diff --cached --check` (`PASS`). Sin compilaciones, pruebas, Docker, XE ni Playwright locales por restricción expresa.
 - **Pendiente:** ejecución automática del Quality Gate en GitHub Actions para este push, revisión de CHAT/DBA del Script 66, ejecución institucional autorizada por Javier/DBA y aceptación funcional.
+
+---
+
+## 2026-12-09 14:58 -06:00 — ANTIG — Corrección focal de firmas en pruebas numéricas P28 (`VersionedCalculationRuntimeServiceTests.cs`)
+
+- **Rama / Base:** `desarrollo` sobre `f939dfbb22addbe4820a9c55491d09cec6b25b04`.
+- **Commit de corrección (`SOURCE_CODE_SHA`):** `a5e964ee23715767340b193ee33a64ef7e6d3b01`.
+- **Archivo modificado:** únicamente `backend/RL.API.Tests/Features/MatricesRiesgos/VersionedCalculationRuntimeServiceTests.cs` (líneas 610–704).
+- **Correcciones exactas:**
+  1. Reemplazada la llamada inexistente `CreateService(...)` por la construcción exacta mediante `InterfaceStub.Create<ICalculoConfiguracionRepository>`, `DbDrivenCalculationRuntimeFactory` y `VersionedCalculationRuntimeService` usada en `Calculate_F03ThroughF09UsesEveryPinnedInstitutionalScale`.
+  2. Ajustado el retorno de `CalculateAsync` a `GovernedCalculationResult`, validando `IsGoverned`, `Evaluation!.Success` y `Evaluation.Values` / `Evaluation.Errors`.
+  3. Pasado `IReadOnlyDictionary<string, bool> allPresent` con las tres claves `InstitutionalCalculationContextKeys` (`PreventiveControl`, `DetectiveControl`, `CorrectiveControl`) como cuarto argumento en los escenarios positivos (y omitido en los 5 casos de rechazo).
+  4. Conservados los 6 casos numéricos (`0..5`), la paridad con códigos textuales, el escenario combinado `0.715` y los 5 rechazos (`-1`, `6`, `99`, `2.5`, `2.0`).
+- **Restricciones cumplidas:** `FormulaEngine.cs`, Script 66, `CalculoConfiguracionPublicationOracleIntegrationTests.cs`, pruebas aprobadas previas, frontend y workflow intactos; sin compilaciones ni pruebas locales; Quality Gate previo no cancelado. `git -c core.whitespace=cr-at-eol diff --cached --check` = `PASS`.
