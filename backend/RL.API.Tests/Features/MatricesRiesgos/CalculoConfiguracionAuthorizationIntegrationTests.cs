@@ -3,6 +3,7 @@ using System.Net;
 using System.Reflection;
 using System.Security.Claims;
 using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
@@ -16,6 +17,8 @@ using Microsoft.Extensions.DependencyInjection;
 using RL.API.Core.Security;
 using RL.API.Features.MatricesRiesgos;
 using RL.API.Features.MatricesRiesgos.Application;
+using RL.API.Features.MatricesRiesgos.Contracts;
+using RL.API.Shared.Results;
 using RL.API.Tests.Support;
 using Xunit;
 
@@ -26,9 +29,19 @@ public sealed class CalculoConfiguracionAuthorizationIntegrationTests
     private const string Issuer = "calculo-auth-tests";
     private const string Audience = "calculo-auth-test-client";
     private const string SigningSecret = "local-test-signing-key-32-bytes-minimum";
+    private static readonly string[] TestRoles = ["ANALISTA", "SUPERVISOR", "ADMINISTRADOR"];
+    private static readonly (string HttpMethod, string Template)[] ExpectedAdminOnlyRoutes =
+    [
+        ("GET", "recursos/dependencias-publicables"),
+        ("PATCH", "formula-versiones/{id:long}/estado"),
+        ("PATCH", "funcion-versiones/{id:long}/estado"),
+        ("PATCH", "parametro-versiones/{id:long}/estado"),
+        ("POST", "recursos/{tipo}/{versionId:long}/publicar"),
+        ("PUT", "formulas/{id:long}/metadatos"),
+    ];
 
     [Fact]
-    public async Task EveryMutation_EnforcesAuthenticationAndModule10_AndMetadataRequiresAdministrator()
+    public async Task EveryMutationAndAdminEndpoint_EnforcesAuthenticationModule10AndAdministratorRole()
     {
         var controller = typeof(CalculoConfiguracionController);
         Assert.NotNull(controller.GetCustomAttribute<AuthorizeAttribute>());
@@ -40,70 +53,137 @@ public sealed class CalculoConfiguracionAuthorizationIntegrationTests
             .Select(method => (Method: method, Http: method.GetCustomAttribute<HttpMethodAttribute>()))
             .Where(item => item.Http is not null)
             .ToArray();
-        Assert.Equal(28, endpoints.Length);
+        Assert.Equal(30, endpoints.Length);
         var mutationEndpoints = endpoints.Where(item => item.Http!.HttpMethods.Any(method => method != "GET")).ToArray();
-        Assert.Equal(17, mutationEndpoints.Length);
-        Assert.Equal(11, endpoints.Count(item => item.Http!.HttpMethods.All(method => method == "GET")));
-        Assert.Equal(8, mutationEndpoints.Count(item => item.Http!.Template!.StartsWith("formulas", StringComparison.Ordinal)
+        Assert.Equal(18, mutationEndpoints.Length);
+        Assert.Equal(12, endpoints.Count(item => item.Http!.HttpMethods.All(method => method == "GET")));
+        Assert.Equal(9, mutationEndpoints.Count(item => item.Http!.Template!.StartsWith("formulas", StringComparison.Ordinal)
             || item.Http.Template.StartsWith("formula-", StringComparison.Ordinal)));
         Assert.Equal(4, mutationEndpoints.Count(item => item.Http!.Template!.StartsWith("funciones", StringComparison.Ordinal)
             || item.Http.Template.StartsWith("funcion-versiones", StringComparison.Ordinal)));
         Assert.Equal(4, mutationEndpoints.Count(item => item.Http!.Template!.StartsWith("parametros", StringComparison.Ordinal)
             || item.Http.Template.StartsWith("parametro-versiones", StringComparison.Ordinal)));
+        Assert.Equal(1, mutationEndpoints.Count(item => item.Http!.Template!.StartsWith("recursos/", StringComparison.Ordinal)));
+
+        var expectedAdminSet = ExpectedAdminOnlyRoutes.ToHashSet();
+        var discoveredAdminRoutes = new HashSet<(string HttpMethod, string Template)>();
         Assert.All(endpoints, item =>
         {
             Assert.Null(item.Method.GetCustomAttribute<AllowAnonymousAttribute>());
-            bool adminOnly = item.Http!.Template!.Contains("/metadatos", StringComparison.Ordinal)
-                || item.Http.Template.Contains("/publicar", StringComparison.Ordinal);
+            string httpMethod = Assert.Single(item.Http!.HttpMethods);
+            string template = item.Http.Template!;
+            bool adminOnly = expectedAdminSet.Contains((httpMethod, template));
+            string? roles = item.Method.GetCustomAttribute<AuthorizeAttribute>()?.Roles;
             if (!adminOnly)
-                Assert.Null(item.Method.GetCustomAttribute<AuthorizeAttribute>()?.Roles);
+            {
+                Assert.Null(roles);
+            }
             else
-                Assert.Equal(SystemRoles.Administrador, item.Method.GetCustomAttribute<AuthorizeAttribute>()?.Roles);
+            {
+                Assert.Equal(SystemRoles.Administrador, roles);
+                discoveredAdminRoutes.Add((httpMethod, template));
+            }
         });
+        Assert.Equal(
+            ExpectedAdminOnlyRoutes.OrderBy(r => r.HttpMethod, StringComparer.Ordinal).ThenBy(r => r.Template, StringComparer.Ordinal).ToArray(),
+            discoveredAdminRoutes.OrderBy(r => r.HttpMethod, StringComparer.Ordinal).ThenBy(r => r.Template, StringComparer.Ordinal).ToArray());
 
         var mutations = mutationEndpoints
             .SelectMany(item => item.Http!.HttpMethods.Select(httpMethod =>
-                (item.Method, HttpMethod: httpMethod, Template: BuildRoute(item.Http.Template))))
+                (item.Method, HttpMethod: httpMethod, RawTemplate: item.Http.Template!, Template: BuildRoute(item.Http.Template))))
             .ToArray();
-        Assert.Equal(17, mutations.Length);
+        Assert.Equal(18, mutations.Length);
 
-        await using WebApplication app = await StartTestApplicationAsync();
-        using var client = new HttpClient { BaseAddress = GetAddress(app) };
+        var adminGetRoute = Assert.Single(endpoints
+            .Where(item => item.Http!.HttpMethods.Contains("GET", StringComparer.Ordinal)
+                && expectedAdminSet.Contains(("GET", item.Http.Template!)))
+            .Select(item => BuildRoute(item.Http!.Template)));
+        Assert.Equal("/api/matrices-riesgos/configuracion-calculo/recursos/dependencias-publicables", adminGetRoute);
 
-        foreach (var mutation in mutations)
+        (WebApplication app, InterfaceStub stub) = await StartTestApplicationAsync();
+        await using (app)
         {
-            Assert.Equal(HttpStatusCode.Unauthorized,
-                await SendAsync(client, mutation.HttpMethod, mutation.Template, token: null));
+            using var client = new HttpClient { BaseAddress = GetAddress(app) };
 
-            Assert.Equal(HttpStatusCode.Forbidden,
-                await SendAsync(client, mutation.HttpMethod, mutation.Template, CreateToken("ANALISTA", "9")));
-
-            Assert.Equal(HttpStatusCode.Forbidden,
-                await SendAsync(client, mutation.HttpMethod, mutation.Template, CreateToken("ANALISTA", modules: null)));
-
-            bool adminOnly = mutation.Template.Contains("/metadatos", StringComparison.Ordinal)
-                || mutation.Template.Contains("/publicar", StringComparison.Ordinal);
-            foreach (string role in new[] { "ANALISTA", "SUPERVISOR", "ADMINISTRADOR" })
+            foreach (var mutation in mutations)
             {
-                // Malformed JSON yields 400 only after both authentication and module authorization pass.
-                Assert.Equal(adminOnly && role != "ADMINISTRADOR" ? HttpStatusCode.Forbidden : HttpStatusCode.BadRequest,
-                    await SendAsync(client, mutation.HttpMethod, mutation.Template, CreateToken(role, "10")));
+                Assert.Equal(HttpStatusCode.Unauthorized,
+                    await SendAsync(client, mutation.HttpMethod, mutation.Template, token: null));
+
+                Assert.Equal(HttpStatusCode.Forbidden,
+                    await SendAsync(client, mutation.HttpMethod, mutation.Template, CreateToken("ANALISTA", "9")));
+
+                Assert.Equal(HttpStatusCode.Forbidden,
+                    await SendAsync(client, mutation.HttpMethod, mutation.Template, CreateToken("ANALISTA", modules: null)));
+
+                bool adminOnly = expectedAdminSet.Contains((mutation.HttpMethod, mutation.RawTemplate));
+                foreach (string role in TestRoles)
+                {
+                    // Malformed JSON yields 400 only after both authentication and module authorization pass.
+                    Assert.Equal(adminOnly && role != "ADMINISTRADOR" ? HttpStatusCode.Forbidden : HttpStatusCode.BadRequest,
+                        await SendAsync(client, mutation.HttpMethod, mutation.Template, CreateToken(role, "10")));
+                }
+
+                Assert.Equal(HttpStatusCode.Forbidden,
+                    await SendAsync(client, mutation.HttpMethod, mutation.Template, CreateToken("ADMINISTRADOR", "inválido")));
             }
 
-            Assert.Equal(HttpStatusCode.Forbidden,
-                await SendAsync(client, mutation.HttpMethod, mutation.Template, CreateToken("ADMINISTRADOR", "inválido")));
+            (HttpStatusCode unauthGetStatus, _) = await SendGetAsync(client, adminGetRoute, token: null);
+            Assert.Equal(HttpStatusCode.Unauthorized, unauthGetStatus);
+
+            (HttpStatusCode wrongModuleGetStatus, _) = await SendGetAsync(client, adminGetRoute, CreateToken("ANALISTA", "9"));
+            Assert.Equal(HttpStatusCode.Forbidden, wrongModuleGetStatus);
+
+            (HttpStatusCode missingModuleGetStatus, _) = await SendGetAsync(client, adminGetRoute, CreateToken("ANALISTA", modules: null));
+            Assert.Equal(HttpStatusCode.Forbidden, missingModuleGetStatus);
+
+            (HttpStatusCode analystGetStatus, _) = await SendGetAsync(client, adminGetRoute, CreateToken("ANALISTA", "10"));
+            Assert.Equal(HttpStatusCode.Forbidden, analystGetStatus);
+
+            (HttpStatusCode supervisorGetStatus, _) = await SendGetAsync(client, adminGetRoute, CreateToken("SUPERVISOR", "10"));
+            Assert.Equal(HttpStatusCode.Forbidden, supervisorGetStatus);
+
+            (HttpStatusCode invalidModuleGetStatus, _) = await SendGetAsync(client, adminGetRoute, CreateToken("ADMINISTRADOR", "inválido"));
+            Assert.Equal(HttpStatusCode.Forbidden, invalidModuleGetStatus);
+
+            Assert.Empty(stub.CallsTo(nameof(ICalculoConfiguracionService.ListarDependenciasPublicablesAsync)));
+
+            (HttpStatusCode adminGetStatus, string adminGetBody) = await SendGetAsync(client, adminGetRoute, CreateToken("ADMINISTRADOR", "10"));
+            Assert.Equal(HttpStatusCode.OK, adminGetStatus);
+            using JsonDocument responseJson = JsonDocument.Parse(adminGetBody);
+            Assert.True(responseJson.RootElement.GetProperty("success").GetBoolean());
+            JsonElement item = Assert.Single(responseJson.RootElement.GetProperty("datos").EnumerateArray());
+            Assert.Equal("FUNCTION", item.GetProperty("tipo").GetString());
+            Assert.Equal("FN_AUTH_TEST", item.GetProperty("codigo").GetString());
+            Assert.Equal(101L, item.GetProperty("versionId").GetInt64());
+            Assert.Single(stub.CallsTo(nameof(ICalculoConfiguracionService.ListarDependenciasPublicablesAsync)));
         }
     }
 
-    private static async Task<WebApplication> StartTestApplicationAsync()
+    private static async Task<(WebApplication App, InterfaceStub Stub)> StartTestApplicationAsync()
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Services
             .AddControllers()
             .AddApplicationPart(typeof(CalculoConfiguracionController).Assembly);
-        builder.Services.AddSingleton<ICalculoConfiguracionService>(services =>
-            InterfaceStub.Create<ICalculoConfiguracionService>(out InterfaceStub stub));
+        ICalculoConfiguracionService serviceProxy = InterfaceStub.Create<ICalculoConfiguracionService>(out InterfaceStub stub);
+        stub.On(
+            nameof(ICalculoConfiguracionService.ListarDependenciasPublicablesAsync),
+            _ => Task.FromResult(ServiceResult<IReadOnlyList<DependenciaRecursoCalculoDto>>.Ok(
+                new[]
+                {
+                    new DependenciaRecursoCalculoDto
+                    {
+                        Tipo = "FUNCTION",
+                        Codigo = "FN_AUTH_TEST",
+                        VersionId = 101,
+                        Version = 1,
+                        Hash = new string('a', 64)
+                    }
+                },
+                "Dependencias publicables de prueba.")));
+        builder.Services.AddSingleton<ICalculoConfiguracionService>(serviceProxy);
         builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options => options.TokenValidationParameters = new TokenValidationParameters
             {
@@ -123,7 +203,7 @@ public sealed class CalculoConfiguracionAuthorizationIntegrationTests
         app.UseAuthorization();
         app.MapControllers();
         await app.StartAsync();
-        return app;
+        return (app, stub);
     }
 
     private static Uri GetAddress(WebApplication app)
@@ -141,6 +221,16 @@ public sealed class CalculoConfiguracionAuthorizationIntegrationTests
             request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
         using HttpResponseMessage response = await client.SendAsync(request);
         return response.StatusCode;
+    }
+
+    private static async Task<(HttpStatusCode StatusCode, string Body)> SendGetAsync(HttpClient client, string route, string? token)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, route);
+        if (token is not null)
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        using HttpResponseMessage response = await client.SendAsync(request);
+        string body = await response.Content.ReadAsStringAsync();
+        return (response.StatusCode, body);
     }
 
     private static string CreateToken(string role, string? modules)

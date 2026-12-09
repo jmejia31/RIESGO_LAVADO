@@ -2,6 +2,16 @@ import { expect, test } from '@playwright/test';
 import { Buffer } from 'node:buffer';
 
 type Fixture = { familyId: number; familyCode: string; versionId: number; triggerName: string };
+type CausalFault = {
+  traceId: string;
+  method: string;
+  path: string;
+  versionId: number;
+  oracleCode: string;
+  triggerName: string;
+  triggerMatched: boolean;
+  faultMessageMatched: boolean;
+};
 type Snapshot = {
   versionId: number;
   familyId: number;
@@ -12,6 +22,8 @@ type Snapshot = {
   hash: string;
   auditCount: number;
   triggerEnabled: boolean;
+  causalFaultCount: number;
+  causalFaults: CausalFault[];
 };
 
 test.describe.configure({ retries: 0 });
@@ -85,9 +97,40 @@ test('TX12 certifica fallo real de auditoría y rollback desde Angular', async (
   });
   const submittedDefinition = JSON.parse(requestBody.jsonConfig) as { codigoFormulario?: string };
   expect(submittedDefinition.codigoFormulario, 'TX12 payload must preserve the version identity').toBe(initial.code);
-  expect(put.status()).toBe(500);
   const putBody = await put.text();
+  if (put.status() !== 500) {
+    const unexpectedSnapshot = await snapshot();
+    let sanitizedMessage: string | null = null;
+    try {
+      const parsed = JSON.parse(putBody) as { mensaje?: unknown; title?: unknown };
+      sanitizedMessage = typeof parsed.mensaje === 'string'
+        ? parsed.mensaje
+        : typeof parsed.title === 'string'
+          ? parsed.title
+          : null;
+    } catch {
+      sanitizedMessage = null;
+    }
+    const diagnostic = JSON.stringify({
+      expectedStatus: 500,
+      actualStatus: put.status(),
+      versionId: fixture.versionId,
+      familyId: fixture.familyId,
+      code: unexpectedSnapshot.code,
+      state: unexpectedSnapshot.state,
+      vigency: unexpectedSnapshot.vigency,
+      auditCount: unexpectedSnapshot.auditCount,
+      triggerEnabled: unexpectedSnapshot.triggerEnabled,
+      causalFaultCount: unexpectedSnapshot.causalFaultCount,
+      message: sanitizedMessage
+    });
+    expect(put.status(), `TX12 unexpected PUT status: ${diagnostic}`).toBe(500);
+  }
   expect(putBody).not.toContain('ORA-20991');
+  expect(putBody).not.toContain(fixture.triggerName);
+  const putError = JSON.parse(putBody) as { success?: boolean; mensaje?: string; traceId?: string };
+  expect(putError.success).toBe(false);
+  expect(typeof putError.traceId === 'string' && putError.traceId.length > 0, 'HTTP 500 response must include traceId for server-side ORA-20991 correlation').toBe(true);
   await expect(builder.locator('[data-uat="feedback-form-builder-error"]')).toContainText('No se pudo actualizar la definición');
   await expect(builder.locator('[data-uat="feedback-form-builder-success"]')).toHaveCount(0);
 
@@ -110,12 +153,25 @@ test('TX12 certifica fallo real de auditoría y rollback desde Angular', async (
     state: original.state,
     vigency: original.vigency,
     auditCount: original.auditCount,
-    triggerEnabled: true
+    triggerEnabled: true,
+    causalFaultCount: initial.causalFaultCount + 1
+  });
+  const matchedCausalFault = after.causalFaults.find(entry => entry.traceId === putError.traceId);
+  expect(matchedCausalFault, `HTTP 500 traceId=${putError.traceId} was not correlated with TX12 Oracle trigger ${fixture.triggerName}`).toMatchObject({
+    traceId: putError.traceId,
+    method: 'PUT',
+    path: `/api/matrices-riesgos/formularios/${fixture.versionId}/definicion-v2`,
+    versionId: fixture.versionId,
+    oracleCode: 'ORA-20991',
+    triggerName: fixture.triggerName,
+    triggerMatched: true,
+    faultMessageMatched: true
   });
 
   console.log('TX12_REAL_ANGULAR_INTERACTION=PASS');
   console.log('TX12_REAL_HTTP_ERROR=PASS');
   console.log('TX12_REAL_ORACLE_AUDIT_FAILURE=PASS');
+  console.log('TX12_CAUSAL_AUDIT_FAULT_CORRELATED=PASS');
   console.log('TX12_JSON_ROLLBACK=PASS');
   console.log('TX12_HASH_ROLLBACK=PASS');
   console.log('TX12_STATE_ROLLBACK=PASS');

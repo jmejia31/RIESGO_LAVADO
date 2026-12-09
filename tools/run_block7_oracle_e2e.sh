@@ -164,6 +164,7 @@ for marker in \
   TX12_PARTIAL_COMMIT=0 \
   TX12_ANGULAR_ERROR_VISIBLE=PASS \
   TX12_FALSE_SUCCESS_MESSAGE=NO \
+  TX12_CAUSAL_AUDIT_FAULT_CORRELATED=PASS \
   TX12_FRONTEND_NEGATIVE_E2E=PASS; do
   grep -Fq "$marker" <<<"$tx12_output"
 done
@@ -171,6 +172,21 @@ tx12_disable_output="$(curl --silent --show-error --fail --request POST http://1
 grep -Fq '"removed":true' <<<"$tx12_disable_output"
 tx12_disabled=true
 tx12_log_end_line="$(wc -l < "$api_log" | tr -d '[:space:]')"
+if (( tx12_log_end_line <= tx12_log_start_line )); then
+  echo 'TX12 API log window did not advance during the TX12 test execution.' >&2
+  exit 1
+fi
+tx12_window_log="$(mktemp "${RUNNER_TEMP:-/tmp}/block7-tx12-window.XXXXXX.log")"
+sed -n "$((tx12_log_start_line + 1)),${tx12_log_end_line}p" "$api_log" >"$tx12_window_log"
+tx12_log_audit="$(python3 "$repo_root/tools/validate_block7_oracle_logs.py" "$tx12_window_log")" || {
+  rm -f "$tx12_window_log"
+  echo 'TX12 Oracle causal log audit failed for the TX12 execution window.' >&2
+  exit 1
+}
+rm -f "$tx12_window_log"
+grep -Fq 'BLOCK7_EXPECTED_TX12_ORACLE_EVENTS=1' <<<"$tx12_log_audit"
+grep -Fq 'BLOCK7_UNEXPECTED_ORACLE_ERRORS=0' <<<"$tx12_log_audit"
+echo 'P03_TX12_CAUSAL_ORA20991_CORRELATED=PASS'
 echo 'P03_TX12_FRONTEND_NEGATIVE_E2E=PASS'
 echo 'P03_TX12_TEMPORARY_FAULT_REMOVED=YES'
 

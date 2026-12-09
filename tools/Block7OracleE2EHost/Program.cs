@@ -102,7 +102,9 @@ string ruleCode = $"B7-E2E-RULE-{stamp}";
 string lifecycleRuleCode = $"H08-LIFECYCLE-{stamp}";
 string definition = CreateDefinition(ruleCode);
 string definitionHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(definition))).ToLowerInvariant();
-string lifecycleDefinition = CreateDefinition(lifecycleRuleCode);
+// The version identity is the form code. Keep the independent calculation rule
+// code in the rule reference while matching codigoFormulario to VER_CODIGO.
+string lifecycleDefinition = CreateDefinition(lifecycleRuleCode, lifecycleFamilyCode);
 string lifecycleDefinitionHash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(lifecycleDefinition))).ToLowerInvariant();
 string lifecycleEvidenceHash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("h08-evidence"))).ToLowerInvariant();
 // A collision must abort before entering teardown; this run does not own pre-existing IDs.
@@ -218,7 +220,14 @@ if (tx12AuditFailureRequired)
 }
 await oracle.CloseAsync();
 
+var tx12FaultTracker = new Tx12AuditFaultTracker(tx12AuditVersionId, tx12AuditTriggerName);
 var builder = WebApplication.CreateBuilder(args);
+if (tx12AuditFailureRequired)
+{
+    builder.Services.AddSingleton(tx12FaultTracker);
+    builder.Services.AddSingleton<ILoggerProvider>(services =>
+        new Tx12AuditFaultLoggerProvider(services.GetRequiredService<IHttpContextAccessor>(), tx12FaultTracker));
+}
 builder.WebHost.UseUrls("http://localhost:5043");
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy.WithOrigins("http://127.0.0.1:4201").AllowAnyHeader().AllowAnyMethod()));
 builder.Services.AddAuthentication("Block7E2E")
@@ -324,11 +333,15 @@ app.MapGet("/__e2e/tx12-audit-snapshot", async (OracleDbContext db, Cancellation
     await reader.DisposeAsync();
     await using var triggerCommand = new OracleCommand("SELECT COUNT(*) FROM USER_TRIGGERS WHERE TRIGGER_NAME=:name AND STATUS='ENABLED'", connection) { BindByName = true };
     triggerCommand.Parameters.Add(new OracleParameter("name", tx12AuditTriggerName.ToUpperInvariant()));
+    var causalFaults = tx12FaultTracker.Snapshot();
     return Results.Ok(new
     {
         versionId = snapshotVersionId, familyId = snapshotFamilyId, code = snapshotCode,
         state = snapshotState, vigency = snapshotVigency, json = snapshotJson,
-        hash = snapshotHash, auditCount = snapshotAuditCount, triggerEnabled = Convert.ToInt32(await triggerCommand.ExecuteScalarAsync(cancellationToken)) == 1
+        hash = snapshotHash, auditCount = snapshotAuditCount,
+        triggerEnabled = Convert.ToInt32(await triggerCommand.ExecuteScalarAsync(cancellationToken)) == 1,
+        causalFaultCount = causalFaults.Count,
+        causalFaults
     });
 });
 app.MapPost("/__e2e/tx12-audit-disable", async (OracleDbContext db, CancellationToken cancellationToken) =>
@@ -1300,3 +1313,119 @@ sealed class E2ECatalogoService : ICatalogoService
 }
 
 public sealed record ClobIntegrity(string State, int CharLength, string? Sha256);
+
+public sealed record Tx12CausalFaultRecord(
+    string TraceId,
+    string Method,
+    string Path,
+    long VersionId,
+    string OracleCode,
+    string TriggerName,
+    bool TriggerMatched,
+    bool FaultMessageMatched,
+    DateTimeOffset ObservedAtUtc);
+
+public sealed class Tx12AuditFaultTracker
+{
+    private readonly object _sync = new();
+    private readonly List<Tx12CausalFaultRecord> _faults = new();
+    private readonly long _expectedVersionId;
+    private readonly string _expectedTriggerName;
+    private readonly string _expectedPath;
+
+    public Tx12AuditFaultTracker(long expectedVersionId, string expectedTriggerName)
+    {
+        _expectedVersionId = expectedVersionId;
+        _expectedTriggerName = expectedTriggerName;
+        _expectedPath = $"/api/matrices-riesgos/formularios/{expectedVersionId}/definicion-v2";
+    }
+
+    public void ObserveException(HttpContext? httpContext, Exception? exception)
+    {
+        if (httpContext is null || exception is null) return;
+        if (!HttpMethods.IsPut(httpContext.Request.Method)) return;
+        if (!string.Equals(httpContext.Request.Path.Value, _expectedPath, StringComparison.OrdinalIgnoreCase)) return;
+
+        OracleException? oracleException = FindOracleException(exception, 20991);
+        if (oracleException is null) return;
+
+        string message = oracleException.Message;
+        if (string.IsNullOrWhiteSpace(message)) return;
+
+        bool faultMessageMatched = message.Contains("TX12 disposable audit failure", StringComparison.OrdinalIgnoreCase);
+        bool triggerMatched = message.Contains(_expectedTriggerName, StringComparison.OrdinalIgnoreCase);
+        if (!faultMessageMatched && !triggerMatched) return;
+
+        var record = new Tx12CausalFaultRecord(
+            httpContext.TraceIdentifier,
+            httpContext.Request.Method,
+            httpContext.Request.Path.Value ?? string.Empty,
+            _expectedVersionId,
+            $"ORA-{oracleException.Number:D5}",
+            _expectedTriggerName,
+            triggerMatched,
+            faultMessageMatched,
+            DateTimeOffset.UtcNow);
+
+        lock (_sync)
+        {
+            if (!_faults.Any(existing => string.Equals(existing.TraceId, record.TraceId, StringComparison.Ordinal)))
+                _faults.Add(record);
+        }
+    }
+
+    public IReadOnlyList<Tx12CausalFaultRecord> Snapshot()
+    {
+        lock (_sync)
+        {
+            return _faults.ToArray();
+        }
+    }
+
+    private static OracleException? FindOracleException(Exception root, int errorNumber)
+    {
+        var pending = new Stack<Exception>();
+        pending.Push(root);
+        while (pending.Count > 0)
+        {
+            Exception current = pending.Pop();
+            if (current is OracleException oracleException && oracleException.Number == errorNumber)
+                return oracleException;
+            if (current is AggregateException aggregate)
+            {
+                foreach (Exception inner in aggregate.InnerExceptions)
+                    pending.Push(inner);
+            }
+            else if (current.InnerException is not null)
+            {
+                pending.Push(current.InnerException);
+            }
+        }
+        return null;
+    }
+}
+
+public sealed class Tx12AuditFaultLoggerProvider(IHttpContextAccessor httpContextAccessor, Tx12AuditFaultTracker tracker) : ILoggerProvider
+{
+    public ILogger CreateLogger(string categoryName) => new Tx12AuditFaultLogger(httpContextAccessor, tracker);
+
+    public void Dispose() { }
+
+    private sealed class Tx12AuditFaultLogger(IHttpContextAccessor httpContextAccessor, Tx12AuditFaultTracker tracker) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Error;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel < LogLevel.Error || exception is null) return;
+            tracker.ObserveException(httpContextAccessor.HttpContext, exception);
+        }
+    }
+}
