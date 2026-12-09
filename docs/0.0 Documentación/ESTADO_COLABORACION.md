@@ -7445,3 +7445,10 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Alcance:** el campo `14` (`dueno_riesgo`) conserva `texto` como tipo inicial, permite alternar entre `Texto` y `Lista desplegable` en el inspector con selección explícita exclusiva de `MR_AREA_RESPONSABLE` y opción de captura manual (`permiteValorManual`), y limpia las asociaciones al regresar a `texto`, alineando Angular, serialización/deserialización, validadores y dominio `.NET` + pruebas de regresión. Campo `03`, restantes `80` campos, MP01, Oracle institucional e Issue #65 intactos.
 - **Verificación local:** revisión estática focal y `git -c core.whitespace=cr-at-eol diff --cached --check` (`PASS`); sin compilaciones, pruebas, Docker ni Playwright locales por orden expresa.
 - **Siguiente paso:** push único a `origin/desarrollo`; GitHub Actions valida `289465c1ea08cd509c2ba21bd48f13cdc94d573e`; Javier ejecuta aceptación visual/funcional y CHAT revisa. Issue #64 sigue `OPEN`.
+
+## Continuación ANTIG — 2026-12-09 — Corrección de mensaje `no admite catálogo` (Gate `48348156267`)
+
+- **Base remota:** `b981c5940bff6d5510506fc3ba638d75d2b46ac5`, rama `desarrollo`. **Commit de código:** `8ba81b8a89e1d2115c7cc5249c29409fdbdb54e3`.
+- **Hallazgo y corrección:** en `48348156267` el único fallo (`1504 PASS / 1 FAIL / 18 SKIP`) fue `ValidarAsociacionesCanonicas_RechazaCatalogoEnCampoTexto` por la subcadena `"no admite catálogo"`. Se alineó ese texto en `CatalogosPlantillaInstitucional.cs` y `FormularioValidador.cs` sin tocar otros archivos.
+- **Verificación local:** revisión estática y `git -c core.whitespace=cr-at-eol diff --cached --check` (`PASS`); sin pruebas ni builds locales.
+- **Siguiente paso:** push único a `origin/desarrollo`; GitHub Actions valida `8ba81b8a89e1d2115c7cc5249c29409fdbdb54e3`, Javier realiza UAT y CHAT revisa. Issue #64 sigue `OPEN`.

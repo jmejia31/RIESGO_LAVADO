@@ -14601,3 +14601,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
   - Se preservan intactos ID `14`, clave `dueno_riesgo`, obligatoriedad, `tipoDato="TEXT"`, cardinalidad escalar, almacenamiento/proyecciones/filtros/exportaciones existentes, campo `03` y restantes `80` campos, rechazando catálogos incompatibles, inexistentes o ambiguos.
 - **Verificación y restricciones:** por orden expresa **no se ejecutaron** pruebas, compilaciones, Docker ni Playwright locales; únicamente revisión estática y `git -c core.whitespace=cr-at-eol diff --cached --check` (`PASS`). Cambios locales preexistentes preservados fuera del stage; sin cambios a MP01, Oracle institucional ni Issue #65.
 - **Pendientes:** ejecución de pruebas automatizadas en GitHub Actions para `289465c1ea08cd509c2ba21bd48f13cdc94d573e`, aceptación visual/funcional de Javier y revisión de CHAT. Issue #64 permanece `OPEN`.
+
+## 2026-12-09 — Issue #64: alineación de mensaje `no admite catálogo` tras Gate `48348156267` (ANTIG)
+
+- **Base remota y commit de código:** checkout `C:\RIESGO_LAVADO`, rama `desarrollo`, base remota `b981c5940bff6d5510506fc3ba638d75d2b46ac5`. Commit selectivo de código `8ba81b8a89e1d2115c7cc5249c29409fdbdb54e3`.
+- **Diagnóstico del run `48348156267`:** el backend compiló limpio y obtuvo `1504 PASS / 1 FAIL / 18 SKIP`; el único fallo ocurrió en `CatalogosPlantillaInstitucionalTests.ValidarAsociacionesCanonicas_RechazaCatalogoEnCampoTexto` por buscar la subcadena `"no admite catálogo"` donde el mensaje decía `"no admite asociación a catálogo"`.
+- **Corrección aplicada:** ajustado únicamente el texto del mensaje a `"no admite catálogo"` en `CatalogosPlantillaInstitucional.cs` y `FormularioValidador.cs`, sin debilitar la prueba ni tocar nada más.
+- **Verificación y restricciones:** revisión estática y `git -c core.whitespace=cr-at-eol diff --cached --check` (`PASS`); sin compilaciones ni pruebas locales por orden expresa, preservando cambios locales no relacionados.
+- **Pendientes:** nuevo Gate en GitHub Actions para `8ba81b8a89e1d2115c7cc5249c29409fdbdb54e3`, aceptación de Javier y revisión de CHAT. Issue #64 permanece `OPEN`.

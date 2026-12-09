@@ -521,5 +521,32 @@
     "issue64": "OPEN",
     "level4": "PARTIAL_NOT_CERTIFIED",
     "evidence_commit_sha": "CONTAINING_DOCUMENTARY_COMMIT_REPORTED_IN_HANDOFF"
+  },
+  "antig_issue64_campo14_mensaje_catalogo_2026_12_09": {
+    "baseline_sha": "b981c5940bff6d5510506fc3ba638d75d2b46ac5",
+    "source_code_sha": "8ba81b8a89e1d2115c7cc5249c29409fdbdb54e3",
+    "author": "ANTIG",
+    "branch": "desarrollo",
+    "failed_ci_reference": {
+      "run_id": 48348156267,
+      "backend_summary": "1504 passed, 1 failed, 18 skipped",
+      "failed_test": "CatalogosPlantillaInstitucionalTests.ValidarAsociacionesCanonicas_RechazaCatalogoEnCampoTexto",
+      "cause": "Error message used 'no admite asociación a catálogo' instead of expected substring 'no admite catálogo'"
+    },
+    "fix": {
+      "files": [
+        "backend/RL.API/Features/MatricesRiesgos/Domain/CatalogosPlantillaInstitucional.cs",
+        "backend/RL.API/Features/MatricesRiesgos/Domain/FormularioValidador.cs"
+      ],
+      "assertion_weakened": false
+    },
+    "local_tests_builds_and_environments": "NOT_RUN_BY_ORDER",
+    "static_review_and_diff_check": "PASS",
+    "quality_gate": "PENDING_GITHUB_ACTIONS",
+    "chat_review": "PENDING",
+    "owner_acceptance": "PENDING",
+    "issue64": "OPEN",
+    "level4": "PARTIAL_NOT_CERTIFIED",
+    "evidence_commit_sha": "CONTAINING_DOCUMENTARY_COMMIT_REPORTED_IN_HANDOFF"
   }
 }
