@@ -344,9 +344,12 @@ public sealed class FormulaEngine
         CatalogCalculationLookup? lookup = options.Lookup as CatalogCalculationLookup;
         foreach (string key in new[] { "escala_preventivo", "escala_detectivo", "escala_correctivo" })
         {
-            if (!responses.TryGetProperty(key, out JsonElement value) || value.ValueKind != JsonValueKind.String)
+            if (!responses.TryGetProperty(key, out JsonElement value)
+                || (value.ValueKind != JsonValueKind.String && value.ValueKind != JsonValueKind.Number))
                 continue;
-            string label = value.GetString()?.Trim() ?? string.Empty;
+            string label = value.ValueKind == JsonValueKind.Number
+                ? value.GetRawText().Trim()
+                : value.GetString()?.Trim() ?? string.Empty;
             if (label.Length == 0)
                 continue;
 

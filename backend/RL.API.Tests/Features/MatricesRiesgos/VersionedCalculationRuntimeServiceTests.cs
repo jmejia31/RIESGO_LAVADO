@@ -607,6 +607,78 @@ public sealed class VersionedCalculationRuntimeServiceTests
         Assert.Equal(6d, f01Result.Values["valor_riesgo_inherente"]);
     }
 
+    [Theory]
+    [InlineData(0, 0d, 0d)]
+    [InlineData(1, 1d, 0d)]
+    [InlineData(2, 2d, 0.30d)]
+    [InlineData(3, 3d, 0.50d)]
+    [InlineData(4, 4d, 0.85d)]
+    [InlineData(5, 5d, 0.90d)]
+    public async Task Calculate_F03ThroughF09NormalizesNumericCaptureCodesIdenticallyToTextualCodes(
+        int numericCode, double expectedLevel, double expectedPercent)
+    {
+        CatalogSnapshot[] catalogs =
+        [
+            EffectivenessCatalog("CAT_EFECTIVIDAD_ESCALA", includeNumericValues: null),
+            EffectivenessCatalog("CAT_EFECTIVIDAD_NIVEL", includeNumericValues: true),
+            EffectivenessCatalog("CAT_EFECTIVIDAD_PORCENTAJE", includeNumericValues: false)
+        ];
+        var service = CreateService(FullEffectivenessSnapshot(), EffectivenessBindings());
+        string definition = EffectivenessDefinition(catalogs);
+        string numericJson = $"{{\"escala_preventivo\":{numericCode},\"escala_detectivo\":{numericCode},\"escala_correctivo\":{numericCode}}}";
+        string textualJson = $"{{\"escala_preventivo\":\"{numericCode}\",\"escala_detectivo\":\"{numericCode}\",\"escala_correctivo\":\"{numericCode}\"}}";
+
+        FormulaEvaluationResult numericResult = await service.CalculateAsync(63, definition, numericJson, catalogs);
+        FormulaEvaluationResult textualResult = await service.CalculateAsync(63, definition, textualJson, catalogs);
+
+        Assert.True(numericResult.Success, string.Join("; ", numericResult.Errors.Select(e => e.Message)));
+        Assert.True(textualResult.Success, string.Join("; ", textualResult.Errors.Select(e => e.Message)));
+        Assert.Equal(expectedLevel, Convert.ToDouble(numericResult.Values["nivel_control_preventivo"]));
+        Assert.Equal(expectedPercent, Convert.ToDouble(numericResult.Values["porcentaje_control_preventivo"]), 4);
+        Assert.Equal(expectedLevel, Convert.ToDouble(numericResult.Values["nivel_control_detectivo"]));
+        Assert.Equal(expectedPercent, Convert.ToDouble(numericResult.Values["porcentaje_control_detectivo"]), 4);
+        Assert.Equal(expectedLevel, Convert.ToDouble(numericResult.Values["nivel_control_correctivo"]));
+        Assert.Equal(expectedPercent, Convert.ToDouble(numericResult.Values["porcentaje_control_correctivo"]), 4);
+        Assert.Equal(expectedPercent, Convert.ToDouble(numericResult.Values["efectividad_total_ponderada"]), 4);
+        Assert.Equal(textualResult.Values["efectividad_total_ponderada"], numericResult.Values["efectividad_total_ponderada"]);
+    }
+
+    [Fact]
+    public async Task Calculate_F03ThroughF09CombinedNumericCodesAndOutOfContractNumericRejection()
+    {
+        CatalogSnapshot[] catalogs =
+        [
+            EffectivenessCatalog("CAT_EFECTIVIDAD_ESCALA", includeNumericValues: null),
+            EffectivenessCatalog("CAT_EFECTIVIDAD_NIVEL", includeNumericValues: true),
+            EffectivenessCatalog("CAT_EFECTIVIDAD_PORCENTAJE", includeNumericValues: false)
+        ];
+        var service = CreateService(FullEffectivenessSnapshot(), EffectivenessBindings());
+        string definition = EffectivenessDefinition(catalogs);
+
+        // Combined numeric capture codes 4 / 2 / 3 -> 0.85*0.70 + 0.30*0.15 + 0.50*0.15 = 0.715
+        const string originalJson = """{"escala_preventivo":4,"escala_detectivo":2,"escala_correctivo":3}""";
+        FormulaEvaluationResult combined = await service.CalculateAsync(63, definition, originalJson, catalogs);
+        Assert.True(combined.Success, string.Join("; ", combined.Errors.Select(e => e.Message)));
+        Assert.Equal(4d, Convert.ToDouble(combined.Values["nivel_control_preventivo"]));
+        Assert.Equal(0.85d, Convert.ToDouble(combined.Values["porcentaje_control_preventivo"]), 4);
+        Assert.Equal(2d, Convert.ToDouble(combined.Values["nivel_control_detectivo"]));
+        Assert.Equal(0.30d, Convert.ToDouble(combined.Values["porcentaje_control_detectivo"]), 4);
+        Assert.Equal(3d, Convert.ToDouble(combined.Values["nivel_control_correctivo"]));
+        Assert.Equal(0.50d, Convert.ToDouble(combined.Values["porcentaje_control_correctivo"]), 4);
+        Assert.Equal(0.715d, Convert.ToDouble(combined.Values["efectividad_total_ponderada"]), 6);
+        // Original JSON string is preserved untouched
+        Assert.Equal("""{"escala_preventivo":4,"escala_detectivo":2,"escala_correctivo":3}""", originalJson);
+
+        // Out-of-contract numeric values MUST fail closed BEFORE IFERROR
+        foreach (string rawInvalid in new[] { "-1", "6", "99", "2.5", "2.0" })
+        {
+            FormulaEvaluationResult invalid = await service.CalculateAsync(
+                63, definition, $"{{\"escala_preventivo\":{rawInvalid}}}", catalogs);
+            Assert.False(invalid.Success, $"Expected numeric input {rawInvalid} to fail closed.");
+            Assert.Contains(invalid.Errors, e => e.Field == "escala_preventivo" && e.Code == FormulaErrorCode.FORMULA_REFERENCE_UNKNOWN);
+        }
+    }
+
     private static CalculationConfigurationSnapshotDto SnapshotWithLookup()
     {
         FunctionVersionDefinition lookup = NativeFunctionCatalog.CreateDefaultDefinitions().Single(function => function.Code == "LOOKUP");

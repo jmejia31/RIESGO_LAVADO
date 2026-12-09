@@ -87,14 +87,17 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             Assert.Equal(3, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_MR_PARAMETROS_CALCULO"));
             Assert.Equal(34, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_MR_FORMULAS"));
 
-            // 3. Seed canonical calculation catalogs in BasePersisted schema first.
-            var seededCatalogIds = await SeedCatalogsBasePersistedAsync(schemaConn);
+            // 3. Materialize the 4 canonical calculation catalogs using REAL Script 66 in BasePersisted schema,
+            // verify unauthorized actor rejection, idempotent re-execution, and non-overwrite divergence rejection.
+            await VerifyAndMaterializeScript66OnBasePersistedAsync(schemaConn);
+            var seededCatalogIds = await SeedAuxiliaryCatalogsBasePersistedAsync(schemaConn);
 
             var auditToggle = new AuditFailureToggle();
             app = await CreateApiHostAsync(isolatedConnectionString, auditToggle);
             using var http = new HttpClient { BaseAddress = new Uri(ResolveAddress(app)) };
 
-            // 4. Verify BasePersisted schema lists eligible calculation catalogs (excludes capture-role MR_AREA_RESPONSABLE).
+            // 4. Verify REAL backend eligibility contracts in BasePersisted schema (excludes capture-role MR_AREA_RESPONSABLE)
+            // and exact institutional hashes/revisions for all 4 Script-66 materialized calculation catalogs.
             var baseDepsResp = await SendAsync(http, HttpMethod.Get, "/api/matrices-riesgos/configuracion-calculo/recursos/dependencias-publicables", 1004, SystemRoles.Administrador);
             Assert.Equal(HttpStatusCode.OK, baseDepsResp.StatusCode);
             var baseDeps = await ReadDataAsync<List<DependenciaRecursoCalculoDto>>(baseDepsResp);
@@ -102,6 +105,22 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             Assert.Equal<string>(
                 new[] { "CAT_DRAFT_CALC", "CAT_EFECTIVIDAD_ESCALA", "CAT_EFECTIVIDAD_NIVEL", "CAT_EFECTIVIDAD_PORCENTAJE", "CAT_NIVEL_RIESGO" }.AsEnumerable(),
                 baseCatCodes.AsEnumerable());
+            var expectedP28Hashes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["CAT_NIVEL_RIESGO"] = "53e16a7f057fe9de26a7847dfce552c87920a3b08407f13d576634d1990d7797",
+                ["CAT_EFECTIVIDAD_ESCALA"] = "f81b09a9d8cd9166233fb6e3e6aac40213800c81da94cc16f6cf6505496ede16",
+                ["CAT_EFECTIVIDAD_NIVEL"] = "00e41e8ddbc92f50094ef0f289d6bf89038525dddfe3d75f579925ccbf392d95",
+                ["CAT_EFECTIVIDAD_PORCENTAJE"] = "be7eea7c0db562c7e6b710222e1cdf7ec822ecb4674e7f3f72c3088a7adcc921"
+            };
+            foreach ((string catCode, string expectedHash) in expectedP28Hashes)
+            {
+                DependenciaRecursoCalculoDto dep = Assert.Single(baseDeps, d => d.Tipo == "CATALOG" && d.Codigo.Equals(catCode, StringComparison.OrdinalIgnoreCase));
+                Assert.Equal(expectedHash, dep.Hash, ignoreCase: true);
+                Assert.Equal(1, dep.Version);
+                Assert.True(dep.RevisionCatalogoId > 0);
+                Assert.False(string.IsNullOrWhiteSpace(dep.RuntimeHash));
+            }
+            _output.WriteLine("ISSUE65_XE_SCRIPT66_P28_IDEMPOTENT=PASS");
 
             // 5. Verify partial/inconsistent catalog schema fails closed (HTTP 400).
             await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS ADD (CAT_ESTADO VARCHAR2(20) DEFAULT 'APPROVED' NOT NULL)");
@@ -480,12 +499,43 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
 
     private static async Task CreatePrerequisiteObjectsAsync(OracleConnection conn)
     {
-        await ExecuteAsync(conn, "CREATE TABLE RL_USUARIOS (USR_ID NUMBER(10) PRIMARY KEY, USR_EMAIL VARCHAR2(255))");
-        await ExecuteAsync(conn, "INSERT INTO RL_USUARIOS(USR_ID, USR_EMAIL) VALUES (1001, 'creator@test.local')");
-        await ExecuteAsync(conn, "INSERT INTO RL_USUARIOS(USR_ID, USR_EMAIL) VALUES (1002, 'reviewer@test.local')");
-        await ExecuteAsync(conn, "INSERT INTO RL_USUARIOS(USR_ID, USR_EMAIL) VALUES (1003, 'approver@test.local')");
-        await ExecuteAsync(conn, "INSERT INTO RL_USUARIOS(USR_ID, USR_EMAIL) VALUES (1004, 'publisher@test.local')");
-        await ExecuteAsync(conn, "INSERT INTO RL_USUARIOS(USR_ID, USR_EMAIL) VALUES (1005, 'analyst@test.local')");
+        await ExecuteAsync(conn, @"CREATE TABLE RL_ROLES (
+            ROL_ID NUMBER(3) PRIMARY KEY,
+            ROL_NOMBRE VARCHAR2(50) NOT NULL,
+            ROL_ACTIVO NUMBER(1) DEFAULT 1 NOT NULL
+        )");
+        await ExecuteAsync(conn, "INSERT INTO RL_ROLES(ROL_ID, ROL_NOMBRE, ROL_ACTIVO) VALUES (1, 'ADMINISTRADOR', 1)");
+        await ExecuteAsync(conn, "INSERT INTO RL_ROLES(ROL_ID, ROL_NOMBRE, ROL_ACTIVO) VALUES (3, 'ANALISTA', 1)");
+
+        await ExecuteAsync(conn, @"CREATE TABLE RL_USUARIOS (
+            USR_ID NUMBER(10) PRIMARY KEY,
+            USR_EMAIL VARCHAR2(255) NOT NULL,
+            USR_ROL_ID NUMBER(3) NOT NULL,
+            USR_ACTIVO NUMBER(1) DEFAULT 1 NOT NULL,
+            CONSTRAINT FK_RL_USR_ROL FOREIGN KEY (USR_ROL_ID) REFERENCES RL_ROLES(ROL_ID)
+        )");
+        await ExecuteAsync(conn, "INSERT INTO RL_USUARIOS(USR_ID, USR_EMAIL, USR_ROL_ID, USR_ACTIVO) VALUES (1001, 'creator@test.local', 1, 1)");
+        await ExecuteAsync(conn, "INSERT INTO RL_USUARIOS(USR_ID, USR_EMAIL, USR_ROL_ID, USR_ACTIVO) VALUES (1002, 'reviewer@test.local', 1, 1)");
+        await ExecuteAsync(conn, "INSERT INTO RL_USUARIOS(USR_ID, USR_EMAIL, USR_ROL_ID, USR_ACTIVO) VALUES (1003, 'approver@test.local', 1, 1)");
+        await ExecuteAsync(conn, "INSERT INTO RL_USUARIOS(USR_ID, USR_EMAIL, USR_ROL_ID, USR_ACTIVO) VALUES (1004, 'publisher@test.local', 1, 1)");
+        await ExecuteAsync(conn, "INSERT INTO RL_USUARIOS(USR_ID, USR_EMAIL, USR_ROL_ID, USR_ACTIVO) VALUES (1005, 'analyst@test.local', 3, 1)");
+
+        await ExecuteAsync(conn, @"CREATE TABLE RL_MODULOS (
+            MOD_ID NUMBER(5) PRIMARY KEY,
+            MOD_NOMBRE VARCHAR2(100) NOT NULL,
+            MOD_ACTIVO NUMBER(1) DEFAULT 1 NOT NULL
+        )");
+        await ExecuteAsync(conn, "INSERT INTO RL_MODULOS(MOD_ID, MOD_NOMBRE, MOD_ACTIVO) VALUES (10, 'Matrices de Riesgo', 1)");
+
+        await ExecuteAsync(conn, @"CREATE TABLE RL_USUARIO_MODULOS (
+            USM_USR_ID NUMBER(10) NOT NULL,
+            USM_MOD_ID NUMBER(5) NOT NULL,
+            CONSTRAINT PK_RL_USUARIO_MODULOS PRIMARY KEY (USM_USR_ID, USM_MOD_ID),
+            CONSTRAINT FK_USM_USR_ID FOREIGN KEY (USM_USR_ID) REFERENCES RL_USUARIOS(USR_ID),
+            CONSTRAINT FK_USM_MOD_ID FOREIGN KEY (USM_MOD_ID) REFERENCES RL_MODULOS(MOD_ID)
+        )");
+        foreach (int uid in new[] { 1001, 1002, 1003, 1004 })
+            await ExecuteAsync(conn, "INSERT INTO RL_USUARIO_MODULOS(USM_USR_ID, USM_MOD_ID) VALUES (:u, 10)", ("u", uid));
 
         await ExecuteAsync(conn, @"CREATE TABLE RL_AUDITORIA (
             AUD_ID NUMBER(15) PRIMARY KEY,
@@ -504,12 +554,22 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         await ExecuteAsync(conn, "CREATE SEQUENCE SEQ_RL_AUDITORIA START WITH 1 INCREMENT BY 1 NOCYCLE CACHE 20");
         await ExecuteAsync(conn, "CREATE TABLE RL_MR_VERSIONES_FORMULARIO (VER_ID NUMBER(15) PRIMARY KEY)");
 
-        // BasePersisted catalog schema (no governance columns yet).
+        // BasePersisted catalog schema (4 base cols + elements + revisions + real constraints/sequences; 0 governance cols).
         await ExecuteAsync(conn, @"CREATE TABLE RL_MR_CATALOGOS (
             CAT_ID NUMBER(15) PRIMARY KEY,
             CAT_CODIGO VARCHAR2(80 CHAR) NOT NULL,
             CAT_NOMBRE VARCHAR2(150 CHAR) NOT NULL,
             CAT_ACTIVO NUMBER(1) DEFAULT 1 NOT NULL
+        )");
+        await ExecuteAsync(conn, @"CREATE TABLE RL_MR_ELEMENTOS_CATALOGO (
+            ELE_ID NUMBER(15) PRIMARY KEY,
+            ELE_CATALOGO_ID NUMBER(15) NOT NULL,
+            ELE_CODIGO VARCHAR2(80 CHAR) NOT NULL,
+            ELE_VALOR VARCHAR2(255 CHAR) NOT NULL,
+            ELE_ORDEN NUMBER(5) DEFAULT 0 NOT NULL,
+            ELE_ACTIVO NUMBER(1) DEFAULT 1 NOT NULL,
+            CONSTRAINT FK_RL_MR_ELE_CAT FOREIGN KEY (ELE_CATALOGO_ID) REFERENCES RL_MR_CATALOGOS(CAT_ID),
+            CONSTRAINT UQ_RL_MR_ELE_COD UNIQUE (ELE_CATALOGO_ID, ELE_CODIGO)
         )");
         await ExecuteAsync(conn, @"CREATE TABLE RL_MR_CATALOGOS_REVISIONES (
             CREV_ID NUMBER(15) PRIMARY KEY,
@@ -518,21 +578,79 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             CREV_HASH VARCHAR2(64 CHAR) NOT NULL,
             CREV_SNAPSHOT_JSON CLOB NOT NULL,
             CREV_USR_ID NUMBER(10) NOT NULL,
-            CONSTRAINT FK_CREV_CAT FOREIGN KEY (CREV_CATALOGO_ID) REFERENCES RL_MR_CATALOGOS(CAT_ID)
+            CONSTRAINT FK_CREV_CAT FOREIGN KEY (CREV_CATALOGO_ID) REFERENCES RL_MR_CATALOGOS(CAT_ID),
+            CONSTRAINT UQ_RL_MR_CAT_REV_VER UNIQUE (CREV_CATALOGO_ID, CREV_VERSION)
         )");
+        await ExecuteAsync(conn, "CREATE SEQUENCE SEQ_RL_MR_CATALOGOS START WITH 1 INCREMENT BY 1 NOCYCLE CACHE 20");
+        await ExecuteAsync(conn, "CREATE SEQUENCE SEQ_RL_MR_ELEMENTOS START WITH 1 INCREMENT BY 1 NOCYCLE CACHE 20");
+        await ExecuteAsync(conn, "CREATE SEQUENCE SEQ_RL_MR_CAT_REVISIONES START WITH 1 INCREMENT BY 1 NOCYCLE CACHE 20");
         await ExecuteAsync(conn, "COMMIT");
     }
 
-    private static async Task<Dictionary<string, long>> SeedCatalogsBasePersistedAsync(OracleConnection conn)
+    private static async Task VerifyAndMaterializeScript66OnBasePersistedAsync(OracleConnection conn)
+    {
+        const string script66 = "database/19_matrices_riesgos/transicion/66_materializar_catalogos_calculo_p28_basepersisted.sql";
+
+        // 1. Unauthorized actor (1005 Analista, without ADMINISTRADOR role or module 10) MUST be rejected with zero writes.
+        OracleException unauthEx = await Assert.ThrowsAsync<OracleException>(() =>
+            ExecutePlSqlScriptAsync(conn, script66, new Dictionary<string, string> { ["&p_actor_usr_id"] = "1005" }));
+        Assert.Equal(20670, unauthEx.Number);
+        Assert.Equal(0, await ScalarIntAsync(conn, "SELECT COUNT(*) FROM RL_MR_CATALOGOS"));
+        Assert.Equal(0, await ScalarIntAsync(conn, "SELECT COUNT(*) FROM RL_AUDITORIA"));
+
+        // 2. First execution by authorized actor (1004 ADMINISTRADOR + module 10) materializes 4 catalogs, 27 elements, 4 revisions, 4 audit rows.
+        await ExecutePlSqlScriptAsync(conn, script66, new Dictionary<string, string> { ["&p_actor_usr_id"] = "1004" });
+        Assert.Equal(4, await ScalarIntAsync(conn, "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_ACTIVO = 1"));
+        Assert.Equal(27, await ScalarIntAsync(conn, "SELECT COUNT(*) FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_ACTIVO = 1"));
+        Assert.Equal(4, await ScalarIntAsync(conn, "SELECT COUNT(*) FROM RL_MR_CATALOGOS_REVISIONES"));
+        Assert.Equal(4, await ScalarIntAsync(conn, "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA = 'RL_MR_CATALOGOS' AND AUD_ACCION = 'INSERT' AND AUD_USR_ID = 1004"));
+
+        // 3. Safe idempotent re-execution produces zero duplicate catalogs, elements, revisions, or audit rows.
+        await ExecutePlSqlScriptAsync(conn, script66, new Dictionary<string, string> { ["&p_actor_usr_id"] = "1004" });
+        Assert.Equal(4, await ScalarIntAsync(conn, "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_ACTIVO = 1"));
+        Assert.Equal(27, await ScalarIntAsync(conn, "SELECT COUNT(*) FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_ACTIVO = 1"));
+        Assert.Equal(4, await ScalarIntAsync(conn, "SELECT COUNT(*) FROM RL_MR_CATALOGOS_REVISIONES"));
+        Assert.Equal(4, await ScalarIntAsync(conn, "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA = 'RL_MR_CATALOGOS' AND AUD_ACCION = 'INSERT' AND AUD_USR_ID = 1004"));
+
+        // 4. Divergent physical name MUST be rejected without overwriting.
+        await ExecuteAsync(conn, "UPDATE RL_MR_CATALOGOS SET CAT_NOMBRE = 'Nombre Divergente' WHERE CAT_CODIGO = 'CAT_NIVEL_RIESGO'");
+        await ExecuteAsync(conn, "COMMIT");
+        OracleException nameDivEx = await Assert.ThrowsAsync<OracleException>(() =>
+            ExecutePlSqlScriptAsync(conn, script66, new Dictionary<string, string> { ["&p_actor_usr_id"] = "1004" }));
+        Assert.Equal(20687, nameDivEx.Number);
+        Assert.Equal("Nombre Divergente", await ScalarTextAsync(conn, "SELECT CAT_NOMBRE FROM RL_MR_CATALOGOS WHERE CAT_CODIGO = 'CAT_NIVEL_RIESGO'"));
+        await ExecuteAsync(conn, "UPDATE RL_MR_CATALOGOS SET CAT_NOMBRE = 'Nivel de Riesgo Canonico (1-9)' WHERE CAT_CODIGO = 'CAT_NIVEL_RIESGO'");
+        await ExecuteAsync(conn, "COMMIT");
+
+        // 5. Divergent CLOB snapshot (even with intact hash) MUST be rejected via DBMS_LOB.COMPARE without overwriting.
+        string originalSnapshot = await ScalarTextAsync(conn,
+            "SELECT r.CREV_SNAPSHOT_JSON FROM RL_MR_CATALOGOS_REVISIONES r JOIN RL_MR_CATALOGOS c ON c.CAT_ID = r.CREV_CATALOGO_ID WHERE c.CAT_CODIGO = 'CAT_NIVEL_RIESGO'");
+        await ExecuteAsync(conn,
+            "UPDATE RL_MR_CATALOGOS_REVISIONES SET CREV_SNAPSHOT_JSON = TO_CLOB('{\"tampered\":true}') WHERE CREV_CATALOGO_ID = (SELECT CAT_ID FROM RL_MR_CATALOGOS WHERE CAT_CODIGO = 'CAT_NIVEL_RIESGO')");
+        await ExecuteAsync(conn, "COMMIT");
+        OracleException clobDivEx = await Assert.ThrowsAsync<OracleException>(() =>
+            ExecutePlSqlScriptAsync(conn, script66, new Dictionary<string, string> { ["&p_actor_usr_id"] = "1004" }));
+        Assert.Equal(20688, clobDivEx.Number);
+        await ExecuteAsync(conn,
+            "UPDATE RL_MR_CATALOGOS_REVISIONES SET CREV_SNAPSHOT_JSON = :snap WHERE CREV_CATALOGO_ID = (SELECT CAT_ID FROM RL_MR_CATALOGOS WHERE CAT_CODIGO = 'CAT_NIVEL_RIESGO')",
+            ("snap", originalSnapshot));
+        await ExecuteAsync(conn, "COMMIT");
+    }
+
+    private static async Task<Dictionary<string, long>> SeedAuxiliaryCatalogsBasePersistedAsync(OracleConnection conn)
     {
         var ids = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
-        long catSeq = 10;
-        long revSeq = 100;
+        await using (var cmd = new OracleCommand("SELECT CAT_CODIGO, CAT_ID FROM RL_MR_CATALOGOS WHERE CAT_ACTIVO = 1", conn))
+        await using (var reader = await cmd.ExecuteReaderAsync())
+        {
+            while (await reader.ReadAsync())
+                ids[reader.GetString(0)] = reader.GetInt64(1);
+        }
 
         async Task SeedOne(string code, string name, (string Code, string Value, int Order)[] elements, string? rolSemantico = null)
         {
-            long catId = ++catSeq;
-            long revId = ++revSeq;
+            long catId = await ScalarLongAsync(conn, "SELECT SEQ_RL_MR_CATALOGOS.NEXTVAL FROM DUAL");
+            long revId = await ScalarLongAsync(conn, "SELECT SEQ_RL_MR_CAT_REVISIONES.NEXTVAL FROM DUAL");
             ids[code] = catId;
             var obj = new JsonObject
             {
@@ -558,17 +676,6 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             await ExecuteAsync(conn, "INSERT INTO RL_MR_CATALOGOS_REVISIONES(CREV_ID,CREV_CATALOGO_ID,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON,CREV_USR_ID) VALUES(:revId,:catId,1,:hash,:json,1001)",
                 ("revId", revId), ("catId", catId), ("hash", hash), ("json", json));
         }
-
-        CatalogSnapshot canonicalRisk = MatrizRiesgosCatalogoCanonico.CrearSnapshotNivelRiesgo();
-        await SeedOne("CAT_NIVEL_RIESGO", "Nivel de Riesgo 1..9",
-            canonicalRisk.Elements.Select(e => (e.Codigo, e.Valor, e.Orden)).ToArray());
-
-        string[] scales = ["Inexistente", "Inefectivo", "Razonable", "Parcialmente Efectivo", "Moderado", "Alta Efectividad"];
-        string[] levels = ["0", "1", "2", "3", "4", "5"];
-        string[] pcts = ["0", "0", "0.3", "0.5", "0.85", "0.9"];
-        await SeedOne("CAT_EFECTIVIDAD_ESCALA", "Escala Efectividad", scales.Select((s, i) => (s, s, i + 1)).ToArray());
-        await SeedOne("CAT_EFECTIVIDAD_NIVEL", "Nivel Efectividad", scales.Select((s, i) => (s, levels[i], i + 1)).ToArray());
-        await SeedOne("CAT_EFECTIVIDAD_PORCENTAJE", "Porcentaje Efectividad", scales.Select((s, i) => (s, pcts[i], i + 1)).ToArray());
 
         // Capture catalog: must be excluded from calculation candidates by role!
         await SeedOne("MR_AREA_RESPONSABLE", "Área Responsable", [("G1", "Gerencia Riesgos", 1)], rolSemantico: "CAPTURA");
@@ -699,7 +806,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         }
     }
 
-    private static async Task ExecutePlSqlScriptAsync(OracleConnection conn, string relativePath)
+    private static async Task ExecutePlSqlScriptAsync(OracleConnection conn, string relativePath, IReadOnlyDictionary<string, string>? substitutions = null)
     {
         string fullPath = Path.Combine(FindRepositoryRoot(), relativePath.Replace('/', Path.DirectorySeparatorChar));
         string raw = (await File.ReadAllTextAsync(fullPath)).Replace("\r\n", "\n").Replace("\r", "\n");
@@ -709,6 +816,11 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         if (start < 0 || end <= start)
             throw new InvalidOperationException($"Could not locate PL/SQL block in {relativePath}.");
         string block = string.Join("\n", lines[start..end]);
+        if (substitutions is not null)
+        {
+            foreach ((string token, string value) in substitutions)
+                block = block.Replace(token, value, StringComparison.Ordinal);
+        }
         await ExecuteAsync(conn, block);
     }
 
