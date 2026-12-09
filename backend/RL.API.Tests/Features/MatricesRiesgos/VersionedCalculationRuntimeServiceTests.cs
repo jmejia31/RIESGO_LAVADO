@@ -623,24 +623,36 @@ public sealed class VersionedCalculationRuntimeServiceTests
             EffectivenessCatalog("CAT_EFECTIVIDAD_NIVEL", includeNumericValues: true),
             EffectivenessCatalog("CAT_EFECTIVIDAD_PORCENTAJE", includeNumericValues: false)
         ];
-        var service = CreateService(FullEffectivenessSnapshot(), EffectivenessBindings());
+        ICalculoConfiguracionRepository repository = InterfaceStub.Create<ICalculoConfiguracionRepository>(out InterfaceStub stub);
+        stub.On(nameof(ICalculoConfiguracionRepository.ListarFormulaBindingsPorVersionFormularioAsync), _ =>
+            Task.FromResult<IReadOnlyList<FormulaBindingDto>>(EffectivenessBindings()));
+        stub.On(nameof(ICalculoConfiguracionRepository.ObtenerSnapshotRuntimeAsync), _ => Task.FromResult(FullEffectivenessSnapshot()));
+        var service = new VersionedCalculationRuntimeService(repository, new DbDrivenCalculationRuntimeFactory(repository));
         string definition = EffectivenessDefinition(catalogs);
         string numericJson = $"{{\"escala_preventivo\":{numericCode},\"escala_detectivo\":{numericCode},\"escala_correctivo\":{numericCode}}}";
         string textualJson = $"{{\"escala_preventivo\":\"{numericCode}\",\"escala_detectivo\":\"{numericCode}\",\"escala_correctivo\":\"{numericCode}\"}}";
+        IReadOnlyDictionary<string, bool> allPresent = new Dictionary<string, bool>
+        {
+            [InstitutionalCalculationContextKeys.PreventiveControl] = true,
+            [InstitutionalCalculationContextKeys.DetectiveControl] = true,
+            [InstitutionalCalculationContextKeys.CorrectiveControl] = true
+        };
 
-        FormulaEvaluationResult numericResult = await service.CalculateAsync(63, definition, numericJson, catalogs);
-        FormulaEvaluationResult textualResult = await service.CalculateAsync(63, definition, textualJson, catalogs);
+        GovernedCalculationResult numericResult = await service.CalculateAsync(63, definition, numericJson, allPresent);
+        GovernedCalculationResult textualResult = await service.CalculateAsync(63, definition, textualJson, allPresent);
 
-        Assert.True(numericResult.Success, string.Join("; ", numericResult.Errors.Select(e => e.Message)));
-        Assert.True(textualResult.Success, string.Join("; ", textualResult.Errors.Select(e => e.Message)));
-        Assert.Equal(expectedLevel, Convert.ToDouble(numericResult.Values["nivel_control_preventivo"]));
-        Assert.Equal(expectedPercent, Convert.ToDouble(numericResult.Values["porcentaje_control_preventivo"]), 4);
-        Assert.Equal(expectedLevel, Convert.ToDouble(numericResult.Values["nivel_control_detectivo"]));
-        Assert.Equal(expectedPercent, Convert.ToDouble(numericResult.Values["porcentaje_control_detectivo"]), 4);
-        Assert.Equal(expectedLevel, Convert.ToDouble(numericResult.Values["nivel_control_correctivo"]));
-        Assert.Equal(expectedPercent, Convert.ToDouble(numericResult.Values["porcentaje_control_correctivo"]), 4);
-        Assert.Equal(expectedPercent, Convert.ToDouble(numericResult.Values["efectividad_total_ponderada"]), 4);
-        Assert.Equal(textualResult.Values["efectividad_total_ponderada"], numericResult.Values["efectividad_total_ponderada"]);
+        Assert.True(numericResult.IsGoverned);
+        Assert.True(textualResult.IsGoverned);
+        Assert.True(numericResult.Evaluation!.Success, string.Join("; ", numericResult.Evaluation.Errors.Select(e => e.Message)));
+        Assert.True(textualResult.Evaluation!.Success, string.Join("; ", textualResult.Evaluation.Errors.Select(e => e.Message)));
+        Assert.Equal(expectedLevel, Convert.ToDouble(numericResult.Evaluation.Values["nivel_control_preventivo"]));
+        Assert.Equal(expectedPercent, Convert.ToDouble(numericResult.Evaluation.Values["porcentaje_control_preventivo"]), 10);
+        Assert.Equal(expectedLevel, Convert.ToDouble(numericResult.Evaluation.Values["nivel_control_detectivo"]));
+        Assert.Equal(expectedPercent, Convert.ToDouble(numericResult.Evaluation.Values["porcentaje_control_detectivo"]), 10);
+        Assert.Equal(expectedLevel, Convert.ToDouble(numericResult.Evaluation.Values["nivel_control_correctivo"]));
+        Assert.Equal(expectedPercent, Convert.ToDouble(numericResult.Evaluation.Values["porcentaje_control_correctivo"]), 10);
+        Assert.Equal(expectedPercent, Convert.ToDouble(numericResult.Evaluation.Values["efectividad_total_ponderada"]), 10);
+        Assert.Equal(textualResult.Evaluation.Values["efectividad_total_ponderada"], numericResult.Evaluation.Values["efectividad_total_ponderada"]);
     }
 
     [Fact]
@@ -652,30 +664,42 @@ public sealed class VersionedCalculationRuntimeServiceTests
             EffectivenessCatalog("CAT_EFECTIVIDAD_NIVEL", includeNumericValues: true),
             EffectivenessCatalog("CAT_EFECTIVIDAD_PORCENTAJE", includeNumericValues: false)
         ];
-        var service = CreateService(FullEffectivenessSnapshot(), EffectivenessBindings());
+        ICalculoConfiguracionRepository repository = InterfaceStub.Create<ICalculoConfiguracionRepository>(out InterfaceStub stub);
+        stub.On(nameof(ICalculoConfiguracionRepository.ListarFormulaBindingsPorVersionFormularioAsync), _ =>
+            Task.FromResult<IReadOnlyList<FormulaBindingDto>>(EffectivenessBindings()));
+        stub.On(nameof(ICalculoConfiguracionRepository.ObtenerSnapshotRuntimeAsync), _ => Task.FromResult(FullEffectivenessSnapshot()));
+        var service = new VersionedCalculationRuntimeService(repository, new DbDrivenCalculationRuntimeFactory(repository));
         string definition = EffectivenessDefinition(catalogs);
+        IReadOnlyDictionary<string, bool> allPresent = new Dictionary<string, bool>
+        {
+            [InstitutionalCalculationContextKeys.PreventiveControl] = true,
+            [InstitutionalCalculationContextKeys.DetectiveControl] = true,
+            [InstitutionalCalculationContextKeys.CorrectiveControl] = true
+        };
 
         // Combined numeric capture codes 4 / 2 / 3 -> 0.85*0.70 + 0.30*0.15 + 0.50*0.15 = 0.715
         const string originalJson = """{"escala_preventivo":4,"escala_detectivo":2,"escala_correctivo":3}""";
-        FormulaEvaluationResult combined = await service.CalculateAsync(63, definition, originalJson, catalogs);
-        Assert.True(combined.Success, string.Join("; ", combined.Errors.Select(e => e.Message)));
-        Assert.Equal(4d, Convert.ToDouble(combined.Values["nivel_control_preventivo"]));
-        Assert.Equal(0.85d, Convert.ToDouble(combined.Values["porcentaje_control_preventivo"]), 4);
-        Assert.Equal(2d, Convert.ToDouble(combined.Values["nivel_control_detectivo"]));
-        Assert.Equal(0.30d, Convert.ToDouble(combined.Values["porcentaje_control_detectivo"]), 4);
-        Assert.Equal(3d, Convert.ToDouble(combined.Values["nivel_control_correctivo"]));
-        Assert.Equal(0.50d, Convert.ToDouble(combined.Values["porcentaje_control_correctivo"]), 4);
-        Assert.Equal(0.715d, Convert.ToDouble(combined.Values["efectividad_total_ponderada"]), 6);
+        GovernedCalculationResult combined = await service.CalculateAsync(63, definition, originalJson, allPresent);
+        Assert.True(combined.IsGoverned);
+        Assert.True(combined.Evaluation!.Success, string.Join("; ", combined.Evaluation.Errors.Select(e => e.Message)));
+        Assert.Equal(4d, Convert.ToDouble(combined.Evaluation.Values["nivel_control_preventivo"]));
+        Assert.Equal(0.85d, Convert.ToDouble(combined.Evaluation.Values["porcentaje_control_preventivo"]), 10);
+        Assert.Equal(2d, Convert.ToDouble(combined.Evaluation.Values["nivel_control_detectivo"]));
+        Assert.Equal(0.30d, Convert.ToDouble(combined.Evaluation.Values["porcentaje_control_detectivo"]), 10);
+        Assert.Equal(3d, Convert.ToDouble(combined.Evaluation.Values["nivel_control_correctivo"]));
+        Assert.Equal(0.50d, Convert.ToDouble(combined.Evaluation.Values["porcentaje_control_correctivo"]), 10);
+        Assert.Equal(0.715d, Convert.ToDouble(combined.Evaluation.Values["efectividad_total_ponderada"]), 10);
         // Original JSON string is preserved untouched
         Assert.Equal("""{"escala_preventivo":4,"escala_detectivo":2,"escala_correctivo":3}""", originalJson);
 
         // Out-of-contract numeric values MUST fail closed BEFORE IFERROR
         foreach (string rawInvalid in new[] { "-1", "6", "99", "2.5", "2.0" })
         {
-            FormulaEvaluationResult invalid = await service.CalculateAsync(
-                63, definition, $"{{\"escala_preventivo\":{rawInvalid}}}", catalogs);
-            Assert.False(invalid.Success, $"Expected numeric input {rawInvalid} to fail closed.");
-            Assert.Contains(invalid.Errors, e => e.Field == "escala_preventivo" && e.Code == FormulaErrorCode.FORMULA_REFERENCE_UNKNOWN);
+            GovernedCalculationResult invalid = await service.CalculateAsync(
+                63, definition, $"{{\"escala_preventivo\":{rawInvalid}}}");
+            Assert.True(invalid.IsGoverned);
+            Assert.False(invalid.Evaluation!.Success, $"Expected numeric input {rawInvalid} to fail closed.");
+            Assert.Contains(invalid.Evaluation.Errors, e => e.Field == "escala_preventivo" && e.Code == FormulaErrorCode.FORMULA_REFERENCE_UNKNOWN);
         }
     }
 
