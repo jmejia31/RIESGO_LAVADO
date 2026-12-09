@@ -335,5 +335,35 @@
     "institutional_ddl_dml": 0,
     "mp01_restore_or_mutation": 0,
     "evidence_commit_sha": "REPORTED_IN_DELIVERY_HANDOFF"
+  },
+  "cod_issue64_tx12_and_frontend_navigation_2026_12_09": {
+    "baseline_sha": "9f9a9add39d3b4a1fe97c8ad76719ee457ff4e4b",
+    "source_code_sha": "e40e430e9016cb2010b7c17ba9ebc123bbdc9364",
+    "tx12": {
+      "version_code": "TX12_AUDIT_V1",
+      "json_form_code_matches_version_code": "STATICALLY_ALIGNED",
+      "calculation_rule_code_preserved_independently": true,
+      "definition_hash": "SHA256_UTF8_OF_FINAL_JSON",
+      "read_and_submit_identity_assertions_added": true,
+      "other_direct_write_fixtures_reviewed": true
+    },
+    "frontend_navigation_blocker": {
+      "owner_supplied_ng_serve_error": "Angular NG5002 unmatched block closures in configuracion-calculo.component.html lines 118 and 132; bundle generation failed",
+      "correction": "Removed premature Angular block closures; route and guard remain /matrices-riesgos and module ID 10",
+      "post_change_build_or_browser_check": "NOT_RUN_BY_OWNER_REQUEST"
+    },
+    "static_review": "COMPLETED",
+    "diff_check": "PASS",
+    "local_tests_builds_or_environments": "NOT_RUN_BY_OWNER_REQUEST",
+    "quality_gate": "PENDING_GITHUB_ACTIONS",
+    "chat_review": "PENDING",
+    "owner_functional_acceptance": "PENDING",
+    "issue64": "OPEN",
+    "level4": "NOT_CERTIFIED",
+    "issue65": "AUTHORIZED_AND_PRESERVED",
+    "institutional_ddl_dml": 0,
+    "mp01_restore_or_mutation": 0,
+    "owner_local_changes_staged": false,
+    "evidence_commit_sha": "REPORTED_IN_FINAL_HANDOFF"
   }
 }

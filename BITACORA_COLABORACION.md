@@ -14547,3 +14547,14 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Documentación:** se añade addendum al expediente #65, se recalcula el sidecar SHA-256 y se actualiza este registro y el estado vivo. Se reutilizan solo como antecedentes la paridad 22/22 y 2,006/2,006 y Gate `47793487775`; no se repitieron.
 - **Límites:** sin SELECT institucional, DDL/DML, publicación de recursos, modificación de MP01 o formulario. Identidad/hash/CLOB de las 34 fórmulas, 10 funciones/argumentos, tres parámetros, dependencias reales y elegibilidad de 47 versiones no verificados. 25 parcialmente heredado; 26–27 sin verificar; 28 y 30 implementados sin E2E de este SHA; 29 parcial heredado; 31–32 sin publicar. Issue #65 abierta, certificación pendiente; Nivel 6 no iniciado.
 - **Git y publicación:** se preservaron sin stage las modificaciones locales ajenas, Excel movido, pruebas E2E/Block7, scripts y artefactos del propietario. Commit de código `be3264720cd9284a6a9644052029a879001a2bbc`; commit documental, SHA final y verificación remota se consignan en el handoff final. Push único a `origin/desarrollo`, sin esperar Actions.
+
+
+## 2026-12-09 08:18:09 -06:00 — Issue #64, TX12 y compilación de Matrices (COD)
+
+- Checkout C:\RIESGO_LAVADO, rama desarrollo; base 9f9a9add39d3b4a1fe97c8ad76719ee457ff4e4b. Commit selectivo de código e40e430e9016cb2010b7c17ba9ebc123bbdc9364.
+- TX12: codigoFormulario ahora coincide con VER_CODIGO TX12_AUDIT_V1; se preserva la clave de regla TX12-AUDIT-{stamp} separadamente. Se añadieron aserciones de identidad del fixture y payload y se alinearon definiciones y hashes de fixtures directos de escritura/publicación, incluido el hash real del JSON BLOCK7_E2E.
+- Navegación: el log ng serve -o proporcionado por Javier muestra NG5002 por llaves sobrantes en la plantilla de Configuración de cálculo, lo cual impidió generar el bundle nuevo. Se corrigieron las líneas 118 y 132; la ruta /matrices-riesgos y su MOD_ID 10 permanecen intactos.
+- No se ejecutaron tests, builds, Playwright, Docker, XE ni se prepararon entornos. Verificación estática y diff-check únicamente. Compilación posterior, selección visual, Quality Gate, revisión CHAT y aceptación Javier pendientes.
+- No se tocaron datos institucionales, MP01, servicios ni archivos ajenos. Se preservó el avance publicado de Issue 65; cambios locales del propietario fuera del stage.
+- SOURCE_CODE_SHA=e40e430e9016cb2010b7c17ba9ebc123bbdc9364; ISSUE64=OPEN; LEVEL_4=NOT_CERTIFIED; ISSUE65=AUTHORIZED_AND_PRESERVED; Oracle institucional DDL/DML=0.
+- Un push consolidado queda pendiente; el SHA del expediente y el estado remoto se informan al cierre.

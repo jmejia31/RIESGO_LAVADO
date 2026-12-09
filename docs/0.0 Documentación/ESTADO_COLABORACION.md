@@ -7402,3 +7402,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Corrección puntual en `.github/workflows/quality-gates.yml`: las cuatro cifras pasan de 15 a 16; filtro, assertions de PASS y control de cero omisiones siguen intactos. Evidencia XE del mismo árbol: log SHA-256 `C354996214DC96C6F8775383BC49959500A59E5FAB2ABA5C564A63788D645E00`.
 - Expediente y JSON existentes actualizados; Gate del nuevo SHA y revisión CHAT pendientes. La Issue permanece abierta, Nivel 4 parcial y Nivel 5 no iniciado. Javier conserva UAT/aceptación manual.
 - Sin Oracle institucional, MP01, servicios del propietario ni archivos locales ajenos. Los cambios preexistentes fuera de alcance continúan fuera del stage.
+
+
+## Continuación COD — 2026-12-09 08:18 -06:00 — Issue #64 / frontend Matrices
+
+- Código en desarrollo: e40e430e9016cb2010b7c17ba9ebc123bbdc9364 desde base 9f9a9add39d3b4a1fe97c8ad76719ee457ff4e4b. Corregidos fixture TX12 (identidad del formulario separada del código de regla, hash del JSON y aserciones fixture/payload) y NG5002 de la plantilla que impedía generar el bundle y actualizar la navegación de Matrices.
+- Pruebas y builds no ejecutados por orden. La compilación posterior y selección visual quedan para la recarga automática/verificación de Javier. Revisión estática y diff-check únicamente; Gate, revisión CHAT y aceptación pendientes.
+- Issue 64 abierta; Nivel 4 no certificado. Issue 65 continúa autorizada y sus avances se preservan. MP01, Oracle institucional y servicios no intervenidos. Cambios locales del propietario fuera del stage.
+- Expediente y JSON actualizados; sidecars SHA-256 verificados. Punto de continuación: un push a origin/desarrollo, confirmar el remoto y entregar el SHA.
