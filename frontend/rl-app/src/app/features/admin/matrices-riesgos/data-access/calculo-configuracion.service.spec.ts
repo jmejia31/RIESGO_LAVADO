@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { CONFIRMACION_CAMBIOS_HEADER } from '../../../../core/interceptors/confirmacion-cambios.interceptor';
+import { PublicarRecursoCalculoDto } from '../models/calculo-configuracion.models';
 import { CalculoConfiguracionService } from './calculo-configuracion.service';
 
 describe('CalculoConfiguracionService', () => {
@@ -47,5 +48,35 @@ describe('CalculoConfiguracionService', () => {
     expect(request.request.body).toEqual({ usos });
     expect(request.request.headers.get(CONFIRMACION_CAMBIOS_HEADER)).toBe('1');
     request.flush({ success: true, mensaje: 'Usos actualizados' });
+  });
+
+  it('expone las opciones de pins vigentes y conserva el contrato exacto de publicación', () => {
+    service.listarDependenciasPublicables().subscribe();
+    const options = http.expectOne(`${base}/recursos/dependencias-publicables`);
+    expect(options.request.method).toBe('GET');
+    options.flush({ success: true, datos: [] });
+
+    const dto: PublicarRecursoCalculoDto = {
+      hashEsperado: 'a'.repeat(64), versionRow: 3, motivo: 'Aprobación administrativa revisada',
+      dependencias: [{ tipo: 'CATALOG', codigo: 'CAT_NIVEL_RIESGO', versionId: 8, version: 2,
+        hash: 'b'.repeat(64), revisionCatalogoId: 12, runtimeHash: 'c'.repeat(64) }]
+    };
+    service.publicarRecurso('FORMULA', 91, dto).subscribe();
+    const request = http.expectOne(`${base}/recursos/FORMULA/91/publicar`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual(dto);
+    expect(request.request.headers.get(CONFIRMACION_CAMBIOS_HEADER)).toBe('1');
+    request.flush({ success: true, mensaje: 'Publicación registrada' });
+  });
+
+  it('cambia el ciclo de aprobación de una versión de fórmula sin permitir publicar por PATCH', () => {
+    const dto = { estado: 'APPROVED', versionRow: 2 };
+    service.cambiarEstadoFormulaVersion(91, dto).subscribe();
+    const request = http.expectOne(`${base}/formula-versiones/91/estado`);
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual(dto);
+    expect(request.request.body.estado).not.toBe('PUBLISHED');
+    expect(request.request.headers.get(CONFIRMACION_CAMBIOS_HEADER)).toBe('1');
+    request.flush({ success: true, mensaje: 'Versión aprobada' });
   });
 });

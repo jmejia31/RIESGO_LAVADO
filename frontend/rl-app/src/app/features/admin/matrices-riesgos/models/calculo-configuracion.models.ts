@@ -222,6 +222,23 @@ export interface CambiarEstadoConfiguracionDto {
   versionRow: number;
 }
 
+export interface DependenciaRecursoCalculoDto {
+  tipo: 'FUNCTION' | 'PARAMETER' | 'CATALOG';
+  codigo: string;
+  versionId: number;
+  version: number;
+  hash: string;
+  revisionCatalogoId?: number | null;
+  runtimeHash?: string | null;
+}
+
+export interface PublicarRecursoCalculoDto {
+  hashEsperado: string;
+  versionRow: number;
+  motivo: string;
+  dependencias: DependenciaRecursoCalculoDto[];
+}
+
 export interface FormulaVersionSelectorOption {
   formulaId: number;
   estadoFormula?: string;

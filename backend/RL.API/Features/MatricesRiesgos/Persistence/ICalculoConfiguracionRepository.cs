@@ -15,6 +15,7 @@ public interface ICalculoConfiguracionRepository
     Task<bool> ReemplazarFormulaUsosAsync(long versionFormularioId, IReadOnlyList<CrearFormulaUsoDto> usos, long usuarioId, string? ip);
     Task<IReadOnlyList<FormulaManualRegistroDto>> RegistrarFormulasManualesAsync(IReadOnlyList<RegistrarFormulaManualDto> formulas, long usuarioId, string? ip);
     Task<IReadOnlyList<FormulaVersionDto>> ListarFormulaVersionesAsync(long formulaId);
+    Task<bool> CambiarEstadoFormulaVersionAsync(long versionId, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip);
     Task<IReadOnlyList<FormulaUsageDto>> ListarFormulaUsagesAsync(long formulaId);
     Task<IReadOnlyList<FormulaBindingDto>> ListarFormulaBindingsPorVersionFormularioAsync(long versionFormularioId);
     Task<CalculationConfigurationSnapshotDto> ObtenerSnapshotRuntimeAsync();
@@ -36,6 +37,6 @@ public interface ICalculoConfiguracionRepository
     Task<bool> ActualizarParametroBorradorAsync(long versionId, ActualizarParametroBorradorDto dto, long usuarioId, string? ip);
     Task<bool> CambiarEstadoParametroVersionAsync(long versionId, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip);
     Task<IReadOnlyList<ParametroVersionDto>> ListarParametroVersionesAsync(long parametroId);
-    Task<IReadOnlyList<CatalogRevisionSnapshot>> ListarRevisionesCatalogoAprobadasAsync();
+    Task<IReadOnlyList<CatalogRevisionSnapshot>> ListarRevisionesCatalogoPersistidasAsync();
     Task<bool> PublicarRecursoCalculoAsync(string tipo, long versionId, PublicarRecursoCalculoDto dto, long usuarioId, string? ip);
 }

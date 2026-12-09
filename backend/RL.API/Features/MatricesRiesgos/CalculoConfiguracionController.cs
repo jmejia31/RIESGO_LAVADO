@@ -38,6 +38,11 @@ public sealed class CalculoConfiguracionController : ControllerBase
     [AuditRequired("Actualización de borrador de fórmula")]
     public async Task<IActionResult> ActualizarFormulaBorrador(long id, [FromBody] ActualizarFormulaBorradorDto dto) => Responder(await _service.ActualizarFormulaBorradorAsync(id, dto, UsuarioId(), Ip()));
 
+    [HttpPatch("formula-versiones/{id:long}/estado")]
+    [Authorize(Roles = SystemRoles.Administrador)]
+    [AuditRequired("Cambio de estado de versión de fórmula")]
+    public async Task<IActionResult> CambiarEstadoFormulaVersion(long id, [FromBody] CambiarEstadoConfiguracionDto dto) => Responder(await _service.CambiarEstadoFormulaVersionAsync(id, dto, UsuarioId(), Ip()));
+
     [HttpPut("formulas/{id:long}/metadatos")]
     [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Actualización de metadatos descriptivos de fórmula")]
@@ -91,6 +96,7 @@ public sealed class CalculoConfiguracionController : ControllerBase
     public async Task<IActionResult> ListarFuncionArgumentos(long id) => Responder(await _service.ListarFuncionArgumentosAsync(id));
 
     [HttpPatch("funcion-versiones/{id:long}/estado")]
+    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Cambio de estado de versión de función")]
     public async Task<IActionResult> CambiarEstadoFuncionVersion(long id, [FromBody] CambiarEstadoConfiguracionDto dto) => Responder(await _service.CambiarEstadoFuncionVersionAsync(id, dto, UsuarioId(), Ip()));
 
@@ -116,6 +122,7 @@ public sealed class CalculoConfiguracionController : ControllerBase
     public async Task<IActionResult> ListarParametroVersiones(long id) => Responder(await _service.ListarParametroVersionesAsync(id));
 
     [HttpPatch("parametro-versiones/{id:long}/estado")]
+    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Cambio de estado de versión de parámetro")]
     public async Task<IActionResult> CambiarEstadoParametroVersion(long id, [FromBody] CambiarEstadoConfiguracionDto dto) => Responder(await _service.CambiarEstadoParametroVersionAsync(id, dto, UsuarioId(), Ip()));
 
@@ -124,6 +131,10 @@ public sealed class CalculoConfiguracionController : ControllerBase
     [AuditRequired("Publicación versionada de recurso de cálculo")]
     public async Task<IActionResult> PublicarVersionRecurso(string tipo, long versionId, [FromBody] PublicarRecursoCalculoDto dto) =>
         Responder(await _service.PublicarVersionRecursoAsync(tipo, versionId, dto, UsuarioId(), Ip()));
+
+    [HttpGet("recursos/dependencias-publicables")]
+    [Authorize(Roles = SystemRoles.Administrador)]
+    public async Task<IActionResult> ListarDependenciasPublicables() => Responder(await _service.ListarDependenciasPublicablesAsync());
 
     private long UsuarioId() => Convert.ToInt64(User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "0");
     private string? Ip() => HttpContext.GetClientIp();

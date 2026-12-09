@@ -15,7 +15,9 @@ describe('ConfiguracionCalculoComponent', () => {
     listarFormulaVersiones: vi.fn(() => of([])), listarFormulaUsages: vi.fn(() => of([])),
     listarFuncionVersiones: vi.fn(() => of([])), listarFuncionArgumentos: vi.fn(() => of([])),
     listarParametroVersiones: vi.fn(() => of([])),
+    listarDependenciasPublicables: vi.fn(() => of([])), publicarRecurso: vi.fn(() => of({ success: true })),
     crearFormula: vi.fn(() => of(10)), crearFormulaVersion: vi.fn(() => of(11)), actualizarFormulaBorrador: vi.fn(() => of({ success: true })), cambiarEstadoFormula: vi.fn(() => of({ success: true })),
+    cambiarEstadoFormulaVersion: vi.fn(() => of({ success: true })),
     crearFuncion: vi.fn(() => of(12)), crearFuncionVersion: vi.fn(() => of(13)), actualizarFuncionBorrador: vi.fn(() => of({ success: true })), cambiarEstadoFuncionVersion: vi.fn(() => of({ success: true })),
     crearParametro: vi.fn(() => of(14)), crearParametroVersion: vi.fn(() => of(15)), actualizarParametroBorrador: vi.fn(() => of({ success: true })), cambiarEstadoParametroVersion: vi.fn(() => of({ success: true }))
   };
@@ -57,6 +59,13 @@ describe('ConfiguracionCalculoComponent', () => {
     component.cambiarEstadoVersion('function', { id: 2, versionRow: 1, estado: 'APPROVED' } as never, 'PUBLISHED');
     expect(config.cambiarEstadoFuncionVersion).not.toHaveBeenCalled();
     expect(component.error()).toContain('Publication Gate');
+  });
+
+  it('envía una versión de fórmula por revisión y no por una promoción directa', async () => {
+    const version = { id: 14, formulaId: 1, version: 2, estado: 'DRAFT', hash: 'a'.repeat(64), versionRow: 1 } as const;
+    await component.cambiarCicloVersion('FORMULA', 'F_TOTAL', version as never, 'IN_REVIEW');
+    expect(config.cambiarEstadoFormulaVersion).toHaveBeenCalledWith(14, { estado: 'IN_REVIEW', versionRow: 1 });
+    expect(config.cambiarEstadoFormulaVersion).not.toHaveBeenCalledWith(14, expect.objectContaining({ estado: 'PUBLISHED' }));
   });
 
   it('reserva el detalle solo cuando existe una selección', () => {

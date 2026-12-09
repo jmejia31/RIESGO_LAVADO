@@ -76,6 +76,9 @@ public sealed class CalculoConfiguracionService : ICalculoConfiguracionService
         ? ServiceResult<IReadOnlyList<FormulaVersionDto>>.BadRequest("El ID de fórmula es inválido.")
         : ServiceResult<IReadOnlyList<FormulaVersionDto>>.Ok(await _repository.ListarFormulaVersionesAsync(id));
 
+    public async Task<ServiceResult> CambiarEstadoFormulaVersionAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip) =>
+        await ChangeVersion(id, dto, (version, state, row) => _repository.CambiarEstadoFormulaVersionAsync(version, new CambiarEstadoConfiguracionDto { Estado = state, VersionRow = row }, usuarioId, ip));
+
     public async Task<ServiceResult<IReadOnlyList<FormulaUsageDto>>> ListarFormulaUsagesAsync(long id) => id <= 0
         ? ServiceResult<IReadOnlyList<FormulaUsageDto>>.BadRequest("El ID de fórmula es inválido.")
         : ServiceResult<IReadOnlyList<FormulaUsageDto>>.Ok(await _repository.ListarFormulaUsagesAsync(id));
@@ -226,6 +229,27 @@ public sealed class CalculoConfiguracionService : ICalculoConfiguracionService
     public async Task<ServiceResult> CambiarEstadoParametroVersionAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip) =>
         await ChangeVersion(id, dto, (version, state, row) => _repository.CambiarEstadoParametroVersionAsync(version, new CambiarEstadoConfiguracionDto { Estado = state, VersionRow = row }, usuarioId, ip));
 
+    public async Task<ServiceResult<IReadOnlyList<DependenciaRecursoCalculoDto>>> ListarDependenciasPublicablesAsync()
+    {
+        CalculationConfigurationSnapshotDto snapshot = await _repository.ObtenerSnapshotRuntimeAsync();
+        var dependencies = new List<DependenciaRecursoCalculoDto>();
+        foreach (FuncionVersionDto version in snapshot.VersionesFuncion.Where(item => item.Estado.Equals("PUBLISHED", StringComparison.OrdinalIgnoreCase)))
+        {
+            FuncionDto? master = snapshot.Funciones.SingleOrDefault(item => item.Id == version.FuncionId && item.Estado.Equals("ACTIVE", StringComparison.OrdinalIgnoreCase));
+            if (master is not null) dependencies.Add(new() { Tipo = "FUNCTION", Codigo = master.Codigo, VersionId = version.Id, Version = version.Version, Hash = version.Hash });
+        }
+        foreach (ParametroVersionDto version in snapshot.VersionesParametro.Where(item => item.Estado.Equals("PUBLISHED", StringComparison.OrdinalIgnoreCase)))
+        {
+            ParametroDto? master = snapshot.Parametros.SingleOrDefault(item => item.Id == version.ParametroId && item.Estado.Equals("ACTIVE", StringComparison.OrdinalIgnoreCase));
+            if (master is not null) dependencies.Add(new() { Tipo = "PARAMETER", Codigo = master.Codigo, VersionId = version.Id, Version = version.Version, Hash = version.Hash });
+        }
+        foreach (CatalogRevisionSnapshot revision in await _repository.ListarRevisionesCatalogoPersistidasAsync())
+            dependencies.Add(new() { Tipo = "CATALOG", Codigo = revision.Code, VersionId = revision.CatalogId, Version = revision.Version,
+                Hash = revision.Hash, RevisionCatalogoId = revision.RevisionId, RuntimeHash = revision.RuntimeHash });
+        return ServiceResult<IReadOnlyList<DependenciaRecursoCalculoDto>>.Ok(dependencies
+            .OrderBy(item => item.Tipo, StringComparer.Ordinal).ThenBy(item => item.Codigo, StringComparer.OrdinalIgnoreCase).ToArray());
+    }
+
     public async Task<ServiceResult> PublicarVersionRecursoAsync(string tipo, long versionId, PublicarRecursoCalculoDto dto, long usuarioId, string? ip)
     {
         try
@@ -252,7 +276,7 @@ public sealed class CalculoConfiguracionService : ICalculoConfiguracionService
             var parameterPins = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             var catalogPins = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var requestedCatalogs = new List<CatalogRevisionSnapshot>();
-            IReadOnlyList<CatalogRevisionSnapshot> catalogRevisions = await _repository.ListarRevisionesCatalogoAprobadasAsync();
+            IReadOnlyList<CatalogRevisionSnapshot> catalogRevisions = await _repository.ListarRevisionesCatalogoPersistidasAsync();
 
             foreach (DependenciaRecursoCalculoDto pin in dto.Dependencias)
             {
@@ -294,7 +318,7 @@ public sealed class CalculoConfiguracionService : ICalculoConfiguracionService
                         || !revision.Code.Equals(pin.Codigo, StringComparison.OrdinalIgnoreCase)
                         || !revision.Hash.Equals(pin.Hash, StringComparison.OrdinalIgnoreCase)
                         || !revision.RuntimeHash.Equals(pin.RuntimeHash, StringComparison.OrdinalIgnoreCase))
-                        throw new InvalidOperationException($"La revisión aprobada del catálogo {pin.Codigo} no coincide con sus hashes e identidad.");
+                        throw new InvalidOperationException($"La revisión persistida del catálogo {pin.Codigo} no coincide con sus hashes e identidad.");
                     catalogPins.Add(revision.Code, revision.RuntimeHash);
                     requestedCatalogs.Add(revision);
                 }
@@ -349,12 +373,16 @@ public sealed class CalculoConfiguracionService : ICalculoConfiguracionService
                     throw new InvalidOperationException("El hash o la firma de la versión de función no coincide con sus argumentos y definición.");
                 validation = gate.ValidateFunctionVersion(master.Codigo, version, args, registry, parameterVersions, pinning, lookup);
                 if (version.Tipo.Equals("COMPOSITE", StringComparison.OrdinalIgnoreCase)) EnsureExactPins(version.DefinicionDsl ?? string.Empty, registry, pinning, dto.Dependencias, args.Select(item => item.Codigo).ToHashSet(StringComparer.OrdinalIgnoreCase));
+                else if (dto.Dependencias.Count != 0)
+                    throw new InvalidOperationException("Una función nativa no admite pins de dependencia adicionales.");
             }
             else
             {
                 ParametroVersionDto? version = snapshot.VersionesParametro.SingleOrDefault(item => item.Id == versionId);
                 if (version is null || version.VersionRow != dto.VersionRow || !version.Hash.Equals(dto.HashEsperado, StringComparison.OrdinalIgnoreCase))
                     return ServiceResult.Conflict("La versión cambió desde que se cargó; actualice y vuelva a revisar.");
+                if (dto.Dependencias.Count != 0)
+                    throw new InvalidOperationException("Una versión de parámetro no admite dependencias adicionales.");
                 validation = gate.ValidateParameterVersion(version, pinning);
             }
             if (!validation.CanPublish)

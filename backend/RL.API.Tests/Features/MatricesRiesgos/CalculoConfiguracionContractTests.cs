@@ -200,9 +200,35 @@ public sealed class CalculoConfiguracionContractTests
         string service = Read("backend/RL.API/Features/MatricesRiesgos/Application/CalculoConfiguracionService.cs");
         Assert.Contains("DbDrivenCalculationRuntimeFactory", program);
         Assert.Contains("La publicación requiere validación del Publication Gate único.", service);
-        Assert.DoesNotContain("formula-versiones/{id:long}/estado", Read("backend/RL.API/Features/MatricesRiesgos/CalculoConfiguracionController.cs"), StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("SEQ_RL_MR_CALC_PUBLICACIONES.NEXTVAL", Read("backend/RL.API/Features/MatricesRiesgos/Persistence/CalculoConfiguracionRepository.cs"));
+        string controller = Read("backend/RL.API/Features/MatricesRiesgos/CalculoConfiguracionController.cs");
+        Assert.Contains("[HttpPatch(\"formula-versiones/{id:long}/estado\")]", controller, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("CambiarEstadoFormulaVersionAsync", controller, StringComparison.Ordinal);
+        Assert.Contains("[Authorize(Roles = SystemRoles.Administrador)]", controller, StringComparison.Ordinal);
+        string repository = Read("backend/RL.API/Features/MatricesRiesgos/Persistence/CalculoConfiguracionRepository.cs");
+        Assert.Contains("VersionResource.Formula => (\"RL_MR_FORMULA_VERSIONES\", \"FOV_ID\", \"FOV_ESTADO\", \"FOV_VERSION_ROW\", \"FOV_USR_CREACION\")", repository, StringComparison.Ordinal);
+        Assert.Contains("EnsureDifferentGovernanceActorAsync(c, tx, table, id, userId, \"IN_REVIEW\")", repository, StringComparison.Ordinal);
+        Assert.Contains("EnsureDifferentGovernanceActorAsync(connection, transaction, table, versionId, usuarioId, \"APPROVED\")", repository, StringComparison.Ordinal);
+        Assert.Contains("SEQ_RL_MR_CALC_PUBLICACIONES.NEXTVAL", repository);
         Assert.Contains("SEQ_RL_MR_CALC_PUB_DEPS.NEXTVAL", Read("backend/RL.API/Features/MatricesRiesgos/Persistence/CalculoConfiguracionRepository.cs"));
+    }
+
+    [Fact]
+    public void CatalogPublication_UsesPersistedRevisionSchemaWithoutOptionalCatalogGovernanceColumns()
+    {
+        string repository = Read("backend/RL.API/Features/MatricesRiesgos/Persistence/CalculoConfiguracionRepository.cs");
+        int listingStart = repository.IndexOf("ListarRevisionesCatalogoPersistidasAsync", StringComparison.Ordinal);
+        int listingEnd = repository.IndexOf("private static async Task ValidatePublicationDependencyAsync", listingStart, StringComparison.Ordinal);
+        Assert.True(listingStart >= 0 && listingEnd > listingStart);
+        string listing = repository[listingStart..listingEnd];
+        Assert.DoesNotContain("c.CAT_ESTADO", listing, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("c.CAT_ACTIVO=1", listing, StringComparison.Ordinal);
+        Assert.Contains("MAX(r2.CREV_VERSION)", listing, StringComparison.Ordinal);
+        int dependencyStart = repository.IndexOf("private static async Task ValidatePublicationDependencyAsync", StringComparison.Ordinal);
+        int dependencyEnd = repository.IndexOf("private async Task InsertFormulaVersion", dependencyStart, StringComparison.Ordinal);
+        string validation = repository[dependencyStart..dependencyEnd];
+        Assert.DoesNotContain("c.CAT_ESTADO", validation, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("c.CAT_ACTIVO=1", validation, StringComparison.Ordinal);
+        Assert.Contains("MAX(r2.CREV_VERSION)", validation, StringComparison.Ordinal);
     }
 
     [Fact]

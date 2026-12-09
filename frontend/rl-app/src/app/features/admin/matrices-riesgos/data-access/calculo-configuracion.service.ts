@@ -9,6 +9,7 @@ import {
   ActualizarFuncionBorradorDto,
   ActualizarParametroBorradorDto,
   CambiarEstadoConfiguracionDto,
+  DependenciaRecursoCalculoDto,
   CrearFormulaDto,
   CrearFormulaUsoDto,
   CrearFuncionDto,
@@ -24,7 +25,8 @@ import {
   FuncionDto,
   FuncionVersionDto,
   ParametroDto,
-  ParametroVersionDto
+  ParametroVersionDto,
+  PublicarRecursoCalculoDto
 } from '../models/calculo-configuracion.models';
 import { createHttpErrorScopeContext, HttpErrorScope } from '../../../../core/http/http-error-scope';
 
@@ -64,6 +66,10 @@ export class CalculoConfiguracionService {
 
   listarFormulaVersiones(formulaId: number, errorScope: HttpErrorScope = 'global'): Observable<FormulaVersionDto[]> {
     return this.http.get<ApiResponse<FormulaVersionDto[]>>(`${this.apiUrl}/formulas/${formulaId}/versiones`, { context: createHttpErrorScopeContext(errorScope) }).pipe(map(r => r.datos ?? []));
+  }
+
+  cambiarEstadoFormulaVersion(id: number, dto: CambiarEstadoConfiguracionDto): Observable<ApiMessage> {
+    return this.http.patch<ApiMessage>(`${this.apiUrl}/formula-versiones/${id}/estado`, dto, { ...this.confirmadoJson, context: createHttpErrorScopeContext('local') });
   }
 
   listarFormulaUsages(formulaId: number): Observable<FormulaUsageDto[]> {
@@ -144,6 +150,14 @@ export class CalculoConfiguracionService {
 
   cambiarEstadoParametroVersion(id: number, dto: CambiarEstadoConfiguracionDto): Observable<ApiMessage> {
     return this.http.patch<ApiMessage>(`${this.apiUrl}/parametro-versiones/${id}/estado`, dto, { ...this.confirmadoJson, context: createHttpErrorScopeContext('local') });
+  }
+
+  listarDependenciasPublicables(): Observable<DependenciaRecursoCalculoDto[]> {
+    return this.http.get<ApiResponse<DependenciaRecursoCalculoDto[]>>(`${this.apiUrl}/recursos/dependencias-publicables`, { context: createHttpErrorScopeContext('local') }).pipe(map(response => response.datos ?? []));
+  }
+
+  publicarRecurso(tipo: 'FORMULA' | 'FUNCTION' | 'PARAMETER', versionId: number, dto: PublicarRecursoCalculoDto): Observable<ApiMessage> {
+    return this.http.post<ApiMessage>(`${this.apiUrl}/recursos/${tipo}/${versionId}/publicar`, dto, { ...this.confirmadoJson, context: createHttpErrorScopeContext('local') });
   }
 
   private allParams(incluirInactivas: boolean): HttpParams {

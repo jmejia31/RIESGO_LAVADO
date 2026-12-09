@@ -17,6 +17,7 @@ import {
   CrearParametroDto,
   CrearParametroVersionDto,
   EstadoConfiguracion,
+  DependenciaRecursoCalculoDto,
   FormulaDto,
   FormulaUsageDto,
   FormulaVersionDto,
@@ -25,7 +26,8 @@ import {
   FuncionDto,
   FuncionVersionDto,
   ParametroDto,
-  ParametroVersionDto
+  ParametroVersionDto,
+  PublicarRecursoCalculoDto
 } from '../../models/calculo-configuracion.models';
 import { CatalogoMatrices, MetodologiaFormulario } from '../../models/matrices-riesgos.models';
 import { MATRIX_FIELDS, MatrixFieldContract } from '../../models/matriz-institucional.contract';
@@ -72,6 +74,14 @@ interface ParameterDraftForm {
   valorFecha: string;
 }
 
+type TipoRecursoPublicacion = 'FORMULA' | 'FUNCTION' | 'PARAMETER';
+type VersionRecursoCalculo = FormulaVersionDto | FuncionVersionDto | ParametroVersionDto;
+interface RecursoAprobadoSeleccionado {
+  tipo: TipoRecursoPublicacion;
+  codigo: string;
+  version: VersionRecursoCalculo;
+}
+
 import { ActionIconComponent } from '../../../../../shared/components/action-icon/action-icon.component';
 import { InstitutionalTooltipDirective } from '../../../../../shared/components/institutional-tooltip/institutional-tooltip.directive';
 
@@ -109,6 +119,10 @@ export class ConfiguracionCalculoComponent implements OnInit {
   readonly funcionArgumentos = signal<FuncionArgumentoDto[]>([]);
   readonly parametroSeleccionado = signal<ParametroDto | null>(null);
   readonly parametroVersiones = signal<ParametroVersionDto[]>([]);
+  readonly dependenciasPublicables = signal<DependenciaRecursoCalculoDto[]>([]);
+  readonly dependenciasSeleccionadas = signal<string[]>([]);
+  readonly recursoPublicacion = signal<RecursoAprobadoSeleccionado | null>(null);
+  motivoPublicacion = '';
   readonly catalogoSeleccionado = signal<CatalogoMatrices | null>(null);
   readonly handlerKeys = ['IF_V1', 'IFERROR_V1', 'ROUND_V1', 'ROUNDDOWN_V1', 'MAX_V1', 'MIN_V1', 'MOD_V1', 'OR_V1', 'AND_V1', 'LOOKUP_V1'];
 
@@ -153,6 +167,9 @@ export class ConfiguracionCalculoComponent implements OnInit {
     this.busqueda.set('');
     this.mensaje.set(null);
     this.error.set(null);
+    this.recursoPublicacion.set(null);
+    this.dependenciasPublicables.set([]);
+    this.dependenciasSeleccionadas.set([]);
   }
 
   cambiarInactivas(): void { this.cargar(); }
@@ -185,6 +202,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
   parametrosFiltrados(): ParametroDto[] { return this.filtrar(this.parametros()); }
 
   seleccionarFormula(item: FormulaDto): void {
+    this.limpiarContextoPublicacion();
     this.preservarScrollMaster(() => {
       this.formulaSeleccionada.set(item);
       this.modoFormula.set('none');
@@ -197,6 +215,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   seleccionarFuncion(item: FuncionDto): void {
+    this.limpiarContextoPublicacion();
     this.preservarScrollMaster(() => {
       this.funcionSeleccionada.set(item);
       this.modoFuncion.set('none');
@@ -243,6 +262,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   seleccionarParametro(item: ParametroDto): void {
+    this.limpiarContextoPublicacion();
     this.preservarScrollMaster(() => {
       this.parametroSeleccionado.set(item);
       this.modoParametro.set('none');
@@ -462,6 +482,104 @@ export class ConfiguracionCalculoComponent implements OnInit {
     this.ejecutar(request).subscribe({ next: () => { this.finalizar('Estado actualizado.'); if (kind === 'function' && this.funcionSeleccionada()) this.seleccionarFuncion(this.funcionSeleccionada()!); if (kind === 'parameter' && this.parametroSeleccionado()) this.seleccionarParametro(this.parametroSeleccionado()!); }, error: error => this.fallar(error, 'No se pudo cambiar el estado.') });
   }
 
+  estadosVersionPermitidos(estado: EstadoConfiguracion): EstadoConfiguracion[] {
+    if (estado === 'DRAFT') return ['IN_REVIEW'];
+    if (estado === 'IN_REVIEW') return ['DRAFT', 'APPROVED'];
+    if (estado === 'APPROVED') return ['DRAFT'];
+    return [];
+  }
+
+  async cambiarCicloVersion(kind: TipoRecursoPublicacion, codigo: string, item: VersionRecursoCalculo, estado: EstadoConfiguracion): Promise<void> {
+    if (estado === 'PUBLISHED' || !this.estadosVersionPermitidos(item.estado).includes(estado)) return;
+    if (!await this.confirmar(`¿${this.estadoLabel(estado)} la versión ${codigo} v${item.version}?`)) return;
+    const dto: CambiarEstadoConfiguracionDto = { estado, versionRow: item.versionRow };
+    const request = kind === 'FORMULA'
+      ? this.config.cambiarEstadoFormulaVersion(item.id, dto)
+      : kind === 'FUNCTION'
+        ? this.config.cambiarEstadoFuncionVersion(item.id, dto)
+        : this.config.cambiarEstadoParametroVersion(item.id, dto);
+    this.ejecutar(request).subscribe({
+      next: () => {
+        this.finalizar(`Versión ${codigo} v${item.version}: ${this.estadoLabel(estado)}.`);
+        this.recargarVersiones(kind);
+      },
+      error: error => this.fallar(error, 'No se pudo cambiar el estado de la versión.')
+    });
+  }
+
+  prepararPublicacion(tipo: TipoRecursoPublicacion, codigo: string, version: VersionRecursoCalculo): void {
+    if (version.estado !== 'APPROVED') return;
+    this.error.set(null);
+    this.mensaje.set(null);
+    this.recursoPublicacion.set({ tipo, codigo, version });
+    this.dependenciasSeleccionadas.set([]);
+    this.motivoPublicacion = '';
+    this.dependenciasPublicables.set([]);
+    this.config.listarDependenciasPublicables().subscribe({
+      next: opciones => this.dependenciasPublicables.set(opciones),
+      error: error => { this.recursoPublicacion.set(null); this.fallar(error, 'No se pudieron cargar las dependencias publicadas y persistidas.'); }
+    });
+  }
+
+  claveDependencia(item: DependenciaRecursoCalculoDto): string {
+    return `${item.tipo}|${item.versionId}|${item.revisionCatalogoId ?? ''}|${item.hash}`;
+  }
+
+  dependenciaSeleccionada(item: DependenciaRecursoCalculoDto): boolean {
+    return this.dependenciasSeleccionadas().includes(this.claveDependencia(item));
+  }
+
+  seleccionarDependencia(item: DependenciaRecursoCalculoDto, checked: boolean): void {
+    const key = this.claveDependencia(item);
+    this.dependenciasSeleccionadas.update(items => checked
+      ? items.includes(key) ? items : [...items, key]
+      : items.filter(value => value !== key));
+  }
+
+  async publicarVersionAprobada(): Promise<void> {
+    const target = this.recursoPublicacion();
+    if (!target || target.version.estado !== 'APPROVED' || this.motivoPublicacion.trim().length < 10) {
+      this.error.set('La publicación requiere una versión aprobada y un motivo de al menos 10 caracteres.');
+      return;
+    }
+    const dependencies = this.dependenciasPublicables().filter(item => this.dependenciaSeleccionada(item));
+    if (!await this.confirmarGuardado('Publicar versión de cálculo', `Publication Gate verificará ${target.codigo} v${target.version.version}, su hash, ${dependencies.length} pins explícitos y sus dependencias. Esta acción no publica el formulario.`)) return;
+    const dto: PublicarRecursoCalculoDto = {
+      hashEsperado: target.version.hash,
+      versionRow: target.version.versionRow,
+      motivo: this.motivoPublicacion.trim(),
+      dependencias: dependencies
+    };
+    this.ejecutar(this.config.publicarRecurso(target.tipo, target.version.id, dto)).subscribe({
+      next: () => {
+        this.limpiarContextoPublicacion();
+        this.finalizar(`La versión ${target.codigo} v${target.version.version} superó Publication Gate y se publicó con auditoría.`);
+        this.recargarVersiones(target.tipo);
+      },
+      error: error => this.fallar(error, 'Publication Gate rechazó la versión; no se confirmó la publicación.')
+    });
+  }
+
+  private recargarVersiones(tipo: TipoRecursoPublicacion): void {
+    if (tipo === 'FORMULA' && this.formulaSeleccionada()) {
+      const item = this.formulaSeleccionada()!;
+      this.config.listarFormulaVersiones(item.id, 'local').subscribe({ next: values => this.formulaVersiones.set(values), error: error => this.fallar(error, 'El estado se guardó, pero no se pudo recargar la fórmula.') });
+    } else if (tipo === 'FUNCTION' && this.funcionSeleccionada()) {
+      const item = this.funcionSeleccionada()!;
+      this.config.listarFuncionVersiones(item.id).subscribe({ next: values => this.funcionVersiones.set(values), error: error => this.fallar(error, 'El estado se guardó, pero no se pudo recargar la función.') });
+    } else if (tipo === 'PARAMETER' && this.parametroSeleccionado()) {
+      const item = this.parametroSeleccionado()!;
+      this.config.listarParametroVersiones(item.id).subscribe({ next: values => this.parametroVersiones.set(values), error: error => this.fallar(error, 'El estado se guardó, pero no se pudo recargar el parámetro.') });
+    }
+  }
+
+  private limpiarContextoPublicacion(): void {
+    this.recursoPublicacion.set(null);
+    this.dependenciasSeleccionadas.set([]);
+    this.dependenciasPublicables.set([]);
+    this.motivoPublicacion = '';
+  }
+
   agregarArgumento(): void { this.funcionArgumentosForm = [...this.funcionArgumentosForm, { posicion: this.funcionArgumentosForm.length + 1, codigo: `ARG_${this.funcionArgumentosForm.length + 1}`, nombre: '', tipo: 'DECIMAL', requerido: true, variadic: false, descripcion: null }]; }
   quitarArgumento(index: number): void { this.funcionArgumentosForm = this.funcionArgumentosForm.filter((_, i) => i !== index).map((item, i) => ({ ...item, posicion: i + 1 })); }
 
@@ -472,6 +590,9 @@ export class ConfiguracionCalculoComponent implements OnInit {
 
   estadoLabel(estado: string): string { return etiquetaEstadoFormula(estado); }
   esPublicado(estado: string): boolean { return estado === 'PUBLISHED'; }
+  etiquetaAccionEstado(estado: EstadoConfiguracion): string {
+    return estado === 'IN_REVIEW' ? 'Enviar a revisión' : estado === 'APPROVED' ? 'Aprobar' : estado === 'DRAFT' ? 'Devolver a borrador' : this.estadoLabel(estado);
+  }
 
   private crearFormulaDto(): CrearFormulaDto { return { codigo: this.formulaForm.codigo.trim().toUpperCase(), nombre: this.formulaForm.nombre.trim(), descripcion: this.formulaForm.descripcion.trim() || null, versionInicial: { expresion: this.formulaForm.expresion.trim(), tipoResultado: this.formulaForm.tipoResultado } }; }
   private crearFuncionVersionDto(): CrearFuncionVersionDto { return { tipo: this.funcionForm.tipo, tipoResultado: this.funcionForm.tipoResultado, handlerKey: this.funcionForm.tipo === 'NATIVE' ? this.funcionForm.handlerKey.trim() : null, definicionDsl: this.funcionForm.tipo === 'COMPOSITE' ? this.funcionForm.definicionDsl.trim() : null, minArity: Number(this.funcionForm.minArity), maxArity: this.funcionForm.maxArity === null ? null : Number(this.funcionForm.maxArity), argumentos: this.funcionArgumentosForm }; }
