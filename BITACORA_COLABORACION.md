@@ -14506,3 +14506,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Stage selectivo: solo `CatalogWorkflowSchema.cs`, `MatricesRiesgosRepository.cs` y `MatricesRiesgosRepositoryIntegrationTests.cs`. Quedaron fuera el Excel movido, los archivos del propietario, las pruebas E2E y demás modificaciones locales.
 - Sin SQL institucional ni acciones sobre MP01; sin tráfico, reinicio o detención de la API propietaria en 5043. `QUALITY_GATE=CHAT_REVIEW_PENDING`, `LEVEL_4=PARTIAL`, Issue abierta, Nivel 5 no iniciado.
 - Continuación: verificar publicación remota del commit y revisión CHAT del Gate; Javier realiza UAT/aceptación manual.
+
+## 2026-12-09 00:51 -06:00 — Issue #64, reconciliación de conteo CI (COD)
+
+- **Base:** `f99406733f69bfffbef36950c6225f7a7e36ce85`, rama `desarrollo`. Gate `48245935769`, job `148104367928`, falló en el paso 29. El log remoto muestra `16 PASS / 0 FAIL / 0 SKIP`; el shell falló porque esperaba exactamente 15 y declaraba 15.
+- **Cambio:** ajuste selectivo de las cuatro expectativas/resúmenes 15→16 en `.github/workflows/quality-gates.yml`. No se cambiaron filtros, requisitos de PASS, guardas de omisiones ni controles de seguridad. La prueba XE del mismo árbol se reutiliza, log SHA-256 `C354996214DC96C6F8775383BC49959500A59E5FAB2ABA5C564A63788D645E00`.
+- **Expediente:** actualizados el expediente #64, evidencia JSON y este estado/bitácora; ambos sidecars SHA-256 se recalcularon sobre los bytes exactos de los blobs staged. No se repitió la suite Oracle XE ni TX12.
+- **No ejecutado:** nuevo Gate (se inicia con la publicación consolidada), revisión independiente CHAT, UAT/aceptación Javier, lectura Oracle institucional. No se tocaron MP01 ni APIs/servicios del propietario; DDL/DML institucional=0.
+- **Estado:** #64 OPEN, `LEVEL_4=PARTIAL`; #65 bloqueada por secuencia y `LEVEL_5=NOT_STARTED`. Los demás cambios locales permanecen fuera del stage.

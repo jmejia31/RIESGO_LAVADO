@@ -7374,3 +7374,10 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - XE de la suite de repositorio, mismo árbol: `16 PASS / 0 FAIL / 0 SKIP`; TX12 aislado: marcadores PASS. El runner ampliado observó fallo independiente de Block7 E2E por cierre de sesión antes de emitir el 409 concurrente; no se ocultó ni se incorporó esa E2E local al commit.
 - Una sola revisión focal. No repetir la clase XE ni TX12 sin un cambio/regresión. No se ejecutó el Gate local completo. CHAT revisa el Gate remoto.
 - Excel movido y todas las demás modificaciones locales ajenas siguen fuera del stage. Oracle institucional/MP01/puerto 5043 sin intervención. Issue #64 abierta; Nivel 4 parcial; Nivel 5 no iniciado. Javier conserva la aceptación visual/manual.
+
+## Estado COD — Issue #64, corrección de conteo del Gate (2026-12-09 00:51 -06:00)
+
+- El Gate `48245935769` sobre `f99406733f69bfffbef36950c6225f7a7e36ce85` ejecutó correctamente la suite XE: `16 PASS / 0 FAIL / 0 SKIP`. El fallo fue exclusivamente que el paso 29 comparaba y reportaba 15.
+- Corrección puntual en `.github/workflows/quality-gates.yml`: las cuatro cifras pasan de 15 a 16; filtro, assertions de PASS y control de cero omisiones siguen intactos. Evidencia XE del mismo árbol: log SHA-256 `C354996214DC96C6F8775383BC49959500A59E5FAB2ABA5C564A63788D645E00`.
+- Expediente y JSON existentes actualizados; Gate del nuevo SHA y revisión CHAT pendientes. La Issue permanece abierta, Nivel 4 parcial y Nivel 5 no iniciado. Javier conserva UAT/aceptación manual.
+- Sin Oracle institucional, MP01, servicios del propietario ni archivos locales ajenos. Los cambios preexistentes fuera de alcance continúan fuera del stage.

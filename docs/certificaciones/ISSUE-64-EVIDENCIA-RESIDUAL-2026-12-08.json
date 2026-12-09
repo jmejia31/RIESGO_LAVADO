@@ -222,5 +222,29 @@
     "level4": "PARTIAL",
     "quality_gate": "CHAT_REVIEW_PENDING",
     "level5": "NOT_STARTED"
+  },
+  "cod_gate_count_reconciliation_2026_12_09": {
+    "source_code_sha": "3a8a07b0387b71fb0f54cc832e47cbc36a223d52",
+    "previous_evidence_sha": "f99406733f69bfffbef36950c6225f7a7e36ce85",
+    "failed_run": 48245935769,
+    "failed_job": 148104367928,
+    "failed_step": "Certify Matrices repository tests against disposable Oracle XE",
+    "cause": "The test class ran 16 tests successfully (16 PASS, 0 FAIL, 0 SKIP), while the workflow asserted and emitted a fixed count of 15; the step exited 1 on the stale count assertion.",
+    "correction": "Update only the four exact count/summary literals from 15 to 16; retain the test filter, pass assertions, and zero-skip guard.",
+    "oracle_xe_evidence_reused": {
+      "passed": 16,
+      "failed": 0,
+      "skipped": 0,
+      "log_sha256": "C354996214DC96C6F8775383BC49959500A59E5FAB2ABA5C564A63788D645E00",
+      "same_code_tree": true
+    },
+    "new_quality_gate": "PENDING_ON_FINAL_SHA",
+    "chat_review": "PENDING",
+    "owner_acceptance": "PENDING",
+    "issue64": "OPEN",
+    "level4": "PARTIAL",
+    "level5": "NOT_STARTED",
+    "institutional_ddl_dml": 0,
+    "mp01_mutation_or_recovery": 0
   }
 }
