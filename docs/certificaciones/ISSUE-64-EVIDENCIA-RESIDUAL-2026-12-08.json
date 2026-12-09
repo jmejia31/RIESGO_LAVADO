@@ -548,5 +548,37 @@
     "issue64": "OPEN",
     "level4": "PARTIAL_NOT_CERTIFIED",
     "evidence_commit_sha": "CONTAINING_DOCUMENTARY_COMMIT_REPORTED_IN_HANDOFF"
+  },
+  "antig_issue64_spec_campo03_14_ausencia_catalogo_2026_12_09": {
+    "baseline_sha": "468d99f9de0ed747baaea93f5e87509cff35fdad",
+    "source_code_sha": "af697ecb6eb951d5f555c8180ba8a31c8c33f4cd",
+    "author": "ANTIG",
+    "branch": "desarrollo",
+    "failed_ci_reference": {
+      "run_id": 48349937502,
+      "backend_summary": "1505 passed, 0 failed, 18 skipped",
+      "frontend_summary": "1218 passed, 1 failed",
+      "failed_spec": "frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.spec.ts",
+      "failed_lines": [740, 741],
+      "cause": "Test expected codigoCatalogo=null while serializer deletes codigoCatalogo, catalogoCodigo, and catalogo on textual fields 03 and 14"
+    },
+    "fix": {
+      "file": "frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.spec.ts",
+      "asserts_strict_absence_of": ["codigoCatalogo", "catalogoCodigo", "catalogo"],
+      "builder_behavior_or_validations_modified": false
+    },
+    "p0_auth_connectivity_incident": {
+      "scope": "TRANSVERSAL_OUTSIDE_ISSUE_64",
+      "code_changes_published": false,
+      "status": "DIAGNOSED_PROPOSAL_PENDING_OWNER_AUTHORIZATION"
+    },
+    "local_tests_builds_and_environments": "NOT_RUN_BY_ORDER",
+    "static_review_and_diff_check": "PASS",
+    "quality_gate": "PENDING_GITHUB_ACTIONS",
+    "chat_review": "PENDING",
+    "owner_acceptance": "PENDING",
+    "issue64": "OPEN",
+    "level4": "PARTIAL_NOT_CERTIFIED",
+    "evidence_commit_sha": "CONTAINING_DOCUMENTARY_COMMIT_REPORTED_IN_HANDOFF"
   }
 }

@@ -7452,3 +7452,10 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Hallazgo y corrección:** en `48348156267` el único fallo (`1504 PASS / 1 FAIL / 18 SKIP`) fue `ValidarAsociacionesCanonicas_RechazaCatalogoEnCampoTexto` por la subcadena `"no admite catálogo"`. Se alineó ese texto en `CatalogosPlantillaInstitucional.cs` y `FormularioValidador.cs` sin tocar otros archivos.
 - **Verificación local:** revisión estática y `git -c core.whitespace=cr-at-eol diff --cached --check` (`PASS`); sin pruebas ni builds locales.
 - **Siguiente paso:** push único a `origin/desarrollo`; GitHub Actions valida `8ba81b8a89e1d2115c7cc5249c29409fdbdb54e3`, Javier realiza UAT y CHAT revisa. Issue #64 sigue `OPEN`.
+
+## Continuación ANTIG — 2026-12-09 — P01 spec campos 03/14 (Gate `48349937502`) y diagnóstico P0 autenticación
+
+- **Base remota:** `468d99f9de0ed747baaea93f5e87509cff35fdad`, rama `desarrollo`. **Commit de código P01:** `af697ecb6eb951d5f555c8180ba8a31c8c33f4cd`.
+- **P01 (`run 48349937502`):** backend `1505 PASS / 0 FAIL / 18 SKIP`; frontend `1218 PASS / 1 FAIL` en `matrices-riesgos.component.spec.ts:740-741`. Aserciones actualizadas para verificar ausencia estricta de `codigoCatalogo`, `catalogoCodigo` y `catalogo` cuando campos `03` y `14` son textuales, sin alterar el constructor ni validaciones.
+- **P0 autenticación/conectividad (solo diagnóstico):** analizados `ORA-50000`, latencias `34.26–59.66 s` vs `SHARED_COOKIE_REQUEST_TIMEOUT_MS=30000` en `auth.service.ts` y clasificación errónea de AD no disponible en `AuthService.cs:80-109`. Sin cambios transversales publicados; pendiente autorización expresa de Javier.
+- **Siguiente paso:** push selectivo único a `origin/desarrollo` para validar P01 en GitHub Actions; decisión de Javier sobre intervención P0 y aceptación funcional #64. Issue #64 sigue `OPEN`.
