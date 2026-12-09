@@ -213,10 +213,30 @@ public sealed class CalculoConfiguracionContractTests
 
         Assert.Contains("formula-usos/versiones-formulario/{versionFormularioId:long}", controller, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("ReemplazarFormulaUsosAsync", controller, StringComparison.Ordinal);
-        Assert.Contains("SELECT VER_ESTADO FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id FOR UPDATE", repository, StringComparison.Ordinal);
+        Assert.Contains("SELECT VER_ESTADO,VER_JSON FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id FOR UPDATE", repository, StringComparison.Ordinal);
         Assert.Contains("DELETE FROM RL_MR_FORMULA_USOS WHERE FUS_VERSION_FORMULARIO_ID=:id", repository, StringComparison.Ordinal);
         Assert.Contains("await tx.CommitAsync()", repository, StringComparison.Ordinal);
         Assert.Contains("await tx.RollbackAsync()", repository, StringComparison.Ordinal);
+
+        int methodStart = repository.IndexOf("public async Task<bool> ReemplazarFormulaUsosAsync", StringComparison.Ordinal);
+        int methodEnd = repository.IndexOf("\n    public ", methodStart + 1, StringComparison.Ordinal);
+        Assert.True(methodStart >= 0 && methodEnd > methodStart, "No se encontró el método de reemplazo de usos.");
+        string method = repository[methodStart..methodEnd];
+        int dependencyLock = method.IndexOf("LockCatalogDependencyWritesAsync(c, tx)", StringComparison.Ordinal);
+        int versionLock = method.IndexOf("const string lockSql = \"SELECT VER_ESTADO,VER_JSON FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id FOR UPDATE\"", StringComparison.Ordinal);
+        int draftValidation = method.IndexOf("lockReader.GetString(0).Equals(\"DRAFT\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal);
+        int fieldValidation = method.IndexOf("EnsureFormulaUsageFieldExists(formVersionJson, uso.CampoClave.Trim())", StringComparison.Ordinal);
+        int formulaValidation = method.IndexOf("EnsurePublishedFormulaVersion(c, tx, uso.FormulaVersionId)", StringComparison.Ordinal);
+        int delete = method.IndexOf("DELETE FROM RL_MR_FORMULA_USOS WHERE FUS_VERSION_FORMULARIO_ID=:id", StringComparison.Ordinal);
+        Assert.True(dependencyLock >= 0 && versionLock > dependencyLock, "El lock de dependencias debe preceder al lock de la versión.");
+        Assert.True(draftValidation > versionLock && fieldValidation > draftValidation && formulaValidation > fieldValidation && delete > formulaValidation,
+            "Debe comprobar borrador, campo y fórmula publicada antes de borrar los usos existentes.");
+        Assert.Contains("Command(lockSql, c, tx)", method, StringComparison.Ordinal);
+        Assert.Contains("Execute(c, tx, \"DELETE FROM RL_MR_FORMULA_USOS", method, StringComparison.Ordinal);
+        Assert.Contains("Execute(c, tx, \"INSERT INTO RL_MR_FORMULA_USOS", method, StringComparison.Ordinal);
+        Assert.Contains("_auditoria.RegistrarAsync(c, tx", method, StringComparison.Ordinal);
+        Assert.Contains("await tx.CommitAsync()", method, StringComparison.Ordinal);
+        Assert.Contains("await tx.RollbackAsync()", method, StringComparison.Ordinal);
     }
 
     [Fact]
