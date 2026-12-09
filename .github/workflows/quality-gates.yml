@@ -275,7 +275,27 @@ jobs:
           TZ: UTC
         shell: bash
         run: |
-          output="$(dotnet test backend/RL.API.Tests/RL.API.Tests.csproj --configuration Release --no-build --no-restore --filter FullyQualifiedName~CalculoConfiguracionPublicationOracleIntegrationTests --logger 'console;verbosity=detailed' 2>&1 | tee /dev/stderr)"
+          set +e
+          output="$(set -o pipefail; dotnet test backend/RL.API.Tests/RL.API.Tests.csproj --configuration Release --no-build --no-restore --filter FullyQualifiedName~CalculoConfiguracionPublicationOracleIntegrationTests --logger 'console;verbosity=detailed' 2>&1 | tee /dev/stderr)"
+          rc=$?
+          set -e
+          if [[ "$rc" -ne 0 ]]; then
+            oracle_cid="$(docker ps --filter ancestor=gvenzl/oracle-xe:11.2.0.2-faststart --format '{{.ID}}' | head -n 1 || true)"
+            if [[ -n "$oracle_cid" ]]; then
+              echo '=== [READ-ONLY DIAGNOSTIC] Oracle XE Listener & V$RESOURCE_LIMIT ==='
+              docker exec "$oracle_cid" bash -lc 'lsnrctl status 2>&1 | grep -E "Service|Instance|Handlers|established|refused|READY|BLOCKED|STATUS" || true' || true
+              docker exec -i "$oracle_cid" sqlplus -s / as sysdba <<'SQL' || true
+          SET PAGESIZE 100 LINESIZE 200 FEEDBACK OFF HEADING ON
+          SELECT RESOURCE_NAME, CURRENT_UTILIZATION, MAX_UTILIZATION, LIMIT_VALUE
+            FROM V$RESOURCE_LIMIT
+           WHERE RESOURCE_NAME IN ('processes', 'sessions')
+           ORDER BY RESOURCE_NAME;
+          SELECT STATUS, COUNT(*) AS SESSION_COUNT FROM V$SESSION GROUP BY STATUS ORDER BY STATUS;
+          EXIT;
+          SQL
+            fi
+            exit "$rc"
+          fi
           grep -Eq 'Total tests: *1' <<<"$output"
           grep -Eq 'Passed: *1' <<<"$output"
           ! grep -Eq 'Skipped: *[1-9]' <<<"$output"

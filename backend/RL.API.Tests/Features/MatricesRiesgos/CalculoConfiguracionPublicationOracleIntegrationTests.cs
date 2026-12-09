@@ -458,6 +458,11 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             _output.WriteLine("ISSUE65_XE_AUDIT_ROLLBACK=PASS");
             _output.WriteLine("ISSUE65_XE_CERTIFICATION=PASS");
         }
+        catch (Exception)
+        {
+            await LogResourceLimitDiagnosticAsync(adminConn);
+            throw;
+        }
         finally
         {
             if (app is not null)
@@ -466,6 +471,8 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
                 await app.DisposeAsync();
             }
 
+            using (var pooledConn = new OracleConnection(BoundedPool(isolatedConnectionString)))
+                OracleConnection.ClearPool(pooledConn);
             OracleConnection.ClearAllPools();
             await DropSchemaUserWithRetryAsync(adminConn, schemaUser);
         }
@@ -639,7 +646,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         builder.Services.AddAuthorization();
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddControllers().AddApplicationPart(typeof(CalculoConfiguracionController).Assembly);
-        builder.Services.AddSingleton(new OracleDbContext(WithoutPooling(connectionString)));
+        builder.Services.AddSingleton(new OracleDbContext(BoundedPool(connectionString)));
         builder.Services.AddSingleton(auditToggle);
         builder.Services.AddScoped<AuditoriaRepository>();
         builder.Services.AddScoped<IAuditoriaRepository>(sp =>
@@ -683,10 +690,13 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
 
     private static async Task<T> ReadDataAsync<T>(HttpResponseMessage response)
     {
-        string raw = await response.Content.ReadAsStringAsync();
-        using JsonDocument doc = JsonDocument.Parse(raw);
-        return JsonSerializer.Deserialize<T>(doc.RootElement.GetProperty("datos").GetRawText(), WebJson)
-            ?? throw new InvalidOperationException($"Empty 'datos' payload: {raw}");
+        using (response)
+        {
+            string raw = await response.Content.ReadAsStringAsync();
+            using JsonDocument doc = JsonDocument.Parse(raw);
+            return JsonSerializer.Deserialize<T>(doc.RootElement.GetProperty("datos").GetRawText(), WebJson)
+                ?? throw new InvalidOperationException($"Empty 'datos' payload: {raw}");
+        }
     }
 
     private static async Task ExecutePlSqlScriptAsync(OracleConnection conn, string relativePath)
@@ -730,6 +740,38 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
     {
         var csb = new OracleConnectionStringBuilder(connectionString) { Pooling = false };
         return csb.ConnectionString;
+    }
+
+    private static string BoundedPool(string connectionString)
+    {
+        var csb = new OracleConnectionStringBuilder(connectionString)
+        {
+            Pooling = true,
+            MinPoolSize = 0,
+            MaxPoolSize = 5,
+            IncrPoolSize = 1
+        };
+        return csb.ConnectionString;
+    }
+
+    private async Task LogResourceLimitDiagnosticAsync(OracleConnection adminConn)
+    {
+        try
+        {
+            if (adminConn.State != System.Data.ConnectionState.Open) return;
+            await using var cmd = new OracleCommand(
+                "SELECT RESOURCE_NAME, CURRENT_UTILIZATION, MAX_UTILIZATION, LIMIT_VALUE FROM V$RESOURCE_LIMIT WHERE RESOURCE_NAME IN ('processes', 'sessions') ORDER BY RESOURCE_NAME",
+                adminConn);
+            await using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                _output.WriteLine($"ISSUE65_XE_DIAG_RESOURCE_LIMIT={reader.GetString(0)} current={reader.GetValue(1)} max={reader.GetValue(2)} limit={reader.GetValue(3)}");
+            }
+        }
+        catch (Exception ex)
+        {
+            _output.WriteLine($"ISSUE65_XE_DIAG_RESOURCE_LIMIT_UNAVAILABLE={ex.GetType().Name}");
+        }
     }
 
     private static OracleConnection CreateConnection(string connectionString) =>
