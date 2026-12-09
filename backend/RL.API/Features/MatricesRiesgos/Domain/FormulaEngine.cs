@@ -304,6 +304,81 @@ public sealed class FormulaEngine
         }
     }
 
+    private static readonly string[] InstitutionalEffectivenessCatalogCodes =
+    [
+        "CAT_EFECTIVIDAD_NIVEL",
+        "CAT_EFECTIVIDAD_PORCENTAJE",
+        "CAT_EFECTIVIDAD_ESCALA"
+    ];
+
+    private static string[] ResolveRequiredEffectivenessCatalogs(
+        IEnumerable<Node> formulaNodes,
+        FormulaRuntimeOptions options)
+    {
+        var referencedCatalogs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var functions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (Node node in formulaNodes)
+            Collect(node, names, functions, referencedCatalogs);
+
+        if (options.Pinning?.CatalogSnapshots is { Count: > 0 } pinnedCatalogs)
+            foreach (string pinnedCode in pinnedCatalogs.Keys)
+                if (InstitutionalEffectivenessCatalogCodes.Contains(pinnedCode, StringComparer.OrdinalIgnoreCase))
+                    referencedCatalogs.Add(pinnedCode);
+
+        return InstitutionalEffectivenessCatalogCodes
+            .Where(referencedCatalogs.Contains)
+            .ToArray();
+    }
+
+    private static void ValidateGovernedEffectivenessInputs(
+        JsonElement responses,
+        FormulaRuntimeOptions options,
+        IDictionary<string, FormulaValue> values,
+        IReadOnlyCollection<string> requiredCatalogs,
+        ICollection<FormulaDiagnostic> errors)
+    {
+        if (responses.ValueKind != JsonValueKind.Object)
+            return;
+
+        CatalogCalculationLookup? lookup = options.Lookup as CatalogCalculationLookup;
+        foreach (string key in new[] { "escala_preventivo", "escala_detectivo", "escala_correctivo" })
+        {
+            if (!responses.TryGetProperty(key, out JsonElement value) || value.ValueKind != JsonValueKind.String)
+                continue;
+            string label = value.GetString()?.Trim() ?? string.Empty;
+            if (label.Length == 0)
+                continue;
+
+            if (!MatrizRiesgosCatalogoCanonico.EsValorValido("CONTROL_EFFECTIVENESS", label))
+            {
+                errors.Add(new(FormulaErrorCode.FORMULA_REFERENCE_UNKNOWN, key, $"El valor '{label}' no esta definido en el catalogo institucional de efectividad."));
+                continue;
+            }
+
+            if (lookup is null)
+            {
+                errors.Add(new(FormulaErrorCode.FORMULA_REFERENCE_UNKNOWN, key, "No existe un resolver versionado de catalogos de efectividad para el calculo gobernado."));
+                continue;
+            }
+
+            string canonicalLabel = MatrizRiesgosCatalogoCanonico.ObtenerEtiqueta("CONTROL_EFFECTIVENESS", label);
+            bool hasCatalogError = false;
+            foreach (string catalogCode in requiredCatalogs)
+            {
+                string? error = lookup.ValidateUniqueValue(catalogCode, canonicalLabel);
+                if (error is not null)
+                {
+                    errors.Add(new(FormulaErrorCode.FORMULA_REFERENCE_UNKNOWN, key, error));
+                    hasCatalogError = true;
+                }
+            }
+
+            if (!hasCatalogError)
+                values[key] = FormulaValue.TextValue(canonicalLabel);
+        }
+    }
+
     public FormulaEvaluationResult EvaluateGoverned(
         string definitionJson,
         string responsesJson,
@@ -354,6 +429,13 @@ public sealed class FormulaEngine
             if (supplementalContext is not null)
                 foreach ((string key, FormulaValue value) in supplementalContext)
                     values[key] = value;
+
+            string[] requiredEffectivenessCatalogs = ResolveRequiredEffectivenessCatalogs(formulas.Values, options);
+            if (requiredEffectivenessCatalogs.Length > 0)
+            {
+                ValidateGovernedEffectivenessInputs(responses.RootElement, options, values, requiredEffectivenessCatalogs, result.Errors);
+                if (result.Errors.Count > 0) return result;
+            }
 
             var state = new EvaluationState(options, formulas);
             foreach (string key in formulas.Keys)

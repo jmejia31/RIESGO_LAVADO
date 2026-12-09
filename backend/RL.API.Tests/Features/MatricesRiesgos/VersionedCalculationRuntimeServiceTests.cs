@@ -407,6 +407,206 @@ public sealed class VersionedCalculationRuntimeServiceTests
         Assert.Equal(string.Empty, empty.Evaluation.Values["efectividad_total_ponderada"]);
     }
 
+    [Theory]
+    [InlineData("0", 0d, 0d)]
+    [InlineData("1", 1d, 0d)]
+    [InlineData("2", 2d, 0.3d)]
+    [InlineData("3", 3d, 0.5d)]
+    [InlineData("4", 4d, 0.85d)]
+    [InlineData("5", 5d, 0.9d)]
+    [InlineData("INEXISTENTE", 0d, 0d)]
+    [InlineData("INEFECTIVO", 1d, 0d)]
+    [InlineData("RAZONABLE", 2d, 0.3d)]
+    [InlineData("PARCIALMENTE_EFECTIVO", 3d, 0.5d)]
+    [InlineData("MODERADO", 4d, 0.85d)]
+    [InlineData("ALTA_EFECTIVIDAD", 5d, 0.9d)]
+    [InlineData("Es inefectivo", 1d, 0d)]
+    public async Task Calculate_F03ThroughF09NormalizesCaptureCodesCanonicalKeysAndAuthorizedAlias(
+        string inputValue, double expectedLevel, double expectedPercentage)
+    {
+        CatalogSnapshot[] catalogs =
+        [
+            EffectivenessCatalog("CAT_EFECTIVIDAD_ESCALA", includeNumericValues: null),
+            EffectivenessCatalog("CAT_EFECTIVIDAD_NIVEL", includeNumericValues: true),
+            EffectivenessCatalog("CAT_EFECTIVIDAD_PORCENTAJE", includeNumericValues: false)
+        ];
+        ICalculoConfiguracionRepository repository = InterfaceStub.Create<ICalculoConfiguracionRepository>(out InterfaceStub stub);
+        stub.On(nameof(ICalculoConfiguracionRepository.ListarFormulaBindingsPorVersionFormularioAsync), _ =>
+            Task.FromResult<IReadOnlyList<FormulaBindingDto>>(EffectivenessBindings()));
+        stub.On(nameof(ICalculoConfiguracionRepository.ObtenerSnapshotRuntimeAsync), _ => Task.FromResult(FullEffectivenessSnapshot()));
+        var service = new VersionedCalculationRuntimeService(repository, new DbDrivenCalculationRuntimeFactory(repository));
+        string definition = EffectivenessDefinition(catalogs);
+        string answers = JsonSerializer.Serialize(new Dictionary<string, string>
+        {
+            ["escala_preventivo"] = inputValue,
+            ["escala_detectivo"] = inputValue,
+            ["escala_correctivo"] = inputValue
+        });
+        IReadOnlyDictionary<string, bool> allPresent = new Dictionary<string, bool>
+        {
+            [InstitutionalCalculationContextKeys.PreventiveControl] = true,
+            [InstitutionalCalculationContextKeys.DetectiveControl] = true,
+            [InstitutionalCalculationContextKeys.CorrectiveControl] = true
+        };
+
+        GovernedCalculationResult result = await service.CalculateAsync(63, definition, answers, allPresent);
+
+        Assert.True(result.IsGoverned);
+        Assert.True(result.Evaluation!.Success, string.Join("; ", result.Evaluation.Errors.Select(error => error.Message)));
+        Assert.Equal(expectedLevel, result.Evaluation.Values["nivel_control_preventivo"]);
+        Assert.Equal(expectedLevel, result.Evaluation.Values["nivel_control_detectivo"]);
+        Assert.Equal(expectedLevel, result.Evaluation.Values["nivel_control_correctivo"]);
+        Assert.Equal(expectedPercentage, Convert.ToDouble(result.Evaluation.Values["porcentaje_control_preventivo"]), 10);
+        Assert.Equal(expectedPercentage, Convert.ToDouble(result.Evaluation.Values["porcentaje_control_detectivo"]), 10);
+        Assert.Equal(expectedPercentage, Convert.ToDouble(result.Evaluation.Values["porcentaje_control_correctivo"]), 10);
+        Assert.Equal(expectedPercentage, Convert.ToDouble(result.Evaluation.Values["efectividad_total_ponderada"]), 10);
+    }
+
+    [Fact]
+    public async Task Calculate_F03ThroughF09HandlesCombinedCaptureCodesAndControlStateDistinction()
+    {
+        CatalogSnapshot[] catalogs =
+        [
+            EffectivenessCatalog("CAT_EFECTIVIDAD_ESCALA", includeNumericValues: null),
+            EffectivenessCatalog("CAT_EFECTIVIDAD_NIVEL", includeNumericValues: true),
+            EffectivenessCatalog("CAT_EFECTIVIDAD_PORCENTAJE", includeNumericValues: false)
+        ];
+        ICalculoConfiguracionRepository repository = InterfaceStub.Create<ICalculoConfiguracionRepository>(out InterfaceStub stub);
+        stub.On(nameof(ICalculoConfiguracionRepository.ListarFormulaBindingsPorVersionFormularioAsync), _ =>
+            Task.FromResult<IReadOnlyList<FormulaBindingDto>>(EffectivenessBindings()));
+        stub.On(nameof(ICalculoConfiguracionRepository.ObtenerSnapshotRuntimeAsync), _ => Task.FromResult(FullEffectivenessSnapshot()));
+        var service = new VersionedCalculationRuntimeService(repository, new DbDrivenCalculationRuntimeFactory(repository));
+        string definition = EffectivenessDefinition(catalogs);
+        IReadOnlyDictionary<string, bool> allPresent = new Dictionary<string, bool>
+        {
+            [InstitutionalCalculationContextKeys.PreventiveControl] = true,
+            [InstitutionalCalculationContextKeys.DetectiveControl] = true,
+            [InstitutionalCalculationContextKeys.CorrectiveControl] = true
+        };
+        IReadOnlyDictionary<string, bool> nonePresent = new Dictionary<string, bool>
+        {
+            [InstitutionalCalculationContextKeys.PreventiveControl] = false,
+            [InstitutionalCalculationContextKeys.DetectiveControl] = false,
+            [InstitutionalCalculationContextKeys.CorrectiveControl] = false
+        };
+
+        // Combined real capture codes: preventivo="4" (0.85), detectivo="2" (0.30), correctivo="3" (0.50) => 0.715
+        GovernedCalculationResult combined = await service.CalculateAsync(
+            63, definition, """{"escala_preventivo":"4","escala_detectivo":"2","escala_correctivo":"3"}""", allPresent);
+        Assert.True(combined.Evaluation!.Success, string.Join("; ", combined.Evaluation.Errors.Select(error => error.Message)));
+        Assert.Equal(4d, combined.Evaluation.Values["nivel_control_preventivo"]);
+        Assert.Equal(2d, combined.Evaluation.Values["nivel_control_detectivo"]);
+        Assert.Equal(3d, combined.Evaluation.Values["nivel_control_correctivo"]);
+        Assert.Equal(0.85d, Convert.ToDouble(combined.Evaluation.Values["porcentaje_control_preventivo"]), 10);
+        Assert.Equal(0.30d, Convert.ToDouble(combined.Evaluation.Values["porcentaje_control_detectivo"]), 10);
+        Assert.Equal(0.50d, Convert.ToDouble(combined.Evaluation.Values["porcentaje_control_correctivo"]), 10);
+        Assert.Equal(0.715d, Convert.ToDouble(combined.Evaluation.Values["efectividad_total_ponderada"]), 10);
+
+        // Absent control => F03/F04="" and F09="" (NOT numeric 0)
+        GovernedCalculationResult absentControl = await service.CalculateAsync(
+            63, definition, """{"escala_preventivo":"","escala_detectivo":"","escala_correctivo":""}""", nonePresent);
+        Assert.True(absentControl.Evaluation!.Success);
+        Assert.Equal(string.Empty, absentControl.Evaluation.Values["nivel_control_preventivo"]);
+        Assert.Equal(string.Empty, absentControl.Evaluation.Values["porcentaje_control_preventivo"]);
+        Assert.Equal(string.Empty, absentControl.Evaluation.Values["efectividad_total_ponderada"]);
+
+        // Present control with scale "0" (Inexistente) => numeric 0 for F03, F04 and F09 (NOT "")
+        GovernedCalculationResult inexistentControl = await service.CalculateAsync(
+            63, definition, """{"escala_preventivo":"0","escala_detectivo":"","escala_correctivo":""}""",
+            new Dictionary<string, bool>
+            {
+                [InstitutionalCalculationContextKeys.PreventiveControl] = true,
+                [InstitutionalCalculationContextKeys.DetectiveControl] = false,
+                [InstitutionalCalculationContextKeys.CorrectiveControl] = false
+            });
+        Assert.True(inexistentControl.Evaluation!.Success);
+        Assert.Equal(0d, inexistentControl.Evaluation.Values["nivel_control_preventivo"]);
+        Assert.Equal(0d, inexistentControl.Evaluation.Values["porcentaje_control_preventivo"]);
+        Assert.Equal(0d, inexistentControl.Evaluation.Values["efectividad_total_ponderada"]);
+
+        // Present control with empty scale "" => F03/F04 remain "" (NOT converted to 0), F09 evaluates to numeric 0
+        GovernedCalculationResult presentWithEmptyScale = await service.CalculateAsync(
+            63, definition, """{"escala_preventivo":"","escala_detectivo":"","escala_correctivo":""}""",
+            new Dictionary<string, bool>
+            {
+                [InstitutionalCalculationContextKeys.PreventiveControl] = true,
+                [InstitutionalCalculationContextKeys.DetectiveControl] = false,
+                [InstitutionalCalculationContextKeys.CorrectiveControl] = false
+            });
+        Assert.True(presentWithEmptyScale.Evaluation!.Success);
+        Assert.Equal(string.Empty, presentWithEmptyScale.Evaluation.Values["nivel_control_preventivo"]);
+        Assert.Equal(string.Empty, presentWithEmptyScale.Evaluation.Values["porcentaje_control_preventivo"]);
+        Assert.Equal(0d, presentWithEmptyScale.Evaluation.Values["efectividad_total_ponderada"]);
+    }
+
+    [Theory]
+    [InlineData("6")]
+    [InlineData("99")]
+    [InlineData("Desconocido")]
+    [InlineData("es inefectivo")]
+    public async Task Calculate_F03ThroughF09RejectsUnknownEffectivenessInputsBeforeIfError(string invalidValue)
+    {
+        CatalogSnapshot[] catalogs =
+        [
+            EffectivenessCatalog("CAT_EFECTIVIDAD_ESCALA", includeNumericValues: null),
+            EffectivenessCatalog("CAT_EFECTIVIDAD_NIVEL", includeNumericValues: true),
+            EffectivenessCatalog("CAT_EFECTIVIDAD_PORCENTAJE", includeNumericValues: false)
+        ];
+        ICalculoConfiguracionRepository repository = InterfaceStub.Create<ICalculoConfiguracionRepository>(out InterfaceStub stub);
+        stub.On(nameof(ICalculoConfiguracionRepository.ListarFormulaBindingsPorVersionFormularioAsync), _ =>
+            Task.FromResult<IReadOnlyList<FormulaBindingDto>>(EffectivenessBindings()));
+        stub.On(nameof(ICalculoConfiguracionRepository.ObtenerSnapshotRuntimeAsync), _ => Task.FromResult(FullEffectivenessSnapshot()));
+        var service = new VersionedCalculationRuntimeService(repository, new DbDrivenCalculationRuntimeFactory(repository));
+        string definition = EffectivenessDefinition(catalogs);
+        string answers = JsonSerializer.Serialize(new Dictionary<string, string> { ["escala_preventivo"] = invalidValue });
+
+        GovernedCalculationResult result = await service.CalculateAsync(63, definition, answers);
+
+        Assert.True(result.IsGoverned);
+        Assert.False(result.Evaluation!.Success);
+        Assert.Contains(result.Evaluation.Errors, e => e.Field == "escala_preventivo" && e.Code == FormulaErrorCode.FORMULA_REFERENCE_UNKNOWN);
+    }
+
+    [Fact]
+    public void EvaluateGoverned_FailsClosedOnMissingOrAmbiguousRequiredEffectivenessCatalogAndPreservesNonEffectivenessFormulas()
+    {
+        var engine = new FormulaEngine();
+        var registry = new InMemoryFunctionRegistry(NativeFunctionCatalog.CreateDefaultDefinitions());
+        var f03Binding = new GovernedFormulaBinding(
+            "nivel_control_preventivo", "F03", 1,
+            "IFERROR(LOOKUP(\"CAT_EFECTIVIDAD_NIVEL\",escala_preventivo,\"NUMBER\"),\"\")",
+            "DECIMAL", "PUBLISHED", "ACTIVE", Hash());
+        const string f03Def = """{"secciones":[{"campos":[{"clave":"escala_preventivo"},{"clave":"nivel_control_preventivo"}]}]}""";
+
+        // Missing required effectiveness catalog in lookup => fails closed BEFORE IFERROR!
+        var missingOptions = new FormulaRuntimeOptions(registry, Lookup: new CatalogCalculationLookup([]));
+        FormulaEvaluationResult missing = engine.EvaluateGoverned(f03Def, """{"escala_preventivo":"2"}""", [f03Binding], missingOptions);
+        Assert.False(missing.Success);
+        Assert.Contains(missing.Errors, e => e.Field == "escala_preventivo" && e.Code == FormulaErrorCode.FORMULA_REFERENCE_UNKNOWN);
+
+        // Ambiguous required effectiveness catalog => fails closed BEFORE IFERROR!
+        var ambiguousCatalog = new CatalogSnapshot("CAT_EFECTIVIDAD_NIVEL", true,
+        [
+            new CatalogElement(1, "Razonable", "2", 1, true),
+            new CatalogElement(2, "RAZONABLE", "2", 2, true)
+        ]);
+        var ambiguousOptions = new FormulaRuntimeOptions(registry, Lookup: new CatalogCalculationLookup([ambiguousCatalog]));
+        FormulaEvaluationResult ambiguous = engine.EvaluateGoverned(f03Def, """{"escala_preventivo":"2"}""", [f03Binding], ambiguousOptions);
+        Assert.False(ambiguous.Success);
+        Assert.Contains(ambiguous.Errors, e => e.Field == "escala_preventivo" && e.Code == FormulaErrorCode.FORMULA_REFERENCE_UNKNOWN);
+
+        // Non-effectiveness governed formula (F01) without any CAT_EFECTIVIDAD_* catalog => succeeds cleanly!
+        var f01Binding = new GovernedFormulaBinding(
+            "valor_riesgo_inherente", "F01", 1,
+            "IF((frecuencia+impacto-1)=-1,\"\",frecuencia+impacto-1)",
+            "DECIMAL", "PUBLISHED", "ACTIVE", Hash());
+        const string f01Def = """{"secciones":[{"campos":[{"clave":"frecuencia_inherente"},{"clave":"impacto_inherente"},{"clave":"valor_riesgo_inherente"}]}]}""";
+        FormulaEvaluationResult f01Result = engine.EvaluateGoverned(
+            f01Def, """{"frecuencia_inherente":4,"impacto_inherente":3}""", [f01Binding], missingOptions);
+        Assert.True(f01Result.Success, string.Join("; ", f01Result.Errors.Select(e => e.Message)));
+        Assert.Equal(6d, f01Result.Values["valor_riesgo_inherente"]);
+    }
+
     private static CalculationConfigurationSnapshotDto SnapshotWithLookup()
     {
         FunctionVersionDefinition lookup = NativeFunctionCatalog.CreateDefaultDefinitions().Single(function => function.Code == "LOOKUP");
