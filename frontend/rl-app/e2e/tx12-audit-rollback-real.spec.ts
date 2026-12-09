@@ -53,6 +53,8 @@ test('TX12 certifica fallo real de auditoría y rollback desde Angular', async (
     auditCount: 0,
     triggerEnabled: true
   });
+  const initialDefinition = JSON.parse(initial.json) as { codigoFormulario?: string };
+  expect(initialDefinition.codigoFormulario, 'TX12 fixture identity mismatch: VER_CODIGO and codigoFormulario differ').toBe(initial.code);
   const original = { json: initial.json, hash: initial.hash, state: initial.state, vigency: initial.vigency, auditCount: initial.auditCount };
 
   await page.getByRole('tab', { name: 'Plantillas' }).click();
@@ -75,11 +77,14 @@ test('TX12 certifica fallo real de auditoría y rollback desde Angular', async (
   await expect(confirmationButton).toBeVisible();
   await confirmationButton.click();
   const put = await putResponse;
-  expect(put.request().postDataJSON()).toMatchObject({
+  const requestBody = put.request().postDataJSON() as { jsonConfig: string; hashEsperado: string; catalogosRetirar: unknown[] };
+  expect(requestBody).toMatchObject({
     jsonConfig: expect.any(String),
     hashEsperado: original.hash,
     catalogosRetirar: []
   });
+  const submittedDefinition = JSON.parse(requestBody.jsonConfig) as { codigoFormulario?: string };
+  expect(submittedDefinition.codigoFormulario, 'TX12 payload must preserve the version identity').toBe(initial.code);
   expect(put.status()).toBe(500);
   const putBody = await put.text();
   expect(putBody).not.toContain('ORA-20991');

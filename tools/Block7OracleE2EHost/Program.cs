@@ -87,7 +87,7 @@ long dirtyPublishVersionId = stamp + 950_000_001;
 long tx12AuditFamilyId = stamp + 960_000_000;
 long tx12AuditVersionId = stamp + 960_000_001;
 string tx12AuditFamilyCode = $"TX12_AUDIT_{stamp}";
-string tx12AuditDefinition = CreateDefinition($"TX12-AUDIT-{stamp}");
+string tx12AuditDefinition = CreateDefinition($"TX12-AUDIT-{stamp}", "TX12_AUDIT_V1");
 string tx12AuditHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(tx12AuditDefinition))).ToLowerInvariant();
 string tx12AuditTriggerName = $"TRG_TX12_FAIL_{stamp}";
 bool tx12AuditFailureRequired = string.Equals(Environment.GetEnvironmentVariable("RL_P03_TX12_AUDIT_FAILURE_REQUIRED"), "true", StringComparison.OrdinalIgnoreCase);
@@ -101,6 +101,7 @@ string riskCode = canonicalRisks[0].Code;
 string ruleCode = $"B7-E2E-RULE-{stamp}";
 string lifecycleRuleCode = $"H08-LIFECYCLE-{stamp}";
 string definition = CreateDefinition(ruleCode);
+string definitionHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(definition))).ToLowerInvariant();
 string lifecycleDefinition = CreateDefinition(lifecycleRuleCode);
 string lifecycleDefinitionHash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(lifecycleDefinition))).ToLowerInvariant();
 string lifecycleEvidenceHash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("h08-evidence"))).ToLowerInvariant();
@@ -158,7 +159,7 @@ for (int index = 0; index < canonicalRisks.Length; index++)
 await ExecuteAsync(oracle,
     "INSERT INTO RL_MR_FAMILIAS_FORMULARIO (FAM_ID,FAM_CODIGO,FAM_NOMBRE,FAM_DESCRIPCION,FAM_ACTIVO,FAM_ARCHIVADA,FAM_PREDETERMINADA,FAM_FECHA_CREACION) VALUES (:id,:code,'Familia E2E Block 7','Fixture desechable para certificacion',1,0,0,SYSDATE)",
     ("id", block7FamilyId), ("code", $"BLOCK7_FAMILIA_{stamp}"));
-await ExecuteAsync(oracle, "INSERT INTO RL_MR_VERSIONES_FORMULARIO (VER_ID,VER_FAMILIA_ID,VER_CODIGO,VER_VERSION,VER_JSON,VER_HASH,VER_ESTADO,VER_VIGENTE,VER_FECHA_INICIO,VER_FECHA_FIN,VER_FECHA_CREACION,VER_USR_CREACION) VALUES (:id,:familyId,'BLOCK7_E2E',1,:json,RPAD('B',64,'B'),'PUBLISHED',1,SYSDATE,NULL,SYSDATE,:usr)", ("id", versionId), ("familyId", block7FamilyId), ("json", definition), ("usr", userId));
+await ExecuteAsync(oracle, "INSERT INTO RL_MR_VERSIONES_FORMULARIO (VER_ID,VER_FAMILIA_ID,VER_CODIGO,VER_VERSION,VER_JSON,VER_HASH,VER_ESTADO,VER_VIGENTE,VER_FECHA_INICIO,VER_FECHA_FIN,VER_FECHA_CREACION,VER_USR_CREACION) VALUES (:id,:familyId,'BLOCK7_E2E',1,:json,:hash,'PUBLISHED',1,SYSDATE,NULL,SYSDATE,:usr)", ("id", versionId), ("familyId", block7FamilyId), ("json", definition), ("hash", definitionHash), ("usr", userId));
 var fullChainUiFixtures = new List<object>();
 bool fullChainSeeded = false;
 await ExecuteAsync(oracle, "INSERT INTO RL_MR_REGLAS_CALCULO (REG_ID,REG_CODIGO,REG_VERSION,REG_NOMBRE,REG_ALGORITMO_ID,REG_ACTIVA) VALUES (:id,:code,'1','Disposable browser rule','BLOCK7_LEGACY_TEST',1)", ("id", versionId), ("code", ruleCode));
@@ -180,26 +181,32 @@ await ExecuteAsync(oracle, "INSERT INTO RL_MR_VERSIONES_FORMULARIO (VER_ID,VER_F
 await ExecuteAsync(oracle, "INSERT INTO RL_MR_EVALUACIONES_RIESGO (EVA_ID,EVA_RIESGO_ID,EVA_VERSION_ID,EVA_DATOS_JSON,EVA_CALCULOS_JSON,EVA_FECHA_REGISTRO,EVA_USR_REGISTRO,EVA_VERSION_ROW,EVA_ACTIVO) VALUES (:id,:risk,:version,'{}','{}',SYSDATE,:usr,1,1)", ("id", lifecycleEvaluationId), ("risk", riskId), ("version", lifecycleVersionId), ("usr", userId));
 await ExecuteAsync(oracle, "INSERT INTO RL_MR_EVIDENCIAS (EVI_ID,EVI_NOMBRE_ARCHIVO,EVI_EXTENSION,EVI_TAMANO,EVI_HASH,EVI_RUTA,EVI_USR_CREACION) VALUES (:id,'h08-evidence.txt','txt',12,:hash,'h08/:id',:usr)", ("id", lifecycleEvidenceId), ("hash", lifecycleEvidenceHash), ("usr", userId));
 await ExecuteAsync(oracle, "INSERT INTO RL_MR_EVIDENCIAS_VINCULOS (EVV_ID,EVV_EVIDENCIA_ID,EVV_TIPO_ENTIDAD,EVV_ENTIDAD_ID,EVV_USR_CREACION) VALUES (:id,:evidence,'EVALUACION',:evaluation,:usr)", ("id", lifecycleEvidenceLinkId), ("evidence", lifecycleEvidenceId), ("evaluation", lifecycleEvaluationId), ("usr", userId));
-string deleteDefinition = CreateDefinition($"P0-DELETE-{stamp}");
-string deleteHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(deleteDefinition))).ToLowerInvariant();
+string deleteDefinitionA = CreateDefinition($"P0-DELETE-{stamp}", "P0_DELETE_A");
+string deleteHashA = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(deleteDefinitionA))).ToLowerInvariant();
+string deleteDefinitionB = CreateDefinition($"P0-DELETE-{stamp}", "P0_DELETE_B");
+string deleteHashB = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(deleteDefinitionB))).ToLowerInvariant();
+string formulaDefinition = CreateDefinition($"P0-FORMULA-{stamp}", "P0_FORMULA_V1");
+string formulaDefinitionHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(formulaDefinition))).ToLowerInvariant();
+string evaluationDefinition = CreateDefinition($"P0-EVALUATION-{stamp}", "P0_EVALUATION_V1");
+string evaluationDefinitionHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(evaluationDefinition))).ToLowerInvariant();
 await ExecuteAsync(oracle, "INSERT INTO RL_MR_FAMILIAS_FORMULARIO (FAM_ID,FAM_CODIGO,FAM_NOMBRE,FAM_DESCRIPCION,FAM_ACTIVO,FAM_ARCHIVADA,FAM_PREDETERMINADA,FAM_FECHA_CREACION) VALUES (:id,:code,'P0 Delete E2E', 'Fixture disposable P0',1,0,0,SYSDATE)", ("id", deleteFamilyId), ("code", deleteFamilyCode));
-foreach ((long id, string code, int version) in new[] { (deleteVersionAId, "P0_DELETE_A", 1), (deleteVersionBId, "P0_DELETE_B", 2) })
-    await ExecuteAsync(oracle, "INSERT INTO RL_MR_VERSIONES_FORMULARIO (VER_ID,VER_FAMILIA_ID,VER_CODIGO,VER_VERSION,VER_JSON,VER_HASH,VER_ESTADO,VER_VIGENTE,VER_FECHA_CREACION,VER_USR_CREACION) VALUES (:id,:family,:code,:version,:json,:hash,'DRAFT',0,SYSDATE,:usr)", ("id", id), ("family", deleteFamilyId), ("code", code), ("version", version), ("json", deleteDefinition), ("hash", deleteHash), ("usr", userId));
+foreach ((long id, string code, int version, string json, string hash) in new[] { (deleteVersionAId, "P0_DELETE_A", 1, deleteDefinitionA, deleteHashA), (deleteVersionBId, "P0_DELETE_B", 2, deleteDefinitionB, deleteHashB) })
+    await ExecuteAsync(oracle, "INSERT INTO RL_MR_VERSIONES_FORMULARIO (VER_ID,VER_FAMILIA_ID,VER_CODIGO,VER_VERSION,VER_JSON,VER_HASH,VER_ESTADO,VER_VIGENTE,VER_FECHA_CREACION,VER_USR_CREACION) VALUES (:id,:family,:code,:version,:json,:hash,'DRAFT',0,SYSDATE,:usr)", ("id", id), ("family", deleteFamilyId), ("code", code), ("version", version), ("json", json), ("hash", hash), ("usr", userId));
 await ExecuteAsync(oracle, "INSERT INTO RL_MR_FAMILIAS_FORMULARIO (FAM_ID,FAM_CODIGO,FAM_NOMBRE,FAM_DESCRIPCION,FAM_ACTIVO,FAM_ARCHIVADA,FAM_PREDETERMINADA,FAM_FECHA_CREACION) VALUES (:id,:code,'P0 Formula dependency', 'Fixture disposable P0',1,0,0,SYSDATE)", ("id", formulaFamilyId), ("code", formulaFamilyCode));
-await ExecuteAsync(oracle, "INSERT INTO RL_MR_VERSIONES_FORMULARIO (VER_ID,VER_FAMILIA_ID,VER_CODIGO,VER_VERSION,VER_JSON,VER_HASH,VER_ESTADO,VER_VIGENTE,VER_FECHA_CREACION,VER_USR_CREACION) VALUES (:id,:family,'P0_FORMULA_V1',1,:json,:hash,'DRAFT',0,SYSDATE,:usr)", ("id", formulaVersionId), ("family", formulaFamilyId), ("json", deleteDefinition), ("hash", deleteHash), ("usr", userId));
+await ExecuteAsync(oracle, "INSERT INTO RL_MR_VERSIONES_FORMULARIO (VER_ID,VER_FAMILIA_ID,VER_CODIGO,VER_VERSION,VER_JSON,VER_HASH,VER_ESTADO,VER_VIGENTE,VER_FECHA_CREACION,VER_USR_CREACION) VALUES (:id,:family,'P0_FORMULA_V1',1,:json,:hash,'DRAFT',0,SYSDATE,:usr)", ("id", formulaVersionId), ("family", formulaFamilyId), ("json", formulaDefinition), ("hash", formulaDefinitionHash), ("usr", userId));
 await ExecuteAsync(oracle, "INSERT INTO RL_MR_FORMULAS (FOR_ID,FOR_CODIGO,FOR_NOMBRE,FOR_ESTADO,FOR_USR_CREACION) VALUES (:id,:code,'P0 Formula','ACTIVE',:usr)", ("id", formulaId), ("code", $"P0_FORMULA_DEF_{stamp}"), ("usr", userId));
 string formulaExpression = "return frecuencia_inherente;";
 string formulaHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(formulaExpression))).ToLowerInvariant();
 await ExecuteAsync(oracle, "INSERT INTO RL_MR_FORMULA_VERSIONES (FOV_ID,FOV_FORMULA_ID,FOV_VERSION,FOV_EXPRESION,FOV_TIPO_RESULTADO,FOV_ESTADO,FOV_HASH,FOV_FECHA_CREACION,FOV_USR_CREACION) VALUES (:id,:formula,1,:expression,'NUMBER','DRAFT',:hash,SYSDATE,:usr)", ("id", formulaVersionId), ("formula", formulaId), ("expression", formulaExpression), ("hash", formulaHash), ("usr", userId));
 await ExecuteAsync(oracle, "INSERT INTO RL_MR_FORMULA_USOS (FUS_ID,FUS_VERSION_FORMULARIO_ID,FUS_CAMPO_CLAVE,FUS_FORMULA_VERSION_ID,FUS_ETAPA,FUS_FECHA_CREACION,FUS_USR_CREACION) VALUES (:id,:version,'frecuencia_inherente',:formula,'INHERENTE',SYSDATE,:usr)", ("id", formulaUsageId), ("version", formulaVersionId), ("formula", formulaVersionId), ("usr", userId));
 await ExecuteAsync(oracle, "INSERT INTO RL_MR_FAMILIAS_FORMULARIO (FAM_ID,FAM_CODIGO,FAM_NOMBRE,FAM_DESCRIPCION,FAM_ACTIVO,FAM_ARCHIVADA,FAM_PREDETERMINADA,FAM_FECHA_CREACION) VALUES (:id,:code,'P0 Evaluation dependency', 'Fixture disposable P0',1,0,0,SYSDATE)", ("id", evaluationFamilyId), ("code", evaluationFamilyCode));
-await ExecuteAsync(oracle, "INSERT INTO RL_MR_VERSIONES_FORMULARIO (VER_ID,VER_FAMILIA_ID,VER_CODIGO,VER_VERSION,VER_JSON,VER_HASH,VER_ESTADO,VER_VIGENTE,VER_FECHA_CREACION,VER_USR_CREACION) VALUES (:id,:family,'P0_EVALUATION_V1',1,:json,:hash,'DRAFT',0,SYSDATE,:usr)", ("id", evaluationVersionId), ("family", evaluationFamilyId), ("json", deleteDefinition), ("hash", deleteHash), ("usr", userId));
+await ExecuteAsync(oracle, "INSERT INTO RL_MR_VERSIONES_FORMULARIO (VER_ID,VER_FAMILIA_ID,VER_CODIGO,VER_VERSION,VER_JSON,VER_HASH,VER_ESTADO,VER_VIGENTE,VER_FECHA_CREACION,VER_USR_CREACION) VALUES (:id,:family,'P0_EVALUATION_V1',1,:json,:hash,'DRAFT',0,SYSDATE,:usr)", ("id", evaluationVersionId), ("family", evaluationFamilyId), ("json", evaluationDefinition), ("hash", evaluationDefinitionHash), ("usr", userId));
 await ExecuteAsync(oracle, "INSERT INTO RL_MR_EVALUACIONES_RIESGO (EVA_ID,EVA_RIESGO_ID,EVA_VERSION_ID,EVA_DATOS_JSON,EVA_CALCULOS_JSON,EVA_FECHA_REGISTRO,EVA_USR_REGISTRO,EVA_VERSION_ROW,EVA_ACTIVO) VALUES (:id,:risk,:version,'{}','{}',SYSDATE,:usr,1,1)", ("id", evaluationId), ("risk", riskId), ("version", evaluationVersionId), ("usr", userId));
-string publishDefinition = CreateDefinition($"P0-PUBLISH-{stamp}");
+string publishDefinition = CreateDefinition($"P0-PUBLISH-{stamp}", "P0_PUBLISH_V1");
 string publishHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(publishDefinition))).ToLowerInvariant();
 await ExecuteAsync(oracle, "INSERT INTO RL_MR_FAMILIAS_FORMULARIO (FAM_ID,FAM_CODIGO,FAM_NOMBRE,FAM_DESCRIPCION,FAM_ACTIVO,FAM_ARCHIVADA,FAM_PREDETERMINADA,FAM_FECHA_CREACION) VALUES (:id,:code,'P0 Direct Publish', 'Fixture disposable P0',1,0,0,SYSDATE)", ("id", publishFamilyId), ("code", publishFamilyCode));
 await ExecuteAsync(oracle, "INSERT INTO RL_MR_VERSIONES_FORMULARIO (VER_ID,VER_FAMILIA_ID,VER_CODIGO,VER_VERSION,VER_JSON,VER_HASH,VER_ESTADO,VER_VIGENTE,VER_FECHA_CREACION,VER_USR_CREACION) VALUES (:id,:family,'P0_PUBLISH_V1',1,:json,:hash,'DRAFT',0,SYSDATE,:usr)", ("id", publishVersionId), ("family", publishFamilyId), ("json", publishDefinition), ("hash", publishHash), ("usr", userId));
-string dirtyPublishDefinition = CreateDefinition($"P0-DIRTY-PUBLISH-{stamp}");
+string dirtyPublishDefinition = CreateDefinition($"P0-DIRTY-PUBLISH-{stamp}", "P0_DIRTY_PUBLISH_V1");
 string dirtyPublishHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(dirtyPublishDefinition))).ToLowerInvariant();
 await ExecuteAsync(oracle, "INSERT INTO RL_MR_FAMILIAS_FORMULARIO (FAM_ID,FAM_CODIGO,FAM_NOMBRE,FAM_DESCRIPCION,FAM_ACTIVO,FAM_ARCHIVADA,FAM_PREDETERMINADA,FAM_FECHA_CREACION) VALUES (:id,:code,'P0 Dirty Publish', 'Fixture disposable P0',1,0,0,SYSDATE)", ("id", dirtyPublishFamilyId), ("code", dirtyPublishFamilyCode));
 await ExecuteAsync(oracle, "INSERT INTO RL_MR_VERSIONES_FORMULARIO (VER_ID,VER_FAMILIA_ID,VER_CODIGO,VER_VERSION,VER_JSON,VER_HASH,VER_ESTADO,VER_VIGENTE,VER_FECHA_CREACION,VER_USR_CREACION) VALUES (:id,:family,'P0_DIRTY_PUBLISH_V1',1,:json,:hash,'DRAFT',0,SYSDATE,:usr)", ("id", dirtyPublishVersionId), ("family", dirtyPublishFamilyId), ("json", dirtyPublishDefinition), ("hash", dirtyPublishHash), ("usr", userId));
@@ -976,9 +983,9 @@ static async Task<OracleConnection> OpenOracleWithRetryAsync(string connectionSt
     throw new InvalidOperationException("Disposable Oracle XE did not accept the Block 7 browser fixture connection.", lastError);
 }
 
-static string CreateDefinition(string ruleCode) => JsonSerializer.Serialize(new
+static string CreateDefinition(string ruleCode, string formCode = "BLOCK7_E2E") => JsonSerializer.Serialize(new
 {
-    codigoFormulario = "BLOCK7_E2E",
+    codigoFormulario = formCode,
     nombreFormulario = "Block 7 Oracle E2E",
     reglaCalculo = new { codigo = ruleCode, version = "1" },
     secciones = new[]
