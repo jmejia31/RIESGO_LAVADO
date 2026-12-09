@@ -5,7 +5,7 @@
 - Verificación actual: backend Release `1490 PASS / 0 FAIL / 27 SKIP` de 1517; regresión focal Oracle XE descartable `38 PASS / 0 FAIL / 0 SKIP`, incluidos cuatro casos de repositorio. El Angular build/lint previo es evidencia heredada aplicable; no se reejecutó porque no cambió frontend. TX12 E2E no se ejecutó.
 - El E2E TX12 apunta a fixture mutante en `127.0.0.1:5043`, ocupado por la API del propietario; se preservó esa API y el frontend 4200. La lectura Oracle institucional de MP01/IDs 37–38 no se reprodujo por el timeout de conexión previamente reportado; no se emitieron consultas ni escrituras institucionales en esta continuación.
 - Issue #64 abierta, Nivel 4 parcial; Gate del SHA de entrega, revisión CHAT, lectura institucional y UAT focal del propietario pendientes. MP01, Oracle institucional, servicios locales, Excel, contenedores XE preexistentes y cambios ajenos del checkout permanecen intactos. Nivel 5 no iniciado.
-- Commit de código/pruebas en `desarrollo`: `4d56fd41c8121e1077a808f51d3d0f3fa27f27f0`. Validadores adicionales completados: estructura (118 rutas/1420 archivos rastreados), base de datos, documentación (283 Markdown/303 enlaces), parseo JSON y hash canónico de evidencia.
+- Commit de código/pruebas: `4d56fd418ff972354f141b62382c0fcfdd0f8577`; commit de expediente/evidencia: `ecf9b0d65f4b49e0546ae59435162091836b5a75`. Validadores adicionales completados: estructura (118 rutas/1420 archivos rastreados), base de datos, documentación (283 Markdown/303 enlaces), parseo JSON y hash canónico de evidencia. Push único y verificación remota quedan como siguiente paso.
 
 ---
 

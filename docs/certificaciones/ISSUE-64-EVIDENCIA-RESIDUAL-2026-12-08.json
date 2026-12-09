@@ -148,6 +148,7 @@
   "cod_continuacion_2026_12_08_gate_48180634342": {
     "baseline_sha": "9b89c06ad93fdf9b4d4d387e9307b1c27691739c",
     "source_code_sha": "4d56fd418ff972354f141b62382c0fcfdd0f8577",
+    "evidence_commit_sha": "ecf9b0d65f4b49e0546ae59435162091836b5a75",
     "scope": "Issue 64 residual: retry contract, canonical collision isolation, retired identity reservation, same-ID historical revision/hash verification",
     "gate_48180634342": {
       "reported_by_chat": "FAILURE",
