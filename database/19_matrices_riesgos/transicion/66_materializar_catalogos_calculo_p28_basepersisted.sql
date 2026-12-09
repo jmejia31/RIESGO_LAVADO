@@ -54,6 +54,7 @@ DECLARE
   v_total_ele_inact NUMBER := 0;
   v_total_rev_ok    NUMBER := 0;
   v_aud_ok          NUMBER := 0;
+  v_aud_reg_id      VARCHAR2(100);
   v_created_count   PLS_INTEGER := 0;
 
   TYPE t_num_tab IS TABLE OF NUMBER INDEX BY PLS_INTEGER;
@@ -112,6 +113,11 @@ DECLARE
     v_ele_inactive  NUMBER := 0;
     v_ele_mismatch  NUMBER := 0;
     v_ele_id        NUMBER;
+    v_item_count    NUMBER := p_items.COUNT;
+    v_item_code     VARCHAR2(80);
+    v_item_val      VARCHAR2(200);
+    v_item_ord      NUMBER;
+    v_audit_payload CLOB;
   BEGIN
     SELECT COUNT(*), NVL(SUM(CASE WHEN CAT_ACTIVO = 1 THEN 1 ELSE 0 END), 0)
       INTO v_total_rows, v_active_rows
@@ -147,20 +153,23 @@ DECLARE
         FROM RL_MR_ELEMENTOS_CATALOGO
        WHERE ELE_CATALOGO_ID = v_cat_id;
 
-      IF v_ele_count <> p_items.COUNT OR v_ele_inactive <> 0 THEN
-        RAISE_APPLICATION_ERROR(-20683, 'Catalogo existente ' || p_code || ' difiere en elementos (activos=' || v_ele_count || '/' || p_items.COUNT || ', inactivos=' || v_ele_inactive || '); no se sobrescribe.');
+      IF v_ele_count <> v_item_count OR v_ele_inactive <> 0 THEN
+        RAISE_APPLICATION_ERROR(-20683, 'Catalogo existente ' || p_code || ' difiere en elementos (activos=' || v_ele_count || '/' || v_item_count || ', inactivos=' || v_ele_inactive || '); no se sobrescribe.');
       END IF;
 
-      FOR i IN 1 .. p_items.COUNT LOOP
+      FOR i IN 1 .. v_item_count LOOP
+        v_item_code := p_items(i).codigo;
+        v_item_val  := p_items(i).valor;
+        v_item_ord  := p_items(i).orden;
         SELECT COUNT(*) INTO v_ele_mismatch
           FROM RL_MR_ELEMENTOS_CATALOGO
          WHERE ELE_CATALOGO_ID = v_cat_id
            AND ELE_ACTIVO = 1
-           AND ELE_CODIGO = p_items(i).codigo
-           AND ELE_VALOR = p_items(i).valor
-           AND ELE_ORDEN = p_items(i).orden;
+           AND ELE_CODIGO = v_item_code
+           AND ELE_VALOR = v_item_val
+           AND ELE_ORDEN = v_item_ord;
         IF v_ele_mismatch <> 1 THEN
-          RAISE_APPLICATION_ERROR(-20684, 'Elemento divergente en catalogo existente ' || p_code || ' (' || p_items(i).codigo || '); no se sobrescribe.');
+          RAISE_APPLICATION_ERROR(-20684, 'Elemento divergente en catalogo existente ' || p_code || ' (' || v_item_code || '); no se sobrescribe.');
         END IF;
       END LOOP;
 
@@ -198,15 +207,26 @@ DECLARE
     INSERT INTO RL_MR_CATALOGOS (CAT_ID, CAT_CODIGO, CAT_NOMBRE, CAT_ACTIVO)
     VALUES (v_cat_id, p_code, p_name, 1);
 
-    FOR i IN 1 .. p_items.COUNT LOOP
+    FOR i IN 1 .. v_item_count LOOP
+      v_item_code := p_items(i).codigo;
+      v_item_val  := p_items(i).valor;
+      v_item_ord  := p_items(i).orden;
       SELECT SEQ_RL_MR_ELEMENTOS.NEXTVAL INTO v_ele_id FROM DUAL;
       INSERT INTO RL_MR_ELEMENTOS_CATALOGO (ELE_ID, ELE_CATALOGO_ID, ELE_CODIGO, ELE_VALOR, ELE_ORDEN, ELE_ACTIVO)
-      VALUES (v_ele_id, v_cat_id, p_items(i).codigo, p_items(i).valor, p_items(i).orden, 1);
+      VALUES (v_ele_id, v_cat_id, v_item_code, v_item_val, v_item_ord, 1);
     END LOOP;
 
     SELECT SEQ_RL_MR_CAT_REVISIONES.NEXTVAL INTO v_rev_id FROM DUAL;
     INSERT INTO RL_MR_CATALOGOS_REVISIONES (CREV_ID, CREV_CATALOGO_ID, CREV_VERSION, CREV_HASH, CREV_SNAPSHOT_JSON, CREV_USR_ID)
     VALUES (v_rev_id, v_cat_id, 1, LOWER(p_expected_hash), p_snapshot_json, v_actor_id);
+
+    v_audit_payload := TO_CLOB(
+      '{"accionNegocio":"MATERIALIZAR_CATALOGO_CALCULO_P28","codigo":"' || p_code
+      || '","catId":' || v_cat_id
+      || ',"revisionId":' || v_rev_id
+      || ',"version":1,"elementos":' || v_item_count
+      || ',"hash":"' || LOWER(p_expected_hash) || '"}'
+    );
 
     INSERT INTO RL_AUDITORIA (
       AUD_ID, AUD_TABLA, AUD_REGISTRO_ID, AUD_ACCION,
@@ -218,7 +238,7 @@ DECLARE
       TO_CHAR(v_cat_id),
       'INSERT',
       NULL,
-      TO_CLOB('{"accionNegocio":"MATERIALIZAR_CATALOGO_CALCULO_P28","codigo":"' || p_code || '","catId":' || v_cat_id || ',"revisionId":' || v_rev_id || ',"version":1,"elementos":' || p_items.COUNT || ',"hash":"' || LOWER(p_expected_hash) || '"}'),
+      v_audit_payload,
       v_actor_id,
       v_actor_email,
       'DBA_SCRIPT_66',
@@ -229,7 +249,7 @@ DECLARE
     v_created_count := v_created_count + 1;
     v_created_ids(v_created_count) := v_cat_id;
 
-    DBMS_OUTPUT.PUT_LINE('MATERIALIZED_CATALOG=' || p_code || ' CAT_ID=' || v_cat_id || ' REV_ID=' || v_rev_id || ' ELEMENTS=' || p_items.COUNT || ' HASH=' || LOWER(p_expected_hash));
+    DBMS_OUTPUT.PUT_LINE('MATERIALIZED_CATALOG=' || p_code || ' CAT_ID=' || v_cat_id || ' REV_ID=' || v_rev_id || ' ELEMENTS=' || v_item_count || ' HASH=' || LOWER(p_expected_hash));
   END;
 
   PROCEDURE run_materialization IS
@@ -449,6 +469,11 @@ BEGIN
   -- Verifica cabeceras, elementos activos/inactivos y ULTIMAS revisiones efectivas (hash + CLOB completo)
   FOR i IN 1 .. v_expected_cats.COUNT LOOP
     DECLARE
+      v_exp_code     VARCHAR2(80)  := v_expected_cats(i).codigo;
+      v_exp_name     VARCHAR2(200) := v_expected_cats(i).nombre;
+      v_exp_hash     VARCHAR2(64)  := v_expected_cats(i).expected_hash;
+      v_exp_snap     CLOB          := v_expected_cats(i).snapshot_json;
+      v_exp_cnt      NUMBER        := v_expected_cats(i).item_count;
       v_chk_cat_id   NUMBER;
       v_chk_ele_act  NUMBER := 0;
       v_chk_ele_ina  NUMBER := 0;
@@ -467,13 +492,13 @@ BEGIN
           ON r.CREV_CATALOGO_ID = mv.CREV_CATALOGO_ID
          AND r.CREV_VERSION = mv.MAX_VER
        WHERE c.CAT_ACTIVO = 1
-         AND c.CAT_CODIGO = v_expected_cats(i).codigo
-         AND c.CAT_NOMBRE = v_expected_cats(i).nombre;
+         AND c.CAT_CODIGO = v_exp_code
+         AND c.CAT_NOMBRE = v_exp_name;
 
-      IF LOWER(v_chk_rev_hash) <> v_expected_cats(i).expected_hash
-         OR NVL(DBMS_LOB.COMPARE(v_chk_rev_snap, v_expected_cats(i).snapshot_json), -1) <> 0 THEN
+      IF LOWER(v_chk_rev_hash) <> v_exp_hash
+         OR NVL(DBMS_LOB.COMPARE(v_chk_rev_snap, v_exp_snap), -1) <> 0 THEN
         ROLLBACK TO sp_p28_materializacion;
-        RAISE_APPLICATION_ERROR(-20689, 'Postcheck de ultima revision fallido para ' || v_expected_cats(i).codigo || ' (hash o snapshot CLOB divergente).');
+        RAISE_APPLICATION_ERROR(-20689, 'Postcheck de ultima revision fallido para ' || v_exp_code || ' (hash o snapshot CLOB divergente).');
       END IF;
 
       SELECT NVL(SUM(CASE WHEN ELE_ACTIVO = 1 THEN 1 ELSE 0 END), 0),
@@ -482,9 +507,9 @@ BEGIN
         FROM RL_MR_ELEMENTOS_CATALOGO
        WHERE ELE_CATALOGO_ID = v_chk_cat_id;
 
-      IF v_chk_ele_act <> v_expected_cats(i).item_count OR v_chk_ele_ina <> 0 THEN
+      IF v_chk_ele_act <> v_exp_cnt OR v_chk_ele_ina <> 0 THEN
         ROLLBACK TO sp_p28_materializacion;
-        RAISE_APPLICATION_ERROR(-20689, 'Postcheck de elementos fallido para ' || v_expected_cats(i).codigo || ' (activos=' || v_chk_ele_act || '/' || v_expected_cats(i).item_count || ', inactivos=' || v_chk_ele_ina || ').');
+        RAISE_APPLICATION_ERROR(-20689, 'Postcheck de elementos fallido para ' || v_exp_code || ' (activos=' || v_chk_ele_act || '/' || v_exp_cnt || ', inactivos=' || v_chk_ele_ina || ').');
       END IF;
 
       v_total_cat_ok    := v_total_cat_ok + 1;
@@ -494,23 +519,24 @@ BEGIN
     EXCEPTION
       WHEN NO_DATA_FOUND OR TOO_MANY_ROWS THEN
         ROLLBACK TO sp_p28_materializacion;
-        RAISE_APPLICATION_ERROR(-20689, 'Postcheck fisico fallido para catalogo ' || v_expected_cats(i).codigo || ' (cabecera o ultima revision inconsistente).');
+        RAISE_APPLICATION_ERROR(-20689, 'Postcheck fisico fallido para catalogo ' || v_exp_code || ' (cabecera o ultima revision inconsistente).');
     END;
   END LOOP;
 
   -- Coherencia fisica de auditoria para todos los catalogos creados en esta transaccion
   FOR i IN 1 .. v_created_count LOOP
+    v_aud_reg_id := TO_CHAR(v_created_ids(i));
     SELECT COUNT(*) INTO v_aud_ok
       FROM RL_AUDITORIA
      WHERE AUD_TABLA = 'RL_MR_CATALOGOS'
-       AND AUD_REGISTRO_ID = TO_CHAR(v_created_ids(i))
+       AND AUD_REGISTRO_ID = v_aud_reg_id
        AND AUD_ACCION = 'INSERT'
        AND AUD_USR_ID = v_actor_id
        AND AUD_USR_EMAIL = v_actor_email
        AND AUD_MODULO = 'MATRICES_RIESGOS';
     IF v_aud_ok < 1 THEN
       ROLLBACK TO sp_p28_materializacion;
-      RAISE_APPLICATION_ERROR(-20689, 'Postcheck de auditoria fallido para CAT_ID=' || v_created_ids(i) || '.');
+      RAISE_APPLICATION_ERROR(-20689, 'Postcheck de auditoria fallido para CAT_ID=' || v_aud_reg_id || '.');
     END IF;
   END LOOP;
 

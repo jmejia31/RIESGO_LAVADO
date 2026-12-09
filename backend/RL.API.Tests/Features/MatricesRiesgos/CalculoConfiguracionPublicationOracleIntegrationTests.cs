@@ -477,8 +477,10 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             _output.WriteLine("ISSUE65_XE_AUDIT_ROLLBACK=PASS");
             _output.WriteLine("ISSUE65_XE_CERTIFICATION=PASS");
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            if (ex is OracleException oex)
+                _output.WriteLine($"ISSUE65_XE_ORACLE_EXCEPTION={FormatOracleException(oex)}");
             await LogResourceLimitDiagnosticAsync(adminConn);
             throw;
         }
@@ -594,7 +596,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         // 1. Unauthorized actor (1005 Analista, without ADMINISTRADOR role or module 10) MUST be rejected with zero writes.
         OracleException unauthEx = await Assert.ThrowsAsync<OracleException>(() =>
             ExecutePlSqlScriptAsync(conn, script66, new Dictionary<string, string> { ["&p_actor_usr_id"] = "1005" }));
-        Assert.Equal(20670, unauthEx.Number);
+        AssertOracleErrorCode(unauthEx, 20670, "Script 66 unauthorized actor rejection");
         Assert.Equal(0, await ScalarIntAsync(conn, "SELECT COUNT(*) FROM RL_MR_CATALOGOS"));
         Assert.Equal(0, await ScalarIntAsync(conn, "SELECT COUNT(*) FROM RL_AUDITORIA"));
 
@@ -617,7 +619,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         await ExecuteAsync(conn, "COMMIT");
         OracleException nameDivEx = await Assert.ThrowsAsync<OracleException>(() =>
             ExecutePlSqlScriptAsync(conn, script66, new Dictionary<string, string> { ["&p_actor_usr_id"] = "1004" }));
-        Assert.Equal(20687, nameDivEx.Number);
+        AssertOracleErrorCode(nameDivEx, 20687, "Script 66 divergent physical name rejection");
         Assert.Equal("Nombre Divergente", await ScalarTextAsync(conn, "SELECT CAT_NOMBRE FROM RL_MR_CATALOGOS WHERE CAT_CODIGO = 'CAT_NIVEL_RIESGO'"));
         await ExecuteAsync(conn, "UPDATE RL_MR_CATALOGOS SET CAT_NOMBRE = 'Nivel de Riesgo Canonico (1-9)' WHERE CAT_CODIGO = 'CAT_NIVEL_RIESGO'");
         await ExecuteAsync(conn, "COMMIT");
@@ -630,11 +632,36 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         await ExecuteAsync(conn, "COMMIT");
         OracleException clobDivEx = await Assert.ThrowsAsync<OracleException>(() =>
             ExecutePlSqlScriptAsync(conn, script66, new Dictionary<string, string> { ["&p_actor_usr_id"] = "1004" }));
-        Assert.Equal(20688, clobDivEx.Number);
+        AssertOracleErrorCode(clobDivEx, 20688, "Script 66 divergent CLOB snapshot rejection");
         await ExecuteAsync(conn,
             "UPDATE RL_MR_CATALOGOS_REVISIONES SET CREV_SNAPSHOT_JSON = :snap WHERE CREV_CATALOGO_ID = (SELECT CAT_ID FROM RL_MR_CATALOGOS WHERE CAT_CODIGO = 'CAT_NIVEL_RIESGO')",
             ("snap", originalSnapshot));
         await ExecuteAsync(conn, "COMMIT");
+    }
+
+    private static void AssertOracleErrorCode(OracleException ex, int expectedNumber, string context)
+    {
+        Assert.True(
+            ex.Number == expectedNumber,
+            $"{context}: expected ORA-{expectedNumber:D5} but got {FormatOracleException(ex)}");
+    }
+
+    private static string FormatOracleException(OracleException ex)
+    {
+        var sb = new StringBuilder();
+        sb.Append(CultureInfo.InvariantCulture, $"ORA-{ex.Number:D5}: {ex.Message}");
+        if (ex.Errors is { Count: > 0 })
+        {
+            sb.Append(" | Errors=[");
+            for (int i = 0; i < ex.Errors.Count; i++)
+            {
+                OracleError err = ex.Errors[i];
+                if (i > 0) sb.Append("; ");
+                sb.Append(CultureInfo.InvariantCulture, $"#{i}: ORA-{err.Number:D5} ({err.Procedure}) {err.Message}");
+            }
+            sb.Append(']');
+        }
+        return sb.ToString();
     }
 
     private static async Task<Dictionary<string, long>> SeedAuxiliaryCatalogsBasePersistedAsync(OracleConnection conn)
