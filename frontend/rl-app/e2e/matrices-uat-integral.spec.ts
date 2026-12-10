@@ -2191,13 +2191,13 @@ test('BLOCK 3 campo 39 persiste Respuesta al riesgo después de guardar y reabri
   await previewBeforeNavigation;
   await page.waitForTimeout(450);
   navigationRequests.length = 0;
-  await page.getByRole('button', { name: '2. Controles' }).click();
-  await page.getByRole('button', { name: '4. Plan de Mitigación / Acciones Correctivas' }).click();
-  await page.getByRole('button', { name: '5. Cálculos Auxiliares y Verificaciones' }).click();
-  await page.getByRole('button', { name: '6. Monitoreo, Efectividad y Observaciones' }).click();
-  await page.getByRole('button', { name: 'Ir al bloque anterior' }).click();
-  await expect(page.getByRole('button', { name: '5. Cálculos Auxiliares y Verificaciones' })).toHaveAttribute('aria-current', 'step');
-  await page.getByRole('button', { name: '3. Riesgo Residual y Respuesta' }).click();
+  await modalEditar.getByRole('button', { name: '2. Identificación y evaluación de controles', exact: true }).click();
+  await modalEditar.getByRole('button', { name: '4. Planes de mitigación y acciones correctivas', exact: true }).click();
+  await modalEditar.getByRole('button', { name: '5. Cálculos auxiliares y verificaciones matemáticas', exact: true }).click();
+  await modalEditar.getByRole('button', { name: '6. Monitoreo del riesgo y efectividad de los controles', exact: true }).click();
+  await modalEditar.getByRole('button', { name: 'Ir al bloque anterior' }).click();
+  await expect(modalEditar.getByRole('button', { name: '5. Cálculos auxiliares y verificaciones matemáticas', exact: true })).toHaveAttribute('aria-current', 'step');
+  await modalEditar.getByRole('button', { name: '3. Riesgo Residual y Respuesta', exact: true }).click();
   const nonOnDemandRequests = navigationRequests.filter(req =>
     !req.includes('/monitoreo/evaluaciones/') &&
     !req.includes('/mitigacion/evaluaciones/')
@@ -2240,6 +2240,7 @@ test('BLOCK 3 campo 39 persiste Respuesta al riesgo después de guardar y reabri
 
   // G. Capturar/verificar la petición de actualización real
   expect(updatePayloadReceived).not.toBeNull();
+  expect(updatePayloadReceived.evaVersionId).toBe(10);
   const parsedEvaData = JSON.parse(updatePayloadReceived.evaDataJson);
   expect(parsedEvaData.respuesta_riesgo).toBe('MITIGAR');
 
@@ -2250,9 +2251,11 @@ test('BLOCK 3 campo 39 persiste Respuesta al riesgo después de guardar y reabri
   // K. Volver a abrir LA MISMA evaluación desde la UI (rehidratación desde el API stateful)
   await botonEditar.click();
   await expect(page.locator('#titulo-modal-editar')).toContainText('Editar Evaluación #20');
+  await expect(modalEditar.getByRole('button', { name: '2. Identificación y evaluación de controles', exact: true })).toBeEnabled();
+  await expect(modalEditar.getByRole('button', { name: '5. Cálculos auxiliares y verificaciones matemáticas', exact: true })).toBeEnabled();
 
   // L. Verificar que el selector muestra la respuesta persistida: MITIGAR
-  await page.getByRole('button', { name: '3. Riesgo Residual y Respuesta' }).click();
+  await modalEditar.getByRole('button', { name: '3. Riesgo Residual y Respuesta', exact: true }).click();
   const selectorReabierto = page.locator('#campo-edit-respuesta_riesgo');
   await expect(selectorReabierto).toBeVisible();
   await expect(selectorReabierto).toHaveValue('MITIGAR');

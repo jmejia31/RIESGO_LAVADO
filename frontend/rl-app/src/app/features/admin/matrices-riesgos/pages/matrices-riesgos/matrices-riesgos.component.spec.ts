@@ -1417,4 +1417,50 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     pendingEval$.complete();
     expect(component.modalEditarAbierto()).toBe(false);
   });
+
+  it('bloquea edición y guardado si la metodología y el DTO no coinciden con evaVersionId (no usa definición vigente de otra familia)', async () => {
+    const verOtraFamilia: VersionFormularioDto = {
+      verId: 100, verFamiliaId: 1, verCodigo: 'FAM_A', verVersion: 1,
+      verJson: JSON.stringify({
+        secciones: [{
+          clave: 'identificacion',
+          titulo: '1. Identificación y evaluación del riesgo inherente',
+          orden: 1,
+          campos: [{ clave: 'campo_otra_familia', etiqueta: 'Campo ajeno', tipo: 'texto', obligatorio: false, soloLectura: false }]
+        }]
+      }),
+      verHash: 'h100', verEstado: 'PUBLISHED', verVigente: true, verFechaCreacion: '2026-12-09', verUsrCreacion: 1
+    };
+    component.versionVigente.set(verOtraFamilia);
+    component.cerrarModalEditar();
+
+    // Metodología con ID distinto (999 != 600) y DTO con ID distinto (888 != 600): fail-closed al abrir y al intentar guardar
+    service.obtenerEvaluacion.mockReturnValueOnce(of({
+      evaId: 920, evaRiesgoId: 5, evaVersionId: 600, evaEstado: 'BORRADOR', evaDataJson: '{}',
+      evaFechaEval: '2026-12-09T00:00:00', evaUsrEval: 1, evaVersionRow: 1, evaActivo: true
+    }));
+    service.metodologiaPorVersion.mockReturnValueOnce(of({
+      versionFormularioId: 999, codigo: 'OTRA', version: 1,
+      secciones: [{ clave: 'identificacion', titulo: 'Ajena', orden: 1, campos: [] }],
+      catalogos: [], reglas: []
+    }));
+    service.obtenerVersionFormulario.mockReturnValueOnce(of({ ...verOtraFamilia, verId: 888 }));
+
+    component.editarEvaluacion({
+      evaId: 920, evaRiesgoId: 5, riesgoCodigo: 'R-5', riesgoNombre: 'Riesgo 5',
+      evaVersionId: 600, versionCodigo: 'FAM_B', versionNumero: 1,
+      estado: 'BORRADOR', fechaEval: '2026-12-09T00:00:00'
+    });
+
+    expect(component.modalEditarAbierto()).toBe(false);
+    expect(component.metodologiaHistorica()).toBeNull();
+    expect(component.versionHistorica()).toBeNull();
+    expect(component.seccionesModal()).toEqual([]);
+
+    service.actualizarBorradorEvaluacion.mockClear();
+    service.guardarBorradorEvaluacion.mockClear();
+    await component.guardarBorradorEvaluacion();
+    expect(service.actualizarBorradorEvaluacion).not.toHaveBeenCalled();
+    expect(service.guardarBorradorEvaluacion).not.toHaveBeenCalled();
+  });
 });

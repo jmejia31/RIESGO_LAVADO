@@ -462,19 +462,21 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   definicionTecnica = '';
 
   readonly seccionesModal = computed(() => {
+    const evalVersionId = this.evaluacionSeleccionada()?.evaVersionId ?? null;
     const metHist = this.metodologiaHistorica();
-    if (metHist?.secciones?.length) {
+    if (metHist?.secciones?.length
+      && (evalVersionId === null || metHist.versionFormularioId === evalVersionId)) {
       return normalizarMetodologiaFormulario(metHist).secciones;
     }
 
     const vHist = this.versionHistorica();
-    if (vHist?.verJson) {
+    if (vHist?.verJson && (evalVersionId === null || vHist.verId === evalVersionId)) {
       const def = this.extraerDefinicionVersion(vHist);
       if (def.secciones.length > 0) return def.secciones;
     }
 
     const vVig = this.versionVigente();
-    if (vVig?.verJson) {
+    if (vVig?.verJson && (evalVersionId === null || vVig.verId === evalVersionId)) {
       const def = this.extraerDefinicionVersion(vVig);
       if (def.secciones.length > 0) return def.secciones;
     }
@@ -1864,6 +1866,16 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       return;
     }
 
+    if (actual) {
+      const metOk = this.metodologiaHistorica()?.versionFormularioId === actual.evaVersionId;
+      const verOk = this.versionHistorica()?.verId === actual.evaVersionId
+        || this.versionVigente()?.verId === actual.evaVersionId;
+      if (!metOk && !verOk) {
+        this.mostrarError(`No se puede guardar el borrador porque no está acreditada la definición exacta de la versión ID ${actual.evaVersionId}.`);
+        return;
+      }
+    }
+
     const confirmado = await this.confirmation.confirm({
       title: 'Guardar borrador de evaluación',
       message: 'Se guardarán las respuestas actuales como borrador y se conservará el contexto de la evaluación.',
@@ -2820,12 +2832,15 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         }).subscribe({
           next: ({ met, version }) => {
             if (solicitudId !== this.secuenciaEdicionEvaluacion) return;
-            this.metodologiaHistorica.set(
-              met && met.versionFormularioId === detalle.evaVersionId ? met : null
-            );
-            this.versionHistorica.set(
-              version && version.verId === detalle.evaVersionId ? version : null
-            );
+            const metValida = met && met.versionFormularioId === detalle.evaVersionId ? met : null;
+            const versionValida = version && version.verId === detalle.evaVersionId ? version : null;
+            if (!metValida && !versionValida) {
+              this.cargando.set(false);
+              this.mostrarError(`No se pudo verificar la definición exacta para la versión ID ${detalle.evaVersionId}.`);
+              return;
+            }
+            this.metodologiaHistorica.set(metValida);
+            this.versionHistorica.set(versionValida);
             this.cargando.set(false);
             this.modalEditarAbierto.set(true);
           },
