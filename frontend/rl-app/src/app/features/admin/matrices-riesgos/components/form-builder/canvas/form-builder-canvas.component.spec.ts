@@ -467,11 +467,11 @@ describe('FormBuilderCanvasComponent — UI-FORM.3 Lienzo, Secciones y Field Car
       fixture.detectChanges();
 
       const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
-      expect(texto).toContain('Nivel de efectividad de control(es) correctivo(s) · FI · v1 · Borrador');
-      expect(texto).toContain('% efectividad de control correctivo · FI · v1 · Borrador');
-      expect(texto).toContain('Efectividad Total Ponderada de los Controles · FI · v1 · Borrador');
-      expect(texto).toContain('Riesgo Residual · FI · v1 · Borrador');
-      expect(texto).toContain('Frecuencia Residual · FI · v1 · Borrador');
+      expect(texto).toContain('Nivel de efectividad del control correctivo · FI · v1 · Borrador');
+      expect(texto).toContain('Porcentaje de efectividad del control correctivo · FI · v1 · Borrador');
+      expect(texto).toContain('Efectividad total ponderada · FI · v1 · Borrador');
+      expect(texto).toContain('Descripción del riesgo residual · FI · v1 · Borrador');
+      expect(texto).toContain('Frecuencia residual · FI · v1 · Borrador');
       expect(texto).not.toContain('Sin fórmula asignada');
     });
 

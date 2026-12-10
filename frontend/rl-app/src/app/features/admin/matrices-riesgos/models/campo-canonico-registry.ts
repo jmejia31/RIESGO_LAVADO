@@ -9,6 +9,7 @@ export interface CampoCanonicoDescriptor {
   bloque: number;
   bloqueEtiqueta: string;
   etiquetaCanonica: string;
+  etiquetaVisiblePredeterminada: string;
   claveCanonica: string;
   claveActual: string;
   modo: CampoCanonicoModo;
@@ -37,9 +38,46 @@ export interface CampoCanonicoDescriptor {
   propiedadesProtegidas: readonly string[];
 }
 
-type CampoCanonicoRaw = Omit<CampoCanonicoDescriptor, 'campoCanonicoId' | 'tipoBuilder' | 'representacion' | 'configurabilidad' | 'propiedadesProtegidas'> & {
+type CampoCanonicoRaw = Omit<CampoCanonicoDescriptor, 'campoCanonicoId' | 'etiquetaVisiblePredeterminada' | 'tipoBuilder' | 'representacion' | 'configurabilidad' | 'propiedadesProtegidas'> & {
   id: number;
 };
+
+export const BLOQUE_TITULOS_VISIBLES_INSTITUCIONALES: Readonly<Record<number, string>> = Object.freeze({
+  1: 'Identificación y evaluación del riesgo inherente',
+  2: 'Identificación y evaluación de controles',
+  3: 'Evaluación del riesgo residual y respuesta al riesgo',
+  4: 'Planes de mitigación y acciones correctivas',
+  5: 'Cálculos auxiliares y verificaciones matemáticas',
+  6: 'Monitoreo del riesgo y efectividad de los controles'
+});
+
+export function obtenerTituloBloqueInstitucional(bloque: number): string {
+  const titulo = BLOQUE_TITULOS_VISIBLES_INSTITUCIONALES[bloque];
+  return titulo ? `${bloque}. ${titulo}` : `Bloque ${bloque}`;
+}
+
+export const ETIQUETAS_VISIBLES_BLOQUE_5: Readonly<Record<number, string>> = Object.freeze({
+  50: 'Frecuencia residual auxiliar',
+  51: 'Impacto residual auxiliar',
+  52: 'Suma residual redondeada auxiliar',
+  53: 'Frecuencia base auxiliar',
+  54: 'Impacto base auxiliar',
+  55: 'Tope de frecuencia',
+  56: 'Tope de impacto',
+  57: 'Capacidad de frecuencia auxiliar',
+  58: 'Capacidad de impacto auxiliar',
+  59: 'Resto auxiliar',
+  60: 'Preferencia de impacto auxiliar',
+  61: 'Incremento de impacto auxiliar',
+  62: 'Incremento de frecuencia auxiliar',
+  63: 'Valor del riesgo residual auxiliar',
+  64: 'Verificación del riesgo residual',
+  65: 'Valor del riesgo residual alternativo',
+  66: 'Verificación del valor del riesgo residual alternativo',
+  67: 'Verificación de la frecuencia residual',
+  68: 'Verificación del impacto residual',
+  69: 'Diferencia entre el VRI-VRR'
+});
 
 const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   {
@@ -1325,6 +1363,8 @@ export const CAMPOS_CANONICOS_82: readonly CampoCanonicoDescriptor[] = Object.fr
   CAMPOS_RAW.map(campo => Object.freeze({
     ...campo,
     campoCanonicoId: campo.id,
+    bloqueEtiqueta: obtenerTituloBloqueInstitucional(campo.bloque),
+    etiquetaVisiblePredeterminada: ETIQUETAS_VISIBLES_BLOQUE_5[campo.id] ?? campo.etiquetaCanonica,
     atributoFuente: atributoFuenteBuilder(campo),
     cardinalidad: normalizarCardinalidadBuilder(campo),
     tipoBuilder: tipoBuilderPara(campo),

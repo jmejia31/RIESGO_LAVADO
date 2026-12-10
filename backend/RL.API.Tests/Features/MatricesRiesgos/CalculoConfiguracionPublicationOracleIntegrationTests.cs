@@ -87,6 +87,10 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             Assert.Equal(3, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_MR_PARAMETROS_CALCULO"));
             Assert.Equal(34, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_MR_FORMULAS"));
 
+            // N5.1: Verify fresh seed 25 populates all 34 official N1 formula names and re-execution preserves custom names.
+            await VerifySeed25NomenclatureAndIdempotencyAsync(schemaConn);
+            _output.WriteLine("ISSUE65_XE_N5_NOM_SEED_34=PASS");
+
             // 3. Materialize the 4 canonical calculation catalogs using REAL Script 66 in BasePersisted schema,
             // verify unauthorized actor rejection, idempotent re-execution, and non-overwrite divergence rejection.
             await VerifyAndMaterializeScript66OnBasePersistedAsync(schemaConn);
@@ -586,6 +590,81 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         await ExecuteAsync(conn, "CREATE SEQUENCE SEQ_RL_MR_CATALOGOS START WITH 1 INCREMENT BY 1 NOCYCLE CACHE 20");
         await ExecuteAsync(conn, "CREATE SEQUENCE SEQ_RL_MR_ELEMENTOS START WITH 1 INCREMENT BY 1 NOCYCLE CACHE 20");
         await ExecuteAsync(conn, "CREATE SEQUENCE SEQ_RL_MR_CAT_REVISIONES START WITH 1 INCREMENT BY 1 NOCYCLE CACHE 20");
+        await ExecuteAsync(conn, "COMMIT");
+    }
+
+    private static async Task VerifySeed25NomenclatureAndIdempotencyAsync(OracleConnection conn)
+    {
+        var expectedNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["F01_VALOR_RIESGO_INHERENTE"] = "Valor del riesgo inherente",
+            ["F02_NIVEL_RIESGO_INHERENTE"] = "Nivel del riesgo inherente",
+            ["F03_NIVEL_CONTROL_PREVENTIVO"] = "Nivel de efectividad del control preventivo",
+            ["F04_PORCENTAJE_CONTROL_PREVENTIVO"] = "Porcentaje de efectividad del control preventivo",
+            ["F05_NIVEL_CONTROL_DETECTIVO"] = "Nivel de efectividad del control detectivo",
+            ["F06_PORCENTAJE_CONTROL_DETECTIVO"] = "Porcentaje de efectividad del control detectivo",
+            ["F07_NIVEL_CONTROL_CORRECTIVO"] = "Nivel de efectividad del control correctivo",
+            ["F08_PORCENTAJE_CONTROL_CORRECTIVO"] = "Porcentaje de efectividad del control correctivo",
+            ["F09_EFECTIVIDAD_TOTAL_PONDERADA"] = "Efectividad total ponderada",
+            ["F10_RIESGO_RESIDUAL_DESCRIPCION"] = "Descripción del riesgo residual",
+            ["F11_FRECUENCIA_RESIDUAL"] = "Frecuencia residual",
+            ["F12_IMPACTO_RESIDUAL"] = "Impacto residual",
+            ["F13_VALOR_RIESGO_RESIDUAL"] = "Valor del riesgo residual",
+            ["F14_NIVEL_RIESGO_RESIDUAL"] = "Nivel del riesgo residual",
+            ["F15_FRECUENCIA_RESIDUAL_AUX"] = "Frecuencia residual auxiliar",
+            ["F16_IMPACTO_RESIDUAL_AUX"] = "Impacto residual auxiliar",
+            ["F17_SUMA_RESIDUAL_REDONDEADA_AUX"] = "Suma residual redondeada auxiliar",
+            ["F18_F_BASE_AUX"] = "Frecuencia base auxiliar",
+            ["F19_I_BASE_AUX"] = "Impacto base auxiliar",
+            ["F20_TOPE_F_AUX"] = "Tope de frecuencia",
+            ["F21_TOPE_I_AUX"] = "Tope de impacto",
+            ["F22_CAPACIDAD_F_AUX"] = "Capacidad de frecuencia auxiliar",
+            ["F23_CAPACIDAD_I_AUX"] = "Capacidad de impacto auxiliar",
+            ["F24_RESTO_AUX"] = "Resto auxiliar",
+            ["F25_PREFIERE_I_AUX"] = "Preferencia de impacto auxiliar",
+            ["F26_INCREMENTO_I_AUX"] = "Incremento de impacto auxiliar",
+            ["F27_INCREMENTO_F_AUX"] = "Incremento de frecuencia auxiliar",
+            ["F28_VALOR_RIESGO_RESIDUAL_AUX"] = "Valor del riesgo residual auxiliar",
+            ["F29_VERIFICACION_RIESGO_RESIDUAL"] = "Verificación del riesgo residual",
+            ["F30_VRR_2"] = "Valor del riesgo residual alternativo",
+            ["F31_VERIFICAR_VRR_2"] = "Verificación del valor del riesgo residual alternativo",
+            ["F32_VERIFICAR_FRECUENCIA"] = "Verificación de la frecuencia residual",
+            ["F33_VERIFICAR_IMPACTO"] = "Verificación del impacto residual",
+            ["F34_DIFERENCIA_VRI_VRR"] = "Diferencia entre el VRI-VRR"
+        };
+
+        var actualNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        await using (var cmd = new OracleCommand("SELECT FOR_CODIGO, FOR_NOMBRE FROM RL_MR_FORMULAS ORDER BY FOR_CODIGO", conn))
+        await using (var reader = await cmd.ExecuteReaderAsync())
+        {
+            while (await reader.ReadAsync())
+                actualNames[reader.GetString(0)] = reader.GetString(1);
+        }
+
+        Assert.Equal(34, actualNames.Count);
+        foreach ((string code, string expectedName) in expectedNames)
+        {
+            Assert.True(actualNames.TryGetValue(code, out string? actualName), $"Missing seeded formula {code}.");
+            Assert.Equal(expectedName, actualName);
+        }
+
+        // Re-running seed 25 on existing DRAFT masters MUST preserve customized admin names & version/hash/state.
+        const string customName = "Nombre personalizado admin N5.1";
+        string f34HashBefore = await ScalarTextAsync(conn,
+            "SELECT v.FOV_HASH FROM RL_MR_FORMULA_VERSIONES v JOIN RL_MR_FORMULAS f ON f.FOR_ID = v.FOV_FORMULA_ID WHERE f.FOR_CODIGO = 'F34_DIFERENCIA_VRI_VRR' AND v.FOV_VERSION = 1");
+        await ExecuteAsync(conn, "UPDATE RL_MR_FORMULAS SET FOR_NOMBRE = :n WHERE FOR_CODIGO = 'F34_DIFERENCIA_VRI_VRR'", ("n", customName));
+        await ExecuteAsync(conn, "COMMIT");
+
+        await ExecutePlSqlScriptAsync(conn, "database/19_matrices_riesgos/transicion/25_carga_formula_institucional_315.sql");
+
+        Assert.Equal(customName, await ScalarTextAsync(conn, "SELECT FOR_NOMBRE FROM RL_MR_FORMULAS WHERE FOR_CODIGO = 'F34_DIFERENCIA_VRI_VRR'"));
+        Assert.Equal(f34HashBefore, await ScalarTextAsync(conn,
+            "SELECT v.FOV_HASH FROM RL_MR_FORMULA_VERSIONES v JOIN RL_MR_FORMULAS f ON f.FOR_ID = v.FOV_FORMULA_ID WHERE f.FOR_CODIGO = 'F34_DIFERENCIA_VRI_VRR' AND v.FOV_VERSION = 1"));
+        Assert.Equal("DRAFT", await ScalarTextAsync(conn,
+            "SELECT v.FOV_ESTADO FROM RL_MR_FORMULA_VERSIONES v JOIN RL_MR_FORMULAS f ON f.FOR_ID = v.FOV_FORMULA_ID WHERE f.FOR_CODIGO = 'F34_DIFERENCIA_VRI_VRR' AND v.FOV_VERSION = 1"));
+
+        // Restore canonical N1 name for the remainder of the Level 5 integration suite.
+        await ExecuteAsync(conn, "UPDATE RL_MR_FORMULAS SET FOR_NOMBRE = :n WHERE FOR_CODIGO = 'F34_DIFERENCIA_VRI_VRR'", ("n", "Diferencia entre el VRI-VRR"));
         await ExecuteAsync(conn, "COMMIT");
     }
 

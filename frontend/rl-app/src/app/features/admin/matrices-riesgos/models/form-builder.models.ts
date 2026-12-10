@@ -244,7 +244,7 @@ export function construirCampoCanonicoBuilderModel(
     clave,
     etiqueta: esControlesVinculados
       ? CAMPO_CONTROLES_VINCULADOS.etiqueta
-      : mitigacion?.etiqueta ?? descriptor.etiquetaCanonica,
+      : mitigacion?.etiqueta ?? descriptor.etiquetaVisiblePredeterminada,
     etiquetaCanonica: descriptor.etiquetaCanonica,
     claveCanonica: descriptor.claveCanonica,
     tipo,
@@ -369,7 +369,7 @@ function categoriaParaCampoCanonico(campo: CampoCanonicoDescriptor): TipoControl
 function tipoDefinicionCanonica(campo: CampoCanonicoDescriptor): TipoControlDefinicion {
   return {
     tipo: campo.tipoBuilder,
-    etiqueta: campo.etiquetaCanonica,
+    etiqueta: campo.etiquetaVisiblePredeterminada,
     descripcion: `${campo.modo === 'INPUT' || campo.modo === 'CONDITIONAL' ? 'Campo configurable' : 'Campo institucional protegido'} · ${campo.fuente}`,
     icono: iconoParaCampoCanonico(campo),
     categoria: categoriaParaCampoCanonico(campo),
@@ -622,7 +622,7 @@ export function normalizarJsonABuilderModel(jsonStr: string, defaultCodigo: stri
               ? CAMPO_CONTROLES_VINCULADOS.etiqueta
               : esMitigacionVinculada
                 ? definicionMitigacion.etiqueta
-                : descriptor?.etiquetaCanonica ?? `Campo ${cmpIdx + 1}`
+                : descriptor?.etiquetaVisiblePredeterminada ?? `Campo ${cmpIdx + 1}`
           ),
           etiquetaCanonica: descriptor?.etiquetaCanonica,
           claveCanonica: descriptor?.claveCanonica,
@@ -748,7 +748,7 @@ function serializarCampo(campo: CampoBuilderModel, index: number): JsonObject {
       ? CAMPO_CONTROLES_VINCULADOS.etiqueta
       : esMitigacionVinculada
         ? definicionMitigacion.etiqueta
-        : descriptor?.etiquetaCanonica ?? campo.etiqueta
+        : descriptor?.etiquetaVisiblePredeterminada ?? campo.etiqueta
   );
   raw['tipo'] = descriptor?.campoCanonicoId === 3
     ? campo.tipo === 'texto' && !campo.codigoCatalogo ? 'texto' : descriptor.tipoBuilder

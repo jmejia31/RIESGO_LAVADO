@@ -268,7 +268,14 @@ describe('FormBuilderPaletteComponent — UI-FORM.2 Biblioteca de Campos', () =>
     fixture.detectChanges();
 
     const grupos = component.gruposInstitucionales();
-    expect(grupos.filter(grupo => grupo.institucional).map(grupo => grupo.clave)).toEqual(['B1 · 1. Identificación y Riesgo Inherente', 'B2 · 2. Controles', 'B3 · 3. Riesgo Residual y Respuesta', 'B4 · 4. Plan de Mitigación / Acciones Correctivas', 'B5 · 5. Cálculos Auxiliares y Verificaciones', 'B6 · 6. Monitoreo, Efectividad y Observaciones']);
+    expect(grupos.filter(grupo => grupo.institucional).map(grupo => grupo.clave)).toEqual([
+      'B1 · 1. Identificación y evaluación del riesgo inherente',
+      'B2 · 2. Identificación y evaluación de controles',
+      'B3 · 3. Evaluación del riesgo residual y respuesta al riesgo',
+      'B4 · 4. Planes de mitigación y acciones correctivas',
+      'B5 · 5. Cálculos auxiliares y verificaciones matemáticas',
+      'B6 · 6. Monitoreo del riesgo y efectividad de los controles'
+    ]);
     expect(grupos.filter(grupo => grupo.institucional).reduce((total, grupo) => total + grupo.controles.length, 0)).toBe(82);
     expect(grupos.find(grupo => grupo.clave.startsWith('B2'))?.controles).toHaveLength(14);
     expect(grupos.find(grupo => grupo.clave.startsWith('B4'))?.controles).toHaveLength(10);

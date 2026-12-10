@@ -85,14 +85,58 @@ DECLARE
     END IF;
   END;
 
+  FUNCTION institutional_formula_name(p_code VARCHAR2) RETURN VARCHAR2 IS
+    v_code VARCHAR2(100) := UPPER(TRIM(p_code));
+  BEGIN
+    CASE v_code
+      WHEN 'F01_VALOR_RIESGO_INHERENTE'        THEN RETURN 'Valor del riesgo inherente';
+      WHEN 'F02_NIVEL_RIESGO_INHERENTE'        THEN RETURN 'Nivel del riesgo inherente';
+      WHEN 'F03_NIVEL_CONTROL_PREVENTIVO'      THEN RETURN 'Nivel de efectividad del control preventivo';
+      WHEN 'F04_PORCENTAJE_CONTROL_PREVENTIVO' THEN RETURN 'Porcentaje de efectividad del control preventivo';
+      WHEN 'F05_NIVEL_CONTROL_DETECTIVO'       THEN RETURN 'Nivel de efectividad del control detectivo';
+      WHEN 'F06_PORCENTAJE_CONTROL_DETECTIVO'  THEN RETURN 'Porcentaje de efectividad del control detectivo';
+      WHEN 'F07_NIVEL_CONTROL_CORRECTIVO'      THEN RETURN 'Nivel de efectividad del control correctivo';
+      WHEN 'F08_PORCENTAJE_CONTROL_CORRECTIVO' THEN RETURN 'Porcentaje de efectividad del control correctivo';
+      WHEN 'F09_EFECTIVIDAD_TOTAL_PONDERADA'   THEN RETURN 'Efectividad total ponderada';
+      WHEN 'F10_RIESGO_RESIDUAL_DESCRIPCION'   THEN RETURN 'Descripción del riesgo residual';
+      WHEN 'F11_FRECUENCIA_RESIDUAL'           THEN RETURN 'Frecuencia residual';
+      WHEN 'F12_IMPACTO_RESIDUAL'              THEN RETURN 'Impacto residual';
+      WHEN 'F13_VALOR_RIESGO_RESIDUAL'         THEN RETURN 'Valor del riesgo residual';
+      WHEN 'F14_NIVEL_RIESGO_RESIDUAL'         THEN RETURN 'Nivel del riesgo residual';
+      WHEN 'F15_FRECUENCIA_RESIDUAL_AUX'       THEN RETURN 'Frecuencia residual auxiliar';
+      WHEN 'F16_IMPACTO_RESIDUAL_AUX'          THEN RETURN 'Impacto residual auxiliar';
+      WHEN 'F17_SUMA_RESIDUAL_REDONDEADA_AUX'  THEN RETURN 'Suma residual redondeada auxiliar';
+      WHEN 'F18_F_BASE_AUX'                    THEN RETURN 'Frecuencia base auxiliar';
+      WHEN 'F19_I_BASE_AUX'                    THEN RETURN 'Impacto base auxiliar';
+      WHEN 'F20_TOPE_F_AUX'                    THEN RETURN 'Tope de frecuencia';
+      WHEN 'F21_TOPE_I_AUX'                    THEN RETURN 'Tope de impacto';
+      WHEN 'F22_CAPACIDAD_F_AUX'               THEN RETURN 'Capacidad de frecuencia auxiliar';
+      WHEN 'F23_CAPACIDAD_I_AUX'               THEN RETURN 'Capacidad de impacto auxiliar';
+      WHEN 'F24_RESTO_AUX'                     THEN RETURN 'Resto auxiliar';
+      WHEN 'F25_PREFIERE_I_AUX'                THEN RETURN 'Preferencia de impacto auxiliar';
+      WHEN 'F26_INCREMENTO_I_AUX'              THEN RETURN 'Incremento de impacto auxiliar';
+      WHEN 'F27_INCREMENTO_F_AUX'              THEN RETURN 'Incremento de frecuencia auxiliar';
+      WHEN 'F28_VALOR_RIESGO_RESIDUAL_AUX'     THEN RETURN 'Valor del riesgo residual auxiliar';
+      WHEN 'F29_VERIFICACION_RIESGO_RESIDUAL'  THEN RETURN 'Verificación del riesgo residual';
+      WHEN 'F30_VRR_2'                         THEN RETURN 'Valor del riesgo residual alternativo';
+      WHEN 'F31_VERIFICAR_VRR_2'               THEN RETURN 'Verificación del valor del riesgo residual alternativo';
+      WHEN 'F32_VERIFICAR_FRECUENCIA'          THEN RETURN 'Verificación de la frecuencia residual';
+      WHEN 'F33_VERIFICAR_IMPACTO'             THEN RETURN 'Verificación del impacto residual';
+      WHEN 'F34_DIFERENCIA_VRI_VRR'            THEN RETURN 'Diferencia entre el VRI-VRR';
+      ELSE
+        RAISE_APPLICATION_ERROR(-20966, 'Código de fórmula institucional sin nombre oficial: ' || NVL(p_code, '<NULL>') || '.');
+    END CASE;
+  END;
+
   PROCEDURE seed_formula(p_number NUMBER, p_code VARCHAR2, p_source VARCHAR2, p_expression CLOB, p_result VARCHAR2, p_hash VARCHAR2) IS
     v_formula_id NUMBER;
+    v_formula_name VARCHAR2(200) := institutional_formula_name(p_code);
   BEGIN
     SELECT COUNT(*) INTO v_count FROM RL_MR_FORMULAS WHERE FOR_CODIGO = p_code;
     IF v_count = 0 THEN
       SELECT SEQ_RL_MR_FORMULAS.NEXTVAL INTO v_formula_id FROM DUAL;
       INSERT INTO RL_MR_FORMULAS(FOR_ID,FOR_CODIGO,FOR_NOMBRE,FOR_DESCRIPCION,FOR_ESTADO,FOR_METADATA_JSON,FOR_FECHA_CREACION,FOR_USR_CREACION,FOR_VERSION_ROW)
-      VALUES(v_formula_id,p_code,'Fórmula institucional ' || LPAD(p_number,2,'0'),'Traducción semántica segura de la fórmula institucional ' || p_source,'ACTIVE',TO_CLOB('{"sourceCell":"' || p_source || '","dataset":"Matriz Consolidada","translation":"semantic"}'),SYSDATE,v_user,1);
+      VALUES(v_formula_id,p_code,v_formula_name,'Traducción semántica segura de la fórmula institucional ' || p_source,'ACTIVE',TO_CLOB('{"sourceCell":"' || p_source || '","dataset":"Matriz Consolidada","translation":"semantic"}'),SYSDATE,v_user,1);
     ELSE
       SELECT FOR_ID INTO v_formula_id FROM RL_MR_FORMULAS WHERE FOR_CODIGO = p_code;
     END IF;

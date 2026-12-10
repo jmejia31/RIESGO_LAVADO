@@ -53,7 +53,7 @@ describe('FormBuilderInspectorComponent — fórmula central pinneada', () => {
     component.campoActivo = { id: 'formula_1', clave: 'valor_riesgo_inherente', etiqueta: 'Valor del Riesgo Inherente', tipo: 'formula', obligatorio: false, soloLectura: true, anchoColumnas: 1, formulaVersionId: 8, formulaVersion: 1, formulaCodigo: 'F01_VALOR_RIESGO_INHERENTE' };
     fixture.detectChanges();
 
-    expect(component.formulaVersionSelectOptions[0].label).toBe('Valor del Riesgo Inherente · FI · v1 · Borrador');
+    expect(component.formulaVersionSelectOptions[0].label).toBe('Valor del riesgo inherente · FI · v1 · Borrador');
     expect(component.formulaVersionSelectOptions[0].searchText).toContain('valor del riesgo inherente');
     expect(fixture.nativeElement.textContent).toContain('Campo matriz: Valor del Riesgo Inherente');
   });
