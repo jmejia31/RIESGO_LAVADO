@@ -28,7 +28,7 @@ import {
 } from '../../models/matrices-riesgos.models';
 import { CrearFormulaUsoDto, FormulaManualRegistroDto, FormulaVersionSelectorOption, RegistrarFormulasManualesDto } from '../../models/calculo-configuracion.models';
 import { FormBuilderModel, FormulaCoincidenciaEstado, construirCampoCanonicoBuilderModel, normalizarJsonABuilderModel, serializarBuilderModelAJson } from '../../models/form-builder.models';
-import { obtenerCampoCanonico } from '../../models/campo-canonico-registry';
+import { obtenerCampoCanonico, obtenerCampoCanonicoPorClave, obtenerTituloBloqueInstitucional } from '../../models/campo-canonico-registry';
 import { ControlRiesgoDto, MatrizBloque6Dto, MitigacionBloque4Dto, PlanMitigacionDto, RiesgoDto } from '../../models/matrices-riesgos-fase11.models';
 import { GlobalHttpStateService } from '../../../../../core/services/global-http-state.service';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
@@ -328,7 +328,56 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
   readonly bloquesEvaluacion: readonly BloqueEvaluacion[] = [1, 2, 3, 4, 5, 6];
 
-  readonly tituloBloqueEvaluacion = (bloque: BloqueEvaluacion): string => MATRIX_BLOCK_TITLES[bloque];
+  readonly tituloBloqueEvaluacion = (bloque: BloqueEvaluacion): string => {
+    const secciones = this.seccionesModal();
+    const esContextoHistorico = !!(this.metodologiaHistorica() || this.versionHistorica());
+    if (secciones.length === 0) {
+      return MATRIX_BLOCK_TITLES[bloque];
+    }
+
+    const claveEsperada = `bloque_${bloque}`;
+    const porClave = secciones.find(sec => {
+      const clave = sec.clave?.trim().toLowerCase() ?? '';
+      return clave === claveEsperada || (bloque === 1 && clave === 'identificacion');
+    });
+    if (porClave?.titulo?.trim()) {
+      return porClave.titulo.trim();
+    }
+
+    const coincidentesPorCampos = secciones.filter(sec => {
+      const bloquesCampos = sec.campos
+        .map(campo => obtenerCampoCanonico(campo.campoCanonicoId)?.bloque ?? obtenerCampoCanonicoPorClave(campo.clave)?.bloque)
+        .filter((b): b is number => b !== undefined);
+      return bloquesCampos.length > 0 && bloquesCampos.every(b => b === bloque);
+    });
+    if (coincidentesPorCampos.length === 1 && coincidentesPorCampos[0].titulo?.trim()) {
+      return coincidentesPorCampos[0].titulo.trim();
+    }
+
+    return esContextoHistorico ? MATRIX_BLOCK_TITLES[bloque] : obtenerTituloBloqueInstitucional(bloque);
+  };
+
+  readonly etiquetaCampoBloque5Evaluacion = (campo: MatrixFieldContract): string => {
+    const secciones = this.seccionesModal();
+    const esContextoHistorico = !!(this.metodologiaHistorica() || this.versionHistorica());
+    if (secciones.length === 0) {
+      return campo.label;
+    }
+
+    const keyLower = campo.key.toLowerCase();
+    for (const seccion of secciones) {
+      const encontrado = seccion.campos.find(item =>
+        item.campoCanonicoId === campo.ordinal || item.clave?.trim().toLowerCase() === keyLower
+      );
+      if (encontrado?.etiqueta?.trim()) {
+        return encontrado.etiqueta.trim();
+      }
+    }
+
+    return esContextoHistorico
+      ? campo.label
+      : obtenerCampoCanonico(campo.ordinal)?.etiquetaVisiblePredeterminada ?? campo.label;
+  };
 
   valorProyeccion(ordinal: number): unknown {
     return this.proyeccionEvaluacion()?.fields.find(field => field.fieldNumber === ordinal)?.value ?? null;
@@ -3517,7 +3566,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       secciones: [{
         id: 'identificacion',
         clave: 'identificacion',
-        titulo: 'Identificación del riesgo',
+        titulo: obtenerTituloBloqueInstitucional(1),
         orden: 1,
         columnasPorFila: 2,
         campos: [

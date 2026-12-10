@@ -1139,4 +1139,83 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(service.actualizarBorradorEvaluacion).not.toHaveBeenCalled();
     expect(service.obtenerEvaluacion).not.toHaveBeenCalled();
   });
+
+  it('crearNuevaVersionDesdeDetalle usa el título aprobado N3 del bloque 1 conservando la sección única y campos 03/14', () => {
+    service.crearBorradorFormulario.mockClear();
+    component.crearNuevaVersionDesdeDetalle({
+      famId: 42,
+      famCodigo: 'MP_N5_NUEVA',
+      famNombre: 'Matriz N5 Nueva',
+      famDescripcion: 'Familia sintética',
+      famActiva: true
+    } as never);
+
+    expect(service.crearBorradorFormulario).toHaveBeenCalledTimes(1);
+    const [famId, codigo, jsonPayload] = service.crearBorradorFormulario.mock.calls[0];
+    expect(famId).toBe(42);
+    expect(codigo).toBe('MP_N5_NUEVA');
+    const parsed = JSON.parse(jsonPayload);
+    expect(parsed.secciones).toHaveLength(1);
+    expect(parsed.secciones[0].clave).toBe('identificacion');
+    expect(parsed.secciones[0].titulo).toBe('1. Identificación y evaluación del riesgo inherente');
+    expect(parsed.secciones[0].campos.map((c: { clave: string }) => c.clave)).toEqual(['area_principal', 'dueno_riesgo']);
+    expect(parsed.catalogos).toEqual([]);
+    expect(parsed.reglas).toEqual([]);
+  });
+
+  it('resuelve títulos de bloque y etiquetas de bloque 5 (incluida F34) según versión nueva, personalizada e histórica', () => {
+    const campo69 = MATRIX_BLOCK_5_FIELDS.find(f => f.ordinal === 69)!;
+
+    // 1. Nueva definición vigente con defaults N5-NOM (y fallback N2/N3 si bloque 5 no está listado explícitamente)
+    component.metodologiaHistorica.set(null);
+    component.versionHistorica.set(null);
+    component.versionVigente.set({
+      verId: 200, verFamiliaId: 1, verCodigo: 'MP_N5', verVersion: 3,
+      verJson: JSON.stringify({
+        secciones: [{
+          clave: 'identificacion',
+          titulo: '1. Identificación y evaluación del riesgo inherente',
+          orden: 1,
+          campos: [{ clave: 'area_principal', campoCanonicoId: 3, etiqueta: 'Área', tipo: 'texto', obligatorio: true, soloLectura: false }]
+        }]
+      }),
+      verHash: 'h', verEstado: 'PUBLISHED', verVigente: true, verFechaCreacion: '2026-12-09', verUsrCreacion: 1
+    });
+    expect(component.tituloBloqueEvaluacion(1)).toBe('1. Identificación y evaluación del riesgo inherente');
+    expect(component.tituloBloqueEvaluacion(5)).toBe('5. Cálculos auxiliares y verificaciones matemáticas');
+    expect(component.etiquetaCampoBloque5Evaluacion(campo69)).toBe('Diferencia entre el VRI-VRR');
+
+    // 2. Versión personalizada por el administrador: respeta título y etiqueta explícitos
+    component.versionVigente.set({
+      verId: 201, verFamiliaId: 1, verCodigo: 'MP_CUSTOM', verVersion: 4,
+      verJson: JSON.stringify({
+        secciones: [{
+          clave: 'bloque_5',
+          titulo: 'Bloque 5 personalizado',
+          orden: 5,
+          campos: [{ clave: 'diferencia_vri_vrr', campoCanonicoId: 69, etiqueta: 'Brecha inherente vs residual', tipo: 'formula', obligatorio: false, soloLectura: true }]
+        }]
+      }),
+      verHash: 'h2', verEstado: 'PUBLISHED', verVigente: true, verFechaCreacion: '2026-12-09', verUsrCreacion: 1
+    });
+    expect(component.tituloBloqueEvaluacion(5)).toBe('Bloque 5 personalizado');
+    expect(component.etiquetaCampoBloque5Evaluacion(campo69)).toBe('Brecha inherente vs residual');
+
+    // 3. Versión histórica (MP01 v1): preserva etiquetas/títulos históricos y contrato histórico
+    component.versionHistorica.set({
+      verId: 1, verFamiliaId: 1, verCodigo: 'MP01', verVersion: 1,
+      verJson: JSON.stringify({
+        secciones: [{
+          clave: 'bloque_5',
+          titulo: '5. Cálculos Auxiliares y Verificaciones',
+          orden: 5,
+          campos: [{ clave: 'diferencia_vri_vrr', campoCanonicoId: 69, etiqueta: 'VRI-VRR', tipo: 'formula', obligatorio: false, soloLectura: true }]
+        }]
+      }),
+      verHash: 'h1', verEstado: 'PUBLISHED', verVigente: false, verFechaCreacion: '2025-01-01', verUsrCreacion: 1
+    });
+    expect(component.tituloBloqueEvaluacion(5)).toBe('5. Cálculos Auxiliares y Verificaciones');
+    expect(component.tituloBloqueEvaluacion(3)).toBe('3. Riesgo Residual y Respuesta');
+    expect(component.etiquetaCampoBloque5Evaluacion(campo69)).toBe('VRI-VRR');
+  });
 });
