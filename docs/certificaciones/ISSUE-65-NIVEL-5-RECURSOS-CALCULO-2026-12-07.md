@@ -503,13 +503,15 @@ Los 11 catálogos de captura recuperados en Nivel 3 (`MR_*`) deben permanecer in
 | Catálogos inactivos (fuera de base 62) | 3 (3 elem.) | `37 prue`, `38 PRUE`, `39 prueba` | Pruebas históricas inactivas | Inactivos (`CAT_ACTIVO = 0`), separados en filtro `Inactivos` | No elegibles en biblioteca activa | No vinculados |
 | Snapshots exclusivos de metodología | 1 (`MR_NIVEL_RIESGO`) | `MR_NIVEL_RIESGO` en `MATRIZ_RIESGOS_LAFT_V1 v1` | Snapshot histórico embebido | Solo en `VER_JSON` histórico (sin maestro físico) | Distinguido explícitamente de `CAT_NIVEL_RIESGO` (sin alias) | Solo snapshot histórico |
 
-#### Consultas SELECT-only compatibles con Oracle 11g (para verificación del propietario — sin DML)
+#### Consultas SELECT-only compatibles con Oracle 11g (esquema real verificado — sin DML)
+
+> **Nota contractual:** `RL_MR_FORMULA_USOS` (`FUS`) se materializa al publicar la versión de formulario; un borrador puede declarar fórmulas centrales en `VER_JSON` sin filas previas en `FUS`. Los hashes almacenados en columnas (`VER_HASH`, `CREV_HASH`, `FOV_HASH`, `RCP_HASH`) y el recálculo sobre el CLOB completo son evidencias distintas.
 
 ```sql
--- 1. Identificar versiones y borradores de formularios (VER_ID, estado, hash y longitud CLOB)
-SELECT f.FAM_ID, f.FAM_CODIGO, v.VER_ID, v.VER_VERSION, v.VER_ESTADO, v.VER_VIGENTE,
-       v.VER_HASH, DBMS_LOB.GETLENGTH(v.VER_JSON) AS VER_JSON_LEN
-  FROM RL_MR_FAMILIAS f
+-- 1. Identificar versiones y borradores de formularios (RL_MR_FAMILIAS_FORMULARIO + RL_MR_VERSIONES_FORMULARIO)
+SELECT f.FAM_ID, f.FAM_CODIGO, v.VER_ID, v.VER_VERSION, v.VER_ESTADO,
+       v.VER_VIGENTE, v.VER_HASH, DBMS_LOB.GETLENGTH(v.VER_JSON) AS VER_JSON_LEN
+  FROM RL_MR_FAMILIAS_FORMULARIO f
   JOIN RL_MR_VERSIONES_FORMULARIO v ON v.VER_FAMILIA_ID = f.FAM_ID
  ORDER BY f.FAM_CODIGO, v.VER_VERSION DESC;
 
@@ -518,12 +520,12 @@ SELECT VER_ID, VER_VERSION, VER_ESTADO, VER_HASH, VER_JSON
   FROM RL_MR_VERSIONES_FORMULARIO
  WHERE VER_ID = :p_ver_id;
 
--- 3. Verificar usos reales de fórmulas (RL_MR_FORMULA_USOS) para una versión de formulario
+-- 3. Verificar usos reales de fórmulas (RL_MR_FORMULA_USOS + RL_MR_FORMULA_VERSIONES + RL_MR_FORMULAS)
 SELECT u.FUS_ID, u.FUS_VERSION_FORMULARIO_ID, u.FUS_CAMPO_CLAVE,
-       fm.FRM_CODIGO, fv.FRV_ID, fv.FRV_VERSION, fv.FRV_ESTADO, fv.FRV_HASH
+       fm.FOR_CODIGO, fv.FOV_ID, fv.FOV_VERSION, fv.FOV_ESTADO, fv.FOV_HASH
   FROM RL_MR_FORMULA_USOS u
-  JOIN RL_MR_FORMULAS_VERSIONES fv ON fv.FRV_ID = u.FUS_FORMULA_VERSION_ID
-  JOIN RL_MR_FORMULAS fm ON fm.FRM_ID = fv.FRV_FORMULA_ID
+  JOIN RL_MR_FORMULA_VERSIONES fv ON fv.FOV_ID = u.FUS_FORMULA_VERSION_ID
+  JOIN RL_MR_FORMULAS fm ON fm.FOR_ID = fv.FOV_FORMULA_ID
  WHERE u.FUS_VERSION_FORMULARIO_ID = :p_ver_id
  ORDER BY u.FUS_CAMPO_CLAVE;
 
@@ -545,6 +547,54 @@ SELECT c.CAT_ID, c.CAT_CODIGO, c.CAT_NOMBRE, c.CAT_ACTIVO,
   LEFT JOIN RL_MR_CATALOGOS_REVISIONES r
          ON r.CREV_CATALOGO_ID = rm.CREV_CATALOGO_ID AND r.CREV_VERSION = rm.MAX_VER
  ORDER BY c.CAT_ACTIVO DESC, c.CAT_ID;
+
+-- 5. Verificar publicaciones durables y sus dependencias exactas (RL_MR_CALC_PUBLICACIONES + RL_MR_CALC_PUBLICACION_DEPS)
+SELECT p.RCP_ID, p.RCP_RECURSO_TIPO, p.RCP_VERSION_ID, p.RCP_CODIGO, p.RCP_VERSION,
+       p.RCP_HASH, p.RCP_DEPENDENCIAS_HASH,
+       d.RCD_TIPO, d.RCD_CODIGO, d.RCD_VERSION_ID, d.RCD_VERSION, d.RCD_HASH,
+       d.RCD_REVISION_ID, d.RCD_RUNTIME_HASH
+  FROM RL_MR_CALC_PUBLICACIONES p
+  LEFT JOIN RL_MR_CALC_PUBLICACION_DEPS d ON d.RCD_PUBLICACION_ID = p.RCP_ID
+ ORDER BY p.RCP_ID, d.RCD_TIPO, d.RCD_CODIGO;
 ```
 
-- **Pendientes:** Quality Gate remoto de CI para este SHA, revisión independiente de CHAT y UAT visual/lectura institucional SELECT-only de Javier. Issue #65 permanece `OPEN`; Nivel 6 no iniciado.
+### Orden residual consolidada — N5-CI-UX + N5-CAP-ROL + N5-BIB-INTEGRIDAD + N5-SQL + N5-CHAIN (2026-12-10 — ANTIG)
+
+- **Contexto / Orden:** comentario CHAT `#7593097530` sobre Quality Gate `48590300352` (`9dfb53da`): `DYNAMIC_THEME_VALIDATOR=PASS`, 31 modales `PASS`, 47/47 publicaciones XE `PASS`, backend `1545/0/18` `PASS`, E2E `107/0/7` (`N5-UI-PG` `PASS`), `configuracion-calculo.component.spec.ts` `26/26` `PASS` (incl. 5 `N5-P29-SYNC`), inspector `43/43` `PASS`; únicos 2 fallos en `ux-action-icon-only.regression.spec.ts:197` (28 infracciones en 7 controles de `configuracion-calculo.component.html`) y `form-builder.catalog-source-of-truth.spec.ts:36` (`rolSemantico: null`).
+- **Commit funcional (`SOURCE_CODE_SHA`):** `c2390b3297fe2adc7ffba1a829f6e6d84216e386` (`9` archivos, `+276/-85`).
+- **Cambios aplicados:**
+  1. **`N5-CI-UX` (`configuracion-calculo.component.html`, `configuracion-calculo.component.spec.ts`, `form-builder.catalog-source-of-truth.spec.ts`):** los 3 botones de acción (`Recargar versión vigente`, `Recargar biblioteca de catálogos`, `Reintentar carga de catálogos`) pasan a `config-icon-button` con `aria-label`, `title` y `<app-action-icon>` canónico (`refresh`/`retry`); los 4 filtros de estado incorporan `data-ui-control="selection"` y `[attr.aria-pressed]`; actualizado contrato exacto de 4 campos (`rolSemantico: null`) y añadido caso de snapshot `CALCULO` normalizado por el constructor.
+  2. **`N5-CAP-ROL` (`CatalogoSnapshotBiblioteca.cs`, `CatalogoRepository.cs`, `MatricesRiesgosRepository.cs`, `CatalogLibraryMerger.cs`):** helper compartido `CatalogoSnapshotBiblioteca.ResolverRolSemanticoAutorizado` usado tanto en `CatalogoRepository.ListarBibliotecaAprobadaAsync` como en `MatricesRiesgosRepository.FusionarBibliotecaAprobadaAsync` (preservando `CALCULO` desde `metadatosOriginales` en `BasePersisted`, rechazando discrepancia entre columna y snapshot en `Governed`, sin tocar `CREV_HASH`); `CatalogLibraryMerger.SnapshotMatches` valida ahora igualdad de `rolSemantico` para detectar pérdida de rol en recuperación idempotente.
+  3. **`N5-BIB-INTEGRIDAD` (`configuracion-calculo.component.ts/.html/.spec.ts`):** separación explícita de `elementosMaestro` vs `elementosRevision` sin sustitución silenciosa, detección de duplicados en revisiones/dependencias, detección de discrepancias de rol/elementos/hash/versión, exigencia de conciliación completa (`revisionesDisponibles && dependenciasDisponibles`) para `elegibleCalculo`, y fixture sintético fiel al inventario físico (`MR_AREA_PRINCIPAL`=22, `MR_AREA_RESPONSABLE`=35, ..., `MR_REGIMEN_AFECTADO`=7 rev4, total `103` + `27` canónicos + `3` inactivos).
+  4. **`N5-CHAIN` físico en Oracle XE (`CalculoConfiguracionPublicationOracleIntegrationTests.cs`):** `VerifyBasePersistedCatalogRoleAndCaptureExclusionAsync` acredita sobre Oracle XE descartable `BasePersisted` la lectura de `RolSemantico` (`CALCULO`/`CAPTURA`/`null`), preservación tras `CatalogLibraryMerger`, rechazo de captura `CALCULO` en `FormularioValidador`, aceptación de captura válida reteniendo snapshots `LOOKUP`, idempotencia y detección fail-closed al remover `rolSemantico` (`ISSUE65_XE_N5_CAP_ROL_BASEPERSISTED=PASS`).
+  5. **`N5-SQL`:** corregidas consultas 1 y 3 contra el esquema real (`RL_MR_FAMILIAS_FORMULARIO`, `RL_MR_FORMULA_VERSIONES`, `FOR_CODIGO`/`FOV_*`) y añadida consulta 5 para `RL_MR_CALC_PUBLICACIONES` y `RL_MR_CALC_PUBLICACION_DEPS`.
+
+#### Trazabilidad individual de catálogos físicos, UAT, inactivos y snapshot histórico (complementa la tabla individual de 47 recursos de cálculo del Entregable 4)
+
+| ID | Código | Tipo / Grupo | Finalidad acreditada | Elementos activos | Revisión física | Vinculación en formulario institucional |
+| --- | --- | --- | --- | --- | --- | --- |
+| 26 | `MR_AREA_PRINCIPAL` | Base captura | Rol no declarado (esquema base) | 22 | rev1 | Disponible; uso real pendiente SELECT borrador |
+| 27 | `MR_AREA_RESPONSABLE` | Base captura | Rol no declarado (esquema base) | 35 | rev1 | Disponible; uso real pendiente SELECT borrador |
+| 28 | `MR_AREA_CONSOLIDADA` | Base captura | Rol no declarado (esquema base) | 1 | rev1 | Disponible; uso real pendiente SELECT borrador |
+| 29 | `MR_TIPO_RIESGO` | Base captura | Rol no declarado (esquema base) | 12 | rev1 | Disponible; uso real pendiente SELECT borrador |
+| 30 | `MR_FRECUENCIA_1_5` | Base captura | Rol no declarado (esquema base) | 5 | rev1 | Disponible; uso real pendiente SELECT borrador |
+| 31 | `MR_IMPACTO_1_5` | Base captura | Rol no declarado (esquema base) | 5 | rev1 | Disponible; uso real pendiente SELECT borrador |
+| 32 | `MR_REGIMEN_AFECTADO` | Base captura | Rol no declarado (esquema base) | 7 | rev4 (CREV 14) | Disponible; uso real pendiente SELECT borrador |
+| 33 | `MR_EFECTIVIDAD_CONTROLES` | Base captura | Rol no declarado (esquema base) | 6 | rev1 | Disponible; uso real pendiente SELECT borrador |
+| 34 | `MR_RESPUESTA_RIESGO` | Base captura | Rol no declarado (esquema base) | 4 | rev1 | Disponible; uso real pendiente SELECT borrador |
+| 35 | `MON_ESTADO_RIESGO` | Base monitoreo | Rol no declarado (esquema base) | 3 | rev1 | Disponible; uso real pendiente SELECT borrador |
+| 36 | `MON_ESTADO_CONTROL` | Base monitoreo | Rol no declarado (esquema base) | 3 | rev1 | Disponible; uso real pendiente SELECT borrador |
+| 40 | `CAT_NIVEL_RIESGO` | Base cálculo | `CALCULO` (metadato verificado) | 9 (ELE 216–224) | rev1 (CREV 18) | Excluido de captura; pin en F02/F14 |
+| 41 | `CAT_EFECTIVIDAD_ESCALA` | Base cálculo | `CALCULO` (metadato verificado) | 6 (ELE 225–230) | rev1 (CREV 19) | Excluido de captura; contrato consistencia (sin pin directo) |
+| 42 | `CAT_EFECTIVIDAD_NIVEL` | Base cálculo | `CALCULO` (metadato verificado) | 6 (ELE 231–236) | rev1 (CREV 20) | Excluido de captura; pin en F03/F05/F07 |
+| 43 | `CAT_EFECTIVIDAD_PORCENTAJE` | Base cálculo | `CALCULO` (metadato verificado) | 6 (ELE 237–242) | rev1 (CREV 21) | Excluido de captura; pin en F04/F06/F08 |
+| 37 | `prue` | Inactivo (fuera base 62) | Prueba inactiva | 0 activos (1 inact.) | Con revisión | Excluido por defecto; no vinculado |
+| 38 | `PRUE` | Inactivo (fuera base 62) | Prueba inactiva | 0 activos (1 inact.) | Con revisión | Excluido por defecto; no vinculado |
+| 39 | `prueba` | Inactivo (fuera base 62) | Prueba inactiva | 0 activos (1 inact.) | Con revisión | Excluido por defecto; no vinculado |
+| — | `MR_NIVEL_RIESGO` | Snapshot histórico | Solo en `MATRIZ_RIESGOS_LAFT_V1 v1` | N/A (sin maestro) | Snapshot embebido | Distinguido de `CAT_NIVEL_RIESGO`; sin alias |
+| Pub 48 | `UAT_N5_FORMULA_01` v1 | UAT (fuera base 62) | Fórmula UAT (`2+3`) | N/A | v1 `PUBLISHED` (0 pins) | No vinculado a MP01 |
+| Pub 49 | `UAT_N5_FUNCION_01` v1 | UAT (fuera base 62) | Función UAT (`x*2`, arg `X`) | N/A | v1 `PUBLISHED` (0 pins) | Pin de Pub 51; no vinculado a MP01 |
+| Pub 50 | `UAT_N5_PARAMETRO_01` v1 | UAT (fuera base 62) | Parámetro UAT (`0.50`) | N/A | v1 `PUBLISHED` (0 pins) | Pin de Pub 51; no vinculado a MP01 |
+| Pub 51 | `UAT_N5_FORMULA_02` v1 | UAT (fuera base 62) | Fórmula conjunta (`8.50`) | N/A | v1 `PUBLISHED` (2 pins: FUN 41 + PAR 21) | No vinculado a MP01 |
+
+- **Pendientes:** Quality Gate remoto de CI para este SHA (acreditando `109/109` suites frontend, `0` infracciones UX, `ISSUE65_XE_N5_CAP_ROL_BASEPERSISTED=PASS`, pasos 38–50 con `34/34` fórmulas y `2,006/2,006` resultados), revisión independiente de CHAT y UAT/consultas SELECT-only de Javier. Issue #65 permanece `OPEN`; Nivel 6 no iniciado.
