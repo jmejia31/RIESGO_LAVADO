@@ -1,29 +1,25 @@
-<section class="calculation-workspace space-y-4" [class.has-publication-gate]="!!recursoPublicacion()" aria-labelledby="titulo-configuracion-calculo">
-  <header class="calculation-workspace__header rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-    <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-      <div>
-        <p class="text-xs font-bold uppercase tracking-[.16em] text-ihss-700">Matrices de Riesgos</p>
-        <h2 id="titulo-configuracion-calculo" class="mt-1 text-xl font-bold text-slate-950">Configuración de cálculo</h2>
-        <p class="mt-1 max-w-3xl text-sm text-slate-600">Administre fórmulas, funciones y parámetros versionados. Reglas y catálogos continúan utilizando sus fuentes institucionales existentes.</p>
-      </div>
-    </div>
-    <nav class="institutional-selection institutional-selection--regular mt-5 flex flex-wrap border-t border-slate-100 pt-4" aria-label="Dominios de configuración de cálculo" role="tablist">
+<section class="calculation-workspace" [class.has-publication-gate]="!!recursoPublicacion()" aria-labelledby="titulo-configuracion-calculo">
+  <header class="calculation-workspace__header">
+    <h2 id="titulo-configuracion-calculo" class="text-base font-bold text-slate-950">Configuración de cálculo</h2>
+    <nav class="institutional-selection institutional-selection--regular flex max-w-full min-w-0 flex-nowrap overflow-x-auto" aria-label="Dominios de configuración de cálculo" role="tablist">
       @for (item of [{id:'formulas', label:'Fórmulas'}, {id:'funciones', label:'Funciones'}, {id:'parametros', label:'Parámetros'}, {id:'reglas', label:'Reglas de cálculo'}, {id:'catalogos', label:'Catálogos'}]; track item.id) {
         <button type="button"
           role="tab"
           [attr.id]="'tab-' + item.id"
           [attr.aria-selected]="tab() === item.id"
           [attr.tabindex]="tab() === item.id ? 0 : -1"
-          class="institutional-selection__item rounded-xl px-4 py-2 text-sm"
+          class="institutional-selection__item rounded-xl px-3.5 py-1.5 text-sm"
           (click)="seleccionarTab($any(item.id))">{{ item.label }}</button>
       }
     </nav>
   </header>
 
-  <div class="config-global-toolbar" aria-label="Controles de la vista actual">
-    <span class="config-global-toolbar__context">{{ tab() === 'formulas' ? 'Gobierno de fórmulas' : tab() === 'funciones' ? 'Registro de funciones' : tab() === 'parametros' ? 'Parámetros tipados' : tab() === 'reglas' ? 'Metodología vigente' : 'Catálogos institucionales' }}</span>
-    @if (tab() === 'formulas' || tab() === 'funciones' || tab() === 'parametros') { <label class="config-toggle"><input type="checkbox" [checked]="incluirInactivas()" (change)="incluirInactivas.set($any($event.target).checked); cambiarInactivas()" /> Incluir inactivas</label> }
-  </div>
+  @if (tab() === 'formulas' || tab() === 'funciones' || tab() === 'parametros') {
+    <div class="config-global-toolbar flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-center min-h-9 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5" aria-label="Controles de la vista actual">
+      <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">{{ tab() === 'formulas' ? 'Gobierno de fórmulas' : tab() === 'funciones' ? 'Registro de funciones' : 'Parámetros tipados' }}</span>
+      <label class="config-toggle"><input type="checkbox" [checked]="incluirInactivas()" (change)="incluirInactivas.set($any($event.target).checked); cambiarInactivas()" /> Incluir inactivas</label>
+    </div>
+  }
 
   @if (error()) { <div role="alert" class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"><span>{{ error() }}</span>@if (conflictoConcurrencia()) {<button type="button" class="config-icon-button config-icon-button--muted" aria-label="Recargar versión vigente" title="Recargar versión vigente" [disabled]="operacionEnCurso()" (click)="recargarTrasConflicto()"><app-action-icon action="refresh"></app-action-icon></button>}</div> }
   @if (mensaje()) { <div role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">{{ mensaje() }}</div> }
@@ -39,9 +35,9 @@
             <app-action-icon action="create"></app-action-icon>
           </button>
             </div>
-            <div class="config-list-toolbar p-4">
-              <div class="config-list-toolbar__search"><label for="buscar-formulas" class="sr-only">Buscar fórmulas</label><input id="buscar-formulas" type="search" [value]="busqueda()" (input)="busqueda.set($any($event.target).value)" placeholder="Buscar por código o nombre…" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-ihss-500 focus:outline-none focus:ring-2 focus:ring-ihss-500/20" /></div>
-              <div class="config-record-navigation" [class.has-selection]="!!formulaSeleccionada()" aria-label="Navegación contextual de fórmulas"><span class="config-record-navigation__position">{{ formulaPosicion() }}</span>@if (formulaSeleccionada()) {<button type="button" class="config-icon-button config-record-navigation__button" [disabled]="!puedeNavegar(formulasFiltradas(), formulaSeleccionada(), -1)" (click)="navegarFormula(-1)" aria-label="Fórmula anterior" title="Fórmula anterior"><app-action-icon action="previous"></app-action-icon></button><button type="button" class="config-icon-button config-record-navigation__button" [disabled]="!puedeNavegar(formulasFiltradas(), formulaSeleccionada(), 1)" (click)="navegarFormula(1)" aria-label="Fórmula siguiente" title="Fórmula siguiente"><app-action-icon action="next"></app-action-icon></button>}</div>
+            <div class="config-list-toolbar flex items-center gap-3 p-4">
+              <div class="flex-1 min-w-0"><label for="buscar-formulas" class="sr-only">Buscar fórmulas</label><input id="buscar-formulas" type="search" [value]="busqueda()" (input)="busqueda.set($any($event.target).value)" placeholder="Buscar por código o nombre…" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-ihss-500 focus:outline-none focus:ring-2 focus:ring-ihss-500/20" /></div>
+              <div class="config-record-navigation flex flex-wrap xl:flex-nowrap items-center gap-1.5 min-h-8 text-xs text-slate-600" [class.has-selection]="!!formulaSeleccionada()" aria-label="Navegación contextual de fórmulas"><span class="config-record-navigation__position">{{ formulaPosicion() }}</span>@if (formulaSeleccionada()) {<button type="button" class="config-icon-button config-record-navigation__button" [disabled]="!puedeNavegar(formulasFiltradas(), formulaSeleccionada(), -1)" (click)="navegarFormula(-1)" aria-label="Fórmula anterior" title="Fórmula anterior"><app-action-icon action="previous"></app-action-icon></button><button type="button" class="config-icon-button config-record-navigation__button" [disabled]="!puedeNavegar(formulasFiltradas(), formulaSeleccionada(), 1)" (click)="navegarFormula(1)" aria-label="Fórmula siguiente" title="Fórmula siguiente"><app-action-icon action="next"></app-action-icon></button>}</div>
             </div>
             <div class="divide-y divide-slate-100">
               @for (item of formulasFiltradas(); track item.id) { <button type="button" class="flex w-full items-start justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50 focus:bg-slate-50 focus:outline-none" [class.bg-ihss-50]="formulaSeleccionada()?.id === item.id" (click)="seleccionarFormula(item)"><span class="min-w-0"><strong class="block truncate text-sm text-slate-900">{{ formulaNombreVisible(item) }}</strong><span class="mt-1 block truncate font-mono text-[10px] text-slate-500">{{ item.codigo }}</span></span><span class="shrink-0 rounded-full px-2 py-1 text-[10px] font-bold" [class.bg-emerald-100]="item.estado === 'ACTIVE'" [class.text-emerald-800]="item.estado === 'ACTIVE'" [class.bg-slate-100]="item.estado !== 'ACTIVE'" [class.text-slate-600]="item.estado !== 'ACTIVE'">{{ estadoLabel(item.estado) }}</span></button> }
@@ -100,7 +96,7 @@
       @case ('funciones') {
         <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]"><section class="rounded-2xl border border-slate-200 bg-white shadow-sm"><div class="flex items-center justify-between border-b border-slate-100 p-4"><div><h3 class="text-sm font-bold text-slate-900">Funciones</h3><p class="text-xs text-slate-500">Nativas allowlisted y compuestas DSL.</p></div><button type="button" (click)="prepararNuevaFuncion()" class="config-icon-button config-icon-button--primary" aria-label="Nueva función" title="Nueva función">
             <app-action-icon action="create"></app-action-icon>
-          </button></div><div class="config-list-toolbar p-4"><div class="config-list-toolbar__search"><label for="buscar-funciones" class="sr-only">Buscar funciones</label><input id="buscar-funciones" type="search" [value]="busqueda()" (input)="busqueda.set($any($event.target).value)" placeholder="Buscar función…" aria-label="Buscar funciones" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></div><div class="config-record-navigation" [class.has-selection]="!!funcionSeleccionada()" aria-label="Navegación contextual de funciones"><span class="config-record-navigation__position">{{ funcionPosicion() }}</span>@if (funcionSeleccionada()) {<button type="button" class="config-icon-button config-record-navigation__button" [disabled]="!puedeNavegar(funcionesFiltradas(), funcionSeleccionada(), -1)" (click)="navegarFuncion(-1)" aria-label="Función anterior" title="Función anterior"><app-action-icon action="previous"></app-action-icon></button><button type="button" class="config-icon-button config-record-navigation__button" [disabled]="!puedeNavegar(funcionesFiltradas(), funcionSeleccionada(), 1)" (click)="navegarFuncion(1)" aria-label="Función siguiente" title="Función siguiente"><app-action-icon action="next"></app-action-icon></button>}</div></div><div class="divide-y divide-slate-100">@for (item of funcionesFiltradas(); track item.id) {<button type="button" class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50" [class.bg-ihss-50]="funcionSeleccionada()?.id === item.id" (click)="seleccionarFuncion(item)"><span class="min-w-0"><strong class="block truncate font-mono text-xs">{{ item.codigo }}</strong>@if (item.codigo !== item.nombre) {<span class="mt-1 block truncate text-sm text-slate-700">{{ item.nombre }}</span>}@if (item.descripcion) {<small class="mt-1 block truncate text-xs text-slate-500">{{ item.descripcion }}</small>}@if (item.categoria && item.categoria.toUpperCase() !== 'CALCULO') {<small class="mt-1 block truncate text-[10px] font-bold uppercase tracking-wide text-slate-500">{{ item.categoria }}</small>}</span><span class="shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold">{{ estadoLabel(item.estado) }}</span></button>} @empty {<p class="p-8 text-center text-sm text-slate-500">No hay funciones para los filtros actuales.</p>}</div></section>
+          </button></div><div class="config-list-toolbar flex items-center gap-3 p-4"><div class="flex-1 min-w-0"><label for="buscar-funciones" class="sr-only">Buscar funciones</label><input id="buscar-funciones" type="search" [value]="busqueda()" (input)="busqueda.set($any($event.target).value)" placeholder="Buscar función…" aria-label="Buscar funciones" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></div><div class="config-record-navigation flex flex-wrap xl:flex-nowrap items-center gap-1.5 min-h-8 text-xs text-slate-600" [class.has-selection]="!!funcionSeleccionada()" aria-label="Navegación contextual de funciones"><span class="config-record-navigation__position">{{ funcionPosicion() }}</span>@if (funcionSeleccionada()) {<button type="button" class="config-icon-button config-record-navigation__button" [disabled]="!puedeNavegar(funcionesFiltradas(), funcionSeleccionada(), -1)" (click)="navegarFuncion(-1)" aria-label="Función anterior" title="Función anterior"><app-action-icon action="previous"></app-action-icon></button><button type="button" class="config-icon-button config-record-navigation__button" [disabled]="!puedeNavegar(funcionesFiltradas(), funcionSeleccionada(), 1)" (click)="navegarFuncion(1)" aria-label="Función siguiente" title="Función siguiente"><app-action-icon action="next"></app-action-icon></button>}</div></div><div class="divide-y divide-slate-100">@for (item of funcionesFiltradas(); track item.id) {<button type="button" class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50" [class.bg-ihss-50]="funcionSeleccionada()?.id === item.id" (click)="seleccionarFuncion(item)"><span class="min-w-0"><strong class="block truncate font-mono text-xs">{{ item.codigo }}</strong>@if (item.codigo !== item.nombre) {<span class="mt-1 block truncate text-sm text-slate-700">{{ item.nombre }}</span>}@if (item.descripcion) {<small class="mt-1 block truncate text-xs text-slate-500">{{ item.descripcion }}</small>}@if (item.categoria && item.categoria.toUpperCase() !== 'CALCULO') {<small class="mt-1 block truncate text-[10px] font-bold uppercase tracking-wide text-slate-500">{{ item.categoria }}</small>}</span><span class="shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold">{{ estadoLabel(item.estado) }}</span></button>} @empty {<p class="p-8 text-center text-sm text-slate-500">No hay funciones para los filtros actuales.</p>}</div></section>
           <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">@if (modoFuncion() !== 'none') {<div class="space-y-4"><div class="flex items-center justify-between"><h3 class="text-sm font-bold">{{ modoFuncion() === 'create' ? 'Crear función y versión inicial' : modoFuncion() === 'edit' ? 'Editar borrador de función' : 'Crear nueva versión' }}</h3><button type="button" [disabled]="operacionEnCurso()" (click)="cancelarEdicionFuncion()" class="config-icon-button config-icon-button--muted" aria-label="Cancelar edición de función" title="Cancelar">
             <app-action-icon action="cancel"></app-action-icon>
           </button></div>@if (modoFuncion() === 'create') {<div class="grid gap-3 sm:grid-cols-2"><label class="text-xs font-semibold">Código<input [(ngModel)]="funcionForm.codigo" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm" /></label><label class="text-xs font-semibold">Nombre<input [(ngModel)]="funcionForm.nombre" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label></div>}<div class="grid gap-3 sm:grid-cols-3"><label class="text-xs font-semibold">Tipo<select [(ngModel)]="funcionForm.tipo" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="NATIVE">NATIVE</option><option value="COMPOSITE">COMPOSITE</option></select></label><label class="text-xs font-semibold">Resultado<select [(ngModel)]="funcionForm.tipoResultado" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"><option>DECIMAL</option><option>INTEGER</option><option>BOOLEAN</option><option>TEXT</option></select></label><label class="text-xs font-semibold">Categoría<input [(ngModel)]="funcionForm.categoria" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label></div>@if (funcionForm.tipo === 'NATIVE') {<label class="block text-xs font-semibold">HandlerKey allowlisted<select [(ngModel)]="funcionForm.handlerKey" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm"><option value="">Seleccione el handler compilado</option>@for (handler of handlerKeys; track handler) {<option [value]="handler">{{ handler }}</option>}</select><span class="mt-1 block font-normal text-slate-500">La selección es metadata segura; el backend sigue validando la allowlist.</span></label>} @else {<label class="block text-xs font-semibold">Definición DSL<textarea [(ngModel)]="funcionForm.definicionDsl" rows="3" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm"></textarea></label>}<div class="grid gap-3 sm:grid-cols-2"><label class="text-xs font-semibold">Aridad mínima<input type="number" min="0" [(ngModel)]="funcionForm.minArity" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label><label class="text-xs font-semibold">Aridad máxima<input type="number" min="0" [(ngModel)]="funcionForm.maxArity" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label></div>
@@ -120,7 +116,7 @@
       @case ('parametros') {
         <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]" [class.is-compact-collection]="parametrosFiltrados().length <= 6"><section class="rounded-2xl border border-slate-200 bg-white shadow-sm"><div class="flex items-center justify-between border-b border-slate-100 p-4"><div><h3 class="text-sm font-bold text-slate-900">Parámetros de cálculo</h3><p class="text-xs text-slate-500">Valores tipados y reproducibles.</p></div><button type="button" (click)="prepararNuevoParametro()" class="config-icon-button config-icon-button--primary" aria-label="Nuevo parámetro" title="Nuevo parámetro">
             <app-action-icon action="create"></app-action-icon>
-          </button></div><div class="config-list-toolbar p-4"><div class="config-list-toolbar__search"><label for="buscar-parametros" class="sr-only">Buscar parámetros</label><input id="buscar-parametros" type="search" [value]="busqueda()" (input)="busqueda.set($any($event.target).value)" placeholder="Buscar parámetro…" aria-label="Buscar parámetros" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></div><div class="config-record-navigation" [class.has-selection]="!!parametroSeleccionado()" aria-label="Navegación contextual de parámetros"><span class="config-record-navigation__position">{{ parametroPosicion() }}</span>@if (parametroSeleccionado()) {<button type="button" class="config-icon-button config-record-navigation__button" [disabled]="!puedeNavegar(parametrosFiltrados(), parametroSeleccionado(), -1)" (click)="navegarParametro(-1)" aria-label="Parámetro anterior" title="Parámetro anterior"><app-action-icon action="previous"></app-action-icon></button><button type="button" class="config-icon-button config-record-navigation__button" [disabled]="!puedeNavegar(parametrosFiltrados(), parametroSeleccionado(), 1)" (click)="navegarParametro(1)" aria-label="Parámetro siguiente" title="Parámetro siguiente"><app-action-icon action="next"></app-action-icon></button>}</div></div><div class="divide-y divide-slate-100">@for (item of parametrosFiltrados(); track item.id) {<button type="button" class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50" [class.bg-ihss-50]="parametroSeleccionado()?.id === item.id" (click)="seleccionarParametro(item)"><span class="min-w-0"><strong class="block truncate font-mono text-xs">{{ item.codigo }}</strong><span class="text-sm text-slate-700">{{ item.nombre }} · {{ item.tipo }}</span></span><span class="shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold">{{ estadoLabel(item.estado) }}</span></button>} @empty {<p class="p-8 text-center text-sm text-slate-500">No hay parámetros para los filtros actuales.</p>}</div></section>
+          </button></div><div class="config-list-toolbar flex items-center gap-3 p-4"><div class="flex-1 min-w-0"><label for="buscar-parametros" class="sr-only">Buscar parámetros</label><input id="buscar-parametros" type="search" [value]="busqueda()" (input)="busqueda.set($any($event.target).value)" placeholder="Buscar parámetro…" aria-label="Buscar parámetros" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></div><div class="config-record-navigation flex flex-wrap xl:flex-nowrap items-center gap-1.5 min-h-8 text-xs text-slate-600" [class.has-selection]="!!parametroSeleccionado()" aria-label="Navegación contextual de parámetros"><span class="config-record-navigation__position">{{ parametroPosicion() }}</span>@if (parametroSeleccionado()) {<button type="button" class="config-icon-button config-record-navigation__button" [disabled]="!puedeNavegar(parametrosFiltrados(), parametroSeleccionado(), -1)" (click)="navegarParametro(-1)" aria-label="Parámetro anterior" title="Parámetro anterior"><app-action-icon action="previous"></app-action-icon></button><button type="button" class="config-icon-button config-record-navigation__button" [disabled]="!puedeNavegar(parametrosFiltrados(), parametroSeleccionado(), 1)" (click)="navegarParametro(1)" aria-label="Parámetro siguiente" title="Parámetro siguiente"><app-action-icon action="next"></app-action-icon></button>}</div></div><div class="divide-y divide-slate-100">@for (item of parametrosFiltrados(); track item.id) {<button type="button" class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50" [class.bg-ihss-50]="parametroSeleccionado()?.id === item.id" (click)="seleccionarParametro(item)"><span class="min-w-0"><strong class="block truncate font-mono text-xs">{{ item.codigo }}</strong><span class="text-sm text-slate-700">{{ item.nombre }} · {{ item.tipo }}</span></span><span class="shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold">{{ estadoLabel(item.estado) }}</span></button>} @empty {<p class="p-8 text-center text-sm text-slate-500">No hay parámetros para los filtros actuales.</p>}</div></section>
           <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">@if (modoParametro() !== 'none') {<div class="space-y-4"><div class="flex items-center justify-between"><h3 class="text-sm font-bold">{{ modoParametro() === 'create' ? 'Crear parámetro y versión inicial' : modoParametro() === 'edit' ? 'Editar borrador de parámetro' : 'Crear nueva versión' }}</h3><button type="button" [disabled]="operacionEnCurso()" (click)="cancelarEdicionParametro()" class="config-icon-button config-icon-button--muted" aria-label="Cancelar edición de parámetro" title="Cancelar">
             <app-action-icon action="cancel"></app-action-icon>
           </button></div>@if (modoParametro() === 'create') {<div class="grid gap-3 sm:grid-cols-2"><label class="text-xs font-semibold">Código<input [(ngModel)]="parametroForm.codigo" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm" /></label><label class="text-xs font-semibold">Nombre<input [(ngModel)]="parametroForm.nombre" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label></div>}<label class="block text-xs font-semibold">Tipo<select [(ngModel)]="parametroForm.tipo" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"><option>INTEGER</option><option>DECIMAL</option><option>BOOLEAN</option><option>TEXT</option><option>DATE</option></select></label>@switch (parametroForm.tipo) {@case ('INTEGER') {<label class="block text-xs font-semibold">Valor entero<input type="number" [(ngModel)]="parametroForm.valorEntero" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>} @case ('DECIMAL') {<label class="block text-xs font-semibold">Valor decimal<input type="number" [(ngModel)]="parametroForm.valorDecimal" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>} @case ('BOOLEAN') {<label class="inline-flex items-center gap-2 text-xs font-semibold"><input type="checkbox" [checked]="parametroForm.valorBooleano === true" (change)="parametroForm.valorBooleano = $any($event.target).checked" class="h-4 w-4 rounded border-slate-300 text-ihss-600" /> Valor booleano</label>} @case ('TEXT') {<label class="block text-xs font-semibold">Valor de texto<textarea [(ngModel)]="parametroForm.valorTexto" rows="2" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"></textarea></label>} @case ('DATE') {<label class="block text-xs font-semibold">Fecha<input type="date" [(ngModel)]="parametroForm.valorFecha" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>}}<button type="button" [disabled]="operacionEnCurso() || !!conflictoConcurrencia() || !parametroFormularioValido()" (click)="guardarParametro()" class="config-icon-button config-icon-button--primary" aria-label="Guardar parámetro" title="Guardar">
@@ -132,97 +128,151 @@
           </button>} @for (estado of estadosVersionPermitidos(version.estado); track estado) {<button type="button" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 font-semibold hover:bg-slate-50" [disabled]="operacionEnCurso()" [attr.aria-label]="etiquetaAccionEstado(estado)" [attr.title]="etiquetaAccionEstado(estado)" (click)="cambiarCicloVersion('PARAMETER', parametroSeleccionado()!.codigo, version, estado)"><app-action-icon [action]="iconoAccionEstado(estado)"></app-action-icon><span>{{ etiquetaAccionEstado(estado) }}</span></button>} @if (version.estado === 'APPROVED') {<button type="button" class="inline-flex items-center gap-1 rounded-lg bg-ihss-700 px-2 py-1 font-semibold text-white hover:bg-ihss-800" [disabled]="operacionEnCurso()" aria-label="Revisar y publicar versión" title="Revisar y publicar versión" (click)="prepararPublicacion('PARAMETER', parametroSeleccionado()!.codigo, version)"><app-action-icon action="publish"></app-action-icon><span>Revisar y publicar</span></button>}</td></tr>} @empty {<tr><td colspan="6" class="px-2 py-6 text-center text-slate-500">Sin versiones.</td></tr>}</tbody></table></div>} @else {<div class="flex min-h-64 items-center justify-center text-center text-sm text-slate-500">Seleccione un parámetro para consultar sus versiones.</div>}</section></div>
       }
       @case ('reglas') {
-        <section class="config-dossier rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <header class="config-section-heading">
-            <div><p class="config-eyebrow">Fuente operativa</p><h3 class="text-base font-bold text-slate-900">Reglas de cálculo</h3><p class="mt-1 text-sm text-slate-600">Consulta de la metodología vigente; la UI no ejecuta reglas ni crea un Rule Engine paralelo.</p></div>
-            @if (metodologia(); as metodologia) { <span class="config-count">{{ metodologia.reglas.length }} regla(s)</span> }
+        <section class="config-dossier">
+          <header class="flex items-start justify-between gap-4 border-b border-slate-200 pb-3">
+            <div><p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Fuente operativa</p><h3 class="text-base font-bold text-slate-900">Reglas de cálculo</h3><p class="mt-1 text-sm text-slate-600">Consulta de la metodología vigente; la UI no ejecuta reglas ni crea un Rule Engine paralelo.</p></div>
+            @if (metodologia(); as metodologia) { <span class="text-xs font-bold text-slate-600 whitespace-nowrap">{{ metodologia.reglas.length }} regla(s)</span> }
           </header>
           @if (metodologia(); as metodologia) {
-            <div class="config-context-strip"><span><strong>Metodología</strong> {{ metodologia.codigo }}</span><span><strong>Versión</strong> {{ metodologia.version }}</span><span><strong>Fuente</strong> Institucional vigente</span></div>
+            <div class="my-2.5 flex flex-wrap gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600"><span><strong>Metodología</strong> {{ metodologia.codigo }}</span><span><strong>Versión</strong> {{ metodologia.version }}</span><span><strong>Fuente</strong> Institucional vigente</span></div>
             <div class="rules-list">
               @for (regla of metodologia.reglas; track regla.codigo + regla.version) {
-                <article class="rule-record"><div><p class="config-eyebrow">Identidad de regla</p><p class="rule-record__code">{{ regla.codigo }}</p></div><dl class="rule-record__facts"><div><dt>Versión</dt><dd>{{ regla.version }}</dd></div><div><dt>Algoritmo</dt><dd>{{ regla.algoritmoId }}</dd></div><div><dt>Relación</dt><dd>Metodología vigente</dd></div></dl></article>
-              } @empty { <p class="config-empty-compact">La metodología vigente no tiene reglas declaradas.</p> }
+                <article class="rule-record"><div><p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Identidad de regla</p><p class="font-mono text-sm font-bold text-slate-900">{{ regla.codigo }}</p></div><dl class="rule-record__facts text-xs"><div><dt class="text-slate-500">Versión</dt><dd class="font-semibold">{{ regla.version }}</dd></div><div><dt class="text-slate-500">Algoritmo</dt><dd class="font-semibold">{{ regla.algoritmoId }}</dd></div><div><dt class="text-slate-500">Relación</dt><dd>Metodología vigente</dd></div></dl></article>
+              } @empty { <p class="my-2 rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-600">La metodología vigente no tiene reglas declaradas.</p> }
             </div>
-          } @else { <p class="config-empty-compact config-empty-compact--warning">No se pudo cargar la metodología vigente.</p> }
+          } @else { <p class="my-2 rounded-xl border border-dashed border-amber-300 bg-amber-50 p-4 text-center text-xs text-amber-800">No se pudo cargar la metodología vigente.</p> }
         </section>
       }
       @case ('catalogos') {
-        <section class="config-dossier rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <header class="config-section-heading">
-            <div><p class="config-eyebrow">Biblioteca institucional persistida</p><h3 class="text-base font-bold text-slate-900">Catálogos centrales</h3><p class="mt-1 text-sm text-slate-600">Inventario real desde Oracle (maestros y revisiones persistidas). Diferencia captura/monitoreo y cálculo, manteniendo inactivos separados.</p></div>
-            <div class="flex flex-wrap items-center gap-2"><span class="config-count">{{ catalogosActivosCount() }} activo(s) · {{ catalogosCalculoCount() }} cálculo · {{ catalogosCapturaCount() }} captura · {{ catalogosInactivosCount() }} inactivo(s)</span><button type="button" class="config-icon-button config-icon-button--muted" aria-label="Recargar biblioteca de catálogos" title="Recargar biblioteca de catálogos" [disabled]="catalogosCargando()" (click)="cargarCatalogosBiblioteca()"><app-action-icon action="refresh"></app-action-icon></button></div>
+        <section class="config-dossier catalog-dossier" aria-labelledby="titulo-catalogos-institucionales">
+          <header class="catalog-toolbar flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-slate-200 shrink-0">
+            <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+              <h3 id="titulo-catalogos-institucionales" class="text-base font-bold text-slate-900">Catálogos institucionales</h3>
+              <span class="text-xs font-bold text-slate-600 whitespace-nowrap" data-catalog-count>{{ catalogosContadorTexto() }}</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+              <label class="w-full sm:w-64 min-w-0">
+                <span class="sr-only">Buscar catálogos</span>
+                <input id="buscar-catalogos" type="search" [value]="busquedaCatalogos()" (input)="actualizarBusquedaCatalogos($any($event.target).value)" placeholder="Buscar por nombre o código…" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-ihss-500 focus:outline-none focus:ring-2 focus:ring-ihss-500/20" />
+              </label>
+              <label class="config-toggle">
+                <input type="checkbox" [checked]="incluirCatalogosInactivos()" (change)="cambiarIncluirCatalogosInactivos($any($event.target).checked)" />
+                Incluir inactivos
+              </label>
+              <button type="button" class="config-icon-button config-icon-button--muted" aria-label="Recargar biblioteca de catálogos" title="Recargar biblioteca de catálogos" [disabled]="catalogosCargando()" (click)="cargarCatalogosBiblioteca()">
+                <app-action-icon action="refresh"></app-action-icon>
+              </button>
+            </div>
           </header>
           @if (catalogosError()) {
-            <div role="alert" class="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"><span>{{ catalogosError() }}</span><button type="button" class="config-icon-button config-icon-button--muted" aria-label="Reintentar carga de catálogos" title="Reintentar carga de catálogos" [disabled]="catalogosCargando()" (click)="cargarCatalogosBiblioteca()"><app-action-icon action="retry"></app-action-icon></button></div>
+            <div role="alert" class="mb-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-medium text-red-800"><span>{{ catalogosError() }}</span><button type="button" class="config-icon-button config-icon-button--muted" aria-label="Reintentar carga de catálogos" title="Reintentar carga de catálogos" [disabled]="catalogosCargando()" (click)="cargarCatalogosBiblioteca()"><app-action-icon action="retry"></app-action-icon></button></div>
           }
           @if (catalogosAdvertencia()) {
-            <div role="status" class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">{{ catalogosAdvertencia() }}</div>
+            <div role="status" class="mb-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-medium text-amber-900">{{ catalogosAdvertencia() }}</div>
           }
           @if (catalogosCargando()) {
-            <p class="config-empty-compact" aria-live="polite">Cargando biblioteca institucional persistida…</p>
+            <p class="config-empty-compact" aria-live="polite">Cargando catálogos institucionales…</p>
           } @else if (!catalogosError()) {
-            <div class="config-context-strip flex-wrap items-center justify-between">
-              <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar catálogos por finalidad y estado">
-                <button type="button" data-ui-control="selection" [attr.aria-pressed]="filtroCatalogos() === 'activos'" class="rounded-lg border px-2.5 py-1 text-xs font-semibold" [class.border-ihss-600]="filtroCatalogos() === 'activos'" [class.bg-ihss-50]="filtroCatalogos() === 'activos'" [class.text-ihss-800]="filtroCatalogos() === 'activos'" [class.border-slate-200]="filtroCatalogos() !== 'activos'" (click)="cambiarFiltroCatalogos('activos')">Activos ({{ catalogosActivosCount() }})</button>
-                <button type="button" data-ui-control="selection" [attr.aria-pressed]="filtroCatalogos() === 'calculo'" class="rounded-lg border px-2.5 py-1 text-xs font-semibold" [class.border-ihss-600]="filtroCatalogos() === 'calculo'" [class.bg-ihss-50]="filtroCatalogos() === 'calculo'" [class.text-ihss-800]="filtroCatalogos() === 'calculo'" [class.border-slate-200]="filtroCatalogos() !== 'calculo'" (click)="cambiarFiltroCatalogos('calculo')">Cálculo ({{ catalogosCalculoCount() }})</button>
-                <button type="button" data-ui-control="selection" [attr.aria-pressed]="filtroCatalogos() === 'captura'" class="rounded-lg border px-2.5 py-1 text-xs font-semibold" [class.border-ihss-600]="filtroCatalogos() === 'captura'" [class.bg-ihss-50]="filtroCatalogos() === 'captura'" [class.text-ihss-800]="filtroCatalogos() === 'captura'" [class.border-slate-200]="filtroCatalogos() !== 'captura'" (click)="cambiarFiltroCatalogos('captura')">Captura y otros ({{ catalogosCapturaCount() }})</button>
-                <button type="button" data-ui-control="selection" [attr.aria-pressed]="filtroCatalogos() === 'inactivos'" class="rounded-lg border px-2.5 py-1 text-xs font-semibold" [class.border-slate-700]="filtroCatalogos() === 'inactivos'" [class.bg-slate-100]="filtroCatalogos() === 'inactivos'" [class.text-slate-900]="filtroCatalogos() === 'inactivos'" [class.border-slate-200]="filtroCatalogos() !== 'inactivos'" (click)="cambiarFiltroCatalogos('inactivos')">Inactivos ({{ catalogosInactivosCount() }})</button>
-              </div>
-              <label class="min-w-[14rem] flex-1 max-w-xs"><span class="sr-only">Buscar catálogos</span><input type="search" [value]="busquedaCatalogos()" (input)="busquedaCatalogos.set($any($event.target).value)" placeholder="Buscar por código o nombre…" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-900" /></label>
-            </div>
-            @if (metodologia(); as met) {
-              @if (snapshotsSoloMetodologia().length > 0) {
-                <p class="mb-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">Metodología vigente ({{ met.codigo }} v{{ met.version }}) embebe {{ met.catalogos.length }} snapshot(s) histórico(s); {{ snapshotsSoloMetodologia().length }} solo existen como snapshot de metodología ({{ snapshotsSoloMetodologia().join(', ') }}) y no se mezclan con los maestros físicos.</p>
-              }
-            }
             <div class="catalog-layout" [class.has-selection]="catalogoSeleccionado()">
-              <div class="catalog-master">
+              <div class="catalog-master" aria-label="Lista de catálogos institucionales">
                 @for (catalogo of catalogosFiltrados(); track catalogo.id) {
-                  <button type="button" class="catalog-record" [class.is-selected]="catalogoSeleccionado()?.id === catalogo.id" [attr.aria-label]="'Consultar catálogo ' + catalogo.codigo" [attr.aria-pressed]="catalogoSeleccionado()?.id === catalogo.id" (click)="seleccionarCatalogo(catalogo)">
-                    <span class="min-w-0">
-                      <strong class="truncate">{{ catalogo.codigo }}</strong>
-                      <small class="truncate">{{ catalogo.nombre }}</small>
-                      <span class="mt-1 flex flex-wrap items-center gap-1 text-[10px]">
-                        <span class="rounded-full px-1.5 py-0.5 font-bold" [class.bg-emerald-100]="catalogo.activo" [class.text-emerald-800]="catalogo.activo" [class.bg-slate-200]="!catalogo.activo" [class.text-slate-700]="!catalogo.activo">{{ catalogo.activo ? 'Activo' : 'Inactivo' }}</span>
-                        <span class="rounded-full px-1.5 py-0.5 font-semibold" [class.bg-ihss-100]="catalogo.categoriaFinalidad === 'calculo'" [class.text-ihss-800]="catalogo.categoriaFinalidad === 'calculo'" [class.bg-slate-100]="catalogo.categoriaFinalidad !== 'calculo'" [class.text-slate-700]="catalogo.categoriaFinalidad !== 'calculo'">{{ catalogo.etiquetaFinalidad }}</span>
-                        <span class="font-mono text-slate-500">ID {{ catalogo.id }} · {{ catalogo.version !== null ? 'v' + catalogo.version : 'Rev. no acreditada' }}</span>
-                        @if (catalogo.elegibleCalculo) { <span class="rounded-full bg-ihss-50 px-1.5 py-0.5 font-semibold text-ihss-800">Elegible pin</span> }
-                        @if (catalogo.discrepancia) { <span class="rounded-full bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-900">Discrepancia</span> }
-                      </span>
+                  <button type="button"
+                    class="catalog-record"
+                    [class.is-selected]="catalogoSeleccionado()?.id === catalogo.id"
+                    [attr.aria-label]="'Consultar catálogo ' + (catalogo.nombreValido ? catalogo.nombre : catalogo.codigo)"
+                    [attr.aria-pressed]="catalogoSeleccionado()?.id === catalogo.id"
+                    (click)="seleccionarCatalogo(catalogo)">
+                    <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <strong class="text-[13px] font-bold leading-snug text-slate-900 break-words" [title]="catalogo.nombreValido ? catalogo.nombre : catalogo.codigo">{{ catalogo.nombreValido ? catalogo.nombre : 'Sin nombre registrado (' + catalogo.codigo + ')' }}</strong>
+                      @if (!catalogo.nombreValido || catalogoNombreDuplicado(catalogo)) {
+                        <span class="font-mono text-[11px] text-slate-500 break-all">{{ catalogo.codigo }}</span>
+                      }
+                      @if (!catalogo.activo || catalogo.discrepancia) {
+                        <span class="mt-0.5 flex flex-wrap gap-1">
+                          @if (!catalogo.activo) { <span class="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700">Inactivo</span> }
+                          @if (catalogo.discrepancia) { <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">Discrepancia</span> }
+                        </span>
+                      }
                     </span>
-                    <span class="catalog-record__meta"><b>{{ catalogo.elementos.length }}</b><em>elementos</em><span aria-hidden="true">›</span></span>
-                    <app-action-icon action="view"></app-action-icon>
+                    <span class="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-slate-500 whitespace-nowrap"><b class="text-sm text-slate-900">{{ catalogo.elementos.length }}</b><span class="sr-only"> elementos</span><span aria-hidden="true">›</span></span>
                   </button>
-                } @empty { <p class="config-empty-compact">No hay catálogos en la biblioteca persistida para el filtro seleccionado.</p> }
+                } @empty { <p class="config-empty-compact">No hay catálogos institucionales para la búsqueda actual.</p> }
               </div>
               @if (catalogoSeleccionado(); as catalogo) {
-                <section class="catalog-detail" aria-labelledby="catalogo-seleccionado-titulo">
-                  <header class="config-detail-heading">
+                <section class="catalog-detail flex min-w-0 min-h-0 flex-col rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4" aria-labelledby="catalogo-seleccionado-titulo">
+                  <header class="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 pb-2.5 mb-2.5">
                     <div class="min-w-0">
-                      <p class="config-eyebrow">Maestro físico persistido · ID {{ catalogo.id }}</p>
-                      <h4 id="catalogo-seleccionado-titulo">{{ catalogo.nombre }}</h4>
-                      <p>{{ catalogo.codigo }} · {{ catalogo.activo ? 'Activo' : 'Inactivo' }} · {{ catalogo.elementos.length }} elementos</p>
+                      <h4 id="catalogo-seleccionado-titulo" class="text-base font-bold text-slate-950 break-words">{{ catalogo.nombreValido ? catalogo.nombre : 'Sin nombre registrado (' + catalogo.codigo + ')' }}</h4>
+                      <p class="mt-0.5 text-xs text-slate-500">{{ catalogo.elementosMaestro.length }} {{ catalogo.elementosMaestro.length === 1 ? 'elemento' : 'elementos' }}@if (!catalogo.activo) { · Inactivo }</p>
                     </div>
-                    <button type="button" class="config-icon-button config-icon-button--muted" (click)="catalogoSeleccionado.set(null)" aria-label="Cerrar detalle del catálogo" title="Cerrar detalle"><app-action-icon action="close"></app-action-icon></button>
+                    <button type="button" class="config-icon-button config-icon-button--muted shrink-0" (click)="cerrarDetalleCatalogo()" aria-label="Cerrar detalle del catálogo" title="Cerrar detalle"><app-action-icon action="close"></app-action-icon></button>
                   </header>
-                  <dl class="mb-3 grid gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs sm:grid-cols-2">
-                    <div><dt class="font-semibold text-slate-500">Finalidad / Rol semántico</dt><dd class="mt-0.5 font-medium text-slate-900">{{ catalogo.etiquetaFinalidad }}</dd></div>
-                    <div><dt class="font-semibold text-slate-500">Estado maestro / revisión</dt><dd class="mt-0.5 font-medium text-slate-900">{{ catalogo.estadoMaestro }} · {{ catalogo.version !== null ? 'v' + catalogo.version : 'Revisión no acreditada' }} ({{ catalogo.estadoRevision || 'No acreditado' }})@if (catalogo.revisionCatalogoId) { · CREV {{ catalogo.revisionCatalogoId }}}</dd></div>
-                    <div><dt class="font-semibold text-slate-500">Elementos maestro / revisión</dt><dd class="mt-0.5 text-slate-800">Maestro: {{ catalogo.elementosMaestroCount }} · Revisión: {{ catalogo.elementosRevisionCount !== null ? catalogo.elementosRevisionCount : 'No acreditada' }}</dd></div>
-                    <div><dt class="font-semibold text-slate-500">Elegibilidad de cálculo (pins)</dt><dd class="mt-0.5 text-slate-800">{{ catalogo.elegibleCalculo ? 'Elegible como dependencia persistida (uso efectivo sujeto a pins de fórmulas publicadas)' : 'No acreditado como dependencia de cálculo' }}</dd></div>
-                    <div class="sm:col-span-2"><dt class="font-semibold text-slate-500">Origen de la revisión</dt><dd class="mt-0.5 text-slate-800">{{ catalogo.origenRevision }}</dd></div>
+                  <div class="catalog-detail__body flex-1 min-h-0 overflow-y-auto">
                     @if (catalogo.discrepancia) {
-                      <div class="sm:col-span-2"><dt class="font-semibold text-amber-800">Discrepancia detectada</dt><dd class="mt-0.5 font-medium text-amber-900">{{ catalogo.discrepancia }}</dd></div>
+                      <div role="alert" class="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">{{ catalogo.discrepancia }}</div>
                     }
-                    <div class="sm:col-span-2"><dt class="font-semibold text-slate-500">Hash SHA-256</dt><dd class="mt-0.5 break-all font-mono text-[10px] text-slate-700">{{ catalogo.hash || 'No acreditado' }}@if (catalogo.runtimeHash) { <span class="block text-slate-500">Runtime: {{ catalogo.runtimeHash }}</span> }</dd></div>
-                  </dl>
-                  <p class="mb-2 text-xs font-semibold text-slate-600">Elementos actuales del maestro físico (RL_MR_ELEMENTOS_CATALOGO)</p>
-                  <div class="overflow-x-auto"><table class="config-detail-table"><thead><tr><th>Orden</th><th>Código</th><th>Valor</th><th>Estado</th></tr></thead><tbody>@for (elemento of catalogo.elementosMaestro; track elemento.codigo) {<tr><td>{{ elemento.orden }}</td><td class="font-mono">{{ elemento.codigo }}</td><td>{{ elemento.valor }}</td><td>{{ elemento.activo ? 'Activo' : 'Inactivo' }}</td></tr>} @empty {<tr><td colspan="4" class="config-empty-compact">El maestro físico no tiene elementos registrados.</td></tr>}</tbody></table></div>
-                  @if (catalogo.elementosRevision && catalogo.elementosRevisionDifieren) {
-                    <p class="mt-4 mb-2 text-xs font-semibold text-amber-800">Elementos del snapshot de revisión persistida (RL_MR_CATALOGOS_REVISIONES — difiere del maestro)</p>
-                    <div class="overflow-x-auto"><table class="config-detail-table"><thead><tr><th>Orden</th><th>Código</th><th>Valor</th><th>Estado</th></tr></thead><tbody>@for (elemento of catalogo.elementosRevision; track elemento.codigo) {<tr><td>{{ elemento.orden }}</td><td class="font-mono">{{ elemento.codigo }}</td><td>{{ elemento.valor }}</td><td>{{ elemento.activo ? 'Activo' : 'Inactivo' }}</td></tr>}</tbody></table></div>
-                  }
+                    <div class="overflow-x-auto">
+                      <table class="config-detail-table">
+                        <thead><tr><th>Valor</th><th>Código</th><th>Orden</th><th>Estado</th></tr></thead>
+                        <tbody>
+                          @for (elemento of catalogo.elementosMaestro; track elemento.codigo) {
+                            <tr>
+                              <td class="font-medium text-slate-900">{{ elemento.valor }}</td>
+                              <td class="font-mono text-slate-600">{{ elemento.codigo }}</td>
+                              <td class="text-slate-600">{{ elemento.orden }}</td>
+                              <td>{{ elemento.activo ? 'Activo' : 'Inactivo' }}</td>
+                            </tr>
+                          } @empty {
+                            <tr><td colspan="4" class="config-empty-compact">Este catálogo no tiene elementos registrados.</td></tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                    @if (catalogo.elementosRevision && catalogo.elementosRevisionDifieren) {
+                      <p class="mt-4 mb-2 text-xs font-semibold text-amber-800">Elementos de la revisión persistida (difiere del maestro actual)</p>
+                      <div class="overflow-x-auto">
+                        <table class="config-detail-table">
+                          <thead><tr><th>Valor</th><th>Código</th><th>Orden</th><th>Estado</th></tr></thead>
+                          <tbody>
+                            @for (elemento of catalogo.elementosRevision; track elemento.codigo) {
+                              <tr>
+                                <td class="font-medium text-slate-900">{{ elemento.valor }}</td>
+                                <td class="font-mono text-slate-600">{{ elemento.codigo }}</td>
+                                <td class="text-slate-600">{{ elemento.orden }}</td>
+                                <td>{{ elemento.activo ? 'Activo' : 'Inactivo' }}</td>
+                              </tr>
+                            }
+                          </tbody>
+                        </table>
+                      </div>
+                    }
+                    <div class="mt-3 border-t border-slate-100 pt-2.5">
+                      <button type="button"
+                        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-600 hover:bg-slate-100"
+                        [attr.aria-expanded]="mostrarInfoTecnicaCatalogo()"
+                        aria-controls="catalogo-info-tecnica"
+                        (click)="alternarInfoTecnicaCatalogo()">
+                        <app-action-icon [action]="mostrarInfoTecnicaCatalogo() ? 'collapse' : 'expand'"></app-action-icon>
+                        <span>Información técnica</span>
+                      </button>
+                      @if (mostrarInfoTecnicaCatalogo()) {
+                        <dl id="catalogo-info-tecnica" class="mt-2.5 grid gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs sm:grid-cols-2">
+                          <div><dt class="font-semibold text-slate-500">Código e identidad</dt><dd class="mt-0.5 font-mono text-slate-900">{{ catalogo.codigo }} · ID {{ catalogo.id }}</dd></div>
+                          <div><dt class="font-semibold text-slate-500">Revisión y estado</dt><dd class="mt-0.5 text-slate-900">{{ catalogo.estadoMaestro }} · {{ catalogo.version !== null ? 'v' + catalogo.version : 'No acreditada' }} ({{ catalogo.estadoRevision || 'No acreditado' }})@if (catalogo.revisionCatalogoId) { · CREV {{ catalogo.revisionCatalogoId }} }</dd></div>
+                          <div><dt class="font-semibold text-slate-500">Rol técnico</dt><dd class="mt-0.5 text-slate-900">{{ catalogo.etiquetaFinalidad }}</dd></div>
+                          <div><dt class="font-semibold text-slate-500">Elementos maestro / revisión</dt><dd class="mt-0.5 text-slate-800">Maestro: {{ catalogo.elementosMaestroCount }} · Revisión: {{ catalogo.elementosRevisionCount !== null ? catalogo.elementosRevisionCount : 'No acreditada' }}</dd></div>
+                          <div class="sm:col-span-2"><dt class="font-semibold text-slate-500">Elegibilidad de cálculo</dt><dd class="mt-0.5 text-slate-800">{{ catalogo.elegibleCalculo ? 'Elegible como dependencia persistida (sujeto a pins de fórmulas publicadas)' : 'No acreditado como dependencia de cálculo' }}</dd></div>
+                          <div class="sm:col-span-2"><dt class="font-semibold text-slate-500">Origen</dt><dd class="mt-0.5 text-slate-800">{{ catalogo.origenRevision }}</dd></div>
+                          <div class="sm:col-span-2"><dt class="font-semibold text-slate-500">Hash SHA-256</dt><dd class="mt-0.5 break-all font-mono text-[10px] text-slate-700">{{ catalogo.hash || 'No acreditado' }}@if (catalogo.runtimeHash) { <span class="block text-slate-500">Runtime: {{ catalogo.runtimeHash }}</span> }</dd></div>
+                          @if (metodologia(); as met) {
+                            @if (snapshotsSoloMetodologia().length > 0) {
+                              <div class="sm:col-span-2"><dt class="font-semibold text-slate-500">Snapshots exclusivos de metodología ({{ met.codigo }} v{{ met.version }})</dt><dd class="mt-0.5 font-mono text-[11px] text-slate-700">{{ snapshotsSoloMetodologia().join(', ') }}</dd></div>
+                            }
+                          }
+                        </dl>
+                      }
+                    </div>
+                  </div>
                 </section>
               }
             </div>
@@ -231,20 +281,20 @@
       }
     }
     @if (recursoPublicacion(); as recurso) {
-      <section class="publication-gate-panel rounded-2xl border border-ihss-200 bg-white p-4 shadow-sm xl:p-5" aria-labelledby="publicacion-recurso-titulo">
-        <div class="publication-gate-panel__header flex flex-wrap items-start justify-between gap-3">
-          <div class="min-w-0 flex-1"><p class="text-xs font-bold uppercase tracking-wide text-ihss-700">Publication Gate</p><h3 id="publicacion-recurso-titulo" class="mt-1 text-base font-bold text-slate-900">Revisión de {{ recurso.tipo }} · {{ recurso.codigo }} v{{ recurso.version.version }}</h3><p class="mt-1 break-all text-xs text-slate-600">Estado aprobado · hash {{ recurso.version.hash }} · versión de fila {{ recurso.version.versionRow }}. Publicar aquí no publica el formulario.</p></div>
+      <section class="publication-gate-panel flex min-w-0 min-h-0 flex-col overflow-x-hidden rounded-2xl border border-ihss-200 bg-white p-3 shadow-sm xl:px-4 xl:py-3" aria-labelledby="publicacion-recurso-titulo">
+        <div class="publication-gate-panel__header flex shrink-0 min-w-0 flex-wrap items-start justify-between gap-2">
+          <div class="min-w-0 flex-1"><p class="text-[11px] font-bold uppercase tracking-wide text-ihss-700">Publication Gate</p><h3 id="publicacion-recurso-titulo" class="text-sm font-bold leading-5 text-slate-900">Revisión de {{ recurso.tipo }} · {{ recurso.codigo }} v{{ recurso.version.version }}</h3><p class="mt-0.5 break-all text-xs leading-tight text-slate-600">Estado aprobado · hash {{ recurso.version.hash }} · versión de fila {{ recurso.version.versionRow }}. Publicar aquí no publica el formulario.</p></div>
           <button type="button" class="config-icon-button config-icon-button--muted shrink-0" (click)="cancelarPublicacion()" aria-label="Cancelar revisión de publicación" title="Cancelar"><app-action-icon action="cancel"></app-action-icon></button>
         </div>
-        <p class="publication-gate-panel__intro mt-2 text-xs text-slate-600">Selecciona únicamente los pins directos y transitivos exactos que requiere este recurso. El servidor verifica identidad, estado, hash, revisión y dependencias; cualquier pin faltante o sobrante será rechazado.</p>
-        <div class="publication-gate-panel__deps mt-3 grid gap-2 rounded-xl border border-slate-200 p-3 sm:grid-cols-2" data-publication-gate-deps>
+        <p class="publication-gate-panel__intro mt-1.5 shrink-0 min-w-0 text-xs leading-snug text-slate-600">Selecciona únicamente los pins directos y transitivos exactos que requiere este recurso. El servidor verifica identidad, estado, hash, revisión y dependencias; cualquier pin faltante o sobrante será rechazado.</p>
+        <div class="publication-gate-panel__deps mt-2 grid gap-2 rounded-xl border border-slate-200 p-2 sm:grid-cols-2" data-publication-gate-deps>
           @for (dependencia of dependenciasPublicables(); track claveDependencia(dependencia)) {
             <label class="flex min-w-0 items-start gap-2 rounded-lg bg-slate-50 p-2 text-xs"><input type="checkbox" class="mt-0.5 shrink-0" [checked]="dependenciaSeleccionada(dependencia)" (change)="seleccionarDependencia(dependencia, $any($event.target).checked)" /><span class="min-w-0"><strong>{{ dependencia.tipo }} · {{ dependencia.codigo }} v{{ dependencia.version }}</strong><span class="block truncate font-mono text-[10px] text-slate-500">ID {{ dependencia.versionId }} · {{ dependencia.hash }}@if (dependencia.revisionCatalogoId) { · revisión {{ dependencia.revisionCatalogoId }} · runtime {{ dependencia.runtimeHash }}}</span></span></label>
           } @empty { <p class="text-xs text-slate-500">No hay dependencias publicadas o persistidas disponibles; continúa solo si el Gate confirma que la lista vacía es exacta.</p> }
         </div>
-        <div class="publication-gate-panel__footer mt-3">
-          <label class="block text-xs font-semibold text-slate-700">Motivo de publicación<textarea [(ngModel)]="motivoPublicacion" minlength="10" maxlength="500" rows="2" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="Documenta la decisión administrativa y su alcance"></textarea></label>
-          <div class="mt-3 flex flex-wrap justify-end gap-2"><button type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold" aria-label="Cancelar revisión de publicación" title="Cancelar revisión de publicación" (click)="cancelarPublicacion()"><app-action-icon action="cancel"></app-action-icon><span>Cancelar</span></button><button type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-ihss-700 px-4 py-2 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50" aria-label="Validar y publicar versión aprobada" title="Validar y publicar versión aprobada" [disabled]="operacionEnCurso() || cargandoDependencias() || motivoPublicacion.trim().length < 10" (click)="publicarVersionAprobada()"><app-action-icon action="publish"></app-action-icon><span>Validar y publicar versión</span></button></div>
+        <div class="publication-gate-panel__footer mt-2 shrink-0 min-w-0">
+          <label class="block text-xs font-semibold text-slate-700">Motivo de publicación<textarea [(ngModel)]="motivoPublicacion" minlength="10" maxlength="500" rows="2" class="mt-1 h-11 min-h-11 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm" placeholder="Documenta la decisión administrativa y su alcance"></textarea></label>
+          <div class="mt-2 flex flex-wrap justify-end gap-2"><button type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-1.5 text-sm font-semibold" aria-label="Cancelar revisión de publicación" title="Cancelar revisión de publicación" (click)="cancelarPublicacion()"><app-action-icon action="cancel"></app-action-icon><span>Cancelar</span></button><button type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-ihss-700 px-4 py-1.5 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50" aria-label="Validar y publicar versión aprobada" title="Validar y publicar versión aprobada" [disabled]="operacionEnCurso() || cargandoDependencias() || motivoPublicacion.trim().length < 10" (click)="publicarVersionAprobada()"><app-action-icon action="publish"></app-action-icon><span>Validar y publicar versión</span></button></div>
         </div>
       </section>
     }

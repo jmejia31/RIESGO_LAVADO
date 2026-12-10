@@ -43,6 +43,24 @@
   flex: 0 0 auto;
 }
 
+.matrices-cycle-nav--compact {
+  position: static;
+  padding: 0.4rem 0.6rem !important;
+  box-shadow: none !important;
+}
+
+.matrices-cycle-nav--compact .matrices-cycle-nav__tabs {
+  flex-wrap: nowrap;
+  width: 100%;
+}
+
+.matrices-cycle-nav--compact .matrices-cycle-nav__tabs button {
+  min-height: 2.15rem;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
 @media (max-width: 640px) {
   .matrices-cycle-nav {
     position: static;

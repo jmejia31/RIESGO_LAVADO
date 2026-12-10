@@ -22,6 +22,7 @@ describe('MatricesRiesgosComponent — Persistencia Bidireccional de Plantilla (
     listarFamiliasFormulario: ReturnType<typeof vi.fn>;
     listarFamiliasFormularioPaginadas: ReturnType<typeof vi.fn>;
     actualizarBorradorFormulario: ReturnType<typeof vi.fn>;
+    recuperarCatalogosAprobados: ReturnType<typeof vi.fn>;
     metodologiaVigente: ReturnType<typeof vi.fn>;
     metodologiaPorVersion: ReturnType<typeof vi.fn>;
     obtenerEvaluacion: ReturnType<typeof vi.fn>;
@@ -85,6 +86,7 @@ describe('MatricesRiesgosComponent — Persistencia Bidireccional de Plantilla (
       }])),
       listarFamiliasFormularioPaginadas: vi.fn().mockReturnValue(of({ items: [], pagina: 1, tamanoPagina: 10, totalRegistros: 0, totalPaginas: 0, totales: { totalFamilias: 0, activas: 0, inactivas: 0, archivadas: 0, totalVersiones: 0 } })),
       actualizarBorradorFormulario: vi.fn().mockReturnValue(of({ success: true, mensaje: 'Guardado' })),
+      recuperarCatalogosAprobados: vi.fn().mockReturnValue(of({ agregados: 0, conflictos: [], hash: 'sha_test_100' })),
       metodologiaVigente: vi.fn().mockReturnValue(of({ versionFormularioId: 100, codigo: 'MATRIZ_LAFT_BIDIRECCIONAL', version: 1, secciones: [], catalogos: [], reglas: [] })),
       metodologiaPorVersion: vi.fn().mockReturnValue(of({ versionFormularioId: 100, codigo: 'MATRIZ_LAFT_BIDIRECCIONAL', version: 1, secciones: [], catalogos: [], reglas: [] })),
       obtenerEvaluacion: vi.fn().mockReturnValue(of(null)),
@@ -354,5 +356,60 @@ describe('MatricesRiesgosComponent — Persistencia Bidireccional de Plantilla (
     expect(component.versionEditando()?.verJson).toBe(json);
     expect(component.errorFormBuilder()).toContain('La definición quedó guardada');
     expect(component.mensajeFormBuilder()).toBeFalsy();
+  });
+
+  it('10. N5-V1-CATALOGOS: incorpora los 4 catálogos faltantes en borrador V1 editable (11 -> 15 persistidos), detecta conflictos y bloquea versiones históricas/vigentes', async () => {
+    const initial11 = Array.from({ length: 11 }, (_, idx) => ({
+      codigo: `MR_CAP_${idx + 1}`,
+      nombre: `Catálogo captura ${idx + 1}`,
+      elementos: [{ codigo: '1', valor: 'Opción 1', orden: 1 }]
+    }));
+    const calc4 = [
+      'CAT_NIVEL_RIESGO',
+      'CAT_EFECTIVIDAD_ESCALA',
+      'CAT_EFECTIVIDAD_NIVEL',
+      'CAT_EFECTIVIDAD_PORCENTAJE'
+    ].map(codigo => ({
+      codigo,
+      nombre: codigo,
+      elementos: [{ codigo: '1', valor: 'Valor', orden: 1 }],
+      metadatosOriginales: { rolSemantico: 'CALCULO' }
+    }));
+    const json11 = JSON.stringify({
+      codigoFormulario: 'V1_EDITABLE',
+      secciones: [{ clave: 's1', titulo: 'Sección 1', campos: [{ clave: 'tipo', etiqueta: 'Tipo', tipo: 'selector-catalogo', codigoCatalogo: 'MR_CAP_1' }] }],
+      catalogos: initial11
+    });
+    const json15 = JSON.stringify({
+      codigoFormulario: 'V1_EDITABLE',
+      secciones: [{ clave: 's1', titulo: 'Sección 1', campos: [{ clave: 'tipo', etiqueta: 'Tipo', tipo: 'selector-catalogo', codigoCatalogo: 'MR_CAP_1' }] }],
+      catalogos: [...initial11, ...calc4]
+    });
+    const v1Draft11: VersionFormularioDto = { ...versionMock, verId: 151, verVersion: 1, verJson: json11, verHash: 'hash_v1_11', verEstado: 'DRAFT', verVigente: false };
+    const v1Draft15: VersionFormularioDto = { ...v1Draft11, verJson: json15, verHash: 'hash_v1_15' };
+
+    service.obtenerVersionFormulario.mockReturnValueOnce(of(v1Draft11)).mockReturnValueOnce(of(v1Draft15));
+    service.recuperarCatalogosAprobados.mockReturnValueOnce(of({ agregados: 4, conflictos: [], hash: 'hash_v1_15' }));
+    component.abrirDefinicion(v1Draft11);
+
+    await component.recuperarCatalogosDesdeBuilder(v1Draft11);
+
+    expect(service.recuperarCatalogosAprobados).toHaveBeenCalledWith(151, 'hash_v1_11');
+    expect(component.versionEditando()?.verHash).toBe('hash_v1_15');
+    const parsed = JSON.parse(component.definicionTecnica) as { catalogos: Array<{ codigo: string; metadatosOriginales?: { rolSemantico?: string } }> };
+    expect(parsed.catalogos).toHaveLength(15);
+    expect(parsed.catalogos.filter(c => c.metadatosOriginales?.rolSemantico === 'CALCULO')).toHaveLength(4);
+    expect(component.mensajeFormBuilder()).toContain('4 catálogo(s)');
+    expect(component.errorFormBuilder()).toBeFalsy();
+
+    service.recuperarCatalogosAprobados.mockReturnValueOnce(of({ agregados: 0, conflictos: ['MR_REGIMEN_AFECTADO'], hash: 'hash_v1_15' }));
+    await component.recuperarCatalogosDesdeBuilder(v1Draft15);
+    expect(component.errorFormBuilder()).toContain('MR_REGIMEN_AFECTADO');
+    expect(component.errorFormBuilder()).toContain('Ningún catálogo fue sobrescrito');
+
+    const mp01Historico: VersionFormularioDto = { ...v1Draft11, verId: 1, verCodigo: 'MP01', verEstado: 'PUBLISHED', verVigente: true };
+    service.recuperarCatalogosAprobados.mockClear();
+    await component.recuperarCatalogosDesdeBuilder(mp01Historico);
+    expect(service.recuperarCatalogosAprobados).not.toHaveBeenCalled();
   });
 });

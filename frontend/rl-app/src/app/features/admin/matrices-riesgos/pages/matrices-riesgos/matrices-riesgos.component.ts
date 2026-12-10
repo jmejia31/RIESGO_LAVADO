@@ -3348,6 +3348,69 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     });
   }
 
+  async recuperarCatalogosDesdeBuilder(version?: VersionFormularioDto): Promise<void> {
+    if (!this.esAdministrador() || this.soloLecturaDefinicion() || this.guardando()) return;
+    const versionObjetivo = version ?? this.versionEditando();
+    if (!versionObjetivo || versionObjetivo.verEstado !== 'DRAFT' || versionObjetivo.verVigente || !versionObjetivo.verHash) return;
+    if (typeof this.service.recuperarCatalogosAprobados !== 'function') return;
+
+    const confirmado = await this.confirmation.confirm({
+      title: 'Incorporar catálogos institucionales faltantes',
+      message: `Se incorporarán los catálogos activos faltantes de la biblioteca institucional persistida en el borrador ${versionObjetivo.verCodigo} v${versionObjetivo.verVersion} sin sobrescribir catálogos existentes ni asociaciones. Guarde antes cualquier cambio local pendiente.`,
+      confirmLabel: 'Sí, incorporar catálogos',
+      cancelLabel: 'Cancelar',
+      confirmIcon: 'sync',
+      confirmVariant: 'primary'
+    });
+    if (!confirmado || this.guardando()) return;
+
+    this.guardando.set(true);
+    this.operacionBuilderEnCurso.set('guardar');
+    this.limpiarAlertas();
+    this.service.recuperarCatalogosAprobados(versionObjetivo.verId, versionObjetivo.verHash).subscribe({
+      next: resultado => {
+        if (resultado.conflictos.length > 0) {
+          this.guardando.set(false);
+          this.operacionBuilderEnCurso.set(null);
+          this.mostrarError(`No se incorporaron catálogos porque existen revisiones previas en conflicto con la biblioteca vigente: ${resultado.conflictos.join(', ')}. Ningún catálogo fue sobrescrito.`);
+          return;
+        }
+        if (resultado.agregados === 0) {
+          this.guardando.set(false);
+          this.operacionBuilderEnCurso.set(null);
+          this.mostrarMensaje('El borrador ya contiene todos los catálogos institucionales activos vigentes.');
+          return;
+        }
+        this.service.obtenerVersionFormulario(versionObjetivo.verId).subscribe({
+          next: versionPersistida => {
+            this.guardando.set(false);
+            this.operacionBuilderEnCurso.set(null);
+            this.versionEditando.set(versionPersistida);
+            this.definicionTecnica = this.formatearDefinicion(versionPersistida.verJson);
+            this.soloLecturaDefinicion.set(
+              !this.esAdministrador() ||
+              versionPersistida.verVigente ||
+              versionPersistida.verEstado !== 'DRAFT'
+            );
+            this.globalState.limpiarError();
+            this.mostrarMensaje(`Se incorporaron ${resultado.agregados} catálogo(s) institucional(es) en el borrador y se verificó su persistencia.`);
+            this.cargarVersiones();
+          },
+          error: getError => {
+            this.guardando.set(false);
+            this.operacionBuilderEnCurso.set(null);
+            this.mostrarError(this.obtenerMensajeError(getError, 'Los catálogos se incorporaron, pero no se pudo recargar la versión persistida del borrador.'));
+          }
+        });
+      },
+      error: error => {
+        this.guardando.set(false);
+        this.operacionBuilderEnCurso.set(null);
+        this.mostrarError(this.obtenerMensajeErrorPublicacion(error, 'No se pudieron incorporar los catálogos institucionales faltantes en el borrador.'));
+      }
+    });
+  }
+
   private sincronizarUsosFormula(versionFormularioId: number, json: string): Observable<unknown> {
     if (!this.calculoConfig || typeof this.calculoConfig.reemplazarFormulaUsos !== 'function') return of(null);
     return this.calculoConfig.reemplazarFormulaUsos(versionFormularioId, this.extraerUsosFormula(versionFormularioId, json));

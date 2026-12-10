@@ -130,12 +130,19 @@
         <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <div>
             <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Catálogos de la Plantilla</h3>
-            <p class="text-[11px] text-slate-500">Gestión de listas y opciones dinámicas</p>
+            <p class="text-[11px] text-slate-500">{{ catalogosList().length }} {{ catalogosList().length === 1 ? 'catálogo' : 'catálogos' }}</p>
           </div>
           @if (!bloqueadoParaMutacion) {
-            <button type="button" id="btn-nuevo-catalogo-lateral" (click)="iniciarNuevoCatalogo()" class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-ihss-50 text-ihss-700 hover:bg-ihss-100 transition-colors" title="Crear nuevo catálogo" aria-label="Crear nuevo catálogo">
-            <app-action-icon action="create"></app-action-icon>
-          </button>
+            <div class="flex items-center gap-1.5">
+              @if (esAdministrador && puedeRecuperarCatalogos) {
+                <button type="button" id="btn-recuperar-catalogos-biblioteca" (click)="solicitarRecuperarCatalogosBiblioteca()" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-ihss-200 bg-white text-ihss-700 hover:bg-ihss-50 transition-colors" title="Sincronizar catálogos institucionales faltantes" aria-label="Sincronizar catálogos institucionales faltantes">
+                  <app-action-icon action="sync"></app-action-icon>
+                </button>
+              }
+              <button type="button" id="btn-nuevo-catalogo-lateral" (click)="iniciarNuevoCatalogo()" class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-ihss-50 text-ihss-700 hover:bg-ihss-100 transition-colors" title="Crear nuevo catálogo" aria-label="Crear nuevo catálogo">
+                <app-action-icon action="create"></app-action-icon>
+              </button>
+            </div>
           }
         </div>
 
@@ -155,12 +162,12 @@
           }
 
           @for (cat of catalogosFiltrados(); track cat.codigo) {
-            <div (click)="seleccionarCatalogo(cat.codigo)" (keydown.enter)="seleccionarCatalogo(cat.codigo)" (keydown.space)="$event.preventDefault(); seleccionarCatalogo(cat.codigo)" tabindex="0" [id]="'item-catalogo-' + cat.codigo" [class.border-ihss-500]="codigoCatalogoCanonico(catalogoActivoCodigo()) === codigoCatalogoCanonico(cat.codigo)" [class.ring-2]="codigoCatalogoCanonico(catalogoActivoCodigo()) === codigoCatalogoCanonico(cat.codigo)" [class.ring-ihss-500/20]="codigoCatalogoCanonico(catalogoActivoCodigo()) === codigoCatalogoCanonico(cat.codigo)" [class.bg-ihss-50/40]="codigoCatalogoCanonico(catalogoActivoCodigo()) === codigoCatalogoCanonico(cat.codigo)" [class.border-slate-200]="codigoCatalogoCanonico(catalogoActivoCodigo()) !== codigoCatalogoCanonico(cat.codigo)" class="p-3 bg-white rounded-xl border transition-all cursor-pointer shadow-xs hover:shadow-sm">
-              <div class="flex items-start justify-between gap-2 mb-1">
-                <span class="font-mono text-[11px] font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded truncate max-w-[180px]">{{ cat.codigo }}</span>
-                <span class="text-[10px] font-semibold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-full">{{ cat.elementos.length }} opc.</span>
+            <div (click)="seleccionarCatalogo(cat.codigo)" (keydown.enter)="seleccionarCatalogo(cat.codigo)" (keydown.space)="$event.preventDefault(); seleccionarCatalogo(cat.codigo)" tabindex="0" [attr.aria-label]="'Seleccionar catálogo ' + cat.nombre" [id]="'item-catalogo-' + cat.codigo" [class.border-ihss-500]="codigoCatalogoCanonico(catalogoActivoCodigo()) === codigoCatalogoCanonico(cat.codigo)" [class.ring-2]="codigoCatalogoCanonico(catalogoActivoCodigo()) === codigoCatalogoCanonico(cat.codigo)" [class.ring-ihss-500/20]="codigoCatalogoCanonico(catalogoActivoCodigo()) === codigoCatalogoCanonico(cat.codigo)" [class.bg-ihss-50/40]="codigoCatalogoCanonico(catalogoActivoCodigo()) === codigoCatalogoCanonico(cat.codigo)" [class.border-slate-200]="codigoCatalogoCanonico(catalogoActivoCodigo()) !== codigoCatalogoCanonico(cat.codigo)" class="p-3 bg-white rounded-xl border transition-all cursor-pointer shadow-xs hover:shadow-sm">
+              <div class="flex items-start justify-between gap-2">
+                <p class="text-xs font-bold text-slate-900 leading-snug break-words" [title]="cat.nombre">{{ cat.nombre }}</p>
+                <span class="shrink-0 text-[10px] font-semibold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-full">{{ cat.elementos.length }} opc.</span>
               </div>
-              <p class="text-xs font-semibold text-slate-900 truncate">{{ cat.nombre }}</p>
+              <span class="mt-0.5 block font-mono text-[10px] text-slate-500 truncate">{{ cat.codigo }}</span>
               @if (catalogoEstaEnUso(cat.codigo)) { <div class="mt-2 flex items-center gap-1 text-[10px] font-medium text-ihss-700 bg-ihss-50 px-2 py-0.5 rounded-md"><span>🔗 En uso por {{ camposQueUsanCatalogo(cat.codigo).length }} campo(s)</span></div> }
             </div>
           }
@@ -197,7 +204,7 @@
         @if (catalogoActivo(); as cat) {
           <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm flex flex-wrap items-center justify-between gap-4">
             <div>
-              <div class="flex items-center gap-2 flex-wrap"><span class="font-mono text-xs font-bold text-slate-800 bg-slate-100 px-2.5 py-1 rounded-lg">{{ cat.codigo }}</span><span class="text-xs font-bold text-slate-900">{{ cat.nombre }}</span><span class="text-xs text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full font-medium">{{ cat.elementos.length }} elemento(s)</span></div>
+              <div class="flex items-center gap-2 flex-wrap"><h3 class="text-sm font-bold text-slate-950 break-words">{{ cat.nombre }}</h3><span class="text-xs text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full font-medium">{{ cat.elementos.length }} elemento(s)</span><span class="font-mono text-[11px] text-slate-500">{{ cat.codigo }}</span></div>
               @if (camposQueUsanCatalogo(cat.codigo); as campos) {
                 @if (campos.length > 0) { <p class="text-[11px] text-ihss-700 mt-2 bg-ihss-50/70 p-2 rounded-lg border border-ihss-100">🔗 <strong>Asociado a {{ campos.length }} campo(s):</strong> {{ campos.map(c => c.campoEtiqueta).join(', ') }}</p> }
                 @else { <p class="text-[11px] text-slate-400 mt-1">Este catálogo no está referenciado por ningún campo actualmente.</p> }

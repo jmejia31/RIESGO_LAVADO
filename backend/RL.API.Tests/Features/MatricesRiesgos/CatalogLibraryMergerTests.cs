@@ -377,6 +377,92 @@ public sealed class CatalogLibraryMergerTests
         Assert.Empty(result.Conflicts);
     }
 
+    [Fact]
+    public void V1EditableDraftWith11InitialCatalogs_Incorporates4CalculationCatalogsWithoutDuplicatesAndDetectsRevisionConflict()
+    {
+        var initial11Spec = new (long Id, string Code, string Name, int Count, int Rev)[]
+        {
+            (26, "MR_AREA_PRINCIPAL", "Área principal", 22, 1),
+            (27, "MR_AREA_RESPONSABLE", "Área responsable", 35, 1),
+            (28, "MR_AREA_CONSOLIDADA", "Área consolidada", 1, 1),
+            (29, "MR_TIPO_RIESGO", "Tipos de Riesgo", 12, 1),
+            (30, "MR_FRECUENCIA_1_5", "Escala de Frecuencia", 5, 1),
+            (31, "MR_IMPACTO_1_5", "Escala de Impacto", 5, 1),
+            (32, "MR_REGIMEN_AFECTADO", "Régimen afectado", 7, 4),
+            (33, "MR_EFECTIVIDAD_CONTROLES", "Efectividad de controles", 6, 1),
+            (34, "MR_RESPUESTA_RIESGO", "Respuesta al riesgo", 4, 1),
+            (35, "MON_ESTADO_RIESGO", "Estado del riesgo", 3, 1),
+            (36, "MON_ESTADO_CONTROL", "Estado del control", 3, 1)
+        };
+        var calc4Spec = new (long Id, string Code, string Name, int Count)[]
+        {
+            (40, "CAT_NIVEL_RIESGO", "Nivel de Riesgo Canonico (1-9)", 9),
+            (41, "CAT_EFECTIVIDAD_ESCALA", "Escala de Efectividad de Controles", 6),
+            (42, "CAT_EFECTIVIDAD_NIVEL", "Nivel Numerico de Efectividad", 6),
+            (43, "CAT_EFECTIVIDAD_PORCENTAJE", "Porcentaje de Efectividad", 6)
+        };
+
+        CatalogoMatricesDto[] initial11 = initial11Spec.Select(spec => new CatalogoMatricesDto(
+            spec.Id, spec.Code, spec.Name, true,
+            Enumerable.Range(1, spec.Count).Select(i => new ElementoCatalogoMatricesDto(spec.Id * 100 + i, i.ToString(), $"Valor {i}", i, true)).ToArray(),
+            spec.Rev, "PERSISTED", $"HASH-{spec.Code}-V{spec.Rev}", null)).ToArray();
+
+        CatalogoMatricesDto[] calc4 = calc4Spec.Select(spec => new CatalogoMatricesDto(
+            spec.Id, spec.Code, spec.Name, true,
+            Enumerable.Range(1, spec.Count).Select(i => new ElementoCatalogoMatricesDto(spec.Id * 100 + i, i.ToString(), $"Calc {i}", i, true)).ToArray(),
+            1, "PERSISTED", $"HASH-{spec.Code}-V1", "CALCULO")).ToArray();
+
+        CatalogoMatricesDto[] inactive3 = new[] { (37L, "prue"), (38L, "PRUE"), (39L, "prueba") }
+            .Select(item => new CatalogoMatricesDto(
+                item.Item1, item.Item2, $"Prueba {item.Item1}", false,
+                [new ElementoCatalogoMatricesDto(item.Item1 * 100 + 1, "X", "Inactivo", 1, false)],
+                1, "PERSISTED", $"HASH-{item.Item1}", null)).ToArray();
+
+        JsonNode initialV1Draft = CatalogLibraryMerger.IncludeApproved(
+            JsonNode.Parse("""
+                {"secciones":[{"id":"s1","titulo":"Identificación","campos":[{"campoCanonicoId":5,"clave":"tipo_riesgo","tipo":"selector-catalogo","codigoCatalogo":"MR_TIPO_RIESGO"},{"campoCanonicoId":14,"clave":"dueno_riesgo","tipo":"texto"}]}],"catalogos":[]}
+                """)!,
+            initial11,
+            replaceForNewDraft: true,
+            preserveFieldBindings: true).Definition;
+        Assert.Equal(11, initialV1Draft["catalogos"]!.AsArray().Count);
+
+        CatalogoMatricesDto[] fullLibrary18 = initial11.Concat(calc4).Concat(inactive3).ToArray();
+        CatalogMergeResult incorporated = CatalogLibraryMerger.IncludeApproved(
+            initialV1Draft, fullLibrary18, replaceForNewDraft: false, preserveFieldBindings: true);
+
+        Assert.Equal(4, incorporated.Added);
+        Assert.Empty(incorporated.Conflicts);
+        JsonArray mergedCatalogs = Assert.IsType<JsonArray>(incorporated.Definition["catalogos"]);
+        Assert.Equal(15, mergedCatalogs.Count);
+        Assert.Equal(130, mergedCatalogs.OfType<JsonObject>().Sum(c => c["elementos"]!.AsArray().Count));
+        Assert.Equal(15, mergedCatalogs.OfType<JsonObject>().Select(c => c["codigo"]!.GetValue<string>()).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        foreach (string calcCode in calc4Spec.Select(c => c.Code))
+        {
+            JsonObject calcObj = Assert.Single(mergedCatalogs.OfType<JsonObject>(), c => c["codigo"]!.GetValue<string>() == calcCode);
+            Assert.Equal("CALCULO", CatalogoSnapshotBiblioteca.LeerRolSemantico(calcObj));
+        }
+        // Existing field bindings preserved untouched
+        JsonArray fields = incorporated.Definition["secciones"]![0]!["campos"]!.AsArray();
+        Assert.Equal("MR_TIPO_RIESGO", fields[0]!["codigoCatalogo"]!.GetValue<string>());
+        Assert.Null(fields[1]!["codigoCatalogo"]);
+
+        // Idempotent second execution produces 0 additions and 0 conflicts
+        CatalogMergeResult repeated = CatalogLibraryMerger.IncludeApproved(
+            incorporated.Definition, fullLibrary18, replaceForNewDraft: false, preserveFieldBindings: true);
+        Assert.Equal(0, repeated.Added);
+        Assert.Empty(repeated.Conflicts);
+
+        // Divergent previous revision (e.g. MR_REGIMEN_AFECTADO rev 1 in draft vs rev 4 in library) fails closed with conflict
+        JsonNode divergentV1 = initialV1Draft.DeepClone();
+        JsonObject regimenSnapshot = Assert.Single(divergentV1["catalogos"]!.AsArray().OfType<JsonObject>(), c => c["codigo"]!.GetValue<string>() == "MR_REGIMEN_AFECTADO");
+        regimenSnapshot["metadatosOriginales"]!["catalogoVersion"] = 1;
+        regimenSnapshot["metadatosOriginales"]!["catalogoHash"] = "HASH-MR_REGIMEN_AFECTADO-V1";
+        CatalogMergeResult conflict = CatalogLibraryMerger.IncludeApproved(
+            divergentV1, fullLibrary18, replaceForNewDraft: false, preserveFieldBindings: true);
+        Assert.Contains("MR_REGIMEN_AFECTADO", conflict.Conflicts);
+    }
+
     private static CatalogoMatricesDto[] CreateLibrary(int count) => Enumerable.Range(1, count)
         .Select(index => new CatalogoMatricesDto(index, index == 1 ? "MR_AREA_PRINCIPAL" : index == 2 ? "MR_TIPO_RIESGO" : index == 3 ? "MR_AREA_CONSOLIDADA" : $"CAT_{index:00}",
             $"Catálogo {index}", true, new[] { new ElementoCatalogoMatricesDto(index * 10, "A", "Opción A", 1, true) },

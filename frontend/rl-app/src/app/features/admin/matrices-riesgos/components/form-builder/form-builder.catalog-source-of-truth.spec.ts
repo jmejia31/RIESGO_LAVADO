@@ -95,4 +95,46 @@ describe('FormBuilderComponent — fuente de verdad de catálogos', () => {
       { codigo: 'CAT_NIVEL_RIESGO', nombre: 'Nivel de Riesgo Canonico (1-9)', cantidadElementos: 1, rolSemantico: 'CALCULO' }
     ]);
   });
+
+  it('prioriza CAT_NOMBRE como título en la pestaña Catálogos del constructor y expone sincronización solo para borradores editables', () => {
+    crearComponente(JSON.stringify({
+      codigoFormulario: 'FORM_V1_EDITABLE',
+      nombreFormulario: 'Formulario V1',
+      secciones: [],
+      catalogos: [
+        {
+          codigo: 'MR_TIPO_RIESGO',
+          nombre: 'Tipos de Riesgo',
+          elementos: [{ codigo: '1', valor: 'Operativo', orden: 1 }]
+        },
+        {
+          codigo: 'CAT_NIVEL_RIESGO',
+          nombre: 'Nivel de Riesgo Canonico (1-9)',
+          elementos: [{ codigo: '1', valor: 'Riesgo no significativo', orden: 1 }],
+          metadatosOriginales: { rolSemantico: 'CALCULO' }
+        }
+      ]
+    }));
+    component.puedeRecuperarCatalogos = true;
+    component.cambiarVista('catalogos');
+    fixture.detectChanges();
+
+    const item = fixture.nativeElement.querySelector('#item-catalogo-MR_TIPO_RIESGO') as HTMLElement;
+    expect(item).not.toBeNull();
+    expect(item.getAttribute('aria-label')).toBe('Seleccionar catálogo Tipos de Riesgo');
+    expect(item.querySelector('p')?.textContent?.trim()).toBe('Tipos de Riesgo');
+    const detailHeading = fixture.nativeElement.querySelector('main h3') as HTMLElement;
+    expect(detailHeading.textContent?.trim()).toBe('Tipos de Riesgo');
+
+    const emitted = vi.fn();
+    component.recuperarCatalogos.subscribe(emitted);
+    const syncBtn = fixture.nativeElement.querySelector('#btn-recuperar-catalogos-biblioteca') as HTMLButtonElement;
+    expect(syncBtn).not.toBeNull();
+    syncBtn.click();
+    expect(emitted).toHaveBeenCalledOnce();
+
+    component.soloLectura = true;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#btn-recuperar-catalogos-biblioteca')).toBeNull();
+  });
 });

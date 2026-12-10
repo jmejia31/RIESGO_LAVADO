@@ -682,7 +682,7 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(component.mensaje()).toBeNull();
   });
 
-  it('N5-P28-VISTA: consulta biblioteca persistida (15 activos = 11 captura/103 + 4 cálculo/27, 3 inactivos separados) sin mezclar snapshots de metodología', () => {
+  it('N5-UX-CAT-UNICO: presenta una única biblioteca institucional (15 activos = 130 elementos), nombre como título, búsqueda, inactivos bajo demanda y metadatos técnicos cerrados por defecto', () => {
     const capturaSpec: Array<{ id: number; codigo: string; nombre: string; count: number; rev: number }> = [
       { id: 26, codigo: 'MR_AREA_PRINCIPAL', nombre: 'Área principal', count: 22, rev: 1 },
       { id: 27, codigo: 'MR_AREA_RESPONSABLE', nombre: 'Área responsable', count: 35, rev: 1 },
@@ -759,40 +759,79 @@ describe('ConfiguracionCalculoComponent', () => {
     component.seleccionarTab('catalogos');
     fixture.detectChanges();
 
+    const hostText = fixture.nativeElement.textContent as string;
+    expect(hostText).toContain('Catálogos institucionales');
+    expect(hostText).toContain('15 catálogos');
+    expect(hostText).not.toContain('Captura y otros');
+    expect(hostText).not.toContain('Biblioteca institucional persistida');
+    expect(hostText).not.toContain('Catálogos centrales');
+    expect(hostText).not.toContain('Metodología vigente (MATRIZ_RIESGOS_LAFT_V1');
+
     expect(component.catalogosActivosCount()).toBe(15);
-    expect(component.catalogosCalculoCount()).toBe(4);
-    expect(component.catalogosCapturaCount()).toBe(11);
     expect(component.catalogosInactivosCount()).toBe(3);
     expect(component.catalogosFiltrados()).toHaveLength(15);
     expect(component.catalogosFiltrados().every(c => c.activo)).toBe(true);
     expect(component.catalogosFiltrados().some(c => c.codigo === 'MR_NIVEL_RIESGO')).toBe(false);
+    expect(component.catalogosFiltrados().reduce((acc, c) => acc + c.elementosMaestro.length, 0)).toBe(130);
     expect(component.snapshotsSoloMetodologia()).toEqual(['MR_NIVEL_RIESGO']);
     expect(component.catalogosBiblioteca().find(c => c.codigo === 'MR_REGIMEN_AFECTADO')?.version).toBe(4);
     expect(component.catalogosBiblioteca().find(c => c.codigo === 'prue')?.version).toBeNull();
     expect(component.catalogosBiblioteca().find(c => c.codigo === 'prue')?.estadoRevision).toBeNull();
-    expect(component.catalogosBiblioteca().filter(c => c.activo && c.categoriaFinalidad === 'captura').reduce((acc, c) => acc + c.elementosMaestro.length, 0)).toBe(103);
 
-    component.cambiarFiltroCatalogos('calculo');
-    const calc = component.catalogosFiltrados();
-    expect(calc.map(c => c.codigo)).toEqual(['CAT_NIVEL_RIESGO', 'CAT_EFECTIVIDAD_ESCALA', 'CAT_EFECTIVIDAD_NIVEL', 'CAT_EFECTIVIDAD_PORCENTAJE']);
+    // Los 4 de cálculo están incluidos en la lista única con metadatos técnicos íntegros y sin subcategoría visual
+    const calc = component.catalogosFiltrados().filter(c => c.rolSemantico === 'CALCULO');
+    expect(calc.map(c => c.codigo).sort()).toEqual(['CAT_EFECTIVIDAD_ESCALA', 'CAT_EFECTIVIDAD_NIVEL', 'CAT_EFECTIVIDAD_PORCENTAJE', 'CAT_NIVEL_RIESGO']);
     expect(calc.reduce((acc, c) => acc + c.elementosMaestro.length, 0)).toBe(27);
     expect(calc.every(c => c.elegibleCalculo && c.revisionCatalogoId !== null && c.runtimeHash === 'd'.repeat(64) && c.discrepancia === null && !c.elementosRevisionDifieren)).toBe(true);
 
-    component.seleccionarCatalogo(calc[0]);
-    fixture.detectChanges();
-    const detailText = fixture.nativeElement.querySelector('.catalog-detail')?.textContent ?? '';
-    expect(detailText).toContain('ID 40');
-    expect(detailText).toContain('CREV 18');
-    expect(detailText).toContain('c'.repeat(64));
-    expect(detailText).toContain('Riesgo Intolerable');
+    // CAT_NOMBRE es el título principal en la tarjeta y nombre accesible
+    const cardButtons = Array.from(fixture.nativeElement.querySelectorAll('.catalog-record')) as HTMLButtonElement[];
+    expect(cardButtons).toHaveLength(15);
+    const nivelCard = cardButtons.find(btn => btn.getAttribute('aria-label') === 'Consultar catálogo Nivel de Riesgo Canonico (1-9)');
+    expect(nivelCard).toBeDefined();
+    expect(nivelCard!.querySelector('strong')?.textContent?.trim()).toBe('Nivel de Riesgo Canonico (1-9)');
+    expect(nivelCard!.textContent).not.toContain('CAT_NIVEL_RIESGO');
 
-    component.cambiarFiltroCatalogos('inactivos');
-    expect(component.catalogosFiltrados()).toHaveLength(3);
-    expect(component.catalogosFiltrados().every(c => !c.activo)).toBe(true);
+    // Al seleccionar: detalle muestra título humano y tabla directa; información técnica cerrada por defecto
+    const catNivel = component.catalogosFiltrados().find(c => c.codigo === 'CAT_NIVEL_RIESGO')!;
+    component.seleccionarCatalogo(catNivel);
+    fixture.detectChanges();
+    const detail = fixture.nativeElement.querySelector('.catalog-detail') as HTMLElement;
+    expect(detail.querySelector('#catalogo-seleccionado-titulo')?.textContent?.trim()).toBe('Nivel de Riesgo Canonico (1-9)');
+    expect(detail.textContent).toContain('Riesgo Intolerable');
+    expect(detail.querySelector('#catalogo-info-tecnica')).toBeNull();
+
+    // Al expandir Información técnica bajo demanda aparecen código, ID, revisión, CREV, hash y snapshot exclusivo de metodología
+    component.alternarInfoTecnicaCatalogo();
+    fixture.detectChanges();
+    const tech = detail.querySelector('#catalogo-info-tecnica') as HTMLElement;
+    expect(tech).not.toBeNull();
+    expect(tech.textContent).toContain('CAT_NIVEL_RIESGO');
+    expect(tech.textContent).toContain('ID 40');
+    expect(tech.textContent).toContain('CREV 18');
+    expect(tech.textContent).toContain('c'.repeat(64));
+    expect(tech.textContent).toContain('MR_NIVEL_RIESGO');
+
+    // Búsqueda sin acentos por nombre y por código técnico; limpia selección si sale del filtro
+    component.actualizarBusquedaCatalogos('regimen');
+    expect(component.catalogosFiltrados().map(c => c.codigo)).toEqual(['MR_REGIMEN_AFECTADO']);
+    expect(component.catalogoSeleccionado()).toBeNull();
+    component.actualizarBusquedaCatalogos('CAT_EFECTIVIDAD_PORCENTAJE');
+    expect(component.catalogosFiltrados().map(c => c.codigo)).toEqual(['CAT_EFECTIVIDAD_PORCENTAJE']);
+    component.actualizarBusquedaCatalogos('');
+
+    // Inactivos visibles únicamente al activar "Incluir inactivos", marcados y sin mezclarse como activos
+    component.cambiarIncluirCatalogosInactivos(true);
+    fixture.detectChanges();
+    expect(component.catalogosFiltrados()).toHaveLength(18);
+    expect(component.catalogosFiltrados().filter(c => !c.activo)).toHaveLength(3);
+    component.seleccionarCatalogo(component.catalogosFiltrados().find(c => c.codigo === 'prue')!);
+    component.cambiarIncluirCatalogosInactivos(false);
+    expect(component.catalogosFiltrados()).toHaveLength(15);
     expect(component.catalogoSeleccionado()).toBeNull();
   });
 
-  it('N5-P28-VISTA: bloquea elegibilidad ante falla de revisiones con dependencia presente, duplicados, discrepancia de hash/rol/elementos y falla total', () => {
+  it('N5-P28-VISTA: bloquea elegibilidad ante falla de revisiones con dependencia presente, duplicados, discrepancia de hash/rol/elementos/nombre y falla total', () => {
     catalogosService.matrices.mockReturnValueOnce(throwError(() => ({ error: { mensaje: 'Falla de lectura en biblioteca Oracle' } })));
     component.seleccionarTab('catalogos');
     fixture.detectChanges();
@@ -816,7 +855,7 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(component.catalogosBiblioteca()[0].elegibleCalculo).toBe(false);
     expect(component.catalogosBiblioteca()[0].revisionCatalogoId).toBeNull();
 
-    // Discrepancia de hash, rol y elementos entre maestro y revisión bloquea elegibilidad
+    // Discrepancia de hash, rol y elementos entre maestro y revisión bloquea elegibilidad y es visible sin expandir info técnica
     catalogosService.matrices.mockReturnValueOnce(of(catalogosDefault));
     catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([{
       ...catalogosDefault[0], hash: 'a'.repeat(64), version: 1, rolSemantico: 'CAPTURA',
@@ -826,12 +865,16 @@ describe('ConfiguracionCalculoComponent', () => {
       tipo: 'CATALOG', codigo: 'CAT_RIESGO', versionId: 100, version: 1, hash: 'f'.repeat(64), revisionCatalogoId: 77, runtimeHash: 'e'.repeat(64)
     }]));
     component.cargarCatalogosBiblioteca();
+    component.seleccionarCatalogo(component.catalogosBiblioteca()[0]);
     fixture.detectChanges();
 
     expect(component.catalogosBiblioteca()[0].discrepancia).toContain('Hash de dependencia difiere');
     expect(component.catalogosBiblioteca()[0].discrepancia).toContain('Rol semántico del maestro');
     expect(component.catalogosBiblioteca()[0].elementosRevisionDifieren).toBe(true);
     expect(component.catalogosBiblioteca()[0].elegibleCalculo).toBe(false);
+    const alertText = fixture.nativeElement.querySelector('.catalog-detail [role="alert"]')?.textContent ?? '';
+    expect(alertText).toContain('Hash de dependencia difiere');
+    expect(fixture.nativeElement.querySelector('#catalogo-info-tecnica')).toBeNull();
 
     // Duplicados en revisiones reportan discrepancia explícita sin merge arbitrario
     catalogosService.matrices.mockReturnValueOnce(of(catalogosDefault));
@@ -842,5 +885,13 @@ describe('ConfiguracionCalculoComponent', () => {
     component.cargarCatalogosBiblioteca();
     expect(component.catalogosBiblioteca()[0].discrepancia).toContain('múltiples revisiones');
     expect(component.catalogosBiblioteca()[0].elegibleCalculo).toBe(false);
+
+    // Maestro sin CAT_NOMBRE reporta anomalía sin inventar etiqueta
+    catalogosService.matrices.mockReturnValueOnce(of([{ ...catalogosDefault[0], nombre: '   ' }]));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of(catalogosDefault));
+    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
+    component.cargarCatalogosBiblioteca();
+    expect(component.catalogosBiblioteca()[0].nombreValido).toBe(false);
+    expect(component.catalogosBiblioteca()[0].discrepancia).toContain('CAT_NOMBRE');
   });
 });

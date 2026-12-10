@@ -87,6 +87,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
   @Input() hashVersionPersistido = '';
   @Input() estadoVersion?: EstadoFormulario;
   @Input() puedePublicar: boolean = false;
+  @Input() puedeRecuperarCatalogos: boolean = false;
   @Input() procesando: boolean = false;
   @Input() operacion: 'guardar' | 'publicar' | null = null;
   @Input() formulasDisponibles: FormulaVersionSelectorOption[] = [];
@@ -96,6 +97,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
 
   @Output() guardarJson = new EventEmitter<GuardadoDefinicionBuilder>();
   @Output() publicar = new EventEmitter<string>();
+  @Output() recuperarCatalogos = new EventEmitter<void>();
   @Output() formulaCoincidenciaInvalidada = new EventEmitter<string>();
   @Output() cerrarErrorFeedback = new EventEmitter<void>();
   @Output() cerrarMensajeFeedback = new EventEmitter<void>();
@@ -208,7 +210,16 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     if (!parsed.catalogos) parsed.catalogos = [];
     this.model.set(parsed);
     if (parsed.secciones.length > 0) this.seccionActivaId.set(parsed.secciones[0].id);
-    if (parsed.catalogos.length > 0) this.catalogoActivoCodigo.set(parsed.catalogos[0].codigo);
+    const activoActual = this.catalogoActivoCodigo();
+    const coincideActivo = activoActual
+      ? parsed.catalogos.find(c => canonicalCatalogCode(c.codigo) === canonicalCatalogCode(activoActual))
+      : null;
+    this.catalogoActivoCodigo.set(coincideActivo ? coincideActivo.codigo : (parsed.catalogos[0]?.codigo ?? null));
+  }
+
+  solicitarRecuperarCatalogosBiblioteca(): void {
+    if (this.bloqueadoParaMutacion || !this.esAdministrador || !this.puedeRecuperarCatalogos) return;
+    this.recuperarCatalogos.emit();
   }
 
   private esDefinicionCargadaValida(json: string): boolean {

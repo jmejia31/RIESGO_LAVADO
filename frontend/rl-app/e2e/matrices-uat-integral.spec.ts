@@ -2435,3 +2435,186 @@ test('N5-UI-PG: Publication Gate mantiene visibles motivo y acciones a 100% zoom
   expect(consoleErrors).toHaveLength(0);
   expect(pageErrors).toHaveLength(0);
 });
+
+test('N5-UX-CAT-UNICO: biblioteca única de 15 catálogos institucionales mantiene altura, jerarquía por nombre, scroll y geometría responsive', async ({ page }) => {
+  const specs = [
+    { id: 26, codigo: 'MR_AREA_PRINCIPAL', nombre: 'Área principal', count: 22, rev: 1, rol: null },
+    { id: 27, codigo: 'MR_AREA_RESPONSABLE', nombre: 'Área responsable', count: 35, rev: 1, rol: null },
+    { id: 28, codigo: 'MR_AREA_CONSOLIDADA', nombre: 'Área consolidada', count: 1, rev: 1, rol: null },
+    { id: 29, codigo: 'MR_TIPO_RIESGO', nombre: 'Tipos de Riesgo', count: 12, rev: 1, rol: null },
+    { id: 30, codigo: 'MR_FRECUENCIA_1_5', nombre: 'Escala de Frecuencia', count: 5, rev: 1, rol: null },
+    { id: 31, codigo: 'MR_IMPACTO_1_5', nombre: 'Escala de Impacto', count: 5, rev: 1, rol: null },
+    { id: 32, codigo: 'MR_REGIMEN_AFECTADO', nombre: 'Régimen afectado', count: 7, rev: 4, rol: null },
+    { id: 33, codigo: 'MR_EFECTIVIDAD_CONTROLES', nombre: 'Efectividad de controles', count: 6, rev: 1, rol: null },
+    { id: 34, codigo: 'MR_RESPUESTA_RIESGO', nombre: 'Respuesta al riesgo', count: 4, rev: 1, rol: null },
+    { id: 35, codigo: 'MON_ESTADO_RIESGO', nombre: 'Estado del riesgo', count: 3, rev: 1, rol: null },
+    { id: 36, codigo: 'MON_ESTADO_CONTROL', nombre: 'Estado del control', count: 3, rev: 1, rol: null },
+    { id: 40, codigo: 'CAT_NIVEL_RIESGO', nombre: 'Nivel de Riesgo Canonico (1-9)', count: 9, rev: 1, rol: 'CALCULO' },
+    { id: 41, codigo: 'CAT_EFECTIVIDAD_ESCALA', nombre: 'Escala de Efectividad de Controles', count: 6, rev: 1, rol: 'CALCULO' },
+    { id: 42, codigo: 'CAT_EFECTIVIDAD_NIVEL', nombre: 'Nivel Numerico de Efectividad', count: 6, rev: 1, rol: 'CALCULO' },
+    { id: 43, codigo: 'CAT_EFECTIVIDAD_PORCENTAJE', nombre: 'Porcentaje de Efectividad', count: 6, rev: 1, rol: 'CALCULO' }
+  ];
+  const activos = specs.map((spec, idx) => ({
+    id: spec.id,
+    codigo: spec.codigo,
+    nombre: spec.nombre,
+    activo: true,
+    version: spec.rev,
+    estado: 'PERSISTED',
+    hash: String(idx + 1).repeat(64).slice(0, 64),
+    rolSemantico: spec.rol,
+    elementos: Array.from({ length: spec.count }, (_, i) => ({
+      id: spec.id * 100 + i + 1,
+      codigo: String(i + 1),
+      valor: `${spec.nombre} — Elemento ${i + 1}`,
+      orden: i + 1,
+      activo: true
+    }))
+  }));
+  const inactivos = [37, 38, 39].map(id => ({
+    id,
+    codigo: id === 37 ? 'prue' : id === 38 ? 'PRUE' : 'prueba',
+    nombre: `Catálogo de prueba ${id}`,
+    activo: false,
+    version: 1,
+    estado: 'LEGACY_REVIEW',
+    rolSemantico: null,
+    elementos: [{ id: id * 100 + 1, codigo: 'X', valor: 'Inactivo', orden: 1, activo: false }]
+  }));
+  const deps = activos.filter(c => c.rolSemantico === 'CALCULO').map((c, idx) => ({
+    tipo: 'CATALOG',
+    codigo: c.codigo,
+    versionId: c.id,
+    version: 1,
+    hash: c.hash,
+    revisionCatalogoId: 18 + idx,
+    runtimeHash: 'f'.repeat(64)
+  }));
+
+  await page.route('**/api/catalogos/matrices**', async route => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname.endsWith('/matrices/biblioteca')) {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(activos) });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([...activos, ...inactivos]) });
+  });
+  await page.route('**/api/matrices-riesgos/configuracion-calculo/**', async route => {
+    const pathname = new URL(route.request().url()).pathname;
+    const datos = pathname.endsWith('/recursos/dependencias-publicables') ? deps : [];
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, datos }) });
+  });
+
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+  page.on('console', msg => { if (msg.type() === 'error') consoleErrors.push(msg.text()); });
+  page.on('pageerror', err => pageErrors.push(err.message));
+
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/matrices-riesgos');
+  await page.getByRole('button', { name: 'Configuración de cálculo' }).click();
+  await page.getByRole('tab', { name: 'Catálogos' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Catálogos institucionales' })).toBeVisible();
+  await expect(page.locator('[data-catalog-count]')).toHaveText('15 catálogos');
+  await expect(page.locator('.catalog-record')).toHaveCount(15);
+  await expect(page.getByText('Captura y otros')).toHaveCount(0);
+  await expect(page.getByText('Biblioteca institucional persistida')).toHaveCount(0);
+
+  // Seleccionar Área responsable (35 elementos) usando su nombre institucional visible
+  await page.getByRole('button', { name: 'Consultar catálogo Área responsable' }).click();
+  await expect(page.locator('#catalogo-seleccionado-titulo')).toHaveText('Área responsable');
+  await expect(page.locator('#catalogo-info-tecnica')).toHaveCount(0);
+
+  const assertDesktopCatalogGeometry = async (viewport: { width: number; height: number }) => {
+    await page.setViewportSize(viewport);
+    const g = await page.evaluate(() => {
+      const cycleNav = document.querySelector('.matrices-cycle-nav') as HTMLElement | null;
+      const calcHeader = document.querySelector('.calculation-workspace__header') as HTMLElement | null;
+      const layout = document.querySelector('.catalog-layout') as HTMLElement | null;
+      const master = document.querySelector('.catalog-master') as HTMLElement | null;
+      const detailBody = document.querySelector('.catalog-detail__body') as HTMLElement | null;
+      const cards = Array.from(document.querySelectorAll('.catalog-record')) as HTMLElement[];
+      const rows = Array.from(document.querySelectorAll('.catalog-detail__body tbody tr')) as HTMLElement[];
+      const masterRect = master?.getBoundingClientRect();
+      const detailRect = detailBody?.getBoundingClientRect();
+      const visibleCards = masterRect ? cards.filter(c => {
+        const r = c.getBoundingClientRect();
+        return r.height >= 40 && r.top >= masterRect.top - 1 && r.bottom <= masterRect.bottom + 1;
+      }).length : 0;
+      const cardOverlap = cards.some((c, i) => i > 0 && c.getBoundingClientRect().top < cards[i - 1].getBoundingClientRect().bottom - 1);
+      const visibleRows = detailRect ? rows.filter(row => {
+        const r = row.getBoundingClientRect();
+        return r.height >= 20 && r.top >= detailRect.top - 1 && r.bottom <= detailRect.bottom + 1;
+      }).length : 0;
+      return {
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+        cycleNavBottom: cycleNav?.getBoundingClientRect().bottom ?? 0,
+        calcHeaderTop: calcHeader?.getBoundingClientRect().top ?? 0,
+        layoutHeight: layout?.getBoundingClientRect().height ?? 0,
+        visibleCards,
+        cardOverlap,
+        visibleRows,
+        totalCards: cards.length,
+        totalRows: rows.length
+      };
+    });
+
+    expect(g.scrollWidth, `overflow horizontal en ${viewport.width}x${viewport.height}`).toBeLessThanOrEqual(g.clientWidth);
+    expect(g.cycleNavBottom, `ciclo-nav solapa cabecera en ${viewport.width}x${viewport.height}`).toBeLessThanOrEqual(g.calcHeaderTop + 1);
+    expect(g.layoutHeight, `panel de datos < 300px en ${viewport.width}x${viewport.height}`).toBeGreaterThanOrEqual(300);
+    expect(g.visibleCards, `< 4 tarjetas completas sin scroll en ${viewport.width}x${viewport.height}`).toBeGreaterThanOrEqual(4);
+    expect(g.cardOverlap, `superposición de tarjetas en ${viewport.width}x${viewport.height}`).toBe(false);
+    expect(g.visibleRows, `< 3 filas completas de detalle sin scroll en ${viewport.width}x${viewport.height}`).toBeGreaterThanOrEqual(3);
+    expect(g.totalCards).toBe(15);
+    expect(g.totalRows).toBe(35);
+  };
+
+  for (const vp of [
+    { width: 1280, height: 720 },
+    { width: 1366, height: 768 },
+    { width: 1420, height: 732 },
+    { width: 1440, height: 900 }
+  ]) {
+    await assertDesktopCatalogGeometry(vp);
+  }
+
+  // Verificar scroll al último de 15 catálogos y al elemento 35 en 1280x720
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const lastCard = page.locator('.catalog-record').last();
+  await lastCard.scrollIntoViewIfNeeded();
+  await expect(lastCard).toBeVisible();
+  const lastRow = page.locator('.catalog-detail__body tbody tr').last();
+  await lastRow.scrollIntoViewIfNeeded();
+  await expect(lastRow).toContainText('Elemento 35');
+
+  // Expandir Información técnica bajo demanda y verificar trazabilidad
+  const techToggle = page.getByRole('button', { name: 'Información técnica' });
+  await expect(techToggle).toHaveAttribute('aria-expanded', 'false');
+  await techToggle.click();
+  await expect(techToggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#catalogo-info-tecnica')).toContainText('MR_AREA_RESPONSABLE');
+  await expect(page.locator('#catalogo-info-tecnica')).toContainText('ID 27');
+
+  // Incluir inactivos bajo demanda
+  await page.getByLabel('Incluir inactivos').check();
+  await expect(page.locator('.catalog-record')).toHaveCount(18);
+  await page.getByLabel('Incluir inactivos').uncheck();
+  await expect(page.locator('.catalog-record')).toHaveCount(15);
+
+  // Verificar 1024x768 y móvil sin overflow ni solapamiento de cabecera
+  for (const narrow of [{ width: 1024, height: 768 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(narrow);
+    const n = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+      cycleNavBottom: document.querySelector('.matrices-cycle-nav')?.getBoundingClientRect().bottom ?? 0,
+      calcHeaderTop: document.querySelector('.calculation-workspace__header')?.getBoundingClientRect().top ?? 0
+    }));
+    expect(n.scrollWidth, `overflow en ${narrow.width}x${narrow.height}`).toBeLessThanOrEqual(n.clientWidth);
+    expect(n.cycleNavBottom, `solapamiento en ${narrow.width}x${narrow.height}`).toBeLessThanOrEqual(n.calcHeaderTop + 1);
+  }
+
+  expect(consoleErrors).toHaveLength(0);
+  expect(pageErrors).toHaveLength(0);
+});

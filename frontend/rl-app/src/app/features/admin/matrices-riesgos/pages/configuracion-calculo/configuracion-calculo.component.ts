@@ -36,12 +36,12 @@ import { MATRIX_FIELDS, MatrixFieldContract } from '../../models/matriz-instituc
 import { etiquetaEstadoFormula, nombreFormulaLegible, normalizarBusquedaFormula } from '../../utils/institutional-formula-label.util';
 
 type ConfigTab = 'formulas' | 'funciones' | 'parametros' | 'reglas' | 'catalogos';
-export type FiltroCatalogoCentral = 'activos' | 'calculo' | 'captura' | 'inactivos';
 
 export interface CatalogoBibliotecaCentralItem {
   id: number;
   codigo: string;
   nombre: string;
+  nombreValido: boolean;
   activo: boolean;
   estadoMaestro: 'Activo' | 'Inactivo';
   elementos: ElementoCatalogoMatrices[];
@@ -164,9 +164,10 @@ export class ConfiguracionCalculoComponent implements OnInit {
   readonly catalogosCargados = signal(false);
   readonly catalogosError = signal<string | null>(null);
   readonly catalogosAdvertencia = signal<string | null>(null);
-  readonly filtroCatalogos = signal<FiltroCatalogoCentral>('activos');
+  readonly incluirCatalogosInactivos = signal(false);
   readonly busquedaCatalogos = signal('');
   readonly catalogoSeleccionado = signal<CatalogoBibliotecaCentralItem | null>(null);
+  readonly mostrarInfoTecnicaCatalogo = signal(false);
   readonly handlerKeys = ['IF_V1', 'IFERROR_V1', 'ROUND_V1', 'ROUNDDOWN_V1', 'MAX_V1', 'MIN_V1', 'MOD_V1', 'OR_V1', 'AND_V1', 'LOOKUP_V1'];
 
   readonly modoFormula = signal<'none' | 'create' | 'version' | 'edit'>('none');
@@ -296,6 +297,11 @@ export class ConfiguracionCalculoComponent implements OnInit {
               discrepancias.push('Los elementos actuales del maestro difieren del snapshot de la revisión persistida.');
             }
           }
+          const nombreLimpio = (maestro.nombre ?? '').trim();
+          const nombreValido = nombreLimpio.length > 0;
+          if (!nombreValido) {
+            discrepancias.push('El maestro físico carece de un nombre institucional válido (CAT_NOMBRE).');
+          }
           const discrepancia = discrepancias.length > 0 ? discrepancias.join(' ') : null;
           const rolSemantico = rolMaestro ?? rolRevision;
           const esCalculo = rolSemantico === 'CALCULO';
@@ -320,7 +326,8 @@ export class ConfiguracionCalculoComponent implements OnInit {
           return {
             id: maestro.id,
             codigo: maestro.codigo,
-            nombre: maestro.nombre,
+            nombre: nombreLimpio,
+            nombreValido,
             activo: maestro.activo,
             estadoMaestro: maestro.activo ? 'Activo' : 'Inactivo',
             elementos: elementosMaestro,
@@ -347,6 +354,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
         if (seleccionadoId !== null) {
           this.catalogoSeleccionado.set(items.find(item => item.id === seleccionadoId) ?? null);
         }
+        this.sincronizarSeleccionCatalogo();
         if (data.revisiones === null || data.dependencias === null) {
           this.catalogosAdvertencia.set('Se cargaron los maestros físicos persistidos, pero no fue posible verificar completamente metadatos de revisión o elegibilidad de cálculo.');
         }
@@ -356,7 +364,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
       error: error => {
         if (seq !== this.solicitudCatalogosSeq) return;
         this.catalogosBiblioteca.set([]);
-        this.catalogoSeleccionado.set(null);
+        this.cerrarDetalleCatalogo();
         this.catalogosCargando.set(false);
         this.catalogosCargados.set(false);
         this.catalogosError.set(this.mensajeError(error, 'No se pudo cargar la biblioteca institucional persistida de catálogos.'));
@@ -364,43 +372,71 @@ export class ConfiguracionCalculoComponent implements OnInit {
     });
   }
 
-  cambiarFiltroCatalogos(filtro: FiltroCatalogoCentral): void {
-    this.filtroCatalogos.set(filtro);
-    const seleccionado = this.catalogoSeleccionado();
-    if (seleccionado && !this.catalogosFiltrados().some(item => item.id === seleccionado.id)) {
-      this.catalogoSeleccionado.set(null);
-    }
+  cambiarIncluirCatalogosInactivos(incluir: boolean): void {
+    this.incluirCatalogosInactivos.set(incluir);
+    this.sincronizarSeleccionCatalogo();
+  }
+
+  actualizarBusquedaCatalogos(valor: string): void {
+    this.busquedaCatalogos.set(valor);
+    this.sincronizarSeleccionCatalogo();
   }
 
   catalogosActivosCount(): number {
     return this.catalogosBiblioteca().filter(item => item.activo).length;
   }
 
-  catalogosCalculoCount(): number {
-    return this.catalogosBiblioteca().filter(item => item.activo && item.categoriaFinalidad === 'calculo').length;
-  }
-
-  catalogosCapturaCount(): number {
-    return this.catalogosBiblioteca().filter(item => item.activo && item.categoriaFinalidad !== 'calculo').length;
-  }
-
   catalogosInactivosCount(): number {
     return this.catalogosBiblioteca().filter(item => !item.activo).length;
   }
 
+  catalogosContadorTexto(): string {
+    const visibles = this.catalogosFiltrados().length;
+    const totalBase = this.incluirCatalogosInactivos()
+      ? this.catalogosBiblioteca().length
+      : this.catalogosActivosCount();
+    if (this.busquedaCatalogos().trim()) {
+      return `${visibles} de ${totalBase} ${totalBase === 1 ? 'catálogo' : 'catálogos'}`;
+    }
+    return `${visibles} ${visibles === 1 ? 'catálogo' : 'catálogos'}`;
+  }
+
   catalogosFiltrados(): CatalogoBibliotecaCentralItem[] {
-    const filtro = this.filtroCatalogos();
-    const base = this.catalogosBiblioteca().filter(item => {
-      if (filtro === 'inactivos') return !item.activo;
-      if (!item.activo) return false;
-      if (filtro === 'calculo') return item.categoriaFinalidad === 'calculo';
-      if (filtro === 'captura') return item.categoriaFinalidad !== 'calculo';
-      return true;
-    });
+    const base = (this.incluirCatalogosInactivos()
+      ? this.catalogosBiblioteca()
+      : this.catalogosBiblioteca().filter(item => item.activo))
+      .slice()
+      .sort((a, b) => {
+        if (a.activo !== b.activo) return a.activo ? -1 : 1;
+        const nombreA = a.nombreValido ? a.nombre : a.codigo;
+        const nombreB = b.nombreValido ? b.nombre : b.codigo;
+        const byName = nombreA.localeCompare(nombreB, 'es', { sensitivity: 'base' });
+        return byName !== 0 ? byName : a.codigo.localeCompare(b.codigo, 'es', { sensitivity: 'base' });
+      });
     const q = normalizarBusquedaFormula(this.busquedaCatalogos());
     if (!q) return base;
-    return base.filter(item => [item.codigo, item.nombre, item.etiquetaFinalidad, item.estadoMaestro, item.estadoRevision ?? '']
+    return base.filter(item => [item.nombre, item.codigo]
       .some(value => normalizarBusquedaFormula(value).includes(q)));
+  }
+
+  catalogoNombreDuplicado(item: CatalogoBibliotecaCentralItem): boolean {
+    if (!item.nombreValido) return true;
+    const clave = normalizarBusquedaFormula(item.nombre);
+    let coincidencias = 0;
+    for (const candidate of this.catalogosFiltrados()) {
+      if (candidate.nombreValido && normalizarBusquedaFormula(candidate.nombre) === clave) {
+        coincidencias++;
+        if (coincidencias > 1) return true;
+      }
+    }
+    return false;
+  }
+
+  private sincronizarSeleccionCatalogo(): void {
+    const seleccionado = this.catalogoSeleccionado();
+    if (seleccionado && !this.catalogosFiltrados().some(item => item.id === seleccionado.id)) {
+      this.cerrarDetalleCatalogo();
+    }
   }
 
   snapshotsSoloMetodologia(): string[] {
@@ -556,7 +592,19 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   seleccionarCatalogo(item: CatalogoBibliotecaCentralItem): void {
+    if (this.catalogoSeleccionado()?.id !== item.id) {
+      this.mostrarInfoTecnicaCatalogo.set(false);
+    }
     this.catalogoSeleccionado.set(item);
+  }
+
+  cerrarDetalleCatalogo(): void {
+    this.catalogoSeleccionado.set(null);
+    this.mostrarInfoTecnicaCatalogo.set(false);
+  }
+
+  alternarInfoTecnicaCatalogo(): void {
+    this.mostrarInfoTecnicaCatalogo.update(open => !open);
   }
 
   formulaPosicion(): string {
