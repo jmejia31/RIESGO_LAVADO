@@ -15014,3 +15014,15 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Expediente:** `docs/certificaciones/ISSUE-65-NIVEL-5-RECURSOS-CALCULO-2026-12-07.md` actualizado con `SOURCE_CODE_SHA=583be44cb37a5152a8ac5d3dd90a50658e18e653`; sidecar SHA-256 se recalcula tras el texto final. `EVIDENCE_COMMIT_SHA` y `FINAL_COMMIT_SHA` quedan pendientes hasta el push único.
 - **Continuación exacta:** esperar únicamente GitHub Actions del SHA publicado, revisión independiente de CHAT y UAT visual/funcional de Javier+CHAT. COD no cierra la Issue #65.
 
+# 2026-12-10 — Issue #65 Nivel 5: corrección consolidada P01–P05 del Gate 48673183215 (COD)
+
+- **Base y Gate:** rama `desarrollo`, base `3a463fbcba7b271cde10e26d60250d19d9c449f2`; Gate `48673183215` terminó `FAILURE` en paso 37 (`frontend 1244 PASS / 3 FAIL`; backend `1548 PASS / 0 FAIL`, E2E `110 PASS / 0 FAIL`, Oracle XE `47/47` y Nivel 5 `16/16` preservados). No se repitió el diagnóstico general.
+- **Commit funcional:** `a2637312eca8321dcf6672d7382463f50ae25b40`; archivos: `form-builder.component.ts`, `form-builder.catalog-source-of-truth.spec.ts`, `form-builder.component.spec.ts`, `configuracion-calculo.component.spec.ts`, `matrices-riesgos.component.formulario-persistencia.spec.ts`.
+- **P01:** referencias mutables obsoletas sustituidas por helper tipado que reobtiene el campo activo y verifica inspector/modelo; se conservan snapshots, cancelación, conflicto y actualización individual.
+- **P02:** mocks separados para `bibliotecaAdministracion()` y `matrices()`, con fallback exitoso aislado; se mantuvieron las comprobaciones de revisiones, hash, rol, elementos, duplicados, nombre y mensajes.
+- **P03:** comparación estructural `JSON.parse`/`toEqual` más igualdad textual antes/después del error; hash, catálogos, snapshots y ausencia de guardado protegidos.
+- **P04:** `alCambiarPropiedadCampo()` valida el rol del snapshot local mediante `extraerRolSemanticoCatalogo()` antes de una nueva asociación; una referencia local `CALCULO` conserva el valor anterior y no altera JSON/snapshots. Regresión añadida.
+- **Validación fresca:** revisión estática focal y `git diff --cached --check` (`PASS`, con advertencia de normalización LF/CRLF preexistente en un spec). No ejecutados: build, lint, Vitest, E2E, Docker, Oracle XE, Playwright, SQL/HTTP institucional.
+- **Documentación:** expediente actualizado con `SOURCE_CODE_SHA=a2637312eca8321dcf6672d7382463f50ae25b40`; SHA-256 de expediente y sidecars se recalculan tras el texto final. Un único push selectivo pendiente; cambios ajenos permanecen fuera del stage.
+- **Continuación:** esperar GitHub Actions exact-SHA y revisión independiente de CHAT; UAT manual corresponde exclusivamente a Javier+CHAT. Issue #65 sigue `OPEN`; Nivel 6 no iniciado.
+

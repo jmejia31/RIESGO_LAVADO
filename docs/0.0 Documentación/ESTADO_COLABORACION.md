@@ -7513,3 +7513,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Protecciones:** no tocar backend, SQL/DBA, motor matemático, gestor central, renderer, CSS/HTML visual, permisos, Issue #64, `main`, producción, MP01 ni recursos institucionales. Issue #65 sigue `OPEN`; Nivel 6 no iniciado.
 - **Punto siguiente:** publicar solo los archivos del alcance y documentación de esta intervención; después esperar el Gate exact-SHA, revisión CHAT y UAT manual de Javier+CHAT. No cerrar Issue #65 por iniciativa de COD.
 
+# ESTADO VIGENTE — COD, Issue #65 Nivel 5, corrección consolidada P01–P05 (2026-12-10)
+
+- **Base/resultado:** `3a463fbcba7b271cde10e26d60250d19d9c449f2`; Gate `48673183215` `FAILURE` en paso 37 con tres fallos frontend. Evidencias previas backend `1548/0`, E2E `110/0`, Oracle XE `47/47` y Nivel 5 `16/16` preservadas como heredadas.
+- **Código funcional:** `a2637312eca8321dcf6672d7382463f50ae25b40`. P01 corrige referencias activas obsoletas; P02 separa mocks de biblioteca/fallback; P03 protege JSON estructural y textual; P04 bloquea asociación nueva a snapshot local `CALCULO` y conserva el valor anterior.
+- **Archivos limitados:** cinco archivos frontend autorizados; cero backend, SQL, workflows, permisos, seguridad, motor, gestor, renderer visual, Issue #64/#66, `main`, producción, respaldo o MP01.
+- **Validación fresca:** revisión estática focal y `git diff --cached --check` (`PASS`). Build, lint, pruebas, E2E, Docker, Oracle XE y Playwright locales no ejecutados por orden expresa.
+- **Evidencia:** `SOURCE_CODE_SHA=a2637312eca8321dcf6672d7382463f50ae25b40`; `QUALITY_GATE=PENDING_GITHUB_ACTIONS`; `GITHUB_REMOTE_VERIFIED=PENDING_SINGLE_PUSH`; `SECURITY_SCAN=PENDING_GITHUB_ACTIONS`; `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`.
+- **Punto siguiente:** actualizar sidecars SHA-256, publicar una sola vez en `origin/desarrollo`, enlazar el nuevo Gate, y esperar revisión CHAT/UAT Javier. No cerrar Issue #65 ni iniciar Nivel 6.
+

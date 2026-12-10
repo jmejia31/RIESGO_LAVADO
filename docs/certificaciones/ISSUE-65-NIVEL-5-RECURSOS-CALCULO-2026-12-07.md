@@ -1,5 +1,22 @@
 # Issue #65 — Nivel 5, recursos de cálculo
 
+## Addendum residual COD — corrección consolidada P01–P05 (2026-12-10)
+
+**SOURCE_CODE_SHA:** `a2637312eca8321dcf6672d7382463f50ae25b40`
+**QUALITY_GATE_PREVIO:** [48673183215](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/48673183215) — `FAILURE`, paso 37, `1244 PASS / 3 FAIL` frontend; backend `1548 PASS / 0 FAIL`, E2E `110 PASS / 0 FAIL`, Oracle XE `47/47` y `16/16` preservados.
+**EVIDENCE_COMMIT_SHA:** `PENDING_SINGLE_PUSH`
+**FINAL_COMMIT_SHA:** `PENDING_SINGLE_PUSH`
+**Estado:** `READY_FOR_INDEPENDENT_REVIEW`; el Gate del nuevo SHA queda pendiente de GitHub Actions.
+
+### P01–P04 corregidos
+
+- `form-builder.catalog-source-of-truth.spec.ts`: reobtiene el campo activo después de cada confirmación y comprueba inspector/modelo, DRAFT/CALCULO, snapshot individual, cancelación, conflicto de hash y actualización v2.
+- `configuracion-calculo.component.spec.ts`: separa falla total de biblioteca administrativa y maestro de fallback exitoso; conserva los escenarios de revisiones, hash, rol, elementos, duplicados, nombre y mensajes.
+- `matrices-riesgos.component.formulario-persistencia.spec.ts`: compara JSON estructuralmente y también conserva el contenido textual exacto, hash, snapshots y ausencia de guardado ante error.
+- `form-builder.component.ts` y `form-builder.component.spec.ts`: un snapshot local con rol `CALCULO` no puede convertirse en asociación nueva de captura; se conserva el código anterior, JSON y colección de snapshots.
+
+No se modificaron backend, base de datos, SQL, CI/CD, permisos, seguridad, fórmulas, funciones, parámetros, publicaciones, pins, motor, gestor, renderer, visuales, Issue #64/#66, `main`, producción, respaldo ni MP01.
+
 ## Addendum residual COD — selección explícita de catálogos (2026-12-10)
 
 **Autor:** COD / CODEX
