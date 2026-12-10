@@ -14771,3 +14771,15 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
   - `frontend/rl-app/package.json` y `frontend/rl-app/package-lock.json`: actualizado `css-what` a `8.1.0` oficial compatible con `beasties@0.5.4` y `css-select@7.0.0` (`^8.0.0`), sin `npm audit fix --force` ni cambios de umbral.
   - `tools/qa/P06_QA_PACKAGE_MANIFEST.json`: sincronizado (`P06-QA-REAL-2026-12-09-01`, `packageSha256 = dad1b029d26fc6410cb0c3219a0367290b74a0cb64320145d09a2c78d5b1e1f8`).
 - **Verificación local:** revisión estática integral, paridad LF de manifiesto P06, sidecar `.sha256` del expediente recalculado y `git -c core.whitespace=cr-at-eol diff --cached --check` = `PASS`. Sin compilaciones, pruebas, Docker, XE ni Playwright locales. Issue #65 permanece `OPEN`; Nivel 6 no iniciado.
+
+---
+
+## 2026-12-09 22:32 -06:00 — ANTIG — Corrección de reapertura por identidad exacta en `editarEvaluacion` (Gate `48468245160` / CHAT `#7574857034`)
+
+- **Rama / Base:** `desarrollo` sobre `62f006e83f9eaee9d9f65d26d5d8f150fbf34ca8` (Gate `48468245160`: `SECURITY_AUDIT=PASS_FULL_TREE`, backend 1,542 PASS, Oracle XE 47/47 + N5-NOM + Script 66 PASS, 104/106 E2E PASS; único fallo en 2 E2E por ausencia de `obtenerVersionFormulario` en `editarEvaluacion`).
+- **Commit funcional (`SOURCE_CODE_SHA`):** `29b777df064a2f8bb4dce57515e11ba50728f5b0` (`3` archivos, `+162/-6`).
+- **Cambios:**
+  1. `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.ts`: `editarEvaluacion` ejecuta `forkJoin` de `metodologiaPorVersion(detalle.evaVersionId)` y `obtenerVersionFormulario(detalle.evaVersionId)` (con `catchError(() => of(null))`), verifica coincidencia estricta `verId === detalle.evaVersionId` y `versionFormularioId === detalle.evaVersionId`, e incorpora secuencia `secuenciaEdicionEvaluacion` contra respuestas obsoletas y cierre rápido.
+  2. `frontend/rl-app/e2e/login-and-routing.spec.ts`: `stubAuthenticatedMatrices` filtra por ID exacto en `GET /formularios/{id}` y `GET /metodologia/version/{id}` devolviendo `404` ante IDs no coincidentes.
+  3. `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.spec.ts`: regresión focal sobre la ruta real `editarEvaluacion` (reapertura sin familia predeterminada, multifamilia, histórica no vigente, fallo `404` y respuesta obsoleta).
+- **Verificación local:** revisión estática integral, sidecar `.sha256` recalculado y `git -c core.whitespace=cr-at-eol diff --cached --check` = `PASS`. Sin compilaciones, pruebas, Docker, XE ni Playwright locales. `package.json`, `package-lock.json`, `P06_QA_PACKAGE_MANIFEST.json`, workflow CI y Oracle institucional intactos. Issue #65 permanece `OPEN`; Nivel 6 no iniciado.

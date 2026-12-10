@@ -399,3 +399,12 @@ Los 11 catálogos de captura recuperados en Nivel 3 (`MR_*`) deben permanecer in
 - **Bloqueante B (seguridad npm `css-what` `8.0.0` → `8.1.0`):**
   - `frontend/rl-app/package.json` (`overrides["css-what"] = "8.1.0"`) y `frontend/rl-app/package-lock.json` (`node_modules/css-what` `8.1.0` con `resolved`/`integrity` oficial del registro npm, compatible con `beasties@0.5.4` y `css-select@7.0.0` `^8.0.0`), mitigando `GHSA-4x64-245j-54h4`, `GHSA-2xp8-p559-r942` y `GHSA-9j36-46c5-8qff` sin `npm audit fix --force`.
   - `tools/qa/P06_QA_PACKAGE_MANIFEST.json`: actualizado a `P06-QA-REAL-2026-12-09-01` con hashes SHA-256 LF exactos de `package.json` y `package-lock.json` y `packageSha256 = dad1b029d26fc6410cb0c3219a0367290b74a0cb64320145d09a2c78d5b1e1f8`.
+
+### Cierre de reapertura por identidad exacta — Gate 48468245160 (2026-12-09 — ANTIG)
+
+- **Commit funcional (`SOURCE_CODE_SHA`):** `29b777df064a2f8bb4dce57515e11ba50728f5b0` (`3` archivos, `+162/-6`).
+- **Solución aplicada (orden CHAT `#7574857034`):**
+  1. `matrices-riesgos.component.ts` (`editarEvaluacion`): recupera el DTO exacto de versión mediante `obtenerVersionFormulario(detalle.evaVersionId)` en `forkJoin` junto con `metodologiaPorVersion(detalle.evaVersionId)`, validando coincidencia estricta `version.verId === detalle.evaVersionId` y `met.versionFormularioId === detalle.evaVersionId`, con protección `catchError(() => of(null))` para no bloquear consulta histórica (fallback seguro sin atribuir vigencia) y guarda `secuenciaEdicionEvaluacion` contra respuestas obsoletas o cierre rápido.
+  2. `frontend/rl-app/e2e/login-and-routing.spec.ts` (`stubAuthenticatedMatrices`): responde `GET /formularios/{id}` y `GET /metodologia/version/{id}` exclusivamente para el ID exacto solicitado (`verId` / `versionFormularioId`), devolviendo `404` ante cualquier otro ID.
+  3. `matrices-riesgos.component.spec.ts`: regresión focal invocando la ruta real `editarEvaluacion(...)` cubriendo reapertura tras recarga sin familia predeterminada (`versionVigente = null`), escenario multifamilia (`verId 400` vs `versionVigente 100`), versión histórica no vigente (`verVigente = false`), fallo `404` de `obtenerVersionFormulario` y descarte de respuesta obsoleta.
+- **Intactos:** `package.json`, `package-lock.json`, `P06_QA_PACKAGE_MANIFEST.json`, `.github/workflows/quality-gates.yml`, motor de cálculo, 47 publicaciones XE y datos institucionales.
