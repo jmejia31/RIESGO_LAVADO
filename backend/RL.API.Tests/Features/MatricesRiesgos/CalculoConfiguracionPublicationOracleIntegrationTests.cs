@@ -19,7 +19,6 @@ using Oracle.ManagedDataAccess.Client;
 using RL.API.Core.Security;
 using RL.API.Features.Auditoria.Contracts;
 using RL.API.Features.Auditoria.Persistence;
-using RL.API.Features.Catalogos.Contracts;
 using RL.API.Features.Catalogos.Persistence;
 using RL.API.Features.MatricesRiesgos;
 using RL.API.Features.MatricesRiesgos.Application;
@@ -31,6 +30,7 @@ using RL.API.Tests.Support;
 using Xunit;
 using Xunit.Abstractions;
 using CatalogElement = RL.API.Features.Catalogos.Contracts.ElementoCatalogoMatricesDto;
+using CatalogLibraryDto = RL.API.Features.Catalogos.Contracts.CatalogoMatricesDto;
 
 namespace RL.API.Tests.Features.MatricesRiesgos;
 
@@ -128,9 +128,10 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             }
             _output.WriteLine("ISSUE65_XE_SCRIPT66_P28_IDEMPOTENT=PASS");
 
-            // 4b. N5-CAP-ROL + N5-CHAIN on REAL BasePersisted Oracle XE: verify role preservation,
-            // capture exclusion, runtime snapshot retention, and lost-role recovery idempotency.
-            await VerifyBasePersistedCatalogRoleAndCaptureExclusionAsync(app.Services);
+            // 4b. N5-CAP-ROL + N5-CHAIN on REAL BasePersisted Oracle XE: verify role preservation
+            // via real MatricesRiesgosRepository.RecuperarCatalogosAprobadosAsync (FusionarBibliotecaAprobadaAsync),
+            // physical VER_JSON persistence/re-read, capture exclusion, idempotency, and lost-role detection.
+            await VerifyBasePersistedCatalogRoleAndCaptureExclusionAsync(app.Services, schemaConn);
             _output.WriteLine("ISSUE65_XE_N5_CAP_ROL_BASEPERSISTED=PASS");
 
             // 5. Verify partial/inconsistent catalog schema fails closed (HTTP 400).
@@ -330,6 +331,11 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             Assert.Equal(34, await ScalarIntAsync(verifyConn, "SELECT COUNT(*) FROM RL_MR_CALC_PUBLICACIONES WHERE RCP_RECURSO_TIPO='FORMULA'"));
             Assert.Equal(47, await ScalarIntAsync(verifyConn, "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_ACCION='UPDATE' AND DBMS_LOB.INSTR(AUD_DATOS_NVO, '\"accionNegocio\":\"PUBLISH\"') > 0"));
             _output.WriteLine("ISSUE65_XE_47_PUBLISHED=47/47");
+
+            // 12b. N5-CHAIN physical end-to-end on REAL Oracle XE: bind published F03-F09 via RL_MR_FORMULA_USOS
+            // to synthetic form version 9902 and execute VersionedCalculationRuntimeService against REAL XE.
+            await VerifyPhysicalFormBindingsAndRuntimeOnXeAsync(app.Services, verifyConn, govDeps);
+            _output.WriteLine("ISSUE65_XE_N5_CHAIN_PHYSICAL=PASS");
 
             // 13. Verify immutability triggers physically block UPDATE/DELETE on RL_MR_CALC_PUBLICACIONES and DEPS.
             OracleException pubMut = await Assert.ThrowsAsync<OracleException>(() =>
@@ -565,7 +571,13 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             CONSTRAINT CK_RL_AUD_ACCION CHECK (AUD_ACCION IN ('INSERT','UPDATE','DELETE','LOGIN','LOGOUT'))
         )");
         await ExecuteAsync(conn, "CREATE SEQUENCE SEQ_RL_AUDITORIA START WITH 1 INCREMENT BY 1 NOCYCLE CACHE 20");
-        await ExecuteAsync(conn, "CREATE TABLE RL_MR_VERSIONES_FORMULARIO (VER_ID NUMBER(15) PRIMARY KEY)");
+        await ExecuteAsync(conn, @"CREATE TABLE RL_MR_VERSIONES_FORMULARIO (
+            VER_ID NUMBER(15) PRIMARY KEY,
+            VER_JSON CLOB,
+            VER_HASH VARCHAR2(64),
+            VER_ESTADO VARCHAR2(20),
+            VER_VIGENTE NUMBER(1) DEFAULT 0
+        )");
 
         // BasePersisted catalog schema (4 base cols + elements + revisions + real constraints/sequences; 0 governance cols).
         await ExecuteAsync(conn, @"CREATE TABLE RL_MR_CATALOGOS (
@@ -725,60 +737,204 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         await ExecuteAsync(conn, "COMMIT");
     }
 
-    private static async Task VerifyBasePersistedCatalogRoleAndCaptureExclusionAsync(IServiceProvider services)
+    private static async Task VerifyBasePersistedCatalogRoleAndCaptureExclusionAsync(IServiceProvider services, OracleConnection schemaConn)
     {
         using IServiceScope scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<OracleDbContext>();
         var audit = scope.ServiceProvider.GetRequiredService<IAuditoriaRepository>();
         var catalogRepo = new CatalogoRepository(db, audit);
 
-        List<CatalogoMatricesDto> library = await catalogRepo.ListarBibliotecaAprobadaAsync();
+        List<CatalogLibraryDto> library = await catalogRepo.ListarBibliotecaAprobadaAsync();
         foreach (string calcCode in new[] { "CAT_NIVEL_RIESGO", "CAT_EFECTIVIDAD_ESCALA", "CAT_EFECTIVIDAD_NIVEL", "CAT_EFECTIVIDAD_PORCENTAJE" })
         {
-            CatalogoMatricesDto calc = Assert.Single(library, c => c.Codigo.Equals(calcCode, StringComparison.OrdinalIgnoreCase));
+            CatalogLibraryDto calc = Assert.Single(library, c => c.Codigo.Equals(calcCode, StringComparison.OrdinalIgnoreCase));
             Assert.Equal("CALCULO", calc.RolSemantico);
         }
         Assert.Equal("CAPTURA", Assert.Single(library, c => c.Codigo == "MR_AREA_RESPONSABLE").RolSemantico);
         Assert.Null(Assert.Single(library, c => c.Codigo == "CAT_DRAFT_CALC").RolSemantico);
 
-        JsonNode invalidDraft = JsonNode.Parse("""
-            {"secciones":[{"clave":"s1","titulo":"Sección 1","campos":[{"clave":"campo_captura","etiqueta":"Captura","tipo":"selector-catalogo","codigoCatalogo":"CAT_NIVEL_RIESGO"}]}],"catalogos":[]}
-            """)!;
-        CatalogMergeResult invalidMerged = CatalogLibraryMerger.IncludeApproved(invalidDraft, library, replaceForNewDraft: true, refreshGovernedSnapshots: true);
-        Assert.Empty(invalidMerged.Conflicts);
-        JsonArray mergedCatalogs = Assert.IsType<JsonArray>(invalidMerged.Definition["catalogos"]);
-        JsonObject mergedRiskCatalog = Assert.Single(mergedCatalogs.OfType<JsonObject>(), c => c["codigo"]?.GetValue<string>() == "CAT_NIVEL_RIESGO");
-        Assert.Equal("CALCULO", CatalogoSnapshotBiblioteca.LeerRolSemantico(mergedRiskCatalog));
+        // Physical BasePersisted persistence/re-read via MatricesRiesgosRepository.RecuperarCatalogosAprobadosAsync
+        // (exercises the real modified FusionarBibliotecaAprobadaAsync path against Oracle XE).
+        const long draftVersionId = 9901;
+        const string initialDraftJson = """{"secciones":[{"clave":"s1","titulo":"Sección 1","campos":[{"clave":"campo_captura","etiqueta":"Captura","tipo":"selector-catalogo","codigoCatalogo":"MR_AREA_RESPONSABLE"}]}],"catalogos":[]}""";
+        string initialDraftHash = ComputeRawSha256(initialDraftJson);
+        await ExecuteAsync(schemaConn,
+            "INSERT INTO RL_MR_VERSIONES_FORMULARIO(VER_ID, VER_JSON, VER_HASH, VER_ESTADO, VER_VIGENTE) VALUES(:id, :json, :hash, 'DRAFT', 0)",
+            ("id", draftVersionId), ("json", initialDraftJson), ("hash", initialDraftHash));
+        await ExecuteAsync(schemaConn, "COMMIT");
 
+        var auditRecorder = new RecordingAuditoriaRepository();
+        var matricesRepo = new MatricesRiesgosRepository(db, auditRecorder);
+        ResultadoRecuperacionCatalogosDto recovered = Assert.IsType<ResultadoRecuperacionCatalogosDto>(
+            await matricesRepo.RecuperarCatalogosAprobadosAsync(draftVersionId, initialDraftHash, 1004));
+        Assert.Equal(6, recovered.Agregados);
+        Assert.Empty(recovered.Conflictos);
+        Assert.Contains(auditRecorder.Actions, a => a.Action == "RECUPERAR_CATALOGOS_APROBADOS" && a.RecordId == "9901");
+
+        // Re-read persisted VER_JSON + VER_HASH directly from Oracle XE and verify CALCULO role survived.
+        string persistedJson = await ScalarTextAsync(schemaConn, "SELECT VER_JSON FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID = :id", ("id", draftVersionId));
+        string persistedHash = await ScalarTextAsync(schemaConn, "SELECT VER_HASH FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID = :id", ("id", draftVersionId));
+        Assert.Equal(recovered.Hash, persistedHash);
+        Assert.Equal(ComputeRawSha256(persistedJson), persistedHash);
+        JsonNode persistedNode = JsonNode.Parse(persistedJson)!;
+        JsonArray persistedCatalogs = Assert.IsType<JsonArray>(persistedNode["catalogos"]);
+        foreach (string calcCode in new[] { "CAT_NIVEL_RIESGO", "CAT_EFECTIVIDAD_ESCALA", "CAT_EFECTIVIDAD_NIVEL", "CAT_EFECTIVIDAD_PORCENTAJE" })
+        {
+            JsonObject calcObj = Assert.Single(persistedCatalogs.OfType<JsonObject>(), c => c["codigo"]?.GetValue<string>() == calcCode);
+            Assert.Equal("CALCULO", CatalogoSnapshotBiblioteca.LeerRolSemantico(calcObj));
+        }
+        JsonObject captureObj = Assert.Single(persistedCatalogs.OfType<JsonObject>(), c => c["codigo"]?.GetValue<string>() == "MR_AREA_RESPONSABLE");
+        Assert.Equal("CAPTURA", CatalogoSnapshotBiblioteca.LeerRolSemantico(captureObj));
+
+        // Capture validation on physical persisted VER_JSON: valid capture passes, binding CALCULO fails closed.
         var validator = new FormularioValidador();
-        FormularioDefinitionValidationResult rejected = await validator.ValidarDefinicionPublicableAsync(invalidMerged.Definition.ToJsonString());
+        FormularioDefinitionValidationResult accepted = await validator.ValidarDefinicionPublicableAsync(persistedJson);
+        Assert.True(accepted.Valido, string.Join("; ", accepted.Errores.Select(e => $"{e.Campo}: {e.Mensaje}")));
+
+        JsonNode invalidBindingNode = persistedNode.DeepClone();
+        invalidBindingNode["secciones"]![0]!["campos"]![0]!["codigoCatalogo"] = "CAT_NIVEL_RIESGO";
+        FormularioDefinitionValidationResult rejected = await validator.ValidarDefinicionPublicableAsync(invalidBindingNode.ToJsonString());
         Assert.False(rejected.Valido);
         Assert.Contains(rejected.Errores, e => e.Campo == "campo_captura" && e.Mensaje.Contains("rol semántico de cálculo", StringComparison.OrdinalIgnoreCase));
 
-        JsonNode validDraft = JsonNode.Parse("""
-            {"secciones":[{"clave":"s1","titulo":"Sección 1","campos":[{"clave":"campo_captura","etiqueta":"Captura","tipo":"selector-catalogo","codigoCatalogo":"MR_AREA_RESPONSABLE"}]}],"catalogos":[]}
-            """)!;
-        CatalogMergeResult validMerged = CatalogLibraryMerger.IncludeApproved(validDraft, library, replaceForNewDraft: true, refreshGovernedSnapshots: true);
-        Assert.Empty(validMerged.Conflicts);
-        FormularioDefinitionValidationResult accepted = await validator.ValidarDefinicionPublicableAsync(validMerged.Definition.ToJsonString());
-        Assert.True(accepted.Valido, string.Join("; ", accepted.Errores.Select(e => $"{e.Campo}: {e.Mensaje}")));
+        // Idempotent recovery against physical XE produces 0 additions and 0 conflicts.
+        ResultadoRecuperacionCatalogosDto idempotent = Assert.IsType<ResultadoRecuperacionCatalogosDto>(
+            await matricesRepo.RecuperarCatalogosAprobadosAsync(draftVersionId, persistedHash, 1004));
+        Assert.Equal(0, idempotent.Agregados);
+        Assert.Empty(idempotent.Conflictos);
+        Assert.Equal(persistedHash, idempotent.Hash);
 
-        // Idempotent recovery: intact draft produces 0 conflicts/additions; stripping rolSemantico is detected fail-closed.
-        CatalogMergeResult idempotent = CatalogLibraryMerger.IncludeApproved(validMerged.Definition.DeepClone(), library, replaceForNewDraft: false, refreshGovernedSnapshots: true);
-        Assert.Empty(idempotent.Conflicts);
-        Assert.Equal(0, idempotent.Added);
-
-        JsonNode lostRoleDraft = validMerged.Definition.DeepClone();
-        JsonObject stripped = Assert.Single(Assert.IsType<JsonArray>(lostRoleDraft["catalogos"]).OfType<JsonObject>(), c => c["codigo"]?.GetValue<string>() == "CAT_NIVEL_RIESGO");
+        // Removing rolSemantico from persisted VER_JSON MUST be detected fail-closed by SnapshotMatches + FusionarBibliotecaAprobadaAsync.
+        JsonNode lostRoleNode = persistedNode.DeepClone();
+        JsonObject stripped = Assert.Single(Assert.IsType<JsonArray>(lostRoleNode["catalogos"]).OfType<JsonObject>(), c => c["codigo"]?.GetValue<string>() == "CAT_NIVEL_RIESGO");
         Assert.IsType<JsonObject>(stripped["metadatosOriginales"]).Remove("rolSemantico");
-        CatalogMergeResult lostRoleDetected = CatalogLibraryMerger.IncludeApproved(lostRoleDraft.DeepClone(), library, replaceForNewDraft: false, refreshGovernedSnapshots: true);
-        Assert.Contains("CAT_NIVEL_RIESGO", lostRoleDetected.Conflicts);
+        string lostRoleJson = lostRoleNode.ToJsonString();
+        string lostRoleHash = ComputeRawSha256(lostRoleJson);
+        await ExecuteAsync(schemaConn,
+            "UPDATE RL_MR_VERSIONES_FORMULARIO SET VER_JSON = :json, VER_HASH = :hash WHERE VER_ID = :id",
+            ("json", lostRoleJson), ("hash", lostRoleHash), ("id", draftVersionId));
+        await ExecuteAsync(schemaConn, "COMMIT");
 
-        CatalogMergeResult rebuilt = CatalogLibraryMerger.IncludeApproved(lostRoleDraft, library, replaceForNewDraft: true, refreshGovernedSnapshots: true);
+        ResultadoRecuperacionCatalogosDto lostRoleDetected = Assert.IsType<ResultadoRecuperacionCatalogosDto>(
+            await matricesRepo.RecuperarCatalogosAprobadosAsync(draftVersionId, lostRoleHash, 1004));
+        Assert.Contains("CAT_NIVEL_RIESGO", lostRoleDetected.Conflictos);
+
+        // Rebuilding a fresh draft from physical library restores CALCULO cleanly.
+        CatalogMergeResult rebuilt = CatalogLibraryMerger.IncludeApproved(lostRoleNode.DeepClone(), library, replaceForNewDraft: true, refreshGovernedSnapshots: true);
         Assert.Empty(rebuilt.Conflicts);
         JsonObject rebuiltRisk = Assert.Single(Assert.IsType<JsonArray>(rebuilt.Definition["catalogos"]).OfType<JsonObject>(), c => c["codigo"]?.GetValue<string>() == "CAT_NIVEL_RIESGO");
         Assert.Equal("CALCULO", CatalogoSnapshotBiblioteca.LeerRolSemantico(rebuiltRisk));
     }
+
+    private static async Task VerifyPhysicalFormBindingsAndRuntimeOnXeAsync(
+        IServiceProvider services,
+        OracleConnection verifyConn,
+        IReadOnlyList<DependenciaRecursoCalculoDto> govDeps)
+    {
+        const long publishedFormVersionId = 9902;
+        await ExecuteAsync(verifyConn,
+            "INSERT INTO RL_MR_VERSIONES_FORMULARIO(VER_ID, VER_JSON, VER_HASH, VER_ESTADO, VER_VIGENTE) VALUES(:id, '{}', :hash, 'PUBLISHED', 1)",
+            ("id", publishedFormVersionId), ("hash", ComputeRawSha256("{}")));
+
+        var publishedFormulaIds = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        await using (var cmd = new OracleCommand(
+            "SELECT f.FOR_CODIGO, v.FOV_ID FROM RL_MR_FORMULAS f JOIN RL_MR_FORMULA_VERSIONES v ON v.FOV_FORMULA_ID = f.FOR_ID WHERE v.FOV_VERSION = 1 AND v.FOV_ESTADO = 'PUBLISHED'",
+            verifyConn))
+        await using (var reader = await cmd.ExecuteReaderAsync())
+        {
+            while (await reader.ReadAsync())
+                publishedFormulaIds[reader.GetString(0)] = reader.GetInt64(1);
+        }
+
+        long fusId = 99000;
+        var campos = new List<object>
+        {
+            new { clave = "escala_preventivo" },
+            new { clave = "escala_detectivo" },
+            new { clave = "escala_correctivo" }
+        };
+        foreach (InstitutionalFormulaDefinition spec in InstitutionalFormulaDataset.All.Where(f => f.Number is >= 3 and <= 9))
+        {
+            long fovId = publishedFormulaIds[spec.Code];
+            await ExecuteAsync(verifyConn,
+                "INSERT INTO RL_MR_FORMULA_USOS(FUS_ID, FUS_VERSION_FORMULARIO_ID, FUS_CAMPO_CLAVE, FUS_FORMULA_VERSION_ID, FUS_USR_CREACION) VALUES(:fusId, :verId, :campo, :fovId, 1004)",
+                ("fusId", ++fusId), ("verId", publishedFormVersionId), ("campo", spec.TargetField), ("fovId", fovId));
+            campos.Add(new { clave = spec.TargetField });
+        }
+        await ExecuteAsync(verifyConn, "COMMIT");
+
+        string[] calcCatalogCodes = ["CAT_EFECTIVIDAD_ESCALA", "CAT_EFECTIVIDAD_NIVEL", "CAT_EFECTIVIDAD_PORCENTAJE"];
+        var snapshotNodes = new List<JsonNode>();
+        var catalogRuntimeHashes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string catCode in calcCatalogCodes)
+        {
+            string snapJson = await ScalarTextAsync(verifyConn,
+                "SELECT r.CREV_SNAPSHOT_JSON FROM RL_MR_CATALOGOS_REVISIONES r JOIN RL_MR_CATALOGOS c ON c.CAT_ID = r.CREV_CATALOGO_ID WHERE c.CAT_CODIGO = :code AND r.CREV_VERSION = 1",
+                ("code", catCode));
+            snapshotNodes.Add(JsonNode.Parse(snapJson)!);
+            DependenciaRecursoCalculoDto dep = Assert.Single(govDeps, d => d.Tipo == "CATALOG" && d.Codigo.Equals(catCode, StringComparison.OrdinalIgnoreCase));
+            catalogRuntimeHashes[catCode] = dep.RuntimeHash!;
+        }
+
+        string formJson = JsonSerializer.Serialize(new
+        {
+            secciones = new[] { new { campos } },
+            catalogos = snapshotNodes,
+            runtimeCalculo = new
+            {
+                funciones = NativeFunctionCatalog.FunctionCodes.ToDictionary(code => code, _ => 1),
+                parametros = new Dictionary<string, int>
+                {
+                    ["PESO_PREVENTIVO"] = 1,
+                    ["PESO_DETECTIVO"] = 1,
+                    ["PESO_CORRECTIVO"] = 1
+                },
+                catalogos = catalogRuntimeHashes
+            }
+        });
+        string formJsonMissingParam = JsonSerializer.Serialize(new
+        {
+            secciones = new[] { new { campos } },
+            catalogos = snapshotNodes,
+            runtimeCalculo = new
+            {
+                funciones = NativeFunctionCatalog.FunctionCodes.ToDictionary(code => code, _ => 1),
+                parametros = new Dictionary<string, int>
+                {
+                    ["PESO_DETECTIVO"] = 1,
+                    ["PESO_CORRECTIVO"] = 1
+                },
+                catalogos = catalogRuntimeHashes
+            }
+        });
+
+        using IServiceScope scope = services.CreateScope();
+        var realCalcRepo = scope.ServiceProvider.GetRequiredService<ICalculoConfiguracionRepository>();
+        var realFactory = scope.ServiceProvider.GetRequiredService<DbDrivenCalculationRuntimeFactory>();
+        var runtimeService = new VersionedCalculationRuntimeService(realCalcRepo, realFactory);
+
+        IReadOnlyDictionary<string, bool> allPresent = new Dictionary<string, bool>
+        {
+            [InstitutionalCalculationContextKeys.PreventiveControl] = true,
+            [InstitutionalCalculationContextKeys.DetectiveControl] = true,
+            [InstitutionalCalculationContextKeys.CorrectiveControl] = true
+        };
+
+        // Combined real capture codes 4 / 2 / 3 -> 0.85*0.70 + 0.30*0.15 + 0.50*0.15 = 0.715 directly from XE FUS + published pins!
+        GovernedCalculationResult result = await runtimeService.CalculateAsync(
+            publishedFormVersionId, formJson, """{"escala_preventivo":"4","escala_detectivo":"2","escala_correctivo":"3"}""", allPresent);
+        Assert.True(result.IsGoverned);
+        Assert.True(result.Evaluation!.Success, string.Join("; ", result.Evaluation.Errors.Select(e => e.Message)));
+        Assert.Equal(0.715d, Convert.ToDouble(result.Evaluation.Values["efectividad_total_ponderada"], CultureInfo.InvariantCulture), 10);
+
+        // Missing mandatory parameter pin MUST fail closed against real XE!
+        InvalidOperationException missingPinError = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            runtimeService.CalculateAsync(publishedFormVersionId, formJsonMissingParam, """{"escala_preventivo":"4","escala_detectivo":"2","escala_correctivo":"3"}""", allPresent));
+        Assert.Contains("PESO_PREVENTIVO", missingPinError.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string ComputeRawSha256(string text) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
 
     private static void AssertOracleErrorCode(OracleException ex, int expectedNumber, string context)
     {
@@ -1113,6 +1269,26 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
     private sealed class AuditFailureToggle
     {
         public bool FailNextSharedWrite { get; set; }
+    }
+
+    private sealed class RecordingAuditoriaRepository : IAuditoriaRepository
+    {
+        public List<(string Table, string RecordId, string Action)> Actions { get; } = new();
+
+        public Task RegistrarAsync(string tabla, string registroId, string accion, string? datosAnt, string? datosNvo, long? usrId, string? email, string? ip, string? modulo)
+        {
+            Actions.Add((tabla, registroId, accion));
+            return Task.CompletedTask;
+        }
+
+        public Task RegistrarAsync(OracleConnection connection, OracleTransaction? transaction, string tabla, string registroId, string accion, string? datosAnt, string? datosNvo, long? usrId, string? email, string? ip, string? modulo)
+        {
+            Actions.Add((tabla, registroId, accion));
+            return Task.CompletedTask;
+        }
+
+        public Task<(List<AuditoriaDto> Datos, int Total)> ObtenerBitacoraPaginadaAsync(int pagina, int limite, string? buscar, string? accion, string? modulo, string? tabla, DateTime? fechaInicio, DateTime? fechaFin) =>
+            Task.FromResult((new List<AuditoriaDto>(), 0));
     }
 
     private sealed class ToggleableAuditoriaRepository : IAuditoriaRepository
