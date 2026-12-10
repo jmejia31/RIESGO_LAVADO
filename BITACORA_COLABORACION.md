@@ -14807,3 +14807,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
   2. `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/configuracion-calculo/configuracion-calculo.component.scss`: priorización del Publication Gate al estar abierto (`min-height: 0`, scroll interno independiente en `__deps`, pie no comprimible con motivo y acciones, fallback vertical en `max-height: 660px`, y `< 1280px` sin scroll horizontal).
   3. `frontend/rl-app/e2e/matrices-uat-integral.spec.ts`: regresión focal `N5-UI-PG` en `1280x720`, `1366x768`, `1536x864`, `1920x1080` y `1024x768` verificando geometría real sin recorte ni auto-scroll, scroll interno de 30 dependencias, cancelación sin POST y publicación confirmada con payload exacto.
 - **Verificación local:** revisión estática, sidecar `.sha256` recalculado y `git -c core.whitespace=cr-at-eol diff --cached --check` = `PASS`. Cero pruebas, compilaciones, Docker, XE ni Playwright locales. Issue #65 permanece `OPEN`; Nivel 6 no iniciado.
+
+---
+
+## 2026-12-10 08:34 -06:00 — ANTIG — Remediación NU1903 en `Microsoft.AspNetCore.Mvc.NewtonsoftJson` (`10.0.9` → `10.0.16`, Gate `48566391329` / CHAT `#7589257904`)
+
+- **Rama / Base:** `desarrollo` sobre `fc10b9f5add520c7f938be14473820caf91c01a8` (corrección visual `N5-UI-PG` aprobada por el propietario; Quality Gate `48566391329` bloqueado en paso 6 `Restore backend` por `NU1903` `GHSA-ffhp-5cmr-mj35` / `CVE-2026-133292` en `Microsoft.AspNetCore.Mvc.NewtonsoftJson` `10.0.9`). Respaldo remoto `origin/respaldo/nivel-5-pre-antig-20261209-bf920d36` (`bf920d36`) intacto.
+- **Commit funcional (`SOURCE_CODE_SHA`):** `7c98b33d1772d72503646b01e740d8fb9165d868` (`1` archivo, `+1/-1`).
+- **Cambio aplicado:** `backend/RL.API/RL.API.csproj` (L36): actualización exclusiva de `Microsoft.AspNetCore.Mvc.NewtonsoftJson` de `10.0.9` a `10.0.16` (parche oficial `.NET 10` para `net10.0`). Verificado que no existen `packages.lock.json`, `Directory.Packages.props` ni otras referencias directas al paquete en el repositorio.
+- **Controles y alcance:** cero debilitamiento de `NU1903`, `TreatWarningsAsErrors` ni auditorías; cero cambios en otros paquetes NuGet, lógica funcional, Publication Gate, frontend, `P06_QA_PACKAGE_MANIFEST.json`, workflow CI, Oracle institucional, MP01, `main` o producción.
+- **Verificación local:** revisión estática, sidecar `.sha256` recalculado y `git -c core.whitespace=cr-at-eol diff --cached --check` = `PASS`. Cero pruebas, compilaciones, Docker, XE ni Playwright locales. Issue #65 permanece `OPEN`; Nivel 6 no iniciado.
