@@ -1,5 +1,33 @@
 # Issue #65 — Nivel 5, recursos de cálculo
 
+## Addendum residual COD — selección explícita de catálogos (2026-12-10)
+
+**Autor:** COD / CODEX
+**Base funcional:** `11a19d016c61b83f5133835358eddcd6a2e7d8e8`
+**SOURCE_CODE_SHA:** `583be44cb37a5152a8ac5d3dd90a50658e18e653`
+**EVIDENCE_COMMIT_SHA:** `PENDING_SINGLE_PUSH`
+**FINAL_COMMIT_SHA:** `PENDING_SINGLE_PUSH`
+**QUALITY_GATE:** `PENDING_GITHUB_ACTIONS` — el Gate `48667704531` queda como antecedente fallido exclusivamente por ocho TS2532.
+**Estado:** `READY_FOR_INDEPENDENT_REVIEW`; Issue #65 permanece abierta y Nivel 6 no iniciado.
+
+### Cambios estrictamente limitados
+
+- Se aisló el objeto editable del inspector mediante copias tipadas al crear, seleccionar, confirmar y reordenar campos. El modelo persistido conserva el valor anterior hasta que la transición sea validada; rechazos por catálogo incompatible, biblioteca no verificada, cancelación o conflicto preservan campo, snapshot y JSON previo.
+- Se corrigieron los ocho accesos opcionales TS2532 en `form-builder.catalog-source-of-truth.spec.ts` con un helper que comprueba existencia real de `catalogos` y falla explícitamente si el contrato no está presente.
+- Se mantuvo la incorporación individual del snapshot elegido y se añadió una regresión de identidad de referencia entre inspector y campo almacenado.
+- Se alinearon únicamente dos expectativas obsoletas de asociación automática con el contrato vigente de reutilización voluntaria: selector genérico sin catálogo automático.
+
+### Validación de esta intervención
+
+- Revisión estática focal de `FormBuilderComponent`, `FormBuilderInspectorComponent`, plantilla del inspector, modelos y specs directamente afectados: `PASS`.
+- `git diff --check` del delta funcional: `PASS`.
+- Builds, lint, pruebas Vitest/E2E, Docker, Oracle XE, SQL/HTTP institucional y Playwright locales: `NO EJECUTADOS POR ORDEN EXPRESA`.
+- Resultados históricos 16/16 Oracle XE, 47/47 publicaciones, backend 1548 PASS, E2E 110 PASS/0 FAIL/7 SKIP, 59/59 identidades y 2006/2006 resultados: preservados como evidencia heredada, no reejecutados en esta intervención.
+
+### Protección y siguiente paso
+
+No se modificaron backend, SQL/DBA, motor matemático, gestor central, renderer, CSS, HTML visual, permisos, roles, políticas, Issue #64, `main`, producción, MP01 ni recursos institucionales. GitHub Actions debe ejecutar el nuevo SHA; CHAT debe realizar revisión independiente y Javier+CHAT la UAT visual/funcional. No se cierra la Issue #65 por iniciativa de COD.
+
 **Autor:** COD  
 **Fecha local:** 2026-12-07 (America/Tegucigalpa)  
 **Rama:** `desarrollo`  
