@@ -154,7 +154,7 @@
             <div class="flex flex-wrap items-center gap-2"><span class="config-count">{{ catalogosActivosCount() }} activo(s) · {{ catalogosCalculoCount() }} cálculo · {{ catalogosCapturaCount() }} captura · {{ catalogosInactivosCount() }} inactivo(s)</span><button type="button" class="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50" [disabled]="catalogosCargando()" (click)="cargarCatalogosBiblioteca()">Recargar</button></div>
           </header>
           @if (catalogosError()) {
-            <div role="alert" class="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">{{ catalogosError() }}</div>
+            <div role="alert" class="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"><span>{{ catalogosError() }}</span><button type="button" class="rounded-lg border border-red-300 bg-white px-3 py-1 text-xs font-semibold text-red-800 hover:bg-red-100" [disabled]="catalogosCargando()" (click)="cargarCatalogosBiblioteca()">Reintentar</button></div>
           }
           @if (catalogosAdvertencia()) {
             <div role="status" class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">{{ catalogosAdvertencia() }}</div>
@@ -186,8 +186,9 @@
                       <span class="mt-1 flex flex-wrap items-center gap-1 text-[10px]">
                         <span class="rounded-full px-1.5 py-0.5 font-bold" [class.bg-emerald-100]="catalogo.activo" [class.text-emerald-800]="catalogo.activo" [class.bg-slate-200]="!catalogo.activo" [class.text-slate-700]="!catalogo.activo">{{ catalogo.activo ? 'Activo' : 'Inactivo' }}</span>
                         <span class="rounded-full px-1.5 py-0.5 font-semibold" [class.bg-ihss-100]="catalogo.categoriaFinalidad === 'calculo'" [class.text-ihss-800]="catalogo.categoriaFinalidad === 'calculo'" [class.bg-slate-100]="catalogo.categoriaFinalidad !== 'calculo'" [class.text-slate-700]="catalogo.categoriaFinalidad !== 'calculo'">{{ catalogo.etiquetaFinalidad }}</span>
-                        <span class="font-mono text-slate-500">ID {{ catalogo.id }} · v{{ catalogo.version }}</span>
-                        @if (catalogo.elegibleCalculo) { <span class="rounded-full bg-blue-50 px-1.5 py-0.5 font-semibold text-blue-800">Elegible pin</span> }
+                        <span class="font-mono text-slate-500">ID {{ catalogo.id }} · {{ catalogo.version !== null ? 'v' + catalogo.version : 'Rev. no acreditada' }}</span>
+                        @if (catalogo.elegibleCalculo) { <span class="rounded-full bg-ihss-50 px-1.5 py-0.5 font-semibold text-ihss-800">Elegible pin</span> }
+                        @if (catalogo.discrepancia) { <span class="rounded-full bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-900">Discrepancia</span> }
                       </span>
                     </span>
                     <span class="catalog-record__meta"><b>{{ catalogo.elementos.length }}</b><em>elementos</em><span aria-hidden="true">›</span></span>
@@ -207,10 +208,14 @@
                   </header>
                   <dl class="mb-3 grid gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs sm:grid-cols-2">
                     <div><dt class="font-semibold text-slate-500">Finalidad / Rol semántico</dt><dd class="mt-0.5 font-medium text-slate-900">{{ catalogo.etiquetaFinalidad }}</dd></div>
-                    <div><dt class="font-semibold text-slate-500">Revisión y estado</dt><dd class="mt-0.5 font-medium text-slate-900">v{{ catalogo.version }} · {{ catalogo.estado }}@if (catalogo.revisionCatalogoId) { · CREV {{ catalogo.revisionCatalogoId }}}</dd></div>
+                    <div><dt class="font-semibold text-slate-500">Estado maestro / revisión</dt><dd class="mt-0.5 font-medium text-slate-900">{{ catalogo.estadoMaestro }} · {{ catalogo.version !== null ? 'v' + catalogo.version : 'Revisión no acreditada' }} ({{ catalogo.estadoRevision || 'No acreditado' }})@if (catalogo.revisionCatalogoId) { · CREV {{ catalogo.revisionCatalogoId }}}</dd></div>
+                    <div><dt class="font-semibold text-slate-500">Elementos maestro / revisión</dt><dd class="mt-0.5 text-slate-800">Maestro: {{ catalogo.elementosMaestroCount }} · Revisión: {{ catalogo.elementosRevisionCount !== null ? catalogo.elementosRevisionCount : 'No acreditada' }}</dd></div>
+                    <div><dt class="font-semibold text-slate-500">Elegibilidad de cálculo (pins)</dt><dd class="mt-0.5 text-slate-800">{{ catalogo.elegibleCalculo ? 'Elegible como dependencia persistida (uso efectivo sujeto a pins de fórmulas publicadas)' : 'No acreditado como dependencia de cálculo' }}</dd></div>
                     <div class="sm:col-span-2"><dt class="font-semibold text-slate-500">Origen de la revisión</dt><dd class="mt-0.5 text-slate-800">{{ catalogo.origenRevision }}</dd></div>
-                    <div class="sm:col-span-2"><dt class="font-semibold text-slate-500">Elegibilidad de cálculo (pins)</dt><dd class="mt-0.5 text-slate-800">{{ catalogo.elegibleCalculo ? 'Elegible como dependencia persistida de cálculo' : 'No acreditado como dependencia de cálculo' }}</dd></div>
-                    <div class="sm:col-span-2"><dt class="font-semibold text-slate-500">Hash SHA-256</dt><dd class="mt-0.5 break-all font-mono text-[10px] text-slate-700">{{ catalogo.hash || 'Sin hash de revisión persistida' }}@if (catalogo.runtimeHash) { <span class="block text-slate-500">Runtime: {{ catalogo.runtimeHash }}</span> }</dd></div>
+                    @if (catalogo.discrepancia) {
+                      <div class="sm:col-span-2"><dt class="font-semibold text-amber-800">Discrepancia detectada</dt><dd class="mt-0.5 font-medium text-amber-900">{{ catalogo.discrepancia }}</dd></div>
+                    }
+                    <div class="sm:col-span-2"><dt class="font-semibold text-slate-500">Hash SHA-256</dt><dd class="mt-0.5 break-all font-mono text-[10px] text-slate-700">{{ catalogo.hash || 'No acreditado' }}@if (catalogo.runtimeHash) { <span class="block text-slate-500">Runtime: {{ catalogo.runtimeHash }}</span> }</dd></div>
                   </dl>
                   <div class="overflow-x-auto"><table class="config-detail-table"><thead><tr><th>Orden</th><th>Código</th><th>Valor</th><th>Estado</th></tr></thead><tbody>@for (elemento of catalogo.elementos; track elemento.codigo) {<tr><td>{{ elemento.orden }}</td><td class="font-mono">{{ elemento.codigo }}</td><td>{{ elemento.valor }}</td><td>{{ elemento.activo ? 'Activo' : 'Inactivo' }}</td></tr>} @empty {<tr><td colspan="4" class="config-empty-compact">Este catálogo no tiene elementos.</td></tr>}</tbody></table></div>
                 </section>

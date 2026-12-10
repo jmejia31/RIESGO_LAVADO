@@ -164,12 +164,22 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     return canonicalCatalogCode(codigo);
   }
 
-  readonly catalogosDisponiblesParaCampos = computed<Array<{ codigo: string; nombre: string; cantidadElementos: number }>>(() => {
-    return this.catalogosList().map(c => ({
-      codigo: c.codigo,
-      nombre: c.nombre,
-      cantidadElementos: c.elementos?.length ?? 0
-    }));
+  readonly catalogosDisponiblesParaCampos = computed<Array<{ codigo: string; nombre: string; cantidadElementos: number; rolSemantico?: string | null }>>(() => {
+    return this.catalogosList().map(c => {
+      const meta = c.metadatosOriginales;
+      const nested = meta?.['metadatosOriginales'];
+      const rawRol = (typeof meta?.['rolSemantico'] === 'string' && meta['rolSemantico'].trim())
+        ? meta['rolSemantico'].trim()
+        : (nested && typeof nested === 'object' && !Array.isArray(nested) && typeof (nested as Record<string, unknown>)['rolSemantico'] === 'string' && ((nested as Record<string, unknown>)['rolSemantico'] as string).trim())
+          ? ((nested as Record<string, unknown>)['rolSemantico'] as string).trim()
+          : null;
+      return {
+        codigo: c.codigo,
+        nombre: c.nombre,
+        cantidadElementos: c.elementos?.length ?? 0,
+        rolSemantico: rawRol
+      };
+    });
   });
 
   get bloqueadoParaMutacion(): boolean {

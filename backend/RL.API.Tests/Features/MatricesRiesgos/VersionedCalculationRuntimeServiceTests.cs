@@ -822,6 +822,91 @@ public sealed class VersionedCalculationRuntimeServiceTests
         Assert.Equal("resultado_conjunto: Referencia desconocida 'UAT_N5_PARAMETRO_01'.", unpinnedError.Message);
     }
 
+    [Fact]
+    public async Task FormularioValidador_RejectsCalculationCatalogOnCaptureFieldWhilePreservingRuntimeSnapshot()
+    {
+        var validador = new FormularioValidador();
+        const string invalidCaptureBinding = """
+            {
+              "secciones":[{"clave":"s1","titulo":"Sección 1","campos":[{"clave":"campo_custom","etiqueta":"Campo","tipo":"selector-catalogo","codigoCatalogo":"CAT_NIVEL_RIESGO"}]}],
+              "catalogos":[{"codigo":"CAT_NIVEL_RIESGO","nombre":"Nivel de Riesgo","elementos":[{"codigo":"1","valor":"Riesgo no significativo","orden":1}],"metadatosOriginales":{"rolSemantico":"CALCULO"}}]
+            }
+            """;
+        const string validCaptureWithCalculationSnapshot = """
+            {
+              "secciones":[{"clave":"s1","titulo":"Sección 1","campos":[{"clave":"campo_custom","etiqueta":"Campo","tipo":"selector-catalogo","codigoCatalogo":"MR_TIPO_RIESGO"}]}],
+              "catalogos":[
+                {"codigo":"MR_TIPO_RIESGO","nombre":"Tipo de riesgo","elementos":[{"codigo":"1","valor":"Operativo","orden":1}]},
+                {"codigo":"CAT_NIVEL_RIESGO","nombre":"Nivel de Riesgo","elementos":[{"codigo":"1","valor":"Riesgo no significativo","orden":1}],"metadatosOriginales":{"rolSemantico":"CALCULO"}}
+              ]
+            }
+            """;
+
+        FormularioDefinitionValidationResult invalid = await validador.ValidarDefinicionPublicableAsync(invalidCaptureBinding);
+        Assert.False(invalid.Valido);
+        Assert.Contains(invalid.Errores, e => e.Campo == "campo_custom" && e.Mensaje.Contains("rol semántico de cálculo", StringComparison.OrdinalIgnoreCase));
+
+        FormularioDefinitionValidationResult valid = await validador.ValidarDefinicionPublicableAsync(validCaptureWithCalculationSnapshot);
+        Assert.True(valid.Valido, string.Join("; ", valid.Errores.Select(e => $"{e.Campo}: {e.Mensaje}")));
+    }
+
+    [Fact]
+    public async Task Calculate_HistoricalPinnedResourcesRemainImmutableWhenNewerPublishedVersionsExist()
+    {
+        const string definitionPinnedToV1 = """
+            {
+              "secciones":[{"campos":[{"clave":"entrada_base","tipo":"numero"},{"clave":"resultado_historico","tipo":"formula","formulaModo":"central","formulaVersionId":51,"formulaCodigo":"UAT_N5_FORMULA_02","formulaVersion":1}]}],
+              "runtimeCalculo":{"funciones":{"UAT_N5_FUNCION_01":1},"parametros":{"UAT_N5_PARAMETRO_01":1},"catalogos":{}},
+              "catalogos":[]
+            }
+            """;
+        var snapshotWithNewerPublishedV2 = new CalculationConfigurationSnapshotDto
+        {
+            Funciones =
+            [
+                new FuncionDto { Id = 41, Codigo = "UAT_N5_FUNCION_01", Nombre = "Doble de un valor", Categoria = "CALCULO", Estado = "ACTIVE", VersionRow = 5 }
+            ],
+            VersionesFuncion =
+            [
+                new FuncionVersionDto { Id = 41, FuncionId = 41, Version = 1, Tipo = "COMPOSITE", TipoResultado = "DECIMAL", DefinicionDsl = "x*2", MinArity = 1, MaxArity = 1, Estado = "PUBLISHED", Hash = Hash(), VersionRow = 4 },
+                new FuncionVersionDto { Id = 42, FuncionId = 41, Version = 2, Tipo = "COMPOSITE", TipoResultado = "DECIMAL", DefinicionDsl = "x*10", MinArity = 1, MaxArity = 1, Estado = "PUBLISHED", Hash = Hash(), VersionRow = 2 }
+            ],
+            ArgumentosFuncion =
+            [
+                new FuncionArgumentoDto { Id = 4101, FuncionVersionId = 41, Posicion = 1, Codigo = "X", Nombre = "X", Tipo = "DECIMAL", Requerido = true, Variadic = false },
+                new FuncionArgumentoDto { Id = 4201, FuncionVersionId = 42, Posicion = 1, Codigo = "X", Nombre = "X", Tipo = "DECIMAL", Requerido = true, Variadic = false }
+            ],
+            Parametros =
+            [
+                new ParametroDto { Id = 21, Codigo = "UAT_N5_PARAMETRO_01", Nombre = "Parámetro UAT", Tipo = "DECIMAL", Estado = "ACTIVE", VersionRow = 6 }
+            ],
+            VersionesParametro =
+            [
+                new ParametroVersionDto { Id = 21, ParametroId = 21, Version = 1, Tipo = "DECIMAL", ValorDecimal = 0.50m, Estado = "PUBLISHED", Hash = Hash(), VersionRow = 5 },
+                new ParametroVersionDto { Id = 22, ParametroId = 21, Version = 2, Tipo = "DECIMAL", ValorDecimal = 9.00m, Estado = "PUBLISHED", Hash = Hash(), VersionRow = 2 }
+            ]
+        };
+
+        ICalculoConfiguracionRepository repository = InterfaceStub.Create<ICalculoConfiguracionRepository>(out InterfaceStub stub);
+        stub.On(nameof(ICalculoConfiguracionRepository.ListarFormulaBindingsPorVersionFormularioAsync), _ =>
+            Task.FromResult<IReadOnlyList<FormulaBindingDto>>([new()
+            {
+                VersionFormularioId = 905, CampoClave = "resultado_historico", FormulaVersionId = 51,
+                FormulaCodigo = "UAT_N5_FORMULA_02", FormulaVersion = 1,
+                Expresion = "UAT_N5_FUNCION_01(entrada_base)+UAT_N5_PARAMETRO_01", TipoResultado = "DECIMAL",
+                EstadoVersion = "PUBLISHED", EstadoFormula = "ACTIVE", Hash = Hash()
+            }]));
+        stub.On(nameof(ICalculoConfiguracionRepository.ObtenerSnapshotRuntimeAsync), _ => Task.FromResult(snapshotWithNewerPublishedV2));
+
+        var service = new VersionedCalculationRuntimeService(repository, new DbDrivenCalculationRuntimeFactory(repository));
+        GovernedCalculationResult result = await service.CalculateAsync(905, definitionPinnedToV1, """{"entrada_base":4}""");
+
+        Assert.True(result.IsGoverned);
+        Assert.True(result.Evaluation!.Success, string.Join("; ", result.Evaluation.Errors.Select(e => e.Message)));
+        // Must still evaluate v1 (4*2 + 0.50 = 8.50), NOT v2 (4*10 + 9.00 = 49.00)
+        Assert.Equal(8.50d, Convert.ToDouble(result.Evaluation.Values["resultado_historico"], CultureInfo.InvariantCulture), 10);
+    }
+
     private static CalculationConfigurationSnapshotDto SnapshotWithLookup()
     {
         FunctionVersionDefinition lookup = NativeFunctionCatalog.CreateDefaultDefinitions().Single(function => function.Code == "LOOKUP");

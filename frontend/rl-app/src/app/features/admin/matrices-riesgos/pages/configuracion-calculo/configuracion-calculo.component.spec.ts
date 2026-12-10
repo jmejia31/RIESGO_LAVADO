@@ -685,14 +685,16 @@ describe('ConfiguracionCalculoComponent', () => {
   it('N5-P28-VISTA: consulta biblioteca persistida (15 activos = 11 captura + 4 cálculo, 3 inactivos separados) sin mezclar snapshots de metodología', () => {
     const capturaMasters: CatalogoBibliotecaDto[] = Array.from({ length: 11 }, (_, idx) => ({
       id: 10 + idx,
-      codigo: idx === 0 ? 'MR_FRECUENCIA_1_5' : idx === 1 ? 'MR_IMPACTO_1_5' : idx === 2 ? 'MR_RESPUESTA_RIESGO' : `MR_CAPTURA_${idx + 1}`,
+      codigo: idx === 0 ? 'MR_FRECUENCIA_1_5' : idx === 1 ? 'MR_IMPACTO_1_5' : idx === 2 ? 'MR_RESPUESTA_RIESGO' : idx === 3 ? 'MR_REGIMEN_AFECTADO' : `MR_CAPTURA_${idx + 1}`,
       nombre: `Catálogo captura ${idx + 1}`,
       activo: true,
       version: 1,
       estado: 'LEGACY_REVIEW',
       hash: undefined,
       rolSemantico: null,
-      elementos: [{ id: 1000 + idx, codigo: '1', valor: 'Valor 1', orden: 1, activo: true }]
+      elementos: Array.from({ length: idx === 0 ? 22 : idx === 1 ? 35 : idx === 2 ? 4 : idx === 3 ? 7 : 5 }, (_, e) => ({
+        id: 1000 + idx * 100 + e, codigo: String(e + 1), valor: `Valor ${e + 1}`, orden: e + 1, activo: true
+      }))
     }));
     const calculoMasters: CatalogoBibliotecaDto[] = [
       {
@@ -717,8 +719,8 @@ describe('ConfiguracionCalculoComponent', () => {
       elementos: [{ id: 3000 + n, codigo: 'X', valor: 'Prueba', orden: 1, activo: false }]
     }));
     const revisionesPersistidas: CatalogoBibliotecaDto[] = [
-      ...capturaMasters.map(c => ({ ...c, estado: 'PERSISTED', hash: 'b'.repeat(64), rolSemantico: null })),
-      ...calculoMasters.map(c => ({ ...c, estado: 'PERSISTED', hash: 'c'.repeat(64), rolSemantico: 'CALCULO' }))
+      ...capturaMasters.map(c => ({ ...c, version: c.codigo === 'MR_REGIMEN_AFECTADO' ? 4 : 1, estado: 'PERSISTED', hash: 'b'.repeat(64), rolSemantico: null })),
+      ...calculoMasters.map(c => ({ ...c, version: 1, estado: 'PERSISTED', hash: 'c'.repeat(64), rolSemantico: 'CALCULO' }))
     ];
     const dependenciasCatalogo: DependenciaRecursoCalculoDto[] = calculoMasters.map((c, i) => ({
       tipo: 'CATALOG', codigo: c.codigo, versionId: c.id, version: 1, hash: 'c'.repeat(64), revisionCatalogoId: 900 + i, runtimeHash: 'd'.repeat(64)
@@ -749,13 +751,20 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(component.catalogosFiltrados().every(c => c.activo)).toBe(true);
     expect(component.catalogosFiltrados().some(c => c.codigo === 'MR_NIVEL_RIESGO')).toBe(false);
     expect(component.snapshotsSoloMetodologia()).toEqual(['MR_NIVEL_RIESGO']);
+    // Conserva versión real rev4 de MR_REGIMEN_AFECTADO sin inventar v1
+    expect(component.catalogosBiblioteca().find(c => c.codigo === 'MR_REGIMEN_AFECTADO')?.version).toBe(4);
+    // Inactivos sin revisión en biblioteca no inventan v1
+    expect(component.catalogosBiblioteca().find(c => c.codigo === 'TEST_INACTIVO_1')?.version).toBeNull();
+    expect(component.catalogosBiblioteca().find(c => c.codigo === 'TEST_INACTIVO_1')?.estadoRevision).toBeNull();
+    // Elementos activos totales: 103 captura + 27 cálculo = 130
+    expect(component.catalogosBiblioteca().filter(c => c.activo && c.categoriaFinalidad === 'captura').reduce((acc, c) => acc + c.elementos.length, 0)).toBe(103);
 
     // Filtro de cálculo expone exactamente los 4 CAT_* con 9+6+6+6=27 elementos
     component.cambiarFiltroCatalogos('calculo');
     const calc = component.catalogosFiltrados();
     expect(calc.map(c => c.codigo)).toEqual(['CAT_NIVEL_RIESGO', 'CAT_EFECTIVIDAD_ESCALA', 'CAT_EFECTIVIDAD_NIVEL', 'CAT_EFECTIVIDAD_PORCENTAJE']);
     expect(calc.reduce((acc, c) => acc + c.elementos.length, 0)).toBe(27);
-    expect(calc.every(c => c.elegibleCalculo && c.revisionCatalogoId !== null && c.runtimeHash === 'd'.repeat(64))).toBe(true);
+    expect(calc.every(c => c.elegibleCalculo && c.revisionCatalogoId !== null && c.runtimeHash === 'd'.repeat(64) && c.discrepancia === null)).toBe(true);
 
     // Detalle de CAT_NIVEL_RIESGO muestra revisión, CREV, hash y 9 elementos
     component.seleccionarCatalogo(calc[0]);
@@ -773,25 +782,38 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(component.catalogoSeleccionado()).toBeNull();
   });
 
-  it('N5-P28-VISTA: muestra error explícito al fallar lectura y mantiene independencia de metodología vigente', () => {
+  it('N5-P28-VISTA: detecta discrepancia de hash/versión, advierte falla parcial de metadatos y mantiene independencia de metodología vigente', () => {
     catalogosService.matrices.mockReturnValueOnce(throwError(() => ({ error: { mensaje: 'Falla de lectura en biblioteca Oracle' } })));
     component.seleccionarTab('catalogos');
     fixture.detectChanges();
 
     expect(component.catalogosError()).toContain('Falla de lectura en biblioteca Oracle');
     expect(component.catalogosBiblioteca()).toEqual([]);
-    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('Falla de lectura en biblioteca Oracle');
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('Reintentar');
 
-    // Independencia de metodología vigente: incluso con metodologia=null, la biblioteca persistida carga correctamente
+    // Falla parcial de metadatos: no inventa elegibilidad ni marca como verificada
     component.metodologia.set(null);
     catalogosService.matrices.mockReturnValueOnce(of(catalogosDefault));
-    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of(catalogosDefault));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(throwError(() => new Error('Timeout revisiones')));
     config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
     component.cargarCatalogosBiblioteca();
     fixture.detectChanges();
 
     expect(component.catalogosError()).toBeNull();
-    expect(component.catalogosBiblioteca()).toHaveLength(1);
-    expect(component.catalogosBiblioteca()[0].codigo).toBe('CAT_RIESGO');
+    expect(component.catalogosAdvertencia()).toContain('no fue posible verificar');
+    expect(component.catalogosBiblioteca()[0].elegibleCalculo).toBe(false);
+
+    // Discrepancia de hash entre revisión y dependencia bloquea elegibilidad y se reporta explícitamente
+    catalogosService.matrices.mockReturnValueOnce(of(catalogosDefault));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([{ ...catalogosDefault[0], hash: 'a'.repeat(64), version: 1 }]));
+    config.listarDependenciasPublicables.mockReturnValueOnce(of([{
+      tipo: 'CATALOG', codigo: 'CAT_RIESGO', versionId: 100, version: 1, hash: 'f'.repeat(64), revisionCatalogoId: 77, runtimeHash: 'e'.repeat(64)
+    }]));
+    component.cargarCatalogosBiblioteca();
+    fixture.detectChanges();
+
+    expect(component.catalogosBiblioteca()[0].discrepancia).toContain('Hash de dependencia difiere');
+    expect(component.catalogosBiblioteca()[0].elegibleCalculo).toBe(false);
+    expect(component.catalogosBiblioteca()[0].hash).toBeNull();
   });
 });

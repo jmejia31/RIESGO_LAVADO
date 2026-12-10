@@ -81,6 +81,7 @@ public sealed class FormularioValidador : IFormularioValidador
             var fieldIdentityOwners = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var canonicalIds = new HashSet<long>();
             var catalogKeys = LeerCatalogos(root, result);
+            var calculationCatalogKeys = LeerCatalogosDeCalculo(root);
 
             foreach (JsonElement section in sections.EnumerateArray())
             {
@@ -180,6 +181,8 @@ public sealed class FormularioValidador : IFormularioValidador
                         {
                             if (!catalogKeys.Contains(catalogRef!))
                                 result.Errores.Add(new FormularioValidationError(key!, "La referencia de catálogo no existe en el snapshot de la definición."));
+                            else if (calculationCatalogKeys.Contains(catalogRef!))
+                                result.Errores.Add(new FormularioValidationError(key!, "Un catálogo con rol semántico de cálculo no puede asociarse como catálogo de captura."));
                         }
                     }
 
@@ -233,6 +236,37 @@ public sealed class FormularioValidador : IFormularioValidador
             if (!keys.Add(code!)) result.Errores.Add(new FormularioValidationError(code!, "El código de catálogo está duplicado."));
         }
         return keys;
+    }
+
+    private static HashSet<string> LeerCatalogosDeCalculo(JsonElement root)
+    {
+        var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!root.TryGetProperty("catalogos", out JsonElement catalogs) || catalogs.ValueKind != JsonValueKind.Array)
+            return keys;
+        foreach (JsonElement catalog in catalogs.EnumerateArray())
+        {
+            if (catalog.ValueKind != JsonValueKind.Object || !TryGetText(catalog, "codigo", out string? code))
+                continue;
+            string? rol = LeerRolSemanticoCatalogo(catalog);
+            if (string.Equals(rol, "CALCULO", StringComparison.OrdinalIgnoreCase))
+                keys.Add(code!);
+        }
+        return keys;
+    }
+
+    private static string? LeerRolSemanticoCatalogo(JsonElement catalog)
+    {
+        if (catalog.TryGetProperty("metadatosOriginales", out JsonElement meta) && meta.ValueKind == JsonValueKind.Object)
+        {
+            if (TryGetText(meta, "rolSemantico", out string? rol) || TryGetText(meta, "rol_semantico", out rol))
+                return rol?.Trim();
+            if (meta.TryGetProperty("metadatosOriginales", out JsonElement nested) && nested.ValueKind == JsonValueKind.Object
+                && (TryGetText(nested, "rolSemantico", out string? nestedRol) || TryGetText(nested, "rol_semantico", out nestedRol)))
+                return nestedRol?.Trim();
+        }
+        return TryGetText(catalog, "rolSemantico", out string? direct) || TryGetText(catalog, "rol_semantico", out direct)
+            ? direct?.Trim()
+            : null;
     }
 
     private static string NormalizarTipo(string raw) =>

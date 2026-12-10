@@ -12,6 +12,7 @@ export interface InspectorCatalogoOption {
   codigo: string;
   nombre: string;
   cantidadElementos: number;
+  rolSemantico?: string | null;
 }
 
 import { ActionIconComponent } from '../../../../../../shared/components/action-icon/action-icon.component';
@@ -190,11 +191,12 @@ export class FormBuilderInspectorComponent {
   }
 
   get catalogosCompatibles(): InspectorCatalogoOption[] {
+    const elegiblesCaptura = this.catalogosDisponibles.filter(catalogo => catalogo.rolSemantico?.trim().toUpperCase() !== 'CALCULO');
     const canonicalId = this.campoCanonicoActual?.campoCanonicoId;
-    if (!canonicalId) return this.catalogosDisponibles;
-    if (canonicalId === 3) return this.catalogosDisponibles.filter(catalogo => catalogo.codigo === 'MR_AREA_PRINCIPAL');
-    if (canonicalId === 14) return this.catalogosDisponibles.filter(catalogo => catalogo.codigo === 'MR_AREA_RESPONSABLE');
-    return this.catalogosDisponibles.filter(catalogo => catalogoCanonicoCompatibleConCampo(canonicalId, catalogo.codigo));
+    if (!canonicalId) return elegiblesCaptura;
+    if (canonicalId === 3) return elegiblesCaptura.filter(catalogo => catalogo.codigo === 'MR_AREA_PRINCIPAL');
+    if (canonicalId === 14) return elegiblesCaptura.filter(catalogo => catalogo.codigo === 'MR_AREA_RESPONSABLE');
+    return elegiblesCaptura.filter(catalogo => catalogoCanonicoCompatibleConCampo(canonicalId, catalogo.codigo));
   }
 
   get tiposControlCampoActivo(): TipoControlDefinicion[] {
@@ -204,8 +206,11 @@ export class FormBuilderInspectorComponent {
 
   get catalogoActualIncompatible(): InspectorCatalogoOption | null {
     const code = this.campoActivo?.codigoCatalogo;
-    if (!code || !this.campoCanonicoActual || catalogoCanonicoCompatibleConCampo(this.campoCanonicoActual.campoCanonicoId, code)) return null;
-    return this.catalogosDisponibles.find(catalogo => catalogo.codigo === code) ?? {
+    if (!code) return null;
+    const actual = this.catalogosDisponibles.find(catalogo => catalogo.codigo === code);
+    const esCalculo = actual?.rolSemantico?.trim().toUpperCase() === 'CALCULO';
+    if (!esCalculo && (!this.campoCanonicoActual || catalogoCanonicoCompatibleConCampo(this.campoCanonicoActual.campoCanonicoId, code))) return null;
+    return actual ?? {
       codigo: code,
       nombre: code,
       cantidadElementos: 0

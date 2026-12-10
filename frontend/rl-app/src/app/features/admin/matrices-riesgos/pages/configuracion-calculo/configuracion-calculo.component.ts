@@ -43,9 +43,12 @@ export interface CatalogoBibliotecaCentralItem {
   codigo: string;
   nombre: string;
   activo: boolean;
+  estadoMaestro: 'Activo' | 'Inactivo';
   elementos: ElementoCatalogoMatrices[];
-  version: number;
-  estado: string;
+  elementosMaestroCount: number;
+  elementosRevisionCount: number | null;
+  version: number | null;
+  estadoRevision: string | null;
   hash: string | null;
   rolSemantico: string | null;
   categoriaFinalidad: 'calculo' | 'captura';
@@ -54,6 +57,7 @@ export interface CatalogoBibliotecaCentralItem {
   elegibleCalculo: boolean;
   revisionCatalogoId: number | null;
   runtimeHash: string | null;
+  discrepancia: string | null;
 }
 
 interface FormulaDraftForm {
@@ -233,6 +237,8 @@ export class ConfiguracionCalculoComponent implements OnInit {
     }).subscribe({
       next: data => {
         if (seq !== this.solicitudCatalogosSeq) return;
+        const revisionesDisponibles = data.revisiones !== null;
+        const dependenciasDisponibles = data.dependencias !== null;
         const revisionPorId = new Map<number, CatalogoBibliotecaDto>();
         for (const rev of data.revisiones ?? []) revisionPorId.set(rev.id, rev);
         const dependenciaPorId = new Map<number, DependenciaRecursoCalculoDto>();
@@ -240,20 +246,40 @@ export class ConfiguracionCalculoComponent implements OnInit {
           if (dep.tipo === 'CATALOG') dependenciaPorId.set(dep.versionId, dep);
         }
         const items: CatalogoBibliotecaCentralItem[] = data.maestros.map(maestro => {
-          const revision = revisionPorId.get(maestro.id) ?? null;
-          const dependencia = dependenciaPorId.get(maestro.id) ?? null;
+          const revision = revisionesDisponibles ? (revisionPorId.get(maestro.id) ?? null) : null;
+          const dependencia = dependenciasDisponibles ? (dependenciaPorId.get(maestro.id) ?? null) : null;
+          const discrepancias: string[] = [];
+          if (revision && revision.codigo.trim().toUpperCase() !== maestro.codigo.trim().toUpperCase()) {
+            discrepancias.push(`Código de revisión (${revision.codigo}) difiere del maestro (${maestro.codigo}).`);
+          }
+          if (dependencia && dependencia.codigo.trim().toUpperCase() !== maestro.codigo.trim().toUpperCase()) {
+            discrepancias.push(`Código de dependencia (${dependencia.codigo}) difiere del maestro (${maestro.codigo}).`);
+          }
+          if (revision && dependencia && typeof revision.version === 'number' && dependencia.version !== revision.version) {
+            discrepancias.push(`Versión de dependencia (v${dependencia.version}) difiere de revisión (v${revision.version}).`);
+          }
+          if (revision?.hash && dependencia?.hash && revision.hash.toLowerCase() !== dependencia.hash.toLowerCase()) {
+            discrepancias.push('Hash de dependencia difiere del hash de revisión persistida.');
+          }
+          const discrepancia = discrepancias.length > 0 ? discrepancias.join(' ') : null;
           const rolSemantico = maestro.rolSemantico?.trim() || revision?.rolSemantico?.trim() || null;
           const esCalculo = rolSemantico?.toUpperCase() === 'CALCULO';
           const etiquetaFinalidad = esCalculo
             ? 'Cálculo'
             : rolSemantico
               ? rolSemantico
-              : 'Captura / Operativo (rol no declarado)';
-          const origenRevision = dependencia
-            ? 'Revisión persistida elegible para cálculo (RL_MR_CATALOGOS_REVISIONES)'
-            : revision
-              ? 'Revisión persistida verificada (RL_MR_CATALOGOS_REVISIONES)'
-              : 'Maestro físico sin revisión elegible (RL_MR_CATALOGOS)';
+              : 'Rol no declarado (esquema base)';
+          const version = dependencia?.version ?? revision?.version ?? (typeof maestro.version === 'number' && maestro.estado !== 'LEGACY_REVIEW' ? maestro.version : null);
+          const estadoRevision = revision?.estado ?? (maestro.estado && maestro.estado !== 'LEGACY_REVIEW' ? maestro.estado : null);
+          const origenRevision = !revisionesDisponibles || !dependenciasDisponibles
+            ? 'Maestro físico (metadatos de revisión/elegibilidad no verificados)'
+            : discrepancia
+              ? 'Discrepancia detectada entre maestro, revisión o dependencia'
+              : dependencia
+                ? 'Revisión persistida elegible para pin de cálculo (RL_MR_CATALOGOS_REVISIONES)'
+                : revision
+                  ? 'Revisión persistida verificada (RL_MR_CATALOGOS_REVISIONES)'
+                  : 'Maestro físico sin revisión acreditada en biblioteca (RL_MR_CATALOGOS)';
           const elementos = maestro.elementos.length > 0
             ? maestro.elementos
             : (revision?.elementos ?? []);
@@ -262,17 +288,21 @@ export class ConfiguracionCalculoComponent implements OnInit {
             codigo: maestro.codigo,
             nombre: maestro.nombre,
             activo: maestro.activo,
+            estadoMaestro: maestro.activo ? 'Activo' : 'Inactivo',
             elementos,
-            version: dependencia?.version ?? revision?.version ?? maestro.version ?? 1,
-            estado: revision?.estado ?? maestro.estado ?? (maestro.activo ? 'ACTIVO' : 'INACTIVO'),
-            hash: dependencia?.hash ?? revision?.hash ?? maestro.hash ?? null,
+            elementosMaestroCount: maestro.elementos.length,
+            elementosRevisionCount: revision ? revision.elementos.length : null,
+            version,
+            estadoRevision,
+            hash: (!discrepancia ? (dependencia?.hash ?? revision?.hash ?? maestro.hash ?? null) : null),
             rolSemantico,
             categoriaFinalidad: esCalculo ? 'calculo' : 'captura',
             etiquetaFinalidad,
             origenRevision,
-            elegibleCalculo: dependencia !== null,
-            revisionCatalogoId: dependencia?.revisionCatalogoId ?? null,
-            runtimeHash: dependencia?.runtimeHash ?? null
+            elegibleCalculo: dependenciasDisponibles && !discrepancia && dependencia !== null,
+            revisionCatalogoId: dependenciasDisponibles && !discrepancia ? (dependencia?.revisionCatalogoId ?? null) : null,
+            runtimeHash: dependenciasDisponibles && !discrepancia ? (dependencia?.runtimeHash ?? null) : null,
+            discrepancia
           };
         });
         this.catalogosBiblioteca.set(items);
@@ -332,7 +362,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
     });
     const q = normalizarBusquedaFormula(this.busquedaCatalogos());
     if (!q) return base;
-    return base.filter(item => [item.codigo, item.nombre, item.etiquetaFinalidad, item.estado]
+    return base.filter(item => [item.codigo, item.nombre, item.etiquetaFinalidad, item.estadoMaestro, item.estadoRevision ?? '']
       .some(value => normalizarBusquedaFormula(value).includes(q)));
   }
 

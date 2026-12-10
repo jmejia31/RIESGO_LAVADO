@@ -666,4 +666,23 @@ describe('FormBuilderInspectorComponent — UI-FORM.4 Inspector Profesional', ()
       }
     });
   });
+
+  describe('11. N5-BIB-CAP: Exclusión de catálogos CALCULO en captura', () => {
+    it('excluye catálogos con rolSemantico CALCULO de opciones compatibles en campos no canónicos y marca referencia previa como incompatible', () => {
+      const campo = crearCampoMock('selector-catalogo');
+      campo.campoCanonicoId = undefined;
+      campo.codigoCatalogo = 'CAT_NIVEL_RIESGO';
+      component.catalogosDisponibles = [
+        { codigo: 'MR_AREA_PRINCIPAL', nombre: 'Área principal', cantidadElementos: 22, rolSemantico: null },
+        { codigo: 'MR_TIPO_RIESGO', nombre: 'Tipo de riesgo', cantidadElementos: 12, rolSemantico: 'CAPTURA' },
+        { codigo: 'CAT_NIVEL_RIESGO', nombre: 'Nivel de Riesgo Canonico (1-9)', cantidadElementos: 9, rolSemantico: 'CALCULO' },
+        { codigo: 'CAT_EFECTIVIDAD_NIVEL', nombre: 'Nivel Numerico de Efectividad', cantidadElementos: 6, rolSemantico: 'CALCULO' }
+      ];
+      component.campoActivo = campo;
+      fixture.detectChanges();
+
+      expect(component.catalogosCompatibles.map(c => c.codigo)).toEqual(['MR_AREA_PRINCIPAL', 'MR_TIPO_RIESGO']);
+      expect(component.catalogoActualIncompatible?.codigo).toBe('CAT_NIVEL_RIESGO');
+    });
+  });
 });
