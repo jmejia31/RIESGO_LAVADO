@@ -1305,7 +1305,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         // Rollback 70 AFTER governed mutations MUST fail closed with ORA-20741.
         var rollbackBlockedEx = await Assert.ThrowsAsync<OracleException>(() =>
             ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/70_rollback_catalogos_gobernanza_propuesta.sql"));
-        AssertOracleErrorCode(20741, rollbackBlockedEx, "70_rollback bloqueado tras mutaciones gobernadas");
+        AssertOracleErrorCode(rollbackBlockedEx, 20741, "70_rollback bloqueado tras mutaciones gobernadas");
 
         // Explicit regression (P0 Section 2): divergent master CAT_NOMBRE (including accented Unicode text)
         // AND divergent element value (same count, different ELE_VALOR) MUST fail closed.

@@ -29,6 +29,11 @@ public static class Program
         Console.OutputEncoding = Encoding.UTF8;
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
+        if (args.Any(a => string.Equals(a, "--verify-catalog-governance-postcheck", StringComparison.OrdinalIgnoreCase)))
+        {
+            return await EjecutarPostcheckAutoritativoCatalogosAsync();
+        }
+
         bool executeMigration = args.Any(a => string.Equals(a, "--migrate", StringComparison.OrdinalIgnoreCase));
         bool enrichExisting = args.Any(a => string.Equals(a, "--enrich-existing", StringComparison.OrdinalIgnoreCase));
         bool inspectSourceRiskText = args.Any(a => string.Equals(a, "--inspect-source-risk-text", StringComparison.OrdinalIgnoreCase));
@@ -1765,6 +1770,40 @@ public static class Program
 
     private static string Truncar(string s, int max) =>
         s.Length <= max ? s : s[..max];
+
+    private static async Task<int> EjecutarPostcheckAutoritativoCatalogosAsync()
+    {
+        string? connectionString = Environment.GetEnvironmentVariable("RL_ORACLE_CONNECTION_STRING");
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            Console.Error.WriteLine("POSTCHECK_AUTORITATIVO_CATALOGOS=FAIL");
+            Console.Error.WriteLine("ERROR: Defina la variable de entorno segura RL_ORACLE_CONNECTION_STRING antes de ejecutar --verify-catalog-governance-postcheck.");
+            return 2;
+        }
+
+        try
+        {
+            await using var conn = new OracleConnection(connectionString);
+            await conn.OpenAsync();
+            var report = await RL.API.Features.Catalogos.Persistence.CatalogGovernancePostcheckValidator.VerifyAsync(conn);
+            Console.WriteLine("POSTCHECK_AUTORITATIVO_CATALOGOS=PASS");
+            Console.WriteLine($"CATALOGOS_ACTIVOS_VERIFICADOS={report.ActiveCatalogsVerified}");
+            Console.WriteLine($"ELEMENTOS_ACTIVOS_VERIFICADOS={report.ActiveElementsVerified}");
+            return 0;
+        }
+        catch (InvalidOperationException ex)
+        {
+            Console.Error.WriteLine("POSTCHECK_AUTORITATIVO_CATALOGOS=FAIL");
+            Console.Error.WriteLine($"ERROR: {ex.Message}");
+            return 1;
+        }
+        catch (OracleException ex)
+        {
+            Console.Error.WriteLine("POSTCHECK_AUTORITATIVO_CATALOGOS=FAIL");
+            Console.Error.WriteLine($"ERROR ORACLE-{ex.Number}: {ex.Message}");
+            return 1;
+        }
+    }
 
     private static async Task<object?> ScalarAsync(OracleConnection conn, OracleTransaction? tx, string sql)
     {

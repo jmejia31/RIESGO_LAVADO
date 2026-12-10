@@ -27,7 +27,9 @@ DECLARE
     v_ck_est_cond    VARCHAR2(4000);
     v_ck_ver_norm    VARCHAR2(4000);
     v_ck_est_norm    VARCHAR2(4000);
-    v_quote_count    PLS_INTEGER := 0;
+    v_ck_est_body    VARCHAR2(4000);
+    v_ck_est_rem     VARCHAR2(4000);
+    v_comma_count    PLS_INTEGER := 0;
     v_invalid_state  NUMBER := 0;
     v_dup_activos    NUMBER := 0;
     v_sin_revision   NUMBER := 0;
@@ -127,16 +129,26 @@ BEGIN
     END IF;
 
     v_ck_est_norm := REGEXP_REPLACE(UPPER(REPLACE(v_ck_est_cond, '"', '')), '\s+', '');
-    v_quote_count := NVL(LENGTH(v_ck_est_norm) - LENGTH(REPLACE(v_ck_est_norm, '''', '')), 0);
-    IF INSTR(v_ck_est_norm, 'OR') > 0
-       OR (INSTR(v_ck_est_norm, 'CAT_ESTADOIN(') = 0 AND INSTR(v_ck_est_norm, '(CAT_ESTADOIN(') = 0)
-       OR v_quote_count <> 12
-       OR INSTR(v_ck_est_norm, '''DRAFT''') = 0
-       OR INSTR(v_ck_est_norm, '''IN_REVIEW''') = 0
-       OR INSTR(v_ck_est_norm, '''APPROVED''') = 0
-       OR INSTR(v_ck_est_norm, '''REJECTED''') = 0
-       OR INSTR(v_ck_est_norm, '''RETIRED''') = 0
-       OR INSTR(v_ck_est_norm, '''LEGACY_REVIEW''') = 0 THEN
+    IF SUBSTR(v_ck_est_norm, 1, 1) = '(' AND SUBSTR(v_ck_est_norm, LENGTH(v_ck_est_norm), 1) = ')' THEN
+        v_ck_est_norm := SUBSTR(v_ck_est_norm, 2, LENGTH(v_ck_est_norm) - 2);
+    END IF;
+    IF SUBSTR(v_ck_est_norm, 1, LENGTH('CAT_ESTADOIN(')) <> 'CAT_ESTADOIN('
+       OR SUBSTR(v_ck_est_norm, LENGTH(v_ck_est_norm), 1) <> ')' THEN
+        RAISE_APPLICATION_ERROR(-20721, 'POSTCHECK FALLIDO: CK_RL_MR_CAT_ESTADO contiene condiciones adicionales o forma no canonica (' || v_ck_est_cond || ').');
+    END IF;
+    v_ck_est_body := SUBSTR(v_ck_est_norm, LENGTH('CAT_ESTADOIN(') + 1, LENGTH(v_ck_est_norm) - LENGTH('CAT_ESTADOIN(') - 1);
+    v_comma_count := NVL(LENGTH(v_ck_est_body) - LENGTH(REPLACE(v_ck_est_body, ',', '')), 0);
+    v_ck_est_rem := ',' || v_ck_est_body || ',';
+    v_ck_est_rem := REGEXP_REPLACE(v_ck_est_rem, ',''DRAFT'',', ',', 1, 1);
+    v_ck_est_rem := REGEXP_REPLACE(v_ck_est_rem, ',''IN_REVIEW'',', ',', 1, 1);
+    v_ck_est_rem := REGEXP_REPLACE(v_ck_est_rem, ',''APPROVED'',', ',', 1, 1);
+    v_ck_est_rem := REGEXP_REPLACE(v_ck_est_rem, ',''REJECTED'',', ',', 1, 1);
+    v_ck_est_rem := REGEXP_REPLACE(v_ck_est_rem, ',''RETIRED'',', ',', 1, 1);
+    v_ck_est_rem := REGEXP_REPLACE(v_ck_est_rem, ',''LEGACY_REVIEW'',', ',', 1, 1);
+    IF INSTR(v_ck_est_body, '(') > 0
+       OR INSTR(v_ck_est_body, ')') > 0
+       OR v_comma_count <> 5
+       OR v_ck_est_rem <> ',' THEN
         RAISE_APPLICATION_ERROR(-20721, 'POSTCHECK FALLIDO: CK_RL_MR_CAT_ESTADO no corresponde al conjunto exacto de 6 estados gobernados (' || v_ck_est_cond || ').');
     END IF;
 
@@ -283,7 +295,7 @@ BEGIN
      WHERE CAT_ACTIVO = 1;
 
     DBMS_OUTPUT.PUT_LINE('POSTCHECK_ESTRUCTURAL_SQL_69=PASS');
-    DBMS_OUTPUT.PUT_LINE('REQUIERE_VALIDADOR_AUTORITATIVO_JSON_SHA256=CatalogGovernancePostcheckValidator.VerifyAsync');
+    DBMS_OUTPUT.PUT_LINE('REQUIERE_VALIDADOR_AUTORITATIVO_JSON_SHA256=dotnet run --project tools/MatricesRiesgosMigrator -- --verify-catalog-governance-postcheck');
     DBMS_OUTPUT.PUT_LINE('CATALOGOS_ACTIVOS_VERIFICADOS=' || v_total_activos);
 END;
 /

@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json.Nodes;
 using Oracle.ManagedDataAccess.Client;
 using RL.API.Features.MatricesRiesgos.Domain;
@@ -85,11 +83,9 @@ public static class CatalogGovernancePostcheckValidator
             JsonObject root = JsonNode.Parse(row.SnapshotJson) as JsonObject
                 ?? throw new InvalidOperationException($"Postcheck autoritativo: CREV_SNAPSHOT_JSON no es un objeto JSON válido en {row.Codigo}.");
 
-            string nodeSha256 = CatalogoSnapshotBiblioteca.CalcularHash(root);
-            string rawSha256 = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(row.SnapshotJson))).ToLowerInvariant();
-            if (!string.Equals(row.RevHash.Trim(), nodeSha256, StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(row.RevHash.Trim(), rawSha256, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException($"Postcheck autoritativo: CREV_HASH no coincide con el SHA-256 UTF-8 del snapshot en {row.Codigo}.");
+            string expectedHash = CatalogoSnapshotBiblioteca.CalcularHash(root);
+            if (!string.Equals(row.RevHash.Trim(), expectedHash, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"Postcheck autoritativo: CREV_HASH no coincide con CatalogoSnapshotBiblioteca.CalcularHash en {row.Codigo}.");
 
             string? snapCodigo = root["codigo"]?.GetValue<string>();
             string? snapNombre = root["nombre"]?.GetValue<string>();
