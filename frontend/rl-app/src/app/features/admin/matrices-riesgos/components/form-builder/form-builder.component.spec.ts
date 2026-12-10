@@ -323,14 +323,14 @@ describe('FormBuilderComponent y Adaptador Normalizador (Fases 3 y 4)', () => {
     expect(component.seccionEnConfirmacion()).toBeNull();
   });
 
-  it('configura controles con catalogo y formula con valores seguros por defecto', () => {
+  it('configura controles con asociación voluntaria y formula con valores seguros por defecto', () => {
     const seccionId = component.model().secciones[0].id;
     const catalogo = component.tiposControles.find(t => t.tipo === 'selector-catalogo')!;
     const formula = component.tiposControles.find(t => t.tipo === 'formula')!;
     component.agregarCampoASeccion(seccionId, catalogo);
     component.agregarCampoASeccion(seccionId, formula);
     const campos = component.model().secciones[0].campos;
-    expect(campos[1].codigoCatalogo).toBe(component.catalogosList()[0].codigo);
+    expect(campos[1].codigoCatalogo).toBeUndefined();
     expect(campos[2].soloLectura).toBe(true);
     expect(component.campoActivo()?.id).toBe(campos[2].id);
   });
@@ -622,14 +622,14 @@ describe('FormBuilderComponent y Adaptador Normalizador (Fases 3 y 4)', () => {
       expect(campo?.soloLectura).toBe(true);
     });
 
-    it('4. drop de selector-catalogo asigna catalogo de la plantilla sin inventar catalogos falsos', () => {
+    it('4. drop de selector-catalogo no autoasocia un catálogo de la plantilla', () => {
       const seccionId = component.model().secciones[0].id;
       component.procesarSoltarControl({ seccionId, tipo: 'selector-catalogo' });
 
       const campo = component.campoActivo();
       expect(campo).toBeTruthy();
       expect(campo?.tipo).toBe('selector-catalogo');
-      expect(campo?.codigoCatalogo).toBe('CAT_AREA');
+      expect(campo?.codigoCatalogo).toBeUndefined();
     });
 
     it('5. rechaza operaciones de drop cuando soloLectura es true', () => {

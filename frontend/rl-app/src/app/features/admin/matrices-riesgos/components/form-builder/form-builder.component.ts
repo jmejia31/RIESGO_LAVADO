@@ -696,7 +696,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     seccionesActualizadas[seccionIndex] = { ...seccion, campos: [...seccion.campos, nuevoCampo] };
     this.model.set({ ...current, secciones: seccionesActualizadas });
     this.seccionActivaId.set(seccionId);
-    this.campoActivo.set(nuevoCampo);
+    this.campoActivo.set(this.clonarCampoParaEdicion(nuevoCampo));
   }
 
   procesarSoltarControl(evento: { seccionId: string; tipo: string }): void {
@@ -710,7 +710,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
   }
 
   seleccionarCampo(campo: CampoBuilderModel): void {
-    this.campoActivo.set(campo);
+    this.campoActivo.set(this.clonarCampoParaEdicion(campo));
   }
 
   alCambiarPropiedadCampo(): void {
@@ -758,7 +758,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     const campoActualizado = secciones
       .flatMap(sec => sec.campos)
       .find(campo => campo.id === activo.id);
-    if (campoActualizado) this.campoActivo.set(campoActualizado);
+    if (campoActualizado) this.campoActivo.set(this.clonarCampoParaEdicion(campoActualizado));
   }
 
   invalidarFormulaCoincidencia(clave: string): void {
@@ -796,8 +796,16 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     const campoActivoId = this.campoActivo()?.id;
     if (campoActivoId) {
       const campoActivoActualizado = camposReordenados.find(campo => campo.id === campoActivoId);
-      if (campoActivoActualizado) this.campoActivo.set(campoActivoActualizado);
+      if (campoActivoActualizado) this.campoActivo.set(this.clonarCampoParaEdicion(campoActivoActualizado));
     }
+  }
+
+  private clonarCampoParaEdicion(campo: CampoBuilderModel): CampoBuilderModel {
+    return {
+      ...campo,
+      opciones: campo.opciones ? [...campo.opciones] : campo.opciones,
+      formulaManualRespaldo: campo.formulaManualRespaldo ? { ...campo.formulaManualRespaldo } : campo.formulaManualRespaldo
+    };
   }
 
   private reindexarOrdenCampos(campos: CampoBuilderModel[]): CampoBuilderModel[] {

@@ -25,6 +25,12 @@ describe('FormBuilderComponent — fuente de verdad de catálogos', () => {
     fixture.detectChanges();
   }
 
+  function catalogosDelModelo() {
+    const catalogos = component.model().catalogos;
+    if (!catalogos) throw new Error('El modelo debe exponer la colección de catálogos para esta regresión.');
+    return catalogos;
+  }
+
   it('usa únicamente los catálogos declarados por la plantilla', () => {
     crearComponente(JSON.stringify({
       codigoFormulario: 'FORM_FUENTE_CATALOGOS',
@@ -262,6 +268,7 @@ describe('FormBuilderComponent — fuente de verdad de catálogos', () => {
     const selector = component.tiposControles.find(tipo => tipo.tipo === 'selector-catalogo')!;
     component.agregarCampoASeccion(component.model().secciones[0].id, selector);
     const campoActivo = component.campoActivo()!;
+    expect(campoActivo).not.toBe(component.model().secciones[0].campos.at(-1));
     expect(campoActivo.codigoCatalogo).toBeUndefined();
     campoActivo.etiqueta = 'Canal elegido';
     component.alCambiarPropiedadCampo();
@@ -276,8 +283,8 @@ describe('FormBuilderComponent — fuente de verdad de catálogos', () => {
     // Al seleccionar explícitamente un catálogo de captura elegible, incorpora únicamente ese catálogo
     campoActivo.codigoCatalogo = 'MR_CANAL_CENTRAL';
     component.alCambiarPropiedadCampo();
-    expect(component.model().catalogos.map(c => c.codigo)).toEqual(['MR_CANAL_CENTRAL']);
-    expect(component.model().catalogos[0].elementos.map(e => e.codigo)).toEqual(['WEB']);
+    expect(catalogosDelModelo().map(c => c.codigo)).toEqual(['MR_CANAL_CENTRAL']);
+    expect(catalogosDelModelo()[0].elementos.map(e => e.codigo)).toEqual(['WEB']);
     expect(component.validarYObtenerErrores(false)).toBe(true);
 
     // 5. Actualización individual bloquea si hay cambios locales sin guardar
@@ -293,7 +300,7 @@ describe('FormBuilderComponent — fuente de verdad de catálogos', () => {
     fixture.detectChanges();
     await component.actualizarRevisionCatalogoDesdeBiblioteca(centralV2);
     expect(confirmation.confirm).not.toHaveBeenCalled();
-    expect(component.model().catalogos[0].elementos).toHaveLength(1);
+    expect(catalogosDelModelo()[0].elementos).toHaveLength(1);
 
     // 6. En borrador limpio persistido: cancelación y cambio de hash durante confirmación preservan v1; confirmación válida actualiza a v2
     crearComponente(JSON.stringify({
@@ -314,25 +321,25 @@ describe('FormBuilderComponent — fuente de verdad de catálogos', () => {
 
     confirmation.confirm.mockResolvedValueOnce(false);
     await component.actualizarRevisionCatalogoDesdeBiblioteca(centralV2);
-    expect(component.model().catalogos[0].elementos).toHaveLength(1);
+    expect(catalogosDelModelo()[0].elementos).toHaveLength(1);
 
     confirmation.confirm.mockImplementationOnce(async () => {
       component.hashVersionPersistido = 'hash_form_cambiado';
       return true;
     });
     await component.actualizarRevisionCatalogoDesdeBiblioteca(centralV2);
-    expect(component.model().catalogos[0].elementos).toHaveLength(1);
+    expect(catalogosDelModelo()[0].elementos).toHaveLength(1);
 
     component.hashVersionPersistido = 'hash_form_v1';
     confirmation.confirm.mockResolvedValueOnce(true);
     await component.actualizarRevisionCatalogoDesdeBiblioteca(centralV2);
-    expect(component.model().catalogos[0].elementos).toHaveLength(2);
-    expect(component.model().catalogos[0].nombre).toBe('Canales de atención v2');
+    expect(catalogosDelModelo()[0].elementos).toHaveLength(2);
+    expect(catalogosDelModelo()[0].nombre).toBe('Canales de atención v2');
 
     // 7. Error de lectura de biblioteca central conserva snapshots y bloquea nueva incorporación
     component.catalogosCentralesError = 'No se pudo consultar la biblioteca central.';
     fixture.detectChanges();
     expect(component.model().catalogos).toHaveLength(1);
-    expect(component.model().catalogos[0].codigo).toBe('MR_CANAL_CENTRAL');
+    expect(catalogosDelModelo()[0].codigo).toBe('MR_CANAL_CENTRAL');
   });
 });
