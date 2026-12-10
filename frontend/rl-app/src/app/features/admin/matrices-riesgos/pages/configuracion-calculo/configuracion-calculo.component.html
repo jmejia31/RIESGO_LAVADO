@@ -149,24 +149,74 @@
       }
       @case ('catalogos') {
         <section class="config-dossier rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <header class="config-section-heading"><div><p class="config-eyebrow">Fuente maestra</p><h3 class="text-base font-bold text-slate-900">Catálogos centrales</h3><p class="mt-1 text-sm text-slate-600">Consulta catálogo y elementos desde la metodología vigente. Los snapshots publicados permanecen inmutables.</p></div>@if (metodologia(); as metodologia) { <span class="config-count">{{ metodologia.catalogos.length }} catálogo(s)</span> }</header>
-          @if (metodologia(); as metodologia) {
-            <div class="config-context-strip"><span><strong>Metodología</strong> {{ metodologia.codigo }}</span><span><strong>Versión</strong> {{ metodologia.version }}</span><span><strong>Interacción</strong> Seleccione un catálogo para ver sus elementos</span></div>
+          <header class="config-section-heading">
+            <div><p class="config-eyebrow">Biblioteca institucional persistida</p><h3 class="text-base font-bold text-slate-900">Catálogos centrales</h3><p class="mt-1 text-sm text-slate-600">Inventario real desde Oracle (maestros y revisiones persistidas). Diferencia captura/monitoreo y cálculo, manteniendo inactivos separados.</p></div>
+            <div class="flex flex-wrap items-center gap-2"><span class="config-count">{{ catalogosActivosCount() }} activo(s) · {{ catalogosCalculoCount() }} cálculo · {{ catalogosCapturaCount() }} captura · {{ catalogosInactivosCount() }} inactivo(s)</span><button type="button" class="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50" [disabled]="catalogosCargando()" (click)="cargarCatalogosBiblioteca()">Recargar</button></div>
+          </header>
+          @if (catalogosError()) {
+            <div role="alert" class="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">{{ catalogosError() }}</div>
+          }
+          @if (catalogosAdvertencia()) {
+            <div role="status" class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">{{ catalogosAdvertencia() }}</div>
+          }
+          @if (catalogosCargando()) {
+            <p class="config-empty-compact" aria-live="polite">Cargando biblioteca institucional persistida…</p>
+          } @else if (!catalogosError()) {
+            <div class="config-context-strip flex-wrap items-center justify-between">
+              <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar catálogos por finalidad y estado">
+                <button type="button" class="rounded-lg border px-2.5 py-1 text-xs font-semibold" [class.border-ihss-600]="filtroCatalogos() === 'activos'" [class.bg-ihss-50]="filtroCatalogos() === 'activos'" [class.text-ihss-800]="filtroCatalogos() === 'activos'" [class.border-slate-200]="filtroCatalogos() !== 'activos'" (click)="cambiarFiltroCatalogos('activos')">Activos ({{ catalogosActivosCount() }})</button>
+                <button type="button" class="rounded-lg border px-2.5 py-1 text-xs font-semibold" [class.border-ihss-600]="filtroCatalogos() === 'calculo'" [class.bg-ihss-50]="filtroCatalogos() === 'calculo'" [class.text-ihss-800]="filtroCatalogos() === 'calculo'" [class.border-slate-200]="filtroCatalogos() !== 'calculo'" (click)="cambiarFiltroCatalogos('calculo')">Cálculo ({{ catalogosCalculoCount() }})</button>
+                <button type="button" class="rounded-lg border px-2.5 py-1 text-xs font-semibold" [class.border-ihss-600]="filtroCatalogos() === 'captura'" [class.bg-ihss-50]="filtroCatalogos() === 'captura'" [class.text-ihss-800]="filtroCatalogos() === 'captura'" [class.border-slate-200]="filtroCatalogos() !== 'captura'" (click)="cambiarFiltroCatalogos('captura')">Captura y otros ({{ catalogosCapturaCount() }})</button>
+                <button type="button" class="rounded-lg border px-2.5 py-1 text-xs font-semibold" [class.border-slate-700]="filtroCatalogos() === 'inactivos'" [class.bg-slate-100]="filtroCatalogos() === 'inactivos'" [class.text-slate-900]="filtroCatalogos() === 'inactivos'" [class.border-slate-200]="filtroCatalogos() !== 'inactivos'" (click)="cambiarFiltroCatalogos('inactivos')">Inactivos ({{ catalogosInactivosCount() }})</button>
+              </div>
+              <label class="min-w-[14rem] flex-1 max-w-xs"><span class="sr-only">Buscar catálogos</span><input type="search" [value]="busquedaCatalogos()" (input)="busquedaCatalogos.set($any($event.target).value)" placeholder="Buscar por código o nombre…" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-900" /></label>
+            </div>
+            @if (metodologia(); as met) {
+              @if (snapshotsSoloMetodologia().length > 0) {
+                <p class="mb-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">Metodología vigente ({{ met.codigo }} v{{ met.version }}) embebe {{ met.catalogos.length }} snapshot(s) histórico(s); {{ snapshotsSoloMetodologia().length }} solo existen como snapshot de metodología ({{ snapshotsSoloMetodologia().join(', ') }}) y no se mezclan con los maestros físicos.</p>
+              }
+            }
             <div class="catalog-layout" [class.has-selection]="catalogoSeleccionado()">
               <div class="catalog-master">
-                @for (catalogo of metodologia.catalogos; track catalogo.codigo) {
-                  <button type="button" class="catalog-record" [class.is-selected]="catalogoSeleccionado()?.codigo === catalogo.codigo" [attr.aria-label]="'Consultar catálogo ' + catalogo.codigo" [attr.aria-pressed]="catalogoSeleccionado()?.codigo === catalogo.codigo" (click)="seleccionarCatalogo(catalogo)"><span><strong>{{ catalogo.codigo }}</strong><small>{{ catalogo.nombre }}</small></span><span class="catalog-record__meta"><b>{{ catalogo.elementos.length }}</b><em>elementos</em><span aria-hidden="true">›</span></span>
-            <app-action-icon action="view"></app-action-icon>
-          </button>
-                } @empty { <p class="config-empty-compact">La metodología vigente no tiene catálogos declarados.</p> }
+                @for (catalogo of catalogosFiltrados(); track catalogo.id) {
+                  <button type="button" class="catalog-record" [class.is-selected]="catalogoSeleccionado()?.id === catalogo.id" [attr.aria-label]="'Consultar catálogo ' + catalogo.codigo" [attr.aria-pressed]="catalogoSeleccionado()?.id === catalogo.id" (click)="seleccionarCatalogo(catalogo)">
+                    <span class="min-w-0">
+                      <strong class="truncate">{{ catalogo.codigo }}</strong>
+                      <small class="truncate">{{ catalogo.nombre }}</small>
+                      <span class="mt-1 flex flex-wrap items-center gap-1 text-[10px]">
+                        <span class="rounded-full px-1.5 py-0.5 font-bold" [class.bg-emerald-100]="catalogo.activo" [class.text-emerald-800]="catalogo.activo" [class.bg-slate-200]="!catalogo.activo" [class.text-slate-700]="!catalogo.activo">{{ catalogo.activo ? 'Activo' : 'Inactivo' }}</span>
+                        <span class="rounded-full px-1.5 py-0.5 font-semibold" [class.bg-ihss-100]="catalogo.categoriaFinalidad === 'calculo'" [class.text-ihss-800]="catalogo.categoriaFinalidad === 'calculo'" [class.bg-slate-100]="catalogo.categoriaFinalidad !== 'calculo'" [class.text-slate-700]="catalogo.categoriaFinalidad !== 'calculo'">{{ catalogo.etiquetaFinalidad }}</span>
+                        <span class="font-mono text-slate-500">ID {{ catalogo.id }} · v{{ catalogo.version }}</span>
+                        @if (catalogo.elegibleCalculo) { <span class="rounded-full bg-blue-50 px-1.5 py-0.5 font-semibold text-blue-800">Elegible pin</span> }
+                      </span>
+                    </span>
+                    <span class="catalog-record__meta"><b>{{ catalogo.elementos.length }}</b><em>elementos</em><span aria-hidden="true">›</span></span>
+                    <app-action-icon action="view"></app-action-icon>
+                  </button>
+                } @empty { <p class="config-empty-compact">No hay catálogos en la biblioteca persistida para el filtro seleccionado.</p> }
               </div>
               @if (catalogoSeleccionado(); as catalogo) {
-                <section class="catalog-detail" aria-labelledby="catalogo-seleccionado-titulo"><header class="config-detail-heading"><div><p class="config-eyebrow">Elementos del catálogo</p><h4 id="catalogo-seleccionado-titulo">{{ catalogo.nombre }}</h4><p>{{ catalogo.codigo }} · {{ catalogo.elementos.length }} elementos</p></div><button type="button" class="config-icon-button config-icon-button--muted" (click)="catalogoSeleccionado.set(null)" aria-label="Cerrar detalle del catálogo" title="Cerrar detalle">
-            <app-action-icon action="close"></app-action-icon>
-          </button></header><div class="overflow-x-auto"><table class="config-detail-table"><thead><tr><th>Orden</th><th>Código</th><th>Valor</th></tr></thead><tbody>@for (elemento of catalogo.elementos; track elemento.codigo) {<tr><td>{{ elemento.orden }}</td><td class="font-mono">{{ elemento.codigo }}</td><td>{{ elemento.valor }}</td></tr>} @empty {<tr><td colspan="3" class="config-empty-compact">Este catálogo no tiene elementos.</td></tr>}</tbody></table></div></section>
+                <section class="catalog-detail" aria-labelledby="catalogo-seleccionado-titulo">
+                  <header class="config-detail-heading">
+                    <div class="min-w-0">
+                      <p class="config-eyebrow">Maestro físico persistido · ID {{ catalogo.id }}</p>
+                      <h4 id="catalogo-seleccionado-titulo">{{ catalogo.nombre }}</h4>
+                      <p>{{ catalogo.codigo }} · {{ catalogo.activo ? 'Activo' : 'Inactivo' }} · {{ catalogo.elementos.length }} elementos</p>
+                    </div>
+                    <button type="button" class="config-icon-button config-icon-button--muted" (click)="catalogoSeleccionado.set(null)" aria-label="Cerrar detalle del catálogo" title="Cerrar detalle"><app-action-icon action="close"></app-action-icon></button>
+                  </header>
+                  <dl class="mb-3 grid gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs sm:grid-cols-2">
+                    <div><dt class="font-semibold text-slate-500">Finalidad / Rol semántico</dt><dd class="mt-0.5 font-medium text-slate-900">{{ catalogo.etiquetaFinalidad }}</dd></div>
+                    <div><dt class="font-semibold text-slate-500">Revisión y estado</dt><dd class="mt-0.5 font-medium text-slate-900">v{{ catalogo.version }} · {{ catalogo.estado }}@if (catalogo.revisionCatalogoId) { · CREV {{ catalogo.revisionCatalogoId }}}</dd></div>
+                    <div class="sm:col-span-2"><dt class="font-semibold text-slate-500">Origen de la revisión</dt><dd class="mt-0.5 text-slate-800">{{ catalogo.origenRevision }}</dd></div>
+                    <div class="sm:col-span-2"><dt class="font-semibold text-slate-500">Elegibilidad de cálculo (pins)</dt><dd class="mt-0.5 text-slate-800">{{ catalogo.elegibleCalculo ? 'Elegible como dependencia persistida de cálculo' : 'No acreditado como dependencia de cálculo' }}</dd></div>
+                    <div class="sm:col-span-2"><dt class="font-semibold text-slate-500">Hash SHA-256</dt><dd class="mt-0.5 break-all font-mono text-[10px] text-slate-700">{{ catalogo.hash || 'Sin hash de revisión persistida' }}@if (catalogo.runtimeHash) { <span class="block text-slate-500">Runtime: {{ catalogo.runtimeHash }}</span> }</dd></div>
+                  </dl>
+                  <div class="overflow-x-auto"><table class="config-detail-table"><thead><tr><th>Orden</th><th>Código</th><th>Valor</th><th>Estado</th></tr></thead><tbody>@for (elemento of catalogo.elementos; track elemento.codigo) {<tr><td>{{ elemento.orden }}</td><td class="font-mono">{{ elemento.codigo }}</td><td>{{ elemento.valor }}</td><td>{{ elemento.activo ? 'Activo' : 'Inactivo' }}</td></tr>} @empty {<tr><td colspan="4" class="config-empty-compact">Este catálogo no tiene elementos.</td></tr>}</tbody></table></div>
+                </section>
               }
             </div>
-          } @else { <p class="config-empty-compact config-empty-compact--warning">No se pudo cargar la metodología vigente.</p> }
+          }
         </section>
       }
     }

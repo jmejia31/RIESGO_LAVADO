@@ -62,8 +62,11 @@ export class CatalogoService {
     return solicitud$;
   }
 
-  matrices(incluirInactivos = false): Observable<CatalogoMatrices[]> {
-    return this.http.get<CatalogoMatrices[]>(`${this.apiUrl}/matrices`, { params: { incluirInactivos } });
+  matrices(incluirInactivos = false, errorScope: HttpErrorScope = 'global'): Observable<CatalogoMatrices[]> {
+    return this.http.get<CatalogoMatrices[]>(`${this.apiUrl}/matrices`, {
+      params: { incluirInactivos },
+      context: createHttpErrorScopeContext(errorScope)
+    });
   }
 
   bibliotecaMatrices(): Observable<CatalogoMatrices[]> {

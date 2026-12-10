@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Observable, forkJoin, of } from 'rxjs';
+import { Observable, catchError, forkJoin, of } from 'rxjs';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
+import { CatalogoService } from '../../../../../core/configuration/catalogo.service';
+import { CatalogoMatrices as CatalogoBibliotecaDto, ElementoCatalogoMatrices } from '../../../../../core/configuration/catalogo.models';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
 import { CalculoConfiguracionService } from '../../data-access/calculo-configuracion.service';
 import {
@@ -29,11 +31,30 @@ import {
   ParametroVersionDto,
   PublicarRecursoCalculoDto
 } from '../../models/calculo-configuracion.models';
-import { CatalogoMatrices, MetodologiaFormulario } from '../../models/matrices-riesgos.models';
+import { MetodologiaFormulario } from '../../models/matrices-riesgos.models';
 import { MATRIX_FIELDS, MatrixFieldContract } from '../../models/matriz-institucional.contract';
 import { etiquetaEstadoFormula, nombreFormulaLegible, normalizarBusquedaFormula } from '../../utils/institutional-formula-label.util';
 
 type ConfigTab = 'formulas' | 'funciones' | 'parametros' | 'reglas' | 'catalogos';
+export type FiltroCatalogoCentral = 'activos' | 'calculo' | 'captura' | 'inactivos';
+
+export interface CatalogoBibliotecaCentralItem {
+  id: number;
+  codigo: string;
+  nombre: string;
+  activo: boolean;
+  elementos: ElementoCatalogoMatrices[];
+  version: number;
+  estado: string;
+  hash: string | null;
+  rolSemantico: string | null;
+  categoriaFinalidad: 'calculo' | 'captura';
+  etiquetaFinalidad: string;
+  origenRevision: string;
+  elegibleCalculo: boolean;
+  revisionCatalogoId: number | null;
+  runtimeHash: string | null;
+}
 
 interface FormulaDraftForm {
   codigo: string;
@@ -96,6 +117,7 @@ import { InstitutionalTooltipDirective } from '../../../../../shared/components/
 export class ConfiguracionCalculoComponent implements OnInit {
   private readonly config = inject(CalculoConfiguracionService);
   private readonly matrices = inject(MatricesRiesgosService);
+  private readonly catalogosService = inject(CatalogoService);
   private readonly confirmation = inject(InstitutionalConfirmationService);
 
   readonly tab = signal<ConfigTab>('formulas');
@@ -105,6 +127,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
   readonly sincronizando = signal(false);
   readonly cargandoDependencias = signal(false);
   private solicitudCargaSeq = 0;
+  private solicitudCatalogosSeq = 0;
   private solicitudDetalleSeq = 0;
   private solicitudPublicacionSeq = 0;
   readonly error = signal<string | null>(null);
@@ -129,7 +152,14 @@ export class ConfiguracionCalculoComponent implements OnInit {
   readonly dependenciasSeleccionadas = signal<string[]>([]);
   readonly recursoPublicacion = signal<RecursoAprobadoSeleccionado | null>(null);
   motivoPublicacion = '';
-  readonly catalogoSeleccionado = signal<CatalogoMatrices | null>(null);
+  readonly catalogosBiblioteca = signal<CatalogoBibliotecaCentralItem[]>([]);
+  readonly catalogosCargando = signal(false);
+  readonly catalogosCargados = signal(false);
+  readonly catalogosError = signal<string | null>(null);
+  readonly catalogosAdvertencia = signal<string | null>(null);
+  readonly filtroCatalogos = signal<FiltroCatalogoCentral>('activos');
+  readonly busquedaCatalogos = signal('');
+  readonly catalogoSeleccionado = signal<CatalogoBibliotecaCentralItem | null>(null);
   readonly handlerKeys = ['IF_V1', 'IFERROR_V1', 'ROUND_V1', 'ROUNDDOWN_V1', 'MAX_V1', 'MIN_V1', 'MOD_V1', 'OR_V1', 'AND_V1', 'LOOKUP_V1'];
 
   readonly modoFormula = signal<'none' | 'create' | 'version' | 'edit'>('none');
@@ -186,6 +216,131 @@ export class ConfiguracionCalculoComponent implements OnInit {
     this.cerrarEditorFuncionSinLimpiarMensajes();
     this.cerrarEditorParametroSinLimpiarMensajes();
     this.limpiarContextoPublicacion();
+    if (tab === 'catalogos' && !this.catalogosCargados() && !this.catalogosCargando()) {
+      this.cargarCatalogosBiblioteca();
+    }
+  }
+
+  cargarCatalogosBiblioteca(): void {
+    const seq = ++this.solicitudCatalogosSeq;
+    this.catalogosCargando.set(true);
+    this.catalogosError.set(null);
+    this.catalogosAdvertencia.set(null);
+    forkJoin({
+      maestros: this.catalogosService.matrices(true, 'local'),
+      revisiones: this.catalogosService.bibliotecaMatrices().pipe(catchError(() => of<CatalogoBibliotecaDto[] | null>(null))),
+      dependencias: this.config.listarDependenciasPublicables().pipe(catchError(() => of<DependenciaRecursoCalculoDto[] | null>(null)))
+    }).subscribe({
+      next: data => {
+        if (seq !== this.solicitudCatalogosSeq) return;
+        const revisionPorId = new Map<number, CatalogoBibliotecaDto>();
+        for (const rev of data.revisiones ?? []) revisionPorId.set(rev.id, rev);
+        const dependenciaPorId = new Map<number, DependenciaRecursoCalculoDto>();
+        for (const dep of data.dependencias ?? []) {
+          if (dep.tipo === 'CATALOG') dependenciaPorId.set(dep.versionId, dep);
+        }
+        const items: CatalogoBibliotecaCentralItem[] = data.maestros.map(maestro => {
+          const revision = revisionPorId.get(maestro.id) ?? null;
+          const dependencia = dependenciaPorId.get(maestro.id) ?? null;
+          const rolSemantico = maestro.rolSemantico?.trim() || revision?.rolSemantico?.trim() || null;
+          const esCalculo = rolSemantico?.toUpperCase() === 'CALCULO';
+          const etiquetaFinalidad = esCalculo
+            ? 'Cálculo'
+            : rolSemantico
+              ? rolSemantico
+              : 'Captura / Operativo (rol no declarado)';
+          const origenRevision = dependencia
+            ? 'Revisión persistida elegible para cálculo (RL_MR_CATALOGOS_REVISIONES)'
+            : revision
+              ? 'Revisión persistida verificada (RL_MR_CATALOGOS_REVISIONES)'
+              : 'Maestro físico sin revisión elegible (RL_MR_CATALOGOS)';
+          const elementos = maestro.elementos.length > 0
+            ? maestro.elementos
+            : (revision?.elementos ?? []);
+          return {
+            id: maestro.id,
+            codigo: maestro.codigo,
+            nombre: maestro.nombre,
+            activo: maestro.activo,
+            elementos,
+            version: dependencia?.version ?? revision?.version ?? maestro.version ?? 1,
+            estado: revision?.estado ?? maestro.estado ?? (maestro.activo ? 'ACTIVO' : 'INACTIVO'),
+            hash: dependencia?.hash ?? revision?.hash ?? maestro.hash ?? null,
+            rolSemantico,
+            categoriaFinalidad: esCalculo ? 'calculo' : 'captura',
+            etiquetaFinalidad,
+            origenRevision,
+            elegibleCalculo: dependencia !== null,
+            revisionCatalogoId: dependencia?.revisionCatalogoId ?? null,
+            runtimeHash: dependencia?.runtimeHash ?? null
+          };
+        });
+        this.catalogosBiblioteca.set(items);
+        const seleccionadoId = this.catalogoSeleccionado()?.id ?? null;
+        if (seleccionadoId !== null) {
+          this.catalogoSeleccionado.set(items.find(item => item.id === seleccionadoId) ?? null);
+        }
+        if (data.revisiones === null || data.dependencias === null) {
+          this.catalogosAdvertencia.set('Se cargaron los maestros físicos persistidos, pero no fue posible verificar completamente metadatos de revisión o elegibilidad de cálculo.');
+        }
+        this.catalogosCargando.set(false);
+        this.catalogosCargados.set(true);
+      },
+      error: error => {
+        if (seq !== this.solicitudCatalogosSeq) return;
+        this.catalogosBiblioteca.set([]);
+        this.catalogoSeleccionado.set(null);
+        this.catalogosCargando.set(false);
+        this.catalogosCargados.set(false);
+        this.catalogosError.set(this.mensajeError(error, 'No se pudo cargar la biblioteca institucional persistida de catálogos.'));
+      }
+    });
+  }
+
+  cambiarFiltroCatalogos(filtro: FiltroCatalogoCentral): void {
+    this.filtroCatalogos.set(filtro);
+    const seleccionado = this.catalogoSeleccionado();
+    if (seleccionado && !this.catalogosFiltrados().some(item => item.id === seleccionado.id)) {
+      this.catalogoSeleccionado.set(null);
+    }
+  }
+
+  catalogosActivosCount(): number {
+    return this.catalogosBiblioteca().filter(item => item.activo).length;
+  }
+
+  catalogosCalculoCount(): number {
+    return this.catalogosBiblioteca().filter(item => item.activo && item.categoriaFinalidad === 'calculo').length;
+  }
+
+  catalogosCapturaCount(): number {
+    return this.catalogosBiblioteca().filter(item => item.activo && item.categoriaFinalidad !== 'calculo').length;
+  }
+
+  catalogosInactivosCount(): number {
+    return this.catalogosBiblioteca().filter(item => !item.activo).length;
+  }
+
+  catalogosFiltrados(): CatalogoBibliotecaCentralItem[] {
+    const filtro = this.filtroCatalogos();
+    const base = this.catalogosBiblioteca().filter(item => {
+      if (filtro === 'inactivos') return !item.activo;
+      if (!item.activo) return false;
+      if (filtro === 'calculo') return item.categoriaFinalidad === 'calculo';
+      if (filtro === 'captura') return item.categoriaFinalidad !== 'calculo';
+      return true;
+    });
+    const q = normalizarBusquedaFormula(this.busquedaCatalogos());
+    if (!q) return base;
+    return base.filter(item => [item.codigo, item.nombre, item.etiquetaFinalidad, item.estado]
+      .some(value => normalizarBusquedaFormula(value).includes(q)));
+  }
+
+  snapshotsSoloMetodologia(): string[] {
+    const snaps = this.metodologia()?.catalogos ?? [];
+    if (snaps.length === 0) return [];
+    const fisicos = new Set(this.catalogosBiblioteca().map(item => item.codigo.trim().toUpperCase()));
+    return snaps.map(item => item.codigo).filter(code => !fisicos.has(code.trim().toUpperCase()));
   }
 
   cambiarInactivas(): void { this.cargar(); }
@@ -333,7 +488,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
     });
   }
 
-  seleccionarCatalogo(item: CatalogoMatrices): void {
+  seleccionarCatalogo(item: CatalogoBibliotecaCentralItem): void {
     this.catalogoSeleccionado.set(item);
   }
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using RL.API.Features.Auditoria.Persistence;
 using RL.API.Features.MatricesRiesgos.Application;
@@ -809,16 +810,16 @@ public sealed class VersionedCalculationRuntimeServiceTests
         GovernedCalculationResult literalResult = await service.CalculateAsync(901, definitionWithLiteral, "{}");
         Assert.True(literalResult.IsGoverned);
         Assert.True(literalResult.Evaluation!.Success, string.Join("; ", literalResult.Evaluation.Errors.Select(e => e.Message)));
-        Assert.Equal(8.50d, Convert.ToDouble(literalResult.Evaluation.Values["resultado_conjunto"]), 10);
+        Assert.Equal(8.50d, Convert.ToDouble(literalResult.Evaluation.Values["resultado_conjunto"], CultureInfo.InvariantCulture), 10);
 
         GovernedCalculationResult inputResult = await service.CalculateAsync(902, definitionWithFieldInput, """{"entrada_base":4}""");
         Assert.True(inputResult.IsGoverned);
         Assert.True(inputResult.Evaluation!.Success, string.Join("; ", inputResult.Evaluation.Errors.Select(e => e.Message)));
-        Assert.Equal(8.50d, Convert.ToDouble(inputResult.Evaluation.Values["resultado_conjunto"]), 10);
+        Assert.Equal(8.50d, Convert.ToDouble(inputResult.Evaluation.Values["resultado_conjunto"], CultureInfo.InvariantCulture), 10);
 
-        GovernedCalculationResult unpinnedResult = await service.CalculateAsync(901, definitionMissingParameterPin, "{}");
-        Assert.True(unpinnedResult.IsGoverned);
-        Assert.False(unpinnedResult.Evaluation!.Success);
+        InvalidOperationException unpinnedError = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.CalculateAsync(901, definitionMissingParameterPin, "{}"));
+        Assert.Equal("resultado_conjunto: Referencia desconocida 'UAT_N5_PARAMETRO_01'.", unpinnedError.Message);
     }
 
     private static CalculationConfigurationSnapshotDto SnapshotWithLookup()

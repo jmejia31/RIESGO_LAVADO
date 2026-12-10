@@ -36,4 +36,8 @@ export interface CatalogoMatrices {
   version?: number;
   estado?: string;
   hash?: string;
+  rolSemantico?: string | null;
+  esSnapshotLegado?: boolean;
+  fuenteVersionId?: number | null;
+  fuenteVersionHash?: string | null;
 }
