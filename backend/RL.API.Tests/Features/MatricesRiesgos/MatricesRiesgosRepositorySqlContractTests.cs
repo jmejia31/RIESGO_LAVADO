@@ -16,20 +16,23 @@ public sealed class MatricesRiesgosRepositorySqlContractTests
     }
 
     [Fact]
-    public void CrearBorrador_CombinaLaBibliotecaPersistenteSinDependerDeUnaFamiliaOrigen()
+    public void CrearBorrador_RespetaOrdenDeLocksYNoCopiaBibliotecaAutomaticamente()
     {
         string source = LeerRepositorioMatrices();
         int crear = source.IndexOf("public Task<long> CrearBorradorFormularioAsync", StringComparison.Ordinal);
+        int lockBiblioteca = source.IndexOf("LockCatalogIdentityWritesAsync(", crear, StringComparison.Ordinal);
+        int lockFamilia = source.IndexOf("FROM RL_MR_FAMILIAS_FORMULARIO", crear, StringComparison.Ordinal);
         int insertar = source.IndexOf("INSERT INTO RL_MR_VERSIONES_FORMULARIO", crear, StringComparison.Ordinal);
-        int biblioteca = source.IndexOf("FusionarBibliotecaAprobadaAsync(", crear, StringComparison.Ordinal);
+        string cuerpoCrear = source[crear..insertar];
 
-        Assert.True(crear >= 0 && biblioteca > crear && insertar > biblioteca,
-            "La creación debe leer los catálogos físicos disponibles antes de insertar el borrador.");
+        Assert.True(crear >= 0 && lockBiblioteca > crear && lockFamilia > lockBiblioteca && insertar > lockFamilia,
+            "La creación/clonación debe respetar el orden biblioteca -> familia -> inserción.");
+        Assert.DoesNotContain("FusionarBibliotecaAprobadaAsync(", cuerpoCrear, StringComparison.Ordinal);
+        Assert.Contains("BloquearAsociacionesCatalogoAsync(", cuerpoCrear, StringComparison.Ordinal);
         Assert.DoesNotContain("AsegurarBibliotecaCanonicaAsync", source, StringComparison.Ordinal);
         Assert.DoesNotContain("WHERE f.FAM_CODIGO = 'MP01' AND v.VER_VERSION = 1", source, StringComparison.Ordinal);
         Assert.Contains("c.CAT_ACTIVO=1 AND c.CAT_ESTADO IN ('APPROVED','LEGACY_REVIEW')", source, StringComparison.Ordinal);
         Assert.DoesNotContain("c.CAT_ESTADO IN ('APPROVED','LEGACY_REVIEW','DRAFT')", source, StringComparison.Ordinal);
-        Assert.Contains("incorporarCatalogosInstitucionales: ContieneCamposCanonicosInstitucionales(jsonConfig)", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -208,7 +211,8 @@ public sealed class MatricesRiesgosRepositorySqlContractTests
         Assert.Contains("schemaState == CatalogLibrarySchemaState.Governed", fusion, StringComparison.Ordinal);
         Assert.Contains("'PERSISTED' AS CAT_ESTADO", fusion, StringComparison.Ordinal);
         Assert.Contains("CAST(NULL AS VARCHAR2(80)) AS CAT_ROL_SEMANTICO", fusion, StringComparison.Ordinal);
-        Assert.Contains("c.CAT_ESTADO IN ('APPROVED','LEGACY_REVIEW','DRAFT')", fusion, StringComparison.Ordinal);
+        Assert.Contains("c.CAT_ESTADO IN ('APPROVED','LEGACY_REVIEW')", fusion, StringComparison.Ordinal);
+        Assert.DoesNotContain("c.CAT_ESTADO IN ('APPROVED','LEGACY_REVIEW','DRAFT')", fusion, StringComparison.Ordinal);
     }
 
     [Fact]

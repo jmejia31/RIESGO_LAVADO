@@ -12,6 +12,12 @@ DECLARE
     v_ck_count       NUMBER := 0;
     v_ux_activo      NUMBER := 0;
     v_ux_expr        NUMBER := 0;
+    v_ux_expr_text   VARCHAR2(4000);
+    v_ux_norm        VARCHAR2(4000);
+    v_ck_ver_cond    VARCHAR2(4000);
+    v_ck_est_cond    VARCHAR2(4000);
+    v_ck_ver_norm    VARCHAR2(4000);
+    v_ck_est_norm    VARCHAR2(4000);
     v_invalid_state  NUMBER := 0;
     v_dup_activos    NUMBER := 0;
     v_sin_revision   NUMBER := 0;
@@ -64,7 +70,41 @@ BEGIN
         RAISE_APPLICATION_ERROR(-20721, 'POSTCHECK FALLIDO: Restricciones de gobernanza incompletas por definicion (UQ cols=' || v_uq_cols || '/2, CK=' || v_ck_count || '/2).');
     END IF;
 
-    -- Validar indice unico funcional UX_RL_MR_CAT_COD_ACTIVO por unicidad y expresion
+    -- Validar contenido real de SEARCH_CONDITION en CK_RL_MR_CAT_VER y CK_RL_MR_CAT_ESTADO
+    SELECT SEARCH_CONDITION
+      INTO v_ck_ver_cond
+      FROM USER_CONSTRAINTS
+     WHERE TABLE_NAME = 'RL_MR_CATALOGOS'
+       AND CONSTRAINT_NAME = 'CK_RL_MR_CAT_VER'
+       AND CONSTRAINT_TYPE = 'C'
+       AND STATUS = 'ENABLED';
+
+    SELECT SEARCH_CONDITION
+      INTO v_ck_est_cond
+      FROM USER_CONSTRAINTS
+     WHERE TABLE_NAME = 'RL_MR_CATALOGOS'
+       AND CONSTRAINT_NAME = 'CK_RL_MR_CAT_ESTADO'
+       AND CONSTRAINT_TYPE = 'C'
+       AND STATUS = 'ENABLED';
+
+    v_ck_ver_norm := REGEXP_REPLACE(UPPER(REPLACE(v_ck_ver_cond, '"', '')), '\s+', '');
+    v_ck_est_norm := REGEXP_REPLACE(UPPER(REPLACE(v_ck_est_cond, '"', '')), '\s+', '');
+
+    IF INSTR(v_ck_ver_norm, 'CAT_VERSION>0') = 0 AND INSTR(v_ck_ver_norm, 'CAT_VERSION>=1') = 0 THEN
+        RAISE_APPLICATION_ERROR(-20721, 'POSTCHECK FALLIDO: CK_RL_MR_CAT_VER no valida CAT_VERSION > 0.');
+    END IF;
+
+    IF INSTR(v_ck_est_norm, 'CAT_ESTADO') = 0
+       OR INSTR(v_ck_est_norm, '''DRAFT''') = 0
+       OR INSTR(v_ck_est_norm, '''IN_REVIEW''') = 0
+       OR INSTR(v_ck_est_norm, '''APPROVED''') = 0
+       OR INSTR(v_ck_est_norm, '''REJECTED''') = 0
+       OR INSTR(v_ck_est_norm, '''RETIRED''') = 0
+       OR INSTR(v_ck_est_norm, '''LEGACY_REVIEW''') = 0 THEN
+        RAISE_APPLICATION_ERROR(-20721, 'POSTCHECK FALLIDO: CK_RL_MR_CAT_ESTADO no contiene el conjunto exacto de 6 estados gobernados.');
+    END IF;
+
+    -- Validar indice unico funcional UX_RL_MR_CAT_COD_ACTIVO por unicidad y expresion real
     SELECT COUNT(*)
       INTO v_ux_activo
       FROM USER_INDEXES
@@ -81,6 +121,18 @@ BEGIN
 
     IF v_ux_activo <> 1 OR v_ux_expr <> 1 THEN
         RAISE_APPLICATION_ERROR(-20722, 'POSTCHECK FALLIDO: Indice unico funcional UX_RL_MR_CAT_COD_ACTIVO ausente, no unico o invalido.');
+    END IF;
+
+    SELECT COLUMN_EXPRESSION
+      INTO v_ux_expr_text
+      FROM USER_IND_EXPRESSIONS
+     WHERE TABLE_NAME = 'RL_MR_CATALOGOS'
+       AND INDEX_NAME = 'UX_RL_MR_CAT_COD_ACTIVO'
+       AND COLUMN_POSITION = 1;
+
+    v_ux_norm := REGEXP_REPLACE(UPPER(REPLACE(v_ux_expr_text, '"', '')), '\s+', '');
+    IF INSTR(v_ux_norm, 'CASEWHENCAT_ACTIVO=1THENUPPER(TRIM(CAT_CODIGO))') = 0 THEN
+        RAISE_APPLICATION_ERROR(-20722, 'POSTCHECK FALLIDO: La expresion funcional de UX_RL_MR_CAT_COD_ACTIVO no corresponde al contrato canonico.');
     END IF;
 
     SELECT COUNT(*)

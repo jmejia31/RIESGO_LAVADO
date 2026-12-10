@@ -100,49 +100,21 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             codigoFormulario,
             jsonConfig,
             usuarioId,
-            incorporarCatalogosInstitucionales: ContieneCamposCanonicosInstitucionales(jsonConfig),
-            actualizarSnapshotsAprobados: false);
-
-    private static bool ContieneCamposCanonicosInstitucionales(string jsonConfig)
-    {
-        if (string.IsNullOrWhiteSpace(jsonConfig)) return false;
-        try
-        {
-            JsonNode? root = JsonNode.Parse(jsonConfig);
-            if (root is not JsonObject obj) return false;
-            JsonObject target = obj["definicionFormulario"] as JsonObject ?? obj;
-            if (target["secciones"] is not JsonArray secciones) return false;
-            foreach (JsonObject seccion in secciones.OfType<JsonObject>())
-            {
-                if (seccion["campos"] is not JsonArray campos) continue;
-                foreach (JsonObject campo in campos.OfType<JsonObject>())
-                {
-                    if (campo["campoCanonicoId"] is JsonValue value
-                        && ((value.TryGetValue<int>(out int idInt) && idInt > 0)
-                            || (value.TryGetValue<long>(out long idLong) && idLong > 0)))
-                    {
-                        return true;
-                    }
-                }
-            }
-        }
-        catch (JsonException)
-        {
-            return false;
-        }
-        return false;
-    }
+            esClon: false);
 
     private async Task<long> CrearBorradorFormularioInternoAsync(
         long familiaId,
         string codigoFormulario,
         string jsonConfig,
         long usuarioId,
-        bool incorporarCatalogosInstitucionales,
-        bool actualizarSnapshotsAprobados = false,
-        bool excluirCatalogosRetiradosDeClon = false)
+        bool esClon)
     {
         ValidarJson(jsonConfig, nameof(jsonConfig));
+        JsonNode rootNode = JsonNode.Parse(jsonConfig)
+            ?? throw new InvalidOperationException("La definición del formulario no es un JSON válido.");
+        bool tieneSnapshots = CatalogoSnapshotBiblioteca.Leer(jsonConfig).Count > 0;
+        bool tieneReferencias = CodigosCatalogoReferenciados(rootNode).Any();
+        bool requiereBloqueoCatalogos = esClon || tieneSnapshots || tieneReferencias;
 
         await using var conn = _db.CreateConnection();
         await conn.OpenAsync();
@@ -150,10 +122,10 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
 
         try
         {
-            if (incorporarCatalogosInstitucionales)
+            if (requiereBloqueoCatalogos)
             {
-                // Acquire the shared-library lock before the family row so every
-                // create/save path follows the same lock order across instances.
+                // Keep one global lock order across create, clone and save:
+                // shared catalog library -> family -> catalog/version resources.
                 await CatalogWorkflowSchema.LockCatalogIdentityWritesAsync(conn, trans);
             }
 
@@ -182,36 +154,21 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 }
             }
 
-            if (incorporarCatalogosInstitucionales)
+            if (esClon)
             {
-                // Serialize a new-version snapshot against global catalog retirement.
-                // Saves/retirements lock these catalog rows too, so a draft cannot
-                // capture an active library row after its retirement commits.
-                await BloquearCatalogosElegiblesAsync(conn, trans);
-                if (excluirCatalogosRetiradosDeClon)
-                    jsonConfig = await QuitarSnapshotsRetiradosDelClonAsync(conn, trans, jsonConfig);
-                CatalogMergeResult merge = await FusionarBibliotecaAprobadaAsync(
-                    conn, trans, jsonConfig,
-                    replaceForNewDraft: !actualizarSnapshotsAprobados,
-                    refreshGovernedSnapshots: actualizarSnapshotsAprobados);
-                if (merge.Conflicts.Count > 0)
-                    throw new InvalidOperationException($"La biblioteca aprobada contiene conflictos con la definición: {string.Join(", ", merge.Conflicts)}.");
-                jsonConfig = merge.Definition.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
-                jsonConfig = await AgregarMetadatosPersistidosAsync(conn, trans, jsonConfig, CancellationToken.None);
-                await BloquearAsociacionesCatalogoAsync(conn, trans, jsonConfig, CancellationToken.None);
+                // Exact clone preserves source snapshots (including unused historical ones)
+                // without injecting unrelated central catalogs or overwriting source snapshots,
+                // while rejecting active field references to retired catalogs.
+                jsonConfig = await QuitarSnapshotsRetiradosDelClonAsync(conn, trans, jsonConfig);
             }
-            else
+            if (tieneSnapshots)
             {
-                // Generic opt-in forms do NOT materialize the full central library automatically.
-                // If the draft or clone explicitly declares snapshots, still enforce clone retirement checks,
-                // persisted metadata and association locks.
-                if (excluirCatalogosRetiradosDeClon)
-                    jsonConfig = await QuitarSnapshotsRetiradosDelClonAsync(conn, trans, jsonConfig);
-                if (CatalogoSnapshotBiblioteca.Leer(jsonConfig).Count > 0)
-                {
-                    jsonConfig = await AgregarMetadatosPersistidosAsync(conn, trans, jsonConfig, CancellationToken.None);
-                    await BloquearAsociacionesCatalogoAsync(conn, trans, jsonConfig, CancellationToken.None);
-                }
+                jsonConfig = await AgregarMetadatosPersistidosAsync(conn, trans, jsonConfig, CancellationToken.None);
+            }
+            if (tieneReferencias)
+            {
+                // Always validate field references even when catalogos is empty (fail-closed).
+                await BloquearAsociacionesCatalogoAsync(conn, trans, jsonConfig, CancellationToken.None);
             }
 
             const string sqlMax = @"
@@ -337,9 +294,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             origen.VerCodigo,
             jsonClonado,
             usuarioId,
-            incorporarCatalogosInstitucionales: ContieneCamposCanonicosInstitucionales(jsonClonado),
-            actualizarSnapshotsAprobados: false,
-            excluirCatalogosRetiradosDeClon: true);
+            esClon: true);
     }
 
     private static async Task<CatalogMergeResult> FusionarBibliotecaAprobadaAsync(
@@ -1177,25 +1132,66 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
     {
         JsonNode definition = JsonNode.Parse(jsonConfig)
             ?? throw new InvalidOperationException("La definición guardada no permite comprobar sus asociaciones de catálogo.");
-        HashSet<string> snapshots = CatalogoSnapshotBiblioteca.Leer(jsonConfig)
-            .Select(catalog => catalog.Codigo).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, CatalogoSnapshotBiblioteca.Catalogo> snapshots = CatalogoSnapshotBiblioteca.Leer(jsonConfig)
+            .ToDictionary(catalog => catalog.Codigo, StringComparer.OrdinalIgnoreCase);
         CatalogLibrarySchemaState schemaState = await CatalogWorkflowSchema.InspectAsync(conn, trans);
         CatalogWorkflowSchema.EnsureLibraryAvailable(schemaState);
+        bool governed = schemaState == CatalogLibrarySchemaState.Governed;
         foreach (string code in CodigosCatalogoReferenciados(definition)
                      .Distinct(StringComparer.OrdinalIgnoreCase)
                      .OrderBy(code => code, StringComparer.OrdinalIgnoreCase))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!snapshots.Contains(code))
+            if (!snapshots.TryGetValue(code, out CatalogoSnapshotBiblioteca.Catalogo? snapshotCatalog))
                 throw new InvalidOperationException($"El campo asociado al catálogo {code} no contiene un snapshot verificable.");
             await CatalogWorkflowSchema.EnsureCatalogIdentityConsistencyAsync(conn, trans, code, schemaState, cancellationToken);
-            await using var command = CrearComando(
-                "SELECT CAT_ACTIVO FROM RL_MR_CATALOGOS WHERE UPPER(TRIM(CAT_CODIGO))=UPPER(TRIM(:codigo)) AND CAT_ACTIVO=1 FOR UPDATE", conn, trans);
+            string sql = governed
+                ? "SELECT CAT_ID, CAT_ACTIVO, CAT_ESTADO, CAT_ROL_SEMANTICO FROM RL_MR_CATALOGOS WHERE UPPER(TRIM(CAT_CODIGO))=UPPER(TRIM(:codigo)) AND CAT_ACTIVO=1 FOR UPDATE"
+                : "SELECT CAT_ID, CAT_ACTIVO, 'PERSISTED' AS CAT_ESTADO, CAST(NULL AS VARCHAR2(80)) AS CAT_ROL_SEMANTICO FROM RL_MR_CATALOGOS WHERE UPPER(TRIM(CAT_CODIGO))=UPPER(TRIM(:codigo)) AND CAT_ACTIVO=1 FOR UPDATE";
+            await using var command = CrearComando(sql, conn, trans);
             command.Parameters.Add(new OracleParameter("codigo", code));
-            object? active = await command.ExecuteScalarAsync(cancellationToken);
-            if (active is null || active is DBNull || Convert.ToInt32(active) != 1)
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            if (!await reader.ReadAsync(cancellationToken))
                 throw new InvalidOperationException($"El catálogo asociado {code} no está activo o no existe; no se guardaron cambios.");
+            long catalogId = reader.GetInt64(0);
+            bool active = reader.GetInt32(1) == 1;
+            string estado = reader.IsDBNull(2) ? string.Empty : reader.GetString(2);
+            string? dbRole = reader.IsDBNull(3) ? null : reader.GetString(3);
+            if (!active)
+                throw new InvalidOperationException($"El catálogo asociado {code} no está activo o no existe; no se guardaron cambios.");
+            if (governed && estado is not ("APPROVED" or "LEGACY_REVIEW"))
+                throw new InvalidOperationException($"El catálogo asociado {code} se encuentra en estado {estado} y no es elegible para uso en formularios.");
+            RevisionCatalogo? matchedRevision = await LeerRevisionCoincidenteAsync(conn, trans, catalogId, snapshotCatalog, cancellationToken);
+            if (matchedRevision is null)
+                throw new InvalidOperationException($"El snapshot asociado al catálogo {code} no coincide con ninguna revisión verificada persistida.");
+            string? resolvedRole = CatalogoSnapshotBiblioteca.ResolverRolSemanticoAutorizado(dbRole, matchedRevision.Snapshot, code);
+            if (string.Equals(resolvedRole, "CALCULO", StringComparison.OrdinalIgnoreCase)
+                && ReferenciaCampoCapturaNoFormula(definition, code))
+                throw new InvalidOperationException($"El catálogo {code} es de rol CALCULO y no puede asociarse a campos de captura.");
         }
+    }
+
+    private static bool ReferenciaCampoCapturaNoFormula(JsonNode node, string codigo)
+    {
+        if (node is JsonObject obj)
+        {
+            foreach (string key in new[] { "codigoCatalogo", "catalogoCodigo", "catalogo" })
+            {
+                if (obj[key] is JsonValue value && value.TryGetValue<string>(out string? actual)
+                    && string.Equals(CatalogWorkflowSchema.CanonicalCatalogCode(actual ?? string.Empty), CatalogWorkflowSchema.CanonicalCatalogCode(codigo), StringComparison.Ordinal))
+                {
+                    string tipo = (obj["tipo"] as JsonValue)?.TryGetValue<string>(out string? t) == true ? (t ?? string.Empty) : string.Empty;
+                    if (!string.Equals(tipo, "formula", StringComparison.OrdinalIgnoreCase))
+                        return true;
+                }
+            }
+            foreach (JsonNode? child in obj.Select(pair => pair.Value))
+                if (child is not null && ReferenciaCampoCapturaNoFormula(child, codigo)) return true;
+        }
+        else if (node is JsonArray array)
+            foreach (JsonNode? child in array)
+                if (child is not null && ReferenciaCampoCapturaNoFormula(child, codigo)) return true;
+        return false;
     }
 
     private static IEnumerable<string> CodigosCatalogoReferenciados(JsonNode node)
@@ -1363,6 +1359,15 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 conn, trans, nuevo.Codigo, bloquear: true, cancellationToken);
             if (persistido is null)
             {
+                if (schemaState == CatalogLibrarySchemaState.Governed && !fuenteMp01Legada)
+                {
+                    if (anterior is null)
+                        throw new InvalidOperationException($"En esquema gobernado, el catálogo {nuevo.Codigo} debe crearse, revisarse y aprobarse desde la biblioteca central antes de incorporarlo a un formulario.");
+                    if (!sinCambiosEnBorrador)
+                        throw new InvalidOperationException($"El catálogo {nuevo.Codigo} carece de procedencia gobernada; gestione sus cambios desde la biblioteca central.");
+                    continue;
+                }
+
                 // A catalog already present in the stored draft is not, by
                 // itself, proof that it was intentionally added to the shared
                 // library. Restore it only when its original catalog INSERT
@@ -1445,6 +1450,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             // Un snapshot antiguo que no fue editado localmente puede guardarse
             // en su propia versión, pero nunca retrocede la biblioteca global.
             if (sinCambiosEnBorrador) continue;
+            if (schemaState == CatalogLibrarySchemaState.Governed && !fuenteMp01Legada)
+                throw new InvalidOperationException($"En esquema gobernado, no se permite modificar el catálogo central {nuevo.Codigo} desde el guardado de un formulario; cree y apruebe una nueva versión desde la biblioteca central.");
             if (anterior is null || !CatalogoSnapshotBiblioteca.SnapshotsEquivalentes(nuevo.Codigo, anterior.Snapshot, persistido.Revision.Snapshot))
                 throw new InvalidOperationException($"El catálogo {nuevo.Codigo} fue editado desde una revisión obsoleta o sin línea base; vuelva a abrir la versión antes de actualizarlo.");
 

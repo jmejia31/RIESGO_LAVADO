@@ -1255,15 +1255,17 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         await ExecuteAsync(schemaConn, "INSERT INTO RL_MR_CATALOGOS(CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ACTIVO) VALUES(:id,'PRUE','Prueba inactiva 2',0)", ("id", inactive2));
         await ExecuteAsync(schemaConn, "COMMIT");
 
-        // 1. Precheck 67 -> DDL 68 (true 0->8) -> Postcheck 69.
+        // 1. Precheck 67 -> DDL 68 (true 0->8) -> Postcheck 69 + validador autoritativo JSON/SHA-256.
         await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/67_precheck_catalogos_gobernanza_solo_lectura.sql");
         await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/68_ddl_catalogos_gobernanza_propuesta.sql");
         Assert.Equal(CatalogLibrarySchemaState.Governed, await CatalogWorkflowSchema.InspectAsync(schemaConn));
         await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/69_postcheck_catalogos_gobernanza_solo_lectura.sql");
+        await VerifyGovernedCatalogPostcheckIntegrityAsync(schemaConn);
 
         // 2. Idempotent re-execution of 68 -> 69 preserves all rows and metadata without error.
         await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/68_ddl_catalogos_gobernanza_propuesta.sql");
         await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/69_postcheck_catalogos_gobernanza_solo_lectura.sql");
+        await VerifyGovernedCatalogPostcheckIntegrityAsync(schemaConn);
 
         // 3. Allowed rollback 70 BEFORE governed mutations cleanly restores BasePersisted (0/8 + UQ_RL_MR_CAT_COD).
         await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/70_rollback_catalogos_gobernanza_propuesta.sql");
@@ -1276,23 +1278,115 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         await ExecuteAsync(schemaConn, "COMMIT");
     }
 
+    /// <summary>
+    /// Validador autoritativo de solo lectura que complementa al postcheck SQL 69:
+    /// parsea el JSON real del CLOB de cada última revisión (incluyendo escapes Unicode \uXXXX y espacios),
+    /// recalcula SHA-256 UTF-8 exacto y verifica concordancia de raíz codigo, nombre, rolSemantico y elementos activos.
+    /// </summary>
+    private static async Task VerifyGovernedCatalogPostcheckIntegrityAsync(OracleConnection conn)
+    {
+        const string sql = """
+            SELECT c.CAT_ID,
+                   c.CAT_CODIGO,
+                   c.CAT_NOMBRE,
+                   c.CAT_VERSION,
+                   c.CAT_HASH,
+                   c.CAT_ROL_SEMANTICO,
+                   r.CREV_VERSION,
+                   r.CREV_HASH,
+                   r.CREV_SNAPSHOT_JSON
+              FROM RL_MR_CATALOGOS c
+              JOIN (
+                  SELECT CREV_CATALOGO_ID,
+                         CREV_VERSION,
+                         CREV_HASH,
+                         CREV_SNAPSHOT_JSON,
+                         ROW_NUMBER() OVER (PARTITION BY CREV_CATALOGO_ID ORDER BY CREV_VERSION DESC) AS RN
+                    FROM RL_MR_CATALOGOS_REVISIONES
+              ) r ON r.CREV_CATALOGO_ID = c.CAT_ID AND r.RN = 1
+             WHERE c.CAT_ACTIVO = 1
+             ORDER BY c.CAT_ID
+            """;
+
+        var rows = new List<(long Id, string Codigo, string Nombre, int Version, string? Hash, string? Rol, int RevVersion, string RevHash, string SnapshotJson)>();
+        await using (var cmd = new OracleCommand(sql, conn))
+        await using (var reader = await cmd.ExecuteReaderAsync())
+        {
+            while (await reader.ReadAsync())
+            {
+                rows.Add((
+                    reader.GetInt64(0),
+                    reader.GetString(1),
+                    reader.GetString(2),
+                    reader.GetInt32(3),
+                    reader.IsDBNull(4) ? null : reader.GetString(4),
+                    reader.IsDBNull(5) ? null : reader.GetString(5),
+                    reader.GetInt32(6),
+                    reader.GetString(7),
+                    reader.GetString(8)));
+            }
+        }
+
+        if (rows.Count == 0)
+            throw new InvalidOperationException("Postcheck autoritativo fallido: no existen catálogos activos verificables.");
+
+        foreach (var row in rows)
+        {
+            if (row.Version != row.RevVersion)
+                throw new InvalidOperationException($"Postcheck autoritativo: versión divergente en {row.Codigo} (CAT_VERSION={row.Version}, CREV_VERSION={row.RevVersion}).");
+
+            string rawSha256 = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(row.SnapshotJson))).ToLowerInvariant();
+            if (!string.Equals(row.RevHash?.Trim(), rawSha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"Postcheck autoritativo: CREV_HASH no coincide con SHA-256 UTF-8 del CLOB en {row.Codigo}.");
+            if (string.IsNullOrWhiteSpace(row.Hash) || !string.Equals(row.Hash.Trim(), row.RevHash?.Trim(), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"Postcheck autoritativo: CAT_HASH diverge de CREV_HASH en {row.Codigo}.");
+
+            JsonObject root = JsonNode.Parse(row.SnapshotJson) as JsonObject
+                ?? throw new InvalidOperationException($"Postcheck autoritativo: CREV_SNAPSHOT_JSON no es un objeto JSON válido en {row.Codigo}.");
+
+            string? snapCodigo = root["codigo"]?.GetValue<string>();
+            string? snapNombre = root["nombre"]?.GetValue<string>();
+            string? snapRol = root["rolSemantico"]?.GetValue<string>();
+            if (!string.Equals(snapCodigo?.Trim(), row.Codigo.Trim(), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"Postcheck autoritativo: codigo raíz divergente en {row.Codigo} ('{snapCodigo}').");
+            if (!string.Equals(snapNombre, row.Nombre, StringComparison.Ordinal))
+                throw new InvalidOperationException($"Postcheck autoritativo: nombre raíz divergente en {row.Codigo} (maestro='{row.Nombre}', snapshot='{snapNombre}').");
+            if (!string.IsNullOrWhiteSpace(snapRol)
+                && (string.IsNullOrWhiteSpace(row.Rol) || !string.Equals(snapRol.Trim(), row.Rol.Trim(), StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException($"Postcheck autoritativo: rolSemantico divergente en {row.Codigo} (maestro='{row.Rol}', snapshot='{snapRol}').");
+
+            JsonArray snapElements = root["elementos"] as JsonArray
+                ?? throw new InvalidOperationException($"Postcheck autoritativo: elementos ausentes en snapshot de {row.Codigo}.");
+            int activeElementCount = await ScalarIntAsync(conn,
+                "SELECT COUNT(*) FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_CATALOGO_ID=:id AND ELE_ACTIVO=1",
+                ("id", row.Id));
+            int snapActiveCount = snapElements.OfType<JsonObject>()
+                .Count(el => el["activo"] is null || el["activo"]!.GetValue<bool>());
+            if (activeElementCount != snapActiveCount)
+                throw new InvalidOperationException($"Postcheck autoritativo: conteo de elementos activos divergente en {row.Codigo} (tabla={activeElementCount}, snapshot={snapActiveCount}).");
+        }
+    }
+
     private static async Task VerifyCentralCatalogManagerAndVoluntaryReuseOnXeAsync(
         HttpClient http,
         OracleConnection schemaConn,
         OracleConnection verifyConn,
         AuditFailureToggle auditToggle)
     {
-        // Complete DBA governance constraints via proposal scripts 68 & 69 on disposable XE.
+        // Complete DBA governance constraints via proposal scripts 68 & 69 on disposable XE,
+        // paired with authoritative read-only C# JSON/Unicode/SHA-256 postcheck verification.
         await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/68_ddl_catalogos_gobernanza_propuesta.sql");
         await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/69_postcheck_catalogos_gobernanza_solo_lectura.sql");
+        await VerifyGovernedCatalogPostcheckIntegrityAsync(verifyConn);
 
-        // Explicit regression (P0 Section 2): divergent master CAT_NOMBRE vs persisted snapshot MUST fail closed (HTTP 409, never 200/empty),
-        // and restoring coherence returns HTTP 200 with v2 while preserving historical v1 pin!
+        // Explicit regression (P0 Section 2): divergent master CAT_NOMBRE (including accented Unicode text)
+        // vs persisted snapshot MUST fail closed in both the authoritative postcheck validator and API (HTTP 409).
         string originalNivelName = await ScalarTextAsync(verifyConn, "SELECT CAT_NOMBRE FROM RL_MR_CATALOGOS WHERE CAT_CODIGO='CAT_EFECTIVIDAD_NIVEL'");
-        await ExecuteAsync(schemaConn, "UPDATE RL_MR_CATALOGOS SET CAT_NOMBRE='Nombre Divergente Temporal' WHERE CAT_CODIGO='CAT_EFECTIVIDAD_NIVEL'");
+        await ExecuteAsync(schemaConn, "UPDATE RL_MR_CATALOGOS SET CAT_NOMBRE='Área Divergente Temporal' WHERE CAT_CODIGO='CAT_EFECTIVIDAD_NIVEL'");
         await ExecuteAsync(schemaConn, "COMMIT");
         try
         {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => VerifyGovernedCatalogPostcheckIntegrityAsync(verifyConn));
             var divergentLibResp = await SendCatalogoAsync(http, HttpMethod.Get, "/api/catalogos/matrices/biblioteca", 1001, SystemRoles.Administrador);
             Assert.Equal(HttpStatusCode.Conflict, divergentLibResp.StatusCode);
             string divergentBody = await divergentLibResp.Content.ReadAsStringAsync();
@@ -1303,6 +1397,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             await ExecuteAsync(schemaConn, "UPDATE RL_MR_CATALOGOS SET CAT_NOMBRE=:orig WHERE CAT_CODIGO='CAT_EFECTIVIDAD_NIVEL'", ("orig", originalNivelName));
             await ExecuteAsync(schemaConn, "COMMIT");
         }
+        await VerifyGovernedCatalogPostcheckIntegrityAsync(verifyConn);
         var coherentLibResp = await SendCatalogoAsync(http, HttpMethod.Get, "/api/catalogos/matrices/biblioteca", 1001, SystemRoles.Administrador);
         Assert.Equal(HttpStatusCode.OK, coherentLibResp.StatusCode);
         var coherentCatalogs = JsonSerializer.Deserialize<List<CatalogLibraryDto>>(await coherentLibResp.Content.ReadAsStringAsync(), WebJson)!;

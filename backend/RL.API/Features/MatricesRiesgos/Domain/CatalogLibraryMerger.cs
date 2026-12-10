@@ -163,7 +163,7 @@ public static class CatalogLibraryMerger
         {
             if (onlyUnbound && !string.IsNullOrWhiteSpace(ReadString(field, "codigoCatalogo"))) continue;
             if (!CanonicalBindings.TryGetValue(ReadLong(field, "campoCanonicoId"), out var contract)) continue;
-            CatalogoMatricesDto[] matches = approved.Where(c => (c.Estado is "APPROVED" or "PERSISTED" or "DRAFT" or "LEGACY_REVIEW") && c.Activo
+            CatalogoMatricesDto[] matches = approved.Where(c => (c.Estado is "APPROVED" or "PERSISTED" or "LEGACY_REVIEW") && c.Activo
                 && (c.RolSemantico is null || string.Equals(c.RolSemantico, contract.Role, StringComparison.Ordinal))
                 && string.Equals(c.Codigo, contract.Code, StringComparison.OrdinalIgnoreCase)
                 && MatrizRiesgosCatalogoCanonico.EsCatalogoCompatibleConCampo(ReadLong(field, "campoCanonicoId"), c.Codigo)).ToArray();

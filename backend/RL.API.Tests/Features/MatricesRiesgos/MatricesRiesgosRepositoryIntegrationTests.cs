@@ -236,36 +236,54 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             long familyB = await CrearFamiliaSinteticaAsync("TMR_RACE_B_" + suffix);
             families.AddRange([familyA, familyB]);
             var db = new OracleDbContext(_connectionString!);
-            var repository = new MatricesRiesgosRepository(db, new AuditoriaRepository(db, new HttpContextAccessor()));
+            var auditRepository = new AuditoriaRepository(db, new HttpContextAccessor());
+            var repository = new MatricesRiesgosRepository(db, auditRepository);
+            var catalogRepository = new CatalogoRepository(db, auditRepository);
             long versionA = await repository.CrearBorradorFormularioAsync(familyA, "TMR_RACE_FORM_A_" + suffix, emptyDraft, 1);
             long versionB = await repository.CrearBorradorFormularioAsync(familyB, "TMR_RACE_FORM_B_" + suffix, emptyDraft, 1);
             versions.AddRange([versionA, versionB]);
             VersionFormularioDto draftA = (await repository.ObtenerVersionFormularioAsync(versionA))!;
             VersionFormularioDto draftB = (await repository.ObtenerVersionFormularioAsync(versionB))!;
-            string variantA = AgregarCatalogo(draftA.VerJson, code);
-            string variantB = AgregarCatalogo(draftB.VerJson, "  " + code.ToLowerInvariant() + "  ");
+            Assert.Empty(JsonNode.Parse(draftA.VerJson)!["catalogos"]!.AsArray());
+            Assert.Empty(JsonNode.Parse(draftB.VerJson)!["catalogos"]!.AsArray());
 
-            bool[] saved = await Task.WhenAll(
-                repository.ActualizarBorradorFormularioAsync(versionA, variantA, HashSha256(variantA), draftA.VerHash,
-                    Array.Empty<BajaCatalogoBorradorDto>(), 1),
-                repository.ActualizarBorradorFormularioAsync(versionB, variantB, HashSha256(variantB), draftB.VerHash,
+            // En esquema gobernado, guardar un formulario no puede crear catálogos centrales.
+            string unregisteredA = AgregarCatalogo(draftA.VerJson, code);
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                repository.ActualizarBorradorFormularioAsync(versionA, unregisteredA, HashSha256(unregisteredA), draftA.VerHash,
                     Array.Empty<BajaCatalogoBorradorDto>(), 1));
-            Assert.All(saved, Assert.True);
+
+            // El alta concurrente de variantes de código pertenece a CatalogoRepository y debe
+            // dejar exactamente una identidad física activa.
+            Task<long> createVariantA = catalogRepository.CrearCatalogoMatricesAsync(code, "Catálogo concurrente " + suffix, "CAPTURA", 1);
+            Task<long> createVariantB = catalogRepository.CrearCatalogoMatricesAsync("  " + code.ToLowerInvariant() + "  ", "Catálogo concurrente variante " + suffix, "CAPTURA", 1);
+            Task<long>[] createTasks = [createVariantA, createVariantB];
+            try { await Task.WhenAll(createTasks); }
+            catch (Exception) { /* exactamente una variante concurrente debe ser rechazada por unicidad */ }
+            int succeededCreates = createTasks.Count(t => t.Status == TaskStatus.RanToCompletion);
+            Assert.Equal(1, succeededCreates);
+            catalogId = createTasks.Single(t => t.Status == TaskStatus.RanToCompletion).Result;
+            await catalogRepository.CrearElementoCatalogoMatricesAsync(catalogId, "UNO", "Opción uno", 1, 1);
+            await catalogRepository.CrearElementoCatalogoMatricesAsync(catalogId, "DOS", "Opción dos", 2, 1);
+            Assert.True(await catalogRepository.EnviarARevisionAsync(catalogId, 1, "Revisión concurrente"));
+            Assert.True(await catalogRepository.AprobarCatalogoAsync(catalogId, 2, "Aprobación concurrente"));
 
             await using OracleConnection independent = CrearConexion();
             await independent.OpenAsync();
             Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(independent,
                 "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE UPPER(TRIM(CAT_CODIGO))=UPPER(TRIM(:code))",
                 new OracleParameter("code", code))));
-            catalogId = Convert.ToInt64(await ObtenerEscalarAsync(independent,
-                "SELECT CAT_ID FROM RL_MR_CATALOGOS WHERE UPPER(TRIM(CAT_CODIGO))=UPPER(TRIM(:code))",
-                new OracleParameter("code", code)));
             Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(independent,
                 "SELECT COUNT(*) FROM RL_MR_CATALOGOS c JOIN RL_MR_CATALOGOS_REVISIONES r ON r.CREV_CATALOGO_ID=c.CAT_ID WHERE UPPER(TRIM(c.CAT_CODIGO))=UPPER(TRIM(:code))",
                 new OracleParameter("code", code))));
             Assert.Equal(2, Convert.ToInt32(await ObtenerEscalarAsync(independent,
                 "SELECT COUNT(*) FROM RL_MR_ELEMENTOS_CATALOGO e JOIN RL_MR_CATALOGOS c ON c.CAT_ID=e.ELE_CATALOGO_ID WHERE UPPER(TRIM(c.CAT_CODIGO))=UPPER(TRIM(:code)) AND e.ELE_ACTIVO=1",
                 new OracleParameter("code", code))));
+
+            ResultadoRecuperacionCatalogosDto?[] recovered = await Task.WhenAll(
+                repository.RecuperarCatalogosAprobadosAsync(versionA, draftA.VerHash, 1),
+                repository.RecuperarCatalogosAprobadosAsync(versionB, draftB.VerHash, 1));
+            Assert.All(recovered, result => Assert.NotNull(result));
             foreach (long versionId in versions)
             {
                 VersionFormularioDto savedDraft = (await repository.ObtenerVersionFormularioAsync(versionId))!;
@@ -285,7 +303,7 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             Task<bool> saveExisting = repository.ActualizarBorradorFormularioAsync(versionA, concurrentJson,
                 HashSha256(concurrentJson), beforeConcurrentSave.VerHash, Array.Empty<BajaCatalogoBorradorDto>(), 1);
             Task<long> createSameFamily = repository.CrearBorradorFormularioAsync(
-                familyA, "TMR_RACE_FORM_NEXT_" + suffix, emptyDraft, 1);
+                familyA, "TMR_RACE_FORM_NEXT_" + suffix, beforeConcurrentSave.VerJson, 1);
             await Task.WhenAll(saveExisting, createSameFamily).WaitAsync(TimeSpan.FromSeconds(45));
             Assert.True(await saveExisting);
             versions.Add(await createSameFamily);
@@ -303,6 +321,14 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
         {
             await using OracleConnection cleanup = CrearConexion();
             await cleanup.OpenAsync();
+            if (catalogId == 0)
+            {
+                object? foundId = await ObtenerEscalarAsync(cleanup,
+                    "SELECT CAT_ID FROM RL_MR_CATALOGOS WHERE UPPER(TRIM(CAT_CODIGO))=UPPER(TRIM(:code))",
+                    new OracleParameter("code", code));
+                if (foundId is not null && foundId != DBNull.Value)
+                    catalogId = Convert.ToInt64(foundId);
+            }
             foreach (long version in versions)
             {
                 await EjecutarAsync(cleanup, "DELETE FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_VERSIONES_FORMULARIO' AND AUD_REGISTRO_ID=:id", new OracleParameter("id", version.ToString(System.Globalization.CultureInfo.InvariantCulture)));
@@ -439,6 +465,9 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             long versionId = await matricesRepository.CrearBorradorFormularioAsync(
                 familyId, "TMR_HIST_FORM_" + suffix, emptyDraft, 1);
             versions.Add(versionId);
+            VersionFormularioDto emptyInitial = (await matricesRepository.ObtenerVersionFormularioAsync(versionId))!;
+            Assert.Empty(JsonNode.Parse(emptyInitial.VerJson)!["catalogos"]!.AsArray());
+            Assert.NotNull(await matricesRepository.RecuperarCatalogosAprobadosAsync(versionId, emptyInitial.VerHash, 1));
             VersionFormularioDto initial = (await matricesRepository.ObtenerVersionFormularioAsync(versionId))!;
             JsonObject definition = JsonNode.Parse(initial.VerJson)!.AsObject();
             JsonObject draftCatalogSnapshot = definition["catalogos"]!.AsArray().OfType<JsonObject>()
@@ -573,6 +602,9 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             long versionId = await matricesRepository.CrearBorradorFormularioAsync(
                 familyId, "TMR_AMBIG_FORM_" + suffix, emptyDraft, 1);
             versions.Add(versionId);
+            VersionFormularioDto emptyInitial = (await matricesRepository.ObtenerVersionFormularioAsync(versionId))!;
+            Assert.Empty(JsonNode.Parse(emptyInitial.VerJson)!["catalogos"]!.AsArray());
+            Assert.NotNull(await matricesRepository.RecuperarCatalogosAprobadosAsync(versionId, emptyInitial.VerHash, 1));
             JsonArray available = JsonNode.Parse((await matricesRepository.ObtenerVersionFormularioAsync(versionId))!.VerJson)!["catalogos"]!.AsArray();
             Assert.DoesNotContain(available, item =>
                 string.Equals(item!["codigo"]!.GetValue<string>().Trim(), code, StringComparison.OrdinalIgnoreCase));
@@ -945,25 +977,34 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             }
 
             var db = new OracleDbContext(_connectionString!);
-            var repository = new MatricesRiesgosRepository(db, new AuditoriaRepository(db, new HttpContextAccessor()));
-            Assert.True(await repository.ActualizarBorradorFormularioAsync(sourceVersionId, sourceJson, HashSha256(sourceJson), 1));
+            var auditRepository = new AuditoriaRepository(db, new HttpContextAccessor());
+            var repository = new MatricesRiesgosRepository(db, auditRepository);
+            var catalogRepository = new CatalogoRepository(db, auditRepository);
+            const string emptyDraft = "{\"secciones\":[{\"campos\":[{\"campoCanonicoId\":3,\"clave\":\"area\",\"etiqueta\":\"Área\",\"tipo\":\"texto\"},{\"campoCanonicoId\":14,\"clave\":\"dueno\",\"etiqueta\":\"Dueño\",\"tipo\":\"texto\"}]}],\"catalogos\":[]}";
+
+            // En esquema gobernado, un formulario no puede crear catálogos centrales sin flujo de aprobación.
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                repository.ActualizarBorradorFormularioAsync(sourceVersionId, sourceJson, HashSha256(sourceJson), 1));
+
+            // Crear y aprobar los 9 catálogos canónicos desde la biblioteca central gobernada.
+            foreach (JsonObject catObj in JsonNode.Parse(sourceJson)!["catalogos"]!.AsArray().OfType<JsonObject>())
+            {
+                string catCode = catObj["codigo"]!.GetValue<string>();
+                string catName = catObj["nombre"]!.GetValue<string>();
+                var elementos = catObj["elementos"]!.AsArray().OfType<JsonObject>()
+                    .Select(e => (e["codigo"]!.GetValue<string>(), e["valor"]!.GetValue<string>(), e["orden"]!.GetValue<int>()))
+                    .ToArray();
+                long catId = await CrearYAprobarCatalogoGobernadoAsync(catalogRepository, catCode, catName, "CAPTURA", elementos);
+                syntheticCatalogIds.Add(catId);
+            }
+
             long family9 = await CrearFamiliaSinteticaAsync("TMR_CAT9_" + suffix);
             targetFamilies.Add(family9);
-            const string emptyDraft = "{\"secciones\":[{\"campos\":[{\"campoCanonicoId\":3,\"clave\":\"area\",\"etiqueta\":\"Área\",\"tipo\":\"texto\"},{\"campoCanonicoId\":14,\"clave\":\"dueno\",\"etiqueta\":\"Dueño\",\"tipo\":\"texto\"}]}],\"catalogos\":[]}";
             long version9 = await repository.CrearBorradorFormularioAsync(family9, "TMR_FORM9_" + suffix, emptyDraft, 1);
             targetVersions.Add(version9);
-            if (catalogPrecheckPassed)
-            {
-                await using OracleConnection ownedCatalogs = CrearConexion();
-                await ownedCatalogs.OpenAsync();
-                foreach (string code in insertedCatalogCodes.Take(9))
-                {
-                    long id = Convert.ToInt64(await ObtenerEscalarAsync(ownedCatalogs,
-                        "SELECT CAT_ID FROM RL_MR_CATALOGOS WHERE CAT_CODIGO=:codigo",
-                        new OracleParameter("codigo", code)));
-                    syntheticCatalogIds.Add(id);
-                }
-            }
+            VersionFormularioDto initial9 = (await repository.ObtenerVersionFormularioAsync(version9))!;
+            Assert.Empty(JsonNode.Parse(initial9.VerJson)!["catalogos"]!.AsArray());
+            Assert.NotNull(await repository.RecuperarCatalogosAprobadosAsync(version9, initial9.VerHash, 1));
             VersionFormularioDto read9 = (await repository.ObtenerVersionFormularioAsync(version9))!;
             Assert.Equal(9, JsonNode.Parse(read9.VerJson)!["catalogos"]!.AsArray().Count);
             Assert.Equal(97, JsonNode.Parse(read9.VerJson)!["catalogos"]!.AsArray().Sum(c => c!["elementos"]!.AsArray().Count));
@@ -975,31 +1016,23 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             targetFamilies.Add(family9Control);
             long version9Control = await repository.CrearBorradorFormularioAsync(family9Control, "TMR_FORM9_CONTROL_" + suffix, emptyDraft, 1);
             targetVersions.Add(version9Control);
+            VersionFormularioDto initialControl9 = (await repository.ObtenerVersionFormularioAsync(version9Control))!;
+            Assert.Empty(JsonNode.Parse(initialControl9.VerJson)!["catalogos"]!.AsArray());
+            Assert.NotNull(await repository.RecuperarCatalogosAprobadosAsync(version9Control, initialControl9.VerHash, 1));
             VersionFormularioDto control9 = (await repository.ObtenerVersionFormularioAsync(version9Control))!;
             Assert.Equal(9, JsonNode.Parse(control9.VerJson)!["catalogos"]!.AsArray().Count);
 
-            // Two independently created catalogs in one draft save must both
-            // become reusable physical library entries atomically.
-            long familyPair = await CrearFamiliaSinteticaAsync("TMR_CAT_PAIR_" + suffix);
-            targetFamilies.Add(familyPair);
-            long versionPair = await repository.CrearBorradorFormularioAsync(familyPair, "TMR_FORM_PAIR_" + suffix, emptyDraft, 1);
-            targetVersions.Add(versionPair);
-            VersionFormularioDto pairDraft = (await repository.ObtenerVersionFormularioAsync(versionPair))!;
-            Assert.Equal(9, JsonNode.Parse(pairDraft.VerJson)!["catalogos"]!.AsArray().Count);
-            string withPair = AgregarCatalogoEnMapaAnidado(pairDraft.VerJson, insertedCatalogCodes[14]);
-            withPair = AgregarCatalogoEnMapaAnidado(withPair, insertedCatalogCodes[15]);
-            Assert.Equal(11, JsonNode.Parse(withPair)!["definicionFormulario"]!["catalogos"]!.AsObject().Count);
-            Assert.True(await repository.ActualizarBorradorFormularioAsync(versionPair, withPair, HashSha256(withPair), 1));
-            VersionFormularioDto savedPair = (await repository.ObtenerVersionFormularioAsync(versionPair))!;
-            Assert.Equal(HashSha256(savedPair.VerJson), savedPair.VerHash);
+            // Dos nuevos catálogos creados y aprobados en la biblioteca central quedan
+            // disponibles de forma opt-in al recuperarlos desde cualquier otra familia.
+            syntheticCatalogIds.Add(await CrearYAprobarCatalogoGobernadoAsync(catalogRepository, insertedCatalogCodes[14], "Catálogo sintético par A"));
+            syntheticCatalogIds.Add(await CrearYAprobarCatalogoGobernadoAsync(catalogRepository, insertedCatalogCodes[15], "Catálogo sintético par B"));
             await using (OracleConnection verifyPair = CrearConexion())
             {
                 await verifyPair.OpenAsync();
-                await AssertMetadatosCatalogosGuardadosAsync(verifyPair, withPair, savedPair.VerJson, insertedCatalogCodes.Skip(14));
                 foreach (string code in insertedCatalogCodes.Skip(14))
                 {
                     Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(verifyPair,
-                        "SELECT COUNT(*) FROM RL_MR_CATALOGOS c JOIN RL_MR_CATALOGOS_REVISIONES r ON r.CREV_CATALOGO_ID=c.CAT_ID WHERE c.CAT_CODIGO=:codigo AND c.CAT_ACTIVO=1 AND r.CREV_VERSION=1",
+                        "SELECT COUNT(*) FROM RL_MR_CATALOGOS c JOIN RL_MR_CATALOGOS_REVISIONES r ON r.CREV_CATALOGO_ID=c.CAT_ID WHERE c.CAT_CODIGO=:codigo AND c.CAT_ACTIVO=1 AND c.CAT_ESTADO='APPROVED' AND r.CREV_VERSION=1",
                         new OracleParameter("codigo", code))));
                     Assert.Equal(2, Convert.ToInt32(await ObtenerEscalarAsync(verifyPair,
                         "SELECT COUNT(*) FROM RL_MR_ELEMENTOS_CATALOGO e JOIN RL_MR_CATALOGOS c ON c.CAT_ID=e.ELE_CATALOGO_ID WHERE c.CAT_CODIGO=:codigo AND e.ELE_ACTIVO=1",
@@ -1010,185 +1043,18 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             targetFamilies.Add(familyPairReuse);
             long versionPairReuse = await repository.CrearBorradorFormularioAsync(familyPairReuse, "TMR_FORM_PAIR_REUSE_" + suffix, emptyDraft, 1);
             targetVersions.Add(versionPairReuse);
+            VersionFormularioDto initialPairReuse = (await repository.ObtenerVersionFormularioAsync(versionPairReuse))!;
+            Assert.Empty(JsonNode.Parse(initialPairReuse.VerJson)!["catalogos"]!.AsArray());
+            Assert.NotNull(await repository.RecuperarCatalogosAprobadosAsync(versionPairReuse, initialPairReuse.VerHash, 1));
             VersionFormularioDto reusedPair = (await repository.ObtenerVersionFormularioAsync(versionPairReuse))!;
             JsonArray reusedPairCatalogs = JsonNode.Parse(reusedPair.VerJson)!["catalogos"]!.AsArray();
             Assert.Equal(11, reusedPairCatalogs.Count);
             Assert.Contains(reusedPairCatalogs, c => c!["codigo"]!.GetValue<string>() == insertedCatalogCodes[14]);
             Assert.Contains(reusedPairCatalogs, c => c!["codigo"]!.GetValue<string>() == insertedCatalogCodes[15]);
 
-            // Reproduce a legitimate prior catalog creation: a durable draft
-            // snapshot and hash are necessary but insufficient; its original
-            // catalog INSERT audit must also bind the exact version and data.
-            long legacyFamilyId = await CrearFamiliaSinteticaAsync("TMR_LEGACY_SOURCE_" + suffix);
-            targetFamilies.Add(legacyFamilyId);
-            long legacyVersionId = await repository.CrearBorradorFormularioAsync(legacyFamilyId, "TMR_LEGACY_FORM_" + suffix, emptyDraft, 1);
-            targetVersions.Add(legacyVersionId);
-            const long legacyAuditCatalogId = 900000000000;
+            // Un snapshot solo JSON corrupto o sin procedencia no puede crear filas en la biblioteca central.
             const long retiredAuditCatalogId = 900000000001;
-            syntheticCatalogIds.Add(legacyAuditCatalogId);
             syntheticCatalogIds.Add(retiredAuditCatalogId);
-            VersionFormularioDto legacyDraft = (await repository.ObtenerVersionFormularioAsync(legacyVersionId))!;
-            string legacyJson = AgregarCatalogoEnMapaAnidado(legacyDraft.VerJson, insertedCatalogCodes[13]);
-            await using (OracleConnection persistedLegacyDraft = CrearConexion())
-            {
-                await persistedLegacyDraft.OpenAsync();
-                await EjecutarAsync(persistedLegacyDraft,
-                    "UPDATE RL_MR_VERSIONES_FORMULARIO SET VER_JSON=:json,VER_HASH=:hash WHERE VER_ID=:id AND VER_ESTADO='DRAFT' AND VER_VIGENTE=0",
-                    new OracleParameter("json", OracleDbType.Clob) { Value = legacyJson },
-                    new OracleParameter("hash", HashSha256(legacyJson)),
-                    new OracleParameter("id", legacyVersionId));
-                JsonObject legacyRootForAudit = JsonNode.Parse(legacyJson)!.AsObject();
-                JsonObject legacyCatalogMap = legacyRootForAudit["definicionFormulario"]!["catalogos"]!.AsObject();
-                JsonObject legacyCatalogSnapshot = legacyCatalogMap[insertedCatalogCodes[13]]!.AsObject();
-                // A map key may carry catalog identity without duplicating it
-                // in the value. The server-side audit stores the normalized
-                // institutional snapshot, which includes the canonical code.
-                legacyCatalogSnapshot.Remove("codigo");
-                legacyJson = legacyRootForAudit.ToJsonString();
-                JsonObject catalogSnapshotForAudit = (JsonObject)legacyCatalogSnapshot.DeepClone();
-                catalogSnapshotForAudit["codigo"] = insertedCatalogCodes[13];
-                string catalogSnapshot = catalogSnapshotForAudit.ToJsonString();
-                await EjecutarAsync(persistedLegacyDraft,
-                    "UPDATE RL_MR_VERSIONES_FORMULARIO SET VER_JSON=:json,VER_HASH=:hash WHERE VER_ID=:id AND VER_ESTADO='DRAFT' AND VER_VIGENTE=0",
-                    new OracleParameter("json", OracleDbType.Clob) { Value = legacyJson },
-                    new OracleParameter("hash", HashSha256(legacyJson)),
-                    new OracleParameter("id", legacyVersionId));
-                string catalogAudit = JsonSerializer.Serialize(new
-                {
-                    evento = "CATALOG_CREATED_FROM_DRAFT",
-                    codigo = insertedCatalogCodes[13],
-                    version = 1,
-                    hash = HashSha256(catalogSnapshot),
-                    versionFormularioOrigen = legacyVersionId,
-                    hashDefinicionOrigen = HashSha256(legacyJson)
-                });
-                await EjecutarAsync(persistedLegacyDraft,
-                    "INSERT INTO RL_AUDITORIA (AUD_ID,AUD_TABLA,AUD_REGISTRO_ID,AUD_ACCION,AUD_DATOS_NVO,AUD_USR_ID,AUD_MODULO) VALUES (SEQ_RL_AUDITORIA.NEXTVAL,'RL_MR_CATALOGOS',:registro,'INSERT',:datos,1,'MATRICES_RIESGOS')",
-                    new OracleParameter("registro", legacyAuditCatalogId.ToString(System.Globalization.CultureInfo.InvariantCulture)),
-                    new OracleParameter("datos", OracleDbType.Clob) { Value = catalogAudit });
-            }
-
-            // Simulate an older draft edit that changed unrelated form content
-            // after the catalog audit but before physical recovery. The exact
-            // audited catalog snapshot remains intact in the stored draft.
-            JsonObject unrelatedLegacyRoot = JsonNode.Parse(legacyJson)!.AsObject();
-            unrelatedLegacyRoot["definicionFormulario"]!["secciones"]![0]!["campos"]![1]!["etiqueta"] = "Dueño responsable (edición previa)";
-            string unrelatedLegacyJson = unrelatedLegacyRoot.ToJsonString();
-            Assert.NotEqual(HashSha256(legacyJson), HashSha256(unrelatedLegacyJson));
-            await using (OracleConnection priorDraftEdit = CrearConexion())
-            {
-                await priorDraftEdit.OpenAsync();
-                await EjecutarAsync(priorDraftEdit,
-                    "UPDATE RL_MR_VERSIONES_FORMULARIO SET VER_JSON=:json,VER_HASH=:hash WHERE VER_ID=:id AND VER_ESTADO='DRAFT' AND VER_VIGENTE=0",
-                    new OracleParameter("json", OracleDbType.Clob) { Value = unrelatedLegacyJson },
-                    new OracleParameter("hash", HashSha256(unrelatedLegacyJson)),
-                    new OracleParameter("id", legacyVersionId));
-            }
-
-            // Now edit the catalog before its first physical recovery. The
-            // recovery must persist this new content, not leave the successful
-            // draft save as JSON-only.
-            JsonObject editedLegacyRoot = JsonNode.Parse(unrelatedLegacyJson)!.AsObject();
-            JsonObject editedLegacyCatalog = editedLegacyRoot["definicionFormulario"]!["catalogos"]![insertedCatalogCodes[13]]!.AsObject();
-            editedLegacyCatalog["nombre"] = "Catálogo sintético editado antes de recuperación";
-            editedLegacyCatalog["elementos"]!.AsArray().Add(new JsonObject
-            {
-                ["codigo"] = "TRES",
-                ["valor"] = "Opción tres editada",
-                ["orden"] = 3
-            });
-            string editedLegacyJson = editedLegacyRoot.ToJsonString();
-
-            Assert.True(await repository.ActualizarBorradorFormularioAsync(legacyVersionId, editedLegacyJson, HashSha256(editedLegacyJson), 1));
-            VersionFormularioDto recoveredLegacyDraft = (await repository.ObtenerVersionFormularioAsync(legacyVersionId))!;
-            Assert.Equal(HashSha256(recoveredLegacyDraft.VerJson), recoveredLegacyDraft.VerHash);
-            await using (OracleConnection recoveredLegacy = CrearConexion())
-            {
-                await recoveredLegacy.OpenAsync();
-                await AssertMetadatosCatalogosGuardadosAsync(recoveredLegacy, editedLegacyJson, recoveredLegacyDraft.VerJson, [insertedCatalogCodes[13]]);
-                Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(recoveredLegacy,
-                    "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_CODIGO=:codigo AND CAT_ACTIVO=1",
-                    new OracleParameter("codigo", insertedCatalogCodes[13]))));
-                await using OracleCommand recoveredRevision = new(
-                    "SELECT r.CREV_HASH,r.CREV_SNAPSHOT_JSON FROM RL_MR_CATALOGOS_REVISIONES r JOIN RL_MR_CATALOGOS c ON c.CAT_ID=r.CREV_CATALOGO_ID WHERE c.CAT_CODIGO=:codigo AND r.CREV_VERSION=1",
-                    recoveredLegacy);
-                recoveredRevision.Parameters.Add(new OracleParameter("codigo", insertedCatalogCodes[13]));
-                await using OracleDataReader recoveredRevisionReader = await recoveredRevision.ExecuteReaderAsync();
-                Assert.True(await recoveredRevisionReader.ReadAsync());
-                Assert.Equal(HashSha256(recoveredRevisionReader.GetString(1)), recoveredRevisionReader.GetString(0));
-                JsonObject recoveredSnapshot = JsonNode.Parse(recoveredRevisionReader.GetString(1))!.AsObject();
-                Assert.Equal("Catálogo sintético editado antes de recuperación", recoveredSnapshot["nombre"]!.GetValue<string>());
-                Assert.Equal(3, recoveredSnapshot["elementos"]!.AsArray().Count);
-                Assert.Equal("Opción tres editada", recoveredSnapshot["elementos"]![2]!["valor"]!.GetValue<string>());
-                Assert.Equal(3, Convert.ToInt32(await ObtenerEscalarAsync(recoveredLegacy,
-                    "SELECT COUNT(*) FROM RL_MR_ELEMENTOS_CATALOGO e JOIN RL_MR_CATALOGOS c ON c.CAT_ID=e.ELE_CATALOGO_ID WHERE c.CAT_CODIGO=:codigo AND e.ELE_ACTIVO=1",
-                    new OracleParameter("codigo", insertedCatalogCodes[13]))));
-                Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(recoveredLegacy,
-                    "SELECT COUNT(*) FROM RL_AUDITORIA a JOIN RL_MR_CATALOGOS c ON a.AUD_REGISTRO_ID=TO_CHAR(c.CAT_ID) WHERE c.CAT_CODIGO=:codigo AND a.AUD_TABLA='RL_MR_CATALOGOS' AND a.AUD_ACCION='INSERT' AND DBMS_LOB.INSTR(a.AUD_DATOS_NVO,'LEGACY_CATALOG_RECOVERED')>0",
-                    new OracleParameter("codigo", insertedCatalogCodes[13]))));
-            }
-
-            // Lost-response retry is idempotent: no second revision or
-            // recovery audit is created for an already reconciled snapshot.
-            Assert.True(await repository.ActualizarBorradorFormularioAsync(legacyVersionId, editedLegacyJson, HashSha256(editedLegacyJson), 1));
-            await using (OracleConnection recoveredRetry = CrearConexion())
-            {
-                await recoveredRetry.OpenAsync();
-                Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(recoveredRetry,
-                    "SELECT COUNT(*) FROM RL_MR_CATALOGOS_REVISIONES r JOIN RL_MR_CATALOGOS c ON c.CAT_ID=r.CREV_CATALOGO_ID WHERE c.CAT_CODIGO=:codigo",
-                    new OracleParameter("codigo", insertedCatalogCodes[13]))));
-                Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(recoveredRetry,
-                    "SELECT COUNT(*) FROM RL_AUDITORIA a JOIN RL_MR_CATALOGOS c ON a.AUD_REGISTRO_ID=TO_CHAR(c.CAT_ID) WHERE c.CAT_CODIGO=:codigo AND a.AUD_TABLA='RL_MR_CATALOGOS' AND a.AUD_ACCION='INSERT' AND DBMS_LOB.INSTR(a.AUD_DATOS_NVO,'LEGACY_CATALOG_RECOVERED')>0",
-                    new OracleParameter("codigo", insertedCatalogCodes[13]))));
-            }
-
-            // A legacy physical header and elements with no revision may be
-            // reconciled only when they exactly match the saved DRAFT snapshot.
-            long legacyHeaderId;
-            long legacyElement1;
-            long legacyElement2;
-            await using (OracleConnection legacyHeaderSeed = CrearConexion())
-            {
-                await legacyHeaderSeed.OpenAsync();
-                await using OracleTransaction transaction = legacyHeaderSeed.BeginTransaction();
-                legacyHeaderId = await SiguienteSecuenciaAsync(legacyHeaderSeed, transaction, "SEQ_RL_MR_CATALOGOS");
-                legacyElement1 = await SiguienteSecuenciaAsync(legacyHeaderSeed, transaction, "SEQ_RL_MR_ELEMENTOS");
-                legacyElement2 = await SiguienteSecuenciaAsync(legacyHeaderSeed, transaction, "SEQ_RL_MR_ELEMENTOS");
-                await EjecutarAsync(legacyHeaderSeed, transaction,
-                    "INSERT INTO RL_MR_CATALOGOS (CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ACTIVO) VALUES (:id,:codigo,:nombre,1)",
-                    new OracleParameter("id", legacyHeaderId), new OracleParameter("codigo", insertedCatalogCodes[11]), new OracleParameter("nombre", "Catálogo sintético adicional"));
-                await EjecutarAsync(legacyHeaderSeed, transaction,
-                    "INSERT INTO RL_MR_ELEMENTOS_CATALOGO (ELE_ID,ELE_CATALOGO_ID,ELE_CODIGO,ELE_VALOR,ELE_ORDEN,ELE_ACTIVO) VALUES (:id,:catalogo,'UNO','Opción uno',1,1)",
-                    new OracleParameter("id", legacyElement1), new OracleParameter("catalogo", legacyHeaderId));
-                await EjecutarAsync(legacyHeaderSeed, transaction,
-                    "INSERT INTO RL_MR_ELEMENTOS_CATALOGO (ELE_ID,ELE_CATALOGO_ID,ELE_CODIGO,ELE_VALOR,ELE_ORDEN,ELE_ACTIVO) VALUES (:id,:catalogo,'DOS','Opción dos',2,1)",
-                    new OracleParameter("id", legacyElement2), new OracleParameter("catalogo", legacyHeaderId));
-                await transaction.CommitAsync();
-            }
-            string withLegacyHeader = AgregarCatalogoEnMapaAnidado(editedLegacyJson, insertedCatalogCodes[11]);
-            await using (OracleConnection savedLegacyHeader = CrearConexion())
-            {
-                await savedLegacyHeader.OpenAsync();
-                await EjecutarAsync(savedLegacyHeader,
-                    "UPDATE RL_MR_VERSIONES_FORMULARIO SET VER_JSON=:json,VER_HASH=:hash WHERE VER_ID=:id",
-                    new OracleParameter("json", OracleDbType.Clob) { Value = withLegacyHeader },
-                    new OracleParameter("hash", HashSha256(withLegacyHeader)),
-                    new OracleParameter("id", legacyVersionId));
-            }
-            Assert.True(await repository.ActualizarBorradorFormularioAsync(legacyVersionId, withLegacyHeader, HashSha256(withLegacyHeader), 1));
-            await using (OracleConnection verifyLegacyHeader = CrearConexion())
-            {
-                await verifyLegacyHeader.OpenAsync();
-                Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(verifyLegacyHeader,
-                    "SELECT COUNT(*) FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_CATALOGO_ID=:id AND CREV_VERSION=1",
-                    new OracleParameter("id", legacyHeaderId))));
-                Assert.Equal(2, Convert.ToInt32(await ObtenerEscalarAsync(verifyLegacyHeader,
-                    "SELECT COUNT(*) FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_CATALOGO_ID=:id AND ELE_ACTIVO=1",
-                    new OracleParameter("id", legacyHeaderId))));
-            }
-
-            // A valid-looking catalog in JSON cannot recover from a corrupt
-            // persisted VER_HASH. No global row may be created on that path.
             long untrustedFamilyId = await CrearFamiliaSinteticaAsync("TMR_UNTRUSTED_SOURCE_" + suffix);
             targetFamilies.Add(untrustedFamilyId);
             long untrustedVersionId = await repository.CrearBorradorFormularioAsync(untrustedFamilyId, "TMR_UNTRUSTED_FORM_" + suffix, emptyDraft, 1);
@@ -1246,8 +1112,7 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                     new OracleParameter("codigo", insertedCatalogCodes[12]))));
             }
 
-            // Even a valid DRAFT/hash pair cannot resurrect a catalog with a
-            // later explicit DELETE audit event.
+            // Even a valid DRAFT/hash pair cannot resurrect a catalog with a later explicit DELETE audit event.
             string retiredSnapshot = JsonSerializer.Serialize(new { codigo = insertedCatalogCodes[12], activo = false });
             await using (OracleConnection retiredCatalog = CrearConexion())
             {
@@ -1270,24 +1135,12 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                     new OracleParameter("codigo", insertedCatalogCodes[12]))));
             }
 
+            // Crecimiento gobernado: aprobar catálogo 10, verificar snapshot histórico solo JSON aislado
+            // y verificar que las nuevas versiones recuperen exactamente los catálogos aprobados.
+            syntheticCatalogIds.Add(await CrearYAprobarCatalogoGobernadoAsync(catalogRepository, insertedCatalogCodes[9], "Catálogo sintético adicional"));
             string legacyCode = "TMR_LEGACY_" + suffix;
-            string withTen = AgregarCatalogoEnMapaAnidado(read9.VerJson, insertedCatalogCodes[9]);
-            Assert.True(await repository.ActualizarBorradorFormularioAsync(version9, withTen, HashSha256(withTen), 1));
-            Assert.True(await repository.ActualizarBorradorFormularioAsync(version9, withTen, HashSha256(withTen), 1));
-            VersionFormularioDto saved9 = (await repository.ObtenerVersionFormularioAsync(version9))!;
-            JsonObject savedRoot = JsonNode.Parse(saved9.VerJson)!.AsObject();
-            Assert.Null(savedRoot["catalogos"]);
-            JsonObject savedDefinition = savedRoot["definicionFormulario"]!.AsObject();
-            JsonObject savedCatalogMap = savedDefinition["catalogos"]!.AsObject();
-            Assert.Equal(10, savedCatalogMap.Count);
-            Assert.Equal(2, savedCatalogMap[insertedCatalogCodes[9]]!["elementos"]!.AsArray().Count);
-            Assert.DoesNotContain(savedCatalogMap, item => item.Key == legacyCode);
-            Assert.Equal(HashSha256(saved9.VerJson), saved9.VerHash);
-
-            // A legacy JSON-only snapshot in v1 must not be promoted into the
-            // institutional library or inherited by another version/family.
-            JsonObject legacyRoot = JsonNode.Parse(saved9.VerJson)!.AsObject();
-            legacyRoot["definicionFormulario"]!["catalogos"]!.AsObject().Add(legacyCode, new JsonObject
+            JsonObject legacyRoot = JsonNode.Parse(read9.VerJson)!.AsObject();
+            legacyRoot["catalogos"]!.AsArray().Add(new JsonObject
             {
                 ["codigo"] = legacyCode,
                 ["nombre"] = "Snapshot histórico solo JSON",
@@ -1303,101 +1156,50 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                     new OracleParameter("hash", HashSha256(withLegacy)),
                     new OracleParameter("id", version9));
             }
-            saved9 = (await repository.ObtenerVersionFormularioAsync(version9))!;
-            Assert.Contains(JsonNode.Parse(saved9.VerJson)!["definicionFormulario"]!["catalogos"]!.AsObject(),
-                item => item.Key == legacyCode);
-            await using (OracleConnection ownedNewCatalog = CrearConexion())
-            {
-                await ownedNewCatalog.OpenAsync();
-                long id = Convert.ToInt64(await ObtenerEscalarAsync(ownedNewCatalog,
-                    "SELECT CAT_ID FROM RL_MR_CATALOGOS WHERE CAT_CODIGO=:codigo",
-                    new OracleParameter("codigo", insertedCatalogCodes[9])));
-                syntheticCatalogIds.Add(id);
-            }
+            VersionFormularioDto saved9 = (await repository.ObtenerVersionFormularioAsync(version9))!;
+            Assert.Contains(JsonNode.Parse(saved9.VerJson)!["catalogos"]!.AsArray(),
+                item => item!["codigo"]!.GetValue<string>() == legacyCode);
             await using (OracleConnection idempotency = CrearConexion())
             {
                 await idempotency.OpenAsync();
-                int revisionCount = Convert.ToInt32(await ObtenerEscalarAsync(idempotency,
+                Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(idempotency,
                     "SELECT COUNT(*) FROM RL_MR_CATALOGOS_REVISIONES r JOIN RL_MR_CATALOGOS c ON c.CAT_ID=r.CREV_CATALOGO_ID WHERE c.CAT_CODIGO=:codigo",
-                    new OracleParameter("codigo", insertedCatalogCodes[9])));
-                Assert.Equal(1, revisionCount);
-                await using (OracleCommand revision = new(
-                    "SELECT r.CREV_HASH,r.CREV_SNAPSHOT_JSON FROM RL_MR_CATALOGOS_REVISIONES r JOIN RL_MR_CATALOGOS c ON c.CAT_ID=r.CREV_CATALOGO_ID WHERE c.CAT_CODIGO=:codigo AND r.CREV_VERSION=1",
-                    idempotency))
-                {
-                    revision.Parameters.Add(new OracleParameter("codigo", insertedCatalogCodes[9]));
-                    await using OracleDataReader revisionReader = await revision.ExecuteReaderAsync();
-                    Assert.True(await revisionReader.ReadAsync());
-                    string revisionHash = revisionReader.GetString(0);
-                    string revisionJson = revisionReader.GetString(1);
-                    Assert.Equal(HashSha256(revisionJson), revisionHash);
-                    Assert.Equal(insertedCatalogCodes[9], JsonNode.Parse(revisionJson)!["codigo"]!.GetValue<string>());
-                    Assert.Equal(2, JsonNode.Parse(revisionJson)!["elementos"]!.AsArray().Count);
-                }
-                int elementCount = Convert.ToInt32(await ObtenerEscalarAsync(idempotency,
+                    new OracleParameter("codigo", insertedCatalogCodes[9]))));
+                Assert.Equal(2, Convert.ToInt32(await ObtenerEscalarAsync(idempotency,
                     "SELECT COUNT(*) FROM RL_MR_ELEMENTOS_CATALOGO e JOIN RL_MR_CATALOGOS c ON c.CAT_ID=e.ELE_CATALOGO_ID WHERE c.CAT_CODIGO=:codigo AND e.ELE_ACTIVO=1",
-                    new OracleParameter("codigo", insertedCatalogCodes[9])));
-                Assert.Equal(2, elementCount);
-                int headerCount = Convert.ToInt32(await ObtenerEscalarAsync(idempotency,
-                    "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_CODIGO=:codigo AND CAT_ACTIVO=1",
-                    new OracleParameter("codigo", insertedCatalogCodes[9])));
-                Assert.Equal(1, headerCount);
-                int auditCount = Convert.ToInt32(await ObtenerEscalarAsync(idempotency,
-                    "SELECT COUNT(*) FROM RL_AUDITORIA a JOIN RL_MR_CATALOGOS c ON a.AUD_REGISTRO_ID=TO_CHAR(c.CAT_ID) WHERE c.CAT_CODIGO=:codigo AND a.AUD_TABLA='RL_MR_CATALOGOS' AND a.AUD_ACCION='INSERT'",
-                    new OracleParameter("codigo", insertedCatalogCodes[9])));
-                Assert.Equal(1, auditCount);
-                int legacyRows = Convert.ToInt32(await ObtenerEscalarAsync(idempotency,
+                    new OracleParameter("codigo", insertedCatalogCodes[9]))));
+                Assert.Equal(0, Convert.ToInt32(await ObtenerEscalarAsync(idempotency,
                     "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_CODIGO=:codigo",
-                    new OracleParameter("codigo", legacyCode)));
-                Assert.Equal(0, legacyRows);
+                    new OracleParameter("codigo", legacyCode))));
             }
 
             long version9b = await repository.CrearBorradorFormularioAsync(family9, "TMR_FORM9B_" + suffix, emptyDraft, 1);
             targetVersions.Add(version9b);
+            VersionFormularioDto initial9b = (await repository.ObtenerVersionFormularioAsync(version9b))!;
+            Assert.Empty(JsonNode.Parse(initial9b.VerJson)!["catalogos"]!.AsArray());
+            Assert.NotNull(await repository.RecuperarCatalogosAprobadosAsync(version9b, initial9b.VerHash, 1));
             VersionFormularioDto read9b = (await repository.ObtenerVersionFormularioAsync(version9b))!;
             JsonArray catalogs9b = JsonNode.Parse(read9b.VerJson)!["catalogos"]!.AsArray();
-            Assert.Equal(14, catalogs9b.Count);
+            Assert.Equal(12, catalogs9b.Count);
             JsonObject catalog10v2 = Assert.Single(catalogs9b.Where(c => c!["codigo"]!.GetValue<string>() == insertedCatalogCodes[9]))!.AsObject();
             Assert.Equal(2, catalog10v2["elementos"]!.AsArray().Count);
             Assert.Equal("Opción dos", catalog10v2["elementos"]![1]!["valor"]!.GetValue<string>());
-            Assert.Contains(catalogs9b, c => c!["codigo"]!.GetValue<string>() == insertedCatalogCodes[11]);
-            Assert.Contains(catalogs9b, c => c!["codigo"]!.GetValue<string>() == insertedCatalogCodes[13]);
             Assert.DoesNotContain(catalogs9b, c => c!["codigo"]!.GetValue<string>() == legacyCode);
 
-            long family10 = await CrearFamiliaSinteticaAsync("TMR_CAT10F_" + suffix);
-            targetFamilies.Add(family10);
-            long version10 = await repository.CrearBorradorFormularioAsync(family10, "TMR_FORM10_" + suffix, emptyDraft, 1);
-            targetVersions.Add(version10);
-            VersionFormularioDto read10 = (await repository.ObtenerVersionFormularioAsync(version10))!;
-            Assert.Equal(14, JsonNode.Parse(read10.VerJson)!["catalogos"]!.AsArray().Count);
-            Assert.Contains(JsonNode.Parse(read10.VerJson)!["catalogos"]!.AsArray(), c => c!["codigo"]!.GetValue<string>() == insertedCatalogCodes[9]);
-            Assert.Contains(JsonNode.Parse(read10.VerJson)!["catalogos"]!.AsArray(), c => c!["codigo"]!.GetValue<string>() == insertedCatalogCodes[11]);
-            Assert.Contains(JsonNode.Parse(read10.VerJson)!["catalogos"]!.AsArray(), c => c!["codigo"]!.GetValue<string>() == insertedCatalogCodes[13]);
-            Assert.DoesNotContain(JsonNode.Parse(read10.VerJson)!["catalogos"]!.AsArray(), c => c!["codigo"]!.GetValue<string>() == legacyCode);
-
-            string withEleven = AgregarCatalogoEnMapaAnidado(read10.VerJson, insertedCatalogCodes[10]);
-            Assert.Equal(15, JsonNode.Parse(withEleven)!["definicionFormulario"]!["catalogos"]!.AsObject().Count);
-            Assert.True(await repository.ActualizarBorradorFormularioAsync(version10, withEleven, HashSha256(withEleven), 1));
-            long version10b = await repository.CrearBorradorFormularioAsync(family10, "TMR_FORM10B_" + suffix, emptyDraft, 1);
-            targetVersions.Add(version10b);
-            VersionFormularioDto read10b = (await repository.ObtenerVersionFormularioAsync(version10b))!;
-            JsonArray catalogs10b = JsonNode.Parse(read10b.VerJson)!["catalogos"]!.AsArray();
-            Assert.Equal(15, catalogs10b.Count);
-            JsonObject catalog11v3 = Assert.Single(catalogs10b.Where(c => c!["codigo"]!.GetValue<string>() == insertedCatalogCodes[10]))!.AsObject();
-            Assert.Equal(2, catalog11v3["elementos"]!.AsArray().Count);
+            syntheticCatalogIds.Add(await CrearYAprobarCatalogoGobernadoAsync(catalogRepository, insertedCatalogCodes[10], "Catálogo sintético once"));
             long family11 = await CrearFamiliaSinteticaAsync("TMR_CAT11F_" + suffix);
             targetFamilies.Add(family11);
             long version11 = await repository.CrearBorradorFormularioAsync(family11, "TMR_FORM11_" + suffix, emptyDraft, 1);
             targetVersions.Add(version11);
+            VersionFormularioDto initial11 = (await repository.ObtenerVersionFormularioAsync(version11))!;
+            Assert.Empty(JsonNode.Parse(initial11.VerJson)!["catalogos"]!.AsArray());
+            Assert.NotNull(await repository.RecuperarCatalogosAprobadosAsync(version11, initial11.VerHash, 1));
             VersionFormularioDto read11 = (await repository.ObtenerVersionFormularioAsync(version11))!;
-            Assert.Equal(15, JsonNode.Parse(read11.VerJson)!["catalogos"]!.AsArray().Count);
+            Assert.Equal(13, JsonNode.Parse(read11.VerJson)!["catalogos"]!.AsArray().Count);
             Assert.Contains(JsonNode.Parse(read11.VerJson)!["catalogos"]!.AsArray(), c => c!["codigo"]!.GetValue<string>() == insertedCatalogCodes[10]);
-            // Read both historical versions again from Oracle after later
-            // catalog growth; neither is reconstructed from an earlier DTO.
-            VersionFormularioDto read9AfterGrowth = (await repository.ObtenerVersionFormularioAsync(version9))!;
+
+            // Read historical control version again from Oracle after later catalog growth.
             VersionFormularioDto control9AfterGrowth = (await repository.ObtenerVersionFormularioAsync(version9Control))!;
-            JsonObject read9Catalogs = JsonNode.Parse(read9AfterGrowth.VerJson)!["definicionFormulario"]!["catalogos"]!.AsObject();
-            Assert.Contains(read9Catalogs, item => item.Key == insertedCatalogCodes[9]);
             Assert.Equal(HashSha256(control9AfterGrowth.VerJson), control9AfterGrowth.VerHash);
             Assert.Equal(9, JsonNode.Parse(control9AfterGrowth.VerJson)!["catalogos"]!.AsArray().Count);
             Assert.Equal(0, JsonNode.Parse(control9AfterGrowth.VerJson)!["catalogos"]!.AsArray().Count(c => c!["codigo"]!.GetValue<string>() == insertedCatalogCodes[9]));
@@ -1458,26 +1260,32 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             var calculationRepository = new CalculoConfiguracionRepository(db, auditRepository);
             const string emptyDraft = "{\"secciones\":[{\"campos\":[{\"campoCanonicoId\":3,\"clave\":\"area\",\"etiqueta\":\"Área\",\"tipo\":\"texto\"},{\"campoCanonicoId\":14,\"clave\":\"dueno\",\"etiqueta\":\"Dueño\",\"tipo\":\"texto\"}]}],\"catalogos\":[]}";
 
+            var catalogRepositoryForSeed = new CatalogoRepository(db, auditRepository);
+            catalogId = await CrearYAprobarCatalogoGobernadoAsync(catalogRepositoryForSeed, code, "Catálogo sintético retirable");
+
             long familyA = await CrearFamiliaSinteticaAsync("TMR_RETIRE_A_" + suffix);
             families.Add(familyA);
             long versionA = await repository.CrearBorradorFormularioAsync(familyA, "TMR_RETIRE_FORM_A_" + suffix, emptyDraft, 1);
             versions.Add(versionA);
             VersionFormularioDto initial = (await repository.ObtenerVersionFormularioAsync(versionA))!;
-            string withCatalog = AgregarCatalogo(initial.VerJson, code);
-            Assert.True(await repository.ActualizarBorradorFormularioAsync(versionA, withCatalog,
-                HashSha256(withCatalog), initial.VerHash, Array.Empty<BajaCatalogoBorradorDto>(), 1));
+            Assert.Empty(JsonNode.Parse(initial.VerJson)!["catalogos"]!.AsArray());
+            Assert.NotNull(await repository.RecuperarCatalogosAprobadosAsync(versionA, initial.VerHash, 1));
+            VersionFormularioDto catalogSaved = (await repository.ObtenerVersionFormularioAsync(versionA))!;
 
             long familyB = await CrearFamiliaSinteticaAsync("TMR_RETIRE_B_" + suffix);
             families.Add(familyB);
             long versionB = await repository.CrearBorradorFormularioAsync(familyB, "TMR_RETIRE_FORM_B_" + suffix, emptyDraft, 1);
             versions.Add(versionB);
+            VersionFormularioDto emptySecondFamily = (await repository.ObtenerVersionFormularioAsync(versionB))!;
+            Assert.Empty(JsonNode.Parse(emptySecondFamily.VerJson)!["catalogos"]!.AsArray());
+            Assert.NotNull(await repository.RecuperarCatalogosAprobadosAsync(versionB, emptySecondFamily.VerHash, 1));
             VersionFormularioDto secondFamily = (await repository.ObtenerVersionFormularioAsync(versionB))!;
             Assert.Contains(JsonNode.Parse(secondFamily.VerJson)!["catalogos"]!.AsArray(), item =>
                 string.Equals(item!["codigo"]!.GetValue<string>(), code, StringComparison.Ordinal));
             JsonObject secondFamilyCatalog = JsonNode.Parse(secondFamily.VerJson)!["catalogos"]!.AsArray().OfType<JsonObject>()
                 .Single(item => string.Equals(item["codigo"]?.GetValue<string>(), code, StringComparison.OrdinalIgnoreCase));
-            Assert.Equal("dynamic-growth", secondFamilyCatalog["extension"]!["fixture"]!.GetValue<string>());
-            Assert.True((secondFamilyCatalog["metadatosOriginales"]?["catalogoId"]?.GetValue<long>() ?? 0) > 0);
+            Assert.Equal(2, secondFamilyCatalog["elementos"]!.AsArray().Count);
+            Assert.Equal(catalogId, secondFamilyCatalog["metadatosOriginales"]!["catalogoId"]!.GetValue<long>());
             JsonObject associatedFamilyB = JsonNode.Parse(secondFamily.VerJson)!.AsObject();
             associatedFamilyB["secciones"]!.AsArray()[0]!["campos"]!.AsArray().Add(new JsonObject
             {
@@ -1491,7 +1299,7 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                 HashSha256(associatedFamilyBJson), secondFamily.VerHash, Array.Empty<BajaCatalogoBorradorDto>(), 1));
             VersionFormularioDto associatedFamilyBSaved = (await repository.ObtenerVersionFormularioAsync(versionB))!;
 
-            JsonObject associatedRoot = JsonNode.Parse(withCatalog)!.AsObject();
+            JsonObject associatedRoot = JsonNode.Parse(catalogSaved.VerJson)!.AsObject();
             associatedRoot["secciones"]!.AsArray()[0]!["campos"]!.AsArray().Add(new JsonObject
             {
                 ["clave"] = "campo_sintetico_catalogo",
@@ -1500,7 +1308,6 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                 ["codigoCatalogo"] = code
             });
             string associatedJson = associatedRoot.ToJsonString();
-            VersionFormularioDto catalogSaved = (await repository.ObtenerVersionFormularioAsync(versionA))!;
             Assert.True(await repository.ActualizarBorradorFormularioAsync(versionA, associatedJson,
                 HashSha256(associatedJson), catalogSaved.VerHash, Array.Empty<BajaCatalogoBorradorDto>(), 1));
 
@@ -1850,6 +1657,14 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             }
             foreach (long family in families)
                 await EjecutarAsync(cleanup, "DELETE FROM RL_MR_FAMILIAS_FORMULARIO WHERE FAM_ID=:id", new OracleParameter("id", family));
+            if (catalogId == 0)
+            {
+                object? foundCatalogId = await ObtenerEscalarAsync(cleanup,
+                    "SELECT CAT_ID FROM RL_MR_CATALOGOS WHERE UPPER(TRIM(CAT_CODIGO))=UPPER(TRIM(:code))",
+                    new OracleParameter("code", code));
+                if (foundCatalogId is not null && foundCatalogId != DBNull.Value)
+                    catalogId = Convert.ToInt64(foundCatalogId);
+            }
             if (catalogId > 0)
             {
                 await EjecutarAsync(cleanup, "DELETE FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_REGISTRO_ID=:id", new OracleParameter("id", catalogId.ToString(System.Globalization.CultureInfo.InvariantCulture)));
@@ -1867,6 +1682,7 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
         await ValidarEntornoEjecucionAsync();
         string suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         string[] codes = Enumerable.Range(1, 13).Select(i => $"TMR_GROW_{suffix}_{i:D2}").ToArray();
+        string draftOnlyCode = $"TMR_GROW_{suffix}_DRAFT";
         var families = new List<long>();
         var versions = new List<long>();
         var catalogIds = new HashSet<long>();
@@ -1878,33 +1694,49 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                 "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_CODIGO LIKE :prefix",
                 new OracleParameter("prefix", $"TMR_GROW_{suffix}_%"))));
             baselineActiveCatalogCount = Convert.ToInt32(await ObtenerEscalarAsync(precheck,
-                "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_ACTIVO=1"));
+                "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_ACTIVO=1 AND CAT_ESTADO IN ('APPROVED','LEGACY_REVIEW')"));
         }
 
         try
         {
             var db = new OracleDbContext(_connectionString!);
-            var repository = new MatricesRiesgosRepository(db, new AuditoriaRepository(db, new HttpContextAccessor()));
+            var auditRepository = new AuditoriaRepository(db, new HttpContextAccessor());
+            var repository = new MatricesRiesgosRepository(db, auditRepository);
+            var catalogRepository = new CatalogoRepository(db, auditRepository);
             const string emptyDraft = "{\"secciones\":[{\"campos\":[{\"campoCanonicoId\":3,\"clave\":\"area\",\"etiqueta\":\"Área\",\"tipo\":\"texto\"},{\"campoCanonicoId\":14,\"clave\":\"dueno\",\"etiqueta\":\"Dueño\",\"tipo\":\"texto\"}]}],\"catalogos\":[]}";
 
-            long familyA = await CrearFamiliaSinteticaAsync("TMR_GROW_A_" + suffix);
-            families.Add(familyA);
-            long versionA = await repository.CrearBorradorFormularioAsync(familyA, "TMR_GROW_FORM_A_" + suffix, emptyDraft, 1);
-            versions.Add(versionA);
-            VersionFormularioDto draftA = (await repository.ObtenerVersionFormularioAsync(versionA))!;
-            string eleven = draftA.VerJson;
-            for (int i = 0; i < 11; i++) eleven = AgregarCatalogo(eleven, codes[i]);
-            Assert.True(await repository.ActualizarBorradorFormularioAsync(versionA, eleven, HashSha256(eleven), 1));
+            // Un catálogo DRAFT sin aprobar nunca debe ser elegible para recuperación ni asociación.
+            long draftOnlyId = await catalogRepository.CrearCatalogoMatricesAsync(draftOnlyCode, "Catálogo pendiente sin aprobar", "CAPTURA", 1);
+            catalogIds.Add(draftOnlyId);
+            await catalogRepository.CrearElementoCatalogoMatricesAsync(draftOnlyId, "PEND", "Pendiente", 1, 1);
+
+            for (int i = 0; i < 11; i++)
+                catalogIds.Add(await CrearYAprobarCatalogoGobernadoAsync(catalogRepository, codes[i], $"Catálogo gobernado {i + 1}"));
             await VerificarBibliotecaFisicaAsync(codes.Take(11).ToArray());
 
             long familyB = await CrearFamiliaSinteticaAsync("TMR_GROW_B_" + suffix);
             families.Add(familyB);
+            // Crear formulario con referencia sin snapshot debe fallar cerrado.
+            string missingSnapshotRef = "{\"secciones\":[{\"campos\":[{\"clave\":\"c1\",\"etiqueta\":\"C1\",\"tipo\":\"selector-catalogo\",\"codigoCatalogo\":\"" + codes[0] + "\"}]}],\"catalogos\":[]}";
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                repository.CrearBorradorFormularioAsync(familyB, "TMR_GROW_REF_ERR_" + suffix, missingSnapshotRef, 1));
+
             long versionB = await repository.CrearBorradorFormularioAsync(familyB, "TMR_GROW_FORM_B_" + suffix, emptyDraft, 1);
             versions.Add(versionB);
+            VersionFormularioDto initialB = (await repository.ObtenerVersionFormularioAsync(versionB))!;
+            Assert.Empty(JsonNode.Parse(initialB.VerJson)!["catalogos"]!.AsArray());
+            // Clonar una versión genérica vacía conserva 0 catálogos sin copiar la biblioteca.
+            long emptyCloneB = await repository.ClonarVersionFormularioAsync(versionB, 1);
+            versions.Add(emptyCloneB);
+            Assert.Empty(JsonNode.Parse((await repository.ObtenerVersionFormularioAsync(emptyCloneB))!.VerJson)!["catalogos"]!.AsArray());
+
+            Assert.NotNull(await repository.RecuperarCatalogosAprobadosAsync(versionB, initialB.VerHash, 1));
             VersionFormularioDto draftB = (await repository.ObtenerVersionFormularioAsync(versionB))!;
-            Assert.Equal(baselineActiveCatalogCount + 11, JsonNode.Parse(draftB.VerJson)!["catalogos"]!.AsArray().Count);
-            string twelve = AgregarCatalogo(draftB.VerJson, codes[11]);
-            Assert.True(await repository.ActualizarBorradorFormularioAsync(versionB, twelve, HashSha256(twelve), 1));
+            JsonArray catalogsB = JsonNode.Parse(draftB.VerJson)!["catalogos"]!.AsArray();
+            Assert.Equal(baselineActiveCatalogCount + 11, catalogsB.Count);
+            Assert.DoesNotContain(catalogsB, item => string.Equals(item!["codigo"]!.GetValue<string>(), draftOnlyCode, StringComparison.OrdinalIgnoreCase));
+
+            catalogIds.Add(await CrearYAprobarCatalogoGobernadoAsync(catalogRepository, codes[11], "Catálogo gobernado 12"));
             await VerificarBibliotecaFisicaAsync(codes.Take(12).ToArray());
 
             // Re-instantiating the repository and opening new connections is the
@@ -1914,27 +1746,35 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             families.Add(familyC);
             long versionC = await repository.CrearBorradorFormularioAsync(familyC, "TMR_GROW_FORM_C_" + suffix, emptyDraft, 1);
             versions.Add(versionC);
+            VersionFormularioDto initialC = (await repository.ObtenerVersionFormularioAsync(versionC))!;
+            Assert.Empty(JsonNode.Parse(initialC.VerJson)!["catalogos"]!.AsArray());
+            Assert.NotNull(await repository.RecuperarCatalogosAprobadosAsync(versionC, initialC.VerHash, 1));
             VersionFormularioDto draftC = (await repository.ObtenerVersionFormularioAsync(versionC))!;
             Assert.Equal(baselineActiveCatalogCount + 12, JsonNode.Parse(draftC.VerJson)!["catalogos"]!.AsArray().Count);
-            string thirteen = AgregarCatalogo(draftC.VerJson, codes[12]);
-            Assert.True(await repository.ActualizarBorradorFormularioAsync(versionC, thirteen, HashSha256(thirteen), 1));
+
+            catalogIds.Add(await CrearYAprobarCatalogoGobernadoAsync(catalogRepository, codes[12], "Catálogo gobernado 13"));
             await VerificarBibliotecaFisicaAsync(codes);
 
             long familyD = await CrearFamiliaSinteticaAsync("TMR_GROW_D_" + suffix);
             families.Add(familyD);
             long versionD = await repository.CrearBorradorFormularioAsync(familyD, "TMR_GROW_FORM_D_" + suffix, emptyDraft, 1);
             versions.Add(versionD);
+            VersionFormularioDto initialD = (await repository.ObtenerVersionFormularioAsync(versionD))!;
+            Assert.Empty(JsonNode.Parse(initialD.VerJson)!["catalogos"]!.AsArray());
+            Assert.NotNull(await repository.RecuperarCatalogosAprobadosAsync(versionD, initialD.VerHash, 1));
             VersionFormularioDto draftD = (await repository.ObtenerVersionFormularioAsync(versionD))!;
-            Assert.Equal(baselineActiveCatalogCount + 13, JsonNode.Parse(draftD.VerJson)!["catalogos"]!.AsArray().Count);
-            Assert.All(codes, code => Assert.Contains(JsonNode.Parse(draftD.VerJson)!["catalogos"]!.AsArray(),
+            JsonArray catalogsD = JsonNode.Parse(draftD.VerJson)!["catalogos"]!.AsArray();
+            Assert.Equal(baselineActiveCatalogCount + 13, catalogsD.Count);
+            Assert.All(codes, code => Assert.Contains(catalogsD,
                 catalog => string.Equals(catalog!["codigo"]!.GetValue<string>(), code, StringComparison.Ordinal)));
+            Assert.DoesNotContain(catalogsD, item => string.Equals(item!["codigo"]!.GetValue<string>(), draftOnlyCode, StringComparison.OrdinalIgnoreCase));
 
             async Task VerificarBibliotecaFisicaAsync(string[] expectedCodes)
             {
                 await using OracleConnection verify = CrearConexion();
                 await verify.OpenAsync();
                 Assert.Equal(expectedCodes.Length, Convert.ToInt32(await ObtenerEscalarAsync(verify,
-                    "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_CODIGO LIKE :prefix AND CAT_ACTIVO=1",
+                    "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_CODIGO LIKE :prefix AND CAT_ACTIVO=1 AND CAT_ESTADO='APPROVED'",
                     new OracleParameter("prefix", $"TMR_GROW_{suffix}_%"))));
                 foreach (string code in expectedCodes)
                 {
@@ -1946,7 +1786,7 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                     await using (var cmd = new OracleCommand(@"SELECT c.CAT_ID,r.CREV_VERSION,r.CREV_HASH,r.CREV_SNAPSHOT_JSON,
                             (SELECT COUNT(*) FROM RL_MR_ELEMENTOS_CATALOGO e WHERE e.ELE_CATALOGO_ID=c.CAT_ID AND e.ELE_ACTIVO=1)
                         FROM RL_MR_CATALOGOS c JOIN RL_MR_CATALOGOS_REVISIONES r ON r.CREV_CATALOGO_ID=c.CAT_ID
-                        WHERE c.CAT_CODIGO=:code AND r.CREV_VERSION=(SELECT MAX(r2.CREV_VERSION) FROM RL_MR_CATALOGOS_REVISIONES r2 WHERE r2.CREV_CATALOGO_ID=c.CAT_ID)", verify))
+                        WHERE c.CAT_CODIGO=:code AND c.CAT_ESTADO='APPROVED' AND r.CREV_VERSION=(SELECT MAX(r2.CREV_VERSION) FROM RL_MR_CATALOGOS_REVISIONES r2 WHERE r2.CREV_CATALOGO_ID=c.CAT_ID)", verify))
                     {
                         cmd.Parameters.Add(new OracleParameter("code", code));
                         await using OracleDataReader reader = await cmd.ExecuteReaderAsync();
@@ -1961,9 +1801,9 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                     Assert.Equal(1, revision);
                     Assert.Equal(HashSha256(snapshot), storedHash);
                     Assert.Equal(2, activeElements);
-                    Assert.Equal(1, Convert.ToInt32(await ObtenerEscalarAsync(verify,
-                        "SELECT COUNT(*) FROM RL_MR_CATALOGOS c JOIN RL_AUDITORIA a ON a.AUD_REGISTRO_ID=TO_CHAR(c.CAT_ID) WHERE c.CAT_CODIGO=:code AND a.AUD_TABLA='RL_MR_CATALOGOS' AND a.AUD_ACCION='INSERT' AND DBMS_LOB.INSTR(a.AUD_DATOS_NVO,'CATALOG_CREATED_FROM_DRAFT')>0",
-                        new OracleParameter("code", code))));
+                    Assert.True(Convert.ToInt32(await ObtenerEscalarAsync(verify,
+                        "SELECT COUNT(*) FROM RL_MR_CATALOGOS c JOIN RL_AUDITORIA a ON a.AUD_REGISTRO_ID=TO_CHAR(c.CAT_ID) WHERE c.CAT_CODIGO=:code AND a.AUD_TABLA='RL_MR_CATALOGOS' AND a.AUD_ACCION='INSERT'",
+                        new OracleParameter("code", code))) >= 1);
                 }
             }
         }
@@ -1971,10 +1811,12 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
         {
             await using OracleConnection cleanup = CrearConexion();
             await cleanup.OpenAsync();
-            foreach (string code in codes)
+            await using (var cmd = new OracleCommand("SELECT CAT_ID FROM RL_MR_CATALOGOS WHERE CAT_CODIGO LIKE :prefix", cleanup))
             {
-                object? id = await ObtenerEscalarAsync(cleanup, "SELECT CAT_ID FROM RL_MR_CATALOGOS WHERE CAT_CODIGO=:code", new OracleParameter("code", code));
-                if (id is not null && id != DBNull.Value) catalogIds.Add(Convert.ToInt64(id));
+                cmd.Parameters.Add(new OracleParameter("prefix", $"TMR_GROW_{suffix}_%"));
+                await using OracleDataReader reader = await cmd.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                    catalogIds.Add(reader.GetInt64(0));
             }
             foreach (long version in versions)
             {
@@ -3356,6 +3198,22 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
         return new JsonObject { ["catalogos"] = catalogs }.ToJsonString();
     }
 
+    private static async Task<long> CrearYAprobarCatalogoGobernadoAsync(
+        CatalogoRepository catalogRepository,
+        string codigo,
+        string nombre,
+        string rolSemantico = "CAPTURA",
+        (string Codigo, string Valor, int Orden)[]? elementos = null)
+    {
+        long catalogoId = await catalogRepository.CrearCatalogoMatricesAsync(codigo, nombre, rolSemantico, 1);
+        var items = elementos ?? [("UNO", "Opción uno", 1), ("DOS", "Opción dos", 2)];
+        foreach (var (itemCode, itemValue, order) in items)
+            await catalogRepository.CrearElementoCatalogoMatricesAsync(catalogoId, itemCode, itemValue, order, 1);
+        Assert.True(await catalogRepository.EnviarARevisionAsync(catalogoId, 1, "Envío a revisión de prueba gobernada"));
+        Assert.True(await catalogRepository.AprobarCatalogoAsync(catalogoId, 2, "Aprobación de prueba gobernada"));
+        return catalogoId;
+    }
+
     private static string AgregarCatalogo(string definicionJson, string codigo)
     {
         JsonObject root = JsonNode.Parse(definicionJson)!.AsObject();
@@ -3414,36 +3272,6 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             ["catalogos"] = catalogos
         };
         return root.ToJsonString();
-    }
-
-    private static async Task AssertMetadatosCatalogosGuardadosAsync(
-        OracleConnection connection, string submitted, string stored, IEnumerable<string> newCodes)
-    {
-        JsonNode expected = JsonNode.Parse(submitted)!;
-        foreach (string code in newCodes)
-        {
-            await using var lookup = new OracleCommand(
-                """
-                SELECT c.CAT_ID, r.CREV_VERSION, r.CREV_HASH, r.CREV_SNAPSHOT_JSON
-                  FROM RL_MR_CATALOGOS c
-                  JOIN RL_MR_CATALOGOS_REVISIONES r ON r.CREV_CATALOGO_ID=c.CAT_ID
-                 WHERE c.CAT_CODIGO=:codigo AND c.CAT_ACTIVO=1
-                """, connection);
-            lookup.Parameters.Add(new OracleParameter("codigo", code));
-            await using OracleDataReader reader = await lookup.ExecuteReaderAsync();
-            Assert.True(await reader.ReadAsync());
-            Assert.Equal(1, reader.GetInt32(1));
-            Assert.Equal(HashSha256(reader.GetString(3)), reader.GetString(2));
-            expected["definicionFormulario"]!["catalogos"]![code]!["metadatosOriginales"] = new JsonObject
-            {
-                ["catalogoId"] = reader.GetInt64(0),
-                ["catalogoVersion"] = reader.GetInt32(1),
-                ["catalogoHash"] = reader.GetString(2)
-            };
-            Assert.False(await reader.ReadAsync());
-        }
-        Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(stored)),
-            "El JSON guardado debe conservar exactamente el diseño y añadir solo la identidad física verificada.");
     }
 
     private static string HashSha256(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant();
