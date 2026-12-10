@@ -1304,4 +1304,117 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.tituloBloqueEvaluacion(5)).toBe('5. Cálculos auxiliares y verificaciones matemáticas');
     expect(component.etiquetaCampoBloque5Evaluacion(campo69)).toBe('Diferencia entre el VRI-VRR');
   });
+
+  it('editarEvaluacion recupera la versión exacta por identidad (reapertura tras reload, multifamilia, histórica, fallo/mismatch y respuesta obsoleta)', () => {
+    const campo69 = MATRIX_BLOCK_5_FIELDS.find(f => f.ordinal === 69)!;
+    const resumenBase = (evaId: number, evaVersionId: number): EvaluacionRiesgoResumenDto => ({
+      evaId, evaRiesgoId: 5, riesgoCodigo: 'R-5', riesgoNombre: 'Riesgo 5',
+      evaVersionId, versionCodigo: `VER_${evaVersionId}`, versionNumero: 1,
+      estado: 'BORRADOR', fechaEval: '2026-12-09T00:00:00'
+    });
+
+    // 1. Reapertura real tras recarga sin familia predeterminada cargada (versionVigente = null), versión vigente 300
+    component.versionVigente.set(null);
+    const ver300: VersionFormularioDto = {
+      verId: 300, verFamiliaId: 1, verCodigo: 'MP_N5_VIG', verVersion: 3,
+      verJson: JSON.stringify({
+        secciones: [{ clave: 'identificacion', titulo: 'Identificación del riesgo', orden: 1, campos: [] }]
+      }),
+      verHash: 'h300', verEstado: 'PUBLISHED', verVigente: true, verFechaCreacion: '2026-12-09', verUsrCreacion: 1
+    };
+    service.obtenerEvaluacion.mockReturnValueOnce(of({
+      evaId: 910, evaRiesgoId: 5, evaVersionId: 300, evaEstado: 'BORRADOR', evaDataJson: '{}',
+      evaFechaEval: '2026-12-09T00:00:00', evaUsrEval: 1, evaVersionRow: 1, evaActivo: true
+    }));
+    service.metodologiaPorVersion.mockReturnValueOnce(of({
+      versionFormularioId: 300, codigo: 'MP_N5_VIG', version: 3,
+      secciones: [{ clave: 'identificacion', titulo: 'Identificación del riesgo', orden: 1, campos: [] }],
+      catalogos: [], reglas: []
+    }));
+    service.obtenerVersionFormulario.mockReturnValueOnce(of(ver300));
+
+    component.editarEvaluacion(resumenBase(910, 300));
+
+    expect(service.obtenerVersionFormulario).toHaveBeenCalledWith(300);
+    expect(component.modalEditarAbierto()).toBe(true);
+    expect(component.versionHistorica()?.verId).toBe(300);
+    expect(component.tituloBloqueEvaluacion(1)).toBe('1. Identificación del riesgo');
+    expect(component.tituloBloqueEvaluacion(2)).toBe('2. Identificación y evaluación de controles');
+    expect(component.tituloBloqueEvaluacion(5)).toBe('5. Cálculos auxiliares y verificaciones matemáticas');
+    expect(component.etiquetaCampoBloque5Evaluacion(campo69)).toBe('Diferencia entre el VRI-VRR');
+
+    // 2. Reapertura real multifamilia: versionVigente global es Familia A (verId 100), evaluación pertenece a Familia B (verId 400, verVigente=true)
+    const ver100: VersionFormularioDto = { ...ver300, verId: 100, verFamiliaId: 1, verCodigo: 'FAM_A' };
+    const ver400: VersionFormularioDto = { ...ver300, verId: 400, verFamiliaId: 2, verCodigo: 'FAM_B', verVigente: true };
+    component.versionVigente.set(ver100);
+    service.obtenerEvaluacion.mockReturnValueOnce(of({
+      evaId: 911, evaRiesgoId: 5, evaVersionId: 400, evaEstado: 'BORRADOR', evaDataJson: '{}',
+      evaFechaEval: '2026-12-09T00:00:00', evaUsrEval: 1, evaVersionRow: 1, evaActivo: true
+    }));
+    service.metodologiaPorVersion.mockReturnValueOnce(of({
+      versionFormularioId: 400, codigo: 'FAM_B', version: 1,
+      secciones: [{ clave: 'identificacion', titulo: 'Identificación del riesgo', orden: 1, campos: [] }],
+      catalogos: [], reglas: []
+    }));
+    service.obtenerVersionFormulario.mockReturnValueOnce(of(ver400));
+
+    component.editarEvaluacion(resumenBase(911, 400));
+
+    expect(service.obtenerVersionFormulario).toHaveBeenCalledWith(400);
+    expect(component.versionVigente()?.verId).toBe(100);
+    expect(component.tituloBloqueEvaluacion(2)).toBe('2. Identificación y evaluación de controles');
+    expect(component.tituloBloqueEvaluacion(5)).toBe('5. Cálculos auxiliares y verificaciones matemáticas');
+    expect(component.etiquetaCampoBloque5Evaluacion(campo69)).toBe('Diferencia entre el VRI-VRR');
+
+    // 3. Reapertura real de versión histórica no vigente (verId 1, verVigente=false): conserva fallback histórico seguro
+    const ver1Hist: VersionFormularioDto = { ...ver300, verId: 1, verCodigo: 'MP01', verVersion: 1, verVigente: false };
+    service.obtenerEvaluacion.mockReturnValueOnce(of({
+      evaId: 912, evaRiesgoId: 5, evaVersionId: 1, evaEstado: 'BORRADOR', evaDataJson: '{}',
+      evaFechaEval: '2025-01-01T00:00:00', evaUsrEval: 1, evaVersionRow: 1, evaActivo: true
+    }));
+    service.metodologiaPorVersion.mockReturnValueOnce(of({
+      versionFormularioId: 1, codigo: 'MP01', version: 1,
+      secciones: [{ clave: 'identificacion', titulo: '1. Identificación y Riesgo Inherente', orden: 1, campos: [] }],
+      catalogos: [], reglas: []
+    }));
+    service.obtenerVersionFormulario.mockReturnValueOnce(of(ver1Hist));
+
+    component.editarEvaluacion(resumenBase(912, 1));
+
+    expect(component.versionHistorica()?.verVigente).toBe(false);
+    expect(component.tituloBloqueEvaluacion(5)).toBe('5. Cálculos Auxiliares y Verificaciones');
+    expect(component.etiquetaCampoBloque5Evaluacion(campo69)).toBe('VRI-VRR');
+
+    // 4. Fallo de obtenerVersionFormulario o verId distinto: no bloquea apertura, pero no atribuye vigencia
+    service.obtenerEvaluacion.mockReturnValueOnce(of({
+      evaId: 913, evaRiesgoId: 5, evaVersionId: 500, evaEstado: 'BORRADOR', evaDataJson: '{}',
+      evaFechaEval: '2026-12-09T00:00:00', evaUsrEval: 1, evaVersionRow: 1, evaActivo: true
+    }));
+    service.metodologiaPorVersion.mockReturnValueOnce(of({
+      versionFormularioId: 500, codigo: 'FAM_C', version: 1,
+      secciones: [{ clave: 'identificacion', titulo: 'Identificación del riesgo', orden: 1, campos: [] }],
+      catalogos: [], reglas: []
+    }));
+    service.obtenerVersionFormulario.mockReturnValueOnce(throwError(() => new Error('404')));
+
+    component.editarEvaluacion(resumenBase(913, 500));
+
+    expect(component.modalEditarAbierto()).toBe(true);
+    expect(component.versionHistorica()).toBeNull();
+    expect(component.tituloBloqueEvaluacion(5)).toBe('5. Cálculos Auxiliares y Verificaciones');
+    expect(component.etiquetaCampoBloque5Evaluacion(campo69)).toBe('VRI-VRR');
+
+    // 5. Respuesta obsoleta ignorada al cerrar el modal antes de completar la carga
+    const pendingEval$ = new Subject<EvaluacionRiesgoDto>();
+    service.obtenerEvaluacion.mockReturnValueOnce(pendingEval$.asObservable());
+    component.cerrarModalEditar();
+    component.editarEvaluacion(resumenBase(914, 300));
+    component.cerrarModalEditar();
+    pendingEval$.next({
+      evaId: 914, evaRiesgoId: 5, evaVersionId: 300, evaEstado: 'BORRADOR', evaDataJson: '{}',
+      evaFechaEval: '2026-12-09T00:00:00', evaUsrEval: 1, evaVersionRow: 1, evaActivo: true
+    });
+    pendingEval$.complete();
+    expect(component.modalEditarAbierto()).toBe(false);
+  });
 });

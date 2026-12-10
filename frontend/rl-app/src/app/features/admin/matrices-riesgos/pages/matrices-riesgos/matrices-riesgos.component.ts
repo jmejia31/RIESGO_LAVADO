@@ -1,7 +1,7 @@
 import { ApplicationRef, ChangeDetectionStrategy, Component, ComponentRef, EnvironmentInjector, HostListener, OnInit, OnDestroy, computed, createComponent, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Observable, Subscription, forkJoin, from, map, mergeMap, of, switchMap, timer, toArray } from 'rxjs';
+import { Observable, Subscription, catchError, forkJoin, from, map, mergeMap, of, switchMap, timer, toArray } from 'rxjs';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
 import { CalculoConfiguracionService } from '../../data-access/calculo-configuracion.service';
 import {
@@ -2770,18 +2770,24 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.globalState.limpiarError();
   }
 
+  private secuenciaEdicionEvaluacion = 0;
+
   editarEvaluacion(evaluacion: EvaluacionRiesgoResumenDto): void {
     if ((evaluacion.estado || '').toUpperCase() !== 'BORRADOR') {
       this.mostrarError('Solo se permite editar evaluaciones en estado Borrador.');
       return;
     }
 
+    const solicitudId = ++this.secuenciaEdicionEvaluacion;
     this.limpiarAlertasEditor('editEvaluation');
     this.cargando.set(true);
     this.evaluacionResumenSeleccionada.set(evaluacion);
+    this.versionHistorica.set(null);
+    this.metodologiaHistorica.set(null);
 
     this.service.obtenerEvaluacion(evaluacion.evaId).subscribe({
       next: detalle => {
+        if (solicitudId !== this.secuenciaEdicionEvaluacion) return;
         this.evaluacionSeleccionada.set(detalle);
         this.riesgoId.set(detalle.evaRiesgoId);
         this.respuestas.set(this.parsearRespuestas(detalle.evaDataJson));
@@ -2792,28 +2798,46 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         if (!projectionRequest) this.cargandoProyeccionEvaluacion.set(false);
         projectionRequest?.subscribe({
           next: projection => {
+            if (solicitudId !== this.secuenciaEdicionEvaluacion) return;
             this.proyeccionEvaluacion.set(projection);
             this.cargandoProyeccionEvaluacion.set(false);
           },
           error: error => {
+            if (solicitudId !== this.secuenciaEdicionEvaluacion) return;
             this.cargandoProyeccionEvaluacion.set(false);
             this.mostrarError(this.obtenerMensajeError(error, 'No se pudo cargar la proyección institucional de la evaluación.'));
           }
         });
 
-        this.service.metodologiaPorVersion(detalle.evaVersionId).subscribe({
-          next: met => {
-            this.metodologiaHistorica.set(met);
+        const versionRequest$: Observable<VersionFormularioDto | null> =
+          typeof this.service.obtenerVersionFormulario === 'function'
+            ? (this.service.obtenerVersionFormulario(detalle.evaVersionId) ?? of(null)).pipe(catchError(() => of(null)))
+            : of(null);
+
+        forkJoin({
+          met: this.service.metodologiaPorVersion(detalle.evaVersionId),
+          version: versionRequest$
+        }).subscribe({
+          next: ({ met, version }) => {
+            if (solicitudId !== this.secuenciaEdicionEvaluacion) return;
+            this.metodologiaHistorica.set(
+              met && met.versionFormularioId === detalle.evaVersionId ? met : null
+            );
+            this.versionHistorica.set(
+              version && version.verId === detalle.evaVersionId ? version : null
+            );
             this.cargando.set(false);
             this.modalEditarAbierto.set(true);
           },
           error: error => {
+            if (solicitudId !== this.secuenciaEdicionEvaluacion) return;
             this.cargando.set(false);
             this.mostrarError(this.obtenerMensajeError(error, `No se pudo recuperar la metodología histórica para la versión ID ${detalle.evaVersionId}.`));
           }
         });
       },
       error: error => {
+        if (solicitudId !== this.secuenciaEdicionEvaluacion) return;
         this.cargando.set(false);
         this.mostrarError(this.obtenerMensajeError(error, 'No se pudo obtener el detalle fresco para editar la evaluación.'));
       }
@@ -2831,6 +2855,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   }
 
   private completarCierreEditar(): void {
+    this.secuenciaEdicionEvaluacion++;
     this.modalEditarAbierto.set(false);
     this.limpiarAlertasEditor('editEvaluation');
     this.cambiosSinGuardar.set(false);

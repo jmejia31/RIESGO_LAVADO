@@ -261,7 +261,16 @@ async function stubAuthenticatedMatrices(page: Page, fixture: { version?: unknow
       const estados = ['APROBADA', 'BORRADOR', 'CERRADA', 'EN_REVISION', 'OBSERVADA', 'RECHAZADA'];
       datos = { estadoActual: 'BORRADOR', destinosPermitidos: estados.filter(estado => estado !== 'BORRADOR') };
     } else if (/\/formularios\/\d+$/.test(path) && method === 'GET') {
-      datos = versionFormulario;
+      const requestedId = Number(path.match(/\/formularios\/(\d+)$/)?.[1]);
+      const versionCandidate = (fixture.version ?? versionFormulario) as { verId?: number };
+      if (versionCandidate?.verId !== requestedId) {
+        return route.fulfill({
+          status: 404,
+          contentType: 'application/json',
+          body: JSON.stringify({ success: false, mensaje: `Versión ${requestedId} no encontrada` }),
+        });
+      }
+      datos = versionCandidate;
     } else if (path.endsWith('/consolidado/paginado')) {
       datos = {
         items: consolidadoTipado,
@@ -324,7 +333,16 @@ async function stubAuthenticatedMatrices(page: Page, fixture: { version?: unknow
         ? persistedDraft ?? { ...evaluaciones[0], evaId: 301, evaRiesgoId: 502 }
         : evaluaciones[0];
     } else if (/\/metodologia\/version\/\d+$/.test(path) && method === 'GET') {
-      datos = metodologiaFormulario;
+      const requestedId = Number(path.match(/\/metodologia\/version\/(\d+)$/)?.[1]);
+      const metCandidate = (fixture.metodologia ?? metodologiaFormulario) as { versionFormularioId?: number };
+      if (metCandidate?.versionFormularioId !== requestedId) {
+        return route.fulfill({
+          status: 404,
+          contentType: 'application/json',
+          body: JSON.stringify({ success: false, mensaje: `Metodología para versión ${requestedId} no encontrada` }),
+        });
+      }
+      datos = metCandidate;
     } else if (path.endsWith('/evaluaciones/borrador') && method === 'POST') {
       const body = request.postDataJSON() as Record<string, unknown>;
       persistedDraft = { ...body, evaId: 301 };
