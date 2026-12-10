@@ -889,7 +889,7 @@
                           [formulasDisponibles]="formulasCentralDisponibles()"
                           [formulaCoincidencias]="formulaCoincidencias()"
                           (guardarJson)="definicionTecnica = $event.json; guardarDefinicion($event)"
-                          (recuperarCatalogos)="recuperarCatalogosDesdeBuilder(versionActual)"
+                          (recuperarCatalogos)="recuperarCatalogosDesdeBuilder(versionActual, $event)"
                           (formulaCoincidenciaInvalidada)="invalidarFormulaCoincidencia($event)"
                           (publicar)="publicarVersionDesdeBuilder(versionActual, $event)"
                           (cerrarErrorFeedback)="errorFormBuilder.set(null)"

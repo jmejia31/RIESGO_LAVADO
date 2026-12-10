@@ -14,133 +14,259 @@
     </nav>
   </header>
 
-  @if (tab() === 'formulas' || tab() === 'funciones' || tab() === 'parametros') {
-    <div class="config-global-toolbar flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-center min-h-9 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5" aria-label="Controles de la vista actual">
-      <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">{{ tab() === 'formulas' ? 'Gobierno de fórmulas' : tab() === 'funciones' ? 'Registro de funciones' : 'Parámetros tipados' }}</span>
-      <label class="config-toggle"><input type="checkbox" [checked]="incluirInactivas()" (change)="incluirInactivas.set($any($event.target).checked); cambiarInactivas()" /> Incluir inactivas</label>
-    </div>
-  }
-
-  @if (error()) { <div role="alert" class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"><span>{{ error() }}</span>@if (conflictoConcurrencia()) {<button type="button" class="config-icon-button config-icon-button--muted" aria-label="Recargar versión vigente" title="Recargar versión vigente" [disabled]="operacionEnCurso()" (click)="recargarTrasConflicto()"><app-action-icon action="refresh"></app-action-icon></button>}</div> }
-  @if (mensaje()) { <div role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">{{ mensaje() }}</div> }
+  @if (error()) { <div role="alert" class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-medium text-red-800"><span>{{ error() }}</span>@if (conflictoConcurrencia()) {<button type="button" class="config-icon-button config-icon-button--muted" aria-label="Recargar versión vigente" title="Recargar versión vigente" [disabled]="operacionEnCurso()" (click)="recargarTrasConflicto()"><app-action-icon action="refresh"></app-action-icon></button>}</div> }
+  @if (mensaje()) { <div role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-800">{{ mensaje() }}</div> }
   @if (cargando()) { <div class="rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-500" aria-live="polite">Cargando configuración de cálculo…</div> }
   @else {
     @switch (tab()) {
       @case ('formulas') {
         <div class="config-panel-view config-data-layout grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]" [class.has-selection]="formulaSeleccionada()">
           <section class="config-master-panel rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4">
-              <div><h3 class="text-sm font-bold text-slate-900">Fórmulas administrables</h3><p class="text-xs text-slate-500">Identidad estable y versiones inmutables.</p></div>
-              <button type="button" (click)="prepararNuevaFormula()" class="config-icon-button config-icon-button--primary" aria-label="Nueva fórmula" title="Nueva fórmula">
-            <app-action-icon action="create"></app-action-icon>
-          </button>
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+              <h3 class="text-sm font-bold text-slate-900">Fórmulas</h3>
+              <div class="flex items-center gap-3">
+                <label class="config-toggle"><input type="checkbox" [checked]="incluirInactivas()" (change)="incluirInactivas.set($any($event.target).checked); cambiarInactivas()" /> Incluir inactivas</label>
+                <button type="button" (click)="prepararNuevaFormula()" class="config-icon-button config-icon-button--primary" aria-label="Nueva fórmula" title="Nueva fórmula"><app-action-icon action="create"></app-action-icon></button>
+              </div>
             </div>
-            <div class="config-list-toolbar flex items-center gap-3 p-4">
-              <div class="flex-1 min-w-0"><label for="buscar-formulas" class="sr-only">Buscar fórmulas</label><input id="buscar-formulas" type="search" [value]="busqueda()" (input)="busqueda.set($any($event.target).value)" placeholder="Buscar por código o nombre…" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-ihss-500 focus:outline-none focus:ring-2 focus:ring-ihss-500/20" /></div>
+            <div class="config-list-toolbar flex items-center gap-3 px-4 py-3">
+              <div class="flex-1 min-w-0"><label for="buscar-formulas" class="sr-only">Buscar fórmulas</label><input id="buscar-formulas" type="search" [value]="busqueda()" (input)="busqueda.set($any($event.target).value)" placeholder="Buscar fórmula…" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-ihss-500 focus:outline-none focus:ring-2 focus:ring-ihss-500/20" /></div>
               <div class="config-record-navigation flex flex-wrap xl:flex-nowrap items-center gap-1.5 min-h-8 text-xs text-slate-600" [class.has-selection]="!!formulaSeleccionada()" aria-label="Navegación contextual de fórmulas"><span class="config-record-navigation__position">{{ formulaPosicion() }}</span>@if (formulaSeleccionada()) {<button type="button" class="config-icon-button config-record-navigation__button" [disabled]="!puedeNavegar(formulasFiltradas(), formulaSeleccionada(), -1)" (click)="navegarFormula(-1)" aria-label="Fórmula anterior" title="Fórmula anterior"><app-action-icon action="previous"></app-action-icon></button><button type="button" class="config-icon-button config-record-navigation__button" [disabled]="!puedeNavegar(formulasFiltradas(), formulaSeleccionada(), 1)" (click)="navegarFormula(1)" aria-label="Fórmula siguiente" title="Fórmula siguiente"><app-action-icon action="next"></app-action-icon></button>}</div>
             </div>
             <div class="divide-y divide-slate-100">
-              @for (item of formulasFiltradas(); track item.id) { <button type="button" class="flex w-full items-start justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50 focus:bg-slate-50 focus:outline-none" [class.bg-ihss-50]="formulaSeleccionada()?.id === item.id" (click)="seleccionarFormula(item)"><span class="min-w-0"><strong class="block truncate text-sm text-slate-900">{{ formulaNombreVisible(item) }}</strong><span class="mt-1 block truncate font-mono text-[10px] text-slate-500">{{ item.codigo }}</span></span><span class="shrink-0 rounded-full px-2 py-1 text-[10px] font-bold" [class.bg-emerald-100]="item.estado === 'ACTIVE'" [class.text-emerald-800]="item.estado === 'ACTIVE'" [class.bg-slate-100]="item.estado !== 'ACTIVE'" [class.text-slate-600]="item.estado !== 'ACTIVE'">{{ estadoLabel(item.estado) }}</span></button> }
-              @empty { <p class="p-8 text-center text-sm text-slate-500">No hay fórmulas para los filtros actuales.</p> }
+              @for (item of formulasFiltradas(); track item.id) {
+                <button type="button" class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50 focus:bg-slate-50 focus:outline-none" [class.bg-ihss-50]="formulaSeleccionada()?.id === item.id" (click)="seleccionarFormula(item)">
+                  <strong class="min-w-0 flex-1 text-sm font-semibold leading-snug text-slate-900 break-words">{{ formulaNombreVisible(item) }}</strong>
+                  <span class="shrink-0 rounded-full px-2 py-1 text-[10px] font-bold" [class.bg-emerald-100]="item.estado === 'ACTIVE'" [class.text-emerald-800]="item.estado === 'ACTIVE'" [class.bg-slate-100]="item.estado !== 'ACTIVE'" [class.text-slate-600]="item.estado !== 'ACTIVE'">{{ estadoLabel(item.estado) }}</span>
+                </button>
+              } @empty { <p class="p-8 text-center text-sm text-slate-500">No hay fórmulas para los filtros actuales.</p> }
             </div>
           </section>
           <section class="config-detail-panel rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             @if (modoFormula() !== 'none') {
-              <div class="space-y-4"><div class="flex items-center justify-between"><h3 class="text-sm font-bold text-slate-900">{{ modoFormula() === 'create' ? 'Crear fórmula y versión inicial' : modoFormula() === 'edit' ? 'Editar borrador' : 'Crear nueva versión' }}</h3><button type="button" class="config-icon-button config-icon-button--muted" [disabled]="operacionEnCurso()" (click)="cancelarEdicionFormula()" aria-label="Cancelar edición de fórmula" title="Cancelar">
-            <app-action-icon action="cancel"></app-action-icon>
-          </button></div>
+              <div class="space-y-4">
+                <div class="flex items-center justify-between"><h3 class="text-sm font-bold text-slate-900">{{ modoFormula() === 'create' ? 'Crear fórmula y versión inicial' : modoFormula() === 'edit' ? 'Editar borrador' : 'Crear nueva versión' }}</h3><button type="button" class="config-icon-button config-icon-button--muted" [disabled]="operacionEnCurso()" (click)="cancelarEdicionFormula()" aria-label="Cancelar edición de fórmula" title="Cancelar"><app-action-icon action="cancel"></app-action-icon></button></div>
                 @if (modoFormula() !== 'create' && referenciaInstitucionalSeleccionada(); as traza) {
-                  <aside class="rounded-xl border border-ihss-200 bg-ihss-50/70 p-3" aria-label="Referencia institucional de la fórmula" data-institutional-formula-reference>
-                    <h4 class="text-xs font-bold text-ihss-950">Referencia institucional</h4>
-                    <dl class="mt-2 grid gap-2 text-xs sm:grid-cols-3">
-                      <div><dt class="font-semibold text-slate-600">Campo matriz</dt><dd class="mt-0.5 break-words text-slate-900">{{ traza.field.label }}</dd></div>
-                      <div><dt class="font-semibold text-slate-600">Excel</dt><dd class="mt-0.5 text-slate-900">Columna {{ traza.referencia.excelColumn }} <span class="text-slate-500">({{ traza.referencia.sourceCell }})</span></dd></div>
-                      <div><dt class="font-semibold text-slate-600">Fórmula institucional</dt><dd class="mt-0.5 text-slate-900">{{ traza.referencia.numero.toString().padStart(2, '0') }}</dd></div>
-                    </dl>
-                  </aside>
+                  <p class="rounded-xl border border-ihss-200 bg-ihss-50/70 px-3 py-2 text-xs text-ihss-950" data-institutional-formula-reference><strong>Campo de la matriz:</strong> {{ traza.field.label }}</p>
                 }
                 @if (modoFormula() === 'create') { <div class="grid gap-3 sm:grid-cols-2"><label class="text-xs font-semibold text-slate-700">Código<input [(ngModel)]="formulaForm.codigo" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm" /></label><label class="text-xs font-semibold text-slate-700">Nombre<input [(ngModel)]="formulaForm.nombre" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label></div><label class="block text-xs font-semibold text-slate-700">Descripción<textarea [(ngModel)]="formulaForm.descripcion" rows="2" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"></textarea></label> }
-                <div class="grid gap-3 sm:grid-cols-[1fr_10rem]"><label class="text-xs font-semibold text-slate-700">Expresión DSL segura<textarea [(ngModel)]="formulaForm.expresion" rows="3" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm" placeholder="IF(condición, valor, alternativa)"></textarea></label><label class="text-xs font-semibold text-slate-700">Resultado<select [(ngModel)]="formulaForm.tipoResultado" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"><option>DECIMAL</option><option>INTEGER</option><option>BOOLEAN</option><option>TEXT</option></select></label></div>
-                <p class="rounded-lg bg-ihss-50 px-3 py-2 text-xs text-ihss-800">La expresión se almacena como DSL; el backend valida y publica mediante el único Publication Gate.</p><button type="button" [disabled]="operacionEnCurso() || !!conflictoConcurrencia() || !formulaFormularioValido()" (click)="guardarFormula()" class="config-icon-button config-icon-button--primary" aria-label="Guardar fórmula" title="Guardar">
-            <app-action-icon action="save"></app-action-icon>
-          </button>
+                <div class="grid gap-3 sm:grid-cols-[1fr_10rem]"><label class="text-xs font-semibold text-slate-700">Expresión<textarea [(ngModel)]="formulaForm.expresion" rows="3" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm" placeholder="IF(condición, valor, alternativa)"></textarea></label><label class="text-xs font-semibold text-slate-700">Tipo de resultado<select [(ngModel)]="formulaForm.tipoResultado" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="DECIMAL">Decimal</option><option value="INTEGER">Entero</option><option value="BOOLEAN">Sí o no</option><option value="TEXT">Texto</option></select></label></div>
+                <button type="button" [disabled]="operacionEnCurso() || !!conflictoConcurrencia() || !formulaFormularioValido()" (click)="guardarFormula()" class="config-icon-button config-icon-button--primary" aria-label="Guardar fórmula" title="Guardar"><app-action-icon action="save"></app-action-icon></button>
               </div>
             } @else if (modoFormulaMetadata() && formulaSeleccionada(); as item) {
-              <div class="space-y-4"><div class="flex items-center justify-between"><div><p class="font-mono text-xs font-bold text-slate-500">{{ item.codigo }}</p><h3 class="mt-1 text-lg font-bold text-slate-950">Editar metadatos descriptivos</h3></div><button type="button" class="config-icon-button config-icon-button--muted" (click)="modoFormulaMetadata.set(false)" aria-label="Cancelar edición de metadatos" title="Cancelar"><app-action-icon action="cancel"></app-action-icon></button></div><label class="block text-xs font-semibold text-slate-700">Nombre descriptivo<input [(ngModel)]="formulaMetadataForm.nombre" maxlength="150" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label><label class="block text-xs font-semibold text-slate-700">Descripción<textarea [(ngModel)]="formulaMetadataForm.descripcion" maxlength="1000" rows="4" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"></textarea></label><p class="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">Solo se actualizarán estos metadatos. El código técnico, la expresión, las versiones, los hashes y las vinculaciones permanecen sin cambios.</p><button type="button" [disabled]="operacionEnCurso() || !formulaMetadataFormularioValido()" (click)="guardarFormulaMetadata()" class="config-icon-button config-icon-button--primary" aria-label="Guardar metadatos de fórmula" title="Guardar metadatos"><app-action-icon action="save"></app-action-icon></button></div>
+              <div class="space-y-4">
+                <div class="flex items-center justify-between"><h3 class="text-lg font-bold text-slate-950">Editar nombre y descripción</h3><button type="button" class="config-icon-button config-icon-button--muted" (click)="modoFormulaMetadata.set(false)" aria-label="Cancelar edición de metadatos" title="Cancelar"><app-action-icon action="cancel"></app-action-icon></button></div>
+                <label class="block text-xs font-semibold text-slate-700">Nombre descriptivo<input [(ngModel)]="formulaMetadataForm.nombre" maxlength="150" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>
+                <label class="block text-xs font-semibold text-slate-700">Descripción<textarea [(ngModel)]="formulaMetadataForm.descripcion" maxlength="1000" rows="4" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"></textarea></label>
+                <p class="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">Solo se actualizarán el nombre y la descripción; las versiones y la expresión se conservan sin cambios.</p>
+                <button type="button" [disabled]="operacionEnCurso() || !formulaMetadataFormularioValido()" (click)="guardarFormulaMetadata()" class="config-icon-button config-icon-button--primary" aria-label="Guardar metadatos de fórmula" title="Guardar metadatos"><app-action-icon action="save"></app-action-icon></button>
+              </div>
             } @else if (formulaSeleccionada(); as item) {
-              <div class="flex flex-wrap items-start justify-between gap-3"><div><p class="font-mono text-xs font-bold text-slate-500">Código técnico: {{ item.codigo }}</p><h3 class="mt-1 text-lg font-bold text-slate-950">{{ formulaNombreVisible(item) }}</h3><p class="mt-1 text-sm text-slate-600">{{ item.descripcion || 'Sin descripción registrada.' }}</p></div><div class="flex flex-wrap gap-2"><button type="button" (click)="prepararEdicionFormulaMetadata(item)" class="config-icon-button config-icon-button--muted" aria-label="Editar nombre y descripción de fórmula" title="Editar nombre y descripción"><app-action-icon action="edit"></app-action-icon></button><button type="button" [disabled]="operacionEnCurso()" (click)="prepararVersionFormula()" class="config-icon-button config-icon-button--primary" aria-label="Nueva versión de fórmula" title="Nueva versión">
-            <app-action-icon action="create"></app-action-icon>
-          </button>@if (item.estado === 'ACTIVE') {<button type="button" (click)="cambiarEstadoFormula(item, 'INACTIVE')" class="config-icon-button config-icon-button--warning" aria-label="Desactivar fórmula" title="Desactivar">
-            <app-action-icon action="deactivate"></app-action-icon>
-          </button>} @else if (item.estado === 'INACTIVE') {<button type="button" (click)="cambiarEstadoFormula(item, 'ACTIVE')" class="config-icon-button config-icon-button--success" aria-label="Activar fórmula" title="Activar">
-            <app-action-icon action="activate"></app-action-icon>
-          </button>} @if (item.estado !== 'RETIRED') {<button type="button" (click)="cambiarEstadoFormula(item, 'RETIRED')" class="config-icon-button config-icon-button--danger" aria-label="Retirar fórmula" title="Retirar">
-            <app-action-icon action="delete"></app-action-icon>
-          </button>}</div></div>
-              @if (referenciaInstitucionalFormula(item); as traza) {
-                <aside class="mt-4 rounded-xl border border-ihss-200 bg-ihss-50/70 p-3" aria-label="Referencia institucional de la fórmula" data-institutional-formula-reference>
-                  <h4 class="text-xs font-bold text-ihss-950">Referencia institucional</h4>
-                  <dl class="mt-2 grid gap-2 text-xs sm:grid-cols-3">
-                    <div><dt class="font-semibold text-slate-600">Campo matriz</dt><dd class="mt-0.5 break-words text-slate-900">{{ traza.field.label }}</dd></div>
-                    <div><dt class="font-semibold text-slate-600">Excel</dt><dd class="mt-0.5 text-slate-900">Columna {{ traza.referencia.excelColumn }} <span class="text-slate-500">({{ traza.referencia.sourceCell }})</span></dd></div>
-                    <div><dt class="font-semibold text-slate-600">Fórmula institucional</dt><dd class="mt-0.5 text-slate-900">{{ traza.referencia.numero.toString().padStart(2, '0') }}</dd></div>
-                  </dl>
-                </aside>
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h3 class="text-lg font-bold text-slate-950">{{ formulaNombreVisible(item) }}</h3>
+                    <span class="rounded-full px-2 py-0.5 text-[10px] font-bold" [class.bg-emerald-100]="item.estado === 'ACTIVE'" [class.text-emerald-800]="item.estado === 'ACTIVE'" [class.bg-slate-100]="item.estado !== 'ACTIVE'" [class.text-slate-600]="item.estado !== 'ACTIVE'">{{ estadoLabel(item.estado) }}</span>
+                  </div>
+                  @if (formulaDescripcionFuncional(item); as desc) { <p class="mt-1 text-sm text-slate-600">{{ desc }}</p> }
+                  @if (referenciaInstitucionalFormula(item); as traza) {
+                    <p class="mt-1.5 text-xs text-slate-600" data-institutional-formula-reference><strong>Campo de la matriz:</strong> {{ traza.field.label }}</p>
+                  }
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" (click)="prepararEdicionFormulaMetadata(item)" class="config-icon-button config-icon-button--muted" aria-label="Editar nombre y descripción de fórmula" title="Editar nombre y descripción"><app-action-icon action="edit"></app-action-icon></button>
+                  <button type="button" [disabled]="operacionEnCurso()" (click)="prepararVersionFormula()" class="config-icon-button config-icon-button--primary" aria-label="Nueva versión de fórmula" title="Nueva versión"><app-action-icon action="create"></app-action-icon></button>
+                  @if (item.estado === 'ACTIVE') {<button type="button" (click)="cambiarEstadoFormula(item, 'INACTIVE')" class="config-icon-button config-icon-button--warning" aria-label="Desactivar fórmula" title="Desactivar"><app-action-icon action="deactivate"></app-action-icon></button>} @else if (item.estado === 'INACTIVE') {<button type="button" (click)="cambiarEstadoFormula(item, 'ACTIVE')" class="config-icon-button config-icon-button--success" aria-label="Activar fórmula" title="Activar"><app-action-icon action="activate"></app-action-icon></button>}
+                  @if (item.estado !== 'RETIRED') {<button type="button" (click)="cambiarEstadoFormula(item, 'RETIRED')" class="config-icon-button config-icon-button--danger" aria-label="Retirar fórmula" title="Retirar"><app-action-icon action="delete"></app-action-icon></button>}
+                </div>
+              </div>
+              <div class="mt-4 overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                  <thead class="border-b border-slate-200 text-slate-500"><tr><th class="px-2 py-2">Versión</th><th class="px-2 py-2">Estado</th><th class="px-2 py-2">Resultado</th><th class="px-2 py-2">Acciones</th></tr></thead>
+                  <tbody class="divide-y divide-slate-100">
+                    @for (version of formulaVersiones(); track version.id) {
+                      <tr>
+                        <td class="px-2 py-3 font-bold">v{{ version.version }}</td>
+                        <td class="px-2 py-3"><span class="rounded-full bg-slate-100 px-2 py-1 font-semibold">{{ estadoLabel(version.estado) }}</span></td>
+                        <td class="px-2 py-3">{{ tipoDatoLegible(version.tipoResultado) }}</td>
+                        <td class="px-2 py-3"><div class="flex flex-wrap gap-1">@if (version.estado === 'DRAFT') { <button type="button" [disabled]="operacionEnCurso()" (click)="cargarFormulaVersion(version)" class="config-icon-button config-icon-button--muted" aria-label="Editar borrador de fórmula" title="Editar borrador"><app-action-icon action="edit"></app-action-icon></button> } @for (estado of estadosVersionPermitidos(version.estado); track estado) {<button type="button" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 font-semibold hover:bg-slate-50" [disabled]="operacionEnCurso()" [attr.aria-label]="etiquetaAccionEstado(estado)" [attr.title]="etiquetaAccionEstado(estado)" (click)="cambiarCicloVersion('FORMULA', formulaSeleccionada()!.codigo, version, estado)"><app-action-icon [action]="iconoAccionEstado(estado)"></app-action-icon><span>{{ etiquetaAccionEstado(estado) }}</span></button>} @if (version.estado === 'APPROVED') {<button type="button" class="inline-flex items-center gap-1 rounded-lg bg-ihss-700 px-2 py-1 font-semibold text-white hover:bg-ihss-800" [disabled]="operacionEnCurso()" aria-label="Revisar y publicar versión" title="Revisar y publicar versión" (click)="prepararPublicacion('FORMULA', formulaSeleccionada()!.codigo, version)"><app-action-icon action="publish"></app-action-icon><span>Revisar y publicar</span></button>} @if (version.estado === 'PUBLISHED' || version.estado === 'RETIRED' || version.estado === 'ARCHIVED') {<span class="text-slate-400">Solo lectura</span>}</div></td>
+                      </tr>
+                    } @empty { <tr><td colspan="4" class="px-2 py-6 text-center text-slate-500">Sin versiones registradas.</td></tr> }
+                  </tbody>
+                </table>
+              </div>
+              @if (formulaUsages().length > 0) {
+                <div class="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3">
+                  <h4 class="text-xs font-bold text-slate-800">Usos en formularios ({{ formulaUsages().length }})</h4>
+                  <ul class="mt-2 space-y-1 text-xs text-slate-600">
+                    @for (usage of formulaUsages(); track usage.id) {<li>{{ etiquetaCampoUso(usage.campoClave) }} · versión aplicada v{{ usage.formulaVersion }}</li>}
+                  </ul>
+                </div>
               }
-              <div class="mt-5 overflow-x-auto"><table class="w-full min-w-[620px] text-left text-xs"><thead class="border-b border-slate-200 text-slate-500"><tr><th class="px-2 py-2">Versión</th><th class="px-2 py-2">Estado</th><th class="px-2 py-2">Resultado</th><th class="px-2 py-2">Hash</th><th class="px-2 py-2">Acción administrativa</th></tr></thead><tbody class="divide-y divide-slate-100">@for (version of formulaVersiones(); track version.id) {<tr><td class="px-2 py-3 font-bold">v{{ version.version }}</td><td class="px-2 py-3"><span class="rounded-full bg-slate-100 px-2 py-1 font-semibold">{{ estadoLabel(version.estado) }}</span></td><td class="px-2 py-3">{{ version.tipoResultado }}</td><td class="max-w-[180px] truncate px-2 py-3 font-mono text-[10px]" [title]="version.hash">{{ version.hash }}</td><td class="px-2 py-3"><div class="flex flex-wrap gap-1">@if (version.estado === 'DRAFT') { <button type="button" [disabled]="operacionEnCurso()" (click)="cargarFormulaVersion(version)" class="config-icon-button config-icon-button--muted" aria-label="Editar borrador de fórmula" title="Editar borrador"><app-action-icon action="edit"></app-action-icon></button> } @for (estado of estadosVersionPermitidos(version.estado); track estado) {<button type="button" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 font-semibold hover:bg-slate-50" [disabled]="operacionEnCurso()" [attr.aria-label]="etiquetaAccionEstado(estado)" [attr.title]="etiquetaAccionEstado(estado)" (click)="cambiarCicloVersion('FORMULA', formulaSeleccionada()!.codigo, version, estado)"><app-action-icon [action]="iconoAccionEstado(estado)"></app-action-icon><span>{{ etiquetaAccionEstado(estado) }}</span></button>} @if (version.estado === 'APPROVED') {<button type="button" class="inline-flex items-center gap-1 rounded-lg bg-ihss-700 px-2 py-1 font-semibold text-white hover:bg-ihss-800" [disabled]="operacionEnCurso()" aria-label="Revisar y publicar versión" title="Revisar y publicar versión" (click)="prepararPublicacion('FORMULA', formulaSeleccionada()!.codigo, version)"><app-action-icon action="publish"></app-action-icon><span>Revisar y publicar</span></button>} @if (version.estado === 'PUBLISHED' || version.estado === 'RETIRED' || version.estado === 'ARCHIVED') {<span class="text-slate-400">Solo lectura</span>}</div></td></tr>} @empty {<tr><td colspan="5" class="px-2 py-6 text-center text-slate-500">Sin versiones.</td></tr>}</tbody></table></div>
-              @if (formulaUsages().length > 0) { <div class="mt-5 rounded-xl border border-slate-100 bg-slate-50 p-3"><h4 class="text-xs font-bold text-slate-800">Usos registrados</h4><ul class="mt-2 space-y-1 text-xs text-slate-600">@for (usage of formulaUsages(); track usage.id) {<li><span class="font-mono">{{ usage.campoClave }}</span> · formulario {{ usage.versionFormularioId }} · v{{ usage.formulaVersion }}</li>}</ul></div> }
-            } @else { <div class="flex min-h-64 items-center justify-center text-center text-sm text-slate-500">Seleccione una fórmula para consultar versiones y usos.</div> }
+            } @else { <div class="flex min-h-64 items-center justify-center text-center text-sm text-slate-500">Seleccione una fórmula para consultar sus versiones.</div> }
           </section>
         </div>
       }
       @case ('funciones') {
-        <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]"><section class="rounded-2xl border border-slate-200 bg-white shadow-sm"><div class="flex items-center justify-between border-b border-slate-100 p-4"><div><h3 class="text-sm font-bold text-slate-900">Funciones</h3><p class="text-xs text-slate-500">Nativas allowlisted y compuestas DSL.</p></div><button type="button" (click)="prepararNuevaFuncion()" class="config-icon-button config-icon-button--primary" aria-label="Nueva función" title="Nueva función">
-            <app-action-icon action="create"></app-action-icon>
-          </button></div><div class="config-list-toolbar flex items-center gap-3 p-4"><div class="flex-1 min-w-0"><label for="buscar-funciones" class="sr-only">Buscar funciones</label><input id="buscar-funciones" type="search" [value]="busqueda()" (input)="busqueda.set($any($event.target).value)" placeholder="Buscar función…" aria-label="Buscar funciones" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></div><div class="config-record-navigation flex flex-wrap xl:flex-nowrap items-center gap-1.5 min-h-8 text-xs text-slate-600" [class.has-selection]="!!funcionSeleccionada()" aria-label="Navegación contextual de funciones"><span class="config-record-navigation__position">{{ funcionPosicion() }}</span>@if (funcionSeleccionada()) {<button type="button" class="config-icon-button config-record-navigation__button" [disabled]="!puedeNavegar(funcionesFiltradas(), funcionSeleccionada(), -1)" (click)="navegarFuncion(-1)" aria-label="Función anterior" title="Función anterior"><app-action-icon action="previous"></app-action-icon></button><button type="button" class="config-icon-button config-record-navigation__button" [disabled]="!puedeNavegar(funcionesFiltradas(), funcionSeleccionada(), 1)" (click)="navegarFuncion(1)" aria-label="Función siguiente" title="Función siguiente"><app-action-icon action="next"></app-action-icon></button>}</div></div><div class="divide-y divide-slate-100">@for (item of funcionesFiltradas(); track item.id) {<button type="button" class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50" [class.bg-ihss-50]="funcionSeleccionada()?.id === item.id" (click)="seleccionarFuncion(item)"><span class="min-w-0"><strong class="block truncate font-mono text-xs">{{ item.codigo }}</strong>@if (item.codigo !== item.nombre) {<span class="mt-1 block truncate text-sm text-slate-700">{{ item.nombre }}</span>}@if (item.descripcion) {<small class="mt-1 block truncate text-xs text-slate-500">{{ item.descripcion }}</small>}@if (item.categoria && item.categoria.toUpperCase() !== 'CALCULO') {<small class="mt-1 block truncate text-[10px] font-bold uppercase tracking-wide text-slate-500">{{ item.categoria }}</small>}</span><span class="shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold">{{ estadoLabel(item.estado) }}</span></button>} @empty {<p class="p-8 text-center text-sm text-slate-500">No hay funciones para los filtros actuales.</p>}</div></section>
-          <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">@if (modoFuncion() !== 'none') {<div class="space-y-4"><div class="flex items-center justify-between"><h3 class="text-sm font-bold">{{ modoFuncion() === 'create' ? 'Crear función y versión inicial' : modoFuncion() === 'edit' ? 'Editar borrador de función' : 'Crear nueva versión' }}</h3><button type="button" [disabled]="operacionEnCurso()" (click)="cancelarEdicionFuncion()" class="config-icon-button config-icon-button--muted" aria-label="Cancelar edición de función" title="Cancelar">
-            <app-action-icon action="cancel"></app-action-icon>
-          </button></div>@if (modoFuncion() === 'create') {<div class="grid gap-3 sm:grid-cols-2"><label class="text-xs font-semibold">Código<input [(ngModel)]="funcionForm.codigo" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm" /></label><label class="text-xs font-semibold">Nombre<input [(ngModel)]="funcionForm.nombre" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label></div>}<div class="grid gap-3 sm:grid-cols-3"><label class="text-xs font-semibold">Tipo<select [(ngModel)]="funcionForm.tipo" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="NATIVE">NATIVE</option><option value="COMPOSITE">COMPOSITE</option></select></label><label class="text-xs font-semibold">Resultado<select [(ngModel)]="funcionForm.tipoResultado" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"><option>DECIMAL</option><option>INTEGER</option><option>BOOLEAN</option><option>TEXT</option></select></label><label class="text-xs font-semibold">Categoría<input [(ngModel)]="funcionForm.categoria" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label></div>@if (funcionForm.tipo === 'NATIVE') {<label class="block text-xs font-semibold">HandlerKey allowlisted<select [(ngModel)]="funcionForm.handlerKey" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm"><option value="">Seleccione el handler compilado</option>@for (handler of handlerKeys; track handler) {<option [value]="handler">{{ handler }}</option>}</select><span class="mt-1 block font-normal text-slate-500">La selección es metadata segura; el backend sigue validando la allowlist.</span></label>} @else {<label class="block text-xs font-semibold">Definición DSL<textarea [(ngModel)]="funcionForm.definicionDsl" rows="3" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm"></textarea></label>}<div class="grid gap-3 sm:grid-cols-2"><label class="text-xs font-semibold">Aridad mínima<input type="number" min="0" [(ngModel)]="funcionForm.minArity" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label><label class="text-xs font-semibold">Aridad máxima<input type="number" min="0" [(ngModel)]="funcionForm.maxArity" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label></div>
-            @if (funcionArgumentosForm.length > 0) {<fieldset class="rounded-xl border border-slate-200 p-3"><legend class="px-1 text-xs font-bold text-slate-700">Argumentos declarados</legend><div class="space-y-2">@for (arg of funcionArgumentosForm; track $index) {<div class="grid gap-2 rounded-lg bg-slate-50 p-2 md:grid-cols-[4rem_minmax(0,1fr)_minmax(0,1fr)_8rem_auto_auto_auto]"><label class="text-[11px] font-semibold">Pos.<input type="number" min="1" [(ngModel)]="arg.posicion" class="mt-1 w-full rounded border border-slate-200 px-2 py-1 text-xs" /></label><label class="text-[11px] font-semibold">Código<input [(ngModel)]="arg.codigo" class="mt-1 w-full rounded border border-slate-200 px-2 py-1 font-mono text-xs" /></label><label class="text-[11px] font-semibold">Nombre<input [(ngModel)]="arg.nombre" class="mt-1 w-full rounded border border-slate-200 px-2 py-1 text-xs" /></label><label class="text-[11px] font-semibold">Tipo<select [(ngModel)]="arg.tipo" class="mt-1 w-full rounded border border-slate-200 px-2 py-1 text-xs"><option>DECIMAL</option><option>INTEGER</option><option>BOOLEAN</option><option>TEXT</option><option>DATE</option></select></label><label class="inline-flex items-center gap-1 self-end text-[11px] font-semibold"><input type="checkbox" [(ngModel)]="arg.requerido" class="h-3 w-3" /> Requerido</label><label class="inline-flex items-center gap-1 self-end text-[11px] font-semibold"><input type="checkbox" [(ngModel)]="arg.variadic" class="h-3 w-3" /> Variadic</label><button type="button" (click)="quitarArgumento($index)" class="config-icon-button config-icon-button--danger" aria-label="Quitar argumento" title="Quitar argumento">
-            <app-action-icon action="delete"></app-action-icon>
-          </button></div>}</div></fieldset>}
-            <button type="button" (click)="agregarArgumento()" class="config-icon-button config-icon-button--muted" aria-label="Agregar argumento" title="Agregar argumento">
-            <app-action-icon action="create"></app-action-icon>
-            </button><button type="button" [disabled]="operacionEnCurso() || !!conflictoConcurrencia() || !funcionFormularioValido()" (click)="guardarFuncion()" class="config-icon-button config-icon-button--primary" aria-label="Guardar función" title="Guardar">
-            <app-action-icon action="save"></app-action-icon>
-          </button></div>} @else if (funcionSeleccionada(); as item) {<div class="flex items-start justify-between gap-3"><div><h3 class="text-lg font-bold">{{ item.codigo }}</h3><p class="mt-1 text-sm text-slate-600">{{ item.codigo === item.nombre ? 'Identidad institucional' : item.nombre }}</p>@if (funcionVersiones()[0]; as version) {<p class="mt-2 text-xs font-bold uppercase tracking-wide text-slate-500">{{ version.tipo === 'NATIVE' ? 'NATIVA · allowlist segura' : 'COMPUESTA · DSL segura' }} · v{{ version.version }} · aridad {{ version.minArity }}{{ version.maxArity == null ? '+' : '–' + version.maxArity }}</p>}</div><button type="button" [disabled]="operacionEnCurso()" (click)="prepararVersionFuncion()" class="config-icon-button config-icon-button--primary" aria-label="Nueva versión de función" title="Nueva versión">
-            <app-action-icon action="create"></app-action-icon>
-          </button></div><div class="mt-5 overflow-x-auto"><table class="w-full min-w-[600px] text-left text-xs"><thead class="border-b border-slate-200 text-slate-500"><tr><th class="px-2 py-2">Versión</th><th class="px-2 py-2">Tipo</th><th class="px-2 py-2">Contrato</th><th class="px-2 py-2">Estado</th><th class="px-2 py-2">Acción</th></tr></thead><tbody class="divide-y divide-slate-100">@for (version of funcionVersiones(); track version.id) {<tr><td class="px-2 py-3 font-bold">v{{ version.version }}</td><td class="px-2 py-3">{{ version.tipo }}</td><td class="px-2 py-3">{{ version.tipo === 'NATIVE' ? version.handlerKey : version.definicionDsl }}</td><td class="px-2 py-3">{{ estadoLabel(version.estado) }}</td><td class="px-2 py-3"><button type="button" [disabled]="operacionEnCurso()" (click)="seleccionarFuncionVersion(version)" class="config-icon-button config-icon-button--muted" [attr.aria-label]="version.estado === 'DRAFT' ? 'Editar borrador de función' : 'Consultar argumentos de función'" [attr.title]="version.estado === 'DRAFT' ? 'Editar borrador' : 'Consultar argumentos'">
-            <app-action-icon action="edit"></app-action-icon>
-          </button>@for (estado of estadosVersionPermitidos(version.estado); track estado) {<button type="button" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 font-semibold hover:bg-slate-50" [disabled]="operacionEnCurso()" [attr.aria-label]="etiquetaAccionEstado(estado)" [attr.title]="etiquetaAccionEstado(estado)" (click)="cambiarCicloVersion('FUNCTION', funcionSeleccionada()!.codigo, version, estado)"><app-action-icon [action]="iconoAccionEstado(estado)"></app-action-icon><span>{{ etiquetaAccionEstado(estado) }}</span></button>} @if (version.estado === 'APPROVED') {<button type="button" class="inline-flex items-center gap-1 rounded-lg bg-ihss-700 px-2 py-1 font-semibold text-white hover:bg-ihss-800" [disabled]="operacionEnCurso()" aria-label="Revisar y publicar versión" title="Revisar y publicar versión" (click)="prepararPublicacion('FUNCTION', funcionSeleccionada()!.codigo, version)"><app-action-icon action="publish"></app-action-icon><span>Revisar y publicar</span></button>}</td></tr>} @empty {<tr><td colspan="5" class="px-2 py-6 text-center text-slate-500">Sin versiones.</td></tr>}</tbody></table></div>@if (funcionArgumentos().length > 0) {<div class="mt-5 rounded-xl border border-slate-100 bg-slate-50 p-3"><h4 class="text-xs font-bold">Argumentos de la versión seleccionada</h4><div class="mt-2 grid gap-2 sm:grid-cols-2">@for (arg of funcionArgumentos(); track arg.id) {<div class="rounded-lg bg-white p-2 text-xs"><strong>{{ arg.posicion }}. {{ arg.codigo }}</strong><span class="ml-2 text-slate-500">{{ arg.tipo }}{{ arg.variadic ? ' · variadic' : '' }}</span></div>}</div></div>} } @else {<div class="flex min-h-64 items-center justify-center text-center text-sm text-slate-500">Seleccione una función para consultar versiones y argumentos.</div>}</section></div>
+        <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
+          <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+              <h3 class="text-sm font-bold text-slate-900">Funciones</h3>
+              <div class="flex items-center gap-3">
+                <label class="config-toggle"><input type="checkbox" [checked]="incluirInactivas()" (change)="incluirInactivas.set($any($event.target).checked); cambiarInactivas()" /> Incluir inactivas</label>
+                <button type="button" (click)="prepararNuevaFuncion()" class="config-icon-button config-icon-button--primary" aria-label="Nueva función" title="Nueva función"><app-action-icon action="create"></app-action-icon></button>
+              </div>
+            </div>
+            <div class="config-list-toolbar flex items-center gap-3 px-4 py-3">
+              <div class="flex-1 min-w-0"><label for="buscar-funciones" class="sr-only">Buscar funciones</label><input id="buscar-funciones" type="search" [value]="busqueda()" (input)="busqueda.set($any($event.target).value)" placeholder="Buscar función…" aria-label="Buscar funciones" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></div>
+              <div class="config-record-navigation flex flex-wrap xl:flex-nowrap items-center gap-1.5 min-h-8 text-xs text-slate-600" [class.has-selection]="!!funcionSeleccionada()" aria-label="Navegación contextual de funciones"><span class="config-record-navigation__position">{{ funcionPosicion() }}</span>@if (funcionSeleccionada()) {<button type="button" class="config-icon-button config-record-navigation__button" [disabled]="!puedeNavegar(funcionesFiltradas(), funcionSeleccionada(), -1)" (click)="navegarFuncion(-1)" aria-label="Función anterior" title="Función anterior"><app-action-icon action="previous"></app-action-icon></button><button type="button" class="config-icon-button config-record-navigation__button" [disabled]="!puedeNavegar(funcionesFiltradas(), funcionSeleccionada(), 1)" (click)="navegarFuncion(1)" aria-label="Función siguiente" title="Función siguiente"><app-action-icon action="next"></app-action-icon></button>}</div>
+            </div>
+            <div class="divide-y divide-slate-100">
+              @for (item of funcionesFiltradas(); track item.id) {
+                <button type="button" class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50" [class.bg-ihss-50]="funcionSeleccionada()?.id === item.id" (click)="seleccionarFuncion(item)">
+                  <span class="min-w-0 flex-1">
+                    <strong class="block text-sm font-semibold leading-snug text-slate-900 break-words">{{ funcionNombreVisible(item) }}</strong>
+                    @if (funcionDescripcionFuncional(item); as desc) { <small class="mt-0.5 block truncate text-xs text-slate-500">{{ desc }}</small> }
+                  </span>
+                  <span class="shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold">{{ estadoLabel(item.estado) }}</span>
+                </button>
+              } @empty { <p class="p-8 text-center text-sm text-slate-500">No hay funciones para los filtros actuales.</p> }
+            </div>
+          </section>
+          <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            @if (modoFuncion() !== 'none') {
+              <div class="space-y-4">
+                <div class="flex items-center justify-between"><h3 class="text-sm font-bold">{{ modoFuncion() === 'create' ? 'Crear función y versión inicial' : modoFuncion() === 'edit' ? 'Editar borrador de función' : 'Crear nueva versión' }}</h3><button type="button" [disabled]="operacionEnCurso()" (click)="cancelarEdicionFuncion()" class="config-icon-button config-icon-button--muted" aria-label="Cancelar edición de función" title="Cancelar"><app-action-icon action="cancel"></app-action-icon></button></div>
+                @if (modoFuncion() === 'create') {<div class="grid gap-3 sm:grid-cols-2"><label class="text-xs font-semibold">Código<input [(ngModel)]="funcionForm.codigo" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm" /></label><label class="text-xs font-semibold">Nombre<input [(ngModel)]="funcionForm.nombre" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label></div>}
+                <div class="grid gap-3 sm:grid-cols-3"><label class="text-xs font-semibold">Tipo<select [(ngModel)]="funcionForm.tipo" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="NATIVE">Nativa</option><option value="COMPOSITE">Compuesta</option></select></label><label class="text-xs font-semibold">Resultado<select [(ngModel)]="funcionForm.tipoResultado" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="DECIMAL">Decimal</option><option value="INTEGER">Entero</option><option value="BOOLEAN">Sí o no</option><option value="TEXT">Texto</option></select></label><label class="text-xs font-semibold">Categoría<input [(ngModel)]="funcionForm.categoria" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label></div>
+                @if (funcionForm.tipo === 'NATIVE') {<label class="block text-xs font-semibold">Implementación nativa<select [(ngModel)]="funcionForm.handlerKey" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm"><option value="">Seleccione la implementación disponible</option>@for (handler of handlerKeys; track handler) {<option [value]="handler">{{ handler }}</option>}</select></label>} @else {<label class="block text-xs font-semibold">Expresión de la función<textarea [(ngModel)]="funcionForm.definicionDsl" rows="3" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm"></textarea></label>}
+                <div class="grid gap-3 sm:grid-cols-2"><label class="text-xs font-semibold">Mínimo de argumentos<input type="number" min="0" [(ngModel)]="funcionForm.minArity" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label><label class="text-xs font-semibold">Máximo de argumentos<input type="number" min="0" [(ngModel)]="funcionForm.maxArity" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label></div>
+                @if (funcionArgumentosForm.length > 0) {<fieldset class="rounded-xl border border-slate-200 p-3"><legend class="px-1 text-xs font-bold text-slate-700">Argumentos</legend><div class="space-y-2">@for (arg of funcionArgumentosForm; track $index) {<div class="grid gap-2 rounded-lg bg-slate-50 p-2 md:grid-cols-[4rem_minmax(0,1fr)_minmax(0,1fr)_8rem_auto_auto_auto]"><label class="text-[11px] font-semibold">Pos.<input type="number" min="1" [(ngModel)]="arg.posicion" class="mt-1 w-full rounded border border-slate-200 px-2 py-1 text-xs" /></label><label class="text-[11px] font-semibold">Código<input [(ngModel)]="arg.codigo" class="mt-1 w-full rounded border border-slate-200 px-2 py-1 font-mono text-xs" /></label><label class="text-[11px] font-semibold">Nombre<input [(ngModel)]="arg.nombre" class="mt-1 w-full rounded border border-slate-200 px-2 py-1 text-xs" /></label><label class="text-[11px] font-semibold">Tipo<select [(ngModel)]="arg.tipo" class="mt-1 w-full rounded border border-slate-200 px-2 py-1 text-xs"><option value="DECIMAL">Decimal</option><option value="INTEGER">Entero</option><option value="BOOLEAN">Sí o no</option><option value="TEXT">Texto</option><option value="DATE">Fecha</option></select></label><label class="inline-flex items-center gap-1 self-end text-[11px] font-semibold"><input type="checkbox" [(ngModel)]="arg.requerido" class="h-3 w-3" /> Obligatorio</label><label class="inline-flex items-center gap-1 self-end text-[11px] font-semibold"><input type="checkbox" [(ngModel)]="arg.variadic" class="h-3 w-3" /> Múltiple</label><button type="button" (click)="quitarArgumento($index)" class="config-icon-button config-icon-button--danger" aria-label="Quitar argumento" title="Quitar argumento"><app-action-icon action="delete"></app-action-icon></button></div>}</div></fieldset>}
+                <div class="flex items-center gap-2"><button type="button" (click)="agregarArgumento()" class="config-icon-button config-icon-button--muted" aria-label="Agregar argumento" title="Agregar argumento"><app-action-icon action="create"></app-action-icon></button><button type="button" [disabled]="operacionEnCurso() || !!conflictoConcurrencia() || !funcionFormularioValido()" (click)="guardarFuncion()" class="config-icon-button config-icon-button--primary" aria-label="Guardar función" title="Guardar"><app-action-icon action="save"></app-action-icon></button></div>
+              </div>
+            } @else if (funcionSeleccionada(); as item) {
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                  <h3 class="text-lg font-bold text-slate-950">{{ funcionNombreVisible(item) }}</h3>
+                  @if (funcionDescripcionFuncional(item); as desc) { <p class="mt-1 text-sm text-slate-600">{{ desc }}</p> }
+                  @if (funcionVersiones()[0]; as version) { <p class="mt-1.5 text-xs font-medium text-slate-500">{{ funcionResumenVersion(version) }}</p> }
+                </div>
+                <button type="button" [disabled]="operacionEnCurso()" (click)="prepararVersionFuncion()" class="config-icon-button config-icon-button--primary" aria-label="Nueva versión de función" title="Nueva versión"><app-action-icon action="create"></app-action-icon></button>
+              </div>
+              <div class="mt-4 overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                  <thead class="border-b border-slate-200 text-slate-500"><tr><th class="px-2 py-2">Versión</th><th class="px-2 py-2">Tipo</th><th class="px-2 py-2">Estado</th><th class="px-2 py-2">Acciones</th></tr></thead>
+                  <tbody class="divide-y divide-slate-100">
+                    @for (version of funcionVersiones(); track version.id) {
+                      <tr>
+                        <td class="px-2 py-3 font-bold">v{{ version.version }}</td>
+                        <td class="px-2 py-3">{{ funcionTipoLegible(version.tipo) }}</td>
+                        <td class="px-2 py-3">{{ estadoLabel(version.estado) }}</td>
+                        <td class="px-2 py-3"><div class="flex flex-wrap gap-1"><button type="button" [disabled]="operacionEnCurso()" (click)="seleccionarFuncionVersion(version)" class="config-icon-button config-icon-button--muted" [attr.aria-label]="version.estado === 'DRAFT' ? 'Editar borrador de función' : 'Consultar argumentos de función'" [attr.title]="version.estado === 'DRAFT' ? 'Editar borrador' : 'Consultar argumentos'"><app-action-icon action="edit"></app-action-icon></button>@for (estado of estadosVersionPermitidos(version.estado); track estado) {<button type="button" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 font-semibold hover:bg-slate-50" [disabled]="operacionEnCurso()" [attr.aria-label]="etiquetaAccionEstado(estado)" [attr.title]="etiquetaAccionEstado(estado)" (click)="cambiarCicloVersion('FUNCTION', funcionSeleccionada()!.codigo, version, estado)"><app-action-icon [action]="iconoAccionEstado(estado)"></app-action-icon><span>{{ etiquetaAccionEstado(estado) }}</span></button>} @if (version.estado === 'APPROVED') {<button type="button" class="inline-flex items-center gap-1 rounded-lg bg-ihss-700 px-2 py-1 font-semibold text-white hover:bg-ihss-800" [disabled]="operacionEnCurso()" aria-label="Revisar y publicar versión" title="Revisar y publicar versión" (click)="prepararPublicacion('FUNCTION', funcionSeleccionada()!.codigo, version)"><app-action-icon action="publish"></app-action-icon><span>Revisar y publicar</span></button>}</div></td>
+                      </tr>
+                    } @empty { <tr><td colspan="4" class="px-2 py-6 text-center text-slate-500">Sin versiones registradas.</td></tr> }
+                  </tbody>
+                </table>
+              </div>
+              @if (funcionArgumentos().length > 0) {
+                <div class="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3">
+                  <h4 class="text-xs font-bold text-slate-800">Argumentos de la versión</h4>
+                  <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                    @for (arg of funcionArgumentos(); track arg.id) {
+                      <div class="rounded-lg bg-white p-2 text-xs"><strong>{{ arg.posicion }}. {{ arg.nombre || arg.codigo }}</strong><span class="ml-2 text-slate-500">{{ tipoDatoLegible(arg.tipo) }}{{ arg.variadic ? ' · múltiples valores' : '' }}</span></div>
+                    }
+                  </div>
+                </div>
+              }
+            } @else { <div class="flex min-h-64 items-center justify-center text-center text-sm text-slate-500">Seleccione una función para consultar sus versiones y argumentos.</div> }
+          </section>
+        </div>
       }
       @case ('parametros') {
-        <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]" [class.is-compact-collection]="parametrosFiltrados().length <= 6"><section class="rounded-2xl border border-slate-200 bg-white shadow-sm"><div class="flex items-center justify-between border-b border-slate-100 p-4"><div><h3 class="text-sm font-bold text-slate-900">Parámetros de cálculo</h3><p class="text-xs text-slate-500">Valores tipados y reproducibles.</p></div><button type="button" (click)="prepararNuevoParametro()" class="config-icon-button config-icon-button--primary" aria-label="Nuevo parámetro" title="Nuevo parámetro">
-            <app-action-icon action="create"></app-action-icon>
-          </button></div><div class="config-list-toolbar flex items-center gap-3 p-4"><div class="flex-1 min-w-0"><label for="buscar-parametros" class="sr-only">Buscar parámetros</label><input id="buscar-parametros" type="search" [value]="busqueda()" (input)="busqueda.set($any($event.target).value)" placeholder="Buscar parámetro…" aria-label="Buscar parámetros" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></div><div class="config-record-navigation flex flex-wrap xl:flex-nowrap items-center gap-1.5 min-h-8 text-xs text-slate-600" [class.has-selection]="!!parametroSeleccionado()" aria-label="Navegación contextual de parámetros"><span class="config-record-navigation__position">{{ parametroPosicion() }}</span>@if (parametroSeleccionado()) {<button type="button" class="config-icon-button config-record-navigation__button" [disabled]="!puedeNavegar(parametrosFiltrados(), parametroSeleccionado(), -1)" (click)="navegarParametro(-1)" aria-label="Parámetro anterior" title="Parámetro anterior"><app-action-icon action="previous"></app-action-icon></button><button type="button" class="config-icon-button config-record-navigation__button" [disabled]="!puedeNavegar(parametrosFiltrados(), parametroSeleccionado(), 1)" (click)="navegarParametro(1)" aria-label="Parámetro siguiente" title="Parámetro siguiente"><app-action-icon action="next"></app-action-icon></button>}</div></div><div class="divide-y divide-slate-100">@for (item of parametrosFiltrados(); track item.id) {<button type="button" class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50" [class.bg-ihss-50]="parametroSeleccionado()?.id === item.id" (click)="seleccionarParametro(item)"><span class="min-w-0"><strong class="block truncate font-mono text-xs">{{ item.codigo }}</strong><span class="text-sm text-slate-700">{{ item.nombre }} · {{ item.tipo }}</span></span><span class="shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold">{{ estadoLabel(item.estado) }}</span></button>} @empty {<p class="p-8 text-center text-sm text-slate-500">No hay parámetros para los filtros actuales.</p>}</div></section>
-          <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">@if (modoParametro() !== 'none') {<div class="space-y-4"><div class="flex items-center justify-between"><h3 class="text-sm font-bold">{{ modoParametro() === 'create' ? 'Crear parámetro y versión inicial' : modoParametro() === 'edit' ? 'Editar borrador de parámetro' : 'Crear nueva versión' }}</h3><button type="button" [disabled]="operacionEnCurso()" (click)="cancelarEdicionParametro()" class="config-icon-button config-icon-button--muted" aria-label="Cancelar edición de parámetro" title="Cancelar">
-            <app-action-icon action="cancel"></app-action-icon>
-          </button></div>@if (modoParametro() === 'create') {<div class="grid gap-3 sm:grid-cols-2"><label class="text-xs font-semibold">Código<input [(ngModel)]="parametroForm.codigo" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm" /></label><label class="text-xs font-semibold">Nombre<input [(ngModel)]="parametroForm.nombre" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label></div>}<label class="block text-xs font-semibold">Tipo<select [(ngModel)]="parametroForm.tipo" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"><option>INTEGER</option><option>DECIMAL</option><option>BOOLEAN</option><option>TEXT</option><option>DATE</option></select></label>@switch (parametroForm.tipo) {@case ('INTEGER') {<label class="block text-xs font-semibold">Valor entero<input type="number" [(ngModel)]="parametroForm.valorEntero" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>} @case ('DECIMAL') {<label class="block text-xs font-semibold">Valor decimal<input type="number" [(ngModel)]="parametroForm.valorDecimal" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>} @case ('BOOLEAN') {<label class="inline-flex items-center gap-2 text-xs font-semibold"><input type="checkbox" [checked]="parametroForm.valorBooleano === true" (change)="parametroForm.valorBooleano = $any($event.target).checked" class="h-4 w-4 rounded border-slate-300 text-ihss-600" /> Valor booleano</label>} @case ('TEXT') {<label class="block text-xs font-semibold">Valor de texto<textarea [(ngModel)]="parametroForm.valorTexto" rows="2" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"></textarea></label>} @case ('DATE') {<label class="block text-xs font-semibold">Fecha<input type="date" [(ngModel)]="parametroForm.valorFecha" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>}}<button type="button" [disabled]="operacionEnCurso() || !!conflictoConcurrencia() || !parametroFormularioValido()" (click)="guardarParametro()" class="config-icon-button config-icon-button--primary" aria-label="Guardar parámetro" title="Guardar">
-            <app-action-icon action="save"></app-action-icon>
-          </button></div>} @else if (parametroSeleccionado(); as item) {<div class="flex items-start justify-between gap-3"><div><p class="font-mono text-xs font-bold text-ihss-700">{{ item.codigo }}</p><h3 class="mt-1 text-lg font-bold">{{ item.nombre }}</h3><p class="text-sm text-slate-600">Tipo base: {{ item.tipo }}</p></div><button type="button" [disabled]="operacionEnCurso()" (click)="prepararVersionParametro()" class="config-icon-button config-icon-button--primary" aria-label="Nueva versión de parámetro" title="Nueva versión">
-            <app-action-icon action="create"></app-action-icon>
-          </button></div><div class="mt-5 overflow-x-auto"><table class="w-full min-w-[600px] text-left text-xs"><thead class="border-b border-slate-200 text-slate-500"><tr><th class="px-2 py-2">Versión</th><th class="px-2 py-2">Tipo</th><th class="px-2 py-2">Valor</th><th class="px-2 py-2">Estado</th><th class="px-2 py-2">Hash</th><th class="px-2 py-2">Acción</th></tr></thead><tbody class="divide-y divide-slate-100">@for (version of parametroVersiones(); track version.id) {<tr><td class="px-2 py-3 font-bold">v{{ version.version }}</td><td class="px-2 py-3">{{ version.tipo }}</td><td class="max-w-[140px] truncate px-2 py-3" [title]="valorParametro(version)">{{ valorParametro(version) }}</td><td class="px-2 py-3">{{ estadoLabel(version.estado) }}</td><td class="max-w-[140px] truncate px-2 py-3 font-mono text-[10px]" [title]="version.hash">{{ version.hash }}</td><td class="px-2 py-3">@if (version.estado === 'DRAFT') {<button type="button" [disabled]="operacionEnCurso()" (click)="cargarParametroVersion(version)" class="config-icon-button config-icon-button--muted" aria-label="Editar borrador de parámetro" title="Editar borrador">
-            <app-action-icon action="edit"></app-action-icon>
-          </button>} @for (estado of estadosVersionPermitidos(version.estado); track estado) {<button type="button" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 font-semibold hover:bg-slate-50" [disabled]="operacionEnCurso()" [attr.aria-label]="etiquetaAccionEstado(estado)" [attr.title]="etiquetaAccionEstado(estado)" (click)="cambiarCicloVersion('PARAMETER', parametroSeleccionado()!.codigo, version, estado)"><app-action-icon [action]="iconoAccionEstado(estado)"></app-action-icon><span>{{ etiquetaAccionEstado(estado) }}</span></button>} @if (version.estado === 'APPROVED') {<button type="button" class="inline-flex items-center gap-1 rounded-lg bg-ihss-700 px-2 py-1 font-semibold text-white hover:bg-ihss-800" [disabled]="operacionEnCurso()" aria-label="Revisar y publicar versión" title="Revisar y publicar versión" (click)="prepararPublicacion('PARAMETER', parametroSeleccionado()!.codigo, version)"><app-action-icon action="publish"></app-action-icon><span>Revisar y publicar</span></button>}</td></tr>} @empty {<tr><td colspan="6" class="px-2 py-6 text-center text-slate-500">Sin versiones.</td></tr>}</tbody></table></div>} @else {<div class="flex min-h-64 items-center justify-center text-center text-sm text-slate-500">Seleccione un parámetro para consultar sus versiones.</div>}</section></div>
+        <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]" [class.is-compact-collection]="parametrosFiltrados().length <= 6">
+          <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+              <h3 class="text-sm font-bold text-slate-900">Parámetros</h3>
+              <div class="flex items-center gap-3">
+                <label class="config-toggle"><input type="checkbox" [checked]="incluirInactivas()" (change)="incluirInactivas.set($any($event.target).checked); cambiarInactivas()" /> Incluir inactivas</label>
+                <button type="button" (click)="prepararNuevoParametro()" class="config-icon-button config-icon-button--primary" aria-label="Nuevo parámetro" title="Nuevo parámetro"><app-action-icon action="create"></app-action-icon></button>
+              </div>
+            </div>
+            <div class="config-list-toolbar flex items-center gap-3 px-4 py-3">
+              <div class="flex-1 min-w-0"><label for="buscar-parametros" class="sr-only">Buscar parámetros</label><input id="buscar-parametros" type="search" [value]="busqueda()" (input)="busqueda.set($any($event.target).value)" placeholder="Buscar parámetro…" aria-label="Buscar parámetros" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></div>
+              <div class="config-record-navigation flex flex-wrap xl:flex-nowrap items-center gap-1.5 min-h-8 text-xs text-slate-600" [class.has-selection]="!!parametroSeleccionado()" aria-label="Navegación contextual de parámetros"><span class="config-record-navigation__position">{{ parametroPosicion() }}</span>@if (parametroSeleccionado()) {<button type="button" class="config-icon-button config-record-navigation__button" [disabled]="!puedeNavegar(parametrosFiltrados(), parametroSeleccionado(), -1)" (click)="navegarParametro(-1)" aria-label="Parámetro anterior" title="Parámetro anterior"><app-action-icon action="previous"></app-action-icon></button><button type="button" class="config-icon-button config-record-navigation__button" [disabled]="!puedeNavegar(parametrosFiltrados(), parametroSeleccionado(), 1)" (click)="navegarParametro(1)" aria-label="Parámetro siguiente" title="Parámetro siguiente"><app-action-icon action="next"></app-action-icon></button>}</div>
+            </div>
+            <div class="divide-y divide-slate-100">
+              @for (item of parametrosFiltrados(); track item.id) {
+                <button type="button" class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50" [class.bg-ihss-50]="parametroSeleccionado()?.id === item.id" (click)="seleccionarParametro(item)">
+                  <strong class="min-w-0 flex-1 text-sm font-semibold leading-snug text-slate-900 break-words">{{ item.nombre }}</strong>
+                  <span class="shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold">{{ estadoLabel(item.estado) }}</span>
+                </button>
+              } @empty { <p class="p-8 text-center text-sm text-slate-500">No hay parámetros para los filtros actuales.</p> }
+            </div>
+          </section>
+          <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            @if (modoParametro() !== 'none') {
+              <div class="space-y-4">
+                <div class="flex items-center justify-between"><h3 class="text-sm font-bold">{{ modoParametro() === 'create' ? 'Crear parámetro y versión inicial' : modoParametro() === 'edit' ? 'Editar borrador de parámetro' : 'Crear nueva versión' }}</h3><button type="button" [disabled]="operacionEnCurso()" (click)="cancelarEdicionParametro()" class="config-icon-button config-icon-button--muted" aria-label="Cancelar edición de parámetro" title="Cancelar"><app-action-icon action="cancel"></app-action-icon></button></div>
+                @if (modoParametro() === 'create') {<div class="grid gap-3 sm:grid-cols-2"><label class="text-xs font-semibold">Código<input [(ngModel)]="parametroForm.codigo" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm" /></label><label class="text-xs font-semibold">Nombre<input [(ngModel)]="parametroForm.nombre" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label></div>}
+                <label class="block text-xs font-semibold">Tipo<select [(ngModel)]="parametroForm.tipo" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="INTEGER">Entero</option><option value="DECIMAL">Decimal</option><option value="BOOLEAN">Sí o no</option><option value="TEXT">Texto</option><option value="DATE">Fecha</option></select></label>
+                @switch (parametroForm.tipo) {@case ('INTEGER') {<label class="block text-xs font-semibold">Valor entero<input type="number" [(ngModel)]="parametroForm.valorEntero" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>} @case ('DECIMAL') {<label class="block text-xs font-semibold">Valor decimal<input type="number" [(ngModel)]="parametroForm.valorDecimal" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>} @case ('BOOLEAN') {<label class="inline-flex items-center gap-2 text-xs font-semibold"><input type="checkbox" [checked]="parametroForm.valorBooleano === true" (change)="parametroForm.valorBooleano = $any($event.target).checked" class="h-4 w-4 rounded border-slate-300 text-ihss-600" /> Valor booleano</label>} @case ('TEXT') {<label class="block text-xs font-semibold">Valor de texto<textarea [(ngModel)]="parametroForm.valorTexto" rows="2" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"></textarea></label>} @case ('DATE') {<label class="block text-xs font-semibold">Fecha<input type="date" [(ngModel)]="parametroForm.valorFecha" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>}}
+                <button type="button" [disabled]="operacionEnCurso() || !!conflictoConcurrencia() || !parametroFormularioValido()" (click)="guardarParametro()" class="config-icon-button config-icon-button--primary" aria-label="Guardar parámetro" title="Guardar"><app-action-icon action="save"></app-action-icon></button>
+              </div>
+            } @else if (parametroSeleccionado(); as item) {
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                  <h3 class="text-lg font-bold text-slate-950">{{ item.nombre }}</h3>
+                  @if (item.descripcion?.trim()) { <p class="mt-1 text-sm text-slate-600">{{ item.descripcion }}</p> }
+                </div>
+                <button type="button" [disabled]="operacionEnCurso()" (click)="prepararVersionParametro()" class="config-icon-button config-icon-button--primary" aria-label="Nueva versión de parámetro" title="Nueva versión"><app-action-icon action="create"></app-action-icon></button>
+              </div>
+              <div class="mt-4 overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                  <thead class="border-b border-slate-200 text-slate-500"><tr><th class="px-2 py-2">Versión</th><th class="px-2 py-2">Tipo</th><th class="px-2 py-2">Valor</th><th class="px-2 py-2">Estado</th><th class="px-2 py-2">Acciones</th></tr></thead>
+                  <tbody class="divide-y divide-slate-100">
+                    @for (version of parametroVersiones(); track version.id) {
+                      <tr>
+                        <td class="px-2 py-3 font-bold">v{{ version.version }}</td>
+                        <td class="px-2 py-3">{{ tipoDatoLegible(version.tipo) }}</td>
+                        <td class="max-w-[160px] truncate px-2 py-3 font-semibold text-slate-900" [title]="valorParametro(version)">{{ valorParametro(version) }}</td>
+                        <td class="px-2 py-3">{{ estadoLabel(version.estado) }}</td>
+                        <td class="px-2 py-3"><div class="flex flex-wrap gap-1">@if (version.estado === 'DRAFT') {<button type="button" [disabled]="operacionEnCurso()" (click)="cargarParametroVersion(version)" class="config-icon-button config-icon-button--muted" aria-label="Editar borrador de parámetro" title="Editar borrador"><app-action-icon action="edit"></app-action-icon></button>} @for (estado of estadosVersionPermitidos(version.estado); track estado) {<button type="button" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 font-semibold hover:bg-slate-50" [disabled]="operacionEnCurso()" [attr.aria-label]="etiquetaAccionEstado(estado)" [attr.title]="etiquetaAccionEstado(estado)" (click)="cambiarCicloVersion('PARAMETER', parametroSeleccionado()!.codigo, version, estado)"><app-action-icon [action]="iconoAccionEstado(estado)"></app-action-icon><span>{{ etiquetaAccionEstado(estado) }}</span></button>} @if (version.estado === 'APPROVED') {<button type="button" class="inline-flex items-center gap-1 rounded-lg bg-ihss-700 px-2 py-1 font-semibold text-white hover:bg-ihss-800" [disabled]="operacionEnCurso()" aria-label="Revisar y publicar versión" title="Revisar y publicar versión" (click)="prepararPublicacion('PARAMETER', parametroSeleccionado()!.codigo, version)"><app-action-icon action="publish"></app-action-icon><span>Revisar y publicar</span></button>}</div></td>
+                      </tr>
+                    } @empty { <tr><td colspan="5" class="px-2 py-6 text-center text-slate-500">Sin versiones registradas.</td></tr> }
+                  </tbody>
+                </table>
+              </div>
+            } @else { <div class="flex min-h-64 items-center justify-center text-center text-sm text-slate-500">Seleccione un parámetro para consultar sus versiones.</div> }
+          </section>
+        </div>
       }
       @case ('reglas') {
-        <section class="config-dossier">
-          <header class="flex items-start justify-between gap-4 border-b border-slate-200 pb-3">
-            <div><p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Fuente operativa</p><h3 class="text-base font-bold text-slate-900">Reglas de cálculo</h3><p class="mt-1 text-sm text-slate-600">Consulta de la metodología vigente; la UI no ejecuta reglas ni crea un Rule Engine paralelo.</p></div>
-            @if (metodologia(); as metodologia) { <span class="text-xs font-bold text-slate-600 whitespace-nowrap">{{ metodologia.reglas.length }} regla(s)</span> }
+        <section class="config-dossier rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="titulo-reglas-calculo">
+          <header class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <h3 id="titulo-reglas-calculo" class="text-base font-bold text-slate-900">Reglas de cálculo</h3>
+            @if (metodologia(); as met) { <span class="text-xs font-bold text-slate-600 whitespace-nowrap">{{ met.reglas.length }} {{ met.reglas.length === 1 ? 'regla' : 'reglas' }}</span> }
           </header>
-          @if (metodologia(); as metodologia) {
-            <div class="my-2.5 flex flex-wrap gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600"><span><strong>Metodología</strong> {{ metodologia.codigo }}</span><span><strong>Versión</strong> {{ metodologia.version }}</span><span><strong>Fuente</strong> Institucional vigente</span></div>
-            <div class="rules-list">
-              @for (regla of metodologia.reglas; track regla.codigo + regla.version) {
-                <article class="rule-record"><div><p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Identidad de regla</p><p class="font-mono text-sm font-bold text-slate-900">{{ regla.codigo }}</p></div><dl class="rule-record__facts text-xs"><div><dt class="text-slate-500">Versión</dt><dd class="font-semibold">{{ regla.version }}</dd></div><div><dt class="text-slate-500">Algoritmo</dt><dd class="font-semibold">{{ regla.algoritmoId }}</dd></div><div><dt class="text-slate-500">Relación</dt><dd>Metodología vigente</dd></div></dl></article>
-              } @empty { <p class="my-2 rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-600">La metodología vigente no tiene reglas declaradas.</p> }
+          @if (metodologia(); as met) {
+            <div class="rules-list mt-3 space-y-3">
+              @for (regla of met.reglas; track regla.codigo + regla.version) {
+                @let info = reglaPresentacion(regla);
+                <article class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                  <div class="flex flex-wrap items-start justify-between gap-2">
+                    <h4 class="text-sm font-bold text-slate-950">{{ info.nombre }}</h4>
+                    <span class="rounded-full bg-ihss-50 px-2.5 py-0.5 text-xs font-semibold text-ihss-800">Versión {{ regla.version }}</span>
+                  </div>
+                  <p class="mt-1.5 text-sm text-slate-600">{{ info.proposito }}</p>
+                  <dl class="mt-3 grid gap-3 border-t border-slate-200/80 pt-3 text-xs sm:grid-cols-3">
+                    <div><dt class="font-semibold text-slate-500">Metodología relacionada</dt><dd class="mt-0.5 font-medium text-slate-900">{{ metodologiaNombreVisible(met) }} (v{{ met.version }})</dd></div>
+                    <div><dt class="font-semibold text-slate-500">Alcance</dt><dd class="mt-0.5 font-medium text-slate-900">Regla declarada por la metodología publicada vigente</dd></div>
+                    @if (info.enfoque) { <div><dt class="font-semibold text-slate-500">Enfoque de cálculo</dt><dd class="mt-0.5 font-medium text-slate-900">{{ info.enfoque }}</dd></div> }
+                  </dl>
+                </article>
+              } @empty { <p class="config-empty-compact">La metodología vigente no tiene reglas de cálculo declaradas.</p> }
             </div>
-          } @else { <p class="my-2 rounded-xl border border-dashed border-amber-300 bg-amber-50 p-4 text-center text-xs text-amber-800">No se pudo cargar la metodología vigente.</p> }
+          } @else { <p class="my-3 rounded-xl border border-dashed border-amber-300 bg-amber-50 p-4 text-center text-xs text-amber-800">No se pudo cargar la metodología vigente.</p> }
         </section>
       }
       @case ('catalogos') {
@@ -153,7 +279,7 @@
             <div class="flex flex-wrap items-center gap-2.5 min-w-0">
               <label class="w-full sm:w-64 min-w-0">
                 <span class="sr-only">Buscar catálogos</span>
-                <input id="buscar-catalogos" type="search" [value]="busquedaCatalogos()" (input)="actualizarBusquedaCatalogos($any($event.target).value)" placeholder="Buscar por nombre o código…" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-ihss-500 focus:outline-none focus:ring-2 focus:ring-ihss-500/20" />
+                <input id="buscar-catalogos" type="search" [value]="busquedaCatalogos()" (input)="actualizarBusquedaCatalogos($any($event.target).value)" placeholder="Buscar catálogo…" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-ihss-500 focus:outline-none focus:ring-2 focus:ring-ihss-500/20" />
               </label>
               <label class="config-toggle">
                 <input type="checkbox" [checked]="incluirCatalogosInactivos()" (change)="cambiarIncluirCatalogosInactivos($any($event.target).checked)" />
@@ -174,106 +300,105 @@
             <p class="config-empty-compact" aria-live="polite">Cargando catálogos institucionales…</p>
           } @else if (!catalogosError()) {
             <div class="catalog-layout" [class.has-selection]="catalogoSeleccionado()">
-              <div class="catalog-master" aria-label="Lista de catálogos institucionales">
+              <div class="catalog-master rounded-2xl border border-slate-200 bg-white shadow-sm divide-y divide-slate-100" aria-label="Lista de catálogos institucionales">
                 @for (catalogo of catalogosFiltrados(); track catalogo.id) {
+                  @let aclaracion = catalogoAclaracionHomonimo(catalogo);
                   <button type="button"
                     class="catalog-record"
                     [class.is-selected]="catalogoSeleccionado()?.id === catalogo.id"
-                    [attr.aria-label]="'Consultar catálogo ' + (catalogo.nombreValido ? catalogo.nombre : catalogo.codigo)"
+                    [attr.aria-label]="'Consultar catálogo ' + (catalogo.nombreValido ? catalogo.nombre : 'sin nombre registrado') + (aclaracion ? ' — ' + aclaracion : '')"
                     [attr.aria-pressed]="catalogoSeleccionado()?.id === catalogo.id"
                     (click)="seleccionarCatalogo(catalogo)">
                     <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <strong class="text-[13px] font-bold leading-snug text-slate-900 break-words" [title]="catalogo.nombreValido ? catalogo.nombre : catalogo.codigo">{{ catalogo.nombreValido ? catalogo.nombre : 'Sin nombre registrado (' + catalogo.codigo + ')' }}</strong>
-                      @if (!catalogo.nombreValido || catalogoNombreDuplicado(catalogo)) {
-                        <span class="font-mono text-[11px] text-slate-500 break-all">{{ catalogo.codigo }}</span>
-                      }
+                      <strong class="text-sm font-semibold leading-snug text-slate-900 break-words" [title]="catalogo.nombreValido ? catalogo.nombre : 'Sin nombre registrado'">{{ catalogo.nombreValido ? catalogo.nombre : 'Sin nombre registrado' }}</strong>
+                      @if (aclaracion) { <span class="text-xs text-slate-500">{{ aclaracion }}</span> }
                       @if (!catalogo.activo || catalogo.discrepancia) {
                         <span class="mt-0.5 flex flex-wrap gap-1">
                           @if (!catalogo.activo) { <span class="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700">Inactivo</span> }
-                          @if (catalogo.discrepancia) { <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">Discrepancia</span> }
+                          @if (catalogo.discrepancia) { <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">Revisar</span> }
                         </span>
                       }
                     </span>
-                    <span class="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-slate-500 whitespace-nowrap"><b class="text-sm text-slate-900">{{ catalogo.elementos.length }}</b><span class="sr-only"> elementos</span><span aria-hidden="true">›</span></span>
+                    <span class="inline-flex shrink-0 items-center gap-1 text-xs text-slate-500 whitespace-nowrap"><b class="font-bold text-slate-800">{{ catalogo.elementos.length }}</b><span>{{ catalogo.elementos.length === 1 ? 'elemento' : 'elementos' }}</span></span>
                   </button>
-                } @empty { <p class="config-empty-compact">No hay catálogos institucionales para la búsqueda actual.</p> }
+                } @empty { <p class="p-8 text-center text-sm text-slate-500">No hay catálogos institucionales para la búsqueda actual.</p> }
               </div>
               @if (catalogoSeleccionado(); as catalogo) {
-                <section class="catalog-detail flex min-w-0 min-h-0 flex-col rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4" aria-labelledby="catalogo-seleccionado-titulo">
-                  <header class="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 pb-2.5 mb-2.5">
+                @let aclaracionDetalle = catalogoAclaracionHomonimo(catalogo);
+                @let muestraClave = catalogoMuestraClaveFuncional(catalogo);
+                <section class="catalog-detail flex min-w-0 min-h-0 flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="catalogo-seleccionado-titulo">
+                  <header class="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 pb-3 mb-3">
                     <div class="min-w-0">
-                      <h4 id="catalogo-seleccionado-titulo" class="text-base font-bold text-slate-950 break-words">{{ catalogo.nombreValido ? catalogo.nombre : 'Sin nombre registrado (' + catalogo.codigo + ')' }}</h4>
-                      <p class="mt-0.5 text-xs text-slate-500">{{ catalogo.elementosMaestro.length }} {{ catalogo.elementosMaestro.length === 1 ? 'elemento' : 'elementos' }}@if (!catalogo.activo) { · Inactivo }</p>
+                      <h4 id="catalogo-seleccionado-titulo" class="text-base font-bold text-slate-950 break-words">{{ catalogo.nombreValido ? catalogo.nombre : 'Sin nombre registrado' }}</h4>
+                      <p class="mt-0.5 text-xs text-slate-500">@if (aclaracionDetalle) { {{ aclaracionDetalle }} · }{{ catalogo.elementosMaestro.length }} {{ catalogo.elementosMaestro.length === 1 ? 'elemento' : 'elementos' }}@if (!catalogo.activo) { · Inactivo }</p>
                     </div>
                     <button type="button" class="config-icon-button config-icon-button--muted shrink-0" (click)="cerrarDetalleCatalogo()" aria-label="Cerrar detalle del catálogo" title="Cerrar detalle"><app-action-icon action="close"></app-action-icon></button>
                   </header>
                   <div class="catalog-detail__body flex-1 min-h-0 overflow-y-auto">
                     @if (catalogo.discrepancia) {
-                      <div role="alert" class="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">{{ catalogo.discrepancia }}</div>
+                      <div role="alert" class="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">Se detectó una diferencia en la verificación de este catálogo. Recargue o contacte al administrador.</div>
                     }
                     <div class="overflow-x-auto">
                       <table class="config-detail-table">
-                        <thead><tr><th>Valor</th><th>Código</th><th>Orden</th><th>Estado</th></tr></thead>
+                        <thead>
+                          @if (muestraClave) {
+                            <tr><th>Referencia</th><th>Valor</th><th>Estado</th></tr>
+                          } @else {
+                            <tr><th class="w-14">#</th><th>Valor</th><th class="w-24">Estado</th></tr>
+                          }
+                        </thead>
                         <tbody>
                           @for (elemento of catalogo.elementosMaestro; track elemento.codigo) {
                             <tr>
-                              <td class="font-medium text-slate-900">{{ elemento.valor }}</td>
-                              <td class="font-mono text-slate-600">{{ elemento.codigo }}</td>
-                              <td class="text-slate-600">{{ elemento.orden }}</td>
-                              <td>{{ elemento.activo ? 'Activo' : 'Inactivo' }}</td>
+                              @if (muestraClave) {
+                                <td class="font-medium text-slate-700">{{ elemento.codigo }}</td>
+                                <td class="font-semibold text-slate-900">{{ elemento.valor }}</td>
+                                <td>{{ elemento.activo ? 'Activo' : 'Inactivo' }}</td>
+                              } @else {
+                                <td class="text-slate-500">{{ elemento.orden }}</td>
+                                <td class="font-medium text-slate-900">{{ elemento.valor }}</td>
+                                <td>{{ elemento.activo ? 'Activo' : 'Inactivo' }}</td>
+                              }
                             </tr>
                           } @empty {
-                            <tr><td colspan="4" class="config-empty-compact">Este catálogo no tiene elementos registrados.</td></tr>
+                            <tr><td colspan="3" class="config-empty-compact">Este catálogo no tiene elementos registrados.</td></tr>
                           }
                         </tbody>
                       </table>
                     </div>
                     @if (catalogo.elementosRevision && catalogo.elementosRevisionDifieren) {
-                      <p class="mt-4 mb-2 text-xs font-semibold text-amber-800">Elementos de la revisión persistida (difiere del maestro actual)</p>
+                      <p class="mt-4 mb-2 text-xs font-semibold text-amber-800">Valores de la revisión anterior (difieren de los valores actuales)</p>
                       <div class="overflow-x-auto">
                         <table class="config-detail-table">
-                          <thead><tr><th>Valor</th><th>Código</th><th>Orden</th><th>Estado</th></tr></thead>
+                          <thead>
+                            @if (muestraClave) {
+                              <tr><th>Referencia</th><th>Valor</th><th>Estado</th></tr>
+                            } @else {
+                              <tr><th class="w-14">#</th><th>Valor</th><th class="w-24">Estado</th></tr>
+                            }
+                          </thead>
                           <tbody>
                             @for (elemento of catalogo.elementosRevision; track elemento.codigo) {
                               <tr>
-                                <td class="font-medium text-slate-900">{{ elemento.valor }}</td>
-                                <td class="font-mono text-slate-600">{{ elemento.codigo }}</td>
-                                <td class="text-slate-600">{{ elemento.orden }}</td>
-                                <td>{{ elemento.activo ? 'Activo' : 'Inactivo' }}</td>
+                                @if (muestraClave) {
+                                  <td class="font-medium text-slate-700">{{ elemento.codigo }}</td>
+                                  <td class="font-semibold text-slate-900">{{ elemento.valor }}</td>
+                                  <td>{{ elemento.activo ? 'Activo' : 'Inactivo' }}</td>
+                                } @else {
+                                  <td class="text-slate-500">{{ elemento.orden }}</td>
+                                  <td class="font-medium text-slate-900">{{ elemento.valor }}</td>
+                                  <td>{{ elemento.activo ? 'Activo' : 'Inactivo' }}</td>
+                                }
                               </tr>
                             }
                           </tbody>
                         </table>
                       </div>
                     }
-                    <div class="mt-3 border-t border-slate-100 pt-2.5">
-                      <button type="button"
-                        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-600 hover:bg-slate-100"
-                        [attr.aria-expanded]="mostrarInfoTecnicaCatalogo()"
-                        aria-controls="catalogo-info-tecnica"
-                        (click)="alternarInfoTecnicaCatalogo()">
-                        <app-action-icon [action]="mostrarInfoTecnicaCatalogo() ? 'collapse' : 'expand'"></app-action-icon>
-                        <span>Información técnica</span>
-                      </button>
-                      @if (mostrarInfoTecnicaCatalogo()) {
-                        <dl id="catalogo-info-tecnica" class="mt-2.5 grid gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs sm:grid-cols-2">
-                          <div><dt class="font-semibold text-slate-500">Código e identidad</dt><dd class="mt-0.5 font-mono text-slate-900">{{ catalogo.codigo }} · ID {{ catalogo.id }}</dd></div>
-                          <div><dt class="font-semibold text-slate-500">Revisión y estado</dt><dd class="mt-0.5 text-slate-900">{{ catalogo.estadoMaestro }} · {{ catalogo.version !== null ? 'v' + catalogo.version : 'No acreditada' }} ({{ catalogo.estadoRevision || 'No acreditado' }})@if (catalogo.revisionCatalogoId) { · CREV {{ catalogo.revisionCatalogoId }} }</dd></div>
-                          <div><dt class="font-semibold text-slate-500">Rol técnico</dt><dd class="mt-0.5 text-slate-900">{{ catalogo.etiquetaFinalidad }}</dd></div>
-                          <div><dt class="font-semibold text-slate-500">Elementos maestro / revisión</dt><dd class="mt-0.5 text-slate-800">Maestro: {{ catalogo.elementosMaestroCount }} · Revisión: {{ catalogo.elementosRevisionCount !== null ? catalogo.elementosRevisionCount : 'No acreditada' }}</dd></div>
-                          <div class="sm:col-span-2"><dt class="font-semibold text-slate-500">Elegibilidad de cálculo</dt><dd class="mt-0.5 text-slate-800">{{ catalogo.elegibleCalculo ? 'Elegible como dependencia persistida (sujeto a pins de fórmulas publicadas)' : 'No acreditado como dependencia de cálculo' }}</dd></div>
-                          <div class="sm:col-span-2"><dt class="font-semibold text-slate-500">Origen</dt><dd class="mt-0.5 text-slate-800">{{ catalogo.origenRevision }}</dd></div>
-                          <div class="sm:col-span-2"><dt class="font-semibold text-slate-500">Hash SHA-256</dt><dd class="mt-0.5 break-all font-mono text-[10px] text-slate-700">{{ catalogo.hash || 'No acreditado' }}@if (catalogo.runtimeHash) { <span class="block text-slate-500">Runtime: {{ catalogo.runtimeHash }}</span> }</dd></div>
-                          @if (metodologia(); as met) {
-                            @if (snapshotsSoloMetodologia().length > 0) {
-                              <div class="sm:col-span-2"><dt class="font-semibold text-slate-500">Snapshots exclusivos de metodología ({{ met.codigo }} v{{ met.version }})</dt><dd class="mt-0.5 font-mono text-[11px] text-slate-700">{{ snapshotsSoloMetodologia().join(', ') }}</dd></div>
-                            }
-                          }
-                        </dl>
-                      }
-                    </div>
                   </div>
                 </section>
+              } @else {
+                <section class="hidden xl:flex items-center justify-center rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-sm">Seleccione un catálogo para consultar sus valores.</section>
               }
             </div>
           }

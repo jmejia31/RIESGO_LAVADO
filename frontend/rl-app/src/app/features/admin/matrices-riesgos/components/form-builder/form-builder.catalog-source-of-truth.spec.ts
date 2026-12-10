@@ -123,8 +123,10 @@ describe('FormBuilderComponent — fuente de verdad de catálogos', () => {
     expect(item).not.toBeNull();
     expect(item.getAttribute('aria-label')).toBe('Seleccionar catálogo Tipos de Riesgo');
     expect(item.querySelector('p')?.textContent?.trim()).toBe('Tipos de Riesgo');
+    expect(item.textContent).not.toContain('MR_TIPO_RIESGO');
     const detailHeading = fixture.nativeElement.querySelector('main h3') as HTMLElement;
     expect(detailHeading.textContent?.trim()).toBe('Tipos de Riesgo');
+    expect(detailHeading.parentElement?.textContent).not.toContain('MR_TIPO_RIESGO');
 
     const emitted = vi.fn();
     component.recuperarCatalogos.subscribe(emitted);
@@ -132,9 +134,61 @@ describe('FormBuilderComponent — fuente de verdad de catálogos', () => {
     expect(syncBtn).not.toBeNull();
     syncBtn.click();
     expect(emitted).toHaveBeenCalledOnce();
+    expect(emitted).toHaveBeenCalledWith({ hashEsperado: '', tieneCambiosLocales: false });
 
     component.soloLectura = true;
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('#btn-recuperar-catalogos-biblioteca')).toBeNull();
+  });
+
+  it('N5-SYNC-SEGURIDAD: bloquea la sincronización de catálogos si existen cambios locales sin guardar y desambigua homónimos sin códigos técnicos', () => {
+    crearComponente(JSON.stringify({
+      codigoFormulario: 'FORM_V1_EDITABLE',
+      nombreFormulario: 'Formulario V1',
+      secciones: [{ clave: 'sec_1', titulo: 'Identificación', orden: 1, columnasPorFila: 2, campos: [] }],
+      catalogos: [
+        {
+          codigo: 'MR_EFECTIVIDAD_CONTROLES',
+          nombre: 'Escala de Efectividad de Controles',
+          elementos: [{ codigo: '0', valor: 'Inexistente', orden: 1 }],
+          metadatosOriginales: { rolSemantico: 'CAPTURA' }
+        },
+        {
+          codigo: 'CAT_EFECTIVIDAD_ESCALA',
+          nombre: 'Escala de Efectividad de Controles',
+          elementos: [{ codigo: 'Inexistente', valor: 'Inexistente', orden: 1 }],
+          metadatosOriginales: { rolSemantico: 'CALCULO' }
+        }
+      ]
+    }));
+    component.hashVersionPersistido = 'hash_persistido_v1';
+    component.puedeRecuperarCatalogos = true;
+    component.cambiarVista('catalogos');
+    fixture.detectChanges();
+
+    const itemCaptura = fixture.nativeElement.querySelector('#item-catalogo-MR_EFECTIVIDAD_CONTROLES') as HTMLElement;
+    const itemCalculo = fixture.nativeElement.querySelector('#item-catalogo-CAT_EFECTIVIDAD_ESCALA') as HTMLElement;
+    expect(itemCaptura.textContent).toContain('Opciones del formulario');
+    expect(itemCaptura.textContent).not.toContain('MR_EFECTIVIDAD_CONTROLES');
+    expect(itemCalculo.textContent).toContain('Referencia de cálculo');
+    expect(itemCalculo.textContent).not.toContain('CAT_EFECTIVIDAD_ESCALA');
+
+    // Modificación local en el constructor -> bloquea sincronización sin autoguardar ni descartar
+    component.agregarSeccion();
+    expect(component.tieneCambiosLocalesSinGuardar()).toBe(true);
+    const emittedSync = vi.fn();
+    const emittedSave = vi.fn();
+    component.recuperarCatalogos.subscribe(emittedSync);
+    component.guardarJson.subscribe(emittedSave);
+
+    const syncBtn = fixture.nativeElement.querySelector('#btn-recuperar-catalogos-biblioteca') as HTMLButtonElement;
+    syncBtn.click();
+    fixture.detectChanges();
+
+    expect(emittedSync).not.toHaveBeenCalled();
+    expect(emittedSave).not.toHaveBeenCalled();
+    expect(component.model().secciones).toHaveLength(2);
+    expect(component.feedbackCatalogo()?.tipo).toBe('error');
+    expect(component.feedbackCatalogo()?.mensaje).toContain('cambios locales sin guardar');
   });
 });

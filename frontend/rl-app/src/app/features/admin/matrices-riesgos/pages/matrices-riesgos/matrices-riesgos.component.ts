@@ -34,7 +34,7 @@ import { ControlRiesgoDto, MatrizBloque6Dto, MitigacionBloque4Dto, PlanMitigacio
 import { GlobalHttpStateService } from '../../../../../core/services/global-http-state.service';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 
-import { FormBuilderComponent, GuardadoDefinicionBuilder } from '../../components/form-builder/form-builder.component';
+import { FormBuilderComponent, GuardadoDefinicionBuilder, SolicitudRecuperacionCatalogosBuilder } from '../../components/form-builder/form-builder.component';
 import { DynamicFieldRendererComponent } from '../../components/dynamic-field-renderer/dynamic-field-renderer.component';
 import { FamiliaDetalleModalComponent } from '../../components/familia-detalle-modal/familia-detalle-modal.component';
 import { FamiliaCrearModalComponent } from '../../components/familia-crear-modal/familia-crear-modal.component';
@@ -3348,26 +3348,57 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     });
   }
 
-  async recuperarCatalogosDesdeBuilder(version?: VersionFormularioDto): Promise<void> {
-    if (!this.esAdministrador() || this.soloLecturaDefinicion() || this.guardando()) return;
+  private confirmandoRecuperacionCatalogos = false;
+
+  async recuperarCatalogosDesdeBuilder(version?: VersionFormularioDto, solicitud?: SolicitudRecuperacionCatalogosBuilder): Promise<void> {
+    if (!this.esAdministrador() || this.soloLecturaDefinicion() || this.guardando() || this.operacionBuilderEnCurso() !== null || this.confirmandoRecuperacionCatalogos) return;
+    if (solicitud?.tieneCambiosLocales) {
+      this.mostrarError('Existen cambios locales sin guardar en el borrador. Guarde o descarte sus cambios antes de sincronizar catálogos desde la biblioteca institucional.');
+      return;
+    }
     const versionObjetivo = version ?? this.versionEditando();
     if (!versionObjetivo || versionObjetivo.verEstado !== 'DRAFT' || versionObjetivo.verVigente || !versionObjetivo.verHash) return;
+    const hashEsperado = (solicitud?.hashEsperado?.trim() || versionObjetivo.verHash.trim());
+    if (hashEsperado !== versionObjetivo.verHash.trim()) {
+      this.mostrarError('El hash de la versión en edición no coincide con el borrador abierto. Recargue el borrador antes de sincronizar catálogos.');
+      return;
+    }
     if (typeof this.service.recuperarCatalogosAprobados !== 'function') return;
 
-    const confirmado = await this.confirmation.confirm({
-      title: 'Incorporar catálogos institucionales faltantes',
-      message: `Se incorporarán los catálogos activos faltantes de la biblioteca institucional persistida en el borrador ${versionObjetivo.verCodigo} v${versionObjetivo.verVersion} sin sobrescribir catálogos existentes ni asociaciones. Guarde antes cualquier cambio local pendiente.`,
-      confirmLabel: 'Sí, incorporar catálogos',
-      cancelLabel: 'Cancelar',
-      confirmIcon: 'sync',
-      confirmVariant: 'primary'
-    });
-    if (!confirmado || this.guardando()) return;
+    const targetVersionId = versionObjetivo.verId;
+    const targetHash = hashEsperado;
+    let confirmado = false;
+    this.confirmandoRecuperacionCatalogos = true;
+    try {
+      confirmado = await this.confirmation.confirm({
+        title: 'Incorporar catálogos institucionales faltantes',
+        message: `Se incorporarán los catálogos activos faltantes de la biblioteca institucional persistida en el borrador ${versionObjetivo.verCodigo} v${versionObjetivo.verVersion} sin sobrescribir catálogos existentes ni asociaciones.`,
+        confirmLabel: 'Sí, incorporar catálogos',
+        cancelLabel: 'Cancelar',
+        confirmIcon: 'sync',
+        confirmVariant: 'primary'
+      });
+    } finally {
+      this.confirmandoRecuperacionCatalogos = false;
+    }
+
+    if (!confirmado || !this.esAdministrador() || this.soloLecturaDefinicion() || this.guardando() || this.operacionBuilderEnCurso() !== null) return;
+    const versionActual = this.versionEditando();
+    if (
+      !versionActual ||
+      versionActual.verId !== targetVersionId ||
+      versionActual.verEstado !== 'DRAFT' ||
+      versionActual.verVigente ||
+      (versionActual.verHash ?? '').trim() !== targetHash
+    ) {
+      this.mostrarError('El borrador cambió o dejó de coincidir durante la confirmación. La sincronización de catálogos fue cancelada para proteger la integridad de la versión.');
+      return;
+    }
 
     this.guardando.set(true);
     this.operacionBuilderEnCurso.set('guardar');
     this.limpiarAlertas();
-    this.service.recuperarCatalogosAprobados(versionObjetivo.verId, versionObjetivo.verHash).subscribe({
+    this.service.recuperarCatalogosAprobados(targetVersionId, targetHash).subscribe({
       next: resultado => {
         if (resultado.conflictos.length > 0) {
           this.guardando.set(false);
@@ -3381,10 +3412,17 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
           this.mostrarMensaje('El borrador ya contiene todos los catálogos institucionales activos vigentes.');
           return;
         }
-        this.service.obtenerVersionFormulario(versionObjetivo.verId).subscribe({
+        this.service.obtenerVersionFormulario(targetVersionId).subscribe({
           next: versionPersistida => {
             this.guardando.set(false);
             this.operacionBuilderEnCurso.set(null);
+            const hashResultado = (resultado.hash ?? '').trim().toLowerCase();
+            const hashRecargado = (versionPersistida.verHash ?? '').trim().toLowerCase();
+            if (versionPersistida.verId !== targetVersionId || (hashResultado && hashRecargado !== hashResultado)) {
+              this.soloLecturaDefinicion.set(true);
+              this.mostrarError('Los catálogos se incorporaron en el servidor, pero la versión recargada no coincide con el hash persistido. El borrador se bloqueó en modo solo lectura para evitar sobrescrituras; ciérrelo y vuélvalo a abrir.');
+              return;
+            }
             this.versionEditando.set(versionPersistida);
             this.definicionTecnica = this.formatearDefinicion(versionPersistida.verJson);
             this.soloLecturaDefinicion.set(
@@ -3399,7 +3437,8 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
           error: getError => {
             this.guardando.set(false);
             this.operacionBuilderEnCurso.set(null);
-            this.mostrarError(this.obtenerMensajeError(getError, 'Los catálogos se incorporaron, pero no se pudo recargar la versión persistida del borrador.'));
+            this.soloLecturaDefinicion.set(true);
+            this.mostrarError(this.obtenerMensajeError(getError, 'Los catálogos se incorporaron, pero no se pudo recargar la versión persistida del borrador. El borrador se bloqueó en modo solo lectura para evitar guardar sobre un estado desactualizado; ciérrelo y vuélvalo a abrir.'));
           }
         });
       },

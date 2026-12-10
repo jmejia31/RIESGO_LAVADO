@@ -15,6 +15,9 @@ describe('MatricesRiesgosComponent — Persistencia Bidireccional de Plantilla (
     reemplazarFormulaUsos: ReturnType<typeof vi.fn>;
     registrarFormulasManuales: ReturnType<typeof vi.fn>;
   };
+  let confirmation: {
+    confirm: ReturnType<typeof vi.fn>;
+  };
   let service: {
     obtenerVersionFormulario: ReturnType<typeof vi.fn>;
     obtenerVersionVigenteFormulario: ReturnType<typeof vi.fn>;
@@ -101,6 +104,9 @@ describe('MatricesRiesgosComponent — Persistencia Bidireccional de Plantilla (
       reemplazarFormulaUsos: vi.fn().mockReturnValue(of({ success: true })),
       registrarFormulasManuales: vi.fn().mockReturnValue(of([]))
     };
+    confirmation = {
+      confirm: vi.fn().mockResolvedValue(true)
+    };
 
     await TestBed.configureTestingModule({
       imports: [MatricesRiesgosComponent],
@@ -108,7 +114,7 @@ describe('MatricesRiesgosComponent — Persistencia Bidireccional de Plantilla (
         { provide: AuthService, useValue: { tieneRol: vi.fn().mockReturnValue(true) } },
         { provide: MatricesRiesgosService, useValue: service },
         { provide: CalculoConfiguracionService, useValue: calculoConfig },
-        { provide: InstitutionalConfirmationService, useValue: { confirm: vi.fn().mockResolvedValue(true) } }
+        { provide: InstitutionalConfirmationService, useValue: confirmation }
       ]
     }).compileComponents();
 
@@ -411,5 +417,59 @@ describe('MatricesRiesgosComponent — Persistencia Bidireccional de Plantilla (
     service.recuperarCatalogosAprobados.mockClear();
     await component.recuperarCatalogosDesdeBuilder(mp01Historico);
     expect(service.recuperarCatalogosAprobados).not.toHaveBeenCalled();
+  });
+
+  it('N5-SYNC-SEGURIDAD: bloquea cambios locales, cancelación, cambio de versión durante confirmación y aplica fail-closed si falla la recarga o difiere el hash', async () => {
+    const jsonBase = JSON.stringify({
+      codigoFormulario: 'V1_EDITABLE',
+      secciones: [{ clave: 's1', titulo: 'Sección 1', campos: [] }],
+      catalogos: []
+    });
+    const draftV1: VersionFormularioDto = { ...versionMock, verId: 151, verVersion: 1, verJson: jsonBase, verHash: 'hash_v1_clean', verEstado: 'DRAFT', verVigente: false };
+    service.obtenerVersionFormulario.mockReturnValueOnce(of(draftV1));
+    component.abrirDefinicion(draftV1);
+
+    // 1. Bloqueo por cambios locales sin guardar: no confirma ni envía POST
+    confirmation.confirm.mockClear();
+    service.recuperarCatalogosAprobados.mockClear();
+    await component.recuperarCatalogosDesdeBuilder(draftV1, { hashEsperado: 'hash_v1_clean', tieneCambiosLocales: true });
+    expect(confirmation.confirm).not.toHaveBeenCalled();
+    expect(service.recuperarCatalogosAprobados).not.toHaveBeenCalled();
+    expect(component.errorFormBuilder()).toContain('cambios locales sin guardar');
+
+    // 2. Cancelación en confirmación: cero escrituras
+    confirmation.confirm.mockResolvedValueOnce(false);
+    await component.recuperarCatalogosDesdeBuilder(draftV1, { hashEsperado: 'hash_v1_clean', tieneCambiosLocales: false });
+    expect(service.recuperarCatalogosAprobados).not.toHaveBeenCalled();
+
+    // 3. Cambio de versión o hash mientras la confirmación está abierta: aborta sin POST
+    confirmation.confirm.mockImplementationOnce(async () => {
+      component.versionEditando.set({ ...draftV1, verHash: 'hash_otro_borrador' });
+      return true;
+    });
+    await component.recuperarCatalogosDesdeBuilder(draftV1, { hashEsperado: 'hash_v1_clean', tieneCambiosLocales: false });
+    expect(service.recuperarCatalogosAprobados).not.toHaveBeenCalled();
+    expect(component.errorFormBuilder()).toContain('cancelada para proteger la integridad');
+
+    // 4. Falla en la recarga GET posterior al POST: bloquea solo lectura (fail-closed)
+    component.versionEditando.set(draftV1);
+    component.soloLecturaDefinicion.set(false);
+    confirmation.confirm.mockResolvedValueOnce(true);
+    service.recuperarCatalogosAprobados.mockReturnValueOnce(of({ agregados: 4, conflictos: [], hash: 'hash_v1_15' }));
+    service.obtenerVersionFormulario.mockReturnValueOnce(throwError(() => new Error('Timeout Oracle')));
+    await component.recuperarCatalogosDesdeBuilder(draftV1, { hashEsperado: 'hash_v1_clean', tieneCambiosLocales: false });
+    expect(service.recuperarCatalogosAprobados).toHaveBeenCalledWith(151, 'hash_v1_clean');
+    expect(component.soloLecturaDefinicion()).toBe(true);
+    expect(component.errorFormBuilder()).toContain('bloqueó en modo solo lectura');
+
+    // 5. Divergencia de hash en la recarga GET posterior al POST: bloquea solo lectura sin reportar éxito
+    component.versionEditando.set(draftV1);
+    component.soloLecturaDefinicion.set(false);
+    confirmation.confirm.mockResolvedValueOnce(true);
+    service.recuperarCatalogosAprobados.mockReturnValueOnce(of({ agregados: 4, conflictos: [], hash: 'hash_v1_15' }));
+    service.obtenerVersionFormulario.mockReturnValueOnce(of({ ...draftV1, verHash: 'hash_desactualizado' }));
+    await component.recuperarCatalogosDesdeBuilder(draftV1, { hashEsperado: 'hash_v1_clean', tieneCambiosLocales: false });
+    expect(component.soloLecturaDefinicion()).toBe(true);
+    expect(component.errorFormBuilder()).toContain('no coincide con el hash persistido');
   });
 });

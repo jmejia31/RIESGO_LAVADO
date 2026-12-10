@@ -117,19 +117,19 @@ describe('ConfiguracionCalculoComponent', () => {
     fixture.detectChanges();
 
     let reference = fixture.nativeElement.querySelector('[data-institutional-formula-reference]') as HTMLElement;
-    expect(reference.textContent).toContain('Campo matriz');
+    expect(reference.textContent).toContain('Campo de la matriz');
     expect(reference.textContent).toContain('Valor del Riesgo Inherente');
-    expect(reference.textContent).toContain('Columna L');
-    expect(reference.textContent).toContain('Matriz Consolidada!L2');
-    expect(reference.textContent).toContain('Fórmula institucional');
-    expect(reference.textContent).toContain('01');
+    expect(reference.textContent).not.toContain('Columna L');
+    expect(reference.textContent).not.toContain('Matriz Consolidada!L2');
+    expect(reference.textContent).not.toContain('F01_VALOR_RIESGO_INHERENTE');
     expect(reference.querySelector('input, textarea, select')).toBeNull();
 
     component.prepararVersionFormula();
     fixture.detectChanges();
     reference = fixture.nativeElement.querySelector('[data-institutional-formula-reference]') as HTMLElement;
     expect(reference).not.toBeNull();
-    expect(reference.textContent).toContain('Columna L');
+    expect(reference.textContent).toContain('Valor del Riesgo Inherente');
+    expect(reference.textContent).not.toContain('Columna L');
   });
 
   it('no inventa referencia institucional para fórmulas administrables personalizadas', () => {
@@ -682,19 +682,19 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(component.mensaje()).toBeNull();
   });
 
-  it('N5-UX-CAT-UNICO: presenta una única biblioteca institucional (15 activos = 130 elementos), nombre como título, búsqueda, inactivos bajo demanda y metadatos técnicos cerrados por defecto', () => {
-    const capturaSpec: Array<{ id: number; codigo: string; nombre: string; count: number; rev: number }> = [
-      { id: 26, codigo: 'MR_AREA_PRINCIPAL', nombre: 'Área principal', count: 22, rev: 1 },
-      { id: 27, codigo: 'MR_AREA_RESPONSABLE', nombre: 'Área responsable', count: 35, rev: 1 },
-      { id: 28, codigo: 'MR_AREA_CONSOLIDADA', nombre: 'Área consolidada', count: 1, rev: 1 },
-      { id: 29, codigo: 'MR_TIPO_RIESGO', nombre: 'Tipo de riesgo', count: 12, rev: 1 },
-      { id: 30, codigo: 'MR_FRECUENCIA_1_5', nombre: 'Frecuencia', count: 5, rev: 1 },
-      { id: 31, codigo: 'MR_IMPACTO_1_5', nombre: 'Impacto', count: 5, rev: 1 },
-      { id: 32, codigo: 'MR_REGIMEN_AFECTADO', nombre: 'Régimen afectado', count: 7, rev: 4 },
-      { id: 33, codigo: 'MR_EFECTIVIDAD_CONTROLES', nombre: 'Efectividad controles', count: 6, rev: 1 },
-      { id: 34, codigo: 'MR_RESPUESTA_RIESGO', nombre: 'Respuesta al riesgo', count: 4, rev: 1 },
-      { id: 35, codigo: 'MON_ESTADO_RIESGO', nombre: 'Estado riesgo', count: 3, rev: 1 },
-      { id: 36, codigo: 'MON_ESTADO_CONTROL', nombre: 'Estado control', count: 3, rev: 1 }
+  it('N5-UX-CAT-UNICO: presenta una única biblioteca institucional (15 activos = 130 elementos), nombre como título, desambiguación humana de homónimos y sin apartado Información técnica', () => {
+    const capturaSpec: Array<{ id: number; codigo: string; nombre: string; count: number; rev: number; rol: string | null }> = [
+      { id: 26, codigo: 'MR_AREA_PRINCIPAL', nombre: 'Área principal', count: 22, rev: 1, rol: 'CAPTURA' },
+      { id: 27, codigo: 'MR_AREA_RESPONSABLE', nombre: 'Área responsable', count: 35, rev: 1, rol: 'CAPTURA' },
+      { id: 28, codigo: 'MR_AREA_CONSOLIDADA', nombre: 'Área consolidada', count: 1, rev: 1, rol: 'CAPTURA' },
+      { id: 29, codigo: 'MR_TIPO_RIESGO', nombre: 'Tipo de riesgo', count: 12, rev: 1, rol: 'CAPTURA' },
+      { id: 30, codigo: 'MR_FRECUENCIA_1_5', nombre: 'Frecuencia', count: 5, rev: 1, rol: 'CAPTURA' },
+      { id: 31, codigo: 'MR_IMPACTO_1_5', nombre: 'Impacto', count: 5, rev: 1, rol: 'CAPTURA' },
+      { id: 32, codigo: 'MR_REGIMEN_AFECTADO', nombre: 'Régimen afectado', count: 7, rev: 4, rol: 'CAPTURA' },
+      { id: 33, codigo: 'MR_EFECTIVIDAD_CONTROLES', nombre: 'Escala de Efectividad de Controles', count: 6, rev: 1, rol: 'CAPTURA' },
+      { id: 34, codigo: 'MR_RESPUESTA_RIESGO', nombre: 'Respuesta al riesgo', count: 4, rev: 1, rol: 'CAPTURA' },
+      { id: 35, codigo: 'MON_ESTADO_RIESGO', nombre: 'Estado riesgo', count: 3, rev: 1, rol: 'MONITOREO' },
+      { id: 36, codigo: 'MON_ESTADO_CONTROL', nombre: 'Estado control', count: 3, rev: 1, rol: 'MONITOREO' }
     ];
     const capturaMasters: CatalogoBibliotecaDto[] = capturaSpec.map((spec, idx) => ({
       id: spec.id,
@@ -735,7 +735,7 @@ describe('ConfiguracionCalculoComponent', () => {
       { id: 39, codigo: 'prueba', nombre: 'Prueba 39', activo: false, version: 1, estado: 'LEGACY_REVIEW', rolSemantico: null, elementos: [{ id: 3003, codigo: 'X', valor: 'Prueba', orden: 1, activo: false }] }
     ];
     const revisionesPersistidas: CatalogoBibliotecaDto[] = [
-      ...capturaMasters.map((c, idx) => ({ ...c, version: capturaSpec[idx].rev, estado: 'PERSISTED', hash: 'b'.repeat(64), rolSemantico: null })),
+      ...capturaMasters.map((c, idx) => ({ ...c, version: capturaSpec[idx].rev, estado: 'PERSISTED', hash: 'b'.repeat(64), rolSemantico: capturaSpec[idx].rol })),
       ...calculoMasters.map(c => ({ ...c, version: 1, estado: 'PERSISTED', hash: 'c'.repeat(64), rolSemantico: 'CALCULO' }))
     ];
     const dependenciasCatalogo: DependenciaRecursoCalculoDto[] = calculoMasters.map((c, i) => ({
@@ -750,7 +750,7 @@ describe('ConfiguracionCalculoComponent', () => {
         { codigo: 'MR_NIVEL_RIESGO', nombre: 'Nivel Riesgo Snapshot', elementos: [] },
         { codigo: 'MR_RESPUESTA_RIESGO', nombre: 'Respuesta', elementos: [] }
       ],
-      reglas: [{ codigo: 'RULE_VRI', version: '1.0', algoritmoId: 'ALG_VRI' }]
+      reglas: [{ codigo: 'CALCULO_VRI_VRR', version: '1.0', algoritmoId: 'MATRICES_VRI_ADITIVO_1_9' }]
     });
     catalogosService.matrices.mockReturnValueOnce(of([...capturaMasters, ...calculoMasters, ...inactivosMasters]));
     catalogosService.bibliotecaMatrices.mockReturnValueOnce(of(revisionesPersistidas));
@@ -765,6 +765,7 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(hostText).not.toContain('Captura y otros');
     expect(hostText).not.toContain('Biblioteca institucional persistida');
     expect(hostText).not.toContain('Catálogos centrales');
+    expect(hostText).not.toContain('Información técnica');
     expect(hostText).not.toContain('Metodología vigente (MATRIZ_RIESGOS_LAFT_V1');
 
     expect(component.catalogosActivosCount()).toBe(15);
@@ -778,39 +779,47 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(component.catalogosBiblioteca().find(c => c.codigo === 'prue')?.version).toBeNull();
     expect(component.catalogosBiblioteca().find(c => c.codigo === 'prue')?.estadoRevision).toBeNull();
 
-    // Los 4 de cálculo están incluidos en la lista única con metadatos técnicos íntegros y sin subcategoría visual
+    // Los 4 de cálculo conservan internamente todos los metadatos técnicos sin exponerse como subcategorías visuales
     const calc = component.catalogosFiltrados().filter(c => c.rolSemantico === 'CALCULO');
     expect(calc.map(c => c.codigo).sort()).toEqual(['CAT_EFECTIVIDAD_ESCALA', 'CAT_EFECTIVIDAD_NIVEL', 'CAT_EFECTIVIDAD_PORCENTAJE', 'CAT_NIVEL_RIESGO']);
     expect(calc.reduce((acc, c) => acc + c.elementosMaestro.length, 0)).toBe(27);
     expect(calc.every(c => c.elegibleCalculo && c.revisionCatalogoId !== null && c.runtimeHash === 'd'.repeat(64) && c.discrepancia === null && !c.elementosRevisionDifieren)).toBe(true);
 
-    // CAT_NOMBRE es el título principal en la tarjeta y nombre accesible
+    // Homónimos de efectividad de controles se desambiguan con aclaración funcional derivada de rolSemantico, sin mostrar códigos
     const cardButtons = Array.from(fixture.nativeElement.querySelectorAll('.catalog-record')) as HTMLButtonElement[];
     expect(cardButtons).toHaveLength(15);
+    const homonimos = cardButtons.filter(btn => btn.querySelector('strong')?.textContent?.trim() === 'Escala de Efectividad de Controles');
+    expect(homonimos).toHaveLength(2);
+    expect(homonimos.map(btn => btn.textContent).join(' ')).toContain('Opciones del formulario');
+    expect(homonimos.map(btn => btn.textContent).join(' ')).toContain('Referencia de cálculo');
+    expect(homonimos.map(btn => btn.textContent).join(' ')).not.toContain('MR_EFECTIVIDAD_CONTROLES');
+    expect(homonimos.map(btn => btn.textContent).join(' ')).not.toContain('CAT_EFECTIVIDAD_ESCALA');
+
+    // CAT_NOMBRE es el título principal y el detalle no incluye ningún apartado Información técnica ni códigos/hashes
     const nivelCard = cardButtons.find(btn => btn.getAttribute('aria-label') === 'Consultar catálogo Nivel de Riesgo Canonico (1-9)');
     expect(nivelCard).toBeDefined();
     expect(nivelCard!.querySelector('strong')?.textContent?.trim()).toBe('Nivel de Riesgo Canonico (1-9)');
     expect(nivelCard!.textContent).not.toContain('CAT_NIVEL_RIESGO');
 
-    // Al seleccionar: detalle muestra título humano y tabla directa; información técnica cerrada por defecto
     const catNivel = component.catalogosFiltrados().find(c => c.codigo === 'CAT_NIVEL_RIESGO')!;
     component.seleccionarCatalogo(catNivel);
     fixture.detectChanges();
     const detail = fixture.nativeElement.querySelector('.catalog-detail') as HTMLElement;
     expect(detail.querySelector('#catalogo-seleccionado-titulo')?.textContent?.trim()).toBe('Nivel de Riesgo Canonico (1-9)');
+    expect(detail.textContent).toContain('Referencia');
     expect(detail.textContent).toContain('Riesgo Intolerable');
+    expect(detail.textContent).not.toContain('Información técnica');
+    expect(detail.textContent).not.toContain('CAT_NIVEL_RIESGO');
+    expect(detail.textContent).not.toContain('CREV');
+    expect(detail.textContent).not.toContain('c'.repeat(64));
     expect(detail.querySelector('#catalogo-info-tecnica')).toBeNull();
 
-    // Al expandir Información técnica bajo demanda aparecen código, ID, revisión, CREV, hash y snapshot exclusivo de metodología
-    component.alternarInfoTecnicaCatalogo();
+    // Un catálogo de captura usa numeración de orden y valores limpios
+    const catResponsable = component.catalogosFiltrados().find(c => c.codigo === 'MR_AREA_RESPONSABLE')!;
+    component.seleccionarCatalogo(catResponsable);
     fixture.detectChanges();
-    const tech = detail.querySelector('#catalogo-info-tecnica') as HTMLElement;
-    expect(tech).not.toBeNull();
-    expect(tech.textContent).toContain('CAT_NIVEL_RIESGO');
-    expect(tech.textContent).toContain('ID 40');
-    expect(tech.textContent).toContain('CREV 18');
-    expect(tech.textContent).toContain('c'.repeat(64));
-    expect(tech.textContent).toContain('MR_NIVEL_RIESGO');
+    expect(detail.querySelector('thead')?.textContent).toContain('#');
+    expect(detail.querySelector('thead')?.textContent).not.toContain('Referencia');
 
     // Búsqueda sin acentos por nombre y por código técnico; limpia selección si sale del filtro
     component.actualizarBusquedaCatalogos('regimen');
@@ -829,6 +838,80 @@ describe('ConfiguracionCalculoComponent', () => {
     component.cambiarIncluirCatalogosInactivos(false);
     expect(component.catalogosFiltrados()).toHaveLength(15);
     expect(component.catalogoSeleccionado()).toBeNull();
+  });
+
+  it('N5-UX-DEPURACION: depura jerga técnica en Fórmulas, Funciones, Parámetros y Reglas de cálculo manteniendo tipos en español y ficha funcional verificada', () => {
+    component.formulas.set([{
+      id: 1,
+      codigo: 'F01_VALOR_RIESGO_INHERENTE',
+      nombre: 'Valor del riesgo inherente',
+      descripcion: 'Traducción semántica segura de Matriz Consolidada!L2.',
+      estado: 'ACTIVE',
+      versionRow: 1
+    }]);
+    config.listarFormulaVersiones.mockReturnValueOnce(of([
+      { id: 101, formulaId: 1, version: 1, expresion: 'frecuencia + impacto', tipoResultado: 'DECIMAL', estado: 'PUBLISHED', hash: 'a'.repeat(64), versionRow: 1 }
+    ]));
+    component.seleccionarFormula(component.formulas()[0]);
+    fixture.detectChanges();
+    let text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Valor del riesgo inherente');
+    expect(text).toContain('Decimal');
+    expect(text).not.toContain('F01_VALOR_RIESGO_INHERENTE');
+    expect(text).not.toContain('Traducción semántica segura');
+    expect(text).not.toContain('Matriz Consolidada!L2');
+    expect(text).not.toContain('Sin descripción registrada');
+    expect(text).not.toContain('aaaaaaaaaa');
+
+    component.funciones.set([{
+      id: 2, codigo: 'MAX', nombre: 'MAX', descripcion: 'Función nativa allowlist', categoria: 'CALCULO', estado: 'ACTIVE', versionRow: 1
+    }]);
+    config.listarFuncionVersiones.mockReturnValueOnce(of([
+      { id: 201, funcionId: 2, version: 1, tipo: 'NATIVE', tipoResultado: 'DECIMAL', handlerKey: 'MAX_V1', minArity: 1, maxArity: null, estado: 'PUBLISHED', hash: 'b'.repeat(64), versionRow: 1 }
+    ]));
+    component.seleccionarTab('funciones');
+    component.seleccionarFuncion(component.funciones()[0]);
+    fixture.detectChanges();
+    text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Máximo (MAX)');
+    expect(text).toContain('Nativa');
+    expect(text).not.toContain('allowlist');
+    expect(text).not.toContain('MAX_V1');
+    expect(text).not.toContain('DSL');
+
+    component.parametros.set([{
+      id: 3, codigo: 'PESO_CONTROL_PREVENTIVO', nombre: 'Peso de control preventivo', descripcion: 'Ponderación institucional del control preventivo.', tipo: 'DECIMAL', estado: 'ACTIVE', versionRow: 1
+    }]);
+    config.listarParametroVersiones.mockReturnValueOnce(of([
+      { id: 301, parametroId: 3, version: 1, tipo: 'DECIMAL', valorDecimal: 0.7, estado: 'PUBLISHED', hash: 'c'.repeat(64), versionRow: 1 }
+    ]));
+    component.seleccionarTab('parametros');
+    component.seleccionarParametro(component.parametros()[0]);
+    fixture.detectChanges();
+    text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Peso de control preventivo');
+    expect(text).toContain('Decimal');
+    expect(text).not.toContain('PESO_CONTROL_PREVENTIVO');
+    expect(text).not.toContain('Tipo base');
+
+    component.metodologia.set({
+      versionFormularioId: 1,
+      codigo: 'MATRIZ_RIESGOS_LAFT_V1',
+      version: 1,
+      secciones: [],
+      catalogos: [],
+      reglas: [{ codigo: 'CALCULO_VRI_VRR', version: '1.0', algoritmoId: 'MATRICES_VRI_ADITIVO_1_9' }]
+    });
+    component.seleccionarTab('reglas');
+    fixture.detectChanges();
+    text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Cálculo del riesgo inherente y residual');
+    expect(text).toContain('Matriz de Riesgos LA/FT');
+    expect(text).toContain('Escala aditiva de riesgo (1 a 9)');
+    expect(text).not.toContain('CALCULO_VRI_VRR');
+    expect(text).not.toContain('MATRICES_VRI_ADITIVO_1_9');
+    expect(text).not.toContain('MATRIZ_RIESGOS_LAFT_V1');
+    expect(text).not.toContain('IDENTIDAD DE REGLA');
   });
 
   it('N5-P28-VISTA: bloquea elegibilidad ante falla de revisiones con dependencia presente, duplicados, discrepancia de hash/rol/elementos/nombre y falla total', () => {
@@ -851,11 +934,11 @@ describe('ConfiguracionCalculoComponent', () => {
     fixture.detectChanges();
 
     expect(component.catalogosError()).toBeNull();
-    expect(component.catalogosAdvertencia()).toContain('no fue posible verificar');
+    expect(component.catalogosAdvertencia()).toContain('No se pudo verificar completamente');
     expect(component.catalogosBiblioteca()[0].elegibleCalculo).toBe(false);
     expect(component.catalogosBiblioteca()[0].revisionCatalogoId).toBeNull();
 
-    // Discrepancia de hash, rol y elementos entre maestro y revisión bloquea elegibilidad y es visible sin expandir info técnica
+    // Discrepancia de hash, rol y elementos entre maestro y revisión bloquea elegibilidad y alerta sin jerga técnica ni bloque Información técnica
     catalogosService.matrices.mockReturnValueOnce(of(catalogosDefault));
     catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([{
       ...catalogosDefault[0], hash: 'a'.repeat(64), version: 1, rolSemantico: 'CAPTURA',
@@ -873,7 +956,7 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(component.catalogosBiblioteca()[0].elementosRevisionDifieren).toBe(true);
     expect(component.catalogosBiblioteca()[0].elegibleCalculo).toBe(false);
     const alertText = fixture.nativeElement.querySelector('.catalog-detail [role="alert"]')?.textContent ?? '';
-    expect(alertText).toContain('Hash de dependencia difiere');
+    expect(alertText).toContain('diferencia en la verificación de este catálogo');
     expect(fixture.nativeElement.querySelector('#catalogo-info-tecnica')).toBeNull();
 
     // Duplicados en revisiones reportan discrepancia explícita sin merge arbitrario

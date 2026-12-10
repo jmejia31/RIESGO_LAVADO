@@ -167,7 +167,6 @@ export class ConfiguracionCalculoComponent implements OnInit {
   readonly incluirCatalogosInactivos = signal(false);
   readonly busquedaCatalogos = signal('');
   readonly catalogoSeleccionado = signal<CatalogoBibliotecaCentralItem | null>(null);
-  readonly mostrarInfoTecnicaCatalogo = signal(false);
   readonly handlerKeys = ['IF_V1', 'IFERROR_V1', 'ROUND_V1', 'ROUNDDOWN_V1', 'MAX_V1', 'MIN_V1', 'MOD_V1', 'OR_V1', 'AND_V1', 'LOOKUP_V1'];
 
   readonly modoFormula = signal<'none' | 'create' | 'version' | 'edit'>('none');
@@ -356,7 +355,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
         }
         this.sincronizarSeleccionCatalogo();
         if (data.revisiones === null || data.dependencias === null) {
-          this.catalogosAdvertencia.set('Se cargaron los maestros físicos persistidos, pero no fue posible verificar completamente metadatos de revisión o elegibilidad de cálculo.');
+          this.catalogosAdvertencia.set('No se pudo verificar completamente la revisión de los catálogos. Recargue o contacte al administrador.');
         }
         this.catalogosCargando.set(false);
         this.catalogosCargados.set(true);
@@ -367,7 +366,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
         this.cerrarDetalleCatalogo();
         this.catalogosCargando.set(false);
         this.catalogosCargados.set(false);
-        this.catalogosError.set(this.mensajeError(error, 'No se pudo cargar la biblioteca institucional persistida de catálogos.'));
+        this.catalogosError.set(this.mensajeError(error, 'No se pudieron cargar los catálogos institucionales. Recargue o contacte al administrador.'));
       }
     });
   }
@@ -420,7 +419,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   catalogoNombreDuplicado(item: CatalogoBibliotecaCentralItem): boolean {
-    if (!item.nombreValido) return true;
+    if (!item.nombreValido) return false;
     const clave = normalizarBusquedaFormula(item.nombre);
     let coincidencias = 0;
     for (const candidate of this.catalogosFiltrados()) {
@@ -430,6 +429,106 @@ export class ConfiguracionCalculoComponent implements OnInit {
       }
     }
     return false;
+  }
+
+  catalogoAclaracionHomonimo(item: CatalogoBibliotecaCentralItem): string | null {
+    if (!this.catalogoNombreDuplicado(item)) return null;
+    return item.rolSemantico === 'CALCULO' ? 'Referencia de cálculo' : 'Opciones del formulario';
+  }
+
+  catalogoMuestraClaveFuncional(catalogo: CatalogoBibliotecaCentralItem): boolean {
+    return catalogo.rolSemantico === 'CALCULO'
+      && catalogo.elementosMaestro.some(el => el.codigo.trim().toLowerCase() !== el.valor.trim().toLowerCase());
+  }
+
+  tipoDatoLegible(tipo: string | null | undefined): string {
+    const map: Record<string, string> = {
+      DECIMAL: 'Decimal',
+      INTEGER: 'Entero',
+      BOOLEAN: 'Sí o no',
+      TEXT: 'Texto',
+      DATE: 'Fecha'
+    };
+    const key = (tipo ?? '').trim().toUpperCase();
+    return map[key] ?? (tipo ?? '');
+  }
+
+  formulaDescripcionFuncional(item: FormulaDto): string | null {
+    const desc = (item.descripcion ?? '').trim();
+    if (!desc || /traducción semántica segura|matriz consolidada!/i.test(desc)) return null;
+    return desc;
+  }
+
+  etiquetaCampoUso(campoClave: string): string {
+    return MATRIX_FIELDS.find(field => field.key === campoClave)?.label ?? 'Campo configurado';
+  }
+
+  funcionNombreVisible(item: FuncionDto): string {
+    const codigo = item.codigo.trim();
+    const nombre = (item.nombre ?? '').trim();
+    if (nombre && nombre.toUpperCase() !== codigo.toUpperCase()) return nombre;
+    const nombres: Record<string, string> = {
+      IF: 'Condicional (IF)',
+      IFERROR: 'Control de error (IFERROR)',
+      ROUND: 'Redondeo (ROUND)',
+      ROUNDDOWN: 'Redondeo hacia abajo (ROUNDDOWN)',
+      MAX: 'Máximo (MAX)',
+      MIN: 'Mínimo (MIN)',
+      MOD: 'Residuo (MOD)',
+      OR: 'Disyunción lógica (OR)',
+      AND: 'Conjunción lógica (AND)',
+      LOOKUP: 'Consulta en catálogo (LOOKUP)'
+    };
+    return nombres[codigo.toUpperCase()] ?? (nombre || codigo);
+  }
+
+  funcionDescripcionFuncional(item: FuncionDto): string | null {
+    const desc = (item.descripcion ?? '').trim();
+    if (!desc || /allowlist|handler|\bdsl\b/i.test(desc)) return null;
+    return desc;
+  }
+
+  funcionTipoLegible(tipo: string): string {
+    return tipo === 'NATIVE' ? 'Nativa' : tipo === 'COMPOSITE' ? 'Compuesta' : tipo;
+  }
+
+  funcionResumenVersion(version: FuncionVersionDto): string {
+    const tipo = this.funcionTipoLegible(version.tipo);
+    const rango = version.maxArity == null
+      ? (version.minArity === 1 ? 'al menos 1 argumento' : `al menos ${version.minArity} argumentos`)
+      : version.minArity === version.maxArity
+        ? (version.minArity === 1 ? '1 argumento' : `${version.minArity} argumentos`)
+        : `de ${version.minArity} a ${version.maxArity} argumentos`;
+    return `Función ${tipo.toLowerCase()} · v${version.version} · ${rango}`;
+  }
+
+  metodologiaNombreVisible(met: MetodologiaFormulario): string {
+    return met.codigo.toUpperCase().startsWith('MATRIZ_RIESGOS_LAFT')
+      ? 'Matriz de Riesgos LA/FT'
+      : 'Metodología vigente';
+  }
+
+  reglaPresentacion(regla: { codigo: string; version: string; algoritmoId: string }): {
+    nombre: string;
+    proposito: string;
+    enfoque: string | null;
+  } {
+    const codigo = regla.codigo.trim().toUpperCase();
+    const algoritmo = regla.algoritmoId.trim().toUpperCase();
+    if (codigo === 'CALCULO_VRI_VRR') {
+      return {
+        nombre: 'Cálculo del riesgo inherente y residual',
+        proposito: 'Calcula el valor del riesgo inherente (VRI), la efectividad total ponderada de controles y el valor del riesgo residual (VRR) conforme a la metodología vigente.',
+        enfoque: algoritmo === 'MATRICES_VRI_ADITIVO_1_9'
+          ? 'Escala aditiva de riesgo (1 a 9) con ponderación de controles'
+          : null
+      };
+    }
+    return {
+      nombre: 'Regla de cálculo configurada',
+      proposito: 'Regla declarada por la metodología vigente.',
+      enfoque: null
+    };
   }
 
   private sincronizarSeleccionCatalogo(): void {
@@ -592,19 +691,11 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   seleccionarCatalogo(item: CatalogoBibliotecaCentralItem): void {
-    if (this.catalogoSeleccionado()?.id !== item.id) {
-      this.mostrarInfoTecnicaCatalogo.set(false);
-    }
     this.catalogoSeleccionado.set(item);
   }
 
   cerrarDetalleCatalogo(): void {
     this.catalogoSeleccionado.set(null);
-    this.mostrarInfoTecnicaCatalogo.set(false);
-  }
-
-  alternarInfoTecnicaCatalogo(): void {
-    this.mostrarInfoTecnicaCatalogo.update(open => !open);
   }
 
   formulaPosicion(): string {

@@ -148,7 +148,7 @@
 
         <div>
           <label for="buscador-catalogos" class="sr-only">Buscar catálogo</label>
-          <input type="text" id="buscador-catalogos" [ngModel]="busquedaCatalogos()" (ngModelChange)="busquedaCatalogos.set($event)" placeholder="Buscar catálogo por código o nombre..." class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-ihss-500 focus:outline-none">
+          <input type="text" id="buscador-catalogos" [ngModel]="busquedaCatalogos()" (ngModelChange)="busquedaCatalogos.set($event)" placeholder="Buscar catálogo por nombre o código..." class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-ihss-500 focus:outline-none">
         </div>
 
         <div class="space-y-2 flex-1 overflow-y-auto">
@@ -167,7 +167,9 @@
                 <p class="text-xs font-bold text-slate-900 leading-snug break-words" [title]="cat.nombre">{{ cat.nombre }}</p>
                 <span class="shrink-0 text-[10px] font-semibold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-full">{{ cat.elementos.length }} opc.</span>
               </div>
-              <span class="mt-0.5 block font-mono text-[10px] text-slate-500 truncate">{{ cat.codigo }}</span>
+              @if (catalogoAclaracionHomonimo(cat); as aclaracion) {
+                <span class="mt-0.5 block text-[11px] text-slate-500">{{ aclaracion }}</span>
+              }
               @if (catalogoEstaEnUso(cat.codigo)) { <div class="mt-2 flex items-center gap-1 text-[10px] font-medium text-ihss-700 bg-ihss-50 px-2 py-0.5 rounded-md"><span>🔗 En uso por {{ camposQueUsanCatalogo(cat.codigo).length }} campo(s)</span></div> }
             </div>
           }
@@ -204,7 +206,7 @@
         @if (catalogoActivo(); as cat) {
           <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm flex flex-wrap items-center justify-between gap-4">
             <div>
-              <div class="flex items-center gap-2 flex-wrap"><h3 class="text-sm font-bold text-slate-950 break-words">{{ cat.nombre }}</h3><span class="text-xs text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full font-medium">{{ cat.elementos.length }} elemento(s)</span><span class="font-mono text-[11px] text-slate-500">{{ cat.codigo }}</span></div>
+              <div class="flex items-center gap-2 flex-wrap"><h3 class="text-sm font-bold text-slate-950 break-words">{{ cat.nombre }}</h3><span class="text-xs text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full font-medium">{{ cat.elementos.length }} elemento(s)</span>@if (catalogoAclaracionHomonimo(cat); as aclaracion) { <span class="text-xs text-slate-500">{{ aclaracion }}</span> }</div>
               @if (camposQueUsanCatalogo(cat.codigo); as campos) {
                 @if (campos.length > 0) { <p class="text-[11px] text-ihss-700 mt-2 bg-ihss-50/70 p-2 rounded-lg border border-ihss-100">🔗 <strong>Asociado a {{ campos.length }} campo(s):</strong> {{ campos.map(c => c.campoEtiqueta).join(', ') }}</p> }
                 @else { <p class="text-[11px] text-slate-400 mt-1">Este catálogo no está referenciado por ningún campo actualmente.</p> }

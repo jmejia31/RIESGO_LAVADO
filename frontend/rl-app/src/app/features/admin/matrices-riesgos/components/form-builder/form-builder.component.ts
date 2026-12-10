@@ -55,6 +55,11 @@ export interface GuardadoDefinicionBuilder {
   catalogosRetirar: Array<{ catalogoId: number; codigo: string; revision: number; hash: string }>;
 }
 
+export interface SolicitudRecuperacionCatalogosBuilder {
+  hashEsperado: string;
+  tieneCambiosLocales: boolean;
+}
+
 import { ActionIconComponent } from '../../../../../shared/components/action-icon/action-icon.component';
 import { InstitutionalTooltipDirective } from '../../../../../shared/components/institutional-tooltip/institutional-tooltip.directive';
 import { obtenerCampoCanonico } from '../../models/campo-canonico-registry';
@@ -97,7 +102,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
 
   @Output() guardarJson = new EventEmitter<GuardadoDefinicionBuilder>();
   @Output() publicar = new EventEmitter<string>();
-  @Output() recuperarCatalogos = new EventEmitter<void>();
+  @Output() recuperarCatalogos = new EventEmitter<SolicitudRecuperacionCatalogosBuilder>();
   @Output() formulaCoincidenciaInvalidada = new EventEmitter<string>();
   @Output() cerrarErrorFeedback = new EventEmitter<void>();
   @Output() cerrarMensajeFeedback = new EventEmitter<void>();
@@ -111,12 +116,16 @@ export class FormBuilderComponent implements OnInit, OnChanges {
   });
   private readonly bajasCatalogoPendientes = new Map<number, { catalogoId: number; codigo: string; revision: number; hash: string }>();
   private readonly definicionCargadaValida = signal(true);
+  private baselineSerializadoPersistido = '';
 
   ngOnChanges(changes: SimpleChanges): void {
     const hashChange = changes['hashVersionPersistido'];
     if (hashChange && !hashChange.firstChange) {
       this.bajasCatalogoPendientes.clear();
       this.catalogosNuevosLocales.clear();
+      if (!changes['jsonDefinicion']) {
+        this.baselineSerializadoPersistido = serializarBuilderModelAJson(this.model());
+      }
     }
     const definicionChange = changes['jsonDefinicion'];
     if (definicionChange && !definicionChange.firstChange) this.cargarDefinicionRecibida();
@@ -166,22 +175,38 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     return canonicalCatalogCode(codigo);
   }
 
+  catalogoAclaracionHomonimo(catalogo: CatalogoBuilderModel): string | null {
+    const nombreNorm = catalogo.nombre.trim().toLocaleLowerCase('es');
+    const repeticiones = this.catalogosList().filter(item => item.nombre.trim().toLocaleLowerCase('es') === nombreNorm).length;
+    if (repeticiones < 2) return null;
+    const rol = this.extraerRolSemanticoCatalogo(catalogo)?.toUpperCase() ?? '';
+    if (rol === 'CALCULO') return 'Referencia de cálculo';
+    if (rol === 'CAPTURA') return 'Opciones del formulario';
+    if (rol === 'MONITOREO') return 'Opciones de monitoreo';
+    return null;
+  }
+
+  private extraerRolSemanticoCatalogo(catalogo: CatalogoBuilderModel): string | null {
+    const meta = catalogo.metadatosOriginales;
+    const nested = meta?.['metadatosOriginales'];
+    if (typeof meta?.['rolSemantico'] === 'string' && meta['rolSemantico'].trim()) {
+      return meta['rolSemantico'].trim();
+    }
+    if (nested && typeof nested === 'object' && !Array.isArray(nested)
+      && typeof (nested as Record<string, unknown>)['rolSemantico'] === 'string'
+      && ((nested as Record<string, unknown>)['rolSemantico'] as string).trim()) {
+      return ((nested as Record<string, unknown>)['rolSemantico'] as string).trim();
+    }
+    return null;
+  }
+
   readonly catalogosDisponiblesParaCampos = computed<Array<{ codigo: string; nombre: string; cantidadElementos: number; rolSemantico?: string | null }>>(() => {
-    return this.catalogosList().map(c => {
-      const meta = c.metadatosOriginales;
-      const nested = meta?.['metadatosOriginales'];
-      const rawRol = (typeof meta?.['rolSemantico'] === 'string' && meta['rolSemantico'].trim())
-        ? meta['rolSemantico'].trim()
-        : (nested && typeof nested === 'object' && !Array.isArray(nested) && typeof (nested as Record<string, unknown>)['rolSemantico'] === 'string' && ((nested as Record<string, unknown>)['rolSemantico'] as string).trim())
-          ? ((nested as Record<string, unknown>)['rolSemantico'] as string).trim()
-          : null;
-      return {
-        codigo: c.codigo,
-        nombre: c.nombre,
-        cantidadElementos: c.elementos?.length ?? 0,
-        rolSemantico: rawRol
-      };
-    });
+    return this.catalogosList().map(c => ({
+      codigo: c.codigo,
+      nombre: c.nombre,
+      cantidadElementos: c.elementos?.length ?? 0,
+      rolSemantico: this.extraerRolSemanticoCatalogo(c)
+    }));
   });
 
   get bloqueadoParaMutacion(): boolean {
@@ -209,6 +234,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     const parsed = normalizarJsonABuilderModel(this.jsonDefinicion, this.versionCodigo, 'Formulario Dinámico');
     if (!parsed.catalogos) parsed.catalogos = [];
     this.model.set(parsed);
+    this.baselineSerializadoPersistido = serializarBuilderModelAJson(parsed);
     if (parsed.secciones.length > 0) this.seccionActivaId.set(parsed.secciones[0].id);
     const activoActual = this.catalogoActivoCodigo();
     const coincideActivo = activoActual
@@ -217,9 +243,28 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     this.catalogoActivoCodigo.set(coincideActivo ? coincideActivo.codigo : (parsed.catalogos[0]?.codigo ?? null));
   }
 
+  tieneCambiosLocalesSinGuardar(): boolean {
+    if (this.bajasCatalogoPendientes.size > 0 || this.catalogosNuevosLocales.size > 0) return true;
+    if (this.catalogoEnEdicion() !== null || this.elementoEnEdicion() !== null) return true;
+    const actualSerializado = serializarBuilderModelAJson(this.model());
+    if (this.mostrarJsonAvanzado() && this.jsonAvanzadoStr().trim() !== actualSerializado.trim()) return true;
+    return this.baselineSerializadoPersistido !== '' && actualSerializado !== this.baselineSerializadoPersistido;
+  }
+
   solicitarRecuperarCatalogosBiblioteca(): void {
     if (this.bloqueadoParaMutacion || !this.esAdministrador || !this.puedeRecuperarCatalogos) return;
-    this.recuperarCatalogos.emit();
+    if (this.tieneCambiosLocalesSinGuardar()) {
+      this.feedbackCatalogo.set({
+        tipo: 'error',
+        mensaje: 'Existen cambios locales sin guardar en el borrador. Guarde o descarte sus cambios antes de sincronizar catálogos desde la biblioteca institucional.'
+      });
+      return;
+    }
+    this.feedbackCatalogo.set(null);
+    this.recuperarCatalogos.emit({
+      hashEsperado: this.hashVersionPersistido,
+      tieneCambiosLocales: false
+    });
   }
 
   private esDefinicionCargadaValida(json: string): boolean {

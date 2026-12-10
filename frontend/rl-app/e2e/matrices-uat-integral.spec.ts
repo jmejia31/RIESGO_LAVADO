@@ -792,17 +792,18 @@ test('Configuración de cálculo muestra referencias institucionales F01, F15 y 
   await page.getByRole('button', { name: 'Configuración de cálculo' }).click();
   await expect(page.getByRole('heading', { name: 'Configuración de cálculo' })).toBeVisible();
   for (const expected of [
-    { code: formulas[0].codigo, label: 'Valor del Riesgo Inherente', column: 'L', number: '01' },
-    { code: formulas[1].codigo, label: 'Frecuencia Residual (AUX)', column: 'AX', number: '15' },
-    { code: formulas[2].codigo, label: 'VRI-VRR', column: 'BQ', number: '34' }
+    { buttonName: 'Valor del riesgo inherente', code: formulas[0].codigo, label: 'Valor del Riesgo Inherente', column: 'L' },
+    { buttonName: 'Frecuencia residual auxiliar', code: formulas[1].codigo, label: 'Frecuencia Residual (AUX)', column: 'AX' },
+    { buttonName: 'Diferencia entre el VRI-VRR', code: formulas[2].codigo, label: 'VRI-VRR', column: 'BQ' }
   ]) {
-    await page.getByRole('button', { name: new RegExp(expected.code) }).click();
+    await page.getByRole('button', { name: new RegExp(expected.buttonName) }).click();
     const reference = page.locator('[data-institutional-formula-reference]');
     await expect(reference).toBeVisible();
+    await expect(reference).toContainText('Campo de la matriz');
     await expect(reference).toContainText(expected.label);
-    await expect(reference).toContainText(`Columna ${expected.column}`);
-    await expect(reference).toContainText(`Matriz Consolidada!${expected.column}2`);
-    await expect(reference).toContainText(expected.number);
+    await expect(reference).not.toContainText(`Columna ${expected.column}`);
+    await expect(reference).not.toContainText(`Matriz Consolidada!${expected.column}2`);
+    await expect(reference).not.toContainText(expected.code);
     await expect(reference.locator('input, textarea, select')).toHaveCount(0);
   }
   expect(mutations).toHaveLength(0);
@@ -2334,7 +2335,7 @@ test('N5-UI-PG: Publication Gate mantiene visibles motivo y acciones a 100% zoom
   await page.goto('/matrices-riesgos');
   await page.getByRole('button', { name: 'Configuración de cálculo' }).click();
   await expect(page.getByRole('heading', { name: 'Configuración de cálculo' })).toBeVisible();
-  await page.getByRole('button', { name: /UAT_PG_LAYOUT_01/ }).click();
+  await page.getByRole('button', { name: /Fórmula sintética Publication Gate/ }).click();
   await page.getByRole('button', { name: 'Revisar y publicar versión' }).click();
   await expect(page.getByRole('heading', { name: /Revisión de FORMULA · UAT_PG_LAYOUT_01 v1/ })).toBeVisible();
 
@@ -2436,19 +2437,19 @@ test('N5-UI-PG: Publication Gate mantiene visibles motivo y acciones a 100% zoom
   expect(pageErrors).toHaveLength(0);
 });
 
-test('N5-UX-CAT-UNICO: biblioteca única de 15 catálogos institucionales mantiene altura, jerarquía por nombre, scroll y geometría responsive', async ({ page }) => {
+test('N5-UX-CAT-UNICO: biblioteca única de 15 catálogos institucionales mantiene altura, jerarquía por nombre, desambiguación humana y sin apartado Información técnica', async ({ page }) => {
   const specs = [
-    { id: 26, codigo: 'MR_AREA_PRINCIPAL', nombre: 'Área principal', count: 22, rev: 1, rol: null },
-    { id: 27, codigo: 'MR_AREA_RESPONSABLE', nombre: 'Área responsable', count: 35, rev: 1, rol: null },
-    { id: 28, codigo: 'MR_AREA_CONSOLIDADA', nombre: 'Área consolidada', count: 1, rev: 1, rol: null },
-    { id: 29, codigo: 'MR_TIPO_RIESGO', nombre: 'Tipos de Riesgo', count: 12, rev: 1, rol: null },
-    { id: 30, codigo: 'MR_FRECUENCIA_1_5', nombre: 'Escala de Frecuencia', count: 5, rev: 1, rol: null },
-    { id: 31, codigo: 'MR_IMPACTO_1_5', nombre: 'Escala de Impacto', count: 5, rev: 1, rol: null },
-    { id: 32, codigo: 'MR_REGIMEN_AFECTADO', nombre: 'Régimen afectado', count: 7, rev: 4, rol: null },
-    { id: 33, codigo: 'MR_EFECTIVIDAD_CONTROLES', nombre: 'Efectividad de controles', count: 6, rev: 1, rol: null },
-    { id: 34, codigo: 'MR_RESPUESTA_RIESGO', nombre: 'Respuesta al riesgo', count: 4, rev: 1, rol: null },
-    { id: 35, codigo: 'MON_ESTADO_RIESGO', nombre: 'Estado del riesgo', count: 3, rev: 1, rol: null },
-    { id: 36, codigo: 'MON_ESTADO_CONTROL', nombre: 'Estado del control', count: 3, rev: 1, rol: null },
+    { id: 26, codigo: 'MR_AREA_PRINCIPAL', nombre: 'Área principal', count: 22, rev: 1, rol: 'CAPTURA' },
+    { id: 27, codigo: 'MR_AREA_RESPONSABLE', nombre: 'Área responsable', count: 35, rev: 1, rol: 'CAPTURA' },
+    { id: 28, codigo: 'MR_AREA_CONSOLIDADA', nombre: 'Área consolidada', count: 1, rev: 1, rol: 'CAPTURA' },
+    { id: 29, codigo: 'MR_TIPO_RIESGO', nombre: 'Tipos de Riesgo', count: 12, rev: 1, rol: 'CAPTURA' },
+    { id: 30, codigo: 'MR_FRECUENCIA_1_5', nombre: 'Escala de Frecuencia', count: 5, rev: 1, rol: 'CAPTURA' },
+    { id: 31, codigo: 'MR_IMPACTO_1_5', nombre: 'Escala de Impacto', count: 5, rev: 1, rol: 'CAPTURA' },
+    { id: 32, codigo: 'MR_REGIMEN_AFECTADO', nombre: 'Régimen afectado', count: 7, rev: 4, rol: 'CAPTURA' },
+    { id: 33, codigo: 'MR_EFECTIVIDAD_CONTROLES', nombre: 'Escala de Efectividad de Controles', count: 6, rev: 1, rol: 'CAPTURA' },
+    { id: 34, codigo: 'MR_RESPUESTA_RIESGO', nombre: 'Respuesta al riesgo', count: 4, rev: 1, rol: 'CAPTURA' },
+    { id: 35, codigo: 'MON_ESTADO_RIESGO', nombre: 'Estado del riesgo', count: 3, rev: 1, rol: 'MONITOREO' },
+    { id: 36, codigo: 'MON_ESTADO_CONTROL', nombre: 'Estado del control', count: 3, rev: 1, rol: 'MONITOREO' },
     { id: 40, codigo: 'CAT_NIVEL_RIESGO', nombre: 'Nivel de Riesgo Canonico (1-9)', count: 9, rev: 1, rol: 'CALCULO' },
     { id: 41, codigo: 'CAT_EFECTIVIDAD_ESCALA', nombre: 'Escala de Efectividad de Controles', count: 6, rev: 1, rol: 'CALCULO' },
     { id: 42, codigo: 'CAT_EFECTIVIDAD_NIVEL', nombre: 'Nivel Numerico de Efectividad', count: 6, rev: 1, rol: 'CALCULO' },
@@ -2519,10 +2520,20 @@ test('N5-UX-CAT-UNICO: biblioteca única de 15 catálogos institucionales mantie
   await expect(page.locator('.catalog-record')).toHaveCount(15);
   await expect(page.getByText('Captura y otros')).toHaveCount(0);
   await expect(page.getByText('Biblioteca institucional persistida')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Información técnica' })).toHaveCount(0);
+  await expect(page.locator('#catalogo-info-tecnica')).toHaveCount(0);
+
+  // Homónimos de efectividad de controles se distinguen con aclaración humana sin exponer códigos técnicos
+  await expect(page.getByRole('button', { name: 'Consultar catálogo Escala de Efectividad de Controles — Opciones del formulario' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Consultar catálogo Escala de Efectividad de Controles — Referencia de cálculo' })).toBeVisible();
+  await expect(page.locator('.catalog-master')).not.toContainText('MR_EFECTIVIDAD_CONTROLES');
+  await expect(page.locator('.catalog-master')).not.toContainText('CAT_EFECTIVIDAD_ESCALA');
 
   // Seleccionar Área responsable (35 elementos) usando su nombre institucional visible
   await page.getByRole('button', { name: 'Consultar catálogo Área responsable' }).click();
   await expect(page.locator('#catalogo-seleccionado-titulo')).toHaveText('Área responsable');
+  await expect(page.locator('.catalog-detail')).not.toContainText('MR_AREA_RESPONSABLE');
+  await expect(page.locator('.catalog-detail')).not.toContainText('Información técnica');
   await expect(page.locator('#catalogo-info-tecnica')).toHaveCount(0);
 
   const assertDesktopCatalogGeometry = async (viewport: { width: number; height: number }) => {
@@ -2574,7 +2585,8 @@ test('N5-UX-CAT-UNICO: biblioteca única de 15 catálogos institucionales mantie
     { width: 1280, height: 720 },
     { width: 1366, height: 768 },
     { width: 1420, height: 732 },
-    { width: 1440, height: 900 }
+    { width: 1440, height: 900 },
+    { width: 1920, height: 1080 }
   ]) {
     await assertDesktopCatalogGeometry(vp);
   }
@@ -2587,14 +2599,6 @@ test('N5-UX-CAT-UNICO: biblioteca única de 15 catálogos institucionales mantie
   const lastRow = page.locator('.catalog-detail__body tbody tr').last();
   await lastRow.scrollIntoViewIfNeeded();
   await expect(lastRow).toContainText('Elemento 35');
-
-  // Expandir Información técnica bajo demanda y verificar trazabilidad
-  const techToggle = page.getByRole('button', { name: 'Información técnica' });
-  await expect(techToggle).toHaveAttribute('aria-expanded', 'false');
-  await techToggle.click();
-  await expect(techToggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.locator('#catalogo-info-tecnica')).toContainText('MR_AREA_RESPONSABLE');
-  await expect(page.locator('#catalogo-info-tecnica')).toContainText('ID 27');
 
   // Incluir inactivos bajo demanda
   await page.getByLabel('Incluir inactivos').check();
@@ -2614,6 +2618,111 @@ test('N5-UX-CAT-UNICO: biblioteca única de 15 catálogos institucionales mantie
     expect(n.scrollWidth, `overflow en ${narrow.width}x${narrow.height}`).toBeLessThanOrEqual(n.clientWidth);
     expect(n.cycleNavBottom, `solapamiento en ${narrow.width}x${narrow.height}`).toBeLessThanOrEqual(n.calcHeaderTop + 1);
   }
+
+  expect(consoleErrors).toHaveLength(0);
+  expect(pageErrors).toHaveLength(0);
+});
+
+test('N5-UX-NAV: la barra superior del ciclo mantiene geometría idéntica en las 5 vistas y Reglas de cálculo presenta ficha funcional clara', async ({ page }) => {
+  await page.route('**/api/catalogos/matrices**', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify([])
+  }));
+  await page.route('**/api/matrices-riesgos/metodologia/vigente', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      success: true,
+      datos: {
+        versionFormularioId: 10,
+        codigo: 'MATRIZ_RIESGOS_LAFT_V1',
+        version: 1,
+        secciones: [],
+        catalogos: [],
+        reglas: [{ codigo: 'CALCULO_VRI_VRR', version: '1.0', algoritmoId: 'MATRICES_VRI_ADITIVO_1_9' }]
+      }
+    })
+  }));
+  await page.route('**/api/matrices-riesgos/configuracion-calculo/**', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ success: true, datos: [] })
+  }));
+
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+  page.on('console', msg => { if (msg.type() === 'error') consoleErrors.push(msg.text()); });
+  page.on('pageerror', err => pageErrors.push(err.message));
+
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/matrices-riesgos');
+  await expect(page.locator('.matrices-cycle-nav')).toBeVisible();
+
+  const measureCycleBar = async () => page.evaluate(() => {
+    const scroller = document.getElementById('contenido-principal');
+    if (scroller) scroller.scrollTop = 0;
+    const nav = document.querySelector('.matrices-cycle-nav') as HTMLElement | null;
+    const heading = document.querySelector('#titulo-ciclo-integral-matrices') as HTMLElement | null;
+    const subtitle = document.querySelector('.matrices-cycle-nav p') as HTMLElement | null;
+    const buttons = Array.from(document.querySelectorAll('.matrices-cycle-nav__tabs button')) as HTMLElement[];
+    const rect = (el: HTMLElement | null) => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { x: r.x, y: r.y, right: r.right, width: r.width, height: r.height };
+    };
+    return {
+      position: nav ? getComputedStyle(nav).position : '',
+      className: nav?.className ?? '',
+      scrollerClientWidth: scroller?.clientWidth ?? window.innerWidth,
+      headingVisible: !!heading && heading.getBoundingClientRect().height > 0,
+      subtitleVisible: !!subtitle && subtitle.getBoundingClientRect().height > 0,
+      nav: rect(nav),
+      buttons: buttons.map(b => ({ label: b.textContent?.trim() ?? '', rect: rect(b) }))
+    };
+  });
+
+  const baseline = await measureCycleBar();
+  expect(baseline.position).toBe('sticky');
+  expect(baseline.headingVisible).toBe(true);
+  expect(baseline.subtitleVisible).toBe(true);
+  expect(baseline.buttons).toHaveLength(5);
+
+  const views = ['Riesgos', 'Mitigación', 'Monitoreo', 'Configuración de cálculo', 'Matriz y evaluaciones'];
+  for (const label of views) {
+    await page.locator('.matrices-cycle-nav__tabs').getByRole('button', { name: label, exact: true }).click();
+    const current = await measureCycleBar();
+    const scrollbarDelta = current.scrollerClientWidth - baseline.scrollerClientWidth;
+    expect(current.position, `position sticky en ${label}`).toBe('sticky');
+    expect(current.className, `clases de barra idénticas en ${label}`).toBe(baseline.className);
+    expect(current.headingVisible, `título visible en ${label}`).toBe(true);
+    expect(current.subtitleVisible, `subtítulo visible en ${label}`).toBe(true);
+    expect(current.nav, `barra en ${label}`).not.toBeNull();
+    expect(Math.abs(current.nav!.x - baseline.nav!.x), `nav.x en ${label}`).toBeLessThanOrEqual(1);
+    expect(Math.abs(current.nav!.y - baseline.nav!.y), `nav.y en ${label}`).toBeLessThanOrEqual(1);
+    expect(Math.abs(current.nav!.width - (baseline.nav!.width + scrollbarDelta)), `nav.width en ${label}`).toBeLessThanOrEqual(1);
+    expect(Math.abs(current.nav!.height - baseline.nav!.height), `nav.height en ${label}`).toBeLessThanOrEqual(1);
+    expect(current.buttons).toHaveLength(5);
+    for (let i = 0; i < 5; i++) {
+      const b0 = baseline.buttons[i].rect!;
+      const b1 = current.buttons[i].rect!;
+      expect(Math.abs((b1.x - current.nav!.right) - (b0.x - baseline.nav!.right)), `botón ${i} alineación horizontal en ${label}`).toBeLessThanOrEqual(1);
+      expect(Math.abs(b1.y - b0.y), `botón ${i} y en ${label}`).toBeLessThanOrEqual(1);
+      expect(Math.abs(b1.width - b0.width), `botón ${i} width en ${label}`).toBeLessThanOrEqual(1);
+      expect(Math.abs(b1.height - b0.height), `botón ${i} height en ${label}`).toBeLessThanOrEqual(1);
+    }
+  }
+
+  // Verificar ficha funcional de Reglas de cálculo sin jerga técnica
+  await page.locator('.matrices-cycle-nav__tabs').getByRole('button', { name: 'Configuración de cálculo', exact: true }).click();
+  await page.getByRole('tab', { name: 'Reglas de cálculo' }).click();
+  await expect(page.getByText('Cálculo del riesgo inherente y residual')).toBeVisible();
+  await expect(page.getByText('Matriz de Riesgos LA/FT')).toBeVisible();
+  await expect(page.getByText('Escala aditiva de riesgo (1 a 9)')).toBeVisible();
+  await expect(page.locator('.calculation-workspace')).not.toContainText('CALCULO_VRI_VRR');
+  await expect(page.locator('.calculation-workspace')).not.toContainText('MATRICES_VRI_ADITIVO_1_9');
+  await expect(page.locator('.calculation-workspace')).not.toContainText('MATRIZ_RIESGOS_LAFT_V1');
+  await expect(page.locator('.calculation-workspace')).not.toContainText('IDENTIDAD DE REGLA');
 
   expect(consoleErrors).toHaveLength(0);
   expect(pageErrors).toHaveLength(0);
