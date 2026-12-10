@@ -14756,3 +14756,18 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
   1. `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.ts`: protegida nulabilidad de `MatrixFieldContract.key` (`string | null`) sin `!`, `any` ni casts; reemplazada la heurística `!!(metodologiaHistorica() || versionHistorica())` por resolución determinista basada en identidad (`verId` + `verVigente`) mediante `resolverVersionIdAplicablePresentacion`, `seccionesPresentacionAplicables` y `esVersionActualVigenteAcreditada`.
   2. `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.spec.ts`: regresión focal verificando nombres idénticos antes y después de guardar/reabrir la misma versión vigente, manejo seguro de `key: null` y preservación de fallback histórico cuando la evaluación corresponde a una versión anterior sin JSON histórico cargado.
 - **Verificación local:** revisión estática (incluyendo imports `SeccionFormulario` y `VersionFormularioDto`), sidecar `.sha256` recalculado y `git -c core.whitespace=cr-at-eol diff --cached --check` = `PASS`. Sin compilaciones ni pruebas locales. Issue #65 permanece `OPEN`; Nivel 6 no iniciado.
+
+---
+
+## 2026-12-09 21:58 -06:00 — ANTIG — Corrección consolidada Bloqueantes A (5 E2E + numeración pasos + multifamilia) y B (`css-what` `8.1.0`) del Gate `48465297590`
+
+- **Rama / Base:** `desarrollo` sobre `6e38ff08c094e895c650178df1e67e28c7067b38` (Gate `48465297590` `FAILURE` únicamente en paso 37 — 5 E2E — y paso 51 — `css-what 8.0.0`; backend 1,542 PASS y Oracle XE 47/47 + N5-NOM + Script 66 + TX12 en PASS).
+- **Commit funcional (`SOURCE_CODE_SHA`):** `486e74f6816a86e22051a72797ceddc7b87926b4` (`7` archivos, `+73/-41`).
+- **Bloqueante A:**
+  - `matrices-riesgos.component.ts`: preservada numeración visual de pasos (`1. `–`6. `) sin duplicar prefijos ni mutar títulos persistidos (`formatearTituloPasoBloque`), y resuelto escenario multifamilia acreditando `versionHistorica.verVigente === true` cuando coincide con `versionIdAplicable`.
+  - `matrices-riesgos.component.spec.ts`: añadida regresión focal multifamilia y ajustada expectativa de prefijo de paso.
+  - `frontend/rl-app/e2e/login-and-routing.spec.ts` y `frontend/rl-app/e2e/modal-shell-lock.spec.ts`: corregido selector por rol/modal en L474, actualizadas todas las expectativas obsoletas a N1/N2/N3 (incluidos L497–508, L541–549, L566, L585, L591 y L214/216/251/260/264) y verificada estabilidad de nombres antes/después de guardar, recargar y reabrir.
+- **Bloqueante B:**
+  - `frontend/rl-app/package.json` y `frontend/rl-app/package-lock.json`: actualizado `css-what` a `8.1.0` oficial compatible con `beasties@0.5.4` y `css-select@7.0.0` (`^8.0.0`), sin `npm audit fix --force` ni cambios de umbral.
+  - `tools/qa/P06_QA_PACKAGE_MANIFEST.json`: sincronizado (`P06-QA-REAL-2026-12-09-01`, `packageSha256 = dad1b029d26fc6410cb0c3219a0367290b74a0cb64320145d09a2c78d5b1e1f8`).
+- **Verificación local:** revisión estática integral, paridad LF de manifiesto P06, sidecar `.sha256` del expediente recalculado y `git -c core.whitespace=cr-at-eol diff --cached --check` = `PASS`. Sin compilaciones, pruebas, Docker, XE ni Playwright locales. Issue #65 permanece `OPEN`; Nivel 6 no iniciado.
