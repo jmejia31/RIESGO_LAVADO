@@ -14783,3 +14783,15 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
   2. `frontend/rl-app/e2e/login-and-routing.spec.ts`: `stubAuthenticatedMatrices` filtra por ID exacto en `GET /formularios/{id}` y `GET /metodologia/version/{id}` devolviendo `404` ante IDs no coincidentes.
   3. `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.spec.ts`: regresión focal sobre la ruta real `editarEvaluacion` (reapertura sin familia predeterminada, multifamilia, histórica no vigente, fallo `404` y respuesta obsoleta).
 - **Verificación local:** revisión estática integral, sidecar `.sha256` recalculado y `git -c core.whitespace=cr-at-eol diff --cached --check` = `PASS`. Sin compilaciones, pruebas, Docker, XE ni Playwright locales. `package.json`, `package-lock.json`, `P06_QA_PACKAGE_MANIFEST.json`, workflow CI y Oracle institucional intactos. Issue #65 permanece `OPEN`; Nivel 6 no iniciado.
+
+---
+
+## 2026-12-09 23:02 -06:00 — ANTIG — Cierre de última E2E (`matrices-uat-integral.spec.ts`) y guarda de identidad en edición/guardado (Gate `48472317529` / CHAT `#7575506837`)
+
+- **Rama / Base:** `desarrollo` sobre `d4fd0bc458edfd92ea9b451768096ae9854f7253` (Gate `48472317529`: 105/106 E2E PASS, 1,542 backend PASS, Oracle XE 47/47 PASS, `SECURITY_AUDIT=PASS_FULL_TREE`; único fallo en `matrices-uat-integral.spec.ts:2194`).
+- **Commit funcional (`SOURCE_CODE_SHA`):** `7886634fedce84bfe6b8418433b68a238820f921` (`3` archivos, `+81/-17`).
+- **Cambios:**
+  1. `frontend/rl-app/e2e/matrices-uat-integral.spec.ts`: actualizadas las 5 referencias obsoletas de bloques no declarados en L2194–2199 a N3 (`modalEditar` + `exact: true`), preservando `'3. Riesgo Residual y Respuesta'` y verificando `evaVersionId === 10` y nombres tras reapertura.
+  2. `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.ts`: blindaje de identidad en `seccionesModal`, `editarEvaluacion` (fail-closed cuando ambos contextos son discordantes/nulos) y `guardarBorradorEvaluacion` (cero escrituras sin definición acreditada para `actual.evaVersionId`), preservando edición histórica con metodología exacta.
+  3. `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.spec.ts`: regresión focal verificando bloqueo de edición y cero escrituras ante mismatch real de metodología y DTO con otra familia vigente global.
+- **Verificación local:** revisión estática, sidecar `.sha256` recalculado y `git -c core.whitespace=cr-at-eol diff --cached --check` = `PASS`. Sin compilaciones, pruebas, Docker, XE ni Playwright locales. Issue #65 permanece `OPEN`; Nivel 6 no iniciado.
