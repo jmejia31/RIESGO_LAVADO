@@ -70,43 +70,77 @@ public class CatalogosController : ControllerBase
     [Authorize(Roles = SystemRoles.Administrador)]
     [ModuloAuthorize(2)]
     [AuditRequired("Creación de borrador de catálogo institucional")]
-    public async Task<IActionResult> CrearMatriz([FromBody] CrearCatalogoMatricesDto dto) => Ok(await _service.CrearCatalogoMatricesAsync(dto, ObtenerUsuarioId()));
+    public Task<IActionResult> CrearMatriz([FromBody] CrearCatalogoMatricesDto dto) =>
+        EjecutarMutacionAsync(() => _service.CrearCatalogoMatricesAsync(dto, ObtenerUsuarioId()));
 
     [HttpPost("matrices/{id:long}/versiones")]
     [Authorize(Roles = SystemRoles.Administrador)]
     [ModuloAuthorize(2)]
     [AuditRequired("Creación de versión candidata de catálogo institucional")]
-    public async Task<IActionResult> CrearVersion(long id) => Ok(await _service.CrearVersionCatalogoAsync(id, ObtenerUsuarioId()));
+    public Task<IActionResult> CrearVersion(long id) =>
+        EjecutarMutacionAsync(() => _service.CrearVersionCatalogoAsync(id, ObtenerUsuarioId()));
 
     [HttpPost("matrices/{id:long}/revision")]
     [Authorize(Roles = SystemRoles.Administrador)]
     [ModuloAuthorize(2)]
     [AuditRequired("Envío de borrador de catálogo a revisión")]
-    public async Task<IActionResult> EnviarARevision(long id, [FromBody] CatalogoAprobacionDto dto) => Ok(await _service.EnviarARevisionAsync(id, ObtenerUsuarioId(), dto));
+    public Task<IActionResult> EnviarARevision(long id, [FromBody] CatalogoAprobacionDto dto) =>
+        EjecutarMutacionAsync(() => _service.EnviarARevisionAsync(id, ObtenerUsuarioId(), dto));
 
     [HttpPost("matrices/{id:long}/aprobar")]
     [Authorize(Roles = SystemRoles.Administrador)]
     [ModuloAuthorize(2)]
     [AuditRequired("Aprobación y publicación de catálogo institucional")]
-    public async Task<IActionResult> Aprobar(long id, [FromBody] CatalogoAprobacionDto dto) => Ok(await _service.AprobarCatalogoAsync(id, ObtenerUsuarioId(), dto));
+    public Task<IActionResult> Aprobar(long id, [FromBody] CatalogoAprobacionDto dto) =>
+        EjecutarMutacionAsync(() => _service.AprobarCatalogoAsync(id, ObtenerUsuarioId(), dto));
+
+    [HttpPost("matrices/{id:long}/retirar")]
+    [Authorize(Roles = SystemRoles.Administrador)]
+    [ModuloAuthorize(2)]
+    [AuditRequired("Retiro lógico de catálogo institucional")]
+    public Task<IActionResult> Retirar(long id, [FromBody] CatalogoAprobacionDto? dto = null) =>
+        EjecutarMutacionAsync(() => _service.RetirarCatalogoAsync(id, ObtenerUsuarioId(), dto ?? new CatalogoAprobacionDto()));
 
     [HttpPut("matrices/{id:long}")]
     [Authorize(Roles = SystemRoles.Administrador)]
     [ModuloAuthorize(2)]
     [AuditRequired("Edición de borrador de catálogo institucional")]
-    public async Task<IActionResult> ActualizarMatriz(long id, [FromBody] ActualizarCatalogoMatricesDto dto) => Ok(await _service.ActualizarCatalogoMatricesAsync(id, dto, ObtenerUsuarioId()));
+    public Task<IActionResult> ActualizarMatriz(long id, [FromBody] ActualizarCatalogoMatricesDto dto) =>
+        EjecutarMutacionAsync(() => _service.ActualizarCatalogoMatricesAsync(id, dto, ObtenerUsuarioId()));
 
     [HttpPost("matrices/{id:long}/elementos")]
     [Authorize(Roles = SystemRoles.Administrador)]
     [ModuloAuthorize(2)]
     [AuditRequired("Adición de elemento a catálogo institucional")]
-    public async Task<IActionResult> CrearElemento(long id, [FromBody] CrearElementoCatalogoMatricesDto dto) => Ok(await _service.CrearElementoCatalogoMatricesAsync(id, dto, ObtenerUsuarioId()));
+    public Task<IActionResult> CrearElemento(long id, [FromBody] CrearElementoCatalogoMatricesDto dto) =>
+        EjecutarMutacionAsync(() => _service.CrearElementoCatalogoMatricesAsync(id, dto, ObtenerUsuarioId()));
 
     [HttpPut("matrices/elementos/{id:long}")]
     [Authorize(Roles = SystemRoles.Administrador)]
     [ModuloAuthorize(2)]
     [AuditRequired("Edición de elemento de catálogo institucional")]
-    public async Task<IActionResult> ActualizarElemento(long id, [FromBody] ActualizarElementoCatalogoMatricesDto dto) => Ok(await _service.ActualizarElementoCatalogoMatricesAsync(id, dto, ObtenerUsuarioId()));
+    public Task<IActionResult> ActualizarElemento(long id, [FromBody] ActualizarElementoCatalogoMatricesDto dto) =>
+        EjecutarMutacionAsync(() => _service.ActualizarElementoCatalogoMatricesAsync(id, dto, ObtenerUsuarioId()));
+
+    private async Task<IActionResult> EjecutarMutacionAsync<T>(Func<Task<T>> operacion)
+    {
+        try
+        {
+            return Ok(await operacion());
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { success = false, mensaje = ex.Message });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { success = false, mensaje = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { success = false, mensaje = ex.Message });
+        }
+    }
 
     private long ObtenerUsuarioId() => long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), NumberStyles.None, CultureInfo.InvariantCulture, out long id) && id > 0
         ? id

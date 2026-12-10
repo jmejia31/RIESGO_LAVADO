@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Observable, catchError, forkJoin, of } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of, throwError } from 'rxjs';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 import { CatalogoService } from '../../../../../core/configuration/catalogo.service';
-import { CatalogoMatrices as CatalogoBibliotecaDto, ElementoCatalogoMatrices } from '../../../../../core/configuration/catalogo.models';
+import { CatalogoBibliotecaAdministracionDto, CatalogoMatrices as CatalogoBibliotecaDto, ElementoCatalogoMatrices } from '../../../../../core/configuration/catalogo.models';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
 import { CalculoConfiguracionService } from '../../data-access/calculo-configuracion.service';
 import {
@@ -44,6 +44,7 @@ export interface CatalogoBibliotecaCentralItem {
   nombreValido: boolean;
   activo: boolean;
   estadoMaestro: 'Activo' | 'Inactivo';
+  estadoCodigo: string;
   elementos: ElementoCatalogoMatrices[];
   elementosMaestro: ElementoCatalogoMatrices[];
   elementosRevision: ElementoCatalogoMatrices[] | null;
@@ -100,6 +101,19 @@ interface ParameterDraftForm {
   valorBooleano: boolean | null;
   valorTexto: string;
   valorFecha: string;
+}
+
+interface CatalogDraftForm {
+  codigo: string;
+  nombre: string;
+  rolSemantico: string;
+}
+
+interface CatalogElementDraftForm {
+  codigo: string;
+  valor: string;
+  orden: number;
+  activo: boolean;
 }
 
 type TipoRecursoPublicacion = 'FORMULA' | 'FUNCTION' | 'PARAMETER';
@@ -160,6 +174,8 @@ export class ConfiguracionCalculoComponent implements OnInit {
   readonly recursoPublicacion = signal<RecursoAprobadoSeleccionado | null>(null);
   motivoPublicacion = '';
   readonly catalogosBiblioteca = signal<CatalogoBibliotecaCentralItem[]>([]);
+  readonly flujoCatalogosGobernado = signal(false);
+  readonly catalogosEscrituraBloqueada = signal(false);
   readonly catalogosCargando = signal(false);
   readonly catalogosCargados = signal(false);
   readonly catalogosError = signal<string | null>(null);
@@ -167,6 +183,12 @@ export class ConfiguracionCalculoComponent implements OnInit {
   readonly incluirCatalogosInactivos = signal(false);
   readonly busquedaCatalogos = signal('');
   readonly catalogoSeleccionado = signal<CatalogoBibliotecaCentralItem | null>(null);
+  readonly modoCatalogo = signal<'none' | 'create' | 'edit'>('none');
+  readonly modoElementoCatalogo = signal<'none' | 'create' | 'edit'>('none');
+  readonly elementoCatalogoEditando = signal<ElementoCatalogoMatrices | null>(null);
+  readonly catalogoGuardando = signal(false);
+  catalogoForm: CatalogDraftForm = { codigo: '', nombre: '', rolSemantico: 'CAPTURA' };
+  elementoCatalogoForm: CatalogElementDraftForm = { codigo: '', valor: '', orden: 1, activo: true };
   readonly handlerKeys = ['IF_V1', 'IFERROR_V1', 'ROUND_V1', 'ROUNDDOWN_V1', 'MAX_V1', 'MIN_V1', 'MOD_V1', 'OR_V1', 'AND_V1', 'LOOKUP_V1'];
 
   readonly modoFormula = signal<'none' | 'create' | 'version' | 'edit'>('none');
@@ -228,18 +250,33 @@ export class ConfiguracionCalculoComponent implements OnInit {
     }
   }
 
-  cargarCatalogosBiblioteca(): void {
+  cargarCatalogosBiblioteca(seleccionarIdTrasCarga?: number | null, mensajeExito?: string | null, trasEscritura = false): void {
     const seq = ++this.solicitudCatalogosSeq;
     this.catalogosCargando.set(true);
     this.catalogosError.set(null);
     this.catalogosAdvertencia.set(null);
+    const admin$: Observable<CatalogoBibliotecaAdministracionDto> = typeof this.catalogosService.bibliotecaAdministracion === 'function'
+      ? this.catalogosService.bibliotecaAdministracion('local').pipe(
+          map(res => Array.isArray(res) ? { flujoGobernadoDisponible: false, catalogos: res } : res),
+          catchError(err => trasEscritura
+            ? throwError(() => err)
+            : this.catalogosService.matrices(true, 'local').pipe(
+                map(catalogos => ({ flujoGobernadoDisponible: false, catalogos }))
+              ))
+        )
+      : this.catalogosService.matrices(true, 'local').pipe(
+          map(catalogos => ({ flujoGobernadoDisponible: false, catalogos }))
+        );
     forkJoin({
-      maestros: this.catalogosService.matrices(true, 'local'),
+      admin: admin$,
       revisiones: this.catalogosService.bibliotecaMatrices().pipe(catchError(() => of<CatalogoBibliotecaDto[] | null>(null))),
       dependencias: this.config.listarDependenciasPublicables().pipe(catchError(() => of<DependenciaRecursoCalculoDto[] | null>(null)))
     }).subscribe({
       next: data => {
         if (seq !== this.solicitudCatalogosSeq) return;
+        this.flujoCatalogosGobernado.set(Boolean(data.admin.flujoGobernadoDisponible));
+        this.catalogosEscrituraBloqueada.set(false);
+        const maestros = data.admin.catalogos ?? [];
         const revisionesDisponibles = data.revisiones !== null;
         const dependenciasDisponibles = data.dependencias !== null;
         const revisionPorId = new Map<number, CatalogoBibliotecaDto>();
@@ -258,7 +295,8 @@ export class ConfiguracionCalculoComponent implements OnInit {
         const normalizarElementosComparables = (items: ElementoCatalogoMatrices[]) => items
           .map(e => `${e.orden}|${e.codigo.trim()}|${e.valor.trim()}|${e.activo ? '1' : '0'}`)
           .sort();
-        const items: CatalogoBibliotecaCentralItem[] = data.maestros.map(maestro => {
+        const items: CatalogoBibliotecaCentralItem[] = maestros.map(maestro => {
+          const estadoCodigo = (maestro.estado ?? (maestro.activo ? 'LEGACY_REVIEW' : 'INACTIVE')).trim().toUpperCase();
           const revision = revisionesDisponibles && !revisionDuplicadaIds.has(maestro.id) ? (revisionPorId.get(maestro.id) ?? null) : null;
           const dependencia = dependenciasDisponibles && !dependenciaDuplicadaIds.has(maestro.id) ? (dependenciaPorId.get(maestro.id) ?? null) : null;
           const discrepancias: string[] = [];
@@ -309,8 +347,8 @@ export class ConfiguracionCalculoComponent implements OnInit {
             : rolSemantico
               ? rolSemantico
               : 'Rol no declarado (esquema base)';
-          const version = dependencia?.version ?? revision?.version ?? (typeof maestro.version === 'number' && maestro.estado !== 'LEGACY_REVIEW' ? maestro.version : null);
-          const estadoRevision = revision?.estado ?? (maestro.estado && maestro.estado !== 'LEGACY_REVIEW' ? maestro.estado : null);
+          const version = dependencia?.version ?? revision?.version ?? (typeof maestro.version === 'number' && estadoCodigo !== 'LEGACY_REVIEW' ? maestro.version : null);
+          const estadoRevision = revision?.estado ?? (maestro.estado && estadoCodigo !== 'LEGACY_REVIEW' ? maestro.estado : null);
           const conciliacionCompleta = revisionesDisponibles && dependenciasDisponibles && !discrepancia;
           const elegibleCalculo = conciliacionCompleta && revision !== null && dependencia !== null && Boolean(revision.hash) && Boolean(dependencia.hash);
           const origenRevision = !revisionesDisponibles || !dependenciasDisponibles
@@ -329,6 +367,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
             nombreValido,
             activo: maestro.activo,
             estadoMaestro: maestro.activo ? 'Activo' : 'Inactivo',
+            estadoCodigo,
             elementos: elementosMaestro,
             elementosMaestro,
             elementosRevision,
@@ -349,9 +388,9 @@ export class ConfiguracionCalculoComponent implements OnInit {
           };
         });
         this.catalogosBiblioteca.set(items);
-        const seleccionadoId = this.catalogoSeleccionado()?.id ?? null;
-        if (seleccionadoId !== null) {
-          this.catalogoSeleccionado.set(items.find(item => item.id === seleccionadoId) ?? null);
+        const targetId = seleccionarIdTrasCarga !== undefined ? seleccionarIdTrasCarga : (this.catalogoSeleccionado()?.id ?? null);
+        if (targetId !== null) {
+          this.catalogoSeleccionado.set(items.find(item => item.id === targetId) ?? null);
         }
         this.sincronizarSeleccionCatalogo();
         if (data.revisiones === null || data.dependencias === null) {
@@ -359,12 +398,18 @@ export class ConfiguracionCalculoComponent implements OnInit {
         }
         this.catalogosCargando.set(false);
         this.catalogosCargados.set(true);
+        if (mensajeExito) this.establecerMensaje(mensajeExito);
       },
       error: error => {
         if (seq !== this.solicitudCatalogosSeq) return;
+        this.catalogosCargando.set(false);
+        if (trasEscritura) {
+          this.catalogosEscrituraBloqueada.set(true);
+          this.catalogosError.set(this.mensajeError(error, 'La operación se envió al servidor, pero no se pudo recargar y verificar el catálogo persistido. Se bloqueó la edición hasta recargar correctamente.'));
+          return;
+        }
         this.catalogosBiblioteca.set([]);
         this.cerrarDetalleCatalogo();
-        this.catalogosCargando.set(false);
         this.catalogosCargados.set(false);
         this.catalogosError.set(this.mensajeError(error, 'No se pudieron cargar los catálogos institucionales. Recargue o contacte al administrador.'));
       }
@@ -401,12 +446,42 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   catalogosFiltrados(): CatalogoBibliotecaCentralItem[] {
-    const base = (this.incluirCatalogosInactivos()
-      ? this.catalogosBiblioteca()
-      : this.catalogosBiblioteca().filter(item => item.activo))
+    const todos = this.catalogosBiblioteca();
+    const esBorradorORevision = (item: CatalogoBibliotecaCentralItem) =>
+      item.estadoCodigo === 'DRAFT' || item.estadoCodigo === 'IN_REVIEW';
+    let candidatos: CatalogoBibliotecaCentralItem[];
+    if (this.flujoCatalogosGobernado()) {
+      const grupos = new Map<string, CatalogoBibliotecaCentralItem[]>();
+      for (const item of todos) {
+        const key = item.codigo.trim().toUpperCase();
+        const lista = grupos.get(key) ?? [];
+        lista.push(item);
+        grupos.set(key, lista);
+      }
+      candidatos = [];
+      for (const grupo of grupos.values()) {
+        const activo = grupo.find(i => i.activo);
+        const pendiente = grupo
+          .filter(esBorradorORevision)
+          .sort((a, b) => (b.version ?? 0) - (a.version ?? 0) || b.id - a.id)[0];
+        const retirado = grupo
+          .slice()
+          .sort((a, b) => (b.version ?? 0) - (a.version ?? 0) || b.id - a.id)[0];
+        if (activo) candidatos.push(activo);
+        else if (pendiente) candidatos.push(pendiente);
+        else if (this.incluirCatalogosInactivos() && retirado) candidatos.push(retirado);
+      }
+    } else {
+      candidatos = this.incluirCatalogosInactivos()
+        ? todos
+        : todos.filter(item => item.activo || esBorradorORevision(item));
+    }
+    const base = candidatos
       .slice()
       .sort((a, b) => {
-        if (a.activo !== b.activo) return a.activo ? -1 : 1;
+        const aVisible = a.activo || esBorradorORevision(a);
+        const bVisible = b.activo || esBorradorORevision(b);
+        if (aVisible !== bVisible) return aVisible ? -1 : 1;
         const nombreA = a.nombreValido ? a.nombre : a.codigo;
         const nombreB = b.nombreValido ? b.nombre : b.codigo;
         const byName = nombreA.localeCompare(nombreB, 'es', { sensitivity: 'base' });
@@ -416,6 +491,74 @@ export class ConfiguracionCalculoComponent implements OnInit {
     if (!q) return base;
     return base.filter(item => [item.nombre, item.codigo]
       .some(value => normalizarBusquedaFormula(value).includes(q)));
+  }
+
+  versionesCatalogoSeleccionado(): CatalogoBibliotecaCentralItem[] {
+    const sel = this.catalogoSeleccionado();
+    if (!sel || !this.flujoCatalogosGobernado()) return [];
+    const key = sel.codigo.trim().toUpperCase();
+    return this.catalogosBiblioteca()
+      .filter(item => item.codigo.trim().toUpperCase() === key)
+      .sort((a, b) => (b.version ?? 0) - (a.version ?? 0) || b.id - a.id);
+  }
+
+  catalogoPosicion(): string {
+    const items = this.catalogosFiltrados();
+    const sel = this.catalogoSeleccionado();
+    if (!sel) return this.etiquetaContadorCatalogos();
+    const idx = items.findIndex(item => item.id === sel.id || (this.flujoCatalogosGobernado() && item.codigo.trim().toUpperCase() === sel.codigo.trim().toUpperCase()));
+    return idx >= 0 ? `${idx + 1} de ${items.length}` : this.etiquetaContadorCatalogos();
+  }
+
+  navegarCatalogo(delta: -1 | 1): void {
+    const items = this.catalogosFiltrados();
+    const sel = this.catalogoSeleccionado();
+    if (!sel) return;
+    const idx = items.findIndex(item => item.id === sel.id || (this.flujoCatalogosGobernado() && item.codigo.trim().toUpperCase() === sel.codigo.trim().toUpperCase()));
+    const next = idx + delta;
+    if (idx >= 0 && next >= 0 && next < items.length) this.seleccionarCatalogo(items[next]);
+  }
+
+  puedeNavegarCatalogo(delta: -1 | 1): boolean {
+    const items = this.catalogosFiltrados();
+    const sel = this.catalogoSeleccionado();
+    if (!sel) return false;
+    const idx = items.findIndex(item => item.id === sel.id || (this.flujoCatalogosGobernado() && item.codigo.trim().toUpperCase() === sel.codigo.trim().toUpperCase()));
+    return idx >= 0 && idx + delta >= 0 && idx + delta < items.length;
+  }
+
+  catalogoEstadoEtiqueta(item: CatalogoBibliotecaCentralItem): string {
+    switch (item.estadoCodigo) {
+      case 'DRAFT': return 'Borrador';
+      case 'IN_REVIEW': return 'En revisión';
+      case 'APPROVED': return 'Aprobado';
+      case 'RETIRED': return 'Retirado';
+      case 'REJECTED': return 'Rechazado';
+      default: return item.activo ? 'Activo' : 'Inactivo';
+    }
+  }
+
+  catalogoEsBorradorEditable(item: CatalogoBibliotecaCentralItem | null): boolean {
+    return Boolean(item && this.flujoCatalogosGobernado() && !this.catalogosEscrituraBloqueada() && item.estadoCodigo === 'DRAFT' && !item.activo);
+  }
+
+  catalogoEnRevision(item: CatalogoBibliotecaCentralItem | null): boolean {
+    return Boolean(item && this.flujoCatalogosGobernado() && !this.catalogosEscrituraBloqueada() && item.estadoCodigo === 'IN_REVIEW' && !item.activo);
+  }
+
+  catalogoAdmiteNuevaVersion(item: CatalogoBibliotecaCentralItem | null): boolean {
+    return Boolean(item && this.flujoCatalogosGobernado() && !this.catalogosEscrituraBloqueada() && item.activo && (item.estadoCodigo === 'APPROVED' || item.estadoCodigo === 'LEGACY_REVIEW'));
+  }
+
+  catalogoAdmiteRetiro(item: CatalogoBibliotecaCentralItem | null): boolean {
+    return Boolean(item && this.flujoCatalogosGobernado() && !this.catalogosEscrituraBloqueada() && item.estadoCodigo !== 'RETIRED');
+  }
+
+  catalogoSeleccionadoCoincide(item: CatalogoBibliotecaCentralItem): boolean {
+    const sel = this.catalogoSeleccionado();
+    if (!sel) return false;
+    if (sel.id === item.id) return true;
+    return this.flujoCatalogosGobernado() && sel.codigo.trim().toUpperCase() === item.codigo.trim().toUpperCase();
   }
 
   catalogoNombreDuplicado(item: CatalogoBibliotecaCentralItem): boolean {
@@ -494,7 +637,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
 
   funcionResumenVersion(version: FuncionVersionDto): string {
     const tipo = this.funcionTipoLegible(version.tipo);
-    const rango = version.maxArity == null
+    const rango = (version.maxArity === null || version.maxArity === undefined)
       ? (version.minArity === 1 ? 'al menos 1 argumento' : `al menos ${version.minArity} argumentos`)
       : version.minArity === version.maxArity
         ? (version.minArity === 1 ? '1 argumento' : `${version.minArity} argumentos`)
@@ -533,7 +676,13 @@ export class ConfiguracionCalculoComponent implements OnInit {
 
   private sincronizarSeleccionCatalogo(): void {
     const seleccionado = this.catalogoSeleccionado();
-    if (seleccionado && !this.catalogosFiltrados().some(item => item.id === seleccionado.id)) {
+    if (!seleccionado) return;
+    const visibles = this.catalogosFiltrados();
+    const coincide = visibles.some(item =>
+      item.id === seleccionado.id
+      || (this.flujoCatalogosGobernado() && item.codigo.trim().toUpperCase() === seleccionado.codigo.trim().toUpperCase())
+    );
+    if (!coincide) {
       this.cerrarDetalleCatalogo();
     }
   }
@@ -691,11 +840,357 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   seleccionarCatalogo(item: CatalogoBibliotecaCentralItem): void {
+    this.modoCatalogo.set('none');
+    this.modoElementoCatalogo.set('none');
+    this.elementoCatalogoEditando.set(null);
+    this.limpiarMensajes();
     this.catalogoSeleccionado.set(item);
   }
 
   cerrarDetalleCatalogo(): void {
+    this.modoCatalogo.set('none');
+    this.modoElementoCatalogo.set('none');
+    this.elementoCatalogoEditando.set(null);
     this.catalogoSeleccionado.set(null);
+  }
+
+  prepararNuevoCatalogo(): void {
+    if (!this.flujoCatalogosGobernado() || this.catalogosEscrituraBloqueada() || this.catalogoGuardando()) return;
+    this.limpiarMensajes();
+    this.modoElementoCatalogo.set('none');
+    this.elementoCatalogoEditando.set(null);
+    this.catalogoForm = { codigo: '', nombre: '', rolSemantico: 'CAPTURA' };
+    this.modoCatalogo.set('create');
+  }
+
+  editarCatalogoBorrador(): void {
+    const sel = this.catalogoSeleccionado();
+    if (!this.catalogoEsBorradorEditable(sel) || this.catalogoGuardando() || !sel) return;
+    this.limpiarMensajes();
+    this.modoElementoCatalogo.set('none');
+    this.elementoCatalogoEditando.set(null);
+    this.catalogoForm = {
+      codigo: sel.codigo,
+      nombre: sel.nombre,
+      rolSemantico: sel.rolSemantico ?? 'CAPTURA'
+    };
+    this.modoCatalogo.set('edit');
+  }
+
+  cancelarEdicionCatalogo(): void {
+    this.modoCatalogo.set('none');
+    this.limpiarMensajes();
+  }
+
+  catalogoFormularioValido(): boolean {
+    const nombreValido = this.catalogoForm.nombre.trim().length > 0 && this.catalogoForm.nombre.trim().length <= 150;
+    if (this.modoCatalogo() === 'create') {
+      return this.catalogoForm.codigo.trim().length > 0 && this.catalogoForm.codigo.trim().length <= 50 && nombreValido;
+    }
+    return nombreValido;
+  }
+
+  guardarCatalogo(): void {
+    if (!this.flujoCatalogosGobernado() || this.catalogosEscrituraBloqueada() || this.catalogoGuardando() || !this.catalogoFormularioValido()) return;
+    this.limpiarMensajes();
+    const rol = this.catalogoForm.rolSemantico.trim() || null;
+    if (this.modoCatalogo() === 'create') {
+      const codigo = this.catalogoForm.codigo.trim().toUpperCase();
+      const nombre = this.catalogoForm.nombre.trim();
+      this.catalogoGuardando.set(true);
+      this.catalogosService.crearMatriz(codigo, nombre, rol).subscribe({
+        next: nuevoId => {
+          this.catalogoGuardando.set(false);
+          if (!Number.isInteger(nuevoId) || nuevoId <= 0) {
+            this.establecerError('El servidor no confirmó la creación del borrador del catálogo.');
+            return;
+          }
+          this.modoCatalogo.set('none');
+          this.cargarCatalogosBiblioteca(nuevoId, 'Borrador de catálogo creado correctamente.', true);
+        },
+        error: error => {
+          this.catalogoGuardando.set(false);
+          this.establecerError(this.mensajeError(error, 'No se pudo crear el borrador del catálogo.'));
+        }
+      });
+      return;
+    }
+    const sel = this.catalogoSeleccionado();
+    if (this.modoCatalogo() === 'edit' && sel && this.catalogoEsBorradorEditable(sel)) {
+      const nombre = this.catalogoForm.nombre.trim();
+      this.catalogoGuardando.set(true);
+      this.catalogosService.actualizarMatriz(sel.id, nombre, false, rol).subscribe({
+        next: ok => {
+          this.catalogoGuardando.set(false);
+          if (ok !== true) {
+            this.establecerError('No se pudo actualizar el borrador del catálogo. Verifique que siga en estado Borrador.');
+            return;
+          }
+          this.modoCatalogo.set('none');
+          this.cargarCatalogosBiblioteca(sel.id, 'Borrador de catálogo actualizado correctamente.', true);
+        },
+        error: error => {
+          this.catalogoGuardando.set(false);
+          this.establecerError(this.mensajeError(error, 'No se pudo actualizar el borrador del catálogo.'));
+        }
+      });
+    }
+  }
+
+  prepararNuevoElementoCatalogo(): void {
+    const sel = this.catalogoSeleccionado();
+    if (!this.catalogoEsBorradorEditable(sel) || this.catalogoGuardando() || !sel) return;
+    this.limpiarMensajes();
+    const siguienteOrden = sel.elementosMaestro.reduce((max, el) => Math.max(max, el.orden), 0) + 1;
+    this.elementoCatalogoEditando.set(null);
+    this.elementoCatalogoForm = { codigo: '', valor: '', orden: siguienteOrden, activo: true };
+    this.modoElementoCatalogo.set('create');
+  }
+
+  editarElementoCatalogo(el: ElementoCatalogoMatrices): void {
+    const sel = this.catalogoSeleccionado();
+    if (!this.catalogoEsBorradorEditable(sel) || this.catalogoGuardando()) return;
+    this.limpiarMensajes();
+    this.elementoCatalogoEditando.set(el);
+    this.elementoCatalogoForm = { codigo: el.codigo, valor: el.valor, orden: el.orden, activo: el.activo };
+    this.modoElementoCatalogo.set('edit');
+  }
+
+  cancelarEdicionElementoCatalogo(): void {
+    this.modoElementoCatalogo.set('none');
+    this.elementoCatalogoEditando.set(null);
+    this.limpiarMensajes();
+  }
+
+  elementoCatalogoFormularioValido(): boolean {
+    const valorValido = this.elementoCatalogoForm.valor.trim().length > 0 && this.elementoCatalogoForm.valor.trim().length <= 255;
+    const ordenValido = Number.isInteger(Number(this.elementoCatalogoForm.orden)) && Number(this.elementoCatalogoForm.orden) >= 1;
+    if (this.modoElementoCatalogo() === 'create') {
+      return this.elementoCatalogoForm.codigo.trim().length > 0 && this.elementoCatalogoForm.codigo.trim().length <= 50 && valorValido && ordenValido;
+    }
+    return valorValido && ordenValido;
+  }
+
+  guardarElementoCatalogo(): void {
+    const sel = this.catalogoSeleccionado();
+    if (!this.catalogoEsBorradorEditable(sel) || this.catalogoGuardando() || !sel || !this.elementoCatalogoFormularioValido()) return;
+    this.limpiarMensajes();
+    const orden = Number(this.elementoCatalogoForm.orden);
+    if (this.modoElementoCatalogo() === 'create') {
+      this.catalogoGuardando.set(true);
+      this.catalogosService.crearElemento(sel.id, this.elementoCatalogoForm.codigo.trim(), this.elementoCatalogoForm.valor.trim(), orden).subscribe({
+        next: nuevoId => {
+          this.catalogoGuardando.set(false);
+          if (!Number.isInteger(nuevoId) || nuevoId <= 0) {
+            this.establecerError('El servidor no confirmó la creación del elemento.');
+            return;
+          }
+          this.modoElementoCatalogo.set('none');
+          this.cargarCatalogosBiblioteca(sel.id, 'Elemento agregado al borrador del catálogo.', true);
+        },
+        error: error => {
+          this.catalogoGuardando.set(false);
+          this.establecerError(this.mensajeError(error, 'No se pudo agregar el elemento al catálogo.'));
+        }
+      });
+      return;
+    }
+    const editando = this.elementoCatalogoEditando();
+    if (this.modoElementoCatalogo() === 'edit' && editando) {
+      this.catalogoGuardando.set(true);
+      this.catalogosService.actualizarElemento(editando.id, this.elementoCatalogoForm.valor.trim(), orden, this.elementoCatalogoForm.activo).subscribe({
+        next: ok => {
+          this.catalogoGuardando.set(false);
+          if (ok !== true) {
+            this.establecerError('No se pudo actualizar el elemento del borrador.');
+            return;
+          }
+          this.modoElementoCatalogo.set('none');
+          this.elementoCatalogoEditando.set(null);
+          this.cargarCatalogosBiblioteca(sel.id, 'Elemento actualizado correctamente.', true);
+        },
+        error: error => {
+          this.catalogoGuardando.set(false);
+          this.establecerError(this.mensajeError(error, 'No se pudo actualizar el elemento del catálogo.'));
+        }
+      });
+    }
+  }
+
+  reordenarElementoCatalogo(el: ElementoCatalogoMatrices, delta: -1 | 1): void {
+    const sel = this.catalogoSeleccionado();
+    if (!this.catalogoEsBorradorEditable(sel) || this.catalogoGuardando() || !sel) return;
+    const lista = sel.elementosMaestro;
+    const idx = lista.findIndex(item => item.id === el.id);
+    const destino = idx + delta;
+    if (idx < 0 || destino < 0 || destino >= lista.length) return;
+    const vecino = lista[destino];
+    const nuevoOrdenEl = vecino.orden === el.orden ? Math.max(1, el.orden + delta) : vecino.orden;
+    const nuevoOrdenVecino = el.orden === nuevoOrdenEl ? Math.max(1, vecino.orden - delta) : el.orden;
+    this.catalogoGuardando.set(true);
+    this.limpiarMensajes();
+    forkJoin([
+      this.catalogosService.actualizarElemento(el.id, el.valor, nuevoOrdenEl, el.activo),
+      this.catalogosService.actualizarElemento(vecino.id, vecino.valor, nuevoOrdenVecino, vecino.activo)
+    ]).subscribe({
+      next: ([ok1, ok2]) => {
+        this.catalogoGuardando.set(false);
+        if (ok1 !== true || ok2 !== true) {
+          this.establecerError('No se pudo completar el reordenamiento de elementos.');
+          return;
+        }
+        this.cargarCatalogosBiblioteca(sel.id, 'Orden de elementos actualizado.', true);
+      },
+      error: error => {
+        this.catalogoGuardando.set(false);
+        this.establecerError(this.mensajeError(error, 'No se pudo reordenar los elementos del catálogo.'));
+      }
+    });
+  }
+
+  alternarEstadoElementoCatalogo(el: ElementoCatalogoMatrices): void {
+    const sel = this.catalogoSeleccionado();
+    if (!this.catalogoEsBorradorEditable(sel) || this.catalogoGuardando() || !sel) return;
+    this.catalogoGuardando.set(true);
+    this.limpiarMensajes();
+    this.catalogosService.actualizarElemento(el.id, el.valor, el.orden, !el.activo).subscribe({
+      next: ok => {
+        this.catalogoGuardando.set(false);
+        if (ok !== true) {
+          this.establecerError('No se pudo cambiar el estado del elemento.');
+          return;
+        }
+        this.cargarCatalogosBiblioteca(sel.id, !el.activo ? 'Elemento activado.' : 'Elemento desactivado.', true);
+      },
+      error: error => {
+        this.catalogoGuardando.set(false);
+        this.establecerError(this.mensajeError(error, 'No se pudo cambiar el estado del elemento.'));
+      }
+    });
+  }
+
+  async crearVersionCatalogo(): Promise<void> {
+    const sel = this.catalogoSeleccionado();
+    if (!this.catalogoAdmiteNuevaVersion(sel) || this.catalogoGuardando() || !sel) return;
+    const confirmado = await this.confirmation.confirm({
+      title: 'Crear nueva versión de catálogo',
+      message: `Se creará un nuevo borrador versionado de «${sel.nombreValido ? sel.nombre : sel.codigo}» sin modificar la revisión publicada ni los formularios existentes.`,
+      confirmLabel: 'Crear versión',
+      cancelLabel: 'Cancelar',
+      confirmIcon: 'versions',
+      confirmVariant: 'primary'
+    });
+    if (!confirmado || this.catalogoGuardando()) return;
+    this.catalogoGuardando.set(true);
+    this.limpiarMensajes();
+    this.catalogosService.crearVersionMatriz(sel.id).subscribe({
+      next: nuevaId => {
+        this.catalogoGuardando.set(false);
+        if (!Number.isInteger(nuevaId) || nuevaId <= 0) {
+          this.establecerError('El servidor no confirmó la creación de la nueva versión del catálogo.');
+          return;
+        }
+        this.cargarCatalogosBiblioteca(nuevaId, 'Nueva versión borrador creada correctamente.', true);
+      },
+      error: error => {
+        this.catalogoGuardando.set(false);
+        this.establecerError(this.mensajeError(error, 'No se pudo crear una nueva versión del catálogo.'));
+      }
+    });
+  }
+
+  async enviarCatalogoARevision(): Promise<void> {
+    const sel = this.catalogoSeleccionado();
+    if (!this.catalogoEsBorradorEditable(sel) || this.catalogoGuardando() || !sel) return;
+    if (!sel.elementosMaestro.some(el => el.activo)) {
+      this.establecerError('Agregue al menos un elemento activo antes de enviar el catálogo a revisión.');
+      return;
+    }
+    const confirmado = await this.confirmation.confirm({
+      title: 'Enviar catálogo a revisión',
+      message: `El borrador «${sel.nombreValido ? sel.nombre : sel.codigo}» pasará a estado En revisión y quedará listo para aprobación por otro administrador.`,
+      confirmLabel: 'Enviar a revisión',
+      cancelLabel: 'Cancelar',
+      confirmIcon: 'validate',
+      confirmVariant: 'primary'
+    });
+    if (!confirmado || this.catalogoGuardando()) return;
+    this.catalogoGuardando.set(true);
+    this.limpiarMensajes();
+    this.catalogosService.enviarRevisionMatriz(sel.id, 'Enviado a revisión desde Configuración de cálculo').subscribe({
+      next: ok => {
+        this.catalogoGuardando.set(false);
+        if (ok !== true) {
+          this.establecerError('No se pudo enviar el catálogo a revisión.');
+          return;
+        }
+        this.cargarCatalogosBiblioteca(sel.id, 'Catálogo enviado a revisión correctamente.', true);
+      },
+      error: error => {
+        this.catalogoGuardando.set(false);
+        this.establecerError(this.mensajeError(error, 'No se pudo enviar el catálogo a revisión.'));
+      }
+    });
+  }
+
+  async aprobarCatalogo(): Promise<void> {
+    const sel = this.catalogoSeleccionado();
+    if (!this.catalogoEnRevision(sel) || this.catalogoGuardando() || !sel) return;
+    const confirmado = await this.confirmation.confirm({
+      title: 'Aprobar y publicar catálogo',
+      message: `Se aprobará y publicará «${sel.nombreValido ? sel.nombre : sel.codigo}» generando su revisión inmutable. Las versiones anteriores y formularios publicados permanecerán intactos.`,
+      confirmLabel: 'Aprobar y publicar',
+      cancelLabel: 'Cancelar',
+      confirmIcon: 'approve',
+      confirmVariant: 'primary'
+    });
+    if (!confirmado || this.catalogoGuardando()) return;
+    this.catalogoGuardando.set(true);
+    this.limpiarMensajes();
+    this.catalogosService.aprobarMatriz(sel.id, 'Aprobado desde Configuración de cálculo').subscribe({
+      next: ok => {
+        this.catalogoGuardando.set(false);
+        if (ok !== true) {
+          this.establecerError('No se pudo aprobar el catálogo.');
+          return;
+        }
+        this.cargarCatalogosBiblioteca(sel.id, 'Catálogo aprobado y publicado correctamente.', true);
+      },
+      error: error => {
+        this.catalogoGuardando.set(false);
+        this.establecerError(this.mensajeError(error, 'No se pudo aprobar el catálogo.'));
+      }
+    });
+  }
+
+  async retirarCatalogo(): Promise<void> {
+    const sel = this.catalogoSeleccionado();
+    if (!this.catalogoAdmiteRetiro(sel) || this.catalogoGuardando() || !sel) return;
+    const confirmado = await this.confirmation.confirm({
+      title: 'Retirar catálogo lógicamente',
+      message: `Se retirará lógicamente «${sel.nombreValido ? sel.nombre : sel.codigo}». No podrá asociarse a nuevos campos; el historial persistido se conserva intacto.`,
+      confirmLabel: 'Retirar catálogo',
+      cancelLabel: 'Cancelar',
+      confirmIcon: 'deactivate',
+      confirmVariant: 'danger'
+    });
+    if (!confirmado || this.catalogoGuardando()) return;
+    this.catalogoGuardando.set(true);
+    this.limpiarMensajes();
+    this.catalogosService.retirarMatriz(sel.id, 'Retiro lógico desde Configuración de cálculo').subscribe({
+      next: ok => {
+        this.catalogoGuardando.set(false);
+        if (ok !== true) {
+          this.establecerError('No se pudo retirar el catálogo.');
+          return;
+        }
+        this.cargarCatalogosBiblioteca(null, 'Catálogo retirado lógicamente.', true);
+      },
+      error: error => {
+        this.catalogoGuardando.set(false);
+        this.establecerError(this.mensajeError(error, 'No se pudo retirar el catálogo.'));
+      }
+    });
   }
 
   formulaPosicion(): string {

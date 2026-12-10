@@ -1,9 +1,11 @@
-import { ApplicationRef, ChangeDetectionStrategy, Component, ComponentRef, EnvironmentInjector, HostListener, OnInit, OnDestroy, computed, createComponent, inject, signal } from '@angular/core';
+import { ApplicationRef, ChangeDetectionStrategy, Component, ComponentRef, EnvironmentInjector, HostListener, OnInit, OnDestroy, ViewChild, computed, createComponent, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Observable, Subscription, catchError, forkJoin, from, map, mergeMap, of, switchMap, timer, toArray } from 'rxjs';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
 import { CalculoConfiguracionService } from '../../data-access/calculo-configuracion.service';
+import { CatalogoService } from '../../../../../core/configuration/catalogo.service';
+import { CatalogoMatrices } from '../../../../../core/configuration/catalogo.models';
 import {
   CampoFormulario,
   DefinicionFormularioEditable,
@@ -84,6 +86,8 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   private readonly globalState = inject(GlobalHttpStateService);
   private readonly authService = inject(AuthService);
   private readonly calculoConfig = inject(CalculoConfiguracionService, { optional: true });
+  private readonly catalogosService = inject(CatalogoService, { optional: true });
+  @ViewChild(FormBuilderComponent) private formBuilderRef?: FormBuilderComponent;
   private readonly reportPreview = inject(ReportPreviewService);
   private readonly confirmation = inject(InstitutionalConfirmationService);
   private readonly applicationRef = inject(ApplicationRef);
@@ -458,6 +462,8 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   readonly soloLecturaDefinicion = signal<boolean>(false);
   readonly formulasCentralDisponibles = signal<FormulaVersionSelectorOption[]>([]);
   readonly formulasCentralesMetadataDisponible = signal(false);
+  readonly catalogosCentralDisponibles = signal<CatalogoMatrices[]>([]);
+  readonly catalogosCentralError = signal<string | null>(null);
   readonly formulaCoincidencias = signal<Readonly<Record<string, FormulaCoincidenciaEstado>>>({});
   definicionTecnica = '';
 
@@ -3182,6 +3188,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         this.definicionTecnica = this.formatearDefinicion(versionAutoritativa.verJson);
         this.formulaCoincidencias.set({});
         this.cargarFormulasCentrales();
+        this.cargarCatalogosCentrales();
       },
       error: error => {
         this.cargando.set(false);
@@ -3238,6 +3245,48 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       error: () => {
         this.formulasCentralDisponibles.set([]);
         this.formulasCentralesMetadataDisponible.set(false);
+      }
+    });
+  }
+
+  cargarCatalogosCentrales(): void {
+    if (!this.catalogosService) return;
+    this.catalogosCentralError.set(null);
+    const admin$ = typeof this.catalogosService.bibliotecaAdministracion === 'function'
+      ? this.catalogosService.bibliotecaAdministracion('local').pipe(
+          map(res => Array.isArray(res) ? res : (res.catalogos ?? [])),
+          catchError(() => typeof this.catalogosService!.bibliotecaMatrices === 'function'
+            ? this.catalogosService!.bibliotecaMatrices()
+            : this.catalogosService!.matrices(false, 'local'))
+        )
+      : typeof this.catalogosService.bibliotecaMatrices === 'function'
+        ? this.catalogosService.bibliotecaMatrices()
+        : this.catalogosService.matrices(false, 'local');
+    const biblioteca$ = typeof this.catalogosService.bibliotecaMatrices === 'function'
+      ? this.catalogosService.bibliotecaMatrices().pipe(catchError(() => of<CatalogoMatrices[]>([])))
+      : of<CatalogoMatrices[]>([]);
+
+    forkJoin({ admin: admin$, biblioteca: biblioteca$ }).subscribe({
+      next: ({ admin, biblioteca }) => {
+        const revPorId = new Map<number, CatalogoMatrices>(biblioteca.map(c => [c.id, c]));
+        const enriquecidos = admin.map(item => {
+          const rev = revPorId.get(item.id);
+          return rev
+            ? {
+                ...item,
+                version: rev.version ?? item.version,
+                hash: rev.hash ?? item.hash,
+                rolSemantico: item.rolSemantico ?? rev.rolSemantico,
+                estado: item.estado && item.estado !== 'LEGACY_REVIEW' ? item.estado : (rev.estado ?? item.estado)
+              }
+            : item;
+        });
+        this.catalogosCentralDisponibles.set(enriquecidos);
+        this.catalogosCentralError.set(null);
+      },
+      error: () => {
+        this.catalogosCentralDisponibles.set([]);
+        this.catalogosCentralError.set('No se pudo consultar la biblioteca central de catálogos. Se conservan los snapshots guardados en este borrador.');
       }
     });
   }
@@ -3352,7 +3401,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
   async recuperarCatalogosDesdeBuilder(version?: VersionFormularioDto, solicitud?: SolicitudRecuperacionCatalogosBuilder): Promise<void> {
     if (!this.esAdministrador() || this.soloLecturaDefinicion() || this.guardando() || this.operacionBuilderEnCurso() !== null || this.confirmandoRecuperacionCatalogos) return;
-    if (solicitud?.tieneCambiosLocales) {
+    if (solicitud?.tieneCambiosLocales || this.formBuilderRef?.tieneCambiosLocalesSinGuardar()) {
       this.mostrarError('Existen cambios locales sin guardar en el borrador. Guarde o descarte sus cambios antes de sincronizar catálogos desde la biblioteca institucional.');
       return;
     }
@@ -3383,6 +3432,10 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     }
 
     if (!confirmado || !this.esAdministrador() || this.soloLecturaDefinicion() || this.guardando() || this.operacionBuilderEnCurso() !== null) return;
+    if (this.formBuilderRef?.tieneCambiosLocalesSinGuardar()) {
+      this.mostrarError('Existen cambios locales sin guardar en el borrador. La sincronización fue cancelada sin sobrescribir sus modificaciones.');
+      return;
+    }
     const versionActual = this.versionEditando();
     if (
       !versionActual ||
@@ -3418,7 +3471,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
             this.operacionBuilderEnCurso.set(null);
             const hashResultado = (resultado.hash ?? '').trim().toLowerCase();
             const hashRecargado = (versionPersistida.verHash ?? '').trim().toLowerCase();
-            if (versionPersistida.verId !== targetVersionId || (hashResultado && hashRecargado !== hashResultado)) {
+            if (versionPersistida.verId !== targetVersionId || !hashResultado || hashRecargado !== hashResultado) {
               this.soloLecturaDefinicion.set(true);
               this.mostrarError('Los catálogos se incorporaron en el servidor, pero la versión recargada no coincide con el hash persistido. El borrador se bloqueó en modo solo lectura para evitar sobrescrituras; ciérrelo y vuélvalo a abrir.');
               return;

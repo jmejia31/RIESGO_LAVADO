@@ -223,7 +223,7 @@ public class CatalogoRepository : ICatalogoRepository
         {
             await CatalogWorkflowSchema.LockCatalogIdentityWritesAsync(conn, trans);
             CatalogLibrarySchemaState catalogSchema = await CatalogWorkflowSchema.InspectAsync(conn, trans);
-            CatalogWorkflowSchema.EnsureLibraryAvailable(catalogSchema);
+            CatalogWorkflowSchema.EnsureGovernedWorkflowAvailable(catalogSchema);
             string codigoNormalizado = codigo.Trim().ToUpperInvariant();
             await CatalogWorkflowSchema.EnsureCatalogIdentityConsistencyAsync(conn, trans, codigoNormalizado, catalogSchema);
             long? existingDraftId = null; string? existingName = null; string? existingRole = null;
@@ -337,7 +337,7 @@ public class CatalogoRepository : ICatalogoRepository
         {
             await CatalogWorkflowSchema.LockCatalogIdentityWritesAsync(conn, trans);
             CatalogLibrarySchemaState catalogSchema = await CatalogWorkflowSchema.InspectAsync(conn, trans);
-            CatalogWorkflowSchema.EnsureLibraryAvailable(catalogSchema);
+            CatalogWorkflowSchema.EnsureGovernedWorkflowAvailable(catalogSchema);
             const string lockSql = "SELECT CAT_CODIGO,CAT_NOMBRE,CAT_VERSION,CAT_ROL_SEMANTICO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id AND CAT_ESTADO IN ('APPROVED','LEGACY_REVIEW') AND CAT_ACTIVO=1 FOR UPDATE";
             string codigo, nombre; int version; string? rol;
             await using (var read = conn.CreateCommand())
@@ -397,6 +397,8 @@ public class CatalogoRepository : ICatalogoRepository
         await using var conn = _db.CreateConnection(); await conn.OpenAsync(); await using var trans = conn.BeginTransaction();
         try
         {
+            CatalogLibrarySchemaState catalogSchema = await CatalogWorkflowSchema.InspectAsync(conn, trans);
+            CatalogWorkflowSchema.EnsureGovernedWorkflowAvailable(catalogSchema);
             long creador; string estado;
             await using (var read = conn.CreateCommand())
             {
@@ -451,7 +453,7 @@ public class CatalogoRepository : ICatalogoRepository
         {
             await CatalogWorkflowSchema.LockCatalogIdentityWritesAsync(conn, trans);
             CatalogLibrarySchemaState catalogSchema = await CatalogWorkflowSchema.InspectAsync(conn, trans);
-            CatalogWorkflowSchema.EnsureLibraryAvailable(catalogSchema);
+            CatalogWorkflowSchema.EnsureGovernedWorkflowAvailable(catalogSchema);
             string codigo; long creador; string estado; int version;
             await using (var read = conn.CreateCommand())
             {
@@ -495,7 +497,7 @@ public class CatalogoRepository : ICatalogoRepository
             // Retire the prior eligible version without changing its snapshot content.
             await using (var retire = conn.CreateCommand())
             {
-                retire.Transaction = trans; retire.CommandText = "UPDATE RL_MR_CATALOGOS SET CAT_ESTADO='RETIRED',CAT_ACTIVO=0 WHERE UPPER(TRIM(CAT_CODIGO))=UPPER(TRIM(:codigo)) AND CAT_ESTADO='APPROVED' AND CAT_ACTIVO=1";
+                retire.Transaction = trans; retire.CommandText = "UPDATE RL_MR_CATALOGOS SET CAT_ESTADO='RETIRED',CAT_ACTIVO=0 WHERE UPPER(TRIM(CAT_CODIGO))=UPPER(TRIM(:codigo)) AND CAT_ESTADO IN ('APPROVED','LEGACY_REVIEW') AND CAT_ACTIVO=1";
                 retire.Parameters.Add(new OracleParameter("codigo", codigo)); await retire.ExecuteNonQueryAsync();
             }
             var snapshotElements = new JsonArray();
@@ -566,6 +568,8 @@ public class CatalogoRepository : ICatalogoRepository
         await using var conn = _db.CreateConnection(); await conn.OpenAsync(); await using var trans = conn.BeginTransaction();
         try
         {
+            CatalogLibrarySchemaState catalogSchema = await CatalogWorkflowSchema.InspectAsync(conn, trans);
+            CatalogWorkflowSchema.EnsureGovernedWorkflowAvailable(catalogSchema);
             string oldName; string? oldRole;
             await using (var read = conn.CreateCommand())
             {
@@ -589,6 +593,8 @@ public class CatalogoRepository : ICatalogoRepository
         await using var conn = _db.CreateConnection(); await conn.OpenAsync(); await using var trans = conn.BeginTransaction();
         try
         {
+            CatalogLibrarySchemaState catalogSchema = await CatalogWorkflowSchema.InspectAsync(conn, trans);
+            CatalogWorkflowSchema.EnsureGovernedWorkflowAvailable(catalogSchema);
             await using (var state = conn.CreateCommand())
             {
                 state.Transaction = trans; state.CommandText = "SELECT CAT_ID FROM RL_MR_CATALOGOS WHERE CAT_ID=:cat AND CAT_ESTADO='DRAFT' AND CAT_ACTIVO=0 FOR UPDATE";
@@ -631,6 +637,8 @@ public class CatalogoRepository : ICatalogoRepository
         await using var conn = _db.CreateConnection(); await conn.OpenAsync(); await using var trans = conn.BeginTransaction();
         try
         {
+            CatalogLibrarySchemaState catalogSchema = await CatalogWorkflowSchema.InspectAsync(conn, trans);
+            CatalogWorkflowSchema.EnsureGovernedWorkflowAvailable(catalogSchema);
             long catalogId; string oldValue; int oldOrder; bool oldActive;
             await using (var read = conn.CreateCommand())
             {
@@ -649,7 +657,160 @@ public class CatalogoRepository : ICatalogoRepository
         catch { await trans.RollbackAsync(); throw; }
     }
 
-    private Task AuditarAsync(OracleConnection connection, OracleTransaction transaction, long catalogId, string action, object? before, object? after, long usuarioId) =>
-        _auditoriaRepository.RegistrarAsync(connection, transaction, "RL_MR_CATALOGOS", catalogId.ToString(System.Globalization.CultureInfo.InvariantCulture), action,
-            before is null ? null : JsonSerializer.Serialize(before), after is null ? null : JsonSerializer.Serialize(after), usuarioId, null, null, "MatricesRiesgos");
+    public async Task<bool> RetirarCatalogoAsync(long catalogoId, long usuarioId, string? comentario)
+    {
+        await using var conn = _db.CreateConnection(); await conn.OpenAsync(); await using var trans = conn.BeginTransaction();
+        try
+        {
+            await CatalogWorkflowSchema.LockCatalogIdentityWritesAsync(conn, trans);
+            CatalogLibrarySchemaState catalogSchema = await CatalogWorkflowSchema.InspectAsync(conn, trans);
+            CatalogWorkflowSchema.EnsureGovernedWorkflowAvailable(catalogSchema);
+
+            string codigo; string estado; bool activo; int version;
+            await using (var read = conn.CreateCommand())
+            {
+                read.Transaction = trans;
+                read.CommandText = "SELECT CAT_CODIGO,CAT_ESTADO,CAT_ACTIVO,CAT_VERSION FROM RL_MR_CATALOGOS WHERE CAT_ID=:id FOR UPDATE";
+                read.Parameters.Add(new OracleParameter("id", catalogoId));
+                await using var reader = await read.ExecuteReaderAsync();
+                if (!await reader.ReadAsync())
+                {
+                    await reader.DisposeAsync();
+                    await trans.RollbackAsync();
+                    return false;
+                }
+                codigo = reader.GetString(0);
+                estado = reader.GetString(1);
+                activo = Convert.ToInt32(reader[2], System.Globalization.CultureInfo.InvariantCulture) == 1;
+                version = Convert.ToInt32(reader[3], System.Globalization.CultureInfo.InvariantCulture);
+            }
+
+            if (estado == "RETIRED" && !activo)
+            {
+                await trans.CommitAsync();
+                return true;
+            }
+
+            if (activo || estado is "APPROVED" or "LEGACY_REVIEW")
+            {
+                await ValidarSinDependenciasActivasParaRetiroAsync(conn, trans, catalogoId, codigo);
+            }
+
+            await using (var update = conn.CreateCommand())
+            {
+                update.Transaction = trans;
+                update.CommandText = "UPDATE RL_MR_CATALOGOS SET CAT_ESTADO='RETIRED',CAT_ACTIVO=0 WHERE CAT_ID=:id";
+                update.Parameters.Add(new OracleParameter("id", catalogoId));
+                if (await update.ExecuteNonQueryAsync() != 1)
+                {
+                    await trans.RollbackAsync();
+                    return false;
+                }
+            }
+
+            await AuditarAsync(conn, trans, catalogoId, "CATALOG_RETIRED",
+                new { codigo, estado, activo, version },
+                new { codigo, estado = "RETIRED", activo = false, version, comentario = comentario?.Trim() },
+                usuarioId);
+            await trans.CommitAsync();
+            return true;
+        }
+        catch { await trans.RollbackAsync(); throw; }
+    }
+
+    private static async Task ValidarSinDependenciasActivasParaRetiroAsync(
+        OracleConnection conn, OracleTransaction trans, long catalogoId, string codigo)
+    {
+        bool tieneTablaPins;
+        await using (var tbl = conn.CreateCommand())
+        {
+            tbl.Transaction = trans;
+            tbl.CommandText = "SELECT COUNT(*) FROM USER_TABLES WHERE TABLE_NAME='RL_MR_CALC_PUBLICACION_DEPS'";
+            tieneTablaPins = Convert.ToInt32(await tbl.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture) == 1;
+        }
+        if (tieneTablaPins)
+        {
+            await using var pins = conn.CreateCommand();
+            pins.Transaction = trans;
+            pins.CommandText = @"SELECT COUNT(*) FROM RL_MR_CALC_PUBLICACION_DEPS d
+                WHERE d.RCD_TIPO='CATALOG'
+                  AND (UPPER(TRIM(d.RCD_CODIGO))=UPPER(TRIM(:codigo)) OR d.RCD_VERSION_ID=:id)";
+            pins.Parameters.Add(new OracleParameter("codigo", codigo));
+            pins.Parameters.Add(new OracleParameter("id", catalogoId));
+            if (Convert.ToInt32(await pins.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture) > 0)
+                throw new InvalidOperationException(
+                    $"No se puede retirar el catálogo {codigo} porque está fijado en publicaciones de recursos de cálculo.");
+        }
+
+        bool tieneTablaVersiones;
+        await using (var vtbl = conn.CreateCommand())
+        {
+            vtbl.Transaction = trans;
+            vtbl.CommandText = "SELECT COUNT(*) FROM USER_TABLES WHERE TABLE_NAME='RL_MR_VERSIONES_FORMULARIO'";
+            tieneTablaVersiones = Convert.ToInt32(await vtbl.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture) == 1;
+        }
+        if (tieneTablaVersiones)
+        {
+            string codigoCanonico = CatalogWorkflowSchema.CanonicalCatalogCode(codigo);
+            await using var forms = conn.CreateCommand();
+            forms.Transaction = trans;
+            forms.CommandText = "SELECT VER_ID, VER_JSON FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ESTADO='DRAFT' OR VER_VIGENTE=1";
+            await using var reader = await forms.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                string json = reader.IsDBNull(1) ? string.Empty : reader.GetString(1);
+                if (string.IsNullOrWhiteSpace(json)) continue;
+                JsonNode? root;
+                try { root = JsonNode.Parse(json); }
+                catch
+                {
+                    throw new InvalidOperationException(
+                        "No se pudo verificar de forma segura las dependencias de formularios antes de retirar el catálogo.");
+                }
+                if (DefinicionReferenciaCatalogoEnCampos(root, codigoCanonico))
+                    throw new InvalidOperationException(
+                        $"No se puede retirar el catálogo {codigo} porque está asociado a campos de un formulario vigente o en borrador.");
+            }
+        }
+    }
+
+    private static bool DefinicionReferenciaCatalogoEnCampos(JsonNode? root, string codigoCanonico)
+    {
+        if (root is not JsonObject obj) return false;
+        JsonObject target = obj["definicionFormulario"] as JsonObject ?? obj;
+        if (target["secciones"] is not JsonArray secciones) return false;
+        foreach (JsonObject seccion in secciones.OfType<JsonObject>())
+        {
+            if (seccion["campos"] is not JsonArray campos) continue;
+            foreach (JsonObject campo in campos.OfType<JsonObject>())
+            {
+                string? code = ReadJsonText(campo, "codigoCatalogo", "catalogoCodigo", "catalogo");
+                if (!string.IsNullOrWhiteSpace(code)
+                    && string.Equals(CatalogWorkflowSchema.CanonicalCatalogCode(code), codigoCanonico, StringComparison.Ordinal))
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    private Task AuditarAsync(OracleConnection connection, OracleTransaction transaction, long catalogId, string action, object? before, object? after, long usuarioId)
+    {
+        string audAccion = action is "CATALOG_DRAFT_CREATED" or "CATALOG_VERSION_DRAFT_CREATED" or "CATALOG_ELEMENT_CREATED"
+            ? "INSERT"
+            : "UPDATE";
+        string? beforeJson = before is null ? null : (before is string bs ? bs : JsonSerializer.Serialize(before));
+        string afterJson = JsonSerializer.Serialize(new { evento = action, detalle = after });
+        return _auditoriaRepository.RegistrarAsync(
+            connection,
+            transaction,
+            "RL_MR_CATALOGOS",
+            catalogId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            audAccion,
+            beforeJson,
+            afterJson,
+            usuarioId,
+            null,
+            null,
+            "MatricesRiesgos");
+    }
 }

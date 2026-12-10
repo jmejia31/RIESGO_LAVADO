@@ -173,6 +173,47 @@
               @if (catalogoEstaEnUso(cat.codigo)) { <div class="mt-2 flex items-center gap-1 text-[10px] font-medium text-ihss-700 bg-ihss-50 px-2 py-0.5 rounded-md"><span>🔗 En uso por {{ camposQueUsanCatalogo(cat.codigo).length }} campo(s)</span></div> }
             </div>
           }
+          @if (catalogosCentralesError) {
+            <div role="alert" class="p-3 rounded-xl border border-amber-200 bg-amber-50 text-[11px] text-amber-900 space-y-1.5">
+              <p>{{ catalogosCentralesError }}</p>
+              <button type="button" (click)="recargarCatalogosCentrales.emit()" class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-amber-300 bg-white text-amber-900 hover:bg-amber-100" title="Reintentar carga de biblioteca central" aria-label="Reintentar carga de biblioteca central">
+                <app-action-icon action="retry"></app-action-icon>
+              </button>
+            </div>
+          }
+          @if (catalogosCentralesDisponiblesEnTab().length > 0) {
+            <div class="pt-3 mt-2 border-t border-slate-200 space-y-2" data-builder-central-catalogs>
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Disponibles en biblioteca central</p>
+                <button type="button" (click)="recargarCatalogosCentrales.emit()" class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50" title="Recargar biblioteca central" aria-label="Recargar biblioteca central">
+                  <app-action-icon action="refresh"></app-action-icon>
+                </button>
+              </div>
+              @for (item of catalogosCentralesDisponiblesEnTab(); track item.catalogo.id) {
+                <div class="p-2.5 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between gap-2" [attr.data-central-catalog]="item.catalogo.codigo">
+                  <div class="min-w-0 flex-1">
+                    <p class="text-xs font-semibold text-slate-800 break-words">{{ item.catalogo.nombre }}</p>
+                    <p class="text-[10px] text-slate-500">
+                      @if (item.estado === 'pendiente') { Pendiente de aprobación }
+                      @else if (item.estado === 'actualizable') { Nueva revisión disponible · {{ item.catalogo.elementos.length }} opc. }
+                      @else { Disponible · {{ item.catalogo.elementos.length }} opc. }
+                    </p>
+                  </div>
+                  @if (!bloqueadoParaMutacion && esAdministrador) {
+                    @if (item.estado === 'disponible') {
+                      <button type="button" (click)="incorporarCatalogoCentralAlBorrador(item.catalogo)" class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ihss-50 text-ihss-700 hover:bg-ihss-100" [title]="'Incorporar catálogo ' + item.catalogo.nombre" [attr.aria-label]="'Incorporar catálogo ' + item.catalogo.nombre">
+                        <app-action-icon action="create"></app-action-icon>
+                      </button>
+                    } @else if (item.estado === 'actualizable') {
+                      <button type="button" (click)="actualizarRevisionCatalogoDesdeBiblioteca(item.catalogo)" class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-ihss-200 bg-white text-ihss-700 hover:bg-ihss-50" [title]="'Sincronizar revisión de ' + item.catalogo.nombre" [attr.aria-label]="'Sincronizar revisión de ' + item.catalogo.nombre">
+                        <app-action-icon action="sync"></app-action-icon>
+                      </button>
+                    }
+                  }
+                </div>
+              }
+            </div>
+          }
         </div>
       </aside>
 

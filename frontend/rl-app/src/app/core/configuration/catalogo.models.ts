@@ -41,3 +41,8 @@ export interface CatalogoMatrices {
   fuenteVersionId?: number | null;
   fuenteVersionHash?: string | null;
 }
+
+export interface CatalogoBibliotecaAdministracionDto {
+  flujoGobernadoDisponible: boolean;
+  catalogos: CatalogoMatrices[];
+}

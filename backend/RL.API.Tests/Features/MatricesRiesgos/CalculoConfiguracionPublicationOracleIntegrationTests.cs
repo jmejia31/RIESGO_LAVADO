@@ -134,6 +134,23 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             await VerifyBasePersistedCatalogRoleAndCaptureExclusionAsync(app.Services, schemaConn);
             _output.WriteLine("ISSUE65_XE_N5_CAP_ROL_BASEPERSISTED=PASS");
 
+            // 4c. N5-CAT-GESTOR BasePersisted compatibility: HTTP 409 (never ORA-00904 HTTP 500!),
+            // flujoGobernadoDisponible=false, and DBA precheck 67 passes cleanly on BasePersisted.
+            var baseAdminResp = await SendCatalogoAsync(http, HttpMethod.Get, "/api/catalogos/matrices/biblioteca/administracion", 1004, SystemRoles.Administrador);
+            Assert.Equal(HttpStatusCode.OK, baseAdminResp.StatusCode);
+            string baseAdminJson = await baseAdminResp.Content.ReadAsStringAsync();
+            Assert.Contains("\"flujoGobernadoDisponible\":false", baseAdminJson, StringComparison.OrdinalIgnoreCase);
+
+            var baseCreateBlocked = await SendCatalogoJsonAsync(http, HttpMethod.Post, "/api/catalogos/matrices",
+                new RL.API.Features.Catalogos.Contracts.CrearCatalogoMatricesDto("CAT_N5_BLOCKED", "Bloqueado en BasePersisted", "CAPTURA"),
+                1001, SystemRoles.Administrador);
+            Assert.Equal(HttpStatusCode.Conflict, baseCreateBlocked.StatusCode);
+            string baseCreateBody = await baseCreateBlocked.Content.ReadAsStringAsync();
+            Assert.Contains("BasePersisted", baseCreateBody, StringComparison.Ordinal);
+
+            await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/67_precheck_catalogos_gobernanza_solo_lectura.sql");
+            _output.WriteLine("ISSUE65_XE_N5_CAT_BASEPERSISTED_GUARD=PASS");
+
             // 5. Verify partial/inconsistent catalog schema fails closed (HTTP 400).
             await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS ADD (CAT_ESTADO VARCHAR2(20) DEFAULT 'APPROVED' NOT NULL)");
             var partialDepsResp = await SendAsync(http, HttpMethod.Get, "/api/matrices-riesgos/configuracion-calculo/recursos/dependencias-publicables", 1004, SystemRoles.Administrador);
@@ -492,6 +509,10 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             Assert.Equal("APPROVED", await ScalarTextAsync(verifyConn, "SELECT PAV_ESTADO FROM RL_MR_PARAMETRO_VERSIONES WHERE PAV_ID=:id", ("id", rbParamVer.Id)));
             Assert.Equal(3, await ScalarIntAsync(verifyConn, "SELECT PAV_VERSION_ROW FROM RL_MR_PARAMETRO_VERSIONES WHERE PAV_ID=:id", ("id", rbParamVer.Id)));
             _output.WriteLine("ISSUE65_XE_AUDIT_ROLLBACK=PASS");
+
+            // 17. N5-CAT-GESTOR + N5-CAT-REUTILIZACION + DBA proposal scripts 68/69/70 on disposable Governed XE.
+            await VerifyCentralCatalogManagerAndVoluntaryReuseOnXeAsync(http, schemaConn, verifyConn, auditToggle);
+            _output.WriteLine("ISSUE65_XE_N5_CAT_GESTOR_AND_REUSE=PASS");
             _output.WriteLine("ISSUE65_XE_CERTIFICATION=PASS");
         }
         catch (Exception ex)
@@ -1131,6 +1152,8 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             new ToggleableAuditoriaRepository(sp.GetRequiredService<AuditoriaRepository>(), sp.GetRequiredService<AuditFailureToggle>()));
         builder.Services.AddScoped<ICalculoConfiguracionRepository, CalculoConfiguracionRepository>();
         builder.Services.AddScoped<ICalculoConfiguracionService, CalculoConfiguracionService>();
+        builder.Services.AddScoped<RL.API.Features.Catalogos.Persistence.ICatalogoRepository, RL.API.Features.Catalogos.Persistence.CatalogoRepository>();
+        builder.Services.AddScoped<RL.API.Features.Catalogos.Application.ICatalogoService, RL.API.Features.Catalogos.Application.CatalogoService>();
         builder.Services.AddScoped<DbDrivenCalculationRuntimeFactory>();
 
         var app = builder.Build();
@@ -1164,6 +1187,248 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         req.Headers.Add("X-Test-Role", role);
         req.Headers.Add("X-Test-Modulos", "10");
         return await http.SendAsync(req);
+    }
+
+    private static async Task<HttpResponseMessage> SendCatalogoAsync(HttpClient http, HttpMethod method, string path, long userId, string role)
+    {
+        using var req = new HttpRequestMessage(method, path);
+        req.Headers.Add("X-Test-UserId", userId.ToString(CultureInfo.InvariantCulture));
+        req.Headers.Add("X-Test-Role", role);
+        req.Headers.Add("X-Test-Modulos", "2,10");
+        return await http.SendAsync(req);
+    }
+
+    private static async Task<HttpResponseMessage> SendCatalogoJsonAsync<T>(HttpClient http, HttpMethod method, string path, T payload, long userId, string role)
+    {
+        using var req = new HttpRequestMessage(method, path) { Content = JsonContent.Create(payload) };
+        req.Headers.Add("X-Test-UserId", userId.ToString(CultureInfo.InvariantCulture));
+        req.Headers.Add("X-Test-Role", role);
+        req.Headers.Add("X-Test-Modulos", "2,10");
+        return await http.SendAsync(req);
+    }
+
+    private static async Task VerifyCentralCatalogManagerAndVoluntaryReuseOnXeAsync(
+        HttpClient http,
+        OracleConnection schemaConn,
+        OracleConnection verifyConn,
+        AuditFailureToggle auditToggle)
+    {
+        // Complete DBA governance constraints via proposal scripts 68 & 69 on disposable XE.
+        await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/68_ddl_catalogos_gobernanza_propuesta.sql");
+        await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/69_postcheck_catalogos_gobernanza_solo_lectura.sql");
+
+        // Non-admin (Analista) blocked with 403 Forbidden.
+        var forbiddenCreate = await SendCatalogoJsonAsync(http, HttpMethod.Post, "/api/catalogos/matrices",
+            new RL.API.Features.Catalogos.Contracts.CrearCatalogoMatricesDto("CAT_N5_UNAUTH", "No autorizado", "CAPTURA"),
+            1005, "Analista");
+        Assert.Equal(HttpStatusCode.Forbidden, forbiddenCreate.StatusCode);
+
+        // Governed mode active on admin endpoint.
+        var govAdminResp = await SendCatalogoAsync(http, HttpMethod.Get, "/api/catalogos/matrices/biblioteca/administracion", 1001, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.OK, govAdminResp.StatusCode);
+        Assert.Contains("\"flujoGobernadoDisponible\":true", await govAdminResp.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+
+        // 1. Create catalog A WITHOUT opening any form -> DRAFT, CAT_ACTIVO=0.
+        var createAResp = await SendCatalogoJsonAsync(http, HttpMethod.Post, "/api/catalogos/matrices",
+            new RL.API.Features.Catalogos.Contracts.CrearCatalogoMatricesDto("CAT_N5_CENTRAL_A", "Canales institucionales A", "CAPTURA"),
+            1001, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.OK, createAResp.StatusCode);
+        long catAId = JsonSerializer.Deserialize<long>(await createAResp.Content.ReadAsStringAsync(), WebJson);
+        Assert.True(catAId > 0);
+        Assert.Equal("DRAFT", await ScalarTextAsync(verifyConn, "SELECT CAT_ESTADO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catAId)));
+        Assert.Equal(0, await ScalarIntAsync(verifyConn, "SELECT CAT_ACTIVO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catAId)));
+
+        // Edit draft name, add/edit/reorder/toggle elements.
+        var editAResp = await SendCatalogoJsonAsync(http, HttpMethod.Put, $"/api/catalogos/matrices/{catAId}",
+            new RL.API.Features.Catalogos.Contracts.ActualizarCatalogoMatricesDto("Canales institucionales A v1", false, "CAPTURA"),
+            1001, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.OK, editAResp.StatusCode);
+        Assert.True(JsonSerializer.Deserialize<bool>(await editAResp.Content.ReadAsStringAsync(), WebJson));
+
+        var elem1Resp = await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catAId}/elementos",
+            new RL.API.Features.Catalogos.Contracts.CrearElementoCatalogoMatricesDto("E1", "Agencia", 1),
+            1001, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.OK, elem1Resp.StatusCode);
+        long elem1Id = JsonSerializer.Deserialize<long>(await elem1Resp.Content.ReadAsStringAsync(), WebJson);
+        var elem2Resp = await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catAId}/elementos",
+            new RL.API.Features.Catalogos.Contracts.CrearElementoCatalogoMatricesDto("E2", "Banca digital", 2),
+            1001, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.OK, elem2Resp.StatusCode);
+        long elem2Id = JsonSerializer.Deserialize<long>(await elem2Resp.Content.ReadAsStringAsync(), WebJson);
+        Assert.True(elem1Id > 0 && elem2Id > 0);
+
+        // Toggle element inactive then active and update order.
+        var updElem = await SendCatalogoJsonAsync(http, HttpMethod.Put, $"/api/catalogos/matrices/elementos/{elem2Id}",
+            new RL.API.Features.Catalogos.Contracts.ActualizarElementoCatalogoMatricesDto("Banca en línea", 2, true),
+            1001, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.OK, updElem.StatusCode);
+        Assert.True(JsonSerializer.Deserialize<bool>(await updElem.Content.ReadAsStringAsync(), WebJson));
+
+        // Duplicate code with divergent metadata rejected (HTTP 409).
+        var dupAResp = await SendCatalogoJsonAsync(http, HttpMethod.Post, "/api/catalogos/matrices",
+            new RL.API.Features.Catalogos.Contracts.CrearCatalogoMatricesDto("cat_n5_central_a", "Nombre distinto", "CAPTURA"),
+            1001, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.Conflict, dupAResp.StatusCode);
+
+        // Submit to review (creator 1001), reject self-approval (1001 -> 409), approve by distinct actor (1003 -> 200).
+        var revAResp = await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catAId}/revision",
+            new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Revisión A v1"), 1001, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.OK, revAResp.StatusCode);
+        Assert.True(JsonSerializer.Deserialize<bool>(await revAResp.Content.ReadAsStringAsync(), WebJson));
+
+        var selfApprove = await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catAId}/aprobar",
+            new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Autoaprobación"), 1001, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.Conflict, selfApprove.StatusCode);
+
+        var approveA = await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catAId}/aprobar",
+            new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Aprobado A v1"), 1003, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.OK, approveA.StatusCode);
+        Assert.True(JsonSerializer.Deserialize<bool>(await approveA.Content.ReadAsStringAsync(), WebJson));
+        Assert.Equal("APPROVED", await ScalarTextAsync(verifyConn, "SELECT CAT_ESTADO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catAId)));
+        Assert.Equal(1, await ScalarIntAsync(verifyConn, "SELECT COUNT(*) FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_CATALOGO_ID=:id AND CREV_VERSION=1", ("id", catAId)));
+
+        // Create v2 draft from v1 -> v1 stays immutable & active; approve v2 -> v1 retired with historical snapshot intact.
+        var ver2Resp = await SendCatalogoAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catAId}/versiones", 1001, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.OK, ver2Resp.StatusCode);
+        long catAV2Id = JsonSerializer.Deserialize<long>(await ver2Resp.Content.ReadAsStringAsync(), WebJson);
+        Assert.True(catAV2Id > 0 && catAV2Id != catAId);
+        Assert.Equal("APPROVED", await ScalarTextAsync(verifyConn, "SELECT CAT_ESTADO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catAId)));
+
+        Assert.Equal(HttpStatusCode.OK, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catAV2Id}/elementos",
+            new RL.API.Features.Catalogos.Contracts.CrearElementoCatalogoMatricesDto("E3", "Corresponsal", 3),
+            1001, SystemRoles.Administrador)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catAV2Id}/revision",
+            new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Revisión A v2"), 1001, SystemRoles.Administrador)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catAV2Id}/aprobar",
+            new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Aprobado A v2"), 1003, SystemRoles.Administrador)).StatusCode);
+        Assert.Equal("RETIRED", await ScalarTextAsync(verifyConn, "SELECT CAT_ESTADO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catAId)));
+        Assert.Equal("APPROVED", await ScalarTextAsync(verifyConn, "SELECT CAT_ESTADO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catAV2Id)));
+        Assert.Equal(1, await ScalarIntAsync(verifyConn, "SELECT COUNT(*) FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_CATALOGO_ID=:id", ("id", catAId)));
+        Assert.Equal(1, await ScalarIntAsync(verifyConn, "SELECT COUNT(*) FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_CATALOGO_ID=:id", ("id", catAV2Id)));
+
+        // Audit failure rollback on catalog creation -> zero ghost rows!
+        int catCountBeforeRb = await ScalarIntAsync(verifyConn, "SELECT COUNT(*) FROM RL_MR_CATALOGOS");
+        auditToggle.FailNextSharedWrite = true;
+        var rbCat = await SendCatalogoJsonAsync(http, HttpMethod.Post, "/api/catalogos/matrices",
+            new RL.API.Features.Catalogos.Contracts.CrearCatalogoMatricesDto("CAT_N5_AUDIT_RB", "Rollback Auditoría", "CAPTURA"),
+            1001, SystemRoles.Administrador);
+        Assert.False(rbCat.IsSuccessStatusCode);
+        Assert.Equal(catCountBeforeRb, await ScalarIntAsync(verifyConn, "SELECT COUNT(*) FROM RL_MR_CATALOGOS"));
+
+        // 2. Two independent draft forms of different families (9911, 9912):
+        // Both query central library seeing CAT_N5_CENTRAL_A without mutating either form.
+        string zeroResourcesJson = JsonSerializer.Serialize(new
+        {
+            codigoFormulario = "GEN_SIN_RECURSOS",
+            nombreFormulario = "Formulario genérico manual",
+            secciones = new[]
+            {
+                new
+                {
+                    clave = "sec_datos",
+                    titulo = "Datos generales",
+                    orden = 1,
+                    campos = new object[]
+                    {
+                        new { clave = "nombre_cliente", etiqueta = "Nombre", tipo = "texto", obligatorio = true, soloLectura = false },
+                        new { clave = "monto_operacion", etiqueta = "Monto", tipo = "numero", obligatorio = false, soloLectura = false },
+                        new { clave = "fecha_registro", etiqueta = "Fecha", tipo = "fecha", obligatorio = false, soloLectura = false }
+                    }
+                }
+            },
+            catalogos = Array.Empty<object>()
+        });
+        string zeroResourcesHash = ComputeRawSha256(zeroResourcesJson);
+        foreach (long formId in new[] { 9911L, 9912L })
+        {
+            await using var ins = new OracleCommand(
+                "INSERT INTO RL_MR_VERSIONES_FORMULARIO(VER_ID, VER_JSON, VER_HASH, VER_ESTADO, VER_VIGENTE) VALUES(:id, :json, :hash, 'DRAFT', 0)",
+                verifyConn) { BindByName = true };
+            ins.Parameters.Add(new OracleParameter("id", formId));
+            ins.Parameters.Add(new OracleParameter("json", OracleDbType.Clob) { Value = zeroResourcesJson });
+            ins.Parameters.Add(new OracleParameter("hash", zeroResourcesHash));
+            await ins.ExecuteNonQueryAsync();
+        }
+        await ExecuteAsync(verifyConn, "COMMIT");
+
+        // Central library read sees CAT_N5_CENTRAL_A v2; neither draft 9911 nor 9912 was modified.
+        var libResp = await SendCatalogoAsync(http, HttpMethod.Get, "/api/catalogos/matrices/biblioteca", 1001, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.OK, libResp.StatusCode);
+        var libCatalogs = JsonSerializer.Deserialize<List<CatalogLibraryDto>>(await libResp.Content.ReadAsStringAsync(), WebJson)!;
+        CatalogLibraryDto catALib = Assert.Single(libCatalogs, c => c.Codigo == "CAT_N5_CENTRAL_A");
+        Assert.Equal(2, catALib.Version);
+        Assert.Equal(3, catALib.Elementos.Count);
+        Assert.Equal(zeroResourcesHash, await ScalarTextAsync(verifyConn, "SELECT VER_HASH FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=9911"));
+        Assert.Equal(zeroResourcesHash, await ScalarTextAsync(verifyConn, "SELECT VER_HASH FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=9912"));
+
+        // Associate CAT_N5_CENTRAL_A ONLY in draft 9911 -> draft 9912 remains untouched with zero resources!
+        string form9911WithA = JsonSerializer.Serialize(new
+        {
+            codigoFormulario = "GEN_CON_A",
+            nombreFormulario = "Formulario con catálogo A",
+            secciones = new[]
+            {
+                new
+                {
+                    clave = "sec_datos",
+                    titulo = "Datos generales",
+                    orden = 1,
+                    campos = new object[]
+                    {
+                        new { clave = "canal", etiqueta = "Canal", tipo = "selector-catalogo", codigoCatalogo = "CAT_N5_CENTRAL_A", obligatorio = true, soloLectura = false }
+                    }
+                }
+            },
+            catalogos = new[]
+            {
+                new
+                {
+                    codigo = catALib.Codigo,
+                    nombre = catALib.Nombre,
+                    elementos = catALib.Elementos.Select(e => new { codigo = e.Codigo, valor = e.Valor, orden = e.Orden }).ToArray(),
+                    metadatosOriginales = new { catalogoId = catALib.Id, codigo = catALib.Codigo, revision = catALib.Version, hash = catALib.Hash, rolSemantico = "CAPTURA" }
+                }
+            }
+        });
+        string form9911Hash = ComputeRawSha256(form9911WithA);
+        await using (var upd = new OracleCommand("UPDATE RL_MR_VERSIONES_FORMULARIO SET VER_JSON=:json, VER_HASH=:hash WHERE VER_ID=9911", verifyConn) { BindByName = true })
+        {
+            upd.Parameters.Add(new OracleParameter("json", OracleDbType.Clob) { Value = form9911WithA });
+            upd.Parameters.Add(new OracleParameter("hash", form9911Hash));
+            await upd.ExecuteNonQueryAsync();
+        }
+        await ExecuteAsync(verifyConn, "COMMIT");
+
+        // Validate both forms: 9911 (with only A) AND 9912 (zero catalogs/formulas/functions/parameters) are valid!
+        var validator = new FormularioValidador();
+        Assert.True((await validator.ValidarDefinicionPublicableAsync(form9911WithA)).Valido);
+        Assert.True((await validator.ValidarDefinicionPublicableAsync(zeroResourcesJson)).Valido);
+        Assert.Equal(zeroResourcesHash, await ScalarTextAsync(verifyConn, "SELECT VER_HASH FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=9912"));
+        Assert.Equal(0, await ScalarIntAsync(verifyConn, "SELECT COUNT(*) FROM RL_MR_FORMULA_USOS WHERE FUS_VERSION_FORMULARIO_ID=9912"));
+
+        // Create catalog B centrally -> immediately visible to both forms without creating new form versions.
+        var createBResp = await SendCatalogoJsonAsync(http, HttpMethod.Post, "/api/catalogos/matrices",
+            new RL.API.Features.Catalogos.Contracts.CrearCatalogoMatricesDto("CAT_N5_CENTRAL_B", "Segmento B", "CAPTURA"),
+            1001, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.OK, createBResp.StatusCode);
+        long catBId = JsonSerializer.Deserialize<long>(await createBResp.Content.ReadAsStringAsync(), WebJson);
+        var adminAfterB = await SendCatalogoAsync(http, HttpMethod.Get, "/api/catalogos/matrices/biblioteca/administracion", 1001, SystemRoles.Administrador);
+        Assert.Contains("CAT_N5_CENTRAL_B", await adminAfterB.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        // Retiring referenced CAT_N5_CENTRAL_A (used by draft 9911) MUST be blocked (HTTP 409); retiring unreferenced B succeeds!
+        var retireBlocked = await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catAV2Id}/retirar",
+            new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Intento retiro en uso"), 1004, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.Conflict, retireBlocked.StatusCode);
+
+        var retireBOk = await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catBId}/retirar",
+            new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Retiro seguro B"), 1004, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.OK, retireBOk.StatusCode);
+        Assert.Equal("RETIRED", await ScalarTextAsync(verifyConn, "SELECT CAT_ESTADO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catBId)));
+
+        // DBA rollback script 70 MUST fail closed (ORA-20741) when governed drafts/approved rows exist!
+        OracleException rbBlocked = await Assert.ThrowsAsync<OracleException>(() =>
+            ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/70_rollback_catalogos_gobernanza_propuesta.sql"));
+        AssertOracleErrorCode(rbBlocked, 20741, "DBA Rollback 70 fail-closed protection");
     }
 
     private static async Task<T> ReadDataAsync<T>(HttpResponseMessage response)

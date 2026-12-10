@@ -13,6 +13,8 @@ export interface InspectorCatalogoOption {
   nombre: string;
   cantidadElementos: number;
   rolSemantico?: string | null;
+  origen?: 'formulario' | 'biblioteca';
+  pendienteAprobacion?: boolean;
 }
 
 import { ActionIconComponent } from '../../../../../../shared/components/action-icon/action-icon.component';

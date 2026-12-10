@@ -2494,6 +2494,13 @@ test('N5-UX-CAT-UNICO: biblioteca única de 15 catálogos institucionales mantie
 
   await page.route('**/api/catalogos/matrices**', async route => {
     const pathname = new URL(route.request().url()).pathname;
+    if (pathname.endsWith('/matrices/biblioteca/administracion')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ flujoGobernadoDisponible: false, catalogos: [...activos, ...inactivos] })
+      });
+    }
     if (pathname.endsWith('/matrices/biblioteca')) {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(activos) });
     }
@@ -2516,6 +2523,8 @@ test('N5-UX-CAT-UNICO: biblioteca única de 15 catálogos institucionales mantie
   await page.getByRole('tab', { name: 'Catálogos' }).click();
 
   await expect(page.getByRole('heading', { name: 'Catálogos institucionales' })).toBeVisible();
+  await expect(page.locator('.catalog-master #buscar-catalogos')).toBeVisible();
+  await expect(page.locator('.catalog-detail')).toContainText('Seleccione un catálogo para consultar su información.');
   await expect(page.locator('[data-catalog-count]')).toHaveText('15 catálogos');
   await expect(page.locator('.catalog-record')).toHaveCount(15);
   await expect(page.getByText('Captura y otros')).toHaveCount(0);
@@ -2542,7 +2551,7 @@ test('N5-UX-CAT-UNICO: biblioteca única de 15 catálogos institucionales mantie
       const cycleNav = document.querySelector('.matrices-cycle-nav') as HTMLElement | null;
       const calcHeader = document.querySelector('.calculation-workspace__header') as HTMLElement | null;
       const layout = document.querySelector('.catalog-layout') as HTMLElement | null;
-      const master = document.querySelector('.catalog-master') as HTMLElement | null;
+      const master = document.querySelector('.catalog-master > .divide-y') as HTMLElement | null;
       const detailBody = document.querySelector('.catalog-detail__body') as HTMLElement | null;
       const cards = Array.from(document.querySelectorAll('.catalog-record')) as HTMLElement[];
       const rows = Array.from(document.querySelectorAll('.catalog-detail__body tbody tr')) as HTMLElement[];
@@ -2723,6 +2732,225 @@ test('N5-UX-NAV: la barra superior del ciclo mantiene geometría idéntica en la
   await expect(page.locator('.calculation-workspace')).not.toContainText('MATRICES_VRI_ADITIVO_1_9');
   await expect(page.locator('.calculation-workspace')).not.toContainText('MATRIZ_RIESGOS_LAFT_V1');
   await expect(page.locator('.calculation-workspace')).not.toContainText('IDENTIDAD DE REGLA');
+
+  expect(consoleErrors).toHaveLength(0);
+  expect(pageErrors).toHaveLength(0);
+});
+
+test('N5-DOBLE-PANEL y N5-CAT-GESTOR: mantiene geometría fija de dos tarjetas en 4 pestañas y opera gestión gobernada de catálogos centrales', async ({ page }) => {
+  const formulas = [
+    { id: 1, codigo: 'F01_VRI', nombre: 'Valor del riesgo inherente', estado: 'ACTIVE', versionRow: 1 },
+    { id: 2, codigo: 'F02_NIVEL', nombre: 'Nivel de riesgo inherente', estado: 'ACTIVE', versionRow: 1 }
+  ];
+  const funciones = [
+    { id: 10, codigo: 'IF', nombre: 'Condicional (IF)', categoria: 'CALCULO', estado: 'ACTIVE', versionRow: 1 },
+    { id: 11, codigo: 'MAX', nombre: 'Máximo (MAX)', categoria: 'CALCULO', estado: 'ACTIVE', versionRow: 1 }
+  ];
+  const parametros = [
+    { id: 20, codigo: 'PESO_PREV', nombre: 'Peso control preventivo', tipo: 'DECIMAL', estado: 'ACTIVE', versionRow: 1 }
+  ];
+  const catalogosState: Array<{
+    id: number;
+    codigo: string;
+    nombre: string;
+    activo: boolean;
+    version: number;
+    estado: string;
+    hash?: string;
+    rolSemantico: string;
+    elementos: Array<{ id: number; codigo: string; valor: string; orden: number; activo: boolean }>;
+  }> = [
+    {
+      id: 101, codigo: 'MR_AREA_PRINCIPAL', nombre: 'Área principal', activo: true, version: 1, estado: 'APPROVED',
+      hash: 'a'.repeat(64), rolSemantico: 'CAPTURA',
+      elementos: [{ id: 1001, codigo: '1', valor: 'Gerencia General', orden: 1, activo: true }]
+    },
+    {
+      id: 102, codigo: 'MR_TIPO_RIESGO', nombre: 'Tipo de riesgo', activo: true, version: 1, estado: 'APPROVED',
+      hash: 'b'.repeat(64), rolSemantico: 'CAPTURA',
+      elementos: [{ id: 1002, codigo: '1', valor: 'Operativo', orden: 1, activo: true }]
+    }
+  ];
+  let nextCatId = 200;
+  let nextElemId = 2000;
+  let createdCatalogPosts = 0;
+  let createdElementPosts = 0;
+
+  await page.route('**/api/matrices-riesgos/configuracion-calculo/**', async route => {
+    const pathname = new URL(route.request().url()).pathname;
+    let datos: unknown = [];
+    if (pathname.endsWith('/formulas')) datos = formulas;
+    else if (pathname.endsWith('/funciones')) datos = funciones;
+    else if (pathname.endsWith('/parametros')) datos = parametros;
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, datos }) });
+  });
+
+  await page.route('**/api/catalogos/matrices**', async route => {
+    const req = route.request();
+    const pathname = new URL(req.url()).pathname;
+    if (req.method() === 'GET' && pathname.endsWith('/matrices/biblioteca/administracion')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ flujoGobernadoDisponible: true, catalogos: catalogosState })
+      });
+    }
+    if (req.method() === 'GET' && pathname.endsWith('/matrices/biblioteca')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(catalogosState.filter(c => c.activo))
+      });
+    }
+    if (req.method() === 'POST' && pathname.endsWith('/matrices')) {
+      createdCatalogPosts++;
+      const body = req.postDataJSON() as { codigo: string; nombre: string; rolSemantico?: string };
+      const id = nextCatId++;
+      catalogosState.push({
+        id,
+        codigo: body.codigo,
+        nombre: body.nombre,
+        activo: false,
+        version: 1,
+        estado: 'DRAFT',
+        rolSemantico: body.rolSemantico ?? 'CAPTURA',
+        elementos: []
+      });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(id) });
+    }
+    if (req.method() === 'POST' && pathname.endsWith('/elementos')) {
+      createdElementPosts++;
+      const body = req.postDataJSON() as { codigo: string; valor: string; orden: number };
+      const idMatch = pathname.match(/\/matrices\/(\d+)\/elementos$/);
+      const catId = idMatch ? Number(idMatch[1]) : 0;
+      const cat = catalogosState.find(c => c.id === catId);
+      const elemId = nextElemId++;
+      cat?.elementos.push({ id: elemId, codigo: body.codigo, valor: body.valor, orden: body.orden, activo: true });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(elemId) });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(catalogosState) });
+  });
+
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+  page.on('console', msg => { if (msg.type() === 'error') consoleErrors.push(msg.text()); });
+  page.on('pageerror', err => pageErrors.push(err.message));
+
+  const measurePanels = async () => page.evaluate(() => {
+    const master = document.querySelector('.config-master-panel') as HTMLElement | null;
+    const detail = document.querySelector('.config-detail-panel') as HTMLElement | null;
+    const toBox = (el: HTMLElement | null) => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    };
+    return {
+      master: toBox(master),
+      detail: toBox(detail),
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth
+    };
+  });
+
+  const assertSameBox = (
+    a: { x: number; y: number; width: number; height: number } | null,
+    b: { x: number; y: number; width: number; height: number } | null,
+    label: string
+  ) => {
+    expect(a, `${label} baseline`).not.toBeNull();
+    expect(b, `${label} actual`).not.toBeNull();
+    expect(Math.abs(a!.x - b!.x), `${label} x`).toBeLessThanOrEqual(1);
+    expect(Math.abs(a!.y - b!.y), `${label} y`).toBeLessThanOrEqual(1);
+    expect(Math.abs(a!.width - b!.width), `${label} width`).toBeLessThanOrEqual(1);
+    expect(Math.abs(a!.height - b!.height), `${label} height`).toBeLessThanOrEqual(1);
+  };
+
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/matrices-riesgos');
+  await page.getByRole('button', { name: 'Configuración de cálculo' }).click();
+
+  // Estado inicial sin selección en las 4 pestañas: ambas tarjetas siempre visibles con mensaje breve
+  await expect(page.locator('.config-detail-panel')).toContainText('Seleccione una fórmula para consultar su información.');
+  await page.getByRole('tab', { name: 'Funciones' }).click();
+  await expect(page.locator('.config-detail-panel')).toContainText('Seleccione una función para consultar su información.');
+  await page.getByRole('tab', { name: 'Parámetros' }).click();
+  await expect(page.locator('.config-detail-panel')).toContainText('Seleccione un parámetro para consultar su información.');
+  await page.getByRole('tab', { name: 'Catálogos' }).click();
+  await expect(page.locator('.config-master-panel #buscar-catalogos')).toBeVisible();
+  await expect(page.locator('.config-detail-panel')).toContainText('Seleccione un catálogo para consultar su información.');
+
+  for (const vp of [
+    { width: 1280, height: 720 },
+    { width: 1366, height: 768 },
+    { width: 1420, height: 732 },
+    { width: 1440, height: 900 },
+    { width: 1920, height: 1080 }
+  ]) {
+    await page.setViewportSize(vp);
+    await page.getByRole('tab', { name: 'Fórmulas' }).click();
+    const formulaBase = await measurePanels();
+    expect(formulaBase.scrollWidth).toBeLessThanOrEqual(formulaBase.clientWidth);
+
+    // Seleccionar fórmula y cambiar selección: ambas tarjetas conservan dimensiones exactas
+    await page.locator('.config-master-panel .divide-y button').first().click();
+    const formulaSelected = await measurePanels();
+    assertSameBox(formulaBase.master, formulaSelected.master, `Fórmulas master ${vp.width}x${vp.height}`);
+    assertSameBox(formulaBase.detail, formulaSelected.detail, `Fórmulas detail ${vp.width}x${vp.height}`);
+
+    await page.locator('.config-master-panel .divide-y button').nth(1).click();
+    const formulaSecond = await measurePanels();
+    assertSameBox(formulaBase.master, formulaSecond.master, `Fórmulas segunda selección master ${vp.width}x${vp.height}`);
+    assertSameBox(formulaBase.detail, formulaSecond.detail, `Fórmulas segunda selección detail ${vp.width}x${vp.height}`);
+
+    // Funciones -> misma geometría
+    await page.getByRole('tab', { name: 'Funciones' }).click();
+    const funcBox = await measurePanels();
+    assertSameBox(formulaBase.master, funcBox.master, `Funciones master ${vp.width}x${vp.height}`);
+    assertSameBox(formulaBase.detail, funcBox.detail, `Funciones detail ${vp.width}x${vp.height}`);
+
+    // Parámetros con 1 registro conserva la misma altura completa que Fórmulas
+    await page.getByRole('tab', { name: 'Parámetros' }).click();
+    const paramBox = await measurePanels();
+    assertSameBox(formulaBase.master, paramBox.master, `Parámetros master ${vp.width}x${vp.height}`);
+    assertSameBox(formulaBase.detail, paramBox.detail, `Parámetros detail ${vp.width}x${vp.height}`);
+
+    // Catálogos comparte exactamente el mismo estándar de dos tarjetas
+    await page.getByRole('tab', { name: 'Catálogos' }).click();
+    const catBox = await measurePanels();
+    assertSameBox(formulaBase.master, catBox.master, `Catálogos master ${vp.width}x${vp.height}`);
+    assertSameBox(formulaBase.detail, catBox.detail, `Catálogos detail ${vp.width}x${vp.height}`);
+  }
+
+  // Verificar crear/cancelar sin escrituras y crear borrador + elemento gobernado en 1280x720
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.getByRole('tab', { name: 'Catálogos' }).click();
+  await page.getByRole('button', { name: 'Nuevo catálogo' }).click();
+  await page.locator('#input-cat-codigo').fill('MR_CANCELADO');
+  await page.locator('#input-cat-nombre').fill('Cancelado');
+  await page.getByRole('button', { name: 'Cancelar edición de catálogo' }).click();
+  expect(createdCatalogPosts).toBe(0);
+
+  await page.getByRole('button', { name: 'Nuevo catálogo' }).click();
+  await page.locator('#input-cat-codigo').fill('MR_CANAL_UAT');
+  await page.locator('#input-cat-nombre').fill('Canales de atención UAT');
+  await page.locator('#btn-guardar-catalogo-central').click();
+  await expect(page.locator('#catalogo-seleccionado-titulo')).toHaveText('Canales de atención UAT');
+  await expect(page.locator('.catalog-master')).toContainText('Canales de atención UAT');
+  expect(createdCatalogPosts).toBe(1);
+
+  await page.getByRole('button', { name: 'Agregar elemento al catálogo' }).click();
+  await page.locator('#input-elem-cat-codigo').fill('WEB');
+  await page.locator('#input-elem-cat-valor').fill('Portal web');
+  await page.locator('#btn-guardar-elem-catalogo').click();
+  await expect(page.locator('.catalog-detail__body')).toContainText('Portal web');
+  expect(createdElementPosts).toBe(1);
+
+  // Responsive 1024x768 y 390x844 sin overflow horizontal
+  for (const narrow of [{ width: 1024, height: 768 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(narrow);
+    const n = await measurePanels();
+    expect(n.scrollWidth, `overflow en ${narrow.width}x${narrow.height}`).toBeLessThanOrEqual(n.clientWidth);
+  }
 
   expect(consoleErrors).toHaveLength(0);
   expect(pageErrors).toHaveLength(0);

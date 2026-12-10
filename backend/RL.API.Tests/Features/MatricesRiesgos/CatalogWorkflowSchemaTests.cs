@@ -114,4 +114,19 @@ public sealed class CatalogWorkflowSchemaTests
             () => CatalogWorkflowSchema.EnsureLibraryAvailable(state));
         Assert.Contains("No se creó ni se guardó el borrador", error.Message);
     }
+
+    [Fact]
+    public void EnsureGovernedWorkflowAvailable_PermiteSoloGovernedYRechazaBasePersistedYParciales()
+    {
+        CatalogWorkflowSchema.EnsureGovernedWorkflowAvailable(CatalogLibrarySchemaState.Governed);
+
+        InvalidOperationException baseEx = Assert.Throws<InvalidOperationException>(
+            () => CatalogWorkflowSchema.EnsureGovernedWorkflowAvailable(CatalogLibrarySchemaState.BasePersisted));
+        Assert.Contains("BasePersisted", baseEx.Message, StringComparison.Ordinal);
+
+        Assert.Throws<InvalidOperationException>(
+            () => CatalogWorkflowSchema.EnsureGovernedWorkflowAvailable(CatalogLibrarySchemaState.Incomplete));
+        Assert.Throws<InvalidOperationException>(
+            () => CatalogWorkflowSchema.EnsureGovernedWorkflowAvailable(CatalogLibrarySchemaState.Inconsistent));
+    }
 }

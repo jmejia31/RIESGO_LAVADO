@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, filter, finalize, map, shareReplay } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Rol, Dominio, Modulo, CatalogoMatrices, ElementoCatalogoMatrices } from './catalogo.models';
+import { Rol, Dominio, Modulo, CatalogoMatrices, CatalogoBibliotecaAdministracionDto } from './catalogo.models';
 import { createHttpErrorScopeContext, HttpErrorScope } from '../http/http-error-scope';
 import { SessionScopeService } from '../auth/session-scope.service';
 
@@ -75,19 +75,73 @@ export class CatalogoService {
     });
   }
 
-  crearMatriz(codigo: string, nombre: string): Observable<number> {
-    return this.http.post<number>(`${this.apiUrl}/matrices`, { codigo, nombre });
+  bibliotecaAdministracion(errorScope: HttpErrorScope = 'local'): Observable<CatalogoBibliotecaAdministracionDto> {
+    return this.http.get<CatalogoBibliotecaAdministracionDto>(`${this.apiUrl}/matrices/biblioteca/administracion`, {
+      context: createHttpErrorScopeContext(errorScope)
+    });
   }
 
-  actualizarMatriz(id: number, nombre: string, activo: boolean): Observable<boolean> {
-    return this.http.put<boolean>(`${this.apiUrl}/matrices/${id}`, { nombre, activo });
+  crearMatriz(codigo: string, nombre: string, rolSemantico?: string | null): Observable<number> {
+    return this.http.post<number>(
+      `${this.apiUrl}/matrices`,
+      { codigo, nombre, rolSemantico: rolSemantico ?? null },
+      { context: createHttpErrorScopeContext('local') }
+    );
+  }
+
+  crearVersionMatriz(id: number): Observable<number> {
+    return this.http.post<number>(
+      `${this.apiUrl}/matrices/${id}/versiones`,
+      {},
+      { context: createHttpErrorScopeContext('local') }
+    );
+  }
+
+  enviarRevisionMatriz(id: number, comentario?: string | null): Observable<boolean> {
+    return this.http.post<boolean>(
+      `${this.apiUrl}/matrices/${id}/revision`,
+      { comentario: comentario ?? null },
+      { context: createHttpErrorScopeContext('local') }
+    );
+  }
+
+  aprobarMatriz(id: number, comentario?: string | null): Observable<boolean> {
+    return this.http.post<boolean>(
+      `${this.apiUrl}/matrices/${id}/aprobar`,
+      { comentario: comentario ?? null },
+      { context: createHttpErrorScopeContext('local') }
+    );
+  }
+
+  retirarMatriz(id: number, comentario?: string | null): Observable<boolean> {
+    return this.http.post<boolean>(
+      `${this.apiUrl}/matrices/${id}/retirar`,
+      { comentario: comentario ?? null },
+      { context: createHttpErrorScopeContext('local') }
+    );
+  }
+
+  actualizarMatriz(id: number, nombre: string, activo: boolean, rolSemantico?: string | null): Observable<boolean> {
+    return this.http.put<boolean>(
+      `${this.apiUrl}/matrices/${id}`,
+      { nombre, activo, rolSemantico: rolSemantico ?? null },
+      { context: createHttpErrorScopeContext('local') }
+    );
   }
 
   crearElemento(catalogoId: number, codigo: string, valor: string, orden: number): Observable<number> {
-    return this.http.post<number>(`${this.apiUrl}/matrices/${catalogoId}/elementos`, { codigo, valor, orden });
+    return this.http.post<number>(
+      `${this.apiUrl}/matrices/${catalogoId}/elementos`,
+      { codigo, valor, orden },
+      { context: createHttpErrorScopeContext('local') }
+    );
   }
 
   actualizarElemento(id: number, valor: string, orden: number, activo: boolean): Observable<boolean> {
-    return this.http.put<boolean>(`${this.apiUrl}/matrices/elementos/${id}`, { valor, orden, activo });
+    return this.http.put<boolean>(
+      `${this.apiUrl}/matrices/elementos/${id}`,
+      { valor, orden, activo },
+      { context: createHttpErrorScopeContext('local') }
+    );
   }
 }

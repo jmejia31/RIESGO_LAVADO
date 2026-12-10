@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, Subject, throwError } from 'rxjs';
+import { of, Subject, throwError, map } from 'rxjs';
 import { CalculoConfiguracionService } from '../../data-access/calculo-configuracion.service';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
 import {
@@ -16,7 +16,7 @@ import {
 import { ConfiguracionCalculoComponent } from './configuracion-calculo.component';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 import { CatalogoService } from '../../../../../core/configuration/catalogo.service';
-import { CatalogoMatrices as CatalogoBibliotecaDto } from '../../../../../core/configuration/catalogo.models';
+import { CatalogoBibliotecaAdministracionDto, CatalogoMatrices as CatalogoBibliotecaDto } from '../../../../../core/configuration/catalogo.models';
 
 describe('ConfiguracionCalculoComponent', () => {
   let fixture: ComponentFixture<ConfiguracionCalculoComponent>;
@@ -40,7 +40,18 @@ describe('ConfiguracionCalculoComponent', () => {
   }];
   const catalogosService = {
     matrices: vi.fn(() => of<CatalogoBibliotecaDto[]>(catalogosDefault)),
-    bibliotecaMatrices: vi.fn(() => of<CatalogoBibliotecaDto[]>(catalogosDefault))
+    bibliotecaMatrices: vi.fn(() => of<CatalogoBibliotecaDto[]>(catalogosDefault)),
+    bibliotecaAdministracion: vi.fn(() => catalogosService.matrices().pipe(
+      map((catalogos): CatalogoBibliotecaAdministracionDto => ({ flujoGobernadoDisponible: false, catalogos }))
+    )),
+    crearMatriz: vi.fn(() => of(200)),
+    actualizarMatriz: vi.fn(() => of(true)),
+    crearVersionMatriz: vi.fn(() => of(201)),
+    enviarRevisionMatriz: vi.fn(() => of(true)),
+    aprobarMatriz: vi.fn(() => of(true)),
+    retirarMatriz: vi.fn(() => of(true)),
+    crearElemento: vi.fn(() => of(300)),
+    actualizarElemento: vi.fn(() => of(true))
   };
   const confirmation = { confirm: vi.fn(() => Promise.resolve(true)) };
 
@@ -90,12 +101,45 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(config.cambiarEstadoFormulaVersion).not.toHaveBeenCalledWith(14, expect.objectContaining({ estado: 'PUBLISHED' }));
   });
 
-  it('reserva el detalle solo cuando existe una selección', () => {
+  it('mantiene ambas tarjetas visibles permanentemente y muestra mensaje breve sin selección en las cuatro pestañas', () => {
     const layout = () => fixture.nativeElement.querySelector('.config-data-layout') as HTMLElement;
+    const master = () => fixture.nativeElement.querySelector('.config-master-panel') as HTMLElement;
+    const detail = () => fixture.nativeElement.querySelector('.config-detail-panel') as HTMLElement;
+
     expect(layout().classList.contains('has-selection')).toBe(false);
+    expect(master()).not.toBeNull();
+    expect(detail()).not.toBeNull();
+    expect(detail().textContent).toContain('Seleccione una fórmula para consultar su información.');
+
     component.seleccionarFormula(component.formulas()[0]);
     fixture.detectChanges();
     expect(layout().classList.contains('has-selection')).toBe(true);
+
+    component.seleccionarTab('funciones');
+    fixture.detectChanges();
+    expect(detail().textContent).toContain('Seleccione una función para consultar su información.');
+
+    component.seleccionarTab('parametros');
+    fixture.detectChanges();
+    expect(layout().classList.contains('is-compact-collection')).toBe(false);
+    expect(detail().textContent).toContain('Seleccione un parámetro para consultar su información.');
+
+    component.seleccionarTab('catalogos');
+    fixture.detectChanges();
+    expect(master().querySelector('#buscar-catalogos')).not.toBeNull();
+    expect(detail().textContent).toContain('Seleccione un catálogo para consultar su información.');
+  });
+
+  it('N5-CI-STRICT: formatea la aridad de versiones de función contemplando null, undefined, 0, fija y rango', () => {
+    const base: FuncionVersionDto = {
+      id: 1, funcionId: 2, version: 1, tipo: 'NATIVE', tipoResultado: 'DECIMAL',
+      minArity: 1, maxArity: null, estado: 'PUBLISHED', hash: 'a'.repeat(64), versionRow: 1
+    };
+    expect(component.funcionResumenVersion({ ...base, minArity: 1, maxArity: null })).toBe('Función nativa · v1 · al menos 1 argumento');
+    expect(component.funcionResumenVersion({ ...base, minArity: 2, maxArity: undefined })).toBe('Función nativa · v1 · al menos 2 argumentos');
+    expect(component.funcionResumenVersion({ ...base, minArity: 0, maxArity: 0 })).toBe('Función nativa · v1 · 0 argumentos');
+    expect(component.funcionResumenVersion({ ...base, minArity: 1, maxArity: 1 })).toBe('Función nativa · v1 · 1 argumento');
+    expect(component.funcionResumenVersion({ ...base, tipo: 'COMPOSITE', version: 2, minArity: 2, maxArity: 4 })).toBe('Función compuesta · v2 · de 2 a 4 argumentos');
   });
 
   it('muestra trazabilidad institucional de solo lectura en detalle y al preparar una versión', () => {
@@ -976,5 +1020,137 @@ describe('ConfiguracionCalculoComponent', () => {
     component.cargarCatalogosBiblioteca();
     expect(component.catalogosBiblioteca()[0].nombreValido).toBe(false);
     expect(component.catalogosBiblioteca()[0].discrepancia).toContain('CAT_NOMBRE');
+  });
+
+  it('N5-CAT-GESTOR: distingue BasePersisted (solo lectura) de Governed (ciclo completo, cancelación sin escritura, rechazo de false y bloqueo fail-closed)', async () => {
+    // 1. BasePersisted: solo consulta institucional, sin botón crear
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({
+      flujoGobernadoDisponible: false,
+      catalogos: catalogosDefault
+    }));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of(catalogosDefault));
+    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
+    component.seleccionarTab('catalogos');
+    component.cargarCatalogosBiblioteca();
+    fixture.detectChanges();
+
+    expect(component.flujoCatalogosGobernado()).toBe(false);
+    expect(fixture.nativeElement.querySelector('[data-catalog-readonly-notice]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Nuevo catálogo"]')).toBeNull();
+
+    // 2. Governed: crear borrador y verificar visibilidad aunque "Incluir inactivos" esté desactivado
+    const draftV1: CatalogoBibliotecaDto = {
+      id: 200, codigo: 'MR_CANAL_UAT', nombre: 'Canales de atención', activo: false,
+      version: 1, estado: 'DRAFT', rolSemantico: 'CAPTURA',
+      elementos: [
+        { id: 301, codigo: 'WEB', valor: 'Portal web', orden: 1, activo: true },
+        { id: 302, codigo: 'VENT', valor: 'Ventanilla', orden: 2, activo: true }
+      ]
+    };
+    const inReviewV1: CatalogoBibliotecaDto = { ...draftV1, estado: 'IN_REVIEW' };
+    const approvedV1: CatalogoBibliotecaDto = { ...draftV1, activo: true, estado: 'APPROVED', hash: 'a'.repeat(64) };
+    const draftV2: CatalogoBibliotecaDto = { ...draftV1, id: 201, version: 2, activo: false, estado: 'DRAFT', nombre: 'Canales v2' };
+
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: catalogosDefault }));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of(catalogosDefault));
+    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
+    component.cargarCatalogosBiblioteca();
+    fixture.detectChanges();
+
+    expect(component.flujoCatalogosGobernado()).toBe(true);
+    expect(fixture.nativeElement.querySelector('button[aria-label="Nuevo catálogo"]')).not.toBeNull();
+
+    // Cancelar creación no invoca escritura
+    catalogosService.crearMatriz.mockClear();
+    component.prepararNuevoCatalogo();
+    component.catalogoForm.codigo = 'MR_CANCELADO';
+    component.catalogoForm.nombre = 'Cancelado';
+    component.cancelarEdicionCatalogo();
+    expect(catalogosService.crearMatriz).not.toHaveBeenCalled();
+
+    // Crear borrador gobernado
+    component.prepararNuevoCatalogo();
+    component.catalogoForm.codigo = 'MR_CANAL_UAT';
+    component.catalogoForm.nombre = 'Canales de atención';
+    component.catalogoForm.rolSemantico = 'CAPTURA';
+    catalogosService.crearMatriz.mockReturnValueOnce(of(200));
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [...catalogosDefault, draftV1] }));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of(catalogosDefault));
+    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
+    component.guardarCatalogo();
+
+    expect(catalogosService.crearMatriz).toHaveBeenCalledWith('MR_CANAL_UAT', 'Canales de atención', 'CAPTURA');
+    expect(component.incluirCatalogosInactivos()).toBe(false);
+    expect(component.catalogosFiltrados().some(c => c.id === 200 && c.estadoCodigo === 'DRAFT')).toBe(true);
+    expect(component.catalogoSeleccionado()?.id).toBe(200);
+
+    // Editar borrador + respuesta false NO se trata como éxito
+    component.editarCatalogoBorrador();
+    component.catalogoForm.nombre = 'Canales editados';
+    catalogosService.actualizarMatriz.mockReturnValueOnce(of(false));
+    component.guardarCatalogo();
+    expect(component.error()).toContain('No se pudo actualizar el borrador del catálogo');
+    expect(component.mensaje()).toBeNull();
+    component.cancelarEdicionCatalogo();
+
+    // Agregar elemento al borrador
+    component.prepararNuevoElementoCatalogo();
+    component.elementoCatalogoForm = { codigo: 'APP', valor: 'Aplicación móvil', orden: 3, activo: true };
+    catalogosService.crearElemento.mockReturnValueOnce(of(303));
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [...catalogosDefault, draftV1] }));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of(catalogosDefault));
+    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
+    component.guardarElementoCatalogo();
+    expect(catalogosService.crearElemento).toHaveBeenCalledWith(200, 'APP', 'Aplicación móvil', 3);
+
+    // Reordenar y desactivar elemento
+    catalogosService.actualizarElemento.mockClear();
+    catalogosService.actualizarElemento.mockReturnValueOnce(of(true)).mockReturnValueOnce(of(true));
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [...catalogosDefault, draftV1] }));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of(catalogosDefault));
+    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
+    component.reordenarElementoCatalogo(draftV1.elementos[0], 1);
+    expect(catalogosService.actualizarElemento).toHaveBeenCalledTimes(2);
+
+    catalogosService.actualizarElemento.mockClear();
+    catalogosService.actualizarElemento.mockReturnValueOnce(of(true));
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [...catalogosDefault, draftV1] }));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of(catalogosDefault));
+    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
+    component.alternarEstadoElementoCatalogo(draftV1.elementos[1]);
+    expect(catalogosService.actualizarElemento).toHaveBeenCalledWith(302, 'Ventanilla', 2, false);
+
+    // Enviar a revisión -> Aprobar -> Crear nueva versión v2 (conserva v1)
+    catalogosService.enviarRevisionMatriz.mockReturnValueOnce(of(true));
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [...catalogosDefault, inReviewV1] }));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of(catalogosDefault));
+    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
+    await component.enviarCatalogoARevision();
+    expect(catalogosService.enviarRevisionMatriz).toHaveBeenCalledWith(200, expect.any(String));
+    expect(component.catalogoSeleccionado()?.estadoCodigo).toBe('IN_REVIEW');
+
+    catalogosService.aprobarMatriz.mockReturnValueOnce(of(true));
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [...catalogosDefault, approvedV1] }));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([...catalogosDefault, approvedV1]));
+    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
+    await component.aprobarCatalogo();
+    expect(catalogosService.aprobarMatriz).toHaveBeenCalledWith(200, expect.any(String));
+    expect(component.catalogoSeleccionado()?.estadoCodigo).toBe('APPROVED');
+
+    catalogosService.crearVersionMatriz.mockReturnValueOnce(of(201));
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [...catalogosDefault, approvedV1, draftV2] }));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([...catalogosDefault, approvedV1]));
+    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
+    await component.crearVersionCatalogo();
+    expect(catalogosService.crearVersionMatriz).toHaveBeenCalledWith(200);
+    expect(component.versionesCatalogoSeleccionado().map(v => v.id)).toEqual([201, 200]);
+
+    // Retiro lógico con falla de recarga post-escritura -> bloquea escritura fail-closed
+    catalogosService.retirarMatriz.mockReturnValueOnce(of(true));
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(throwError(() => new Error('Timeout Oracle')));
+    await component.retirarCatalogo();
+    expect(catalogosService.retirarMatriz).toHaveBeenCalledWith(201, expect.any(String));
+    expect(component.catalogosEscrituraBloqueada()).toBe(true);
+    expect(component.catalogosError()).toContain('Timeout Oracle');
   });
 });

@@ -20,7 +20,7 @@
   @else {
     @switch (tab()) {
       @case ('formulas') {
-        <div class="config-panel-view config-data-layout grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]" [class.has-selection]="formulaSeleccionada()">
+        <div class="config-panel-view config-data-layout grid gap-4 xl:grid-cols-[minmax(19rem,38%)_minmax(0,1fr)]" [class.has-selection]="formulaSeleccionada()">
           <section class="config-master-panel rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
               <h3 class="text-sm font-bold text-slate-900">Fórmulas</h3>
@@ -103,13 +103,13 @@
                   </ul>
                 </div>
               }
-            } @else { <div class="flex min-h-64 items-center justify-center text-center text-sm text-slate-500">Seleccione una fórmula para consultar sus versiones.</div> }
+            } @else { <div class="flex h-full min-h-64 items-center justify-center text-center text-sm text-slate-500">Seleccione una fórmula para consultar su información.</div> }
           </section>
         </div>
       }
       @case ('funciones') {
-        <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
-          <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div class="config-panel-view config-data-layout grid gap-4 xl:grid-cols-[minmax(19rem,38%)_minmax(0,1fr)]" [class.has-selection]="funcionSeleccionada()">
+          <section class="config-master-panel rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
               <h3 class="text-sm font-bold text-slate-900">Funciones</h3>
               <div class="flex items-center gap-3">
@@ -133,7 +133,7 @@
               } @empty { <p class="p-8 text-center text-sm text-slate-500">No hay funciones para los filtros actuales.</p> }
             </div>
           </section>
-          <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <section class="config-detail-panel rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             @if (modoFuncion() !== 'none') {
               <div class="space-y-4">
                 <div class="flex items-center justify-between"><h3 class="text-sm font-bold">{{ modoFuncion() === 'create' ? 'Crear función y versión inicial' : modoFuncion() === 'edit' ? 'Editar borrador de función' : 'Crear nueva versión' }}</h3><button type="button" [disabled]="operacionEnCurso()" (click)="cancelarEdicionFuncion()" class="config-icon-button config-icon-button--muted" aria-label="Cancelar edición de función" title="Cancelar"><app-action-icon action="cancel"></app-action-icon></button></div>
@@ -178,13 +178,13 @@
                   </div>
                 </div>
               }
-            } @else { <div class="flex min-h-64 items-center justify-center text-center text-sm text-slate-500">Seleccione una función para consultar sus versiones y argumentos.</div> }
+            } @else { <div class="flex h-full min-h-64 items-center justify-center text-center text-sm text-slate-500">Seleccione una función para consultar su información.</div> }
           </section>
         </div>
       }
       @case ('parametros') {
-        <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]" [class.is-compact-collection]="parametrosFiltrados().length <= 6">
-          <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div class="config-panel-view config-data-layout grid gap-4 xl:grid-cols-[minmax(19rem,38%)_minmax(0,1fr)]" [class.has-selection]="parametroSeleccionado()">
+          <section class="config-master-panel rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
               <h3 class="text-sm font-bold text-slate-900">Parámetros</h3>
               <div class="flex items-center gap-3">
@@ -205,7 +205,7 @@
               } @empty { <p class="p-8 text-center text-sm text-slate-500">No hay parámetros para los filtros actuales.</p> }
             </div>
           </section>
-          <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <section class="config-detail-panel rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             @if (modoParametro() !== 'none') {
               <div class="space-y-4">
                 <div class="flex items-center justify-between"><h3 class="text-sm font-bold">{{ modoParametro() === 'create' ? 'Crear parámetro y versión inicial' : modoParametro() === 'edit' ? 'Editar borrador de parámetro' : 'Crear nueva versión' }}</h3><button type="button" [disabled]="operacionEnCurso()" (click)="cancelarEdicionParametro()" class="config-icon-button config-icon-button--muted" aria-label="Cancelar edición de parámetro" title="Cancelar"><app-action-icon action="cancel"></app-action-icon></button></div>
@@ -238,7 +238,7 @@
                   </tbody>
                 </table>
               </div>
-            } @else { <div class="flex min-h-64 items-center justify-center text-center text-sm text-slate-500">Seleccione un parámetro para consultar sus versiones.</div> }
+            } @else { <div class="flex h-full min-h-64 items-center justify-center text-center text-sm text-slate-500">Seleccione un parámetro para consultar su información.</div> }
           </section>
         </div>
       }
@@ -270,51 +270,58 @@
         </section>
       }
       @case ('catalogos') {
-        <section class="config-dossier catalog-dossier" aria-labelledby="titulo-catalogos-institucionales">
-          <header class="catalog-toolbar flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-slate-200 shrink-0">
-            <div class="flex flex-wrap items-center gap-2.5 min-w-0">
-              <h3 id="titulo-catalogos-institucionales" class="text-base font-bold text-slate-900">Catálogos institucionales</h3>
-              <span class="text-xs font-bold text-slate-600 whitespace-nowrap" data-catalog-count>{{ catalogosContadorTexto() }}</span>
+        <div class="config-panel-view config-data-layout catalog-layout grid gap-4 xl:grid-cols-[minmax(19rem,38%)_minmax(0,1fr)]" [class.has-selection]="catalogoSeleccionado()" aria-labelledby="titulo-catalogos-institucionales">
+          <section class="config-master-panel catalog-master rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+              <h3 id="titulo-catalogos-institucionales" class="text-sm font-bold text-slate-900">Catálogos institucionales</h3>
+              <div class="flex items-center gap-2">
+                <label class="config-toggle">
+                  <input type="checkbox" [checked]="incluirCatalogosInactivos()" (change)="cambiarIncluirCatalogosInactivos($any($event.target).checked)" />
+                  Incluir inactivos
+                </label>
+                <button type="button" class="config-icon-button config-icon-button--muted" aria-label="Recargar biblioteca de catálogos" title="Recargar biblioteca de catálogos" [disabled]="catalogosCargando() || catalogoGuardando()" (click)="cargarCatalogosBiblioteca()">
+                  <app-action-icon action="refresh"></app-action-icon>
+                </button>
+                @if (flujoCatalogosGobernado()) {
+                  <button type="button" class="config-icon-button config-icon-button--primary" aria-label="Nuevo catálogo" title="Nuevo catálogo" [disabled]="catalogosCargando() || catalogoGuardando() || catalogosEscrituraBloqueada()" (click)="prepararNuevoCatalogo()">
+                    <app-action-icon action="create"></app-action-icon>
+                  </button>
+                }
+              </div>
             </div>
-            <div class="flex flex-wrap items-center gap-2.5 min-w-0">
-              <label class="w-full sm:w-64 min-w-0">
-                <span class="sr-only">Buscar catálogos</span>
-                <input id="buscar-catalogos" type="search" [value]="busquedaCatalogos()" (input)="actualizarBusquedaCatalogos($any($event.target).value)" placeholder="Buscar catálogo…" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-ihss-500 focus:outline-none focus:ring-2 focus:ring-ihss-500/20" />
-              </label>
-              <label class="config-toggle">
-                <input type="checkbox" [checked]="incluirCatalogosInactivos()" (change)="cambiarIncluirCatalogosInactivos($any($event.target).checked)" />
-                Incluir inactivos
-              </label>
-              <button type="button" class="config-icon-button config-icon-button--muted" aria-label="Recargar biblioteca de catálogos" title="Recargar biblioteca de catálogos" [disabled]="catalogosCargando()" (click)="cargarCatalogosBiblioteca()">
-                <app-action-icon action="refresh"></app-action-icon>
-              </button>
+            <div class="config-list-toolbar flex items-center gap-3 px-4 py-3">
+              <div class="flex-1 min-w-0">
+                <label for="buscar-catalogos" class="sr-only">Buscar catálogos</label>
+                <input id="buscar-catalogos" type="search" [value]="busquedaCatalogos()" (input)="actualizarBusquedaCatalogos($any($event.target).value)" placeholder="Buscar catálogo…" aria-label="Buscar catálogos" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-ihss-500 focus:outline-none focus:ring-2 focus:ring-ihss-500/20" />
+              </div>
+              <div class="config-record-navigation flex flex-wrap xl:flex-nowrap items-center gap-1.5 min-h-8 text-xs text-slate-600" [class.has-selection]="!!catalogoSeleccionado()" aria-label="Navegación contextual de catálogos">
+                <span class="config-record-navigation__position" data-catalog-count>{{ catalogoPosicion() }}</span>
+                @if (catalogoSeleccionado()) {
+                  <button type="button" class="config-icon-button config-record-navigation__button" [disabled]="!puedeNavegarCatalogo(-1)" (click)="navegarCatalogo(-1)" aria-label="Catálogo anterior" title="Catálogo anterior"><app-action-icon action="previous"></app-action-icon></button>
+                  <button type="button" class="config-icon-button config-record-navigation__button" [disabled]="!puedeNavegarCatalogo(1)" (click)="navegarCatalogo(1)" aria-label="Catálogo siguiente" title="Catálogo siguiente"><app-action-icon action="next"></app-action-icon></button>
+                }
+              </div>
             </div>
-          </header>
-          @if (catalogosError()) {
-            <div role="alert" class="mb-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-medium text-red-800"><span>{{ catalogosError() }}</span><button type="button" class="config-icon-button config-icon-button--muted" aria-label="Reintentar carga de catálogos" title="Reintentar carga de catálogos" [disabled]="catalogosCargando()" (click)="cargarCatalogosBiblioteca()"><app-action-icon action="retry"></app-action-icon></button></div>
-          }
-          @if (catalogosAdvertencia()) {
-            <div role="status" class="mb-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-medium text-amber-900">{{ catalogosAdvertencia() }}</div>
-          }
-          @if (catalogosCargando()) {
-            <p class="config-empty-compact" aria-live="polite">Cargando catálogos institucionales…</p>
-          } @else if (!catalogosError()) {
-            <div class="catalog-layout" [class.has-selection]="catalogoSeleccionado()">
-              <div class="catalog-master rounded-2xl border border-slate-200 bg-white shadow-sm divide-y divide-slate-100" aria-label="Lista de catálogos institucionales">
+            <div class="divide-y divide-slate-100" aria-label="Lista de catálogos institucionales">
+              @if (catalogosCargando()) {
+                <p class="p-8 text-center text-sm text-slate-500" aria-live="polite">Cargando catálogos institucionales…</p>
+              } @else {
                 @for (catalogo of catalogosFiltrados(); track catalogo.id) {
                   @let aclaracion = catalogoAclaracionHomonimo(catalogo);
                   <button type="button"
                     class="catalog-record"
-                    [class.is-selected]="catalogoSeleccionado()?.id === catalogo.id"
+                    [class.is-selected]="catalogoSeleccionadoCoincide(catalogo)"
                     [attr.aria-label]="'Consultar catálogo ' + (catalogo.nombreValido ? catalogo.nombre : 'sin nombre registrado') + (aclaracion ? ' — ' + aclaracion : '')"
-                    [attr.aria-pressed]="catalogoSeleccionado()?.id === catalogo.id"
+                    [attr.aria-pressed]="catalogoSeleccionadoCoincide(catalogo)"
                     (click)="seleccionarCatalogo(catalogo)">
                     <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                       <strong class="text-sm font-semibold leading-snug text-slate-900 break-words" [title]="catalogo.nombreValido ? catalogo.nombre : 'Sin nombre registrado'">{{ catalogo.nombreValido ? catalogo.nombre : 'Sin nombre registrado' }}</strong>
                       @if (aclaracion) { <span class="text-xs text-slate-500">{{ aclaracion }}</span> }
-                      @if (!catalogo.activo || catalogo.discrepancia) {
+                      @if (catalogo.estadoCodigo === 'DRAFT' || catalogo.estadoCodigo === 'IN_REVIEW' || !catalogo.activo || catalogo.discrepancia) {
                         <span class="mt-0.5 flex flex-wrap gap-1">
-                          @if (!catalogo.activo) { <span class="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700">Inactivo</span> }
+                          @if (catalogo.estadoCodigo === 'DRAFT' || catalogo.estadoCodigo === 'IN_REVIEW' || !catalogo.activo) {
+                            <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">{{ catalogoEstadoEtiqueta(catalogo) }}</span>
+                          }
                           @if (catalogo.discrepancia) { <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">Revisar</span> }
                         </span>
                       }
@@ -322,87 +329,180 @@
                     <span class="inline-flex shrink-0 items-center gap-1 text-xs text-slate-500 whitespace-nowrap"><b class="font-bold text-slate-800">{{ catalogo.elementos.length }}</b><span>{{ catalogo.elementos.length === 1 ? 'elemento' : 'elementos' }}</span></span>
                   </button>
                 } @empty { <p class="p-8 text-center text-sm text-slate-500">No hay catálogos institucionales para la búsqueda actual.</p> }
-              </div>
-              @if (catalogoSeleccionado(); as catalogo) {
-                @let aclaracionDetalle = catalogoAclaracionHomonimo(catalogo);
-                @let muestraClave = catalogoMuestraClaveFuncional(catalogo);
-                <section class="catalog-detail flex min-w-0 min-h-0 flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="catalogo-seleccionado-titulo">
-                  <header class="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 pb-3 mb-3">
-                    <div class="min-w-0">
-                      <h4 id="catalogo-seleccionado-titulo" class="text-base font-bold text-slate-950 break-words">{{ catalogo.nombreValido ? catalogo.nombre : 'Sin nombre registrado' }}</h4>
-                      <p class="mt-0.5 text-xs text-slate-500">@if (aclaracionDetalle) { {{ aclaracionDetalle }} · }{{ catalogo.elementosMaestro.length }} {{ catalogo.elementosMaestro.length === 1 ? 'elemento' : 'elementos' }}@if (!catalogo.activo) { · Inactivo }</p>
-                    </div>
-                    <button type="button" class="config-icon-button config-icon-button--muted shrink-0" (click)="cerrarDetalleCatalogo()" aria-label="Cerrar detalle del catálogo" title="Cerrar detalle"><app-action-icon action="close"></app-action-icon></button>
-                  </header>
-                  <div class="catalog-detail__body flex-1 min-h-0 overflow-y-auto">
-                    @if (catalogo.discrepancia) {
-                      <div role="alert" class="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">Se detectó una diferencia en la verificación de este catálogo. Recargue o contacte al administrador.</div>
-                    }
-                    <div class="overflow-x-auto">
-                      <table class="config-detail-table">
-                        <thead>
-                          @if (muestraClave) {
-                            <tr><th>Referencia</th><th>Valor</th><th>Estado</th></tr>
-                          } @else {
-                            <tr><th class="w-14">#</th><th>Valor</th><th class="w-24">Estado</th></tr>
-                          }
-                        </thead>
-                        <tbody>
-                          @for (elemento of catalogo.elementosMaestro; track elemento.codigo) {
-                            <tr>
-                              @if (muestraClave) {
-                                <td class="font-medium text-slate-700">{{ elemento.codigo }}</td>
-                                <td class="font-semibold text-slate-900">{{ elemento.valor }}</td>
-                                <td>{{ elemento.activo ? 'Activo' : 'Inactivo' }}</td>
-                              } @else {
-                                <td class="text-slate-500">{{ elemento.orden }}</td>
-                                <td class="font-medium text-slate-900">{{ elemento.valor }}</td>
-                                <td>{{ elemento.activo ? 'Activo' : 'Inactivo' }}</td>
-                              }
-                            </tr>
-                          } @empty {
-                            <tr><td colspan="3" class="config-empty-compact">Este catálogo no tiene elementos registrados.</td></tr>
-                          }
-                        </tbody>
-                      </table>
-                    </div>
-                    @if (catalogo.elementosRevision && catalogo.elementosRevisionDifieren) {
-                      <p class="mt-4 mb-2 text-xs font-semibold text-amber-800">Valores de la revisión anterior (difieren de los valores actuales)</p>
-                      <div class="overflow-x-auto">
-                        <table class="config-detail-table">
-                          <thead>
-                            @if (muestraClave) {
-                              <tr><th>Referencia</th><th>Valor</th><th>Estado</th></tr>
-                            } @else {
-                              <tr><th class="w-14">#</th><th>Valor</th><th class="w-24">Estado</th></tr>
-                            }
-                          </thead>
-                          <tbody>
-                            @for (elemento of catalogo.elementosRevision; track elemento.codigo) {
-                              <tr>
-                                @if (muestraClave) {
-                                  <td class="font-medium text-slate-700">{{ elemento.codigo }}</td>
-                                  <td class="font-semibold text-slate-900">{{ elemento.valor }}</td>
-                                  <td>{{ elemento.activo ? 'Activo' : 'Inactivo' }}</td>
-                                } @else {
-                                  <td class="text-slate-500">{{ elemento.orden }}</td>
-                                  <td class="font-medium text-slate-900">{{ elemento.valor }}</td>
-                                  <td>{{ elemento.activo ? 'Activo' : 'Inactivo' }}</td>
-                                }
-                              </tr>
-                            }
-                          </tbody>
-                        </table>
-                      </div>
-                    }
-                  </div>
-                </section>
-              } @else {
-                <section class="hidden xl:flex items-center justify-center rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-sm">Seleccione un catálogo para consultar sus valores.</section>
               }
             </div>
-          }
-        </section>
+          </section>
+          <section class="config-detail-panel catalog-detail rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-label="Detalle del catálogo">
+            @if (catalogosError()) {
+              <div role="alert" class="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-medium text-red-800"><span>{{ catalogosError() }}</span><button type="button" class="config-icon-button config-icon-button--muted" aria-label="Reintentar carga de catálogos" title="Reintentar carga de catálogos" [disabled]="catalogosCargando()" (click)="cargarCatalogosBiblioteca()"><app-action-icon action="retry"></app-action-icon></button></div>
+            }
+            @if (catalogosAdvertencia()) {
+              <div role="status" class="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-medium text-amber-900">{{ catalogosAdvertencia() }}</div>
+            }
+            @if (!flujoCatalogosGobernado() && catalogosCargados() && !catalogosError()) {
+              <p class="mb-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600" data-catalog-readonly-notice>Modo consulta institucional activo. La creación y versionamiento de catálogos se habilitan cuando el DBA aplica el esquema gobernado.</p>
+            }
+            @if (modoCatalogo() !== 'none') {
+              <div class="space-y-4">
+                <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                  <h4 class="text-base font-bold text-slate-950">{{ modoCatalogo() === 'create' ? 'Crear catálogo institucional' : 'Editar borrador de catálogo' }}</h4>
+                  <button type="button" class="config-icon-button config-icon-button--muted" [disabled]="catalogoGuardando()" (click)="cancelarEdicionCatalogo()" aria-label="Cancelar edición de catálogo" title="Cancelar"><app-action-icon action="cancel"></app-action-icon></button>
+                </div>
+                <div class="grid gap-3 sm:grid-cols-2">
+                  @if (modoCatalogo() === 'create') {
+                    <label class="text-xs font-semibold text-slate-700">Código único<input id="input-cat-codigo" [(ngModel)]="catalogoForm.codigo" maxlength="50" placeholder="Ej. MR_CANAL_ATENCION" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm" /></label>
+                  }
+                  <label class="text-xs font-semibold text-slate-700">Nombre visible<input id="input-cat-nombre" [(ngModel)]="catalogoForm.nombre" maxlength="150" placeholder="Ej. Canales de atención" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>
+                  <label class="text-xs font-semibold text-slate-700">Finalidad
+                    <select id="select-cat-finalidad" [(ngModel)]="catalogoForm.rolSemantico" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                      <option value="CAPTURA">Opciones de formulario</option>
+                      <option value="MONITOREO">Opciones de monitoreo</option>
+                      <option value="CALCULO">Referencia de cálculo</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="flex items-center gap-2 pt-2">
+                  <button type="button" id="btn-guardar-catalogo-central" [disabled]="catalogoGuardando() || !catalogoFormularioValido()" (click)="guardarCatalogo()" class="config-icon-button config-icon-button--primary" aria-label="Guardar catálogo" title="Guardar"><app-action-icon action="save"></app-action-icon></button>
+                  <button type="button" [disabled]="catalogoGuardando()" (click)="cancelarEdicionCatalogo()" class="config-icon-button config-icon-button--muted" aria-label="Cancelar cambios del catálogo" title="Cancelar"><app-action-icon action="cancel"></app-action-icon></button>
+                </div>
+              </div>
+            } @else if (catalogoSeleccionado(); as catalogo) {
+              @let aclaracionDetalle = catalogoAclaracionHomonimo(catalogo);
+              @let muestraClave = catalogoMuestraClaveFuncional(catalogo);
+              @let editable = catalogoEsBorradorEditable(catalogo);
+              @let versiones = versionesCatalogoSeleccionado();
+              <header class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3 mb-3">
+                <div class="min-w-0 flex-1">
+                  <h4 id="catalogo-seleccionado-titulo" class="text-lg font-bold text-slate-950 break-words">{{ catalogo.nombreValido ? catalogo.nombre : 'Sin nombre registrado' }}</h4>
+                  <p class="mt-0.5 text-xs text-slate-500">
+                    @if (aclaracionDetalle) { {{ aclaracionDetalle }} · }
+                    <span>{{ catalogoEstadoEtiqueta(catalogo) }}</span>
+                    @if (catalogo.version !== null) { · v{{ catalogo.version }} }
+                    · {{ catalogo.elementosMaestro.length }} {{ catalogo.elementosMaestro.length === 1 ? 'elemento' : 'elementos' }}
+                  </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                  @if (editable) {
+                    <button type="button" class="config-icon-button config-icon-button--muted" [disabled]="catalogoGuardando()" (click)="editarCatalogoBorrador()" aria-label="Editar borrador de catálogo" title="Editar borrador"><app-action-icon action="edit"></app-action-icon></button>
+                    <button type="button" class="config-icon-button config-icon-button--primary" [disabled]="catalogoGuardando()" (click)="prepararNuevoElementoCatalogo()" aria-label="Agregar elemento al catálogo" title="Agregar elemento"><app-action-icon action="create"></app-action-icon></button>
+                    <button type="button" class="config-icon-button config-icon-button--muted" [disabled]="catalogoGuardando()" (click)="enviarCatalogoARevision()" aria-label="Enviar catálogo a revisión" title="Enviar a revisión"><app-action-icon action="validate"></app-action-icon></button>
+                  }
+                  @if (catalogoEnRevision(catalogo)) {
+                    <button type="button" class="config-icon-button config-icon-button--primary" [disabled]="catalogoGuardando()" (click)="aprobarCatalogo()" aria-label="Aprobar y publicar catálogo" title="Aprobar y publicar"><app-action-icon action="approve"></app-action-icon></button>
+                  }
+                  @if (catalogoAdmiteNuevaVersion(catalogo)) {
+                    <button type="button" class="config-icon-button config-icon-button--primary" [disabled]="catalogoGuardando()" (click)="crearVersionCatalogo()" aria-label="Crear nueva versión de catálogo" title="Nueva versión"><app-action-icon action="create"></app-action-icon></button>
+                  }
+                  @if (catalogoAdmiteRetiro(catalogo)) {
+                    <button type="button" class="config-icon-button config-icon-button--danger" [disabled]="catalogoGuardando()" (click)="retirarCatalogo()" aria-label="Retirar catálogo" title="Retirar catálogo"><app-action-icon action="deactivate"></app-action-icon></button>
+                  }
+                  <button type="button" class="config-icon-button config-icon-button--muted" (click)="cerrarDetalleCatalogo()" aria-label="Cerrar detalle del catálogo" title="Cerrar detalle"><app-action-icon action="close"></app-action-icon></button>
+                </div>
+              </header>
+              @if (versiones.length > 1) {
+                <div class="mb-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs" aria-label="Versiones del catálogo">
+                  <span class="font-semibold text-slate-600 mr-1">Versiones:</span>
+                  @for (ver of versiones; track ver.id) {
+                    <button type="button" data-ui-control="selection" [attr.aria-pressed]="catalogo.id === ver.id" (click)="seleccionarCatalogo(ver)" class="rounded-lg border px-2 py-0.5 font-semibold" [class.border-ihss-500]="catalogo.id === ver.id" [class.bg-ihss-50]="catalogo.id === ver.id" [class.text-ihss-800]="catalogo.id === ver.id" [class.border-slate-200]="catalogo.id !== ver.id" [class.text-slate-600]="catalogo.id !== ver.id">v{{ ver.version ?? 1 }} · {{ catalogoEstadoEtiqueta(ver) }}</button>
+                  }
+                </div>
+              }
+              @if (editable && modoElementoCatalogo() !== 'none') {
+                <div class="mb-3 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                  <div class="flex items-center justify-between">
+                    <h5 class="text-xs font-bold text-slate-900">{{ modoElementoCatalogo() === 'create' ? 'Nuevo elemento' : 'Editar elemento' }}</h5>
+                    <button type="button" class="config-icon-button config-icon-button--muted" [disabled]="catalogoGuardando()" (click)="cancelarEdicionElementoCatalogo()" aria-label="Cancelar edición de elemento" title="Cancelar"><app-action-icon action="cancel"></app-action-icon></button>
+                  </div>
+                  <div class="grid gap-2 sm:grid-cols-3">
+                    @if (modoElementoCatalogo() === 'create') {
+                      <label class="text-xs font-semibold text-slate-700">Clave<input id="input-elem-cat-codigo" [(ngModel)]="elementoCatalogoForm.codigo" maxlength="50" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs" /></label>
+                    }
+                    <label class="text-xs font-semibold text-slate-700">Valor visible<input id="input-elem-cat-valor" [(ngModel)]="elementoCatalogoForm.valor" maxlength="255" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs" /></label>
+                    <label class="text-xs font-semibold text-slate-700">Orden<input id="input-elem-cat-orden" type="number" min="1" [(ngModel)]="elementoCatalogoForm.orden" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs" /></label>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <button type="button" id="btn-guardar-elem-catalogo" [disabled]="catalogoGuardando() || !elementoCatalogoFormularioValido()" (click)="guardarElementoCatalogo()" class="config-icon-button config-icon-button--primary" aria-label="Guardar elemento del catálogo" title="Guardar elemento"><app-action-icon action="save"></app-action-icon></button>
+                    <button type="button" [disabled]="catalogoGuardando()" (click)="cancelarEdicionElementoCatalogo()" class="config-icon-button config-icon-button--muted" aria-label="Descartar cambios del elemento" title="Cancelar"><app-action-icon action="cancel"></app-action-icon></button>
+                  </div>
+                </div>
+              }
+              <div class="catalog-detail__body overflow-y-auto">
+                @if (catalogo.discrepancia) {
+                  <div role="alert" class="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">Se detectó una diferencia en la verificación de este catálogo. Recargue o contacte al administrador.</div>
+                }
+                <div class="overflow-x-auto">
+                  <table class="config-detail-table">
+                    <thead>
+                      @if (muestraClave) {
+                        <tr><th>Referencia</th><th>Valor</th><th class="w-24">Estado</th>@if (editable) { <th class="w-36 text-right">Acciones</th> }</tr>
+                      } @else {
+                        <tr><th class="w-14">#</th><th>Valor</th><th class="w-24">Estado</th>@if (editable) { <th class="w-36 text-right">Acciones</th> }</tr>
+                      }
+                    </thead>
+                    <tbody>
+                      @for (elemento of catalogo.elementosMaestro; track elemento.codigo; let idx = $index) {
+                        <tr>
+                          @if (muestraClave) {
+                            <td class="font-medium text-slate-700">{{ elemento.codigo }}</td>
+                            <td class="font-semibold text-slate-900">{{ elemento.valor }}</td>
+                            <td>{{ elemento.activo ? 'Activo' : 'Inactivo' }}</td>
+                          } @else {
+                            <td class="text-slate-500">{{ elemento.orden }}</td>
+                            <td class="font-medium text-slate-900">{{ elemento.valor }}</td>
+                            <td>{{ elemento.activo ? 'Activo' : 'Inactivo' }}</td>
+                          }
+                          @if (editable) {
+                            <td class="text-right">
+                              <div class="inline-flex items-center gap-1">
+                                <button type="button" class="config-icon-button config-icon-button--muted" [disabled]="catalogoGuardando() || idx === 0" (click)="reordenarElementoCatalogo(elemento, -1)" aria-label="Mover elemento hacia arriba" title="Mover arriba"><app-action-icon action="move-up"></app-action-icon></button>
+                                <button type="button" class="config-icon-button config-icon-button--muted" [disabled]="catalogoGuardando() || idx === catalogo.elementosMaestro.length - 1" (click)="reordenarElementoCatalogo(elemento, 1)" aria-label="Mover elemento hacia abajo" title="Mover abajo"><app-action-icon action="move-down"></app-action-icon></button>
+                                <button type="button" class="config-icon-button config-icon-button--muted" [disabled]="catalogoGuardando()" (click)="editarElementoCatalogo(elemento)" aria-label="Editar elemento" title="Editar"><app-action-icon action="edit"></app-action-icon></button>
+                                <button type="button" class="config-icon-button config-icon-button--muted" [disabled]="catalogoGuardando()" (click)="alternarEstadoElementoCatalogo(elemento)" [attr.aria-label]="elemento.activo ? 'Desactivar elemento' : 'Activar elemento'" [attr.title]="elemento.activo ? 'Desactivar' : 'Activar'"><app-action-icon [action]="elemento.activo ? 'deactivate' : 'activate'"></app-action-icon></button>
+                              </div>
+                            </td>
+                          }
+                        </tr>
+                      } @empty {
+                        <tr><td [attr.colspan]="editable ? 4 : 3" class="config-empty-compact">Este catálogo no tiene elementos registrados.</td></tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+                @if (catalogo.elementosRevision && catalogo.elementosRevisionDifieren) {
+                  <p class="mt-4 mb-2 text-xs font-semibold text-amber-800">Valores de la revisión anterior (difieren de los valores actuales)</p>
+                  <div class="overflow-x-auto">
+                    <table class="config-detail-table">
+                      <thead>
+                        @if (muestraClave) {
+                          <tr><th>Referencia</th><th>Valor</th><th>Estado</th></tr>
+                        } @else {
+                          <tr><th class="w-14">#</th><th>Valor</th><th class="w-24">Estado</th></tr>
+                        }
+                      </thead>
+                      <tbody>
+                        @for (elemento of catalogo.elementosRevision; track elemento.codigo) {
+                          <tr>
+                            @if (muestraClave) {
+                              <td class="font-medium text-slate-700">{{ elemento.codigo }}</td>
+                              <td class="font-semibold text-slate-900">{{ elemento.valor }}</td>
+                              <td>{{ elemento.activo ? 'Activo' : 'Inactivo' }}</td>
+                            } @else {
+                              <td class="text-slate-500">{{ elemento.orden }}</td>
+                              <td class="font-medium text-slate-900">{{ elemento.valor }}</td>
+                              <td>{{ elemento.activo ? 'Activo' : 'Inactivo' }}</td>
+                            }
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                }
+              </div>
+            } @else {
+              <div class="flex h-full min-h-64 items-center justify-center text-center text-sm text-slate-500">Seleccione un catálogo para consultar su información.</div>
+            }
+          </section>
+        </div>
       }
     }
     @if (recursoPublicacion(); as recurso) {

@@ -57,18 +57,6 @@
   overflow: hidden;
 }
 
-.calculation-workspace > div.grid:not(:has(> section:nth-child(2) button)) > section:nth-child(2) {
-  display: none;
-}
-
-.calculation-workspace > div.grid:not(:has(> section:nth-child(2) button)) > section:first-child {
-  grid-column: 1 / -1;
-}
-
-.calculation-workspace > div.grid:has(> section:nth-child(2) button) {
-  grid-template-columns: minmax(18rem, 0.82fr) minmax(0, 1.45fr) !important;
-}
-
 .config-dossier {
   display: flex;
   flex-direction: column;
@@ -84,22 +72,6 @@
   color: var(--workspace-muted);
   font-size: 0.8rem;
   text-align: center;
-}
-
-.catalog-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.85rem;
-  min-width: 0;
-  min-height: 0;
-}
-
-.catalog-master {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
 }
 
 .catalog-record {
@@ -187,15 +159,14 @@
 
   .calculation-workspace__header nav button{border:0!important;border-bottom:2px solid transparent!important;border-radius:0!important}
 
+  .calculation-workspace > div.grid {
+    grid-template-columns: minmax(19rem, 38%) minmax(0, 1fr) !important;
+  }
+
   .calculation-workspace > :is(.config-panel-view, div.grid, .config-dossier) {
     flex: 1 1 auto;
     min-height: 0;
     overflow: hidden;
-  }
-
-  .calculation-workspace > div.grid.is-compact-collection {
-    flex: 0 1 auto;
-    max-height: min(36rem, calc(100dvh - 20rem));
   }
 
   .calculation-workspace > div.grid > section {
@@ -228,18 +199,10 @@
     overflow: auto;
   }
 
-  .catalog-layout {
+  .catalog-detail__body {
     flex: 1 1 auto;
     min-height: 0;
-    grid-template-columns: minmax(19rem, 38%) minmax(0, 1fr);
-  }
-
-  .catalog-master {
     overflow-y: auto;
-  }
-
-  .catalog-detail {
-    overflow: hidden;
   }
 
   .calculation-workspace.has-publication-gate > .publication-gate-panel {
@@ -279,14 +242,5 @@
   .calculation-workspace > div.grid > section:nth-child(2) {
     max-height: 36rem;
     overflow-y: auto;
-  }
-
-  .catalog-master {
-    max-height: 26rem;
-    overflow-y: auto;
-  }
-
-  .catalog-detail__body {
-    max-height: 32rem;
   }
 }

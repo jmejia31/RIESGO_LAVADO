@@ -69,6 +69,34 @@ public sealed class CatalogosModuleTests
         Assert.Single(await service.ListarMatricesAsync(false));
     }
 
+    [Fact]
+    public async Task CatalogosController_MapeaConflictosDeEsquemaYDominioA409YRetiroA200()
+    {
+        var controller = new CatalogosController(new CatalogoServiceFake());
+        controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext
+            {
+                User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(new[]
+                {
+                    new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.NameIdentifier, "7")
+                }, "Test"))
+            }
+        };
+
+        var retired = Assert.IsType<OkObjectResult>(await controller.Retirar(10, new CatalogoAprobacionDto("Retiro")));
+        Assert.Equal(true, retired.Value);
+
+        var conflictController = new CatalogosController(new CatalogoServiceBasePersistedStub());
+        conflictController.ControllerContext = controller.ControllerContext;
+        var conflict = Assert.IsType<ConflictObjectResult>(await conflictController.CrearMatriz(new CrearCatalogoMatricesDto("CAT_NEW", "Nuevo")));
+        Assert.Equal(409, conflict.StatusCode);
+        Assert.Contains("BasePersisted", JsonSerializer.Serialize(conflict.Value), StringComparison.Ordinal);
+
+        var badReq = Assert.IsType<BadRequestObjectResult>(await conflictController.ActualizarMatriz(10, new ActualizarCatalogoMatricesDto("", false)));
+        Assert.Equal(400, badReq.StatusCode);
+    }
+
     private sealed class CatalogoRepositoryFake : ICatalogoRepository
     {
         public int RolesCalls { get; private set; }
@@ -101,6 +129,7 @@ public sealed class CatalogosModuleTests
         public Task<long> CrearVersionCatalogoAsync(long catalogoId, long usuarioId) => Task.FromResult(11L);
         public Task<bool> EnviarARevisionAsync(long catalogoId, long usuarioId, string? comentario) => Task.FromResult(true);
         public Task<bool> AprobarCatalogoAsync(long catalogoId, long usuarioId, string? comentario) => Task.FromResult(true);
+        public Task<bool> RetirarCatalogoAsync(long catalogoId, long usuarioId, string? comentario) => Task.FromResult(true);
         public Task<bool> ActualizarCatalogoMatricesAsync(long id, string nombre, bool activo, string? rolSemantico, long usuarioId) => Task.FromResult(true);
         public Task<long> CrearElementoCatalogoMatricesAsync(long catalogoId, string codigo, string valor, int orden, long usuarioId) => Task.FromResult(20L);
         public Task<bool> ActualizarElementoCatalogoMatricesAsync(long id, string valor, int orden, bool activo, long usuarioId) => Task.FromResult(true);
@@ -125,9 +154,37 @@ public sealed class CatalogosModuleTests
         public Task<long> CrearVersionCatalogoAsync(long catalogoId, long usuarioId) => Task.FromResult(2L);
         public Task<bool> EnviarARevisionAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => Task.FromResult(true);
         public Task<bool> AprobarCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => Task.FromResult(true);
+        public Task<bool> RetirarCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => Task.FromResult(true);
         public Task<bool> ActualizarCatalogoMatricesAsync(long id, ActualizarCatalogoMatricesDto dto, long usuarioId) => Task.FromResult(true);
         public Task<long> CrearElementoCatalogoMatricesAsync(long catalogoId, CrearElementoCatalogoMatricesDto dto, long usuarioId) => Task.FromResult(1L);
         public Task<bool> ActualizarElementoCatalogoMatricesAsync(long id, ActualizarElementoCatalogoMatricesDto dto, long usuarioId) => Task.FromResult(true);
+    }
+
+    private sealed class CatalogoServiceBasePersistedStub : ICatalogoService
+    {
+        public Task<List<KeyValuePair<int, string>>> ObtenerRolesAsync() => Task.FromResult(new List<KeyValuePair<int, string>>());
+        public Task<List<KeyValuePair<int, string>>> ObtenerDominiosAsync() => Task.FromResult(new List<KeyValuePair<int, string>>());
+        public Task<List<Modulo>> ObtenerModulosAsync() => Task.FromResult(new List<Modulo>());
+        public Task<List<CatalogoMatricesDto>> ListarMatricesAsync(bool incluirInactivos) => Task.FromResult(new List<CatalogoMatricesDto>());
+        public Task<List<CatalogoMatricesDto>> ListarBibliotecaAprobadaAsync() => Task.FromResult(new List<CatalogoMatricesDto>());
+        public Task<CatalogoBibliotecaAdministracionDto> ListarBibliotecaAdministracionAsync() =>
+            Task.FromResult(new CatalogoBibliotecaAdministracionDto(false, Array.Empty<CatalogoMatricesDto>()));
+        public Task<long> CrearCatalogoMatricesAsync(CrearCatalogoMatricesDto dto, long usuarioId) =>
+            throw new InvalidOperationException("El esquema actual opera en modo BasePersisted (solo consulta).");
+        public Task<long> CrearVersionCatalogoAsync(long catalogoId, long usuarioId) =>
+            throw new InvalidOperationException("BasePersisted");
+        public Task<bool> EnviarARevisionAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) =>
+            throw new InvalidOperationException("BasePersisted");
+        public Task<bool> AprobarCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) =>
+            throw new InvalidOperationException("BasePersisted");
+        public Task<bool> RetirarCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) =>
+            throw new InvalidOperationException("BasePersisted");
+        public Task<bool> ActualizarCatalogoMatricesAsync(long id, ActualizarCatalogoMatricesDto dto, long usuarioId) =>
+            throw new ArgumentException("El nombre del catálogo es obligatorio.");
+        public Task<long> CrearElementoCatalogoMatricesAsync(long catalogoId, CrearElementoCatalogoMatricesDto dto, long usuarioId) =>
+            throw new InvalidOperationException("BasePersisted");
+        public Task<bool> ActualizarElementoCatalogoMatricesAsync(long id, ActualizarElementoCatalogoMatricesDto dto, long usuarioId) =>
+            throw new InvalidOperationException("BasePersisted");
     }
 
     private static Modulo CrearModulo() => new()

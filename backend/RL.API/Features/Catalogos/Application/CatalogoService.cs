@@ -21,11 +21,59 @@ public class CatalogoService : ICatalogoService
     public Task<List<CatalogoMatricesDto>> ListarMatricesAsync(bool incluirInactivos) => _repo.ListarMatricesAsync(incluirInactivos);
     public Task<List<CatalogoMatricesDto>> ListarBibliotecaAprobadaAsync() => _repo.ListarBibliotecaAprobadaAsync();
     public Task<CatalogoBibliotecaAdministracionDto> ListarBibliotecaAdministracionAsync() => _repo.ListarBibliotecaAdministracionAsync();
-    public Task<long> CrearCatalogoMatricesAsync(CrearCatalogoMatricesDto dto, long usuarioId) => _repo.CrearCatalogoMatricesAsync(dto.Codigo, dto.Nombre, dto.RolSemantico, usuarioId);
+    public Task<long> CrearCatalogoMatricesAsync(CrearCatalogoMatricesDto dto, long usuarioId)
+    {
+        ArgumentNullException.ThrowIfNull(dto);
+        if (string.IsNullOrWhiteSpace(dto.Codigo) || dto.Codigo.Trim().Length > 50)
+            throw new ArgumentException("El código del catálogo es obligatorio y no puede exceder 50 caracteres.", nameof(dto));
+        if (string.IsNullOrWhiteSpace(dto.Nombre) || dto.Nombre.Trim().Length > 150)
+            throw new ArgumentException("El nombre del catálogo es obligatorio y no puede exceder 150 caracteres.", nameof(dto));
+        string? rol = ValidarRolSemantico(dto.RolSemantico);
+        return _repo.CrearCatalogoMatricesAsync(dto.Codigo, dto.Nombre, rol, usuarioId);
+    }
+
     public Task<long> CrearVersionCatalogoAsync(long catalogoId, long usuarioId) => _repo.CrearVersionCatalogoAsync(catalogoId, usuarioId);
-    public Task<bool> EnviarARevisionAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => _repo.EnviarARevisionAsync(catalogoId, usuarioId, dto.Comentario);
-    public Task<bool> AprobarCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => _repo.AprobarCatalogoAsync(catalogoId, usuarioId, dto.Comentario);
-    public Task<bool> ActualizarCatalogoMatricesAsync(long id, ActualizarCatalogoMatricesDto dto, long usuarioId) => _repo.ActualizarCatalogoMatricesAsync(id, dto.Nombre, dto.Activo, dto.RolSemantico, usuarioId);
-    public Task<long> CrearElementoCatalogoMatricesAsync(long catalogoId, CrearElementoCatalogoMatricesDto dto, long usuarioId) => _repo.CrearElementoCatalogoMatricesAsync(catalogoId, dto.Codigo, dto.Valor, dto.Orden, usuarioId);
-    public Task<bool> ActualizarElementoCatalogoMatricesAsync(long id, ActualizarElementoCatalogoMatricesDto dto, long usuarioId) => _repo.ActualizarElementoCatalogoMatricesAsync(id, dto.Valor, dto.Orden, dto.Activo, usuarioId);
+    public Task<bool> EnviarARevisionAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => _repo.EnviarARevisionAsync(catalogoId, usuarioId, dto?.Comentario);
+    public Task<bool> AprobarCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => _repo.AprobarCatalogoAsync(catalogoId, usuarioId, dto?.Comentario);
+    public Task<bool> RetirarCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => _repo.RetirarCatalogoAsync(catalogoId, usuarioId, dto?.Comentario);
+
+    public Task<bool> ActualizarCatalogoMatricesAsync(long id, ActualizarCatalogoMatricesDto dto, long usuarioId)
+    {
+        ArgumentNullException.ThrowIfNull(dto);
+        if (string.IsNullOrWhiteSpace(dto.Nombre) || dto.Nombre.Trim().Length > 150)
+            throw new ArgumentException("El nombre del catálogo es obligatorio y no puede exceder 150 caracteres.", nameof(dto));
+        string? rol = ValidarRolSemantico(dto.RolSemantico);
+        return _repo.ActualizarCatalogoMatricesAsync(id, dto.Nombre, dto.Activo, rol, usuarioId);
+    }
+
+    public Task<long> CrearElementoCatalogoMatricesAsync(long catalogoId, CrearElementoCatalogoMatricesDto dto, long usuarioId)
+    {
+        ArgumentNullException.ThrowIfNull(dto);
+        if (string.IsNullOrWhiteSpace(dto.Codigo) || dto.Codigo.Trim().Length > 50)
+            throw new ArgumentException("El código del elemento es obligatorio y no puede exceder 50 caracteres.", nameof(dto));
+        if (string.IsNullOrWhiteSpace(dto.Valor) || dto.Valor.Trim().Length > 255)
+            throw new ArgumentException("El valor del elemento es obligatorio y no puede exceder 255 caracteres.", nameof(dto));
+        if (dto.Orden < 1)
+            throw new ArgumentException("El orden del elemento debe ser mayor o igual a 1.", nameof(dto));
+        return _repo.CrearElementoCatalogoMatricesAsync(catalogoId, dto.Codigo, dto.Valor, dto.Orden, usuarioId);
+    }
+
+    public Task<bool> ActualizarElementoCatalogoMatricesAsync(long id, ActualizarElementoCatalogoMatricesDto dto, long usuarioId)
+    {
+        ArgumentNullException.ThrowIfNull(dto);
+        if (string.IsNullOrWhiteSpace(dto.Valor) || dto.Valor.Trim().Length > 255)
+            throw new ArgumentException("El valor del elemento es obligatorio y no puede exceder 255 caracteres.", nameof(dto));
+        if (dto.Orden < 1)
+            throw new ArgumentException("El orden del elemento debe ser mayor o igual a 1.", nameof(dto));
+        return _repo.ActualizarElementoCatalogoMatricesAsync(id, dto.Valor, dto.Orden, dto.Activo, usuarioId);
+    }
+
+    private static string? ValidarRolSemantico(string? rolSemantico)
+    {
+        if (string.IsNullOrWhiteSpace(rolSemantico)) return null;
+        string normalizado = rolSemantico.Trim().ToUpperInvariant();
+        if (normalizado is not ("CAPTURA" or "CALCULO" or "MONITOREO"))
+            throw new ArgumentException("La finalidad del catálogo solo admite CAPTURA, MONITOREO o CALCULO.", nameof(rolSemantico));
+        return normalizado;
+    }
 }

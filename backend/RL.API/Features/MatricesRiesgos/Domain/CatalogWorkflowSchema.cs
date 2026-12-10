@@ -33,6 +33,14 @@ public static class CatalogWorkflowSchema
                 "No se pudo cargar la biblioteca institucional de catálogos: RL_MR_CATALOGOS o RL_MR_CATALOGOS_REVISIONES está ausente o tiene una estructura incompleta/inconsistente. No se creó ni se guardó el borrador.");
     }
 
+    public static void EnsureGovernedWorkflowAvailable(CatalogLibrarySchemaState schemaState)
+    {
+        EnsureLibraryAvailable(schemaState);
+        if (schemaState != CatalogLibrarySchemaState.Governed)
+            throw new InvalidOperationException(
+                "La administración gobernada de catálogos (borradores, revisión, aprobación, versionamiento y retiro) requiere las columnas de gobernanza en RL_MR_CATALOGOS. El esquema actual opera en modo BasePersisted (solo consulta); solicite autorización del propietario y DBA para aplicar la actualización estructural.");
+    }
+
     public static async Task<CatalogLibrarySchemaState> InspectAsync(OracleConnection connection, OracleTransaction? transaction = null)
     {
         ArgumentNullException.ThrowIfNull(connection);

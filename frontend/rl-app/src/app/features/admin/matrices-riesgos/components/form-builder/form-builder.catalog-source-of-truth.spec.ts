@@ -1,13 +1,19 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormBuilderComponent } from './form-builder.component';
+import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
+import { CatalogoMatrices } from '../../../../../core/configuration/catalogo.models';
 
 describe('FormBuilderComponent — fuente de verdad de catálogos', () => {
   let fixture: ComponentFixture<FormBuilderComponent>;
   let component: FormBuilderComponent;
+  const confirmation = { confirm: vi.fn(() => Promise.resolve(true)) };
 
   beforeEach(async () => {
+    confirmation.confirm.mockReset();
+    confirmation.confirm.mockResolvedValue(true);
     await TestBed.configureTestingModule({
-      imports: [FormBuilderComponent]
+      imports: [FormBuilderComponent],
+      providers: [{ provide: InstitutionalConfirmationService, useValue: confirmation }]
     }).compileComponents();
   });
 
@@ -190,5 +196,91 @@ describe('FormBuilderComponent — fuente de verdad de catálogos', () => {
     expect(component.model().secciones).toHaveLength(2);
     expect(component.feedbackCatalogo()?.tipo).toBe('error');
     expect(component.feedbackCatalogo()?.mensaje).toContain('cambios locales sin guardar');
+  });
+
+  it('N5-CAT-REUTILIZACION: expone catálogos centrales disponibles sin mutar el borrador, incorpora únicamente el elegido, bloquea DRAFT y valida formularios genéricos sin recursos', async () => {
+    crearComponente(JSON.stringify({
+      codigoFormulario: 'FORM_GENERICO_VOLUNTARIO',
+      nombreFormulario: 'Formulario genérico voluntario',
+      secciones: [
+        {
+          id: 'sec_1',
+          clave: 'sec_1',
+          titulo: 'Datos generales',
+          orden: 1,
+          columnasPorFila: 2,
+          campos: [
+            { id: 'c1', clave: 'descripcion_general', etiqueta: 'Descripción general', tipo: 'texto', obligatorio: true, orden: 1 },
+            { id: 'c2', clave: 'monto_estimado', etiqueta: 'Monto estimado', tipo: 'numero', obligatorio: false, orden: 2 },
+            { id: 'c3', clave: 'fecha_evento', etiqueta: 'Fecha del evento', tipo: 'fecha', obligatorio: false, orden: 3 }
+          ]
+        }
+      ],
+      catalogos: []
+    }));
+
+    // 1. Formulario genérico sin catálogos ni fórmulas es 100% válido (uso voluntario)
+    expect(component.validarYObtenerErrores(false)).toBe(true);
+    expect(component.model().catalogos).toHaveLength(0);
+
+    // 2. Exponer catálogos centrales sin mutar el borrador
+    const centralAprobado: CatalogoMatrices = {
+      id: 501, codigo: 'MR_CANAL_CENTRAL', nombre: 'Canales de atención', activo: true, version: 1, estado: 'APPROVED',
+      hash: 'a'.repeat(64), rolSemantico: 'CAPTURA',
+      elementos: [{ id: 1, codigo: 'WEB', valor: 'Portal web', orden: 1, activo: true }]
+    };
+    const centralDraft: CatalogoMatrices = {
+      id: 502, codigo: 'MR_PENDIENTE_DRAFT', nombre: 'Catálogo en borrador', activo: false, version: 1, estado: 'DRAFT',
+      rolSemantico: 'CAPTURA',
+      elementos: [{ id: 2, codigo: 'X', valor: 'Borrador', orden: 1, activo: true }]
+    };
+    component.catalogosCentrales = [centralAprobado, centralDraft];
+    fixture.detectChanges();
+
+    expect(component.model().catalogos).toHaveLength(0);
+    const opciones = component.catalogosDisponiblesParaCampos();
+    expect(opciones.find(o => o.codigo === 'MR_CANAL_CENTRAL')?.origen).toBe('biblioteca');
+    expect(opciones.find(o => o.codigo === 'MR_PENDIENTE_DRAFT')?.pendienteAprobacion).toBe(true);
+
+    // 3. Intentar incorporar catálogo DRAFT queda bloqueado
+    component.incorporarCatalogoCentralAlBorrador(centralDraft);
+    expect(component.model().catalogos).toHaveLength(0);
+    expect(component.feedbackCatalogo()?.tipo).toBe('error');
+
+    // 4. Al asociar un catálogo central en un campo selector, incorpora únicamente ese catálogo
+    const selector = component.tiposControles.find(tipo => tipo.tipo === 'selector-catalogo')!;
+    component.agregarCampoASeccion(component.model().secciones[0].id, selector);
+    const campoActivo = component.campoActivo()!;
+    campoActivo.codigoCatalogo = 'MR_CANAL_CENTRAL';
+    component.alCambiarPropiedadCampo();
+
+    expect(component.model().catalogos.map(c => c.codigo)).toEqual(['MR_CANAL_CENTRAL']);
+    expect(component.model().catalogos[0].elementos.map(e => e.codigo)).toEqual(['WEB']);
+    expect(component.validarYObtenerErrores(false)).toBe(true);
+
+    // 5. Una nueva revisión central NO sobrescribe automáticamente el snapshot del formulario hasta confirmación explícita
+    const centralV2: CatalogoMatrices = {
+      id: 503, codigo: 'MR_CANAL_CENTRAL', nombre: 'Canales de atención v2', activo: true, version: 2, estado: 'APPROVED',
+      hash: 'b'.repeat(64), rolSemantico: 'CAPTURA',
+      elementos: [
+        { id: 1, codigo: 'WEB', valor: 'Portal web', orden: 1, activo: true },
+        { id: 3, codigo: 'APP', valor: 'App móvil', orden: 2, activo: true }
+      ]
+    };
+    component.catalogosCentrales = [centralV2];
+    fixture.detectChanges();
+    expect(component.model().catalogos[0].elementos).toHaveLength(1);
+    expect(component.catalogosCentralesDisponiblesEnTab().find(item => item.catalogo.codigo === 'MR_CANAL_CENTRAL')?.estado).toBe('actualizable');
+
+    await component.actualizarRevisionCatalogoDesdeBiblioteca(centralV2);
+    expect(confirmation.confirm).toHaveBeenCalledOnce();
+    expect(component.model().catalogos[0].elementos).toHaveLength(2);
+    expect(component.model().catalogos[0].nombre).toBe('Canales de atención v2');
+
+    // 6. Error de lectura de biblioteca central conserva los snapshots existentes del borrador
+    component.catalogosCentralesError = 'No se pudo consultar la biblioteca central.';
+    fixture.detectChanges();
+    expect(component.model().catalogos).toHaveLength(1);
+    expect(component.model().catalogos[0].codigo).toBe('MR_CANAL_CENTRAL');
   });
 });

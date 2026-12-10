@@ -6,6 +6,7 @@ import { VersionFormularioDto } from '../../models/matrices-riesgos.models';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { CalculoConfiguracionService } from '../../data-access/calculo-configuracion.service';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
+import { CatalogoService } from '../../../../../core/configuration/catalogo.service';
 
 describe('MatricesRiesgosComponent — Persistencia Bidireccional de Plantilla (F6.3)', () => {
   let fixture: ComponentFixture<MatricesRiesgosComponent>;
@@ -17,6 +18,10 @@ describe('MatricesRiesgosComponent — Persistencia Bidireccional de Plantilla (
   };
   let confirmation: {
     confirm: ReturnType<typeof vi.fn>;
+  };
+  let catalogoService: {
+    bibliotecaMatrices: ReturnType<typeof vi.fn>;
+    bibliotecaAdministracion: ReturnType<typeof vi.fn>;
   };
   let service: {
     obtenerVersionFormulario: ReturnType<typeof vi.fn>;
@@ -107,6 +112,21 @@ describe('MatricesRiesgosComponent — Persistencia Bidireccional de Plantilla (
     confirmation = {
       confirm: vi.fn().mockResolvedValue(true)
     };
+    const catalogoCentralMock = {
+      id: 501,
+      codigo: 'MR_CANAL_CENTRAL',
+      nombre: 'Canales de atención',
+      activo: true,
+      version: 1,
+      estado: 'APPROVED',
+      hash: 'a'.repeat(64),
+      rolSemantico: 'CAPTURA',
+      elementos: [{ id: 1, codigo: 'WEB', valor: 'Portal web', orden: 1, activo: true }]
+    };
+    catalogoService = {
+      bibliotecaMatrices: vi.fn().mockReturnValue(of([catalogoCentralMock])),
+      bibliotecaAdministracion: vi.fn().mockReturnValue(of({ flujoGobernadoDisponible: true, catalogos: [catalogoCentralMock] }))
+    };
 
     await TestBed.configureTestingModule({
       imports: [MatricesRiesgosComponent],
@@ -114,7 +134,8 @@ describe('MatricesRiesgosComponent — Persistencia Bidireccional de Plantilla (
         { provide: AuthService, useValue: { tieneRol: vi.fn().mockReturnValue(true) } },
         { provide: MatricesRiesgosService, useValue: service },
         { provide: CalculoConfiguracionService, useValue: calculoConfig },
-        { provide: InstitutionalConfirmationService, useValue: confirmation }
+        { provide: InstitutionalConfirmationService, useValue: confirmation },
+        { provide: CatalogoService, useValue: catalogoService }
       ]
     }).compileComponents();
 
@@ -471,5 +492,29 @@ describe('MatricesRiesgosComponent — Persistencia Bidireccional de Plantilla (
     await component.recuperarCatalogosDesdeBuilder(draftV1, { hashEsperado: 'hash_v1_clean', tieneCambiosLocales: false });
     expect(component.soloLecturaDefinicion()).toBe(true);
     expect(component.errorFormBuilder()).toContain('no coincide con el hash persistido');
+
+    // 6. Respuesta sin hash verificable del servidor: bloquea solo lectura fail-closed sin reportar éxito
+    component.versionEditando.set(draftV1);
+    component.soloLecturaDefinicion.set(false);
+    confirmation.confirm.mockResolvedValueOnce(true);
+    service.recuperarCatalogosAprobados.mockReturnValueOnce(of({ agregados: 1, conflictos: [], hash: '' }));
+    service.obtenerVersionFormulario.mockReturnValueOnce(of({ ...draftV1, verHash: 'hash_v1_15' }));
+    await component.recuperarCatalogosDesdeBuilder(draftV1, { hashEsperado: 'hash_v1_clean', tieneCambiosLocales: false });
+    expect(component.soloLecturaDefinicion()).toBe(true);
+    expect(component.errorFormBuilder()).toContain('no coincide con el hash persistido');
+  });
+
+  it('N5-CAT-REUTILIZACION: abrirDefinicion consulta biblioteca central sin mutar el borrador y conserva snapshots ante error de lectura', () => {
+    component.abrirDefinicion(versionMock);
+    expect(catalogoService.bibliotecaMatrices).toHaveBeenCalled();
+    expect(component.catalogosCentralDisponibles().map(c => c.codigo)).toContain('MR_CANAL_CENTRAL');
+    expect(component.definicionTecnica).toBe(jsonRicoInicial);
+    expect(component.versionEditando()?.verHash).toBe('sha_test_100');
+
+    catalogoService.bibliotecaMatrices.mockReturnValue(throwError(() => new Error('Oracle lento')));
+    catalogoService.bibliotecaAdministracion.mockReturnValue(throwError(() => new Error('Oracle lento')));
+    component.cargarCatalogosCentrales();
+    expect(component.catalogosCentralError()).toContain('biblioteca central');
+    expect(component.definicionTecnica).toBe(jsonRicoInicial);
   });
 });
