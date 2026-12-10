@@ -538,6 +538,37 @@ describe('FormBuilderComponent y Adaptador Normalizador (Fases 3 y 4)', () => {
     expect(component.erroresValidacion().some(error => error.mensaje.includes('requiere asociar'))).toBe(true);
   });
 
+  it('rechaza asociar un snapshot local de cálculo a un campo de captura y conserva el valor anterior', () => {
+    const current = component.model();
+    const campoPersistido = { ...current.secciones[0].campos[0], tipo: 'selector-catalogo' as const, codigoCatalogo: 'CAT_AREA' };
+    const catalogos = [
+      ...(current.catalogos ?? []),
+      {
+        codigo: 'CAT_NIVEL_RIESGO',
+        nombre: 'Nivel de riesgo',
+        elementos: [{ codigo: '1', valor: 'Bajo', orden: 1 }],
+        metadatosOriginales: { rolSemantico: 'CALCULO' }
+      }
+    ];
+    component.model.set({
+      ...current,
+      secciones: [{ ...current.secciones[0], campos: [campoPersistido] }],
+      catalogos
+    });
+    component.seleccionarCampo(campoPersistido);
+    const editable = component.campoActivo();
+    if (!editable) throw new Error('Se requiere un campo activo editable.');
+    const jsonAntes = serializarBuilderModelAJson(component.model());
+
+    editable.codigoCatalogo = 'CAT_NIVEL_RIESGO';
+    component.alCambiarPropiedadCampo();
+
+    expect(component.campoActivo()?.codigoCatalogo).toBe('CAT_AREA');
+    expect(component.model().secciones[0].campos[0].codigoCatalogo).toBe('CAT_AREA');
+    expect(serializarBuilderModelAJson(component.model())).toBe(jsonAntes);
+    expect(component.model().catalogos).toHaveLength(2);
+  });
+
   it('valida los casos semanticamente invalidos del contrato visual', () => {
     expect(validarFormBuilderModel(null as unknown as FormBuilderModel)[0].campo).toBe('Modelo');
     expect(validarFormBuilderModel({ codigoFormulario: 'X', nombreFormulario: 'X', secciones: [] })[0].campo).toBe('Secciones');

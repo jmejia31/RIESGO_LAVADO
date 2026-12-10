@@ -959,6 +959,7 @@ describe('ConfiguracionCalculoComponent', () => {
   });
 
   it('N5-P28-VISTA: bloquea elegibilidad ante falla de revisiones con dependencia presente, duplicados, discrepancia de hash/rol/elementos/nombre y falla total', () => {
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(throwError(() => ({ error: { mensaje: 'Falla de lectura en biblioteca Oracle' } })));
     catalogosService.matrices.mockReturnValueOnce(throwError(() => ({ error: { mensaje: 'Falla de lectura en biblioteca Oracle' } })));
     component.seleccionarTab('catalogos');
     fixture.detectChanges();
@@ -966,6 +967,16 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(component.catalogosError()).toContain('Falla de lectura en biblioteca Oracle');
     expect(component.catalogosBiblioteca()).toEqual([]);
     expect(fixture.nativeElement.querySelector('[role="alert"] button[aria-label="Reintentar carga de catálogos"]')).not.toBeNull();
+
+    // El fallback administrativo exitoso se verifica de forma aislada y no comparte la cola anterior.
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(throwError(() => new Error('Administración no disponible')));
+    catalogosService.matrices.mockReturnValueOnce(of(catalogosDefault));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of(catalogosDefault));
+    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
+    component.cargarCatalogosBiblioteca();
+    fixture.detectChanges();
+    expect(component.catalogosError()).toBeNull();
+    expect(component.catalogosBiblioteca()).toHaveLength(1);
 
     // Falla de lectura de revisiones CON dependencia presente -> NO puede marcarse elegible
     component.metodologia.set(null);

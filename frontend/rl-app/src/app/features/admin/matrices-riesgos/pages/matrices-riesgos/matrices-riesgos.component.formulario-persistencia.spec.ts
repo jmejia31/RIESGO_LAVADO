@@ -508,14 +508,19 @@ describe('MatricesRiesgosComponent — Persistencia Bidireccional de Plantilla (
     component.abrirDefinicion(versionMock);
     expect(catalogoService.bibliotecaMatrices).toHaveBeenCalled();
     expect(component.catalogosCentralDisponibles().map(c => c.codigo)).toContain('MR_CANAL_CENTRAL');
-    expect(component.definicionTecnica).toBe(jsonRicoInicial);
+    expect(JSON.parse(component.definicionTecnica)).toEqual(JSON.parse(jsonRicoInicial));
     expect(component.versionEditando()?.verHash).toBe('sha_test_100');
+    const contenidoAntesError = component.definicionTecnica;
 
     // Si falla la biblioteca autoritativa (bibliotecaMatrices), bloquea incorporación central aunque bibliotecaAdministracion responda OK
     catalogoService.bibliotecaMatrices.mockReturnValueOnce(throwError(() => new Error('Oracle lento')));
     component.cargarCatalogosCentrales();
     expect(component.catalogosCentralDisponibles()).toEqual([]);
     expect(component.catalogosCentralError()).toContain('biblioteca central verificada');
-    expect(component.definicionTecnica).toBe(jsonRicoInicial);
+    expect(component.definicionTecnica).toBe(contenidoAntesError);
+    expect(JSON.parse(component.definicionTecnica)).toEqual(JSON.parse(jsonRicoInicial));
+    expect(component.versionEditando()?.verHash).toBe('sha_test_100');
+    expect(JSON.parse(component.definicionTecnica).catalogos).toHaveLength(1);
+    expect(service.actualizarBorradorFormulario).not.toHaveBeenCalled();
   });
 });

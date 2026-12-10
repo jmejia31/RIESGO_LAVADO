@@ -31,6 +31,12 @@ describe('FormBuilderComponent — fuente de verdad de catálogos', () => {
     return catalogos;
   }
 
+  function campoActivoVigente() {
+    const campo = component.campoActivo();
+    if (!campo) throw new Error('La prueba requiere un campo activo vigente.');
+    return campo;
+  }
+
   it('usa únicamente los catálogos declarados por la plantilla', () => {
     crearComponente(JSON.stringify({
       codigoFormulario: 'FORM_FUENTE_CATALOGOS',
@@ -267,21 +273,24 @@ describe('FormBuilderComponent — fuente de verdad de catálogos', () => {
     // 4. Agregar selector genérico NO auto-asocia el primer catálogo disponible; cambiar etiqueta tampoco incorpora nada
     const selector = component.tiposControles.find(tipo => tipo.tipo === 'selector-catalogo')!;
     component.agregarCampoASeccion(component.model().secciones[0].id, selector);
-    const campoActivo = component.campoActivo()!;
-    expect(campoActivo).not.toBe(component.model().secciones[0].campos.at(-1));
-    expect(campoActivo.codigoCatalogo).toBeUndefined();
-    campoActivo.etiqueta = 'Canal elegido';
+    const campoActivoInicial = campoActivoVigente();
+    expect(campoActivoInicial).not.toBe(component.model().secciones[0].campos.at(-1));
+    expect(campoActivoInicial.codigoCatalogo).toBeUndefined();
+    campoActivoInicial.etiqueta = 'Canal elegido';
     component.alCambiarPropiedadCampo();
     expect(component.model().catalogos).toHaveLength(0);
 
     // Rechaza asociar un catálogo de rol CALCULO como selector de captura
-    campoActivo.codigoCatalogo = 'CAT_NIVEL_RIESGO';
+    const campoActivoAntesCalculo = campoActivoVigente();
+    campoActivoAntesCalculo.codigoCatalogo = 'CAT_NIVEL_RIESGO';
     component.alCambiarPropiedadCampo();
-    expect(campoActivo.codigoCatalogo).toBeUndefined();
+    expect(campoActivoVigente().codigoCatalogo).toBeUndefined();
+    expect(component.model().secciones[0].campos.at(-1)?.codigoCatalogo).toBeUndefined();
     expect(component.model().catalogos).toHaveLength(0);
 
     // Al seleccionar explícitamente un catálogo de captura elegible, incorpora únicamente ese catálogo
-    campoActivo.codigoCatalogo = 'MR_CANAL_CENTRAL';
+    const campoActivoAntesCaptura = campoActivoVigente();
+    campoActivoAntesCaptura.codigoCatalogo = 'MR_CANAL_CENTRAL';
     component.alCambiarPropiedadCampo();
     expect(catalogosDelModelo().map(c => c.codigo)).toEqual(['MR_CANAL_CENTRAL']);
     expect(catalogosDelModelo()[0].elementos.map(e => e.codigo)).toEqual(['WEB']);

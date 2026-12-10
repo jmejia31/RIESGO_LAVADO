@@ -723,20 +723,31 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     const catalogoCambio = nextCodeKey !== '' && nextCodeKey !== prevCodeKey;
 
     let catalogosActualizados = current.catalogos ?? [];
-    if (catalogoCambio && !catalogosActualizados.some(c => canonicalCatalogCode(c.codigo) === nextCodeKey)) {
-      if (this.catalogosCentralesError) {
-        activo.codigoCatalogo = previo?.codigoCatalogo;
-        this.feedbackCatalogo.set({ tipo: 'error', mensaje: 'La biblioteca central no está verificada; no se puede asociar un catálogo central hasta recargar correctamente.' });
-        return;
-      }
+    if (catalogoCambio) {
+      const catalogoLocal = catalogosActualizados.find(c => canonicalCatalogCode(c.codigo) === nextCodeKey);
+      const rolLocal = catalogoLocal ? this.extraerRolSemanticoCatalogo(catalogoLocal)?.toUpperCase() : null;
       const central = this.ordenarCentralesPorElegibilidad(this.catalogosCentralesSignal())
         .find(c => canonicalCatalogCode(c.codigo) === nextCodeKey);
-      if (!central || !this.esCatalogoCentralElegibleParaCaptura(central)) {
+
+      if (rolLocal === 'CALCULO' || (central && !this.esCatalogoCentralElegibleParaCaptura(central))) {
         activo.codigoCatalogo = previo?.codigoCatalogo;
         this.feedbackCatalogo.set({ tipo: 'error', mensaje: 'El catálogo seleccionado no es elegible para captura (pendiente de aprobación, sin revisión verificada o reservado a cálculo).' });
         return;
       }
-      catalogosActualizados = [...catalogosActualizados, this.construirSnapshotDesdeCentral(central)];
+
+      if (!catalogoLocal) {
+        if (this.catalogosCentralesError) {
+          activo.codigoCatalogo = previo?.codigoCatalogo;
+          this.feedbackCatalogo.set({ tipo: 'error', mensaje: 'La biblioteca central no está verificada; no se puede asociar un catálogo central hasta recargar correctamente.' });
+          return;
+        }
+        if (!central) {
+          activo.codigoCatalogo = previo?.codigoCatalogo;
+          this.feedbackCatalogo.set({ tipo: 'error', mensaje: 'El catálogo seleccionado no es elegible para captura (pendiente de aprobación, sin revisión verificada o reservado a cálculo).' });
+          return;
+        }
+        catalogosActualizados = [...catalogosActualizados, this.construirSnapshotDesdeCentral(central)];
+      }
     }
 
     const secciones = current.secciones.map(sec => {
