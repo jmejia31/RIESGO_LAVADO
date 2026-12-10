@@ -607,6 +607,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             FAM_FECHA_CREACION DATE DEFAULT SYSDATE NOT NULL,
             CONSTRAINT UQ_RL_MR_FAM_COD UNIQUE (FAM_CODIGO)
         )");
+        await ExecutePlSqlScriptAsync(conn, "database/19_matrices_riesgos/transicion/29_ddl_familia_predeterminada_fp1.sql");
         await ExecuteAsync(conn, "CREATE SEQUENCE SEQ_RL_MR_FAMILIAS START WITH 100 INCREMENT BY 1 NOCYCLE CACHE 20");
         await ExecuteAsync(conn, @"CREATE TABLE RL_MR_VERSIONES_FORMULARIO (
             VER_ID NUMBER(15) PRIMARY KEY,
