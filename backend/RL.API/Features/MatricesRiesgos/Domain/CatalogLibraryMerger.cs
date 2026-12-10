@@ -214,6 +214,10 @@ public static class CatalogLibraryMerger
             || !string.Equals(ReadString(snapshot, "codigo", "code"), catalog.Codigo, StringComparison.Ordinal)
             || !string.Equals(ReadString(snapshot, "nombre", "name"), catalog.Nombre, StringComparison.Ordinal)) return false;
 
+        string? actualRole = CatalogoSnapshotBiblioteca.LeerRolSemantico(snapshot);
+        string? expectedRole = string.IsNullOrWhiteSpace(catalog.RolSemantico) ? null : catalog.RolSemantico.Trim().ToUpperInvariant();
+        if (!string.Equals(actualRole, expectedRole, StringComparison.Ordinal)) return false;
+
         JsonObject expected = ToSnapshot(catalog);
         JsonArray? actualItems = snapshot["elementos"] as JsonArray;
         JsonArray? expectedItems = expected["elementos"] as JsonArray;

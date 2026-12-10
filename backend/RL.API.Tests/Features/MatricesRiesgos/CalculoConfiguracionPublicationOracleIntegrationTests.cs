@@ -19,6 +19,8 @@ using Oracle.ManagedDataAccess.Client;
 using RL.API.Core.Security;
 using RL.API.Features.Auditoria.Contracts;
 using RL.API.Features.Auditoria.Persistence;
+using RL.API.Features.Catalogos.Contracts;
+using RL.API.Features.Catalogos.Persistence;
 using RL.API.Features.MatricesRiesgos;
 using RL.API.Features.MatricesRiesgos.Application;
 using RL.API.Features.MatricesRiesgos.Contracts;
@@ -125,6 +127,11 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
                 Assert.False(string.IsNullOrWhiteSpace(dep.RuntimeHash));
             }
             _output.WriteLine("ISSUE65_XE_SCRIPT66_P28_IDEMPOTENT=PASS");
+
+            // 4b. N5-CAP-ROL + N5-CHAIN on REAL BasePersisted Oracle XE: verify role preservation,
+            // capture exclusion, runtime snapshot retention, and lost-role recovery idempotency.
+            await VerifyBasePersistedCatalogRoleAndCaptureExclusionAsync(app.Services);
+            _output.WriteLine("ISSUE65_XE_N5_CAP_ROL_BASEPERSISTED=PASS");
 
             // 5. Verify partial/inconsistent catalog schema fails closed (HTTP 400).
             await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS ADD (CAT_ESTADO VARCHAR2(20) DEFAULT 'APPROVED' NOT NULL)");
@@ -716,6 +723,61 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             "UPDATE RL_MR_CATALOGOS_REVISIONES SET CREV_SNAPSHOT_JSON = :snap WHERE CREV_CATALOGO_ID = (SELECT CAT_ID FROM RL_MR_CATALOGOS WHERE CAT_CODIGO = 'CAT_NIVEL_RIESGO')",
             ("snap", originalSnapshot));
         await ExecuteAsync(conn, "COMMIT");
+    }
+
+    private static async Task VerifyBasePersistedCatalogRoleAndCaptureExclusionAsync(IServiceProvider services)
+    {
+        using IServiceScope scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<OracleDbContext>();
+        var audit = scope.ServiceProvider.GetRequiredService<IAuditoriaRepository>();
+        var catalogRepo = new CatalogoRepository(db, audit);
+
+        List<CatalogoMatricesDto> library = await catalogRepo.ListarBibliotecaAprobadaAsync();
+        foreach (string calcCode in new[] { "CAT_NIVEL_RIESGO", "CAT_EFECTIVIDAD_ESCALA", "CAT_EFECTIVIDAD_NIVEL", "CAT_EFECTIVIDAD_PORCENTAJE" })
+        {
+            CatalogoMatricesDto calc = Assert.Single(library, c => c.Codigo.Equals(calcCode, StringComparison.OrdinalIgnoreCase));
+            Assert.Equal("CALCULO", calc.RolSemantico);
+        }
+        Assert.Equal("CAPTURA", Assert.Single(library, c => c.Codigo == "MR_AREA_RESPONSABLE").RolSemantico);
+        Assert.Null(Assert.Single(library, c => c.Codigo == "CAT_DRAFT_CALC").RolSemantico);
+
+        JsonNode invalidDraft = JsonNode.Parse("""
+            {"secciones":[{"clave":"s1","titulo":"Sección 1","campos":[{"clave":"campo_captura","etiqueta":"Captura","tipo":"selector-catalogo","codigoCatalogo":"CAT_NIVEL_RIESGO"}]}],"catalogos":[]}
+            """)!;
+        CatalogMergeResult invalidMerged = CatalogLibraryMerger.IncludeApproved(invalidDraft, library, replaceForNewDraft: true, refreshGovernedSnapshots: true);
+        Assert.Empty(invalidMerged.Conflicts);
+        JsonArray mergedCatalogs = Assert.IsType<JsonArray>(invalidMerged.Definition["catalogos"]);
+        JsonObject mergedRiskCatalog = Assert.Single(mergedCatalogs.OfType<JsonObject>(), c => c["codigo"]?.GetValue<string>() == "CAT_NIVEL_RIESGO");
+        Assert.Equal("CALCULO", CatalogoSnapshotBiblioteca.LeerRolSemantico(mergedRiskCatalog));
+
+        var validator = new FormularioValidador();
+        FormularioDefinitionValidationResult rejected = await validator.ValidarDefinicionPublicableAsync(invalidMerged.Definition.ToJsonString());
+        Assert.False(rejected.Valido);
+        Assert.Contains(rejected.Errores, e => e.Campo == "campo_captura" && e.Mensaje.Contains("rol semántico de cálculo", StringComparison.OrdinalIgnoreCase));
+
+        JsonNode validDraft = JsonNode.Parse("""
+            {"secciones":[{"clave":"s1","titulo":"Sección 1","campos":[{"clave":"campo_captura","etiqueta":"Captura","tipo":"selector-catalogo","codigoCatalogo":"MR_AREA_RESPONSABLE"}]}],"catalogos":[]}
+            """)!;
+        CatalogMergeResult validMerged = CatalogLibraryMerger.IncludeApproved(validDraft, library, replaceForNewDraft: true, refreshGovernedSnapshots: true);
+        Assert.Empty(validMerged.Conflicts);
+        FormularioDefinitionValidationResult accepted = await validator.ValidarDefinicionPublicableAsync(validMerged.Definition.ToJsonString());
+        Assert.True(accepted.Valido, string.Join("; ", accepted.Errores.Select(e => $"{e.Campo}: {e.Mensaje}")));
+
+        // Idempotent recovery: intact draft produces 0 conflicts/additions; stripping rolSemantico is detected fail-closed.
+        CatalogMergeResult idempotent = CatalogLibraryMerger.IncludeApproved(validMerged.Definition.DeepClone(), library, replaceForNewDraft: false, refreshGovernedSnapshots: true);
+        Assert.Empty(idempotent.Conflicts);
+        Assert.Equal(0, idempotent.Added);
+
+        JsonNode lostRoleDraft = validMerged.Definition.DeepClone();
+        JsonObject stripped = Assert.Single(Assert.IsType<JsonArray>(lostRoleDraft["catalogos"]).OfType<JsonObject>(), c => c["codigo"]?.GetValue<string>() == "CAT_NIVEL_RIESGO");
+        Assert.IsType<JsonObject>(stripped["metadatosOriginales"]).Remove("rolSemantico");
+        CatalogMergeResult lostRoleDetected = CatalogLibraryMerger.IncludeApproved(lostRoleDraft.DeepClone(), library, replaceForNewDraft: false, refreshGovernedSnapshots: true);
+        Assert.Contains("CAT_NIVEL_RIESGO", lostRoleDetected.Conflicts);
+
+        CatalogMergeResult rebuilt = CatalogLibraryMerger.IncludeApproved(lostRoleDraft, library, replaceForNewDraft: true, refreshGovernedSnapshots: true);
+        Assert.Empty(rebuilt.Conflicts);
+        JsonObject rebuiltRisk = Assert.Single(Assert.IsType<JsonArray>(rebuilt.Definition["catalogos"]).OfType<JsonObject>(), c => c["codigo"]?.GetValue<string>() == "CAT_NIVEL_RIESGO");
+        Assert.Equal("CALCULO", CatalogoSnapshotBiblioteca.LeerRolSemantico(rebuiltRisk));
     }
 
     private static void AssertOracleErrorCode(OracleException ex, int expectedNumber, string context)

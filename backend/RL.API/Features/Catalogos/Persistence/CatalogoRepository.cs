@@ -170,9 +170,10 @@ public class CatalogoRepository : ICatalogoRepository
                     ReadJsonText(item, "valor", "value", "etiqueta", "label", "nombre")!,
                     item["orden"]?.GetValue<int>() ?? index + 1,
                     item["activo"]?.GetValue<bool>() ?? true)).ToArray();
-                string? rolSemantico = reader.IsDBNull(5)
-                    ? ReadRolSemanticoFromSnapshot(snapshot.Snapshot)
-                    : reader[5].ToString();
+                string? rolSemantico = CatalogoSnapshotBiblioteca.ResolverRolSemanticoAutorizado(
+                    reader.IsDBNull(5) ? null : reader[5].ToString(),
+                    snapshot.Snapshot,
+                    code);
                 result.Add(new CatalogoMatricesDto(id, code, name, true, items, version, eligibleState, hash, rolSemantico));
             }
         }
@@ -186,17 +187,6 @@ public class CatalogoRepository : ICatalogoRepository
         bool workflowDisponible = await CatalogWorkflowSchema.IsAvailableAsync(connection);
         List<CatalogoMatricesDto> result = await ListarMatricesAsync(incluirInactivos: true);
         return new CatalogoBibliotecaAdministracionDto(workflowDisponible, result);
-    }
-
-    private static string? ReadRolSemanticoFromSnapshot(JsonObject snapshot)
-    {
-        if (snapshot["metadatosOriginales"] is JsonObject metadatos)
-        {
-            string? fromMetadata = ReadJsonText(metadatos, "rolSemantico", "rol_semantico");
-            if (!string.IsNullOrWhiteSpace(fromMetadata)) return fromMetadata.Trim();
-        }
-        string? direct = ReadJsonText(snapshot, "rolSemantico", "rol_semantico");
-        return string.IsNullOrWhiteSpace(direct) ? null : direct.Trim();
     }
 
     private static string? ReadJsonText(JsonObject node, params string[] names)

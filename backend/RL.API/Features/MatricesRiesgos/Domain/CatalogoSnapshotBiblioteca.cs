@@ -241,4 +241,40 @@ internal static class CatalogoSnapshotBiblioteca
                 throw new InvalidOperationException($"El catálogo {codigo} contiene el código de elemento {clave} duplicado.");
         }
     }
+
+    public static string? LeerRolSemantico(JsonObject snapshot)
+    {
+        if (snapshot["metadatosOriginales"] is JsonObject metadatos)
+        {
+            if (LeerTextoOpcional(metadatos, "rolSemantico", "rol_semantico") is string fromMeta)
+                return fromMeta.ToUpperInvariant();
+            if (metadatos["metadatosOriginales"] is JsonObject nested
+                && LeerTextoOpcional(nested, "rolSemantico", "rol_semantico") is string fromNested)
+                return fromNested.ToUpperInvariant();
+        }
+        return LeerTextoOpcional(snapshot, "rolSemantico", "rol_semantico")?.ToUpperInvariant();
+    }
+
+    public static string? ResolverRolSemanticoAutorizado(string? columnRole, JsonObject verifiedSnapshot, string catalogCode)
+    {
+        string? normalizedColumn = string.IsNullOrWhiteSpace(columnRole) ? null : columnRole.Trim().ToUpperInvariant();
+        string? normalizedSnapshot = LeerRolSemantico(verifiedSnapshot);
+        if (normalizedColumn is not null && normalizedSnapshot is not null
+            && !string.Equals(normalizedColumn, normalizedSnapshot, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"El rol semántico de la columna ({normalizedColumn}) discrepa del snapshot verificado ({normalizedSnapshot}) para el catálogo {catalogCode}.");
+        }
+        return normalizedColumn ?? normalizedSnapshot;
+    }
+
+    private static string? LeerTextoOpcional(JsonObject obj, params string[] names)
+    {
+        foreach (string name in names)
+        {
+            if (obj[name] is JsonValue value && value.TryGetValue(out string? text) && !string.IsNullOrWhiteSpace(text))
+                return text.Trim();
+        }
+        return null;
+    }
 }

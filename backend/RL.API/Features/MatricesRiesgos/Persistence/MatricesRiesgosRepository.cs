@@ -355,8 +355,12 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 identityMetadata["catalogoId"] = id;
                 identityMetadata["catalogoVersion"] = revision;
                 identityMetadata["catalogoHash"] = revisionHash;
-                if (reader.IsDBNull(4)) identityMetadata.Remove("rolSemantico");
-                else identityMetadata["rolSemantico"] = reader[4].ToString();
+                string? rolSemantico = CatalogoSnapshotBiblioteca.ResolverRolSemanticoAutorizado(
+                    reader.IsDBNull(4) ? null : reader[4].ToString(),
+                    snapshot.Snapshot,
+                    code);
+                if (rolSemantico is null) identityMetadata.Remove("rolSemantico");
+                else identityMetadata["rolSemantico"] = rolSemantico;
                 identityMetadata["estadoAprobacion"] = state;
                 exactSnapshot["metadatosOriginales"] = identityMetadata;
                 exactApprovedSnapshots.Add((code, exactSnapshot));
@@ -369,7 +373,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                     item["orden"]?.GetValue<int>() ?? index + 1,
                     item["activo"]?.GetValue<bool>() ?? true)).ToArray();
                 approved.Add(new CatalogoBibliotecaDto(id, code, name, true, elements, revision, state,
-                    revisionHash, reader.IsDBNull(4) ? null : reader[4].ToString()));
+                    revisionHash, rolSemantico));
             }
         }
 

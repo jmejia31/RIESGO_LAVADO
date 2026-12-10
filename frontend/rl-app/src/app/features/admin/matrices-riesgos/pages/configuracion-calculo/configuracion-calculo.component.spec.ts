@@ -616,7 +616,7 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(component.error()).toBe('El recurso no existe, no está en borrador o fue modificado por otra operación.');
     expect(component.conflictoConcurrencia()?.tipo).toBe('FUNCTION');
     expect(fixture.nativeElement.querySelector('[role="status"]')).toBeNull();
-    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('Recargar versión vigente');
+    expect(fixture.nativeElement.querySelector('[role="alert"] button[aria-label="Recargar versión vigente"]')).not.toBeNull();
 
     // No debe permitir reenvío obsoleto ni reintento automático mientras exista conflicto
     await component.guardarFuncion();
@@ -682,48 +682,64 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(component.mensaje()).toBeNull();
   });
 
-  it('N5-P28-VISTA: consulta biblioteca persistida (15 activos = 11 captura + 4 cálculo, 3 inactivos separados) sin mezclar snapshots de metodología', () => {
-    const capturaMasters: CatalogoBibliotecaDto[] = Array.from({ length: 11 }, (_, idx) => ({
-      id: 10 + idx,
-      codigo: idx === 0 ? 'MR_FRECUENCIA_1_5' : idx === 1 ? 'MR_IMPACTO_1_5' : idx === 2 ? 'MR_RESPUESTA_RIESGO' : idx === 3 ? 'MR_REGIMEN_AFECTADO' : `MR_CAPTURA_${idx + 1}`,
-      nombre: `Catálogo captura ${idx + 1}`,
+  it('N5-P28-VISTA: consulta biblioteca persistida (15 activos = 11 captura/103 + 4 cálculo/27, 3 inactivos separados) sin mezclar snapshots de metodología', () => {
+    const capturaSpec: Array<{ id: number; codigo: string; nombre: string; count: number; rev: number }> = [
+      { id: 26, codigo: 'MR_AREA_PRINCIPAL', nombre: 'Área principal', count: 22, rev: 1 },
+      { id: 27, codigo: 'MR_AREA_RESPONSABLE', nombre: 'Área responsable', count: 35, rev: 1 },
+      { id: 28, codigo: 'MR_AREA_CONSOLIDADA', nombre: 'Área consolidada', count: 1, rev: 1 },
+      { id: 29, codigo: 'MR_TIPO_RIESGO', nombre: 'Tipo de riesgo', count: 12, rev: 1 },
+      { id: 30, codigo: 'MR_FRECUENCIA_1_5', nombre: 'Frecuencia', count: 5, rev: 1 },
+      { id: 31, codigo: 'MR_IMPACTO_1_5', nombre: 'Impacto', count: 5, rev: 1 },
+      { id: 32, codigo: 'MR_REGIMEN_AFECTADO', nombre: 'Régimen afectado', count: 7, rev: 4 },
+      { id: 33, codigo: 'MR_EFECTIVIDAD_CONTROLES', nombre: 'Efectividad controles', count: 6, rev: 1 },
+      { id: 34, codigo: 'MR_RESPUESTA_RIESGO', nombre: 'Respuesta al riesgo', count: 4, rev: 1 },
+      { id: 35, codigo: 'MON_ESTADO_RIESGO', nombre: 'Estado riesgo', count: 3, rev: 1 },
+      { id: 36, codigo: 'MON_ESTADO_CONTROL', nombre: 'Estado control', count: 3, rev: 1 }
+    ];
+    const capturaMasters: CatalogoBibliotecaDto[] = capturaSpec.map((spec, idx) => ({
+      id: spec.id,
+      codigo: spec.codigo,
+      nombre: spec.nombre,
       activo: true,
       version: 1,
       estado: 'LEGACY_REVIEW',
       hash: undefined,
       rolSemantico: null,
-      elementos: Array.from({ length: idx === 0 ? 22 : idx === 1 ? 35 : idx === 2 ? 4 : idx === 3 ? 7 : 5 }, (_, e) => ({
+      elementos: Array.from({ length: spec.count }, (_, e) => ({
         id: 1000 + idx * 100 + e, codigo: String(e + 1), valor: `Valor ${e + 1}`, orden: e + 1, activo: true
       }))
     }));
+    const escalas = ['Inexistente', 'Inefectivo', 'Razonable', 'Parcialmente Efectivo', 'Moderado', 'Alta Efectividad'];
+    const nivelesRiesgo = ['Riesgo no significativo', 'Riesgo no significativo', 'Riesgo bajo', 'Riesgo bajo', 'Riesgo Medio', 'Riesgo Alto', 'Riesgo Alto', 'Riesgo Intolerable', 'Riesgo Intolerable'];
     const calculoMasters: CatalogoBibliotecaDto[] = [
       {
-        id: 201, codigo: 'CAT_NIVEL_RIESGO', nombre: 'Nivel de Riesgo Canonico (1-9)', activo: true, version: 1, estado: 'LEGACY_REVIEW', rolSemantico: null,
-        elementos: Array.from({ length: 9 }, (_, i) => ({ id: 2100 + i, codigo: String(i + 1), valor: `Nivel ${i + 1}`, orden: i + 1, activo: true }))
+        id: 40, codigo: 'CAT_NIVEL_RIESGO', nombre: 'Nivel de Riesgo Canonico (1-9)', activo: true, version: 1, estado: 'LEGACY_REVIEW', rolSemantico: null,
+        elementos: nivelesRiesgo.map((valor, i) => ({ id: 216 + i, codigo: String(i + 1), valor, orden: i + 1, activo: true }))
       },
       {
-        id: 202, codigo: 'CAT_EFECTIVIDAD_ESCALA', nombre: 'Escala de Efectividad de Controles', activo: true, version: 1, estado: 'LEGACY_REVIEW', rolSemantico: null,
-        elementos: Array.from({ length: 6 }, (_, i) => ({ id: 2200 + i, codigo: `Escala ${i}`, valor: `Escala ${i}`, orden: i + 1, activo: true }))
+        id: 41, codigo: 'CAT_EFECTIVIDAD_ESCALA', nombre: 'Escala de Efectividad de Controles', activo: true, version: 1, estado: 'LEGACY_REVIEW', rolSemantico: null,
+        elementos: escalas.map((valor, i) => ({ id: 225 + i, codigo: valor, valor, orden: i + 1, activo: true }))
       },
       {
-        id: 203, codigo: 'CAT_EFECTIVIDAD_NIVEL', nombre: 'Nivel Numerico de Efectividad', activo: true, version: 1, estado: 'LEGACY_REVIEW', rolSemantico: null,
-        elementos: Array.from({ length: 6 }, (_, i) => ({ id: 2300 + i, codigo: `Escala ${i}`, valor: String(i), orden: i + 1, activo: true }))
+        id: 42, codigo: 'CAT_EFECTIVIDAD_NIVEL', nombre: 'Nivel Numerico de Efectividad', activo: true, version: 1, estado: 'LEGACY_REVIEW', rolSemantico: null,
+        elementos: escalas.map((codigo, i) => ({ id: 231 + i, codigo, valor: String(i), orden: i + 1, activo: true }))
       },
       {
-        id: 204, codigo: 'CAT_EFECTIVIDAD_PORCENTAJE', nombre: 'Porcentaje de Efectividad', activo: true, version: 1, estado: 'LEGACY_REVIEW', rolSemantico: null,
-        elementos: ['0', '0', '0.3', '0.5', '0.85', '0.9'].map((v, i) => ({ id: 2400 + i, codigo: `Escala ${i}`, valor: v, orden: i + 1, activo: true }))
+        id: 43, codigo: 'CAT_EFECTIVIDAD_PORCENTAJE', nombre: 'Porcentaje de Efectividad', activo: true, version: 1, estado: 'LEGACY_REVIEW', rolSemantico: null,
+        elementos: ['0', '0', '0.3', '0.5', '0.85', '0.9'].map((v, i) => ({ id: 237 + i, codigo: escalas[i], valor: v, orden: i + 1, activo: true }))
       }
     ];
-    const inactivosMasters: CatalogoBibliotecaDto[] = [1, 2, 3].map(n => ({
-      id: 300 + n, codigo: `TEST_INACTIVO_${n}`, nombre: `Prueba inactiva ${n}`, activo: false, version: 1, estado: 'LEGACY_REVIEW', rolSemantico: null,
-      elementos: [{ id: 3000 + n, codigo: 'X', valor: 'Prueba', orden: 1, activo: false }]
-    }));
+    const inactivosMasters: CatalogoBibliotecaDto[] = [
+      { id: 37, codigo: 'prue', nombre: 'Prueba 37', activo: false, version: 1, estado: 'LEGACY_REVIEW', rolSemantico: null, elementos: [{ id: 3001, codigo: 'X', valor: 'Prueba', orden: 1, activo: false }] },
+      { id: 38, codigo: 'PRUE', nombre: 'Prueba 38', activo: false, version: 1, estado: 'LEGACY_REVIEW', rolSemantico: null, elementos: [{ id: 3002, codigo: 'X', valor: 'Prueba', orden: 1, activo: false }] },
+      { id: 39, codigo: 'prueba', nombre: 'Prueba 39', activo: false, version: 1, estado: 'LEGACY_REVIEW', rolSemantico: null, elementos: [{ id: 3003, codigo: 'X', valor: 'Prueba', orden: 1, activo: false }] }
+    ];
     const revisionesPersistidas: CatalogoBibliotecaDto[] = [
-      ...capturaMasters.map(c => ({ ...c, version: c.codigo === 'MR_REGIMEN_AFECTADO' ? 4 : 1, estado: 'PERSISTED', hash: 'b'.repeat(64), rolSemantico: null })),
+      ...capturaMasters.map((c, idx) => ({ ...c, version: capturaSpec[idx].rev, estado: 'PERSISTED', hash: 'b'.repeat(64), rolSemantico: null })),
       ...calculoMasters.map(c => ({ ...c, version: 1, estado: 'PERSISTED', hash: 'c'.repeat(64), rolSemantico: 'CALCULO' }))
     ];
     const dependenciasCatalogo: DependenciaRecursoCalculoDto[] = calculoMasters.map((c, i) => ({
-      tipo: 'CATALOG', codigo: c.codigo, versionId: c.id, version: 1, hash: 'c'.repeat(64), revisionCatalogoId: 900 + i, runtimeHash: 'd'.repeat(64)
+      tipo: 'CATALOG', codigo: c.codigo, versionId: c.id, version: 1, hash: 'c'.repeat(64), revisionCatalogoId: 18 + i, runtimeHash: 'd'.repeat(64)
     }));
 
     component.metodologia.set({
@@ -751,61 +767,61 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(component.catalogosFiltrados().every(c => c.activo)).toBe(true);
     expect(component.catalogosFiltrados().some(c => c.codigo === 'MR_NIVEL_RIESGO')).toBe(false);
     expect(component.snapshotsSoloMetodologia()).toEqual(['MR_NIVEL_RIESGO']);
-    // Conserva versión real rev4 de MR_REGIMEN_AFECTADO sin inventar v1
     expect(component.catalogosBiblioteca().find(c => c.codigo === 'MR_REGIMEN_AFECTADO')?.version).toBe(4);
-    // Inactivos sin revisión en biblioteca no inventan v1
-    expect(component.catalogosBiblioteca().find(c => c.codigo === 'TEST_INACTIVO_1')?.version).toBeNull();
-    expect(component.catalogosBiblioteca().find(c => c.codigo === 'TEST_INACTIVO_1')?.estadoRevision).toBeNull();
-    // Elementos activos totales: 103 captura + 27 cálculo = 130
-    expect(component.catalogosBiblioteca().filter(c => c.activo && c.categoriaFinalidad === 'captura').reduce((acc, c) => acc + c.elementos.length, 0)).toBe(103);
+    expect(component.catalogosBiblioteca().find(c => c.codigo === 'prue')?.version).toBeNull();
+    expect(component.catalogosBiblioteca().find(c => c.codigo === 'prue')?.estadoRevision).toBeNull();
+    expect(component.catalogosBiblioteca().filter(c => c.activo && c.categoriaFinalidad === 'captura').reduce((acc, c) => acc + c.elementosMaestro.length, 0)).toBe(103);
 
-    // Filtro de cálculo expone exactamente los 4 CAT_* con 9+6+6+6=27 elementos
     component.cambiarFiltroCatalogos('calculo');
     const calc = component.catalogosFiltrados();
     expect(calc.map(c => c.codigo)).toEqual(['CAT_NIVEL_RIESGO', 'CAT_EFECTIVIDAD_ESCALA', 'CAT_EFECTIVIDAD_NIVEL', 'CAT_EFECTIVIDAD_PORCENTAJE']);
-    expect(calc.reduce((acc, c) => acc + c.elementos.length, 0)).toBe(27);
-    expect(calc.every(c => c.elegibleCalculo && c.revisionCatalogoId !== null && c.runtimeHash === 'd'.repeat(64) && c.discrepancia === null)).toBe(true);
+    expect(calc.reduce((acc, c) => acc + c.elementosMaestro.length, 0)).toBe(27);
+    expect(calc.every(c => c.elegibleCalculo && c.revisionCatalogoId !== null && c.runtimeHash === 'd'.repeat(64) && c.discrepancia === null && !c.elementosRevisionDifieren)).toBe(true);
 
-    // Detalle de CAT_NIVEL_RIESGO muestra revisión, CREV, hash y 9 elementos
     component.seleccionarCatalogo(calc[0]);
     fixture.detectChanges();
     const detailText = fixture.nativeElement.querySelector('.catalog-detail')?.textContent ?? '';
-    expect(detailText).toContain('ID 201');
-    expect(detailText).toContain('CREV 900');
+    expect(detailText).toContain('ID 40');
+    expect(detailText).toContain('CREV 18');
     expect(detailText).toContain('c'.repeat(64));
-    expect(detailText).toContain('Nivel 9');
+    expect(detailText).toContain('Riesgo Intolerable');
 
-    // Inactivos separados explícitamente de activos
     component.cambiarFiltroCatalogos('inactivos');
     expect(component.catalogosFiltrados()).toHaveLength(3);
     expect(component.catalogosFiltrados().every(c => !c.activo)).toBe(true);
     expect(component.catalogoSeleccionado()).toBeNull();
   });
 
-  it('N5-P28-VISTA: detecta discrepancia de hash/versión, advierte falla parcial de metadatos y mantiene independencia de metodología vigente', () => {
+  it('N5-P28-VISTA: bloquea elegibilidad ante falla de revisiones con dependencia presente, duplicados, discrepancia de hash/rol/elementos y falla total', () => {
     catalogosService.matrices.mockReturnValueOnce(throwError(() => ({ error: { mensaje: 'Falla de lectura en biblioteca Oracle' } })));
     component.seleccionarTab('catalogos');
     fixture.detectChanges();
 
     expect(component.catalogosError()).toContain('Falla de lectura en biblioteca Oracle');
     expect(component.catalogosBiblioteca()).toEqual([]);
-    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('Reintentar');
+    expect(fixture.nativeElement.querySelector('[role="alert"] button[aria-label="Reintentar carga de catálogos"]')).not.toBeNull();
 
-    // Falla parcial de metadatos: no inventa elegibilidad ni marca como verificada
+    // Falla de lectura de revisiones CON dependencia presente -> NO puede marcarse elegible
     component.metodologia.set(null);
     catalogosService.matrices.mockReturnValueOnce(of(catalogosDefault));
     catalogosService.bibliotecaMatrices.mockReturnValueOnce(throwError(() => new Error('Timeout revisiones')));
-    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
+    config.listarDependenciasPublicables.mockReturnValueOnce(of([{
+      tipo: 'CATALOG', codigo: 'CAT_RIESGO', versionId: 100, version: 1, hash: 'a'.repeat(64), revisionCatalogoId: 77, runtimeHash: 'e'.repeat(64)
+    }]));
     component.cargarCatalogosBiblioteca();
     fixture.detectChanges();
 
     expect(component.catalogosError()).toBeNull();
     expect(component.catalogosAdvertencia()).toContain('no fue posible verificar');
     expect(component.catalogosBiblioteca()[0].elegibleCalculo).toBe(false);
+    expect(component.catalogosBiblioteca()[0].revisionCatalogoId).toBeNull();
 
-    // Discrepancia de hash entre revisión y dependencia bloquea elegibilidad y se reporta explícitamente
+    // Discrepancia de hash, rol y elementos entre maestro y revisión bloquea elegibilidad
     catalogosService.matrices.mockReturnValueOnce(of(catalogosDefault));
-    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([{ ...catalogosDefault[0], hash: 'a'.repeat(64), version: 1 }]));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([{
+      ...catalogosDefault[0], hash: 'a'.repeat(64), version: 1, rolSemantico: 'CAPTURA',
+      elementos: [{ id: 0, codigo: 'OTRO', valor: 'Distinto', orden: 1, activo: true }]
+    }]));
     config.listarDependenciasPublicables.mockReturnValueOnce(of([{
       tipo: 'CATALOG', codigo: 'CAT_RIESGO', versionId: 100, version: 1, hash: 'f'.repeat(64), revisionCatalogoId: 77, runtimeHash: 'e'.repeat(64)
     }]));
@@ -813,7 +829,18 @@ describe('ConfiguracionCalculoComponent', () => {
     fixture.detectChanges();
 
     expect(component.catalogosBiblioteca()[0].discrepancia).toContain('Hash de dependencia difiere');
+    expect(component.catalogosBiblioteca()[0].discrepancia).toContain('Rol semántico del maestro');
+    expect(component.catalogosBiblioteca()[0].elementosRevisionDifieren).toBe(true);
     expect(component.catalogosBiblioteca()[0].elegibleCalculo).toBe(false);
-    expect(component.catalogosBiblioteca()[0].hash).toBeNull();
+
+    // Duplicados en revisiones reportan discrepancia explícita sin merge arbitrario
+    catalogosService.matrices.mockReturnValueOnce(of(catalogosDefault));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([catalogosDefault[0], { ...catalogosDefault[0], hash: 'b'.repeat(64) }]));
+    config.listarDependenciasPublicables.mockReturnValueOnce(of([{
+      tipo: 'CATALOG', codigo: 'CAT_RIESGO', versionId: 100, version: 1, hash: 'a'.repeat(64), revisionCatalogoId: 77, runtimeHash: 'e'.repeat(64)
+    }]));
+    component.cargarCatalogosBiblioteca();
+    expect(component.catalogosBiblioteca()[0].discrepancia).toContain('múltiples revisiones');
+    expect(component.catalogosBiblioteca()[0].elegibleCalculo).toBe(false);
   });
 });
