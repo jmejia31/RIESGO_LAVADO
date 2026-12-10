@@ -70,6 +70,7 @@
       "glob": "14.0.6"
     },
     "vite": "8.3.4",
+    "css-what": "8.1.0",
     "picomatch": "file:vendor/picomatch-hardened-4.0.7-rl.2.tgz"
   },
   "devDependencies": {

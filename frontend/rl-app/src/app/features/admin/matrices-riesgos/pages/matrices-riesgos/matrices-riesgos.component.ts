@@ -362,19 +362,24 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   }
 
   private esVersionActualVigenteAcreditada(): boolean {
-    const vVig = this.versionVigente();
-    if (!vVig || vVig.verId <= 0 || !vVig.verVigente) {
-      return false;
-    }
     const versionIdAplicable = this.resolverVersionIdAplicablePresentacion();
-    if (versionIdAplicable !== vVig.verId) {
+    if (versionIdAplicable === null || versionIdAplicable <= 0) {
       return false;
     }
     const vHist = this.versionHistorica();
-    if (vHist && vHist.verId === vVig.verId && !vHist.verVigente) {
-      return false;
+    if (vHist && vHist.verId === versionIdAplicable) {
+      return vHist.verVigente === true;
     }
-    return true;
+    const vVig = this.versionVigente();
+    if (vVig && vVig.verId === versionIdAplicable) {
+      return vVig.verVigente === true;
+    }
+    return false;
+  }
+
+  private formatearTituloPasoBloque(bloque: BloqueEvaluacion, titulo: string): string {
+    const limpio = titulo.trim();
+    return /^\d+\.\s/.test(limpio) ? limpio : `${bloque}. ${limpio}`;
   }
 
   readonly tituloBloqueEvaluacion = (bloque: BloqueEvaluacion): string => {
@@ -390,7 +395,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       return clave === claveEsperada || (bloque === 1 && clave === 'identificacion');
     });
     if (porClave?.titulo?.trim()) {
-      return porClave.titulo.trim();
+      return this.formatearTituloPasoBloque(bloque, porClave.titulo);
     }
 
     const coincidentesPorCampos = secciones.filter(sec => {
@@ -400,7 +405,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       return bloquesCampos.length > 0 && bloquesCampos.every(b => b === bloque);
     });
     if (coincidentesPorCampos.length === 1 && coincidentesPorCampos[0].titulo?.trim()) {
-      return coincidentesPorCampos[0].titulo.trim();
+      return this.formatearTituloPasoBloque(bloque, coincidentesPorCampos[0].titulo);
     }
 
     return esVigenteActual ? obtenerTituloBloqueInstitucional(bloque) : MATRIX_BLOCK_TITLES[bloque];

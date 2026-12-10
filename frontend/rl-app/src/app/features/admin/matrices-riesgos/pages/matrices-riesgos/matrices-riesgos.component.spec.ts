@@ -1198,7 +1198,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
       }),
       verHash: 'h2', verEstado: 'PUBLISHED', verVigente: true, verFechaCreacion: '2026-12-09', verUsrCreacion: 1
     });
-    expect(component.tituloBloqueEvaluacion(5)).toBe('Bloque 5 personalizado');
+    expect(component.tituloBloqueEvaluacion(5)).toBe('5. Bloque 5 personalizado');
     expect(component.etiquetaCampoBloque5Evaluacion(campo69)).toBe('Brecha inherente vs residual');
 
     // 3. Versión histórica (MP01 v1): preserva etiquetas/títulos históricos y contrato histórico
@@ -1281,5 +1281,27 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     component.metodologiaHistorica.set(null);
     expect(component.tituloBloqueEvaluacion(5)).toBe('5. Cálculos Auxiliares y Verificaciones');
     expect(component.etiquetaCampoBloque5Evaluacion(campo69)).toBe('VRI-VRR');
+
+    // Escenario multifamilia: evaluación sobre versión vigente de otra familia (verId 400 !== versionVigente 300)
+    component.evaluacionSeleccionada.set({
+      evaId: 903, evaRiesgoId: 5, evaVersionId: 400, evaEstado: 'BORRADOR', evaDataJson: '{}',
+      evaFechaEval: '2026-12-09T00:00:00', evaUsrEval: 1, evaVersionRow: 1, evaActivo: true
+    });
+    component.versionHistorica.set({
+      verId: 400, verFamiliaId: 2, verCodigo: 'FAM_B_V1', verVersion: 1,
+      verJson: JSON.stringify({
+        secciones: [{
+          clave: 'identificacion',
+          titulo: 'Identificación del riesgo',
+          orden: 1,
+          campos: [{ clave: 'area_principal', campoCanonicoId: 3, etiqueta: 'Área', tipo: 'texto', obligatorio: true, soloLectura: false }]
+        }]
+      }),
+      verHash: 'h400', verEstado: 'PUBLISHED', verVigente: true, verFechaCreacion: '2026-12-09', verUsrCreacion: 1
+    });
+    component.metodologiaHistorica.set(null);
+    expect(component.tituloBloqueEvaluacion(1)).toBe('1. Identificación del riesgo');
+    expect(component.tituloBloqueEvaluacion(5)).toBe('5. Cálculos auxiliares y verificaciones matemáticas');
+    expect(component.etiquetaCampoBloque5Evaluacion(campo69)).toBe('Diferencia entre el VRI-VRR');
   });
 });

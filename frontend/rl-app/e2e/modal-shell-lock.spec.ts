@@ -211,9 +211,9 @@ test('el selector institucional muestra campo matriz, FI y estado real sin renom
   await expect(validaciones).toHaveAttribute('aria-expanded', 'true');
   const selector = inspector.getByRole('combobox', { name: 'Fórmula central y versión exacta' });
   const panel = await abrirSelectorDeFormula(page, selector);
-  await expect(panel.locator('[data-ui-bounded-select-option]').first()).toHaveAttribute('aria-label', 'Valor del Riesgo Inherente · FI · v1 · Borrador');
+  await expect(panel.locator('[data-ui-bounded-select-option]').first()).toHaveAttribute('aria-label', 'Valor del riesgo inherente · FI · v1 · Borrador');
   await panel.locator('[data-ui-bounded-select-option]').first().click();
-  await expect(inspector.locator('.inspector-central-preview')).toContainText('Valor del Riesgo Inherente · FI · v1 · Borrador');
+  await expect(inspector.locator('.inspector-central-preview')).toContainText('Valor del riesgo inherente · FI · v1 · Borrador');
   await expect(inspector.locator('.inspector-central-preview')).toContainText('Campo matriz: Valor del Riesgo Inherente');
   await expect(inspector.locator('.inspector-central-preview')).toContainText('Código técnico: F01_VALOR_RIESGO_INHERENTE');
 });
@@ -248,7 +248,7 @@ test('el lienzo recupera una fórmula central guardada sin expresión embebida e
 
   const dialogo = page.locator('dialog[open][aria-modal="true"]:has(app-form-builder)');
   const formulaCard = dialogo.getByRole('main', { name: 'Lienzo del formulario' }).locator('article').filter({ hasText: 'Nivel de efectividad de control(es) correctivo(s)' });
-  await expect(formulaCard).toContainText('Nivel de efectividad de control(es) correctivo(s) · FI · v1 · Borrador');
+  await expect(formulaCard).toContainText('Nivel de efectividad del control correctivo · FI · v1 · Borrador');
   await expect(formulaCard).toContainText('No ejecutable: la versión está en Borrador.');
   await expect(formulaCard).not.toContainText('Sin fórmula asignada');
 
@@ -257,11 +257,11 @@ test('el lienzo recupera una fórmula central guardada sin expresión embebida e
   const validaciones = inspector.getByRole('button', { name: 'Validaciones' });
   await validaciones.click();
   await expect(validaciones).toHaveAttribute('aria-expanded', 'true');
-  await expect(inspector.locator('.inspector-central-preview')).toContainText('Nivel de efectividad de control(es) correctivo(s) · FI · v1 · Borrador');
+  await expect(inspector.locator('.inspector-central-preview')).toContainText('Nivel de efectividad del control correctivo · FI · v1 · Borrador');
   await expect(inspector.locator('.inspector-central-preview')).toContainText('Expresión técnica: frecuencia_residual + impacto_residual');
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(formulaCard).toContainText('Nivel de efectividad de control(es) correctivo(s) · FI · v1 · Borrador');
+  await expect(formulaCard).toContainText('Nivel de efectividad del control correctivo · FI · v1 · Borrador');
   await expect(formulaCard).not.toContainText('Sin fórmula asignada');
 });
 

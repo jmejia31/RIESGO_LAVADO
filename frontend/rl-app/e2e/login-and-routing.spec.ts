@@ -470,10 +470,9 @@ test('navega entre bloques sin guardar y solo persiste con Guardar borrador', as
   await expect(page.locator('#titulo-matrices')).toBeVisible();
   await page.getByRole('button', { name: 'Nueva evaluación' }).click();
   await expect(page.getByRole('heading', { name: 'Nueva Evaluación de Riesgo' })).toBeVisible();
-  await page.locator('#modal-selector-familia').selectOption('MATRIZ_RIESGOS_LAFT');
-  await expect(page.getByText('Identificación del riesgo', { exact: true })).toBeVisible();
-
   const modalNuevaEvaluacion = page.locator('[data-modal="nueva-evaluacion"]');
+  await page.locator('#modal-selector-familia').selectOption('MATRIZ_RIESGOS_LAFT');
+  await expect(modalNuevaEvaluacion.getByRole('heading', { name: 'Identificación del riesgo', exact: true })).toBeVisible();
   await expect(modalNuevaEvaluacion).toHaveClass(/modal-size-workspace/);
   await expect(modalNuevaEvaluacion.locator('.modal-body-scrollable')).toHaveCSS('overflow-y', 'auto');
 
@@ -494,17 +493,17 @@ test('navega entre bloques sin guardar y solo persiste con Guardar borrador', as
     await expect(page.getByRole('button', { name: targetName })).toHaveAttribute('aria-current', 'step');
     samples.push(performance.now() - started);
   };
-  await navigateAndMeasure(page.getByRole('button', { name: 'Continuar al siguiente bloque' }), '2. Controles', nextTimes);
-  await navigateAndMeasure(page.getByRole('button', { name: '3. Riesgo Residual y Respuesta' }), '3. Riesgo Residual y Respuesta', nextTimes);
-  await navigateAndMeasure(page.getByRole('button', { name: '4. Plan de Mitigación / Acciones Correctivas' }), '4. Plan de Mitigación / Acciones Correctivas', nextTimes);
-  await navigateAndMeasure(page.getByRole('button', { name: '5. Cálculos Auxiliares y Verificaciones' }), '5. Cálculos Auxiliares y Verificaciones', nextTimes);
-  await navigateAndMeasure(page.getByRole('button', { name: '6. Monitoreo, Efectividad y Observaciones' }), '6. Monitoreo, Efectividad y Observaciones', nextTimes);
+  await navigateAndMeasure(page.getByRole('button', { name: 'Continuar al siguiente bloque' }), '2. Identificación y evaluación de controles', nextTimes);
+  await navigateAndMeasure(page.getByRole('button', { name: '3. Evaluación del riesgo residual y respuesta al riesgo' }), '3. Evaluación del riesgo residual y respuesta al riesgo', nextTimes);
+  await navigateAndMeasure(page.getByRole('button', { name: '4. Planes de mitigación y acciones correctivas' }), '4. Planes de mitigación y acciones correctivas', nextTimes);
+  await navigateAndMeasure(page.getByRole('button', { name: '5. Cálculos auxiliares y verificaciones matemáticas' }), '5. Cálculos auxiliares y verificaciones matemáticas', nextTimes);
+  await navigateAndMeasure(page.getByRole('button', { name: '6. Monitoreo del riesgo y efectividad de los controles' }), '6. Monitoreo del riesgo y efectividad de los controles', nextTimes);
   for (const [target, name] of [
-    [5, '5. Cálculos Auxiliares y Verificaciones'],
-    [4, '4. Plan de Mitigación / Acciones Correctivas'],
-    [3, '3. Riesgo Residual y Respuesta'],
-    [2, '2. Controles'],
-    [1, '1. Identificación y Riesgo Inherente'],
+    [5, '5. Cálculos auxiliares y verificaciones matemáticas'],
+    [4, '4. Planes de mitigación y acciones correctivas'],
+    [3, '3. Evaluación del riesgo residual y respuesta al riesgo'],
+    [2, '2. Identificación y evaluación de controles'],
+    [1, '1. Identificación del riesgo'],
   ] as const) {
     await navigateAndMeasure(page.getByRole('button', { name: 'Ir al bloque anterior' }), name, previousTimes);
   }
@@ -539,12 +538,17 @@ test('navega entre bloques sin guardar y solo persiste con Guardar borrador', as
 
   await expect(page.getByRole('heading', { name: 'Editar Evaluación #301' })).toBeVisible();
   await expect(page.locator('[aria-label="Bloques funcionales de la evaluación"] [aria-current="step"]'))
-    .toHaveAccessibleName('1. Identificación y Riesgo Inherente');
-  await expect(page.getByRole('button', { name: '2. Controles' })).toBeEnabled();
+    .toHaveAccessibleName('1. Identificación del riesgo');
+  await expect(page.getByRole('button', { name: '2. Identificación y evaluación de controles' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: '5. Cálculos auxiliares y verificaciones matemáticas' })).toBeEnabled();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Matrices de Riesgos' })).toBeVisible();
   await page.getByTitle('Editar evaluación').last().click();
   await expect(page.getByRole('heading', { name: 'Editar Evaluación #301' })).toBeVisible();
+  await expect(page.locator('[aria-label="Bloques funcionales de la evaluación"] [aria-current="step"]'))
+    .toHaveAccessibleName('1. Identificación del riesgo');
+  await expect(page.getByRole('button', { name: '2. Identificación y evaluación de controles' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: '5. Cálculos auxiliares y verificaciones matemáticas' })).toBeEnabled();
   await expect(page.getByLabel('Área principal')).toHaveValue('Tecnología');
 });
 
@@ -563,7 +567,7 @@ test('permite navegar sin completar campos y no guarda al continuar', async ({ p
   await page.locator('#modal-selector-riesgo').selectOption({ label: 'R-502 — Riesgo tecnológico' });
 
   await page.getByRole('button', { name: 'Continuar al siguiente bloque' }).click();
-  await expect(page.getByRole('button', { name: '2. Controles' })).toHaveAttribute('aria-current', 'step');
+  await expect(page.getByRole('button', { name: '2. Identificación y evaluación de controles' })).toHaveAttribute('aria-current', 'step');
   expect(draftWrites).toBe(0);
   await expect(page.getByRole('heading', { name: 'Nueva Evaluación de Riesgo' })).toBeVisible();
   await expect(page.locator('[data-uat="feedback-nueva-error"]')).toHaveCount(0);
@@ -582,13 +586,13 @@ test('el detalle de cálculo expone su estado expandido en el editor', async ({ 
   await stubAuthenticatedMatrices(page);
   await page.goto('/matrices-riesgos');
   await page.getByTitle('Editar evaluación').first().click();
-  await page.getByRole('button', { name: '5. Cálculos Auxiliares y Verificaciones' }).click();
+  await page.getByRole('button', { name: '5. Cálculos auxiliares y verificaciones matemáticas' }).click();
 
   const disclosure = page.getByRole('button', { name: 'Mostrar detalle de cálculos' });
   await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
   await disclosure.click();
   await expect(page.getByRole('button', { name: 'Ocultar detalle de cálculos' })).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.locator('[data-matrix-field]').filter({ has: page.getByText(/Frecuencia Residual \(AUX\)/) })).toBeVisible();
+  await expect(page.locator('[data-matrix-field]').filter({ has: page.getByText(/Frecuencia residual auxiliar/) })).toBeVisible();
 });
 
 test('el editor de evaluación no causa overflow horizontal en escritorio ni móvil', async ({ page }, testInfo) => {
