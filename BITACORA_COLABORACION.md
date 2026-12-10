@@ -14733,3 +14733,15 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
   4. Pruebas focales en `CalculoConfiguracionPublicationOracleIntegrationTests.cs` (`ISSUE65_XE_N5_NOM_SEED_34=PASS`), `institutional-formula-label.util.spec.ts`, `campo-canonico-registry.spec.ts`, `form-builder-canvas.component.spec.ts`, `form-builder-inspector.central-formula.spec.ts` y `form-builder-palette.component.spec.ts`.
 - **Verificación local:** auditoría estática 34/34 N1, 20/20 N2, 6/6 N3, invarianza byte-a-byte de expresiones/hashes/firmas del seed 25, paridad EOL, sidecar `.sha256` del expediente recalculado y `git -c core.whitespace=cr-at-eol diff --cached --check` = `PASS`. Sin pruebas, compilaciones, Docker, XE ni Playwright locales.
 - **Pendiente:** Quality Gate remoto en GitHub Actions, revisión independiente de CHAT y UAT visual/funcional de Javier. Issue #65 permanece `OPEN`; Nivel 6 no iniciado.
+
+---
+
+## 2026-12-09 21:30 -06:00 — ANTIG — Cierre de remanentes N5-NOM señalados por CHAT (#7573836188)
+
+- **Rama / Base:** `desarrollo` sobre `83b12faf372a7c7af057ef2ccb1ea266463b0c6f` (Quality Gate `48463436242` seguía `in_progress` con `0` pasos fallidos al cierre).
+- **Commit funcional (`SOURCE_CODE_SHA`):** `393cde80b02453e70e86d33b51a5b36569dd1e12` (delta funcional real `+132/-4` en 3 archivos).
+- **Cambios:**
+  1. `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.ts`: `crearNuevaVersionDesdeDetalle` usa `obtenerTituloBloqueInstitucional(1)` (`'1. Identificación y evaluación del riesgo inherente'`); `tituloBloqueEvaluacion` y `etiquetaCampoBloque5Evaluacion` priorizan títulos/etiquetas explícitos de `seccionesModal()` (respetando personalizaciones e históricos), aplican defaults N2/N3 del registro existente para nuevas definiciones vigentes y preservan `MATRIX_BLOCK_TITLES`/`campo.label` en contexto histórico.
+  2. `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.html`: bloque 5 renderiza `etiquetaCampoBloque5Evaluacion(campo)`.
+  3. `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.spec.ts`: regresiones focales de creación de borrador N3 y presentación por versión nueva, personalizada e histórica (incluido campo 69 / F34).
+- **Verificación local:** revisión estática y `git -c core.whitespace=cr-at-eol diff --cached --check` = `PASS`; sidecar `.sha256` del expediente recalculado; sin compilaciones ni pruebas locales. Issue #65 permanece `OPEN`; Nivel 6 no iniciado.

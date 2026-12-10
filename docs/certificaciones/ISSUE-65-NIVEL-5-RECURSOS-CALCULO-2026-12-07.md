@@ -369,3 +369,12 @@ Los 11 catálogos de captura recuperados en Nivel 3 (`MR_*`) deben permanecer in
 
 - **Contratos preservados:** `matriz-institucional.contract.ts`, `matriz_riesgos_82_campos_manifest.json`, expresiones/hashes/firmas/argumentos/pesos, `PublicationGate`, MP01, borradores 96/151, Oracle institucional, `main`, producción y workflow CI intactos.
 - **Pendientes externos:** Quality Gate remoto para este push, revisión independiente de CHAT, UAT visual/funcional de Javier (biblioteca, selector, paleta, lienzo, inspector, vista previa, verificación sin guardado de borrador 96 y flujo de nuevo diseño en entorno permitido). Issue #65 permanece `OPEN`; Nivel 6 no iniciado.
+
+### Cierre de remanentes CHAT #7573836188 (2026-12-09 — ANTIG)
+
+- **Commit funcional (`SOURCE_CODE_SHA`):** `393cde80b02453e70e86d33b51a5b36569dd1e12` (3 archivos, delta real `+132/-4` ignorando normalización CRLF→LF de `.gitattributes`).
+- **Remanentes resueltos:**
+  1. `matrices-riesgos.component.ts` (`crearNuevaVersionDesdeDetalle`): el título inicial de la sección única pasa de `'Identificación del riesgo'` a `obtenerTituloBloqueInstitucional(1)` (`'1. Identificación y evaluación del riesgo inherente'`), preservando `clave: 'identificacion'`, campos `03`/`14`, `catalogos: []` y `reglas: []`.
+  2. `matrices-riesgos.component.ts` (`tituloBloqueEvaluacion`, `etiquetaCampoBloque5Evaluacion`) y `matrices-riesgos.component.html` (bloque 5): resuelven títulos y etiquetas visibles desde la versión aplicable (`seccionesModal()`), respetando primero títulos/etiquetas explícitos (históricos o personalizados por administrador), usando `obtenerTituloBloqueInstitucional` / `etiquetaVisiblePredeterminada` (incluida `F34`/`campo 69 = Diferencia entre el VRI-VRR`) para nuevas definiciones vigentes y preservando `MATRIX_BLOCK_TITLES` / `campo.label` en contexto histórico (`metodologiaHistorica`/`versionHistorica`) o sin versión cargada.
+  3. `matrices-riesgos.component.spec.ts`: añadidas pruebas focales de `crearNuevaVersionDesdeDetalle`, versión nueva N5-NOM, versión personalizada y versión histórica (`MP01 v1`), incluida F34/campo 69.
+- **Estado Gate anterior (`48463436242`):** continuaba `in_progress` con `0` pasos fallidos al momento de esta publicación; CI evaluará este SHA definitivo.
