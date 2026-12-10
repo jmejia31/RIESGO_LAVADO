@@ -831,10 +831,10 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         OracleConnection verifyConn,
         IReadOnlyList<DependenciaRecursoCalculoDto> govDeps)
     {
+        // Controlled synthetic published fixture (VER_ID=9902) on disposable XE schema:
+        // persists complete VER_JSON (with central declarations + snapshots + runtimeCalculo pins),
+        // VER_HASH and real RL_MR_FORMULA_USOS, then physically re-reads CLOB and runs the real runtime.
         const long publishedFormVersionId = 9902;
-        await ExecuteAsync(verifyConn,
-            "INSERT INTO RL_MR_VERSIONES_FORMULARIO(VER_ID, VER_JSON, VER_HASH, VER_ESTADO, VER_VIGENTE) VALUES(:id, '{}', :hash, 'PUBLISHED', 1)",
-            ("id", publishedFormVersionId), ("hash", ComputeRawSha256("{}")));
 
         var publishedFormulaIds = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
         await using (var cmd = new OracleCommand(
@@ -846,22 +846,30 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
                 publishedFormulaIds[reader.GetString(0)] = reader.GetInt64(1);
         }
 
-        long fusId = 99000;
+        InstitutionalFormulaDefinition[] effectivenessSpecs = InstitutionalFormulaDataset.All
+            .Where(f => f.Number is >= 3 and <= 9)
+            .ToArray();
+        Assert.Equal(7, effectivenessSpecs.Length);
+
         var campos = new List<object>
         {
-            new { clave = "escala_preventivo" },
-            new { clave = "escala_detectivo" },
-            new { clave = "escala_correctivo" }
+            new { clave = "escala_preventivo", tipo = "selector-catalogo" },
+            new { clave = "escala_detectivo", tipo = "selector-catalogo" },
+            new { clave = "escala_correctivo", tipo = "selector-catalogo" }
         };
-        foreach (InstitutionalFormulaDefinition spec in InstitutionalFormulaDataset.All.Where(f => f.Number is >= 3 and <= 9))
+        foreach (InstitutionalFormulaDefinition spec in effectivenessSpecs)
         {
             long fovId = publishedFormulaIds[spec.Code];
-            await ExecuteAsync(verifyConn,
-                "INSERT INTO RL_MR_FORMULA_USOS(FUS_ID, FUS_VERSION_FORMULARIO_ID, FUS_CAMPO_CLAVE, FUS_FORMULA_VERSION_ID, FUS_USR_CREACION) VALUES(:fusId, :verId, :campo, :fovId, 1004)",
-                ("fusId", ++fusId), ("verId", publishedFormVersionId), ("campo", spec.TargetField), ("fovId", fovId));
-            campos.Add(new { clave = spec.TargetField });
+            campos.Add(new
+            {
+                clave = spec.TargetField,
+                tipo = "formula",
+                formulaModo = "central",
+                formulaCodigo = spec.Code,
+                formulaVersionId = fovId,
+                formulaVersion = 1
+            });
         }
-        await ExecuteAsync(verifyConn, "COMMIT");
 
         string[] calcCatalogCodes = ["CAT_EFECTIVIDAD_ESCALA", "CAT_EFECTIVIDAD_NIVEL", "CAT_EFECTIVIDAD_PORCENTAJE"];
         var snapshotNodes = new List<JsonNode>();
@@ -876,9 +884,9 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             catalogRuntimeHashes[catCode] = dep.RuntimeHash!;
         }
 
-        string formJson = JsonSerializer.Serialize(new
+        string expectedFormJson = JsonSerializer.Serialize(new
         {
-            secciones = new[] { new { campos } },
+            secciones = new[] { new { clave = "sec_efectividad", titulo = "Efectividad", campos } },
             catalogos = snapshotNodes,
             runtimeCalculo = new
             {
@@ -892,21 +900,45 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
                 catalogos = catalogRuntimeHashes
             }
         });
-        string formJsonMissingParam = JsonSerializer.Serialize(new
+        string expectedFormHash = ComputeRawSha256(expectedFormJson);
+
+        await using (var insertVer = new OracleCommand(
+            "INSERT INTO RL_MR_VERSIONES_FORMULARIO(VER_ID, VER_JSON, VER_HASH, VER_ESTADO, VER_VIGENTE) VALUES(:id, :json, :hash, 'PUBLISHED', 1)",
+            verifyConn) { BindByName = true })
         {
-            secciones = new[] { new { campos } },
-            catalogos = snapshotNodes,
-            runtimeCalculo = new
-            {
-                funciones = NativeFunctionCatalog.FunctionCodes.ToDictionary(code => code, _ => 1),
-                parametros = new Dictionary<string, int>
-                {
-                    ["PESO_DETECTIVO"] = 1,
-                    ["PESO_CORRECTIVO"] = 1
-                },
-                catalogos = catalogRuntimeHashes
-            }
-        });
+            insertVer.Parameters.Add(new OracleParameter("id", publishedFormVersionId));
+            insertVer.Parameters.Add(new OracleParameter("json", OracleDbType.Clob) { Value = expectedFormJson });
+            insertVer.Parameters.Add(new OracleParameter("hash", expectedFormHash));
+            await insertVer.ExecuteNonQueryAsync();
+        }
+
+        long fusId = 99000;
+        foreach (InstitutionalFormulaDefinition spec in effectivenessSpecs)
+        {
+            long fovId = publishedFormulaIds[spec.Code];
+            await ExecuteAsync(verifyConn,
+                "INSERT INTO RL_MR_FORMULA_USOS(FUS_ID, FUS_VERSION_FORMULARIO_ID, FUS_CAMPO_CLAVE, FUS_FORMULA_VERSION_ID, FUS_USR_CREACION) VALUES(:fusId, :verId, :campo, :fovId, 1004)",
+                ("fusId", ++fusId), ("verId", publishedFormVersionId), ("campo", spec.TargetField), ("fovId", fovId));
+        }
+        await ExecuteAsync(verifyConn, "COMMIT");
+
+        // Physically re-read VER_JSON (CLOB) and VER_HASH from Oracle XE and verify exact byte/hash integrity.
+        string persistedFormJson;
+        string persistedFormHash;
+        await using (var readVer = new OracleCommand(
+            "SELECT VER_JSON, VER_HASH FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID = :id",
+            verifyConn) { BindByName = true })
+        {
+            readVer.Parameters.Add(new OracleParameter("id", publishedFormVersionId));
+            await using OracleDataReader reader = await readVer.ExecuteReaderAsync();
+            Assert.True(await reader.ReadAsync());
+            persistedFormJson = reader.GetString(0);
+            persistedFormHash = reader.GetString(1);
+        }
+
+        Assert.Equal(expectedFormJson, persistedFormJson);
+        Assert.Equal(expectedFormHash, persistedFormHash);
+        Assert.Equal(expectedFormHash, ComputeRawSha256(persistedFormJson));
 
         using IServiceScope scope = services.CreateScope();
         var realCalcRepo = scope.ServiceProvider.GetRequiredService<ICalculoConfiguracionRepository>();
@@ -920,17 +952,32 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             [InstitutionalCalculationContextKeys.CorrectiveControl] = true
         };
 
-        // Combined real capture codes 4 / 2 / 3 -> 0.85*0.70 + 0.30*0.15 + 0.50*0.15 = 0.715 directly from XE FUS + published pins!
+        // Positive: execute exclusively with physically re-read VER_JSON -> strict central/FUS parity (7/7) + 0.715!
         GovernedCalculationResult result = await runtimeService.CalculateAsync(
-            publishedFormVersionId, formJson, """{"escala_preventivo":"4","escala_detectivo":"2","escala_correctivo":"3"}""", allPresent);
+            publishedFormVersionId, persistedFormJson, """{"escala_preventivo":"4","escala_detectivo":"2","escala_correctivo":"3"}""", allPresent);
         Assert.True(result.IsGoverned);
         Assert.True(result.Evaluation!.Success, string.Join("; ", result.Evaluation.Errors.Select(e => e.Message)));
         Assert.Equal(0.715d, Convert.ToDouble(result.Evaluation.Values["efectividad_total_ponderada"], CultureInfo.InvariantCulture), 10);
 
-        // Missing mandatory parameter pin MUST fail closed against real XE!
+        // Negative 1: derived in-memory copy omitting ONLY PESO_PREVENTIVO pin MUST fail closed.
+        JsonNode missingParamCopy = JsonNode.Parse(persistedFormJson)!;
+        Assert.True(missingParamCopy["runtimeCalculo"]!["parametros"]!.AsObject().Remove("PESO_PREVENTIVO"));
         InvalidOperationException missingPinError = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            runtimeService.CalculateAsync(publishedFormVersionId, formJsonMissingParam, """{"escala_preventivo":"4","escala_detectivo":"2","escala_correctivo":"3"}""", allPresent));
+            runtimeService.CalculateAsync(publishedFormVersionId, missingParamCopy.ToJsonString(), """{"escala_preventivo":"4","escala_detectivo":"2","escala_correctivo":"3"}""", allPresent));
         Assert.Contains("PESO_PREVENTIVO", missingPinError.Message, StringComparison.OrdinalIgnoreCase);
+
+        // Negative 2: derived in-memory copy with central declaration mismatch vs RL_MR_FORMULA_USOS MUST fail closed.
+        JsonNode parityMismatchCopy = JsonNode.Parse(persistedFormJson)!;
+        JsonObject f09Field = Assert.Single(
+            parityMismatchCopy["secciones"]![0]!["campos"]!.AsArray().OfType<JsonObject>(),
+            c => c["clave"]?.GetValue<string>() == "efectividad_total_ponderada");
+        f09Field["formulaVersion"] = 2;
+        InvalidOperationException parityError = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            runtimeService.CalculateAsync(publishedFormVersionId, parityMismatchCopy.ToJsonString(), """{"escala_preventivo":"4","escala_detectivo":"2","escala_correctivo":"3"}""", allPresent));
+        Assert.Contains("no coincide exactamente con RL_MR_FORMULA_USOS", parityError.Message, StringComparison.Ordinal);
+
+        // Verify persisted VER_JSON and VER_HASH in Oracle XE remained untouched.
+        Assert.Equal(expectedFormHash, await ScalarTextAsync(verifyConn, "SELECT VER_HASH FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID = :id", ("id", publishedFormVersionId)));
     }
 
     private static string ComputeRawSha256(string text) =>

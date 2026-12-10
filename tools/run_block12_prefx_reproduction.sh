@@ -45,6 +45,45 @@ sed -i "s/987654/$prefx_user_id/g" \
   "$prefx_root/frontend/rl-app/e2e/block7-oracle-real.spec.ts"
 ln -s "$repo_root/frontend/rl-app/node_modules" "$prefx_root/frontend/rl-app/node_modules"
 
+# N5-CI-PREFX-SEC: Keep NuGetAudit/NU1903 strictly blocking while patching ONLY the
+# vulnerable Microsoft.AspNetCore.Mvc.NewtonsoftJson 10.0.9 -> 10.0.16 reference
+# inside the disposable RUNNER_TEMP historical worktree before dotnet build.
+prefx_api_csproj="$prefx_root/backend/RL.API/RL.API.csproj"
+python3 - "$prefx_api_csproj" "$prefx_sha" <<'PY'
+import pathlib, sys
+
+csproj_path = pathlib.Path(sys.argv[1])
+historical_sha = sys.argv[2]
+old_ref = '<PackageReference Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="10.0.9" />'
+new_ref = '<PackageReference Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="10.0.16" />'
+
+if not csproj_path.is_file():
+    raise SystemExit(f"ERROR: historical csproj not found: {csproj_path}")
+
+content = csproj_path.read_text(encoding="utf-8")
+old_count = content.count(old_ref)
+if old_count != 1:
+    raise SystemExit(
+        f"ERROR: expected exactly 1 occurrence of vulnerable NewtonsoftJson 10.0.9 in {csproj_path} "
+        f"(SHA {historical_sha}), found {old_count}."
+    )
+
+updated = content.replace(old_ref, new_ref, 1)
+csproj_path.write_text(updated, encoding="utf-8")
+
+verified = csproj_path.read_text(encoding="utf-8")
+if verified.count(old_ref) != 0 or verified.count(new_ref) != 1:
+    raise SystemExit(f"ERROR: post-check failed for temporary NewtonsoftJson security overlay in {csproj_path}.")
+PY
+
+changed_files="$(git -C "$prefx_root" diff --name-only | sort | tr '\n' ',')"
+expected_files='backend/RL.API/RL.API.csproj,frontend/rl-app/e2e/block7-oracle-real.spec.ts,tools/Block7OracleE2EHost/Program.cs,'
+if [[ "$changed_files" != "$expected_files" ]]; then
+  echo "ERROR: unexpected files modified in historical worktree: $changed_files" >&2
+  exit 1
+fi
+echo "BLOCK12_PREFX_TEMP_SECURITY_OVERLAY=APPLIED;HISTORICAL_SHA=$prefx_sha;PACKAGE=Microsoft.AspNetCore.Mvc.NewtonsoftJson;FROM=10.0.9;TO=10.0.16;SCOPE=RUNNER_TEMP_WORKTREE_ONLY"
+
 export Database__Profile=LOCAL_XE
 export ConnectionStrings__OracleDB_LocalXE="$BLOCK12_PREFX_ORACLE_CONNECTION_STRING"
 export BLOCK7_ORACLE_CONNECTION_STRING="$BLOCK12_PREFX_ORACLE_CONNECTION_STRING"
