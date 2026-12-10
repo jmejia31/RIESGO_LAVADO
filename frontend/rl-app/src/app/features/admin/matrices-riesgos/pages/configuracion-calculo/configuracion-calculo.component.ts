@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { forkJoin } from 'rxjs';
+import { Observable, forkJoin, of } from 'rxjs';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
 import { CalculoConfiguracionService } from '../../data-access/calculo-configuracion.service';
@@ -102,11 +102,14 @@ export class ConfiguracionCalculoComponent implements OnInit {
   readonly cargando = signal(true);
   readonly guardando = signal(false);
   readonly confirmando = signal(false);
+  readonly sincronizando = signal(false);
   readonly cargandoDependencias = signal(false);
+  private solicitudCargaSeq = 0;
   private solicitudDetalleSeq = 0;
   private solicitudPublicacionSeq = 0;
   readonly error = signal<string | null>(null);
   readonly mensaje = signal<string | null>(null);
+  readonly conflictoConcurrencia = signal<{ tipo: TipoRecursoPublicacion; mensaje: string } | null>(null);
   readonly busqueda = signal('');
   readonly incluirInactivas = signal(true);
   readonly formulas = signal<FormulaDto[]>([]);
@@ -146,6 +149,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
   ngOnInit(): void { this.cargar(); }
 
   cargar(): void {
+    const seq = ++this.solicitudCargaSeq;
     this.cargando.set(true);
     this.error.set(null);
     forkJoin({
@@ -155,22 +159,32 @@ export class ConfiguracionCalculoComponent implements OnInit {
       metodologia: this.matrices.metodologiaVigente()
     }).subscribe({
       next: data => {
+        if (seq !== this.solicitudCargaSeq) return;
         this.formulas.set(data.formulas);
         this.funciones.set(data.funciones);
         this.parametros.set(data.parametros);
         this.metodologia.set(data.metodologia);
         this.cargando.set(false);
       },
-      error: error => { this.cargando.set(false); this.error.set(this.mensajeError(error, 'No se pudo cargar la configuración de cálculo.')); }
+      error: error => {
+        if (seq !== this.solicitudCargaSeq) return;
+        this.cargando.set(false);
+        this.establecerError(this.mensajeError(error, 'No se pudo cargar la configuración de cálculo.'));
+      }
     });
   }
 
   seleccionarTab(tab: ConfigTab): void {
     this.solicitudDetalleSeq++;
+    this.sincronizando.set(false);
+    this.conflictoConcurrencia.set(null);
     this.tab.set(tab);
     this.busqueda.set('');
-    this.mensaje.set(null);
-    this.error.set(null);
+    this.limpiarMensajes();
+    this.cerrarEditorFormulaSinLimpiarMensajes();
+    this.modoFormulaMetadata.set(false);
+    this.cerrarEditorFuncionSinLimpiarMensajes();
+    this.cerrarEditorParametroSinLimpiarMensajes();
     this.limpiarContextoPublicacion();
   }
 
@@ -205,10 +219,13 @@ export class ConfiguracionCalculoComponent implements OnInit {
 
   seleccionarFormula(item: FormulaDto): void {
     const seq = ++this.solicitudDetalleSeq;
+    this.sincronizando.set(false);
+    this.conflictoConcurrencia.set(null);
+    this.limpiarMensajes();
     this.limpiarContextoPublicacion();
     this.preservarScrollMaster(() => {
       this.formulaSeleccionada.set(item);
-      this.modoFormula.set('none');
+      this.cerrarEditorFormulaSinLimpiarMensajes();
       this.modoFormulaMetadata.set(false);
     });
     forkJoin({ versiones: this.config.listarFormulaVersiones(item.id, 'local'), usos: this.config.listarFormulaUsages(item.id) }).subscribe({
@@ -219,17 +236,20 @@ export class ConfiguracionCalculoComponent implements OnInit {
       },
       error: error => {
         if (seq !== this.solicitudDetalleSeq) return;
-        this.error.set(this.mensajeError(error, 'No se pudo cargar el detalle de la fórmula.'));
+        this.establecerError(this.mensajeError(error, 'No se pudo cargar el detalle de la fórmula.'));
       }
     });
   }
 
   seleccionarFuncion(item: FuncionDto): void {
     const seq = ++this.solicitudDetalleSeq;
+    this.sincronizando.set(false);
+    this.conflictoConcurrencia.set(null);
+    this.limpiarMensajes();
     this.limpiarContextoPublicacion();
     this.preservarScrollMaster(() => {
       this.funcionSeleccionada.set(item);
-      this.modoFuncion.set('none');
+      this.cerrarEditorFuncionSinLimpiarMensajes();
     });
     this.config.listarFuncionVersiones(item.id).subscribe({
       next: versiones => {
@@ -239,30 +259,37 @@ export class ConfiguracionCalculoComponent implements OnInit {
       },
       error: error => {
         if (seq !== this.solicitudDetalleSeq) return;
-        this.error.set(this.mensajeError(error, 'No se pudo cargar el detalle de la función.'));
+        this.establecerError(this.mensajeError(error, 'No se pudo cargar el detalle de la función.'));
       }
     });
   }
 
   seleccionarFuncionVersion(item: FuncionVersionDto): void {
+    if (this.operacionEnCurso()) return;
+    const actual = this.funcionVersiones().find(version => version.id === item.id) ?? item;
     const seq = ++this.solicitudDetalleSeq;
-    this.funcionVersionEditando.set(item.estado === 'DRAFT' ? item : null);
-    this.config.listarFuncionArgumentos(item.id).subscribe({
+    this.conflictoConcurrencia.set(null);
+    this.limpiarMensajes();
+    this.sincronizando.set(true);
+    this.config.listarFuncionArgumentos(actual.id).subscribe({
       next: argumentos => {
         if (seq !== this.solicitudDetalleSeq) return;
+        this.sincronizando.set(false);
         this.funcionArgumentos.set(argumentos);
-        if (item.estado === 'DRAFT') {
+        const vigente = this.funcionVersiones().find(version => version.id === actual.id) ?? actual;
+        this.funcionVersionEditando.set(vigente.estado === 'DRAFT' ? vigente : null);
+        if (vigente.estado === 'DRAFT') {
           this.funcionForm = {
             codigo: this.funcionSeleccionada()?.codigo ?? '',
             nombre: this.funcionSeleccionada()?.nombre ?? '',
             descripcion: this.funcionSeleccionada()?.descripcion ?? '',
-            categoria: 'CALCULO',
-            tipo: item.tipo,
-            tipoResultado: item.tipoResultado,
-            handlerKey: item.handlerKey ?? '',
-            definicionDsl: item.definicionDsl ?? '',
-            minArity: item.minArity,
-            maxArity: item.maxArity ?? null
+            categoria: this.funcionSeleccionada()?.categoria || 'CALCULO',
+            tipo: vigente.tipo,
+            tipoResultado: vigente.tipoResultado,
+            handlerKey: vigente.handlerKey ?? '',
+            definicionDsl: vigente.definicionDsl ?? '',
+            minArity: vigente.minArity,
+            maxArity: vigente.maxArity ?? null
           };
           this.funcionArgumentosForm = argumentos.map(argumento => ({
             posicion: argumento.posicion,
@@ -279,17 +306,20 @@ export class ConfiguracionCalculoComponent implements OnInit {
       },
       error: error => {
         if (seq !== this.solicitudDetalleSeq) return;
-        this.error.set(this.mensajeError(error, 'No se pudieron cargar los argumentos de la función.'));
+        this.fallar(error, 'No se pudieron cargar los argumentos de la función.');
       }
     });
   }
 
   seleccionarParametro(item: ParametroDto): void {
     const seq = ++this.solicitudDetalleSeq;
+    this.sincronizando.set(false);
+    this.conflictoConcurrencia.set(null);
+    this.limpiarMensajes();
     this.limpiarContextoPublicacion();
     this.preservarScrollMaster(() => {
       this.parametroSeleccionado.set(item);
-      this.modoParametro.set('none');
+      this.cerrarEditorParametroSinLimpiarMensajes();
     });
     this.config.listarParametroVersiones(item.id).subscribe({
       next: versiones => {
@@ -298,7 +328,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
       },
       error: error => {
         if (seq !== this.solicitudDetalleSeq) return;
-        this.error.set(this.mensajeError(error, 'No se pudo cargar el detalle del parámetro.'));
+        this.establecerError(this.mensajeError(error, 'No se pudo cargar el detalle del parámetro.'));
       }
     });
   }
@@ -342,26 +372,56 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   cargarParametroVersion(version: ParametroVersionDto): void {
-    if (version.estado !== 'DRAFT') return;
-    this.parametroVersionEditando.set(version);
+    if (this.operacionEnCurso()) return;
+    const vigente = this.parametroVersiones().find(item => item.id === version.id) ?? version;
+    if (vigente.estado !== 'DRAFT') return;
+    this.conflictoConcurrencia.set(null);
+    this.limpiarMensajes();
+    this.parametroVersionEditando.set(vigente);
     this.parametroForm = {
       codigo: this.parametroSeleccionado()?.codigo ?? '',
       nombre: this.parametroSeleccionado()?.nombre ?? '',
       descripcion: this.parametroSeleccionado()?.descripcion ?? '',
-      tipo: version.tipo,
-      valorEntero: version.valorEntero ?? null,
-      valorDecimal: version.valorDecimal ?? null,
-      valorBooleano: version.valorBooleano ?? null,
-      valorTexto: version.valorTexto ?? '',
-      valorFecha: version.valorFecha ?? ''
+      tipo: vigente.tipo,
+      valorEntero: vigente.valorEntero ?? null,
+      valorDecimal: vigente.valorDecimal ?? null,
+      valorBooleano: vigente.valorBooleano ?? null,
+      valorTexto: vigente.valorTexto ?? '',
+      valorFecha: vigente.valorFecha ?? ''
     };
     this.modoParametro.set('edit');
   }
 
   cargarFormulaVersion(version: FormulaVersionDto): void {
-    this.formulaForm = { codigo: this.formulaSeleccionada()?.codigo ?? '', nombre: this.formulaSeleccionada()?.nombre ?? '', descripcion: this.formulaSeleccionada()?.descripcion ?? '', expresion: version.expresion, tipoResultado: version.tipoResultado };
-    this.formulaVersionEditando.set(version);
+    if (this.operacionEnCurso()) return;
+    const vigente = this.formulaVersiones().find(item => item.id === version.id) ?? version;
+    if (vigente.estado !== 'DRAFT') return;
+    this.conflictoConcurrencia.set(null);
+    this.limpiarMensajes();
+    this.formulaForm = { codigo: this.formulaSeleccionada()?.codigo ?? '', nombre: this.formulaSeleccionada()?.nombre ?? '', descripcion: this.formulaSeleccionada()?.descripcion ?? '', expresion: vigente.expresion, tipoResultado: vigente.tipoResultado };
+    this.formulaVersionEditando.set(vigente);
     this.modoFormula.set('edit');
+  }
+
+  cancelarEdicionFormula(): void {
+    if (this.operacionEnCurso()) return;
+    this.cerrarEditorFormulaSinLimpiarMensajes();
+    this.conflictoConcurrencia.set(null);
+    this.limpiarMensajes();
+  }
+
+  cancelarEdicionFuncion(): void {
+    if (this.operacionEnCurso()) return;
+    this.cerrarEditorFuncionSinLimpiarMensajes();
+    this.conflictoConcurrencia.set(null);
+    this.limpiarMensajes();
+  }
+
+  cancelarEdicionParametro(): void {
+    if (this.operacionEnCurso()) return;
+    this.cerrarEditorParametroSinLimpiarMensajes();
+    this.conflictoConcurrencia.set(null);
+    this.limpiarMensajes();
   }
 
   prepararEdicionFormulaMetadata(item = this.formulaSeleccionada()): void {
@@ -379,12 +439,12 @@ export class ConfiguracionCalculoComponent implements OnInit {
 
   formulaNombreVisible(item: FormulaDto): string { return nombreFormulaLegible(item); }
 
-  prepararNuevaFormula(): void { this.formulaForm = this.nuevaFormulaForm(); this.modoFormula.set('create'); this.formulaSeleccionada.set(null); }
-  prepararVersionFormula(): void { this.formulaForm = this.nuevaFormulaForm(); this.formulaVersionEditando.set(null); this.modoFormula.set('version'); }
-  prepararNuevaFuncion(): void { this.funcionForm = this.nuevaFuncionForm(); this.funcionArgumentosForm = []; this.modoFuncion.set('create'); this.funcionSeleccionada.set(null); }
-  prepararVersionFuncion(): void { this.funcionForm = this.nuevaFuncionForm(); this.funcionArgumentosForm = []; this.funcionVersionEditando.set(null); this.modoFuncion.set('version'); }
-  prepararNuevoParametro(): void { this.parametroForm = this.nuevoParametroForm(); this.modoParametro.set('create'); this.parametroSeleccionado.set(null); }
-  prepararVersionParametro(): void { this.parametroForm = this.nuevoParametroForm(); this.parametroVersionEditando.set(null); this.modoParametro.set('version'); }
+  prepararNuevaFormula(): void { this.conflictoConcurrencia.set(null); this.limpiarMensajes(); this.formulaForm = this.nuevaFormulaForm(); this.formulaVersionEditando.set(null); this.modoFormula.set('create'); this.formulaSeleccionada.set(null); }
+  prepararVersionFormula(): void { this.conflictoConcurrencia.set(null); this.limpiarMensajes(); this.formulaForm = this.nuevaFormulaForm(); this.formulaVersionEditando.set(null); this.modoFormula.set('version'); }
+  prepararNuevaFuncion(): void { this.conflictoConcurrencia.set(null); this.limpiarMensajes(); this.funcionForm = this.nuevaFuncionForm(); this.funcionArgumentosForm = []; this.funcionVersionEditando.set(null); this.modoFuncion.set('create'); this.funcionSeleccionada.set(null); }
+  prepararVersionFuncion(): void { this.conflictoConcurrencia.set(null); this.limpiarMensajes(); this.funcionForm = this.nuevaFuncionForm(); this.funcionArgumentosForm = []; this.funcionVersionEditando.set(null); this.modoFuncion.set('version'); }
+  prepararNuevoParametro(): void { this.conflictoConcurrencia.set(null); this.limpiarMensajes(); this.parametroForm = this.nuevoParametroForm(); this.parametroVersionEditando.set(null); this.modoParametro.set('create'); this.parametroSeleccionado.set(null); }
+  prepararVersionParametro(): void { this.conflictoConcurrencia.set(null); this.limpiarMensajes(); this.parametroForm = this.nuevoParametroForm(); this.parametroVersionEditando.set(null); this.modoParametro.set('version'); }
 
   formulaFormularioValido(): boolean {
     return !!this.formulaForm.expresion.trim()
@@ -408,26 +468,49 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   operacionEnCurso(): boolean {
-    return this.guardando() || this.confirmando();
+    return this.guardando() || this.confirmando() || this.sincronizando();
   }
 
   async guardarFormula(): Promise<void> {
+    if (this.operacionEnCurso() || this.conflictoConcurrencia()) return;
     if (!this.validarFormula()) return;
+    const modo = this.modoFormula();
+    const formulaActual = this.formulaSeleccionada();
+    const versionActual = this.formulaVersionEditando();
+    if (modo === 'edit' && (!formulaActual || !versionActual)) return;
+    if (modo === 'version' && !formulaActual) return;
+    const seq = this.solicitudDetalleSeq;
     if (!await this.confirmarGuardado('Guardar fórmula', '¿Desea guardar los cambios de la fórmula?')) return;
+    if (seq !== this.solicitudDetalleSeq || this.operacionEnCurso() || this.modoFormula() !== modo) return;
+    if (modo === 'edit' && (this.formulaSeleccionada()?.id !== formulaActual?.id || this.formulaVersionEditando()?.id !== versionActual?.id || this.formulaVersionEditando()?.versionRow !== versionActual?.versionRow)) return;
+    if (modo === 'version' && this.formulaSeleccionada()?.id !== formulaActual?.id) return;
     const versionDto = { expresion: this.formulaForm.expresion.trim(), tipoResultado: this.formulaForm.tipoResultado };
-    const request = this.modoFormula() === 'create'
-      ? this.config.crearFormula(this.crearFormulaDto())
-      : this.modoFormula() === 'edit' && this.formulaVersionEditando()
-        ? this.config.actualizarFormulaBorrador(this.formulaVersionEditando()!.id, { ...versionDto, versionRow: this.formulaVersionEditando()!.versionRow })
-        : this.config.crearFormulaVersion(this.formulaSeleccionada()!.id, versionDto);
-    this.ejecutar(request)
-      .subscribe({ next: () => this.finalizar('Fórmula guardada correctamente.'), error: error => this.fallar(error, 'No se pudo guardar la fórmula.') });
+    if (modo === 'create') {
+      this.ejecutar(this.config.crearFormula(this.crearFormulaDto())).subscribe({
+        next: createdId => this.refrescarTrasGuardado('FORMULA', typeof createdId === 'number' ? createdId : null, null, 'Fórmula guardada correctamente.', seq),
+        error: error => this.manejarErrorGuardado(error, 'No se pudo guardar la fórmula.', 'FORMULA', seq)
+      });
+      return;
+    }
+    if (modo === 'edit' && formulaActual && versionActual) {
+      this.ejecutar(this.config.actualizarFormulaBorrador(versionActual.id, { ...versionDto, versionRow: versionActual.versionRow })).subscribe({
+        next: () => this.refrescarTrasGuardado('FORMULA', formulaActual.id, versionActual.id, 'Fórmula guardada correctamente.', seq),
+        error: error => this.manejarErrorGuardado(error, 'No se pudo guardar la fórmula.', 'FORMULA', seq)
+      });
+      return;
+    }
+    if (formulaActual) {
+      this.ejecutar(this.config.crearFormulaVersion(formulaActual.id, versionDto)).subscribe({
+        next: createdVersionId => this.refrescarTrasGuardado('FORMULA', formulaActual.id, typeof createdVersionId === 'number' ? createdVersionId : null, 'Fórmula guardada correctamente.', seq),
+        error: error => this.manejarErrorGuardado(error, 'No se pudo guardar la fórmula.', 'FORMULA', seq)
+      });
+    }
   }
 
   async guardarFormulaMetadata(): Promise<void> {
     const formula = this.formulaSeleccionada();
     if (!formula || !this.formulaMetadataFormularioValido()) {
-      this.error.set('El nombre descriptivo es obligatorio y la descripción no puede exceder 1000 caracteres.');
+      this.establecerError('El nombre descriptivo es obligatorio y la descripción no puede exceder 1000 caracteres.');
       return;
     }
     if (!await this.confirmarGuardado('Guardar metadatos de fórmula', '¿Desea guardar el nombre y la descripción de esta fórmula?')) return;
@@ -444,72 +527,152 @@ export class ConfiguracionCalculoComponent implements OnInit {
             this.formulaSeleccionada.set(actualizada);
             this.modoFormulaMetadata.set(false);
             this.guardando.set(false);
-            this.mensaje.set('Metadatos descriptivos actualizados correctamente.');
+            this.establecerMensaje('Metadatos descriptivos actualizados correctamente.');
           },
           error: error => this.fallar(error, 'Los metadatos se guardaron, pero no se pudo refrescar la fórmula.')
         });
       },
-      error: error => this.fallar(error, 'No se pudieron actualizar los metadatos de la fórmula.')
+      error: error => this.fallar(error, 'No se pudieron actualizar los metadatos de la fórmula.', 'FORMULA')
     });
   }
 
   async guardarFormulaBorrador(version: FormulaVersionDto): Promise<void> {
-    if (version.estado !== 'DRAFT' || !this.formulaForm.expresion.trim()) return;
+    if (this.operacionEnCurso() || this.conflictoConcurrencia() || version.estado !== 'DRAFT' || !this.formulaForm.expresion.trim()) return;
+    const formulaActual = this.formulaSeleccionada();
+    const seq = this.solicitudDetalleSeq;
     if (!await this.confirmarGuardado('Guardar borrador de fórmula', '¿Desea guardar los cambios del borrador?')) return;
+    if (seq !== this.solicitudDetalleSeq || this.operacionEnCurso()) return;
     const dto: ActualizarFormulaBorradorDto = { expresion: this.formulaForm.expresion.trim(), tipoResultado: this.formulaForm.tipoResultado, versionRow: version.versionRow };
-    this.ejecutar(this.config.actualizarFormulaBorrador(version.id, dto)).subscribe({ next: () => { this.finalizar('Borrador de fórmula actualizado.'); if (this.formulaSeleccionada()) this.seleccionarFormula(this.formulaSeleccionada()!); }, error: error => this.fallar(error, 'No se pudo actualizar el borrador de fórmula.') });
+    this.ejecutar(this.config.actualizarFormulaBorrador(version.id, dto)).subscribe({
+      next: () => this.refrescarTrasGuardado('FORMULA', formulaActual?.id ?? version.formulaId, version.id, 'Borrador de fórmula actualizado.', seq),
+      error: error => this.manejarErrorGuardado(error, 'No se pudo actualizar el borrador de fórmula.', 'FORMULA', seq)
+    });
   }
 
   async cambiarEstadoFormula(item: FormulaDto, estado: 'INACTIVE' | 'ACTIVE' | 'RETIRED'): Promise<void> {
     if (!await this.confirmar(`¿Cambiar el estado de ${item.codigo}?`)) return;
     const dto: CambiarEstadoConfiguracionDto = { estado, versionRow: item.versionRow };
-    this.ejecutar(this.config.cambiarEstadoFormula(item.id, dto)).subscribe({ next: () => { this.finalizar('Estado de fórmula actualizado.'); this.cargar(); }, error: error => this.fallar(error, 'No se pudo cambiar el estado de la fórmula.') });
+    this.ejecutar(this.config.cambiarEstadoFormula(item.id, dto)).subscribe({ next: () => { this.finalizar('Estado de fórmula actualizado.'); this.cargar(); }, error: error => this.fallar(error, 'No se pudo cambiar el estado de la fórmula.', 'FORMULA') });
   }
 
   async guardarFuncion(): Promise<void> {
+    if (this.operacionEnCurso() || this.conflictoConcurrencia()) return;
     if (!this.validarFuncion()) return;
+    const modo = this.modoFuncion();
+    const funcionActual = this.funcionSeleccionada();
+    const versionActual = this.funcionVersionEditando();
+    if (modo === 'edit' && (!funcionActual || !versionActual)) return;
+    if (modo === 'version' && !funcionActual) return;
+    const seq = this.solicitudDetalleSeq;
     if (!await this.confirmarGuardado('Guardar función', '¿Desea guardar los cambios de la función?')) return;
+    if (seq !== this.solicitudDetalleSeq || this.operacionEnCurso() || this.modoFuncion() !== modo) return;
+    if (modo === 'edit' && (this.funcionSeleccionada()?.id !== funcionActual?.id || this.funcionVersionEditando()?.id !== versionActual?.id || this.funcionVersionEditando()?.versionRow !== versionActual?.versionRow)) return;
+    if (modo === 'version' && this.funcionSeleccionada()?.id !== funcionActual?.id) return;
     const version: CrearFuncionVersionDto = this.crearFuncionVersionDto();
-    const observable = this.modoFuncion() === 'create'
-      ? this.config.crearFuncion({ codigo: this.funcionForm.codigo.trim().toUpperCase(), nombre: this.funcionForm.nombre.trim(), descripcion: this.funcionForm.descripcion.trim() || null, categoria: this.funcionForm.categoria.trim() || 'CALCULO', versionInicial: version })
-      : this.modoFuncion() === 'edit' && this.funcionVersionEditando()
-        ? this.config.actualizarFuncionBorrador(this.funcionVersionEditando()!.id, { ...version, versionRow: this.funcionVersionEditando()!.versionRow })
-        : this.config.crearFuncionVersion(this.funcionSeleccionada()!.id, version);
-    this.ejecutar(observable).subscribe({ next: () => this.finalizar('Función guardada correctamente.'), error: error => this.fallar(error, 'No se pudo guardar la función.') });
+    if (modo === 'create') {
+      const dto: CrearFuncionDto = {
+        codigo: this.funcionForm.codigo.trim().toUpperCase(),
+        nombre: this.funcionForm.nombre.trim(),
+        descripcion: this.funcionForm.descripcion.trim() || null,
+        categoria: this.funcionForm.categoria.trim() || 'CALCULO',
+        versionInicial: version
+      };
+      this.ejecutar(this.config.crearFuncion(dto)).subscribe({
+        next: createdId => this.refrescarTrasGuardado('FUNCTION', typeof createdId === 'number' ? createdId : null, null, 'Función guardada correctamente.', seq),
+        error: error => this.manejarErrorGuardado(error, 'No se pudo guardar la función.', 'FUNCTION', seq)
+      });
+      return;
+    }
+    if (modo === 'edit' && funcionActual && versionActual) {
+      this.ejecutar(this.config.actualizarFuncionBorrador(versionActual.id, { ...version, versionRow: versionActual.versionRow })).subscribe({
+        next: () => this.refrescarTrasGuardado('FUNCTION', funcionActual.id, versionActual.id, 'Función guardada correctamente.', seq),
+        error: error => this.manejarErrorGuardado(error, 'No se pudo guardar la función.', 'FUNCTION', seq)
+      });
+      return;
+    }
+    if (funcionActual) {
+      this.ejecutar(this.config.crearFuncionVersion(funcionActual.id, version)).subscribe({
+        next: createdVersionId => this.refrescarTrasGuardado('FUNCTION', funcionActual.id, typeof createdVersionId === 'number' ? createdVersionId : null, 'Función guardada correctamente.', seq),
+        error: error => this.manejarErrorGuardado(error, 'No se pudo guardar la función.', 'FUNCTION', seq)
+      });
+    }
   }
 
   async guardarParametro(): Promise<void> {
+    if (this.operacionEnCurso() || this.conflictoConcurrencia()) return;
     if (!this.validarParametro()) return;
+    const modo = this.modoParametro();
+    const parametroActual = this.parametroSeleccionado();
+    const versionActual = this.parametroVersionEditando();
+    if (modo === 'edit' && (!parametroActual || !versionActual)) return;
+    if (modo === 'version' && !parametroActual) return;
+    const seq = this.solicitudDetalleSeq;
     if (!await this.confirmarGuardado('Guardar parámetro', '¿Desea guardar los cambios del parámetro?')) return;
+    if (seq !== this.solicitudDetalleSeq || this.operacionEnCurso() || this.modoParametro() !== modo) return;
+    if (modo === 'edit' && (this.parametroSeleccionado()?.id !== parametroActual?.id || this.parametroVersionEditando()?.id !== versionActual?.id || this.parametroVersionEditando()?.versionRow !== versionActual?.versionRow)) return;
+    if (modo === 'version' && this.parametroSeleccionado()?.id !== parametroActual?.id) return;
     const version = this.crearParametroVersionDto();
-    const observable = this.modoParametro() === 'create'
-      ? this.config.crearParametro({ codigo: this.parametroForm.codigo.trim().toUpperCase(), nombre: this.parametroForm.nombre.trim(), descripcion: this.parametroForm.descripcion.trim() || null, versionInicial: version })
-      : this.modoParametro() === 'edit' && this.parametroVersionEditando()
-        ? this.config.actualizarParametroBorrador(this.parametroVersionEditando()!.id, { ...version, versionRow: this.parametroVersionEditando()!.versionRow })
-        : this.config.crearParametroVersion(this.parametroSeleccionado()!.id, version);
-    this.ejecutar(observable).subscribe({ next: () => this.finalizar('Parámetro guardado correctamente.'), error: error => this.fallar(error, 'No se pudo guardar el parámetro.') });
+    if (modo === 'create') {
+      const dto: CrearParametroDto = {
+        codigo: this.parametroForm.codigo.trim().toUpperCase(),
+        nombre: this.parametroForm.nombre.trim(),
+        descripcion: this.parametroForm.descripcion.trim() || null,
+        versionInicial: version
+      };
+      this.ejecutar(this.config.crearParametro(dto)).subscribe({
+        next: createdId => this.refrescarTrasGuardado('PARAMETER', typeof createdId === 'number' ? createdId : null, null, 'Parámetro guardado correctamente.', seq),
+        error: error => this.manejarErrorGuardado(error, 'No se pudo guardar el parámetro.', 'PARAMETER', seq)
+      });
+      return;
+    }
+    if (modo === 'edit' && parametroActual && versionActual) {
+      this.ejecutar(this.config.actualizarParametroBorrador(versionActual.id, { ...version, versionRow: versionActual.versionRow })).subscribe({
+        next: () => this.refrescarTrasGuardado('PARAMETER', parametroActual.id, versionActual.id, 'Parámetro guardado correctamente.', seq),
+        error: error => this.manejarErrorGuardado(error, 'No se pudo guardar el parámetro.', 'PARAMETER', seq)
+      });
+      return;
+    }
+    if (parametroActual) {
+      this.ejecutar(this.config.crearParametroVersion(parametroActual.id, version)).subscribe({
+        next: createdVersionId => this.refrescarTrasGuardado('PARAMETER', parametroActual.id, typeof createdVersionId === 'number' ? createdVersionId : null, 'Parámetro guardado correctamente.', seq),
+        error: error => this.manejarErrorGuardado(error, 'No se pudo guardar el parámetro.', 'PARAMETER', seq)
+      });
+    }
   }
 
   async actualizarFuncionBorrador(version: FuncionVersionDto): Promise<void> {
-    if (version.estado !== 'DRAFT' || !this.validarFuncion()) return;
+    if (this.operacionEnCurso() || this.conflictoConcurrencia() || version.estado !== 'DRAFT' || !this.validarFuncion()) return;
+    const funcionActual = this.funcionSeleccionada();
+    const seq = this.solicitudDetalleSeq;
     if (!await this.confirmarGuardado('Guardar borrador de función', '¿Desea guardar los cambios del borrador?')) return;
+    if (seq !== this.solicitudDetalleSeq || this.operacionEnCurso()) return;
     const dto: ActualizarFuncionBorradorDto = { ...this.crearFuncionVersionDto(), versionRow: version.versionRow };
-    this.ejecutar(this.config.actualizarFuncionBorrador(version.id, dto)).subscribe({ next: () => { this.finalizar('Borrador de función actualizado.'); if (this.funcionSeleccionada()) this.seleccionarFuncion(this.funcionSeleccionada()!); }, error: error => this.fallar(error, 'No se pudo actualizar el borrador de función.') });
+    this.ejecutar(this.config.actualizarFuncionBorrador(version.id, dto)).subscribe({
+      next: () => this.refrescarTrasGuardado('FUNCTION', funcionActual?.id ?? version.funcionId, version.id, 'Borrador de función actualizado.', seq),
+      error: error => this.manejarErrorGuardado(error, 'No se pudo actualizar el borrador de función.', 'FUNCTION', seq)
+    });
   }
 
   async actualizarParametroBorrador(version: ParametroVersionDto): Promise<void> {
-    if (version.estado !== 'DRAFT' || !this.validarParametro()) return;
+    if (this.operacionEnCurso() || this.conflictoConcurrencia() || version.estado !== 'DRAFT' || !this.validarParametro()) return;
+    const parametroActual = this.parametroSeleccionado();
+    const seq = this.solicitudDetalleSeq;
     if (!await this.confirmarGuardado('Guardar borrador de parámetro', '¿Desea guardar los cambios del borrador?')) return;
+    if (seq !== this.solicitudDetalleSeq || this.operacionEnCurso()) return;
     const dto: ActualizarParametroBorradorDto = { ...this.crearParametroVersionDto(), versionRow: version.versionRow };
-    this.ejecutar(this.config.actualizarParametroBorrador(version.id, dto)).subscribe({ next: () => { this.finalizar('Borrador de parámetro actualizado.'); if (this.parametroSeleccionado()) this.seleccionarParametro(this.parametroSeleccionado()!); }, error: error => this.fallar(error, 'No se pudo actualizar el borrador de parámetro.') });
+    this.ejecutar(this.config.actualizarParametroBorrador(version.id, dto)).subscribe({
+      next: () => this.refrescarTrasGuardado('PARAMETER', parametroActual?.id ?? version.parametroId, version.id, 'Borrador de parámetro actualizado.', seq),
+      error: error => this.manejarErrorGuardado(error, 'No se pudo actualizar el borrador de parámetro.', 'PARAMETER', seq)
+    });
   }
 
   async cambiarEstadoVersion(kind: 'function' | 'parameter', item: FuncionVersionDto | ParametroVersionDto, estado: EstadoConfiguracion): Promise<void> {
-    if (estado === 'PUBLISHED') { this.error.set('La publicación requiere la validación del Publication Gate único.'); return; }
+    if (estado === 'PUBLISHED') { this.establecerError('La publicación requiere la validación del Publication Gate único.'); return; }
     if (!await this.confirmar(`¿Cambiar el estado de la versión a ${this.estadoLabel(estado)}?`)) return;
     const dto: CambiarEstadoConfiguracionDto = { estado, versionRow: item.versionRow };
     const request = kind === 'function' ? this.config.cambiarEstadoFuncionVersion(item.id, dto) : this.config.cambiarEstadoParametroVersion(item.id, dto);
-    this.ejecutar(request).subscribe({ next: () => { this.finalizar('Estado actualizado.'); if (kind === 'function' && this.funcionSeleccionada()) this.seleccionarFuncion(this.funcionSeleccionada()!); if (kind === 'parameter' && this.parametroSeleccionado()) this.seleccionarParametro(this.parametroSeleccionado()!); }, error: error => this.fallar(error, 'No se pudo cambiar el estado.') });
+    const tipo: TipoRecursoPublicacion = kind === 'function' ? 'FUNCTION' : 'PARAMETER';
+    this.ejecutar(request).subscribe({ next: () => { this.finalizar('Estado actualizado.'); if (kind === 'function' && this.funcionSeleccionada()) this.seleccionarFuncion(this.funcionSeleccionada()!); if (kind === 'parameter' && this.parametroSeleccionado()) this.seleccionarParametro(this.parametroSeleccionado()!); }, error: error => this.fallar(error, 'No se pudo cambiar el estado.', tipo) });
   }
 
   estadosVersionPermitidos(estado: EstadoConfiguracion): EstadoConfiguracion[] {
@@ -535,7 +698,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
         this.finalizar(`Versión ${codigo} v${item.version}: ${this.estadoLabel(estado)}.`);
         this.recargarVersiones(kind);
       },
-      error: error => this.fallar(error, 'No se pudo cambiar el estado de la versión.')
+      error: error => this.fallar(error, 'No se pudo cambiar el estado de la versión.', kind)
     });
   }
 
@@ -589,7 +752,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
     const seq = this.solicitudPublicacionSeq;
     const motivo = this.motivoPublicacion.trim();
     if (!target || target.version.estado !== 'APPROVED' || motivo.length < 10) {
-      this.error.set('La publicación requiere una versión aprobada y un motivo de al menos 10 caracteres.');
+      this.establecerError('La publicación requiere una versión aprobada y un motivo de al menos 10 caracteres.');
       return;
     }
     const dependencies = this.dependenciasPublicables().filter(item => this.dependenciaSeleccionada(item));
@@ -614,7 +777,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
         this.finalizar(`La versión ${target.codigo} v${target.version.version} superó Publication Gate y se publicó con auditoría.`);
         this.recargarVersiones(target.tipo);
       },
-      error: error => this.fallar(error, 'Publication Gate rechazó la versión; no se confirmó la publicación.')
+      error: error => this.fallar(error, 'Publication Gate rechazó la versión; no se confirmó la publicación.', target.tipo)
     });
   }
 
@@ -670,9 +833,189 @@ export class ConfiguracionCalculoComponent implements OnInit {
   private crearFormulaDto(): CrearFormulaDto { return { codigo: this.formulaForm.codigo.trim().toUpperCase(), nombre: this.formulaForm.nombre.trim(), descripcion: this.formulaForm.descripcion.trim() || null, versionInicial: { expresion: this.formulaForm.expresion.trim(), tipoResultado: this.formulaForm.tipoResultado } }; }
   private crearFuncionVersionDto(): CrearFuncionVersionDto { return { tipo: this.funcionForm.tipo, tipoResultado: this.funcionForm.tipoResultado, handlerKey: this.funcionForm.tipo === 'NATIVE' ? this.funcionForm.handlerKey.trim() : null, definicionDsl: this.funcionForm.tipo === 'COMPOSITE' ? this.funcionForm.definicionDsl.trim() : null, minArity: Number(this.funcionForm.minArity), maxArity: this.funcionForm.maxArity === null ? null : Number(this.funcionForm.maxArity), argumentos: this.funcionArgumentosForm }; }
   private crearParametroVersionDto(): CrearParametroVersionDto { const f = this.parametroForm; return { tipo: f.tipo, valorEntero: f.tipo === 'INTEGER' ? f.valorEntero : null, valorDecimal: f.tipo === 'DECIMAL' ? f.valorDecimal : null, valorBooleano: f.tipo === 'BOOLEAN' ? f.valorBooleano : null, valorTexto: f.tipo === 'TEXT' ? f.valorTexto : null, valorFecha: f.tipo === 'DATE' ? f.valorFecha || null : null }; }
-  private validarFormula(): boolean { if (!this.formulaForm.expresion.trim() || (this.modoFormula() === 'create' && (!this.formulaForm.codigo.trim() || !this.formulaForm.nombre.trim()))) { this.error.set('Código, nombre y expresión son obligatorios.'); return false; } return true; }
-  private validarFuncion(): boolean { if ((this.modoFuncion() === 'create' && (!this.funcionForm.codigo.trim() || !this.funcionForm.nombre.trim())) || (this.funcionForm.tipo === 'NATIVE' && !this.funcionForm.handlerKey.trim()) || (this.funcionForm.tipo === 'COMPOSITE' && !this.funcionForm.definicionDsl.trim())) { this.error.set('Completa los datos requeridos del contrato de función.'); return false; } return true; }
-  private validarParametro(): boolean { if ((this.modoParametro() === 'create' && (!this.parametroForm.codigo.trim() || !this.parametroForm.nombre.trim())) || !this.parametroForm.tipo) { this.error.set('Código, nombre y tipo son obligatorios.'); return false; } return true; }
+  recargarTrasConflicto(): void {
+    const conflicto = this.conflictoConcurrencia();
+    if (!conflicto || this.operacionEnCurso()) return;
+    const masterId = conflicto.tipo === 'FORMULA'
+      ? this.formulaSeleccionada()?.id ?? null
+      : conflicto.tipo === 'FUNCTION'
+        ? this.funcionSeleccionada()?.id ?? null
+        : this.parametroSeleccionado()?.id ?? null;
+    const versionId = conflicto.tipo === 'FUNCTION' ? this.funcionVersionEditando()?.id ?? null : null;
+    this.conflictoConcurrencia.set(null);
+    this.limpiarMensajes();
+    const seq = this.solicitudDetalleSeq;
+    this.refrescarTrasGuardado(
+      conflicto.tipo,
+      masterId,
+      versionId,
+      'Se recargó la versión vigente desde el servidor. Revise los datos antes de guardar nuevamente.',
+      seq
+    );
+  }
+
+  private refrescarTrasGuardado(
+    tipo: TipoRecursoPublicacion,
+    masterId: number | null,
+    versionId: number | null,
+    textoExito: string,
+    seqEsperada: number
+  ): void {
+    this.guardando.set(false);
+    if (seqEsperada !== this.solicitudDetalleSeq) return;
+    this.sincronizando.set(true);
+    const refreshSeq = ++this.solicitudDetalleSeq;
+    if (tipo === 'FORMULA') {
+      if (masterId !== null) {
+        forkJoin({
+          formulas: this.config.listarFormulas(this.incluirInactivas(), 'local'),
+          versiones: this.config.listarFormulaVersiones(masterId, 'local'),
+          usos: this.config.listarFormulaUsages(masterId)
+        }).subscribe({
+          next: data => {
+            if (refreshSeq !== this.solicitudDetalleSeq) return;
+            this.formulas.set(data.formulas);
+            const master = data.formulas.find(item => item.id === masterId) ?? this.formulaSeleccionada();
+            if (master) this.formulaSeleccionada.set(master);
+            this.formulaVersiones.set(data.versiones);
+            this.formulaUsages.set(data.usos);
+            this.cerrarEditorFormulaSinLimpiarMensajes();
+            this.sincronizando.set(false);
+            this.establecerMensaje(textoExito);
+          },
+          error: error => {
+            if (refreshSeq !== this.solicitudDetalleSeq) return;
+            this.cerrarEditorFormulaSinLimpiarMensajes();
+            this.fallar(error, 'Los cambios se guardaron, pero no se pudo recargar el detalle vigente de la fórmula.');
+          }
+        });
+      } else {
+        this.config.listarFormulas(this.incluirInactivas(), 'local').subscribe({
+          next: formulas => {
+            if (refreshSeq !== this.solicitudDetalleSeq) return;
+            this.formulas.set(formulas);
+            this.cerrarEditorFormulaSinLimpiarMensajes();
+            this.sincronizando.set(false);
+            this.establecerMensaje(textoExito);
+          },
+          error: error => {
+            if (refreshSeq !== this.solicitudDetalleSeq) return;
+            this.cerrarEditorFormulaSinLimpiarMensajes();
+            this.fallar(error, 'Los cambios se guardaron, pero no se pudo recargar el listado de fórmulas.');
+          }
+        });
+      }
+      return;
+    }
+    if (tipo === 'FUNCTION') {
+      if (masterId !== null) {
+        forkJoin({
+          funciones: this.config.listarFunciones(this.incluirInactivas()),
+          versiones: this.config.listarFuncionVersiones(masterId),
+          argumentos: versionId !== null ? this.config.listarFuncionArgumentos(versionId) : of<FuncionArgumentoDto[]>([])
+        }).subscribe({
+          next: data => {
+            if (refreshSeq !== this.solicitudDetalleSeq) return;
+            this.funciones.set(data.funciones);
+            const master = data.funciones.find(item => item.id === masterId) ?? this.funcionSeleccionada();
+            if (master) this.funcionSeleccionada.set(master);
+            this.funcionVersiones.set(data.versiones);
+            this.funcionArgumentos.set(data.argumentos);
+            this.cerrarEditorFuncionSinLimpiarMensajes();
+            this.sincronizando.set(false);
+            this.establecerMensaje(textoExito);
+          },
+          error: error => {
+            if (refreshSeq !== this.solicitudDetalleSeq) return;
+            this.cerrarEditorFuncionSinLimpiarMensajes();
+            this.fallar(error, 'Los cambios se guardaron, pero no se pudo recargar el detalle vigente de la función.');
+          }
+        });
+      } else {
+        this.config.listarFunciones(this.incluirInactivas()).subscribe({
+          next: funciones => {
+            if (refreshSeq !== this.solicitudDetalleSeq) return;
+            this.funciones.set(funciones);
+            this.cerrarEditorFuncionSinLimpiarMensajes();
+            this.sincronizando.set(false);
+            this.establecerMensaje(textoExito);
+          },
+          error: error => {
+            if (refreshSeq !== this.solicitudDetalleSeq) return;
+            this.cerrarEditorFuncionSinLimpiarMensajes();
+            this.fallar(error, 'Los cambios se guardaron, pero no se pudo recargar el listado de funciones.');
+          }
+        });
+      }
+      return;
+    }
+    if (masterId !== null) {
+      forkJoin({
+        parametros: this.config.listarParametros(this.incluirInactivas()),
+        versiones: this.config.listarParametroVersiones(masterId)
+      }).subscribe({
+        next: data => {
+          if (refreshSeq !== this.solicitudDetalleSeq) return;
+          this.parametros.set(data.parametros);
+          const master = data.parametros.find(item => item.id === masterId) ?? this.parametroSeleccionado();
+          if (master) this.parametroSeleccionado.set(master);
+          this.parametroVersiones.set(data.versiones);
+          this.cerrarEditorParametroSinLimpiarMensajes();
+          this.sincronizando.set(false);
+          this.establecerMensaje(textoExito);
+        },
+        error: error => {
+          if (refreshSeq !== this.solicitudDetalleSeq) return;
+          this.cerrarEditorParametroSinLimpiarMensajes();
+          this.fallar(error, 'Los cambios se guardaron, pero no se pudo recargar el detalle vigente del parámetro.');
+        }
+      });
+    } else {
+      this.config.listarParametros(this.incluirInactivas()).subscribe({
+        next: parametros => {
+          if (refreshSeq !== this.solicitudDetalleSeq) return;
+          this.parametros.set(parametros);
+          this.cerrarEditorParametroSinLimpiarMensajes();
+          this.sincronizando.set(false);
+          this.establecerMensaje(textoExito);
+        },
+        error: error => {
+          if (refreshSeq !== this.solicitudDetalleSeq) return;
+          this.cerrarEditorParametroSinLimpiarMensajes();
+          this.fallar(error, 'Los cambios se guardaron, pero no se pudo recargar el listado de parámetros.');
+        }
+      });
+    }
+  }
+
+  private manejarErrorGuardado(error: unknown, fallback: string, tipo: TipoRecursoPublicacion, seqEsperada: number): void {
+    this.guardando.set(false);
+    if (seqEsperada !== this.solicitudDetalleSeq) return;
+    this.fallar(error, fallback, tipo);
+  }
+
+  private cerrarEditorFormulaSinLimpiarMensajes(): void {
+    this.modoFormula.set('none');
+    this.formulaVersionEditando.set(null);
+    this.formulaForm = this.nuevaFormulaForm();
+  }
+
+  private cerrarEditorFuncionSinLimpiarMensajes(): void {
+    this.modoFuncion.set('none');
+    this.funcionVersionEditando.set(null);
+    this.funcionForm = this.nuevaFuncionForm();
+    this.funcionArgumentosForm = [];
+  }
+
+  private cerrarEditorParametroSinLimpiarMensajes(): void {
+    this.modoParametro.set('none');
+    this.parametroVersionEditando.set(null);
+    this.parametroForm = this.nuevoParametroForm();
+  }
+
+  private validarFormula(): boolean { if (!this.formulaForm.expresion.trim() || (this.modoFormula() === 'create' && (!this.formulaForm.codigo.trim() || !this.formulaForm.nombre.trim()))) { this.establecerError('Código, nombre y expresión son obligatorios.'); return false; } return true; }
+  private validarFuncion(): boolean { if ((this.modoFuncion() === 'create' && (!this.funcionForm.codigo.trim() || !this.funcionForm.nombre.trim())) || (this.funcionForm.tipo === 'NATIVE' && !this.funcionForm.handlerKey.trim()) || (this.funcionForm.tipo === 'COMPOSITE' && !this.funcionForm.definicionDsl.trim())) { this.establecerError('Completa los datos requeridos del contrato de función.'); return false; } return true; }
+  private validarParametro(): boolean { if ((this.modoParametro() === 'create' && (!this.parametroForm.codigo.trim() || !this.parametroForm.nombre.trim())) || !this.parametroForm.tipo) { this.establecerError('Código, nombre y tipo son obligatorios.'); return false; } return true; }
   private filtrar<T extends { codigo: string; nombre: string; descripcion?: string | null; estado?: string }>(items: T[]): T[] {
     const q = normalizarBusquedaFormula(this.busqueda());
     if (!q) return items;
@@ -685,9 +1028,23 @@ export class ConfiguracionCalculoComponent implements OnInit {
     action();
     if (pane && scrollTop > 0) setTimeout(() => { if (pane.isConnected) pane.scrollTop = scrollTop; }, 50);
   }
-  private ejecutar(observable: import('rxjs').Observable<unknown>): import('rxjs').Observable<unknown> { this.guardando.set(true); this.error.set(null); return observable; }
-  private finalizar(texto: string): void { this.guardando.set(false); this.mensaje.set(texto); this.cargar(); }
-  private fallar(error: unknown, fallback: string): void { this.guardando.set(false); this.error.set(this.mensajeError(error, fallback)); }
+  private limpiarMensajes(): void { this.error.set(null); this.mensaje.set(null); }
+  private establecerError(texto: string): void { this.mensaje.set(null); this.error.set(texto); }
+  private establecerMensaje(texto: string): void { this.error.set(null); this.conflictoConcurrencia.set(null); this.mensaje.set(texto); }
+  private esConflictoConcurrencia(error: unknown): boolean { return (error as { status?: number })?.status === 409; }
+  private ejecutar<T>(observable: Observable<T>): Observable<T> { this.guardando.set(true); this.limpiarMensajes(); this.conflictoConcurrencia.set(null); return observable; }
+  private finalizar(texto: string): void { this.guardando.set(false); this.establecerMensaje(texto); this.cargar(); }
+  private fallar(error: unknown, fallback: string, tipoConflicto?: TipoRecursoPublicacion): void {
+    this.guardando.set(false);
+    this.sincronizando.set(false);
+    const texto = this.mensajeError(error, fallback);
+    this.establecerError(texto);
+    if (tipoConflicto && this.esConflictoConcurrencia(error)) {
+      this.conflictoConcurrencia.set({ tipo: tipoConflicto, mensaje: texto });
+    } else {
+      this.conflictoConcurrencia.set(null);
+    }
+  }
   private mensajeError(error: unknown, fallback: string): string { const value = error as { error?: { mensaje?: string }; message?: string }; return value?.error?.mensaje || value?.message || fallback; }
   private confirmar(text: string): Promise<boolean> {
     return this.confirmarGuardado('Confirmar cambio', text);

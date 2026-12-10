@@ -18,6 +18,7 @@
 .publication-gate-panel__header,.publication-gate-panel__intro,.publication-gate-panel__footer{flex:0 0 auto;min-width:0}
 .publication-gate-panel__deps{flex:1 1 0;min-height:5rem;max-height:18rem;overflow-y:auto;overflow-x:hidden;align-content:start}
 @media(min-width:1280px){
+  .calculation-workspace.has-publication-gate{height:min(64rem,calc(100dvh - 16.75rem))}
   .calculation-workspace.has-publication-gate .calculation-workspace__header{padding-bottom:.35rem!important}
   .calculation-workspace.has-publication-gate .calculation-workspace__header p.text-sm{display:none}
   .calculation-workspace.has-publication-gate .calculation-workspace__header nav{margin-top:.35rem!important;padding-top:.35rem!important}
