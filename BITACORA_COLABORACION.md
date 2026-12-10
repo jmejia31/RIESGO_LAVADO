@@ -1,3 +1,10 @@
+# 2026-12-10 15:40 -06:00 — Issue #65 Nivel 5: corrección quirúrgica CS1503, parser exacto CK_ESTADO, contrato único hash y CLI DBA postcheck (ANTIG)
+
+- **Rama y commits:** `desarrollo`; base `2f24906c3fd2b92d17a7cc12f2433c03b958da28` (Gate `48651814790` finalizado `FAILURE` solo por `CS1503` en L1308); `SOURCE_CODE_SHA=cb41e4a355a360d2bcabd6aead9cd753f4ca70a2` (4 archivos selectivos).
+- **Cambios:** (1) `CalculoConfiguracionPublicationOracleIntegrationTests.cs:1308` corrige `AssertOracleErrorCode(rollbackBlockedEx, 20741, ...)`; (2) `69_postcheck_catalogos_gobernanza_solo_lectura.sql` valida igualdad exacta de conjunto `CAT_ESTADOIN(...)` con los 6 estados autorizados sin condiciones adicionales (`0` tokens prohibidos); (3) `CatalogGovernancePostcheckValidator.cs` exige exclusivamente `CatalogoSnapshotBiblioteca.CalcularHash(root)` alineado con `CatalogoRepository`; (4) `tools/MatricesRiesgosMigrator/Program.cs` añade modo reproducible de solo lectura `--verify-catalog-governance-postcheck` (`RL_ORACLE_CONNECTION_STRING`, exit codes `0`/`1`/`2`).
+- **Validaciones:** auditoría estática Python (`0` tokens prohibidos en `67`/`69`, llaves balanceadas) y `git -c core.whitespace=cr-at-eol diff --cached --check` (`PASS`). Sin builds, pruebas, lint, Docker, XE ni Playwright locales; sin accesos a Oracle institucional.
+- **Continuación:** Quality Gate remoto del SHA publicado, revisión de `CHAT`, UAT residual de Javier y decisión DBA sobre `67–70`. Issue #65 permanece `OPEN`; Nivel 6 no iniciado.
+
 # 2026-12-10 15:35 -06:00 — Issue #65 Nivel 5: orden residual definitiva (`#7600731621`) — postcheck 69, validador autoritativo, fixtures XE y contrato de snapshots (ANTIG)
 
 - **Rama y commits:** `desarrollo`; base remota verificada `f5842643d2b7691aca4a4781bea291c19ec50546` (Gate `48645134739` con Matrices XE **16/16 PASS** preservado, fallo único en `69_postcheck` `ORA-20722`); `SOURCE_CODE_SHA=c83212213a51493cbac76e741e7d6e0a9595a067` (7 archivos selectivos). Respaldo `bf920d36`, `main` y cambios locales ajenos intactos.
