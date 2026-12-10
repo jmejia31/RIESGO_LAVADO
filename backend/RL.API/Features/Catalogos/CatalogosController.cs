@@ -60,7 +60,8 @@ public class CatalogosController : ControllerBase
 
     [HttpGet("matrices/biblioteca")]
     [ModuloAuthorize(2)]
-    public async Task<IActionResult> BibliotecaAprobada() => Ok(await _service.ListarBibliotecaAprobadaAsync());
+    public Task<IActionResult> BibliotecaAprobada() =>
+        EjecutarMutacionAsync(() => _service.ListarBibliotecaAprobadaAsync());
 
     [HttpGet("matrices/biblioteca/administracion")]
     [ModuloAuthorize(2)]

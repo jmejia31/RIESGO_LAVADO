@@ -511,10 +511,11 @@ describe('MatricesRiesgosComponent — Persistencia Bidireccional de Plantilla (
     expect(component.definicionTecnica).toBe(jsonRicoInicial);
     expect(component.versionEditando()?.verHash).toBe('sha_test_100');
 
-    catalogoService.bibliotecaMatrices.mockReturnValue(throwError(() => new Error('Oracle lento')));
-    catalogoService.bibliotecaAdministracion.mockReturnValue(throwError(() => new Error('Oracle lento')));
+    // Si falla la biblioteca autoritativa (bibliotecaMatrices), bloquea incorporación central aunque bibliotecaAdministracion responda OK
+    catalogoService.bibliotecaMatrices.mockReturnValueOnce(throwError(() => new Error('Oracle lento')));
     component.cargarCatalogosCentrales();
-    expect(component.catalogosCentralError()).toContain('biblioteca central');
+    expect(component.catalogosCentralDisponibles()).toEqual([]);
+    expect(component.catalogosCentralError()).toContain('biblioteca central verificada');
     expect(component.definicionTecnica).toBe(jsonRicoInicial);
   });
 });

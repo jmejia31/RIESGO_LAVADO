@@ -131,7 +131,7 @@ public class CatalogoRepository : ICatalogoRepository
                                    r.CREV_VERSION,r.CREV_HASH,r.CREV_SNAPSHOT_JSON,
                                    ROW_NUMBER() OVER (PARTITION BY c.CAT_ID ORDER BY r.CREV_VERSION DESC) AS RN
                               FROM RL_MR_CATALOGOS c JOIN RL_MR_CATALOGOS_REVISIONES r ON r.CREV_CATALOGO_ID=c.CAT_ID
-                             WHERE c.CAT_ACTIVO=1 AND c.CAT_ESTADO IN ('APPROVED','LEGACY_REVIEW','DRAFT')
+                             WHERE c.CAT_ACTIVO=1 AND c.CAT_ESTADO IN ('APPROVED','LEGACY_REVIEW')
                                AND (SELECT COUNT(*) FROM RL_MR_CATALOGOS identity_row
                                      WHERE identity_row.CAT_ACTIVO=1
                                        AND UPPER(TRIM(identity_row.CAT_CODIGO))=UPPER(TRIM(c.CAT_CODIGO)))=1)

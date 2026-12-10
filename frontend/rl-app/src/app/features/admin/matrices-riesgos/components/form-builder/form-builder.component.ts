@@ -210,6 +210,47 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     return null;
   }
 
+  private confirmandoActualizacionCatalogo = false;
+
+  private esCatalogoCentralElegibleParaIncorporar(central: CatalogoMatrices): boolean {
+    const estado = (central.estado ?? '').trim().toUpperCase();
+    const version = central.version;
+    const hash = (central.hash ?? '').trim();
+    return central.activo
+      && estado !== 'DRAFT'
+      && estado !== 'IN_REVIEW'
+      && estado !== 'RETIRED'
+      && estado !== 'REJECTED'
+      && central.id > 0
+      && typeof version === 'number'
+      && Number.isInteger(version)
+      && version >= 1
+      && /^[a-f\d]{64}$/i.test(hash)
+      && Array.isArray(central.elementos)
+      && central.elementos.some(e => e.activo);
+  }
+
+  private esCatalogoCentralElegibleParaCaptura(central: CatalogoMatrices): boolean {
+    const rol = (central.rolSemantico ?? '').trim().toUpperCase();
+    return this.esCatalogoCentralElegibleParaIncorporar(central) && rol !== 'CALCULO';
+  }
+
+  private ordenarCentralesPorElegibilidad(centrales: CatalogoMatrices[]): CatalogoMatrices[] {
+    const elegibles: CatalogoMatrices[] = [];
+    const pendientes: CatalogoMatrices[] = [];
+    for (const c of centrales) {
+      const estado = (c.estado ?? '').trim().toUpperCase();
+      if (this.esCatalogoCentralElegibleParaIncorporar(c)) {
+        elegibles.push(c);
+      } else if (estado === 'DRAFT' || estado === 'IN_REVIEW') {
+        pendientes.push(c);
+      }
+    }
+    elegibles.sort((a, b) => (b.version ?? 0) - (a.version ?? 0) || b.id - a.id);
+    pendientes.sort((a, b) => (b.version ?? 0) - (a.version ?? 0) || b.id - a.id);
+    return [...elegibles, ...pendientes];
+  }
+
   readonly catalogosDisponiblesParaCampos = computed<Array<{ codigo: string; nombre: string; cantidadElementos: number; rolSemantico?: string | null; origen?: 'formulario' | 'biblioteca'; pendienteAprobacion?: boolean }>>(() => {
     const locales = this.catalogosList().map(c => ({
       codigo: c.codigo,
@@ -218,7 +259,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
       rolSemantico: this.extraerRolSemanticoCatalogo(c)
     }));
     const codigosLocales = new Set(locales.map(c => canonicalCatalogCode(c.codigo)));
-    const centrales = this.catalogosCentralesSignal();
+    const centrales = this.ordenarCentralesPorElegibilidad(this.catalogosCentralesSignal());
     if (centrales.length === 0) return locales;
     const adicionales: Array<{ codigo: string; nombre: string; cantidadElementos: number; rolSemantico?: string | null; origen?: 'formulario' | 'biblioteca'; pendienteAprobacion?: boolean }> = [];
     const vistos = new Set<string>(codigosLocales);
@@ -227,7 +268,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
       if (!codeKey || vistos.has(codeKey)) continue;
       const estado = (c.estado ?? '').trim().toUpperCase();
       const pendiente = estado === 'DRAFT' || estado === 'IN_REVIEW';
-      const elegible = c.activo && !pendiente && (c.elementos?.length ?? 0) > 0;
+      const elegible = this.esCatalogoCentralElegibleParaIncorporar(c);
       if (!elegible && !pendiente) continue;
       vistos.add(codeKey);
       adicionales.push({
@@ -243,7 +284,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
   });
 
   readonly catalogosCentralesDisponiblesEnTab = computed<Array<{ catalogo: CatalogoMatrices; estado: 'disponible' | 'pendiente' | 'actualizable' }>>(() => {
-    const centrales = this.catalogosCentralesSignal();
+    const centrales = this.ordenarCentralesPorElegibilidad(this.catalogosCentralesSignal());
     if (centrales.length === 0) return [];
     const localesPorCodigo = new Map(this.catalogosList().map(c => [canonicalCatalogCode(c.codigo), c]));
     const q = this.busquedaCatalogos().trim().toLowerCase();
@@ -255,7 +296,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
       if (q && !c.codigo.toLowerCase().includes(q) && !c.nombre.toLowerCase().includes(q)) continue;
       const estadoRaw = (c.estado ?? '').trim().toUpperCase();
       const pendiente = estadoRaw === 'DRAFT' || estadoRaw === 'IN_REVIEW';
-      const elegible = c.activo && !pendiente && (c.elementos?.length ?? 0) > 0;
+      const elegible = this.esCatalogoCentralElegibleParaIncorporar(c);
       if (!elegible && !pendiente) continue;
       vistos.add(key);
       const local = localesPorCodigo.get(key);
@@ -263,9 +304,13 @@ export class FormBuilderComponent implements OnInit, OnChanges {
         items.push({ catalogo: c, estado: pendiente ? 'pendiente' : 'disponible' });
       } else if (elegible) {
         const meta = local.metadatosOriginales;
-        const hashLocal = typeof meta?.['hash'] === 'string' ? meta['hash'].trim().toLowerCase() : '';
+        const hashLocal = typeof meta?.['hash'] === 'string'
+          ? meta['hash'].trim().toLowerCase()
+          : (typeof meta?.['catalogoHash'] === 'string' ? meta['catalogoHash'].trim().toLowerCase() : '');
         const hashCentral = (c.hash ?? '').trim().toLowerCase();
-        const revLocal = typeof meta?.['revision'] === 'number' ? meta['revision'] : (typeof meta?.['version'] === 'number' ? meta['version'] : 0);
+        const revLocal = typeof meta?.['revision'] === 'number'
+          ? meta['revision']
+          : (typeof meta?.['catalogoVersion'] === 'number' ? meta['catalogoVersion'] : (typeof meta?.['version'] === 'number' ? meta['version'] : 0));
         const revCentral = c.version ?? 0;
         if ((hashCentral && hashLocal && hashCentral !== hashLocal) || (revCentral > 0 && revLocal > 0 && revCentral > revLocal)) {
           items.push({ catalogo: c, estado: 'actualizable' });
@@ -279,11 +324,13 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     const metadatosOriginales: Record<string, unknown> = {
       catalogoId: central.id,
       codigo: central.codigo,
-      revision: central.version ?? 1,
-      version: central.version ?? 1,
-      estadoAprobacion: central.estado ?? 'PERSISTED'
+      catalogoVersion: central.version!,
+      revision: central.version!,
+      version: central.version!,
+      catalogoHash: central.hash!.trim(),
+      hash: central.hash!.trim(),
+      estadoAprobacion: central.estado!
     };
-    if (central.hash) metadatosOriginales['hash'] = central.hash;
     if (central.rolSemantico) metadatosOriginales['rolSemantico'] = central.rolSemantico;
     return {
       codigo: central.codigo,
@@ -297,9 +344,12 @@ export class FormBuilderComponent implements OnInit, OnChanges {
 
   incorporarCatalogoCentralAlBorrador(central: CatalogoMatrices): void {
     if (this.bloqueadoParaMutacion || !this.esAdministrador) return;
-    const estadoRaw = (central.estado ?? '').trim().toUpperCase();
-    if (!central.activo || estadoRaw === 'DRAFT' || estadoRaw === 'IN_REVIEW' || (central.elementos?.length ?? 0) === 0) {
-      this.feedbackCatalogo.set({ tipo: 'error', mensaje: `El catálogo «${central.nombre}» aún está pendiente de aprobación y no puede incorporarse como ejecutable.` });
+    if (this.catalogosCentralesError) {
+      this.feedbackCatalogo.set({ tipo: 'error', mensaje: 'La biblioteca central no está verificada; no se permite incorporar catálogos hasta recargar correctamente.' });
+      return;
+    }
+    if (!this.esCatalogoCentralElegibleParaIncorporar(central)) {
+      this.feedbackCatalogo.set({ tipo: 'error', mensaje: `El catálogo «${central.nombre}» aún no cuenta con una revisión aprobada y verificada; no puede incorporarse como ejecutable.` });
       return;
     }
     const key = canonicalCatalogCode(central.codigo);
@@ -316,27 +366,101 @@ export class FormBuilderComponent implements OnInit, OnChanges {
   }
 
   async actualizarRevisionCatalogoDesdeBiblioteca(central: CatalogoMatrices): Promise<void> {
-    if (this.bloqueadoParaMutacion || !this.esAdministrador) return;
+    if (this.bloqueadoParaMutacion || !this.esAdministrador || this.confirmandoActualizacionCatalogo) return;
+    if (this.catalogosCentralesError) {
+      this.feedbackCatalogo.set({ tipo: 'error', mensaje: 'La biblioteca central no está verificada; no se permite actualizar revisiones hasta recargar correctamente.' });
+      return;
+    }
+    if (this.tieneCambiosLocalesSinGuardar()) {
+      this.feedbackCatalogo.set({ tipo: 'error', mensaje: 'Existen cambios locales sin guardar en el borrador. Guarde o descarte sus cambios antes de actualizar una revisión individual desde la biblioteca.' });
+      return;
+    }
+    if (!this.esCatalogoCentralElegibleParaIncorporar(central)) {
+      this.feedbackCatalogo.set({ tipo: 'error', mensaje: `La revisión seleccionada de «${central.nombre}» no está verificada o aprobada; se conservó el snapshot anterior.` });
+      return;
+    }
     const key = canonicalCatalogCode(central.codigo);
     const current = this.model();
-    const existentes = current.catalogos ?? [];
-    if (!existentes.some(c => canonicalCatalogCode(c.codigo) === key)) return;
-    const confirmado = await this.confirmation.confirm({
-      title: 'Actualizar revisión del catálogo en este borrador',
-      message: `Se actualizará únicamente el snapshot de «${central.nombre}» a la revisión vigente v${central.version ?? 1} en este borrador sin modificar versiones publicadas ni otros catálogos.`,
-      confirmLabel: 'Actualizar revisión',
-      cancelLabel: 'Cancelar',
-      confirmIcon: 'sync',
-      confirmVariant: 'primary'
-    });
-    if (!confirmado || this.bloqueadoParaMutacion) return;
-    const snapshot = this.construirSnapshotDesdeCentral(central);
+    const existente = (current.catalogos ?? []).find(c => canonicalCatalogCode(c.codigo) === key);
+    if (!existente) return;
+    const rolCentral = (central.rolSemantico ?? '').trim().toUpperCase();
+    const camposEnUso = this.camposQueUsanCatalogo(central.codigo);
+    if (camposEnUso.length > 0 && rolCentral === 'CALCULO') {
+      this.feedbackCatalogo.set({ tipo: 'error', mensaje: `No se puede actualizar «${central.nombre}» porque su rol de cálculo es incompatible con los campos de captura que lo referencian.` });
+      return;
+    }
+
+    const expectedVersionCodigo = this.versionCodigo;
+    const expectedVersionNumero = this.versionNumero;
+    const expectedFormHash = (this.hashVersionPersistido ?? '').trim();
+    const originMeta = existente.metadatosOriginales;
+    const expectedOriginHash = typeof originMeta?.['hash'] === 'string'
+      ? originMeta['hash'].trim().toLowerCase()
+      : (typeof originMeta?.['catalogoHash'] === 'string' ? originMeta['catalogoHash'].trim().toLowerCase() : '');
+    const expectedCentralId = central.id;
+    const expectedCentralVersion = central.version;
+    const expectedCentralHash = (central.hash ?? '').trim().toLowerCase();
+
+    let confirmado = false;
+    this.confirmandoActualizacionCatalogo = true;
+    try {
+      confirmado = await this.confirmation.confirm({
+        title: 'Actualizar revisión del catálogo en este borrador',
+        message: `Se actualizará únicamente el snapshot de «${central.nombre}» a la revisión vigente v${central.version} en este borrador sin modificar versiones publicadas ni otros catálogos.`,
+        confirmLabel: 'Actualizar revisión',
+        cancelLabel: 'Cancelar',
+        confirmIcon: 'sync',
+        confirmVariant: 'primary'
+      });
+    } finally {
+      this.confirmandoActualizacionCatalogo = false;
+    }
+
+    if (!confirmado || this.bloqueadoParaMutacion || !this.esAdministrador) return;
+    if (this.catalogosCentralesError) {
+      this.feedbackCatalogo.set({ tipo: 'error', mensaje: 'La biblioteca central dejó de estar verificada durante la confirmación; se conservó el snapshot previo.' });
+      return;
+    }
+    if (this.tieneCambiosLocalesSinGuardar()) {
+      this.feedbackCatalogo.set({ tipo: 'error', mensaje: 'Se detectaron cambios locales sin guardar durante la confirmación; se canceló la actualización para proteger su borrador.' });
+      return;
+    }
+    if (
+      this.versionCodigo !== expectedVersionCodigo
+      || this.versionNumero !== expectedVersionNumero
+      || (this.hashVersionPersistido ?? '').trim() !== expectedFormHash
+    ) {
+      this.feedbackCatalogo.set({ tipo: 'error', mensaje: 'La versión del borrador cambió durante la confirmación; se conservó el snapshot previo.' });
+      return;
+    }
+    const localActual = (this.model().catalogos ?? []).find(c => canonicalCatalogCode(c.codigo) === key);
+    const localMeta = localActual?.metadatosOriginales;
+    const localHashActual = typeof localMeta?.['hash'] === 'string'
+      ? localMeta['hash'].trim().toLowerCase()
+      : (typeof localMeta?.['catalogoHash'] === 'string' ? localMeta['catalogoHash'].trim().toLowerCase() : '');
+    if (!localActual || localHashActual !== expectedOriginHash) {
+      this.feedbackCatalogo.set({ tipo: 'error', mensaje: 'El snapshot origen del catálogo cambió durante la confirmación; no se aplicó el reemplazo.' });
+      return;
+    }
+    const centralVigente = this.catalogosCentralesSignal().find(c =>
+      c.id === expectedCentralId
+      && canonicalCatalogCode(c.codigo) === key
+      && c.version === expectedCentralVersion
+      && (c.hash ?? '').trim().toLowerCase() === expectedCentralHash
+      && this.esCatalogoCentralElegibleParaIncorporar(c)
+    );
+    if (!centralVigente) {
+      this.feedbackCatalogo.set({ tipo: 'error', mensaje: 'La revisión central seleccionada ya no está disponible o vigente; se conservó el snapshot anterior.' });
+      return;
+    }
+
+    const snapshot = this.construirSnapshotDesdeCentral(centralVigente);
     const actualizados = (this.model().catalogos ?? []).map(c =>
       canonicalCatalogCode(c.codigo) === key ? snapshot : c
     );
     this.model.set({ ...this.model(), catalogos: actualizados });
     this.catalogoActivoCodigo.set(snapshot.codigo);
-    this.feedbackCatalogo.set({ tipo: 'exito', mensaje: `Se actualizó «${central.nombre}» a la revisión v${central.version ?? 1} en este borrador. Guarde para persistir.` });
+    this.feedbackCatalogo.set({ tipo: 'exito', mensaje: `Se actualizó «${centralVigente.nombre}» a la revisión v${centralVigente.version} en este borrador. Guarde para persistir.` });
   }
 
   get bloqueadoParaMutacion(): boolean {
@@ -532,12 +656,8 @@ export class FormBuilderComponent implements OnInit, OnChanges {
       const posicion = Number.isInteger(ordenExistente) && ordenExistente > 0 ? ordenExistente : indice + 1;
       return Math.max(maximo, posicion);
     }, 0) + 1;
-    // Un campo canónico no puede recibir el primer catálogo disponible por
-    // posición. Si no existe una vinculación explícita en el contrato, la
-    // selección queda a cargo del administrador y no se persiste un catálogo ajeno.
-    const catalogoPredeterminado = ctrlDef.requiereCatalogo && !descriptor
-      ? this.catalogosDisponiblesParaCampos()[0]?.codigo
-      : undefined;
+    // Ningún selector genérico ni campo canónico recibe un catálogo por posición;
+    // la asociación queda siempre en manos del administrador por selección explícita.
     if (descriptor && current.secciones.some(s => s.campos.some(c => c.campoCanonicoId === descriptor.campoCanonicoId))) return;
     const nuevoCampo: CampoBuilderModel = descriptor
       ? construirCampoCanonicoBuilderModel(descriptor, {
@@ -550,7 +670,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
         clave: `campo_${totalCampos}`,
         etiqueta: `${ctrlDef.etiqueta} ${totalCampos}`,
         tipo: ctrlDef.tipo,
-        codigoCatalogo: ctrlDef.requiereCatalogo ? catalogoPredeterminado : undefined,
+        codigoCatalogo: undefined,
         obligatorio: true,
         soloLectura: ctrlDef.tipo === 'formula',
         persistirRespuesta: true,
@@ -583,6 +703,28 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     const activo = this.campoActivo();
     if (!activo || this.bloqueadoParaMutacion) return;
     const current = this.model();
+    const previo = current.secciones.flatMap(sec => sec.campos).find(c => c.id === activo.id) ?? null;
+    const prevCodeKey = canonicalCatalogCode(previo?.codigoCatalogo ?? '');
+    const nextCodeKey = canonicalCatalogCode(activo.codigoCatalogo ?? '');
+    const catalogoCambio = nextCodeKey !== '' && nextCodeKey !== prevCodeKey;
+
+    let catalogosActualizados = current.catalogos ?? [];
+    if (catalogoCambio && !catalogosActualizados.some(c => canonicalCatalogCode(c.codigo) === nextCodeKey)) {
+      if (this.catalogosCentralesError) {
+        activo.codigoCatalogo = previo?.codigoCatalogo;
+        this.feedbackCatalogo.set({ tipo: 'error', mensaje: 'La biblioteca central no está verificada; no se puede asociar un catálogo central hasta recargar correctamente.' });
+        return;
+      }
+      const central = this.ordenarCentralesPorElegibilidad(this.catalogosCentralesSignal())
+        .find(c => canonicalCatalogCode(c.codigo) === nextCodeKey);
+      if (!central || !this.esCatalogoCentralElegibleParaCaptura(central)) {
+        activo.codigoCatalogo = previo?.codigoCatalogo;
+        this.feedbackCatalogo.set({ tipo: 'error', mensaje: 'El catálogo seleccionado no es elegible para captura (pendiente de aprobación, sin revisión verificada o reservado a cálculo).' });
+        return;
+      }
+      catalogosActualizados = [...catalogosActualizados, this.construirSnapshotDesdeCentral(central)];
+    }
+
     const secciones = current.secciones.map(sec => {
       const indiceActual = sec.campos.findIndex(c => c.id === activo.id);
       if (indiceActual < 0) return sec;
@@ -597,22 +739,6 @@ export class FormBuilderComponent implements OnInit, OnChanges {
 
       return { ...sec, campos: this.reindexarOrdenCampos(camposSinActivo) };
     });
-
-    let catalogosActualizados = current.catalogos ?? [];
-    if (activo.codigoCatalogo) {
-      const codeKey = canonicalCatalogCode(activo.codigoCatalogo);
-      if (!catalogosActualizados.some(c => canonicalCatalogCode(c.codigo) === codeKey)) {
-        const central = this.catalogosCentralesSignal().find(c =>
-          canonicalCatalogCode(c.codigo) === codeKey
-          && c.activo
-          && !['DRAFT', 'IN_REVIEW'].includes((c.estado ?? '').trim().toUpperCase())
-          && (c.elementos?.length ?? 0) > 0
-        );
-        if (central) {
-          catalogosActualizados = [...catalogosActualizados, this.construirSnapshotDesdeCentral(central)];
-        }
-      }
-    }
 
     this.model.set({ ...current, secciones, catalogos: catalogosActualizados });
     const campoActualizado = secciones

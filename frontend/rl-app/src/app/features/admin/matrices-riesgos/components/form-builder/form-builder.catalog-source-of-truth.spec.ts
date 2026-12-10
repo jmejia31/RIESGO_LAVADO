@@ -223,23 +223,34 @@ describe('FormBuilderComponent — fuente de verdad de catálogos', () => {
     expect(component.validarYObtenerErrores(false)).toBe(true);
     expect(component.model().catalogos).toHaveLength(0);
 
-    // 2. Exponer catálogos centrales sin mutar el borrador
+    // 2. Exponer catálogos centrales sin mutar el borrador (pendiente DRAFT v2 NO oculta v1 APPROVED)
     const centralAprobado: CatalogoMatrices = {
       id: 501, codigo: 'MR_CANAL_CENTRAL', nombre: 'Canales de atención', activo: true, version: 1, estado: 'APPROVED',
       hash: 'a'.repeat(64), rolSemantico: 'CAPTURA',
       elementos: [{ id: 1, codigo: 'WEB', valor: 'Portal web', orden: 1, activo: true }]
+    };
+    const centralDraftMismoCodigo: CatalogoMatrices = {
+      id: 504, codigo: 'MR_CANAL_CENTRAL', nombre: 'Canales borrador v2', activo: false, version: 2, estado: 'DRAFT',
+      rolSemantico: 'CAPTURA',
+      elementos: [{ id: 4, codigo: 'NEW', valor: 'Nuevo', orden: 1, activo: true }]
     };
     const centralDraft: CatalogoMatrices = {
       id: 502, codigo: 'MR_PENDIENTE_DRAFT', nombre: 'Catálogo en borrador', activo: false, version: 1, estado: 'DRAFT',
       rolSemantico: 'CAPTURA',
       elementos: [{ id: 2, codigo: 'X', valor: 'Borrador', orden: 1, activo: true }]
     };
-    component.catalogosCentrales = [centralAprobado, centralDraft];
+    const centralCalculo: CatalogoMatrices = {
+      id: 505, codigo: 'CAT_NIVEL_RIESGO', nombre: 'Nivel de riesgo cálculo', activo: true, version: 1, estado: 'APPROVED',
+      hash: 'c'.repeat(64), rolSemantico: 'CALCULO',
+      elementos: [{ id: 5, codigo: '1', valor: 'Bajo', orden: 1, activo: true }]
+    };
+    component.catalogosCentrales = [centralDraftMismoCodigo, centralAprobado, centralDraft, centralCalculo];
     fixture.detectChanges();
 
     expect(component.model().catalogos).toHaveLength(0);
     const opciones = component.catalogosDisponiblesParaCampos();
     expect(opciones.find(o => o.codigo === 'MR_CANAL_CENTRAL')?.origen).toBe('biblioteca');
+    expect(opciones.find(o => o.codigo === 'MR_CANAL_CENTRAL')?.pendienteAprobacion).toBe(false);
     expect(opciones.find(o => o.codigo === 'MR_PENDIENTE_DRAFT')?.pendienteAprobacion).toBe(true);
 
     // 3. Intentar incorporar catálogo DRAFT queda bloqueado
@@ -247,18 +258,29 @@ describe('FormBuilderComponent — fuente de verdad de catálogos', () => {
     expect(component.model().catalogos).toHaveLength(0);
     expect(component.feedbackCatalogo()?.tipo).toBe('error');
 
-    // 4. Al asociar un catálogo central en un campo selector, incorpora únicamente ese catálogo
+    // 4. Agregar selector genérico NO auto-asocia el primer catálogo disponible; cambiar etiqueta tampoco incorpora nada
     const selector = component.tiposControles.find(tipo => tipo.tipo === 'selector-catalogo')!;
     component.agregarCampoASeccion(component.model().secciones[0].id, selector);
     const campoActivo = component.campoActivo()!;
+    expect(campoActivo.codigoCatalogo).toBeUndefined();
+    campoActivo.etiqueta = 'Canal elegido';
+    component.alCambiarPropiedadCampo();
+    expect(component.model().catalogos).toHaveLength(0);
+
+    // Rechaza asociar un catálogo de rol CALCULO como selector de captura
+    campoActivo.codigoCatalogo = 'CAT_NIVEL_RIESGO';
+    component.alCambiarPropiedadCampo();
+    expect(campoActivo.codigoCatalogo).toBeUndefined();
+    expect(component.model().catalogos).toHaveLength(0);
+
+    // Al seleccionar explícitamente un catálogo de captura elegible, incorpora únicamente ese catálogo
     campoActivo.codigoCatalogo = 'MR_CANAL_CENTRAL';
     component.alCambiarPropiedadCampo();
-
     expect(component.model().catalogos.map(c => c.codigo)).toEqual(['MR_CANAL_CENTRAL']);
     expect(component.model().catalogos[0].elementos.map(e => e.codigo)).toEqual(['WEB']);
     expect(component.validarYObtenerErrores(false)).toBe(true);
 
-    // 5. Una nueva revisión central NO sobrescribe automáticamente el snapshot del formulario hasta confirmación explícita
+    // 5. Actualización individual bloquea si hay cambios locales sin guardar
     const centralV2: CatalogoMatrices = {
       id: 503, codigo: 'MR_CANAL_CENTRAL', nombre: 'Canales de atención v2', activo: true, version: 2, estado: 'APPROVED',
       hash: 'b'.repeat(64), rolSemantico: 'CAPTURA',
@@ -269,15 +291,45 @@ describe('FormBuilderComponent — fuente de verdad de catálogos', () => {
     };
     component.catalogosCentrales = [centralV2];
     fixture.detectChanges();
+    await component.actualizarRevisionCatalogoDesdeBiblioteca(centralV2);
+    expect(confirmation.confirm).not.toHaveBeenCalled();
     expect(component.model().catalogos[0].elementos).toHaveLength(1);
+
+    // 6. En borrador limpio persistido: cancelación y cambio de hash durante confirmación preservan v1; confirmación válida actualiza a v2
+    crearComponente(JSON.stringify({
+      codigoFormulario: 'FORM_LIMPIO_V1',
+      nombreFormulario: 'Formulario limpio v1',
+      secciones: [{ id: 'sec_1', clave: 'sec_1', titulo: 'Datos', orden: 1, columnasPorFila: 1, campos: [] }],
+      catalogos: [{
+        codigo: 'MR_CANAL_CENTRAL',
+        nombre: 'Canales de atención',
+        elementos: [{ codigo: 'WEB', valor: 'Portal web', orden: 1 }],
+        metadatosOriginales: { catalogoId: 501, codigo: 'MR_CANAL_CENTRAL', revision: 1, hash: 'a'.repeat(64), rolSemantico: 'CAPTURA' }
+      }]
+    }));
+    component.hashVersionPersistido = 'hash_form_v1';
+    component.catalogosCentrales = [centralV2];
+    fixture.detectChanges();
     expect(component.catalogosCentralesDisponiblesEnTab().find(item => item.catalogo.codigo === 'MR_CANAL_CENTRAL')?.estado).toBe('actualizable');
 
+    confirmation.confirm.mockResolvedValueOnce(false);
     await component.actualizarRevisionCatalogoDesdeBiblioteca(centralV2);
-    expect(confirmation.confirm).toHaveBeenCalledOnce();
+    expect(component.model().catalogos[0].elementos).toHaveLength(1);
+
+    confirmation.confirm.mockImplementationOnce(async () => {
+      component.hashVersionPersistido = 'hash_form_cambiado';
+      return true;
+    });
+    await component.actualizarRevisionCatalogoDesdeBiblioteca(centralV2);
+    expect(component.model().catalogos[0].elementos).toHaveLength(1);
+
+    component.hashVersionPersistido = 'hash_form_v1';
+    confirmation.confirm.mockResolvedValueOnce(true);
+    await component.actualizarRevisionCatalogoDesdeBiblioteca(centralV2);
     expect(component.model().catalogos[0].elementos).toHaveLength(2);
     expect(component.model().catalogos[0].nombre).toBe('Canales de atención v2');
 
-    // 6. Error de lectura de biblioteca central conserva los snapshots existentes del borrador
+    // 7. Error de lectura de biblioteca central conserva snapshots y bloquea nueva incorporación
     component.catalogosCentralesError = 'No se pudo consultar la biblioteca central.';
     fixture.detectChanges();
     expect(component.model().catalogos).toHaveLength(1);

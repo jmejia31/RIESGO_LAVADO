@@ -8,12 +8,24 @@ WHENEVER SQLERROR EXIT SQL.SQLCODE
 
 DECLARE
     v_gov_cols       NUMBER := 0;
-    v_constraints    NUMBER := 0;
+    v_uq_cols        NUMBER := 0;
+    v_ck_count       NUMBER := 0;
     v_ux_activo      NUMBER := 0;
+    v_ux_expr        NUMBER := 0;
     v_invalid_state  NUMBER := 0;
     v_dup_activos    NUMBER := 0;
     v_sin_revision   NUMBER := 0;
+    v_mismatch_ver   NUMBER := 0;
+    v_mismatch_hash  NUMBER := 0;
+    v_mismatch_cod   NUMBER := 0;
+    v_mismatch_nom   NUMBER := 0;
+    v_mismatch_rol   NUMBER := 0;
     v_total_activos  NUMBER := 0;
+    v_json_text      VARCHAR2(32767);
+    v_pos            PLS_INTEGER;
+    v_end            PLS_INTEGER;
+    v_nom_snap       VARCHAR2(400);
+    v_rol_snap       VARCHAR2(80);
 BEGIN
     SELECT COUNT(DISTINCT COLUMN_NAME)
       INTO v_gov_cols
@@ -28,26 +40,47 @@ BEGIN
         RAISE_APPLICATION_ERROR(-20720, 'POSTCHECK FALLIDO: Se esperaban 8 columnas de gobernanza y se encontraron ' || v_gov_cols || '.');
     END IF;
 
+    -- Validar UQ_RL_MR_CAT_COD_VER por definicion (tipo U, habilitada, columnas exactas CAT_CODIGO + CAT_VERSION)
     SELECT COUNT(*)
-      INTO v_constraints
+      INTO v_uq_cols
+      FROM USER_CONSTRAINTS c
+      JOIN USER_CONS_COLUMNS cc ON cc.CONSTRAINT_NAME = c.CONSTRAINT_NAME AND cc.TABLE_NAME = c.TABLE_NAME
+     WHERE c.TABLE_NAME = 'RL_MR_CATALOGOS'
+       AND c.CONSTRAINT_NAME = 'UQ_RL_MR_CAT_COD_VER'
+       AND c.CONSTRAINT_TYPE = 'U'
+       AND c.STATUS = 'ENABLED'
+       AND ((cc.POSITION = 1 AND cc.COLUMN_NAME = 'CAT_CODIGO')
+         OR (cc.POSITION = 2 AND cc.COLUMN_NAME = 'CAT_VERSION'));
+
+    SELECT COUNT(*)
+      INTO v_ck_count
       FROM USER_CONSTRAINTS
      WHERE TABLE_NAME = 'RL_MR_CATALOGOS'
-       AND CONSTRAINT_NAME IN ('UQ_RL_MR_CAT_COD_VER', 'CK_RL_MR_CAT_VER', 'CK_RL_MR_CAT_ESTADO')
+       AND CONSTRAINT_NAME IN ('CK_RL_MR_CAT_VER', 'CK_RL_MR_CAT_ESTADO')
+       AND CONSTRAINT_TYPE = 'C'
        AND STATUS = 'ENABLED';
 
-    IF v_constraints <> 3 THEN
-        RAISE_APPLICATION_ERROR(-20721, 'POSTCHECK FALLIDO: Restricciones de gobernanza habilitadas incompletas (' || v_constraints || ' de 3).');
+    IF v_uq_cols <> 2 OR v_ck_count <> 2 THEN
+        RAISE_APPLICATION_ERROR(-20721, 'POSTCHECK FALLIDO: Restricciones de gobernanza incompletas por definicion (UQ cols=' || v_uq_cols || '/2, CK=' || v_ck_count || '/2).');
     END IF;
 
+    -- Validar indice unico funcional UX_RL_MR_CAT_COD_ACTIVO por unicidad y expresion
     SELECT COUNT(*)
       INTO v_ux_activo
       FROM USER_INDEXES
      WHERE TABLE_NAME = 'RL_MR_CATALOGOS'
        AND INDEX_NAME = 'UX_RL_MR_CAT_COD_ACTIVO'
+       AND UNIQUENESS = 'UNIQUE'
        AND STATUS = 'VALID';
 
-    IF v_ux_activo <> 1 THEN
-        RAISE_APPLICATION_ERROR(-20722, 'POSTCHECK FALLIDO: Indice UX_RL_MR_CAT_COD_ACTIVO ausente o invalido.');
+    SELECT COUNT(*)
+      INTO v_ux_expr
+      FROM USER_IND_EXPRESSIONS
+     WHERE TABLE_NAME = 'RL_MR_CATALOGOS'
+       AND INDEX_NAME = 'UX_RL_MR_CAT_COD_ACTIVO';
+
+    IF v_ux_activo <> 1 OR v_ux_expr <> 1 THEN
+        RAISE_APPLICATION_ERROR(-20722, 'POSTCHECK FALLIDO: Indice unico funcional UX_RL_MR_CAT_COD_ACTIVO ausente, no unico o invalido.');
     END IF;
 
     SELECT COUNT(*)
@@ -85,6 +118,77 @@ BEGIN
 
     IF v_sin_revision > 0 THEN
         RAISE_APPLICATION_ERROR(-20725, 'POSTCHECK FALLIDO: Hay catalogos activos sin revision persistida.');
+    END IF;
+
+    -- Concordancia integral maestro <-> ultima revision persistida (version, hash, nombre y rol)
+    FOR rec IN (
+        SELECT c.CAT_ID,
+               c.CAT_CODIGO,
+               c.CAT_NOMBRE,
+               c.CAT_VERSION,
+               c.CAT_HASH,
+               c.CAT_ROL_SEMANTICO,
+               r.CREV_VERSION,
+               r.CREV_HASH,
+               r.CREV_SNAPSHOT_JSON
+          FROM RL_MR_CATALOGOS c
+          JOIN (
+              SELECT CREV_CATALOGO_ID,
+                     CREV_VERSION,
+                     CREV_HASH,
+                     CREV_SNAPSHOT_JSON,
+                     ROW_NUMBER() OVER (PARTITION BY CREV_CATALOGO_ID ORDER BY CREV_VERSION DESC) AS RN
+                FROM RL_MR_CATALOGOS_REVISIONES
+          ) r ON r.CREV_CATALOGO_ID = c.CAT_ID AND r.RN = 1
+         WHERE c.CAT_ACTIVO = 1
+    ) LOOP
+        IF rec.CAT_VERSION <> rec.CREV_VERSION THEN
+            v_mismatch_ver := v_mismatch_ver + 1;
+        END IF;
+        IF rec.CAT_HASH IS NULL OR LOWER(TRIM(rec.CAT_HASH)) <> LOWER(TRIM(rec.CREV_HASH)) THEN
+            v_mismatch_hash := v_mismatch_hash + 1;
+        END IF;
+        v_json_text := DBMS_LOB.SUBSTR(rec.CREV_SNAPSHOT_JSON, 32767, 1);
+        IF INSTR(UPPER(v_json_text), '"CODIGO":"' || UPPER(TRIM(rec.CAT_CODIGO)) || '"') = 0 THEN
+            v_mismatch_cod := v_mismatch_cod + 1;
+        END IF;
+
+        v_nom_snap := NULL;
+        v_pos := INSTR(v_json_text, '"nombre":"');
+        IF v_pos > 0 THEN
+            v_pos := v_pos + LENGTH('"nombre":"');
+            v_end := INSTR(v_json_text, '"', v_pos);
+            IF v_end > v_pos THEN
+                v_nom_snap := SUBSTR(v_json_text, v_pos, v_end - v_pos);
+            END IF;
+        END IF;
+        IF v_nom_snap IS NULL OR (INSTR(v_nom_snap, '\u') = 0 AND v_nom_snap <> rec.CAT_NOMBRE) THEN
+            v_mismatch_nom := v_mismatch_nom + 1;
+        END IF;
+
+        v_rol_snap := NULL;
+        v_pos := INSTR(v_json_text, '"rolSemantico":"');
+        IF v_pos > 0 THEN
+            v_pos := v_pos + LENGTH('"rolSemantico":"');
+            v_end := INSTR(v_json_text, '"', v_pos);
+            IF v_end > v_pos THEN
+                v_rol_snap := UPPER(TRIM(SUBSTR(v_json_text, v_pos, v_end - v_pos)));
+            END IF;
+        END IF;
+        IF v_rol_snap IS NOT NULL AND (rec.CAT_ROL_SEMANTICO IS NULL OR UPPER(TRIM(rec.CAT_ROL_SEMANTICO)) <> v_rol_snap) THEN
+            v_mismatch_rol := v_mismatch_rol + 1;
+        END IF;
+    END LOOP;
+
+    IF v_mismatch_ver > 0 OR v_mismatch_hash > 0 OR v_mismatch_cod > 0 OR v_mismatch_nom > 0 OR v_mismatch_rol > 0 THEN
+        RAISE_APPLICATION_ERROR(
+            -20726,
+            'POSTCHECK FALLIDO: Divergencia maestro/revision (version=' || v_mismatch_ver
+            || ', hash=' || v_mismatch_hash
+            || ', codigo=' || v_mismatch_cod
+            || ', nombre=' || v_mismatch_nom
+            || ', rol=' || v_mismatch_rol || ').'
+        );
     END IF;
 
     SELECT COUNT(*)

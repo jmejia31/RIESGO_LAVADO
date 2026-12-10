@@ -95,7 +95,43 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         long familiaId,
         string codigoFormulario,
         string jsonConfig,
-        long usuarioId) => CrearBorradorFormularioInternoAsync(familiaId, codigoFormulario, jsonConfig, usuarioId, incorporarCatalogosInstitucionales: true, actualizarSnapshotsAprobados: false);
+        long usuarioId) => CrearBorradorFormularioInternoAsync(
+            familiaId,
+            codigoFormulario,
+            jsonConfig,
+            usuarioId,
+            incorporarCatalogosInstitucionales: ContieneCamposCanonicosInstitucionales(jsonConfig),
+            actualizarSnapshotsAprobados: false);
+
+    private static bool ContieneCamposCanonicosInstitucionales(string jsonConfig)
+    {
+        if (string.IsNullOrWhiteSpace(jsonConfig)) return false;
+        try
+        {
+            JsonNode? root = JsonNode.Parse(jsonConfig);
+            if (root is not JsonObject obj) return false;
+            JsonObject target = obj["definicionFormulario"] as JsonObject ?? obj;
+            if (target["secciones"] is not JsonArray secciones) return false;
+            foreach (JsonObject seccion in secciones.OfType<JsonObject>())
+            {
+                if (seccion["campos"] is not JsonArray campos) continue;
+                foreach (JsonObject campo in campos.OfType<JsonObject>())
+                {
+                    if (campo["campoCanonicoId"] is JsonValue value
+                        && ((value.TryGetValue<int>(out int idInt) && idInt > 0)
+                            || (value.TryGetValue<long>(out long idLong) && idLong > 0)))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+        return false;
+    }
 
     private async Task<long> CrearBorradorFormularioInternoAsync(
         long familiaId,
@@ -163,6 +199,19 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 jsonConfig = merge.Definition.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
                 jsonConfig = await AgregarMetadatosPersistidosAsync(conn, trans, jsonConfig, CancellationToken.None);
                 await BloquearAsociacionesCatalogoAsync(conn, trans, jsonConfig, CancellationToken.None);
+            }
+            else
+            {
+                // Generic opt-in forms do NOT materialize the full central library automatically.
+                // If the draft or clone explicitly declares snapshots, still enforce clone retirement checks,
+                // persisted metadata and association locks.
+                if (excluirCatalogosRetiradosDeClon)
+                    jsonConfig = await QuitarSnapshotsRetiradosDelClonAsync(conn, trans, jsonConfig);
+                if (CatalogoSnapshotBiblioteca.Leer(jsonConfig).Count > 0)
+                {
+                    jsonConfig = await AgregarMetadatosPersistidosAsync(conn, trans, jsonConfig, CancellationToken.None);
+                    await BloquearAsociacionesCatalogoAsync(conn, trans, jsonConfig, CancellationToken.None);
+                }
             }
 
             const string sqlMax = @"
@@ -288,8 +337,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             origen.VerCodigo,
             jsonClonado,
             usuarioId,
-            incorporarCatalogosInstitucionales: true,
-            actualizarSnapshotsAprobados: true,
+            incorporarCatalogosInstitucionales: ContieneCamposCanonicosInstitucionales(jsonClonado),
+            actualizarSnapshotsAprobados: false,
             excluirCatalogosRetiradosDeClon: true);
     }
 
@@ -315,7 +364,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                                  r.CREV_VERSION,r.CREV_HASH,r.CREV_SNAPSHOT_JSON,
                                  ROW_NUMBER() OVER (PARTITION BY c.CAT_ID ORDER BY r.CREV_VERSION DESC) AS RN
                             FROM RL_MR_CATALOGOS c JOIN RL_MR_CATALOGOS_REVISIONES r ON r.CREV_CATALOGO_ID=c.CAT_ID
-                           WHERE c.CAT_ACTIVO=1 AND c.CAT_ESTADO IN ('APPROVED','LEGACY_REVIEW','DRAFT')
+                           WHERE c.CAT_ACTIVO=1 AND c.CAT_ESTADO IN ('APPROVED','LEGACY_REVIEW')
                              AND (SELECT COUNT(*) FROM RL_MR_CATALOGOS identity_row
                                    WHERE identity_row.CAT_ACTIVO=1
                                      AND UPPER(TRIM(identity_row.CAT_CODIGO))=UPPER(TRIM(c.CAT_CODIGO)))=1)

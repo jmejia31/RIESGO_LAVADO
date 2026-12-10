@@ -3252,41 +3252,66 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   cargarCatalogosCentrales(): void {
     if (!this.catalogosService) return;
     this.catalogosCentralError.set(null);
-    const admin$ = typeof this.catalogosService.bibliotecaAdministracion === 'function'
+    if (typeof this.catalogosService.bibliotecaMatrices !== 'function') {
+      this.catalogosCentralDisponibles.set([]);
+      this.catalogosCentralError.set('No se pudo consultar la biblioteca central verificada de catálogos. Se conservan los snapshots guardados en este borrador y se bloqueó la incorporación central.');
+      return;
+    }
+
+    const biblioteca$ = this.catalogosService.bibliotecaMatrices();
+    const adminPendientes$ = typeof this.catalogosService.bibliotecaAdministracion === 'function'
       ? this.catalogosService.bibliotecaAdministracion('local').pipe(
-          map(res => Array.isArray(res) ? res : (res.catalogos ?? [])),
-          catchError(() => typeof this.catalogosService!.bibliotecaMatrices === 'function'
-            ? this.catalogosService!.bibliotecaMatrices()
-            : this.catalogosService!.matrices(false, 'local'))
+          map(res => (Array.isArray(res) ? res : (res.catalogos ?? [])).filter(item => {
+            const estado = (item.estado ?? '').trim().toUpperCase();
+            return estado === 'DRAFT' || estado === 'IN_REVIEW';
+          })),
+          catchError(() => of<CatalogoMatrices[]>([]))
         )
-      : typeof this.catalogosService.bibliotecaMatrices === 'function'
-        ? this.catalogosService.bibliotecaMatrices()
-        : this.catalogosService.matrices(false, 'local');
-    const biblioteca$ = typeof this.catalogosService.bibliotecaMatrices === 'function'
-      ? this.catalogosService.bibliotecaMatrices().pipe(catchError(() => of<CatalogoMatrices[]>([])))
       : of<CatalogoMatrices[]>([]);
 
-    forkJoin({ admin: admin$, biblioteca: biblioteca$ }).subscribe({
-      next: ({ admin, biblioteca }) => {
-        const revPorId = new Map<number, CatalogoMatrices>(biblioteca.map(c => [c.id, c]));
-        const enriquecidos = admin.map(item => {
-          const rev = revPorId.get(item.id);
-          return rev
-            ? {
-                ...item,
-                version: rev.version ?? item.version,
-                hash: rev.hash ?? item.hash,
-                rolSemantico: item.rolSemantico ?? rev.rolSemantico,
-                estado: item.estado && item.estado !== 'LEGACY_REVIEW' ? item.estado : (rev.estado ?? item.estado)
-              }
-            : item;
+    forkJoin({ biblioteca: biblioteca$, pendientes: adminPendientes$ }).subscribe({
+      next: ({ biblioteca, pendientes }) => {
+        const verificados = biblioteca.filter(item => {
+          const estado = (item.estado ?? '').trim().toUpperCase();
+          return item.activo
+            && estado !== 'DRAFT'
+            && estado !== 'IN_REVIEW'
+            && estado !== 'RETIRED'
+            && estado !== 'REJECTED'
+            && item.id > 0
+            && typeof item.version === 'number'
+            && Number.isInteger(item.version)
+            && item.version >= 1
+            && typeof item.hash === 'string'
+            && /^[a-f\d]{64}$/i.test(item.hash.trim())
+            && Array.isArray(item.elementos)
+            && item.elementos.some(e => e.activo);
         });
-        this.catalogosCentralDisponibles.set(enriquecidos);
+        const porCodigo = new Map<string, CatalogoMatrices>();
+        for (const item of verificados) {
+          const key = item.codigo.trim().toUpperCase();
+          if (!key) continue;
+          const prev = porCodigo.get(key);
+          if (!prev || (item.version ?? 0) > (prev.version ?? 0)) {
+            porCodigo.set(key, item);
+          }
+        }
+        // Solo agregar pendientes (DRAFT/IN_REVIEW) como no ejecutables cuando no ocultan una revisión aprobada vigente
+        for (const pending of pendientes) {
+          const key = pending.codigo.trim().toUpperCase();
+          if (!key || porCodigo.has(key)) continue;
+          porCodigo.set(key, {
+            ...pending,
+            activo: false,
+            hash: undefined
+          });
+        }
+        this.catalogosCentralDisponibles.set([...porCodigo.values()]);
         this.catalogosCentralError.set(null);
       },
       error: () => {
         this.catalogosCentralDisponibles.set([]);
-        this.catalogosCentralError.set('No se pudo consultar la biblioteca central de catálogos. Se conservan los snapshots guardados en este borrador.');
+        this.catalogosCentralError.set('No se pudo consultar la biblioteca central verificada de catálogos. Se conservan los snapshots guardados en este borrador y se bloqueó la incorporación o actualización central.');
       }
     });
   }

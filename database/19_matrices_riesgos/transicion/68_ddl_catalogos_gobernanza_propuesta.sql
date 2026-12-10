@@ -3,6 +3,19 @@
 -- Issue #65 - Nivel 5 (N5-CAT-GESTOR)
 -- ADVERTENCIA: Propuesta pendiente de autorizacion expresa del propietario y DBA.
 -- NO ejecutar contra Oracle institucional sin aprobacion formal y respaldo previo.
+--
+-- NOTA CRITICA ORACLE 11g (COMMITS IMPLICITOS EN DDL):
+--   Cada sentencia EXECUTE IMMEDIATE con DDL (ALTER TABLE / CREATE INDEX)
+--   ejecuta COMMIT implicito en Oracle 11g; WHENEVER SQLERROR NO revierte DDL
+--   ya confirmado. Precondiciones obligatorias:
+--   1. Respaldo fisico/logico verificado (RMAN o DataPump) previo a la ventana.
+--   2. Ejecutar 67_precheck_catalogos_gobernanza_solo_lectura.sql en PASS.
+--   3. Puntos de no retorno: (a) ADD de las 8 columnas; (b) reemplazo de
+--      UQ_RL_MR_CAT_COD por UQ_RL_MR_CAT_COD_VER; (c) CREATE UNIQUE INDEX
+--      UX_RL_MR_CAT_COD_ACTIVO. Ante fallo parcial, corregir la causa y
+--      re-ejecutar 68 (idempotente sin sobrescribir metadatos gobernados) o
+--      restaurar desde respaldo DBA / ejecutar 70 si no hubo altas gobernadas.
+--   4. Verificar con 69_postcheck_catalogos_gobernanza_solo_lectura.sql.
 -- ============================================================================
 SET SERVEROUTPUT ON
 WHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK
@@ -191,17 +204,18 @@ BEGIN
                 'UPDATE RL_MR_CATALOGOS
                     SET CAT_VERSION = NVL(:ver, CAT_VERSION),
                         CAT_HASH = NVL(:hash_val, CAT_HASH),
-                        CAT_ROL_SEMANTICO = NVL(CAT_ROL_SEMANTICO, :rol_val),
-                        CAT_ESTADO = CASE WHEN CAT_ESTADO = ''LEGACY_REVIEW'' THEN ''LEGACY_REVIEW'' ELSE CAT_ESTADO END
-                  WHERE CAT_ID = :id'
+                        CAT_ROL_SEMANTICO = NVL(CAT_ROL_SEMANTICO, :rol_val)
+                  WHERE CAT_ID = :id
+                    AND CAT_ESTADO = ''LEGACY_REVIEW'''
                 USING rev_rec.CREV_VERSION, rev_rec.CREV_HASH, v_rol_snapshot, rev_rec.CAT_ID;
         ELSE
             EXECUTE IMMEDIATE
                 'UPDATE RL_MR_CATALOGOS
-                    SET CAT_ESTADO = CASE WHEN CAT_ESTADO = ''LEGACY_REVIEW'' THEN ''RETIRED'' ELSE CAT_ESTADO END,
-                        CAT_HASH = NVL(:hash_val, CAT_HASH),
+                    SET CAT_ESTADO = ''RETIRED'',
+                        CAT_HASH = NVL(CAT_HASH, :hash_val),
                         CAT_ROL_SEMANTICO = NVL(CAT_ROL_SEMANTICO, :rol_val)
-                  WHERE CAT_ID = :id'
+                  WHERE CAT_ID = :id
+                    AND CAT_ESTADO = ''LEGACY_REVIEW'''
                 USING rev_rec.CREV_HASH, v_rol_snapshot, rev_rec.CAT_ID;
         END IF;
     END LOOP;

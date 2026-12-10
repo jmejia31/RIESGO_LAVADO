@@ -1,8 +1,10 @@
 -- ============================================================================
 -- PROPUESTA DBA - ROLLBACK SEGURO (FAIL-CLOSED) GOBERNANZA DE CATALOGOS
 -- Issue #65 - Nivel 5 (N5-CAT-GESTOR)
--- Falla cerrado si ya existen borradores, revisiones en flujo o multiples
--- versiones gobernadas para impedir perdida silenciosa de datos.
+-- Falla cerrado si ya existen borradores, revisiones en flujo, aprobados o
+-- multiples versiones fisicas para impedir perdida silenciosa de datos.
+-- NOTA ORACLE 11g: Cada DDL (DROP INDEX / ALTER TABLE) ejecuta COMMIT implicito;
+-- respaldar (RMAN/DataPump) antes de ejecutar este script.
 -- ============================================================================
 SET SERVEROUTPUT ON
 WHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK
@@ -32,24 +34,24 @@ BEGIN
         RAISE_APPLICATION_ERROR(-20740, 'ROLLBACK BLOQUEADO: Esquema parcial inconsistente (' || v_gov_cols || ' de 8 columnas).');
     END IF;
 
-    EXECUTE IMMEDIATE 'SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_ESTADO IN (''DRAFT'',''IN_REVIEW'',''APPROVED'')'
+    EXECUTE IMMEDIATE 'SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_ESTADO IN (''DRAFT'',''IN_REVIEW'',''APPROVED'',''REJECTED'') OR CAT_CREADOR_ID IS NOT NULL OR CAT_APROBADOR_ID IS NOT NULL'
        INTO v_en_flujo;
 
     IF v_en_flujo > 0 THEN
-        RAISE_APPLICATION_ERROR(-20741, 'ROLLBACK BLOQUEADO: Existen ' || v_en_flujo || ' catalogos en flujo gobernado (DRAFT/IN_REVIEW/APPROVED). Respalde o migre antes de revertir.');
+        RAISE_APPLICATION_ERROR(-20741, 'ROLLBACK BLOQUEADO: Existen ' || v_en_flujo || ' catalogos en flujo gobernado. Respalde o migre antes de revertir.');
     END IF;
 
     SELECT COUNT(*)
       INTO v_multiversion
       FROM (
-          SELECT UPPER(TRIM(CAT_CODIGO))
+          SELECT CAT_CODIGO
             FROM RL_MR_CATALOGOS
-           GROUP BY UPPER(TRIM(CAT_CODIGO))
+           GROUP BY CAT_CODIGO
           HAVING COUNT(*) > 1
       );
 
     IF v_multiversion > 0 THEN
-        RAISE_APPLICATION_ERROR(-20742, 'ROLLBACK BLOQUEADO: Existen codigos canonicos con multiples filas fisicas; no se puede restaurar unicidad simple sin perdida de historial.');
+        RAISE_APPLICATION_ERROR(-20742, 'ROLLBACK BLOQUEADO: Existen codigos fisicos CAT_CODIGO con multiples filas; no se puede restaurar UQ_RL_MR_CAT_COD sin perdida de historial.');
     END IF;
 
     SELECT COUNT(*)

@@ -54,7 +54,7 @@ public static class CatalogLibraryMerger
             additionByCode.Add(code, snapshot);
         }
 
-        CatalogoMatricesDto[] eligible = approved.Where(c => (c.Estado is "APPROVED" or "PERSISTED" or "DRAFT" or "LEGACY_REVIEW") && c.Activo).ToArray();
+        CatalogoMatricesDto[] eligible = approved.Where(c => (c.Estado is "APPROVED" or "PERSISTED" or "LEGACY_REVIEW") && c.Activo).ToArray();
         var duplicateCodes = eligible.GroupBy(c => c.Codigo.Trim(), StringComparer.OrdinalIgnoreCase)
             .Where(group => group.Count() != 1).Select(group => group.Key).ToArray();
         if (duplicateCodes.Length != 0)

@@ -9,31 +9,31 @@ namespace RL.API.Tests.Features.MatricesRiesgos;
 public sealed class CatalogLibraryMergerTests
 {
     [Fact]
-    public void PersistedDraftCatalog_IsReusableAcrossFamiliesAndBindsOnlyItsCanonicalCode()
+    public void DraftAndInReviewCatalogs_AreExcludedWhileApprovedAndLegacyReviewAreEligible()
     {
         CatalogoMatricesDto draftCatalog = new(42, "MR_AREA_PRINCIPAL", "Áreas institucionales", true,
             [new ElementoCatalogoMatricesDto(51, "AREA_1", "Área uno", 1, true)],
             1, "DRAFT", "HASH-DRAFT", null);
+        CatalogoMatricesDto reviewCatalog = new(43, "MR_AREA_RESPONSABLE", "Área responsable", true,
+            [new ElementoCatalogoMatricesDto(52, "RESP_1", "Cumplimiento", 1, true)],
+            1, "IN_REVIEW", "HASH-REV", null);
+        CatalogoMatricesDto legacyCatalog = new(44, "MR_TIPO_RIESGO", "Tipo de riesgo", true,
+            [new ElementoCatalogoMatricesDto(53, "TR_1", "Operativo", 1, true)],
+            1, "LEGACY_REVIEW", "HASH-LEG", "CAPTURA");
         JsonNode draft = JsonNode.Parse("""{"secciones":[{"campos":[{"campoCanonicoId":3,"tipo":"texto"}]}],"catalogos":[]}""")!;
 
-        CatalogMergeResult result = CatalogLibraryMerger.IncludeApproved(draft, [draftCatalog], replaceForNewDraft: true);
+        CatalogMergeResult result = CatalogLibraryMerger.IncludeApproved(draft, [draftCatalog, reviewCatalog, legacyCatalog], replaceForNewDraft: true);
         JsonObject definition = Assert.IsType<JsonObject>(result.Definition);
 
         JsonObject areaField = Assert.IsType<JsonObject>(definition["secciones"]![0]!["campos"]![0]);
         Assert.Equal("texto", areaField["tipo"]!.GetValue<string>());
         Assert.Null(areaField["codigoCatalogo"]);
-        Assert.Equal("DRAFT", definition["catalogos"]![0]!["metadatosOriginales"]!["estadoAprobacion"]!.GetValue<string>());
-        Assert.Equal("HASH-DRAFT", definition["catalogos"]![0]!["metadatosOriginales"]!["catalogoHash"]!.GetValue<string>());
-
-        areaField["tipo"] = "selector-catalogo";
-        areaField["codigoCatalogo"] = "MR_AREA_PRINCIPAL";
-        CatalogMergeResult reused = CatalogLibraryMerger.IncludeApproved(
-            definition, [draftCatalog], replaceForNewDraft: false, preserveFieldBindings: true);
-
-        JsonObject reusedDefinition = Assert.IsType<JsonObject>(reused.Definition);
-        Assert.Equal("MR_AREA_PRINCIPAL", reusedDefinition["secciones"]![0]!["campos"]![0]!["codigoCatalogo"]!.GetValue<string>());
-        Assert.Equal(0, reused.Added);
-        Assert.Empty(reused.Conflicts);
+        Assert.Equal(1, result.Added);
+        Assert.Empty(result.Conflicts);
+        Assert.Single(definition["catalogos"]!.AsArray());
+        Assert.Equal("MR_TIPO_RIESGO", definition["catalogos"]![0]!["codigo"]!.GetValue<string>());
+        Assert.Equal("LEGACY_REVIEW", definition["catalogos"]![0]!["metadatosOriginales"]!["estadoAprobacion"]!.GetValue<string>());
+        Assert.Equal("HASH-LEG", definition["catalogos"]![0]!["metadatosOriginales"]!["catalogoHash"]!.GetValue<string>());
     }
 
     [Fact]
