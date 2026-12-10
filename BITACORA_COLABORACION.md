@@ -1,3 +1,10 @@
+# 2026-12-10 15:48 -06:00 — Issue #65 Nivel 5: aplicar script oficial `29_ddl_familia_predeterminada_fp1.sql` en esquema XE descartable (ANTIG)
+
+- **Rama y commits:** `desarrollo`; base `417b53e94a7576396bb994a4b3f36496fd0df6d7` (Gate `48653109965` fallido exclusivamente por `ORA-00904: "F"."FAM_PREDETERMINADA"` al crear familia sintética en paso 32; 16/16 repo XE, transición DBA 67–70, 47/47 publicaciones y gestor central previos en verde); `SOURCE_CODE_SHA=823c7a77b7aee248b53fb02650675c86f7b78cb8` (1 archivo, `+1` línea).
+- **Cambio:** `CalculoConfiguracionPublicationOracleIntegrationTests.cs` (`CreatePrerequisiteObjectsAsync`) reutiliza el contrato estructural oficial `database/19_matrices_riesgos/transicion/29_ddl_familia_predeterminada_fp1.sql` tras crear `RL_MR_FAMILIAS_FORMULARIO` (columna `FAM_PREDETERMINADA`, `CK_RL_MR_FAM_PREDET` e índice `UQ_RL_MR_FAMILIA_DEFAULT`). Código productivo intacto.
+- **Validaciones:** auditoría estática completa de columnas `FAM_*`/`VER_*`, tablas de `CrearFamilia`/`CrearBorrador`/`ActualizarBorrador`/`Publicar`/`Retirar`, bindings HTTP y publicación `0` fórmulas; `git -c core.whitespace=cr-at-eol diff --cached --check` (`PASS`). Sin builds, pruebas, lint, Docker, XE ni Playwright locales; sin accesos a Oracle institucional.
+- **Continuación:** Quality Gate remoto del SHA publicado, revisión de `CHAT`, UAT residual de Javier y decisión DBA sobre `67–70`. Issue #65 permanece `OPEN`; Nivel 6 no iniciado.
+
 # 2026-12-10 15:40 -06:00 — Issue #65 Nivel 5: corrección quirúrgica CS1503, parser exacto CK_ESTADO, contrato único hash y CLI DBA postcheck (ANTIG)
 
 - **Rama y commits:** `desarrollo`; base `2f24906c3fd2b92d17a7cc12f2433c03b958da28` (Gate `48651814790` finalizado `FAILURE` solo por `CS1503` en L1308); `SOURCE_CODE_SHA=cb41e4a355a360d2bcabd6aead9cd753f4ca70a2` (4 archivos selectivos).
