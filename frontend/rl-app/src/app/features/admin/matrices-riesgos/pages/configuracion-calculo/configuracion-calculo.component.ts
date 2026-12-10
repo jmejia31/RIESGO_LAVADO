@@ -436,16 +436,14 @@ export class ConfiguracionCalculoComponent implements OnInit {
 
   catalogosContadorTexto(): string {
     const visibles = this.catalogosFiltrados().length;
-    const totalBase = this.incluirCatalogosInactivos()
-      ? this.catalogosBiblioteca().length
-      : this.catalogosActivosCount();
+    const totalBase = this.catalogosBaseSinBusqueda().length;
     if (this.busquedaCatalogos().trim()) {
       return `${visibles} de ${totalBase} ${totalBase === 1 ? 'catálogo' : 'catálogos'}`;
     }
     return `${visibles} ${visibles === 1 ? 'catálogo' : 'catálogos'}`;
   }
 
-  catalogosFiltrados(): CatalogoBibliotecaCentralItem[] {
+  private catalogosBaseSinBusqueda(): CatalogoBibliotecaCentralItem[] {
     const todos = this.catalogosBiblioteca();
     const esBorradorORevision = (item: CatalogoBibliotecaCentralItem) =>
       item.estadoCodigo === 'DRAFT' || item.estadoCodigo === 'IN_REVIEW';
@@ -476,7 +474,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
         ? todos
         : todos.filter(item => item.activo || esBorradorORevision(item));
     }
-    const base = candidatos
+    return candidatos
       .slice()
       .sort((a, b) => {
         const aVisible = a.activo || esBorradorORevision(a);
@@ -487,6 +485,10 @@ export class ConfiguracionCalculoComponent implements OnInit {
         const byName = nombreA.localeCompare(nombreB, 'es', { sensitivity: 'base' });
         return byName !== 0 ? byName : a.codigo.localeCompare(b.codigo, 'es', { sensitivity: 'base' });
       });
+  }
+
+  catalogosFiltrados(): CatalogoBibliotecaCentralItem[] {
+    const base = this.catalogosBaseSinBusqueda();
     const q = normalizarBusquedaFormula(this.busquedaCatalogos());
     if (!q) return base;
     return base.filter(item => [item.nombre, item.codigo]
@@ -505,9 +507,9 @@ export class ConfiguracionCalculoComponent implements OnInit {
   catalogoPosicion(): string {
     const items = this.catalogosFiltrados();
     const sel = this.catalogoSeleccionado();
-    if (!sel) return this.etiquetaContadorCatalogos();
+    if (!sel) return this.catalogosContadorTexto();
     const idx = items.findIndex(item => item.id === sel.id || (this.flujoCatalogosGobernado() && item.codigo.trim().toUpperCase() === sel.codigo.trim().toUpperCase()));
-    return idx >= 0 ? `${idx + 1} de ${items.length}` : this.etiquetaContadorCatalogos();
+    return idx >= 0 ? `${idx + 1} de ${items.length}` : this.catalogosContadorTexto();
   }
 
   navegarCatalogo(delta: -1 | 1): void {

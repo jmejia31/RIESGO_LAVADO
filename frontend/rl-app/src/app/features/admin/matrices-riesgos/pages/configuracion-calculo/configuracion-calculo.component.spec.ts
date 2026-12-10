@@ -1153,4 +1153,66 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(component.catalogosEscrituraBloqueada()).toBe(true);
     expect(component.catalogosError()).toContain('Timeout Oracle');
   });
+
+  it('N5-CAT-CONTADOR: catalogoPosicion y catalogosContadorTexto son coherentes con versiones agrupadas, pendientes DRAFT y búsqueda activa', () => {
+    const aprobadoV1: CatalogoBibliotecaDto = {
+      id: 401,
+      codigo: 'MR_CANAL',
+      nombre: 'Canales de atención',
+      activo: true,
+      version: 1,
+      estado: 'APPROVED',
+      hash: 'a'.repeat(64),
+      rolSemantico: 'CAPTURA',
+      elementos: [{ id: 1, codigo: 'WEB', valor: 'Web', orden: 1, activo: true }]
+    };
+    const borradorV2: CatalogoBibliotecaDto = {
+      id: 402,
+      codigo: 'MR_CANAL',
+      nombre: 'Canales de atención',
+      activo: false,
+      version: 2,
+      estado: 'DRAFT',
+      rolSemantico: 'CAPTURA',
+      elementos: [{ id: 2, codigo: 'WEB', valor: 'Web', orden: 1, activo: true }]
+    };
+    const pendienteB: CatalogoBibliotecaDto = {
+      id: 403,
+      codigo: 'MR_SEGMENTO_B',
+      nombre: 'Segmento pendiente',
+      activo: false,
+      version: 1,
+      estado: 'DRAFT',
+      rolSemantico: 'CAPTURA',
+      elementos: [{ id: 3, codigo: 'SEG1', valor: 'Segmento 1', orden: 1, activo: true }]
+    };
+
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({
+      flujoGobernadoDisponible: true,
+      catalogos: [aprobadoV1, borradorV2, pendienteB]
+    }));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([aprobadoV1]));
+    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
+
+    component.seleccionarTab('catalogos');
+    component.cargarCatalogosCentrales();
+    fixture.detectChanges();
+
+    // Sin selección: 2 catálogos lógicos (MR_CANAL agrupado v1+v2 + MR_SEGMENTO_B pendiente)
+    expect(component.catalogoSeleccionado()).toBeNull();
+    expect(component.catalogosFiltrados()).toHaveLength(2);
+    expect(component.catalogoPosicion()).toBe('2 catálogos');
+
+    // Con búsqueda activa sobre el pendiente: 1 de 2 catálogos (nunca 1 de 1 ni 1 de 3)
+    component.actualizarBusquedaCatalogos('segmento');
+    expect(component.catalogosFiltrados().map(c => c.codigo)).toEqual(['MR_SEGMENTO_B']);
+    expect(component.catalogoPosicion()).toBe('1 de 2 catálogos');
+
+    // Sin filtro y con selección: muestra posición exacta 1 de 2 -> 2 de 2
+    component.actualizarBusquedaCatalogos('');
+    component.seleccionarCatalogo(component.catalogosFiltrados()[0]);
+    expect(component.catalogoPosicion()).toBe('1 de 2');
+    component.navegarCatalogo(1);
+    expect(component.catalogoPosicion()).toBe('2 de 2');
+  });
 });
