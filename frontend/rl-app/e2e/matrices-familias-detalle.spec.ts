@@ -92,6 +92,18 @@ async function prepararSesion(page: Page): Promise<void> {
     body: JSON.stringify({ success: true, datos: [] })
   }));
 
+  await page.route('**/api/catalogos/matrices/biblioteca', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify([])
+  }));
+
+  await page.route('**/api/catalogos/matrices/biblioteca/administracion', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ flujoGobernadoDisponible: false, catalogos: [] })
+  }));
+
   await page.route('**/api/auditoria**', route => route.fulfill({
     status: 200,
     contentType: 'application/json',

@@ -1195,7 +1195,6 @@ describe('ConfiguracionCalculoComponent', () => {
     config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
 
     component.seleccionarTab('catalogos');
-    component.cargarCatalogosCentrales();
     fixture.detectChanges();
 
     // Sin selección: 2 catálogos lógicos (MR_CANAL agrupado v1+v2 + MR_SEGMENTO_B pendiente)
