@@ -2290,3 +2290,148 @@ test('BLOCK 3 campo 39 persiste Respuesta al riesgo después de guardar y reabri
   expect(consoleErrors).toHaveLength(0);
   expect(pageErrors).toHaveLength(0);
 });
+
+test('N5-UI-PG: Publication Gate mantiene visibles motivo y acciones a 100% zoom con scroll interno de dependencias', async ({ page }) => {
+  const formulaHash = 'b398793fe2ce6b8f3d214173affd626af5567750bb2a1c042c080c822ee6d6e2';
+  const formulas = [
+    { id: 41, codigo: 'UAT_PG_LAYOUT_01', nombre: 'Fórmula sintética Publication Gate', estado: 'ACTIVE', versionRow: 1 }
+  ];
+  let versionEstado = 'APPROVED';
+  let versionRow = 3;
+  const publishPayloads: Array<{ path: string; body: Record<string, unknown> }> = [];
+  const dependencias = Array.from({ length: 30 }, (_, index) => ({
+    tipo: index < 20 ? 'FUNCTION' : 'PARAMETER',
+    codigo: index < 20 ? `FN_SYNTH_${String(index + 1).padStart(2, '0')}` : `PESO_SYNTH_${index - 19}`,
+    versionId: 500 + index,
+    version: 1,
+    hash: String(index + 1).repeat(64).slice(0, 64)
+  }));
+
+  await page.route('**/api/matrices-riesgos/configuracion-calculo/**', async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (request.method() === 'POST' && path.endsWith('/recursos/FORMULA/41/publicar')) {
+      publishPayloads.push({ path, body: request.postDataJSON() as Record<string, unknown> });
+      versionEstado = 'PUBLISHED';
+      versionRow = 4;
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, datos: { id: 9001 } }) });
+    }
+    let datos: unknown = [];
+    if (path.endsWith('/formulas')) datos = formulas;
+    else if (path.endsWith('/formulas/41/versiones')) {
+      datos = [{ id: 41, formulaId: 41, version: 1, expresion: '2+3', tipoResultado: 'DECIMAL', estado: versionEstado, hash: formulaHash, versionRow }];
+    } else if (path.endsWith('/formulas/41/usos')) datos = [];
+    else if (path.endsWith('/recursos/dependencias-publicables')) datos = dependencias;
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, datos }) });
+  });
+
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+  page.on('console', msg => { if (msg.type() === 'error') consoleErrors.push(msg.text()); });
+  page.on('pageerror', err => pageErrors.push(err.message));
+
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/matrices-riesgos');
+  await page.getByRole('button', { name: 'Configuración de cálculo' }).click();
+  await expect(page.getByRole('heading', { name: 'Configuración de cálculo' })).toBeVisible();
+  await page.getByRole('button', { name: /UAT_PG_LAYOUT_01/ }).click();
+  await page.getByRole('button', { name: 'Revisar y publicar versión' }).click();
+  await expect(page.getByRole('heading', { name: /Revisión de FORMULA · UAT_PG_LAYOUT_01 v1/ })).toBeVisible();
+
+  const assertDesktopGeometry = async (viewport: { width: number; height: number }) => {
+    await page.setViewportSize(viewport);
+    const geometry = await page.evaluate(() => {
+      const workspace = document.querySelector('.calculation-workspace') as HTMLElement | null;
+      const panel = document.querySelector('.publication-gate-panel') as HTMLElement | null;
+      const deps = document.querySelector('[data-publication-gate-deps]') as HTMLElement | null;
+      const motivo = document.querySelector('.publication-gate-panel textarea') as HTMLElement | null;
+      const cancelBtn = document.querySelector('.publication-gate-panel__footer button[aria-label="Cancelar revisión de publicación"]') as HTMLElement | null;
+      const publishBtn = document.querySelector('.publication-gate-panel__footer button[aria-label="Validar y publicar versión aprobada"]') as HTMLElement | null;
+      const rect = (el: HTMLElement | null) => {
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height };
+      };
+      return {
+        innerWidth: window.innerWidth,
+        innerHeight: window.innerHeight,
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+        depsScrollHeight: deps?.scrollHeight ?? 0,
+        depsClientHeight: deps?.clientHeight ?? 0,
+        workspace: rect(workspace),
+        panel: rect(panel),
+        motivo: rect(motivo),
+        cancelBtn: rect(cancelBtn),
+        publishBtn: rect(publishBtn)
+      };
+    });
+
+    expect(geometry.scrollWidth, `overflow horizontal en ${viewport.width}x${viewport.height}`).toBeLessThanOrEqual(geometry.clientWidth);
+    expect(geometry.depsScrollHeight, `lista de dependencias debe tener scroll interno en ${viewport.width}x${viewport.height}`).toBeGreaterThan(geometry.depsClientHeight);
+    for (const [label, box] of [['motivo', geometry.motivo], ['cancelBtn', geometry.cancelBtn], ['publishBtn', geometry.publishBtn]] as const) {
+      expect(box, `${label} ausente en ${viewport.width}x${viewport.height}`).not.toBeNull();
+      expect(box!.height, `${label} colapsado en ${viewport.width}x${viewport.height}`).toBeGreaterThan(20);
+      expect(box!.top, `${label} arriba del viewport en ${viewport.width}x${viewport.height}`).toBeGreaterThanOrEqual(0);
+      expect(box!.bottom, `${label} recortado fuera del viewport en ${viewport.width}x${viewport.height}`).toBeLessThanOrEqual(geometry.innerHeight);
+      expect(box!.bottom, `${label} recortado por workspace en ${viewport.width}x${viewport.height}`).toBeLessThanOrEqual((geometry.workspace?.bottom ?? 0) + 1);
+      expect(box!.bottom, `${label} recortado por panel en ${viewport.width}x${viewport.height}`).toBeLessThanOrEqual((geometry.panel?.bottom ?? 0) + 1);
+    }
+  };
+
+  for (const vp of [
+    { width: 1280, height: 720 },
+    { width: 1366, height: 768 },
+    { width: 1536, height: 864 },
+    { width: 1920, height: 1080 }
+  ]) {
+    await assertDesktopGeometry(vp);
+  }
+
+  // Verificar scroll interno de la lista de dependencias sin desplazar ni ocultar motivo/botones
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const scrolledTop = await page.evaluate(() => {
+    const deps = document.querySelector('[data-publication-gate-deps]') as HTMLElement;
+    deps.scrollTop = 180;
+    return deps.scrollTop;
+  });
+  expect(scrolledTop).toBeGreaterThan(0);
+  await assertDesktopGeometry({ width: 1280, height: 720 });
+
+  // Verificar ancho menor a 1280px sin overflow horizontal y con acceso completo
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const narrowOverflow = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth
+  }));
+  expect(narrowOverflow.scrollWidth).toBeLessThanOrEqual(narrowOverflow.clientWidth);
+  await expect(page.locator('.publication-gate-panel textarea')).toBeVisible();
+  await expect(page.locator('.publication-gate-panel__footer button[aria-label="Validar y publicar versión aprobada"]')).toBeVisible();
+
+  // Volver a 1280x720: foco teclado, llenar motivo, cancelar sin POST y restaurar vista normal
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const textarea = page.locator('.publication-gate-panel textarea');
+  await textarea.focus();
+  await textarea.fill('Motivo de prueba para cancelación sin persistir');
+  await page.locator('.publication-gate-panel__footer button[aria-label="Cancelar revisión de publicación"]').click();
+  await expect(page.locator('.publication-gate-panel')).toHaveCount(0);
+  expect(publishPayloads).toHaveLength(0);
+
+  // Reabrir, seleccionar un pin, completar motivo, confirmar y verificar único POST con payload intacto
+  await page.getByRole('button', { name: 'Revisar y publicar versión' }).click();
+  await page.locator('[data-publication-gate-deps] input[type="checkbox"]').first().check();
+  await page.locator('.publication-gate-panel textarea').fill('Publicación sintética N5-UI-PG verificada con pin exacto');
+  await page.locator('.publication-gate-panel__footer button[aria-label="Validar y publicar versión aprobada"]').click();
+  await confirmarAccionInstitucional(page, 'Guardar cambios');
+  await expect(page.locator('.publication-gate-panel')).toHaveCount(0);
+  expect(publishPayloads).toHaveLength(1);
+  expect(publishPayloads[0].body).toMatchObject({
+    hashEsperado: formulaHash,
+    versionRow: 3,
+    motivo: 'Publicación sintética N5-UI-PG verificada con pin exacto'
+  });
+  expect(Array.isArray(publishPayloads[0].body['dependencias'])).toBe(true);
+  expect((publishPayloads[0].body['dependencias'] as Array<{ versionId: number }>)[0]?.versionId).toBe(500);
+  expect(consoleErrors).toHaveLength(0);
+  expect(pageErrors).toHaveLength(0);
+});

@@ -12,3 +12,21 @@
 
 @media(min-width:1280px){.calculation-workspace__header nav{gap:0!important}.calculation-workspace__header nav button{border:0!important;border-bottom:2px solid transparent!important;border-radius:0!important}.calculation-workspace>div.grid.is-compact-collection{flex:0 1 auto;max-height:min(36rem,calc(100dvh - 24rem))}}
 @media(max-width:1279px){.config-record-navigation{flex-wrap:wrap}}
+
+.calculation-workspace.has-publication-gate>:is(.config-panel-view,div.grid,.config-dossier){display:none}
+.publication-gate-panel{display:flex;flex-direction:column;min-width:0;min-height:0;overflow-x:hidden}
+.publication-gate-panel__header,.publication-gate-panel__intro,.publication-gate-panel__footer{flex:0 0 auto;min-width:0}
+.publication-gate-panel__deps{flex:1 1 0;min-height:5rem;max-height:18rem;overflow-y:auto;overflow-x:hidden;align-content:start}
+@media(min-width:1280px){
+  .calculation-workspace.has-publication-gate .calculation-workspace__header{padding-bottom:.35rem!important}
+  .calculation-workspace.has-publication-gate .calculation-workspace__header p.text-sm{display:none}
+  .calculation-workspace.has-publication-gate .calculation-workspace__header nav{margin-top:.35rem!important;padding-top:.35rem!important}
+  .calculation-workspace.has-publication-gate .config-global-toolbar{display:none}
+  .calculation-workspace.has-publication-gate>.publication-gate-panel{flex:1 1 auto;min-height:0;overflow:hidden}
+  .calculation-workspace.has-publication-gate .publication-gate-panel__deps{max-height:none}
+}
+@media(min-width:1280px) and (max-height:660px){
+  .calculation-workspace.has-publication-gate{height:auto;min-height:min(64rem,calc(100dvh - 14.75rem));overflow:visible}
+  .calculation-workspace.has-publication-gate>.publication-gate-panel{overflow:visible}
+  .calculation-workspace.has-publication-gate .publication-gate-panel__deps{flex:0 1 auto;max-height:12rem}
+}
