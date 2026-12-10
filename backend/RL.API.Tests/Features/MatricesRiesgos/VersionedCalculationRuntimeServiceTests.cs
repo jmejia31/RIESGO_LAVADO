@@ -703,6 +703,124 @@ public sealed class VersionedCalculationRuntimeServiceTests
         }
     }
 
+    [Fact]
+    public async Task Calculate_PublishedCompositeFunctionAndDecimalParameterWithPinnedDependenciesReturns8Point50()
+    {
+        const string definitionWithLiteral = """
+            {
+              "secciones":[{"campos":[{"clave":"resultado_conjunto","tipo":"formula","formulaModo":"central","formulaVersionId":51,"formulaCodigo":"UAT_N5_FORMULA_02","formulaVersion":1}]}],
+              "runtimeCalculo":{"funciones":{"UAT_N5_FUNCION_01":1},"parametros":{"UAT_N5_PARAMETRO_01":1},"catalogos":{}},
+              "catalogos":[]
+            }
+            """;
+        const string definitionWithFieldInput = """
+            {
+              "secciones":[{"campos":[{"clave":"entrada_base","tipo":"numero"},{"clave":"resultado_conjunto","tipo":"formula","formulaModo":"central","formulaVersionId":52,"formulaCodigo":"UAT_N5_FORMULA_02_INPUT","formulaVersion":1}]}],
+              "runtimeCalculo":{"funciones":{"UAT_N5_FUNCION_01":1},"parametros":{"UAT_N5_PARAMETRO_01":1},"catalogos":{}},
+              "catalogos":[]
+            }
+            """;
+        const string definitionMissingParameterPin = """
+            {
+              "secciones":[{"campos":[{"clave":"resultado_conjunto","tipo":"formula","formulaModo":"central","formulaVersionId":51,"formulaCodigo":"UAT_N5_FORMULA_02","formulaVersion":1}]}],
+              "runtimeCalculo":{"funciones":{"UAT_N5_FUNCION_01":1},"parametros":{},"catalogos":{}},
+              "catalogos":[]
+            }
+            """;
+
+        var snapshot = new CalculationConfigurationSnapshotDto
+        {
+            Funciones =
+            [
+                new FuncionDto { Id = 41, Codigo = "UAT_N5_FUNCION_01", Nombre = "Doble de un valor", Categoria = "CALCULO", Estado = "ACTIVE", VersionRow = 4 }
+            ],
+            VersionesFuncion =
+            [
+                new FuncionVersionDto
+                {
+                    Id = 41, FuncionId = 41, Version = 1, Tipo = "COMPOSITE", TipoResultado = "DECIMAL",
+                    DefinicionDsl = "x*2", HandlerKey = null, MinArity = 1, MaxArity = 1,
+                    Estado = "PUBLISHED", Hash = "1baefa8f0fe75321676325b177fff85b9cb9f6d882be3b6a7c97557efdb492c4", VersionRow = 4
+                },
+                new FuncionVersionDto
+                {
+                    Id = 42, FuncionId = 41, Version = 2, Tipo = "COMPOSITE", TipoResultado = "DECIMAL",
+                    DefinicionDsl = "x*5", HandlerKey = null, MinArity = 1, MaxArity = 1,
+                    Estado = "DRAFT", Hash = Hash(), VersionRow = 1
+                }
+            ],
+            ArgumentosFuncion =
+            [
+                new FuncionArgumentoDto
+                {
+                    Id = 4101, FuncionVersionId = 41, Posicion = 1, Codigo = "X", Nombre = "X",
+                    Tipo = "DECIMAL", Requerido = true, Variadic = false
+                },
+                new FuncionArgumentoDto
+                {
+                    Id = 4201, FuncionVersionId = 42, Posicion = 1, Codigo = "X", Nombre = "X",
+                    Tipo = "DECIMAL", Requerido = true, Variadic = false
+                }
+            ],
+            Parametros =
+            [
+                new ParametroDto { Id = 21, Codigo = "UAT_N5_PARAMETRO_01", Nombre = "Parámetro UAT", Tipo = "DECIMAL", Estado = "ACTIVE", VersionRow = 5 }
+            ],
+            VersionesParametro =
+            [
+                new ParametroVersionDto
+                {
+                    Id = 21, ParametroId = 21, Version = 1, Tipo = "DECIMAL", ValorDecimal = 0.50m,
+                    Estado = "PUBLISHED", Hash = "d4743c321bd1f7551f3fef4e75835292c3605185ddbdb526c307a0a646bf7455", VersionRow = 5
+                },
+                new ParametroVersionDto
+                {
+                    Id = 22, ParametroId = 21, Version = 2, Tipo = "DECIMAL", ValorDecimal = 0.99m,
+                    Estado = "DRAFT", Hash = Hash(), VersionRow = 1
+                }
+            ]
+        };
+
+        ICalculoConfiguracionRepository repository = InterfaceStub.Create<ICalculoConfiguracionRepository>(out InterfaceStub stub);
+        stub.On(nameof(ICalculoConfiguracionRepository.ListarFormulaBindingsPorVersionFormularioAsync), args =>
+        {
+            long versionFormularioId = (long)args[0]!;
+            FormulaBindingDto binding = versionFormularioId == 902
+                ? new FormulaBindingDto
+                {
+                    VersionFormularioId = 902, CampoClave = "resultado_conjunto", FormulaVersionId = 52,
+                    FormulaCodigo = "UAT_N5_FORMULA_02_INPUT", FormulaVersion = 1,
+                    Expresion = "UAT_N5_FUNCION_01(entrada_base)+UAT_N5_PARAMETRO_01", TipoResultado = "DECIMAL",
+                    EstadoVersion = "PUBLISHED", EstadoFormula = "ACTIVE", Hash = Hash()
+                }
+                : new FormulaBindingDto
+                {
+                    VersionFormularioId = 901, CampoClave = "resultado_conjunto", FormulaVersionId = 51,
+                    FormulaCodigo = "UAT_N5_FORMULA_02", FormulaVersion = 1,
+                    Expresion = "UAT_N5_FUNCION_01(4)+UAT_N5_PARAMETRO_01", TipoResultado = "DECIMAL",
+                    EstadoVersion = "PUBLISHED", EstadoFormula = "ACTIVE", Hash = Hash()
+                };
+            return Task.FromResult<IReadOnlyList<FormulaBindingDto>>([binding]);
+        });
+        stub.On(nameof(ICalculoConfiguracionRepository.ObtenerSnapshotRuntimeAsync), _ => Task.FromResult(snapshot));
+
+        var service = new VersionedCalculationRuntimeService(repository, new DbDrivenCalculationRuntimeFactory(repository));
+
+        GovernedCalculationResult literalResult = await service.CalculateAsync(901, definitionWithLiteral, "{}");
+        Assert.True(literalResult.IsGoverned);
+        Assert.True(literalResult.Evaluation!.Success, string.Join("; ", literalResult.Evaluation.Errors.Select(e => e.Message)));
+        Assert.Equal(8.50d, Convert.ToDouble(literalResult.Evaluation.Values["resultado_conjunto"]), 10);
+
+        GovernedCalculationResult inputResult = await service.CalculateAsync(902, definitionWithFieldInput, """{"entrada_base":4}""");
+        Assert.True(inputResult.IsGoverned);
+        Assert.True(inputResult.Evaluation!.Success, string.Join("; ", inputResult.Evaluation.Errors.Select(e => e.Message)));
+        Assert.Equal(8.50d, Convert.ToDouble(inputResult.Evaluation.Values["resultado_conjunto"]), 10);
+
+        GovernedCalculationResult unpinnedResult = await service.CalculateAsync(901, definitionMissingParameterPin, "{}");
+        Assert.True(unpinnedResult.IsGoverned);
+        Assert.False(unpinnedResult.Evaluation!.Success);
+    }
+
     private static CalculationConfigurationSnapshotDto SnapshotWithLookup()
     {
         FunctionVersionDefinition lookup = NativeFunctionCatalog.CreateDefaultDefinitions().Single(function => function.Code == "LOOKUP");
