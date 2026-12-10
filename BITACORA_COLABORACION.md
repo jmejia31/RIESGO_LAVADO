@@ -1,3 +1,10 @@
+# 2026-12-10 16:00 -06:00 — Issue #65 Nivel 5: corrección TS2339 en `catalogoPosicion` y coherencia del contador de catálogos (ANTIG)
+
+- **Rama y commits:** `desarrollo`; base `a0c226e1e989aef67ffb8ee9a9cf880f2b613f0d` (Gate `48655159704` con `ISSUE65_XE_CERTIFICATION=PASS`, `ISSUE65_XE_N5_CAT_GESTOR_AND_REUSE=PASS`, `47/47`, `16/16` repo XE y `1,548` backend PASS; único fallo `TS2339` en `configuracion-calculo.component.ts` L508/L510); `SOURCE_CODE_SHA=2f0f4cace6d863548234e06eb3b4774c53516680` (2 archivos frontend).
+- **Cambios:** (1) `configuracion-calculo.component.ts` corrige `catalogoPosicion()` reutilizando `this.catalogosContadorTexto()` y alinea `totalBase` vía `catalogosBaseSinBusqueda()` para coherencia con versiones agrupadas, pendientes `DRAFT`/`IN_REVIEW` y búsqueda; (2) `configuracion-calculo.component.spec.ts` incorpora la regresión focal `N5-CAT-CONTADOR`. Cero cambios en backend, SQL, CSS, HTML o layout.
+- **Validaciones:** revisión estática de tipos/contratos (`CatalogoBibliotecaDto`, `0` referencias restantes a `etiquetaContadorCatalogos`) y `git -c core.whitespace=cr-at-eol diff --cached --check` (`PASS`). Cero builds, pruebas, lint, Docker, XE ni Playwright locales; cero accesos a Oracle institucional.
+- **Continuación:** Quality Gate remoto integral del SHA publicado, revisión de `CHAT`, UAT residual de Javier y decisión DBA sobre `67–70`. Issue #65 permanece `OPEN`; Nivel 6 no iniciado.
+
 # 2026-12-10 15:48 -06:00 — Issue #65 Nivel 5: aplicar script oficial `29_ddl_familia_predeterminada_fp1.sql` en esquema XE descartable (ANTIG)
 
 - **Rama y commits:** `desarrollo`; base `417b53e94a7576396bb994a4b3f36496fd0df6d7` (Gate `48653109965` fallido exclusivamente por `ORA-00904: "F"."FAM_PREDETERMINADA"` al crear familia sintética en paso 32; 16/16 repo XE, transición DBA 67–70, 47/47 publicaciones y gestor central previos en verde); `SOURCE_CODE_SHA=823c7a77b7aee248b53fb02650675c86f7b78cb8` (1 archivo, `+1` línea).
