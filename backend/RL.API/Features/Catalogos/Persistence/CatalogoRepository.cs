@@ -126,9 +126,9 @@ public class CatalogoRepository : ICatalogoRepository
             bool workflowDisponible = schemaState == CatalogLibrarySchemaState.Governed;
             string sql = workflowDisponible
                 ? @"SELECT CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_VERSION,CAT_ESTADO,CAT_ROL_SEMANTICO,
-                           CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON
+                           CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON,CAT_HASH
                       FROM (SELECT c.CAT_ID,c.CAT_CODIGO,c.CAT_NOMBRE,c.CAT_VERSION,c.CAT_ESTADO,c.CAT_ROL_SEMANTICO,
-                                   r.CREV_VERSION,r.CREV_HASH,r.CREV_SNAPSHOT_JSON,
+                                   r.CREV_VERSION,r.CREV_HASH,r.CREV_SNAPSHOT_JSON,c.CAT_HASH,
                                    ROW_NUMBER() OVER (PARTITION BY c.CAT_ID ORDER BY r.CREV_VERSION DESC) AS RN
                               FROM RL_MR_CATALOGOS c JOIN RL_MR_CATALOGOS_REVISIONES r ON r.CREV_CATALOGO_ID=c.CAT_ID
                              WHERE c.CAT_ACTIVO=1 AND c.CAT_ESTADO IN ('APPROVED','LEGACY_REVIEW')
@@ -137,7 +137,7 @@ public class CatalogoRepository : ICatalogoRepository
                                        AND UPPER(TRIM(identity_row.CAT_CODIGO))=UPPER(TRIM(c.CAT_CODIGO)))=1)
                      WHERE RN=1 ORDER BY CAT_CODIGO"
                 : @"SELECT CAT_ID,CAT_CODIGO,CAT_NOMBRE,CREV_VERSION,'PERSISTED' AS CAT_ESTADO,
-                           CAST(NULL AS VARCHAR2(80)) AS CAT_ROL_SEMANTICO,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON
+                           CAST(NULL AS VARCHAR2(80)) AS CAT_ROL_SEMANTICO,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON,CREV_HASH
                       FROM (SELECT c.CAT_ID,c.CAT_CODIGO,c.CAT_NOMBRE,r.CREV_VERSION,r.CREV_HASH,r.CREV_SNAPSHOT_JSON,
                                    ROW_NUMBER() OVER (PARTITION BY c.CAT_ID ORDER BY r.CREV_VERSION DESC) AS RN
                               FROM RL_MR_CATALOGOS c JOIN RL_MR_CATALOGOS_REVISIONES r ON r.CREV_CATALOGO_ID=c.CAT_ID
@@ -154,16 +154,26 @@ public class CatalogoRepository : ICatalogoRepository
                 long id = Convert.ToInt64(reader[0]);
                 string code = reader[1].ToString()!;
                 string name = reader[2].ToString()!;
+                int masterVersion = Convert.ToInt32(reader[3]);
                 int version = Convert.ToInt32(reader[6]);
                 string hash = reader[7].ToString()!;
                 string json = reader.GetString(8);
+                string? masterHash = reader.IsDBNull(9) ? null : reader[9].ToString();
+                string state = reader[4].ToString()!;
+                if (workflowDisponible)
+                {
+                    if (masterVersion != version)
+                        throw new InvalidOperationException($"La versión del maestro ({masterVersion}) diverge de la revisión persistida ({version}) del catálogo {code}; se excluyó la biblioteca inconsistente.");
+                    if ((state == "APPROVED" && string.IsNullOrWhiteSpace(masterHash))
+                        || (!string.IsNullOrWhiteSpace(masterHash) && !string.Equals(masterHash.Trim(), hash.Trim(), StringComparison.OrdinalIgnoreCase)))
+                        throw new InvalidOperationException($"El hash del maestro diverge de la revisión persistida del catálogo {code}; se excluyó la biblioteca inconsistente.");
+                }
                 if (!string.Equals(hash, CatalogoSnapshotBiblioteca.CalcularHash(JsonNode.Parse(json)!), StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException($"El hash de la revisión persistida del catálogo {code} no coincide; se excluyó la biblioteca inconsistente.");
                 CatalogoSnapshotBiblioteca.Catalogo snapshot = CatalogoSnapshotBiblioteca.Leer("{\"catalogos\":[" + json + "]}").Single();
                 if (!string.Equals(snapshot.Codigo, code, StringComparison.OrdinalIgnoreCase)
                     || !string.Equals(snapshot.Nombre, name, StringComparison.Ordinal))
                     throw new InvalidOperationException($"La revisión persistida del catálogo {code} no coincide con su identidad física.");
-                string state = reader[4].ToString()!;
                 string eligibleState = state == "APPROVED" ? "APPROVED" : "PERSISTED";
                 var items = snapshot.Elementos.OfType<JsonObject>().Select((item, index) => new ElementoCatalogoMatricesDto(
                     0, ReadJsonText(item, "codigo", "code", "clave", "id")!,

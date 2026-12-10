@@ -814,6 +814,12 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         await using var command = CrearComando(sql, conn, trans);
         command.Parameters.Add(new OracleParameter("id", catalogoId));
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        JsonObject? declaredMetadata = catalogo.Snapshot["metadatosOriginales"] as JsonObject;
+        int? declaredVersion = declaredMetadata?["catalogoVersion"] is JsonValue verVal && verVal.TryGetValue<int>(out int parsedVer)
+            ? parsedVer : null;
+        string? declaredHash = declaredMetadata?["catalogoHash"] is JsonValue hashVal && hashVal.TryGetValue<string>(out string? parsedHash) && !string.IsNullOrWhiteSpace(parsedHash)
+            ? parsedHash.Trim() : null;
+
         RevisionCatalogo? coincidente = null;
         while (await reader.ReadAsync(cancellationToken))
         {
@@ -826,6 +832,10 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             string recalculado = CatalogoSnapshotBiblioteca.CalcularHash(snapshot);
             if (!string.Equals(hash, recalculado, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException($"La revisión {version} del catálogo {catalogo.Codigo} no supera su verificación SHA-256.");
+            if (declaredVersion.HasValue && version != declaredVersion.Value)
+                continue;
+            if (!string.IsNullOrEmpty(declaredHash) && !string.Equals(hash.Trim(), declaredHash, StringComparison.OrdinalIgnoreCase))
+                continue;
             if (coincidente is null && CatalogoSnapshotBiblioteca.SnapshotsEquivalentes(
                     catalogo.Codigo, catalogo.Snapshot, snapshot))
                 coincidente = new RevisionCatalogo(version, hash, snapshot);
@@ -1427,6 +1437,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
 
             if (persistido.Revision is null)
             {
+                if (schemaState == CatalogLibrarySchemaState.Governed && !fuenteMp01Legada)
+                    throw new InvalidOperationException($"En esquema gobernado, el catálogo {nuevo.Codigo} carece de una revisión aprobada verificable; no puede reconciliarse desde el guardado de un formulario.");
                 bool fisicoIgualNuevo = await ProyeccionFisicaCoincideAsync(conn, trans, persistido.Id, nuevo);
                 if (fisicoIgualNuevo)
                 {

@@ -303,14 +303,14 @@ export class FormBuilderComponent implements OnInit, OnChanges {
       if (!local) {
         items.push({ catalogo: c, estado: pendiente ? 'pendiente' : 'disponible' });
       } else if (elegible) {
-        const meta = local.metadatosOriginales;
-        const hashLocal = typeof meta?.['hash'] === 'string'
-          ? meta['hash'].trim().toLowerCase()
-          : (typeof meta?.['catalogoHash'] === 'string' ? meta['catalogoHash'].trim().toLowerCase() : '');
+        const meta = this.obtenerMetadatosProyeccion(local);
+        const hashLocal = typeof meta?.['catalogoHash'] === 'string'
+          ? meta['catalogoHash'].trim().toLowerCase()
+          : (typeof meta?.['hash'] === 'string' ? meta['hash'].trim().toLowerCase() : '');
         const hashCentral = (c.hash ?? '').trim().toLowerCase();
-        const revLocal = typeof meta?.['revision'] === 'number'
-          ? meta['revision']
-          : (typeof meta?.['catalogoVersion'] === 'number' ? meta['catalogoVersion'] : (typeof meta?.['version'] === 'number' ? meta['version'] : 0));
+        const revLocal = typeof meta?.['catalogoVersion'] === 'number'
+          ? meta['catalogoVersion']
+          : (typeof meta?.['revision'] === 'number' ? meta['revision'] : (typeof meta?.['version'] === 'number' ? meta['version'] : 0));
         const revCentral = c.version ?? 0;
         if ((hashCentral && hashLocal && hashCentral !== hashLocal) || (revCentral > 0 && revLocal > 0 && revCentral > revLocal)) {
           items.push({ catalogo: c, estado: 'actualizable' });
@@ -320,25 +320,39 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     return items;
   });
 
+  private obtenerMetadatosProyeccion(catalogo?: CatalogoBuilderModel | null): Record<string, unknown> | undefined {
+    const meta = catalogo?.metadatosOriginales;
+    if (!meta || typeof meta !== 'object') return undefined;
+    const nested = meta['metadatosOriginales'];
+    return (nested && typeof nested === 'object' && !Array.isArray(nested))
+      ? nested as Record<string, unknown>
+      : meta;
+  }
+
   private construirSnapshotDesdeCentral(central: CatalogoMatrices): CatalogoBuilderModel {
-    const metadatosOriginales: Record<string, unknown> = {
+    const metadataProyeccion: Record<string, unknown> = {
       catalogoId: central.id,
-      codigo: central.codigo,
       catalogoVersion: central.version!,
-      revision: central.version!,
-      version: central.version!,
       catalogoHash: central.hash!.trim(),
-      hash: central.hash!.trim(),
       estadoAprobacion: central.estado!
     };
-    if (central.rolSemantico) metadatosOriginales['rolSemantico'] = central.rolSemantico;
+    if (central.rolSemantico) metadataProyeccion['rolSemantico'] = central.rolSemantico;
     return {
       codigo: central.codigo,
       nombre: central.nombre,
       elementos: central.elementos
         .filter(e => e.activo)
-        .map(e => ({ codigo: e.codigo, valor: e.valor, orden: e.orden })),
-      metadatosOriginales
+        .map(e => ({
+          codigo: e.codigo,
+          valor: e.valor,
+          orden: e.orden,
+          metadatosOriginales: { codigo: e.codigo, valor: e.valor, orden: e.orden, activo: true }
+        })),
+      metadatosOriginales: {
+        codigo: central.codigo,
+        nombre: central.nombre,
+        metadatosOriginales: metadataProyeccion
+      }
     };
   }
 
@@ -393,10 +407,10 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     const expectedVersionCodigo = this.versionCodigo;
     const expectedVersionNumero = this.versionNumero;
     const expectedFormHash = (this.hashVersionPersistido ?? '').trim();
-    const originMeta = existente.metadatosOriginales;
-    const expectedOriginHash = typeof originMeta?.['hash'] === 'string'
-      ? originMeta['hash'].trim().toLowerCase()
-      : (typeof originMeta?.['catalogoHash'] === 'string' ? originMeta['catalogoHash'].trim().toLowerCase() : '');
+    const originMeta = this.obtenerMetadatosProyeccion(existente);
+    const expectedOriginHash = typeof originMeta?.['catalogoHash'] === 'string'
+      ? originMeta['catalogoHash'].trim().toLowerCase()
+      : (typeof originMeta?.['hash'] === 'string' ? originMeta['hash'].trim().toLowerCase() : '');
     const expectedCentralId = central.id;
     const expectedCentralVersion = central.version;
     const expectedCentralHash = (central.hash ?? '').trim().toLowerCase();
@@ -434,10 +448,10 @@ export class FormBuilderComponent implements OnInit, OnChanges {
       return;
     }
     const localActual = (this.model().catalogos ?? []).find(c => canonicalCatalogCode(c.codigo) === key);
-    const localMeta = localActual?.metadatosOriginales;
-    const localHashActual = typeof localMeta?.['hash'] === 'string'
-      ? localMeta['hash'].trim().toLowerCase()
-      : (typeof localMeta?.['catalogoHash'] === 'string' ? localMeta['catalogoHash'].trim().toLowerCase() : '');
+    const localMeta = this.obtenerMetadatosProyeccion(localActual);
+    const localHashActual = typeof localMeta?.['catalogoHash'] === 'string'
+      ? localMeta['catalogoHash'].trim().toLowerCase()
+      : (typeof localMeta?.['hash'] === 'string' ? localMeta['hash'].trim().toLowerCase() : '');
     if (!localActual || localHashActual !== expectedOriginHash) {
       this.feedbackCatalogo.set({ tipo: 'error', mensaje: 'El snapshot origen del catálogo cambió durante la confirmación; no se aplicó el reemplazo.' });
       return;

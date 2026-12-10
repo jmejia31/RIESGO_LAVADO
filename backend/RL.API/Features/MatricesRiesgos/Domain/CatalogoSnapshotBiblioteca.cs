@@ -127,7 +127,19 @@ internal static class CatalogoSnapshotBiblioteca
         snapshotB.Remove("identificador");
         QuitarMetadatosDeProyeccion(snapshotA);
         QuitarMetadatosDeProyeccion(snapshotB);
+        NormalizarActivoImplicitoElementos(snapshotA);
+        NormalizarActivoImplicitoElementos(snapshotB);
         return JsonNode.DeepEquals(snapshotA, snapshotB);
+    }
+
+    private static void NormalizarActivoImplicitoElementos(JsonObject snapshot)
+    {
+        if (snapshot["elementos"] is not JsonArray elementos) return;
+        foreach (JsonNode? item in elementos)
+        {
+            if (item is JsonObject obj && !obj.ContainsKey("activo"))
+                obj["activo"] = true;
+        }
     }
 
     private static void QuitarMetadatosDeProyeccion(JsonObject snapshot)
