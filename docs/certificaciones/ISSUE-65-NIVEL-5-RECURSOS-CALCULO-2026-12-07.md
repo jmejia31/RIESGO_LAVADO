@@ -378,3 +378,12 @@ Los 11 catálogos de captura recuperados en Nivel 3 (`MR_*`) deben permanecer in
   2. `matrices-riesgos.component.ts` (`tituloBloqueEvaluacion`, `etiquetaCampoBloque5Evaluacion`) y `matrices-riesgos.component.html` (bloque 5): resuelven títulos y etiquetas visibles desde la versión aplicable (`seccionesModal()`), respetando primero títulos/etiquetas explícitos (históricos o personalizados por administrador), usando `obtenerTituloBloqueInstitucional` / `etiquetaVisiblePredeterminada` (incluida `F34`/`campo 69 = Diferencia entre el VRI-VRR`) para nuevas definiciones vigentes y preservando `MATRIX_BLOCK_TITLES` / `campo.label` en contexto histórico (`metodologiaHistorica`/`versionHistorica`) o sin versión cargada.
   3. `matrices-riesgos.component.spec.ts`: añadidas pruebas focales de `crearNuevaVersionDesdeDetalle`, versión nueva N5-NOM, versión personalizada y versión histórica (`MP01 v1`), incluida F34/campo 69.
 - **Estado Gate anterior (`48463436242`):** continuaba `in_progress` con `0` pasos fallidos al momento de esta publicación; CI evaluará este SHA definitivo.
+
+### Corrección de defectos CHAT #7573978433 (2026-12-09 — ANTIG)
+
+- **Commit funcional (`SOURCE_CODE_SHA`):** `38246895011e6bd55834edf363508fd15d726953` (`2` archivos, `+128/-12`).
+- **Correcciones aplicadas:**
+  1. `matrices-riesgos.component.ts` (`etiquetaCampoBloque5Evaluacion`): nulabilidad segura `const keyLower = campo.key?.trim().toLowerCase() ?? null;` con coincidencia por `campoCanonicoId` y guarda `keyLower !== null && keyLower.length > 0` (sin `!`, `any` ni casts; `strict: true` preservado).
+  2. `matrices-riesgos.component.ts` (`resolverVersionIdAplicablePresentacion`, `seccionesPresentacionAplicables`, `esVersionActualVigenteAcreditada`): resuelve la presentación por identidad real (`verId` + `verVigente`) en lugar de la mera presencia de `versionHistorica`/`metodologiaHistorica`, garantizando nombres idénticos antes y después de guardar/reabrir la misma versión vigente (`recargarBorradorGuardado`) y evitando tomar prestada la definición vigente ajena para una versión histórica distinta.
+  3. `matrices-riesgos.component.spec.ts`: regresión focal de estabilidad antes/después de guardar/reabrir la misma versión vigente, tolerancia ante `MatrixFieldContract.key === null` y protección de versión histórica sin JSON histórico cargado.
+- **Estado Gate anterior (`48464542809`):** seguía `in_progress` con `0` pasos fallidos al momento de esta publicación; CI validará este SHA definitivo.

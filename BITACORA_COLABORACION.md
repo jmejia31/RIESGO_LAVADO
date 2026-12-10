@@ -14745,3 +14745,14 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
   2. `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.html`: bloque 5 renderiza `etiquetaCampoBloque5Evaluacion(campo)`.
   3. `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.spec.ts`: regresiones focales de creación de borrador N3 y presentación por versión nueva, personalizada e histórica (incluido campo 69 / F34).
 - **Verificación local:** revisión estática y `git -c core.whitespace=cr-at-eol diff --cached --check` = `PASS`; sidecar `.sha256` del expediente recalculado; sin compilaciones ni pruebas locales. Issue #65 permanece `OPEN`; Nivel 6 no iniciado.
+
+---
+
+## 2026-12-09 21:36 -06:00 — ANTIG — Corrección de defectos CHAT #7573978433 (nulabilidad `key` e identidad de versión en evaluaciones)
+
+- **Rama / Base:** `desarrollo` sobre `a6dac687880cd0f17df35455fa7aa33d77c313a0` (Gate `48464542809` continuaba `in_progress` con `0` fallos al cierre).
+- **Commit funcional (`SOURCE_CODE_SHA`):** `38246895011e6bd55834edf363508fd15d726953` (`2` archivos, `+128/-12`).
+- **Cambios:**
+  1. `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.ts`: protegida nulabilidad de `MatrixFieldContract.key` (`string | null`) sin `!`, `any` ni casts; reemplazada la heurística `!!(metodologiaHistorica() || versionHistorica())` por resolución determinista basada en identidad (`verId` + `verVigente`) mediante `resolverVersionIdAplicablePresentacion`, `seccionesPresentacionAplicables` y `esVersionActualVigenteAcreditada`.
+  2. `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.spec.ts`: regresión focal verificando nombres idénticos antes y después de guardar/reabrir la misma versión vigente, manejo seguro de `key: null` y preservación de fallback histórico cuando la evaluación corresponde a una versión anterior sin JSON histórico cargado.
+- **Verificación local:** revisión estática (incluyendo imports `SeccionFormulario` y `VersionFormularioDto`), sidecar `.sha256` recalculado y `git -c core.whitespace=cr-at-eol diff --cached --check` = `PASS`. Sin compilaciones ni pruebas locales. Issue #65 permanece `OPEN`; Nivel 6 no iniciado.
