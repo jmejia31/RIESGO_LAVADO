@@ -23,6 +23,7 @@ import {
   RiesgoReporteFila,
   ReporteMatricesPaginado,
   ReporteMatricesTotales,
+  SeccionFormulario,
   ValorRespuestaFormulario,
   VersionFormularioDto
 } from '../../models/matrices-riesgos.models';
@@ -328,11 +329,59 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
   readonly bloquesEvaluacion: readonly BloqueEvaluacion[] = [1, 2, 3, 4, 5, 6];
 
+  private resolverVersionIdAplicablePresentacion(): number | null {
+    return this.evaluacionSeleccionada()?.evaVersionId
+      ?? this.evaluacionResumenSeleccionada()?.evaVersionId
+      ?? this.metodologiaHistorica()?.versionFormularioId
+      ?? this.versionHistorica()?.verId
+      ?? this.versionVigente()?.verId
+      ?? null;
+  }
+
+  private seccionesPresentacionAplicables(): readonly SeccionFormulario[] {
+    const versionIdAplicable = this.resolverVersionIdAplicablePresentacion();
+    const metHist = this.metodologiaHistorica();
+    if (metHist?.secciones?.length
+      && (versionIdAplicable === null || metHist.versionFormularioId === versionIdAplicable)) {
+      return normalizarMetodologiaFormulario(metHist).secciones;
+    }
+
+    const vHist = this.versionHistorica();
+    if (vHist?.verJson && (versionIdAplicable === null || vHist.verId === versionIdAplicable)) {
+      const def = this.extraerDefinicionVersion(vHist);
+      if (def.secciones.length > 0) return def.secciones;
+    }
+
+    const vVig = this.versionVigente();
+    if (vVig?.verJson && (versionIdAplicable === null || vVig.verId === versionIdAplicable)) {
+      const def = this.extraerDefinicionVersion(vVig);
+      if (def.secciones.length > 0) return def.secciones;
+    }
+
+    return [];
+  }
+
+  private esVersionActualVigenteAcreditada(): boolean {
+    const vVig = this.versionVigente();
+    if (!vVig || vVig.verId <= 0 || !vVig.verVigente) {
+      return false;
+    }
+    const versionIdAplicable = this.resolverVersionIdAplicablePresentacion();
+    if (versionIdAplicable !== vVig.verId) {
+      return false;
+    }
+    const vHist = this.versionHistorica();
+    if (vHist && vHist.verId === vVig.verId && !vHist.verVigente) {
+      return false;
+    }
+    return true;
+  }
+
   readonly tituloBloqueEvaluacion = (bloque: BloqueEvaluacion): string => {
-    const secciones = this.seccionesModal();
-    const esContextoHistorico = !!(this.metodologiaHistorica() || this.versionHistorica());
+    const secciones = this.seccionesPresentacionAplicables();
+    const esVigenteActual = this.esVersionActualVigenteAcreditada();
     if (secciones.length === 0) {
-      return MATRIX_BLOCK_TITLES[bloque];
+      return esVigenteActual ? obtenerTituloBloqueInstitucional(bloque) : MATRIX_BLOCK_TITLES[bloque];
     }
 
     const claveEsperada = `bloque_${bloque}`;
@@ -354,29 +403,32 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       return coincidentesPorCampos[0].titulo.trim();
     }
 
-    return esContextoHistorico ? MATRIX_BLOCK_TITLES[bloque] : obtenerTituloBloqueInstitucional(bloque);
+    return esVigenteActual ? obtenerTituloBloqueInstitucional(bloque) : MATRIX_BLOCK_TITLES[bloque];
   };
 
   readonly etiquetaCampoBloque5Evaluacion = (campo: MatrixFieldContract): string => {
-    const secciones = this.seccionesModal();
-    const esContextoHistorico = !!(this.metodologiaHistorica() || this.versionHistorica());
+    const secciones = this.seccionesPresentacionAplicables();
+    const esVigenteActual = this.esVersionActualVigenteAcreditada();
     if (secciones.length === 0) {
-      return campo.label;
+      return esVigenteActual
+        ? obtenerCampoCanonico(campo.ordinal)?.etiquetaVisiblePredeterminada ?? campo.label
+        : campo.label;
     }
 
-    const keyLower = campo.key.toLowerCase();
+    const keyLower = campo.key?.trim().toLowerCase() ?? null;
     for (const seccion of secciones) {
       const encontrado = seccion.campos.find(item =>
-        item.campoCanonicoId === campo.ordinal || item.clave?.trim().toLowerCase() === keyLower
+        item.campoCanonicoId === campo.ordinal
+        || (keyLower !== null && keyLower.length > 0 && item.clave?.trim().toLowerCase() === keyLower)
       );
       if (encontrado?.etiqueta?.trim()) {
         return encontrado.etiqueta.trim();
       }
     }
 
-    return esContextoHistorico
-      ? campo.label
-      : obtenerCampoCanonico(campo.ordinal)?.etiquetaVisiblePredeterminada ?? campo.label;
+    return esVigenteActual
+      ? obtenerCampoCanonico(campo.ordinal)?.etiquetaVisiblePredeterminada ?? campo.label
+      : campo.label;
   };
 
   valorProyeccion(ordinal: number): unknown {

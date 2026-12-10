@@ -1218,4 +1218,68 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.tituloBloqueEvaluacion(3)).toBe('3. Riesgo Residual y Respuesta');
     expect(component.etiquetaCampoBloque5Evaluacion(campo69)).toBe('VRI-VRR');
   });
+
+  it('conserva exactamente los mismos títulos y etiquetas antes y después de guardar/reabrir la misma versión vigente y tolera key null', () => {
+    const campo69 = MATRIX_BLOCK_5_FIELDS.find(f => f.ordinal === 69)!;
+    const versionActual: VersionFormularioDto = {
+      verId: 300, verFamiliaId: 1, verCodigo: 'MP_N5_VIG', verVersion: 3,
+      verJson: JSON.stringify({
+        secciones: [{
+          clave: 'identificacion',
+          titulo: '1. Identificación y evaluación del riesgo inherente',
+          orden: 1,
+          campos: [{ clave: 'area_principal', campoCanonicoId: 3, etiqueta: 'Área', tipo: 'texto', obligatorio: true, soloLectura: false }]
+        }]
+      }),
+      verHash: 'h300', verEstado: 'PUBLISHED', verVigente: true, verFechaCreacion: '2026-12-09', verUsrCreacion: 1
+    };
+
+    // Antes de guardar (evaluación nueva sobre versión vigente)
+    component.evaluacionSeleccionada.set(null);
+    component.evaluacionResumenSeleccionada.set(null);
+    component.versionHistorica.set(null);
+    component.metodologiaHistorica.set(null);
+    component.versionVigente.set(versionActual);
+
+    const tituloB1Antes = component.tituloBloqueEvaluacion(1);
+    const tituloB5Antes = component.tituloBloqueEvaluacion(5);
+    const etiqueta69Antes = component.etiquetaCampoBloque5Evaluacion(campo69);
+    expect(tituloB1Antes).toBe('1. Identificación y evaluación del riesgo inherente');
+    expect(tituloB5Antes).toBe('5. Cálculos auxiliares y verificaciones matemáticas');
+    expect(etiqueta69Antes).toBe('Diferencia entre el VRI-VRR');
+
+    // Después de guardar/reabrir (recargarBorradorGuardado asigna la misma versión vigente a versionHistorica/metodologiaHistorica)
+    component.evaluacionSeleccionada.set({
+      evaId: 901, evaRiesgoId: 5, evaVersionId: 300, evaEstado: 'BORRADOR', evaDataJson: '{}',
+      evaFechaEval: '2026-12-09T00:00:00', evaUsrEval: 1, evaVersionRow: 1, evaActivo: true
+    });
+    component.versionHistorica.set(versionActual);
+    component.metodologiaHistorica.set({
+      versionFormularioId: 300, codigo: 'MP_N5_VIG', version: 3,
+      secciones: [{
+        clave: 'identificacion',
+        titulo: '1. Identificación y evaluación del riesgo inherente',
+        orden: 1,
+        campos: [{ clave: 'area_principal', campoCanonicoId: 3, etiqueta: 'Área', tipo: 'texto', obligatorio: true, soloLectura: false }]
+      }],
+      catalogos: [], reglas: []
+    });
+
+    expect(component.tituloBloqueEvaluacion(1)).toBe(tituloB1Antes);
+    expect(component.tituloBloqueEvaluacion(5)).toBe(tituloB5Antes);
+    expect(component.etiquetaCampoBloque5Evaluacion(campo69)).toBe(etiqueta69Antes);
+
+    // Tolerancia segura ante MatrixFieldContract.key === null (sin coincidencia espuria por clave ausente)
+    expect(component.etiquetaCampoBloque5Evaluacion({ ...campo69, key: null })).toBe('Diferencia entre el VRI-VRR');
+
+    // Evaluación de versión histórica distinta sin JSON histórico cargado: no toma prestada la definición vigente ajena
+    component.evaluacionSeleccionada.set({
+      evaId: 902, evaRiesgoId: 5, evaVersionId: 1, evaEstado: 'BORRADOR', evaDataJson: '{}',
+      evaFechaEval: '2025-01-01T00:00:00', evaUsrEval: 1, evaVersionRow: 1, evaActivo: true
+    });
+    component.versionHistorica.set(null);
+    component.metodologiaHistorica.set(null);
+    expect(component.tituloBloqueEvaluacion(5)).toBe('5. Cálculos Auxiliares y Verificaciones');
+    expect(component.etiquetaCampoBloque5Evaluacion(campo69)).toBe('VRI-VRR');
+  });
 });
