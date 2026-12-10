@@ -14830,3 +14830,14 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
   3. `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/configuracion-calculo/configuracion-calculo.component.scss`: ajuste de 1 línea en `.calculation-workspace.has-publication-gate` (`calc(100dvh - 16.75rem)` en `>= 1280px`) para corregir el desborde de `23.77px` en `1280x720` de `N5-UI-PG`.
   4. `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/configuracion-calculo/configuracion-calculo.component.spec.ts`: tipado explícito de mocks y 5 pruebas de regresión `N5-P29-SYNC` (FORMULA, FUNCTION, PARAMETER, conflicto 409 + mensajes excluyentes, y bloqueo + descarte de respuestas tardías).
 - **Verificación local:** revisión estática, sidecar `.sha256` recalculado y `git -c core.whitespace=cr-at-eol diff --cached --check` = `PASS`. Cero pruebas, compilaciones, Docker, XE ni Playwright locales. Control optimista del backend e infraestructura intactos. Issue #65 permanece `OPEN`; Nivel 6 no iniciado.
+
+---
+
+## 2026-12-10 09:36 -06:00 — ANTIG — Cierre residual Issue #65: geometría `N5-UI-PG` `1280x720`, acreditación CI `N5-P29-SYNC` y cálculo conjunto `8.50` (CHAT `#7590906014`)
+
+- **Rama / Base:** `desarrollo` sobre `fef7a12391bf20d1d518d386e8b166d51507a471` (Quality Gate `48573739427`: `NU1903` resuelto, `SECURITY_AUDIT=PASS_FULL_TREE`, backend `1542/0/18`, XE `47/47` y `106/107` E2E `PASS`; único fallo en `N5-UI-PG` `1280x720` `743.77px > 720px`, que impidió llegar a `npm run test:coverage` en `run_quality_gates.ps1:191`). Respaldo remoto `bf920d36` intacto.
+- **Commit funcional (`SOURCE_CODE_SHA`):** `c86440f2447d548a2a05fe420e3a1ada71e78a2b` (`2` archivos, `+135/-8`).
+- **Cambios:**
+  1. `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/configuracion-calculo/configuracion-calculo.component.scss`: eliminación del `min-height: 5rem` bloqueante en `.publication-gate-panel__deps` (`min-height: 0`) y compactación local de cabecera/panel/pie en `.has-publication-gate` (`>= 1280px`) para garantizar `motivo` y botones íntegramente dentro de `<= 720px` y ancestros con scroll interno real de dependencias, desbloqueando `run_quality_gates.ps1` para acreditar las 5 pruebas `N5-P29-SYNC` en CI.
+  2. `backend/RL.API.Tests/Features/MatricesRiesgos/VersionedCalculationRuntimeServiceTests.cs`: añadida `Calculate_PublishedCompositeFunctionAndDecimalParameterWithPinnedDependenciesReturns8Point50` en `RL.API.Tests`, verificando función compuesta v1 `x*2` + parámetro decimal v1 `0.50` con pins publicados (aislada de v2 `DRAFT`) devolviendo `8.50` para entrada `4` y rechazo fail-closed sin pin.
+- **Verificación local:** revisión estática, sidecar `.sha256` recalculado y `git -c core.whitespace=cr-at-eol diff --cached --check` = `PASS`. Cero pruebas, compilaciones, Docker, XE ni Playwright locales. Issue #65 permanece `OPEN`; Nivel 6 no iniciado.
