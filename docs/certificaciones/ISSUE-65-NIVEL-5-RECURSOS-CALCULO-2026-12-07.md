@@ -349,3 +349,23 @@ Los 11 catálogos de captura recuperados en Nivel 3 (`MR_*`) deben permanecer in
 3. **Javier / DBA (tras visto bueno de conciliación):** aplicar en ventana autorizada `62_apply_resource_publication_pins.sql` (con precheck `62` y postcheck `63`) y definir la materialización gobernada de los 4 catálogos de cálculo P28.
 4. **Javier (aceptación funcional y visual + publicación real):** con actores administrativos distintos (`creador != revisor != aprobador != publicador`), probar la UI `configuracion-calculo` y ejecutar la publicación gobernada real en orden Fase 1 (13 recursos base) → Fase 2 (34 fórmulas), cerrando con una nueva lectura de la Sección D del script `65`.
 5. **CHAT:** realizar revisión independiente del Quality Gate del SHA publicado y del paquete de conciliación antes de certificar Nivel 5 o cerrar Issue #65.
+
+---
+
+## Addendum N5-NOM — Normalización definitiva de nomenclatura en código fuente (2026-12-09 — ANTIG)
+
+- **Base verificada:** `9efe8c8bbec46c6e6c9460914d2ff2cf4d13c376` (Quality Gate `48404802758` `SUCCESS`), respaldo remoto `origin/respaldo/nivel-5-pre-antig-20261209-bf920d36` (`bf920d36`) preservado.
+- **Evidencia aportada por Javier (NO repetida ni ejecutada por ANTIG):** 47/47 recursos institucionales publicados, 34 nombres normalizados vía API (`F34 = Diferencia entre el VRI-VRR`), borrador ID 96 normalizado (20/20 campos bloque 5, 6/6 títulos, 80 campos).
+- **Commit funcional (`SOURCE_CODE_SHA`):** `664427db028216449467437c82bb3d320582ba11`.
+
+### Matriz por capa (N5.6)
+
+| Capa | Archivo | Origen de nombres | Consumidores | Casos nuevos vs históricos | Pruebas incorporadas |
+|---|---|---|---|---|---|
+| Seed Oracle | `database/19_matrices_riesgos/transicion/25_carga_formula_institucional_315.sql` | `institutional_formula_name(p_code)` (34/34 N1, fail-closed `-20966` en código desconocido) | Futuras instalaciones / Oracle XE CI | Solo `INSERT` de maestro nuevo (`v_count = 0`); reejecución preserva `FOR_NOMBRE` personalizado y contrato de versión/hash | `CalculoConfiguracionPublicationOracleIntegrationTests.VerifySeed25NomenclatureAndIdempotencyAsync` (`ISSUE65_XE_N5_NOM_SEED_34=PASS`) |
+| Resolvedor fórmulas UI | `frontend/rl-app/src/app/features/admin/matrices-riesgos/utils/institutional-formula-label.util.ts` | `INSTITUTIONAL_FORMULA_NAMES` (34/34 N1) + `nombreFormulaLegible` | Biblioteca (`configuracion-calculo`), selector/inspector (`form-builder-inspector`), lienzo (`form-builder-canvas`), búsqueda | Nombre persistido/personalizado prevalece (incluidos guiones/mayúsculas); fallback N1 solo si falta nombre o es placeholder legado inequívoco del mismo código; no institucionales intactas | `institutional-formula-label.util.spec.ts`, `form-builder-canvas.component.spec.ts`, `form-builder-inspector.central-formula.spec.ts` |
+| Registro canónico y paleta | `frontend/rl-app/src/app/features/admin/matrices-riesgos/models/campo-canonico-registry.ts` | `ETIQUETAS_VISIBLES_BLOQUE_5` (20/20 N2) + `BLOQUE_TITULOS_VISIBLES_INSTITUCIONALES` (6/6 N3) + `etiquetaVisiblePredeterminada` | Paleta, creación/arrastre, agrupación B1–B6, inspector, resumen y vista previa | Separa `etiquetaVisiblePredeterminada` (N2) de `etiquetaCanonica` (trazabilidad Excel intacta); conserva 82 identidades y configurabilidades | `campo-canonico-registry.spec.ts`, `form-builder-palette.component.spec.ts` |
+| Constructor / Roundtrip JSON | `frontend/rl-app/src/app/features/admin/matrices-riesgos/models/form-builder.models.ts` | `descriptor.etiquetaVisiblePredeterminada` en alta/paleta/fallback | Lienzo, inspector, vista previa, serialización/deserialización | Nuevos campos usan N2; etiquetas/títulos explícitos e históricos se preservan en roundtrip sin sobrescritura ni autoagregado | `campo-canonico-registry.spec.ts` (roundtrip anidado, metadatos desconocidos, históricos y defaults) |
+
+- **Contratos preservados:** `matriz-institucional.contract.ts`, `matriz_riesgos_82_campos_manifest.json`, expresiones/hashes/firmas/argumentos/pesos, `PublicationGate`, MP01, borradores 96/151, Oracle institucional, `main`, producción y workflow CI intactos.
+- **Pendientes externos:** Quality Gate remoto para este push, revisión independiente de CHAT, UAT visual/funcional de Javier (biblioteca, selector, paleta, lienzo, inspector, vista previa, verificación sin guardado de borrador 96 y flujo de nuevo diseño en entorno permitido). Issue #65 permanece `OPEN`; Nivel 6 no iniciado.
