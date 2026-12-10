@@ -14795,3 +14795,15 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
   2. `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.ts`: blindaje de identidad en `seccionesModal`, `editarEvaluacion` (fail-closed cuando ambos contextos son discordantes/nulos) y `guardarBorradorEvaluacion` (cero escrituras sin definición acreditada para `actual.evaVersionId`), preservando edición histórica con metodología exacta.
   3. `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.spec.ts`: regresión focal verificando bloqueo de edición y cero escrituras ante mismatch real de metodología y DTO con otra familia vigente global.
 - **Verificación local:** revisión estática, sidecar `.sha256` recalculado y `git -c core.whitespace=cr-at-eol diff --cached --check` = `PASS`. Sin compilaciones, pruebas, Docker, XE ni Playwright locales. Issue #65 permanece `OPEN`; Nivel 6 no iniciado.
+
+---
+
+## 2026-12-10 08:22 -06:00 — ANTIG — Orden residual N5-UI-PG (layout y scroll interno del Publication Gate a 100% zoom)
+
+- **Rama / Base verde:** `desarrollo` sobre `247cdb11829bf51e276145a8b6731e1c8d5e0db3` (Quality Gate `48475889299` `SUCCESS`). Respaldo remoto `origin/respaldo/nivel-5-pre-antig-20261209-bf920d36` (`bf920d36`) intacto.
+- **Commit funcional (`SOURCE_CODE_SHA`):** `ee36e1de01b6d82630494c9961c0b178ae42f043` (`3` archivos, `+175/-10`).
+- **Cambios:**
+  1. `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/configuracion-calculo/configuracion-calculo.component.html`: `[class.has-publication-gate]` en `.calculation-workspace` y regiones `.publication-gate-panel` (`__header`, `__intro`, `__deps`, `__footer`) con `break-all` en hash y sin modificar TS, lógica ni confirmaciones.
+  2. `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/configuracion-calculo/configuracion-calculo.component.scss`: priorización del Publication Gate al estar abierto (`min-height: 0`, scroll interno independiente en `__deps`, pie no comprimible con motivo y acciones, fallback vertical en `max-height: 660px`, y `< 1280px` sin scroll horizontal).
+  3. `frontend/rl-app/e2e/matrices-uat-integral.spec.ts`: regresión focal `N5-UI-PG` en `1280x720`, `1366x768`, `1536x864`, `1920x1080` y `1024x768` verificando geometría real sin recorte ni auto-scroll, scroll interno de 30 dependencias, cancelación sin POST y publicación confirmada con payload exacto.
+- **Verificación local:** revisión estática, sidecar `.sha256` recalculado y `git -c core.whitespace=cr-at-eol diff --cached --check` = `PASS`. Cero pruebas, compilaciones, Docker, XE ni Playwright locales. Issue #65 permanece `OPEN`; Nivel 6 no iniciado.
