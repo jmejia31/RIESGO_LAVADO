@@ -607,7 +607,22 @@ export class ConfiguracionCalculoComponent implements OnInit {
       next: id => {
         this.catalogoGuardando.set(false);
         if (!Number.isInteger(id) || id <= 0) { this.establecerError('El servidor no confirmó el borrador editable del catálogo.'); return; }
-        this.cargarCatalogosBiblioteca(id, 'Borrador editable preparado correctamente.', true, draft => { if (draft) despues(draft); });
+        this.cargarCatalogosBiblioteca(id, 'Borrador editable preparado correctamente.', true, draft => {
+          const rolEsperado = item.rolSemantico?.trim().toUpperCase() ?? null;
+          const rolRecibido = draft?.rolSemantico?.trim().toUpperCase() ?? null;
+          const esBorradorAutorizado = Boolean(draft)
+            && draft!.id === id
+            && draft!.codigo.trim().toUpperCase() === item.codigo.trim().toUpperCase()
+            && draft!.estadoCodigo === 'DRAFT'
+            && !draft!.activo
+            && rolRecibido === rolEsperado
+            && this.catalogoSeleccionado()?.id === id;
+          if (!esBorradorAutorizado) {
+            this.establecerError('El servidor no devolvió un borrador editable verificable para el catálogo seleccionado.');
+            return;
+          }
+          despues(draft!);
+        });
       },
       error: error => { this.catalogoGuardando.set(false); this.establecerError(this.mensajeError(error, 'No se pudo preparar el borrador del catálogo.')); }
     });
@@ -1364,9 +1379,28 @@ export class ConfiguracionCalculoComponent implements OnInit {
   prepararVersionFormula(): void { this.conflictoConcurrencia.set(null); this.limpiarMensajes(); this.formulaForm = this.nuevaFormulaForm(); this.formulaVersionEditando.set(null); this.modoFormula.set('version'); }
   prepararNuevaFuncion(): void { this.conflictoConcurrencia.set(null); this.limpiarMensajes(); this.funcionForm = this.nuevaFuncionForm(); this.funcionArgumentosForm = []; this.funcionVersionEditando.set(null); this.modoFuncion.set('create'); this.funcionSeleccionada.set(null); }
   prepararVersionFuncion(): void {
+    if (this.funcionSeleccionada()?.estado === 'RETIRED') return;
     const borrador = this.funcionVersiones().find(version => version.estado === 'DRAFT');
     if (borrador) { this.seleccionarFuncionVersion(borrador); return; }
-    this.conflictoConcurrencia.set(null); this.limpiarMensajes(); this.funcionForm = this.nuevaFuncionForm(); this.funcionArgumentosForm = []; this.funcionVersionEditando.set(null); this.modoFuncion.set('version');
+    const vigente = this.funcionVersiones().slice().sort((a, b) => b.version - a.version || b.id - a.id)[0];
+    this.conflictoConcurrencia.set(null); this.limpiarMensajes(); this.funcionVersionEditando.set(null); this.modoFuncion.set('version');
+    if (!vigente) { this.funcionForm = this.nuevaFuncionForm(); this.funcionArgumentosForm = []; return; }
+    this.funcionForm = {
+      codigo: this.funcionSeleccionada()?.codigo ?? '', nombre: this.funcionSeleccionada()?.nombre ?? '',
+      descripcion: this.funcionSeleccionada()?.descripcion ?? '', categoria: this.funcionSeleccionada()?.categoria || 'CALCULO',
+      tipo: vigente.tipo, tipoResultado: vigente.tipoResultado, handlerKey: vigente.handlerKey ?? '',
+      definicionDsl: vigente.definicionDsl ?? '', minArity: vigente.minArity, maxArity: vigente.maxArity ?? null
+    };
+    const seq = ++this.solicitudDetalleSeq;
+    this.sincronizando.set(true);
+    this.config.listarFuncionArgumentos(vigente.id).subscribe({
+      next: argumentos => {
+        if (seq !== this.solicitudDetalleSeq) return;
+        this.sincronizando.set(false);
+        this.funcionArgumentosForm = argumentos.map(argumento => ({ posicion: argumento.posicion, codigo: argumento.codigo, nombre: argumento.nombre, tipo: argumento.tipo, requerido: argumento.requerido, variadic: argumento.variadic, valorDefaultJson: argumento.valorDefaultJson, descripcion: argumento.descripcion }));
+      },
+      error: error => { if (seq === this.solicitudDetalleSeq) this.fallar(error, 'No se pudieron cargar los argumentos de la función.'); }
+    });
   }
   prepararNuevoParametro(): void { this.conflictoConcurrencia.set(null); this.limpiarMensajes(); this.parametroForm = this.nuevoParametroForm(); this.parametroVersionEditando.set(null); this.modoParametro.set('create'); this.parametroSeleccionado.set(null); }
   prepararVersionParametro(): void {
@@ -1376,18 +1410,26 @@ export class ConfiguracionCalculoComponent implements OnInit {
       this.cargarParametroVersion(borrador);
       return;
     }
-    this.parametroForm = this.nuevoParametroForm(); this.parametroVersionEditando.set(null); this.modoParametro.set('version');
+    if (this.parametroSeleccionado()?.estado === 'RETIRED') return;
+    const vigente = this.parametroVersiones().slice().sort((a, b) => b.version - a.version || b.id - a.id)[0];
+    this.parametroVersionEditando.set(null); this.modoParametro.set('version');
+    this.parametroForm = vigente ? {
+      codigo: this.parametroSeleccionado()?.codigo ?? '', nombre: this.parametroSeleccionado()?.nombre ?? '',
+      descripcion: this.parametroSeleccionado()?.descripcion ?? '', tipo: vigente.tipo,
+      valorEntero: vigente.valorEntero ?? null, valorDecimal: vigente.valorDecimal ?? null,
+      valorBooleano: vigente.valorBooleano ?? null, valorTexto: vigente.valorTexto ?? '', valorFecha: vigente.valorFecha ?? ''
+    } : this.nuevoParametroForm();
   }
 
   prepararEdicionFuncionMetadata(item = this.funcionSeleccionada()): void {
-    if (!item || !this.esAdministrador()) return;
+    if (!item || item.estado === 'RETIRED' || !this.esAdministrador()) return;
     this.funcionMetadataForm = { nombre: item.nombre, descripcion: item.descripcion ?? '', versionRow: item.versionRow };
     this.funcionMetadataTarget.set({ id: item.id, versionRow: item.versionRow });
     this.modoFuncionMetadata.set(true);
   }
 
   prepararEdicionParametroMetadata(item = this.parametroSeleccionado()): void {
-    if (!item || !this.esAdministrador()) return;
+    if (!item || item.estado === 'RETIRED' || !this.esAdministrador()) return;
     this.parametroMetadataForm = { nombre: item.nombre, descripcion: item.descripcion ?? '', versionRow: item.versionRow };
     this.parametroMetadataTarget.set({ id: item.id, versionRow: item.versionRow });
     this.modoParametroMetadata.set(true);
@@ -1433,14 +1475,14 @@ export class ConfiguracionCalculoComponent implements OnInit {
 
   async cambiarEstadoFuncion(item: FuncionDto, estado: 'INACTIVE' | 'ACTIVE' | 'RETIRED'): Promise<void> {
     const seq = this.solicitudDetalleSeq;
-    if (!this.esAdministrador() || this.operacionEnCurso() || !await this.confirmar(`¿Cambiar el estado de ${item.codigo}?`)) return;
+    if (item.estado === 'RETIRED' || !this.esAdministrador() || this.operacionEnCurso() || !await this.confirmar(`¿Cambiar el estado de ${item.codigo}?`)) return;
     if (seq !== this.solicitudDetalleSeq || this.funcionSeleccionada()?.id !== item.id) return;
     this.ejecutar(this.config.cambiarEstadoFuncion(item.id, { estado, versionRow: item.versionRow })).subscribe({ next: () => { this.finalizar('Estado de función actualizado.'); }, error: error => this.fallar(error, 'No se pudo cambiar el estado de la función.', 'FUNCTION') });
   }
 
   async cambiarEstadoParametro(item: ParametroDto, estado: 'INACTIVE' | 'ACTIVE' | 'RETIRED'): Promise<void> {
     const seq = this.solicitudDetalleSeq;
-    if (!this.esAdministrador() || this.operacionEnCurso() || !await this.confirmar(`¿Cambiar el estado de ${item.codigo}?`)) return;
+    if (item.estado === 'RETIRED' || !this.esAdministrador() || this.operacionEnCurso() || !await this.confirmar(`¿Cambiar el estado de ${item.codigo}?`)) return;
     if (seq !== this.solicitudDetalleSeq || this.parametroSeleccionado()?.id !== item.id) return;
     this.ejecutar(this.config.cambiarEstadoParametro(item.id, { estado, versionRow: item.versionRow })).subscribe({ next: () => { this.finalizar('Estado de parámetro actualizado.'); }, error: error => this.fallar(error, 'No se pudo cambiar el estado del parámetro.', 'PARAMETER') });
   }

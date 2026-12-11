@@ -569,7 +569,7 @@ public class CatalogoRepository : ICatalogoRepository
                     revision.Parameters.Add(new OracleParameter("usuario", usuarioId));
                     await revision.ExecuteNonQueryAsync();
                 }
-                await AuditarAsync(conn, trans, catalogoId, "CATALOG_APPROVED", JsonSerializer.Serialize(new { estado, activo = false }), JsonSerializer.Serialize(new { estado = "APPROVED", activo = true, codigo, version, hash, supersedesCatalogId }), usuarioId);
+                await AuditarAsync(conn, trans, catalogoId, "CATALOG_APPROVED", new { estado, activo = false }, new { estado = "APPROVED", activo = true, codigo, version, hash, supersedesCatalogId }, usuarioId);
                 await trans.CommitAsync(); return true;
             }
         }

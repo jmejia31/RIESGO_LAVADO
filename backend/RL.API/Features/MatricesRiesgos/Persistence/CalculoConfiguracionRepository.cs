@@ -949,30 +949,81 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
 
     private static async Task<bool> IsSupersededCatalogAsync(OracleConnection connection, OracleTransaction? transaction, long catalogId, string code, int version)
     {
-        await using var successor = Command(@"SELECT c.CAT_ID,c.CAT_HASH,r.CREV_VERSION,r.CREV_HASH
+        IReadOnlyList<CatalogAuditEvidence> sourceAudits = await ReadCatalogAuditEvidenceAsync(connection, transaction, catalogId);
+        if (sourceAudits.Any(evidence => evidence.Evento == "CATALOG_RETIRED")) return false;
+        if (sourceAudits.Any(evidence => !evidence.IsValid)) return false;
+
+        var successors = new List<(long Id, string Code, int Version, string CatalogHash, string RevisionHash)>();
+        await using (var successor = Command(@"SELECT c.CAT_ID,c.CAT_CODIGO,c.CAT_VERSION,c.CAT_HASH,r.CREV_HASH
             FROM RL_MR_CATALOGOS c
             JOIN RL_MR_CATALOGOS_REVISIONES r ON r.CREV_CATALOGO_ID=c.CAT_ID AND r.CREV_VERSION=c.CAT_VERSION
             WHERE c.CAT_ID<>:catalogId AND UPPER(TRIM(c.CAT_CODIGO))=UPPER(TRIM(:code))
-              AND c.CAT_VERSION>:version AND c.CAT_ESTADO='APPROVED' AND c.CAT_ACTIVO=1", connection, transaction);
-        successor.Parameters.Add(P("catalogId", catalogId)); successor.Parameters.Add(P("code", code)); successor.Parameters.Add(P("version", version));
-        await using var reader = await successor.ExecuteReaderAsync();
-        if (!await reader.ReadAsync() || await reader.ReadAsync()) return false;
-        long successorId = reader.GetInt64(0);
-        string? successorHash = NullString(reader, 1);
-        int successorVersion = Convert.ToInt32(reader.GetValue(2), CultureInfo.InvariantCulture);
-        string successorRevisionHash = reader.GetString(3);
-        if (string.IsNullOrWhiteSpace(successorHash) || !successorHash.Equals(successorRevisionHash, StringComparison.OrdinalIgnoreCase)
-            || successorVersion <= version)
-            return false;
-        await reader.CloseAsync();
+              AND c.CAT_VERSION>:version AND c.CAT_ESTADO IN ('APPROVED','RETIRED')", connection, transaction))
+        {
+            successor.Parameters.Add(P("catalogId", catalogId)); successor.Parameters.Add(P("code", code)); successor.Parameters.Add(P("version", version));
+            await using var reader = await successor.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                string? catalogHash = NullString(reader, 3);
+                string? revisionHash = NullString(reader, 4);
+                if (string.IsNullOrWhiteSpace(catalogHash) || string.IsNullOrWhiteSpace(revisionHash)) return false;
+                successors.Add((reader.GetInt64(0), reader.GetString(1), reader.GetInt32(2), catalogHash, revisionHash));
+            }
+        }
+        if (successors.Count == 0) return false;
 
-        await using var supersession = Command(@"SELECT COUNT(*) FROM RL_AUDITORIA
-            WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_REGISTRO_ID=:successorId AND AUD_ACCION='UPDATE'
-              AND DBMS_LOB.INSTR(AUD_DATOS_NVO, '""evento"":""CATALOG_APPROVED""') > 0
-              AND DBMS_LOB.INSTR(AUD_DATOS_NVO, '""supersedesCatalogId"":' || TO_CHAR(:catalogId)) > 0", connection, transaction);
-        supersession.Parameters.Add(P("successorId", successorId)); supersession.Parameters.Add(P("catalogId", catalogId));
-        return Convert.ToInt32(await supersession.ExecuteScalarAsync(), CultureInfo.InvariantCulture) == 1;
+        int durableMatches = 0;
+        foreach (var successor in successors)
+        {
+            if (!successor.CatalogHash.Equals(successor.RevisionHash, StringComparison.OrdinalIgnoreCase)
+                || !successor.Code.Equals(code, StringComparison.OrdinalIgnoreCase)) return false;
+            IReadOnlyList<CatalogAuditEvidence> audits = await ReadCatalogAuditEvidenceAsync(connection, transaction, successor.Id);
+            if (audits.Any(evidence => !evidence.IsValid)) return false;
+            if (audits.Any(evidence => evidence.Evento == "CATALOG_RETIRED")) continue;
+            foreach (CatalogAuditEvidence evidence in audits.Where(item => item.Evento == "CATALOG_APPROVED" && item.Detalle is not null))
+            {
+                JsonObject detail = evidence.Detalle!;
+                if (ReadText(detail, "codigo")?.Equals(code, StringComparison.OrdinalIgnoreCase) != true
+                    || ReadInt(detail, "version") != successor.Version
+                    || !ReadText(detail, "hash")!.Equals(successor.CatalogHash, StringComparison.OrdinalIgnoreCase)
+                    || ReadLong(detail, "supersedesCatalogId") != catalogId) continue;
+                durableMatches++;
+            }
+        }
+        return durableMatches == 1;
     }
+
+    private sealed record CatalogAuditEvidence(string? Evento, JsonObject? Detalle, bool IsValid);
+
+    private static async Task<IReadOnlyList<CatalogAuditEvidence>> ReadCatalogAuditEvidenceAsync(OracleConnection connection, OracleTransaction? transaction, long catalogId)
+    {
+        var result = new List<CatalogAuditEvidence>();
+        await using var command = Command(@"SELECT AUD_DATOS_NVO FROM RL_AUDITORIA
+            WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_REGISTRO_ID=:recordId AND AUD_ACCION='UPDATE' ORDER BY AUD_ID", connection, transaction);
+        command.Parameters.Add(P("recordId", catalogId.ToString(CultureInfo.InvariantCulture)));
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            if (reader.IsDBNull(0)) { result.Add(new(null, null, false)); continue; }
+            try
+            {
+                JsonObject root = JsonNode.Parse(reader.GetString(0)) as JsonObject
+                    ?? throw new JsonException("La auditoría no es un objeto JSON.");
+                string? evento = ReadText(root, "evento");
+                JsonNode? detailNode = root["detalle"];
+                if (detailNode is JsonValue value && value.TryGetValue<string>(out string? legacyDetail))
+                    detailNode = JsonNode.Parse(legacyDetail);
+                JsonObject? detail = detailNode as JsonObject;
+                result.Add(new(evento, detail, evento is not null && detail is not null));
+            }
+            catch (JsonException) { result.Add(new(null, null, false)); }
+        }
+        return result;
+    }
+
+    private static string? ReadText(JsonObject value, string name) => value[name] is JsonValue node && node.TryGetValue<string>(out string? text) ? text : null;
+    private static long? ReadLong(JsonObject value, string name) => value[name] is JsonValue node && node.TryGetValue<long>(out long number) ? number : null;
+    private static int? ReadInt(JsonObject value, string name) => value[name] is JsonValue node && node.TryGetValue<int>(out int number) ? number : null;
 
     private static CatalogRevisionSnapshot ParseAndValidateCatalogRevision(
         long catalogId,

@@ -85,6 +85,11 @@ public sealed class CatalogApprovalRevisionContractTests
         Assert.Contains("AUD_ACCION='UPDATE'", guard, System.StringComparison.Ordinal);
         Assert.Contains("AUD_DATOS_NVO", guard, System.StringComparison.Ordinal);
         Assert.Contains("supersedesCatalogId", guard, System.StringComparison.Ordinal);
+        Assert.Contains("ReadCatalogAuditEvidenceAsync", guard, System.StringComparison.Ordinal);
+        Assert.Contains("while (await reader.ReadAsync())", guard, System.StringComparison.Ordinal);
+        Assert.Contains("CATALOG_RETIRED", guard, System.StringComparison.Ordinal);
+        Assert.Contains("IsValid", guard, System.StringComparison.Ordinal);
+        Assert.DoesNotContain("DBMS_LOB.INSTR", guard, System.StringComparison.Ordinal);
         Assert.DoesNotContain("AUD_ACCION='CATALOG_RETIRED'", guard, System.StringComparison.Ordinal);
         Assert.Contains("c.CAT_HASH", guard, System.StringComparison.Ordinal);
         Assert.Contains("r.CREV_HASH", guard, System.StringComparison.Ordinal);

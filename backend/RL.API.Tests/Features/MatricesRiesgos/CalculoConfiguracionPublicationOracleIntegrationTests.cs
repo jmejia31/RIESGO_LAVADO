@@ -508,6 +508,11 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
                 "SELECT d.RCD_REVISION_ID FROM RL_MR_CALC_PUBLICACION_DEPS d JOIN RL_MR_CALC_PUBLICACIONES p ON p.RCP_ID=d.RCD_PUBLICACION_ID WHERE p.RCP_CODIGO='F_I65_COMP_CONSUMER' AND d.RCD_TIPO='CATALOG' AND d.RCD_CODIGO='CAT_EFECTIVIDAD_NIVEL'"));
             _output.WriteLine("ISSUE65_XE_TRANSITIVE_HISTORICAL_PIN=PASS");
 
+            // Keep the previously accredited catalog-manager fixture isolated. The
+            // differential supersession chain runs only after that scenario completes.
+            await VerifyCentralCatalogManagerAndVoluntaryReuseOnXeAsync(http, schemaConn, verifyConn, auditToggle, isolatedConnectionString, seededCatalogIds["CAT_DRAFT_CALC"]);
+            _output.WriteLine("ISSUE65_XE_N5_CAT_GESTOR_AND_REUSE=PASS");
+
             // N5-R2 differential: a governed approval must create a durable source/successor
             // audit link before a frozen pin to the retired source can be accepted.
             long sourceCatalogId = seededCatalogIds["CAT_EFECTIVIDAD_NIVEL"];
@@ -519,11 +524,19 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Post,
                 $"/api/catalogos/matrices/{successorCatalogId}/aprobar",
                 new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("N5-R2 durable supersession"), 1003, SystemRoles.Administrador)).StatusCode);
-            Assert.Equal(1, await ScalarIntAsync(verifyConn, @"SELECT COUNT(*) FROM RL_AUDITORIA
-                WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_REGISTRO_ID=:successor
-                  AND AUD_ACCION='UPDATE' AND DBMS_LOB.INSTR(AUD_DATOS_NVO,'\"evento\":\"CATALOG_APPROVED\"')>0
-                  AND DBMS_LOB.INSTR(AUD_DATOS_NVO,'\"supersedesCatalogId\":' || TO_CHAR(:source))>0",
-                ("successor", successorCatalogId), ("source", sourceCatalogId)));
+            string supersessionAuditJson = await ScalarTextAsync(verifyConn,
+                "SELECT AUD_DATOS_NVO FROM (SELECT AUD_DATOS_NVO FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='UPDATE' ORDER BY AUD_ID DESC) WHERE ROWNUM=1",
+                ("id", successorCatalogId));
+            JsonObject supersessionAudit = (JsonNode.Parse(supersessionAuditJson) as JsonObject)
+                ?? throw new InvalidOperationException("La auditoría de aprobación no es un objeto JSON.");
+            Assert.Equal("CATALOG_APPROVED", supersessionAudit["evento"]?.GetValue<string>());
+            JsonObject supersessionDetail = (supersessionAudit["detalle"] as JsonObject)
+                ?? throw new InvalidOperationException("La auditoría de aprobación no contiene detalle estructurado.");
+            Assert.Equal(sourceCatalogId, supersessionDetail["supersedesCatalogId"]?.GetValue<long>());
+            Assert.Equal("CAT_EFECTIVIDAD_NIVEL", supersessionDetail["codigo"]?.GetValue<string>());
+            Assert.Equal(3, supersessionDetail["version"]?.GetValue<int>());
+            Assert.Equal(supersessionDetail["hash"]?.GetValue<string>(),
+                await ScalarTextAsync(verifyConn, "SELECT CAT_HASH FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", successorCatalogId)));
             Assert.Equal("RETIRED", await ScalarTextAsync(verifyConn,
                 "SELECT CAT_ESTADO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", sourceCatalogId)));
 
@@ -587,8 +600,6 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             _output.WriteLine("ISSUE65_XE_AUDIT_ROLLBACK=PASS");
 
             // 17. N5-CAT-GESTOR + N5-CAT-REUTILIZACION + DBA proposal scripts 68/69/70 on disposable Governed XE.
-            await VerifyCentralCatalogManagerAndVoluntaryReuseOnXeAsync(http, schemaConn, verifyConn, auditToggle, isolatedConnectionString, seededCatalogIds["CAT_DRAFT_CALC"]);
-            _output.WriteLine("ISSUE65_XE_N5_CAT_GESTOR_AND_REUSE=PASS");
             _output.WriteLine("ISSUE65_XE_CERTIFICATION=PASS");
         }
         catch (Exception ex)

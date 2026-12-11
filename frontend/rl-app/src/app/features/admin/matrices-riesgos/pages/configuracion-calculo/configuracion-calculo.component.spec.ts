@@ -1221,7 +1221,7 @@ describe('ConfiguracionCalculoComponent', () => {
     catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [approved] }));
     catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([approved]));
     config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
-    component.cargarCatalogosBiblioteca();
+    component.cargarCatalogosBiblioteca(510);
     expect(component.catalogoSeleccionado()?.id).toBe(510);
 
     catalogosService.crearVersionMatriz.mockReturnValueOnce(of(520));
@@ -1230,6 +1230,27 @@ describe('ConfiguracionCalculoComponent', () => {
     await component.prepararNuevoElementoCatalogo();
     expect(catalogosService.crearVersionMatriz).toHaveBeenCalledWith(510);
     expect(component.catalogoSeleccionado()?.id).toBe(520);
+
+    await component.editarElementoCatalogo(approved.elementos[0]);
+    expect(component.elementoCatalogoEditando()?.id).toBe(521);
+    component.elementoCatalogoForm.valor = 'Actualizado';
+    catalogosService.actualizarElemento.mockReturnValueOnce(of(true));
+    component.guardarElementoCatalogo();
+    expect(catalogosService.actualizarElemento).toHaveBeenCalledWith(521, 'Actualizado', 1, true);
+
+    const draftWithSibling = { ...draft, elementos: [...draft.elementos, { id: 522, codigo: 'B', valor: 'Nuevo', orden: 2, activo: true }] };
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [approved, draftWithSibling] }));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([approved]));
+    catalogosService.actualizarElemento.mockReturnValueOnce(of(true)).mockReturnValueOnce(of(true));
+    await component.reordenarElementoCatalogo(draftWithSibling.elementos[0], 1);
+    expect(catalogosService.actualizarElemento).toHaveBeenCalledWith(521, 'Anterior', 2, true);
+    expect(catalogosService.actualizarElemento).toHaveBeenCalledWith(522, 'Nuevo', 1, true);
+
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [approved, draftWithSibling] }));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([approved]));
+    catalogosService.actualizarElemento.mockReturnValueOnce(of(true));
+    await component.alternarEstadoElementoCatalogo(draftWithSibling.elementos[1]);
+    expect(catalogosService.actualizarElemento).toHaveBeenCalledWith(522, 'Nuevo', 2, false);
 
     const parametro: ParametroDto = { id: 3, codigo: 'LIMITE', nombre: 'Límite', tipo: 'DECIMAL', estado: 'ACTIVE', versionRow: 1, descripcion: 'Maestro' };
     const draftVersion: ParametroVersionDto = { id: 530, parametroId: 3, version: 2, tipo: 'BOOLEAN', valorEntero: null, valorDecimal: null, valorBooleano: false, valorTexto: null, valorFecha: null, estado: 'DRAFT', hash: 'c'.repeat(64), versionRow: 4 };
