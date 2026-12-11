@@ -17,6 +17,7 @@ public interface ICalculoConfiguracionRepository
     Task<IReadOnlyList<FormulaVersionDto>> ListarFormulaVersionesAsync(long formulaId);
     Task<bool> CambiarEstadoFormulaVersionAsync(long versionId, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip);
     Task<IReadOnlyList<FormulaUsageDto>> ListarFormulaUsagesAsync(long formulaId);
+    Task<IReadOnlyList<RecursoCalculoUsoDto>> ListarRecursoUsagesAsync(string tipo, long id) => Task.FromResult<IReadOnlyList<RecursoCalculoUsoDto>>(Array.Empty<RecursoCalculoUsoDto>());
     Task<IReadOnlyList<FormulaBindingDto>> ListarFormulaBindingsPorVersionFormularioAsync(long versionFormularioId);
     Task<CalculationConfigurationSnapshotDto> ObtenerSnapshotRuntimeAsync();
     Task<bool> CambiarEstadoFormulaAsync(long formulaId, string estado, int versionRow, long usuarioId, string? ip);

@@ -44,7 +44,8 @@ public sealed class CatalogosAuthorizationIntegrationTests
             [nameof(CatalogosController.Retirar)] = true,
             [nameof(CatalogosController.ActualizarMatriz)] = true,
             [nameof(CatalogosController.CrearElemento)] = true,
-            [nameof(CatalogosController.ActualizarElemento)] = true
+            [nameof(CatalogosController.ActualizarElemento)] = true,
+            [nameof(CatalogosController.ReordenarElementos)] = true
         };
 
         foreach ((string name, bool adminOnly) in expected)

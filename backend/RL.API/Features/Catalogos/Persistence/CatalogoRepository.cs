@@ -671,6 +671,62 @@ public class CatalogoRepository : ICatalogoRepository
         catch { await trans.RollbackAsync(); throw; }
     }
 
+    public async Task<bool> ReordenarElementosCatalogoMatricesAsync(long catalogoId, ReordenarElementosCatalogoMatricesDto dto, long usuarioId)
+    {
+        await using var conn = _db.CreateConnection(); await conn.OpenAsync(); await using var trans = conn.BeginTransaction();
+        try
+        {
+            CatalogLibrarySchemaState catalogSchema = await CatalogWorkflowSchema.InspectAsync(conn, trans);
+            CatalogWorkflowSchema.EnsureGovernedWorkflowAvailable(catalogSchema);
+            var rows = new Dictionary<long, (long CatalogId, int Order, string Value, bool Active)>();
+            await using (var read = conn.CreateCommand())
+            {
+                read.Transaction = trans;
+                read.CommandText = @"SELECT e.ELE_ID,e.ELE_CATALOGO_ID,e.ELE_ORDEN,e.ELE_VALOR,e.ELE_ACTIVO
+                    FROM RL_MR_ELEMENTOS_CATALOGO e
+                    JOIN RL_MR_CATALOGOS c ON c.CAT_ID=e.ELE_CATALOGO_ID
+                   WHERE c.CAT_ID=:catalogId AND c.CAT_ESTADO='DRAFT' AND c.CAT_ACTIVO=0
+                     AND e.ELE_ID IN (:elementoId,:vecinoId)
+                   ORDER BY e.ELE_ID FOR UPDATE";
+                read.Parameters.Add(new OracleParameter("catalogId", catalogoId));
+                read.Parameters.Add(new OracleParameter("elementoId", dto.ElementoId));
+                read.Parameters.Add(new OracleParameter("vecinoId", dto.VecinoId));
+                await using var reader = await read.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                {
+                    long id = Convert.ToInt64(reader[0], System.Globalization.CultureInfo.InvariantCulture);
+                    rows[id] = (Convert.ToInt64(reader[1], System.Globalization.CultureInfo.InvariantCulture), Convert.ToInt32(reader[2], System.Globalization.CultureInfo.InvariantCulture), reader.GetString(3), Convert.ToInt32(reader[4], System.Globalization.CultureInfo.InvariantCulture) == 1);
+                }
+            }
+            if (rows.Count != 2 || !rows.TryGetValue(dto.ElementoId, out var elemento) || !rows.TryGetValue(dto.VecinoId, out var vecino)
+                || elemento.CatalogId != catalogoId || vecino.CatalogId != catalogoId
+                || elemento.Order != dto.ElementoOrdenEsperado || vecino.Order != dto.VecinoOrdenEsperado)
+            {
+                await trans.RollbackAsync();
+                return false;
+            }
+            await using (var update = conn.CreateCommand())
+            {
+                update.Transaction = trans;
+                update.CommandText = @"UPDATE RL_MR_ELEMENTOS_CATALOGO
+                    SET ELE_ORDEN=CASE WHEN ELE_ID=:elementoId THEN :vecinoOrden ELSE :elementoOrden END
+                  WHERE ELE_ID IN (:elementoIdUpdate,:vecinoIdUpdate) AND ELE_CATALOGO_ID=:catalogId";
+                update.Parameters.Add(new OracleParameter("elementoId", dto.ElementoId));
+                update.Parameters.Add(new OracleParameter("vecinoOrden", vecino.Order));
+                update.Parameters.Add(new OracleParameter("elementoOrden", elemento.Order));
+                update.Parameters.Add(new OracleParameter("elementoIdUpdate", dto.ElementoId));
+                update.Parameters.Add(new OracleParameter("vecinoIdUpdate", dto.VecinoId));
+                update.Parameters.Add(new OracleParameter("catalogId", catalogoId));
+                if (await update.ExecuteNonQueryAsync() != 2) { await trans.RollbackAsync(); return false; }
+            }
+            await AuditarAsync(conn, trans, catalogoId, "CATALOG_ELEMENTS_REORDERED",
+                new { elementoId = dto.ElementoId, vecinoId = dto.VecinoId, elementoOrden = elemento.Order, vecinoOrden = vecino.Order },
+                new { elementoId = dto.ElementoId, vecinoId = dto.VecinoId, elementoOrden = vecino.Order, vecinoOrden = elemento.Order }, usuarioId);
+            await trans.CommitAsync(); return true;
+        }
+        catch { await trans.RollbackAsync(); throw; }
+    }
+
     public async Task<bool> RetirarCatalogoAsync(long catalogoId, long usuarioId, string? comentario)
     {
         await using var conn = _db.CreateConnection(); await conn.OpenAsync(); await using var trans = conn.BeginTransaction();

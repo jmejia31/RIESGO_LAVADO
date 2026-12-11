@@ -18,4 +18,5 @@ public interface ICatalogoRepository
     Task<bool> ActualizarCatalogoMatricesAsync(long id, string nombre, bool activo, string? rolSemantico, long usuarioId);
     Task<long> CrearElementoCatalogoMatricesAsync(long catalogoId, string codigo, string valor, int orden, long usuarioId);
     Task<bool> ActualizarElementoCatalogoMatricesAsync(long id, string valor, int orden, bool activo, long usuarioId);
+    Task<bool> ReordenarElementosCatalogoMatricesAsync(long catalogoId, ReordenarElementosCatalogoMatricesDto dto, long usuarioId) => Task.FromResult(false);
 }

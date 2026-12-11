@@ -54,6 +54,10 @@ public sealed class CalculoConfiguracionController : ControllerBase
     [HttpGet("formulas/{id:long}/usos")]
     public async Task<IActionResult> ListarFormulaUsages(long id) => Responder(await _service.ListarFormulaUsagesAsync(id));
 
+    [HttpGet("recursos/{tipo}/{id:long}/usos")]
+    [Authorize(Roles = SystemRoles.Administrador)]
+    public async Task<IActionResult> ListarRecursoUsages(string tipo, long id) => Responder(await _service.ListarRecursoUsagesAsync(tipo, id));
+
     [HttpPost("formula-usos")]
     [AuditRequired("Vinculación de uso de fórmula")]
     public async Task<IActionResult> CrearFormulaUso([FromBody] CrearFormulaUsoDto dto) => Responder(await _service.CrearFormulaUsoAsync(dto, UsuarioId(), Ip()));

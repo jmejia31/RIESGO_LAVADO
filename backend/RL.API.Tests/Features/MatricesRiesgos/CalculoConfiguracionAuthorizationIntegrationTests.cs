@@ -33,6 +33,7 @@ public sealed class CalculoConfiguracionAuthorizationIntegrationTests
     private static readonly (string HttpMethod, string Template)[] ExpectedAdminOnlyRoutes =
     [
         ("GET", "recursos/dependencias-publicables"),
+        ("GET", "recursos/{tipo}/{id:long}/usos"),
         ("PATCH", "formula-versiones/{id:long}/estado"),
         ("PATCH", "funcion-versiones/{id:long}/estado"),
         ("PATCH", "parametro-versiones/{id:long}/estado"),
@@ -58,10 +59,10 @@ public sealed class CalculoConfiguracionAuthorizationIntegrationTests
             .Select(method => (Method: method, Http: method.GetCustomAttribute<HttpMethodAttribute>()))
             .Where(item => item.Http is not null)
             .ToArray();
-        Assert.Equal(34, endpoints.Length);
+        Assert.Equal(35, endpoints.Length);
         var mutationEndpoints = endpoints.Where(item => item.Http!.HttpMethods.Any(method => method != "GET")).ToArray();
         Assert.Equal(22, mutationEndpoints.Length);
-        Assert.Equal(12, endpoints.Count(item => item.Http!.HttpMethods.All(method => method == "GET")));
+        Assert.Equal(13, endpoints.Count(item => item.Http!.HttpMethods.All(method => method == "GET")));
         Assert.Equal(9, mutationEndpoints.Count(item => item.Http!.Template!.StartsWith("formulas", StringComparison.Ordinal)
             || item.Http.Template.StartsWith("formula-", StringComparison.Ordinal)));
         Assert.Equal(6, mutationEndpoints.Count(item => item.Http!.Template!.StartsWith("funciones", StringComparison.Ordinal)
@@ -101,7 +102,7 @@ public sealed class CalculoConfiguracionAuthorizationIntegrationTests
 
         var adminGetRoute = Assert.Single(endpoints
             .Where(item => item.Http!.HttpMethods.Contains("GET", StringComparer.Ordinal)
-                && expectedAdminSet.Contains(("GET", item.Http.Template!)))
+                && string.Equals(item.Http.Template, "recursos/dependencias-publicables", StringComparison.Ordinal))
             .Select(item => BuildRoute(item.Http!.Template)));
         Assert.Equal("/api/matrices-riesgos/configuracion-calculo/recursos/dependencias-publicables", adminGetRoute);
 

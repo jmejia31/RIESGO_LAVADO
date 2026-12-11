@@ -42,6 +42,18 @@ export interface FormulaUsageDto {
   formulaCodigo: string;
 }
 
+export interface RecursoCalculoUsoDto {
+  publicacionId: number;
+  consumidorTipo: string;
+  consumidorVersionId: number;
+  consumidorCodigo: string;
+  consumidorVersion: number;
+  consumidorHash: string;
+  tipoRelacion: string;
+  revisionCatalogoId?: number | null;
+  runtimeHash?: string | null;
+}
+
 export interface CrearFormulaVersionDto {
   expresion: string;
   tipoResultado: string;

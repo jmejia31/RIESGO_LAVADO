@@ -135,6 +135,13 @@ public class CatalogosController : ControllerBase
     public Task<IActionResult> ActualizarElemento(long id, [FromBody] ActualizarElementoCatalogoMatricesDto dto) =>
         EjecutarMutacionAsync(() => _service.ActualizarElementoCatalogoMatricesAsync(id, dto, ObtenerUsuarioId()));
 
+    [HttpPost("matrices/{catalogoId:long}/elementos/reordenar")]
+    [Authorize(Roles = SystemRoles.Administrador)]
+    [ModuloAuthorize(2, 10)]
+    [AuditRequired("Reordenamiento transaccional de elementos de catálogo institucional")]
+    public Task<IActionResult> ReordenarElementos(long catalogoId, [FromBody] ReordenarElementosCatalogoMatricesDto dto) =>
+        EjecutarMutacionAsync(() => _service.ReordenarElementosCatalogoMatricesAsync(catalogoId, dto, ObtenerUsuarioId()));
+
     private async Task<IActionResult> EjecutarMutacionAsync<T>(Func<Task<T>> operacion)
     {
         try

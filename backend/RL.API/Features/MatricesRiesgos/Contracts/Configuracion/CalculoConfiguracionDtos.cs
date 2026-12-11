@@ -47,6 +47,19 @@ public sealed class FormulaUsageDto
     public string FormulaCodigo { get; set; } = string.Empty;
 }
 
+public sealed class RecursoCalculoUsoDto
+{
+    public long PublicacionId { get; init; }
+    public string ConsumidorTipo { get; init; } = string.Empty;
+    public long ConsumidorVersionId { get; init; }
+    public string ConsumidorCodigo { get; init; } = string.Empty;
+    public int ConsumidorVersion { get; init; }
+    public string ConsumidorHash { get; init; } = string.Empty;
+    public string TipoRelacion { get; init; } = "PIN_DURABLE";
+    public long? RevisionCatalogoId { get; init; }
+    public string? RuntimeHash { get; init; }
+}
+
 public sealed class FormulaBindingDto
 {
     public long VersionFormularioId { get; set; }

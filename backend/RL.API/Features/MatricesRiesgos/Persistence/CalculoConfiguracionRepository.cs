@@ -59,6 +59,12 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
         try
         {
             await Lock(c, tx, "SELECT FOR_ID FROM RL_MR_FORMULAS WHERE FOR_ID=:id AND FOR_ESTADO='ACTIVE' FOR UPDATE", formulaId);
+            (long? pendingId, string? pendingState) = await PendingVersion(c, tx, "RL_MR_FORMULA_VERSIONES", "FOV_ID", "FOV_FORMULA_ID", "FOV_ESTADO", formulaId);
+            if (pendingState is not null)
+            {
+                if (pendingState.Equals("DRAFT", StringComparison.OrdinalIgnoreCase)) { await tx.CommitAsync(); return pendingId!.Value; }
+                throw new InvalidOperationException("La fórmula tiene una versión en revisión; debe continuar ese ciclo antes de crear otro borrador.");
+            }
             int next = await NextVersion(c, tx, "FOV_VERSION", "FOV_FORMULA_ID", "RL_MR_FORMULA_VERSIONES", formulaId);
             long id = await Next(c, tx, "SEQ_RL_MR_FORMULA_VERSIONES"); await InsertFormulaVersion(c, tx, formulaId, next, dto, usuarioId, id);
             await _auditoria.RegistrarAsync(c, tx, "RL_MR_FORMULA_VERSIONES", id.ToString(), "INSERT", null, AuditJson(formulaId, next, "DRAFT"), usuarioId, null, ip, Modulo);
@@ -87,7 +93,7 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
         await using var c = _db.CreateConnection(); await c.OpenAsync(); await using var tx = c.BeginTransaction();
         try
         {
-            await using var read = Command("SELECT FOR_CODIGO,FOR_NOMBRE,FOR_DESCRIPCION,FOR_VERSION_ROW FROM RL_MR_FORMULAS WHERE FOR_ID=:id FOR UPDATE", c, tx);
+            await using var read = Command("SELECT FOR_CODIGO,FOR_NOMBRE,FOR_DESCRIPCION,FOR_ESTADO,FOR_VERSION_ROW FROM RL_MR_FORMULAS WHERE FOR_ID=:id FOR UPDATE", c, tx);
             read.Parameters.Add(P("id", formulaId));
             await using var reader = await read.ExecuteReaderAsync();
             if (!await reader.ReadAsync()) { await tx.RollbackAsync(); return false; }
@@ -95,8 +101,9 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
             string codigo = reader.GetString(0);
             string nombreAnterior = reader.GetString(1);
             string? descripcionAnterior = NullString(reader, 2);
-            int versionRowActual = reader.GetInt32(3);
-            if (versionRowActual != dto.VersionRow) { await tx.RollbackAsync(); return false; }
+            string estadoActual = reader.GetString(3);
+            int versionRowActual = reader.GetInt32(4);
+            if (versionRowActual != dto.VersionRow || estadoActual.Equals("RETIRED", StringComparison.OrdinalIgnoreCase)) { await tx.RollbackAsync(); return false; }
             await reader.CloseAsync();
 
             int changed = await Execute(c, tx,
@@ -293,6 +300,46 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
         await using var cmd = Command(sql, c); cmd.Parameters.Add(new OracleParameter("id", formulaId)); var result = new List<FormulaUsageDto>(); await using var r = await cmd.ExecuteReaderAsync(); while (await r.ReadAsync()) result.Add(new FormulaUsageDto { Id=r.GetInt64(0), VersionFormularioId=r.GetInt64(1), CampoClave=r.GetString(2), FormulaVersionId=r.GetInt64(3), FormulaVersion=r.GetInt32(4), FormulaCodigo=r.GetString(5) }); return result;
     }
 
+    public async Task<IReadOnlyList<RecursoCalculoUsoDto>> ListarRecursoUsagesAsync(string tipo, long id)
+    {
+        string kind = tipo.Trim().ToUpperInvariant();
+        if (kind is not ("FUNCTION" or "PARAMETER" or "CATALOG")) throw new ArgumentException("Tipo de recurso no reconocido.", nameof(tipo));
+        await using var c = _db.CreateConnection(); await c.OpenAsync();
+        await EnsurePublicationPinsSchemaReadyAsync(c, null);
+        const string functionSql = @"SELECT p.RCP_ID,p.RCP_RECURSO_TIPO,p.RCP_VERSION_ID,p.RCP_CODIGO,p.RCP_VERSION,p.RCP_HASH,d.RCD_REVISION_ID,d.RCD_RUNTIME_HASH
+          FROM RL_MR_CALC_PUBLICACION_DEPS d JOIN RL_MR_CALC_PUBLICACIONES p ON p.RCP_ID=d.RCD_PUBLICACION_ID
+          JOIN RL_MR_FUNCION_VERSIONES v ON v.FUV_ID=d.RCD_VERSION_ID
+         WHERE d.RCD_TIPO='FUNCTION' AND v.FUV_FUNCION_ID=:id ORDER BY p.RCP_ID";
+        const string parameterSql = @"SELECT p.RCP_ID,p.RCP_RECURSO_TIPO,p.RCP_VERSION_ID,p.RCP_CODIGO,p.RCP_VERSION,p.RCP_HASH,d.RCD_REVISION_ID,d.RCD_RUNTIME_HASH
+          FROM RL_MR_CALC_PUBLICACION_DEPS d JOIN RL_MR_CALC_PUBLICACIONES p ON p.RCP_ID=d.RCD_PUBLICACION_ID
+          JOIN RL_MR_PARAMETRO_VERSIONES v ON v.PAV_ID=d.RCD_VERSION_ID
+         WHERE d.RCD_TIPO='PARAMETER' AND v.PAV_PARAMETRO_ID=:id ORDER BY p.RCP_ID";
+        const string catalogSql = @"SELECT p.RCP_ID,p.RCP_RECURSO_TIPO,p.RCP_VERSION_ID,p.RCP_CODIGO,p.RCP_VERSION,p.RCP_HASH,d.RCD_REVISION_ID,d.RCD_RUNTIME_HASH
+          FROM RL_MR_CALC_PUBLICACION_DEPS d JOIN RL_MR_CALC_PUBLICACIONES p ON p.RCP_ID=d.RCD_PUBLICACION_ID
+         WHERE d.RCD_TIPO='CATALOG' AND (d.RCD_VERSION_ID=:id OR d.RCD_REVISION_ID IN (SELECT r.CREV_ID FROM RL_MR_CATALOGOS_REVISIONES r WHERE r.CREV_CATALOGO_ID=:catalogId)) ORDER BY p.RCP_ID";
+        string sql = kind switch { "FUNCTION" => functionSql, "PARAMETER" => parameterSql, _ => catalogSql };
+        await using var cmd = Command(sql, c);
+        cmd.Parameters.Add(new OracleParameter("id", id));
+        if (kind == "CATALOG") cmd.Parameters.Add(new OracleParameter("catalogId", id));
+        var result = new List<RecursoCalculoUsoDto>();
+        await using var reader = await cmd.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            result.Add(new RecursoCalculoUsoDto
+            {
+                PublicacionId = reader.GetInt64(0),
+                ConsumidorTipo = reader.GetString(1),
+                ConsumidorVersionId = reader.GetInt64(2),
+                ConsumidorCodigo = reader.GetString(3),
+                ConsumidorVersion = reader.GetInt32(4),
+                ConsumidorHash = reader.GetString(5),
+                RevisionCatalogoId = reader.IsDBNull(6) ? null : reader.GetInt64(6),
+                RuntimeHash = NullString(reader, 7)
+            });
+        }
+        return result;
+    }
+
     public async Task<IReadOnlyList<FormulaBindingDto>> ListarFormulaBindingsPorVersionFormularioAsync(long versionFormularioId)
     {
         await using var connection = _db.CreateConnection();
@@ -374,7 +421,7 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
 
     public async Task<long> CrearFuncionVersionAsync(long funcionId,CrearFuncionVersionDto dto,long usuarioId,string? ip)
     {
-        var validated=CalculoConfiguracionValidation.ValidateFunctionVersion(dto);await using var c=_db.CreateConnection();await c.OpenAsync();await using var tx=c.BeginTransaction();try{await Lock(c,tx,"SELECT FUN_ID FROM RL_MR_FUNCIONES WHERE FUN_ID=:id AND FUN_ESTADO='ACTIVE' FOR UPDATE",funcionId);int next=await NextVersion(c,tx,"FUV_VERSION","FUV_FUNCION_ID","RL_MR_FUNCION_VERSIONES",funcionId);long id=await Next(c,tx,"SEQ_RL_MR_FUNCION_VERSIONES");await InsertFunctionVersion(c,tx,funcionId,next,dto,validated,id,usuarioId);await _auditoria.RegistrarAsync(c,tx,"RL_MR_FUNCION_VERSIONES",id.ToString(),"INSERT",null,AuditJson(funcionId,next,"DRAFT"),usuarioId,null,ip,Modulo);await tx.CommitAsync();return id;}catch{await tx.RollbackAsync();throw;}
+        var validated=CalculoConfiguracionValidation.ValidateFunctionVersion(dto);await using var c=_db.CreateConnection();await c.OpenAsync();await using var tx=c.BeginTransaction();try{await Lock(c,tx,"SELECT FUN_ID FROM RL_MR_FUNCIONES WHERE FUN_ID=:id AND FUN_ESTADO='ACTIVE' FOR UPDATE",funcionId);(long? pendingId,string? pendingState)=await PendingVersion(c,tx,"RL_MR_FUNCION_VERSIONES","FUV_ID","FUV_FUNCION_ID","FUV_ESTADO",funcionId);if(pendingState is not null){if(pendingState.Equals("DRAFT",StringComparison.OrdinalIgnoreCase)){await tx.CommitAsync();return pendingId!.Value;}throw new InvalidOperationException("La función tiene una versión en revisión; debe continuar ese ciclo antes de crear otro borrador.");}int next=await NextVersion(c,tx,"FUV_VERSION","FUV_FUNCION_ID","RL_MR_FUNCION_VERSIONES",funcionId);long id=await Next(c,tx,"SEQ_RL_MR_FUNCION_VERSIONES");await InsertFunctionVersion(c,tx,funcionId,next,dto,validated,id,usuarioId);await _auditoria.RegistrarAsync(c,tx,"RL_MR_FUNCION_VERSIONES",id.ToString(),"INSERT",null,AuditJson(funcionId,next,"DRAFT"),usuarioId,null,ip,Modulo);await tx.CommitAsync();return id;}catch{await tx.RollbackAsync();throw;}
     }
 
     public async Task<bool> ActualizarFuncionBorradorAsync(long versionId, ActualizarFuncionBorradorDto dto, long usuarioId, string? ip)
@@ -460,7 +507,7 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
 
     public async Task<long> CrearParametroVersionAsync(long parametroId,CrearParametroVersionDto dto,long usuarioId,string? ip)
     {
-        string type=CalculoConfiguracionValidation.ValidateParameterVersion(dto);await using var c=_db.CreateConnection();await c.OpenAsync();await using var tx=c.BeginTransaction();try{await Lock(c,tx,"SELECT PAC_ID FROM RL_MR_PARAMETROS_CALCULO WHERE PAC_ID=:id AND PAC_ESTADO='ACTIVE' FOR UPDATE",parametroId);int next=await NextVersion(c,tx,"PAV_VERSION","PAV_PARAMETRO_ID","RL_MR_PARAMETRO_VERSIONES",parametroId);long id=await Next(c,tx,"SEQ_RL_MR_PARAMETRO_VERSIONES");await InsertParameterVersion(c,tx,parametroId,next,dto,type,id,usuarioId);await _auditoria.RegistrarAsync(c,tx,"RL_MR_PARAMETRO_VERSIONES",id.ToString(),"INSERT",null,AuditJson(parametroId,next,"DRAFT"),usuarioId,null,ip,Modulo);await tx.CommitAsync();return id;}catch{await tx.RollbackAsync();throw;}
+        string type=CalculoConfiguracionValidation.ValidateParameterVersion(dto);await using var c=_db.CreateConnection();await c.OpenAsync();await using var tx=c.BeginTransaction();try{await Lock(c,tx,"SELECT PAC_ID FROM RL_MR_PARAMETROS_CALCULO WHERE PAC_ID=:id AND PAC_ESTADO='ACTIVE' FOR UPDATE",parametroId);(long? pendingId,string? pendingState)=await PendingVersion(c,tx,"RL_MR_PARAMETRO_VERSIONES","PAV_ID","PAV_PARAMETRO_ID","PAV_ESTADO",parametroId);if(pendingState is not null){if(pendingState.Equals("DRAFT",StringComparison.OrdinalIgnoreCase)){await tx.CommitAsync();return pendingId!.Value;}throw new InvalidOperationException("El parámetro tiene una versión en revisión; debe continuar ese ciclo antes de crear otro borrador.");}int next=await NextVersion(c,tx,"PAV_VERSION","PAV_PARAMETRO_ID","RL_MR_PARAMETRO_VERSIONES",parametroId);long id=await Next(c,tx,"SEQ_RL_MR_PARAMETRO_VERSIONES");await InsertParameterVersion(c,tx,parametroId,next,dto,type,id,usuarioId);await _auditoria.RegistrarAsync(c,tx,"RL_MR_PARAMETRO_VERSIONES",id.ToString(),"INSERT",null,AuditJson(parametroId,next,"DRAFT"),usuarioId,null,ip,Modulo);await tx.CommitAsync();return id;}catch{await tx.RollbackAsync();throw;}
     }
 
     public async Task<bool> ActualizarParametroBorradorAsync(long versionId, ActualizarParametroBorradorDto dto, long usuarioId, string? ip)
@@ -1417,6 +1464,17 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
     private static string FormulaHash(string expression,string resultType)=>CalculoConfiguracionValidation.Hash(expression.Trim()+"|"+resultType.Trim().ToUpperInvariant());
     private static string AuditJson(object code,int version,string state)=>JsonSerializer.Serialize(new{code,version,state});
     private static string AuditFormulaMetadataJson(string code,string nombre,string? descripcion,int versionRow)=>JsonSerializer.Serialize(new{code,nombre,descripcion,versionRow});
+    private static async Task<(long? Id, string? State)> PendingVersion(OracleConnection c, OracleTransaction tx, string table, string idColumn, string foreignColumn, string stateColumn, long masterId)
+    {
+        await using var command = Command($"SELECT {idColumn},{stateColumn} FROM {table} WHERE {foreignColumn}=:id AND {stateColumn} IN ('DRAFT','IN_REVIEW') ORDER BY {idColumn} FOR UPDATE", c, tx);
+        command.Parameters.Add(P("id", masterId));
+        await using var reader = await command.ExecuteReaderAsync();
+        if (!await reader.ReadAsync()) return (null, null);
+        long id = reader.GetInt64(0);
+        string state = reader.GetString(1).Trim().ToUpperInvariant();
+        if (await reader.ReadAsync()) throw new InvalidOperationException("Existen múltiples versiones administrativas pendientes; la operación se detuvo para no elegir una de forma arbitraria.");
+        return (id, state);
+    }
     private static string? NullString(DbDataReader r,int i)=>r.IsDBNull(i)?null:r.GetString(i);
     private static int? NullableInt(DbDataReader r,int i)=>r.IsDBNull(i)?null:Convert.ToInt32(r.GetValue(i),CultureInfo.InvariantCulture);
     private static bool? NullableBool(DbDataReader r,int i)=>r.IsDBNull(i)?null:Convert.ToInt32(r.GetValue(i),CultureInfo.InvariantCulture)==1;

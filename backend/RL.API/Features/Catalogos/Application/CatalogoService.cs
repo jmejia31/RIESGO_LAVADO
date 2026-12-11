@@ -68,6 +68,15 @@ public class CatalogoService : ICatalogoService
         return _repo.ActualizarElementoCatalogoMatricesAsync(id, dto.Valor, dto.Orden, dto.Activo, usuarioId);
     }
 
+    public Task<bool> ReordenarElementosCatalogoMatricesAsync(long catalogoId, ReordenarElementosCatalogoMatricesDto dto, long usuarioId)
+    {
+        ArgumentNullException.ThrowIfNull(dto);
+        if (catalogoId <= 0 || dto.ElementoId <= 0 || dto.VecinoId <= 0 || dto.ElementoId == dto.VecinoId
+            || dto.ElementoOrdenEsperado < 1 || dto.VecinoOrdenEsperado < 1)
+            throw new ArgumentException("La identidad y el orden esperados de ambos elementos son obligatorios.", nameof(dto));
+        return _repo.ReordenarElementosCatalogoMatricesAsync(catalogoId, dto, usuarioId);
+    }
+
     private static string? ValidarRolSemantico(string? rolSemantico)
     {
         if (string.IsNullOrWhiteSpace(rolSemantico)) return null;

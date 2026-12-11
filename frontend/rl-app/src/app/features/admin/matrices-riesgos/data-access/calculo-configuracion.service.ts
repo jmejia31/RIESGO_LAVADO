@@ -28,6 +28,7 @@ import {
   FuncionVersionDto,
   ParametroDto,
   ParametroVersionDto,
+  RecursoCalculoUsoDto,
   PublicarRecursoCalculoDto
 } from '../models/calculo-configuracion.models';
 import { createHttpErrorScopeContext, HttpErrorScope } from '../../../../core/http/http-error-scope';
@@ -76,6 +77,10 @@ export class CalculoConfiguracionService {
 
   listarFormulaUsages(formulaId: number): Observable<FormulaUsageDto[]> {
     return this.http.get<ApiResponse<FormulaUsageDto[]>>(`${this.apiUrl}/formulas/${formulaId}/usos`, { context: createHttpErrorScopeContext('local') }).pipe(map(r => r.datos ?? []));
+  }
+
+  listarRecursoUsages(tipo: 'FUNCTION' | 'PARAMETER' | 'CATALOG', id: number): Observable<RecursoCalculoUsoDto[]> {
+    return this.http.get<ApiResponse<RecursoCalculoUsoDto[]>>(`${this.apiUrl}/recursos/${tipo}/${id}/usos`, { context: createHttpErrorScopeContext('local') }).pipe(map(response => response.datos ?? []));
   }
 
   crearFormulaUso(dto: CrearFormulaUsoDto): Observable<ApiMessage> {

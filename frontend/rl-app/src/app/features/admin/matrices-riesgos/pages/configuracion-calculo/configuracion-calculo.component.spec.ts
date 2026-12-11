@@ -27,7 +27,7 @@ describe('ConfiguracionCalculoComponent', () => {
     listarFunciones: vi.fn(() => of<FuncionDto[]>([{ id: 2, codigo: 'IF', nombre: 'Condicional', categoria: 'CALCULO', estado: 'ACTIVE', versionRow: 1 }])),
     listarParametros: vi.fn(() => of<ParametroDto[]>([{ id: 3, codigo: 'LIMITE', nombre: 'Límite', tipo: 'DECIMAL', estado: 'ACTIVE', versionRow: 1 }])),
     listarFormulaVersiones: vi.fn(() => of<FormulaVersionDto[]>([])), listarFormulaUsages: vi.fn(() => of<FormulaUsageDto[]>([])),
-    listarFuncionVersiones: vi.fn(() => of<FuncionVersionDto[]>([])), listarFuncionArgumentos: vi.fn(() => of<FuncionArgumentoDto[]>([])),
+    listarFuncionVersiones: vi.fn(() => of<FuncionVersionDto[]>([])), listarFuncionArgumentos: vi.fn(() => of<FuncionArgumentoDto[]>([])), listarRecursoUsages: vi.fn(() => of([])),
     listarParametroVersiones: vi.fn(() => of<ParametroVersionDto[]>([])),
     listarDependenciasPublicables: vi.fn(() => of<DependenciaRecursoCalculoDto[]>([])), publicarRecurso: vi.fn(() => of({ success: true })),
     crearFormula: vi.fn(() => of(10)), crearFormulaVersion: vi.fn(() => of(11)), actualizarFormulaBorrador: vi.fn(() => of({ success: true })), cambiarEstadoFormula: vi.fn(() => of({ success: true })),
@@ -52,7 +52,8 @@ describe('ConfiguracionCalculoComponent', () => {
     aprobarMatriz: vi.fn(() => of(true)),
     retirarMatriz: vi.fn(() => of(true)),
     crearElemento: vi.fn(() => of(300)),
-    actualizarElemento: vi.fn(() => of(true))
+    actualizarElemento: vi.fn(() => of(true)),
+    reordenarElementos: vi.fn(() => of(true))
   };
   const confirmation = { confirm: vi.fn(() => Promise.resolve(true)) };
   const auth = { tieneRol: vi.fn(() => true) };
@@ -65,6 +66,7 @@ describe('ConfiguracionCalculoComponent', () => {
     config.listarFormulaUsages.mockReset().mockImplementation(() => of<FormulaUsageDto[]>([]));
     config.listarFuncionVersiones.mockReset().mockImplementation(() => of<FuncionVersionDto[]>([]));
     config.listarFuncionArgumentos.mockReset().mockImplementation(() => of<FuncionArgumentoDto[]>([]));
+    config.listarRecursoUsages.mockReset().mockImplementation(() => of([]));
     config.listarParametroVersiones.mockReset().mockImplementation(() => of<ParametroVersionDto[]>([]));
     config.listarDependenciasPublicables.mockReset().mockImplementation(() => of<DependenciaRecursoCalculoDto[]>([]));
     config.publicarRecurso.mockReset().mockImplementation(() => of({ success: true }));
@@ -95,6 +97,7 @@ describe('ConfiguracionCalculoComponent', () => {
     catalogosService.retirarMatriz.mockReset().mockImplementation(() => of(true));
     catalogosService.crearElemento.mockReset().mockImplementation(() => of(300));
     catalogosService.actualizarElemento.mockReset().mockImplementation(() => of(true));
+    catalogosService.reordenarElementos.mockReset().mockImplementation(() => of(true));
     confirmation.confirm.mockReset().mockImplementation(() => Promise.resolve(true));
     auth.tieneRol.mockReset().mockImplementation(() => true);
   };
@@ -1162,13 +1165,13 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(catalogosService.crearElemento).toHaveBeenCalledWith(200, 'APP', 'Aplicación móvil', 3);
 
     // Reordenar y desactivar elemento
-    catalogosService.actualizarElemento.mockClear();
-    catalogosService.actualizarElemento.mockReturnValueOnce(of(true)).mockReturnValueOnce(of(true));
+    catalogosService.reordenarElementos.mockClear();
+    catalogosService.reordenarElementos.mockReturnValueOnce(of(true));
     catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [...catalogosDefault, draftV1] }));
     catalogosService.bibliotecaMatrices.mockReturnValueOnce(of(catalogosDefault));
     config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
     component.reordenarElementoCatalogo(draftV1.elementos[0], 1);
-    expect(catalogosService.actualizarElemento).toHaveBeenCalledTimes(2);
+    expect(catalogosService.reordenarElementos).toHaveBeenCalledWith(200, 301, 302, 1, 2);
 
     catalogosService.actualizarElemento.mockClear();
     catalogosService.actualizarElemento.mockReturnValueOnce(of(true));
@@ -1249,11 +1252,10 @@ describe('ConfiguracionCalculoComponent', () => {
 
     catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [approved, draftWithSibling] }));
     catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([approved]));
-    catalogosService.actualizarElemento.mockClear();
-    catalogosService.actualizarElemento.mockReturnValueOnce(of(true)).mockReturnValueOnce(of(true));
+    catalogosService.reordenarElementos.mockClear();
+    catalogosService.reordenarElementos.mockReturnValueOnce(of(true));
     await component.reordenarElementoCatalogo(draftWithSibling.elementos[0], 1);
-    expect(catalogosService.actualizarElemento).toHaveBeenCalledWith(521, 'Actualizado', 2, true);
-    expect(catalogosService.actualizarElemento).toHaveBeenCalledWith(522, 'Nuevo', 1, true);
+    expect(catalogosService.reordenarElementos).toHaveBeenCalledWith(520, 521, 522, 1, 2);
 
     catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [approved, draftWithSibling] }));
     catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([approved]));

@@ -144,4 +144,12 @@ export class CatalogoService {
       { context: createHttpErrorScopeContext('local') }
     );
   }
+
+  reordenarElementos(catalogoId: number, elementoId: number, vecinoId: number, elementoOrdenEsperado: number, vecinoOrdenEsperado: number): Observable<boolean> {
+    return this.http.post<boolean>(
+      `${this.apiUrl}/matrices/${catalogoId}/elementos/reordenar`,
+      { elementoId, vecinoId, elementoOrdenEsperado, vecinoOrdenEsperado },
+      { context: createHttpErrorScopeContext('local') }
+    );
+  }
 }

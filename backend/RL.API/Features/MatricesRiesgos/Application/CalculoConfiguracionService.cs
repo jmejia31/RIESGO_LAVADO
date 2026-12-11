@@ -83,6 +83,15 @@ public sealed class CalculoConfiguracionService : ICalculoConfiguracionService
         ? ServiceResult<IReadOnlyList<FormulaUsageDto>>.BadRequest("El ID de fórmula es inválido.")
         : ServiceResult<IReadOnlyList<FormulaUsageDto>>.Ok(await _repository.ListarFormulaUsagesAsync(id));
 
+    public async Task<ServiceResult<IReadOnlyList<RecursoCalculoUsoDto>>> ListarRecursoUsagesAsync(string tipo, long id)
+    {
+        string kind = (tipo ?? string.Empty).Trim().ToUpperInvariant();
+        if (id <= 0 || kind is not ("FUNCTION" or "PARAMETER" or "CATALOG"))
+            return ServiceResult<IReadOnlyList<RecursoCalculoUsoDto>>.BadRequest("El tipo o ID del recurso no es válido.");
+        try { return ServiceResult<IReadOnlyList<RecursoCalculoUsoDto>>.Ok(await _repository.ListarRecursoUsagesAsync(kind, id)); }
+        catch (Exception ex) { return Failure<IReadOnlyList<RecursoCalculoUsoDto>>(ex); }
+    }
+
     public async Task<ServiceResult> CrearFormulaUsoAsync(CrearFormulaUsoDto dto, long usuarioId, string? ip)
     {
         if (dto.VersionFormularioId <= 0 || dto.FormulaVersionId <= 0 || string.IsNullOrWhiteSpace(dto.CampoClave))
