@@ -159,11 +159,24 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
 
             // 5. Verify partial/inconsistent catalog schema fails closed (HTTP 400).
             await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS ADD (CAT_ESTADO VARCHAR2(20) DEFAULT 'APPROVED' NOT NULL)");
+            CliResult partialPreflight = await RunGovernanceCliAsync(isolatedConnectionString, true, "--preflight-catalog-governance");
+            Assert.Equal(1, partialPreflight.ExitCode);
+            Assert.Contains("CATALOG_GOVERNANCE=FAIL", partialPreflight.StdErr, StringComparison.Ordinal);
             var partialDepsResp = await SendAsync(http, HttpMethod.Get, "/api/matrices-riesgos/configuracion-calculo/recursos/dependencias-publicables", 1004, SystemRoles.Administrador);
             Assert.Equal(HttpStatusCode.BadRequest, partialDepsResp.StatusCode);
 
             // 6. Upgrade to full Governed catalog schema (8 columns) and verify APPROVED + role filtering.
-            await UpgradeCatalogsToGovernedAsync(schemaConn, seededCatalogIds);
+            await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS DROP COLUMN CAT_ESTADO");
+            Assert.Equal(CatalogLibrarySchemaState.BasePersisted, await CatalogWorkflowSchema.InspectAsync(schemaConn));
+            CliResult governedApply = await RunGovernanceCliAsync(isolatedConnectionString, true, "--apply-catalog-governance");
+            Assert.True(governedApply.ExitCode == 0, SafeCliDiagnostic("apply after partial-schema recovery", governedApply));
+            await ExecuteAsync(schemaConn, @"UPDATE RL_MR_CATALOGOS c
+                SET CAT_ESTADO='APPROVED', CAT_CREADOR_ID=1001, CAT_APROBADOR_ID=1003, CAT_FECHA_APROBACION=SYSDATE
+                WHERE c.CAT_ID IN (:nivel,:escala,:porcentaje,:draft)",
+                ("nivel", seededCatalogIds["CAT_NIVEL_RIESGO"]), ("escala", seededCatalogIds["CAT_EFECTIVIDAD_ESCALA"]),
+                ("porcentaje", seededCatalogIds["CAT_EFECTIVIDAD_PORCENTAJE"]), ("draft", seededCatalogIds["CAT_DRAFT_CALC"]));
+            await ExecuteAsync(schemaConn, "UPDATE RL_MR_CATALOGOS SET CAT_ESTADO='DRAFT' WHERE CAT_ID=:id", ("id", seededCatalogIds["CAT_DRAFT_CALC"]));
+            await ExecuteAsync(schemaConn, "COMMIT");
             var govDepsResp = await SendAsync(http, HttpMethod.Get, "/api/matrices-riesgos/configuracion-calculo/recursos/dependencias-publicables", 1004, SystemRoles.Administrador);
             Assert.Equal(HttpStatusCode.OK, govDepsResp.StatusCode);
             var govDeps = await ReadDataAsync<List<DependenciaRecursoCalculoDto>>(govDepsResp);
@@ -1277,22 +1290,46 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         string longSnapshotJson = longSnapshot.ToJsonString();
         string longSnapshotHash = ComputeNodeSha256(longSnapshotJson);
         await ExecuteAsync(schemaConn, "INSERT INTO RL_MR_CATALOGOS(CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ACTIVO) VALUES(:id,'CAT_CLOB_ROLE_AFTER_32K','CLOB de rol tardío',0)", ("id", longSnapshotId));
-        await ExecuteAsync(schemaConn, "INSERT INTO RL_MR_CATALOGOS_REVISIONES(CREV_ID,CREV_CATALOGO_ID,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON,CREV_USR_ID) VALUES(:revId,:catId,1,:hash,:json,1001)",
-            ("revId", longSnapshotRevisionId), ("catId", longSnapshotId), ("hash", longSnapshotHash), ("json", longSnapshotJson));
+        await InsertClobSnapshotAsync(schemaConn, longSnapshotRevisionId, longSnapshotId, 1, longSnapshotHash, longSnapshotJson);
+        long activeLongSnapshotId = await ScalarLongAsync(schemaConn, "SELECT SEQ_RL_MR_CATALOGOS.NEXTVAL FROM DUAL");
+        long activeLongRevisionId = await ScalarLongAsync(schemaConn, "SELECT SEQ_RL_MR_CAT_REVISIONES.NEXTVAL FROM DUAL");
+        var activeLongSnapshot = (JsonObject)longSnapshot.DeepClone();
+        activeLongSnapshot["codigo"] = "CAT_CLOB_ROLE_ACTIVE";
+        activeLongSnapshot["nombre"] = "CLOB activo de rol tardío";
+        activeLongSnapshot["metadatosOriginales"] = new JsonObject { ["rolSemantico"] = "CAPTURA" };
+        activeLongSnapshot["elementos"] = new JsonArray(new JsonObject { ["codigo"] = "A", ["valor"] = "Activo", ["orden"] = 1, ["activo"] = true });
+        string activeLongJson = activeLongSnapshot.ToJsonString();
+        string activeLongHash = ComputeNodeSha256(activeLongJson);
+        long activeLongElementId = await ScalarLongAsync(schemaConn, "SELECT SEQ_RL_MR_ELEMENTOS.NEXTVAL FROM DUAL");
+        await ExecuteAsync(schemaConn, "INSERT INTO RL_MR_CATALOGOS(CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ACTIVO) VALUES(:id,'CAT_CLOB_ROLE_ACTIVE','CLOB activo de rol tardío',1)", ("id", activeLongSnapshotId));
+        await ExecuteAsync(schemaConn, "INSERT INTO RL_MR_ELEMENTOS_CATALOGO(ELE_ID,ELE_CATALOGO_ID,ELE_CODIGO,ELE_VALOR,ELE_ORDEN,ELE_ACTIVO) VALUES(:eleId,:catId,'A','Activo',1,1)", ("eleId", activeLongElementId), ("catId", activeLongSnapshotId));
+        await InsertClobSnapshotAsync(schemaConn, activeLongRevisionId, activeLongSnapshotId, 1, activeLongHash, activeLongJson);
         await ExecuteAsync(schemaConn, "COMMIT");
+
+        string extracted68 = await ExtraerBloquePlSqlParaPruebaAsync(Path.Combine(FindRepositoryRoot(), "database/19_matrices_riesgos/transicion/68_ddl_catalogos_gobernanza_propuesta.sql"));
+        Assert.Contains("SET CAT_VERSION = NVL(:ver, CAT_VERSION)", extracted68, StringComparison.Ordinal);
+        Assert.DoesNotContain("SET SERVEROUTPUT ON", extracted68, StringComparison.OrdinalIgnoreCase);
 
         // 1. El camino real del migrador ejecuta preflight completo, 67, 68, transferencia parametrizada, 69 y validador.
         CliResult preflight = await RunGovernanceCliAsync(connectionString, true, "--preflight-catalog-governance");
-        Assert.Equal(0, preflight.ExitCode);
+        Assert.True(preflight.ExitCode == 0, SafeCliDiagnostic("preflight", preflight));
         Assert.Contains("CATALOG_GOVERNANCE_PREFLIGHT=PASS", preflight.StdOut, StringComparison.Ordinal);
         CliResult apply = await RunGovernanceCliAsync(connectionString, true, "--apply-catalog-governance");
-        Assert.Equal(0, apply.ExitCode);
+        Assert.True(apply.ExitCode == 0, SafeCliDiagnostic("apply", apply));
         Assert.Contains("CATALOG_GOVERNANCE_APPLY=PASS", apply.StdOut, StringComparison.Ordinal);
         Assert.Equal(CatalogLibrarySchemaState.Governed, await CatalogWorkflowSchema.InspectAsync(schemaConn));
         var report1 = await CatalogGovernancePostcheckValidator.VerifyAsync(schemaConn);
         Assert.True(report1.ActiveCatalogsVerified > 0 && report1.ActiveElementsVerified > 0);
         Assert.Equal("CALCULO", await ScalarTextAsync(schemaConn, "SELECT CAT_ROL_SEMANTICO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", longSnapshotId)));
-        Assert.True((await ScalarTextAsync(schemaConn, "SELECT CREV_SNAPSHOT_JSON FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_ID=:id", ("id", longSnapshotRevisionId))).Length > 32000);
+        Assert.Equal("CAPTURA", await ScalarTextAsync(schemaConn, "SELECT CAT_ROL_SEMANTICO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", activeLongSnapshotId)));
+        string longSnapshotRoundTrip = await ReadClobSnapshotAsync(schemaConn, longSnapshotRevisionId);
+        Assert.Equal(longSnapshotJson, longSnapshotRoundTrip);
+        Assert.Equal(longSnapshotHash, ComputeNodeSha256(longSnapshotRoundTrip));
+        Assert.True(longSnapshotRoundTrip.Length > 32000);
+        string activeLongRoundTrip = await ReadClobSnapshotAsync(schemaConn, activeLongRevisionId);
+        Assert.Equal(activeLongJson, activeLongRoundTrip);
+        Assert.Equal(activeLongHash, ComputeNodeSha256(activeLongRoundTrip));
+        Assert.True(activeLongRoundTrip.Length > 32000);
         _output.WriteLine("ISSUE65_XE_DBA_ROLE_CLOB=PASS");
 
         CliResult cliValid = await RunGovernanceCliAsync(connectionString, true, "--verify-catalog-governance-postcheck");
@@ -1310,8 +1347,9 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         Assert.Contains("POSTCHECK_AUTORITATIVO_CATALOGOS=FAIL", cliOracleFailure.StdErr, StringComparison.Ordinal);
         _output.WriteLine("ISSUE65_XE_DBA_CLI_EXIT_1=PASS");
 
-        string invalidJsonOriginal = await ScalarTextAsync(schemaConn, "SELECT r.CREV_SNAPSHOT_JSON FROM RL_MR_CATALOGOS_REVISIONES r JOIN RL_MR_CATALOGOS c ON c.CAT_ID=r.CREV_CATALOGO_ID WHERE c.CAT_CODIGO='CAT_EFECTIVIDAD_NIVEL' AND r.CREV_VERSION=2");
-        await ExecuteAsync(schemaConn, "UPDATE RL_MR_CATALOGOS_REVISIONES SET CREV_SNAPSHOT_JSON=:json WHERE CREV_CATALOGO_ID=(SELECT CAT_ID FROM RL_MR_CATALOGOS WHERE CAT_CODIGO='CAT_EFECTIVIDAD_NIVEL') AND CREV_VERSION=2", ("json", "{invalid-json"));
+        long invalidRevisionId = await ScalarLongAsync(schemaConn, "SELECT r.CREV_ID FROM RL_MR_CATALOGOS_REVISIONES r JOIN RL_MR_CATALOGOS c ON c.CAT_ID=r.CREV_CATALOGO_ID WHERE c.CAT_CODIGO='CAT_EFECTIVIDAD_NIVEL' AND r.CREV_VERSION=1");
+        string invalidJsonOriginal = await ReadClobSnapshotAsync(schemaConn, invalidRevisionId);
+        await UpdateClobSnapshotAsync(schemaConn, invalidRevisionId, "{invalid-json");
         await ExecuteAsync(schemaConn, "COMMIT");
         try
         {
@@ -1321,7 +1359,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         }
         finally
         {
-            await ExecuteAsync(schemaConn, "UPDATE RL_MR_CATALOGOS_REVISIONES SET CREV_SNAPSHOT_JSON=:json WHERE CREV_CATALOGO_ID=(SELECT CAT_ID FROM RL_MR_CATALOGOS WHERE CAT_CODIGO='CAT_EFECTIVIDAD_NIVEL') AND CREV_VERSION=2", ("json", invalidJsonOriginal));
+            await UpdateClobSnapshotAsync(schemaConn, invalidRevisionId, invalidJsonOriginal);
             await ExecuteAsync(schemaConn, "COMMIT");
         }
         // 2. Idempotent re-execution of 68 -> 69 preserves all rows and metadata without error.
@@ -1337,7 +1375,12 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             "SELECT COUNT(*) FROM USER_CONSTRAINTS WHERE TABLE_NAME='RL_MR_CATALOGOS' AND CONSTRAINT_NAME='UQ_RL_MR_CAT_COD' AND STATUS='ENABLED'"));
 
         // Clean up temporary inactive legacy rows so subsequent steps remain deterministic.
-        await ExecuteAsync(schemaConn, "DELETE FROM RL_MR_CATALOGOS WHERE CAT_ID IN (:id1, :id2, :id3)", ("id1", inactive1), ("id2", inactive2), ("id3", longSnapshotId));
+        await ExecuteAsync(schemaConn, "DELETE FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_ID IN (:id1,:id2)", ("id1", longSnapshotRevisionId), ("id2", activeLongRevisionId));
+        await ExecuteAsync(schemaConn, "DELETE FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_ID=:id", ("id", activeLongElementId));
+        await ExecuteAsync(schemaConn, "DELETE FROM RL_MR_CATALOGOS WHERE CAT_ID IN (:id1, :id2, :id3, :id4)", ("id1", inactive1), ("id2", inactive2), ("id3", longSnapshotId), ("id4", activeLongSnapshotId));
+        Assert.Equal(0, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_ID=:id", ("id", longSnapshotRevisionId)));
+        Assert.Equal(0, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", longSnapshotId)));
+        Assert.Equal(0, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", activeLongSnapshotId)));
         await ExecuteAsync(schemaConn, "COMMIT");
     }
 
@@ -1377,6 +1420,14 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
 
     private sealed record CliResult(int ExitCode, string StdOut, string StdErr);
 
+    private static string SafeCliDiagnostic(string stage, CliResult result)
+    {
+        static string Sanitize(string value) => value
+            .Replace("Password=", "Password=[REDACTED]", StringComparison.OrdinalIgnoreCase)
+            .Replace("User Id=", "User Id=[REDACTED]", StringComparison.OrdinalIgnoreCase);
+        return $"{stage} exit={result.ExitCode}; stdout={Sanitize(result.StdOut)}; stderr={Sanitize(result.StdErr)}";
+    }
+
     private async Task VerifyCentralCatalogManagerAndVoluntaryReuseOnXeAsync(
         HttpClient http,
         OracleConnection schemaConn,
@@ -1390,6 +1441,32 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         Assert.Contains("CATALOG_GOVERNANCE_APPLY=PASS", apply.StdOut, StringComparison.Ordinal);
         var govReport = await CatalogGovernancePostcheckValidator.VerifyAsync(verifyConn);
         Assert.True(govReport.ActiveCatalogsVerified > 0 && govReport.ActiveElementsVerified > 0);
+
+        // Physical literal/condition adversaries: 69 must reject altered literals and permissive OR.
+        await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS DROP CONSTRAINT CK_RL_MR_CAT_ESTADO");
+        await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS ADD CONSTRAINT CK_RL_MR_CAT_ESTADO CHECK (CAT_ESTADO IN ('draft','IN_REVIEW','APPROVED','REJECTED','RETIRED','LEGACY_REVIEW')) ENABLE NOVALIDATE");
+        try
+        {
+            var lowerLiteral = await Assert.ThrowsAsync<OracleException>(() => ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/69_postcheck_catalogos_gobernanza_solo_lectura.sql"));
+            AssertOracleErrorCode(lowerLiteral, 20721, "69 rechaza literal de estado alterado");
+        }
+        finally
+        {
+            await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS DROP CONSTRAINT CK_RL_MR_CAT_ESTADO");
+            await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS ADD CONSTRAINT CK_RL_MR_CAT_ESTADO CHECK (CAT_ESTADO IN ('DRAFT','IN_REVIEW','APPROVED','REJECTED','RETIRED','LEGACY_REVIEW'))");
+        }
+        await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS DROP CONSTRAINT CK_RL_MR_CAT_ESTADO");
+        await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS ADD CONSTRAINT CK_RL_MR_CAT_ESTADO CHECK (CAT_ESTADO IN ('DRAFT','IN_REVIEW','APPROVED','REJECTED','RETIRED','LEGACY_REVIEW') OR 1=1) ENABLE NOVALIDATE");
+        try
+        {
+            var permissive = await Assert.ThrowsAsync<OracleException>(() => ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/69_postcheck_catalogos_gobernanza_solo_lectura.sql"));
+            AssertOracleErrorCode(permissive, 20721, "69 rechaza condición OR permisiva");
+        }
+        finally
+        {
+            await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS DROP CONSTRAINT CK_RL_MR_CAT_ESTADO");
+            await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS ADD CONSTRAINT CK_RL_MR_CAT_ESTADO CHECK (CAT_ESTADO IN ('DRAFT','IN_REVIEW','APPROVED','REJECTED','RETIRED','LEGACY_REVIEW'))");
+        }
 
         // Physical SQL 69 rejection: missing exact state constraint and missing functional index.
         await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS DROP CONSTRAINT CK_RL_MR_CAT_ESTADO");
@@ -1451,6 +1528,9 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         try
         {
             await Assert.ThrowsAsync<InvalidOperationException>(() => CatalogGovernancePostcheckValidator.VerifyAsync(verifyConn));
+            CliResult cliElementDivergent = await RunGovernanceCliAsync(connectionString, true, "--verify-catalog-governance-postcheck");
+            Assert.Equal(1, cliElementDivergent.ExitCode);
+            Assert.Contains("POSTCHECK_AUTORITATIVO_CATALOGOS=FAIL", cliElementDivergent.StdErr, StringComparison.Ordinal);
         }
         finally
         {
@@ -1866,6 +1946,53 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         await using var cmd = new OracleCommand(sql, connection) { BindByName = true };
         foreach ((string name, object value) in parameters) cmd.Parameters.Add(new OracleParameter(name, value));
         await cmd.ExecuteNonQueryAsync();
+    }
+
+    private static async Task InsertClobSnapshotAsync(OracleConnection connection, long revisionId, long catalogId, int version, string hash, string json)
+    {
+        await using var command = connection.CreateCommand();
+        command.BindByName = true;
+        command.CommandText = "INSERT INTO RL_MR_CATALOGOS_REVISIONES(CREV_ID,CREV_CATALOGO_ID,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON,CREV_USR_ID) VALUES(:revId,:catId,:version,:hash,:json,1001)";
+        command.Parameters.Add("revId", revisionId);
+        command.Parameters.Add("catId", catalogId);
+        command.Parameters.Add("version", version);
+        command.Parameters.Add("hash", hash);
+        var clob = command.Parameters.Add("json", Oracle.ManagedDataAccess.Client.OracleDbType.Clob);
+        clob.Value = json;
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private static async Task UpdateClobSnapshotAsync(OracleConnection connection, long revisionId, string json)
+    {
+        await using var command = connection.CreateCommand();
+        command.BindByName = true;
+        command.CommandText = "UPDATE RL_MR_CATALOGOS_REVISIONES SET CREV_SNAPSHOT_JSON=:json WHERE CREV_ID=:revId";
+        var clob = command.Parameters.Add("json", Oracle.ManagedDataAccess.Client.OracleDbType.Clob);
+        clob.Value = json;
+        command.Parameters.Add("revId", revisionId);
+        Assert.Equal(1, await command.ExecuteNonQueryAsync());
+    }
+
+    private static async Task<string> ReadClobSnapshotAsync(OracleConnection connection, long revisionId)
+    {
+        await using var command = connection.CreateCommand();
+        command.BindByName = true;
+        command.CommandText = "SELECT CREV_SNAPSHOT_JSON FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_ID=:revId";
+        command.Parameters.Add("revId", revisionId);
+        await using var reader = await command.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync());
+        using var clob = reader.GetOracleClob(0);
+        return clob.Value;
+    }
+
+    private static async Task<string> ExtraerBloquePlSqlParaPruebaAsync(string path)
+    {
+        string raw = (await File.ReadAllTextAsync(path)).Replace("\r\n", "\n").Replace("\r", "\n");
+        string[] lines = raw.Split('\n');
+        int start = Array.FindIndex(lines, line => line.TrimStart().StartsWith("DECLARE", StringComparison.OrdinalIgnoreCase));
+        int end = start < 0 ? -1 : Array.FindIndex(lines, start + 1, line => line.Trim() == "/");
+        Assert.True(start >= 0 && end > start);
+        return string.Join("\n", lines[start..end]);
     }
 
     private static async Task<int> ScalarIntAsync(OracleConnection connection, string sql, params (string Name, object Value)[] parameters) =>

@@ -166,43 +166,9 @@ BEGIN
         EXECUTE IMMEDIATE 'CREATE UNIQUE INDEX UX_RL_MR_CAT_COD_ACTIVO ON RL_MR_CATALOGOS (CASE WHEN CAT_ACTIVO = 1 THEN UPPER(TRIM(CAT_CODIGO)) ELSE NULL END)';
     END IF;
 
-    -- La transferencia semántica desde el CLOB se realiza exclusivamente por
-    -- el preflight/migrador .NET, que parsea el JSON completo y liga CAT_ID,
-    -- CREV_ID, versión y hash. Este bloque DDL no interpreta texto JSON.
-    FOR rev_rec IN (
-        SELECT CAT_ID, CAT_ACTIVO, CREV_VERSION, CREV_HASH, CREV_SNAPSHOT_JSON
-          FROM (
-              SELECT c.CAT_ID,
-                     c.CAT_ACTIVO,
-                     r.CREV_VERSION,
-                     r.CREV_HASH,
-                     r.CREV_SNAPSHOT_JSON,
-                     ROW_NUMBER() OVER (PARTITION BY c.CAT_ID ORDER BY r.CREV_VERSION DESC) AS RN
-                FROM RL_MR_CATALOGOS c
-                LEFT JOIN RL_MR_CATALOGOS_REVISIONES r ON r.CREV_CATALOGO_ID = c.CAT_ID
-          )
-         WHERE RN = 1
-    ) LOOP
-        IF rev_rec.CAT_ACTIVO = 1 THEN
-            EXECUTE IMMEDIATE
-                'UPDATE RL_MR_CATALOGOS
-                    SET CAT_VERSION = NVL(:ver, CAT_VERSION),
-                        CAT_HASH = NVL(:hash_val, CAT_HASH)
-                  WHERE CAT_ID = :id
-                    AND CAT_ESTADO = ''LEGACY_REVIEW'''
-                USING rev_rec.CREV_VERSION, rev_rec.CREV_HASH, rev_rec.CAT_ID;
-        ELSE
-            EXECUTE IMMEDIATE
-                'UPDATE RL_MR_CATALOGOS
-                    SET CAT_ESTADO = ''RETIRED'',
-                        CAT_HASH = NVL(CAT_HASH, :hash_val)
-                  WHERE CAT_ID = :id
-                    AND CAT_ESTADO = ''LEGACY_REVIEW'''
-                USING rev_rec.CREV_HASH, rev_rec.CAT_ID;
-        END IF;
-    END LOOP;
-
-    COMMIT;
+    -- No se interpreta JSON ni se ejecuta DML en este script. El migrador .NET
+    -- aplica el plan tipado, version/hash/estado/rol y verifica filas exactas
+    -- después del commit implícito de los DDL.
     DBMS_OUTPUT.PUT_LINE('DDL_CATALOGOS_GOBERNANZA_PROPUESTA=APPLIED');
 END;
 /
