@@ -57,8 +57,51 @@ describe('ConfiguracionCalculoComponent', () => {
   const confirmation = { confirm: vi.fn(() => Promise.resolve(true)) };
   const auth = { tieneRol: vi.fn(() => true) };
 
+  const resetSharedMocks = () => {
+    config.listarFormulas.mockReset().mockImplementation(() => of<FormulaDto[]>([{ id: 1, codigo: 'F_TOTAL', nombre: 'Total', estado: 'ACTIVE', versionRow: 1 }]));
+    config.listarFunciones.mockReset().mockImplementation(() => of<FuncionDto[]>([{ id: 2, codigo: 'IF', nombre: 'Condicional', categoria: 'CALCULO', estado: 'ACTIVE', versionRow: 1 }]));
+    config.listarParametros.mockReset().mockImplementation(() => of<ParametroDto[]>([{ id: 3, codigo: 'LIMITE', nombre: 'Límite', tipo: 'DECIMAL', estado: 'ACTIVE', versionRow: 1 }]));
+    config.listarFormulaVersiones.mockReset().mockImplementation(() => of<FormulaVersionDto[]>([]));
+    config.listarFormulaUsages.mockReset().mockImplementation(() => of<FormulaUsageDto[]>([]));
+    config.listarFuncionVersiones.mockReset().mockImplementation(() => of<FuncionVersionDto[]>([]));
+    config.listarFuncionArgumentos.mockReset().mockImplementation(() => of<FuncionArgumentoDto[]>([]));
+    config.listarParametroVersiones.mockReset().mockImplementation(() => of<ParametroVersionDto[]>([]));
+    config.listarDependenciasPublicables.mockReset().mockImplementation(() => of<DependenciaRecursoCalculoDto[]>([]));
+    config.publicarRecurso.mockReset().mockImplementation(() => of({ success: true }));
+    config.crearFormula.mockReset().mockImplementation(() => of(10));
+    config.crearFormulaVersion.mockReset().mockImplementation(() => of(11));
+    config.actualizarFormulaBorrador.mockReset().mockImplementation(() => of({ success: true }));
+    config.cambiarEstadoFormula.mockReset().mockImplementation(() => of({ success: true }));
+    config.cambiarEstadoFormulaVersion.mockReset().mockImplementation(() => of({ success: true }));
+    config.crearFuncion.mockReset().mockImplementation(() => of(12));
+    config.crearFuncionVersion.mockReset().mockImplementation(() => of(13));
+    config.actualizarFuncionBorrador.mockReset().mockImplementation(() => of({ success: true }));
+    config.cambiarEstadoFuncionVersion.mockReset().mockImplementation(() => of({ success: true }));
+    config.crearParametro.mockReset().mockImplementation(() => of(14));
+    config.crearParametroVersion.mockReset().mockImplementation(() => of(15));
+    config.actualizarParametroBorrador.mockReset().mockImplementation(() => of({ success: true }));
+    config.cambiarEstadoParametroVersion.mockReset().mockImplementation(() => of({ success: true }));
+
+    catalogosService.matrices.mockReset().mockImplementation(() => of<CatalogoBibliotecaDto[]>(catalogosDefault));
+    catalogosService.bibliotecaMatrices.mockReset().mockImplementation(() => of<CatalogoBibliotecaDto[]>(catalogosDefault));
+    catalogosService.bibliotecaAdministracion.mockReset().mockImplementation(() => catalogosService.matrices().pipe(
+      map((catalogos): CatalogoBibliotecaAdministracionDto => ({ flujoGobernadoDisponible: false, catalogos }))
+    ));
+    catalogosService.crearMatriz.mockReset().mockImplementation(() => of(200));
+    catalogosService.actualizarMatriz.mockReset().mockImplementation(() => of(true));
+    catalogosService.crearVersionMatriz.mockReset().mockImplementation(() => of(201));
+    catalogosService.enviarRevisionMatriz.mockReset().mockImplementation(() => of(true));
+    catalogosService.aprobarMatriz.mockReset().mockImplementation(() => of(true));
+    catalogosService.retirarMatriz.mockReset().mockImplementation(() => of(true));
+    catalogosService.crearElemento.mockReset().mockImplementation(() => of(300));
+    catalogosService.actualizarElemento.mockReset().mockImplementation(() => of(true));
+    confirmation.confirm.mockReset().mockImplementation(() => Promise.resolve(true));
+    auth.tieneRol.mockReset().mockImplementation(() => true);
+  };
+
   beforeEach(async () => {
-    auth.tieneRol.mockReturnValue(true);
+    vi.resetAllMocks();
+    resetSharedMocks();
     await TestBed.configureTestingModule({ imports: [ConfiguracionCalculoComponent], providers: [
       { provide: CalculoConfiguracionService, useValue: config },
       { provide: MatricesRiesgosService, useValue: { metodologiaVigente: vi.fn(() => of({ versionFormularioId: 1, codigo: 'FORM', version: 1, secciones: [], catalogos: [{ codigo: 'CAT_RIESGO', nombre: 'Niveles de riesgo', elementos: [{ codigo: 'ALTO', valor: 'Alto', orden: 1 }] }], reglas: [{ codigo: 'RULE_VRI', version: '1.0', algoritmoId: 'ALG_VRI' }] })) } },
@@ -963,13 +1006,14 @@ describe('ConfiguracionCalculoComponent', () => {
   });
 
   it('N5-P28-VISTA: bloquea elegibilidad ante falla de revisiones con dependencia presente, duplicados, discrepancia de hash/rol/elementos/nombre y falla total', () => {
-    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(throwError(() => ({ error: { mensaje: 'Falla de lectura en biblioteca Oracle' } })));
-    catalogosService.matrices.mockReturnValueOnce(throwError(() => ({ error: { mensaje: 'Falla de lectura en biblioteca Oracle' } })));
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(throwError(() => ({ status: 500, error: { mensaje: 'Falla de lectura en biblioteca Oracle' } })));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(throwError(() => new Error('Falla de lectura de revisiones')));
     component.seleccionarTab('catalogos');
     fixture.detectChanges();
 
     expect(component.catalogosError()).toContain('Falla de lectura en biblioteca Oracle');
     expect(component.catalogosBiblioteca()).toEqual([]);
+    expect(catalogosService.matrices).not.toHaveBeenCalledWith(true, 'local');
     expect(fixture.nativeElement.querySelector('[role="alert"] button[aria-label="Reintentar carga de catálogos"]')).not.toBeNull();
 
     // El fallback administrativo exitoso se verifica de forma aislada y no comparte la cola anterior.
@@ -1230,10 +1274,14 @@ describe('ConfiguracionCalculoComponent', () => {
   });
 
   it('no consulta inventario administrativo ni inactivos para consumidor de módulo 10 sin ADMINISTRADOR', () => {
+    fixture.destroy();
+    vi.clearAllMocks();
     auth.tieneRol.mockReturnValue(false);
-    catalogosService.bibliotecaAdministracion.mockClear();
-    catalogosService.matrices.mockClear();
-    catalogosService.bibliotecaMatrices.mockClear();
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of(catalogosDefault));
+    fixture = TestBed.createComponent(ConfiguracionCalculoComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    vi.clearAllMocks();
     catalogosService.bibliotecaMatrices.mockReturnValueOnce(of(catalogosDefault));
 
     component.cargarCatalogosBiblioteca();
