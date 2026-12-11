@@ -26,7 +26,7 @@
     [versionNumero]="versionNumero"
     [estadoVersion]="estadoVersion"
     [seccionesCount]="model().secciones.length"
-    [catalogosCount]="catalogosList().length"
+    [catalogosCount]="catalogosBibliotecaCount()"
     [soloLectura]="soloLectura"
     [esAdministrador]="esAdministrador"
     [vistaActiva]="vistaActiva()"
@@ -130,7 +130,7 @@
         <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <div>
             <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Catálogos de la Plantilla</h3>
-            <p class="text-[11px] text-slate-500">{{ catalogosList().length }} {{ catalogosList().length === 1 ? 'catálogo' : 'catálogos' }} · {{ catalogosCentralesDisponiblesEnTab().length }} en biblioteca</p>
+            <p class="text-[11px] text-slate-500">{{ catalogosBibliotecaCount() ?? '—' }} disponibles en biblioteca · {{ catalogosList().length }} incorporado(s)</p>
           </div>
           @if (!bloqueadoParaMutacion) {
             <div class="flex items-center gap-1.5">
@@ -151,7 +151,7 @@
           <input type="text" id="buscador-catalogos" [ngModel]="busquedaCatalogos()" (ngModelChange)="busquedaCatalogos.set($event)" placeholder="Buscar catálogo por nombre o código..." class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-ihss-500 focus:outline-none">
         </div>
 
-        <div class="space-y-2 flex-1 overflow-y-auto">
+        <div class="space-y-2 flex-1 overflow-y-auto" data-builder-central-catalogs>
           @if (catalogosFiltrados().length === 0) {
             <div class="p-6 text-center border-2 border-dashed border-slate-200 rounded-xl bg-slate-50">
               <p class="text-xs text-slate-500 font-medium">No se encontraron catálogos.</p>
@@ -162,15 +162,21 @@
           }
 
           @for (cat of catalogosFiltrados(); track cat.codigo) {
-            <div (click)="seleccionarCatalogo(cat.codigo)" (keydown.enter)="seleccionarCatalogo(cat.codigo)" (keydown.space)="$event.preventDefault(); seleccionarCatalogo(cat.codigo)" tabindex="0" [attr.aria-label]="'Seleccionar catálogo ' + cat.nombre" [id]="'item-catalogo-' + cat.codigo" [class.border-ihss-500]="codigoCatalogoCanonico(catalogoActivoCodigo()) === codigoCatalogoCanonico(cat.codigo)" [class.ring-2]="codigoCatalogoCanonico(catalogoActivoCodigo()) === codigoCatalogoCanonico(cat.codigo)" [class.ring-ihss-500/20]="codigoCatalogoCanonico(catalogoActivoCodigo()) === codigoCatalogoCanonico(cat.codigo)" [class.bg-ihss-50/40]="codigoCatalogoCanonico(catalogoActivoCodigo()) === codigoCatalogoCanonico(cat.codigo)" [class.border-slate-200]="codigoCatalogoCanonico(catalogoActivoCodigo()) !== codigoCatalogoCanonico(cat.codigo)" class="p-3 bg-white rounded-xl border transition-all cursor-pointer shadow-xs hover:shadow-sm">
+            <div (click)="seleccionarCatalogoUnificado(cat)" (keydown.enter)="seleccionarCatalogoUnificado(cat)" (keydown.space)="$event.preventDefault(); seleccionarCatalogoUnificado(cat)" tabindex="0" [attr.aria-label]="'Seleccionar catálogo ' + cat.nombre" [attr.data-central-catalog]="cat.central?.codigo ?? null" [id]="'item-catalogo-' + cat.codigo" [class.border-ihss-500]="codigoCatalogoCanonico(catalogoActivoCodigo()) === codigoCatalogoCanonico(cat.codigo)" [class.ring-2]="codigoCatalogoCanonico(catalogoActivoCodigo()) === codigoCatalogoCanonico(cat.codigo)" [class.ring-ihss-500/20]="codigoCatalogoCanonico(catalogoActivoCodigo()) === codigoCatalogoCanonico(cat.codigo)" [class.bg-ihss-50/40]="codigoCatalogoCanonico(catalogoActivoCodigo()) === codigoCatalogoCanonico(cat.codigo)" [class.border-slate-200]="codigoCatalogoCanonico(catalogoActivoCodigo()) !== codigoCatalogoCanonico(cat.codigo)" class="p-3 bg-white rounded-xl border transition-all cursor-pointer shadow-xs hover:shadow-sm">
               <div class="flex items-start justify-between gap-2">
                 <p class="text-xs font-bold text-slate-900 leading-snug break-words" [title]="cat.nombre">{{ cat.nombre }}</p>
-                <span class="shrink-0 text-[10px] font-semibold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-full">{{ cat.elementos.length }} opc.</span>
+                <span class="shrink-0 text-[10px] font-semibold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-full">{{ cat.elementos }} opc.</span>
               </div>
-              @if (catalogoAclaracionHomonimo(cat); as aclaracion) {
+              @if (cat.local && catalogoAclaracionHomonimo(cat.local); as aclaracion) {
                 <span class="mt-0.5 block text-[11px] text-slate-500">{{ aclaracion }}</span>
               }
-              @if (catalogoEstaEnUso(cat.codigo)) { <div class="mt-2 flex items-center gap-1 text-[10px] font-medium text-ihss-700 bg-ihss-50 px-2 py-0.5 rounded-md"><span>🔗 En uso por {{ camposQueUsanCatalogo(cat.codigo).length }} campo(s)</span></div> }
+              @if (cat.local && catalogoEstaEnUso(cat.codigo)) { <div class="mt-2 flex items-center gap-1 text-[10px] font-medium text-ihss-700 bg-ihss-50 px-2 py-0.5 rounded-md"><span>🔗 En uso por {{ camposQueUsanCatalogo(cat.codigo).length }} campo(s)</span></div> }
+              <div class="mt-1 flex items-center justify-between gap-2 text-[10px] text-slate-500">
+                <span>{{ cat.estado === 'incorporado' ? 'Incorporado' : cat.estado === 'actualizable' ? 'Nueva revisión disponible' : cat.estado === 'pendiente' ? 'Pendiente / no utilizable' : cat.estado === 'local-historico' ? 'Snapshot local histórico' : 'Disponible' }}</span>
+                @if (cat.central && cat.local) { <button type="button" (click)="$event.stopPropagation(); seleccionarCatalogoCentral(cat.central)" class="text-ihss-700 hover:underline" [attr.aria-label]="'Consultar revisión central de ' + cat.nombre">Consultar central</button> }
+              </div>
+              @if (cat.central && !cat.local && !bloqueadoParaMutacion && esAdministrador && cat.estado === 'disponible') { <button type="button" (click)="$event.stopPropagation(); incorporarCatalogoCentralAlBorrador(cat.central)" class="mt-2 inline-flex h-7 w-7 items-center justify-center rounded-lg bg-ihss-50 text-ihss-700 hover:bg-ihss-100" [title]="'Incorporar catálogo ' + cat.nombre" [attr.aria-label]="'Incorporar catálogo ' + cat.nombre"><app-action-icon action="create"></app-action-icon></button> }
+              @if (cat.central && cat.local && !bloqueadoParaMutacion && esAdministrador && cat.estado === 'actualizable') { <button type="button" (click)="$event.stopPropagation(); actualizarRevisionCatalogoDesdeBiblioteca(cat.central)" class="mt-2 inline-flex h-7 w-7 items-center justify-center rounded-lg border border-ihss-200 bg-white text-ihss-700 hover:bg-ihss-50" [title]="'Sincronizar revisión de ' + cat.nombre" [attr.aria-label]="'Sincronizar revisión de ' + cat.nombre"><app-action-icon action="sync"></app-action-icon></button> }
             </div>
           }
           @if (catalogosCentralesError) {
@@ -181,40 +187,7 @@
               </button>
             </div>
           }
-          @if (catalogosCentralesDisponiblesEnTab().length > 0) {
-            <div class="pt-3 mt-2 border-t border-slate-200 space-y-2" data-builder-central-catalogs>
-              <div class="flex items-center justify-between gap-2">
-                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Disponibles en biblioteca central</p>
-                <button type="button" (click)="recargarCatalogosCentrales.emit()" class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50" title="Recargar biblioteca central" aria-label="Recargar biblioteca central">
-                  <app-action-icon action="refresh"></app-action-icon>
-                </button>
-              </div>
-              @for (item of catalogosCentralesDisponiblesEnTab(); track item.catalogo.id) {
-                <div (click)="seleccionarCatalogoCentral(item.catalogo)" (keydown.enter)="seleccionarCatalogoCentral(item.catalogo)" (keydown.space)="$event.preventDefault(); seleccionarCatalogoCentral(item.catalogo)" tabindex="0" [class.border-ihss-500]="codigoCatalogoCanonico(catalogoCentralActivoCodigo()) === codigoCatalogoCanonico(item.catalogo.codigo)" [class.ring-2]="codigoCatalogoCanonico(catalogoCentralActivoCodigo()) === codigoCatalogoCanonico(item.catalogo.codigo)" class="p-2.5 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between gap-2 cursor-pointer hover:bg-slate-100" [attr.data-central-catalog]="item.catalogo.codigo" [attr.aria-label]="'Consultar catálogo central ' + item.catalogo.nombre">
-                  <div class="min-w-0 flex-1">
-                    <p class="text-xs font-semibold text-slate-800 break-words">{{ item.catalogo.nombre }}</p>
-                    <p class="text-[10px] text-slate-500">
-                      @if (item.estado === 'pendiente') { Pendiente de aprobación }
-                      @else if (item.estado === 'actualizable') { Nueva revisión disponible · {{ item.catalogo.elementos.length }} opc. }
-                      @else if (item.estado === 'incorporado') { Incorporado en esta plantilla · {{ item.catalogo.elementos.length }} opc. }
-                      @else { Disponible · {{ item.catalogo.elementos.length }} opc. }
-                    </p>
-                  </div>
-                  @if (!bloqueadoParaMutacion && esAdministrador) {
-                    @if (item.estado === 'disponible') {
-                      <button type="button" (click)="$event.stopPropagation(); incorporarCatalogoCentralAlBorrador(item.catalogo)" class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ihss-50 text-ihss-700 hover:bg-ihss-100" [title]="'Incorporar catálogo ' + item.catalogo.nombre" [attr.aria-label]="'Incorporar catálogo ' + item.catalogo.nombre">
-                        <app-action-icon action="create"></app-action-icon>
-                      </button>
-                    } @else if (item.estado === 'actualizable') {
-                      <button type="button" (click)="$event.stopPropagation(); actualizarRevisionCatalogoDesdeBiblioteca(item.catalogo)" class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-ihss-200 bg-white text-ihss-700 hover:bg-ihss-50" [title]="'Sincronizar revisión de ' + item.catalogo.nombre" [attr.aria-label]="'Sincronizar revisión de ' + item.catalogo.nombre">
-                        <app-action-icon action="sync"></app-action-icon>
-                      </button>
-                    }
-                  }
-                </div>
-              }
-            </div>
-          }
+          @if (catalogosCentralesDisponiblesEnTab().length > 0) { <button type="button" (click)="recargarCatalogosCentrales.emit()" class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50" title="Recargar biblioteca central" aria-label="Recargar biblioteca central"><app-action-icon action="refresh"></app-action-icon></button> }
         </div>
       </aside>
 
@@ -260,7 +233,7 @@
                 <div class="p-10 text-center"><p class="text-xs text-slate-500 font-medium">Este catálogo no tiene elementos activos para consultar.</p></div>
               } @else {
                 <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="bg-slate-50/75 text-slate-500 font-semibold border-b border-slate-100"><tr><th class="py-2.5 px-4 w-16 text-center">Orden</th><th class="py-2.5 px-4 w-40">Código</th><th class="py-2.5 px-4">Etiqueta / Valor</th></tr></thead><tbody class="divide-y divide-slate-100 text-slate-700">
-                  @for (elem of catCentral.elementos; track elem.id) { <tr class="hover:bg-slate-50/50 transition-colors"><td class="py-2.5 px-4 text-center font-semibold text-slate-500">{{ elem.orden }}</td><td class="py-2.5 px-4 font-mono font-bold text-slate-900">{{ elem.codigo }}</td><td class="py-2.5 px-4 font-medium text-slate-800">{{ elem.valor }}</td></tr> }
+                  @for (elem of catCentral.elementos; track elem.codigo + ':' + elem.orden) { <tr class="hover:bg-slate-50/50 transition-colors"><td class="py-2.5 px-4 text-center font-semibold text-slate-500">{{ elem.orden }}</td><td class="py-2.5 px-4 font-mono font-bold text-slate-900">{{ elem.codigo }}</td><td class="py-2.5 px-4 font-medium text-slate-800">{{ elem.valor }}</td></tr> }
                 </tbody></table></div>
               }
             </div>
@@ -393,7 +366,7 @@
     [procesando]="procesando"
     [operacion]="operacion"
     [seccionesCount]="model().secciones.length"
-    [catalogosCount]="catalogosList().length"
+    [catalogosCount]="catalogosBibliotecaCount()"
     (cancelar)="cerrar.emit()"
     (guardar)="emitirGuardado()"
     (publicar)="emitirPublicar()">

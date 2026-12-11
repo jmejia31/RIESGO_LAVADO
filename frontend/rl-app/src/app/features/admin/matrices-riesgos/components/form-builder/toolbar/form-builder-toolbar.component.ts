@@ -20,7 +20,7 @@ export class FormBuilderToolbarComponent {
   @Input() versionNumero: number = 1;
   @Input() estadoVersion?: EstadoFormulario;
   @Input() seccionesCount: number = 0;
-  @Input() catalogosCount: number = 0;
+  @Input() catalogosCount: number | null = null;
   @Input() soloLectura: boolean = false;
   @Input() esAdministrador: boolean = false;
   @Input() vistaActiva: 'secciones' | 'catalogos' | 'preview' = 'secciones';

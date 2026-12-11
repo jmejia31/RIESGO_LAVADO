@@ -6,7 +6,7 @@
       <span class="form-builder-statusbar__separator">&middot;</span><span>{{ estadoEtiqueta }}</span>
       <span class="form-builder-statusbar__separator">&middot;</span><span>Versi&oacute;n {{ versionCodigo }}</span>
       <span class="form-builder-statusbar__separator">&middot;</span><span>{{ seccionesCount }} secci&oacute;n(es)</span>
-      <span class="form-builder-statusbar__separator">&middot;</span><span>{{ catalogosCount }} cat&aacute;logo(s)</span>
+      <span class="form-builder-statusbar__separator">&middot;</span><span>{{ catalogosCount ?? '—' }} cat&aacute;logo(s) en biblioteca</span>
     </div>
     <div class="form-builder-statusbar__actions">
       @if (soloLectura) {

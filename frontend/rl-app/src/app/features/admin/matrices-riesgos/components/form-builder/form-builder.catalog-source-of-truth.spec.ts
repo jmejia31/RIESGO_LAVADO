@@ -389,6 +389,58 @@ describe('FormBuilderComponent — fuente de verdad de catálogos', () => {
     expect(component.tieneCambiosLocalesSinGuardar()).toBe(false);
   });
 
+  it('N5-BIBLIOTECA-DINAMICA: mantiene total estable, lista unificada y crecimiento sin autoimportar snapshots', () => {
+    const crearCentral = (indice: number): CatalogoMatrices => ({
+      id: 900 + indice,
+      codigo: indice <= 4 ? `CAT_MAT_${indice}` : `CAT_BIB_${indice}`,
+      nombre: indice <= 4 ? `Catálogo matemático ${indice}` : `Catálogo biblioteca ${indice}`,
+      activo: true,
+      version: 1,
+      estado: 'APPROVED',
+      hash: String(indice).repeat(64).slice(0, 64),
+      rolSemantico: indice <= 4 ? 'CALCULO' : 'CAPTURA',
+      elementos: [{ id: 9000 + indice, codigo: 'A', valor: `Valor ${indice}`, orden: 1, activo: true }]
+    });
+    const centrales = Array.from({ length: 15 }, (_, indice) => crearCentral(indice + 1));
+    crearComponente(JSON.stringify({
+      codigoFormulario: 'FORM_BIBLIOTECA_DINAMICA',
+      nombreFormulario: 'Formulario con snapshots locales',
+      secciones: [{ id: 'sec_1', clave: 'sec_1', titulo: 'Datos', orden: 1, columnasPorFila: 1, campos: [] }],
+      catalogos: centrales.slice(0, 11).map(central => ({
+        codigo: central.codigo,
+        nombre: `${central.nombre} local`,
+        elementos: [{ codigo: 'LOCAL', valor: 'Snapshot local', orden: 1 }]
+      }))
+    }));
+    component.catalogosCentrales = centrales;
+    fixture.detectChanges();
+
+    expect(component.catalogosBibliotecaCount()).toBe(15);
+    expect(component.catalogosList()).toHaveLength(11);
+    expect(component.catalogosFiltrados()).toHaveLength(15);
+    component.busquedaCatalogos.set('CAT_MAT_');
+    expect(component.catalogosFiltrados()).toHaveLength(4);
+    expect(component.catalogosBibliotecaCount()).toBe(15);
+
+    const centrales16 = [...centrales, crearCentral(16)];
+    component.catalogosCentrales = centrales16;
+    expect(component.catalogosBibliotecaCount()).toBe(16);
+    expect(component.catalogosList()).toHaveLength(11);
+
+    const centrales17 = [...centrales16, crearCentral(17)];
+    crearComponente(JSON.stringify({
+      codigoFormulario: 'FORM_BIBLIOTECA_NUEVO',
+      nombreFormulario: 'Formulario nuevo sin snapshots',
+      secciones: [{ id: 'sec_1', clave: 'sec_1', titulo: 'Datos', orden: 1, columnasPorFila: 1, campos: [] }],
+      catalogos: []
+    }));
+    component.catalogosCentrales = centrales17;
+    fixture.detectChanges();
+    expect(component.catalogosBibliotecaCount()).toBe(17);
+    expect(component.catalogosList()).toHaveLength(0);
+    expect(component.catalogosFiltrados()).toHaveLength(17);
+  });
+
   it('N5-P04R: reutiliza snapshots locales compatibles sin depender de la revisión central', () => {
     crearComponente(JSON.stringify({
       codigoFormulario: 'FORM_SNAPSHOT_LOCAL',

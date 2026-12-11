@@ -10,7 +10,7 @@
                 [class.bg-amber-50]="soloLectura" [class.text-amber-800]="soloLectura" [class.ring-1]="soloLectura"
                 [class.bg-emerald-50]="!soloLectura" [class.text-emerald-700]="!soloLectura" [class.ring-1]="!soloLectura">{{ estadoEtiqueta }}</span>
         </div>
-        <p class="mt-0.5 text-xs">Versión {{ versionCodigo }} (v{{ versionNumero }}) · {{ seccionesCount }} sección(es) · {{ catalogosCount }} catálogo(s)</p>
+        <p class="mt-0.5 text-xs">Versión {{ versionCodigo }} (v{{ versionNumero }}) · {{ seccionesCount }} sección(es) · {{ catalogosCount ?? '—' }} catálogo(s) en biblioteca</p>
       </div>
     </div>
     <button type="button" (click)="cerrar.emit()" class="form-builder-toolbar__close"
@@ -23,7 +23,7 @@
     <div class="form-builder-toolbar__workspace-navigation">
       <div class="form-builder-toolbar__workspace-tabs institutional-selection institutional-selection--compact" aria-label="Vistas del constructor" role="tablist">
         <button type="button" id="tab-vista-secciones" role="tab" (click)="cambiarVista.emit('secciones')" [attr.aria-selected]="vistaActiva === 'secciones' && !mostrarJsonAvanzado" class="institutional-selection__item px-3 py-1.5 text-xs flex items-center gap-1.5">▦ Lienzo de Formulario</button>
-        <button type="button" id="tab-vista-catalogos" role="tab" (click)="cambiarVista.emit('catalogos')" [attr.aria-selected]="vistaActiva === 'catalogos' && !mostrarJsonAvanzado" class="institutional-selection__item px-3 py-1.5 text-xs flex items-center gap-1.5">▱ Catálogos <span class="rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">{{ catalogosCount }}</span></button>
+        <button type="button" id="tab-vista-catalogos" role="tab" (click)="cambiarVista.emit('catalogos')" [attr.aria-selected]="vistaActiva === 'catalogos' && !mostrarJsonAvanzado" class="institutional-selection__item px-3 py-1.5 text-xs flex items-center gap-1.5">▱ Catálogos <span class="rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">{{ catalogosCount ?? '—' }}</span></button>
       </div>
       <nav class="form-builder-toolbar__view-tabs institutional-selection institutional-selection--compact" aria-label="Secciones del constructor" role="tablist">
         <button type="button" id="tab-editor-visual" role="tab" (click)="cambiarVista.emit('secciones')" [attr.aria-current]="vistaActiva === 'secciones' && !mostrarJsonAvanzado ? 'page' : null" [attr.aria-selected]="vistaActiva === 'secciones' && !mostrarJsonAvanzado" class="institutional-selection__item px-3 py-1.5 text-xs flex items-center gap-1.5">✎ Editor Visual</button>

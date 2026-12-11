@@ -60,6 +60,17 @@ export interface SolicitudRecuperacionCatalogosBuilder {
   tieneCambiosLocales: boolean;
 }
 
+type EstadoCatalogoBiblioteca = 'disponible' | 'pendiente' | 'actualizable' | 'incorporado' | 'local-historico';
+
+interface CatalogoListaUnificada {
+  codigo: string;
+  nombre: string;
+  elementos: number;
+  local: CatalogoBuilderModel | null;
+  central: CatalogoMatrices | null;
+  estado: EstadoCatalogoBiblioteca;
+}
+
 import { ActionIconComponent } from '../../../../../shared/components/action-icon/action-icon.component';
 import { InstitutionalTooltipDirective } from '../../../../../shared/components/institutional-tooltip/institutional-tooltip.directive';
 import { obtenerCampoCanonico } from '../../models/campo-canonico-registry';
@@ -105,7 +116,14 @@ export class FormBuilderComponent implements OnInit, OnChanges {
   get catalogosCentrales(): CatalogoMatrices[] {
     return this.catalogosCentralesSignal();
   }
-  @Input() catalogosCentralesError: string | null = null;
+  private readonly catalogosCentralesErrorSignal = signal<string | null>(null);
+  @Input()
+  set catalogosCentralesError(value: string | null) {
+    this.catalogosCentralesErrorSignal.set(value);
+  }
+  get catalogosCentralesError(): string | null {
+    return this.catalogosCentralesErrorSignal();
+  }
   @Input() errorFeedback: string | null = null;
   @Input() mensajeFeedback: string | null = null;
 
@@ -169,9 +187,9 @@ export class FormBuilderComponent implements OnInit, OnChanges {
   readonly catalogosList = computed<CatalogoBuilderModel[]>(() => this.model().catalogos ?? []);
   readonly camposFormulario = computed<CampoBuilderModel[]>(() => this.model().secciones.flatMap(seccion => seccion.campos));
 
-  readonly catalogosFiltrados = computed<CatalogoBuilderModel[]>(() => {
+  readonly catalogosFiltrados = computed<CatalogoListaUnificada[]>(() => {
     const q = this.busquedaCatalogos().trim().toLowerCase();
-    const list = this.catalogosList();
+    const list = this.catalogosUnificados();
     if (!q) return list;
     return list.filter(c => c.codigo.toLowerCase().includes(q) || c.nombre.toLowerCase().includes(q));
   });
@@ -290,17 +308,15 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     return [...locales, ...adicionales];
   });
 
-  readonly catalogosCentralesDisponiblesEnTab = computed<Array<{ catalogo: CatalogoMatrices; estado: 'disponible' | 'pendiente' | 'actualizable' | 'incorporado' }>>(() => {
+  readonly catalogosCentralesProyectados = computed<Array<{ catalogo: CatalogoMatrices; estado: Exclude<EstadoCatalogoBiblioteca, 'local-historico'> }>>(() => {
     const centrales = this.ordenarCentralesPorElegibilidad(this.catalogosCentralesSignal());
     if (centrales.length === 0) return [];
     const localesPorCodigo = new Map(this.catalogosList().map(c => [canonicalCatalogCode(c.codigo), c]));
-    const q = this.busquedaCatalogos().trim().toLowerCase();
-    const items: Array<{ catalogo: CatalogoMatrices; estado: 'disponible' | 'pendiente' | 'actualizable' | 'incorporado' }> = [];
+    const items: Array<{ catalogo: CatalogoMatrices; estado: Exclude<EstadoCatalogoBiblioteca, 'local-historico'> }> = [];
     const vistos = new Set<string>();
     for (const c of centrales) {
       const key = canonicalCatalogCode(c.codigo);
       if (!key || vistos.has(key)) continue;
-      if (q && !c.codigo.toLowerCase().includes(q) && !c.nombre.toLowerCase().includes(q)) continue;
       const estadoRaw = (c.estado ?? '').trim().toUpperCase();
       const pendiente = estadoRaw === 'DRAFT' || estadoRaw === 'IN_REVIEW';
       const elegible = this.esCatalogoCentralElegibleParaIncorporar(c);
@@ -329,6 +345,46 @@ export class FormBuilderComponent implements OnInit, OnChanges {
       }
     }
     return items;
+  });
+
+  readonly catalogosCentralesDisponiblesEnTab = computed<Array<{ catalogo: CatalogoMatrices; estado: Exclude<EstadoCatalogoBiblioteca, 'local-historico'> }>>(() => {
+    const q = this.busquedaCatalogos().trim().toLowerCase();
+    if (!q) return this.catalogosCentralesProyectados();
+    return this.catalogosCentralesProyectados().filter(item =>
+      item.catalogo.codigo.toLowerCase().includes(q) || item.catalogo.nombre.toLowerCase().includes(q)
+    );
+  });
+
+  readonly catalogosBibliotecaCount = computed<number | null>(() => {
+    if (this.catalogosCentralesError) return null;
+    const vistos = new Set<string>();
+    for (const c of this.catalogosCentralesSignal()) {
+      const key = canonicalCatalogCode(c.codigo);
+      if (key && this.esCatalogoCentralElegibleParaIncorporar(c)) vistos.add(key);
+    }
+    return vistos.size;
+  });
+
+  readonly catalogosUnificados = computed<CatalogoListaUnificada[]>(() => {
+    const locales = this.catalogosList();
+    const localesPorCodigo = new Map(locales.map(c => [canonicalCatalogCode(c.codigo), c]));
+    const centrales = this.catalogosCentralesProyectados();
+    const centralesPorCodigo = new Map(centrales.map(item => [canonicalCatalogCode(item.catalogo.codigo), item]));
+    const claves = [...locales.map(c => canonicalCatalogCode(c.codigo)), ...centrales.map(item => canonicalCatalogCode(item.catalogo.codigo))]
+      .filter((key, index, all) => key && all.indexOf(key) === index);
+
+    return claves.map(key => {
+      const local = localesPorCodigo.get(key) ?? null;
+      const central = centralesPorCodigo.get(key) ?? null;
+      return {
+        codigo: local?.codigo ?? central!.catalogo.codigo,
+        nombre: local?.nombre ?? central!.catalogo.nombre,
+        elementos: local?.elementos.length ?? central!.catalogo.elementos.length,
+        local,
+        central: central?.catalogo ?? null,
+        estado: local ? (central?.estado ?? 'local-historico') : central!.estado
+      };
+    });
   });
 
   private obtenerMetadatosProyeccion(catalogo?: CatalogoBuilderModel | null): Record<string, unknown> | undefined {
@@ -869,6 +925,14 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     this.catalogoEnEdicion.set(null);
     this.elementoEnEdicion.set(null);
     this.feedbackCatalogo.set(null);
+  }
+
+  seleccionarCatalogoUnificado(catalogo: CatalogoListaUnificada): void {
+    if (catalogo.local) {
+      this.seleccionarCatalogo(catalogo.local.codigo);
+      return;
+    }
+    if (catalogo.central) this.seleccionarCatalogoCentral(catalogo.central);
   }
 
   camposQueUsanCatalogo(codigoCatalogo: string): Array<{ seccionTitulo: string; campoEtiqueta: string; campoClave: string }> {

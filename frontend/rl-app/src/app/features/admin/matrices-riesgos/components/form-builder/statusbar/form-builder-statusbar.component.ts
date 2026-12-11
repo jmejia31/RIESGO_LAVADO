@@ -17,7 +17,7 @@ export class FormBuilderStatusbarComponent {
   @Input() estadoVersion?: EstadoFormulario;
   @Input() soloLectura: boolean = false;
   @Input() seccionesCount: number = 0;
-  @Input() catalogosCount: number = 0;
+  @Input() catalogosCount: number | null = null;
   @Input() puedeGuardar: boolean = false;
   @Input() puedePublicar: boolean = false;
   @Input() procesando: boolean = false;
