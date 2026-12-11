@@ -1322,3 +1322,48 @@ La revisión estática cubrió imports, símbolos, firmas, rutas, SQL parametriz
 Backend: controladores, servicios, contratos, repositorios y pruebas de autorización de `Catalogos` y `MatricesRiesgos`; frontend: servicios, modelos, componente, plantilla y spec de `configuracion-calculo`. La revisión cubrió imports, símbolos, firmas, DTOs, interfaces, rutas, permisos, SQL parametrizado, locks/transacciones, estados, secuencias, mocks y aserciones. Solo se ejecutó `git diff --check`, sin errores. No se ejecutaron pruebas, compilaciones, restore, lint, E2E, Docker, Oracle XE, SQL*Plus, Playwright ni conexiones institucionales. Estado máximo: `READY_FOR_INDEPENDENT_REVIEW`.
 
 Javier y CHAT deben verificar: edición de metadatos y rechazo de retirada/concurrencia; reutilización de DRAFT y bloqueo de IN_REVIEW; usos durables y error fail-closed; administración y reordenamiento de elementos con un único intercambio; recarga de biblioteca durante cambios pendientes; y publicación con dependencias faltantes, duplicadas o modificadas. Issue #65 permanece abierta; Nivel 6 prohibido.
+
+## P29/P30 RESIDUAL R01–R06 — 2026-12-11 — COD
+
+- `BASELINE_SOURCE_CODE_SHA=817a49f40e8a3f99609743163436b0c1fbe9ab2c`.
+- `BASELINE_APPROVED_QUALITY_GATE=48874036132 (SUCCESS, evidencia heredada y no repetida)`.
+- `SOURCE_CODE_SHA=67d939d26a64cf48b63c8e34925b5dd9fac0cb9f`.
+- `FUNCTIONAL_COMMIT_SHA=67d939d26a64cf48b63c8e34925b5dd9fac0cb9f`.
+- `QUALITY_GATE_RUN=PENDING_GITHUB_ACTIONS`; no se declara PASS del nuevo delta ni se atribuyen resultados heredados al código nuevo.
+
+### Matriz R01–R06
+
+| Bloque | Estado | Evidencia implementada y límite de verificación |
+|---|---|---|
+| R01 | IMPLEMENTADO_ESTÁTICO | `configuracion-calculo.component.ts` captura una intención inmutable de publicación con código, maestro, versión, hash, row-version, motivo, generación de dependencias y conjunto exacto de claves; la compara después de la confirmación. Las generaciones monotónicas descartan recargas obsoletas y la lista se revalida antes del POST; el backend conserva el Publication Gate y la conciliación parametrizada. |
+| R02 | IMPLEMENTADO_ESTÁTICO | `ListarRecursoUsagesAsync` devuelve pins durables para funciones/parámetros y referencias de campos/snapshots de formularios publicados para catálogos, con identidad de versión, hash y relación; Angular limpia la selección anterior, distingue carga/error/vacío verificado y no ejecuta el GET administrativo para usuarios no administradores. |
+| R03 | IMPLEMENTADO_ESTÁTICO | Fórmulas, funciones y parámetros comparan el DRAFT completo normalizado y su hash bajo bloqueo; un reintento idéntico devuelve la misma identidad sin INSERT/auditoría y uno divergente devuelve `409` mediante `CalculoConfiguracionConflictException`. IN_REVIEW y múltiples pendientes permanecen bloqueados. |
+| R04 | IMPLEMENTADO_ESTÁTICO | Las acciones de metadatos y estado revalidan identidad, `VersionRow`, modo, secuencia, selección, rol y estado antes y después de confirmar; las recargas autoritativas actualizan listado, versión, usos y argumentos sin escribir sobre una selección obsoleta. |
+| R05 | IMPLEMENTADO_ESTÁTICO / PENDIENTE_CI | Se ampliaron las regresiones de autorización de rutas nuevas, reordenamiento, usos, idempotencia física y ausencia de escrituras/auditoría en reintentos; no se ejecutaron localmente por orden expresa. GitHub Actions debe ejecutar la suite existente y las nuevas regresiones. |
+| R06 | DOCUMENTADO | Este expediente, ambos sidecars, la bitácora y el estado vivo registran el SHA funcional, el delta, los resultados heredados y los pendientes reales. El nuevo Gate y la aceptación UAT permanecen pendientes. |
+
+### Matriz A01–A13 de aceptación
+
+| Criterio | Estado | Referencia |
+|---|---|---|
+| A01 | IMPLEMENTADO_ESTÁTICO | Publicación gobernada: snapshot completo y revalidación post-confirmación en `configuracion-calculo.component.ts`. |
+| A02 | IMPLEMENTADO_ESTÁTICO | Generación monotónica y descarte de respuestas tardías durante recargas de dependencias. |
+| A03 | IMPLEMENTADO_ESTÁTICO | Motivo, hash, versión, row-version y código se preservan con límites 10–500. |
+| A04 | IMPLEMENTADO_ESTÁTICO | Usos de función/parámetro con endpoint administrativo, estado verificado y error fail-closed. |
+| A05 | IMPLEMENTADO_ESTÁTICO | Usos de catálogo por pins y referencias durables de campos/snapshots publicados. |
+| A06 | IMPLEMENTADO_ESTÁTICO | Reutilización de DRAFT compatible sin duplicación y conflicto 409 ante contenido divergente. |
+| A07 | IMPLEMENTADO_ESTÁTICO | IN_REVIEW, múltiples pendientes y estados incompatibles no se eligen arbitrariamente. |
+| A08 | IMPLEMENTADO_ESTÁTICO | Revalidación de metadatos/estado con identidad y `VersionRow` antes de persistir. |
+| A09 | CONSERVADO | Incorporación voluntaria, snapshots locales, asociaciones existentes e históricos no se auto-modifican. |
+| A10 | IMPLEMENTADO_ESTÁTICO | Administración de elementos y reordenamiento conserva identidades, orden esperado y transacción existente. |
+| A11 | IMPLEMENTADO_ESTÁTICO | Recarga autoritativa posterior a cambios y publicación sin perder selección ni borrador. |
+| A12 | CONSERVADO | 47 recursos, 81 pins, MP01, motor, hashes, permisos aprobados, `main`, producción, #64 y #66 quedan fuera del alcance. |
+| A13 | PENDIENTE_CI_UAT | Autorización, persistencia física, rollback y concurrencia deben quedar acreditados por GitHub Actions; Javier y CHAT realizan UAT visual/funcional. |
+
+### Archivos y verificación
+
+Archivos funcionales modificados: `CatalogosAuthorizationIntegrationTests.cs`, `CalculoConfiguracionAuthorizationIntegrationTests.cs`, `CalculoConfiguracionPublicationOracleIntegrationTests.cs`, `CalculoConfiguracionDtos.cs`, `CalculoConfiguracionRepository.cs`, `MatricesRiesgosRepository.cs`, `calculo-configuracion.models.ts`, `configuracion-calculo.component.ts`, `configuracion-calculo.component.html` y `configuracion-calculo.component.spec.ts`. Se preservaron los cambios ajenos fuera del stage.
+
+La revisión estática focal cubrió imports, símbolos, firmas, DTOs, interfaces, rutas, permisos, SQL parametrizado, tipos nullable, serialización JSON, cursores Oracle, locks, transacciones, estados, mocks y aserciones. `git diff --check` y `git diff --cached --check` no reportaron errores. No se ejecutaron pruebas, compilación, restore, lint, E2E, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales; tampoco se realizaron pruebas visuales. El índice `codex-graph` no estaba disponible en el checkout (`.codex-graph/graph.json` ausente), por lo que la revisión de dependencias se hizo mediante referencias directas y contratos fuente.
+
+Resultados previamente verdes —incluidos Oracle XE, 47/47 publicaciones, pins, backend, E2E y cálculos— se conservan exclusivamente como evidencia heredada del Gate `48874036132`; no fueron reejecutados ni se atribuyen al nuevo SHA. `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`. Javier y CHAT deben verificar publicación con recarga concurrente, usos durables, reutilización idempotente de DRAFT, rechazo de IN_REVIEW, reordenamiento/estados de elementos y ausencia de autoimportación. Issue #65 permanece abierta; Issue #64 congelada; Issue #66 pausada; Nivel 6 prohibido.

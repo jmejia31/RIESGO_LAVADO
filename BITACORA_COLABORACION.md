@@ -15227,3 +15227,15 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Pendientes:** CI, revisión independiente de CHAT y UAT visual/funcional de Javier/CHAT. Issue #65 abierta; #64 congelada; #66 pausada; Nivel 6 prohibido.
 - **Punto exacto de continuidad:** commit documental, único push selectivo a `origin/desarrollo`, verificación de HEAD remoto y consulta del nuevo Quality Gate sin esperar su resultado.
 
+# P29/P30 RESIDUAL R01–R06 — 2026-12-11 — COD
+
+- **Base / rama:** `817a49f40e8a3f99609743163436b0c1fbe9ab2c` / `desarrollo`; Gate heredado `48874036132 SUCCESS`, no repetido.
+- **Commit funcional:** `67d939d26a64cf48b63c8e34925b5dd9fac0cb9f`.
+- **Objetivo:** completar publicación gobernada, usos durables, idempotencia de borradores, guardas administrativas, recargas y regresiones R01–R06 de la orden vigente, sin repetir puntos acreditados.
+- **Archivos funcionales:** diez archivos selectivos del backend, pruebas de autorización/XE y frontend de configuración de cálculo; ningún archivo ajeno fue stageado.
+- **Cambios:** snapshot inmutable y revalidación de publicación; usos de funciones, parámetros y catálogos con referencias de formularios publicados; conflicto 409 específico para DRAFT divergente y cero escrituras en retry idéntico; guardas de metadatos/estado y recargas autoritativas; rutas de reordenamiento y regresiones físicas/HTTP.
+- **Verificación COD:** revisión estática de contratos, imports, tipos, SQL, cursores, JSON, locks, transacciones, permisos, mocks y aserciones; `git diff --check` y `git diff --cached --check` sin errores. `codex-graph` no estaba disponible por ausencia de `.codex-graph/graph.json`.
+- **No ejecutado:** pruebas, build, restore, lint, E2E, Docker, Oracle XE, SQL*Plus, Playwright, HTTP/SQL institucional y UAT visual, por restricción expresa. `QUALITY_GATE=PENDING_GITHUB_ACTIONS`; no se declara PASS.
+- **Protecciones:** cambios ajenos preservados fuera del stage; no se tocaron MP01, 47 recursos, 81 pins, históricos, hashes, motor, main, producción, DBA, #64, #66 ni Nivel 6. Issue #65 permanece abierta.
+- **Punto de continuación:** publicar una única vez a `origin/desarrollo`, verificar el HEAD remoto y entregar el enlace del nuevo Gate sin esperar CI; CHAT revisa y Javier/CHAT realizan UAT.
+

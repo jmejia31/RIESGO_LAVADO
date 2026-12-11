@@ -7714,3 +7714,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Protecciones:** cambios ajenos fuera del stage; no se toca MP01, 47 recursos, 81 pins, históricos, motor, fórmulas oficiales, main, producción, #64, #66 ni Nivel 6. Issue #65 permanece abierta.
 - **Pendiente inmediato:** commit documental, único push selectivo, verificación remota y nuevo enlace del Quality Gate; UAT visual/funcional exclusivamente de Javier y CHAT.
 
+# ESTADO VIGENTE — COD, Issue #65 Nivel 5, P29/P30 residual R01–R06 (2026-12-11)
+
+- **Continuidad:** base remota `817a49f40e8a3f99609743163436b0c1fbe9ab2c`; Gate heredado `48874036132 SUCCESS`, preservado y no repetido.
+- **Código:** `67d939d26a64cf48b63c8e34925b5dd9fac0cb9f`; publicación con intención inmutable y generaciones monotónicas; usos durables de recursos y formularios; DRAFT idempotente, conflicto divergente 409 y cero auditoría/INSERT en retry idéntico; guardas administrativas y recargas autoritativas.
+- **Regresiones:** autorización explícita de rutas, reordenamiento, endpoint de usos, persistencia física de idempotencia y regresiones frontend de carga/error/vacío; CI pendiente y no ejecutado localmente.
+- **Verificación:** revisión estática focal y `git diff --check` (`PASS`). No se ejecutaron tests, builds, restore, lint, E2E, Docker, Oracle XE, SQL*Plus, Playwright, conexiones institucionales ni pruebas visuales. `QUALITY_GATE=PENDING_GITHUB_ACTIONS`.
+- **Trazabilidad:** expediente actualizado con matrices R01–R06 y A01–A13; sidecars pendientes de checksum definitivo y commit documental. `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`.
+- **Protecciones:** cambios ajenos fuera del stage; 47 recursos, 81 pins, MP01, históricos, hashes, motor, permisos aprobados, main, producción, #64, #66 y Nivel 6 intactos. Issue #65 abierta.
+- **Punto siguiente:** recalcular/verificar ambos sidecars, commit documental, único push selectivo, comprobar `origin/desarrollo` y proporcionar enlace del nuevo Quality Gate sin esperar su resultado; UAT de Javier/CHAT pendiente.
+
