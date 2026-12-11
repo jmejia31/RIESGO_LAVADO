@@ -21,6 +21,30 @@
 
 No se ejecutaron localmente pruebas, builds, lint, restore, Docker, Oracle XE, SQL*Plus, Playwright ni acceso institucional. Issue #65 permanece abierta; Issue #64 congelada; Issue #66 pausada; Nivel 6 prohibido.
 
+## Addendum residual COD — correcciones R1–R6 sobre Gate 48841780248 (2026-12-11)
+
+**BASE_SHA:** `c3dfc33713342583588bae33d37329a916a053ea`
+**QUALITY_GATE_48841780248:** `COMPLETED / FAILURE`; el test de autorización reportó 1 fallo por conteos de rutas obsoletos (34 endpoints, 22 mutaciones, 6 funciones y 6 parámetros). El paso Oracle XE fue superado en ese Gate, pero no se atribuye PASS al nuevo delta.
+**HISTORICAL_GREEN_GATE:** `48811431043` — `SUCCESS`; preservado y no atribuido a este cambio.
+**FUNCTIONAL_COMMIT_SHA:** `854bfae3101b0a3206ef7b88a3c21d4ef691188d`
+**SOURCE_CODE_SHA:** `854bfae3101b0a3206ef7b88a3c21d4ef691188d`
+**NEW_QUALITY_GATE:** `PENDING_GITHUB_ACTIONS`
+**EVIDENCE_COMMIT_SHA:** `PENDING_DOCUMENTAL_COMMIT`
+**FINAL_COMMIT_SHA:** `PENDING_SINGLE_PUSH`
+**GITHUB_REMOTE_VERIFIED:** `PENDING_SINGLE_PUSH`
+**SECURITY_SCAN:** `PENDING_GITHUB_ACTIONS`
+
+### Correcciones R1–R6
+
+- **R1:** matriz explícita y test HTTP real de autorización para los endpoints de metadatos/estado, incluyendo 401, 403, módulo 10, rol administrador y persistencia.
+- **R2:** revisiones históricas solo se aceptan con una sucesora aprobada y activa; el retiro explícito o una sucesión ambigua conserva el rechazo. Las nuevas incorporaciones mantienen validación estricta.
+- **R3:** transiciones terminales, dependencias publicadas, auditoría antes/después, identidad y `VersionRow` se revalidan; se reutilizan borradores existentes y se eliminó el editor de parámetros duplicado.
+- **R4:** catálogos vigentes preparan o reutilizan el borrador correspondiente, seleccionan la identidad autoritativa y clonan elementos por código estable; no hay autoimportación a formularios.
+- **R5:** recargas y confirmaciones descartan respuestas obsoletas y revalidan carga, verificación e identidad preservando selección, borrador y cambios pendientes.
+- **R6:** la regresión de autorización permanece como integración HTTP real; persistencia, auditoría, pins, catálogos y usos continúan cubiertos por las suites físicas existentes. Se realizó revisión estática focal y `git diff --check`.
+
+No se ejecutaron localmente pruebas, builds, lint, restore, E2E, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales. Issue #65 permanece abierta; Issue #64 congelada; Issue #66 pausada; Nivel 6 prohibido.
+
 ## Addendum residual COD — corrección SQL 69 y restauración de fixtures sobre Gate 48710884975 (2026-12-11)
 
 **BASE_SHA:** `c575f68dee08118f76677f96ad5c6fd8042ae43a`

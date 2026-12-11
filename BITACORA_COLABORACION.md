@@ -15112,6 +15112,15 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Trazabilidad:** expediente, estado y ambos sidecars se actualizarán con el checksum definitivo. No se declara aprobado el nuevo Gate.
 - **Punto exacto:** commit documental, único push selectivo, verificación remota y enlace del nuevo Quality Gate. Issue #65 abierta; #64 congelada; #66 pausada; Nivel 6 prohibido.
 
+# 2026-12-11 — Issue #65 Nivel 5: correcciones residuales R1–R6 tras Gate 48841780248 (COD)
+
+- **Base/fallo:** `c3dfc33713342583588bae33d37329a916a053ea`; Gate `48841780248` `COMPLETED/FAILURE`, con fallo terminal en la integración de autorización por expectativas de conteos obsoletos.
+- **Commit funcional:** `854bfae3101b0a3206ef7b88a3c21d4ef691188d`; backend de autorización/estado y persistencia, frontend de recargas/catálogos y prueba de autorización actualizada.
+- **R1–R6:** matriz explícita de rutas actualizada; sucesión histórica durable diferenciada de retiro explícito; transiciones, dependencias, auditoría, identidad y concurrencia reforzadas; borradores de catálogos reutilizados; editor duplicado eliminado; regresión HTTP real preservada.
+- **Verificación COD:** revisión estática focal y `git diff --check` sin errores. No ejecutados tests, builds, restore, lint, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales.
+- **Trazabilidad:** expediente y checksums se actualizarán sobre bytes definitivos. No se declara PASS del nuevo Gate. Issue #65 abierta; #64 congelada; #66 pausada; Nivel 6 prohibido.
+- **Punto exacto:** commit documental, checksum, único push selectivo, verificación remota y enlace del nuevo Quality Gate.
+
 # 2026-12-11 — Issue #65: N5-CIERRE-ADMIN-FINAL (COD)
 
 - **Base:** `14cbf52385e957c12806135efce78bf3ce1449a5`; Gate `48834739488` revisado por API: todos sus jobs/pasos `completed/success`, incluidos Oracle XE y quality gates. Se conserva la discrepancia con el reporte textual `FAILURE` sin inventar causa.

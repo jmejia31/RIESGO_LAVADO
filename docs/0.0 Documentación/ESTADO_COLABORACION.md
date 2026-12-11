@@ -7669,3 +7669,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **N5G:** regresiones contractuales añadidas; CI pendiente. COD solo hizo revisión estática y `git diff --cached --check`; no pruebas/builds/lint/restore/E2E/Docker/XE/SQL*Plus/Playwright ni acceso institucional.
 - **Protecciones:** no se toca main, producción, MP01, #64, #66, motor, scripts DBA, publicaciones/hashes/pins existentes ni recursos institucionales; cambios ajenos fuera del stage. Issue #65 abierta; Nivel 6 prohibido.
 
+# ESTADO VIGENTE — COD, Issue #65 Nivel 5, remanentes R1–R6 (2026-12-11)
+
+- **Continuidad:** base `c3dfc33713342583588bae33d37329a916a053ea`; Gate `48841780248` falló en el test de autorización por conteos de rutas obsoletos; no se atribuye PASS al nuevo delta.
+- **Código:** `854bfae3101b0a3206ef7b88a3c21d4ef691188d`; matriz explícita de rutas actualizada, fórmula protegida, estado maestro con dependencias/auditoría, sucesión histórica estricta, recargas monotónicas y administración de catálogos mediante borrador reutilizable.
+- **Regresión:** integración HTTP real de autenticación, módulo 10, rol administrador, rutas nuevas y persistencia; suites físicas previas preservadas para pins, auditoría, catálogos y usos. No se ejecutó localmente.
+- **Verificación:** revisión estática focal y `git diff --check` realizados; tests, build, lint, restore, E2E, Docker, Oracle XE, SQL*Plus, Playwright y accesos institucionales pendientes por restricción expresa. `QUALITY_GATE=PENDING_GITHUB_ACTIONS`.
+- **Trazabilidad:** expediente, bitácora y estado actualizados; checksums y commit documental pendientes. Cambios ajenos permanecen fuera del stage; Issue #65 abierta; Nivel 6 prohibido.
+- **Punto siguiente:** recalcular ambos sidecars, commit documental, único push selectivo, verificar HEAD remoto y enlazar el nuevo Quality Gate sin esperar su resultado.
+
