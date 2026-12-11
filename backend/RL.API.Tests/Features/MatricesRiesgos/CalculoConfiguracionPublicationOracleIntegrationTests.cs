@@ -1319,8 +1319,10 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         Assert.DoesNotContain("SET CAT_VERSION", extracted68, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("SET SERVEROUTPUT ON", extracted68, StringComparison.OrdinalIgnoreCase);
 
-        const string syntheticBlock = "set serveroutput on\r\nWHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK\r\nDECLARE\r\nBEGIN\r\n  EXECUTE IMMEDIATE 'UPDATE RL_MR_CATALOGOS SET CAT_VERSION = NVL(:ver, CAT_VERSION), CAT_ESTADO = :estado';\r\nEND;\r\n/\r\n";
+        const string expectedSyntheticBody = "BEGIN\n  EXECUTE IMMEDIATE 'UPDATE RL_MR_CATALOGOS\n    SET CAT_VERSION = NVL(:ver, CAT_VERSION)\n    WHERE CAT_ID = :id' USING 1, 1;\n  EXECUTE IMMEDIATE 'UPDATE RL_MR_CATALOGOS\n    SET CAT_ESTADO = :estado\n    WHERE CAT_ID = :id' USING 'RETIRED', 1;\nEND;";
+        string syntheticBlock = $"set serveroutput on\r\nWHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK\r\nDECLARE\r\n{expectedSyntheticBody.Replace("\n", "\r\n", StringComparison.Ordinal)}\r\n/\r\n";
         string extractedSynthetic = CatalogGovernanceScriptExtractor.Extract(syntheticBlock, "synthetic governance fixture");
+        Assert.Equal(expectedSyntheticBody, extractedSynthetic);
         Assert.Contains("SET CAT_VERSION = NVL(:ver, CAT_VERSION)", extractedSynthetic, StringComparison.Ordinal);
         Assert.Contains("SET CAT_ESTADO = :estado", extractedSynthetic, StringComparison.Ordinal);
         Assert.Throws<InvalidOperationException>(() => CatalogGovernanceScriptExtractor.Extract("DECLARE\nBEGIN\nNULL;\n/\nSET DEFINE OFF\n", "unauthorized directive"));
@@ -1330,6 +1332,42 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         CliResult preflight = await RunGovernanceCliAsync(connectionString, true, "--preflight-catalog-governance");
         Assert.True(preflight.ExitCode == 0, SafeCliDiagnostic("preflight", preflight));
         Assert.Contains("CATALOG_GOVERNANCE_PREFLIGHT=PASS", preflight.StdOut, StringComparison.Ordinal);
+
+        // BasePersisted negatives: no DDL is allowed while identity, CLOB JSON or elements diverge.
+        long governedNivelId = seededCatalogIds["CAT_EFECTIVIDAD_NIVEL"];
+        long governedNivelRevisionId = await ScalarLongAsync(schemaConn, "SELECT r.CREV_ID FROM RL_MR_CATALOGOS_REVISIONES r WHERE r.CREV_CATALOGO_ID=:id AND r.CREV_VERSION=1", ("id", governedNivelId));
+        string governedNivelJson = await ReadClobSnapshotAsync(schemaConn, governedNivelRevisionId);
+        string governedNivelName = await ScalarTextAsync(schemaConn, "SELECT CAT_NOMBRE FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", governedNivelId));
+        string governedNivelElementValue = await ScalarTextAsync(schemaConn, "SELECT ELE_VALOR FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_CATALOGO_ID=:id AND ELE_CODIGO='Inexistente'", ("id", governedNivelId));
+        async Task AssertBasePersistedPreflightFailsAsync(string stage)
+        {
+            CliResult negative = await RunGovernanceCliAsync(connectionString, true, "--preflight-catalog-governance");
+            Assert.True(negative.ExitCode == 1, SafeCliDiagnostic(stage, negative));
+            Assert.Contains("CATALOG_GOVERNANCE=FAIL", negative.StdErr, StringComparison.Ordinal);
+            Assert.Equal(CatalogLibrarySchemaState.BasePersisted, await CatalogWorkflowSchema.InspectAsync(schemaConn));
+        }
+
+        await UpdateClobSnapshotAsync(schemaConn, governedNivelRevisionId, "{invalid-json");
+        await ExecuteAsync(schemaConn, "COMMIT");
+        try { await AssertBasePersistedPreflightFailsAsync("preflight JSON divergente"); }
+        finally { await UpdateClobSnapshotAsync(schemaConn, governedNivelRevisionId, governedNivelJson); await ExecuteAsync(schemaConn, "COMMIT"); }
+
+        await ExecuteAsync(schemaConn, "UPDATE RL_MR_CATALOGOS SET CAT_NOMBRE='Nombre divergente temporal' WHERE CAT_ID=:id", ("id", governedNivelId));
+        await ExecuteAsync(schemaConn, "COMMIT");
+        try { await AssertBasePersistedPreflightFailsAsync("preflight identidad divergente"); }
+        finally { await ExecuteAsync(schemaConn, "UPDATE RL_MR_CATALOGOS SET CAT_NOMBRE=:name WHERE CAT_ID=:id", ("name", governedNivelName), ("id", governedNivelId)); await ExecuteAsync(schemaConn, "COMMIT"); }
+
+        await ExecuteAsync(schemaConn, "UPDATE RL_MR_ELEMENTOS_CATALOGO SET ELE_VALOR='Valor divergente temporal' WHERE ELE_CATALOGO_ID=:id AND ELE_CODIGO='Inexistente'", ("id", governedNivelId));
+        await ExecuteAsync(schemaConn, "COMMIT");
+        try { await AssertBasePersistedPreflightFailsAsync("preflight elemento divergente"); }
+        finally { await ExecuteAsync(schemaConn, "UPDATE RL_MR_ELEMENTOS_CATALOGO SET ELE_VALOR=:value WHERE ELE_CATALOGO_ID=:id AND ELE_CODIGO='Inexistente'", ("value", governedNivelElementValue), ("id", governedNivelId)); await ExecuteAsync(schemaConn, "COMMIT"); }
+
+        Assert.Equal(governedNivelJson, await ReadClobSnapshotAsync(schemaConn, governedNivelRevisionId));
+        Assert.Equal(governedNivelName, await ScalarTextAsync(schemaConn, "SELECT CAT_NOMBRE FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", governedNivelId)));
+        Assert.Equal(governedNivelElementValue, await ScalarTextAsync(schemaConn, "SELECT ELE_VALOR FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_CATALOGO_ID=:id AND ELE_CODIGO='Inexistente'", ("id", governedNivelId)));
+        CliResult restoredPreflight = await RunGovernanceCliAsync(connectionString, true, "--preflight-catalog-governance");
+        Assert.True(restoredPreflight.ExitCode == 0, SafeCliDiagnostic("preflight restaurado", restoredPreflight));
+
         CliResult apply = await RunGovernanceCliAsync(connectionString, true, "--apply-catalog-governance");
         Assert.True(apply.ExitCode == 0, SafeCliDiagnostic("apply", apply));
         Assert.Contains("CATALOG_GOVERNANCE_APPLY=PASS", apply.StdOut, StringComparison.Ordinal);
@@ -1349,17 +1387,17 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         _output.WriteLine("ISSUE65_XE_DBA_ROLE_CLOB=PASS");
 
         CliResult cliValid = await RunGovernanceCliAsync(connectionString, true, "--verify-catalog-governance-postcheck");
-        Assert.Equal(0, cliValid.ExitCode);
+        Assert.True(cliValid.ExitCode == 0, SafeCliDiagnostic("CLI postcheck válido", cliValid));
         Assert.Contains("POSTCHECK_AUTORITATIVO_CATALOGOS=PASS", cliValid.StdOut, StringComparison.Ordinal);
         _output.WriteLine("ISSUE65_XE_DBA_CLI_EXIT_0=PASS");
 
         CliResult cliMissingConnection = await RunGovernanceCliAsync(null, false, "--verify-catalog-governance-postcheck");
-        Assert.Equal(2, cliMissingConnection.ExitCode);
+        Assert.True(cliMissingConnection.ExitCode == 2, SafeCliDiagnostic("CLI sin conexión", cliMissingConnection));
         Assert.Contains("POSTCHECK_AUTORITATIVO_CATALOGOS=FAIL", cliMissingConnection.StdErr, StringComparison.Ordinal);
         _output.WriteLine("ISSUE65_XE_DBA_CLI_EXIT_2=PASS");
 
         CliResult cliOracleFailure = await RunGovernanceCliAsync("User Id=missing_issue65_user;Password=invalid;Data Source=127.0.0.1:1521/XE;Pooling=false", true, "--verify-catalog-governance-postcheck");
-        Assert.Equal(1, cliOracleFailure.ExitCode);
+        Assert.True(cliOracleFailure.ExitCode == 1, SafeCliDiagnostic("CLI Oracle failure", cliOracleFailure));
         Assert.Contains("POSTCHECK_AUTORITATIVO_CATALOGOS=FAIL", cliOracleFailure.StdErr, StringComparison.Ordinal);
         _output.WriteLine("ISSUE65_XE_DBA_CLI_EXIT_1=PASS");
 
@@ -1370,7 +1408,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         try
         {
             CliResult cliInvalidJson = await RunGovernanceCliAsync(connectionString, true, "--verify-catalog-governance-postcheck");
-            Assert.Equal(1, cliInvalidJson.ExitCode);
+            Assert.True(cliInvalidJson.ExitCode == 1, SafeCliDiagnostic("postcheck JSON inválido", cliInvalidJson));
             Assert.Contains("POSTCHECK_AUTORITATIVO_CATALOGOS=FAIL", cliInvalidJson.StdErr, StringComparison.Ordinal);
         }
         finally
@@ -1460,8 +1498,10 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         Assert.True(govReport.ActiveCatalogsVerified > 0 && govReport.ActiveElementsVerified > 0);
 
         // Physical literal/condition adversaries: 69 must reject altered literals and permissive OR.
-        await ExecuteAsync(schemaConn, "UPDATE RL_MR_CATALOGOS SET CAT_ESTADO='draft' WHERE CAT_ESTADO='DRAFT'");
+        long draftCatalogId = seededCatalogIds["CAT_DRAFT_CALC"];
+        string draftOriginalState = await ScalarTextAsync(schemaConn, "SELECT CAT_ESTADO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", draftCatalogId));
         await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS DROP CONSTRAINT CK_RL_MR_CAT_ESTADO");
+        await ExecuteAsync(schemaConn, "UPDATE RL_MR_CATALOGOS SET CAT_ESTADO='draft' WHERE CAT_ID=:id", ("id", draftCatalogId));
         await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS ADD CONSTRAINT CK_RL_MR_CAT_ESTADO CHECK (CAT_ESTADO IN ('draft','IN_REVIEW','APPROVED','REJECTED','RETIRED','LEGACY_REVIEW')) ENABLE VALIDATE");
         try
         {
@@ -1471,11 +1511,14 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         finally
         {
             await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS DROP CONSTRAINT CK_RL_MR_CAT_ESTADO");
-            await ExecuteAsync(schemaConn, "UPDATE RL_MR_CATALOGOS SET CAT_ESTADO='DRAFT' WHERE CAT_ESTADO='draft'");
+            await ExecuteAsync(schemaConn, "UPDATE RL_MR_CATALOGOS SET CAT_ESTADO=:state WHERE CAT_ID=:id", ("state", draftOriginalState), ("id", draftCatalogId));
             await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS ADD CONSTRAINT CK_RL_MR_CAT_ESTADO CHECK (CAT_ESTADO IN ('DRAFT','IN_REVIEW','APPROVED','REJECTED','RETIRED','LEGACY_REVIEW')) ENABLE VALIDATE");
+            Assert.Equal(1, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM USER_CONSTRAINTS WHERE TABLE_NAME='RL_MR_CATALOGOS' AND CONSTRAINT_NAME='CK_RL_MR_CAT_ESTADO' AND STATUS='ENABLED' AND VALIDATED='VALIDATED'"));
         }
         foreach (string alteredConstraint in new[]
         {
+            "CHECK (CAT_ESTADO IN (' DRAFT','IN_REVIEW','APPROVED','REJECTED','RETIRED','LEGACY_REVIEW'))",
+            "CHECK (CAT_ESTADO IN ('DRAFT','IN_REVIEW','APPROVED','REJECTED','LEGACY_REVIEW'))",
             "CHECK (CAT_ESTADO IN ('DRAFT','IN_REVIEW','APPROVED','REJECTED','RETIRED','LEGACY_REVIEW','EXTRA'))",
             "CHECK (CAT_ESTADO IN ('DRAFT','DRAFT','IN_REVIEW','APPROVED','REJECTED','RETIRED','LEGACY_REVIEW'))"
         })
@@ -1560,7 +1603,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         {
             await Assert.ThrowsAsync<InvalidOperationException>(() => CatalogGovernancePostcheckValidator.VerifyAsync(verifyConn));
             CliResult cliDivergent = await RunGovernanceCliAsync(connectionString, true, "--verify-catalog-governance-postcheck");
-            Assert.Equal(1, cliDivergent.ExitCode);
+            Assert.True(cliDivergent.ExitCode == 1, SafeCliDiagnostic("postcheck nombre divergente", cliDivergent));
             Assert.Contains("POSTCHECK_AUTORITATIVO_CATALOGOS=FAIL", cliDivergent.StdErr, StringComparison.Ordinal);
             var divergentLibResp = await SendCatalogoAsync(http, HttpMethod.Get, "/api/catalogos/matrices/biblioteca", 1001, SystemRoles.Administrador);
             Assert.Equal(HttpStatusCode.Conflict, divergentLibResp.StatusCode);
@@ -1580,7 +1623,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         {
             await Assert.ThrowsAsync<InvalidOperationException>(() => CatalogGovernancePostcheckValidator.VerifyAsync(verifyConn));
             CliResult cliElementDivergent = await RunGovernanceCliAsync(connectionString, true, "--verify-catalog-governance-postcheck");
-            Assert.Equal(1, cliElementDivergent.ExitCode);
+            Assert.True(cliElementDivergent.ExitCode == 1, SafeCliDiagnostic("postcheck elemento divergente", cliElementDivergent));
             Assert.Contains("POSTCHECK_AUTORITATIVO_CATALOGOS=FAIL", cliElementDivergent.StdErr, StringComparison.Ordinal);
         }
         finally

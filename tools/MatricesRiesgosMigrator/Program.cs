@@ -1830,6 +1830,7 @@ public static class Program
 
     private static async Task<int> EjecutarGobernanzaCatalogosAsync(string repoRoot, bool aplicar)
     {
+        string stage = aplicar ? "apply" : "preflight";
         string? connectionString = Environment.GetEnvironmentVariable("RL_ORACLE_CONNECTION_STRING");
         if (string.IsNullOrWhiteSpace(connectionString))
         {
@@ -1888,6 +1889,7 @@ public static class Program
         catch (Exception ex)
         {
             Console.Error.WriteLine("CATALOG_GOVERNANCE=FAIL");
+            Console.Error.WriteLine($"ETAPA={stage}");
             Console.Error.WriteLine($"ERROR CONTROLADO: {ex.Message}");
             return 1;
         }
