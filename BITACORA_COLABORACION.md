@@ -15215,3 +15215,15 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Trazabilidad:** expediente, estado y ambos sidecars se actualizarán con el checksum definitivo. No se declara PASS del nuevo Gate.
 - **Punto exacto:** commit documental, único push selectivo, verificación remota y enlace del nuevo Quality Gate. Issue #65 abierta; #64 congelada; #66 pausada; Nivel 6 prohibido.
 
+# 2026-12-11 — Issue #65 Nivel 5: P29/P30 N5-CIERRE-ADMIN-FINAL (COD)
+
+- **Base:** `fc1290e1be9c3c335f56a3345ee193e6825ade80`, rama `desarrollo`; Gate heredado `48859985591` `SUCCESS`, no repetido.
+- **Commit funcional:** `475e889f3e93ad444a6cbea1471893db12d1c349`.
+- **Alcance:** exclusivamente P29/P30: guardas de metadatos y versiones pendientes, usos durables administrativos, reordenamiento atómico de elementos, recargas/publicación autoritativas y regresiones de rutas/mocks.
+- **Archivos:** 20 archivos funcionales de backend/frontend y pruebas directamente afectadas; cambios ajenos permanecen fuera del stage.
+- **Verificación:** revisión estática focal de contratos, imports, tipos, rutas, permisos, SQL parametrizado, locks, transacciones, mocks y aserciones; `git diff --check` sin errores.
+- **No ejecutado:** pruebas, build, restore, lint, E2E, Docker, Oracle XE, SQL*Plus, Playwright, HTTP/SQL institucional y pruebas visuales, por orden expresa. No se declara PASS nuevo.
+- **Documentación:** expediente y ambos sidecars se recalculan sobre los bytes definitivos; estado `READY_FOR_INDEPENDENT_REVIEW`, `QUALITY_GATE=PENDING_GITHUB_ACTIONS`.
+- **Pendientes:** CI, revisión independiente de CHAT y UAT visual/funcional de Javier/CHAT. Issue #65 abierta; #64 congelada; #66 pausada; Nivel 6 prohibido.
+- **Punto exacto de continuidad:** commit documental, único push selectivo a `origin/desarrollo`, verificación de HEAD remoto y consulta del nuevo Quality Gate sin esperar su resultado.
+

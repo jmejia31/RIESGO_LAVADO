@@ -1290,3 +1290,35 @@ La revisión estática cubrió imports, símbolos, firmas, rutas, SQL parametriz
 - **Archivos funcionales:** `CalculoConfiguracionPublicationOracleIntegrationTests.cs`, `CalculoConfiguracionRepository.cs` y `configuracion-calculo.component.spec.ts`.
 - **Verificación COD:** revisión estática focal, contratos de respuesta, secuencia de mocks, lectura CLOB, auditoría y `git diff --check`. No se ejecutaron pruebas, builds, lint, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales. `QUALITY_GATE=PENDING_GITHUB_ACTIONS`.
 - Issue #65 permanece abierta; Nivel 6 no iniciado.
+
+## P29/P30 — N5-CIERRE-ADMIN-FINAL — 2026-12-11 — COD
+
+- `BASELINE_SOURCE_CODE_SHA=fc1290e1be9c3c335f56a3345ee193e6825ade80`.
+- `BASELINE_APPROVED_QUALITY_GATE=48859985591 (SUCCESS, evidencia heredada y no repetida)`.
+- `SOURCE_CODE_SHA=475e889f3e93ad444a6cbea1471893db12d1c349`.
+- `FUNCTIONAL_COMMIT_SHA=475e889f3e93ad444a6cbea1471893db12d1c349`.
+- `QUALITY_GATE_RUN=PENDING_GITHUB_ACTIONS`; no se declara PASS del nuevo delta ni se atribuyen a él los resultados verdes heredados de 47/47 recursos, 81 pins ni del Gate base.
+
+### Matriz A01–A13
+
+| Criterio | Estado | Evidencia concreta |
+|---|---|---|
+| A01 | IMPLEMENTADO_ESTÁTICO | Metadatos de fórmula con identidad `{id, versionRow}`, guardas de administrador/RETIRED, revalidación post-confirmación, bloqueo de fila y comprobación de estado; retiradas sin edición en HTML. |
+| A02 | CONSERVADO | Guardas de metadatos de funciones preservadas y reforzadas con estado, rol, selección y secuencia antes de persistir. |
+| A03 | CONSERVADO | Guardas de parámetros preservadas y reforzadas; `false` y cero no se sustituyen por valores falsy. |
+| A04 | IMPLEMENTADO_ESTÁTICO | Fórmula, función y parámetro reutilizan exactamente un DRAFT; IN_REVIEW, múltiples pendientes y maestros inactivos/retirados quedan bloqueados; backend repite la decisión bajo bloqueo. |
+| A05 | IMPLEMENTADO_ESTÁTICO | Endpoint administrativo tipado de usos durables para función, parámetro y catálogo; allowlist, IDs positivos, módulo 10 y rol administrador; errores no producen cero ficticio. |
+| A06 | CONSERVADO | `asegurarBorradorCatalogo`, identidad estable y elementos clonados por código/ID preservan el flujo gobernado y no mutan históricos. |
+| A07 | CONSERVADO | Creación, edición, activación, desactivación, retiro lógico, usos y dependencias continúan sobre el DRAFT correspondiente sin duplicarlo. |
+| A08 | IMPLEMENTADO_ESTÁTICO | Reordenamiento usa un POST transaccional: bloqueo ordenado de ambos elementos, validación de catálogo DRAFT y órdenes esperados, actualización conjunta y auditoría antes/después. |
+| A09 | CONSERVADO | Biblioteca dinámica, deduplicación, selección explícita y separación entre catálogo central y snapshots locales permanecen intactas. |
+| A10 | CONSERVADO | Recargas de biblioteca, fórmulas, funciones y parámetros mantienen secuencias monotónicas, descarte de respuestas obsoletas y preservación de borrador/selección. |
+| A11 | IMPLEMENTADO_ESTÁTICO | Publicación distingue carga, verificación y error; recarga conserva motivo/pins/contexto, compara identidad completa de dependencias, revalida antes del POST y recarga una vez tras éxito. |
+| A12 | CONSERVADO | No se modificaron recursos institucionales, MP01, históricos, hashes, pins, motor, permisos fuera de rutas autorizadas, `main` ni producción. |
+| A13 | PENDIENTE_CI_UAT | Regresiones de autorización, usos, reordenamiento, versiones pendientes, publicación y recargas incorporadas; CI y UAT de Javier/CHAT pendientes. |
+
+### Archivos funcionales y verificación
+
+Backend: controladores, servicios, contratos, repositorios y pruebas de autorización de `Catalogos` y `MatricesRiesgos`; frontend: servicios, modelos, componente, plantilla y spec de `configuracion-calculo`. La revisión cubrió imports, símbolos, firmas, DTOs, interfaces, rutas, permisos, SQL parametrizado, locks/transacciones, estados, secuencias, mocks y aserciones. Solo se ejecutó `git diff --check`, sin errores. No se ejecutaron pruebas, compilaciones, restore, lint, E2E, Docker, Oracle XE, SQL*Plus, Playwright ni conexiones institucionales. Estado máximo: `READY_FOR_INDEPENDENT_REVIEW`.
+
+Javier y CHAT deben verificar: edición de metadatos y rechazo de retirada/concurrencia; reutilización de DRAFT y bloqueo de IN_REVIEW; usos durables y error fail-closed; administración y reordenamiento de elementos con un único intercambio; recarga de biblioteca durante cambios pendientes; y publicación con dependencias faltantes, duplicadas o modificadas. Issue #65 permanece abierta; Nivel 6 prohibido.

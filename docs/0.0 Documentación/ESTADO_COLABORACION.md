@@ -7704,3 +7704,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Verificación:** revisión estática focal y `git diff --check`; pruebas, builds, lint, restore, E2E, Docker, Oracle XE, SQL*Plus, Playwright y accesos institucionales no ejecutados por restricción expresa. `QUALITY_GATE=PENDING_GITHUB_ACTIONS`.
 - **Protecciones:** cambios ajenos preservados; no se toca MP01, históricos, pins, main, producción, #64, #66 ni Nivel 6. Issue #65 abierta.
 
+# ESTADO VIGENTE — COD, Issue #65 Nivel 5, P29/P30 N5-CIERRE-ADMIN-FINAL (2026-12-11)
+
+- **Continuidad:** baseline `fc1290e1be9c3c335f56a3345ee193e6825ade80`; Gate verde heredado `48859985591` preservado y no repetido.
+- **Código:** commit funcional `475e889f3e93ad444a6cbea1471893db12d1c349`; P29/P30 cubren guardas de metadatos, DRAFT/IN_REVIEW, usos durables, administración de elementos, reordenamiento atómico y recargas/publicación autoritativas.
+- **Regresiones:** rutas RBAC, endpoint de usos, reordenamiento de identidad/orden y regresiones Angular actualizadas. No ejecutadas localmente; GitHub Actions queda pendiente.
+- **Verificación COD:** revisión estática focal y `git diff --check` (`PASS`). No se ejecutaron tests, builds, restore, lint, E2E, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales; no se declara PASS nuevo.
+- **Trazabilidad:** expediente actualizado; ambos sidecars se recalculan después de fijar el contenido definitivo. `QUALITY_GATE=PENDING_GITHUB_ACTIONS`, `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`.
+- **Protecciones:** cambios ajenos fuera del stage; no se toca MP01, 47 recursos, 81 pins, históricos, motor, fórmulas oficiales, main, producción, #64, #66 ni Nivel 6. Issue #65 permanece abierta.
+- **Pendiente inmediato:** commit documental, único push selectivo, verificación remota y nuevo enlace del Quality Gate; UAT visual/funcional exclusivamente de Javier y CHAT.
+
