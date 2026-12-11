@@ -7696,3 +7696,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Protecciones:** cambios ajenos preservados fuera del stage; no se toca MP01, históricos, pins, main, producción, scripts DBA, permisos, #64, #66 ni Nivel 6. Issue #65 abierta.
 - **Punto siguiente:** commits selectivos, sidecars, único push y enlace del nuevo Quality Gate.
 
+# ESTADO VIGENTE — COD, Issue #65 Nivel 5, corrección focal del Gate 48856155681 (2026-12-11)
+
+- **Continuidad:** baseline `21e719eb26f898a371fab30b80d71872359e0cff`; el Gate falló por contrato JSON numérico directo en la creación de versión de catálogo.
+- **Código:** ID de sucesor deserializado directamente; revisión/aprobación validan `200` y `true`; auditoría CLOB estructurada y única; evidencia sin hash rechazada fail-closed; mocks Angular recargan DRAFT actualizado antes de edición/reordenamiento/estado.
+- **Regresión:** caso real de publicación con evidencia malformada rechazada sin publicación y con restauración del CLOB.
+- **Verificación:** revisión estática focal y `git diff --check`; pruebas, builds, lint, restore, E2E, Docker, Oracle XE, SQL*Plus, Playwright y accesos institucionales no ejecutados por restricción expresa. `QUALITY_GATE=PENDING_GITHUB_ACTIONS`.
+- **Protecciones:** cambios ajenos preservados; no se toca MP01, históricos, pins, main, producción, #64, #66 ni Nivel 6. Issue #65 abierta.
+

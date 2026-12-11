@@ -1278,3 +1278,15 @@ La revisión estática cubrió imports, símbolos, firmas, rutas, SQL parametriz
 - **Archivos funcionales:** `CalculoConfiguracionPublicationOracleIntegrationTests.cs`, `CatalogApprovalRevisionContractTests.cs`, `CatalogoRepository.cs`, `CalculoConfiguracionRepository.cs`, `configuracion-calculo.component.ts` y `configuracion-calculo.component.spec.ts`.
 - **Verificación COD:** revisión estática focal de sintaxis C#, lectura Oracle, JSON, DTOs, tipos, mocks, aserciones, dependencias y `git diff --check` (`PASS`). No se ejecutaron pruebas, compilaciones, lint, restore, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales. `QUALITY_GATE=PENDING_GITHUB_ACTIONS`.
 - Issue #65 permanece abierta; Issue #64 congelada; Issue #66 pausada; Nivel 6 no iniciado. No se modificaron MP01, históricos, pins, main, producción, scripts DBA, permisos ni módulos ajenos.
+
+## Corrección focal del Gate 48856155681 — 2026-12-11 — COD
+
+- `BASELINE_SOURCE_CODE_SHA=21e719eb26f898a371fab30b80d71872359e0cff`.
+- `FUNCTIONAL_COMMIT_SHA=b3124b5c0fca2847cf39fcbdedfb1aa1405cf153`.
+- **Corrección 1:** el escenario diferencial deserializa directamente el número JSON devuelto por `POST /api/catalogos/matrices/{id}/versiones`, conservando `ReadDataAsync<T>` para endpoints con envoltorio `datos`.
+- **Corrección 2:** revisión y aprobación comprueban HTTP `200` y booleano JSON `true`; la auditoría se lee como CLOB mediante `GetOracleClob`, con `AUD_REGISTRO_ID` textual, evento de aprobación único y coincidencia estructurada de identidad, versión y hash.
+- **Corrección 3:** el spec Angular prepara las recargas autoritativas del DRAFT actualizado antes de guardar/reordenar/activar elementos; se preservan las identidades clonadas y se asertan los valores y órdenes persistidos. La guardia backend rechaza explícitamente hash ausente o vacío sin lanzar `NullReferenceException`.
+- **Regresión negativa:** evidencia de supersesión malformada sin hash produce respuesta HTTP no exitosa, no crea publicación y restaura el CLOB original en el fixture descartable.
+- **Archivos funcionales:** `CalculoConfiguracionPublicationOracleIntegrationTests.cs`, `CalculoConfiguracionRepository.cs` y `configuracion-calculo.component.spec.ts`.
+- **Verificación COD:** revisión estática focal, contratos de respuesta, secuencia de mocks, lectura CLOB, auditoría y `git diff --check`. No se ejecutaron pruebas, builds, lint, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales. `QUALITY_GATE=PENDING_GITHUB_ACTIONS`.
+- Issue #65 permanece abierta; Nivel 6 no iniciado.

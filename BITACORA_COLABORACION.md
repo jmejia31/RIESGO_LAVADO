@@ -15121,6 +15121,16 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Preservación:** cambios ajenos fuera del stage; no se modifican MP01, históricos, pins, main, producción, scripts DBA, permisos, #64, #66 ni Nivel 6. Issue #65 abierta.
 - **Punto siguiente:** commits selectivos funcional/documental, sidecars, único push y verificación remota del nuevo Quality Gate.
 
+# 2026-12-11 — Issue #65 Nivel 5: corrección focal del Gate 48856155681 (COD)
+
+- **Base:** `21e719eb26f898a371fab30b80d71872359e0cff`; Gate `48856155681` falló en el escenario diferencial por deserializar una respuesta numérica con `ReadDataAsync<long>`.
+- **Correcciones:** deserialización directa del ID de catálogo; comprobación de `200`/`true` en revisión y aprobación; lectura CLOB de auditoría con `GetOracleClob`, `AUD_REGISTRO_ID` textual y evento estructurado único; fixture Angular recargado con DRAFT actualizado antes de operaciones sobre elementos clonados; hash ausente rechazado sin excepción.
+- **Regresión:** publicación con evidencia de supersesión malformada se rechaza y restaura el CLOB original en el fixture descartable.
+- **Archivos funcionales:** `CalculoConfiguracionPublicationOracleIntegrationTests.cs`, `CalculoConfiguracionRepository.cs`, `configuracion-calculo.component.spec.ts`.
+- **Verificación:** revisión estática focal y `git diff --check`; no tests, builds, lint, restore, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales. `QUALITY_GATE=PENDING_GITHUB_ACTIONS`.
+- **Preservación:** cambios ajenos fuera del stage; Issue #65 abierta; Nivel 6 prohibido.
+- **Punto siguiente:** recalcular sidecars, commits selectivos, único push y consultar el nuevo Quality Gate sin esperar su finalización.
+
 # 2026-12-11 — Issue #65 Nivel 5: correcciones residuales R1–R6 tras Gate 48841780248 (COD)
 
 - **Base/fallo:** `c3dfc33713342583588bae33d37329a916a053ea`; Gate `48841780248` `COMPLETED/FAILURE`, con fallo terminal en la integración de autorización por expectativas de conteos obsoletos.
