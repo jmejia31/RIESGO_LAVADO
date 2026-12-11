@@ -17,6 +17,26 @@ public static class CatalogGovernancePostcheckValidator
 {
     public sealed record PostcheckReport(int ActiveCatalogsVerified, int ActiveElementsVerified);
 
+    /// <summary>Parses and validates one complete legacy snapshot before governance DDL.</summary>
+    public static string? ValidateSnapshotForGovernance(string json, string codigo, string nombre, string expectedHash)
+    {
+        ValidateNoDuplicateProperties(json, codigo);
+        JsonObject root = JsonNode.Parse(json) as JsonObject
+            ?? throw new InvalidOperationException($"Preflight autoritativo: JSON inválido en {codigo}.");
+        string? snapCodigo = root["codigo"]?.GetValue<string>();
+        if (!string.Equals(snapCodigo?.Trim(), codigo.Trim(), StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"Preflight autoritativo: identidad divergente en {codigo}.");
+        string? snapNombre = root["nombre"]?.GetValue<string>();
+        if (!string.Equals(snapNombre, nombre, StringComparison.Ordinal))
+            throw new InvalidOperationException($"Preflight autoritativo: nombre divergente en {codigo}.");
+        string calculatedHash = CatalogoSnapshotBiblioteca.CalcularHash(root);
+        if (!string.Equals(calculatedHash, expectedHash.Trim(), StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"Preflight autoritativo: hash divergente en {codigo}.");
+        _ = root["elementos"] as JsonArray
+            ?? throw new InvalidOperationException($"Preflight autoritativo: elementos ausentes en {codigo}.");
+        return LeerRolSemanticoEstricto(json, codigo);
+    }
+
     public static async Task<PostcheckReport> VerifyAsync(
         OracleConnection conn,
         CancellationToken cancellationToken = default)

@@ -91,6 +91,8 @@ public sealed class CatalogosAuthorizationIntegrationTests
             };
             foreach ((HttpMethod method, string path) in consultas)
             {
+                await AssertStatusWithoutServiceCall(client, stub, method, path, "not-a-jwt", HttpStatusCode.Unauthorized);
+                await AssertStatusWithoutServiceCall(client, stub, method, path, Token("ANALISTA", "2", expired: true), HttpStatusCode.Unauthorized);
                 foreach (string role in new[] { "ANALISTA", "SUPERVISOR", "ADMINISTRADOR" })
                 {
                     foreach (string modules in new[] { "2", "10", "2,10" })
@@ -165,12 +167,12 @@ public sealed class CatalogosAuthorizationIntegrationTests
 
             foreach ((HttpMethod method, string path, string body) in routes)
             {
-                Assert.Equal(HttpStatusCode.Forbidden, await SendAsync(client, method, path, Token("ANALISTA", "10"), body));
+                await AssertDeniedWithoutServiceCall(client, stub, method, path, Token("ANALISTA", "10"), body);
                 Assert.Equal(HttpStatusCode.OK, await SendAsync(client, method, path, Token("ADMINISTRADOR", "10"), body));
             }
 
             Assert.Equal(8, stub.MutationCalls);
-            Assert.Equal(0, stub.DeniedServiceCalls);
+            Assert.Equal(8, stub.ServiceCalls);
         }
     }
 
@@ -221,14 +223,17 @@ public sealed class CatalogosAuthorizationIntegrationTests
     }
 
     private static async Task AssertDeniedWithoutServiceCall(HttpClient client, CatalogoAuthorizationStub stub, HttpMethod method, string path, string? token, string body = "")
+        => await AssertStatusWithoutServiceCall(client, stub, method, path, token, HttpStatusCode.Forbidden, body);
+
+    private static async Task AssertStatusWithoutServiceCall(HttpClient client, CatalogoAuthorizationStub stub, HttpMethod method, string path, string? token, HttpStatusCode expected, string body = "")
     {
         int before = stub.ServiceCalls;
         HttpStatusCode status = await SendAsync(client, method, path, token, body);
-        Assert.Equal(HttpStatusCode.Forbidden, status);
+        Assert.Equal(expected, status);
         Assert.Equal(before, stub.ServiceCalls);
     }
 
-    private static string Token(string role, string? modules)
+    private static string Token(string role, string? modules, bool expired = false)
     {
         var claims = new List<Claim>
         {
@@ -237,7 +242,9 @@ public sealed class CatalogosAuthorizationIntegrationTests
         };
         if (modules is not null) claims.Add(new Claim("modulos", modules));
         var credentials = new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningSecret)), SecurityAlgorithms.HmacSha256);
-        var jwt = new JwtSecurityToken(Issuer, Audience, claims, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow.AddMinutes(5), credentials);
+        var jwt = new JwtSecurityToken(Issuer, Audience, claims,
+            expired ? DateTime.UtcNow.AddMinutes(-10) : DateTime.UtcNow.AddMinutes(-1),
+            expired ? DateTime.UtcNow.AddMinutes(-5) : DateTime.UtcNow.AddMinutes(5), credentials);
         return new JwtSecurityTokenHandler().WriteToken(jwt);
     }
 
@@ -253,9 +260,9 @@ public sealed class CatalogosAuthorizationIntegrationTests
         public int MatricesCalls { get; private set; }
         public int ServiceCalls { get; private set; }
 
-        public Task<List<KeyValuePair<int, string>>> ObtenerRolesAsync() => Task.FromResult(new List<KeyValuePair<int, string>>());
-        public Task<List<KeyValuePair<int, string>>> ObtenerDominiosAsync() => Task.FromResult(new List<KeyValuePair<int, string>>());
-        public Task<List<Modulo>> ObtenerModulosAsync() => Task.FromResult(new List<Modulo>());
+        public Task<List<KeyValuePair<int, string>>> ObtenerRolesAsync() => Record(new List<KeyValuePair<int, string>>());
+        public Task<List<KeyValuePair<int, string>>> ObtenerDominiosAsync() => Record(new List<KeyValuePair<int, string>>());
+        public Task<List<Modulo>> ObtenerModulosAsync() => Record(new List<Modulo>());
         public Task<List<CatalogoMatricesDto>> ListarMatricesAsync(bool incluirInactivos)
         {
             MatricesCalls++;

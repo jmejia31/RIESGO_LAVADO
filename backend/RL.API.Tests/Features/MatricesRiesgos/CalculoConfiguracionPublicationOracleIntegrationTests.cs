@@ -154,7 +154,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
 
             // 4d. TRUE 0->8 DBA proposal lifecycle on genuine BasePersisted (0/8 cols, including inactive legacy prue/PRUE):
             // 67 precheck -> 68 DDL (0->8) -> 69 postcheck -> 68 idempotent re-run -> 69 postcheck -> 70 allowed rollback (8->0)!
-            await VerifyDbaGovernanceScripts67To70FromTrueBasePersistedOnXeAsync(schemaConn);
+            await VerifyDbaGovernanceScripts67To70FromTrueBasePersistedOnXeAsync(schemaConn, isolatedConnectionString);
             _output.WriteLine("ISSUE65_XE_DBA_67_70_TRUE_0_TO_8=PASS");
 
             // 5. Verify partial/inconsistent catalog schema fails closed (HTTP 400).
@@ -517,7 +517,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             _output.WriteLine("ISSUE65_XE_AUDIT_ROLLBACK=PASS");
 
             // 17. N5-CAT-GESTOR + N5-CAT-REUTILIZACION + DBA proposal scripts 68/69/70 on disposable Governed XE.
-            await VerifyCentralCatalogManagerAndVoluntaryReuseOnXeAsync(http, schemaConn, verifyConn, auditToggle);
+            await VerifyCentralCatalogManagerAndVoluntaryReuseOnXeAsync(http, schemaConn, verifyConn, auditToggle, isolatedConnectionString);
             _output.WriteLine("ISSUE65_XE_N5_CAT_GESTOR_AND_REUSE=PASS");
             _output.WriteLine("ISSUE65_XE_CERTIFICATION=PASS");
         }
@@ -1254,7 +1254,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         return await http.SendAsync(req);
     }
 
-    private async Task VerifyDbaGovernanceScripts67To70FromTrueBasePersistedOnXeAsync(OracleConnection schemaConn)
+    private async Task VerifyDbaGovernanceScripts67To70FromTrueBasePersistedOnXeAsync(OracleConnection schemaConn, string connectionString)
     {
         // Confirm genuine BasePersisted (0/8 governance columns) before DBA transition.
         Assert.Equal(CatalogLibrarySchemaState.BasePersisted, await CatalogWorkflowSchema.InspectAsync(schemaConn));
@@ -1264,35 +1264,69 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         long inactive2 = await ScalarLongAsync(schemaConn, "SELECT SEQ_RL_MR_CATALOGOS.NEXTVAL FROM DUAL");
         await ExecuteAsync(schemaConn, "INSERT INTO RL_MR_CATALOGOS(CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ACTIVO) VALUES(:id,'prue','Prueba inactiva 1',0)", ("id", inactive1));
         await ExecuteAsync(schemaConn, "INSERT INTO RL_MR_CATALOGOS(CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ACTIVO) VALUES(:id,'PRUE','Prueba inactiva 2',0)", ("id", inactive2));
+        long longSnapshotId = await ScalarLongAsync(schemaConn, "SELECT SEQ_RL_MR_CATALOGOS.NEXTVAL FROM DUAL");
+        long longSnapshotRevisionId = await ScalarLongAsync(schemaConn, "SELECT SEQ_RL_MR_CAT_REVISIONES.NEXTVAL FROM DUAL");
+        var longSnapshot = new JsonObject
+        {
+            ["codigo"] = "CAT_CLOB_ROLE_AFTER_32K",
+            ["nombre"] = "CLOB de rol tardío",
+            ["padding"] = new string('Ü', 40000),
+            ["metadatosOriginales"] = new JsonObject { ["rolSemantico"] = "CALCULO" },
+            ["elementos"] = new JsonArray()
+        };
+        string longSnapshotJson = longSnapshot.ToJsonString();
+        string longSnapshotHash = ComputeNodeSha256(longSnapshotJson);
+        await ExecuteAsync(schemaConn, "INSERT INTO RL_MR_CATALOGOS(CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ACTIVO) VALUES(:id,'CAT_CLOB_ROLE_AFTER_32K','CLOB de rol tardío',0)", ("id", longSnapshotId));
+        await ExecuteAsync(schemaConn, "INSERT INTO RL_MR_CATALOGOS_REVISIONES(CREV_ID,CREV_CATALOGO_ID,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON,CREV_USR_ID) VALUES(:revId,:catId,1,:hash,:json,1001)",
+            ("revId", longSnapshotRevisionId), ("catId", longSnapshotId), ("hash", longSnapshotHash), ("json", longSnapshotJson));
         await ExecuteAsync(schemaConn, "COMMIT");
 
-        // 1. Precheck 67 -> DDL 68 (true 0->8) -> Postcheck 69 + validador autoritativo JSON/SHA-256/elementos.
-        await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/67_precheck_catalogos_gobernanza_solo_lectura.sql");
-        await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/68_ddl_catalogos_gobernanza_propuesta.sql");
+        // 1. El camino real del migrador ejecuta preflight completo, 67, 68, transferencia parametrizada, 69 y validador.
+        CliResult preflight = await RunGovernanceCliAsync(connectionString, true, "--preflight-catalog-governance");
+        Assert.Equal(0, preflight.ExitCode);
+        Assert.Contains("CATALOG_GOVERNANCE_PREFLIGHT=PASS", preflight.StdOut, StringComparison.Ordinal);
+        CliResult apply = await RunGovernanceCliAsync(connectionString, true, "--apply-catalog-governance");
+        Assert.Equal(0, apply.ExitCode);
+        Assert.Contains("CATALOG_GOVERNANCE_APPLY=PASS", apply.StdOut, StringComparison.Ordinal);
         Assert.Equal(CatalogLibrarySchemaState.Governed, await CatalogWorkflowSchema.InspectAsync(schemaConn));
-        await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/69_postcheck_catalogos_gobernanza_solo_lectura.sql");
         var report1 = await CatalogGovernancePostcheckValidator.VerifyAsync(schemaConn);
         Assert.True(report1.ActiveCatalogsVerified > 0 && report1.ActiveElementsVerified > 0);
+        Assert.Equal("CALCULO", await ScalarTextAsync(schemaConn, "SELECT CAT_ROL_SEMANTICO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", longSnapshotId)));
+        Assert.True((await ScalarTextAsync(schemaConn, "SELECT CREV_SNAPSHOT_JSON FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_ID=:id", ("id", longSnapshotRevisionId))).Length > 32000);
+        _output.WriteLine("ISSUE65_XE_DBA_ROLE_CLOB=PASS");
 
-        CliResult cliValid = await RunGovernanceCliAsync(schemaConn.ConnectionString, includeConnectionString: true);
+        CliResult cliValid = await RunGovernanceCliAsync(connectionString, true, "--verify-catalog-governance-postcheck");
         Assert.Equal(0, cliValid.ExitCode);
         Assert.Contains("POSTCHECK_AUTORITATIVO_CATALOGOS=PASS", cliValid.StdOut, StringComparison.Ordinal);
         _output.WriteLine("ISSUE65_XE_DBA_CLI_EXIT_0=PASS");
 
-        CliResult cliMissingConnection = await RunGovernanceCliAsync(null, includeConnectionString: false);
+        CliResult cliMissingConnection = await RunGovernanceCliAsync(null, false, "--verify-catalog-governance-postcheck");
         Assert.Equal(2, cliMissingConnection.ExitCode);
         Assert.Contains("POSTCHECK_AUTORITATIVO_CATALOGOS=FAIL", cliMissingConnection.StdErr, StringComparison.Ordinal);
         _output.WriteLine("ISSUE65_XE_DBA_CLI_EXIT_2=PASS");
 
-        CliResult cliOracleFailure = await RunGovernanceCliAsync("User Id=missing_issue65_user;Password=invalid;Data Source=127.0.0.1:1521/XE;Pooling=false", includeConnectionString: true);
+        CliResult cliOracleFailure = await RunGovernanceCliAsync("User Id=missing_issue65_user;Password=invalid;Data Source=127.0.0.1:1521/XE;Pooling=false", true, "--verify-catalog-governance-postcheck");
         Assert.Equal(1, cliOracleFailure.ExitCode);
         Assert.Contains("POSTCHECK_AUTORITATIVO_CATALOGOS=FAIL", cliOracleFailure.StdErr, StringComparison.Ordinal);
         _output.WriteLine("ISSUE65_XE_DBA_CLI_EXIT_1=PASS");
-        _output.WriteLine("ISSUE65_XE_DBA_CLI_EXIT_0_1_2=PASS");
 
+        string invalidJsonOriginal = await ScalarTextAsync(schemaConn, "SELECT r.CREV_SNAPSHOT_JSON FROM RL_MR_CATALOGOS_REVISIONES r JOIN RL_MR_CATALOGOS c ON c.CAT_ID=r.CREV_CATALOGO_ID WHERE c.CAT_CODIGO='CAT_EFECTIVIDAD_NIVEL' AND r.CREV_VERSION=2");
+        await ExecuteAsync(schemaConn, "UPDATE RL_MR_CATALOGOS_REVISIONES SET CREV_SNAPSHOT_JSON=:json WHERE CREV_CATALOGO_ID=(SELECT CAT_ID FROM RL_MR_CATALOGOS WHERE CAT_CODIGO='CAT_EFECTIVIDAD_NIVEL') AND CREV_VERSION=2", ("json", "{invalid-json"));
+        await ExecuteAsync(schemaConn, "COMMIT");
+        try
+        {
+            CliResult cliInvalidJson = await RunGovernanceCliAsync(connectionString, true, "--verify-catalog-governance-postcheck");
+            Assert.Equal(1, cliInvalidJson.ExitCode);
+            Assert.Contains("POSTCHECK_AUTORITATIVO_CATALOGOS=FAIL", cliInvalidJson.StdErr, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await ExecuteAsync(schemaConn, "UPDATE RL_MR_CATALOGOS_REVISIONES SET CREV_SNAPSHOT_JSON=:json WHERE CREV_CATALOGO_ID=(SELECT CAT_ID FROM RL_MR_CATALOGOS WHERE CAT_CODIGO='CAT_EFECTIVIDAD_NIVEL') AND CREV_VERSION=2", ("json", invalidJsonOriginal));
+            await ExecuteAsync(schemaConn, "COMMIT");
+        }
         // 2. Idempotent re-execution of 68 -> 69 preserves all rows and metadata without error.
-        await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/68_ddl_catalogos_gobernanza_propuesta.sql");
-        await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/69_postcheck_catalogos_gobernanza_solo_lectura.sql");
+        CliResult applyAgain = await RunGovernanceCliAsync(connectionString, true, "--apply-catalog-governance");
+        Assert.Equal(0, applyAgain.ExitCode);
         var report2 = await CatalogGovernancePostcheckValidator.VerifyAsync(schemaConn);
         Assert.Equal(report1, report2);
 
@@ -1303,16 +1337,16 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             "SELECT COUNT(*) FROM USER_CONSTRAINTS WHERE TABLE_NAME='RL_MR_CATALOGOS' AND CONSTRAINT_NAME='UQ_RL_MR_CAT_COD' AND STATUS='ENABLED'"));
 
         // Clean up temporary inactive legacy rows so subsequent steps remain deterministic.
-        await ExecuteAsync(schemaConn, "DELETE FROM RL_MR_CATALOGOS WHERE CAT_ID IN (:id1, :id2)", ("id1", inactive1), ("id2", inactive2));
+        await ExecuteAsync(schemaConn, "DELETE FROM RL_MR_CATALOGOS WHERE CAT_ID IN (:id1, :id2, :id3)", ("id1", inactive1), ("id2", inactive2), ("id3", longSnapshotId));
         await ExecuteAsync(schemaConn, "COMMIT");
     }
 
-    private static async Task<CliResult> RunGovernanceCliAsync(string? connectionString, bool includeConnectionString)
+    private static async Task<CliResult> RunGovernanceCliAsync(string? connectionString, bool includeConnectionString, params string[] arguments)
     {
         var startInfo = new ProcessStartInfo
         {
             FileName = "dotnet",
-            Arguments = "run --project tools/MatricesRiesgosMigrator/MatricesRiesgosMigrator.csproj --configuration Release --no-build -- --verify-catalog-governance-postcheck",
+            Arguments = $"run --project tools/MatricesRiesgosMigrator/MatricesRiesgosMigrator.csproj --configuration Release --no-build -- {string.Join(' ', arguments)}",
             WorkingDirectory = FindRepositoryRoot(),
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -1328,7 +1362,16 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         Task<string> stdout = process.StandardOutput.ReadToEndAsync();
         Task<string> stderr = process.StandardError.ReadToEndAsync();
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
-        await process.WaitForExitAsync(timeout.Token);
+        try
+        {
+            await process.WaitForExitAsync(timeout.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+            await process.WaitForExitAsync();
+            throw new TimeoutException("El CLI de gobernanza excedió el tiempo máximo y fue terminado con su árbol de procesos.");
+        }
         return new CliResult(process.ExitCode, await stdout, await stderr);
     }
 
@@ -1338,18 +1381,40 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         HttpClient http,
         OracleConnection schemaConn,
         OracleConnection verifyConn,
-        AuditFailureToggle auditToggle)
+        AuditFailureToggle auditToggle,
+        string connectionString)
     {
-        // Complete DBA governance constraints via proposal scripts 68 & 69 on disposable XE,
-        // paired with authoritative read-only C# JSON/Unicode/SHA-256/elements postcheck verification.
-        await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/68_ddl_catalogos_gobernanza_propuesta.sql");
-        await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/69_postcheck_catalogos_gobernanza_solo_lectura.sql");
+        // Complete DBA governance through the same preflight/apply CLI path used by the operator.
+        CliResult apply = await RunGovernanceCliAsync(connectionString, true, "--apply-catalog-governance");
+        Assert.Equal(0, apply.ExitCode);
+        Assert.Contains("CATALOG_GOVERNANCE_APPLY=PASS", apply.StdOut, StringComparison.Ordinal);
         var govReport = await CatalogGovernancePostcheckValidator.VerifyAsync(verifyConn);
         Assert.True(govReport.ActiveCatalogsVerified > 0 && govReport.ActiveElementsVerified > 0);
-        string ddl68 = await File.ReadAllTextAsync(Path.Combine(FindRepositoryRoot(), "database/19_matrices_riesgos/transicion/68_ddl_catalogos_gobernanza_propuesta.sql"));
-        Assert.DoesNotContain("DBMS_LOB", ddl68, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("CAT_ID = :id", ddl68, StringComparison.Ordinal);
-        _output.WriteLine("ISSUE65_XE_DBA_ROLE_CLOB=PASS");
+
+        // Physical SQL 69 rejection: missing exact state constraint and missing functional index.
+        await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS DROP CONSTRAINT CK_RL_MR_CAT_ESTADO");
+        try
+        {
+            var stateConstraintError = await Assert.ThrowsAsync<OracleException>(() =>
+                ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/69_postcheck_catalogos_gobernanza_solo_lectura.sql"));
+            AssertOracleErrorCode(stateConstraintError, 20721, "69 rechaza restricción de estados ausente");
+        }
+        finally
+        {
+            await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS ADD CONSTRAINT CK_RL_MR_CAT_ESTADO CHECK (CAT_ESTADO IN ('DRAFT','IN_REVIEW','APPROVED','REJECTED','RETIRED','LEGACY_REVIEW'))");
+        }
+        await ExecuteAsync(schemaConn, "DROP INDEX UX_RL_MR_CAT_COD_ACTIVO");
+        try
+        {
+            var indexError = await Assert.ThrowsAsync<OracleException>(() =>
+                ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/69_postcheck_catalogos_gobernanza_solo_lectura.sql"));
+            AssertOracleErrorCode(indexError, 20722, "69 rechaza índice funcional ausente");
+        }
+        finally
+        {
+            await ExecuteAsync(schemaConn, "CREATE UNIQUE INDEX UX_RL_MR_CAT_COD_ACTIVO ON RL_MR_CATALOGOS (CASE WHEN CAT_ACTIVO = 1 THEN UPPER(TRIM(CAT_CODIGO)) ELSE NULL END)");
+        }
+        await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/69_postcheck_catalogos_gobernanza_solo_lectura.sql");
         _output.WriteLine("ISSUE65_XE_DBA_SQL_LITERALS=PASS");
 
         // Rollback 70 AFTER governed mutations MUST fail closed with ORA-20741.
@@ -1366,6 +1431,9 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         try
         {
             await Assert.ThrowsAsync<InvalidOperationException>(() => CatalogGovernancePostcheckValidator.VerifyAsync(verifyConn));
+            CliResult cliDivergent = await RunGovernanceCliAsync(connectionString, true, "--verify-catalog-governance-postcheck");
+            Assert.Equal(1, cliDivergent.ExitCode);
+            Assert.Contains("POSTCHECK_AUTORITATIVO_CATALOGOS=FAIL", cliDivergent.StdErr, StringComparison.Ordinal);
             var divergentLibResp = await SendCatalogoAsync(http, HttpMethod.Get, "/api/catalogos/matrices/biblioteca", 1001, SystemRoles.Administrador);
             Assert.Equal(HttpStatusCode.Conflict, divergentLibResp.StatusCode);
             string divergentBody = await divergentLibResp.Content.ReadAsStringAsync();
@@ -1687,6 +1755,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         OracleException rbBlocked = await Assert.ThrowsAsync<OracleException>(() =>
             ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/70_rollback_catalogos_gobernanza_propuesta.sql"));
         AssertOracleErrorCode(rbBlocked, 20741, "DBA Rollback 70 fail-closed protection");
+        _output.WriteLine("ISSUE65_XE_DBA_CLI_EXIT_0_1_2=PASS");
     }
 
     private static async Task<T> ReadDataAsync<T>(HttpResponseMessage response)

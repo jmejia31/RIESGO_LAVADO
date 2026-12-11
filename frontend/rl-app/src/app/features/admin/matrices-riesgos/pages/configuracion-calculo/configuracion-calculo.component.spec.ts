@@ -1244,4 +1244,17 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(component.catalogosBiblioteca().map(catalogo => catalogo.codigo)).toEqual(['CAT_RIESGO']);
     expect(component.flujoCatalogosGobernado()).toBe(false);
   });
+
+  it('no degrada un 403 administrativo a inventario de inactivos', () => {
+    auth.tieneRol.mockReturnValue(true);
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(throwError(() => ({ status: 403, error: { mensaje: 'Sin permiso' } })));
+    catalogosService.matrices.mockClear();
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of(catalogosDefault));
+
+    component.cargarCatalogosBiblioteca();
+    fixture.detectChanges();
+
+    expect(catalogosService.matrices).not.toHaveBeenCalledWith(true, 'local');
+    expect(component.catalogosError()).toContain('Sin permiso');
+  });
 });

@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using ExcelDataReader;
@@ -62,6 +63,11 @@ public static class Program
         }
         string excelPath = Path.Combine(repoRoot, "Matrices de Riesgos.xlsx");
         string schemaPath = Path.Combine(repoRoot, "database", "19_matrices_riesgos", "fase11", "formulario_matriz_riesgos_laft_v1.json");
+
+        if (args.Any(a => string.Equals(a, "--preflight-catalog-governance", StringComparison.OrdinalIgnoreCase)))
+            return await EjecutarGobernanzaCatalogosAsync(repoRoot, aplicar: false);
+        if (args.Any(a => string.Equals(a, "--apply-catalog-governance", StringComparison.OrdinalIgnoreCase)))
+            return await EjecutarGobernanzaCatalogosAsync(repoRoot, aplicar: true);
 
         string modo = !string.IsNullOrWhiteSpace(inspectRiskCode)
             ? $"INSPECCION UNICODE RIESGO {inspectRiskCode}"
@@ -1809,6 +1815,177 @@ public static class Program
             Console.Error.WriteLine($"ERROR CONTROLADO: {ex.Message}");
             return 1;
         }
+    }
+
+    private sealed record CatalogGovernancePlanRow(
+        long CatalogId,
+        string Codigo,
+        string Nombre,
+        bool Activo,
+        long? RevisionId,
+        int? RevisionVersion,
+        string? RevisionHash,
+        string? SnapshotJson,
+        string? RolSemantico);
+
+    private static async Task<int> EjecutarGobernanzaCatalogosAsync(string repoRoot, bool aplicar)
+    {
+        string? connectionString = Environment.GetEnvironmentVariable("RL_ORACLE_CONNECTION_STRING");
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            Console.Error.WriteLine("CATALOG_GOVERNANCE=FAIL");
+            Console.Error.WriteLine("ERROR: RL_ORACLE_CONNECTION_STRING es obligatorio; no se usa fallback de configuración.");
+            return 2;
+        }
+
+        try
+        {
+            await using var conn = new OracleConnection(connectionString);
+            await conn.OpenAsync();
+            CatalogLibrarySchemaState state = await CatalogWorkflowSchema.InspectAsync(conn);
+            if (state == CatalogLibrarySchemaState.Governed)
+            {
+                if (!aplicar)
+                {
+                    await RL.API.Features.Catalogos.Persistence.CatalogGovernancePostcheckValidator.VerifyAsync(conn);
+                    Console.WriteLine("CATALOG_GOVERNANCE_PREFLIGHT=PASS_IDEMPOTENT");
+                    return 0;
+                }
+
+                await RL.API.Features.Catalogos.Persistence.CatalogGovernancePostcheckValidator.VerifyAsync(conn);
+                Console.WriteLine("CATALOG_GOVERNANCE_APPLY=PASS_IDEMPOTENT");
+                return 0;
+            }
+
+            if (state != CatalogLibrarySchemaState.BasePersisted)
+                throw new InvalidOperationException($"El esquema no es BasePersisted ni Governed: {state}.");
+
+            List<CatalogGovernancePlanRow> plan = await LeerPlanGobernanzaAsync(conn);
+            if (!aplicar)
+            {
+                Console.WriteLine($"CATALOG_GOVERNANCE_PREFLIGHT=PASS");
+                Console.WriteLine($"CATALOG_GOVERNANCE_PLAN_ROWS={plan.Count}");
+                return 0;
+            }
+
+            await using (var context = new OracleCommand("BEGIN DBMS_SESSION.SET_IDENTIFIER('ISSUE65-CATALOG-GOVERNANCE-APPLY'); END;", conn))
+                await context.ExecuteNonQueryAsync();
+            await EjecutarScriptGobernanzaAsync(conn, Path.Combine(repoRoot, "database", "19_matrices_riesgos", "transicion", "67_precheck_catalogos_gobernanza_solo_lectura.sql"));
+            await EjecutarScriptGobernanzaAsync(conn, Path.Combine(repoRoot, "database", "19_matrices_riesgos", "transicion", "68_ddl_catalogos_gobernanza_propuesta.sql"));
+            await AplicarRolesGobernanzaAsync(conn, plan);
+            await EjecutarScriptGobernanzaAsync(conn, Path.Combine(repoRoot, "database", "19_matrices_riesgos", "transicion", "69_postcheck_catalogos_gobernanza_solo_lectura.sql"));
+            var report = await RL.API.Features.Catalogos.Persistence.CatalogGovernancePostcheckValidator.VerifyAsync(conn);
+            Console.WriteLine("CATALOG_GOVERNANCE_APPLY=PASS");
+            Console.WriteLine($"CATALOGOS_ACTIVOS_VERIFICADOS={report.ActiveCatalogsVerified}");
+            Console.WriteLine($"ELEMENTOS_ACTIVOS_VERIFICADOS={report.ActiveElementsVerified}");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("CATALOG_GOVERNANCE=FAIL");
+            Console.Error.WriteLine($"ERROR CONTROLADO: {ex.Message}");
+            return 1;
+        }
+    }
+
+    private static async Task<List<CatalogGovernancePlanRow>> LeerPlanGobernanzaAsync(OracleConnection conn)
+    {
+        const string sql = """
+            SELECT c.CAT_ID, c.CAT_CODIGO, c.CAT_NOMBRE, c.CAT_ACTIVO,
+                   r.CREV_ID, r.CREV_VERSION, r.CREV_HASH, r.CREV_SNAPSHOT_JSON
+              FROM RL_MR_CATALOGOS c
+              LEFT JOIN (
+                  SELECT CREV_ID, CREV_CATALOGO_ID, CREV_VERSION, CREV_HASH, CREV_SNAPSHOT_JSON,
+                         ROW_NUMBER() OVER (PARTITION BY CREV_CATALOGO_ID ORDER BY CREV_VERSION DESC, CREV_ID DESC) RN
+                    FROM RL_MR_CATALOGOS_REVISIONES
+              ) r ON r.CREV_CATALOGO_ID = c.CAT_ID AND r.RN = 1
+             ORDER BY c.CAT_ID
+            """;
+        var plan = new List<CatalogGovernancePlanRow>();
+        await using var cmd = new OracleCommand(sql, conn) { BindByName = true };
+        await using var reader = await cmd.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            long id = reader.GetInt64(0);
+            string codigo = reader.GetString(1).Trim();
+            string nombre = reader.GetString(2);
+            bool activo = Convert.ToInt32(reader[3], CultureInfo.InvariantCulture) == 1;
+            long? revisionId = reader.IsDBNull(4) ? null : reader.GetInt64(4);
+            int? revisionVersion = reader.IsDBNull(5) ? null : reader.GetInt32(5);
+            string? revisionHash = reader.IsDBNull(6) ? null : reader.GetString(6).Trim();
+            string? snapshot = reader.IsDBNull(7) ? null : reader.GetOracleClob(7).Value;
+            string? role = null;
+            if (revisionId is not null)
+            {
+                if (revisionVersion is null || string.IsNullOrWhiteSpace(revisionHash) || string.IsNullOrWhiteSpace(snapshot))
+                    throw new InvalidOperationException($"Revisión incompleta para {codigo}.");
+                role = RL.API.Features.Catalogos.Persistence.CatalogGovernancePostcheckValidator
+                    .ValidateSnapshotForGovernance(snapshot, codigo, nombre, revisionHash);
+            }
+            else if (activo)
+            {
+                throw new InvalidOperationException($"Catálogo activo sin revisión persistida: {codigo}.");
+            }
+            plan.Add(new CatalogGovernancePlanRow(id, codigo, nombre, activo, revisionId, revisionVersion, revisionHash, snapshot, role));
+        }
+        if (plan.Count == 0)
+            throw new InvalidOperationException("No existen catálogos para preparar.");
+        return plan;
+    }
+
+    private static async Task AplicarRolesGobernanzaAsync(OracleConnection conn, IReadOnlyList<CatalogGovernancePlanRow> plan)
+    {
+        await using var transaction = await conn.BeginTransactionAsync();
+        foreach (CatalogGovernancePlanRow row in plan)
+        {
+            if (row.RolSemantico is null || row.RevisionId is null || row.RevisionVersion is null || row.RevisionHash is null)
+                continue;
+
+            await using var current = new OracleCommand("SELECT CAT_ROL_SEMANTICO FROM RL_MR_CATALOGOS WHERE CAT_ID=:cat_id", conn)
+            { Transaction = (OracleTransaction)transaction, BindByName = true };
+            current.Parameters.Add("cat_id", row.CatalogId);
+            string? existing = (await current.ExecuteScalarAsync()) as string;
+            if (!string.IsNullOrWhiteSpace(existing))
+            {
+                if (!string.Equals(existing.Trim(), row.RolSemantico, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException($"Rol físico divergente para {row.Codigo}; no se sobrescribe.");
+                continue;
+            }
+
+            await using var update = new OracleCommand("""
+                UPDATE RL_MR_CATALOGOS c
+                   SET c.CAT_ROL_SEMANTICO=:rol
+                 WHERE c.CAT_ID=:cat_id
+                   AND c.CAT_VERSION=:version
+                   AND c.CAT_HASH=:hash
+                   AND c.CAT_ROL_SEMANTICO IS NULL
+                   AND EXISTS (SELECT 1 FROM RL_MR_CATALOGOS_REVISIONES r
+                                WHERE r.CREV_ID=:revision_id
+                                  AND r.CREV_CATALOGO_ID=c.CAT_ID
+                                  AND r.CREV_VERSION=:version
+                                  AND r.CREV_HASH=:hash)
+                """, conn)
+            { Transaction = (OracleTransaction)transaction, BindByName = true };
+            update.Parameters.Add("rol", row.RolSemantico);
+            update.Parameters.Add("cat_id", row.CatalogId);
+            update.Parameters.Add("version", row.RevisionVersion.Value);
+            update.Parameters.Add("hash", row.RevisionHash);
+            update.Parameters.Add("revision_id", row.RevisionId.Value);
+            if (await update.ExecuteNonQueryAsync() != 1)
+                throw new InvalidOperationException($"Transferencia de rol no verificable para {row.Codigo}; se esperaba exactamente una fila.");
+        }
+        await transaction.CommitAsync();
+    }
+
+    private static async Task EjecutarScriptGobernanzaAsync(OracleConnection conn, string path)
+    {
+        if (!File.Exists(path)) throw new FileNotFoundException("No existe el script DBA autorizado.", path);
+        string script = await File.ReadAllTextAsync(path);
+        string sql = string.Join(Environment.NewLine, script.Split('\n')
+            .Where(line => line.Trim() is not "/" && !line.TrimStart().StartsWith("WHENEVER ", StringComparison.OrdinalIgnoreCase)
+                && !line.TrimStart().StartsWith("SET ", StringComparison.OrdinalIgnoreCase)));
+        await using var cmd = new OracleCommand(sql, conn) { BindByName = true };
+        await cmd.ExecuteNonQueryAsync();
     }
 
     private static async Task<object?> ScalarAsync(OracleConnection conn, OracleTransaction? tx, string sql)

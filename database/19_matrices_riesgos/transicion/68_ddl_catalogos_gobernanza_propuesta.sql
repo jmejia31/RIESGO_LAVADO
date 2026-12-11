@@ -31,6 +31,10 @@ DECLARE
     v_ck_estado       NUMBER := 0;
     v_ux_activo       NUMBER := 0;
 BEGIN
+    IF NVL(SYS_CONTEXT('USERENV', 'CLIENT_IDENTIFIER'), '~') <> 'ISSUE65-CATALOG-GOVERNANCE-APPLY' THEN
+        RAISE_APPLICATION_ERROR(-20740, 'DDL 68 bloqueado: debe ejecutarse por el camino .NET preflight/apply autoritativo.');
+    END IF;
+
     SELECT COUNT(DISTINCT COLUMN_NAME)
       INTO v_base_cols
       FROM USER_TAB_COLUMNS
