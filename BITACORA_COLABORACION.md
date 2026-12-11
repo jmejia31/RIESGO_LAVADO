@@ -15112,6 +15112,15 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Trazabilidad:** expediente, estado y ambos sidecars se actualizarán con el checksum definitivo. No se declara aprobado el nuevo Gate.
 - **Punto exacto:** commit documental, único push selectivo, verificación remota y enlace del nuevo Quality Gate. Issue #65 abierta; #64 congelada; #66 pausada; Nivel 6 prohibido.
 
+# 2026-12-11 — Issue #65 Nivel 5: corrección consolidada A–C sobre Gate 48852855188 (COD)
+
+- **Base:** `1dfc870ba5106f6e70b1c7ca46bacf7635f933fe`; Gate `48852855188` reportado `FAILURE` por diez errores de compilación del literal SQL.
+- **Alcance:** lectura Oracle sin doble avance; detalle de auditoría estructurado; validación exacta de sucesión y retiro explícito; fixture diferencial aislado; borrador catalogado verificado; regresiones Angular de selección y elementos clonados; siembra desde la versión vigente para funciones/parámetros y bloqueo de maestros retirados.
+- **Archivos:** seis archivos funcionales, incluidos los dos specs y los repositorios/componente indicados en el expediente.
+- **Verificación:** revisión estática focal y `git diff --check` realizados. No ejecutados tests, compilación, restore, lint, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales. `QUALITY_GATE=PENDING_GITHUB_ACTIONS`.
+- **Preservación:** cambios ajenos fuera del stage; no se modifican MP01, históricos, pins, main, producción, scripts DBA, permisos, #64, #66 ni Nivel 6. Issue #65 abierta.
+- **Punto siguiente:** commits selectivos funcional/documental, sidecars, único push y verificación remota del nuevo Quality Gate.
+
 # 2026-12-11 — Issue #65 Nivel 5: correcciones residuales R1–R6 tras Gate 48841780248 (COD)
 
 - **Base/fallo:** `c3dfc33713342583588bae33d37329a916a053ea`; Gate `48841780248` `COMPLETED/FAILURE`, con fallo terminal en la integración de autorización por expectativas de conteos obsoletos.

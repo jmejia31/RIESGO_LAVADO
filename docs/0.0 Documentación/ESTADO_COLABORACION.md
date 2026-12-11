@@ -7687,3 +7687,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Protecciones:** cambios ajenos preservados fuera del stage; no se toca main, producción, MP01, históricos, pins aprobados, #64, #66 ni Nivel 6.
 - **Punto siguiente:** recalcular sidecars, commit documental y único push selectivo; luego revisión independiente de CHAT y validación CI/UAT.
 
+# ESTADO VIGENTE — COD, Issue #65 Nivel 5, corrección consolidada A–C (2026-12-11)
+
+- **Continuidad:** baseline `1dfc870ba5106f6e70b1c7ca46bacf7635f933fe`; Gate `48852855188` reportado `FAILURE` por diez errores de compilación del literal SQL; no se atribuye PASS nuevo.
+- **Código:** lectura Oracle sin doble avance, auditoría estructurada, sucesión/retiro exactos, fixture diferencial aislado, borrador catalogado verificado y regresiones Angular con IDs clonados; funciones/parámetros parten de la versión vigente cuando no hay DRAFT.
+- **Verificación:** revisión estática focal y `git diff --check`; no tests, builds, lint, restore, E2E, Docker, Oracle XE, SQL*Plus, Playwright ni acceso institucional. `QUALITY_GATE=PENDING_GITHUB_ACTIONS`.
+- **Trazabilidad:** expediente, bitácora y estado actualizados; checksums y commits pendientes hasta fijar los bytes definitivos.
+- **Protecciones:** cambios ajenos preservados fuera del stage; no se toca MP01, históricos, pins, main, producción, scripts DBA, permisos, #64, #66 ni Nivel 6. Issue #65 abierta.
+- **Punto siguiente:** commits selectivos, sidecars, único push y enlace del nuevo Quality Gate.
+
