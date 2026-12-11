@@ -15112,6 +15112,16 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Trazabilidad:** expediente, estado y ambos sidecars se actualizarán con el checksum definitivo. No se declara aprobado el nuevo Gate.
 - **Punto exacto:** commit documental, único push selectivo, verificación remota y enlace del nuevo Quality Gate. Issue #65 abierta; #64 congelada; #66 pausada; Nivel 6 prohibido.
 
+# 2026-12-11 — Issue #65: disponibilidad y consulta de biblioteca central en Form Builder (COD)
+
+- **Base:** rama `desarrollo`, `9e16e4a303a6bf5f343bdea1ec23762434d32fb6`; Gate histórico `48778869817` `SUCCESS` preservado.
+- **Objetivo y alcance:** corregir exclusivamente disponibilidad, búsqueda, visibilidad y consulta de catálogos centrales dentro de la pestaña Catálogos del constructor, sin modificar backend, DBA, Oracle, permisos, motor, MP01, versiones 96/151, `main` o producción.
+- **Commit funcional:** `453a4e93` (tres archivos funcionales: componente TS, plantilla HTML y spec de fuente de verdad). Se inventaría la biblioteca central incluso cuando existe snapshot local; se añade selección/detalle central de solo consulta, búsqueda por código/nombre y estado `incorporado`. No hay autoimportación.
+- **Regresión:** `N5-BIBLIOTECA` verifica inventario central de captura y cálculo, búsqueda, consulta de elementos, cero mutación JSON y cero cambios locales no guardados.
+- **Validación ejecutada:** revisión estática focal de imports, símbolos, tipos, rutas, eventos y referencias; `git diff --cached --check` (`PASS`).
+- **No ejecutado por instrucción expresa:** pruebas unitarias, build, lint, restore, E2E, Docker, Oracle XE, SQL*Plus, Playwright y cualquier acceso SQL/HTTP institucional. No se declara PASS del nuevo Gate.
+- **Punto de continuación:** completar expediente/checksums, realizar un único push selectivo a `origin/desarrollo` y esperar Quality Gate remoto y revisión/UAT de CHAT y Javier. Issue #65 permanece abierta; Nivel 6 prohibido.
+
 # 2026-12-11 — Issue #65 Nivel 5: corrección de cuatro defectos Y0–Y4 tras Gate 48709392122 (COD)
 
 - **Base/fallo:** `ba068639fa820f45838b97973133bb3e177dd53e`; Gate `48709392122` `COMPLETED/FAILURE`, paso 15, dos `CS0103` por usar `seededCatalogIds` fuera del ámbito de los helpers. La suite XE posterior no se ejecutó en ese Gate.

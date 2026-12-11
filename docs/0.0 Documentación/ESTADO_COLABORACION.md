@@ -7597,6 +7597,15 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Protecciones:** cambios ajenos siguen fuera del stage; no se toca `main`, producción, #64, #66, MP01, motor, fórmulas, permisos ni visuales. Issue #65 abierta; Nivel 6 prohibido.
 - **Punto siguiente:** recalcular/verificar sidecars, commit documental, único push selectivo, verificación remota y nuevo enlace de Quality Gate.
 
+# ESTADO VIGENTE — COD, Issue #65 Nivel 5, biblioteca central consultable en Form Builder (2026-12-11)
+
+- **Continuidad:** base aprobada `9e16e4a303a6bf5f343bdea1ec23762434d32fb6`; Gate `48778869817` `SUCCESS` preservado. Commit funcional local `453a4e93`.
+- **Código:** `form-builder.component.ts` expone el inventario central completo de la entrada autoritativa, con estados `disponible`, `pendiente`, `actualizable` e `incorporado`; `form-builder.component.html` permite buscar y consultar el detalle de revisión/elementos sin editar; el spec añade `N5-BIBLIOTECA`.
+- **Contrato preservado:** incorporación y actualización individuales y voluntarias; cero autoimportación; snapshots, asociaciones, revisiones históricas, hashes, serialización y solo lectura intactos. `CALCULO` permanece consultable pero no elegible para captura.
+- **Validación:** revisión estática focal y `git diff --cached --check` (`PASS`). No ejecutados tests, builds, lint, restore, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales; `QUALITY_GATE=PENDING_GITHUB_ACTIONS`.
+- **Documentación:** sidecars pendientes del checksum final del expediente y del SHA documental. Cambios ajenos del checkout permanecen fuera del stage.
+- **Punto siguiente:** completar SHA/checksums, commit documental, único push selectivo, verificar remoto y enlazar el nuevo Quality Gate. Issue #65 abierta; #64 congelada; #66 pausada; Nivel 6 prohibido.
+
 # ESTADO VIGENTE — COD, Issue #65 Nivel 5, corrección residual Y0–Y4 (2026-12-11)
 
 - **Continuidad:** base `65189603235275cfff9e424683e26bef1e3a6a6b`; Gate `48707899383` falló en paso 32 por fixture Y0 inconsistente y orden físico Y3 inválido; los pasos posteriores quedaron omitidos.
