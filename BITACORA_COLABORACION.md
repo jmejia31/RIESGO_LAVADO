@@ -15093,3 +15093,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **X5:** expediente con matriz X0–X5, bitácora y estado actualizados; sidecars pendientes de checksum final y commit documental.
 - **Punto exacto:** verificar sidecars, commit documental y único push selectivo. Issue #65 abierta; Nivel 6 prohibido.
 
+# 2026-12-11 — Issue #65 Nivel 5: corrección consolidada Y0–Y4 tras Gate 48705222804 (COD)
+
+- **Base/fallo:** `ba4a7c35b4716151d9fefe7e060f417a2675dcb9`; Gate `48705222804` `COMPLETED/FAILURE` en el paso 32 por una aserción obsoleta que buscaba DML eliminada correctamente de SQL 68 y por el fixture que no aprobaba `CAT_EFECTIVIDAD_NIVEL`.
+- **Commit funcional:** `7a608bf366e3d218717f8313d64a0b7aa3719713`; archivos: extractor común de PL/SQL, migrador y suite Oracle XE de Issue #65. El script 68 continúa exclusivamente DDL.
+- **Y0–Y3:** prueba directa del extractor real con fixture `DECLARE/BEGIN`, saltos CRLF/CR/LF, `SET` interno intacto, allowlist externa estricta, bloque incompleto y directiva no autorizada; fixture 8/8 completo; comparación tipada exacta de elementos y revalidación post-DDL; adversarios SQL `VALIDATE`, OR, dominio/índice alterados y sanitización efectiva de diagnósticos.
+- **Y4:** expediente y estado actualizados; ambos sidecars quedan pendientes del checksum definitivo posterior a este texto. No se declara aprobado el nuevo Gate.
+- **Validación COD:** revisión estática focal y `git diff --check` realizados; no ejecutados tests, builds, restore, lint, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales.
+- **Publicación:** commit documental y único push selectivo quedan pendientes de completar; cambios ajenos permanecen fuera del stage. Issue #65 abierta; #64 congelada; #66 pausada; Nivel 6 prohibido.
+- **Punto exacto:** recalcular y verificar ambos sidecars, crear commit documental, realizar el único push, verificar remoto y enlazar el nuevo Quality Gate.
+

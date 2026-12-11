@@ -7588,3 +7588,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Trazabilidad:** expediente X0–X5 actualizado; `SOURCE_CODE_SHA=95eedb27dee9772ea42c8ac8d77bd57a521ff9a4`; `EVIDENCE_COMMIT_SHA`, `FINAL_COMMIT_SHA`, checksum y verificación remota pendientes del commit documental.
 - **Protecciones:** cambios ajenos permanecen fuera del stage; no se toca main, producción, #64, #66, MP01, motor, permisos ni visuales. Issue #65 abierta; Nivel 6 prohibido.
 
+# ESTADO VIGENTE — COD, Issue #65 Nivel 5, corrección consolidada Y0–Y4 (2026-12-11)
+
+- **Continuidad:** base `ba4a7c35b4716151d9fefe7e060f417a2675dcb9`; Gate `48705222804` `COMPLETED/FAILURE`; fallo terminal en la aserción obsoleta del cuerpo DML de SQL 68 y fixture incompleto de `CAT_EFECTIVIDAD_NIVEL`.
+- **Código:** `7a608bf366e3d218717f8313d64a0b7aa3719713`; extractor común real con allowlist SQL*Plus estricta, plan tipado materializado y comparado por campos, revalidación post-DDL, fixture 8/8 completo, adversarios SQL validados y sanitización efectiva.
+- **Verificación:** revisión estática focal y `git diff --check` realizados. No ejecutados tests, builds, restore, lint, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales. `QUALITY_GATE=PENDING_GITHUB_ACTIONS`.
+- **Trazabilidad:** expediente, bitácora y estado actualizados; `SOURCE_CODE_SHA=7a608bf366e3d218717f8313d64a0b7aa3719713`; `EVIDENCE_COMMIT_SHA`, `FINAL_COMMIT_SHA`, checksums y verificación remota pendientes.
+- **Protecciones:** cambios ajenos siguen fuera del stage; no se toca `main`, producción, #64, #66, MP01, motor, fórmulas, permisos ni visuales. Issue #65 abierta; Nivel 6 prohibido.
+- **Punto siguiente:** recalcular/verificar sidecars, commit documental, único push selectivo, verificación remota y nuevo enlace de Quality Gate.
+

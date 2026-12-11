@@ -1,5 +1,30 @@
 # Issue #65 — Nivel 5, recursos de cálculo
 
+## Addendum residual COD — corrección consolidada Y0–Y4 sobre Gate 48705222804 (2026-12-11)
+
+**BASE_SHA:** `ba4a7c35b4716151d9fefe7e060f417a2675dcb9`
+**QUALITY_GATE_48705222804:** `COMPLETED / FAILURE`; paso 32 en `VerifyDbaGovernanceScripts67To70FromTrueBasePersistedOnXeAsync`: la aserción esperaba DML de `SET CAT_VERSION` dentro del script 68, aunque 68 quedó correctamente solo DDL. El fixture posterior omitía aprobar físicamente `CAT_EFECTIVIDAD_NIVEL`. No se atribuyen a este SHA las pruebas posteriores no alcanzadas.
+**HISTORICAL_GREEN_GATE:** `48684930840` — `SUCCESS`; preservado y no atribuido a este delta.
+**FUNCTIONAL_COMMIT_SHA:** `7a608bf366e3d218717f8313d64a0b7aa3719713`
+**SOURCE_CODE_SHA:** `7a608bf366e3d218717f8313d64a0b7aa3719713`
+**NEW_QUALITY_GATE:** `PENDING_GITHUB_ACTIONS`
+**EVIDENCE_COMMIT_SHA:** `PENDING_DOCUMENTAL_COMMIT`
+**FINAL_COMMIT_SHA:** `PENDING_SINGLE_PUSH`
+**GITHUB_REMOTE_VERIFIED:** `PENDING_SINGLE_PUSH`
+**SECURITY_SCAN:** `PENDING_GITHUB_ACTIONS`
+
+### Matriz Y0–Y4
+
+| Frente | Corrección consolidada | Estado COD |
+|---|---|---|
+| Y0 | Prueba directa del extractor común de producción; preserva `SET` dentro de PL/SQL, acepta solo directivas SQL*Plus externas autorizadas y rechaza bloque incompleto/comando externo no autorizado. SQL 68 permanece solo DDL. | estático; CI pendiente |
+| Y1 | Fixture posterior al apply aprueba explícitamente los cuatro catálogos de cálculo, verifica estado `APPROVED` y rol `CALCULO`, y conserva `CAT_DRAFT_CALC` en `DRAFT`. | estático; CI pendiente |
+| Y2 | Plan materializado antes de consultar elementos; comparación tipada exacta código/valor/orden/activo, duplicados rechazados y revalidación completa del plan después del DDL antes de la DML parametrizada. | estático; CI pendiente |
+| Y3 | Adversarios SQL con restricciones `VALIDATE`, dominio alterado/duplicado/extra, `OR` permisivo e índice funcional incorrecto; diagnósticos CLI redactan efectivamente valores sensibles. | estático; CI pendiente |
+| Y4 | Expediente, bitácora, estado y sidecars preparados para el SHA funcional y el nuevo Gate, sin declarar PASS anticipado. | pendiente commit documental |
+
+No se ejecutaron localmente pruebas, builds, lint, restore, Docker, Oracle XE, SQL*Plus, Playwright ni acceso institucional. Issue #65 permanece abierta; Issue #64 congelada; Issue #66 pausada; Nivel 6 prohibido.
+
 ## Addendum residual COD — corrección consolidada X0–X5 sobre Gate 48702822721 (2026-12-11)
 
 **BASE_SHA:** `bea35aee3c07ab9938d57ef3b5a116a6aeae627e`
