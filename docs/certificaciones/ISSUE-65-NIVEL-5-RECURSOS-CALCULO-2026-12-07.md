@@ -1327,8 +1327,8 @@ Javier y CHAT deben verificar: edición de metadatos y rechazo de retirada/concu
 
 - `BASELINE_SOURCE_CODE_SHA=817a49f40e8a3f99609743163436b0c1fbe9ab2c`.
 - `BASELINE_APPROVED_QUALITY_GATE=48874036132 (SUCCESS, evidencia heredada y no repetida)`.
-- `SOURCE_CODE_SHA=67d939d26a64cf48b63c8e34925b5dd9fac0cb9f`.
-- `FUNCTIONAL_COMMIT_SHA=67d939d26a64cf48b63c8e34925b5dd9fac0cb9f`.
+- `SOURCE_CODE_SHA=81d0dbbc7e8b384a0251d8c21c3456d26e0bc35a`.
+- `FUNCTIONAL_COMMIT_SHA=81d0dbbc7e8b384a0251d8c21c3456d26e0bc35a`.
 - `QUALITY_GATE_RUN=PENDING_GITHUB_ACTIONS`; no se declara PASS del nuevo delta ni se atribuyen resultados heredados al código nuevo.
 
 ### Matriz R01–R06
@@ -1362,7 +1362,7 @@ Javier y CHAT deben verificar: edición de metadatos y rechazo de retirada/concu
 
 ### Archivos y verificación
 
-Archivos funcionales modificados: `CatalogosAuthorizationIntegrationTests.cs`, `CalculoConfiguracionAuthorizationIntegrationTests.cs`, `CalculoConfiguracionPublicationOracleIntegrationTests.cs`, `CalculoConfiguracionDtos.cs`, `CalculoConfiguracionRepository.cs`, `MatricesRiesgosRepository.cs`, `calculo-configuracion.models.ts`, `configuracion-calculo.component.ts`, `configuracion-calculo.component.html` y `configuracion-calculo.component.spec.ts`. Se preservaron los cambios ajenos fuera del stage.
+Archivos funcionales modificados: `CatalogosAuthorizationIntegrationTests.cs`, `CalculoConfiguracionAuthorizationIntegrationTests.cs`, `CalculoConfiguracionPublicationOracleIntegrationTests.cs`, `CalculoConfiguracionDtos.cs`, `CalculoConfiguracionRepository.cs`, `CalculoConfiguracionService.cs`, `MatricesRiesgosRepository.cs`, `calculo-configuracion.models.ts`, `configuracion-calculo.component.ts`, `configuracion-calculo.component.html` y `configuracion-calculo.component.spec.ts`. Se preservaron los cambios ajenos fuera del stage.
 
 La revisión estática focal cubrió imports, símbolos, firmas, DTOs, interfaces, rutas, permisos, SQL parametrizado, tipos nullable, serialización JSON, cursores Oracle, locks, transacciones, estados, mocks y aserciones. `git diff --check` y `git diff --cached --check` no reportaron errores. No se ejecutaron pruebas, compilación, restore, lint, E2E, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales; tampoco se realizaron pruebas visuales. El índice `codex-graph` no estaba disponible en el checkout (`.codex-graph/graph.json` ausente), por lo que la revisión de dependencias se hizo mediante referencias directas y contratos fuente.
 

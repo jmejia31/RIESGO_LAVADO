@@ -15230,9 +15230,9 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 # P29/P30 RESIDUAL R01–R06 — 2026-12-11 — COD
 
 - **Base / rama:** `817a49f40e8a3f99609743163436b0c1fbe9ab2c` / `desarrollo`; Gate heredado `48874036132 SUCCESS`, no repetido.
-- **Commit funcional:** `67d939d26a64cf48b63c8e34925b5dd9fac0cb9f`.
+- **Commit funcional:** `81d0dbbc7e8b384a0251d8c21c3456d26e0bc35a` (incluye la corrección contractual posterior que traduce el DRAFT divergente a HTTP 409).
 - **Objetivo:** completar publicación gobernada, usos durables, idempotencia de borradores, guardas administrativas, recargas y regresiones R01–R06 de la orden vigente, sin repetir puntos acreditados.
-- **Archivos funcionales:** diez archivos selectivos del backend, pruebas de autorización/XE y frontend de configuración de cálculo; ningún archivo ajeno fue stageado.
+- **Archivos funcionales:** once archivos selectivos del backend, pruebas de autorización/XE y frontend de configuración de cálculo; ningún archivo ajeno fue stageado.
 - **Cambios:** snapshot inmutable y revalidación de publicación; usos de funciones, parámetros y catálogos con referencias de formularios publicados; conflicto 409 específico para DRAFT divergente y cero escrituras en retry idéntico; guardas de metadatos/estado y recargas autoritativas; rutas de reordenamiento y regresiones físicas/HTTP.
 - **Verificación COD:** revisión estática de contratos, imports, tipos, SQL, cursores, JSON, locks, transacciones, permisos, mocks y aserciones; `git diff --check` y `git diff --cached --check` sin errores. `codex-graph` no estaba disponible por ausencia de `.codex-graph/graph.json`.
 - **No ejecutado:** pruebas, build, restore, lint, E2E, Docker, Oracle XE, SQL*Plus, Playwright, HTTP/SQL institucional y UAT visual, por restricción expresa. `QUALITY_GATE=PENDING_GITHUB_ACTIONS`; no se declara PASS.
