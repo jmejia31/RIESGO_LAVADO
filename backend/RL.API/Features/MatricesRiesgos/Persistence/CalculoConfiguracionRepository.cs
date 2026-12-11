@@ -402,6 +402,35 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
         catch { await tx.RollbackAsync(); throw; }
     }
 
+    public async Task<bool> ActualizarFuncionMetadataAsync(long functionId, ActualizarFuncionMetadataDto dto, long usuarioId, string? ip)
+    {
+        await using var c = _db.CreateConnection(); await c.OpenAsync(); await using var tx = c.BeginTransaction();
+        try
+        {
+            string codigo; string nombreAnterior; string? descripcionAnterior; int row;
+            await using (var read = Command("SELECT FUN_CODIGO,FUN_NOMBRE,FUN_DESCRIPCION,FUN_VERSION_ROW FROM RL_MR_FUNCIONES WHERE FUN_ID=:id FOR UPDATE", c, tx))
+            {
+                read.Parameters.Add(P("id", functionId)); await using var r = await read.ExecuteReaderAsync();
+                if (!await r.ReadAsync()) { await tx.RollbackAsync(); return false; }
+                codigo = r.GetString(0); nombreAnterior = r.GetString(1); descripcionAnterior = NullString(r, 2); row = r.GetInt32(3);
+            }
+            if (row != dto.VersionRow) { await tx.RollbackAsync(); return false; }
+            int changed = await Execute(c, tx, "UPDATE RL_MR_FUNCIONES SET FUN_NOMBRE=:name,FUN_DESCRIPCION=:description,FUN_VERSION_ROW=FUN_VERSION_ROW+1 WHERE FUN_ID=:id AND FUN_VERSION_ROW=:p_version_row",
+                P("name", dto.Nombre), P("description", (object?)dto.Descripcion ?? DBNull.Value), P("id", functionId), P("p_version_row", dto.VersionRow));
+            if (changed != 1) { await tx.RollbackAsync(); return false; }
+            await _auditoria.RegistrarAsync(c, tx, "RL_MR_FUNCIONES", functionId.ToString(), "UPDATE",
+                AuditFormulaMetadataJson(codigo, nombreAnterior, descripcionAnterior, row),
+                AuditFormulaMetadataJson(codigo, dto.Nombre, dto.Descripcion, row + 1), usuarioId, null, ip, Modulo);
+            await tx.CommitAsync(); return true;
+        }
+        catch { await tx.RollbackAsync(); throw; }
+    }
+
+    public async Task<bool> CambiarEstadoFuncionAsync(long functionId, string estado, int versionRow, long usuarioId, string? ip)
+    {
+        return await CambiarEstadoMaestroAsync("RL_MR_FUNCIONES", "FUN_ID", "FUN_ESTADO", "FUN_VERSION_ROW", functionId, estado, versionRow, usuarioId, ip);
+    }
+
     public async Task<bool> CambiarEstadoFormulaVersionAsync(long versionId,CambiarEstadoConfiguracionDto dto,long usuarioId,string? ip)=>await ChangeVersionState(VersionResource.Formula,versionId,dto,usuarioId,ip);
     public async Task<bool> CambiarEstadoFuncionVersionAsync(long versionId,CambiarEstadoConfiguracionDto dto,long usuarioId,string? ip)=>await ChangeVersionState(VersionResource.Function,versionId,dto,usuarioId,ip);
 
@@ -446,6 +475,68 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
             int n = await Execute(c, tx, sql, P("type", type), P("integerValue", (object?)dto.ValorEntero ?? DBNull.Value), P("decimalValue", (object?)dto.ValorDecimal ?? DBNull.Value), P("booleanValue", dto.ValorBooleano.HasValue ? (dto.ValorBooleano.Value ? 1 : 0) : (object)DBNull.Value), P("textValue", (object?)dto.ValorTexto ?? DBNull.Value), P("dateValue", (object?)dto.ValorFecha ?? DBNull.Value), P("hash", hash), P("id", versionId), P("p_version_row", dto.VersionRow));
             if (n != 1) { await tx.RollbackAsync(); return false; }
             await _auditoria.RegistrarAsync(c, tx, "RL_MR_PARAMETRO_VERSIONES", versionId.ToString(), "UPDATE", null, AuditJson(versionId, dto.VersionRow + 1, "DRAFT"), usuarioId, null, ip, Modulo);
+            await tx.CommitAsync(); return true;
+        }
+        catch { await tx.RollbackAsync(); throw; }
+    }
+
+    public async Task<bool> ActualizarParametroMetadataAsync(long parameterId, ActualizarParametroMetadataDto dto, long usuarioId, string? ip)
+    {
+        await using var c = _db.CreateConnection(); await c.OpenAsync(); await using var tx = c.BeginTransaction();
+        try
+        {
+            string codigo; string nombreAnterior; string? descripcionAnterior; int row;
+            await using (var read = Command("SELECT PAC_CODIGO,PAC_NOMBRE,PAC_DESCRIPCION,PAC_VERSION_ROW FROM RL_MR_PARAMETROS_CALCULO WHERE PAC_ID=:id FOR UPDATE", c, tx))
+            {
+                read.Parameters.Add(P("id", parameterId)); await using var r = await read.ExecuteReaderAsync();
+                if (!await r.ReadAsync()) { await tx.RollbackAsync(); return false; }
+                codigo = r.GetString(0); nombreAnterior = r.GetString(1); descripcionAnterior = NullString(r, 2); row = r.GetInt32(3);
+            }
+            if (row != dto.VersionRow) { await tx.RollbackAsync(); return false; }
+            int changed = await Execute(c, tx, "UPDATE RL_MR_PARAMETROS_CALCULO SET PAC_NOMBRE=:name,PAC_DESCRIPCION=:description,PAC_VERSION_ROW=PAC_VERSION_ROW+1 WHERE PAC_ID=:id AND PAC_VERSION_ROW=:p_version_row",
+                P("name", dto.Nombre), P("description", (object?)dto.Descripcion ?? DBNull.Value), P("id", parameterId), P("p_version_row", dto.VersionRow));
+            if (changed != 1) { await tx.RollbackAsync(); return false; }
+            await _auditoria.RegistrarAsync(c, tx, "RL_MR_PARAMETROS_CALCULO", parameterId.ToString(), "UPDATE",
+                AuditFormulaMetadataJson(codigo, nombreAnterior, descripcionAnterior, row),
+                AuditFormulaMetadataJson(codigo, dto.Nombre, dto.Descripcion, row + 1), usuarioId, null, ip, Modulo);
+            await tx.CommitAsync(); return true;
+        }
+        catch { await tx.RollbackAsync(); throw; }
+    }
+
+    public async Task<bool> CambiarEstadoParametroAsync(long parameterId, string estado, int versionRow, long usuarioId, string? ip)
+    {
+        return await CambiarEstadoMaestroAsync("RL_MR_PARAMETROS_CALCULO", "PAC_ID", "PAC_ESTADO", "PAC_VERSION_ROW", parameterId, estado, versionRow, usuarioId, ip);
+    }
+
+    private async Task<bool> CambiarEstadoMaestroAsync(string table, string idColumn, string stateColumn, string rowColumn,
+        long id, string state, int versionRow, long usuarioId, string? ip)
+    {
+        string dependencyType = table == "RL_MR_FUNCIONES" ? "FUNCTION" : "PARAMETER";
+        string versionTable = table == "RL_MR_FUNCIONES" ? "RL_MR_FUNCION_VERSIONES" : "RL_MR_PARAMETRO_VERSIONES";
+        string versionIdColumn = table == "RL_MR_FUNCIONES" ? "FUV_ID" : "PAV_ID";
+        string masterForeignKey = table == "RL_MR_FUNCIONES" ? "FUV_FUNCION_ID" : "PAV_PARAMETRO_ID";
+        await using var c = _db.CreateConnection(); await c.OpenAsync(); await using var tx = c.BeginTransaction();
+        try
+        {
+            await using (var lockCommand = Command($"SELECT {idColumn} FROM {table} WHERE {idColumn}=:id AND {rowColumn}=:p_version_row FOR UPDATE", c, tx))
+            {
+                lockCommand.Parameters.Add(P("id", id)); lockCommand.Parameters.Add(P("p_version_row", versionRow));
+                await using var locked = await lockCommand.ExecuteReaderAsync();
+                if (!await locked.ReadAsync())
+                { await tx.RollbackAsync(); return false; }
+            }
+            if (!state.Equals("ACTIVE", StringComparison.OrdinalIgnoreCase))
+            {
+                string usageSql = $"SELECT COUNT(*) FROM RL_MR_CALC_PUBLICACION_DEPS d JOIN {versionTable} v ON v.{versionIdColumn}=d.RCD_VERSION_ID WHERE d.RCD_TIPO=:kind AND v.{masterForeignKey}=:id";
+                await using var usage = Command(usageSql, c, tx); usage.Parameters.Add(P("kind", dependencyType)); usage.Parameters.Add(P("id", id));
+                if (Convert.ToInt64(await usage.ExecuteScalarAsync(), CultureInfo.InvariantCulture) > 0)
+                    throw new InvalidOperationException("No se puede desactivar o retirar un recurso con dependencias publicadas vigentes; publique una sustitución compatible primero.");
+            }
+            int changed = await Execute(c, tx, $"UPDATE {table} SET {stateColumn}=:state,{rowColumn}={rowColumn}+1 WHERE {idColumn}=:id AND {rowColumn}=:p_version_row",
+                P("state", state), P("id", id), P("p_version_row", versionRow));
+            if (changed != 1) { await tx.RollbackAsync(); return false; }
+            await _auditoria.RegistrarAsync(c, tx, table, id.ToString(), "UPDATE", null, AuditJson(id, versionRow + 1, state), usuarioId, null, ip, Modulo);
             await tx.CommitAsync(); return true;
         }
         catch { await tx.RollbackAsync(); throw; }
@@ -780,12 +871,12 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
         string catalogSql = governed
             ? $@"SELECT c.CAT_ID,c.CAT_CODIGO,c.CAT_ACTIVO,c.CAT_ESTADO,c.CAT_ROL_SEMANTICO,c.CAT_HASH,r.CREV_VERSION,r.CREV_HASH,r.CREV_SNAPSHOT_JSON
                    FROM RL_MR_CATALOGOS_REVISIONES r JOIN RL_MR_CATALOGOS c ON c.CAT_ID=r.CREV_CATALOGO_ID
-                  WHERE r.CREV_ID=:revisionId AND c.CAT_ID=:catalogId AND c.CAT_ACTIVO=1{latestFilter}
+                  WHERE r.CREV_ID=:revisionId AND c.CAT_ID=:catalogId{(allowFrozenHistoricalRevision ? string.Empty : " AND c.CAT_ACTIVO=1")}{latestFilter}
                     FOR UPDATE OF c.CAT_ID"
             : $@"SELECT c.CAT_ID,c.CAT_CODIGO,c.CAT_ACTIVO,'PERSISTED' AS CAT_ESTADO,CAST(NULL AS VARCHAR2(80)) AS CAT_ROL_SEMANTICO,CAST(NULL AS VARCHAR2(64)) AS CAT_HASH,
                         r.CREV_VERSION,r.CREV_HASH,r.CREV_SNAPSHOT_JSON
                    FROM RL_MR_CATALOGOS_REVISIONES r JOIN RL_MR_CATALOGOS c ON c.CAT_ID=r.CREV_CATALOGO_ID
-                  WHERE r.CREV_ID=:revisionId AND c.CAT_ID=:catalogId AND c.CAT_ACTIVO=1{latestFilter}
+                  WHERE r.CREV_ID=:revisionId AND c.CAT_ID=:catalogId{(allowFrozenHistoricalRevision ? string.Empty : " AND c.CAT_ACTIVO=1")}{latestFilter}
                     FOR UPDATE OF c.CAT_ID";
 
         await using var catalog = Command(catalogSql, connection, transaction);
@@ -805,7 +896,7 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
         string snapshotJson = revision.GetString(8);
 
         if (!code.Equals(dependency.Codigo, StringComparison.OrdinalIgnoreCase)
-            || active != 1
+            || (!allowFrozenHistoricalRevision && active != 1)
             || revisionVersion != dependency.Version
             || !revisionHash.Equals(dependency.Hash, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException($"La revisión persistida del catálogo {dependency.Codigo} no coincide con los pins solicitados.");
@@ -814,8 +905,8 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
         {
             if (!allowFrozenHistoricalRevision && !catalogState.Equals("APPROVED", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException($"El catálogo '{code}' debe estar aprobado (APPROVED) para ser fijado como nueva dependencia de cálculo.");
-            if (allowFrozenHistoricalRevision && catalogState is "RETIRED" or "REJECTED")
-                throw new InvalidOperationException($"El catálogo '{code}' fue retirado o rechazado y no puede sostener una dependencia publicada.");
+            if (allowFrozenHistoricalRevision && catalogState.Equals("REJECTED", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"El catálogo '{code}' fue rechazado y no puede sostener una dependencia publicada.");
             if (!allowFrozenHistoricalRevision && !string.IsNullOrWhiteSpace(catalogHash)
                 && !catalogHash.Equals(revisionHash, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException($"El hash del catálogo '{code}' no coincide con su revisión vigente.");

@@ -124,6 +124,14 @@ export class FormBuilderComponent implements OnInit, OnChanges {
   get catalogosCentralesError(): string | null {
     return this.catalogosCentralesErrorSignal();
   }
+  private readonly catalogosCentralesCargandoSignal = signal(false);
+  @Input()
+  set catalogosCentralesCargando(value: boolean) {
+    this.catalogosCentralesCargandoSignal.set(value === true);
+  }
+  get catalogosCentralesCargando(): boolean {
+    return this.catalogosCentralesCargandoSignal();
+  }
   @Input() errorFeedback: string | null = null;
   @Input() mensajeFeedback: string | null = null;
 
@@ -356,7 +364,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
   });
 
   readonly catalogosBibliotecaCount = computed<number | null>(() => {
-    if (this.catalogosCentralesError) return null;
+    if (this.catalogosCentralesCargando || this.catalogosCentralesError) return null;
     const vistos = new Set<string>();
     for (const c of this.catalogosCentralesSignal()) {
       const key = canonicalCatalogCode(c.codigo);
@@ -367,6 +375,16 @@ export class FormBuilderComponent implements OnInit, OnChanges {
 
   readonly catalogosUnificados = computed<CatalogoListaUnificada[]>(() => {
     const locales = this.catalogosList();
+    if (this.catalogosCentralesCargando) {
+      return locales.map(local => ({
+        codigo: local.codigo,
+        nombre: local.nombre,
+        elementos: local.elementos.length,
+        local,
+        central: null,
+        estado: 'local-historico'
+      }));
+    }
     const localesPorCodigo = new Map(locales.map(c => [canonicalCatalogCode(c.codigo), c]));
     const centrales = this.catalogosCentralesProyectados();
     const centralesPorCodigo = new Map(centrales.map(item => [canonicalCatalogCode(item.catalogo.codigo), item]));
@@ -425,6 +443,10 @@ export class FormBuilderComponent implements OnInit, OnChanges {
 
   incorporarCatalogoCentralAlBorrador(central: CatalogoMatrices): void {
     if (this.bloqueadoParaMutacion || !this.esAdministrador) return;
+    if (this.catalogosCentralesCargando) {
+      this.feedbackCatalogo.set({ tipo: 'info', mensaje: 'La biblioteca central se está actualizando; espere a que finalice la verificación antes de incorporar un catálogo.' });
+      return;
+    }
     if (this.catalogosCentralesError) {
       this.feedbackCatalogo.set({ tipo: 'error', mensaje: 'La biblioteca central no está verificada; no se permite incorporar catálogos hasta recargar correctamente.' });
       return;
@@ -448,6 +470,10 @@ export class FormBuilderComponent implements OnInit, OnChanges {
 
   async actualizarRevisionCatalogoDesdeBiblioteca(central: CatalogoMatrices): Promise<void> {
     if (this.bloqueadoParaMutacion || !this.esAdministrador || this.confirmandoActualizacionCatalogo) return;
+    if (this.catalogosCentralesCargando) {
+      this.feedbackCatalogo.set({ tipo: 'info', mensaje: 'La biblioteca central se está actualizando; espere a que finalice la verificación antes de sincronizar una revisión.' });
+      return;
+    }
     if (this.catalogosCentralesError) {
       this.feedbackCatalogo.set({ tipo: 'error', mensaje: 'La biblioteca central no está verificada; no se permite actualizar revisiones hasta recargar correctamente.' });
       return;
@@ -804,6 +830,11 @@ export class FormBuilderComponent implements OnInit, OnChanges {
           return;
         }
       } else {
+        if (this.catalogosCentralesCargando) {
+          activo.codigoCatalogo = previo?.codigoCatalogo;
+          this.feedbackCatalogo.set({ tipo: 'error', mensaje: 'La biblioteca central está actualizándose; se conservó la asociación anterior.' });
+          return;
+        }
         if (this.catalogosCentralesError) {
           activo.codigoCatalogo = previo?.codigoCatalogo;
           this.feedbackCatalogo.set({ tipo: 'error', mensaje: 'La biblioteca central no está verificada; no se puede asociar un catálogo central hasta recargar correctamente.' });

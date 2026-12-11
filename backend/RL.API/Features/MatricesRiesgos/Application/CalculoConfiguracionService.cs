@@ -189,6 +189,25 @@ public sealed class CalculoConfiguracionService : ICalculoConfiguracionService
         catch (Exception ex) { return Failure(ex); }
     }
 
+    public async Task<ServiceResult> ActualizarFuncionMetadataAsync(long id, ActualizarFuncionMetadataDto dto, long usuarioId, string? ip)
+    {
+        if (id <= 0 || dto is null) return ServiceResult.BadRequest("La función y sus metadatos son obligatorios.");
+        try
+        {
+            dto.Nombre = CalculoConfiguracionValidation.NormalizeFormulaName(dto.Nombre);
+            dto.Descripcion = CalculoConfiguracionValidation.NormalizeFormulaDescription(dto.Descripcion);
+            return await Changed(await _repository.ActualizarFuncionMetadataAsync(id, dto, usuarioId, ip));
+        }
+        catch (Exception ex) { return Failure(ex); }
+    }
+
+    public async Task<ServiceResult> CambiarEstadoFuncionAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip)
+    {
+        if (id <= 0 || dto is null || !IsMasterState(dto.Estado)) return ServiceResult.BadRequest("Estado de función inválido.");
+        try { return await Changed(await _repository.CambiarEstadoFuncionAsync(id, dto.Estado.Trim().ToUpperInvariant(), dto.VersionRow, usuarioId, ip)); }
+        catch (Exception ex) { return Failure(ex); }
+    }
+
     public async Task<ServiceResult> CambiarEstadoFuncionVersionAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip) =>
         await ChangeVersion(id, dto, (version, state, row) => _repository.CambiarEstadoFuncionVersionAsync(version, new CambiarEstadoConfiguracionDto { Estado = state, VersionRow = row }, usuarioId, ip));
 
@@ -223,6 +242,25 @@ public sealed class CalculoConfiguracionService : ICalculoConfiguracionService
     public async Task<ServiceResult> ActualizarParametroBorradorAsync(long id, ActualizarParametroBorradorDto dto, long usuarioId, string? ip)
     {
         try { CalculoConfiguracionValidation.ValidateParameterVersion(dto); return await Changed(await _repository.ActualizarParametroBorradorAsync(id, dto, usuarioId, ip)); }
+        catch (Exception ex) { return Failure(ex); }
+    }
+
+    public async Task<ServiceResult> ActualizarParametroMetadataAsync(long id, ActualizarParametroMetadataDto dto, long usuarioId, string? ip)
+    {
+        if (id <= 0 || dto is null) return ServiceResult.BadRequest("El parámetro y sus metadatos son obligatorios.");
+        try
+        {
+            dto.Nombre = CalculoConfiguracionValidation.NormalizeFormulaName(dto.Nombre);
+            dto.Descripcion = CalculoConfiguracionValidation.NormalizeFormulaDescription(dto.Descripcion);
+            return await Changed(await _repository.ActualizarParametroMetadataAsync(id, dto, usuarioId, ip));
+        }
+        catch (Exception ex) { return Failure(ex); }
+    }
+
+    public async Task<ServiceResult> CambiarEstadoParametroAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip)
+    {
+        if (id <= 0 || dto is null || !IsMasterState(dto.Estado)) return ServiceResult.BadRequest("Estado de parámetro inválido.");
+        try { return await Changed(await _repository.CambiarEstadoParametroAsync(id, dto.Estado.Trim().ToUpperInvariant(), dto.VersionRow, usuarioId, ip)); }
         catch (Exception ex) { return Failure(ex); }
     }
 

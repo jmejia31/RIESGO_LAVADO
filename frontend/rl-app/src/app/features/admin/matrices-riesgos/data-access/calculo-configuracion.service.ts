@@ -7,7 +7,9 @@ import {
   ActualizarFormulaBorradorDto,
   ActualizarFormulaMetadataDto,
   ActualizarFuncionBorradorDto,
+  ActualizarFuncionMetadataDto,
   ActualizarParametroBorradorDto,
+  ActualizarParametroMetadataDto,
   CambiarEstadoConfiguracionDto,
   DependenciaRecursoCalculoDto,
   CrearFormulaDto,
@@ -112,6 +114,14 @@ export class CalculoConfiguracionService {
     return this.http.put<ApiMessage>(`${this.apiUrl}/funcion-versiones/${versionId}`, dto, { ...this.confirmadoJson, context: createHttpErrorScopeContext('local') });
   }
 
+  actualizarFuncionMetadata(id: number, dto: ActualizarFuncionMetadataDto): Observable<ApiMessage> {
+    return this.http.put<ApiMessage>(`${this.apiUrl}/funciones/${id}/metadatos`, dto, { ...this.confirmadoJson, context: createHttpErrorScopeContext('local') });
+  }
+
+  cambiarEstadoFuncion(id: number, dto: CambiarEstadoConfiguracionDto): Observable<ApiMessage> {
+    return this.http.patch<ApiMessage>(`${this.apiUrl}/funciones/${id}/estado`, dto, { ...this.confirmadoJson, context: createHttpErrorScopeContext('local') });
+  }
+
   listarFuncionVersiones(funcionId: number): Observable<FuncionVersionDto[]> {
     return this.http.get<ApiResponse<FuncionVersionDto[]>>(`${this.apiUrl}/funciones/${funcionId}/versiones`, { context: createHttpErrorScopeContext('local') }).pipe(map(r => r.datos ?? []));
   }
@@ -142,6 +152,14 @@ export class CalculoConfiguracionService {
 
   actualizarParametroBorrador(versionId: number, dto: ActualizarParametroBorradorDto): Observable<ApiMessage> {
     return this.http.put<ApiMessage>(`${this.apiUrl}/parametro-versiones/${versionId}`, dto, { ...this.confirmadoJson, context: createHttpErrorScopeContext('local') });
+  }
+
+  actualizarParametroMetadata(id: number, dto: ActualizarParametroMetadataDto): Observable<ApiMessage> {
+    return this.http.put<ApiMessage>(`${this.apiUrl}/parametros/${id}/metadatos`, dto, { ...this.confirmadoJson, context: createHttpErrorScopeContext('local') });
+  }
+
+  cambiarEstadoParametro(id: number, dto: CambiarEstadoConfiguracionDto): Observable<ApiMessage> {
+    return this.http.patch<ApiMessage>(`${this.apiUrl}/parametros/${id}/estado`, dto, { ...this.confirmadoJson, context: createHttpErrorScopeContext('local') });
   }
 
   listarParametroVersiones(parametroId: number): Observable<ParametroVersionDto[]> {

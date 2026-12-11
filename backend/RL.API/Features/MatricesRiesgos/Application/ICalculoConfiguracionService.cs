@@ -24,6 +24,8 @@ public interface ICalculoConfiguracionService
     Task<ServiceResult<long>> CrearFuncionAsync(CrearFuncionDto dto, long usuarioId, string? ip);
     Task<ServiceResult<long>> CrearFuncionVersionAsync(long id, CrearFuncionVersionDto dto, long usuarioId, string? ip);
     Task<ServiceResult> ActualizarFuncionBorradorAsync(long id, ActualizarFuncionBorradorDto dto, long usuarioId, string? ip);
+    Task<ServiceResult> ActualizarFuncionMetadataAsync(long id, ActualizarFuncionMetadataDto dto, long usuarioId, string? ip);
+    Task<ServiceResult> CambiarEstadoFuncionAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip);
     Task<ServiceResult> CambiarEstadoFuncionVersionAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip);
     Task<ServiceResult<IReadOnlyList<FuncionVersionDto>>> ListarFuncionVersionesAsync(long id);
     Task<ServiceResult<IReadOnlyList<FuncionArgumentoDto>>> ListarFuncionArgumentosAsync(long id);
@@ -33,6 +35,8 @@ public interface ICalculoConfiguracionService
     Task<ServiceResult<long>> CrearParametroAsync(CrearParametroDto dto, long usuarioId, string? ip);
     Task<ServiceResult<long>> CrearParametroVersionAsync(long id, CrearParametroVersionDto dto, long usuarioId, string? ip);
     Task<ServiceResult> ActualizarParametroBorradorAsync(long id, ActualizarParametroBorradorDto dto, long usuarioId, string? ip);
+    Task<ServiceResult> ActualizarParametroMetadataAsync(long id, ActualizarParametroMetadataDto dto, long usuarioId, string? ip);
+    Task<ServiceResult> CambiarEstadoParametroAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip);
     Task<ServiceResult> CambiarEstadoParametroVersionAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip);
     Task<ServiceResult<IReadOnlyList<DependenciaRecursoCalculoDto>>> ListarDependenciasPublicablesAsync();
     Task<ServiceResult> PublicarVersionRecursoAsync(string tipo, long versionId, PublicarRecursoCalculoDto dto, long usuarioId, string? ip);

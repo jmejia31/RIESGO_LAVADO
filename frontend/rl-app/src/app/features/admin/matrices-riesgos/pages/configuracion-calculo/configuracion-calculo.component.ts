@@ -79,6 +79,12 @@ interface FormulaMetadataForm {
   versionRow: number;
 }
 
+interface RecursoMetadataForm {
+  nombre: string;
+  descripcion: string;
+  versionRow: number;
+}
+
 interface FunctionDraftForm {
   codigo: string;
   nombre: string;
@@ -199,12 +205,16 @@ export class ConfiguracionCalculoComponent implements OnInit {
   readonly modoFormulaMetadata = signal(false);
   readonly modoFuncion = signal<'none' | 'create' | 'version' | 'edit'>('none');
   readonly modoParametro = signal<'none' | 'create' | 'version' | 'edit'>('none');
+  readonly modoFuncionMetadata = signal(false);
+  readonly modoParametroMetadata = signal(false);
   readonly formulaVersionEditando = signal<FormulaVersionDto | null>(null);
   readonly funcionVersionEditando = signal<FuncionVersionDto | null>(null);
   readonly parametroVersionEditando = signal<ParametroVersionDto | null>(null);
 
   formulaForm: FormulaDraftForm = this.nuevaFormulaForm();
   formulaMetadataForm: FormulaMetadataForm = this.nuevaFormulaMetadataForm();
+  funcionMetadataForm: RecursoMetadataForm = this.nuevoRecursoMetadataForm();
+  parametroMetadataForm: RecursoMetadataForm = this.nuevoRecursoMetadataForm();
   funcionForm: FunctionDraftForm = this.nuevaFuncionForm();
   parametroForm: ParameterDraftForm = this.nuevoParametroForm();
   funcionArgumentosForm: FuncionArgumentoGuardarDto[] = [];
@@ -1317,6 +1327,60 @@ export class ConfiguracionCalculoComponent implements OnInit {
   prepararNuevoParametro(): void { this.conflictoConcurrencia.set(null); this.limpiarMensajes(); this.parametroForm = this.nuevoParametroForm(); this.parametroVersionEditando.set(null); this.modoParametro.set('create'); this.parametroSeleccionado.set(null); }
   prepararVersionParametro(): void { this.conflictoConcurrencia.set(null); this.limpiarMensajes(); this.parametroForm = this.nuevoParametroForm(); this.parametroVersionEditando.set(null); this.modoParametro.set('version'); }
 
+  prepararEdicionFuncionMetadata(item = this.funcionSeleccionada()): void {
+    if (!item || !this.esAdministrador()) return;
+    this.funcionMetadataForm = { nombre: item.nombre, descripcion: item.descripcion ?? '', versionRow: item.versionRow };
+    this.modoFuncionMetadata.set(true);
+  }
+
+  prepararEdicionParametroMetadata(item = this.parametroSeleccionado()): void {
+    if (!item || !this.esAdministrador()) return;
+    this.parametroMetadataForm = { nombre: item.nombre, descripcion: item.descripcion ?? '', versionRow: item.versionRow };
+    this.modoParametroMetadata.set(true);
+  }
+
+  metadataFormularioValido(form: RecursoMetadataForm): boolean {
+    return form.nombre.trim().length > 0 && form.nombre.trim().length <= 150 && form.descripcion.trim().length <= 1000;
+  }
+
+  async guardarFuncionMetadata(): Promise<void> {
+    const item = this.funcionSeleccionada();
+    if (!item || !this.metadataFormularioValido(this.funcionMetadataForm) || this.operacionEnCurso()) return;
+    if (!await this.confirmarGuardado('Guardar metadatos de función', '¿Desea guardar el nombre y la descripción de esta función?')) return;
+    const expectedId = item.id; const expectedRow = this.funcionMetadataForm.versionRow;
+    this.ejecutar(this.config.actualizarFuncionMetadata(expectedId, { nombre: this.funcionMetadataForm.nombre.trim(), descripcion: this.funcionMetadataForm.descripcion.trim() || null, versionRow: expectedRow })).subscribe({
+      next: () => this.config.obtenerFuncion(expectedId).subscribe({
+        next: actualizada => { if (this.funcionSeleccionada()?.id !== expectedId) return; this.funciones.update(items => items.map(value => value.id === expectedId ? actualizada : value)); this.funcionSeleccionada.set(actualizada); this.modoFuncionMetadata.set(false); this.finalizar('Metadatos de función actualizados.'); },
+        error: error => this.fallar(error, 'Los metadatos se guardaron, pero no se pudo refrescar la función.')
+      }),
+      error: error => this.fallar(error, 'No se pudieron actualizar los metadatos de la función.', 'FUNCTION')
+    });
+  }
+
+  async guardarParametroMetadata(): Promise<void> {
+    const item = this.parametroSeleccionado();
+    if (!item || !this.metadataFormularioValido(this.parametroMetadataForm) || this.operacionEnCurso()) return;
+    if (!await this.confirmarGuardado('Guardar metadatos de parámetro', '¿Desea guardar el nombre y la descripción de este parámetro?')) return;
+    const expectedId = item.id; const expectedRow = this.parametroMetadataForm.versionRow;
+    this.ejecutar(this.config.actualizarParametroMetadata(expectedId, { nombre: this.parametroMetadataForm.nombre.trim(), descripcion: this.parametroMetadataForm.descripcion.trim() || null, versionRow: expectedRow })).subscribe({
+      next: () => this.config.obtenerParametro(expectedId).subscribe({
+        next: actualizado => { if (this.parametroSeleccionado()?.id !== expectedId) return; this.parametros.update(items => items.map(value => value.id === expectedId ? actualizado : value)); this.parametroSeleccionado.set(actualizado); this.modoParametroMetadata.set(false); this.finalizar('Metadatos de parámetro actualizados.'); },
+        error: error => this.fallar(error, 'Los metadatos se guardaron, pero no se pudo refrescar el parámetro.')
+      }),
+      error: error => this.fallar(error, 'No se pudieron actualizar los metadatos del parámetro.', 'PARAMETER')
+    });
+  }
+
+  async cambiarEstadoFuncion(item: FuncionDto, estado: 'INACTIVE' | 'ACTIVE' | 'RETIRED'): Promise<void> {
+    if (!this.esAdministrador() || this.operacionEnCurso() || !await this.confirmar(`¿Cambiar el estado de ${item.codigo}?`)) return;
+    this.ejecutar(this.config.cambiarEstadoFuncion(item.id, { estado, versionRow: item.versionRow })).subscribe({ next: () => { this.finalizar('Estado de función actualizado.'); this.cargar(); }, error: error => this.fallar(error, 'No se pudo cambiar el estado de la función.', 'FUNCTION') });
+  }
+
+  async cambiarEstadoParametro(item: ParametroDto, estado: 'INACTIVE' | 'ACTIVE' | 'RETIRED'): Promise<void> {
+    if (!this.esAdministrador() || this.operacionEnCurso() || !await this.confirmar(`¿Cambiar el estado de ${item.codigo}?`)) return;
+    this.ejecutar(this.config.cambiarEstadoParametro(item.id, { estado, versionRow: item.versionRow })).subscribe({ next: () => { this.finalizar('Estado de parámetro actualizado.'); this.cargar(); }, error: error => this.fallar(error, 'No se pudo cambiar el estado del parámetro.', 'PARAMETER') });
+  }
+
   formulaFormularioValido(): boolean {
     return !!this.formulaForm.expresion.trim()
       && (this.modoFormula() !== 'create' || (!!this.formulaForm.codigo.trim() && !!this.formulaForm.nombre.trim()));
@@ -1939,6 +2003,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
   private nuevaFormulaForm(): FormulaDraftForm { return { codigo: '', nombre: '', descripcion: '', expresion: '', tipoResultado: 'DECIMAL' }; }
   private nuevaFormulaMetadataForm(): FormulaMetadataForm { return { nombre: '', descripcion: '', versionRow: 0 }; }
+  private nuevoRecursoMetadataForm(): RecursoMetadataForm { return { nombre: '', descripcion: '', versionRow: 0 }; }
   private nuevaFuncionForm(): FunctionDraftForm { return { codigo: '', nombre: '', descripcion: '', categoria: 'CALCULO', tipo: 'NATIVE', tipoResultado: 'DECIMAL', handlerKey: '', definicionDsl: '', minArity: 1, maxArity: 1 }; }
   private nuevoParametroForm(): ParameterDraftForm { return { codigo: '', nombre: '', descripcion: '', tipo: 'DECIMAL', valorEntero: null, valorDecimal: null, valorBooleano: null, valorTexto: '', valorFecha: '' }; }
   private posicion<T extends { id: number }>(items: T[], selected: T | null): string { const index = selected ? items.findIndex(item => item.id === selected.id) : -1; return index >= 0 ? `${index + 1} de ${items.length}` : `${items.length} resultados`; }

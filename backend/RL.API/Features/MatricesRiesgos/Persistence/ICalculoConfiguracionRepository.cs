@@ -26,6 +26,8 @@ public interface ICalculoConfiguracionRepository
     Task<long> CrearFuncionAsync(CrearFuncionDto dto, long usuarioId, string? ip);
     Task<long> CrearFuncionVersionAsync(long funcionId, CrearFuncionVersionDto dto, long usuarioId, string? ip);
     Task<bool> ActualizarFuncionBorradorAsync(long versionId, ActualizarFuncionBorradorDto dto, long usuarioId, string? ip);
+    Task<bool> ActualizarFuncionMetadataAsync(long functionId, ActualizarFuncionMetadataDto dto, long usuarioId, string? ip);
+    Task<bool> CambiarEstadoFuncionAsync(long functionId, string estado, int versionRow, long usuarioId, string? ip);
     Task<bool> CambiarEstadoFuncionVersionAsync(long versionId, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip);
     Task<IReadOnlyList<FuncionVersionDto>> ListarFuncionVersionesAsync(long funcionId);
     Task<IReadOnlyList<FuncionArgumentoDto>> ListarFuncionArgumentosAsync(long versionId);
@@ -35,6 +37,8 @@ public interface ICalculoConfiguracionRepository
     Task<long> CrearParametroAsync(CrearParametroDto dto, long usuarioId, string? ip);
     Task<long> CrearParametroVersionAsync(long parametroId, CrearParametroVersionDto dto, long usuarioId, string? ip);
     Task<bool> ActualizarParametroBorradorAsync(long versionId, ActualizarParametroBorradorDto dto, long usuarioId, string? ip);
+    Task<bool> ActualizarParametroMetadataAsync(long parameterId, ActualizarParametroMetadataDto dto, long usuarioId, string? ip);
+    Task<bool> CambiarEstadoParametroAsync(long parameterId, string estado, int versionRow, long usuarioId, string? ip);
     Task<bool> CambiarEstadoParametroVersionAsync(long versionId, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip);
     Task<IReadOnlyList<ParametroVersionDto>> ListarParametroVersionesAsync(long parametroId);
     Task<IReadOnlyList<CatalogRevisionSnapshot>> ListarRevisionesCatalogoPersistidasAsync();

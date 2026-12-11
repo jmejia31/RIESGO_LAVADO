@@ -176,6 +176,13 @@ public sealed class FuncionDto
     public int VersionRow { get; set; }
 }
 
+public sealed class ActualizarFuncionMetadataDto
+{
+    [Required, StringLength(150)] public string Nombre { get; set; } = string.Empty;
+    [StringLength(1000)] public string? Descripcion { get; set; }
+    [Range(1, int.MaxValue)] public int VersionRow { get; set; }
+}
+
 public sealed class FuncionVersionDto
 {
     public long Id { get; set; }
@@ -262,6 +269,13 @@ public sealed class ParametroDto
     public string Tipo { get; set; } = string.Empty;
     public string Estado { get; set; } = string.Empty;
     public int VersionRow { get; set; }
+}
+
+public sealed class ActualizarParametroMetadataDto
+{
+    [Required, StringLength(150)] public string Nombre { get; set; } = string.Empty;
+    [StringLength(1000)] public string? Descripcion { get; set; }
+    [Range(1, int.MaxValue)] public int VersionRow { get; set; }
 }
 
 public sealed class ParametroVersionDto

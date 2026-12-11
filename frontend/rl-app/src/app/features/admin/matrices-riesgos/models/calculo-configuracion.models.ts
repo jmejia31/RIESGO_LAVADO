@@ -172,6 +172,12 @@ export interface ActualizarFuncionBorradorDto extends CrearFuncionVersionDto {
   versionRow: number;
 }
 
+export interface ActualizarFuncionMetadataDto {
+  nombre: string;
+  descripcion?: string | null;
+  versionRow: number;
+}
+
 export interface ParametroDto {
   id: number;
   codigo: string;
@@ -214,6 +220,12 @@ export interface CrearParametroDto {
 }
 
 export interface ActualizarParametroBorradorDto extends CrearParametroVersionDto {
+  versionRow: number;
+}
+
+export interface ActualizarParametroMetadataDto {
+  nombre: string;
+  descripcion?: string | null;
   versionRow: number;
 }
 

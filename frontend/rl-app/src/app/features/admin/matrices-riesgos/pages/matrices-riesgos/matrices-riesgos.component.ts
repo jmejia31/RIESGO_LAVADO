@@ -464,6 +464,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   readonly formulasCentralesMetadataDisponible = signal(false);
   readonly catalogosCentralDisponibles = signal<CatalogoMatrices[]>([]);
   readonly catalogosCentralError = signal<string | null>(null);
+  readonly catalogosCentralCargando = signal(false);
   readonly formulaCoincidencias = signal<Readonly<Record<string, FormulaCoincidenciaEstado>>>({});
   private centralFormulasSolicitud = 0;
   private centralCatalogosSolicitud = 0;
@@ -3264,10 +3265,12 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   cargarCatalogosCentrales(): void {
     if (!this.catalogosService) return;
     const solicitud = ++this.centralCatalogosSolicitud;
+    this.catalogosCentralCargando.set(true);
     this.catalogosCentralError.set(null);
     if (typeof this.catalogosService.bibliotecaMatrices !== 'function') {
       this.catalogosCentralDisponibles.set([]);
       this.catalogosCentralError.set('No se pudo consultar la biblioteca central verificada de catálogos. Se conservan los snapshots guardados en este borrador y se bloqueó la incorporación central.');
+      this.catalogosCentralCargando.set(false);
       return;
     }
 
@@ -3322,11 +3325,13 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         }
         this.catalogosCentralDisponibles.set([...porCodigo.values()]);
         this.catalogosCentralError.set(null);
+        this.catalogosCentralCargando.set(false);
       },
       error: () => {
         if (solicitud !== this.centralCatalogosSolicitud) return;
         this.catalogosCentralDisponibles.set([]);
         this.catalogosCentralError.set('No se pudo consultar la biblioteca central verificada de catálogos. Se conservan los snapshots guardados en este borrador y se bloqueó la incorporación o actualización central.');
+        this.catalogosCentralCargando.set(false);
       }
     });
   }

@@ -309,4 +309,37 @@ public sealed class CalculoConfiguracionContractTests
         string registrationBody = repository[registrationStart..registrationEnd];
         Assert.DoesNotContain("INSERT INTO RL_MR_FORMULA_USOS", registrationBody, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public void FunctionAndParameterAdministration_ExposesTypedMetadataAndMasterStateContracts()
+    {
+        string controller = Read("backend/RL.API/Features/MatricesRiesgos/CalculoConfiguracionController.cs");
+        string service = Read("backend/RL.API/Features/MatricesRiesgos/Application/CalculoConfiguracionService.cs");
+        string repository = Read("backend/RL.API/Features/MatricesRiesgos/Persistence/CalculoConfiguracionRepository.cs");
+
+        Assert.Contains("funciones/{id:long}/metadatos", controller, StringComparison.Ordinal);
+        Assert.Contains("funciones/{id:long}/estado", controller, StringComparison.Ordinal);
+        Assert.Contains("parametros/{id:long}/metadatos", controller, StringComparison.Ordinal);
+        Assert.Contains("parametros/{id:long}/estado", controller, StringComparison.Ordinal);
+        Assert.Contains("ActualizarFuncionMetadataAsync", service, StringComparison.Ordinal);
+        Assert.Contains("ActualizarParametroMetadataAsync", service, StringComparison.Ordinal);
+        Assert.Contains("CambiarEstadoMaestroAsync", repository, StringComparison.Ordinal);
+        Assert.Contains("RL_MR_CALC_PUBLICACION_DEPS", repository, StringComparison.Ordinal);
+        Assert.Contains("_auditoria.RegistrarAsync", repository, StringComparison.Ordinal);
+        Assert.Contains("VersionRow", repository, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FrozenCatalogPins_UseExactRevisionWithoutRequiringCurrentActiveIdentity()
+    {
+        string repository = Read("backend/RL.API/Features/MatricesRiesgos/Persistence/CalculoConfiguracionRepository.cs");
+        int start = repository.IndexOf("private static async Task ValidatePublicationDependencyAsync", StringComparison.Ordinal);
+        int end = repository.IndexOf("private static CatalogRevisionSnapshot ParseAndValidateCatalogRevision", start, StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start);
+        string body = repository[start..end];
+        Assert.Contains("allowFrozenHistoricalRevision ? string.Empty : \" AND c.CAT_ACTIVO=1\"", body, StringComparison.Ordinal);
+        Assert.Contains("allowFrozenHistoricalRevision && catalogState.Equals(\"REJECTED\"", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("allowFrozenHistoricalRevision && catalogState is \"RETIRED\"", body, StringComparison.Ordinal);
+        Assert.Contains("r.CREV_ID=:revisionId AND c.CAT_ID=:catalogId", body, StringComparison.Ordinal);
+    }
 }

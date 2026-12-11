@@ -89,6 +89,16 @@ public sealed class CalculoConfiguracionController : ControllerBase
     [AuditRequired("Actualización de borrador de función")]
     public async Task<IActionResult> ActualizarFuncionBorrador(long id, [FromBody] ActualizarFuncionBorradorDto dto) => Responder(await _service.ActualizarFuncionBorradorAsync(id, dto, UsuarioId(), Ip()));
 
+    [HttpPut("funciones/{id:long}/metadatos")]
+    [Authorize(Roles = SystemRoles.Administrador)]
+    [AuditRequired("Actualización de metadatos descriptivos de función")]
+    public async Task<IActionResult> ActualizarFuncionMetadata(long id, [FromBody] ActualizarFuncionMetadataDto dto) => Responder(await _service.ActualizarFuncionMetadataAsync(id, dto, UsuarioId(), Ip()));
+
+    [HttpPatch("funciones/{id:long}/estado")]
+    [Authorize(Roles = SystemRoles.Administrador)]
+    [AuditRequired("Cambio de estado de función")]
+    public async Task<IActionResult> CambiarEstadoFuncion(long id, [FromBody] CambiarEstadoConfiguracionDto dto) => Responder(await _service.CambiarEstadoFuncionAsync(id, dto, UsuarioId(), Ip()));
+
     [HttpGet("funciones/{id:long}/versiones")]
     public async Task<IActionResult> ListarFuncionVersiones(long id) => Responder(await _service.ListarFuncionVersionesAsync(id));
 
@@ -117,6 +127,16 @@ public sealed class CalculoConfiguracionController : ControllerBase
     [HttpPut("parametro-versiones/{id:long}")]
     [AuditRequired("Actualización de borrador de parámetro")]
     public async Task<IActionResult> ActualizarParametroBorrador(long id, [FromBody] ActualizarParametroBorradorDto dto) => Responder(await _service.ActualizarParametroBorradorAsync(id, dto, UsuarioId(), Ip()));
+
+    [HttpPut("parametros/{id:long}/metadatos")]
+    [Authorize(Roles = SystemRoles.Administrador)]
+    [AuditRequired("Actualización de metadatos descriptivos de parámetro")]
+    public async Task<IActionResult> ActualizarParametroMetadata(long id, [FromBody] ActualizarParametroMetadataDto dto) => Responder(await _service.ActualizarParametroMetadataAsync(id, dto, UsuarioId(), Ip()));
+
+    [HttpPatch("parametros/{id:long}/estado")]
+    [Authorize(Roles = SystemRoles.Administrador)]
+    [AuditRequired("Cambio de estado de parámetro")]
+    public async Task<IActionResult> CambiarEstadoParametro(long id, [FromBody] CambiarEstadoConfiguracionDto dto) => Responder(await _service.CambiarEstadoParametroAsync(id, dto, UsuarioId(), Ip()));
 
     [HttpGet("parametros/{id:long}/versiones")]
     public async Task<IActionResult> ListarParametroVersiones(long id) => Responder(await _service.ListarParametroVersionesAsync(id));
