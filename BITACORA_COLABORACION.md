@@ -15075,3 +15075,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Documentación:** expediente, estado y ambos sidecars quedan pendientes de checksum definitivo y commit documental. Los cambios ajenos del checkout permanecen fuera del stage.
 - **Publicación/estado:** aún no se ha realizado el único push selectivo; `origin/desarrollo`, `EVIDENCE_COMMIT_SHA` y `FINAL_COMMIT_SHA` quedan pendientes. Issue #65 sigue abierta, Issue #66 pausada, Nivel 6 prohibido y no se autoriza instalación DBA.
 
+# 2026-12-11 — Issue #65 Nivel 5: reparación íntegra R1–R5 tras Gate 48696811173 (COD)
+
+- **Base/fallo:** `c0a319c9f7f60e26fb63886a01abb9ffb7b41cc3`; Gate `48696811173` `FAILURE` en paso 15 por un `CS1061` residual (`DeniedServiceCalls`). El Gate anterior `48692326210` también queda registrado como fallido; las cifras de backend/E2E/XE se conservan únicamente como evidencia histórica de `48684930840`.
+- **Commit funcional:** `6642e8b6`; siete archivos funcionales: prueba RBAC, suite Oracle XE/CLI, validador autoritativo, migrador .NET, SQL 68/69 y regresión frontend.
+- **R1–R4:** eliminado el símbolo huérfano y reforzada la matriz 401/403/roles/módulos; implementados modos explícitos `--preflight-catalog-governance` y `--apply-catalog-governance` con plan tipado, transferencia parametrizada y guardia de ejecución; pruebas físicas de CLOB, restricciones, CLI, divergencia y rollback; 403 frontend sin fallback y dependencia administrativa no consultada por consumidores.
+- **Validación COD:** revisión estática, búsqueda de símbolos y `git diff --check` (`PASS`). No ejecutados tests, builds, restore, lint, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales. Los marcadores solo se emiten desde aserciones CI reales.
+- **R5:** expediente actualizado con matriz R1–R5 y Gate veraz; sidecars pendientes de checksum definitivo y commit documental. Cambios ajenos permanecen fuera del stage.
+- **Punto exacto:** crear commit documental, verificar ambos hashes, realizar el único push selectivo y esperar el nuevo Quality Gate. Issue #65 abierta; Nivel 6 prohibido.
+

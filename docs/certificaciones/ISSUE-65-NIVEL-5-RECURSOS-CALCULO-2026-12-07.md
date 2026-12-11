@@ -1,5 +1,32 @@
 # Issue #65 — Nivel 5, recursos de cálculo
 
+## Addendum residual COD — reparación íntegra R1–R5 sobre Gate 48696811173 (2026-12-11)
+
+**BASE_SHA:** `c0a319c9f7f60e26fb63886a01abb9ffb7b41cc3`
+**PREVIOUS_FAILED_GATE:** `48692326210` — `FAILURE`; no ejecutó las pruebas posteriores.
+**QUALITY_GATE_48696811173:** `FAILURE`; paso 15, un error `CS1061` en `CatalogosAuthorizationIntegrationTests.cs:173` por referencia residual a `DeniedServiceCalls`; pasos 16–50 omitidos. No se atribuyen a este Gate resultados backend/frontend/E2E/XE.
+**HISTORICAL_GREEN_GATE:** `48684930840` — `SUCCESS`; única fuente de las cifras históricas preservadas.
+**FUNCTIONAL_COMMIT_SHA:** `6642e8b62786c9cfc67e49f033e935b3f212af1f`
+**SOURCE_CODE_SHA:** `6642e8b62786c9cfc67e49f033e935b3f212af1f`
+**NEW_QUALITY_GATE:** `PENDING_GITHUB_ACTIONS`
+**EVIDENCE_COMMIT_SHA:** `PENDING_DOCUMENTAL_COMMIT`
+**FINAL_COMMIT_SHA:** `PENDING_SINGLE_PUSH`
+**GITHUB_REMOTE_VERIFIED:** `PENDING_SINGLE_PUSH`
+**SECURITY_SCAN:** `PENDING_GITHUB_ACTIONS`
+**REVIEW_READY:** `READY_FOR_INDEPENDENT_REVIEW`
+
+### Matriz de cumplimiento R1–R5
+
+| Requisito | Archivos/símbolos | Implementación | Evidencia CI prevista | Estado local |
+|---|---|---|---|---|
+| R1 compilación/RBAC | `CatalogosAuthorizationIntegrationTests.cs` | elimina `DeniedServiceCalls`, contabiliza roles/dominos/módulos mediante `Record`, añade 401 inválido/expirado y denegaciones sin llamadas | compilación y host HTTP reales | revisión estática; no ejecutado localmente |
+| R2 preflight/roles | `Program.cs`, `CatalogGovernancePostcheckValidator.cs`, SQL 68 | `--preflight-catalog-governance`, `--apply-catalog-governance`, parseo CLOB completo, hash/identidad/nombre/rol, DDL solo bajo identificador de aplicación y UPDATE parametrizado por identidad/revisión/versión/hash | XE 0/8→8/8, rol físico y CLOB Unicode posterior a 32K | revisión estática; no ejecutado localmente |
+| R3 SQL/CLI/rollback | SQL 69, suite Oracle | rechazos físicos de restricción/índice, CLI 0/1/2, JSON inválido, divergencia, timeout con árbol de proceso y rollback fail-closed | marcadores solo después de aserciones XE reales | revisión estática; no ejecutado localmente |
+| R4 autorización frontend | `configuracion-calculo.component.ts/spec.ts` | no-admin no consulta dependencias administrativas; 403 no degrada a inactivos; regresión focal | Vitest/ESLint CI | revisión estática; no ejecutado localmente |
+| R5 veracidad documental | expediente, bitácora, estado y sidecars | Gate fallido separado de Gate histórico; hashes recalculados sobre bytes finales | verificación remota del commit documental | pendiente del commit documental |
+
+Los casos anteriores son código y pruebas preparados para GitHub Actions; ninguno se declara ejecutado por COD. No se ejecutaron tests, builds, restore, lint, Docker, Oracle XE, SQL*Plus, Playwright ni accesos Oracle institucionales. Issue #65 permanece abierta; Issue #66 pausada; Nivel 6 y la instalación DBA institucional no autorizados.
+
 ## Addendum residual COD — corrección consolidada P01–P08 sobre Gate 48692326210 (2026-12-10)
 
 **BASE_REMOTE_SHA:** `51f7cc2fd6ba3c8b56b250d4ec7ff251e87c8f9e`

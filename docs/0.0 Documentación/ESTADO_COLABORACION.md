@@ -7570,3 +7570,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Protecciones:** cambios ajenos permanecen sin stage; no se modifica `main`, producción, Issue #64, Issue #66, MP01, motor, fórmulas, permisos ni visuales. Issue #65 permanece abierta; Nivel 6 prohibido.
 - **Punto siguiente:** recalcular/verificar ambos sidecars, commit documental, push selectivo único a `origin/desarrollo`, verificar remoto y esperar el nuevo Quality Gate y revisión independiente de CHAT.
 
+# ESTADO VIGENTE — COD, Issue #65 Nivel 5, reparación íntegra R1–R5 (2026-12-11)
+
+- **Continuidad:** base `c0a319c9f7f60e26fb63886a01abb9ffb7b41cc3`; Gate `48696811173` falló en compilación por `DeniedServiceCalls`; commit funcional nuevo `6642e8b6`.
+- **R1:** matriz HTTP cubre 401 inválido/expirado, 403 sin llamada, módulos 2/10/ambos y roles; `Record` refleja llamadas reales; no quedan referencias a `DeniedServiceCalls`.
+- **R2/R3:** migrador con preflight/apply explícitos y plan CLOB estructurado; transferencia parametrizada de roles; guardia SQL 68; pruebas XE físicas preparadas para CLOB >32K, restricciones, CLI, divergencias e rollback. No se declaran ejecutadas localmente.
+- **R4:** separación administrativa frontend preservada; fallback solo para `BasePersisted`, nunca para 403; regresión focal añadida.
+- **R5:** expediente con matriz R1–R5, Gate histórico separado y resultados nuevos pendientes. `QUALITY_GATE=PENDING_GITHUB_ACTIONS`; `SOURCE_CODE_SHA=6642e8b62786c9cfc67e49f033e935b3f212af1f`; commit documental, checksum final y verificación remota pendientes.
+- **Protecciones:** no se modifican `main`, producción, Issue #64, Issue #66, MP01, motor, fórmulas, permisos ni visuales. Cambios ajenos permanecen fuera del stage.
+- **Punto siguiente:** verificar checksums, commit documental, un único push selectivo a `origin/desarrollo`, y esperar CI/CHAT/Javier. Issue #65 abierta; Nivel 6 prohibido.
+
