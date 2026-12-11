@@ -1210,3 +1210,14 @@ SELECT p.RCP_ID, p.RCP_RECURSO_TIPO, p.RCP_VERSION_ID, p.RCP_CODIGO, p.RCP_VERSI
 - **Archivos:** tres archivos frontend del constructor/página de matrices. Sin cambios backend, SQL, DBA, Oracle, permisos, motor, MP01, `main` ni producción.
 - **Verificación:** revisión estática focal y `git diff --check` (`PASS`); cero pruebas, builds, lint, restore, Docker, Oracle XE, SQL*Plus, Playwright o accesos institucionales locales.
 - **Estado:** `QUALITY_GATE=PENDING_GITHUB_ACTIONS`; Issue #65 abierta; #64 congelada; #66 pausada; Nivel 6 no iniciado.
+
+## N5-CIERRE-ADMIN-FINAL — 2026-12-11 — COD
+
+- `BASELINE_SOURCE_CODE_SHA=14cbf52385e957c12806135efce78bf3ce1449a5`.
+- `FUNCTIONAL_COMMIT_SHA=6c4b1796e4a7a3f13f5195d01fc3c9efdd925acb`.
+- `QUALITY_GATE_REVIEWED=48834739488`; la API reporta `completed/success` en todos los pasos, aunque la orden lo refería como `FAILURE`; no se inventa causa.
+- `QUALITY_GATE_RUN=PENDING_GITHUB_ACTIONS` para el nuevo push; no se declara PASS nuevo.
+
+N5B queda implementado con estados de carga/verificación, recargas monotónicas, descarte de respuestas tardías y protección fail-closed; no se reutilizan respuestas centrales antiguas, no se eliminan snapshots locales y no se autoimportan recursos. N5C/N5D incorporan administración tipada de metadatos y estado maestro con RBAC, auditoría, `VersionRow` y guardia de dependencias. N5E conserva el flujo existente de catálogos y elementos. N5F acepta una revisión histórica únicamente mediante el pin durable exacto de revisión, hash y runtime hash; nuevas incorporaciones siguen exigiendo catálogo activo, APPROVED, latest y hash. N5G añade regresiones contractuales de rutas, autorización, auditoría, concurrencia, dependencias y pin histórico.
+
+La revisión estática cubrió imports, símbolos, firmas, rutas, SQL parametrizado, tipos, bindings y pruebas; `git diff --cached --check` no reportó errores. No se ejecutaron pruebas, compilación, restore, lint, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales. El esquema de pins ausente/incompleto mantiene el fallo cerrado; no se ejecutó DDL. Issue #65 permanece abierta; Nivel 6 prohibido.

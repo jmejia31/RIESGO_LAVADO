@@ -15112,6 +15112,15 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Trazabilidad:** expediente, estado y ambos sidecars se actualizarán con el checksum definitivo. No se declara aprobado el nuevo Gate.
 - **Punto exacto:** commit documental, único push selectivo, verificación remota y enlace del nuevo Quality Gate. Issue #65 abierta; #64 congelada; #66 pausada; Nivel 6 prohibido.
 
+# 2026-12-11 — Issue #65: N5-CIERRE-ADMIN-FINAL (COD)
+
+- **Base:** `14cbf52385e957c12806135efce78bf3ce1449a5`; Gate `48834739488` revisado por API: todos sus jobs/pasos `completed/success`, incluidos Oracle XE y quality gates. Se conserva la discrepancia con el reporte textual `FAILURE` sin inventar causa.
+- **Commit funcional:** `6c4b1796` (SHA completo en expediente/handoff). Contratos, rutas y UI tipados para metadatos/estado maestro de funciones/parámetros, RBAC administrativo, auditoría, `VersionRow` y bloqueo por dependencias publicadas.
+- **N5B/N5F:** carga/verificación y respuestas tardías protegidas; no se reutilizan recursos centrales obsoletos durante error, no se eliminan snapshots locales y no se autoimportan recursos. Pin histórico solo por revisión/hash/runtime hash durable exactos; nuevos pins siguen exigiendo activo, APPROVED, latest y hash.
+- **N5C/N5D/N5E/N5G:** administración homogeneizada sin gestor paralelo; catálogo/versionado existente preservado; regresiones contractuales añadidas. CI pendiente.
+- **Verificación:** revisión estática focal y `git diff --cached --check`; no se ejecutaron pruebas, compilación, restore, lint, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales. No se requirió DDL; esquema de pins ausente falla cerrado.
+- **Punto de continuación:** expediente/checksums, commit documental, único push selectivo, verificación remota y UAT de Javier/CHAT. Issue #65 abierta; Nivel 6 prohibido.
+
 # 2026-12-11 — Issue #65: N5-CIERRE-ADMIN, disponibilidad y recarga dinámica (COD)
 
 - **Fecha/hora local:** 2026-12-11, `America/Tegucigalpa`.

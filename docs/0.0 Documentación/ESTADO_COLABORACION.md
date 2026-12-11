@@ -7660,3 +7660,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Verificación:** revisión estática focal y `git diff --check` (`PASS`). No se ejecutaron pruebas, builds, lint, restore, E2E, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales; no se declara Gate PASS.
 - **Trazabilidad:** commit documental y checksums se actualizarán sobre bytes definitivos; push selectivo pendiente. Issue #65 abierta; Nivel 6 no iniciado.
 
+# ESTADO VIGENTE — COD, Issue #65 Nivel 5, N5-CIERRE-ADMIN-FINAL (2026-12-11)
+
+- **Continuidad:** base `14cbf52385e957c12806135efce78bf3ce1449a5`; commit funcional `6c4b1796` (SHA completo en expediente). Gate `48834739488` figura `SUCCESS` en API para todos sus pasos; queda registrada la discrepancia con el reporte textual `FAILURE`.
+- **N5B:** recursos con loading/verificación, recarga monotónica, descarte de respuestas obsoletas y protección fail-closed; snapshots y cambios pendientes intactos.
+- **N5C/N5D:** metadatos/estados maestros con endpoints tipados, RBAC módulo 10 + administrador, auditoría, `VersionRow` y guardia de dependencias publicadas.
+- **N5E/N5F:** flujo de catálogos preservado; pin histórico solo por revisión/hash/runtime hash durable exactos. Nuevas incorporaciones mantienen activo, APPROVED, latest y hash; no hay autoimportación.
+- **N5G:** regresiones contractuales añadidas; CI pendiente. COD solo hizo revisión estática y `git diff --cached --check`; no pruebas/builds/lint/restore/E2E/Docker/XE/SQL*Plus/Playwright ni acceso institucional.
+- **Protecciones:** no se toca main, producción, MP01, #64, #66, motor, scripts DBA, publicaciones/hashes/pins existentes ni recursos institucionales; cambios ajenos fuera del stage. Issue #65 abierta; Nivel 6 prohibido.
+
