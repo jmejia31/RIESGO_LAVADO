@@ -465,6 +465,8 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   readonly catalogosCentralDisponibles = signal<CatalogoMatrices[]>([]);
   readonly catalogosCentralError = signal<string | null>(null);
   readonly formulaCoincidencias = signal<Readonly<Record<string, FormulaCoincidenciaEstado>>>({});
+  private centralFormulasSolicitud = 0;
+  private centralCatalogosSolicitud = 0;
   definicionTecnica = '';
 
   readonly seccionesModal = computed(() => {
@@ -3200,9 +3202,11 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
   private cargarFormulasCentrales(): void {
     if (!this.calculoConfig) return;
+    const solicitud = ++this.centralFormulasSolicitud;
     this.formulasCentralesMetadataDisponible.set(false);
     this.calculoConfig.listarFormulas(false, 'local').subscribe({
       next: formulas => {
+        if (solicitud !== this.centralFormulasSolicitud) return;
         if (formulas.length === 0) {
           this.formulasCentralDisponibles.set([]);
           this.formulasCentralesMetadataDisponible.set(true);
@@ -3219,6 +3223,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
           map(resultados => resultados.sort((a, b) => a.index - b.index))
         ).subscribe({
           next: resultados => {
+            if (solicitud !== this.centralFormulasSolicitud) return;
             this.formulasCentralDisponibles.set(resultados.flatMap(({ formula, versiones }) => versiones
             .map(versionItem => ({
               formulaId: formula.id,
@@ -3237,20 +3242,28 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
             this.formulasCentralesMetadataDisponible.set(true);
           },
           error: () => {
+            if (solicitud !== this.centralFormulasSolicitud) return;
             this.formulasCentralDisponibles.set([]);
             this.formulasCentralesMetadataDisponible.set(false);
           }
         });
       },
       error: () => {
+        if (solicitud !== this.centralFormulasSolicitud) return;
         this.formulasCentralDisponibles.set([]);
         this.formulasCentralesMetadataDisponible.set(false);
       }
     });
   }
 
+  recargarRecursosBibliotecaDesdeBuilder(): void {
+    this.cargarFormulasCentrales();
+    this.cargarCatalogosCentrales();
+  }
+
   cargarCatalogosCentrales(): void {
     if (!this.catalogosService) return;
+    const solicitud = ++this.centralCatalogosSolicitud;
     this.catalogosCentralError.set(null);
     if (typeof this.catalogosService.bibliotecaMatrices !== 'function') {
       this.catalogosCentralDisponibles.set([]);
@@ -3271,6 +3284,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
     forkJoin({ biblioteca: biblioteca$, pendientes: adminPendientes$ }).subscribe({
       next: ({ biblioteca, pendientes }) => {
+        if (solicitud !== this.centralCatalogosSolicitud) return;
         const verificados = biblioteca.filter(item => {
           const estado = (item.estado ?? '').trim().toUpperCase();
           return item.activo
@@ -3310,6 +3324,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         this.catalogosCentralError.set(null);
       },
       error: () => {
+        if (solicitud !== this.centralCatalogosSolicitud) return;
         this.catalogosCentralDisponibles.set([]);
         this.catalogosCentralError.set('No se pudo consultar la biblioteca central verificada de catálogos. Se conservan los snapshots guardados en este borrador y se bloqueó la incorporación o actualización central.');
       }

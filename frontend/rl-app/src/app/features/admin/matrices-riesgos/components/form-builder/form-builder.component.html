@@ -173,7 +173,7 @@
               @if (cat.local && catalogoEstaEnUso(cat.codigo)) { <div class="mt-2 flex items-center gap-1 text-[10px] font-medium text-ihss-700 bg-ihss-50 px-2 py-0.5 rounded-md"><span>🔗 En uso por {{ camposQueUsanCatalogo(cat.codigo).length }} campo(s)</span></div> }
               <div class="mt-1 flex items-center justify-between gap-2 text-[10px] text-slate-500">
                 <span>{{ cat.estado === 'incorporado' ? 'Incorporado' : cat.estado === 'actualizable' ? 'Nueva revisión disponible' : cat.estado === 'pendiente' ? 'Pendiente / no utilizable' : cat.estado === 'local-historico' ? 'Snapshot local histórico' : 'Disponible' }}</span>
-                @if (cat.central && cat.local) { <button type="button" (click)="$event.stopPropagation(); seleccionarCatalogoCentral(cat.central)" class="text-ihss-700 hover:underline" [attr.aria-label]="'Consultar revisión central de ' + cat.nombre">Consultar central</button> }
+                @if (cat.central && cat.local) { <button type="button" (click)="$event.stopPropagation(); seleccionarCatalogoCentral(cat.central)" class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-ihss-700 hover:bg-ihss-50" [attr.aria-label]="'Consultar revisión central de ' + cat.nombre" [title]="'Consultar revisión central de ' + cat.nombre"><app-action-icon action="view"></app-action-icon></button> }
               </div>
               @if (cat.central && !cat.local && !bloqueadoParaMutacion && esAdministrador && cat.estado === 'disponible') { <button type="button" (click)="$event.stopPropagation(); incorporarCatalogoCentralAlBorrador(cat.central)" class="mt-2 inline-flex h-7 w-7 items-center justify-center rounded-lg bg-ihss-50 text-ihss-700 hover:bg-ihss-100" [title]="'Incorporar catálogo ' + cat.nombre" [attr.aria-label]="'Incorporar catálogo ' + cat.nombre"><app-action-icon action="create"></app-action-icon></button> }
               @if (cat.central && cat.local && !bloqueadoParaMutacion && esAdministrador && cat.estado === 'actualizable') { <button type="button" (click)="$event.stopPropagation(); actualizarRevisionCatalogoDesdeBiblioteca(cat.central)" class="mt-2 inline-flex h-7 w-7 items-center justify-center rounded-lg border border-ihss-200 bg-white text-ihss-700 hover:bg-ihss-50" [title]="'Sincronizar revisión de ' + cat.nombre" [attr.aria-label]="'Sincronizar revisión de ' + cat.nombre"><app-action-icon action="sync"></app-action-icon></button> }
@@ -187,7 +187,7 @@
               </button>
             </div>
           }
-          @if (catalogosCentralesDisponiblesEnTab().length > 0) { <button type="button" (click)="recargarCatalogosCentrales.emit()" class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50" title="Recargar biblioteca central" aria-label="Recargar biblioteca central"><app-action-icon action="refresh"></app-action-icon></button> }
+          <button type="button" (click)="recargarCatalogosCentrales.emit()" class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50" title="Recargar biblioteca central" aria-label="Recargar biblioteca central"><app-action-icon action="refresh"></app-action-icon></button>
         </div>
       </aside>
 
