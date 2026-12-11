@@ -45,6 +45,28 @@ No se ejecutaron localmente pruebas, builds, lint, restore, Docker, Oracle XE, S
 
 No se ejecutaron localmente pruebas, builds, lint, restore, E2E, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales. Issue #65 permanece abierta; Issue #64 congelada; Issue #66 pausada; Nivel 6 prohibido.
 
+## Addendum residual COD — corrección terminal TS2322 y remanentes R2–R5 (2026-12-11)
+
+**BASE_SHA:** `1b66fe3a2cb1fec82a28a6a9953db6e3ef4e754c`
+**QUALITY_GATE_48847369412:** `COMPLETED / FAILURE`; R1 acreditado con backend `1554 PASS, 0 FAIL, 18 SKIP`, Oracle XE PASS y `47/47` recursos publicados. El fallo terminal fue exclusivamente tres TS2322 en `prepararVersionParametro`; los pasos posteriores quedaron omitidos.
+**HISTORICAL_GREEN_RESULTS:** preservados; no se atribuyen al nuevo delta.
+**FUNCTIONAL_COMMIT_SHA:** `39a77fb89082209a509cf72c6c2a6c17d5afc9e0`
+**SOURCE_CODE_SHA:** `39a77fb89082209a509cf72c6c2a6c17d5afc9e0`
+**NEW_QUALITY_GATE:** `PENDING_GITHUB_ACTIONS`
+**EVIDENCE_COMMIT_SHA:** `PENDING_DOCUMENTAL_COMMIT`
+**FINAL_COMMIT_SHA:** `PENDING_SINGLE_PUSH`
+**GITHUB_REMOTE_VERIFIED:** `PENDING_SINGLE_PUSH`
+**SECURITY_SCAN:** `PENDING_GITHUB_ACTIONS`
+
+### Cumplimiento de la orden residual
+
+- **1:** `prepararVersionParametro` reutiliza `cargarParametroVersion(borrador)`, conserva `?? null`/`?? ''`, identidad del maestro, valores `0`/`false` y no crea versiones duplicadas.
+- **2:** la supersesión ya no se infiere por ausencia de retiro. La aprobación registra `supersedesCatalogId`; la guarda exige una sucesora única aprobada/activa, revisión exacta y coincidencia de hashes. La ausencia o ambigüedad mantiene el rechazo.
+- **3–4:** acciones de elementos sobre catálogos vigentes preparan/reutilizan un único borrador, resuelven el clon por código estable, recargan autoritativamente ante éxito o fallo y no mutan publicados; la edición administrativa captura payload/identidad y recarga versiones después de publicación.
+- **5:** se incorporaron regresiones Angular para borrador de catálogo vigente y contrato tipado de parámetros, regresión Oracle XE diferencial de sucesora durable y contrato de auditoría. Las suites acreditadas previas se preservan.
+
+Se realizó revisión estática de tipos, nullabilidad, DTO, rutas, SQL parametrizado, auditoría, estados, plantillas y pruebas, además de `git diff --check`. No se ejecutaron localmente pruebas, builds, lint, restore, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales. No se declara PASS del nuevo Gate; Issue #65 abierta; Nivel 6 prohibido.
+
 ## Addendum residual COD — corrección SQL 69 y restauración de fixtures sobre Gate 48710884975 (2026-12-11)
 
 **BASE_SHA:** `c575f68dee08118f76677f96ad5c6fd8042ae43a`

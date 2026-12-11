@@ -15121,6 +15121,14 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Trazabilidad:** expediente y checksums se actualizarán sobre bytes definitivos. No se declara PASS del nuevo Gate. Issue #65 abierta; #64 congelada; #66 pausada; Nivel 6 prohibido.
 - **Punto exacto:** commit documental, checksum, único push selectivo, verificación remota y enlace del nuevo Quality Gate.
 
+# 2026-12-11 — Issue #65 Nivel 5: residual definitivo TS2322/R2–R5 (COD)
+
+- **Base/fallo:** `1b66fe3a2cb1fec82a28a6a9953db6e3ef4e754c`; Gate `48847369412` FAILURE terminal por tres TS2322 en el editor de parámetros. R1 y los resultados físicos previos quedaron preservados.
+- **Commit funcional:** `39a77fb89082209a509cf72c6c2a6c17d5afc9e0`; siete archivos: backend de catálogos/pins, pruebas Oracle/contrato y frontend de configuración/pruebas.
+- **Correcciones:** reutilización tipada de DRAFT, supersesión durable con auditoría de aprobación, mutaciones de elementos desde catálogo vigente mediante borrador único, recarga autoritativa y regresiones focales reales.
+- **Validación COD:** revisión estática focal y `git diff --check`; no ejecutados tests, builds, restore, lint, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales.
+- **Trazabilidad:** expediente, estado y ambos sidecars se recalcularán sobre bytes definitivos. No se declara PASS del nuevo Gate. Issue #65 abierta; #64 congelada; #66 pausada; Nivel 6 prohibido.
+
 # 2026-12-11 — Issue #65: N5-CIERRE-ADMIN-FINAL (COD)
 
 - **Base:** `14cbf52385e957c12806135efce78bf3ce1449a5`; Gate `48834739488` revisado por API: todos sus jobs/pasos `completed/success`, incluidos Oracle XE y quality gates. Se conserva la discrepancia con el reporte textual `FAILURE` sin inventar causa.

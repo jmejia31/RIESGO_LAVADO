@@ -7678,3 +7678,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Trazabilidad:** expediente, bitácora y estado actualizados; checksums y commit documental pendientes. Cambios ajenos permanecen fuera del stage; Issue #65 abierta; Nivel 6 prohibido.
 - **Punto siguiente:** recalcular ambos sidecars, commit documental, único push selectivo, verificar HEAD remoto y enlazar el nuevo Quality Gate sin esperar su resultado.
 
+# ESTADO VIGENTE — COD, Issue #65 Nivel 5, residual definitivo TS2322/R2–R5 (2026-12-11)
+
+- **Continuidad:** base `1b66fe3a2cb1fec82a28a6a9953db6e3ef4e754c`; Gate `48847369412` terminó FAILURE por tres TS2322; backend, Oracle XE, RBAC y 47/47 previos permanecen acreditados en ese SHA.
+- **Código:** `39a77fb89082209a509cf72c6c2a6c17d5afc9e0`; parámetro DRAFT reutilizado por helper tipado; sucesión histórica con evidencia durable; acciones vigentes mediante borrador; recargas y publicación autoritativas.
+- **Regresiones:** Angular de catálogo/parámetro, contrato de auditoría y flujo Oracle XE diferencial de sucesora; no ejecutadas localmente por restricción expresa.
+- **Verificación:** revisión estática focal y `git diff --check` realizados. Nuevo `QUALITY_GATE=PENDING_GITHUB_ACTIONS`; no se atribuye certificación anticipada.
+- **Protecciones:** cambios ajenos preservados fuera del stage; no se toca main, producción, MP01, históricos, pins aprobados, #64, #66 ni Nivel 6.
+- **Punto siguiente:** recalcular sidecars, commit documental y único push selectivo; luego revisión independiente de CHAT y validación CI/UAT.
+
