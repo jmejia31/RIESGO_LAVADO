@@ -15130,3 +15130,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Trazabilidad:** expediente, estado y ambos sidecars se actualizarán con el checksum definitivo. No se declara PASS del nuevo Gate.
 - **Punto exacto:** commit documental, único push selectivo, verificación remota y enlace del nuevo Quality Gate. Issue #65 abierta; #64 congelada; #66 pausada; Nivel 6 prohibido.
 
+# 2026-12-11 — Issue #65 Nivel 5: corrección unitaria frontend tras Gate 48712412704 (COD)
+
+- **Base/fallo:** `cd83cc0525dcecf6f1b2cb023a8735e6eb5884e5`; Gate `48712412704` `COMPLETED/FAILURE`. El paso 32 físico fue PASS con 47/47 publicaciones; fallaron dos unitarias frontend por respuestas simuladas pendientes y aislamiento insuficiente de mocks.
+- **Commit funcional:** `e9e3215c9b1514e3c5daf3384796b7deba8586d1`; único archivo funcional: `configuracion-calculo.component.spec.ts`.
+- **Correcciones:** reset por caso de todos los mocks compartidos con defaults restaurados; escenario administrativo no-409 sin cola `matrices`; error de revisiones en `bibliotecaMatrices`; consumidor módulo 10 construido con rol no administrador antes de `detectChanges`.
+- **Validación COD:** revisión estática focal y `git diff --check` realizados. No ejecutados tests, builds, lint, restore, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales.
+- **Trazabilidad:** expediente, estado y ambos sidecars se actualizarán con el checksum definitivo. No se declara PASS del nuevo Gate.
+- **Punto exacto:** commit documental, único push selectivo, verificación remota y enlace del nuevo Quality Gate. Issue #65 abierta; #64 congelada; #66 pausada; Nivel 6 prohibido.
+

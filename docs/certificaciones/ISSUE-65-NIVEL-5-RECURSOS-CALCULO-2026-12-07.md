@@ -1,5 +1,26 @@
 # Issue #65 — Nivel 5, recursos de cálculo
 
+## Addendum residual COD — corrección unitaria frontend sobre Gate 48712412704 (2026-12-11)
+
+**BASE_SHA:** `cd83cc0525dcecf6f1b2cb023a8735e6eb5884e5`
+**QUALITY_GATE_48712412704:** `COMPLETED / FAILURE`; el paso 32 físico de Nivel 5 fue PASS (`ISSUE65_LEVEL5_ORACLE_XE=PASS`, `ISSUE65_XE_CERTIFICATION=PASS`, `ISSUE65_XE_47_PUBLISHED=47/47`). El paso frontend reportó 1250 PASS y 2 fallos unitarios por colas de mocks pendientes y aislamiento insuficiente del consumidor módulo 10.
+**HISTORICAL_GREEN_GATE:** `48684930840` — `SUCCESS`; preservado y no atribuido a este delta.
+**FUNCTIONAL_COMMIT_SHA:** `e9e3215c9b1514e3c5daf3384796b7deba8586d1`
+**SOURCE_CODE_SHA:** `e9e3215c9b1514e3c5daf3384796b7deba8586d1`
+**NEW_QUALITY_GATE:** `PENDING_GITHUB_ACTIONS`
+**EVIDENCE_COMMIT_SHA:** `PENDING_DOCUMENTAL_COMMIT`
+**FINAL_COMMIT_SHA:** `PENDING_SINGLE_PUSH`
+**GITHUB_REMOTE_VERIFIED:** `PENDING_SINGLE_PUSH`
+**SECURITY_SCAN:** `PENDING_GITHUB_ACTIONS`
+
+### Correcciones efectuadas
+
+- N5-P28-VISTA: se eliminó la respuesta pendiente de `matrices` del escenario administrativo no-409; la falla de revisiones se simula en `bibliotecaMatrices`, y se verifica que no se activa el fallback `matrices(true, 'local')`.
+- Consumidor módulo 10: todos los mocks compartidos se restablecen por caso con implementaciones por defecto; el fixture no administrador se crea con el rol falso antes de `detectChanges`, y se conservan las aserciones de no consulta administrativa/gobernanza.
+- No se modificaron backend, scripts DBA, lógica productiva frontend, permisos, workflows, MP01, main ni producción.
+
+No se ejecutaron localmente pruebas, builds, lint, restore, Docker, Oracle XE, SQL*Plus, Playwright ni acceso institucional. Issue #65 permanece abierta; Issue #64 congelada; Issue #66 pausada; Nivel 6 prohibido.
+
 ## Addendum residual COD — corrección SQL 69 y restauración de fixtures sobre Gate 48710884975 (2026-12-11)
 
 **BASE_SHA:** `c575f68dee08118f76677f96ad5c6fd8042ae43a`

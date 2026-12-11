@@ -7624,3 +7624,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Protecciones:** cambios ajenos permanecen fuera del stage; no se toca `main`, producción, #64, #66, MP01, motor, fórmulas, permisos ni visuales. Issue #65 abierta; Nivel 6 prohibido.
 - **Punto siguiente:** recalcular/verificar sidecars, commit documental, único push selectivo, verificación remota y nuevo enlace de Quality Gate.
 
+# ESTADO VIGENTE — COD, Issue #65 Nivel 5, corrección unitaria frontend (2026-12-11)
+
+- **Continuidad:** base `cd83cc0525dcecf6f1b2cb023a8735e6eb5884e5`; Gate `48712412704` dejó PASS el paso físico XE de Nivel 5 y falló dos unitarias frontend por aislamiento de mocks.
+- **Código:** `e9e3215c9b1514e3c5daf3384796b7deba8586d1`; solo `configuracion-calculo.component.spec.ts`. Mocks restablecidos por caso y rol consumidor preparado antes de crear fixture.
+- **Verificación:** revisión estática focal y `git diff --check` realizados. No ejecutados tests, builds, restore, lint, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales. `QUALITY_GATE=PENDING_GITHUB_ACTIONS`.
+- **Trazabilidad:** `SOURCE_CODE_SHA=e9e3215c9b1514e3c5daf3384796b7deba8586d1`; expediente, bitácora y estado actualizados; checksums y commit documental pendientes.
+- **Protecciones:** no se modifican backend, scripts DBA, lógica productiva frontend, `main`, producción, #64, #66, MP01, motor, fórmulas, permisos ni visuales. Issue #65 abierta; Nivel 6 prohibido.
+- **Punto siguiente:** recalcular/verificar sidecars, commit documental, único push selectivo, verificación remota y nuevo enlace de Quality Gate.
+
