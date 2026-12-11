@@ -7606,6 +7606,15 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Documentación:** sidecars pendientes del checksum final del expediente y del SHA documental. Cambios ajenos del checkout permanecen fuera del stage.
 - **Punto siguiente:** completar SHA/checksums, commit documental, único push selectivo, verificar remoto y enlazar el nuevo Quality Gate. Issue #65 abierta; #64 congelada; #66 pausada; Nivel 6 prohibido.
 
+# ESTADO VIGENTE — COD, Issue #65 Nivel 5, N5-BIBLIOTECA-DINÁMICA (2026-12-11)
+
+- **Continuidad:** base `888a3524248178c3af537d7ff2531b0bdef40f02`; Gate `48811431043` `SUCCESS` preservado. Commit funcional `4552d90371693f7fecc2b225a21b853f42f12473`.
+- **Código:** proyección única `catalogosUnificados`, deduplicación canónica, contador `catalogosBibliotecaCount` independiente de búsqueda y valor indeterminado `—` ante error de biblioteca; toolbar, pestaña, panel y statusbar muestran el total central verificado. Incorporados se muestran aparte.
+- **Dinámica:** se conserva la recarga autoritativa al abrir/reabrir versiones para biblioteca y recursos de cálculo; no se modifican fórmulas, funciones, parámetros, servicios, API, DB ni backend.
+- **Regresión:** 15 centrales/11 locales, cuatro `CALCULO`, filtro CAT_ de cuatro resultados sin alterar total, crecimiento 15→16→17 y formulario nuevo con 0 snapshots.
+- **Validación:** revisión estática y `git diff --cached --check` (`PASS`). No ejecutadas pruebas/builds/lint/restore/E2E/Docker/XE/SQL*Plus/Playwright ni accesos institucionales. `QUALITY_GATE=PENDING_GITHUB_ACTIONS`.
+- **Punto siguiente:** recalcular/verificar sidecars, commit documental, único push selectivo, verificar remoto y enlazar Gate. Issue #65 abierta; #64 congelada; #66 pausada; Nivel 6 prohibido.
+
 # ESTADO VIGENTE — COD, Issue #65 Nivel 5, corrección residual Y0–Y4 (2026-12-11)
 
 - **Continuidad:** base `65189603235275cfff9e424683e26bef1e3a6a6b`; Gate `48707899383` falló en paso 32 por fixture Y0 inconsistente y orden físico Y3 inválido; los pasos posteriores quedaron omitidos.

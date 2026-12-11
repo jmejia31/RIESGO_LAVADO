@@ -15122,6 +15122,15 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **No ejecutado por instrucción expresa:** pruebas unitarias, build, lint, restore, E2E, Docker, Oracle XE, SQL*Plus, Playwright y cualquier acceso SQL/HTTP institucional. No se declara PASS del nuevo Gate.
 - **Punto de continuación:** completar expediente/checksums, realizar un único push selectivo a `origin/desarrollo` y esperar Quality Gate remoto y revisión/UAT de CHAT y Javier. Issue #65 permanece abierta; Nivel 6 prohibido.
 
+# 2026-12-11 — Issue #65: N5-BIBLIOTECA-DINÁMICA (COD)
+
+- **Base:** `888a3524248178c3af537d7ff2531b0bdef40f02`; Gate previo `48811431043` `SUCCESS`, no repetido.
+- **Commit funcional:** `4552d90371693f7fecc2b225a21b853f42f12473`; siete archivos frontend. Se sustituyó la presentación separada por una proyección unificada y deduplicada, con total de biblioteca central elegible estable en todas las superficies y separado de snapshots incorporados.
+- **Dinámica:** el padre ya recarga biblioteca, fórmulas, funciones y parámetros al abrir la versión; se verificó estáticamente ese contrato para borradores preexistentes y nuevos. No se añadió polling ni se modificaron servicios de cálculo.
+- **Regresión:** `N5-BIBLIOTECA-DINAMICA` cubre 15 centrales/11 locales, cuatro matemáticos, filtro CAT de cuatro resultados con total estable, crecimiento 15→16→17 y nuevo formulario sin snapshots ni autoimportación.
+- **Validación COD:** revisión estática focal y `git diff --check` (`PASS`). No ejecutados tests, build, lint, restore, E2E, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales.
+- **Pendiente:** checksum definitivo, commit documental, único push selectivo y Quality Gate real. Issue #65 abierta; Nivel 6 prohibido.
+
 # 2026-12-11 — Issue #65 Nivel 5: corrección de cuatro defectos Y0–Y4 tras Gate 48709392122 (COD)
 
 - **Base/fallo:** `ba068639fa820f45838b97973133bb3e177dd53e`; Gate `48709392122` `COMPLETED/FAILURE`, paso 15, dos `CS0103` por usar `seededCatalogIds` fuera del ámbito de los helpers. La suite XE posterior no se ejecutó en ese Gate.

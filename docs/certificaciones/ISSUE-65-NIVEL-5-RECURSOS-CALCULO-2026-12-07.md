@@ -1187,3 +1187,16 @@ SELECT p.RCP_ID, p.RCP_RECURSO_TIPO, p.RCP_VERSION_ID, p.RCP_CODIGO, p.RCP_VERSI
 - **Archivos funcionales:** `form-builder.component.ts`, `form-builder.component.html` y `form-builder.catalog-source-of-truth.spec.ts`. No se modificaron backend, Oracle, DBA, permisos, motor, MP01, versiones 96/151, `main` ni producción.
 - **Verificación COD:** revisión estática focal, inspección de símbolos/llamadas y `git diff --cached --check` (`PASS`). Por orden expresa no se ejecutaron pruebas, builds, lint, restore, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales. La regresión queda pendiente de GitHub Actions; no se declara PASS nuevo.
 - **Trazabilidad:** `QUALITY_GATE=PENDING_GITHUB_ACTIONS`; el enlace se registrará después del push y de la creación real del run. Issue #65 permanece abierta; Nivel 6 no iniciado.
+
+---
+
+### N5-BIBLIOTECA-DINÁMICA: contadores y listado unificado (`#7627061062` — 2026-12-11, `COD`)
+
+- **Base aprobada:** `888a3524248178c3af537d7ff2531b0bdef40f02`; Gate `48811431043` `SUCCESS`, preservado y no repetido.
+- **SOURCE_CODE_SHA:** `4552d90371693f7fecc2b225a21b853f42f12473`.
+- **Corrección exclusiva:** el constructor usa una única proyección deduplicada por código canónico para snapshots locales y biblioteca central; distingue incorporado, asociado, disponible, nueva revisión, pendiente/no utilizable y snapshot local histórico. El total de biblioteca elegible y verificada es estable frente a búsquedas y se refleja en toolbar, pestaña, panel y statusbar; ante error de fuente se muestra `—` y se conserva el flujo de advertencia/reintento.
+- **Dinámica preservada:** la recarga existente al abrir/reabrir una versión continúa consultando la biblioteca y los recursos de cálculo actuales para borradores nuevos y preexistentes. No se añadió polling, no se autoimportan catálogos y no se alteran JSON, dirty state, asociaciones, pins, hashes, revisiones históricas ni modo solo lectura.
+- **Regresión CI añadida:** fixture `15` centrales/`11` locales con cuatro `CALCULO`, filtro de cuatro resultados sin alterar el total, crecimiento simulado `15→16→17`, y formulario nuevo con cero snapshots que conserva cero incorporación automática.
+- **Archivos:** siete archivos frontend del constructor, toolbar/statusbar y spec focal. Sin cambios backend, Oracle, DBA, permisos, motor, recursos institucionales, MP01, versiones 96/151, `main` o producción.
+- **Verificación COD:** revisión estática de símbolos, firmas, consumidores de recarga y `git diff --cached --check` (`PASS`). No se ejecutaron pruebas, builds, lint, restore, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales. Nuevo Gate pendiente; no se declara PASS.
+- **Estado:** Issue #65 abierta; Issue #64 congelada; Issue #66 pausada; Nivel 6 no iniciado.
