@@ -7724,3 +7724,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Protecciones:** cambios ajenos fuera del stage; 47 recursos, 81 pins, MP01, históricos, hashes, motor, permisos aprobados, main, producción, #64, #66 y Nivel 6 intactos. Issue #65 abierta.
 - **Punto siguiente:** recalcular/verificar ambos sidecars, commit documental, único push selectivo, comprobar `origin/desarrollo` y proporcionar enlace del nuevo Quality Gate sin esperar su resultado; UAT de Javier/CHAT pendiente.
 
+# ESTADO VIGENTE — COD, Issue #65 Nivel 5, C1–C3 sobre Gate 48883095930 (2026-12-11)
+
+- **Continuidad:** base remota `b899633bcdeab28d5b3b962a018eb4f8bf795f30`; Gate `48883095930` `FAILURE` por mock de usos que respondía `200` para tipo inválido. Gate verde heredado `48874036132` preservado y no repetido.
+- **Código:** commit funcional `1011265585a961050ae6065738c7a8d67a106bde`; C1 valida tipo/ID en el mock; C2 añade regresiones físicas de concurrencia, reordenamiento, rollback y usos durables. No se modificó código productivo ni se repitieron R01–R04.
+- **Documentación:** expediente actualizado con la matriz A01–A13 en su significado original; todas las filas `UAT_PENDING`. Ambos sidecars se recalculan sobre los bytes definitivos; commit documental y SHA final quedan pendientes hasta cerrar la documentación.
+- **Verificación:** revisión estática focal y `git diff --check` ejecutados. No se ejecutaron tests, builds, restore, lint, E2E, Docker, Oracle XE, SQL*Plus, Playwright, accesos institucionales ni UAT visual. `QUALITY_GATE=PENDING_GITHUB_ACTIONS`; no se declara PASS.
+- **Protecciones:** cambios ajenos permanecen fuera del stage; no se toca backend funcional, DBA, recursos institucionales, publicaciones, pins, MP01, históricos, motor, permisos, `main`, producción, #64, #66 ni Nivel 6. Issue #65 permanece abierta.
+- **Punto exacto de continuación:** recalcular y verificar ambos sidecars, commit documental, único push selectivo, comprobar HEAD remoto y obtener el enlace del nuevo Quality Gate sin esperar CI; revisión CHAT y UAT Javier/CHAT pendientes.
+

@@ -15239,3 +15239,15 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Protecciones:** cambios ajenos preservados fuera del stage; no se tocaron MP01, 47 recursos, 81 pins, históricos, hashes, motor, main, producción, DBA, #64, #66 ni Nivel 6. Issue #65 permanece abierta.
 - **Punto de continuación:** publicar una única vez a `origin/desarrollo`, verificar el HEAD remoto y entregar el enlace del nuevo Gate sin esperar CI; CHAT revisa y Javier/CHAT realizan UAT.
 
+# C1–C3 — Corrección exclusiva del Gate 48883095930 — 2026-12-11 16:04 -06:00 — COD
+
+- **Continuidad:** base remota `b899633bcdeab28d5b3b962a018eb4f8bf795f30`, rama `desarrollo`, Issue #65 abierta, Nivel 6 prohibido. Gate `48883095930` reportado `FAILURE` por mock de usos que devolvía `200` para `UNKNOWN`; Gate verde `48874036132` preservado y no repetido.
+- **Commit funcional:** `1011265585a961050ae6065738c7a8d67a106bde`; solo `CalculoConfiguracionAuthorizationIntegrationTests.cs` y `CalculoConfiguracionPublicationOracleIntegrationTests.cs` fueron modificados en código de pruebas.
+- **C1:** stub contract-aware para tipos `FUNCTION`, `PARAMETER`, `CATALOG` e identificadores positivos; `UNKNOWN`, `0` y `-1` devuelven `BadRequest`. La autorización, módulo 10, roles y conteo real de invocaciones se preservan.
+- **C2:** regresiones físicas añadidas para retries concurrentes equivalentes/divergentes con cero duplicados/auditorías extra, reordenamiento con identidad y orden esperado, stale/foreign no-op, rollback real por auditoría y consulta de usos de catálogo sobre formulario publicado con identidad, versión, hash, campo y relación persistidos.
+- **C3:** expediente corregido para mantener el significado original A01–A13; todas las filas quedan `UAT_PENDING` con acción, rol, precondición, resultado, negativo/cancelación y relectura/protección histórica. Los sidecars se recalculan sobre los bytes finales; commit documental y SHA final se fijan al cerrar la documentación.
+- **Verificación ejecutada en esta intervención:** revisión estática focal, diff de dependencias directas y `git diff --check`; stage funcional selectivo sin archivos ajenos. `codex-graph` no disponible por ausencia de `.codex-graph/graph.json`.
+- **No ejecutado por orden:** tests, build, restore, lint, E2E, Docker, Oracle XE, SQL*Plus, Playwright, HTTP/SQL institucional y UAT visual. `QUALITY_GATE=PENDING_GITHUB_ACTIONS`; no se declara PASS.
+- **Protecciones:** no se modificaron producción, backend funcional, DBA, motor, permisos, recursos institucionales, publicaciones, pins, MP01, históricos, `main`, #64, #66 ni se repiten R01–R04. Cambios locales ajenos permanecen fuera del stage.
+- **Punto exacto de continuación:** actualizar sidecars sobre el expediente definitivo, confirmar commit documental, realizar un único push selectivo, verificar HEAD remoto y enlazar el nuevo Quality Gate sin esperar su resultado; revisión CHAT y UAT de Javier quedan pendientes.
+
