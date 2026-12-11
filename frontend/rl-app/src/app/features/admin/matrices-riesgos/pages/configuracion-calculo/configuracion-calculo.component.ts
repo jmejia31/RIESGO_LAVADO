@@ -207,6 +207,8 @@ export class ConfiguracionCalculoComponent implements OnInit {
   readonly modoParametro = signal<'none' | 'create' | 'version' | 'edit'>('none');
   readonly modoFuncionMetadata = signal(false);
   readonly modoParametroMetadata = signal(false);
+  readonly funcionMetadataTarget = signal<{ id: number; versionRow: number } | null>(null);
+  readonly parametroMetadataTarget = signal<{ id: number; versionRow: number } | null>(null);
   readonly formulaVersionEditando = signal<FormulaVersionDto | null>(null);
   readonly funcionVersionEditando = signal<FuncionVersionDto | null>(null);
   readonly parametroVersionEditando = signal<ParametroVersionDto | null>(null);
@@ -236,6 +238,12 @@ export class ConfiguracionCalculoComponent implements OnInit {
         this.formulas.set(data.formulas);
         this.funciones.set(data.funciones);
         this.parametros.set(data.parametros);
+        const formulaId = this.formulaSeleccionada()?.id;
+        const funcionId = this.funcionSeleccionada()?.id;
+        const parametroId = this.parametroSeleccionado()?.id;
+        this.formulaSeleccionada.set(data.formulas.find(item => item.id === formulaId) ?? null);
+        this.funcionSeleccionada.set(data.funciones.find(item => item.id === funcionId) ?? null);
+        this.parametroSeleccionado.set(data.parametros.find(item => item.id === parametroId) ?? null);
         this.metodologia.set(data.metodologia);
         this.cargando.set(false);
       },
@@ -257,14 +265,18 @@ export class ConfiguracionCalculoComponent implements OnInit {
     this.cerrarEditorFormulaSinLimpiarMensajes();
     this.modoFormulaMetadata.set(false);
     this.cerrarEditorFuncionSinLimpiarMensajes();
+    this.modoFuncionMetadata.set(false);
+    this.funcionMetadataTarget.set(null);
     this.cerrarEditorParametroSinLimpiarMensajes();
+    this.modoParametroMetadata.set(false);
+    this.parametroMetadataTarget.set(null);
     this.limpiarContextoPublicacion();
     if (tab === 'catalogos' && !this.catalogosCargados() && !this.catalogosCargando()) {
       this.cargarCatalogosBiblioteca();
     }
   }
 
-  cargarCatalogosBiblioteca(seleccionarIdTrasCarga?: number | null, mensajeExito?: string | null, trasEscritura = false): void {
+  cargarCatalogosBiblioteca(seleccionarIdTrasCarga?: number | null, mensajeExito?: string | null, trasEscritura = false, despuesDeCargar?: (item: CatalogoBibliotecaCentralItem | null) => void): void {
     const seq = ++this.solicitudCatalogosSeq;
     this.catalogosCargando.set(true);
     this.catalogosError.set(null);
@@ -422,6 +434,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
         this.catalogosCargando.set(false);
         this.catalogosCargados.set(true);
         if (mensajeExito) this.establecerMensaje(mensajeExito);
+        despuesDeCargar?.(this.catalogoSeleccionado());
       },
       error: error => {
         if (seq !== this.solicitudCatalogosSeq) return;
@@ -577,6 +590,27 @@ export class ConfiguracionCalculoComponent implements OnInit {
 
   catalogoAdmiteRetiro(item: CatalogoBibliotecaCentralItem | null): boolean {
     return Boolean(item && this.flujoCatalogosGobernado() && !this.catalogosEscrituraBloqueada() && item.estadoCodigo !== 'RETIRED');
+  }
+
+  private async asegurarBorradorCatalogo(item: CatalogoBibliotecaCentralItem | null, despues: (borrador: CatalogoBibliotecaCentralItem) => void): Promise<void> {
+    if (!item || this.catalogosEscrituraBloqueada() || this.catalogoGuardando()) return;
+    if (this.catalogoEsBorradorEditable(item)) { despues(item); return; }
+    if (!this.catalogoAdmiteNuevaVersion(item)) return;
+    const confirmado = await this.confirmation.confirm({
+      title: 'Preparar borrador de catálogo',
+      message: `Se creará o reutilizará el borrador editable de «${item.nombre}» sin modificar la revisión publicada ni los formularios existentes.`,
+      confirmLabel: 'Continuar', cancelLabel: 'Cancelar', confirmIcon: 'versions', confirmVariant: 'primary'
+    });
+    if (!confirmado || this.catalogoGuardando() || this.catalogoSeleccionado()?.id !== item.id) return;
+    this.catalogoGuardando.set(true);
+    this.catalogosService.crearVersionMatriz(item.id).subscribe({
+      next: id => {
+        this.catalogoGuardando.set(false);
+        if (!Number.isInteger(id) || id <= 0) { this.establecerError('El servidor no confirmó el borrador editable del catálogo.'); return; }
+        this.cargarCatalogosBiblioteca(id, 'Borrador editable preparado correctamente.', true, draft => { if (draft) despues(draft); });
+      },
+      error: error => { this.catalogoGuardando.set(false); this.establecerError(this.mensajeError(error, 'No se pudo preparar el borrador del catálogo.')); }
+    });
   }
 
   catalogoSeleccionadoCoincide(item: CatalogoBibliotecaCentralItem): boolean {
@@ -781,6 +815,8 @@ export class ConfiguracionCalculoComponent implements OnInit {
     this.preservarScrollMaster(() => {
       this.funcionSeleccionada.set(item);
       this.cerrarEditorFuncionSinLimpiarMensajes();
+      this.modoFuncionMetadata.set(false);
+      this.funcionMetadataTarget.set(null);
     });
     this.config.listarFuncionVersiones(item.id).subscribe({
       next: versiones => {
@@ -851,6 +887,8 @@ export class ConfiguracionCalculoComponent implements OnInit {
     this.preservarScrollMaster(() => {
       this.parametroSeleccionado.set(item);
       this.cerrarEditorParametroSinLimpiarMensajes();
+      this.modoParametroMetadata.set(false);
+      this.parametroMetadataTarget.set(null);
     });
     this.config.listarParametroVersiones(item.id).subscribe({
       next: versiones => {
@@ -888,18 +926,13 @@ export class ConfiguracionCalculoComponent implements OnInit {
     this.modoCatalogo.set('create');
   }
 
-  editarCatalogoBorrador(): void {
+  async editarCatalogoBorrador(): Promise<void> {
     const sel = this.catalogoSeleccionado();
-    if (!this.catalogoEsBorradorEditable(sel) || this.catalogoGuardando() || !sel) return;
-    this.limpiarMensajes();
-    this.modoElementoCatalogo.set('none');
-    this.elementoCatalogoEditando.set(null);
-    this.catalogoForm = {
-      codigo: sel.codigo,
-      nombre: sel.nombre,
-      rolSemantico: sel.rolSemantico ?? 'CAPTURA'
-    };
-    this.modoCatalogo.set('edit');
+    await this.asegurarBorradorCatalogo(sel, borrador => {
+      this.limpiarMensajes(); this.modoElementoCatalogo.set('none'); this.elementoCatalogoEditando.set(null);
+      this.catalogoForm = { codigo: borrador.codigo, nombre: borrador.nombre, rolSemantico: borrador.rolSemantico ?? 'CAPTURA' };
+      this.modoCatalogo.set('edit');
+    });
   }
 
   cancelarEdicionCatalogo(): void {
@@ -962,23 +995,21 @@ export class ConfiguracionCalculoComponent implements OnInit {
     }
   }
 
-  prepararNuevoElementoCatalogo(): void {
+  async prepararNuevoElementoCatalogo(): Promise<void> {
     const sel = this.catalogoSeleccionado();
-    if (!this.catalogoEsBorradorEditable(sel) || this.catalogoGuardando() || !sel) return;
-    this.limpiarMensajes();
-    const siguienteOrden = sel.elementosMaestro.reduce((max, el) => Math.max(max, el.orden), 0) + 1;
-    this.elementoCatalogoEditando.set(null);
-    this.elementoCatalogoForm = { codigo: '', valor: '', orden: siguienteOrden, activo: true };
-    this.modoElementoCatalogo.set('create');
+    await this.asegurarBorradorCatalogo(sel, borrador => {
+      this.limpiarMensajes(); const siguienteOrden = borrador.elementosMaestro.reduce((max, el) => Math.max(max, el.orden), 0) + 1;
+      this.elementoCatalogoEditando.set(null); this.elementoCatalogoForm = { codigo: '', valor: '', orden: siguienteOrden, activo: true }; this.modoElementoCatalogo.set('create');
+    });
   }
 
-  editarElementoCatalogo(el: ElementoCatalogoMatrices): void {
+  async editarElementoCatalogo(el: ElementoCatalogoMatrices): Promise<void> {
     const sel = this.catalogoSeleccionado();
-    if (!this.catalogoEsBorradorEditable(sel) || this.catalogoGuardando()) return;
-    this.limpiarMensajes();
-    this.elementoCatalogoEditando.set(el);
-    this.elementoCatalogoForm = { codigo: el.codigo, valor: el.valor, orden: el.orden, activo: el.activo };
-    this.modoElementoCatalogo.set('edit');
+    await this.asegurarBorradorCatalogo(sel, borrador => {
+      const editable = borrador.elementosMaestro.find(item => item.codigo.trim().toUpperCase() === el.codigo.trim().toUpperCase());
+      if (!editable) { this.establecerError('No se encontró el elemento clonado por su código estable.'); return; }
+      this.limpiarMensajes(); this.elementoCatalogoEditando.set(editable); this.elementoCatalogoForm = { codigo: editable.codigo, valor: editable.valor, orden: editable.orden, activo: editable.activo }; this.modoElementoCatalogo.set('edit');
+    });
   }
 
   cancelarEdicionElementoCatalogo(): void {
@@ -1323,19 +1354,35 @@ export class ConfiguracionCalculoComponent implements OnInit {
   prepararNuevaFormula(): void { this.conflictoConcurrencia.set(null); this.limpiarMensajes(); this.formulaForm = this.nuevaFormulaForm(); this.formulaVersionEditando.set(null); this.modoFormula.set('create'); this.formulaSeleccionada.set(null); }
   prepararVersionFormula(): void { this.conflictoConcurrencia.set(null); this.limpiarMensajes(); this.formulaForm = this.nuevaFormulaForm(); this.formulaVersionEditando.set(null); this.modoFormula.set('version'); }
   prepararNuevaFuncion(): void { this.conflictoConcurrencia.set(null); this.limpiarMensajes(); this.funcionForm = this.nuevaFuncionForm(); this.funcionArgumentosForm = []; this.funcionVersionEditando.set(null); this.modoFuncion.set('create'); this.funcionSeleccionada.set(null); }
-  prepararVersionFuncion(): void { this.conflictoConcurrencia.set(null); this.limpiarMensajes(); this.funcionForm = this.nuevaFuncionForm(); this.funcionArgumentosForm = []; this.funcionVersionEditando.set(null); this.modoFuncion.set('version'); }
+  prepararVersionFuncion(): void {
+    const borrador = this.funcionVersiones().find(version => version.estado === 'DRAFT');
+    if (borrador) { this.seleccionarFuncionVersion(borrador); return; }
+    this.conflictoConcurrencia.set(null); this.limpiarMensajes(); this.funcionForm = this.nuevaFuncionForm(); this.funcionArgumentosForm = []; this.funcionVersionEditando.set(null); this.modoFuncion.set('version');
+  }
   prepararNuevoParametro(): void { this.conflictoConcurrencia.set(null); this.limpiarMensajes(); this.parametroForm = this.nuevoParametroForm(); this.parametroVersionEditando.set(null); this.modoParametro.set('create'); this.parametroSeleccionado.set(null); }
-  prepararVersionParametro(): void { this.conflictoConcurrencia.set(null); this.limpiarMensajes(); this.parametroForm = this.nuevoParametroForm(); this.parametroVersionEditando.set(null); this.modoParametro.set('version'); }
+  prepararVersionParametro(): void {
+    const borrador = this.parametroVersiones().find(version => version.estado === 'DRAFT');
+    this.conflictoConcurrencia.set(null); this.limpiarMensajes();
+    if (borrador) {
+      this.parametroVersionEditando.set(borrador);
+      this.parametroForm = { tipo: borrador.tipo, valorEntero: borrador.valorEntero, valorDecimal: borrador.valorDecimal, valorBooleano: borrador.valorBooleano, valorTexto: borrador.valorTexto ?? '', valorFecha: borrador.valorFecha ?? '' };
+      this.modoParametro.set('edit');
+      return;
+    }
+    this.parametroForm = this.nuevoParametroForm(); this.parametroVersionEditando.set(null); this.modoParametro.set('version');
+  }
 
   prepararEdicionFuncionMetadata(item = this.funcionSeleccionada()): void {
     if (!item || !this.esAdministrador()) return;
     this.funcionMetadataForm = { nombre: item.nombre, descripcion: item.descripcion ?? '', versionRow: item.versionRow };
+    this.funcionMetadataTarget.set({ id: item.id, versionRow: item.versionRow });
     this.modoFuncionMetadata.set(true);
   }
 
   prepararEdicionParametroMetadata(item = this.parametroSeleccionado()): void {
     if (!item || !this.esAdministrador()) return;
     this.parametroMetadataForm = { nombre: item.nombre, descripcion: item.descripcion ?? '', versionRow: item.versionRow };
+    this.parametroMetadataTarget.set({ id: item.id, versionRow: item.versionRow });
     this.modoParametroMetadata.set(true);
   }
 
@@ -1345,9 +1392,11 @@ export class ConfiguracionCalculoComponent implements OnInit {
 
   async guardarFuncionMetadata(): Promise<void> {
     const item = this.funcionSeleccionada();
-    if (!item || !this.metadataFormularioValido(this.funcionMetadataForm) || this.operacionEnCurso()) return;
+    const target = this.funcionMetadataTarget();
+    if (!item || !target || item.id !== target.id || item.versionRow !== target.versionRow || !this.metadataFormularioValido(this.funcionMetadataForm) || this.operacionEnCurso()) return;
     if (!await this.confirmarGuardado('Guardar metadatos de función', '¿Desea guardar el nombre y la descripción de esta función?')) return;
-    const expectedId = item.id; const expectedRow = this.funcionMetadataForm.versionRow;
+    if (this.funcionSeleccionada()?.id !== target.id || this.funcionMetadataForm.versionRow !== target.versionRow) return;
+    const expectedId = target.id; const expectedRow = target.versionRow;
     this.ejecutar(this.config.actualizarFuncionMetadata(expectedId, { nombre: this.funcionMetadataForm.nombre.trim(), descripcion: this.funcionMetadataForm.descripcion.trim() || null, versionRow: expectedRow })).subscribe({
       next: () => this.config.obtenerFuncion(expectedId).subscribe({
         next: actualizada => { if (this.funcionSeleccionada()?.id !== expectedId) return; this.funciones.update(items => items.map(value => value.id === expectedId ? actualizada : value)); this.funcionSeleccionada.set(actualizada); this.modoFuncionMetadata.set(false); this.finalizar('Metadatos de función actualizados.'); },
@@ -1359,9 +1408,11 @@ export class ConfiguracionCalculoComponent implements OnInit {
 
   async guardarParametroMetadata(): Promise<void> {
     const item = this.parametroSeleccionado();
-    if (!item || !this.metadataFormularioValido(this.parametroMetadataForm) || this.operacionEnCurso()) return;
+    const target = this.parametroMetadataTarget();
+    if (!item || !target || item.id !== target.id || item.versionRow !== target.versionRow || !this.metadataFormularioValido(this.parametroMetadataForm) || this.operacionEnCurso()) return;
     if (!await this.confirmarGuardado('Guardar metadatos de parámetro', '¿Desea guardar el nombre y la descripción de este parámetro?')) return;
-    const expectedId = item.id; const expectedRow = this.parametroMetadataForm.versionRow;
+    if (this.parametroSeleccionado()?.id !== target.id || this.parametroMetadataForm.versionRow !== target.versionRow) return;
+    const expectedId = target.id; const expectedRow = target.versionRow;
     this.ejecutar(this.config.actualizarParametroMetadata(expectedId, { nombre: this.parametroMetadataForm.nombre.trim(), descripcion: this.parametroMetadataForm.descripcion.trim() || null, versionRow: expectedRow })).subscribe({
       next: () => this.config.obtenerParametro(expectedId).subscribe({
         next: actualizado => { if (this.parametroSeleccionado()?.id !== expectedId) return; this.parametros.update(items => items.map(value => value.id === expectedId ? actualizado : value)); this.parametroSeleccionado.set(actualizado); this.modoParametroMetadata.set(false); this.finalizar('Metadatos de parámetro actualizados.'); },
@@ -1372,13 +1423,17 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   async cambiarEstadoFuncion(item: FuncionDto, estado: 'INACTIVE' | 'ACTIVE' | 'RETIRED'): Promise<void> {
+    const seq = this.solicitudDetalleSeq;
     if (!this.esAdministrador() || this.operacionEnCurso() || !await this.confirmar(`¿Cambiar el estado de ${item.codigo}?`)) return;
-    this.ejecutar(this.config.cambiarEstadoFuncion(item.id, { estado, versionRow: item.versionRow })).subscribe({ next: () => { this.finalizar('Estado de función actualizado.'); this.cargar(); }, error: error => this.fallar(error, 'No se pudo cambiar el estado de la función.', 'FUNCTION') });
+    if (seq !== this.solicitudDetalleSeq || this.funcionSeleccionada()?.id !== item.id) return;
+    this.ejecutar(this.config.cambiarEstadoFuncion(item.id, { estado, versionRow: item.versionRow })).subscribe({ next: () => { this.finalizar('Estado de función actualizado.'); }, error: error => this.fallar(error, 'No se pudo cambiar el estado de la función.', 'FUNCTION') });
   }
 
   async cambiarEstadoParametro(item: ParametroDto, estado: 'INACTIVE' | 'ACTIVE' | 'RETIRED'): Promise<void> {
+    const seq = this.solicitudDetalleSeq;
     if (!this.esAdministrador() || this.operacionEnCurso() || !await this.confirmar(`¿Cambiar el estado de ${item.codigo}?`)) return;
-    this.ejecutar(this.config.cambiarEstadoParametro(item.id, { estado, versionRow: item.versionRow })).subscribe({ next: () => { this.finalizar('Estado de parámetro actualizado.'); this.cargar(); }, error: error => this.fallar(error, 'No se pudo cambiar el estado del parámetro.', 'PARAMETER') });
+    if (seq !== this.solicitudDetalleSeq || this.parametroSeleccionado()?.id !== item.id) return;
+    this.ejecutar(this.config.cambiarEstadoParametro(item.id, { estado, versionRow: item.versionRow })).subscribe({ next: () => { this.finalizar('Estado de parámetro actualizado.'); }, error: error => this.fallar(error, 'No se pudo cambiar el estado del parámetro.', 'PARAMETER') });
   }
 
   formulaFormularioValido(): boolean {
@@ -1710,7 +1765,6 @@ export class ConfiguracionCalculoComponent implements OnInit {
       next: () => {
         this.limpiarContextoPublicacion();
         this.finalizar(`La versión ${target.codigo} v${target.version.version} superó Publication Gate y se publicó con auditoría.`);
-        this.recargarVersiones(target.tipo);
       },
       error: error => this.fallar(error, 'Publication Gate rechazó la versión; no se confirmó la publicación.', target.tipo)
     });

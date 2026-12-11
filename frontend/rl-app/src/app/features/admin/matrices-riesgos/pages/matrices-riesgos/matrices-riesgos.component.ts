@@ -3267,6 +3267,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     const solicitud = ++this.centralCatalogosSolicitud;
     this.catalogosCentralCargando.set(true);
     this.catalogosCentralError.set(null);
+    this.catalogosCentralDisponibles.set([]);
     if (typeof this.catalogosService.bibliotecaMatrices !== 'function') {
       this.catalogosCentralDisponibles.set([]);
       this.catalogosCentralError.set('No se pudo consultar la biblioteca central verificada de catálogos. Se conservan los snapshots guardados en este borrador y se bloqueó la incorporación central.');

@@ -68,6 +68,7 @@ public sealed class CalculoConfiguracionController : ControllerBase
         Responder(await _service.RegistrarFormulasManualesAsync(dto, UsuarioId(), Ip()));
 
     [HttpPatch("formulas/{id:long}/estado")]
+    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Cambio de estado de fórmula")]
     public async Task<IActionResult> CambiarEstadoFormula(long id, [FromBody] CambiarEstadoConfiguracionDto dto) => Responder(await _service.CambiarEstadoFormulaAsync(id, dto, UsuarioId(), Ip()));
 

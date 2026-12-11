@@ -151,7 +151,7 @@
                   @if (funcionDescripcionFuncional(item); as desc) { <p class="mt-1 text-sm text-slate-600">{{ desc }}</p> }
                   @if (funcionVersiones()[0]; as version) { <p class="mt-1.5 text-xs font-medium text-slate-500">{{ funcionResumenVersion(version) }}</p> }
                 </div>
-                 <div class="flex items-center gap-1"><button type="button" [disabled]="operacionEnCurso() || !esAdministrador()" (click)="prepararEdicionFuncionMetadata(item)" class="config-icon-button config-icon-button--muted" aria-label="Editar metadatos de función" title="Editar metadatos de función"><app-action-icon action="edit"></app-action-icon></button><button type="button" [disabled]="operacionEnCurso() || !esAdministrador()" (click)="cambiarEstadoFuncion(item, item.estado === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE')" class="config-icon-button config-icon-button--muted" [attr.aria-label]="item.estado === 'ACTIVE' ? 'Desactivar función' : 'Activar función'" [attr.title]="item.estado === 'ACTIVE' ? 'Desactivar función' : 'Activar función'"><app-action-icon [action]="item.estado === 'ACTIVE' ? 'deactivate' : 'activate'"></app-action-icon></button><button type="button" [disabled]="operacionEnCurso()" (click)="prepararVersionFuncion()" class="config-icon-button config-icon-button--primary" aria-label="Nueva versión de función" title="Nueva versión"><app-action-icon action="create"></app-action-icon></button></div>
+                 <div class="flex items-center gap-1"><button type="button" [disabled]="operacionEnCurso() || !esAdministrador()" (click)="prepararEdicionFuncionMetadata(item)" class="config-icon-button config-icon-button--muted" aria-label="Editar metadatos de función" title="Editar metadatos de función"><app-action-icon action="edit"></app-action-icon></button><button type="button" [disabled]="operacionEnCurso() || !esAdministrador()" (click)="cambiarEstadoFuncion(item, item.estado === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE')" class="config-icon-button config-icon-button--muted" [attr.aria-label]="item.estado === 'ACTIVE' ? 'Desactivar función' : 'Activar función'" [attr.title]="item.estado === 'ACTIVE' ? 'Desactivar función' : 'Activar función'"><app-action-icon [action]="item.estado === 'ACTIVE' ? 'deactivate' : 'activate'"></app-action-icon></button>@if (item.estado !== 'RETIRED') {<button type="button" [disabled]="operacionEnCurso() || !esAdministrador()" (click)="cambiarEstadoFuncion(item, 'RETIRED')" class="config-icon-button config-icon-button--muted" aria-label="Retirar función" title="Retirar función"><app-action-icon action="deactivate"></app-action-icon></button>}<button type="button" [disabled]="operacionEnCurso()" (click)="prepararVersionFuncion()" class="config-icon-button config-icon-button--primary" aria-label="Nueva versión de función" title="Nueva versión"><app-action-icon action="create"></app-action-icon></button></div>
               </div>
                @if (modoFuncionMetadata()) { <div class="mt-4 grid gap-3 rounded-xl border border-ihss-200 bg-ihss-50/30 p-3 sm:grid-cols-2"><label class="text-xs font-semibold">Nombre<input [(ngModel)]="funcionMetadataForm.nombre" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label><label class="text-xs font-semibold">Descripción<textarea [(ngModel)]="funcionMetadataForm.descripcion" rows="2" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"></textarea></label><div class="flex items-center gap-2 sm:col-span-2"><button type="button" [disabled]="operacionEnCurso() || !metadataFormularioValido(funcionMetadataForm)" (click)="guardarFuncionMetadata()" class="config-icon-button config-icon-button--primary" aria-label="Guardar metadatos de función" title="Guardar metadatos de función"><app-action-icon action="save"></app-action-icon></button><button type="button" [disabled]="operacionEnCurso()" (click)="modoFuncionMetadata.set(false)" class="config-icon-button config-icon-button--muted" aria-label="Cancelar metadatos de función" title="Cancelar"><app-action-icon action="cancel"></app-action-icon></button></div></div> }
               <div class="mt-4 overflow-x-auto">
@@ -163,7 +163,7 @@
                         <td class="px-2 py-3 font-bold">v{{ version.version }}</td>
                         <td class="px-2 py-3">{{ funcionTipoLegible(version.tipo) }}</td>
                         <td class="px-2 py-3">{{ estadoLabel(version.estado) }}</td>
-                        <td class="px-2 py-3"><div class="flex flex-wrap gap-1"><button type="button" [disabled]="operacionEnCurso()" (click)="seleccionarFuncionVersion(version)" class="config-icon-button config-icon-button--muted" [attr.aria-label]="version.estado === 'DRAFT' ? 'Editar borrador de función' : 'Consultar argumentos de función'" [attr.title]="version.estado === 'DRAFT' ? 'Editar borrador' : 'Consultar argumentos'"><app-action-icon action="edit"></app-action-icon></button>@for (estado of estadosVersionPermitidos(version.estado); track estado) {<button type="button" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 font-semibold hover:bg-slate-50" [disabled]="operacionEnCurso()" [attr.aria-label]="etiquetaAccionEstado(estado)" [attr.title]="etiquetaAccionEstado(estado)" (click)="cambiarCicloVersion('FUNCTION', funcionSeleccionada()!.codigo, version, estado)"><app-action-icon [action]="iconoAccionEstado(estado)"></app-action-icon><span>{{ etiquetaAccionEstado(estado) }}</span></button>} @if (version.estado === 'APPROVED') {<button type="button" class="inline-flex items-center gap-1 rounded-lg bg-ihss-700 px-2 py-1 font-semibold text-white hover:bg-ihss-800" [disabled]="operacionEnCurso()" aria-label="Revisar y publicar versión" title="Revisar y publicar versión" (click)="prepararPublicacion('FUNCTION', funcionSeleccionada()!.codigo, version)"><app-action-icon action="publish"></app-action-icon><span>Revisar y publicar</span></button>}</div></td>
+                        <td class="px-2 py-3"><div class="flex flex-wrap gap-1"><button type="button" [disabled]="operacionEnCurso()" (click)="seleccionarFuncionVersion(version)" class="config-icon-button config-icon-button--muted" [attr.aria-label]="version.estado === 'DRAFT' ? 'Editar borrador de función' : 'Consultar argumentos de función'" [attr.title]="version.estado === 'DRAFT' ? 'Editar borrador' : 'Consultar argumentos'"><app-action-icon [action]="version.estado === 'DRAFT' ? 'edit' : 'view'"></app-action-icon></button>@for (estado of estadosVersionPermitidos(version.estado); track estado) {<button type="button" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 font-semibold hover:bg-slate-50" [disabled]="operacionEnCurso()" [attr.aria-label]="etiquetaAccionEstado(estado)" [attr.title]="etiquetaAccionEstado(estado)" (click)="cambiarCicloVersion('FUNCTION', funcionSeleccionada()!.codigo, version, estado)"><app-action-icon [action]="iconoAccionEstado(estado)"></app-action-icon><span>{{ etiquetaAccionEstado(estado) }}</span></button>} @if (version.estado === 'APPROVED') {<button type="button" class="inline-flex items-center gap-1 rounded-lg bg-ihss-700 px-2 py-1 font-semibold text-white hover:bg-ihss-800" [disabled]="operacionEnCurso()" aria-label="Revisar y publicar versión" title="Revisar y publicar versión" (click)="prepararPublicacion('FUNCTION', funcionSeleccionada()!.codigo, version)"><app-action-icon action="publish"></app-action-icon><span>Revisar y publicar</span></button>}</div></td>
                       </tr>
                     } @empty { <tr><td colspan="4" class="px-2 py-6 text-center text-slate-500">Sin versiones registradas.</td></tr> }
                   </tbody>
@@ -221,7 +221,7 @@
                   <h3 class="text-lg font-bold text-slate-950">{{ item.nombre }}</h3>
                   @if (item.descripcion?.trim()) { <p class="mt-1 text-sm text-slate-600">{{ item.descripcion }}</p> }
                 </div>
-                 <div class="flex items-center gap-1"><button type="button" [disabled]="operacionEnCurso() || !esAdministrador()" (click)="prepararEdicionParametroMetadata(item)" class="config-icon-button config-icon-button--muted" aria-label="Editar metadatos de parámetro" title="Editar metadatos de parámetro"><app-action-icon action="edit"></app-action-icon></button><button type="button" [disabled]="operacionEnCurso() || !esAdministrador()" (click)="cambiarEstadoParametro(item, item.estado === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE')" class="config-icon-button config-icon-button--muted" [attr.aria-label]="item.estado === 'ACTIVE' ? 'Desactivar parámetro' : 'Activar parámetro'" [attr.title]="item.estado === 'ACTIVE' ? 'Desactivar parámetro' : 'Activar parámetro'"><app-action-icon [action]="item.estado === 'ACTIVE' ? 'deactivate' : 'activate'"></app-action-icon></button><button type="button" [disabled]="operacionEnCurso()" (click)="prepararVersionParametro()" class="config-icon-button config-icon-button--primary" aria-label="Nueva versión de parámetro" title="Nueva versión"><app-action-icon action="create"></app-action-icon></button></div>
+                 <div class="flex items-center gap-1"><button type="button" [disabled]="operacionEnCurso() || !esAdministrador()" (click)="prepararEdicionParametroMetadata(item)" class="config-icon-button config-icon-button--muted" aria-label="Editar metadatos de parámetro" title="Editar metadatos de parámetro"><app-action-icon action="edit"></app-action-icon></button><button type="button" [disabled]="operacionEnCurso() || !esAdministrador()" (click)="cambiarEstadoParametro(item, item.estado === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE')" class="config-icon-button config-icon-button--muted" [attr.aria-label]="item.estado === 'ACTIVE' ? 'Desactivar parámetro' : 'Activar parámetro'" [attr.title]="item.estado === 'ACTIVE' ? 'Desactivar parámetro' : 'Activar parámetro'"><app-action-icon [action]="item.estado === 'ACTIVE' ? 'deactivate' : 'activate'"></app-action-icon></button>@if (item.estado !== 'RETIRED') {<button type="button" [disabled]="operacionEnCurso() || !esAdministrador()" (click)="cambiarEstadoParametro(item, 'RETIRED')" class="config-icon-button config-icon-button--muted" aria-label="Retirar parámetro" title="Retirar parámetro"><app-action-icon action="deactivate"></app-action-icon></button>}<button type="button" [disabled]="operacionEnCurso()" (click)="prepararVersionParametro()" class="config-icon-button config-icon-button--primary" aria-label="Nueva versión de parámetro" title="Nueva versión"><app-action-icon action="create"></app-action-icon></button></div>
               </div>
                @if (modoParametroMetadata()) { <div class="mt-4 grid gap-3 rounded-xl border border-ihss-200 bg-ihss-50/30 p-3 sm:grid-cols-2"><label class="text-xs font-semibold">Nombre<input [(ngModel)]="parametroMetadataForm.nombre" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label><label class="text-xs font-semibold">Descripción<textarea [(ngModel)]="parametroMetadataForm.descripcion" rows="2" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"></textarea></label><div class="flex items-center gap-2 sm:col-span-2"><button type="button" [disabled]="operacionEnCurso() || !metadataFormularioValido(parametroMetadataForm)" (click)="guardarParametroMetadata()" class="config-icon-button config-icon-button--primary" aria-label="Guardar metadatos de parámetro" title="Guardar metadatos de parámetro"><app-action-icon action="save"></app-action-icon></button><button type="button" [disabled]="operacionEnCurso()" (click)="modoParametroMetadata.set(false)" class="config-icon-button config-icon-button--muted" aria-label="Cancelar metadatos de parámetro" title="Cancelar"><app-action-icon action="cancel"></app-action-icon></button></div></div> }
               <div class="mt-4 overflow-x-auto">
@@ -291,7 +291,6 @@
                 }
                  </div>
             </div>
-               @if (modoParametroMetadata()) { <div class="mt-4 grid gap-3 rounded-xl border border-ihss-200 bg-ihss-50/30 p-3 sm:grid-cols-2"><label class="text-xs font-semibold">Nombre<input [(ngModel)]="parametroMetadataForm.nombre" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label><label class="text-xs font-semibold">Descripción<textarea [(ngModel)]="parametroMetadataForm.descripcion" rows="2" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"></textarea></label><div class="flex items-center gap-2 sm:col-span-2"><button type="button" [disabled]="operacionEnCurso() || !metadataFormularioValido(parametroMetadataForm)" (click)="guardarParametroMetadata()" class="config-icon-button config-icon-button--primary" aria-label="Guardar metadatos de parámetro" title="Guardar metadatos de parámetro"><app-action-icon action="save"></app-action-icon></button><button type="button" [disabled]="operacionEnCurso()" (click)="modoParametroMetadata.set(false)" class="config-icon-button config-icon-button--muted" aria-label="Cancelar metadatos de parámetro" title="Cancelar"><app-action-icon action="cancel"></app-action-icon></button></div></div> }
             <div class="config-list-toolbar flex items-center gap-3 px-4 py-3">
               <div class="flex-1 min-w-0">
                 <label for="buscar-catalogos" class="sr-only">Buscar catálogos</label>
@@ -373,6 +372,7 @@
               @let aclaracionDetalle = catalogoAclaracionHomonimo(catalogo);
               @let muestraClave = catalogoMuestraClaveFuncional(catalogo);
               @let editable = catalogoEsBorradorEditable(catalogo);
+               @let puedeEditar = editable || catalogoAdmiteNuevaVersion(catalogo);
               @let versiones = versionesCatalogoSeleccionado();
               <header class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3 mb-3">
                 <div class="min-w-0 flex-1">
@@ -385,7 +385,7 @@
                   </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                  @if (editable) {
+                   @if (puedeEditar) {
                     <button type="button" class="config-icon-button config-icon-button--muted" [disabled]="catalogoGuardando()" (click)="editarCatalogoBorrador()" aria-label="Editar borrador de catálogo" title="Editar borrador"><app-action-icon action="edit"></app-action-icon></button>
                     <button type="button" class="config-icon-button config-icon-button--primary" [disabled]="catalogoGuardando()" (click)="prepararNuevoElementoCatalogo()" aria-label="Agregar elemento al catálogo" title="Agregar elemento"><app-action-icon action="create"></app-action-icon></button>
                     <button type="button" class="config-icon-button config-icon-button--muted" [disabled]="catalogoGuardando()" (click)="enviarCatalogoARevision()" aria-label="Enviar catálogo a revisión" title="Enviar a revisión"><app-action-icon action="validate"></app-action-icon></button>
@@ -410,7 +410,7 @@
                   }
                 </div>
               }
-              @if (editable && modoElementoCatalogo() !== 'none') {
+               @if (editable && modoElementoCatalogo() !== 'none') {
                 <div class="mb-3 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
                   <div class="flex items-center justify-between">
                     <h5 class="text-xs font-bold text-slate-900">{{ modoElementoCatalogo() === 'create' ? 'Nuevo elemento' : 'Editar elemento' }}</h5>
@@ -437,9 +437,9 @@
                   <table class="config-detail-table">
                     <thead>
                       @if (muestraClave) {
-                        <tr><th>Referencia</th><th>Valor</th><th class="w-24">Estado</th>@if (editable) { <th class="w-36 text-right">Acciones</th> }</tr>
+                        <tr><th>Referencia</th><th>Valor</th><th class="w-24">Estado</th>@if (puedeEditar) { <th class="w-36 text-right">Acciones</th> }</tr>
                       } @else {
-                        <tr><th class="w-14">#</th><th>Valor</th><th class="w-24">Estado</th>@if (editable) { <th class="w-36 text-right">Acciones</th> }</tr>
+                        <tr><th class="w-14">#</th><th>Valor</th><th class="w-24">Estado</th>@if (puedeEditar) { <th class="w-36 text-right">Acciones</th> }</tr>
                       }
                     </thead>
                     <tbody>
@@ -454,7 +454,7 @@
                             <td class="font-medium text-slate-900">{{ elemento.valor }}</td>
                             <td>{{ elemento.activo ? 'Activo' : 'Inactivo' }}</td>
                           }
-                          @if (editable) {
+                          @if (puedeEditar) {
                             <td class="text-right">
                               <div class="inline-flex items-center gap-1">
                                 <button type="button" class="config-icon-button config-icon-button--muted" [disabled]="catalogoGuardando() || idx === 0" (click)="reordenarElementoCatalogo(elemento, -1)" aria-label="Mover elemento hacia arriba" title="Mover arriba"><app-action-icon action="move-up"></app-action-icon></button>
@@ -466,7 +466,7 @@
                           }
                         </tr>
                       } @empty {
-                        <tr><td [attr.colspan]="editable ? 4 : 3" class="config-empty-compact">Este catálogo no tiene elementos registrados.</td></tr>
+                        <tr><td [attr.colspan]="puedeEditar ? 4 : 3" class="config-empty-compact">Este catálogo no tiene elementos registrados.</td></tr>
                       }
                     </tbody>
                   </table>

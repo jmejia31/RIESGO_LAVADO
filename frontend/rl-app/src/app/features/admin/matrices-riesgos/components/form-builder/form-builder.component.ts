@@ -524,6 +524,10 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     }
 
     if (!confirmado || this.bloqueadoParaMutacion || !this.esAdministrador) return;
+    if (this.catalogosCentralesCargando) {
+      this.feedbackCatalogo.set({ tipo: 'error', mensaje: 'La biblioteca central se está recargando; se conservó el snapshot previo.' });
+      return;
+    }
     if (this.catalogosCentralesError) {
       this.feedbackCatalogo.set({ tipo: 'error', mensaje: 'La biblioteca central dejó de estar verificada durante la confirmación; se conservó el snapshot previo.' });
       return;
