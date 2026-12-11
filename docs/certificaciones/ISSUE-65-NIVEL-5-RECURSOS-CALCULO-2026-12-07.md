@@ -1,5 +1,28 @@
 # Issue #65 — Nivel 5, recursos de cálculo
 
+## Addendum residual COD — corrección Y0–Y4 sobre Gate 48707899383 (2026-12-11)
+
+**BASE_SHA:** `65189603235275cfff9e424683e26bef1e3a6a6b`
+**QUALITY_GATE_48707899383:** `COMPLETED / FAILURE`; paso 32: Y0 buscaba una segunda cadena `SET` que no existía en su fixture y Y3 modificaba `CAT_DRAFT_CALC` antes de retirar `CK_RL_MR_CAT_ESTADO`. Los pasos posteriores fueron omitidos por CI; no se atribuyen a este SHA publicaciones, cálculos ni instalación DBA.
+**HISTORICAL_GREEN_GATE:** `48684930840` — `SUCCESS`; preservado y no atribuido a este delta.
+**FUNCTIONAL_COMMIT_SHA:** `eb94a1482756df6f7cd687d91d366760359c9891`
+**SOURCE_CODE_SHA:** `eb94a1482756df6f7cd687d91d366760359c9891`
+**NEW_QUALITY_GATE:** `PENDING_GITHUB_ACTIONS`
+**EVIDENCE_COMMIT_SHA:** `PENDING_DOCUMENTAL_COMMIT`
+**FINAL_COMMIT_SHA:** `PENDING_SINGLE_PUSH`
+**GITHUB_REMOTE_VERIFIED:** `PENDING_SINGLE_PUSH`
+**SECURITY_SCAN:** `PENDING_GITHUB_ACTIONS`
+
+### Correcciones residuales
+
+- Y0: cuerpo sintético con dos `UPDATE` y dos cláusulas `SET` en líneas independientes; comparación íntegra contra el extractor real compartido, conservando negativos de directiva no autorizada y bloque incompleto.
+- Y1: fixture de cuatro catálogos de cálculo y `CAT_DRAFT_CALC` preservado.
+- Y2: negativos BasePersisted de JSON inválido, identidad divergente y elemento divergente; cada caso exige CLI exit 1, esquema 0/8, restauración y preflight final exit 0.
+- Y3: se guarda estado/ID, se retira primero la restricción, se instala cada adversario `ENABLE VALIDATE`, se comprueba causa 20721/20722 y se restaura por ID; diagnósticos CLI con redacción efectiva y etapa explícita.
+- Y4: trazabilidad actualizada sin declarar PASS anticipado.
+
+No se ejecutaron localmente pruebas, builds, lint, restore, Docker, Oracle XE, SQL*Plus, Playwright ni acceso institucional. Issue #65 permanece abierta; Issue #64 congelada; Issue #66 pausada; Nivel 6 prohibido.
+
 ## Addendum residual COD — corrección consolidada Y0–Y4 sobre Gate 48705222804 (2026-12-11)
 
 **BASE_SHA:** `ba4a7c35b4716151d9fefe7e060f417a2675dcb9`

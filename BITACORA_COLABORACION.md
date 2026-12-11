@@ -15103,3 +15103,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Publicación:** commit documental y único push selectivo quedan pendientes de completar; cambios ajenos permanecen fuera del stage. Issue #65 abierta; #64 congelada; #66 pausada; Nivel 6 prohibido.
 - **Punto exacto:** recalcular y verificar ambos sidecars, crear commit documental, realizar el único push, verificar remoto y enlazar el nuevo Quality Gate.
 
+# 2026-12-11 — Issue #65 Nivel 5: corrección residual Y0–Y4 tras Gate 48707899383 (COD)
+
+- **Base/fallo:** `65189603235275cfff9e424683e26bef1e3a6a6b`; Gate `48707899383` `COMPLETED/FAILURE`, paso 32. Y0 esperaba una segunda cadena `SET` inexistente en el fixture; Y3 actualizaba `CAT_ESTADO` antes de retirar el CHECK físico.
+- **Commit funcional:** `eb94a1482756df6f7cd687d91d366760359c9891`; solo la suite Oracle XE de Issue #65 y el migrador fueron modificados.
+- **Correcciones:** cuerpo sintético con dos `UPDATE` y comparación íntegra del extractor real; negativos BasePersisted de JSON/nombre/elemento con 0/8 y restauración; adversarios SQL ordenados después de retirar la restricción, `ENABLE VALIDATE`, restauración por ID, diagnósticos seguros y etapa `preflight/apply`.
+- **Validación COD:** revisión estática focal y `git diff --check` realizados. No ejecutados tests, builds, restore, lint, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales.
+- **Trazabilidad:** expediente, estado y ambos sidecars se actualizarán con el checksum definitivo. No se declara aprobado el nuevo Gate.
+- **Punto exacto:** commit documental, único push selectivo, verificación remota y enlace del nuevo Quality Gate. Issue #65 abierta; #64 congelada; #66 pausada; Nivel 6 prohibido.
+

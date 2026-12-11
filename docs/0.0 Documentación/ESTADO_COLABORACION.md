@@ -7597,3 +7597,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Protecciones:** cambios ajenos siguen fuera del stage; no se toca `main`, producción, #64, #66, MP01, motor, fórmulas, permisos ni visuales. Issue #65 abierta; Nivel 6 prohibido.
 - **Punto siguiente:** recalcular/verificar sidecars, commit documental, único push selectivo, verificación remota y nuevo enlace de Quality Gate.
 
+# ESTADO VIGENTE — COD, Issue #65 Nivel 5, corrección residual Y0–Y4 (2026-12-11)
+
+- **Continuidad:** base `65189603235275cfff9e424683e26bef1e3a6a6b`; Gate `48707899383` falló en paso 32 por fixture Y0 inconsistente y orden físico Y3 inválido; los pasos posteriores quedaron omitidos.
+- **Código:** `eb94a1482756df6f7cd687d91d366760359c9891`; extractor real probado con dos `UPDATE`, negativos BasePersisted de JSON/identidad/elementos, adversarios SQL `VALIDATE` y restauración por ID; migrador informa etapa.
+- **Verificación:** revisión estática focal y `git diff --check` realizados. No ejecutados tests, builds, restore, lint, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales. `QUALITY_GATE=PENDING_GITHUB_ACTIONS`.
+- **Trazabilidad:** `SOURCE_CODE_SHA=eb94a1482756df6f7cd687d91d366760359c9891`; expediente, bitácora y estado actualizados; checksums y commit documental pendientes.
+- **Protecciones:** cambios ajenos permanecen fuera del stage; no se toca `main`, producción, #64, #66, MP01, motor, fórmulas, permisos ni visuales. Issue #65 abierta; Nivel 6 prohibido.
+- **Punto siguiente:** recalcular/verificar sidecars, commit documental, único push selectivo, verificación remota y nuevo enlace de Quality Gate.
+
