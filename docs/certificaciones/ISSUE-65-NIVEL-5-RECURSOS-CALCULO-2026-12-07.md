@@ -1,5 +1,30 @@
 # Issue #65 — Nivel 5, recursos de cálculo
 
+## Addendum residual COD — corrección consolidada P01–P08 sobre Gate 48692326210 (2026-12-10)
+
+**BASE_REMOTE_SHA:** `51f7cc2fd6ba3c8b56b250d4ec7ff251e87c8f9e`
+**QUALITY_GATE_48692326210:** `FAILURE` heredado, con cinco errores CS1061 de extensiones DI, un CS0120 de método estático, y remanentes P02–P08 identificados por CHAT. Resultados observados en el Gate: backend `1548 PASS`, E2E `110 PASS`, Oracle XE `16/16`, publicaciones `47/47` y cálculos UI `2006/2006`; no se reinterpretan como aprobación del delta.
+**HISTORICAL_GREEN_GATE:** [48684930840](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/48684930840) — `SUCCESS`, preservado y no atribuido a este cambio.
+**FUNCTIONAL_COMMIT_SHA:** `6e817bb414188694d89298395109b1afe52162c2`
+**SOURCE_CODE_SHA:** `6e817bb414188694d89298395109b1afe52162c2`
+**NEW_QUALITY_GATE:** `PENDING_GITHUB_ACTIONS`
+**EVIDENCE_COMMIT_SHA:** `PENDING_DOCUMENTAL_COMMIT`
+**FINAL_COMMIT_SHA:** `PENDING_SINGLE_PUSH`
+**GITHUB_REMOTE_VERIFIED:** `PENDING_SINGLE_PUSH`
+**SECURITY_SCAN:** `PENDING_GITHUB_ACTIONS`
+**REVIEW_READY:** `READY_FOR_INDEPENDENT_REVIEW`
+
+### Correcciones aplicadas y límites
+
+- P01 importa `Microsoft.Extensions.DependencyInjection` y convierte el helper Oracle que usa `_output` en instancia.
+- P02 refuerza la matriz HTTP real para módulos 2/10, roles y denegaciones sin invocar servicio; se conserva la separación entre módulos.
+- P03 impide al consumidor no administrador consultar inventario administrativo o dependencias publicables; el fallback solo reconoce explícitamente `BasePersisted` y no intercepta 403.
+- P04 elimina del SQL 68 la extracción textual de roles desde CLOB; la interpretación autoritativa queda en el parser .NET y el SQL se limita a la transición estructural ligada por identidad.
+- P05 hace fail-closed la ausencia de revisión, detecta propiedades JSON duplicadas recursivas y elimina la dependencia del orden al resolver roles nulos/declarados.
+- P07 mantiene salidas CLI 0/1/2 y P08 exige en el paso 32 los marcadores RBAC, CLOB, literales, CLI y rollback.
+
+La validación realizada por COD fue exclusivamente estática focal y `git diff --check`. No se ejecutaron pruebas, builds, lint, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales. Issue #65 permanece abierta; Issue #66 pausada; Nivel 6 y la instalación DBA institucional no autorizados.
+
 ## Addendum residual COD — cierre conjunto N5-RBAC-02-10 + N5-DBA-ACCEPTANCE (2026-12-10)
 
 **BASE_SHA:** `ebc8456349dad474c1f91585787dfaaa0567efc4`

@@ -7561,3 +7561,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Restricciones:** cero backend, DB, SQL, workflows, seguridad, permisos, visuales, Issues #64/#66, `main`, producción, respaldo, MP01 y cero pruebas/Oracle locales.
 - **Punto siguiente:** verificar ambos sidecars, commit documental, push único y enlazar nuevo Quality Gate. No cerrar Issue #65 ni iniciar Nivel 6.
 
+# ESTADO VIGENTE — COD, Issue #65 Nivel 5, residual consolidado P01–P08 (2026-12-10)
+
+- **Continuidad:** rama `desarrollo`, base remota `51f7cc2fd6ba3c8b56b250d4ec7ff251e87c8f9e`; Gate `48692326210` `FAILURE`; Gate histórico `48684930840` `SUCCESS` preservado. Commit funcional actual: `6e817bb4`.
+- **Cambios:** correcciones DI y helper de pruebas, matriz RBAC 2/10, bloqueo de consultas administrativas no autorizadas, eliminación de extracción textual CLOB, postcheck fail-closed con duplicados y roles sin dependencia de orden, y marcadores exigidos en el paso 32.
+- **Verificación:** revisión estática focal y `git diff --check` ejecutados y PASS. No ejecutados tests, builds, lint, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales; el nuevo Gate queda `PENDING_GITHUB_ACTIONS`.
+- **Trazabilidad:** expediente y sidecars actualizados en preparación; `SOURCE_CODE_SHA=6e817bb414188694d89298395109b1afe52162c2`; `EVIDENCE_COMMIT_SHA`, `FINAL_COMMIT_SHA`, checksum final y verificación remota quedan pendientes del commit documental y push único.
+- **Protecciones:** cambios ajenos permanecen sin stage; no se modifica `main`, producción, Issue #64, Issue #66, MP01, motor, fórmulas, permisos ni visuales. Issue #65 permanece abierta; Nivel 6 prohibido.
+- **Punto siguiente:** recalcular/verificar ambos sidecars, commit documental, push selectivo único a `origin/desarrollo`, verificar remoto y esperar el nuevo Quality Gate y revisión independiente de CHAT.
+

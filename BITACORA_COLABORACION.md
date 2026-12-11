@@ -15066,3 +15066,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Documentación:** expediente, bitácora, estado y ambos sidecars se actualizan; el nuevo Gate queda `PENDING_GITHUB_ACTIONS`. Cambios locales ajenos permanecen fuera del stage.
 - **Continuación:** commit documental, un único push selectivo, verificación de SHA remoto y enlace del nuevo Gate. Issue #65 sigue `OPEN`; Nivel 6 prohibido.
 
+# 2026-12-10 — Issue #65 Nivel 5: corrección consolidada P01–P08 sobre Gate 48692326210 (COD)
+
+- **Base/fallo:** `51f7cc2fd6ba3c8b56b250d4ec7ff251e87c8f9e`; Gate `48692326210` `FAILURE`. Se preserva el Gate histórico verde `48684930840`; sus resultados no se atribuyen a este delta.
+- **Commit funcional:** `6e817bb4`; archivos funcionales: workflow de Quality Gate, pruebas RBAC/Oracle, validador .NET, SQL 68 y componente/spec de configuración de cálculo.
+- **Correcciones:** DI y helper Oracle P01; matriz HTTP RBAC P02; no consulta administrativa ni fallback 403 P03; eliminación de extracción textual CLOB P04; `LEFT JOIN`, duplicados JSON y roles independientes del orden P05; marcadores P08 para RBAC, CLOB, literales, CLI 0/1/2 y rollback.
+- **Validación de COD:** revisión estática focal y `git diff --check` (`PASS`). No ejecutados: pruebas, builds, lint, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales. No se declara aprobado el Gate nuevo.
+- **Documentación:** expediente, estado y ambos sidecars quedan pendientes de checksum definitivo y commit documental. Los cambios ajenos del checkout permanecen fuera del stage.
+- **Publicación/estado:** aún no se ha realizado el único push selectivo; `origin/desarrollo`, `EVIDENCE_COMMIT_SHA` y `FINAL_COMMIT_SHA` quedan pendientes. Issue #65 sigue abierta, Issue #66 pausada, Nivel 6 prohibido y no se autoriza instalación DBA.
+
