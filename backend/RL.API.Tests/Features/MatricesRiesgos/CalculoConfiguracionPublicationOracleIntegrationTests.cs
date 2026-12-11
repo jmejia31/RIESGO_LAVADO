@@ -275,6 +275,48 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
                 new CambiarEstadoConfiguracionDto { Estado = "APPROVED", VersionRow = 5 }, 1003, SystemRoles.Administrador)).StatusCode);
             Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/parametro-versiones/{draftParamVerId}/estado",
                 new CambiarEstadoConfiguracionDto { Estado = "DRAFT", VersionRow = 6 }, 1003, SystemRoles.Administrador)).StatusCode);
+
+            // Equivalent concurrent retries reuse the same physical DRAFT version and
+            // do not add rows or INSERT audit records. Divergent concurrent requests
+            // fail closed without changing that durable draft.
+            int concurrentParamRowsBefore = await ScalarIntAsync(schemaConn,
+                "SELECT COUNT(*) FROM RL_MR_PARAMETRO_VERSIONES WHERE PAV_PARAMETRO_ID=:id", ("id", draftParamId));
+            int concurrentParamAuditsBefore = await ScalarIntAsync(schemaConn,
+                "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_PARAMETRO_VERSIONES' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='INSERT'",
+                ("id", draftParamVerId.ToString(CultureInfo.InvariantCulture)));
+            HttpResponseMessage[] equivalentRetries = await Task.WhenAll(
+                SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/parametros/{draftParamId}/versiones",
+                    new CrearParametroVersionDto { Tipo = "DECIMAL", ValorDecimal = 0.30m }, 1001, SystemRoles.Administrador),
+                SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/parametros/{draftParamId}/versiones",
+                    new CrearParametroVersionDto { Tipo = "DECIMAL", ValorDecimal = 0.30m }, 1001, SystemRoles.Administrador));
+            long[] equivalentIds = new long[equivalentRetries.Length];
+            for (int i = 0; i < equivalentRetries.Length; i++)
+            {
+                Assert.Equal(HttpStatusCode.OK, equivalentRetries[i].StatusCode);
+                equivalentIds[i] = await ReadDataAsync<long>(equivalentRetries[i]);
+            }
+            Assert.All(equivalentIds, id => Assert.Equal(draftParamVerId, id));
+            Assert.Equal(concurrentParamRowsBefore, await ScalarIntAsync(schemaConn,
+                "SELECT COUNT(*) FROM RL_MR_PARAMETRO_VERSIONES WHERE PAV_PARAMETRO_ID=:id", ("id", draftParamId)));
+            Assert.Equal(concurrentParamAuditsBefore, await ScalarIntAsync(schemaConn,
+                "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_PARAMETRO_VERSIONES' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='INSERT'",
+                ("id", draftParamVerId.ToString(CultureInfo.InvariantCulture))));
+
+            HttpResponseMessage[] divergentRetries = await Task.WhenAll(
+                SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/parametros/{draftParamId}/versiones",
+                    new CrearParametroVersionDto { Tipo = "DECIMAL", ValorDecimal = 0.31m }, 1001, SystemRoles.Administrador),
+                SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/parametros/{draftParamId}/versiones",
+                    new CrearParametroVersionDto { Tipo = "DECIMAL", ValorDecimal = 0.32m }, 1001, SystemRoles.Administrador));
+            foreach (HttpResponseMessage divergentRetry in divergentRetries)
+            {
+                Assert.Equal(HttpStatusCode.Conflict, divergentRetry.StatusCode);
+                divergentRetry.Dispose();
+            }
+            Assert.Equal(concurrentParamRowsBefore, await ScalarIntAsync(schemaConn,
+                "SELECT COUNT(*) FROM RL_MR_PARAMETRO_VERSIONES WHERE PAV_PARAMETRO_ID=:id", ("id", draftParamId)));
+            Assert.Equal(concurrentParamAuditsBefore, await ScalarIntAsync(schemaConn,
+                "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_PARAMETRO_VERSIONES' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='INSERT'",
+                ("id", draftParamVerId.ToString(CultureInfo.InvariantCulture))));
             _output.WriteLine("ISSUE65_XE_P29_DRAFT_LIFECYCLE=PASS");
 
             // 11. Phase 1 (P26 + P27 + P31): Publish ALL 10 intact seed 25 functions & ALL 3 weight parameters.
@@ -1878,6 +1920,49 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         Assert.Equal(HttpStatusCode.OK, updElem.StatusCode);
         Assert.True(JsonSerializer.Deserialize<bool>(await updElem.Content.ReadAsStringAsync(), WebJson));
 
+        // Reordering is exercised through the real HTTP endpoint and verified from
+        // the physical rows. Stale and foreign identities are no-ops; an injected
+        // audit failure rolls the swap back without a partial order update.
+        int reorderAuditsBefore = await ScalarIntAsync(verifyConn,
+            "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='UPDATE' AND DBMS_LOB.INSTR(AUD_DATOS_NVO,'CATALOG_ELEMENTS_REORDERED')>0",
+            ("id", catAId));
+        using (var reorder = await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catAId}/elementos/reordenar",
+            new RL.API.Features.Catalogos.Contracts.ReordenarElementosCatalogoMatricesDto(elem1Id, elem2Id, 1, 2),
+            1001, SystemRoles.Administrador))
+        {
+            Assert.Equal(HttpStatusCode.OK, reorder.StatusCode);
+            Assert.True(JsonSerializer.Deserialize<bool>(await reorder.Content.ReadAsStringAsync(), WebJson));
+        }
+        Assert.Equal(2, await ScalarIntAsync(verifyConn, "SELECT ELE_ORDEN FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_ID=:id", ("id", elem1Id)));
+        Assert.Equal(1, await ScalarIntAsync(verifyConn, "SELECT ELE_ORDEN FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_ID=:id", ("id", elem2Id)));
+        Assert.Equal(reorderAuditsBefore + 1, await ScalarIntAsync(verifyConn,
+            "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='UPDATE' AND DBMS_LOB.INSTR(AUD_DATOS_NVO,'CATALOG_ELEMENTS_REORDERED')>0",
+            ("id", catAId)));
+
+        using (var staleReorder = await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catAId}/elementos/reordenar",
+            new RL.API.Features.Catalogos.Contracts.ReordenarElementosCatalogoMatricesDto(elem1Id, elem2Id, 1, 2),
+            1001, SystemRoles.Administrador))
+        {
+            Assert.Equal(HttpStatusCode.OK, staleReorder.StatusCode);
+            Assert.False(JsonSerializer.Deserialize<bool>(await staleReorder.Content.ReadAsStringAsync(), WebJson));
+        }
+        using (var foreignReorder = await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catAId}/elementos/reordenar",
+            new RL.API.Features.Catalogos.Contracts.ReordenarElementosCatalogoMatricesDto(elem1Id, 999999999L, 2, 1),
+            1001, SystemRoles.Administrador))
+        {
+            Assert.Equal(HttpStatusCode.OK, foreignReorder.StatusCode);
+            Assert.False(JsonSerializer.Deserialize<bool>(await foreignReorder.Content.ReadAsStringAsync(), WebJson));
+        }
+        auditToggle.FailNextSharedWrite = true;
+        using (var rollbackReorder = await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catAId}/elementos/reordenar",
+            new RL.API.Features.Catalogos.Contracts.ReordenarElementosCatalogoMatricesDto(elem1Id, elem2Id, 2, 1),
+            1001, SystemRoles.Administrador))
+        {
+            Assert.False(rollbackReorder.IsSuccessStatusCode);
+        }
+        Assert.Equal(2, await ScalarIntAsync(verifyConn, "SELECT ELE_ORDEN FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_ID=:id", ("id", elem1Id)));
+        Assert.Equal(1, await ScalarIntAsync(verifyConn, "SELECT ELE_ORDEN FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_ID=:id", ("id", elem2Id)));
+
         // Duplicate code with divergent metadata rejected (HTTP 409).
         var dupAResp = await SendCatalogoJsonAsync(http, HttpMethod.Post, "/api/catalogos/matrices",
             new RL.API.Features.Catalogos.Contracts.CrearCatalogoMatricesDto("cat_n5_central_a", "Nombre distinto", "CAPTURA"),
@@ -2068,6 +2153,20 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         JsonArray form1CatsAfter = JsonNode.Parse(form1DtoAfter.VerJson)!["catalogos"]!.AsArray();
         Assert.Single(form1CatsAfter);
         Assert.Equal("CAT_N5_CENTRAL_A", form1CatsAfter[0]!["codigo"]!.GetValue<string>());
+
+        // Publish the opted-in draft and query the durable catalog usage endpoint.
+        // The assertion is against the persisted form identity, revision and field;
+        // it does not accept an empty or synthetic usage response.
+        var publishForm1Resp = await SendAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/formularios/{form1Id}/publicar", 1001, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.OK, publishForm1Resp.StatusCode);
+        Assert.Equal("PUBLISHED", await ScalarTextAsync(verifyConn, "SELECT VER_ESTADO FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id", ("id", form1Id)));
+        var catalogUsages = await ReadDataAsync<List<RecursoCalculoUsoDto>>(
+            await SendAsync(http, HttpMethod.Get, $"/api/matrices-riesgos/configuracion-calculo/recursos/CATALOG/{catALib.Id}/usos", 1004, SystemRoles.Administrador));
+        RecursoCalculoUsoDto formCatalogUsage = Assert.Single(catalogUsages.Where(u =>
+            u.ConsumidorTipo == "FORMULARIO" && u.VersionFormularioId == form1Id && u.ConsumidorCodigo == "GEN_OPT_1"));
+        Assert.Equal("CAMPO_CATALOGO", formCatalogUsage.TipoRelacion);
+        Assert.Equal("canal", formCatalogUsage.CampoClave);
+        Assert.Null(formCatalogUsage.PublicacionId);
 
         // Family 2 draft remains untouched: 0 catalogs, identical VER_HASH, 0 FUS, and real API publication succeeds with 0 resources!
         var validator = new FormularioValidador();

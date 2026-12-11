@@ -182,7 +182,18 @@ public sealed class CalculoConfiguracionAuthorizationIntegrationTests
 
             (HttpStatusCode invalidUsageStatus, _) = await SendGetAsync(client, "/api/matrices-riesgos/configuracion-calculo/recursos/UNKNOWN/101/usos", CreateToken("ADMINISTRADOR", "10"));
             Assert.Equal(HttpStatusCode.BadRequest, invalidUsageStatus);
-            Assert.Equal(4, stub.CallsTo(nameof(ICalculoConfiguracionService.ListarRecursoUsagesAsync)).Count);
+            foreach (long invalidId in new[] { 0L, -1L })
+            {
+                (HttpStatusCode invalidIdStatus, _) = await SendGetAsync(
+                    client,
+                    $"/api/matrices-riesgos/configuracion-calculo/recursos/FUNCTION/{invalidId}/usos",
+                    CreateToken("ADMINISTRADOR", "10"));
+                Assert.Equal(HttpStatusCode.BadRequest, invalidIdStatus);
+            }
+
+            // Only the three authenticated, valid resource requests reach the service;
+            // invalid type and identifiers are rejected by the contract-aware test stub.
+            Assert.Equal(6, stub.CallsTo(nameof(ICalculoConfiguracionService.ListarRecursoUsagesAsync)).Count);
         }
     }
 
@@ -211,21 +222,29 @@ public sealed class CalculoConfiguracionAuthorizationIntegrationTests
                 "Dependencias publicables de prueba.")));
         stub.On(
             nameof(ICalculoConfiguracionService.ListarRecursoUsagesAsync),
-            _ => Task.FromResult(ServiceResult<IReadOnlyList<RecursoCalculoUsoDto>>.Ok(
-                new[]
-                {
-                    new RecursoCalculoUsoDto
+            arguments =>
+            {
+                string kind = Assert.IsType<string>(arguments[0]).Trim().ToUpperInvariant();
+                long id = Assert.IsType<long>(arguments[1]);
+                if (id <= 0 || kind is not ("FUNCTION" or "PARAMETER" or "CATALOG"))
+                    return Task.FromResult(ServiceResult<IReadOnlyList<RecursoCalculoUsoDto>>.BadRequest("El tipo o ID del recurso no es válido."));
+
+                return Task.FromResult(ServiceResult<IReadOnlyList<RecursoCalculoUsoDto>>.Ok(
+                    new[]
                     {
-                        PublicacionId = 501,
-                        ConsumidorTipo = "FORMULA",
-                        ConsumidorVersionId = 601,
-                        ConsumidorCodigo = "FN_CONSUMER",
-                        ConsumidorVersion = 1,
-                        ConsumidorHash = new string('b', 64),
-                        TipoRelacion = "PIN_DURABLE"
-                    }
-                },
-                "Usos durables de prueba.")));
+                        new RecursoCalculoUsoDto
+                        {
+                            PublicacionId = 501,
+                            ConsumidorTipo = "FORMULA",
+                            ConsumidorVersionId = 601,
+                            ConsumidorCodigo = "FN_CONSUMER",
+                            ConsumidorVersion = 1,
+                            ConsumidorHash = new string('b', 64),
+                            TipoRelacion = "PIN_DURABLE"
+                        }
+                    },
+                    "Usos durables de prueba."));
+            });
         builder.Services.AddSingleton<ICalculoConfiguracionService>(serviceProxy);
         builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options => options.TokenValidationParameters = new TokenValidationParameters
