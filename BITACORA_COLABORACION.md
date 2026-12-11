@@ -1,3 +1,13 @@
+# 2026-12-10 — Issue #65 Nivel 5: corrección exclusiva TS2304 en regresión de catálogo (COD)
+
+- **Rama y commits:** `desarrollo`; HEAD remoto inicial verificado `d720c191447b14c3fcb0fff60d232172f5b34447`; corrección funcional `8a897ce10b9da17647cc04d977619bb3eb446733`. Commit documental y SHA final: pendientes hasta el commit documental de esta intervención.
+- **Objetivo y alcance:** corregir exclusivamente la importación faltante de `serializarBuilderModelAJson` en `frontend/rl-app/src/app/features/admin/matrices-riesgos/components/form-builder/form-builder.catalog-source-of-truth.spec.ts`. No se modificaron aserciones, fixtures, helpers, componentes productivos ni pruebas existentes.
+- **Causa y solución:** el Gate `48681842040` reportó dos `TS2304` en las nuevas aserciones porque el serializador exportado por `form-builder.models.ts` no estaba importado. Se añadió únicamente `import { serializarBuilderModelAJson } from '../../models/form-builder.models';`.
+- **Revisión estática ejecutada:** importación encontrada `1`, referencias del símbolo `3`, exportación fuente `1`; `git diff --check` y `git diff --cached --check` (`PASS`). No se ejecutaron pruebas, builds, lint, Docker, Oracle XE, Playwright ni accesos institucionales por orden expresa.
+- **Gate previo registrado:** `48681842040` — `FAILURE` exclusivamente por los dos `TS2304`; backend `1548 PASS`, E2E `110 PASS`, Oracle XE `16/16`, publicaciones `47/47` y cálculos UI `2006/2006`, según evidencia reportada. Se preserva el Gate verde histórico `48677271567`; no se atribuye al nuevo código.
+- **Archivos:** un spec y cinco archivos documentales previstos; sin cambios productivos adicionales. Se preservan cambios locales ajenos fuera del stage.
+- **Publicación y continuación:** push único selectivo a `origin/desarrollo` pendiente; nuevo Quality Gate pendiente de ejecución remota. Issue #65 permanece abierta; Issue #64 congelada; Issue #66 pausada; Nivel 6 prohibido.
+
 # 2026-12-10 17:02 -06:00 — Issue #65 Nivel 5: corrección P01 (mocks biblioteca E2E), P02 (confirmación N5-CAT-GESTOR) y P03 (N5-CAT-CONTADOR) (ANTIG)
 
 - **Rama y commits:** `desarrollo`; base `1f582246ea05bb0b3b57c18eedc1d63ee1115dfb` (Gate `48657592643` con `ISSUE65_XE_CERTIFICATION=PASS`, `ISSUE65_XE_N5_CAT_GESTOR_AND_REUSE=PASS`, `47/47`, `16/16` repo XE, `1,548` backend PASS y build Angular PASS; 18 fallos E2E + defecto en `N5-CAT-CONTADOR`); `SOURCE_CODE_SHA=d58d22d9878b9a0bf526aee26b2da53472c05a91` (4 archivos de prueba, `+24/-1`).

@@ -1,5 +1,23 @@
 # Issue #65 — Nivel 5, recursos de cálculo
 
+## Addendum residual COD — corrección exclusiva TS2304 (2026-12-10)
+
+**BASE_RESIDUAL_SHA:** `d720c191447b14c3fcb0fff60d232172f5b34447`
+**SOURCE_CODE_SHA:** `8a897ce10b9da17647cc04d977619bb3eb446733`
+**LAST_PRODUCTIVE_SHA:** `e881e70cddee2b7fffa4c708fa875cf2404ef110`
+**PREVIOUS_QUALITY_GATE:** [48681842040](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/48681842040) — `FAILURE`, dos `TS2304` por importación ausente de `serializarBuilderModelAJson`; backend `1548 PASS`, E2E `110 PASS`, Oracle XE `16/16`, publicaciones `47/47`, cálculos UI `2006/2006`.
+**HISTORICAL_GREEN_GATE:** [48677271567](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/48677271567) — `SUCCESS`, preservado como evidencia histórica y no atribuido a este delta.
+**NEW_QUALITY_GATE:** `PENDING_GITHUB_ACTIONS`
+**EVIDENCE_COMMIT_SHA:** `PENDING_SINGLE_PUSH`
+**FINAL_COMMIT_SHA:** `PENDING_SINGLE_PUSH`
+**Estado:** `READY_FOR_INDEPENDENT_REVIEW`; Issue #65 permanece abierta; Nivel 6 prohibido.
+
+### Delta autorizado
+
+Se añadió exclusivamente la importación `serializarBuilderModelAJson` desde `../../models/form-builder.models` en `form-builder.catalog-source-of-truth.spec.ts`. La función está exportada por `form-builder.models.ts`; no se modificaron aserciones, fixtures, helpers, serializador, `form-builder.component.ts` ni ningún otro archivo productivo. La revisión estática confirmó una importación, tres referencias y una exportación; `git diff --check` quedó limpio.
+
+No se ejecutaron pruebas, builds, lint, Docker, Oracle XE, Playwright ni accesos institucionales locales por orden expresa. El nuevo Quality Gate queda pendiente y no se declara aprobado anticipadamente.
+
 ## Addendum residual COD — restauración de elegibilidad central (2026-12-10)
 
 **BASE_RESIDUAL_SHA:** `ece60c83343bdb698b9c246ab89ab033490736d1`

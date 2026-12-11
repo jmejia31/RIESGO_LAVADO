@@ -1,3 +1,12 @@
+# ESTADO VIGENTE — COD, Issue #65, corrección residual TS2304 (2026-12-10)
+
+- Checkout `C:\RIESGO_LAVADO`, rama `desarrollo`; HEAD remoto inicial verificado `d720c191447b14c3fcb0fff60d232172f5b34447`. Corrección funcional publicada localmente en `8a897ce10b9da17647cc04d977619bb3eb446733`; commit documental y SHA final quedan pendientes hasta completar el commit documental.
+- Cambio único autorizado: importación de `serializarBuilderModelAJson` en `form-builder.catalog-source-of-truth.spec.ts`; no se modificó `form-builder.component.ts`, aserciones, pruebas, producción ni otro archivo productivo.
+- El Gate `48681842040` queda registrado como `FAILURE` por dos `TS2304` de símbolo no importado. Se conservan sus resultados reportados: backend `1548 PASS`, E2E `110 PASS`, Oracle XE `16/16`, publicaciones `47/47` y cálculos UI `2006/2006`. El Gate verde histórico `48677271567` permanece preservado y separado de este cambio.
+- Revisión estática ejecutada: importación `1`, referencias `3`, exportación `1`; `git diff --check` y `git diff --cached --check` (`PASS`). No se ejecutaron pruebas, builds, lint, Docker, Oracle XE, Playwright ni accesos institucionales locales.
+- Estado remoto: `NEW_QUALITY_GATE=PENDING_GITHUB_ACTIONS`; `EVIDENCE_COMMIT_SHA` y `FINAL_COMMIT_SHA` pendientes del commit documental y push único selectivo. Se preservan cambios locales ajenos fuera del stage.
+- Issue #65 permanece abierta; Issue #64 congelada; Issue #66 pausada; Nivel 6 prohibido. Punto de continuación: publicar únicamente el spec corregido y los cinco archivos documentales, consultar el nuevo workflow remoto sin anticipar PASS y entregar sus evidencias.
+
 # ESTADO VIGENTE — ANTIG, Issue #65, remanentes programables Nivel 5 (2026-12-09)
 
 - Checkout `C:\RIESGO_LAVADO`, rama `desarrollo`; base remota `bf920d36f4027a3a4da25900fd3d38a082872a5b` (respaldo remoto `origin/respaldo/nivel-5-pre-antig-20261209-bf920d36` preservado). Issue #64 cerrada/congelada sin tocar; Nivel 6 sin iniciar.
