@@ -1035,7 +1035,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 CatalogWorkflowSchema.CanonicalCatalogCode(codigo), StringComparison.Ordinal);
     }
 
-    private static HashSet<string> CamposAsociadosCatalogo(JsonNode node, string codigo)
+    internal static HashSet<string> CamposAsociadosCatalogo(JsonNode node, string codigo)
     {
         var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         void Visit(JsonNode? current)

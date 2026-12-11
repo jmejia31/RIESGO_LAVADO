@@ -247,6 +247,18 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             var draftParamVersions = await ReadDataAsync<List<ParametroVersionDto>>(
                 await SendAsync(http, HttpMethod.Get, $"/api/matrices-riesgos/configuracion-calculo/parametros/{draftParamId}/versiones", 1001, SystemRoles.Administrador));
             long draftParamVerId = Assert.Single(draftParamVersions).Id;
+            int paramRowsBeforeRetry = await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_MR_PARAMETRO_VERSIONES WHERE PAV_ID=:id", ("id", draftParamVerId));
+            int paramAuditsBeforeRetry = await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_PARAMETRO_VERSIONES' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='INSERT'", ("id", draftParamVerId.ToString(CultureInfo.InvariantCulture)));
+            HttpResponseMessage sameParameterRetry = await SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/parametros/{draftParamId}/versiones",
+                new CrearParametroVersionDto { Tipo = "DECIMAL", ValorDecimal = 0.25m }, 1001, SystemRoles.Administrador);
+            Assert.Equal(HttpStatusCode.OK, sameParameterRetry.StatusCode);
+            Assert.Equal(draftParamVerId, await ReadDataAsync<long>(sameParameterRetry));
+            Assert.Equal(paramRowsBeforeRetry, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_MR_PARAMETRO_VERSIONES WHERE PAV_ID=:id", ("id", draftParamVerId)));
+            Assert.Equal(paramAuditsBeforeRetry, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_PARAMETRO_VERSIONES' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='INSERT'", ("id", draftParamVerId.ToString(CultureInfo.InvariantCulture))));
+            Assert.Equal(HttpStatusCode.Conflict, (await SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/parametros/{draftParamId}/versiones",
+                new CrearParametroVersionDto { Tipo = "DECIMAL", ValorDecimal = 0.26m }, 1001, SystemRoles.Administrador)).StatusCode);
+            Assert.Equal(paramRowsBeforeRetry, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_MR_PARAMETRO_VERSIONES WHERE PAV_ID=:id", ("id", draftParamVerId)));
+            Assert.Equal(paramAuditsBeforeRetry, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_PARAMETRO_VERSIONES' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='INSERT'", ("id", draftParamVerId.ToString(CultureInfo.InvariantCulture))));
             Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Put, $"/api/matrices-riesgos/configuracion-calculo/parametro-versiones/{draftParamVerId}",
                 new ActualizarParametroBorradorDto { Tipo = "DECIMAL", ValorDecimal = 0.30m, VersionRow = 1 }, 1001, SystemRoles.Administrador)).StatusCode);
             // Stale versionRow -> 409 Conflict!
@@ -449,6 +461,34 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             long compFnId = await ReadDataAsync<long>(createCompResp);
             var compFnVer = Assert.Single(await ReadDataAsync<List<FuncionVersionDto>>(
                 await SendAsync(http, HttpMethod.Get, $"/api/matrices-riesgos/configuracion-calculo/funciones/{compFnId}/versiones", 1001, SystemRoles.Administrador)));
+            var sameFunctionDraft = new CrearFuncionVersionDto
+            {
+                Tipo = "COMPOSITE",
+                TipoResultado = "DECIMAL",
+                DefinicionDsl = "LOOKUP(\"CAT_EFECTIVIDAD_NIVEL\", ESCALA, \"NUMBER\")",
+                MinArity = 1,
+                MaxArity = 1,
+                Argumentos = [new FuncionArgumentoGuardarDto { Posicion = 1, Codigo = "ESCALA", Nombre = "Escala", Tipo = "TEXT", Requerido = true, Variadic = false }]
+            };
+            int functionRowsBeforeRetry = await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_MR_FUNCION_VERSIONES WHERE FUV_ID=:id", ("id", compFnVer.Id));
+            int functionAuditsBeforeRetry = await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_FUNCION_VERSIONES' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='INSERT'", ("id", compFnVer.Id.ToString(CultureInfo.InvariantCulture)));
+            HttpResponseMessage sameFunctionRetry = await SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/funciones/{compFnId}/versiones", sameFunctionDraft, 1001, SystemRoles.Administrador);
+            Assert.Equal(HttpStatusCode.OK, sameFunctionRetry.StatusCode);
+            Assert.Equal(compFnVer.Id, await ReadDataAsync<long>(sameFunctionRetry));
+            Assert.Equal(functionRowsBeforeRetry, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_MR_FUNCION_VERSIONES WHERE FUV_ID=:id", ("id", compFnVer.Id)));
+            Assert.Equal(functionAuditsBeforeRetry, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_FUNCION_VERSIONES' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='INSERT'", ("id", compFnVer.Id.ToString(CultureInfo.InvariantCulture))));
+            HttpResponseMessage divergentFunctionRetry = await SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/funciones/{compFnId}/versiones", new CrearFuncionVersionDto
+            {
+                Tipo = sameFunctionDraft.Tipo,
+                TipoResultado = sameFunctionDraft.TipoResultado,
+                DefinicionDsl = "LOOKUP(\"CAT_EFECTIVIDAD_NIVEL\", ESCALA, \"TEXT\")",
+                MinArity = sameFunctionDraft.MinArity,
+                MaxArity = sameFunctionDraft.MaxArity,
+                Argumentos = sameFunctionDraft.Argumentos
+            }, 1001, SystemRoles.Administrador);
+            Assert.Equal(HttpStatusCode.Conflict, divergentFunctionRetry.StatusCode);
+            Assert.Equal(functionRowsBeforeRetry, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_MR_FUNCION_VERSIONES WHERE FUV_ID=:id", ("id", compFnVer.Id)));
+            Assert.Equal(functionAuditsBeforeRetry, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_FUNCION_VERSIONES' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='INSERT'", ("id", compFnVer.Id.ToString(CultureInfo.InvariantCulture))));
             Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/funcion-versiones/{compFnVer.Id}/estado",
                 new CambiarEstadoConfiguracionDto { Estado = "IN_REVIEW", VersionRow = 1 }, 1002, SystemRoles.Administrador)).StatusCode);
             Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/funcion-versiones/{compFnVer.Id}/estado",
@@ -607,6 +647,18 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             long supersededConsumerId = await ReadDataAsync<long>(supersededConsumerResp);
             var supersededConsumerVersion = Assert.Single(await ReadDataAsync<List<FormulaVersionDto>>(
                 await SendAsync(http, HttpMethod.Get, $"/api/matrices-riesgos/configuracion-calculo/formulas/{supersededConsumerId}/versiones", 1001, SystemRoles.Administrador)));
+            int formulaRowsBeforeRetry = await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_MR_FORMULA_VERSIONES WHERE FOV_ID=:id", ("id", supersededConsumerVersion.Id));
+            int formulaAuditsBeforeRetry = await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_FORMULA_VERSIONES' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='INSERT'", ("id", supersededConsumerVersion.Id.ToString(CultureInfo.InvariantCulture)));
+            HttpResponseMessage sameFormulaRetry = await SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/formulas/{supersededConsumerId}/versiones",
+                new CrearFormulaVersionDto { Expresion = "FN_I65_EFF_WRAP(escala_preventivo)", TipoResultado = "DECIMAL" }, 1001, SystemRoles.Administrador);
+            Assert.Equal(HttpStatusCode.OK, sameFormulaRetry.StatusCode);
+            Assert.Equal(supersededConsumerVersion.Id, await ReadDataAsync<long>(sameFormulaRetry));
+            Assert.Equal(formulaRowsBeforeRetry, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_MR_FORMULA_VERSIONES WHERE FOV_ID=:id", ("id", supersededConsumerVersion.Id)));
+            Assert.Equal(formulaAuditsBeforeRetry, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_FORMULA_VERSIONES' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='INSERT'", ("id", supersededConsumerVersion.Id.ToString(CultureInfo.InvariantCulture))));
+            Assert.Equal(HttpStatusCode.Conflict, (await SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/formulas/{supersededConsumerId}/versiones",
+                new CrearFormulaVersionDto { Expresion = "FN_I65_EFF_WRAP(escala_correctiva)", TipoResultado = "DECIMAL" }, 1001, SystemRoles.Administrador)).StatusCode);
+            Assert.Equal(formulaRowsBeforeRetry, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_MR_FORMULA_VERSIONES WHERE FOV_ID=:id", ("id", supersededConsumerVersion.Id)));
+            Assert.Equal(formulaAuditsBeforeRetry, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_FORMULA_VERSIONES' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='INSERT'", ("id", supersededConsumerVersion.Id.ToString(CultureInfo.InvariantCulture))));
             Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch,
                 $"/api/matrices-riesgos/configuracion-calculo/formula-versiones/{supersededConsumerVersion.Id}/estado",
                 new CambiarEstadoConfiguracionDto { Estado = "IN_REVIEW", VersionRow = 1 }, 1002, SystemRoles.Administrador)).StatusCode);

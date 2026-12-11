@@ -128,7 +128,8 @@ public sealed class CatalogosAuthorizationIntegrationTests
                 (HttpMethod.Post, "/api/catalogos/matrices/1/retirar", "{}"),
                 (HttpMethod.Put, "/api/catalogos/matrices/1", "{\"nombre\":\"Autorizado\",\"activo\":true}"),
                 (HttpMethod.Post, "/api/catalogos/matrices/1/elementos", "{\"codigo\":\"A\",\"valor\":\"Activo\",\"orden\":1}"),
-                (HttpMethod.Put, "/api/catalogos/matrices/elementos/1", "{\"valor\":\"Activo\",\"orden\":1,\"activo\":true}")
+                (HttpMethod.Put, "/api/catalogos/matrices/elementos/1", "{\"valor\":\"Activo\",\"orden\":1,\"activo\":true}"),
+                (HttpMethod.Post, "/api/catalogos/matrices/1/elementos/reordenar", "{\"elementoId\":1,\"vecinoId\":2,\"elementoOrdenEsperado\":1,\"vecinoOrdenEsperado\":2}")
             };
             foreach ((HttpMethod method, string path, string body) in mutations)
             {
@@ -148,7 +149,7 @@ public sealed class CatalogosAuthorizationIntegrationTests
     }
 
     [Fact]
-    public async Task CatalogosMatrices_AdministradorSolo10PuedeEjecutarLasOchoMutaciones()
+    public async Task CatalogosMatrices_AdministradorSolo10PuedeEjecutarLasNueveMutaciones()
     {
         (WebApplication app, CatalogoAuthorizationStub stub) = await StartApplicationAsync();
         await using (app)
@@ -163,7 +164,8 @@ public sealed class CatalogosAuthorizationIntegrationTests
                 (HttpMethod.Post, "/api/catalogos/matrices/1/retirar", "{}"),
                 (HttpMethod.Put, "/api/catalogos/matrices/1", "{\"nombre\":\"Autorizado\",\"activo\":true}"),
                 (HttpMethod.Post, "/api/catalogos/matrices/1/elementos", "{\"codigo\":\"A\",\"valor\":\"Activo\",\"orden\":1}"),
-                (HttpMethod.Put, "/api/catalogos/matrices/elementos/1", "{\"valor\":\"Activo\",\"orden\":1,\"activo\":true}")
+                (HttpMethod.Put, "/api/catalogos/matrices/elementos/1", "{\"valor\":\"Activo\",\"orden\":1,\"activo\":true}"),
+                (HttpMethod.Post, "/api/catalogos/matrices/1/elementos/reordenar", "{\"elementoId\":1,\"vecinoId\":2,\"elementoOrdenEsperado\":1,\"vecinoOrdenEsperado\":2}")
             };
 
             foreach ((HttpMethod method, string path, string body) in routes)
@@ -172,8 +174,8 @@ public sealed class CatalogosAuthorizationIntegrationTests
                 Assert.Equal(HttpStatusCode.OK, await SendAsync(client, method, path, Token("ADMINISTRADOR", "10"), body));
             }
 
-            Assert.Equal(8, stub.MutationCalls);
-            Assert.Equal(8, stub.ServiceCalls);
+            Assert.Equal(9, stub.MutationCalls);
+            Assert.Equal(9, stub.ServiceCalls);
         }
     }
 
@@ -280,6 +282,7 @@ public sealed class CatalogosAuthorizationIntegrationTests
         public Task<bool> ActualizarCatalogoMatricesAsync(long id, ActualizarCatalogoMatricesDto dto, long usuarioId) => Mutate(true);
         public Task<long> CrearElementoCatalogoMatricesAsync(long catalogoId, CrearElementoCatalogoMatricesDto dto, long usuarioId) => Mutate(3L);
         public Task<bool> ActualizarElementoCatalogoMatricesAsync(long id, ActualizarElementoCatalogoMatricesDto dto, long usuarioId) => Mutate(true);
+        public Task<bool> ReordenarElementosCatalogoMatricesAsync(long catalogoId, ReordenarElementosCatalogoMatricesDto dto, long usuarioId) => Mutate(true);
 
         private Task<T> Mutate<T>(T value)
         {

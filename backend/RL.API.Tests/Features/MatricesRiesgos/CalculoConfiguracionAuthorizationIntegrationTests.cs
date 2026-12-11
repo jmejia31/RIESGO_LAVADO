@@ -163,6 +163,26 @@ public sealed class CalculoConfiguracionAuthorizationIntegrationTests
             Assert.Equal("FN_AUTH_TEST", item.GetProperty("codigo").GetString());
             Assert.Equal(101L, item.GetProperty("versionId").GetInt64());
             Assert.Single(stub.CallsTo(nameof(ICalculoConfiguracionService.ListarDependenciasPublicablesAsync)));
+
+            foreach (string kind in new[] { "FUNCTION", "PARAMETER", "CATALOG" })
+            {
+                string usageRoute = $"/api/matrices-riesgos/configuracion-calculo/recursos/{kind}/101/usos";
+                (HttpStatusCode usageUnauthenticated, _) = await SendGetAsync(client, usageRoute, token: null);
+                Assert.Equal(HttpStatusCode.Unauthorized, usageUnauthenticated);
+                (HttpStatusCode usageAnalyst, _) = await SendGetAsync(client, usageRoute, CreateToken("ANALISTA", "10"));
+                Assert.Equal(HttpStatusCode.Forbidden, usageAnalyst);
+                (HttpStatusCode usageWrongModule, _) = await SendGetAsync(client, usageRoute, CreateToken("ADMINISTRADOR", "9"));
+                Assert.Equal(HttpStatusCode.Forbidden, usageWrongModule);
+                (HttpStatusCode usageStatus, string usageBody) = await SendGetAsync(client, usageRoute, CreateToken("ADMINISTRADOR", "10"));
+                Assert.Equal(HttpStatusCode.OK, usageStatus);
+                using JsonDocument usageJson = JsonDocument.Parse(usageBody);
+                Assert.True(usageJson.RootElement.GetProperty("success").GetBoolean());
+                Assert.Equal("FN_CONSUMER", Assert.Single(usageJson.RootElement.GetProperty("datos").EnumerateArray()).GetProperty("consumidorCodigo").GetString());
+            }
+
+            (HttpStatusCode invalidUsageStatus, _) = await SendGetAsync(client, "/api/matrices-riesgos/configuracion-calculo/recursos/UNKNOWN/101/usos", CreateToken("ADMINISTRADOR", "10"));
+            Assert.Equal(HttpStatusCode.BadRequest, invalidUsageStatus);
+            Assert.Equal(4, stub.CallsTo(nameof(ICalculoConfiguracionService.ListarRecursoUsagesAsync)).Count);
         }
     }
 
@@ -189,6 +209,23 @@ public sealed class CalculoConfiguracionAuthorizationIntegrationTests
                     }
                 },
                 "Dependencias publicables de prueba.")));
+        stub.On(
+            nameof(ICalculoConfiguracionService.ListarRecursoUsagesAsync),
+            _ => Task.FromResult(ServiceResult<IReadOnlyList<RecursoCalculoUsoDto>>.Ok(
+                new[]
+                {
+                    new RecursoCalculoUsoDto
+                    {
+                        PublicacionId = 501,
+                        ConsumidorTipo = "FORMULA",
+                        ConsumidorVersionId = 601,
+                        ConsumidorCodigo = "FN_CONSUMER",
+                        ConsumidorVersion = 1,
+                        ConsumidorHash = new string('b', 64),
+                        TipoRelacion = "PIN_DURABLE"
+                    }
+                },
+                "Usos durables de prueba.")));
         builder.Services.AddSingleton<ICalculoConfiguracionService>(serviceProxy);
         builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options => options.TokenValidationParameters = new TokenValidationParameters

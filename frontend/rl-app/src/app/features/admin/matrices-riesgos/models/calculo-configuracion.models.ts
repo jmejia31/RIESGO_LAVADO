@@ -43,13 +43,15 @@ export interface FormulaUsageDto {
 }
 
 export interface RecursoCalculoUsoDto {
-  publicacionId: number;
+  publicacionId: number | null;
   consumidorTipo: string;
   consumidorVersionId: number;
   consumidorCodigo: string;
   consumidorVersion: number;
   consumidorHash: string;
   tipoRelacion: string;
+  versionFormularioId?: number | null;
+  campoClave?: string | null;
   revisionCatalogoId?: number | null;
   runtimeHash?: string | null;
 }

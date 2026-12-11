@@ -7,6 +7,7 @@ import {
   FormulaDto,
   FormulaUsageDto,
   FormulaVersionDto,
+  RecursoCalculoUsoDto,
   FuncionArgumentoDto,
   FuncionDto,
   FuncionVersionDto,
@@ -27,13 +28,13 @@ describe('ConfiguracionCalculoComponent', () => {
     listarFunciones: vi.fn(() => of<FuncionDto[]>([{ id: 2, codigo: 'IF', nombre: 'Condicional', categoria: 'CALCULO', estado: 'ACTIVE', versionRow: 1 }])),
     listarParametros: vi.fn(() => of<ParametroDto[]>([{ id: 3, codigo: 'LIMITE', nombre: 'Límite', tipo: 'DECIMAL', estado: 'ACTIVE', versionRow: 1 }])),
     listarFormulaVersiones: vi.fn(() => of<FormulaVersionDto[]>([])), listarFormulaUsages: vi.fn(() => of<FormulaUsageDto[]>([])),
-    listarFuncionVersiones: vi.fn(() => of<FuncionVersionDto[]>([])), listarFuncionArgumentos: vi.fn(() => of<FuncionArgumentoDto[]>([])), listarRecursoUsages: vi.fn(() => of([])),
+    listarFuncionVersiones: vi.fn(() => of<FuncionVersionDto[]>([])), listarFuncionArgumentos: vi.fn(() => of<FuncionArgumentoDto[]>([])), listarRecursoUsages: vi.fn(() => of<RecursoCalculoUsoDto[]>([])),
     listarParametroVersiones: vi.fn(() => of<ParametroVersionDto[]>([])),
     listarDependenciasPublicables: vi.fn(() => of<DependenciaRecursoCalculoDto[]>([])), publicarRecurso: vi.fn(() => of({ success: true })),
-    crearFormula: vi.fn(() => of(10)), crearFormulaVersion: vi.fn(() => of(11)), actualizarFormulaBorrador: vi.fn(() => of({ success: true })), cambiarEstadoFormula: vi.fn(() => of({ success: true })),
+    crearFormula: vi.fn(() => of(10)), crearFormulaVersion: vi.fn(() => of(11)), actualizarFormulaBorrador: vi.fn(() => of({ success: true })), cambiarEstadoFormula: vi.fn(() => of({ success: true })), actualizarFormulaMetadata: vi.fn(() => of(true)), obtenerFormula: vi.fn(() => of({ id: 1, codigo: 'F_TOTAL', nombre: 'Total', estado: 'ACTIVE', versionRow: 2 })),
     cambiarEstadoFormulaVersion: vi.fn(() => of({ success: true })),
-    crearFuncion: vi.fn(() => of(12)), crearFuncionVersion: vi.fn(() => of(13)), actualizarFuncionBorrador: vi.fn(() => of({ success: true })), cambiarEstadoFuncionVersion: vi.fn(() => of({ success: true })),
-    crearParametro: vi.fn(() => of(14)), crearParametroVersion: vi.fn(() => of(15)), actualizarParametroBorrador: vi.fn(() => of({ success: true })), cambiarEstadoParametroVersion: vi.fn(() => of({ success: true }))
+    crearFuncion: vi.fn(() => of(12)), crearFuncionVersion: vi.fn(() => of(13)), actualizarFuncionBorrador: vi.fn(() => of({ success: true })), cambiarEstadoFuncion: vi.fn(() => of({ success: true })), cambiarEstadoFuncionVersion: vi.fn(() => of({ success: true })), actualizarFuncionMetadata: vi.fn(() => of(true)), obtenerFuncion: vi.fn(() => of({ id: 2, codigo: 'IF', nombre: 'Condicional', categoria: 'CALCULO', estado: 'ACTIVE', versionRow: 2 })),
+    crearParametro: vi.fn(() => of(14)), crearParametroVersion: vi.fn(() => of(15)), actualizarParametroBorrador: vi.fn(() => of({ success: true })), cambiarEstadoParametro: vi.fn(() => of({ success: true })), cambiarEstadoParametroVersion: vi.fn(() => of({ success: true })), actualizarParametroMetadata: vi.fn(() => of(true)), obtenerParametro: vi.fn(() => of({ id: 3, codigo: 'LIMITE', nombre: 'Límite', tipo: 'DECIMAL', estado: 'ACTIVE', versionRow: 2 }))
   };
   const catalogosDefault: CatalogoBibliotecaDto[] = [{
     id: 100, codigo: 'CAT_RIESGO', nombre: 'Niveles de riesgo', activo: true, version: 1, estado: 'PERSISTED', hash: 'a'.repeat(64), rolSemantico: 'CALCULO',
@@ -66,7 +67,7 @@ describe('ConfiguracionCalculoComponent', () => {
     config.listarFormulaUsages.mockReset().mockImplementation(() => of<FormulaUsageDto[]>([]));
     config.listarFuncionVersiones.mockReset().mockImplementation(() => of<FuncionVersionDto[]>([]));
     config.listarFuncionArgumentos.mockReset().mockImplementation(() => of<FuncionArgumentoDto[]>([]));
-    config.listarRecursoUsages.mockReset().mockImplementation(() => of([]));
+    config.listarRecursoUsages.mockReset().mockImplementation(() => of<RecursoCalculoUsoDto[]>([]));
     config.listarParametroVersiones.mockReset().mockImplementation(() => of<ParametroVersionDto[]>([]));
     config.listarDependenciasPublicables.mockReset().mockImplementation(() => of<DependenciaRecursoCalculoDto[]>([]));
     config.publicarRecurso.mockReset().mockImplementation(() => of({ success: true }));
@@ -74,15 +75,23 @@ describe('ConfiguracionCalculoComponent', () => {
     config.crearFormulaVersion.mockReset().mockImplementation(() => of(11));
     config.actualizarFormulaBorrador.mockReset().mockImplementation(() => of({ success: true }));
     config.cambiarEstadoFormula.mockReset().mockImplementation(() => of({ success: true }));
+    config.actualizarFormulaMetadata.mockReset().mockImplementation(() => of(true));
+    config.obtenerFormula.mockReset().mockImplementation(() => of({ id: 1, codigo: 'F_TOTAL', nombre: 'Total', estado: 'ACTIVE', versionRow: 2 }));
     config.cambiarEstadoFormulaVersion.mockReset().mockImplementation(() => of({ success: true }));
     config.crearFuncion.mockReset().mockImplementation(() => of(12));
     config.crearFuncionVersion.mockReset().mockImplementation(() => of(13));
     config.actualizarFuncionBorrador.mockReset().mockImplementation(() => of({ success: true }));
+    config.cambiarEstadoFuncion.mockReset().mockImplementation(() => of({ success: true }));
     config.cambiarEstadoFuncionVersion.mockReset().mockImplementation(() => of({ success: true }));
+    config.actualizarFuncionMetadata.mockReset().mockImplementation(() => of(true));
+    config.obtenerFuncion.mockReset().mockImplementation(() => of({ id: 2, codigo: 'IF', nombre: 'Condicional', categoria: 'CALCULO', estado: 'ACTIVE', versionRow: 2 }));
     config.crearParametro.mockReset().mockImplementation(() => of(14));
     config.crearParametroVersion.mockReset().mockImplementation(() => of(15));
     config.actualizarParametroBorrador.mockReset().mockImplementation(() => of({ success: true }));
+    config.cambiarEstadoParametro.mockReset().mockImplementation(() => of({ success: true }));
     config.cambiarEstadoParametroVersion.mockReset().mockImplementation(() => of({ success: true }));
+    config.actualizarParametroMetadata.mockReset().mockImplementation(() => of(true));
+    config.obtenerParametro.mockReset().mockImplementation(() => of({ id: 3, codigo: 'LIMITE', nombre: 'Límite', tipo: 'DECIMAL', estado: 'ACTIVE', versionRow: 2 }));
 
     catalogosService.matrices.mockReset().mockImplementation(() => of<CatalogoBibliotecaDto[]>(catalogosDefault));
     catalogosService.bibliotecaMatrices.mockReset().mockImplementation(() => of<CatalogoBibliotecaDto[]>(catalogosDefault));
@@ -479,6 +488,48 @@ describe('ConfiguracionCalculoComponent', () => {
     });
     expect(component.recursoPublicacion()).toBeNull();
     expect(component.mensaje()).toContain('Publication Gate');
+  });
+
+  it('R01-R02: invalida generaciones de dependencias del mismo contexto y no expone un vacío no verificado', () => {
+    const first = new Subject<DependenciaRecursoCalculoDto[]>();
+    const second = new Subject<DependenciaRecursoCalculoDto[]>();
+    config.listarDependenciasPublicables.mockReturnValueOnce(first).mockReturnValueOnce(second);
+    const approved = { id: 301, formulaId: 1, version: 1, expresion: '1', tipoResultado: 'DECIMAL' as const, estado: 'APPROVED' as const, hash: 'a'.repeat(64), versionRow: 1 };
+
+    component.prepararPublicacion('FORMULA', 'F01', approved);
+    component.recargarDependenciasPublicables();
+    first.error(new Error('respuesta obsoleta'));
+    expect(component.dependenciasVerificadas()).toBe(false);
+    expect(component.recursoPublicacion()?.version.id).toBe(301);
+
+    second.next([]);
+    expect(component.dependenciasVerificadas()).toBe(true);
+    expect(component.dependenciasPublicables()).toEqual([]);
+    expect(component.dependenciasError()).toBeNull();
+  });
+
+  it('R01: bloquea un motivo fuera del contrato sin emitir POST y conserva la selección aprobada', async () => {
+    const approved = { id: 302, formulaId: 1, version: 1, expresion: '1', tipoResultado: 'DECIMAL' as const, estado: 'APPROVED' as const, hash: 'b'.repeat(64), versionRow: 1 };
+    component.prepararPublicacion('FORMULA', 'F01', approved);
+    component.motivoPublicacion = 'x'.repeat(501);
+    await component.publicarVersionAprobada();
+    expect(config.publicarRecurso).not.toHaveBeenCalled();
+    expect(component.recursoPublicacion()?.version.estado).toBe('APPROVED');
+    expect(component.error()).toContain('10 y 500');
+  });
+
+  it('R02: conserva las versiones cuando la consulta de usos durables falla y no muestra cero ficticio', () => {
+    const usages = new Subject<RecursoCalculoUsoDto[]>();
+    const version: FuncionVersionDto = { id: 701, funcionId: 2, version: 1, tipo: 'NATIVE', tipoResultado: 'DECIMAL', handlerKey: 'IF_V1', minArity: 2, maxArity: 3, estado: 'PUBLISHED', hash: 'c'.repeat(64), versionRow: 1 };
+    config.listarFuncionVersiones.mockReturnValueOnce(of([version]));
+    config.listarRecursoUsages.mockReturnValueOnce(usages);
+    component.seleccionarFuncion(component.funciones()[0]);
+    expect(component.funcionUsagesCargando()).toBe(true);
+    usages.error(new Error('usos no disponibles'));
+    expect(component.funcionVersiones()).toEqual([version]);
+    expect(component.funcionUsages()).toEqual([]);
+    expect(component.funcionUsagesVerificadas()).toBe(false);
+    expect(component.funcionUsagesError()).toContain('usos durables');
   });
 
   it('N5-P29-SYNC FORMULA: crea v2, edita dos veces con versionRow incrementada, cancela cambios no guardados y preserva v1 PUBLISHED', async () => {
