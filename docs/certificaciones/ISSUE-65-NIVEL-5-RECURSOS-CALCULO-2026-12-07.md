@@ -1,5 +1,31 @@
 # Issue #65 — Nivel 5, recursos de cálculo
 
+## Addendum residual COD — corrección consolidada X0–X5 sobre Gate 48702822721 (2026-12-11)
+
+**BASE_SHA:** `bea35aee3c07ab9938d57ef3b5a116a6aeae627e`
+**QUALITY_GATE_48702822721:** `FAILURE`, paso 32, `CalculoConfiguracionPublicationOracleIntegrationTests.cs:1289`; preflight exit 0 pasó y apply exit 1 falló porque el cargador eliminaba `SET` internos de `EXECUTE IMMEDIATE`. Analizadores, compilación Release, seguridad npm, asignaciones XE 2/2, repositorio XE 16/16 y Issue 62 pasaron; pruebas integrales posteriores, publicaciones y cálculos de este SHA no se ejecutaron.
+**HISTORICAL_GREEN_GATE:** `48684930840` — `SUCCESS`; cifras históricas preservadas y no atribuidas a este delta.
+**FUNCTIONAL_COMMIT_SHA:** `95eedb27dee9772ea42c8ac8d77bd57a521ff9a4`
+**SOURCE_CODE_SHA:** `95eedb27dee9772ea42c8ac8d77bd57a521ff9a4`
+**NEW_QUALITY_GATE:** `PENDING_GITHUB_ACTIONS`
+**EVIDENCE_COMMIT_SHA:** `PENDING_DOCUMENTAL_COMMIT`
+**FINAL_COMMIT_SHA:** `PENDING_SINGLE_PUSH`
+**GITHUB_REMOTE_VERIFIED:** `PENDING_SINGLE_PUSH`
+**SECURITY_SCAN:** `PENDING_GITHUB_ACTIONS`
+
+### Matriz X0–X5
+
+| Frente | Corrección | Evidencia preparada | Estado COD |
+|---|---|---|---|
+| X0 | extracción PL/SQL por bloque completo, preservando `SET` interno; diagnóstico seguro de stdout/stderr | flujo XE real 67→68→69 usa el mismo cargador y aserción focal del cuerpo | estático; CI pendiente |
+| X1 | revisión vigente real, CLOB explícito `OracleDbType.Clob`, igualdad completa/hash/rol/identidad, limpieza FK por `CREV_ID` | snapshot Unicode >32K inactivo y activo con elementos válidos; JSON inválido restaurado por ID | estático; CI pendiente |
+| X2 | 8/8 solo idempotente tras 67+69+C#; parcial se recupera a 0/8 antes de apply | apply real después de retirar columna parcial; reejecución y rollback conservados | estático; CI pendiente |
+| X3 | comparación de elementos físicos antes del DDL; DML de versión/hash/estado/rol en plan parametrizado posterior al DDL | divergencias, identidad, hash, elementos y revisiones se validan antes de la transición | estático; CI pendiente |
+| X4 | literales/OR/índice adversarios físicos y CLI BasePersisted/parcial/JSON/hash/elementos | códigos Oracle esperados, restauración `finally` y marcadores solo tras aserciones | estático; CI pendiente |
+| X5 | expediente, bitácora, estado y sidecars actualizados con fallo veraz | checksum se recalculará sobre bytes finales | pendiente commit documental |
+
+No se ejecutaron localmente pruebas, builds, lint, restore, Docker, Oracle XE, SQL*Plus, Playwright ni acceso institucional. Issue #65 permanece abierta; Nivel 6 prohibido.
+
 ## Addendum residual COD — reparación íntegra R1–R5 sobre Gate 48696811173 (2026-12-11)
 
 **BASE_SHA:** `c0a319c9f7f60e26fb63886a01abb9ffb7b41cc3`

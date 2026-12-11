@@ -7580,3 +7580,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Protecciones:** no se modifican `main`, producción, Issue #64, Issue #66, MP01, motor, fórmulas, permisos ni visuales. Cambios ajenos permanecen fuera del stage.
 - **Punto siguiente:** verificar checksums, commit documental, un único push selectivo a `origin/desarrollo`, y esperar CI/CHAT/Javier. Issue #65 abierta; Nivel 6 prohibido.
 
+# ESTADO VIGENTE — COD, Issue #65 Nivel 5, corrección consolidada X0–X5 (2026-12-11)
+
+- **Base/Gate:** `bea35aee3c07ab9938d57ef3b5a116a6aeae627e`; Gate `48702822721` falló en paso 32 por el extractor que mutilaba `SET` interno; analizador/compilación/Release y controles previos del Gate fueron heredados como ejecutados por CI, no por COD.
+- **Código:** `95eedb27`; extractor PL/SQL por bloque, plan preflight con elementos físicos, DML parametrizado fuera de SQL 68, camino idempotente 67+69+C#, CLOB explícito, casos adversarios y diagnóstico CLI.
+- **Verificación:** revisión estática y diff check PASS. Pruebas locales prohibidas y no ejecutadas; `QUALITY_GATE=PENDING_GITHUB_ACTIONS`.
+- **Trazabilidad:** expediente X0–X5 actualizado; `SOURCE_CODE_SHA=95eedb27dee9772ea42c8ac8d77bd57a521ff9a4`; `EVIDENCE_COMMIT_SHA`, `FINAL_COMMIT_SHA`, checksum y verificación remota pendientes del commit documental.
+- **Protecciones:** cambios ajenos permanecen fuera del stage; no se toca main, producción, #64, #66, MP01, motor, permisos ni visuales. Issue #65 abierta; Nivel 6 prohibido.
+

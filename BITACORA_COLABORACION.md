@@ -15084,3 +15084,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **R5:** expediente actualizado con matriz R1–R5 y Gate veraz; sidecars pendientes de checksum definitivo y commit documental. Cambios ajenos permanecen fuera del stage.
 - **Punto exacto:** crear commit documental, verificar ambos hashes, realizar el único push selectivo y esperar el nuevo Quality Gate. Issue #65 abierta; Nivel 6 prohibido.
 
+# 2026-12-11 — Issue #65 Nivel 5: corrección consolidada X0–X5 tras Gate 48702822721 (COD)
+
+- **Base/fallo:** `bea35aee3c07ab9938d57ef3b5a116a6aeae627e`; Gate `48702822721` `FAILURE` en paso 32, apply exit 1 causado por eliminación indebida de `SET` dentro de SQL dinámico.
+- **Commit funcional:** `95eedb27`; suite XE, migrador, SQL 68 y pruebas de CLOB/transición modificados selectivamente.
+- **X0–X4:** extractor común de bloque PL/SQL sin alterar cuerpo; CLOB explícito y limpieza FK; camino Governed exige 67+69+C#; preflight compara elementos físicos antes de DDL; backfill parametrizado y estados; adversarios físicos SQL/CLI y diagnósticos seguros.
+- **Validación COD:** revisión estática y `git diff --cached --check` (`PASS`). No ejecutados tests, builds, lint, restore, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales. El Gate nuevo queda pendiente.
+- **X5:** expediente con matriz X0–X5, bitácora y estado actualizados; sidecars pendientes de checksum final y commit documental.
+- **Punto exacto:** verificar sidecars, commit documental y único push selectivo. Issue #65 abierta; Nivel 6 prohibido.
+
