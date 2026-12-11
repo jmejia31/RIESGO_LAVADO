@@ -411,4 +411,37 @@ describe('FormBuilderComponent — fuente de verdad de catálogos', () => {
     expect(campoActivoVigente().codigoCatalogo).toBe('CAT_LEGACY');
     expect(component.model().catalogos).toHaveLength(3);
   });
+
+  it('N5-P04R: rechaza revisiones centrales DRAFT e IN_REVIEW al asociar sin snapshot local', () => {
+    crearComponente(JSON.stringify({
+      codigoFormulario: 'FORM_CENTRAL_PENDIENTE',
+      nombreFormulario: 'Formulario sin snapshot local',
+      secciones: [{
+        id: 'sec_1', clave: 'sec_1', titulo: 'Datos', orden: 1, columnasPorFila: 1,
+        campos: [{ id: 'c1', clave: 'tipo', etiqueta: 'Tipo', tipo: 'selector-catalogo', codigoCatalogo: 'CAT_ANTERIOR', obligatorio: true, orden: 1 }]
+      }],
+      catalogos: []
+    }));
+
+    const probarEstadoPendiente = (estado: 'DRAFT' | 'IN_REVIEW') => {
+      component.catalogosCentrales = [{
+        id: 701, codigo: 'CAT_PENDIENTE', nombre: `Catálogo ${estado}`, activo: false, version: 2, estado,
+        hash: '', rolSemantico: 'CAPTURA', elementos: [{ id: 1, codigo: 'A', valor: 'A', orden: 1, activo: true }]
+      }];
+      component.catalogosCentralesError = null;
+      component.seleccionarCampo(component.model().secciones[0].campos[0]);
+      const jsonAntes = serializarBuilderModelAJson(component.model());
+      const editable = campoActivoVigente();
+      editable.codigoCatalogo = 'CAT_PENDIENTE';
+      component.alCambiarPropiedadCampo();
+
+      expect(campoActivoVigente().codigoCatalogo).toBe('CAT_ANTERIOR');
+      expect(component.model().secciones[0].campos[0].codigoCatalogo).toBe('CAT_ANTERIOR');
+      expect(serializarBuilderModelAJson(component.model())).toBe(jsonAntes);
+      expect(component.model().catalogos).toHaveLength(0);
+    };
+
+    probarEstadoPendiente('DRAFT');
+    probarEstadoPendiente('IN_REVIEW');
+  });
 });
