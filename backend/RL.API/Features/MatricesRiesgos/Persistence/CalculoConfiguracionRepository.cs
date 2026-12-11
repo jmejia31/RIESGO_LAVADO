@@ -983,9 +983,11 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
             foreach (CatalogAuditEvidence evidence in audits.Where(item => item.Evento == "CATALOG_APPROVED" && item.Detalle is not null))
             {
                 JsonObject detail = evidence.Detalle!;
+                string? auditedHash = ReadText(detail, "hash");
                 if (ReadText(detail, "codigo")?.Equals(code, StringComparison.OrdinalIgnoreCase) != true
                     || ReadInt(detail, "version") != successor.Version
-                    || !ReadText(detail, "hash")!.Equals(successor.CatalogHash, StringComparison.OrdinalIgnoreCase)
+                    || string.IsNullOrWhiteSpace(auditedHash)
+                    || !auditedHash.Equals(successor.CatalogHash, StringComparison.OrdinalIgnoreCase)
                     || ReadLong(detail, "supersedesCatalogId") != catalogId) continue;
                 durableMatches++;
             }

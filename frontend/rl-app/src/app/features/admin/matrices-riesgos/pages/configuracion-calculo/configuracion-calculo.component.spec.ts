@@ -1234,20 +1234,30 @@ describe('ConfiguracionCalculoComponent', () => {
     await component.editarElementoCatalogo(approved.elementos[0]);
     expect(component.elementoCatalogoEditando()?.id).toBe(521);
     component.elementoCatalogoForm.valor = 'Actualizado';
+    const draftWithSibling: CatalogoBibliotecaDto = {
+      ...draft,
+      elementos: [
+        { id: 521, codigo: 'A', valor: 'Actualizado', orden: 1, activo: true },
+        { id: 522, codigo: 'B', valor: 'Nuevo', orden: 2, activo: true }
+      ]
+    };
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [approved, draftWithSibling] }));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([approved]));
     catalogosService.actualizarElemento.mockReturnValueOnce(of(true));
     component.guardarElementoCatalogo();
     expect(catalogosService.actualizarElemento).toHaveBeenCalledWith(521, 'Actualizado', 1, true);
 
-    const draftWithSibling = { ...draft, elementos: [...draft.elementos, { id: 522, codigo: 'B', valor: 'Nuevo', orden: 2, activo: true }] };
     catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [approved, draftWithSibling] }));
     catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([approved]));
+    catalogosService.actualizarElemento.mockClear();
     catalogosService.actualizarElemento.mockReturnValueOnce(of(true)).mockReturnValueOnce(of(true));
     await component.reordenarElementoCatalogo(draftWithSibling.elementos[0], 1);
-    expect(catalogosService.actualizarElemento).toHaveBeenCalledWith(521, 'Anterior', 2, true);
+    expect(catalogosService.actualizarElemento).toHaveBeenCalledWith(521, 'Actualizado', 2, true);
     expect(catalogosService.actualizarElemento).toHaveBeenCalledWith(522, 'Nuevo', 1, true);
 
     catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [approved, draftWithSibling] }));
     catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([approved]));
+    catalogosService.actualizarElemento.mockClear();
     catalogosService.actualizarElemento.mockReturnValueOnce(of(true));
     await component.alternarEstadoElementoCatalogo(draftWithSibling.elementos[1]);
     expect(catalogosService.actualizarElemento).toHaveBeenCalledWith(522, 'Nuevo', 2, false);

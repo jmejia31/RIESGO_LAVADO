@@ -516,17 +516,28 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             // N5-R2 differential: a governed approval must create a durable source/successor
             // audit link before a frozen pin to the retired source can be accepted.
             long sourceCatalogId = seededCatalogIds["CAT_EFECTIVIDAD_NIVEL"];
-            long successorCatalogId = await ReadDataAsync<long>(await SendAsync(http,
-                HttpMethod.Post, $"/api/catalogos/matrices/{sourceCatalogId}/versiones", 1001, SystemRoles.Administrador));
-            Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Post,
+            using var successorResp = await SendCatalogoAsync(http, HttpMethod.Post,
+                $"/api/catalogos/matrices/{sourceCatalogId}/versiones", 1001, SystemRoles.Administrador, "10");
+            Assert.Equal(HttpStatusCode.OK, successorResp.StatusCode);
+            long successorCatalogId = JsonSerializer.Deserialize<long>(await successorResp.Content.ReadAsStringAsync(), WebJson);
+            Assert.True(successorCatalogId > 0 && successorCatalogId != sourceCatalogId);
+            using var reviewResp = await SendCatalogoJsonAsync(http, HttpMethod.Post,
                 $"/api/catalogos/matrices/{successorCatalogId}/revision",
-                new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("N5-R2 differential review"), 1001, SystemRoles.Administrador)).StatusCode);
-            Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Post,
+                new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("N5-R2 differential review"), 1001, SystemRoles.Administrador, "2,10");
+            Assert.Equal(HttpStatusCode.OK, reviewResp.StatusCode);
+            Assert.True(JsonSerializer.Deserialize<bool>(await reviewResp.Content.ReadAsStringAsync(), WebJson));
+            using var approvalResp = await SendCatalogoJsonAsync(http, HttpMethod.Post,
                 $"/api/catalogos/matrices/{successorCatalogId}/aprobar",
-                new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("N5-R2 durable supersession"), 1003, SystemRoles.Administrador)).StatusCode);
-            string supersessionAuditJson = await ScalarTextAsync(verifyConn,
-                "SELECT AUD_DATOS_NVO FROM (SELECT AUD_DATOS_NVO FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='UPDATE' ORDER BY AUD_ID DESC) WHERE ROWNUM=1",
-                ("id", successorCatalogId));
+                new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("N5-R2 durable supersession"), 1003, SystemRoles.Administrador, "2,10");
+            Assert.Equal(HttpStatusCode.OK, approvalResp.StatusCode);
+            Assert.True(JsonSerializer.Deserialize<bool>(await approvalResp.Content.ReadAsStringAsync(), WebJson));
+            Assert.Equal(successorCatalogId.ToString(CultureInfo.InvariantCulture), await ScalarTextAsync(verifyConn,
+                "SELECT AUD_REGISTRO_ID FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='UPDATE' AND DBMS_LOB.INSTR(AUD_DATOS_NVO,'CATALOG_APPROVED')>0",
+                ("id", successorCatalogId)));
+            Assert.Equal(1, await ScalarIntAsync(verifyConn,
+                "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='UPDATE' AND DBMS_LOB.INSTR(AUD_DATOS_NVO,'CATALOG_APPROVED')>0",
+                ("id", successorCatalogId)));
+            string supersessionAuditJson = await ReadAuditClobAsync(verifyConn, successorCatalogId);
             JsonObject supersessionAudit = (JsonNode.Parse(supersessionAuditJson) as JsonObject)
                 ?? throw new InvalidOperationException("La auditoría de aprobación no es un objeto JSON.");
             Assert.Equal("CATALOG_APPROVED", supersessionAudit["evento"]?.GetValue<string>());
@@ -539,6 +550,50 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
                 await ScalarTextAsync(verifyConn, "SELECT CAT_HASH FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", successorCatalogId)));
             Assert.Equal("RETIRED", await ScalarTextAsync(verifyConn,
                 "SELECT CAT_ESTADO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", sourceCatalogId)));
+
+            // Malformed successor evidence must fail closed without producing a publication.
+            long approvalAuditId = await ScalarLongAsync(verifyConn,
+                "SELECT AUD_ID FROM (SELECT AUD_ID FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='UPDATE' AND DBMS_LOB.INSTR(AUD_DATOS_NVO,'CATALOG_APPROVED')>0 ORDER BY AUD_ID DESC) WHERE ROWNUM=1",
+                ("id", successorCatalogId));
+            JsonObject malformedAudit = (JsonNode.Parse(supersessionAuditJson) as JsonObject)
+                ?? throw new InvalidOperationException("La auditoría diferencial no es JSON estructurado.");
+            (malformedAudit["detalle"] as JsonObject)?.Remove("hash");
+            await UpdateAuditClobAsync(verifyConn, approvalAuditId, malformedAudit.ToJsonString());
+            try
+            {
+                var malformedConsumerResp = await SendJsonAsync(http, HttpMethod.Post,
+                    "/api/matrices-riesgos/configuracion-calculo/formulas",
+                    new CrearFormulaDto
+                    {
+                        Codigo = "F_I65_MALFORMED_SUPERSESSION",
+                        Nombre = "Consumidor de evidencia incompleta",
+                        VersionInicial = new CrearFormulaVersionDto { Expresion = "FN_I65_EFF_WRAP(escala_preventivo)", TipoResultado = "DECIMAL" }
+                    }, 1001, SystemRoles.Administrador);
+                Assert.Equal(HttpStatusCode.OK, malformedConsumerResp.StatusCode);
+                long malformedConsumerId = await ReadDataAsync<long>(malformedConsumerResp);
+                var malformedConsumerVersion = Assert.Single(await ReadDataAsync<List<FormulaVersionDto>>(
+                    await SendAsync(http, HttpMethod.Get, $"/api/matrices-riesgos/configuracion-calculo/formulas/{malformedConsumerId}/versiones", 1001, SystemRoles.Administrador)));
+                Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch,
+                    $"/api/matrices-riesgos/configuracion-calculo/formula-versiones/{malformedConsumerVersion.Id}/estado",
+                    new CambiarEstadoConfiguracionDto { Estado = "IN_REVIEW", VersionRow = 1 }, 1002, SystemRoles.Administrador)).StatusCode);
+                Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch,
+                    $"/api/matrices-riesgos/configuracion-calculo/formula-versiones/{malformedConsumerVersion.Id}/estado",
+                    new CambiarEstadoConfiguracionDto { Estado = "APPROVED", VersionRow = 2 }, 1003, SystemRoles.Administrador)).StatusCode);
+                var malformedPublish = await SendJsonAsync(http, HttpMethod.Post,
+                    $"/api/matrices-riesgos/configuracion-calculo/recursos/FORMULA/{malformedConsumerVersion.Id}/publicar",
+                    new PublicarRecursoCalculoDto
+                    {
+                        HashEsperado = malformedConsumerVersion.Hash, VersionRow = 3,
+                        Motivo = "Rechazo por evidencia de supersesión incompleta",
+                        Dependencias = [compFnPin, lookupPin, effNivelRev1Pin]
+                    }, 1004, SystemRoles.Administrador);
+                Assert.False(malformedPublish.IsSuccessStatusCode);
+                Assert.NotEmpty(await malformedPublish.Content.ReadAsStringAsync());
+            }
+            finally
+            {
+                await UpdateAuditClobAsync(verifyConn, approvalAuditId, supersessionAuditJson);
+            }
 
             var supersededConsumerResp = await SendJsonAsync(http, HttpMethod.Post,
                 "/api/matrices-riesgos/configuracion-calculo/formulas",
@@ -2149,6 +2204,32 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         Assert.True(await reader.ReadAsync());
         using var clob = reader.GetOracleClob(0);
         return clob.Value;
+    }
+
+    private static async Task<string> ReadAuditClobAsync(OracleConnection connection, long catalogId)
+    {
+        await using var command = connection.CreateCommand();
+        command.BindByName = true;
+        command.CommandText = @"SELECT AUD_DATOS_NVO FROM (
+                SELECT AUD_DATOS_NVO FROM RL_AUDITORIA
+                WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='UPDATE'
+                  AND DBMS_LOB.INSTR(AUD_DATOS_NVO,'CATALOG_APPROVED')>0 ORDER BY AUD_ID DESC
+            ) WHERE ROWNUM=1";
+        command.Parameters.Add(new OracleParameter("id", catalogId.ToString(CultureInfo.InvariantCulture)));
+        await using var reader = await command.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync());
+        using var clob = reader.GetOracleClob(0);
+        return clob.Value;
+    }
+
+    private static async Task UpdateAuditClobAsync(OracleConnection connection, long auditId, string json)
+    {
+        await using var command = connection.CreateCommand();
+        command.BindByName = true;
+        command.CommandText = "UPDATE RL_AUDITORIA SET AUD_DATOS_NVO=:json WHERE AUD_ID=:id";
+        command.Parameters.Add(new OracleParameter("json", Oracle.ManagedDataAccess.Client.OracleDbType.Clob) { Value = json });
+        command.Parameters.Add(new OracleParameter("id", auditId));
+        Assert.Equal(1, await command.ExecuteNonQueryAsync());
     }
 
 
