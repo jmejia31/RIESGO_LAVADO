@@ -949,16 +949,29 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
 
     private static async Task<bool> IsSupersededCatalogAsync(OracleConnection connection, OracleTransaction? transaction, long catalogId, string code, int version)
     {
-        await using var successor = Command(@"SELECT COUNT(*) FROM RL_MR_CATALOGOS
-            WHERE CAT_ID<>:catalogId AND UPPER(TRIM(CAT_CODIGO))=UPPER(TRIM(:code))
-              AND CAT_VERSION>:version AND CAT_ESTADO='APPROVED' AND CAT_ACTIVO=1", connection, transaction);
+        await using var successor = Command(@"SELECT c.CAT_ID,c.CAT_HASH,r.CREV_VERSION,r.CREV_HASH
+            FROM RL_MR_CATALOGOS c
+            JOIN RL_MR_CATALOGOS_REVISIONES r ON r.CREV_CATALOGO_ID=c.CAT_ID AND r.CREV_VERSION=c.CAT_VERSION
+            WHERE c.CAT_ID<>:catalogId AND UPPER(TRIM(c.CAT_CODIGO))=UPPER(TRIM(:code))
+              AND c.CAT_VERSION>:version AND c.CAT_ESTADO='APPROVED' AND c.CAT_ACTIVO=1", connection, transaction);
         successor.Parameters.Add(P("catalogId", catalogId)); successor.Parameters.Add(P("code", code)); successor.Parameters.Add(P("version", version));
-        if (Convert.ToInt32(await successor.ExecuteScalarAsync(), CultureInfo.InvariantCulture) != 1) return false;
+        await using var reader = await successor.ExecuteReaderAsync();
+        if (!await reader.ReadAsync() || await reader.ReadAsync()) return false;
+        long successorId = reader.GetInt64(0);
+        string? successorHash = NullString(reader, 1);
+        int successorVersion = Convert.ToInt32(reader.GetValue(2), CultureInfo.InvariantCulture);
+        string successorRevisionHash = reader.GetString(3);
+        if (string.IsNullOrWhiteSpace(successorHash) || !successorHash.Equals(successorRevisionHash, StringComparison.OrdinalIgnoreCase)
+            || successorVersion <= version)
+            return false;
+        await reader.CloseAsync();
 
-        await using var explicitRetire = Command(@"SELECT COUNT(*) FROM RL_AUDITORIA
-            WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_REGISTRO_ID=:catalogId AND AUD_ACCION='CATALOG_RETIRED'", connection, transaction);
-        explicitRetire.Parameters.Add(P("catalogId", catalogId));
-        return Convert.ToInt32(await explicitRetire.ExecuteScalarAsync(), CultureInfo.InvariantCulture) == 0;
+        await using var supersession = Command(@"SELECT COUNT(*) FROM RL_AUDITORIA
+            WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_REGISTRO_ID=:successorId AND AUD_ACCION='UPDATE'
+              AND DBMS_LOB.INSTR(AUD_DATOS_NVO, '""evento"":""CATALOG_APPROVED""') > 0
+              AND DBMS_LOB.INSTR(AUD_DATOS_NVO, '""supersedesCatalogId"":' || TO_CHAR(:catalogId)) > 0", connection, transaction);
+        supersession.Parameters.Add(P("successorId", successorId)); supersession.Parameters.Add(P("catalogId", catalogId));
+        return Convert.ToInt32(await supersession.ExecuteScalarAsync(), CultureInfo.InvariantCulture) == 1;
     }
 
     private static CatalogRevisionSnapshot ParseAndValidateCatalogRevision(

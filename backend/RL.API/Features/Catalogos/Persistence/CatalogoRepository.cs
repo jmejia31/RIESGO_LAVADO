@@ -496,6 +496,10 @@ public class CatalogoRepository : ICatalogoRepository
                 || activeCanonicalRows.Any(row => !string.Equals(row.Code, codigo, StringComparison.Ordinal))
                 || (activeCanonicalRows.Length == 0 && canonicalRows.Any(row => row.Id != catalogoId)))
                 throw new InvalidOperationException($"La identidad canónica de {codigo} tiene una colisión histórica o física incompatible; la aprobación se canceló sin reactivar ni renombrar identidades.");
+            long? supersedesCatalogId = canonicalRows
+                .Where(row => row.Id != catalogoId && row.Active)
+                .Select(row => (long?)row.Id)
+                .SingleOrDefault();
             int count;
             await using (var countCmd = conn.CreateCommand())
             {
@@ -565,7 +569,7 @@ public class CatalogoRepository : ICatalogoRepository
                     revision.Parameters.Add(new OracleParameter("usuario", usuarioId));
                     await revision.ExecuteNonQueryAsync();
                 }
-                await AuditarAsync(conn, trans, catalogoId, "CATALOG_APPROVED", JsonSerializer.Serialize(new { estado, activo = false }), JsonSerializer.Serialize(new { estado = "APPROVED", activo = true, codigo, version, hash }), usuarioId);
+                await AuditarAsync(conn, trans, catalogoId, "CATALOG_APPROVED", JsonSerializer.Serialize(new { estado, activo = false }), JsonSerializer.Serialize(new { estado = "APPROVED", activo = true, codigo, version, hash, supersedesCatalogId }), usuarioId);
                 await trans.CommitAsync(); return true;
             }
         }

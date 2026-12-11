@@ -64,6 +64,32 @@ public sealed class CatalogApprovalRevisionContractTests
         Assert.Contains("la aprobación se canceló sin reactivar ni renombrar identidades", method, System.StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Approval_PersistsDurableSuccessorEvidenceInsteadOfInferringRetirementFromAbsence()
+    {
+        string source = ReadCatalogRepository();
+        int start = source.IndexOf("public async Task<bool> AprobarCatalogoAsync", System.StringComparison.Ordinal);
+        int end = source.IndexOf("public async Task<bool> ActualizarCatalogoMatricesAsync", start, System.StringComparison.Ordinal);
+        string approval = source[start..end];
+        DirectoryInfo? directory = new(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "RIESGO_LAVADO.sln")))
+            directory = directory.Parent;
+        Assert.NotNull(directory);
+        string calculation = File.ReadAllText(Path.Combine(directory!.FullName, "backend", "RL.API", "Features", "MatricesRiesgos", "Persistence", "CalculoConfiguracionRepository.cs"));
+        int supersession = calculation.IndexOf("private static async Task<bool> IsSupersededCatalogAsync", System.StringComparison.Ordinal);
+        int supersessionEnd = calculation.IndexOf("private static CatalogRevisionSnapshot ParseAndValidateCatalogRevision", supersession, System.StringComparison.Ordinal);
+        string guard = calculation[supersession..supersessionEnd];
+
+        Assert.Contains("supersedesCatalogId", approval, System.StringComparison.Ordinal);
+        Assert.Contains("CATALOG_APPROVED", approval, System.StringComparison.Ordinal);
+        Assert.Contains("AUD_ACCION='UPDATE'", guard, System.StringComparison.Ordinal);
+        Assert.Contains("AUD_DATOS_NVO", guard, System.StringComparison.Ordinal);
+        Assert.Contains("supersedesCatalogId", guard, System.StringComparison.Ordinal);
+        Assert.DoesNotContain("AUD_ACCION='CATALOG_RETIRED'", guard, System.StringComparison.Ordinal);
+        Assert.Contains("c.CAT_HASH", guard, System.StringComparison.Ordinal);
+        Assert.Contains("r.CREV_HASH", guard, System.StringComparison.Ordinal);
+    }
+
     private static string ReadCatalogRepository()
     {
         DirectoryInfo? directory = new(AppContext.BaseDirectory);

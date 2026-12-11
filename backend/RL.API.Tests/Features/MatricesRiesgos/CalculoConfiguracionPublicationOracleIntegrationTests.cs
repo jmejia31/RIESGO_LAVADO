@@ -508,6 +508,54 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
                 "SELECT d.RCD_REVISION_ID FROM RL_MR_CALC_PUBLICACION_DEPS d JOIN RL_MR_CALC_PUBLICACIONES p ON p.RCP_ID=d.RCD_PUBLICACION_ID WHERE p.RCP_CODIGO='F_I65_COMP_CONSUMER' AND d.RCD_TIPO='CATALOG' AND d.RCD_CODIGO='CAT_EFECTIVIDAD_NIVEL'"));
             _output.WriteLine("ISSUE65_XE_TRANSITIVE_HISTORICAL_PIN=PASS");
 
+            // N5-R2 differential: a governed approval must create a durable source/successor
+            // audit link before a frozen pin to the retired source can be accepted.
+            long sourceCatalogId = seededCatalogIds["CAT_EFECTIVIDAD_NIVEL"];
+            long successorCatalogId = await ReadDataAsync<long>(await SendAsync(http,
+                HttpMethod.Post, $"/api/catalogos/matrices/{sourceCatalogId}/versiones", 1001, SystemRoles.Administrador));
+            Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Post,
+                $"/api/catalogos/matrices/{successorCatalogId}/revision",
+                new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("N5-R2 differential review"), 1001, SystemRoles.Administrador)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Post,
+                $"/api/catalogos/matrices/{successorCatalogId}/aprobar",
+                new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("N5-R2 durable supersession"), 1003, SystemRoles.Administrador)).StatusCode);
+            Assert.Equal(1, await ScalarIntAsync(verifyConn, @"SELECT COUNT(*) FROM RL_AUDITORIA
+                WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_REGISTRO_ID=:successor
+                  AND AUD_ACCION='UPDATE' AND DBMS_LOB.INSTR(AUD_DATOS_NVO,'\"evento\":\"CATALOG_APPROVED\"')>0
+                  AND DBMS_LOB.INSTR(AUD_DATOS_NVO,'\"supersedesCatalogId\":' || TO_CHAR(:source))>0",
+                ("successor", successorCatalogId), ("source", sourceCatalogId)));
+            Assert.Equal("RETIRED", await ScalarTextAsync(verifyConn,
+                "SELECT CAT_ESTADO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", sourceCatalogId)));
+
+            var supersededConsumerResp = await SendJsonAsync(http, HttpMethod.Post,
+                "/api/matrices-riesgos/configuracion-calculo/formulas",
+                new CrearFormulaDto
+                {
+                    Codigo = "F_I65_SUPERSEDED_PIN",
+                    Nombre = "Consumidor de pin supersedido",
+                    VersionInicial = new CrearFormulaVersionDto { Expresion = "FN_I65_EFF_WRAP(escala_preventivo)", TipoResultado = "DECIMAL" }
+                }, 1001, SystemRoles.Administrador);
+            Assert.Equal(HttpStatusCode.OK, supersededConsumerResp.StatusCode);
+            long supersededConsumerId = await ReadDataAsync<long>(supersededConsumerResp);
+            var supersededConsumerVersion = Assert.Single(await ReadDataAsync<List<FormulaVersionDto>>(
+                await SendAsync(http, HttpMethod.Get, $"/api/matrices-riesgos/configuracion-calculo/formulas/{supersededConsumerId}/versiones", 1001, SystemRoles.Administrador)));
+            Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch,
+                $"/api/matrices-riesgos/configuracion-calculo/formula-versiones/{supersededConsumerVersion.Id}/estado",
+                new CambiarEstadoConfiguracionDto { Estado = "IN_REVIEW", VersionRow = 1 }, 1002, SystemRoles.Administrador)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch,
+                $"/api/matrices-riesgos/configuracion-calculo/formula-versiones/{supersededConsumerVersion.Id}/estado",
+                new CambiarEstadoConfiguracionDto { Estado = "APPROVED", VersionRow = 2 }, 1003, SystemRoles.Administrador)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Post,
+                $"/api/matrices-riesgos/configuracion-calculo/recursos/FORMULA/{supersededConsumerVersion.Id}/publicar",
+                new PublicarRecursoCalculoDto
+                {
+                    HashEsperado = supersededConsumerVersion.Hash,
+                    VersionRow = 3,
+                    Motivo = "Publicación con supersesión durable y pin histórico exacto",
+                    Dependencias = [compFnPin, lookupPin, effNivelRev1Pin]
+                }, 1004, SystemRoles.Administrador)).StatusCode);
+            _output.WriteLine("ISSUE65_XE_SUPERSESSION_PROVENANCE=PASS");
+
             // 16. P30.D: Real rollback on shared-transaction audit failure -> zero ghost rows!
             var rbParamResp = await SendJsonAsync(http, HttpMethod.Post, "/api/matrices-riesgos/configuracion-calculo/parametros",
                 new CrearParametroDto

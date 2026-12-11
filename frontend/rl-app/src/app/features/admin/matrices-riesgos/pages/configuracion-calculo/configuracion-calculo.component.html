@@ -388,7 +388,7 @@
                    @if (puedeEditar) {
                     <button type="button" class="config-icon-button config-icon-button--muted" [disabled]="catalogoGuardando()" (click)="editarCatalogoBorrador()" aria-label="Editar borrador de catálogo" title="Editar borrador"><app-action-icon action="edit"></app-action-icon></button>
                     <button type="button" class="config-icon-button config-icon-button--primary" [disabled]="catalogoGuardando()" (click)="prepararNuevoElementoCatalogo()" aria-label="Agregar elemento al catálogo" title="Agregar elemento"><app-action-icon action="create"></app-action-icon></button>
-                    <button type="button" class="config-icon-button config-icon-button--muted" [disabled]="catalogoGuardando()" (click)="enviarCatalogoARevision()" aria-label="Enviar catálogo a revisión" title="Enviar a revisión"><app-action-icon action="validate"></app-action-icon></button>
+                    @if (editable) { <button type="button" class="config-icon-button config-icon-button--muted" [disabled]="catalogoGuardando()" (click)="enviarCatalogoARevision()" aria-label="Enviar catálogo a revisión" title="Enviar a revisión"><app-action-icon action="validate"></app-action-icon></button> }
                   }
                   @if (catalogoEnRevision(catalogo)) {
                     <button type="button" class="config-icon-button config-icon-button--primary" [disabled]="catalogoGuardando()" (click)="aprobarCatalogo()" aria-label="Aprobar y publicar catálogo" title="Aprobar y publicar"><app-action-icon action="approve"></app-action-icon></button>

@@ -1073,55 +1073,64 @@ export class ConfiguracionCalculoComponent implements OnInit {
     }
   }
 
-  reordenarElementoCatalogo(el: ElementoCatalogoMatrices, delta: -1 | 1): void {
+  async reordenarElementoCatalogo(el: ElementoCatalogoMatrices, delta: -1 | 1): Promise<void> {
     const sel = this.catalogoSeleccionado();
-    if (!this.catalogoEsBorradorEditable(sel) || this.catalogoGuardando() || !sel) return;
-    const lista = sel.elementosMaestro;
-    const idx = lista.findIndex(item => item.id === el.id);
-    const destino = idx + delta;
-    if (idx < 0 || destino < 0 || destino >= lista.length) return;
-    const vecino = lista[destino];
-    const nuevoOrdenEl = vecino.orden === el.orden ? Math.max(1, el.orden + delta) : vecino.orden;
-    const nuevoOrdenVecino = el.orden === nuevoOrdenEl ? Math.max(1, vecino.orden - delta) : el.orden;
-    this.catalogoGuardando.set(true);
-    this.limpiarMensajes();
-    forkJoin([
-      this.catalogosService.actualizarElemento(el.id, el.valor, nuevoOrdenEl, el.activo),
-      this.catalogosService.actualizarElemento(vecino.id, vecino.valor, nuevoOrdenVecino, vecino.activo)
-    ]).subscribe({
-      next: ([ok1, ok2]) => {
-        this.catalogoGuardando.set(false);
-        if (ok1 !== true || ok2 !== true) {
-          this.establecerError('No se pudo completar el reordenamiento de elementos.');
-          return;
+    await this.asegurarBorradorCatalogo(sel, borrador => {
+      const lista = borrador.elementosMaestro;
+      const idx = lista.findIndex(item => item.id === el.id || item.codigo.trim().toUpperCase() === el.codigo.trim().toUpperCase());
+      const destino = idx + delta;
+      if (idx < 0 || destino < 0 || destino >= lista.length) return;
+      const actual = lista[idx];
+      const vecino = lista[destino];
+      const nuevoOrdenEl = vecino.orden === actual.orden ? Math.max(1, actual.orden + delta) : vecino.orden;
+      const nuevoOrdenVecino = actual.orden === nuevoOrdenEl ? Math.max(1, vecino.orden - delta) : actual.orden;
+      this.catalogoGuardando.set(true);
+      this.limpiarMensajes();
+      forkJoin([
+        this.catalogosService.actualizarElemento(actual.id, actual.valor, nuevoOrdenEl, actual.activo),
+        this.catalogosService.actualizarElemento(vecino.id, vecino.valor, nuevoOrdenVecino, vecino.activo)
+      ]).subscribe({
+        next: ([ok1, ok2]) => {
+          this.catalogoGuardando.set(false);
+          if (ok1 !== true || ok2 !== true) {
+            this.establecerError('No se pudo completar el reordenamiento de elementos; se requiere recarga autoritativa.');
+            this.cargarCatalogosBiblioteca(borrador.id, null, true);
+            return;
+          }
+          this.cargarCatalogosBiblioteca(borrador.id, 'Orden de elementos actualizado.', true);
+        },
+        error: error => {
+          this.catalogoGuardando.set(false);
+          this.establecerError(this.mensajeError(error, 'No se pudo reordenar los elementos del catálogo.'));
+          this.cargarCatalogosBiblioteca(borrador.id, null, true);
         }
-        this.cargarCatalogosBiblioteca(sel.id, 'Orden de elementos actualizado.', true);
-      },
-      error: error => {
-        this.catalogoGuardando.set(false);
-        this.establecerError(this.mensajeError(error, 'No se pudo reordenar los elementos del catálogo.'));
-      }
+      });
     });
   }
 
-  alternarEstadoElementoCatalogo(el: ElementoCatalogoMatrices): void {
+  async alternarEstadoElementoCatalogo(el: ElementoCatalogoMatrices): Promise<void> {
     const sel = this.catalogoSeleccionado();
-    if (!this.catalogoEsBorradorEditable(sel) || this.catalogoGuardando() || !sel) return;
-    this.catalogoGuardando.set(true);
-    this.limpiarMensajes();
-    this.catalogosService.actualizarElemento(el.id, el.valor, el.orden, !el.activo).subscribe({
-      next: ok => {
-        this.catalogoGuardando.set(false);
-        if (ok !== true) {
-          this.establecerError('No se pudo cambiar el estado del elemento.');
-          return;
+    await this.asegurarBorradorCatalogo(sel, borrador => {
+      const actual = borrador.elementosMaestro.find(item => item.id === el.id || item.codigo.trim().toUpperCase() === el.codigo.trim().toUpperCase());
+      if (!actual) { this.establecerError('No se encontró el elemento en el borrador autoritativo.'); return; }
+      this.catalogoGuardando.set(true);
+      this.limpiarMensajes();
+      this.catalogosService.actualizarElemento(actual.id, actual.valor, actual.orden, !actual.activo).subscribe({
+        next: ok => {
+          this.catalogoGuardando.set(false);
+          if (ok !== true) {
+            this.establecerError('No se pudo cambiar el estado del elemento.');
+            this.cargarCatalogosBiblioteca(borrador.id, null, true);
+            return;
+          }
+          this.cargarCatalogosBiblioteca(borrador.id, !actual.activo ? 'Elemento activado.' : 'Elemento desactivado.', true);
+        },
+        error: error => {
+          this.catalogoGuardando.set(false);
+          this.establecerError(this.mensajeError(error, 'No se pudo cambiar el estado del elemento.'));
+          this.cargarCatalogosBiblioteca(borrador.id, null, true);
         }
-        this.cargarCatalogosBiblioteca(sel.id, !el.activo ? 'Elemento activado.' : 'Elemento desactivado.', true);
-      },
-      error: error => {
-        this.catalogoGuardando.set(false);
-        this.establecerError(this.mensajeError(error, 'No se pudo cambiar el estado del elemento.'));
-      }
+      });
     });
   }
 
@@ -1364,9 +1373,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
     const borrador = this.parametroVersiones().find(version => version.estado === 'DRAFT');
     this.conflictoConcurrencia.set(null); this.limpiarMensajes();
     if (borrador) {
-      this.parametroVersionEditando.set(borrador);
-      this.parametroForm = { tipo: borrador.tipo, valorEntero: borrador.valorEntero, valorDecimal: borrador.valorDecimal, valorBooleano: borrador.valorBooleano, valorTexto: borrador.valorTexto ?? '', valorFecha: borrador.valorFecha ?? '' };
-      this.modoParametro.set('edit');
+      this.cargarParametroVersion(borrador);
       return;
     }
     this.parametroForm = this.nuevoParametroForm(); this.parametroVersionEditando.set(null); this.modoParametro.set('version');
@@ -1394,12 +1401,13 @@ export class ConfiguracionCalculoComponent implements OnInit {
     const item = this.funcionSeleccionada();
     const target = this.funcionMetadataTarget();
     if (!item || !target || item.id !== target.id || item.versionRow !== target.versionRow || !this.metadataFormularioValido(this.funcionMetadataForm) || this.operacionEnCurso()) return;
+    const payload = { nombre: this.funcionMetadataForm.nombre.trim(), descripcion: this.funcionMetadataForm.descripcion.trim() || null, versionRow: target.versionRow };
     if (!await this.confirmarGuardado('Guardar metadatos de función', '¿Desea guardar el nombre y la descripción de esta función?')) return;
     if (this.funcionSeleccionada()?.id !== target.id || this.funcionMetadataForm.versionRow !== target.versionRow) return;
-    const expectedId = target.id; const expectedRow = target.versionRow;
-    this.ejecutar(this.config.actualizarFuncionMetadata(expectedId, { nombre: this.funcionMetadataForm.nombre.trim(), descripcion: this.funcionMetadataForm.descripcion.trim() || null, versionRow: expectedRow })).subscribe({
+    const expectedId = target.id;
+    this.ejecutar(this.config.actualizarFuncionMetadata(expectedId, payload)).subscribe({
       next: () => this.config.obtenerFuncion(expectedId).subscribe({
-        next: actualizada => { if (this.funcionSeleccionada()?.id !== expectedId) return; this.funciones.update(items => items.map(value => value.id === expectedId ? actualizada : value)); this.funcionSeleccionada.set(actualizada); this.modoFuncionMetadata.set(false); this.finalizar('Metadatos de función actualizados.'); },
+        next: actualizada => { if (this.funcionSeleccionada()?.id !== expectedId) { this.guardando.set(false); return; } this.funciones.update(items => items.map(value => value.id === expectedId ? actualizada : value)); this.funcionSeleccionada.set(actualizada); this.modoFuncionMetadata.set(false); this.finalizar('Metadatos de función actualizados.'); },
         error: error => this.fallar(error, 'Los metadatos se guardaron, pero no se pudo refrescar la función.')
       }),
       error: error => this.fallar(error, 'No se pudieron actualizar los metadatos de la función.', 'FUNCTION')
@@ -1410,12 +1418,13 @@ export class ConfiguracionCalculoComponent implements OnInit {
     const item = this.parametroSeleccionado();
     const target = this.parametroMetadataTarget();
     if (!item || !target || item.id !== target.id || item.versionRow !== target.versionRow || !this.metadataFormularioValido(this.parametroMetadataForm) || this.operacionEnCurso()) return;
+    const payload = { nombre: this.parametroMetadataForm.nombre.trim(), descripcion: this.parametroMetadataForm.descripcion.trim() || null, versionRow: target.versionRow };
     if (!await this.confirmarGuardado('Guardar metadatos de parámetro', '¿Desea guardar el nombre y la descripción de este parámetro?')) return;
     if (this.parametroSeleccionado()?.id !== target.id || this.parametroMetadataForm.versionRow !== target.versionRow) return;
-    const expectedId = target.id; const expectedRow = target.versionRow;
-    this.ejecutar(this.config.actualizarParametroMetadata(expectedId, { nombre: this.parametroMetadataForm.nombre.trim(), descripcion: this.parametroMetadataForm.descripcion.trim() || null, versionRow: expectedRow })).subscribe({
+    const expectedId = target.id;
+    this.ejecutar(this.config.actualizarParametroMetadata(expectedId, payload)).subscribe({
       next: () => this.config.obtenerParametro(expectedId).subscribe({
-        next: actualizado => { if (this.parametroSeleccionado()?.id !== expectedId) return; this.parametros.update(items => items.map(value => value.id === expectedId ? actualizado : value)); this.parametroSeleccionado.set(actualizado); this.modoParametroMetadata.set(false); this.finalizar('Metadatos de parámetro actualizados.'); },
+        next: actualizado => { if (this.parametroSeleccionado()?.id !== expectedId) { this.guardando.set(false); return; } this.parametros.update(items => items.map(value => value.id === expectedId ? actualizado : value)); this.parametroSeleccionado.set(actualizado); this.modoParametroMetadata.set(false); this.finalizar('Metadatos de parámetro actualizados.'); },
         error: error => this.fallar(error, 'Los metadatos se guardaron, pero no se pudo refrescar el parámetro.')
       }),
       error: error => this.fallar(error, 'No se pudieron actualizar los metadatos del parámetro.', 'PARAMETER')
@@ -1765,6 +1774,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
       next: () => {
         this.limpiarContextoPublicacion();
         this.finalizar(`La versión ${target.codigo} v${target.version.version} superó Publication Gate y se publicó con auditoría.`);
+        this.recargarVersiones(target.tipo);
       },
       error: error => this.fallar(error, 'Publication Gate rechazó la versión; no se confirmó la publicación.', target.tipo)
     });

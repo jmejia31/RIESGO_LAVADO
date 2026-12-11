@@ -1212,6 +1212,35 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(component.catalogosError()).toContain('Timeout Oracle');
   });
 
+  it('N5-R3/R4: reutiliza borrador al editar elemento de catálogo vigente y conserva contrato del parámetro DRAFT', async () => {
+    const approved: CatalogoBibliotecaDto = {
+      id: 510, codigo: 'CAT_VIGENTE', nombre: 'Catálogo vigente', activo: true, version: 1, estado: 'APPROVED', hash: 'b'.repeat(64), rolSemantico: 'CAPTURA',
+      elementos: [{ id: 511, codigo: 'A', valor: 'Anterior', orden: 1, activo: true }]
+    };
+    const draft: CatalogoBibliotecaDto = { ...approved, id: 520, activo: false, version: 2, estado: 'DRAFT', elementos: [{ id: 521, codigo: 'A', valor: 'Anterior', orden: 1, activo: true }] };
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [approved] }));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([approved]));
+    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
+    component.cargarCatalogosBiblioteca();
+    expect(component.catalogoSeleccionado()?.id).toBe(510);
+
+    catalogosService.crearVersionMatriz.mockReturnValueOnce(of(520));
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [approved, draft] }));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([approved]));
+    await component.prepararNuevoElementoCatalogo();
+    expect(catalogosService.crearVersionMatriz).toHaveBeenCalledWith(510);
+    expect(component.catalogoSeleccionado()?.id).toBe(520);
+
+    const parametro: ParametroDto = { id: 3, codigo: 'LIMITE', nombre: 'Límite', tipo: 'DECIMAL', estado: 'ACTIVE', versionRow: 1, descripcion: 'Maestro' };
+    const draftVersion: ParametroVersionDto = { id: 530, parametroId: 3, version: 2, tipo: 'BOOLEAN', valorEntero: null, valorDecimal: null, valorBooleano: false, valorTexto: null, valorFecha: null, estado: 'DRAFT', hash: 'c'.repeat(64), versionRow: 4 };
+    component.seleccionarParametro(parametro);
+    component.parametroVersiones.set([draftVersion]);
+    component.prepararVersionParametro();
+    expect(component.parametroForm).toEqual({ codigo: 'LIMITE', nombre: 'Límite', descripcion: 'Maestro', tipo: 'BOOLEAN', valorEntero: null, valorDecimal: null, valorBooleano: false, valorTexto: '', valorFecha: '' });
+    expect(component.parametroVersionEditando()?.id).toBe(530);
+    expect(component.modoParametro()).toBe('edit');
+  });
+
   it('N5-CAT-CONTADOR: catalogoPosicion y catalogosContadorTexto son coherentes con versiones agrupadas, pendientes DRAFT y búsqueda activa', () => {
     const aprobadoV1: CatalogoBibliotecaDto = {
       id: 401,
