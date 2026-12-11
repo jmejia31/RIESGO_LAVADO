@@ -729,13 +729,13 @@ export class FormBuilderComponent implements OnInit, OnChanges {
       const central = this.ordenarCentralesPorElegibilidad(this.catalogosCentralesSignal())
         .find(c => canonicalCatalogCode(c.codigo) === nextCodeKey);
 
-      if (rolLocal === 'CALCULO' || (central && !this.esCatalogoCentralElegibleParaCaptura(central))) {
-        activo.codigoCatalogo = previo?.codigoCatalogo;
-        this.feedbackCatalogo.set({ tipo: 'error', mensaje: 'El catálogo seleccionado no es elegible para captura (pendiente de aprobación, sin revisión verificada o reservado a cálculo).' });
-        return;
-      }
-
-      if (!catalogoLocal) {
+      if (catalogoLocal) {
+        if (rolLocal === 'CALCULO') {
+          activo.codigoCatalogo = previo?.codigoCatalogo;
+          this.feedbackCatalogo.set({ tipo: 'error', mensaje: 'El catálogo seleccionado no es elegible para captura (pendiente de aprobación, sin revisión verificada o reservado a cálculo).' });
+          return;
+        }
+      } else {
         if (this.catalogosCentralesError) {
           activo.codigoCatalogo = previo?.codigoCatalogo;
           this.feedbackCatalogo.set({ tipo: 'error', mensaje: 'La biblioteca central no está verificada; no se puede asociar un catálogo central hasta recargar correctamente.' });

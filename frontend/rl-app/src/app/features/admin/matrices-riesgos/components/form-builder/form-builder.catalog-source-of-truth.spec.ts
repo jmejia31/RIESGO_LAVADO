@@ -351,4 +351,64 @@ describe('FormBuilderComponent — fuente de verdad de catálogos', () => {
     expect(component.model().catalogos).toHaveLength(1);
     expect(catalogosDelModelo()[0].codigo).toBe('MR_CANAL_CENTRAL');
   });
+
+  it('N5-P04R: reutiliza snapshots locales compatibles sin depender de la revisión central', () => {
+    crearComponente(JSON.stringify({
+      codigoFormulario: 'FORM_SNAPSHOT_LOCAL',
+      nombreFormulario: 'Formulario con snapshot local',
+      secciones: [{
+        id: 'sec_1', clave: 'sec_1', titulo: 'Datos', orden: 1, columnasPorFila: 1,
+        campos: [{ id: 'c1', clave: 'tipo', etiqueta: 'Tipo', tipo: 'selector-catalogo', codigoCatalogo: 'CAT_ANTERIOR', obligatorio: true, orden: 1 }]
+      }],
+      catalogos: [
+        {
+          codigo: 'CAT_LOCAL', nombre: 'Catálogo local',
+          elementos: [{ codigo: 'A', valor: 'A', orden: 1 }],
+          metadatosOriginales: { catalogoId: 700, revision: 4, hash: 'a'.repeat(64), rolSemantico: 'CAPTURA' }
+        },
+        {
+          codigo: 'CAT_LEGACY', nombre: 'Catálogo legado',
+          elementos: [{ codigo: 'L', valor: 'Legado', orden: 1 }]
+        },
+        {
+          codigo: 'CAT_CALCULO_LOCAL', nombre: 'Cálculo local',
+          elementos: [{ codigo: '1', valor: 'Bajo', orden: 1 }],
+          metadatosOriginales: { rolSemantico: 'CALCULO' }
+        }
+      ]
+    }));
+
+    const snapshotAntes = catalogosDelModelo().find(c => c.codigo === 'CAT_LOCAL');
+    component.catalogosCentrales = [{
+      id: 700, codigo: 'CAT_LOCAL', nombre: 'Catálogo central DRAFT', activo: false, version: 5, estado: 'DRAFT',
+      hash: 'b'.repeat(64), rolSemantico: 'CAPTURA', elementos: [{ id: 2, codigo: 'B', valor: 'B', orden: 1, activo: true }]
+    }];
+    component.seleccionarCampo(component.model().secciones[0].campos[0]);
+    const campoLocal = campoActivoVigente();
+    campoLocal.codigoCatalogo = 'CAT_LOCAL';
+    component.alCambiarPropiedadCampo();
+
+    expect(campoActivoVigente().codigoCatalogo).toBe('CAT_LOCAL');
+    expect(component.model().secciones[0].campos[0].codigoCatalogo).toBe('CAT_LOCAL');
+    expect(catalogosDelModelo()).toHaveLength(3);
+    expect(catalogosDelModelo().find(c => c.codigo === 'CAT_LOCAL')).toEqual(snapshotAntes);
+
+    component.catalogosCentralesError = 'Biblioteca central no disponible';
+    component.model.update(model => ({
+      ...model,
+      secciones: model.secciones.map(sec => ({ ...sec, campos: sec.campos.map(c => ({ ...c, codigoCatalogo: 'CAT_ANTERIOR' })) }))
+    }));
+    component.seleccionarCampo(component.model().secciones[0].campos[0]);
+    const campoLegado = campoActivoVigente();
+    campoLegado.codigoCatalogo = 'CAT_LEGACY';
+    component.alCambiarPropiedadCampo();
+    expect(component.model().secciones[0].campos[0].codigoCatalogo).toBe('CAT_LEGACY');
+
+    component.seleccionarCampo(component.model().secciones[0].campos[0]);
+    const campoCentralNoVerificado = campoActivoVigente();
+    campoCentralNoVerificado.codigoCatalogo = 'CAT_NUEVO_NO_VERIFICADO';
+    component.alCambiarPropiedadCampo();
+    expect(campoActivoVigente().codigoCatalogo).toBe('CAT_LEGACY');
+    expect(component.model().catalogos).toHaveLength(3);
+  });
 });
