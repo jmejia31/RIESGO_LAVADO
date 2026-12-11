@@ -7651,3 +7651,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Protecciones:** no se modifican backend, scripts DBA, lógica productiva frontend, `main`, producción, #64, #66, MP01, motor, fórmulas, permisos ni visuales. Issue #65 abierta; Nivel 6 prohibido.
 - **Punto siguiente:** recalcular/verificar sidecars, commit documental, único push selectivo, verificación remota y nuevo enlace de Quality Gate.
 
+# ESTADO VIGENTE — COD, Issue #65 Nivel 5, N5-CIERRE-ADMIN (2026-12-11)
+
+- **Continuidad:** base `f96623730cfeb0c69d9b05343725e17ef029f1ba`; Gate histórico `48811431043` preservado. Commit funcional `3215be11a46dbfb0cc7bdb8bfa364139c0c2c1b5`.
+- **N5A/N5B:** consulta central semántica con `app-action-icon action="view"`; recarga visible con biblioteca vacía; evento del constructor recarga fórmulas y catálogos; respuestas tardías descartadas mediante secuencias monotónicas.
+- **Preservación:** modelo, JSON, snapshots, asociaciones, cambios pendientes, revisiones históricas, backend, DBA, Oracle, permisos, motor, MP01, #64, #66, `main` y producción intactos.
+- **Matriz:** N5A `IMPLEMENTADO`; N5B `IMPLEMENTADO`; N5C `PRESERVADO/REVISIÓN CI`; N5D–N5F `PENDIENTE DE REVISIÓN INDEPENDIENTE`; N5G `PENDIENTE_CI`.
+- **Verificación:** revisión estática focal y `git diff --check` (`PASS`). No se ejecutaron pruebas, builds, lint, restore, E2E, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales; no se declara Gate PASS.
+- **Trazabilidad:** commit documental y checksums se actualizarán sobre bytes definitivos; push selectivo pendiente. Issue #65 abierta; Nivel 6 no iniciado.
+

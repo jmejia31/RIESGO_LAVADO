@@ -15112,6 +15112,18 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Trazabilidad:** expediente, estado y ambos sidecars se actualizarán con el checksum definitivo. No se declara aprobado el nuevo Gate.
 - **Punto exacto:** commit documental, único push selectivo, verificación remota y enlace del nuevo Quality Gate. Issue #65 abierta; #64 congelada; #66 pausada; Nivel 6 prohibido.
 
+# 2026-12-11 — Issue #65: N5-CIERRE-ADMIN, disponibilidad y recarga dinámica (COD)
+
+- **Fecha/hora local:** 2026-12-11, `America/Tegucigalpa`.
+- **Rama/base:** `desarrollo`, `f96623730cfeb0c69d9b05343725e17ef029f1ba`; commit funcional `3215be11a46dbfb0cc7bdb8bfa364139c0c2c1b5`.
+- **Objetivo:** delta N5A/N5B: consulta central semántica, recarga estable aun sin resultados y actualización conjunta de fórmulas y catálogos.
+- **Archivos funcionales:** plantilla del constructor, plantilla de la página y componente de la página.
+- **Cambios:** `app-action-icon action="view"`; recarga siempre visible; evento del constructor recarga ambas fuentes; secuencias monotónicas descartan respuestas obsoletas.
+- **Preservación:** sin cambios backend, DBA, SQL, Oracle, permisos, motor, recursos institucionales, MP01, `main`, producción, #64 ni #66; no se alteran JSON, snapshots, asociaciones o revisiones históricas.
+- **Verificación:** revisión estática focal y `git diff --check` (`PASS`).
+- **No ejecutado por instrucción:** pruebas, build, lint, restore, E2E, Docker, Oracle XE, SQL*Plus, Playwright y accesos institucionales. No se declara PASS del nuevo Gate.
+- **Pendientes:** revisión independiente de N5D–N5F y ejecución CI de N5G. `QUALITY_GATE=PENDING_GITHUB_ACTIONS`; Issue #65 abierta; Nivel 6 prohibido.
+
 # 2026-12-11 — Issue #65: disponibilidad y consulta de biblioteca central en Form Builder (COD)
 
 - **Base:** rama `desarrollo`, `9e16e4a303a6bf5f343bdea1ec23762434d32fb6`; Gate histórico `48778869817` `SUCCESS` preservado.

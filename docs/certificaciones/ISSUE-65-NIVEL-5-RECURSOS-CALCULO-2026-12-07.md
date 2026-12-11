@@ -1200,3 +1200,13 @@ SELECT p.RCP_ID, p.RCP_RECURSO_TIPO, p.RCP_VERSION_ID, p.RCP_CODIGO, p.RCP_VERSI
 - **Archivos:** siete archivos frontend del constructor, toolbar/statusbar y spec focal. Sin cambios backend, Oracle, DBA, permisos, motor, recursos institucionales, MP01, versiones 96/151, `main` o producción.
 - **Verificación COD:** revisión estática de símbolos, firmas, consumidores de recarga y `git diff --cached --check` (`PASS`). No se ejecutaron pruebas, builds, lint, restore, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales. Nuevo Gate pendiente; no se declara PASS.
 - **Estado:** Issue #65 abierta; Issue #64 congelada; Issue #66 pausada; Nivel 6 no iniciado.
+
+### N5-CIERRE-ADMIN: corrección consolidada de disponibilidad y recarga (`#7628245107` — 2026-12-11, `COD`)
+
+- **Base:** `f96623730cfeb0c69d9b05343725e17ef029f1ba`; Gate verde histórico `48811431043` preservado y no atribuido al delta.
+- **SOURCE_CODE_SHA / FUNCTIONAL_COMMIT_SHA:** `3215be11a46dbfb0cc7bdb8bfa364139c0c2c1b5`.
+- **N5A/N5B:** consulta central con exactamente un `app-action-icon action="view"`; recarga disponible aun sin resultados; el evento recarga fórmulas y catálogos; respuestas tardías se descartan sin resetear modelo, selección, foco ni cambios pendientes.
+- **N5C:** acciones administrativas existentes preservadas. **N5D–N5F:** no se inventaron endpoints, reglas de estado ni semántica histórica no demostrada; quedan para revisión independiente/DBA cuando aplique. **N5G:** regresiones existentes preservadas y ejecución delegada a GitHub Actions.
+- **Archivos:** tres archivos frontend del constructor/página de matrices. Sin cambios backend, SQL, DBA, Oracle, permisos, motor, MP01, `main` ni producción.
+- **Verificación:** revisión estática focal y `git diff --check` (`PASS`); cero pruebas, builds, lint, restore, Docker, Oracle XE, SQL*Plus, Playwright o accesos institucionales locales.
+- **Estado:** `QUALITY_GATE=PENDING_GITHUB_ACTIONS`; Issue #65 abierta; #64 congelada; #66 pausada; Nivel 6 no iniciado.
