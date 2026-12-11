@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using RL.API.Core.Security;
 using RL.API.Features.Catalogos;
@@ -73,7 +74,73 @@ public sealed class CatalogosAuthorizationIntegrationTests
             Assert.Equal(HttpStatusCode.Forbidden, await SendAsync(client, HttpMethod.Get, "/api/catalogos/matrices/biblioteca/administracion", Token("ANALISTA", "2")));
             Assert.Equal(HttpStatusCode.OK, await SendAsync(client, HttpMethod.Get, "/api/catalogos/matrices/biblioteca/administracion", Token("ADMINISTRADOR", "10")));
             Assert.Equal(3, stub.MatricesCalls);
-            Assert.Equal(0, stub.DeniedServiceCalls);
+        }
+    }
+
+    [Fact]
+    public async Task CatalogosMatrices_RechazaCadaCombinacionSinInvocarServicioYNoCruzaModulos()
+    {
+        (WebApplication app, CatalogoAuthorizationStub stub) = await StartApplicationAsync();
+        await using (app)
+        {
+            using var client = new HttpClient { BaseAddress = GetAddress(app) };
+            var consultas = new[]
+            {
+                (HttpMethod.Get, "/api/catalogos/matrices"),
+                (HttpMethod.Get, "/api/catalogos/matrices/biblioteca")
+            };
+            foreach ((HttpMethod method, string path) in consultas)
+            {
+                foreach (string role in new[] { "ANALISTA", "SUPERVISOR", "ADMINISTRADOR" })
+                {
+                    foreach (string modules in new[] { "2", "10", "2,10" })
+                        Assert.Equal(HttpStatusCode.OK, await SendAsync(client, method, path, Token(role, modules)));
+                    await AssertDeniedWithoutServiceCall(client, stub, method, path, Token(role, "9"));
+                    await AssertDeniedWithoutServiceCall(client, stub, method, path, Token(role, null));
+                    await AssertDeniedWithoutServiceCall(client, stub, method, path, Token(role, "inválido"));
+                }
+            }
+
+            foreach (string role in new[] { "ANALISTA", "SUPERVISOR" })
+            {
+                await AssertDeniedWithoutServiceCall(client, stub, HttpMethod.Get, "/api/catalogos/matrices?incluirInactivos=true", Token(role, "2,10"));
+            }
+            Assert.Equal(HttpStatusCode.OK, await SendAsync(client, HttpMethod.Get, "/api/catalogos/matrices?incluirInactivos=true", Token("ADMINISTRADOR", "2")));
+            Assert.Equal(HttpStatusCode.OK, await SendAsync(client, HttpMethod.Get, "/api/catalogos/matrices?incluirInactivos=true", Token("ADMINISTRADOR", "10")));
+            await AssertDeniedWithoutServiceCall(client, stub, HttpMethod.Get, "/api/catalogos/matrices?incluirInactivos=true", Token("ADMINISTRADOR", "9"));
+
+            foreach (string role in new[] { "ANALISTA", "SUPERVISOR" })
+            {
+                await AssertDeniedWithoutServiceCall(client, stub, HttpMethod.Get, "/api/catalogos/matrices/biblioteca/administracion", Token(role, "2,10"));
+            }
+            foreach (string modules in new[] { "2", "10", "2,10" })
+                Assert.Equal(HttpStatusCode.OK, await SendAsync(client, HttpMethod.Get, "/api/catalogos/matrices/biblioteca/administracion", Token("ADMINISTRADOR", modules)));
+
+            var mutations = new (HttpMethod Method, string Path, string Body)[]
+            {
+                (HttpMethod.Post, "/api/catalogos/matrices", "{\"codigo\":\"CAT_AUTH_MATRIX\",\"nombre\":\"Autorizado\"}"),
+                (HttpMethod.Post, "/api/catalogos/matrices/1/versiones", ""),
+                (HttpMethod.Post, "/api/catalogos/matrices/1/revision", "{}"),
+                (HttpMethod.Post, "/api/catalogos/matrices/1/aprobar", "{}"),
+                (HttpMethod.Post, "/api/catalogos/matrices/1/retirar", "{}"),
+                (HttpMethod.Put, "/api/catalogos/matrices/1", "{\"nombre\":\"Autorizado\",\"activo\":true}"),
+                (HttpMethod.Post, "/api/catalogos/matrices/1/elementos", "{\"codigo\":\"A\",\"valor\":\"Activo\",\"orden\":1}"),
+                (HttpMethod.Put, "/api/catalogos/matrices/elementos/1", "{\"valor\":\"Activo\",\"orden\":1,\"activo\":true}")
+            };
+            foreach ((HttpMethod method, string path, string body) in mutations)
+            {
+                foreach (string role in new[] { "ANALISTA", "SUPERVISOR" })
+                    await AssertDeniedWithoutServiceCall(client, stub, method, path, Token(role, "2,10"), body);
+                foreach (string modules in new[] { "2", "10", "2,10" })
+                    Assert.Equal(HttpStatusCode.OK, await SendAsync(client, method, path, Token("ADMINISTRADOR", modules), body));
+                await AssertDeniedWithoutServiceCall(client, stub, method, path, Token("ADMINISTRADOR", "9"), body);
+                await AssertDeniedWithoutServiceCall(client, stub, method, path, Token("ADMINISTRADOR", null), body);
+                await AssertDeniedWithoutServiceCall(client, stub, method, path, Token("ADMINISTRADOR", "inválido"), body);
+            }
+
+            await AssertDeniedWithoutServiceCall(client, stub, HttpMethod.Get, "/api/catalogos/roles", Token("ADMINISTRADOR", "10"));
+            Assert.Equal(HttpStatusCode.OK, await SendAsync(client, HttpMethod.Get, "/api/catalogos/roles", Token("ADMINISTRADOR", "2")));
+            Assert.True(stub.ServiceCalls > 0);
         }
     }
 
@@ -153,14 +220,22 @@ public sealed class CatalogosAuthorizationIntegrationTests
         return response.StatusCode;
     }
 
-    private static string Token(string role, string modules)
+    private static async Task AssertDeniedWithoutServiceCall(HttpClient client, CatalogoAuthorizationStub stub, HttpMethod method, string path, string? token, string body = "")
     {
-        var claims = new[]
+        int before = stub.ServiceCalls;
+        HttpStatusCode status = await SendAsync(client, method, path, token, body);
+        Assert.Equal(HttpStatusCode.Forbidden, status);
+        Assert.Equal(before, stub.ServiceCalls);
+    }
+
+    private static string Token(string role, string? modules)
+    {
+        var claims = new List<Claim>
         {
             new Claim(ClaimTypes.NameIdentifier, "27"),
-            new Claim(ClaimTypes.Role, role),
-            new Claim("modulos", modules)
+            new Claim(ClaimTypes.Role, role)
         };
+        if (modules is not null) claims.Add(new Claim("modulos", modules));
         var credentials = new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningSecret)), SecurityAlgorithms.HmacSha256);
         var jwt = new JwtSecurityToken(Issuer, Audience, claims, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow.AddMinutes(5), credentials);
         return new JwtSecurityTokenHandler().WriteToken(jwt);
@@ -175,8 +250,8 @@ public sealed class CatalogosAuthorizationIntegrationTests
     private sealed class CatalogoAuthorizationStub : ICatalogoService
     {
         public int MutationCalls { get; private set; }
-        public int DeniedServiceCalls { get; private set; }
         public int MatricesCalls { get; private set; }
+        public int ServiceCalls { get; private set; }
 
         public Task<List<KeyValuePair<int, string>>> ObtenerRolesAsync() => Task.FromResult(new List<KeyValuePair<int, string>>());
         public Task<List<KeyValuePair<int, string>>> ObtenerDominiosAsync() => Task.FromResult(new List<KeyValuePair<int, string>>());
@@ -184,10 +259,11 @@ public sealed class CatalogosAuthorizationIntegrationTests
         public Task<List<CatalogoMatricesDto>> ListarMatricesAsync(bool incluirInactivos)
         {
             MatricesCalls++;
+            ServiceCalls++;
             return Task.FromResult(new List<CatalogoMatricesDto>());
         }
-        public Task<List<CatalogoMatricesDto>> ListarBibliotecaAprobadaAsync() => Task.FromResult(new List<CatalogoMatricesDto>());
-        public Task<CatalogoBibliotecaAdministracionDto> ListarBibliotecaAdministracionAsync() => Task.FromResult(new CatalogoBibliotecaAdministracionDto(false, Array.Empty<CatalogoMatricesDto>()));
+        public Task<List<CatalogoMatricesDto>> ListarBibliotecaAprobadaAsync() => Record(new List<CatalogoMatricesDto>());
+        public Task<CatalogoBibliotecaAdministracionDto> ListarBibliotecaAdministracionAsync() => Record(new CatalogoBibliotecaAdministracionDto(false, Array.Empty<CatalogoMatricesDto>()));
         public Task<long> CrearCatalogoMatricesAsync(CrearCatalogoMatricesDto dto, long usuarioId) => Mutate(1L);
         public Task<long> CrearVersionCatalogoAsync(long catalogoId, long usuarioId) => Mutate(2L);
         public Task<bool> EnviarARevisionAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => Mutate(true);
@@ -200,6 +276,13 @@ public sealed class CatalogosAuthorizationIntegrationTests
         private Task<T> Mutate<T>(T value)
         {
             MutationCalls++;
+            ServiceCalls++;
+            return Task.FromResult(value);
+        }
+
+        private Task<T> Record<T>(T value)
+        {
+            ServiceCalls++;
             return Task.FromResult(value);
         }
     }

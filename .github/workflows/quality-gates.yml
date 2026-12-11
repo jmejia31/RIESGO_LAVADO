@@ -308,6 +308,11 @@ jobs:
           grep -q 'ISSUE65_XE_TRANSITIVE_HISTORICAL_PIN=PASS' <<<"$output"
           grep -q 'ISSUE65_XE_AUDIT_ROLLBACK=PASS' <<<"$output"
           grep -q 'ISSUE65_XE_CERTIFICATION=PASS' <<<"$output"
+          grep -q 'ISSUE65_XE_RBAC_MODULE10_ONLY=PASS' <<<"$output"
+          grep -q 'ISSUE65_XE_DBA_CLI_EXIT_0_1_2=PASS' <<<"$output"
+          grep -q 'ISSUE65_XE_DBA_ROLE_CLOB=PASS' <<<"$output"
+          grep -q 'ISSUE65_XE_DBA_SQL_LITERALS=PASS' <<<"$output"
+          grep -q 'ISSUE65_XE_DBA_ROLLBACK_SAFETY=PASS' <<<"$output"
           echo 'ISSUE65_LEVEL5_ORACLE_XE=PASS'
 
       - name: Certify Matrices synthetic purge 10th test against disposable Oracle XE

@@ -263,17 +263,27 @@ export class ConfiguracionCalculoComponent implements OnInit {
     const admin$: Observable<CatalogoBibliotecaAdministracionDto> = puedeAdministrarCatalogos && typeof this.catalogosService.bibliotecaAdministracion === 'function'
       ? this.catalogosService.bibliotecaAdministracion('local').pipe(
           map(res => Array.isArray(res) ? { flujoGobernadoDisponible: false, catalogos: res } : res),
-          catchError(err => trasEscritura
-            ? throwError(() => err)
-            : this.catalogosService.matrices(true, 'local').pipe(
-                map(catalogos => ({ flujoGobernadoDisponible: false, catalogos }))
-              ))
+          catchError(err => {
+            const detalle = typeof err?.error?.mensaje === 'string'
+              ? err.error.mensaje
+              : typeof err?.error?.detail === 'string' ? err.error.detail : '';
+            const esBasePersisted = err?.status === 409
+              && /BasePersisted|esquema base|solo lectura/i.test(detalle);
+            return !trasEscritura && esBasePersisted
+              ? this.catalogosService.matrices(true, 'local').pipe(
+                  map(catalogos => ({ flujoGobernadoDisponible: false, catalogos }))
+                )
+              : throwError(() => err);
+          })
         )
       : of({ flujoGobernadoDisponible: false, catalogos: [] as CatalogoBibliotecaDto[] });
+    const dependencias$ = puedeAdministrarCatalogos
+      ? this.config.listarDependenciasPublicables().pipe(catchError(() => of<DependenciaRecursoCalculoDto[] | null>(null)))
+      : of<DependenciaRecursoCalculoDto[] | null>(null);
     forkJoin({
       admin: admin$,
       revisiones: this.catalogosService.bibliotecaMatrices().pipe(catchError(() => of<CatalogoBibliotecaDto[] | null>(null))),
-      dependencias: this.config.listarDependenciasPublicables().pipe(catchError(() => of<DependenciaRecursoCalculoDto[] | null>(null)))
+      dependencias: dependencias$
     }).subscribe({
       next: data => {
         if (seq !== this.solicitudCatalogosSeq) return;

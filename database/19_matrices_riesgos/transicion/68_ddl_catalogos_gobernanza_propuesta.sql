@@ -30,10 +30,6 @@ DECLARE
     v_ck_ver          NUMBER := 0;
     v_ck_estado       NUMBER := 0;
     v_ux_activo       NUMBER := 0;
-    v_rol_snapshot    VARCHAR2(80);
-    v_json_text       VARCHAR2(32767);
-    v_pos             PLS_INTEGER;
-    v_end             PLS_INTEGER;
 BEGIN
     SELECT COUNT(DISTINCT COLUMN_NAME)
       INTO v_base_cols
@@ -166,7 +162,9 @@ BEGIN
         EXECUTE IMMEDIATE 'CREATE UNIQUE INDEX UX_RL_MR_CAT_COD_ACTIVO ON RL_MR_CATALOGOS (CASE WHEN CAT_ACTIVO = 1 THEN UPPER(TRIM(CAT_CODIGO)) ELSE NULL END)';
     END IF;
 
-    -- Backfill seguro desde la ultima revision persistida sin modificar RL_MR_CATALOGOS_REVISIONES
+    -- La transferencia semántica desde el CLOB se realiza exclusivamente por
+    -- el preflight/migrador .NET, que parsea el JSON completo y liga CAT_ID,
+    -- CREV_ID, versión y hash. Este bloque DDL no interpreta texto JSON.
     FOR rev_rec IN (
         SELECT CAT_ID, CAT_ACTIVO, CREV_VERSION, CREV_HASH, CREV_SNAPSHOT_JSON
           FROM (
@@ -181,46 +179,22 @@ BEGIN
           )
          WHERE RN = 1
     ) LOOP
-        v_rol_snapshot := NULL;
-        IF rev_rec.CREV_SNAPSHOT_JSON IS NOT NULL THEN
-            -- Oracle 11g has no JSON_VALUE/JSON_TABLE. Locate the complete
-            -- CLOB token, never a 32K prefix; the authoritative .NET
-            -- postcheck subsequently validates the complete JSON, aliases,
-            -- types, conflicts, hash and identity before acceptance.
-            v_pos := DBMS_LOB.INSTR(rev_rec.CREV_SNAPSHOT_JSON, '"rolSemantico"', 1, 1);
-            IF v_pos > 0 THEN
-                v_json_text := DBMS_LOB.SUBSTR(rev_rec.CREV_SNAPSHOT_JSON, 4000, v_pos);
-                v_pos := INSTR(v_json_text, ':', 1);
-                IF v_pos > 0 THEN
-                    v_pos := INSTR(v_json_text, '"', v_pos + 1);
-                    IF v_pos > 0 THEN
-                        v_end := INSTR(v_json_text, '"', v_pos + 1);
-                        IF v_end > v_pos THEN
-                            v_rol_snapshot := UPPER(TRIM(SUBSTR(v_json_text, v_pos + 1, v_end - v_pos - 1)));
-                        END IF;
-                    END IF;
-                END IF;
-            END IF;
-        END IF;
-
         IF rev_rec.CAT_ACTIVO = 1 THEN
             EXECUTE IMMEDIATE
                 'UPDATE RL_MR_CATALOGOS
                     SET CAT_VERSION = NVL(:ver, CAT_VERSION),
-                        CAT_HASH = NVL(:hash_val, CAT_HASH),
-                        CAT_ROL_SEMANTICO = NVL(CAT_ROL_SEMANTICO, :rol_val)
+                        CAT_HASH = NVL(:hash_val, CAT_HASH)
                   WHERE CAT_ID = :id
                     AND CAT_ESTADO = ''LEGACY_REVIEW'''
-                USING rev_rec.CREV_VERSION, rev_rec.CREV_HASH, v_rol_snapshot, rev_rec.CAT_ID;
+                USING rev_rec.CREV_VERSION, rev_rec.CREV_HASH, rev_rec.CAT_ID;
         ELSE
             EXECUTE IMMEDIATE
                 'UPDATE RL_MR_CATALOGOS
                     SET CAT_ESTADO = ''RETIRED'',
-                        CAT_HASH = NVL(CAT_HASH, :hash_val),
-                        CAT_ROL_SEMANTICO = NVL(CAT_ROL_SEMANTICO, :rol_val)
+                        CAT_HASH = NVL(CAT_HASH, :hash_val)
                   WHERE CAT_ID = :id
                     AND CAT_ESTADO = ''LEGACY_REVIEW'''
-                USING rev_rec.CREV_HASH, v_rol_snapshot, rev_rec.CAT_ID;
+                USING rev_rec.CREV_HASH, rev_rec.CAT_ID;
         END IF;
     END LOOP;
 

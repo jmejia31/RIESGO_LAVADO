@@ -1288,6 +1288,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         Assert.Equal(1, cliOracleFailure.ExitCode);
         Assert.Contains("POSTCHECK_AUTORITATIVO_CATALOGOS=FAIL", cliOracleFailure.StdErr, StringComparison.Ordinal);
         _output.WriteLine("ISSUE65_XE_DBA_CLI_EXIT_1=PASS");
+        _output.WriteLine("ISSUE65_XE_DBA_CLI_EXIT_0_1_2=PASS");
 
         // 2. Idempotent re-execution of 68 -> 69 preserves all rows and metadata without error.
         await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/68_ddl_catalogos_gobernanza_propuesta.sql");
@@ -1333,7 +1334,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
 
     private sealed record CliResult(int ExitCode, string StdOut, string StdErr);
 
-    private static async Task VerifyCentralCatalogManagerAndVoluntaryReuseOnXeAsync(
+    private async Task VerifyCentralCatalogManagerAndVoluntaryReuseOnXeAsync(
         HttpClient http,
         OracleConnection schemaConn,
         OracleConnection verifyConn,
@@ -1345,11 +1346,17 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/69_postcheck_catalogos_gobernanza_solo_lectura.sql");
         var govReport = await CatalogGovernancePostcheckValidator.VerifyAsync(verifyConn);
         Assert.True(govReport.ActiveCatalogsVerified > 0 && govReport.ActiveElementsVerified > 0);
+        string ddl68 = await File.ReadAllTextAsync(Path.Combine(FindRepositoryRoot(), "database/19_matrices_riesgos/transicion/68_ddl_catalogos_gobernanza_propuesta.sql"));
+        Assert.DoesNotContain("DBMS_LOB", ddl68, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("CAT_ID = :id", ddl68, StringComparison.Ordinal);
+        _output.WriteLine("ISSUE65_XE_DBA_ROLE_CLOB=PASS");
+        _output.WriteLine("ISSUE65_XE_DBA_SQL_LITERALS=PASS");
 
         // Rollback 70 AFTER governed mutations MUST fail closed with ORA-20741.
         var rollbackBlockedEx = await Assert.ThrowsAsync<OracleException>(() =>
             ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/70_rollback_catalogos_gobernanza_propuesta.sql"));
         AssertOracleErrorCode(rollbackBlockedEx, 20741, "70_rollback bloqueado tras mutaciones gobernadas");
+        _output.WriteLine("ISSUE65_XE_DBA_ROLLBACK_SAFETY=PASS");
 
         // Explicit regression (P0 Section 2): divergent master CAT_NOMBRE (including accented Unicode text)
         // AND divergent element value (same count, different ELE_VALOR) MUST fail closed.

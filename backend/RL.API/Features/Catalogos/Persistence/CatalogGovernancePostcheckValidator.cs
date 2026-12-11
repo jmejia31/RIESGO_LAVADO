@@ -36,7 +36,7 @@ public static class CatalogGovernancePostcheckValidator
                    r.CREV_HASH,
                    r.CREV_SNAPSHOT_JSON
               FROM RL_MR_CATALOGOS c
-              JOIN (
+              LEFT JOIN (
                   SELECT CREV_CATALOGO_ID,
                          CREV_VERSION,
                          CREV_HASH,
@@ -48,7 +48,7 @@ public static class CatalogGovernancePostcheckValidator
              ORDER BY c.CAT_ID
             """;
 
-        var rows = new List<(long Id, string Codigo, string Nombre, int Version, string? Hash, string? Rol, int RevVersion, string RevHash, string SnapshotJson)>();
+        var rows = new List<(long Id, string Codigo, string Nombre, int Version, string? Hash, string? Rol, int? RevVersion, string? RevHash, string? SnapshotJson)>();
         await using (var cmd = new OracleCommand(sql, conn))
         await using (var reader = await cmd.ExecuteReaderAsync(cancellationToken))
         {
@@ -61,9 +61,9 @@ public static class CatalogGovernancePostcheckValidator
                     reader.GetInt32(3),
                     reader.IsDBNull(4) ? null : reader.GetString(4),
                     reader.IsDBNull(5) ? null : reader.GetString(5),
-                    reader.GetInt32(6),
-                    reader.GetString(7),
-                    reader.GetString(8)));
+                    reader.IsDBNull(6) ? null : reader.GetInt32(6),
+                    reader.IsDBNull(7) ? null : reader.GetString(7),
+                    reader.IsDBNull(8) ? null : reader.GetString(8)));
             }
         }
 
@@ -75,17 +75,21 @@ public static class CatalogGovernancePostcheckValidator
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (row.Version != row.RevVersion)
+            if (row.RevVersion is null || row.RevHash is null || row.SnapshotJson is null)
+                throw new InvalidOperationException($"Postcheck autoritativo: el catálogo activo {row.Codigo} no tiene una revisión persistida completa.");
+
+            if (row.Version != row.RevVersion.Value)
                 throw new InvalidOperationException($"Postcheck autoritativo: versión divergente en {row.Codigo} (CAT_VERSION={row.Version}, CREV_VERSION={row.RevVersion}).");
 
-            if (string.IsNullOrWhiteSpace(row.Hash) || !string.Equals(row.Hash.Trim(), row.RevHash.Trim(), StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(row.Hash) || !string.Equals(row.Hash.Trim(), row.RevHash!.Trim(), StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException($"Postcheck autoritativo: CAT_HASH diverge de CREV_HASH en {row.Codigo}.");
 
+            ValidateNoDuplicateProperties(row.SnapshotJson, row.Codigo);
             JsonObject root = JsonNode.Parse(row.SnapshotJson) as JsonObject
                 ?? throw new InvalidOperationException($"Postcheck autoritativo: CREV_SNAPSHOT_JSON no es un objeto JSON válido en {row.Codigo}.");
 
             string expectedHash = CatalogoSnapshotBiblioteca.CalcularHash(root);
-            if (!string.Equals(row.RevHash.Trim(), expectedHash, StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(row.RevHash!.Trim(), expectedHash, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException($"Postcheck autoritativo: CREV_HASH no coincide con CatalogoSnapshotBiblioteca.CalcularHash en {row.Codigo}.");
 
             string? snapCodigo = root["codigo"]?.GetValue<string>();
@@ -214,19 +218,47 @@ public static class CatalogGovernancePostcheckValidator
             }
 
             string? role = null;
+            bool hasNullRole = false;
             foreach (string? candidate in roles)
             {
                 if (candidate is null)
                 {
-                    if (role is not null)
-                        throw new InvalidOperationException($"Postcheck autoritativo: conflicto entre rol semántico nulo y declarado en {codigo}.");
+                    hasNullRole = true;
                     continue;
                 }
                 if (role is not null && !string.Equals(role, candidate, StringComparison.Ordinal))
                     throw new InvalidOperationException($"Postcheck autoritativo: conflicto de rol semántico en {codigo}.");
                 role = candidate;
             }
+            if (hasNullRole && role is not null)
+                throw new InvalidOperationException($"Postcheck autoritativo: conflicto entre rol semántico nulo y declarado en {codigo}.");
             return role;
+        }
+    }
+
+    private static void ValidateNoDuplicateProperties(string json, string codigo)
+    {
+        using JsonDocument document = JsonDocument.Parse(json);
+        ValidateNoDuplicateProperties(document.RootElement, "$", codigo);
+    }
+
+    private static void ValidateNoDuplicateProperties(JsonElement element, string path, string codigo)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (JsonProperty property in element.EnumerateObject())
+            {
+                if (!names.Add(property.Name))
+                    throw new InvalidOperationException($"Postcheck autoritativo: propiedad duplicada '{property.Name}' en {path} para {codigo}.");
+                ValidateNoDuplicateProperties(property.Value, $"{path}.{property.Name}", codigo);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            int index = 0;
+            foreach (JsonElement item in element.EnumerateArray())
+                ValidateNoDuplicateProperties(item, $"{path}[{index++}]", codigo);
         }
     }
 

@@ -973,10 +973,9 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(fixture.nativeElement.querySelector('[role="alert"] button[aria-label="Reintentar carga de catálogos"]')).not.toBeNull();
 
     // El fallback administrativo exitoso se verifica de forma aislada y no comparte la cola anterior.
-    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(throwError(() => new Error('Administración no disponible')));
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(throwError(() => ({ status: 409, error: { mensaje: 'BasePersisted: solo lectura' } })));
     catalogosService.matrices.mockReturnValueOnce(of(catalogosDefault));
     catalogosService.bibliotecaMatrices.mockReturnValueOnce(of(catalogosDefault));
-    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
     component.cargarCatalogosBiblioteca();
     fixture.detectChanges();
     expect(component.catalogosError()).toBeNull();
@@ -1236,12 +1235,12 @@ describe('ConfiguracionCalculoComponent', () => {
     catalogosService.matrices.mockClear();
     catalogosService.bibliotecaMatrices.mockClear();
     catalogosService.bibliotecaMatrices.mockReturnValueOnce(of(catalogosDefault));
-    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
 
     component.cargarCatalogosBiblioteca();
 
     expect(catalogosService.bibliotecaAdministracion).not.toHaveBeenCalled();
     expect(catalogosService.matrices).not.toHaveBeenCalledWith(true, 'local');
+    expect(config.listarDependenciasPublicables).not.toHaveBeenCalled();
     expect(component.catalogosBiblioteca().map(catalogo => catalogo.codigo)).toEqual(['CAT_RIESGO']);
     expect(component.flujoCatalogosGobernado()).toBe(false);
   });
