@@ -155,7 +155,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
 
             // 4d. TRUE 0->8 DBA proposal lifecycle on genuine BasePersisted (0/8 cols, including inactive legacy prue/PRUE):
             // 67 precheck -> 68 DDL (0->8) -> 69 postcheck -> 68 idempotent re-run -> 69 postcheck -> 70 allowed rollback (8->0)!
-            await VerifyDbaGovernanceScripts67To70FromTrueBasePersistedOnXeAsync(schemaConn, isolatedConnectionString);
+            await VerifyDbaGovernanceScripts67To70FromTrueBasePersistedOnXeAsync(schemaConn, isolatedConnectionString, seededCatalogIds["CAT_EFECTIVIDAD_NIVEL"]);
             _output.WriteLine("ISSUE65_XE_DBA_67_70_TRUE_0_TO_8=PASS");
 
             // 5. Verify partial/inconsistent catalog schema fails closed (HTTP 400).
@@ -539,7 +539,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             _output.WriteLine("ISSUE65_XE_AUDIT_ROLLBACK=PASS");
 
             // 17. N5-CAT-GESTOR + N5-CAT-REUTILIZACION + DBA proposal scripts 68/69/70 on disposable Governed XE.
-            await VerifyCentralCatalogManagerAndVoluntaryReuseOnXeAsync(http, schemaConn, verifyConn, auditToggle, isolatedConnectionString);
+            await VerifyCentralCatalogManagerAndVoluntaryReuseOnXeAsync(http, schemaConn, verifyConn, auditToggle, isolatedConnectionString, seededCatalogIds["CAT_DRAFT_CALC"]);
             _output.WriteLine("ISSUE65_XE_N5_CAT_GESTOR_AND_REUSE=PASS");
             _output.WriteLine("ISSUE65_XE_CERTIFICATION=PASS");
         }
@@ -1276,7 +1276,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         return await http.SendAsync(req);
     }
 
-    private async Task VerifyDbaGovernanceScripts67To70FromTrueBasePersistedOnXeAsync(OracleConnection schemaConn, string connectionString)
+    private async Task VerifyDbaGovernanceScripts67To70FromTrueBasePersistedOnXeAsync(OracleConnection schemaConn, string connectionString, long governedNivelId)
     {
         // Confirm genuine BasePersisted (0/8 governance columns) before DBA transition.
         Assert.Equal(CatalogLibrarySchemaState.BasePersisted, await CatalogWorkflowSchema.InspectAsync(schemaConn));
@@ -1320,13 +1320,16 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         Assert.DoesNotContain("SET SERVEROUTPUT ON", extracted68, StringComparison.OrdinalIgnoreCase);
 
         const string expectedSyntheticBody = "BEGIN\n  EXECUTE IMMEDIATE 'UPDATE RL_MR_CATALOGOS\n    SET CAT_VERSION = NVL(:ver, CAT_VERSION)\n    WHERE CAT_ID = :id' USING 1, 1;\n  EXECUTE IMMEDIATE 'UPDATE RL_MR_CATALOGOS\n    SET CAT_ESTADO = :estado\n    WHERE CAT_ID = :id' USING 'RETIRED', 1;\nEND;";
-        string syntheticBlock = $"set serveroutput on\r\nWHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK\r\nDECLARE\r\n{expectedSyntheticBody.Replace("\n", "\r\n", StringComparison.Ordinal)}\r\n/\r\n";
+        string syntheticBlock = $"set serveroutput on\r\nWHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK\r\n{expectedSyntheticBody.Replace("\n", "\r\n", StringComparison.Ordinal)}\r\n/\r\n";
         string extractedSynthetic = CatalogGovernanceScriptExtractor.Extract(syntheticBlock, "synthetic governance fixture");
         Assert.Equal(expectedSyntheticBody, extractedSynthetic);
         Assert.Contains("SET CAT_VERSION = NVL(:ver, CAT_VERSION)", extractedSynthetic, StringComparison.Ordinal);
         Assert.Contains("SET CAT_ESTADO = :estado", extractedSynthetic, StringComparison.Ordinal);
         Assert.Throws<InvalidOperationException>(() => CatalogGovernanceScriptExtractor.Extract("DECLARE\nBEGIN\nNULL;\n/\nSET DEFINE OFF\n", "unauthorized directive"));
         Assert.Throws<InvalidOperationException>(() => CatalogGovernanceScriptExtractor.Extract("BEGIN\nNULL;\n", "incomplete block"));
+        const string expectedDeclareBody = "DECLARE\n  v_marker NUMBER := 1;\nBEGIN\n  EXECUTE IMMEDIATE 'UPDATE RL_MR_CATALOGOS\n    SET CAT_ESTADO = :estado\n    WHERE CAT_ID = :id' USING 'RETIRED', v_marker;\nEND;";
+        string declareBlock = $"SET SERVEROUTPUT ON\r\n{expectedDeclareBody.Replace("\n", "\r", StringComparison.Ordinal)}\r\n/\r\n";
+        Assert.Equal(expectedDeclareBody, CatalogGovernanceScriptExtractor.Extract(declareBlock, "synthetic DECLARE fixture"));
 
         // 1. El camino real del migrador ejecuta preflight completo, 67, 68, transferencia parametrizada, 69 y validador.
         CliResult preflight = await RunGovernanceCliAsync(connectionString, true, "--preflight-catalog-governance");
@@ -1334,7 +1337,6 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         Assert.Contains("CATALOG_GOVERNANCE_PREFLIGHT=PASS", preflight.StdOut, StringComparison.Ordinal);
 
         // BasePersisted negatives: no DDL is allowed while identity, CLOB JSON or elements diverge.
-        long governedNivelId = seededCatalogIds["CAT_EFECTIVIDAD_NIVEL"];
         long governedNivelRevisionId = await ScalarLongAsync(schemaConn, "SELECT r.CREV_ID FROM RL_MR_CATALOGOS_REVISIONES r WHERE r.CREV_CATALOGO_ID=:id AND r.CREV_VERSION=1", ("id", governedNivelId));
         string governedNivelJson = await ReadClobSnapshotAsync(schemaConn, governedNivelRevisionId);
         string governedNivelName = await ScalarTextAsync(schemaConn, "SELECT CAT_NOMBRE FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", governedNivelId));
@@ -1488,7 +1490,8 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         OracleConnection schemaConn,
         OracleConnection verifyConn,
         AuditFailureToggle auditToggle,
-        string connectionString)
+        string connectionString,
+        long draftCatalogId)
     {
         // Complete DBA governance through the same preflight/apply CLI path used by the operator.
         CliResult apply = await RunGovernanceCliAsync(connectionString, true, "--apply-catalog-governance");
@@ -1498,7 +1501,6 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         Assert.True(govReport.ActiveCatalogsVerified > 0 && govReport.ActiveElementsVerified > 0);
 
         // Physical literal/condition adversaries: 69 must reject altered literals and permissive OR.
-        long draftCatalogId = seededCatalogIds["CAT_DRAFT_CALC"];
         string draftOriginalState = await ScalarTextAsync(schemaConn, "SELECT CAT_ESTADO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", draftCatalogId));
         await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS DROP CONSTRAINT CK_RL_MR_CAT_ESTADO");
         await ExecuteAsync(schemaConn, "UPDATE RL_MR_CATALOGOS SET CAT_ESTADO='draft' WHERE CAT_ID=:id", ("id", draftCatalogId));
@@ -1523,16 +1525,26 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             "CHECK (CAT_ESTADO IN ('DRAFT','DRAFT','IN_REVIEW','APPROVED','REJECTED','RETIRED','LEGACY_REVIEW'))"
         })
         {
+            if (!alteredConstraint.Contains("'RETIRED'", StringComparison.Ordinal))
+                Assert.Equal(0, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_ESTADO='RETIRED'"));
+            bool requiresSpaceFixture = alteredConstraint.Contains("' DRAFT'", StringComparison.Ordinal);
             await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS DROP CONSTRAINT CK_RL_MR_CAT_ESTADO");
-            await ExecuteAsync(schemaConn, $"ALTER TABLE RL_MR_CATALOGOS ADD CONSTRAINT CK_RL_MR_CAT_ESTADO {alteredConstraint} ENABLE VALIDATE");
             try
             {
+                if (requiresSpaceFixture)
+                    await ExecuteAsync(schemaConn, "UPDATE RL_MR_CATALOGOS SET CAT_ESTADO=' DRAFT' WHERE CAT_ID=:id", ("id", draftCatalogId));
+                await ExecuteAsync(schemaConn, $"ALTER TABLE RL_MR_CATALOGOS ADD CONSTRAINT CK_RL_MR_CAT_ESTADO {alteredConstraint} ENABLE VALIDATE");
+                Assert.Equal(1, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM USER_CONSTRAINTS WHERE TABLE_NAME='RL_MR_CATALOGOS' AND CONSTRAINT_NAME='CK_RL_MR_CAT_ESTADO' AND STATUS='ENABLED' AND VALIDATED='VALIDATED'"));
                 var altered = await Assert.ThrowsAsync<OracleException>(() => ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/69_postcheck_catalogos_gobernanza_solo_lectura.sql"));
                 AssertOracleErrorCode(altered, 20721, "69 rechaza dominio de estados alterado");
             }
             finally
             {
-                await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS DROP CONSTRAINT CK_RL_MR_CAT_ESTADO");
+                if (requiresSpaceFixture)
+                {
+                    await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS DROP CONSTRAINT CK_RL_MR_CAT_ESTADO");
+                    await ExecuteAsync(schemaConn, "UPDATE RL_MR_CATALOGOS SET CAT_ESTADO=:state WHERE CAT_ID=:id", ("state", draftOriginalState), ("id", draftCatalogId));
+                }
                 await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS ADD CONSTRAINT CK_RL_MR_CAT_ESTADO CHECK (CAT_ESTADO IN ('DRAFT','IN_REVIEW','APPROVED','REJECTED','RETIRED','LEGACY_REVIEW')) ENABLE VALIDATE");
             }
         }
