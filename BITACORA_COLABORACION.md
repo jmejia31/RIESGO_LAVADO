@@ -1,3 +1,15 @@
+# 2026-12-10 — Issue #65 Nivel 5: cierre conjunto RBAC de catálogos y aceptación DBA 67–70 (COD)
+
+- **Base:** rama `desarrollo`, HEAD remoto inicial/fuente verde `ebc8456349dad474c1f91585787dfaaa0567efc4`; Gate heredado `48684930840 SUCCESS`, no reproducido ni atribuido al nuevo delta.
+- **Commit funcional:** `72a717854437065113313e8c4c8ad9f843086441`. **Commit documental y HEAD final:** pendientes hasta completar la trazabilidad y el único push.
+- **Frente RBAC:** `CatalogosController` declara módulo `2 OR 10` exclusivamente para los 11 endpoints matrices; biblioteca administrativa y ocho mutaciones requieren `ADMINISTRADOR`; `incluirInactivos=true` bloquea 403 antes del servicio. Se añadió prueba HTTP real sintética para módulos/roles, rutas y denegaciones.
+- **Frente frontend:** consumidores directos no consultan biblioteca administrativa si el usuario de módulo 10 no es administrador; no se tocó FormBuilder ni P01–P05-R. Regresión focal añadida.
+- **Frente DBA:** 68 deja de usar prefijo fijo de 32K; 69 normaliza solo sintaxis fuera de literales y valida estados exactos; el validador .NET parsea JSON completo, roles/aliases/tipos/conflictos, hash, identidad y elementos; el CLI controla salidas 0/1/2; la suite XE prepara el proceso hijo CLI real y módulo 10-only.
+- **Revisión estática:** imports, rutas, firmas, tipos, atributos, helpers, marcadores, scripts y dependencias directas revisados; `git diff --check` y `git diff --cached --check` (`PASS`). No se ejecutaron pruebas, builds, lint, restore, Docker, Oracle XE, Playwright ni accesos institucionales.
+- **Archivos funcionales:** 10 archivos exactos, listados en el expediente. No se tocaron backend ajeno, SQL ajeno, workflows, seguridad global, permisos reales, motor, fórmulas, publicaciones, pins, MP01, #64, #66, `main` o producción.
+- **Estado:** nuevo Quality Gate `PENDING_GITHUB_ACTIONS`; no se declara PASS. Issue #65 `OPEN`; Issue #64 `CLOSED_FROZEN`; Issue #66 `PAUSED`; Nivel 6 prohibido; instalación DBA institucional no autorizada.
+- **Continuación:** actualizar los cinco archivos documentales y sidecars, validar bytes/hash, stage selectivo, un único push a `origin/desarrollo`, consultar el nuevo run sin esperar su finalización y entregar pendientes externos.
+
 # 2026-12-10 — Issue #65 Nivel 5: corrección exclusiva TS2304 en regresión de catálogo (COD)
 
 - **Rama y commits:** `desarrollo`; HEAD remoto inicial verificado `d720c191447b14c3fcb0fff60d232172f5b34447`; corrección funcional `8a897ce10b9da17647cc04d977619bb3eb446733`. Commit documental y SHA final: pendientes hasta el commit documental de esta intervención.

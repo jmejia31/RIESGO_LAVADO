@@ -1,5 +1,55 @@
 # Issue #65 — Nivel 5, recursos de cálculo
 
+## Addendum residual COD — cierre conjunto N5-RBAC-02-10 + N5-DBA-ACCEPTANCE (2026-12-10)
+
+**BASE_SHA:** `ebc8456349dad474c1f91585787dfaaa0567efc4`
+**BASELINE_QUALITY_GATE:** [48684930840](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/48684930840) — `SUCCESS`, heredado y no atribuido a este delta.
+**SOURCE_CODE_SHA:** `72a717854437065113313e8c4c8ad9f843086441`
+**LAST_PRODUCTIVE_SHA_P05R:** `e881e70cddee2b7fffa4c708fa875cf2404ef110`
+**LAST_TEST_FIX_SHA:** `8a897ce10b9da17647cc04d977619bb3eb446733`
+**NEW_QUALITY_GATE:** `PENDING_GITHUB_ACTIONS`
+**EVIDENCE_COMMIT_SHA:** `PENDING_DOCUMENTAL_COMMIT`
+**FINAL_COMMIT_SHA:** `PENDING_SINGLE_PUSH`
+**GITHUB_REMOTE_VERIFIED:** `PENDING_SINGLE_PUSH`
+**REVIEW_READY:** `READY_FOR_INDEPENDENT_REVIEW`
+**Estado:** Issue #65 `OPEN`; Issue #64 `CLOSED_FROZEN`; Issue #66 `PAUSED`; Nivel 6 `NOT_AUTHORIZED`; instalación DBA institucional `NOT_AUTHORIZED`.
+
+### Matriz de impacto y archivos exactos
+
+| Frente | Archivo | Símbolo/alcance | Cambio | Invariante preservada |
+|---|---|---|---|---|
+| RBAC | `backend/RL.API/Features/Catalogos/CatalogosController.cs` | 11 endpoints de matrices | `[ModuloAuthorize(2, 10)]`; `ADMINISTRADOR` en administración/mutaciones; `incluirInactivos=true` devuelve 403 antes del servicio si no es administrador | autorización global, JWT, roles, auditoría, DTO, rutas y endpoints ajenos intactos |
+| RBAC | `backend/RL.API.Tests/Features/Catalogos/CatalogosAuthorizationIntegrationTests.cs` | host HTTP real sintético | Regresión de atributos, módulos 2/10, lector, administrador, denegación y cero llamadas denegadas | no reemplaza pruebas existentes |
+| RBAC/consumo | `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.ts` | `cargarCatalogosCentrales()` | solo administrador consulta pendientes administrativos | biblioteca verificada y selección voluntaria preservadas |
+| RBAC/consumo | `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/configuracion-calculo/configuracion-calculo.component.ts` | `cargarCatalogosBiblioteca()` | módulo 10 sin rol administrador consulta biblioteca verificada; no llama inventario administrativo ni `matrices(true)` | flujo gobernado y controles visuales existentes preservados |
+| RBAC/consumo | `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/configuracion-calculo/configuracion-calculo.component.spec.ts` | regresión focal | prueba de no consulta administrativa para no administrador | mocks y aserciones previas preservados |
+| DBA | `database/19_matrices_riesgos/transicion/68_ddl_catalogos_gobernanza_propuesta.sql` | backfill legado | localización de token sobre CLOB completo, no prefijo fijo de 32K; validación autoritativa .NET posterior | Oracle 11g, idempotencia, DDL y advertencia de commits implícitos |
+| DBA | `database/19_matrices_riesgos/transicion/69_postcheck_catalogos_gobernanza_solo_lectura.sql` | restricciones/índice | normalización solo fuera de literales y conjuntos exactos sin `REGEXP_REPLACE` global | script exclusivamente SELECT/validación |
+| DBA | `backend/RL.API/Features/Catalogos/Persistence/CatalogGovernancePostcheckValidator.cs` | CLOB JSON/rol | parseo completo, tipos, aliases duplicados, conflictos, vocabulario, identidad, hash y elementos | validador autoritativo de solo lectura |
+| DBA/CLI | `tools/MatricesRiesgosMigrator/Program.cs` | `--verify-catalog-governance-postcheck` | excepciones controladas devuelven salida 1; 0/1/2 no se confunden con texto | no se crea ejecutable ni dependencia paralela |
+| DBA/XE | `backend/RL.API.Tests/Features/MatricesRiesgos/CalculoConfiguracionPublicationOracleIntegrationTests.cs` | suite integral existente | helpers de módulos y proceso hijo CLI real; marcadores 10-only y salidas 0/1/2 | fixture XE, publicaciones, rollback, 16 marcadores previos y controles existentes |
+
+### Contrato RBAC implementado
+
+Los tres GET de matrices —listado activo, biblioteca verificada y biblioteca administrativa— y las ocho mutaciones de catálogo aceptan módulo `2 OR 10`. La biblioteca administrativa y las ocho mutaciones conservan `[Authorize(Roles = ADMINISTRADOR)]`. El listado con `incluirInactivos=true` comprueba el rol antes de invocar persistencia y devuelve 403 institucional; no degrada la consulta a activos. Roles/dominios, autorización global, módulo 10 de Matrices y todo endpoint ajeno permanecen sin cambios.
+
+El frontend usa `AuthService` existente únicamente para separar la consulta administrativa. Un consumidor de módulo 10 sin `ADMINISTRADOR` consulta la biblioteca verificada y no obtiene DRAFT/IN_REVIEW por una ruta administrativa ni mediante fallback de inactivos. No se modificaron guards globales, JWT, permisos reales, CSS, HTML, modal, telemetría, constructor FormBuilder ni regresiones P01–P05-R.
+
+### Acreditación automatizada prevista
+
+CI debe ejecutar `CatalogosAuthorizationIntegrationTests` mediante host HTTP real sintético y la suite física `CalculoConfiguracionPublicationOracleIntegrationTests`. Esta intervención no ejecutó pruebas locales por orden expresa. Los marcadores `ISSUE65_XE_RBAC_MODULE10_ONLY`, `ISSUE65_XE_DBA_CLI_EXIT_0`, `ISSUE65_XE_DBA_CLI_EXIT_1` e `ISSUE65_XE_DBA_CLI_EXIT_2` solo podrán declararse PASS cuando GitHub Actions los produzca desde aserciones reales.
+
+### Procedimiento DBA definitivo — entregar, no ejecutar
+
+1. Javier y DBA autorizan formalmente la ventana; se identifica esquema/usuario correcto, respaldo RMAN/Data Pump restaurable y SHA exacto de los scripts. Se bloquean escrituras concurrentes y se registra el punto de no retorno de cada DDL Oracle 11g.
+2. En una sesión segura sin secretos en comandos versionados se ejecuta `@67_precheck_catalogos_gobernanza_solo_lectura.sql`. Cualquier esquema parcial, colisión activa, revisión ausente o divergencia aborta.
+3. Sobre esquema previamente validado se ejecuta `@68_ddl_catalogos_gobernanza_propuesta.sql`. El script es idempotente, no reescribe revisiones y no se interpreta como transaccional: cada DDL puede confirmar implícitamente.
+4. Se ejecuta `@69_postcheck_catalogos_gobernanza_solo_lectura.sql`; después, con `RL_ORACLE_CONNECTION_STRING` resuelta fuera del repositorio y sin imprimirla, se ejecuta `dotnet <ruta>/MatricesRiesgosMigrator.dll --verify-catalog-governance-postcheck`. Solo salida 0 con marcador autoritativo y conteos coherentes habilita revisión humana; salida 1 o 2 aborta.
+5. Se reconcilian maestro, revisión, CLOB completo, identidad, versión, hash, rol y elementos activos. Se repite 68/69 para idempotencia únicamente si no existe deriva. No se modifica CLOB, hash, revisión, pin ni recurso institucional para forzar PASS.
+6. `@70_rollback_catalogos_gobernanza_propuesta.sql` solo se considera si el pre/postestado documentado permite reversión segura y no existen mutaciones gobernadas, publicaciones, versiones múltiples o dependencias. Ante cualquier duda se restaura el respaldo autorizado; nunca se ejecuta rollback destructivo.
+
+Este procedimiento queda pendiente de decisión y ejecución de Javier/DBA. COD no ejecutó SQL, DDL, DML, CLI contra Oracle, instalación institucional ni despliegue.
+
 ## Addendum residual COD — corrección exclusiva TS2304 (2026-12-10)
 
 **BASE_RESIDUAL_SHA:** `d720c191447b14c3fcb0fff60d232172f5b34447`

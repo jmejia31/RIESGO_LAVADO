@@ -1,3 +1,15 @@
+# ESTADO VIGENTE — COD, Issue #65, RBAC 2/10 + aceptación DBA 67–70 (2026-12-10)
+
+- Base certificada: `ebc8456349dad474c1f91585787dfaaa0567efc4`; Gate heredado `48684930840 SUCCESS`, preservado sin atribución al nuevo código. Commit funcional actual: `72a717854437065113313e8c4c8ad9f843086441`.
+- Frente A implementado en `CatalogosController`: 11 endpoints matrices con `ModuloAuthorize(2, 10)`; administración/mutaciones requieren `ADMINISTRADOR`; `incluirInactivos=true` se rechaza antes de persistencia para no administradores. Prueba HTTP focal añadida.
+- Frente A frontend: `matrices-riesgos` y `configuracion-calculo` separan biblioteca verificada de inventario administrativo; usuario de módulo 10 sin rol administrador no llama administración ni inactivos. Regresión Angular focal añadida.
+- Frente B implementado: validador autoritativo JSON/CLOB completo y rol fail-closed; SQL 69 conserva literales durante normalización estructural; CLI real mantiene códigos 0/1/2; suite XE incorpora proceso hijo CLI y marcador RBAC módulo 10-only.
+- Validación actual: revisión estática y `git diff --check`/`git diff --cached --check` (`PASS`). No se ejecutaron pruebas, builds, lint, restore, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales.
+- Cambios funcionales: 10 archivos exactos; cambios locales ajenos siguen fuera del stage y se preservan. Documentación/sidecars de este delta aún deben consolidarse.
+- Estado remoto: nuevo Quality Gate `PENDING_GITHUB_ACTIONS`; `EVIDENCE_COMMIT_SHA`, `FINAL_COMMIT_SHA`, `GITHUB_REMOTE_VERIFIED` y SHA-256 final pendientes del commit documental/push único. No declarar PASS anticipado.
+- Estado obligatorio: `ISSUE_65=OPEN`, `ISSUE_64=CLOSED_FROZEN`, `ISSUE_66=PAUSED`, `LEVEL_6=NOT_AUTHORIZED`, `INSTITUTIONAL_DBA_INSTALLATION=NOT_AUTHORIZED`, `LOCAL_TESTS=NO`, `MANUAL_UAT=JAVIER_PLUS_CHAT`, `ONE_SELECTIVE_PUSH=YES`.
+- Punto de continuación: cerrar trazabilidad documental, publicar una sola vez y entregar el nuevo enlace de Actions; la aceptación técnica queda sujeta a CHAT, CI y a la aprobación/ejecución posterior de Javier/DBA.
+
 # ESTADO VIGENTE — COD, Issue #65, corrección residual TS2304 (2026-12-10)
 
 - Checkout `C:\RIESGO_LAVADO`, rama `desarrollo`; HEAD remoto inicial verificado `d720c191447b14c3fcb0fff60d232172f5b34447`. Corrección funcional publicada localmente en `8a897ce10b9da17647cc04d977619bb3eb446733`; commit documental y SHA final quedan pendientes hasta completar el commit documental.
