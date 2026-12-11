@@ -15121,3 +15121,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Trazabilidad:** expediente, estado y ambos sidecars se actualizarán con el checksum definitivo. No se declara PASS del nuevo Gate.
 - **Punto exacto:** commit documental, único push selectivo, verificación remota y enlace del nuevo Quality Gate. Issue #65 abierta; #64 congelada; #66 pausada; Nivel 6 prohibido.
 
+# 2026-12-11 — Issue #65 Nivel 5: corrección SQL 69 y restauración de fixtures tras Gate 48710884975 (COD)
+
+- **Base/fallo:** `c575f68dee08118f76677f96ad5c6fd8042ae43a`; Gate `48710884975` `COMPLETED/FAILURE` por la representación CASE simple de Oracle XE no incluida en la allowlist estricta de SQL 69 y por restauración incompleta del CHECK adversario.
+- **Commit funcional:** `b2069ebab679f440af87c39391d64cc1d4abfbf0`; solo SQL 69 y el spec autorizado fueron modificados.
+- **Correcciones:** equivalencia exacta `CASE"CAT_ACTIVO"WHEN1THENUPPER(TRIM("CAT_CODIGO"))ELSENULLEND`; eliminación segura del adversario si existe, restauración condicional de la fila sintética, CHECK canónico `ENABLE VALIDATE` y 69 positivo posterior.
+- **Validación COD:** revisión estática focal y `git diff --check` realizados. No ejecutados tests, builds, restore, lint, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales.
+- **Trazabilidad:** expediente, estado y ambos sidecars se actualizarán con el checksum definitivo. No se declara PASS del nuevo Gate.
+- **Punto exacto:** commit documental, único push selectivo, verificación remota y enlace del nuevo Quality Gate. Issue #65 abierta; #64 congelada; #66 pausada; Nivel 6 prohibido.
+

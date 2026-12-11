@@ -7615,3 +7615,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Protecciones:** cambios ajenos permanecen fuera del stage; no se toca `main`, producción, #64, #66, MP01, motor, fórmulas, permisos ni visuales. Issue #65 abierta; Nivel 6 prohibido.
 - **Punto siguiente:** recalcular/verificar sidecars, commit documental, único push selectivo, verificación remota y nuevo enlace de Quality Gate.
 
+# ESTADO VIGENTE — COD, Issue #65 Nivel 5, corrección SQL 69 y restauración de fixtures (2026-12-11)
+
+- **Continuidad:** base `c575f68dee08118f76677f96ad5c6fd8042ae43a`; Gate `48710884975` falló porque SQL 69 no reconocía la forma CASE simple de Oracle XE y varias ramas no retiraban el CHECK adversario antes de reinstalar el canónico.
+- **Código:** `b2069ebab679f440af87c39391d64cc1d4abfbf0`; solo SQL 69 y el spec autorizado fueron modificados.
+- **Verificación:** revisión estática focal y `git diff --check` realizados. No ejecutados tests, builds, restore, lint, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales. `QUALITY_GATE=PENDING_GITHUB_ACTIONS`.
+- **Trazabilidad:** `SOURCE_CODE_SHA=b2069ebab679f440af87c39391d64cc1d4abfbf0`; expediente, bitácora y estado actualizados; checksums y commit documental pendientes.
+- **Protecciones:** cambios ajenos permanecen fuera del stage; no se toca `main`, producción, #64, #66, MP01, motor, fórmulas, permisos ni visuales. Issue #65 abierta; Nivel 6 prohibido.
+- **Punto siguiente:** recalcular/verificar sidecars, commit documental, único push selectivo, verificación remota y nuevo enlace de Quality Gate.
+

@@ -1,5 +1,25 @@
 # Issue #65 — Nivel 5, recursos de cálculo
 
+## Addendum residual COD — corrección SQL 69 y restauración de fixtures sobre Gate 48710884975 (2026-12-11)
+
+**BASE_SHA:** `c575f68dee08118f76677f96ad5c6fd8042ae43a`
+**QUALITY_GATE_48710884975:** `COMPLETED / FAILURE`; el postcheck 69 rechazó la representación Oracle XE del índice funcional (`CASE"CAT_ACTIVO"WHEN1THENUPPER(TRIM("CAT_CODIGO"))ELSENULLEND`) y la restauración de constraints adversarias dejaba el CHECK alterado en varias ramas.
+**HISTORICAL_GREEN_GATE:** `48684930840` — `SUCCESS`; preservado y no atribuido a este delta.
+**FUNCTIONAL_COMMIT_SHA:** `b2069ebab679f440af87c39391d64cc1d4abfbf0`
+**SOURCE_CODE_SHA:** `b2069ebab679f440af87c39391d64cc1d4abfbf0`
+**NEW_QUALITY_GATE:** `PENDING_GITHUB_ACTIONS`
+**EVIDENCE_COMMIT_SHA:** `PENDING_DOCUMENTAL_COMMIT`
+**FINAL_COMMIT_SHA:** `PENDING_SINGLE_PUSH`
+**GITHUB_REMOTE_VERIFIED:** `PENDING_SINGLE_PUSH`
+**SECURITY_SCAN:** `PENDING_GITHUB_ACTIONS`
+
+### Correcciones efectuadas
+
+- SQL 69 admite exclusivamente la forma CASE simple exacta que Oracle XE devuelve, conservando las equivalencias estrictas existentes y el rechazo 20722.
+- El spec elimina el CHECK adversario si existe en todas las ramas, restaura por ID la fila sintética cuando corresponde, reinstala el CHECK canónico `ENABLE VALIDATE` y ejecuta 69 positivo tras cada restauración.
+
+No se ejecutaron localmente pruebas, builds, lint, restore, Docker, Oracle XE, SQL*Plus, Playwright ni acceso institucional. Issue #65 permanece abierta; Issue #64 congelada; Issue #66 pausada; Nivel 6 prohibido.
+
 ## Addendum residual COD — corrección de cuatro defectos Y0–Y4 sobre Gate 48709392122 (2026-12-11)
 
 **BASE_SHA:** `ba068639fa820f45838b97973133bb3e177dd53e`
