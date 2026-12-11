@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -172,11 +173,19 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             Assert.True(governedApply.ExitCode == 0, SafeCliDiagnostic("apply after partial-schema recovery", governedApply));
             await ExecuteAsync(schemaConn, @"UPDATE RL_MR_CATALOGOS c
                 SET CAT_ESTADO='APPROVED', CAT_CREADOR_ID=1001, CAT_APROBADOR_ID=1003, CAT_FECHA_APROBACION=SYSDATE
-                WHERE c.CAT_ID IN (:nivel,:escala,:porcentaje,:draft)",
+                WHERE c.CAT_ID IN (:nivel,:escala,:nivelEfectividad,:porcentaje,:draft)",
                 ("nivel", seededCatalogIds["CAT_NIVEL_RIESGO"]), ("escala", seededCatalogIds["CAT_EFECTIVIDAD_ESCALA"]),
+                ("nivelEfectividad", seededCatalogIds["CAT_EFECTIVIDAD_NIVEL"]),
                 ("porcentaje", seededCatalogIds["CAT_EFECTIVIDAD_PORCENTAJE"]), ("draft", seededCatalogIds["CAT_DRAFT_CALC"]));
             await ExecuteAsync(schemaConn, "UPDATE RL_MR_CATALOGOS SET CAT_ESTADO='DRAFT' WHERE CAT_ID=:id", ("id", seededCatalogIds["CAT_DRAFT_CALC"]));
             await ExecuteAsync(schemaConn, "COMMIT");
+            foreach (string calculationCatalog in new[] { "CAT_NIVEL_RIESGO", "CAT_EFECTIVIDAD_ESCALA", "CAT_EFECTIVIDAD_NIVEL", "CAT_EFECTIVIDAD_PORCENTAJE" })
+            {
+                long catalogId = seededCatalogIds[calculationCatalog];
+                Assert.Equal("APPROVED", await ScalarTextAsync(schemaConn, "SELECT CAT_ESTADO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catalogId)));
+                Assert.Equal("CALCULO", await ScalarTextAsync(schemaConn, "SELECT CAT_ROL_SEMANTICO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catalogId)));
+            }
+            Assert.Equal("DRAFT", await ScalarTextAsync(schemaConn, "SELECT CAT_ESTADO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", seededCatalogIds["CAT_DRAFT_CALC"])));
             var govDepsResp = await SendAsync(http, HttpMethod.Get, "/api/matrices-riesgos/configuracion-calculo/recursos/dependencias-publicables", 1004, SystemRoles.Administrador);
             Assert.Equal(HttpStatusCode.OK, govDepsResp.StatusCode);
             var govDeps = await ReadDataAsync<List<DependenciaRecursoCalculoDto>>(govDepsResp);
@@ -1306,9 +1315,16 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         await InsertClobSnapshotAsync(schemaConn, activeLongRevisionId, activeLongSnapshotId, 1, activeLongHash, activeLongJson);
         await ExecuteAsync(schemaConn, "COMMIT");
 
-        string extracted68 = await ExtraerBloquePlSqlParaPruebaAsync(Path.Combine(FindRepositoryRoot(), "database/19_matrices_riesgos/transicion/68_ddl_catalogos_gobernanza_propuesta.sql"));
-        Assert.Contains("SET CAT_VERSION = NVL(:ver, CAT_VERSION)", extracted68, StringComparison.Ordinal);
+        string extracted68 = await CatalogGovernanceScriptExtractor.ExtractAsync(Path.Combine(FindRepositoryRoot(), "database/19_matrices_riesgos/transicion/68_ddl_catalogos_gobernanza_propuesta.sql"));
+        Assert.DoesNotContain("SET CAT_VERSION", extracted68, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("SET SERVEROUTPUT ON", extracted68, StringComparison.OrdinalIgnoreCase);
+
+        const string syntheticBlock = "set serveroutput on\r\nWHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK\r\nDECLARE\r\nBEGIN\r\n  EXECUTE IMMEDIATE 'UPDATE RL_MR_CATALOGOS SET CAT_VERSION = NVL(:ver, CAT_VERSION), CAT_ESTADO = :estado';\r\nEND;\r\n/\r\n";
+        string extractedSynthetic = CatalogGovernanceScriptExtractor.Extract(syntheticBlock, "synthetic governance fixture");
+        Assert.Contains("SET CAT_VERSION = NVL(:ver, CAT_VERSION)", extractedSynthetic, StringComparison.Ordinal);
+        Assert.Contains("SET CAT_ESTADO = :estado", extractedSynthetic, StringComparison.Ordinal);
+        Assert.Throws<InvalidOperationException>(() => CatalogGovernanceScriptExtractor.Extract("DECLARE\nBEGIN\nNULL;\n/\nSET DEFINE OFF\n", "unauthorized directive"));
+        Assert.Throws<InvalidOperationException>(() => CatalogGovernanceScriptExtractor.Extract("BEGIN\nNULL;\n", "incomplete block"));
 
         // 1. El camino real del migrador ejecuta preflight completo, 67, 68, transferencia parametrizada, 69 y validador.
         CliResult preflight = await RunGovernanceCliAsync(connectionString, true, "--preflight-catalog-governance");
@@ -1364,7 +1380,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         }
         // 2. Idempotent re-execution of 68 -> 69 preserves all rows and metadata without error.
         CliResult applyAgain = await RunGovernanceCliAsync(connectionString, true, "--apply-catalog-governance");
-        Assert.Equal(0, applyAgain.ExitCode);
+        Assert.True(applyAgain.ExitCode == 0, SafeCliDiagnostic("idempotent apply", applyAgain));
         var report2 = await CatalogGovernancePostcheckValidator.VerifyAsync(schemaConn);
         Assert.Equal(report1, report2);
 
@@ -1422,9 +1438,10 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
 
     private static string SafeCliDiagnostic(string stage, CliResult result)
     {
-        static string Sanitize(string value) => value
-            .Replace("Password=", "Password=[REDACTED]", StringComparison.OrdinalIgnoreCase)
-            .Replace("User Id=", "User Id=[REDACTED]", StringComparison.OrdinalIgnoreCase);
+        static string Sanitize(string value) => Regex.Replace(
+            value,
+            @"(?i)(Password|User Id)\s*=\s*[^;\r\n]*",
+            "$1=[REDACTED]");
         return $"{stage} exit={result.ExitCode}; stdout={Sanitize(result.StdOut)}; stderr={Sanitize(result.StdErr)}";
     }
 
@@ -1443,8 +1460,9 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         Assert.True(govReport.ActiveCatalogsVerified > 0 && govReport.ActiveElementsVerified > 0);
 
         // Physical literal/condition adversaries: 69 must reject altered literals and permissive OR.
+        await ExecuteAsync(schemaConn, "UPDATE RL_MR_CATALOGOS SET CAT_ESTADO='draft' WHERE CAT_ESTADO='DRAFT'");
         await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS DROP CONSTRAINT CK_RL_MR_CAT_ESTADO");
-        await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS ADD CONSTRAINT CK_RL_MR_CAT_ESTADO CHECK (CAT_ESTADO IN ('draft','IN_REVIEW','APPROVED','REJECTED','RETIRED','LEGACY_REVIEW')) ENABLE NOVALIDATE");
+        await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS ADD CONSTRAINT CK_RL_MR_CAT_ESTADO CHECK (CAT_ESTADO IN ('draft','IN_REVIEW','APPROVED','REJECTED','RETIRED','LEGACY_REVIEW')) ENABLE VALIDATE");
         try
         {
             var lowerLiteral = await Assert.ThrowsAsync<OracleException>(() => ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/69_postcheck_catalogos_gobernanza_solo_lectura.sql"));
@@ -1453,10 +1471,30 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         finally
         {
             await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS DROP CONSTRAINT CK_RL_MR_CAT_ESTADO");
-            await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS ADD CONSTRAINT CK_RL_MR_CAT_ESTADO CHECK (CAT_ESTADO IN ('DRAFT','IN_REVIEW','APPROVED','REJECTED','RETIRED','LEGACY_REVIEW'))");
+            await ExecuteAsync(schemaConn, "UPDATE RL_MR_CATALOGOS SET CAT_ESTADO='DRAFT' WHERE CAT_ESTADO='draft'");
+            await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS ADD CONSTRAINT CK_RL_MR_CAT_ESTADO CHECK (CAT_ESTADO IN ('DRAFT','IN_REVIEW','APPROVED','REJECTED','RETIRED','LEGACY_REVIEW')) ENABLE VALIDATE");
+        }
+        foreach (string alteredConstraint in new[]
+        {
+            "CHECK (CAT_ESTADO IN ('DRAFT','IN_REVIEW','APPROVED','REJECTED','RETIRED','LEGACY_REVIEW','EXTRA'))",
+            "CHECK (CAT_ESTADO IN ('DRAFT','DRAFT','IN_REVIEW','APPROVED','REJECTED','RETIRED','LEGACY_REVIEW'))"
+        })
+        {
+            await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS DROP CONSTRAINT CK_RL_MR_CAT_ESTADO");
+            await ExecuteAsync(schemaConn, $"ALTER TABLE RL_MR_CATALOGOS ADD CONSTRAINT CK_RL_MR_CAT_ESTADO {alteredConstraint} ENABLE VALIDATE");
+            try
+            {
+                var altered = await Assert.ThrowsAsync<OracleException>(() => ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/69_postcheck_catalogos_gobernanza_solo_lectura.sql"));
+                AssertOracleErrorCode(altered, 20721, "69 rechaza dominio de estados alterado");
+            }
+            finally
+            {
+                await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS DROP CONSTRAINT CK_RL_MR_CAT_ESTADO");
+                await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS ADD CONSTRAINT CK_RL_MR_CAT_ESTADO CHECK (CAT_ESTADO IN ('DRAFT','IN_REVIEW','APPROVED','REJECTED','RETIRED','LEGACY_REVIEW')) ENABLE VALIDATE");
+            }
         }
         await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS DROP CONSTRAINT CK_RL_MR_CAT_ESTADO");
-        await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS ADD CONSTRAINT CK_RL_MR_CAT_ESTADO CHECK (CAT_ESTADO IN ('DRAFT','IN_REVIEW','APPROVED','REJECTED','RETIRED','LEGACY_REVIEW') OR 1=1) ENABLE NOVALIDATE");
+        await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS ADD CONSTRAINT CK_RL_MR_CAT_ESTADO CHECK (CAT_ESTADO IN ('DRAFT','IN_REVIEW','APPROVED','REJECTED','RETIRED','LEGACY_REVIEW') OR 1=1) ENABLE VALIDATE");
         try
         {
             var permissive = await Assert.ThrowsAsync<OracleException>(() => ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/69_postcheck_catalogos_gobernanza_solo_lectura.sql"));
@@ -1465,7 +1503,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         finally
         {
             await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS DROP CONSTRAINT CK_RL_MR_CAT_ESTADO");
-            await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS ADD CONSTRAINT CK_RL_MR_CAT_ESTADO CHECK (CAT_ESTADO IN ('DRAFT','IN_REVIEW','APPROVED','REJECTED','RETIRED','LEGACY_REVIEW'))");
+            await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS ADD CONSTRAINT CK_RL_MR_CAT_ESTADO CHECK (CAT_ESTADO IN ('DRAFT','IN_REVIEW','APPROVED','REJECTED','RETIRED','LEGACY_REVIEW')) ENABLE VALIDATE");
         }
 
         // Physical SQL 69 rejection: missing exact state constraint and missing functional index.
@@ -1478,7 +1516,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         }
         finally
         {
-            await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS ADD CONSTRAINT CK_RL_MR_CAT_ESTADO CHECK (CAT_ESTADO IN ('DRAFT','IN_REVIEW','APPROVED','REJECTED','RETIRED','LEGACY_REVIEW'))");
+            await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS ADD CONSTRAINT CK_RL_MR_CAT_ESTADO CHECK (CAT_ESTADO IN ('DRAFT','IN_REVIEW','APPROVED','REJECTED','RETIRED','LEGACY_REVIEW')) ENABLE VALIDATE");
         }
         await ExecuteAsync(schemaConn, "DROP INDEX UX_RL_MR_CAT_COD_ACTIVO");
         try
@@ -1489,6 +1527,19 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         }
         finally
         {
+            await ExecuteAsync(schemaConn, "CREATE UNIQUE INDEX UX_RL_MR_CAT_COD_ACTIVO ON RL_MR_CATALOGOS (CASE WHEN CAT_ACTIVO = 1 THEN UPPER(TRIM(CAT_CODIGO)) ELSE NULL END)");
+        }
+        await ExecuteAsync(schemaConn, "DROP INDEX UX_RL_MR_CAT_COD_ACTIVO");
+        await ExecuteAsync(schemaConn, "CREATE UNIQUE INDEX UX_RL_MR_CAT_COD_ACTIVO ON RL_MR_CATALOGOS (UPPER(TRIM(CAT_CODIGO)))");
+        try
+        {
+            var expressionError = await Assert.ThrowsAsync<OracleException>(() =>
+                ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/69_postcheck_catalogos_gobernanza_solo_lectura.sql"));
+            AssertOracleErrorCode(expressionError, 20722, "69 rechaza índice funcional con expresión incorrecta");
+        }
+        finally
+        {
+            await ExecuteAsync(schemaConn, "DROP INDEX UX_RL_MR_CAT_COD_ACTIVO");
             await ExecuteAsync(schemaConn, "CREATE UNIQUE INDEX UX_RL_MR_CAT_COD_ACTIVO ON RL_MR_CATALOGOS (CASE WHEN CAT_ACTIVO = 1 THEN UPPER(TRIM(CAT_CODIGO)) ELSE NULL END)");
         }
         await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/69_postcheck_catalogos_gobernanza_solo_lectura.sql");
@@ -1985,15 +2036,6 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         return clob.Value;
     }
 
-    private static async Task<string> ExtraerBloquePlSqlParaPruebaAsync(string path)
-    {
-        string raw = (await File.ReadAllTextAsync(path)).Replace("\r\n", "\n").Replace("\r", "\n");
-        string[] lines = raw.Split('\n');
-        int start = Array.FindIndex(lines, line => line.TrimStart().StartsWith("DECLARE", StringComparison.OrdinalIgnoreCase));
-        int end = start < 0 ? -1 : Array.FindIndex(lines, start + 1, line => line.Trim() == "/");
-        Assert.True(start >= 0 && end > start);
-        return string.Join("\n", lines[start..end]);
-    }
 
     private static async Task<int> ScalarIntAsync(OracleConnection connection, string sql, params (string Name, object Value)[] parameters) =>
         checked((int)await ScalarLongAsync(connection, sql, parameters));

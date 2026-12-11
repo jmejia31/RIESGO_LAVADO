@@ -1875,6 +1875,8 @@ public static class Program
             await EjecutarScriptGobernanzaAsync(conn, Path.Combine(repoRoot, "database", "19_matrices_riesgos", "transicion", "67_precheck_catalogos_gobernanza_solo_lectura.sql"));
             plan = await LeerPlanGobernanzaAsync(conn);
             await EjecutarScriptGobernanzaAsync(conn, Path.Combine(repoRoot, "database", "19_matrices_riesgos", "transicion", "68_ddl_catalogos_gobernanza_propuesta.sql"));
+            List<CatalogGovernancePlanRow> planAfterDdl = await LeerPlanGobernanzaAsync(conn);
+            VerificarPlanSinCambios(plan, planAfterDdl);
             await AplicarRolesGobernanzaAsync(conn, plan);
             await EjecutarScriptGobernanzaAsync(conn, Path.Combine(repoRoot, "database", "19_matrices_riesgos", "transicion", "69_postcheck_catalogos_gobernanza_solo_lectura.sql"));
             var report = await RL.API.Features.Catalogos.Persistence.CatalogGovernancePostcheckValidator.VerifyAsync(conn);
@@ -1904,19 +1906,35 @@ public static class Program
               ) r ON r.CREV_CATALOGO_ID = c.CAT_ID AND r.RN = 1
              ORDER BY c.CAT_ID
             """;
-        var plan = new List<CatalogGovernancePlanRow>();
+        var rows = new List<(long Id, string Codigo, string Nombre, bool Activo, long? RevisionId, int? RevisionVersion, string? RevisionHash, string? Snapshot)>();
         await using var cmd = new OracleCommand(sql, conn) { BindByName = true };
-        await using var reader = await cmd.ExecuteReaderAsync();
-        while (await reader.ReadAsync())
+        await using (var reader = await cmd.ExecuteReaderAsync())
         {
-            long id = reader.GetInt64(0);
-            string codigo = reader.GetString(1).Trim();
-            string nombre = reader.GetString(2);
-            bool activo = Convert.ToInt32(reader[3], CultureInfo.InvariantCulture) == 1;
-            long? revisionId = reader.IsDBNull(4) ? null : reader.GetInt64(4);
-            int? revisionVersion = reader.IsDBNull(5) ? null : reader.GetInt32(5);
-            string? revisionHash = reader.IsDBNull(6) ? null : reader.GetString(6).Trim();
-            string? snapshot = reader.IsDBNull(7) ? null : reader.GetOracleClob(7).Value;
+            while (await reader.ReadAsync())
+            {
+                rows.Add((
+                    reader.GetInt64(0),
+                    reader.GetString(1).Trim(),
+                    reader.GetString(2),
+                    Convert.ToInt32(reader[3], CultureInfo.InvariantCulture) == 1,
+                    reader.IsDBNull(4) ? null : reader.GetInt64(4),
+                    reader.IsDBNull(5) ? null : reader.GetInt32(5),
+                    reader.IsDBNull(6) ? null : reader.GetString(6).Trim(),
+                    reader.IsDBNull(7) ? null : reader.GetOracleClob(7).Value));
+            }
+        }
+
+        var plan = new List<CatalogGovernancePlanRow>();
+        foreach (var row in rows)
+        {
+            long id = row.Id;
+            string codigo = row.Codigo;
+            string nombre = row.Nombre;
+            bool activo = row.Activo;
+            long? revisionId = row.RevisionId;
+            int? revisionVersion = row.RevisionVersion;
+            string? revisionHash = row.RevisionHash;
+            string? snapshot = row.Snapshot;
             string? role = null;
             if (revisionId is not null)
             {
@@ -1937,13 +1955,42 @@ public static class Program
         return plan;
     }
 
+    private static void VerificarPlanSinCambios(
+        IReadOnlyList<CatalogGovernancePlanRow> before,
+        IReadOnlyList<CatalogGovernancePlanRow> after)
+    {
+        if (before.Count != after.Count)
+            throw new InvalidOperationException("El plan de gobernanza cambió después del DDL; no se ejecuta DML.");
+
+        for (int i = 0; i < before.Count; i++)
+        {
+            CatalogGovernancePlanRow expected = before[i];
+            CatalogGovernancePlanRow actual = after[i];
+            if (expected.CatalogId != actual.CatalogId
+                || !string.Equals(expected.Codigo, actual.Codigo, StringComparison.Ordinal)
+                || !string.Equals(expected.Nombre, actual.Nombre, StringComparison.Ordinal)
+                || expected.Activo != actual.Activo
+                || expected.RevisionId != actual.RevisionId
+                || expected.RevisionVersion != actual.RevisionVersion
+                || !string.Equals(expected.RevisionHash, actual.RevisionHash, StringComparison.Ordinal)
+                || !string.Equals(expected.SnapshotJson, actual.SnapshotJson, StringComparison.Ordinal)
+                || !string.Equals(expected.RolSemantico, actual.RolSemantico, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException($"El plan de gobernanza cambió después del DDL para {expected.Codigo}; no se ejecuta DML.");
+            }
+        }
+    }
+
     private static async Task ValidarElementosPlanAsync(OracleConnection conn, long catalogId, string codigo, string snapshotJson)
     {
         JsonObject root = JsonNode.Parse(snapshotJson) as JsonObject
             ?? throw new InvalidOperationException($"Snapshot no objeto para {codigo}.");
+        JsonArray elements = root["elementos"] as JsonArray
+            ?? throw new InvalidOperationException($"Elementos ausentes en preflight para {codigo}.");
         var expected = new List<(string Codigo, string Valor, int Orden, bool Activo)>();
+        var expectedCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         int fallbackOrder = 0;
-        foreach (JsonNode? node in (root["elementos"] as JsonArray)!)
+        foreach (JsonNode? node in elements)
         {
             fallbackOrder++;
             if (node is not JsonObject item)
@@ -1952,25 +1999,43 @@ public static class Program
             string? itemValue = ReadSnapshotText(item, "valor", "value", "etiqueta", "label", "nombre");
             if (itemCode is null || itemValue is null)
                 throw new InvalidOperationException($"Elemento incompleto en preflight para {codigo}.");
+            if (!expectedCodes.Add(itemCode))
+                throw new InvalidOperationException($"Elemento duplicado en snapshot para {codigo}: {itemCode}.");
             bool active = item["activo"]?.GetValue<bool>() ?? true;
             int order = item["orden"]?.GetValue<int>() ?? fallbackOrder;
             expected.Add((itemCode, itemValue, order, active));
         }
 
         var actual = new List<(string Codigo, string Valor, int Orden, bool Activo)>();
+        var actualCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         const string sql = "SELECT ELE_CODIGO,ELE_VALOR,ELE_ORDEN,ELE_ACTIVO FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_CATALOGO_ID=:id";
         await using (var cmd = new OracleCommand(sql, conn) { BindByName = true })
         {
             cmd.Parameters.Add("id", catalogId);
             await using var reader = await cmd.ExecuteReaderAsync();
             while (await reader.ReadAsync())
-                actual.Add((reader.GetString(0).Trim(), reader.GetString(1).Trim(), reader.GetInt32(2), Convert.ToInt32(reader[3], CultureInfo.InvariantCulture) == 1));
+            {
+                string elementCode = reader.GetString(0).Trim();
+                if (!actualCodes.Add(elementCode))
+                    throw new InvalidOperationException($"Elemento duplicado en tabla para {codigo}: {elementCode}.");
+                actual.Add((elementCode, reader.GetString(1).Trim(), reader.GetInt32(2), Convert.ToInt32(reader[3], CultureInfo.InvariantCulture) == 1));
+            }
         }
-        string Canonical((string Codigo, string Valor, int Orden, bool Activo) e) => $"{e.Codigo}|{e.Valor}|{e.Orden}|{(e.Activo ? 1 : 0)}";
-        string[] expectedCanonical = expected.Select(Canonical).OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray();
-        string[] actualCanonical = actual.Select(Canonical).OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray();
-        if (!expectedCanonical.SequenceEqual(actualCanonical, StringComparer.OrdinalIgnoreCase))
-            throw new InvalidOperationException($"Elementos divergentes en preflight para {codigo}; no se ejecuta DDL.");
+        if (expected.Count != actual.Count)
+            throw new InvalidOperationException($"Cantidad de elementos divergente en preflight para {codigo}; no se ejecuta DDL.");
+
+        var expectedOrdered = expected.OrderBy(e => e.Orden).ThenBy(e => e.Codigo, StringComparer.OrdinalIgnoreCase).ToArray();
+        var actualOrdered = actual.OrderBy(e => e.Orden).ThenBy(e => e.Codigo, StringComparer.OrdinalIgnoreCase).ToArray();
+        for (int i = 0; i < expectedOrdered.Length; i++)
+        {
+            var left = expectedOrdered[i];
+            var right = actualOrdered[i];
+            if (!string.Equals(left.Codigo, right.Codigo, StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(left.Valor, right.Valor, StringComparison.Ordinal)
+                || left.Orden != right.Orden
+                || left.Activo != right.Activo)
+                throw new InvalidOperationException($"Elementos divergentes en preflight para {codigo}; no se ejecuta DDL.");
+        }
     }
 
     private static string? ReadSnapshotText(JsonObject obj, params string[] keys)
@@ -2039,24 +2104,7 @@ public static class Program
     }
 
     private static async Task<string> ExtraerBloquePlSqlAsync(string path)
-    {
-        string raw = (await File.ReadAllTextAsync(path)).Replace("\r\n", "\n").Replace("\r", "\n");
-        string[] lines = raw.Split('\n');
-        int start = Array.FindIndex(lines, line => line.TrimStart().StartsWith("DECLARE", StringComparison.OrdinalIgnoreCase)
-            || line.TrimStart().StartsWith("BEGIN", StringComparison.OrdinalIgnoreCase));
-        int end = start < 0 ? -1 : Array.FindIndex(lines, start + 1, line => line.Trim() == "/");
-        if (start < 0 || end <= start)
-            throw new InvalidOperationException($"El script DBA no contiene un bloque PL/SQL completo: {Path.GetFileName(path)}.");
-        foreach (string line in lines[..start].Concat(lines[(end + 1)..]))
-        {
-            string trimmed = line.TrimStart();
-            if (trimmed.Length == 0 || trimmed.StartsWith("--", StringComparison.Ordinal)
-                || trimmed.StartsWith("SET ", StringComparison.OrdinalIgnoreCase)
-                || trimmed.StartsWith("WHENEVER ", StringComparison.OrdinalIgnoreCase)) continue;
-            throw new InvalidOperationException($"Directiva SQL*Plus no contemplada fuera del bloque en {Path.GetFileName(path)}.");
-        }
-        return string.Join("\n", lines[start..end]);
-    }
+        => await RL.API.Features.Catalogos.Persistence.CatalogGovernanceScriptExtractor.ExtractAsync(path);
 
     private static async Task<object?> ScalarAsync(OracleConnection conn, OracleTransaction? tx, string sql)
     {
