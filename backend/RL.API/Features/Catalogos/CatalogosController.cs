@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using RL.API.Features.Catalogos.Application;
 using RL.API.Features.Catalogos.Contracts;
@@ -55,70 +56,81 @@ public class CatalogosController : ControllerBase
     }
 
     [HttpGet("matrices")]
-    [ModuloAuthorize(2)]
-    public async Task<IActionResult> Matrices([FromQuery] bool incluirInactivos = false) => Ok(await _service.ListarMatricesAsync(incluirInactivos));
+    [ModuloAuthorize(2, 10)]
+    public async Task<IActionResult> Matrices([FromQuery] bool incluirInactivos = false)
+    {
+        if (incluirInactivos && !User.IsInRole(SystemRoles.Administrador))
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                success = false,
+                mensaje = "El inventario inactivo requiere rol ADMINISTRADOR."
+            });
+
+        return Ok(await _service.ListarMatricesAsync(incluirInactivos));
+    }
 
     [HttpGet("matrices/biblioteca")]
-    [ModuloAuthorize(2)]
+    [ModuloAuthorize(2, 10)]
     public Task<IActionResult> BibliotecaAprobada() =>
         EjecutarMutacionAsync(() => _service.ListarBibliotecaAprobadaAsync());
 
     [HttpGet("matrices/biblioteca/administracion")]
-    [ModuloAuthorize(2)]
+    [Authorize(Roles = SystemRoles.Administrador)]
+    [ModuloAuthorize(2, 10)]
     public async Task<IActionResult> BibliotecaAdministracion() => Ok(await _service.ListarBibliotecaAdministracionAsync());
 
     [HttpPost("matrices")]
     [Authorize(Roles = SystemRoles.Administrador)]
-    [ModuloAuthorize(2)]
+    [ModuloAuthorize(2, 10)]
     [AuditRequired("Creación de borrador de catálogo institucional")]
     public Task<IActionResult> CrearMatriz([FromBody] CrearCatalogoMatricesDto dto) =>
         EjecutarMutacionAsync(() => _service.CrearCatalogoMatricesAsync(dto, ObtenerUsuarioId()));
 
     [HttpPost("matrices/{id:long}/versiones")]
     [Authorize(Roles = SystemRoles.Administrador)]
-    [ModuloAuthorize(2)]
+    [ModuloAuthorize(2, 10)]
     [AuditRequired("Creación de versión candidata de catálogo institucional")]
     public Task<IActionResult> CrearVersion(long id) =>
         EjecutarMutacionAsync(() => _service.CrearVersionCatalogoAsync(id, ObtenerUsuarioId()));
 
     [HttpPost("matrices/{id:long}/revision")]
     [Authorize(Roles = SystemRoles.Administrador)]
-    [ModuloAuthorize(2)]
+    [ModuloAuthorize(2, 10)]
     [AuditRequired("Envío de borrador de catálogo a revisión")]
     public Task<IActionResult> EnviarARevision(long id, [FromBody] CatalogoAprobacionDto dto) =>
         EjecutarMutacionAsync(() => _service.EnviarARevisionAsync(id, ObtenerUsuarioId(), dto));
 
     [HttpPost("matrices/{id:long}/aprobar")]
     [Authorize(Roles = SystemRoles.Administrador)]
-    [ModuloAuthorize(2)]
+    [ModuloAuthorize(2, 10)]
     [AuditRequired("Aprobación y publicación de catálogo institucional")]
     public Task<IActionResult> Aprobar(long id, [FromBody] CatalogoAprobacionDto dto) =>
         EjecutarMutacionAsync(() => _service.AprobarCatalogoAsync(id, ObtenerUsuarioId(), dto));
 
     [HttpPost("matrices/{id:long}/retirar")]
     [Authorize(Roles = SystemRoles.Administrador)]
-    [ModuloAuthorize(2)]
+    [ModuloAuthorize(2, 10)]
     [AuditRequired("Retiro lógico de catálogo institucional")]
     public Task<IActionResult> Retirar(long id, [FromBody] CatalogoAprobacionDto? dto = null) =>
         EjecutarMutacionAsync(() => _service.RetirarCatalogoAsync(id, ObtenerUsuarioId(), dto ?? new CatalogoAprobacionDto()));
 
     [HttpPut("matrices/{id:long}")]
     [Authorize(Roles = SystemRoles.Administrador)]
-    [ModuloAuthorize(2)]
+    [ModuloAuthorize(2, 10)]
     [AuditRequired("Edición de borrador de catálogo institucional")]
     public Task<IActionResult> ActualizarMatriz(long id, [FromBody] ActualizarCatalogoMatricesDto dto) =>
         EjecutarMutacionAsync(() => _service.ActualizarCatalogoMatricesAsync(id, dto, ObtenerUsuarioId()));
 
     [HttpPost("matrices/{id:long}/elementos")]
     [Authorize(Roles = SystemRoles.Administrador)]
-    [ModuloAuthorize(2)]
+    [ModuloAuthorize(2, 10)]
     [AuditRequired("Adición de elemento a catálogo institucional")]
     public Task<IActionResult> CrearElemento(long id, [FromBody] CrearElementoCatalogoMatricesDto dto) =>
         EjecutarMutacionAsync(() => _service.CrearElementoCatalogoMatricesAsync(id, dto, ObtenerUsuarioId()));
 
     [HttpPut("matrices/elementos/{id:long}")]
     [Authorize(Roles = SystemRoles.Administrador)]
-    [ModuloAuthorize(2)]
+    [ModuloAuthorize(2, 10)]
     [AuditRequired("Edición de elemento de catálogo institucional")]
     public Task<IActionResult> ActualizarElemento(long id, [FromBody] ActualizarElementoCatalogoMatricesDto dto) =>
         EjecutarMutacionAsync(() => _service.ActualizarElementoCatalogoMatricesAsync(id, dto, ObtenerUsuarioId()));

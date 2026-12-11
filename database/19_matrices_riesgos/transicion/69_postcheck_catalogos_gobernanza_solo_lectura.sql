@@ -28,8 +28,6 @@ DECLARE
     v_ck_ver_norm    VARCHAR2(4000);
     v_ck_est_norm    VARCHAR2(4000);
     v_ck_est_body    VARCHAR2(4000);
-    v_ck_est_rem     VARCHAR2(4000);
-    v_comma_count    PLS_INTEGER := 0;
     v_invalid_state  NUMBER := 0;
     v_dup_activos    NUMBER := 0;
     v_sin_revision   NUMBER := 0;
@@ -37,6 +35,71 @@ DECLARE
     v_mismatch_hash  NUMBER := 0;
     v_empty_snap     NUMBER := 0;
     v_total_activos  NUMBER := 0;
+
+    FUNCTION NormalizarFueraDeLiterales(p_text VARCHAR2) RETURN VARCHAR2 IS
+        v_result VARCHAR2(4000) := '';
+        v_single BOOLEAN := FALSE;
+        v_double BOOLEAN := FALSE;
+        v_i PLS_INTEGER := 1;
+        v_len PLS_INTEGER := NVL(LENGTH(p_text), 0);
+        v_char VARCHAR2(1);
+        v_next VARCHAR2(1);
+    BEGIN
+        WHILE v_i <= v_len LOOP
+            v_char := SUBSTR(p_text, v_i, 1);
+            v_next := CASE WHEN v_i < v_len THEN SUBSTR(p_text, v_i + 1, 1) END;
+            IF v_single THEN
+                v_result := v_result || v_char;
+                IF v_char = '''' THEN
+                    IF v_next = '''' THEN v_result := v_result || v_next; v_i := v_i + 1;
+                    ELSE v_single := FALSE; END IF;
+                END IF;
+            ELSIF v_double THEN
+                v_result := v_result || v_char;
+                IF v_char = '"' THEN
+                    IF v_next = '"' THEN v_result := v_result || v_next; v_i := v_i + 1;
+                    ELSE v_double := FALSE; END IF;
+                END IF;
+            ELSIF v_char = '''' THEN v_single := TRUE; v_result := v_result || v_char;
+            ELSIF v_char = '"' THEN v_double := TRUE; v_result := v_result || v_char;
+            ELSIF v_char NOT IN (' ', CHR(9), CHR(10), CHR(13)) THEN v_result := v_result || UPPER(v_char);
+            END IF;
+            v_i := v_i + 1;
+        END LOOP;
+        RETURN v_result;
+    END;
+
+    FUNCTION EstadosExactos(p_body VARCHAR2) RETURN BOOLEAN IS
+        v_start PLS_INTEGER := 1;
+        v_end PLS_INTEGER;
+        v_len PLS_INTEGER := NVL(LENGTH(p_body), 0);
+        v_count PLS_INTEGER := 0;
+        v_token VARCHAR2(200);
+        v_seen_draft BOOLEAN := FALSE;
+        v_seen_review BOOLEAN := FALSE;
+        v_seen_approved BOOLEAN := FALSE;
+        v_seen_rejected BOOLEAN := FALSE;
+        v_seen_retired BOOLEAN := FALSE;
+        v_seen_legacy BOOLEAN := FALSE;
+    BEGIN
+        WHILE v_start <= v_len LOOP
+            v_end := v_start;
+            WHILE v_end <= v_len AND SUBSTR(p_body, v_end, 1) <> ',' LOOP v_end := v_end + 1; END LOOP;
+            v_token := SUBSTR(p_body, v_start, v_end - v_start);
+            IF v_token = '''DRAFT''' AND NOT v_seen_draft THEN v_seen_draft := TRUE;
+            ELSIF v_token = '''IN_REVIEW''' AND NOT v_seen_review THEN v_seen_review := TRUE;
+            ELSIF v_token = '''APPROVED''' AND NOT v_seen_approved THEN v_seen_approved := TRUE;
+            ELSIF v_token = '''REJECTED''' AND NOT v_seen_rejected THEN v_seen_rejected := TRUE;
+            ELSIF v_token = '''RETIRED''' AND NOT v_seen_retired THEN v_seen_retired := TRUE;
+            ELSIF v_token = '''LEGACY_REVIEW''' AND NOT v_seen_legacy THEN v_seen_legacy := TRUE;
+            ELSE RETURN FALSE;
+            END IF;
+            v_count := v_count + 1;
+            v_start := v_end + 1;
+        END LOOP;
+        RETURN v_count = 6 AND v_seen_draft AND v_seen_review AND v_seen_approved
+            AND v_seen_rejected AND v_seen_retired AND v_seen_legacy;
+    END;
 BEGIN
     -- 1. Validar 8 columnas de gobernanza con tipos compatibles
     SELECT COUNT(DISTINCT COLUMN_NAME)
@@ -123,12 +186,12 @@ BEGIN
        AND STATUS = 'ENABLED'
        AND VALIDATED = 'VALIDATED';
 
-    v_ck_ver_norm := REGEXP_REPLACE(UPPER(REPLACE(v_ck_ver_cond, '"', '')), '\s+', '');
-    IF v_ck_ver_norm NOT IN ('CAT_VERSION>0', '(CAT_VERSION>0)', 'CAT_VERSION>=1', '(CAT_VERSION>=1)') THEN
+    v_ck_ver_norm := NormalizarFueraDeLiterales(v_ck_ver_cond);
+    IF v_ck_ver_norm NOT IN ('CAT_VERSION>0', '(CAT_VERSION>0)') THEN
         RAISE_APPLICATION_ERROR(-20721, 'POSTCHECK FALLIDO: CK_RL_MR_CAT_VER no corresponde al dominio estricto CAT_VERSION > 0 (' || v_ck_ver_cond || ').');
     END IF;
 
-    v_ck_est_norm := REGEXP_REPLACE(UPPER(REPLACE(v_ck_est_cond, '"', '')), '\s+', '');
+    v_ck_est_norm := NormalizarFueraDeLiterales(v_ck_est_cond);
     IF SUBSTR(v_ck_est_norm, 1, 1) = '(' AND SUBSTR(v_ck_est_norm, LENGTH(v_ck_est_norm), 1) = ')' THEN
         v_ck_est_norm := SUBSTR(v_ck_est_norm, 2, LENGTH(v_ck_est_norm) - 2);
     END IF;
@@ -137,18 +200,7 @@ BEGIN
         RAISE_APPLICATION_ERROR(-20721, 'POSTCHECK FALLIDO: CK_RL_MR_CAT_ESTADO contiene condiciones adicionales o forma no canonica (' || v_ck_est_cond || ').');
     END IF;
     v_ck_est_body := SUBSTR(v_ck_est_norm, LENGTH('CAT_ESTADOIN(') + 1, LENGTH(v_ck_est_norm) - LENGTH('CAT_ESTADOIN(') - 1);
-    v_comma_count := NVL(LENGTH(v_ck_est_body) - LENGTH(REPLACE(v_ck_est_body, ',', '')), 0);
-    v_ck_est_rem := ',' || v_ck_est_body || ',';
-    v_ck_est_rem := REGEXP_REPLACE(v_ck_est_rem, ',''DRAFT'',', ',', 1, 1);
-    v_ck_est_rem := REGEXP_REPLACE(v_ck_est_rem, ',''IN_REVIEW'',', ',', 1, 1);
-    v_ck_est_rem := REGEXP_REPLACE(v_ck_est_rem, ',''APPROVED'',', ',', 1, 1);
-    v_ck_est_rem := REGEXP_REPLACE(v_ck_est_rem, ',''REJECTED'',', ',', 1, 1);
-    v_ck_est_rem := REGEXP_REPLACE(v_ck_est_rem, ',''RETIRED'',', ',', 1, 1);
-    v_ck_est_rem := REGEXP_REPLACE(v_ck_est_rem, ',''LEGACY_REVIEW'',', ',', 1, 1);
-    IF INSTR(v_ck_est_body, '(') > 0
-       OR INSTR(v_ck_est_body, ')') > 0
-       OR v_comma_count <> 5
-       OR v_ck_est_rem <> ',' THEN
+    IF NOT EstadosExactos(v_ck_est_body) THEN
         RAISE_APPLICATION_ERROR(-20721, 'POSTCHECK FALLIDO: CK_RL_MR_CAT_ESTADO no corresponde al conjunto exacto de 6 estados gobernados (' || v_ck_est_cond || ').');
     END IF;
 
@@ -188,24 +240,18 @@ BEGIN
     DBMS_OUTPUT.PUT_LINE('UX_EXPRESION_FISICA=' || v_ux_expr_text);
 
     -- Normalizacion sintactica estricta: comillas de identificador, mayusculas y espacios alrededor de delimitadores
-    v_ux_norm := TRIM(REGEXP_REPLACE(UPPER(REPLACE(v_ux_expr_text, '"', '')), '\s+', ' '));
-    v_ux_norm := REGEXP_REPLACE(v_ux_norm, '\s*=\s*', '=');
-    v_ux_norm := REGEXP_REPLACE(v_ux_norm, '\(\s+', '(');
-    v_ux_norm := REGEXP_REPLACE(v_ux_norm, '\s+\)', ')');
+    v_ux_norm := NormalizarFueraDeLiterales(v_ux_expr_text);
     -- Aceptar solo las formas canonicas equivalentes que Oracle genera para
     -- CASE WHEN CAT_ACTIVO = 1 THEN UPPER(TRIM(CAT_CODIGO)) ELSE NULL END
-    v_ux_norm := REPLACE(v_ux_norm, 'TRIM(BOTH '' '' FROM CAT_CODIGO)', 'TRIM(CAT_CODIGO)');
-    v_ux_norm := REPLACE(v_ux_norm, 'TRIM(BOTH FROM CAT_CODIGO)', 'TRIM(CAT_CODIGO)');
-    v_ux_norm := REPLACE(v_ux_norm, 'WHEN (CAT_ACTIVO=1) THEN', 'WHEN CAT_ACTIVO=1 THEN');
     IF SUBSTR(v_ux_norm, 1, 1) = '(' AND SUBSTR(v_ux_norm, LENGTH(v_ux_norm), 1) = ')' THEN
         v_ux_norm := SUBSTR(v_ux_norm, 2, LENGTH(v_ux_norm) - 2);
     END IF;
 
     IF v_ux_norm IN (
-        'CASE WHEN CAT_ACTIVO=1 THEN UPPER(TRIM(CAT_CODIGO)) ELSE NULL END',
-        'CASE WHEN CAT_ACTIVO=1 THEN UPPER(TRIM(CAT_CODIGO)) END',
-        'CASE CAT_ACTIVO WHEN 1 THEN UPPER(TRIM(CAT_CODIGO)) ELSE NULL END',
-        'CASE CAT_ACTIVO WHEN 1 THEN UPPER(TRIM(CAT_CODIGO)) END'
+        'CASEWHENCAT_ACTIVO=1THENUPPER(TRIM(CAT_CODIGO))ELSENULLEND',
+        'CASEWHENCAT_ACTIVO=1THENUPPER(TRIM(CAT_CODIGO))END',
+        'CASEWHEN"CAT_ACTIVO"=1THENUPPER(TRIM("CAT_CODIGO"))ELSENULLEND',
+        'CASEWHEN"CAT_ACTIVO"=1THENUPPER(TRIM("CAT_CODIGO"))END'
     ) THEN
         v_ux_valid := TRUE;
     END IF;

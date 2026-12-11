@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.Json;
 using Oracle.ManagedDataAccess.Client;
 using RL.API.Features.MatricesRiesgos.Domain;
 
@@ -94,7 +95,7 @@ public static class CatalogGovernancePostcheckValidator
             if (!string.Equals(snapNombre, row.Nombre, StringComparison.Ordinal))
                 throw new InvalidOperationException($"Postcheck autoritativo: nombre raíz divergente en {row.Codigo} (maestro='{row.Nombre}', snapshot='{snapNombre}').");
 
-            string? snapRol = CatalogoSnapshotBiblioteca.LeerRolSemantico(root);
+            string? snapRol = LeerRolSemanticoEstricto(row.SnapshotJson, row.Codigo);
             if (!string.IsNullOrWhiteSpace(snapRol)
                 && (string.IsNullOrWhiteSpace(row.Rol) || !string.Equals(snapRol.Trim(), row.Rol.Trim(), StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidOperationException($"Postcheck autoritativo: rolSemantico divergente en {row.Codigo} (maestro='{row.Rol}', snapshot='{snapRol}').");
@@ -180,5 +181,81 @@ public static class CatalogGovernancePostcheckValidator
                 return text.Trim();
         }
         return null;
+    }
+
+    private static string? LeerRolSemanticoEstricto(string json, string codigo)
+    {
+        JsonDocument document;
+        try
+        {
+            document = JsonDocument.Parse(json);
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidOperationException($"Postcheck autoritativo: JSON inválido en {codigo}.", ex);
+        }
+
+        using (document)
+        {
+            var roles = new List<string?>();
+            LeerRolesDeObjeto(document.RootElement, "raíz", roles, codigo);
+
+            if (document.RootElement.TryGetProperty("metadatosOriginales", out JsonElement metadata))
+            {
+                if (metadata.ValueKind != JsonValueKind.Object)
+                    throw new InvalidOperationException($"Postcheck autoritativo: metadatosOriginales inválidos en {codigo}.");
+                LeerRolesDeObjeto(metadata, "metadatosOriginales", roles, codigo);
+                if (metadata.TryGetProperty("metadatosOriginales", out JsonElement nested))
+                {
+                    if (nested.ValueKind != JsonValueKind.Object)
+                        throw new InvalidOperationException($"Postcheck autoritativo: metadatosOriginales anidado inválido en {codigo}.");
+                    LeerRolesDeObjeto(nested, "metadatosOriginales.metadatosOriginales", roles, codigo);
+                }
+            }
+
+            string? role = null;
+            foreach (string? candidate in roles)
+            {
+                if (candidate is null)
+                {
+                    if (role is not null)
+                        throw new InvalidOperationException($"Postcheck autoritativo: conflicto entre rol semántico nulo y declarado en {codigo}.");
+                    continue;
+                }
+                if (role is not null && !string.Equals(role, candidate, StringComparison.Ordinal))
+                    throw new InvalidOperationException($"Postcheck autoritativo: conflicto de rol semántico en {codigo}.");
+                role = candidate;
+            }
+            return role;
+        }
+    }
+
+    private static void LeerRolesDeObjeto(JsonElement obj, string path, ICollection<string?> roles, string codigo)
+    {
+        JsonElement? value = null;
+        string? propertyName = null;
+        foreach (JsonProperty property in obj.EnumerateObject())
+        {
+            if (property.Name is not ("rolSemantico" or "rol_semantico")) continue;
+            if (value is not null)
+                throw new InvalidOperationException($"Postcheck autoritativo: alias de rol duplicado en {path} para {codigo}.");
+            value = property.Value;
+            propertyName = property.Name;
+        }
+
+        if (value is null) return;
+        JsonElement roleValue = value.Value;
+        if (roleValue.ValueKind == JsonValueKind.Null)
+        {
+            roles.Add(null);
+            return;
+        }
+        if (roleValue.ValueKind != JsonValueKind.String)
+            throw new InvalidOperationException($"Postcheck autoritativo: {propertyName} debe ser texto o null en {path} para {codigo}.");
+
+        string normalized = (roleValue.GetString() ?? string.Empty).Trim().ToUpperInvariant();
+        if (normalized is not ("CAPTURA" or "CALCULO" or "MONITOREO"))
+            throw new InvalidOperationException($"Postcheck autoritativo: rol semántico desconocido en {path} para {codigo}.");
+        roles.Add(normalized);
     }
 }

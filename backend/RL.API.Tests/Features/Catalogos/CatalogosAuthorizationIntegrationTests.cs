@@ -1,0 +1,206 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Reflection;
+using System.Security.Claims;
+using System.Text;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Routing;
+using Microsoft.IdentityModel.Tokens;
+using RL.API.Core.Security;
+using RL.API.Features.Catalogos;
+using RL.API.Features.Catalogos.Application;
+using RL.API.Features.Catalogos.Contracts;
+using Xunit;
+
+namespace RL.API.Tests.Features.Catalogos;
+
+public sealed class CatalogosAuthorizationIntegrationTests
+{
+    private const string Issuer = "catalogos-auth-tests";
+    private const string Audience = "catalogos-auth-client";
+    private const string SigningSecret = "catalogos-auth-signing-key-32-bytes-minimum";
+
+    [Fact]
+    public void CatalogosMatrices_DeclaraElContratoExactoDeModuloYRol()
+    {
+        var controller = typeof(CatalogosController);
+        var expected = new Dictionary<string, bool>(StringComparer.Ordinal)
+        {
+            [nameof(CatalogosController.Matrices)] = false,
+            [nameof(CatalogosController.BibliotecaAprobada)] = false,
+            [nameof(CatalogosController.BibliotecaAdministracion)] = true,
+            [nameof(CatalogosController.CrearMatriz)] = true,
+            [nameof(CatalogosController.CrearVersion)] = true,
+            [nameof(CatalogosController.EnviarARevision)] = true,
+            [nameof(CatalogosController.Aprobar)] = true,
+            [nameof(CatalogosController.Retirar)] = true,
+            [nameof(CatalogosController.ActualizarMatriz)] = true,
+            [nameof(CatalogosController.CrearElemento)] = true,
+            [nameof(CatalogosController.ActualizarElemento)] = true
+        };
+
+        foreach ((string name, bool adminOnly) in expected)
+        {
+            MethodInfo method = controller.GetMethod(name)!;
+            ModuloAuthorizeAttribute module = Assert.IsType<ModuloAuthorizeAttribute>(method.GetCustomAttribute<ModuloAuthorizeAttribute>());
+            Assert.Equal(new[] { 2, 10 }, ReadRequiredModules(module));
+            Assert.Equal(adminOnly ? SystemRoles.Administrador : null, method.GetCustomAttribute<AuthorizeAttribute>()?.Roles);
+        }
+    }
+
+    [Fact]
+    public async Task CatalogosMatrices_AutorizaModulo2OModulo10YSeparaAdministracion()
+    {
+        (WebApplication app, CatalogoAuthorizationStub stub) = await StartApplicationAsync();
+        await using (app)
+        {
+            using var client = new HttpClient { BaseAddress = GetAddress(app) };
+
+            Assert.Equal(HttpStatusCode.Unauthorized, await SendAsync(client, HttpMethod.Get, "/api/catalogos/matrices", null));
+            Assert.Equal(HttpStatusCode.Forbidden, await SendAsync(client, HttpMethod.Get, "/api/catalogos/matrices", Token("ANALISTA", "9")));
+            Assert.Equal(HttpStatusCode.OK, await SendAsync(client, HttpMethod.Get, "/api/catalogos/matrices", Token("ANALISTA", "2")));
+            Assert.Equal(HttpStatusCode.OK, await SendAsync(client, HttpMethod.Get, "/api/catalogos/matrices", Token("ANALISTA", "10")));
+
+            Assert.Equal(HttpStatusCode.Forbidden, await SendAsync(client, HttpMethod.Get, "/api/catalogos/matrices?incluirInactivos=true", Token("ANALISTA", "10")));
+            Assert.Equal(HttpStatusCode.OK, await SendAsync(client, HttpMethod.Get, "/api/catalogos/matrices?incluirInactivos=true", Token("ADMINISTRADOR", "10")));
+            Assert.Equal(HttpStatusCode.Forbidden, await SendAsync(client, HttpMethod.Get, "/api/catalogos/matrices/biblioteca/administracion", Token("ANALISTA", "2")));
+            Assert.Equal(HttpStatusCode.OK, await SendAsync(client, HttpMethod.Get, "/api/catalogos/matrices/biblioteca/administracion", Token("ADMINISTRADOR", "10")));
+            Assert.Equal(3, stub.MatricesCalls);
+            Assert.Equal(0, stub.DeniedServiceCalls);
+        }
+    }
+
+    [Fact]
+    public async Task CatalogosMatrices_AdministradorSolo10PuedeEjecutarLasOchoMutaciones()
+    {
+        (WebApplication app, CatalogoAuthorizationStub stub) = await StartApplicationAsync();
+        await using (app)
+        {
+            using var client = new HttpClient { BaseAddress = GetAddress(app) };
+            var routes = new (HttpMethod Method, string Path, string Body)[]
+            {
+                (HttpMethod.Post, "/api/catalogos/matrices", "{\"codigo\":\"CAT_AUTH\",\"nombre\":\"Autorizado\"}"),
+                (HttpMethod.Post, "/api/catalogos/matrices/1/versiones", ""),
+                (HttpMethod.Post, "/api/catalogos/matrices/1/revision", "{}"),
+                (HttpMethod.Post, "/api/catalogos/matrices/1/aprobar", "{}"),
+                (HttpMethod.Post, "/api/catalogos/matrices/1/retirar", "{}"),
+                (HttpMethod.Put, "/api/catalogos/matrices/1", "{\"nombre\":\"Autorizado\",\"activo\":true}"),
+                (HttpMethod.Post, "/api/catalogos/matrices/1/elementos", "{\"codigo\":\"A\",\"valor\":\"Activo\",\"orden\":1}"),
+                (HttpMethod.Put, "/api/catalogos/matrices/elementos/1", "{\"valor\":\"Activo\",\"orden\":1,\"activo\":true}")
+            };
+
+            foreach ((HttpMethod method, string path, string body) in routes)
+            {
+                Assert.Equal(HttpStatusCode.Forbidden, await SendAsync(client, method, path, Token("ANALISTA", "10"), body));
+                Assert.Equal(HttpStatusCode.OK, await SendAsync(client, method, path, Token("ADMINISTRADOR", "10"), body));
+            }
+
+            Assert.Equal(8, stub.MutationCalls);
+            Assert.Equal(0, stub.DeniedServiceCalls);
+        }
+    }
+
+    private static async Task<(WebApplication App, CatalogoAuthorizationStub Stub)> StartApplicationAsync()
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Services.AddControllers().AddApplicationPart(typeof(CatalogosController).Assembly);
+        var stub = new CatalogoAuthorizationStub();
+        builder.Services.AddSingleton<ICatalogoService>(stub);
+        builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddJwtBearer(options => options.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidIssuer = Issuer,
+                ValidateAudience = true,
+                ValidAudience = Audience,
+                ValidateLifetime = true,
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningSecret)),
+                ClockSkew = TimeSpan.Zero
+            });
+        builder.Services.AddAuthorization();
+
+        WebApplication app = builder.Build();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapControllers();
+        await app.StartAsync();
+        return (app, stub);
+    }
+
+    private static Uri GetAddress(WebApplication app)
+    {
+        var server = app.Services.GetRequiredService<IServer>();
+        return new Uri(Assert.Single(server.Features.Get<IServerAddressesFeature>()!.Addresses));
+    }
+
+    private static async Task<HttpStatusCode> SendAsync(HttpClient client, HttpMethod method, string path, string? token, string body = "")
+    {
+        using var request = new HttpRequestMessage(method, path);
+        if (method != HttpMethod.Get)
+            request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+        if (token is not null)
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using HttpResponseMessage response = await client.SendAsync(request);
+        return response.StatusCode;
+    }
+
+    private static string Token(string role, string modules)
+    {
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, "27"),
+            new Claim(ClaimTypes.Role, role),
+            new Claim("modulos", modules)
+        };
+        var credentials = new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningSecret)), SecurityAlgorithms.HmacSha256);
+        var jwt = new JwtSecurityToken(Issuer, Audience, claims, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow.AddMinutes(5), credentials);
+        return new JwtSecurityTokenHandler().WriteToken(jwt);
+    }
+
+    private static int[] ReadRequiredModules(ModuloAuthorizeAttribute attribute)
+    {
+        var field = typeof(ModuloAuthorizeAttribute).GetField("_moduloIds", BindingFlags.Instance | BindingFlags.NonPublic);
+        return Assert.IsType<HashSet<int>>(field!.GetValue(attribute)).Order().ToArray();
+    }
+
+    private sealed class CatalogoAuthorizationStub : ICatalogoService
+    {
+        public int MutationCalls { get; private set; }
+        public int DeniedServiceCalls { get; private set; }
+        public int MatricesCalls { get; private set; }
+
+        public Task<List<KeyValuePair<int, string>>> ObtenerRolesAsync() => Task.FromResult(new List<KeyValuePair<int, string>>());
+        public Task<List<KeyValuePair<int, string>>> ObtenerDominiosAsync() => Task.FromResult(new List<KeyValuePair<int, string>>());
+        public Task<List<Modulo>> ObtenerModulosAsync() => Task.FromResult(new List<Modulo>());
+        public Task<List<CatalogoMatricesDto>> ListarMatricesAsync(bool incluirInactivos)
+        {
+            MatricesCalls++;
+            return Task.FromResult(new List<CatalogoMatricesDto>());
+        }
+        public Task<List<CatalogoMatricesDto>> ListarBibliotecaAprobadaAsync() => Task.FromResult(new List<CatalogoMatricesDto>());
+        public Task<CatalogoBibliotecaAdministracionDto> ListarBibliotecaAdministracionAsync() => Task.FromResult(new CatalogoBibliotecaAdministracionDto(false, Array.Empty<CatalogoMatricesDto>()));
+        public Task<long> CrearCatalogoMatricesAsync(CrearCatalogoMatricesDto dto, long usuarioId) => Mutate(1L);
+        public Task<long> CrearVersionCatalogoAsync(long catalogoId, long usuarioId) => Mutate(2L);
+        public Task<bool> EnviarARevisionAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => Mutate(true);
+        public Task<bool> AprobarCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => Mutate(true);
+        public Task<bool> RetirarCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => Mutate(true);
+        public Task<bool> ActualizarCatalogoMatricesAsync(long id, ActualizarCatalogoMatricesDto dto, long usuarioId) => Mutate(true);
+        public Task<long> CrearElementoCatalogoMatricesAsync(long catalogoId, CrearElementoCatalogoMatricesDto dto, long usuarioId) => Mutate(3L);
+        public Task<bool> ActualizarElementoCatalogoMatricesAsync(long id, ActualizarElementoCatalogoMatricesDto dto, long usuarioId) => Mutate(true);
+
+        private Task<T> Mutate<T>(T value)
+        {
+            MutationCalls++;
+            return Task.FromResult(value);
+        }
+    }
+}

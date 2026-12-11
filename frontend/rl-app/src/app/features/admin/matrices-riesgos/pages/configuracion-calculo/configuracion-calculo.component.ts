@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Observable, catchError, forkJoin, map, of, throwError } from 'rxjs';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
+import { AuthService } from '../../../../../core/auth/auth.service';
 import { CatalogoService } from '../../../../../core/configuration/catalogo.service';
 import { CatalogoBibliotecaAdministracionDto, CatalogoMatrices as CatalogoBibliotecaDto, ElementoCatalogoMatrices } from '../../../../../core/configuration/catalogo.models';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
@@ -139,7 +140,10 @@ export class ConfiguracionCalculoComponent implements OnInit {
   private readonly config = inject(CalculoConfiguracionService);
   private readonly matrices = inject(MatricesRiesgosService);
   private readonly catalogosService = inject(CatalogoService);
+  private readonly authService = inject(AuthService);
   private readonly confirmation = inject(InstitutionalConfirmationService);
+
+  readonly esAdministrador = computed(() => this.authService.tieneRol(['ADMINISTRADOR']));
 
   readonly tab = signal<ConfigTab>('formulas');
   readonly cargando = signal(true);
@@ -255,7 +259,8 @@ export class ConfiguracionCalculoComponent implements OnInit {
     this.catalogosCargando.set(true);
     this.catalogosError.set(null);
     this.catalogosAdvertencia.set(null);
-    const admin$: Observable<CatalogoBibliotecaAdministracionDto> = typeof this.catalogosService.bibliotecaAdministracion === 'function'
+    const puedeAdministrarCatalogos = this.esAdministrador();
+    const admin$: Observable<CatalogoBibliotecaAdministracionDto> = puedeAdministrarCatalogos && typeof this.catalogosService.bibliotecaAdministracion === 'function'
       ? this.catalogosService.bibliotecaAdministracion('local').pipe(
           map(res => Array.isArray(res) ? { flujoGobernadoDisponible: false, catalogos: res } : res),
           catchError(err => trasEscritura
@@ -264,9 +269,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
                 map(catalogos => ({ flujoGobernadoDisponible: false, catalogos }))
               ))
         )
-      : this.catalogosService.matrices(true, 'local').pipe(
-          map(catalogos => ({ flujoGobernadoDisponible: false, catalogos }))
-        );
+      : of({ flujoGobernadoDisponible: false, catalogos: [] as CatalogoBibliotecaDto[] });
     forkJoin({
       admin: admin$,
       revisiones: this.catalogosService.bibliotecaMatrices().pipe(catchError(() => of<CatalogoBibliotecaDto[] | null>(null))),
@@ -276,7 +279,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
         if (seq !== this.solicitudCatalogosSeq) return;
         this.flujoCatalogosGobernado.set(Boolean(data.admin.flujoGobernadoDisponible));
         this.catalogosEscrituraBloqueada.set(false);
-        const maestros = data.admin.catalogos ?? [];
+        const maestros = puedeAdministrarCatalogos ? (data.admin.catalogos ?? []) : (data.revisiones ?? []);
         const revisionesDisponibles = data.revisiones !== null;
         const dependenciasDisponibles = data.dependencias !== null;
         const revisionPorId = new Map<number, CatalogoBibliotecaDto>();

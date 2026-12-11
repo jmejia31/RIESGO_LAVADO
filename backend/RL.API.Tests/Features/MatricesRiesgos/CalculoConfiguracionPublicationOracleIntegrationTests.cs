@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
@@ -1235,25 +1236,25 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         return await http.SendAsync(req);
     }
 
-    private static async Task<HttpResponseMessage> SendCatalogoAsync(HttpClient http, HttpMethod method, string path, long userId, string role)
+    private static async Task<HttpResponseMessage> SendCatalogoAsync(HttpClient http, HttpMethod method, string path, long userId, string role, string modulos = "2,10")
     {
         using var req = new HttpRequestMessage(method, path);
         req.Headers.Add("X-Test-UserId", userId.ToString(CultureInfo.InvariantCulture));
         req.Headers.Add("X-Test-Role", role);
-        req.Headers.Add("X-Test-Modulos", "2,10");
+        req.Headers.Add("X-Test-Modulos", modulos);
         return await http.SendAsync(req);
     }
 
-    private static async Task<HttpResponseMessage> SendCatalogoJsonAsync<T>(HttpClient http, HttpMethod method, string path, T payload, long userId, string role)
+    private static async Task<HttpResponseMessage> SendCatalogoJsonAsync<T>(HttpClient http, HttpMethod method, string path, T payload, long userId, string role, string modulos = "2,10")
     {
         using var req = new HttpRequestMessage(method, path) { Content = JsonContent.Create(payload) };
         req.Headers.Add("X-Test-UserId", userId.ToString(CultureInfo.InvariantCulture));
         req.Headers.Add("X-Test-Role", role);
-        req.Headers.Add("X-Test-Modulos", "2,10");
+        req.Headers.Add("X-Test-Modulos", modulos);
         return await http.SendAsync(req);
     }
 
-    private static async Task VerifyDbaGovernanceScripts67To70FromTrueBasePersistedOnXeAsync(OracleConnection schemaConn)
+    private async Task VerifyDbaGovernanceScripts67To70FromTrueBasePersistedOnXeAsync(OracleConnection schemaConn)
     {
         // Confirm genuine BasePersisted (0/8 governance columns) before DBA transition.
         Assert.Equal(CatalogLibrarySchemaState.BasePersisted, await CatalogWorkflowSchema.InspectAsync(schemaConn));
@@ -1273,6 +1274,21 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         var report1 = await CatalogGovernancePostcheckValidator.VerifyAsync(schemaConn);
         Assert.True(report1.ActiveCatalogsVerified > 0 && report1.ActiveElementsVerified > 0);
 
+        CliResult cliValid = await RunGovernanceCliAsync(schemaConn.ConnectionString, includeConnectionString: true);
+        Assert.Equal(0, cliValid.ExitCode);
+        Assert.Contains("POSTCHECK_AUTORITATIVO_CATALOGOS=PASS", cliValid.StdOut, StringComparison.Ordinal);
+        _output.WriteLine("ISSUE65_XE_DBA_CLI_EXIT_0=PASS");
+
+        CliResult cliMissingConnection = await RunGovernanceCliAsync(null, includeConnectionString: false);
+        Assert.Equal(2, cliMissingConnection.ExitCode);
+        Assert.Contains("POSTCHECK_AUTORITATIVO_CATALOGOS=FAIL", cliMissingConnection.StdErr, StringComparison.Ordinal);
+        _output.WriteLine("ISSUE65_XE_DBA_CLI_EXIT_2=PASS");
+
+        CliResult cliOracleFailure = await RunGovernanceCliAsync("User Id=missing_issue65_user;Password=invalid;Data Source=127.0.0.1:1521/XE;Pooling=false", includeConnectionString: true);
+        Assert.Equal(1, cliOracleFailure.ExitCode);
+        Assert.Contains("POSTCHECK_AUTORITATIVO_CATALOGOS=FAIL", cliOracleFailure.StdErr, StringComparison.Ordinal);
+        _output.WriteLine("ISSUE65_XE_DBA_CLI_EXIT_1=PASS");
+
         // 2. Idempotent re-execution of 68 -> 69 preserves all rows and metadata without error.
         await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/68_ddl_catalogos_gobernanza_propuesta.sql");
         await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/69_postcheck_catalogos_gobernanza_solo_lectura.sql");
@@ -1289,6 +1305,33 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         await ExecuteAsync(schemaConn, "DELETE FROM RL_MR_CATALOGOS WHERE CAT_ID IN (:id1, :id2)", ("id1", inactive1), ("id2", inactive2));
         await ExecuteAsync(schemaConn, "COMMIT");
     }
+
+    private static async Task<CliResult> RunGovernanceCliAsync(string? connectionString, bool includeConnectionString)
+    {
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = "dotnet",
+            Arguments = "run --project tools/MatricesRiesgosMigrator/MatricesRiesgosMigrator.csproj --configuration Release --no-build -- --verify-catalog-governance-postcheck",
+            WorkingDirectory = FindRepositoryRoot(),
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        startInfo.Environment.Remove("RL_ORACLE_CONNECTION_STRING");
+        if (includeConnectionString && connectionString is not null)
+            startInfo.Environment["RL_ORACLE_CONNECTION_STRING"] = connectionString;
+
+        using var process = new Process { StartInfo = startInfo };
+        if (!process.Start()) throw new InvalidOperationException("No se pudo iniciar el CLI de postcheck.");
+        Task<string> stdout = process.StandardOutput.ReadToEndAsync();
+        Task<string> stderr = process.StandardError.ReadToEndAsync();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        await process.WaitForExitAsync(timeout.Token);
+        return new CliResult(process.ExitCode, await stdout, await stderr);
+    }
+
+    private sealed record CliResult(int ExitCode, string StdOut, string StdErr);
 
     private static async Task VerifyCentralCatalogManagerAndVoluntaryReuseOnXeAsync(
         HttpClient http,
@@ -1353,6 +1396,18 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             new RL.API.Features.Catalogos.Contracts.CrearCatalogoMatricesDto("CAT_N5_UNAUTH", "No autorizado", "CAPTURA"),
             1005, "Analista");
         Assert.Equal(HttpStatusCode.Forbidden, forbiddenCreate.StatusCode);
+
+        var only10AnalystRead = await SendCatalogoAsync(http, HttpMethod.Get, "/api/catalogos/matrices/biblioteca", 1005, "Analista", "10");
+        Assert.Equal(HttpStatusCode.OK, only10AnalystRead.StatusCode);
+        var only10AnalystAdminRead = await SendCatalogoAsync(http, HttpMethod.Get, "/api/catalogos/matrices/biblioteca/administracion", 1005, "Analista", "10");
+        Assert.Equal(HttpStatusCode.Forbidden, only10AnalystAdminRead.StatusCode);
+        var only10AdminRead = await SendCatalogoAsync(http, HttpMethod.Get, "/api/catalogos/matrices/biblioteca/administracion", 1001, SystemRoles.Administrador, "10");
+        Assert.Equal(HttpStatusCode.OK, only10AdminRead.StatusCode);
+        var only10AdminCreate = await SendCatalogoJsonAsync(http, HttpMethod.Post, "/api/catalogos/matrices",
+            new RL.API.Features.Catalogos.Contracts.CrearCatalogoMatricesDto("CAT_N5_RBAC_10", "Catálogo módulo 10", "CAPTURA"),
+            1001, SystemRoles.Administrador, "10");
+        Assert.Equal(HttpStatusCode.OK, only10AdminCreate.StatusCode);
+        _output.WriteLine("ISSUE65_XE_RBAC_MODULE10_ONLY=PASS");
 
         // Governed mode active on admin endpoint.
         var govAdminResp = await SendCatalogoAsync(http, HttpMethod.Get, "/api/catalogos/matrices/biblioteca/administracion", 1001, SystemRoles.Administrador);

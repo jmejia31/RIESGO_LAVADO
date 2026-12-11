@@ -1803,6 +1803,12 @@ public static class Program
             Console.Error.WriteLine($"ERROR ORACLE-{ex.Number}: {ex.Message}");
             return 1;
         }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("POSTCHECK_AUTORITATIVO_CATALOGOS=FAIL");
+            Console.Error.WriteLine($"ERROR CONTROLADO: {ex.Message}");
+            return 1;
+        }
     }
 
     private static async Task<object?> ScalarAsync(OracleConnection conn, OracleTransaction? tx, string sql)

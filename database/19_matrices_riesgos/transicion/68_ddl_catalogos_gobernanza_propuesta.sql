@@ -183,10 +183,14 @@ BEGIN
     ) LOOP
         v_rol_snapshot := NULL;
         IF rev_rec.CREV_SNAPSHOT_JSON IS NOT NULL THEN
-            v_json_text := DBMS_LOB.SUBSTR(rev_rec.CREV_SNAPSHOT_JSON, 32000, 1);
-            v_pos := INSTR(v_json_text, '"rolSemantico"');
+            -- Oracle 11g has no JSON_VALUE/JSON_TABLE. Locate the complete
+            -- CLOB token, never a 32K prefix; the authoritative .NET
+            -- postcheck subsequently validates the complete JSON, aliases,
+            -- types, conflicts, hash and identity before acceptance.
+            v_pos := DBMS_LOB.INSTR(rev_rec.CREV_SNAPSHOT_JSON, '"rolSemantico"', 1, 1);
             IF v_pos > 0 THEN
-                v_pos := INSTR(v_json_text, ':', v_pos);
+                v_json_text := DBMS_LOB.SUBSTR(rev_rec.CREV_SNAPSHOT_JSON, 4000, v_pos);
+                v_pos := INSTR(v_json_text, ':', 1);
                 IF v_pos > 0 THEN
                     v_pos := INSTR(v_json_text, '"', v_pos + 1);
                     IF v_pos > 0 THEN

@@ -16,6 +16,7 @@ import {
 import { ConfiguracionCalculoComponent } from './configuracion-calculo.component';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 import { CatalogoService } from '../../../../../core/configuration/catalogo.service';
+import { AuthService } from '../../../../../core/auth/auth.service';
 import { CatalogoBibliotecaAdministracionDto, CatalogoMatrices as CatalogoBibliotecaDto } from '../../../../../core/configuration/catalogo.models';
 
 describe('ConfiguracionCalculoComponent', () => {
@@ -54,12 +55,15 @@ describe('ConfiguracionCalculoComponent', () => {
     actualizarElemento: vi.fn(() => of(true))
   };
   const confirmation = { confirm: vi.fn(() => Promise.resolve(true)) };
+  const auth = { tieneRol: vi.fn(() => true) };
 
   beforeEach(async () => {
+    auth.tieneRol.mockReturnValue(true);
     await TestBed.configureTestingModule({ imports: [ConfiguracionCalculoComponent], providers: [
       { provide: CalculoConfiguracionService, useValue: config },
       { provide: MatricesRiesgosService, useValue: { metodologiaVigente: vi.fn(() => of({ versionFormularioId: 1, codigo: 'FORM', version: 1, secciones: [], catalogos: [{ codigo: 'CAT_RIESGO', nombre: 'Niveles de riesgo', elementos: [{ codigo: 'ALTO', valor: 'Alto', orden: 1 }] }], reglas: [{ codigo: 'RULE_VRI', version: '1.0', algoritmoId: 'ALG_VRI' }] })) } },
       { provide: CatalogoService, useValue: catalogosService },
+      { provide: AuthService, useValue: auth },
       { provide: InstitutionalConfirmationService, useValue: confirmation }
     ] }).compileComponents();
     fixture = TestBed.createComponent(ConfiguracionCalculoComponent);
@@ -1224,5 +1228,21 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(component.catalogoPosicion()).toBe('1 de 2');
     component.navegarCatalogo(1);
     expect(component.catalogoPosicion()).toBe('2 de 2');
+  });
+
+  it('no consulta inventario administrativo ni inactivos para consumidor de módulo 10 sin ADMINISTRADOR', () => {
+    auth.tieneRol.mockReturnValue(false);
+    catalogosService.bibliotecaAdministracion.mockClear();
+    catalogosService.matrices.mockClear();
+    catalogosService.bibliotecaMatrices.mockClear();
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of(catalogosDefault));
+    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
+
+    component.cargarCatalogosBiblioteca();
+
+    expect(catalogosService.bibliotecaAdministracion).not.toHaveBeenCalled();
+    expect(catalogosService.matrices).not.toHaveBeenCalledWith(true, 'local');
+    expect(component.catalogosBiblioteca().map(catalogo => catalogo.codigo)).toEqual(['CAT_RIESGO']);
+    expect(component.flujoCatalogosGobernado()).toBe(false);
   });
 });

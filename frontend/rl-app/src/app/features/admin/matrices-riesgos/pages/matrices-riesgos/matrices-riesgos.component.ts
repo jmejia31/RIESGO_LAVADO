@@ -3259,7 +3259,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     }
 
     const biblioteca$ = this.catalogosService.bibliotecaMatrices();
-    const adminPendientes$ = typeof this.catalogosService.bibliotecaAdministracion === 'function'
+    const adminPendientes$ = this.esAdministrador() && typeof this.catalogosService.bibliotecaAdministracion === 'function'
       ? this.catalogosService.bibliotecaAdministracion('local').pipe(
           map(res => (Array.isArray(res) ? res : (res.catalogos ?? [])).filter(item => {
             const estado = (item.estado ?? '').trim().toUpperCase();
