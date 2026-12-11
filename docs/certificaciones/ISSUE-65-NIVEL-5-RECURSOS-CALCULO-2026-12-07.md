@@ -1,5 +1,27 @@
 # Issue #65 — Nivel 5, recursos de cálculo
 
+## Addendum residual COD — corrección de cuatro defectos Y0–Y4 sobre Gate 48709392122 (2026-12-11)
+
+**BASE_SHA:** `ba068639fa820f45838b97973133bb3e177dd53e`
+**QUALITY_GATE_48709392122:** `COMPLETED / FAILURE`; paso 15, dos `CS0103` porque los helpers usaban `seededCatalogIds` fuera de su ámbito. La suite XE posterior quedó omitida. La revisión también corrigió dos bloqueos deterministas de fixture: el wrapper `BEGIN` no debe introducir `DECLARE`, y el caso de espacio debe retirar el CHECK antes de modificar la fila.
+**HISTORICAL_GREEN_GATE:** `48684930840` — `SUCCESS`; preservado y no atribuido a este delta.
+**FUNCTIONAL_COMMIT_SHA:** `5c678fec7dc7bc3c93f21e8510062d72cbecc290`
+**SOURCE_CODE_SHA:** `5c678fec7dc7bc3c93f21e8510062d72cbecc290`
+**NEW_QUALITY_GATE:** `PENDING_GITHUB_ACTIONS`
+**EVIDENCE_COMMIT_SHA:** `PENDING_DOCUMENTAL_COMMIT`
+**FINAL_COMMIT_SHA:** `PENDING_SINGLE_PUSH`
+**GITHUB_REMOTE_VERIFIED:** `PENDING_SINGLE_PUSH`
+**SECURITY_SCAN:** `PENDING_GITHUB_ACTIONS`
+
+### Correcciones efectuadas
+
+- Firmas y llamadas de ambos helpers reciben IDs explícitos; se eliminaron las referencias fuera de ámbito a `seededCatalogIds`.
+- Y0 compara cuerpos completos `BEGIN` y `DECLARE`, con separadores LF/CRLF/CR, dos `UPDATE` independientes, dos `SET` y negativos preservados.
+- Y3 prepara el caso de espacio retirando primero el CHECK, cambia solo la fila sintética, exige `ENABLED/VALIDATED` y restaura por ID; el caso `RETIRED` faltante verifica la población antes de instalarse.
+- No se modificaron migrador, SQL DBA, frontend, arquitectura ni Quality Gate.
+
+No se ejecutaron localmente pruebas, builds, lint, restore, Docker, Oracle XE, SQL*Plus, Playwright ni acceso institucional. Issue #65 permanece abierta; Issue #64 congelada; Issue #66 pausada; Nivel 6 prohibido.
+
 ## Addendum residual COD — corrección Y0–Y4 sobre Gate 48707899383 (2026-12-11)
 
 **BASE_SHA:** `65189603235275cfff9e424683e26bef1e3a6a6b`

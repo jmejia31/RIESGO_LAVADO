@@ -15112,3 +15112,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Trazabilidad:** expediente, estado y ambos sidecars se actualizarán con el checksum definitivo. No se declara aprobado el nuevo Gate.
 - **Punto exacto:** commit documental, único push selectivo, verificación remota y enlace del nuevo Quality Gate. Issue #65 abierta; #64 congelada; #66 pausada; Nivel 6 prohibido.
 
+# 2026-12-11 — Issue #65 Nivel 5: corrección de cuatro defectos Y0–Y4 tras Gate 48709392122 (COD)
+
+- **Base/fallo:** `ba068639fa820f45838b97973133bb3e177dd53e`; Gate `48709392122` `COMPLETED/FAILURE`, paso 15, dos `CS0103` por usar `seededCatalogIds` fuera del ámbito de los helpers. La suite XE posterior no se ejecutó en ese Gate.
+- **Commit funcional:** `5c678fec7dc7bc3c93f21e8510062d72cbecc290`; único archivo funcional: `CalculoConfiguracionPublicationOracleIntegrationTests.cs`.
+- **Correcciones:** IDs explícitos en firmas/llamadas; fixture extractor real con cuerpos completos `BEGIN`/`DECLARE` y LF/CRLF/CR; caso de espacio con CHECK retirado antes de actualizar la fila y restauración por ID; verificación previa de población para literal `RETIRED` faltante.
+- **Validación COD:** revisión estática focal y `git diff --check` realizados. No ejecutados tests, builds, restore, lint, Docker, Oracle XE, SQL*Plus, Playwright ni accesos institucionales.
+- **Trazabilidad:** expediente, estado y ambos sidecars se actualizarán con el checksum definitivo. No se declara PASS del nuevo Gate.
+- **Punto exacto:** commit documental, único push selectivo, verificación remota y enlace del nuevo Quality Gate. Issue #65 abierta; #64 congelada; #66 pausada; Nivel 6 prohibido.
+
