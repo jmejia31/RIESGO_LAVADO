@@ -15035,3 +15035,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Validación fresca:** revisión estática focal, diff completo y `git diff --check` pendientes de cierre documental; no se ejecutan builds, lint, Vitest, E2E, Docker, Oracle XE, Playwright ni accesos SQL/HTTP institucionales.
 - **Continuación:** crear commit documental y realizar un único push selectivo. Verificar SHA funcional/final remoto y entregar el nuevo enlace de Quality Gate. Issue #65 sigue `OPEN`; Issue #64 congelada; Issue #66 pausada; Nivel 6 no autorizado.
 
+# 2026-12-10 — Issue #65 Nivel 5: restauración de elegibilidad central P04-R (COD)
+
+- **Base:** `ece60c83343bdb698b9c246ab89ab033490736d1`; Gate histórico `48677271567` `SUCCESS` preservado y no atribuido al nuevo código.
+- **Commit funcional:** `e881e70cddee2b7fffa4c708fa875cf2404ef110`; único cambio productivo en `form-builder.component.ts`: dentro de la rama sin snapshot local, `if (!central || !this.esCatalogoCentralElegibleParaCaptura(central))` vuelve a rechazar central inexistente, DRAFT, IN_REVIEW, CALCULO o sin hash elegible. La rama de snapshot local no consulta esa elegibilidad.
+- **Prueba autorizada:** `form-builder.catalog-source-of-truth.spec.ts` añade `N5-P04R` para DRAFT e IN_REVIEW sin snapshot local, verificando valor anterior, JSON y cero snapshots. Se preservan N5-CAT-REUTILIZACION, reutilización local DRAFT/legado, error de biblioteca y rechazo CALCULO.
+- **Validación:** revisión estática focal y `git diff --check` (`PASS`). No ejecutados builds, lint, Vitest, E2E, Docker, Oracle XE, Playwright ni SQL/HTTP institucionales.
+- **Documentación:** expediente, bitácora, estado y ambos sidecars se actualizan; el nuevo Gate queda `PENDING_GITHUB_ACTIONS`. Cambios locales ajenos permanecen fuera del stage.
+- **Continuación:** commit documental, un único push selectivo, verificación de SHA remoto y enlace del nuevo Gate. Issue #65 sigue `OPEN`; Nivel 6 prohibido.
+

@@ -7531,3 +7531,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Restricciones:** cero backend/DB/SQL/workflows/permisos/seguridad/visuales/Issue #64/#66/main/producción/respaldo/MP01; cero pruebas automatizadas locales y cero acceso institucional.
 - **Punto siguiente:** validar sidecars y diff, commit documental, un único push, verificar HEAD remoto y enlazar nuevo Gate. No cerrar Issue #65 ni iniciar Nivel 6.
 
+# ESTADO VIGENTE — COD, Issue #65 Nivel 5, P04-R elegibilidad central restaurada (2026-12-10)
+
+- **Base:** `ece60c83343bdb698b9c246ab89ab033490736d1`; Gate `48677271567` `SUCCESS` se conserva como histórico, no como validación del nuevo SHA.
+- **Código:** `e881e70cddee2b7fffa4c708fa875cf2404ef110`. La validación `esCatalogoCentralElegibleParaCaptura()` se aplica solo cuando no existe snapshot local; local compatible/legado se reutiliza y local `CALCULO` se bloquea.
+- **Regresión:** `N5-P04R` rechaza DRAFT e IN_REVIEW centrales sin snapshot local y conserva valor, JSON y snapshots. N5-CAT-REUTILIZACION y las regresiones locales existentes permanecen intactas.
+- **P05-R:** trazabilidad actualizada; el nuevo Gate es `PENDING_GITHUB_ACTIONS` hasta ejecución real. SHA-256 del expediente se recalculará con los bytes finales.
+- **Restricciones:** cero backend, DB, SQL, workflows, seguridad, permisos, visuales, Issues #64/#66, `main`, producción, respaldo, MP01 y cero pruebas/Oracle locales.
+- **Punto siguiente:** verificar ambos sidecars, commit documental, push único y enlazar nuevo Quality Gate. No cerrar Issue #65 ni iniciar Nivel 6.
+

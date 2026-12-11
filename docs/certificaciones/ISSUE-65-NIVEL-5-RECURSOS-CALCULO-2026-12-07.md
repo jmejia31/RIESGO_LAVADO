@@ -1,5 +1,23 @@
 # Issue #65 — Nivel 5, recursos de cálculo
 
+## Addendum residual COD — restauración de elegibilidad central (2026-12-10)
+
+**BASE_RESIDUAL_SHA:** `ece60c83343bdb698b9c246ab89ab033490736d1`
+**SOURCE_CODE_SHA:** `e881e70cddee2b7fffa4c708fa875cf2404ef110`
+**QUALITY_GATE_HISTORICO:** [48677271567](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/48677271567) — `SUCCESS`, preservado como evidencia histórica.
+**NEW_QUALITY_GATE:** `PENDING_GITHUB_ACTIONS`
+**EVIDENCE_COMMIT_SHA:** `PENDING_SINGLE_PUSH`
+**FINAL_COMMIT_SHA:** `PENDING_SINGLE_PUSH`
+**Estado:** `READY_FOR_INDEPENDENT_REVIEW`; Issue #65 permanece abierta y Nivel 6 prohibido.
+
+### Corrección P04-R
+
+En `alCambiarPropiedadCampo()`, la elegibilidad central permanece exclusivamente en la rama de catálogos que todavía no existen como snapshots locales: `if (!central || !this.esCatalogoCentralElegibleParaCaptura(central))`. Los snapshots locales compatibles siguen permitidos sin depender de una revisión central homónima; los snapshots locales `CALCULO` continúan bloqueados.
+
+Se añadió la regresión focal `N5-P04R` para rechazar directamente revisiones centrales `DRAFT` e `IN_REVIEW` sin hash cuando no existe snapshot local, preservando campo, JSON y snapshots. Se conservan las pruebas de reutilización local ante DRAFT homónimo, legado, error de biblioteca, `CAT_NIVEL_RIESGO`, asociación elegible y ausencia de duplicados.
+
+No se modificó P05-R ni ningún backend, SQL, base de datos, workflow, seguridad, permiso, motor, fórmula, función, parámetro, publicación, pin, HTML, CSS, renderer, Issue #64/#66, `main`, producción, respaldo o MP01.
+
 ## Addendum residual COD — P04-R/P05-R (2026-12-10)
 
 **BASE_CERTIFIED_SHA:** `3c0433d4844357b3c9c616b4c4c996210630d4b3`
