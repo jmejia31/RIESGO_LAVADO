@@ -15026,3 +15026,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Documentación:** expediente actualizado con `SOURCE_CODE_SHA=a2637312eca8321dcf6672d7382463f50ae25b40`; SHA-256 de expediente y sidecars se recalculan tras el texto final. Un único push selectivo pendiente; cambios ajenos permanecen fuera del stage.
 - **Continuación:** esperar GitHub Actions exact-SHA y revisión independiente de CHAT; UAT manual corresponde exclusivamente a Javier+CHAT. Issue #65 sigue `OPEN`; Nivel 6 no iniciado.
 
+# 2026-12-10 — Issue #65 Nivel 5: cierre residual P04-R/P05-R (COD)
+
+- **Base certificada:** `3c0433d4844357b3c9c616b4c4c996210630d4b3`; Gate previo `48677271567` `SUCCESS` con frontend `1248/1248`, backend `1548 PASS / 0 FAIL / 18 SKIP`, E2E `110 PASS / 0 FAIL / 7 SKIP`, Oracle XE `16/16`, publicaciones `47/47`, identidades `59/59`, transiciones `30/30`, campos `2460/2460`, fórmulas `34/34` y resultados `2006/2006`. P01–P03 no se repitieron.
+- **Commit funcional:** `cbd7179b29bbff07562e85d13d2ec43ef1d932b2`; solo `form-builder.component.ts` y `form-builder.catalog-source-of-truth.spec.ts` fueron modificados en código. P04-R separa snapshots locales de biblioteca central: rol local `CALCULO` bloqueado; snapshot local compatible/legado reutilizable sin depender de revisión central `DRAFT`, ausente o error; catálogo central nuevo mantiene elegibilidad estricta.
+- **Regresión:** `N5-P04R` cubre revisión central DRAFT homónima, metadatos legado, error de biblioteca, conservación de elementos/metadatos, ausencia de duplicados y bloqueo de catálogo central no verificado. El spec existente conserva rechazo local `CALCULO`, JSON y valor anterior.
+- **Documentación:** se actualizan expediente, bitácora, estado y ambos sidecars. El sidecar de metadatos corrige `SOURCE_CODE_SHA` obsoleto a `cbd7179b29bbff07562e85d13d2ec43ef1d932b2`; el nuevo Gate queda `PENDING_GITHUB_ACTIONS` hasta su ejecución real.
+- **Validación fresca:** revisión estática focal, diff completo y `git diff --check` pendientes de cierre documental; no se ejecutan builds, lint, Vitest, E2E, Docker, Oracle XE, Playwright ni accesos SQL/HTTP institucionales.
+- **Continuación:** crear commit documental y realizar un único push selectivo. Verificar SHA funcional/final remoto y entregar el nuevo enlace de Quality Gate. Issue #65 sigue `OPEN`; Issue #64 congelada; Issue #66 pausada; Nivel 6 no autorizado.
+

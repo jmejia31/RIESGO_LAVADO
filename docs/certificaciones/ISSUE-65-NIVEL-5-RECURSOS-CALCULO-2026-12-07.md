@@ -1,5 +1,27 @@
 # Issue #65 — Nivel 5, recursos de cálculo
 
+## Addendum residual COD — P04-R/P05-R (2026-12-10)
+
+**BASE_CERTIFIED_SHA:** `3c0433d4844357b3c9c616b4c4c996210630d4b3`
+**SOURCE_CODE_SHA:** `cbd7179b29bbff07562e85d13d2ec43ef1d932b2`
+**PREVIOUS_QUALITY_GATE:** [48677271567](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/48677271567) — `SUCCESS`.
+**NEW_QUALITY_GATE:** `PENDING_GITHUB_ACTIONS`
+**EVIDENCE_COMMIT_SHA:** `PENDING_SINGLE_PUSH`
+**FINAL_COMMIT_SHA:** `PENDING_SINGLE_PUSH`
+**Estado:** `READY_FOR_INDEPENDENT_REVIEW`; Issue #65 permanece abierta y Nivel 6 no autorizado.
+
+### P04-R
+
+`alCambiarPropiedadCampo()` separa explícitamente snapshots locales de biblioteca central. Un snapshot local se valida únicamente por su rol semántico: `CALCULO` se rechaza y los snapshots `CAPTURA` compatibles, incluidos los legados sin metadatos modernos, se reutilizan sin que una revisión central `DRAFT`, ausente o una falla de consulta los invalide. Si no existe snapshot local, se conserva el flujo central estricto de biblioteca verificada, elegibilidad, rol y snapshot único.
+
+La regresión `N5-P04R` verifica reutilización local con revisión central `DRAFT`, metadatos legado, error de biblioteca, conservación de elementos/metadatos, ausencia de duplicados y bloqueo de catálogo central no verificado. La prueba existente mantiene el rechazo de snapshot local `CALCULO` y la conservación del JSON/valor anterior.
+
+### P05-R
+
+La trazabilidad funcional queda fijada en `cbd7179b29bbff07562e85d13d2ec43ef1d932b2`; el Gate de este nuevo SHA queda pendiente hasta su ejecución real. El sidecar de metadatos ya no contiene el `SOURCE_CODE_SHA` obsoleto `5353034e...`; el sidecar de bytes se recalcula sobre el expediente final.
+
+No se modificaron backend, base de datos, SQL, workflows, seguridad, permisos, motor, gestor, renderer, HTML/CSS, Issue #64/#66, `main`, producción, respaldo ni MP01.
+
 ## Addendum residual COD — corrección consolidada P01–P05 (2026-12-10)
 
 **SOURCE_CODE_SHA:** `a2637312eca8321dcf6672d7382463f50ae25b40`

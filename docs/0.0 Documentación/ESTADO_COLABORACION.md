@@ -7522,3 +7522,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Evidencia:** `SOURCE_CODE_SHA=a2637312eca8321dcf6672d7382463f50ae25b40`; `QUALITY_GATE=PENDING_GITHUB_ACTIONS`; `GITHUB_REMOTE_VERIFIED=PENDING_SINGLE_PUSH`; `SECURITY_SCAN=PENDING_GITHUB_ACTIONS`; `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`.
 - **Punto siguiente:** actualizar sidecars SHA-256, publicar una sola vez en `origin/desarrollo`, enlazar el nuevo Gate, y esperar revisión CHAT/UAT Javier. No cerrar Issue #65 ni iniciar Nivel 6.
 
+# ESTADO VIGENTE — COD, Issue #65 Nivel 5, cierre residual P04-R/P05-R (2026-12-10)
+
+- **Base:** `3c0433d4844357b3c9c616b4c4c996210630d4b3`; Gate previo `48677271567` `SUCCESS`, con todos los resultados certificados preservados como evidencia histórica. No se repitieron P01–P03.
+- **Código funcional:** `cbd7179b29bbff07562e85d13d2ec43ef1d932b2`. Solo se modifican `form-builder.component.ts` y `form-builder.catalog-source-of-truth.spec.ts`. P04-R distingue snapshot local compatible de biblioteca central: local `CAPTURA`/legado se reutiliza; local `CALCULO` se rechaza; la elegibilidad central solo aplica cuando no existe snapshot local.
+- **Regresión:** `N5-P04R` acredita DRAFT homónimo central sin invalidar snapshot local, metadatos legado, error central, conservación de elementos/metadatos, no duplicación y bloqueo de central no verificado. La prueba existente acredita rechazo local `CALCULO` y conservación del JSON.
+- **P05-R:** sidecar de metadatos corregido a `SOURCE_CODE_SHA=cbd7179b29bbff07562e85d13d2ec43ef1d932b2`; expediente SHA-256 se recalculará tras el texto final. `NEW_QUALITY_GATE=PENDING_GITHUB_ACTIONS`.
+- **Restricciones:** cero backend/DB/SQL/workflows/permisos/seguridad/visuales/Issue #64/#66/main/producción/respaldo/MP01; cero pruebas automatizadas locales y cero acceso institucional.
+- **Punto siguiente:** validar sidecars y diff, commit documental, un único push, verificar HEAD remoto y enlazar nuevo Gate. No cerrar Issue #65 ni iniciar Nivel 6.
+
