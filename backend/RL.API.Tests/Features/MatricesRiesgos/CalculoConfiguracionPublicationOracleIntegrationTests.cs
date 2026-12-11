@@ -1540,13 +1540,14 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             }
             finally
             {
-                if (requiresSpaceFixture)
-                {
+                int adversarialConstraintCount = await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM USER_CONSTRAINTS WHERE TABLE_NAME='RL_MR_CATALOGOS' AND CONSTRAINT_NAME='CK_RL_MR_CAT_ESTADO'");
+                if (adversarialConstraintCount > 0)
                     await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS DROP CONSTRAINT CK_RL_MR_CAT_ESTADO");
+                if (requiresSpaceFixture)
                     await ExecuteAsync(schemaConn, "UPDATE RL_MR_CATALOGOS SET CAT_ESTADO=:state WHERE CAT_ID=:id", ("state", draftOriginalState), ("id", draftCatalogId));
-                }
                 await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS ADD CONSTRAINT CK_RL_MR_CAT_ESTADO CHECK (CAT_ESTADO IN ('DRAFT','IN_REVIEW','APPROVED','REJECTED','RETIRED','LEGACY_REVIEW')) ENABLE VALIDATE");
             }
+            await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/69_postcheck_catalogos_gobernanza_solo_lectura.sql");
         }
         await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS DROP CONSTRAINT CK_RL_MR_CAT_ESTADO");
         await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS ADD CONSTRAINT CK_RL_MR_CAT_ESTADO CHECK (CAT_ESTADO IN ('DRAFT','IN_REVIEW','APPROVED','REJECTED','RETIRED','LEGACY_REVIEW') OR 1=1) ENABLE VALIDATE");
