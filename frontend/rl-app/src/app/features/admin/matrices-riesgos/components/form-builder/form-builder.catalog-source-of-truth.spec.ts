@@ -353,6 +353,42 @@ describe('FormBuilderComponent — fuente de verdad de catálogos', () => {
     expect(catalogosDelModelo()[0].codigo).toBe('MR_CANAL_CENTRAL');
   });
 
+  it('N5-BIBLIOTECA: consulta toda la biblioteca central sin importar ni mutar el borrador', () => {
+    crearComponente(JSON.stringify({
+      codigoFormulario: 'FORM_BIBLIOTECA_CENTRAL',
+      nombreFormulario: 'Formulario sin recursos',
+      secciones: [{ id: 'sec_1', clave: 'sec_1', titulo: 'Datos', orden: 1, columnasPorFila: 1, campos: [] }],
+      catalogos: []
+    }));
+    component.soloLectura = true;
+    const centrales: CatalogoMatrices[] = [
+      {
+        id: 801, codigo: 'CAT_CAPTURA_CENTRAL', nombre: 'Catálogo de captura central', activo: true, version: 3, estado: 'APPROVED',
+        hash: 'd'.repeat(64), rolSemantico: 'CAPTURA',
+        elementos: [{ id: 8011, codigo: 'A', valor: 'Activo', orden: 1, activo: true }]
+      },
+      {
+        id: 802, codigo: 'CAT_NIVEL_RIESGO', nombre: 'Nivel de riesgo central', activo: true, version: 2, estado: 'APPROVED',
+        hash: 'e'.repeat(64), rolSemantico: 'CALCULO',
+        elementos: [{ id: 8021, codigo: '1', valor: 'Bajo', orden: 1, activo: true }]
+      }
+    ];
+    component.catalogosCentrales = centrales;
+    fixture.detectChanges();
+
+    const jsonAntes = serializarBuilderModelAJson(component.model());
+    expect(component.catalogosCentralesDisponiblesEnTab().map(item => item.catalogo.codigo)).toEqual([
+      'CAT_CAPTURA_CENTRAL', 'CAT_NIVEL_RIESGO'
+    ]);
+    component.busquedaCatalogos.set('nivel de riesgo');
+    expect(component.catalogosCentralesDisponiblesEnTab().map(item => item.catalogo.codigo)).toEqual(['CAT_NIVEL_RIESGO']);
+    component.seleccionarCatalogoCentral(centrales[1]);
+    expect(component.catalogoCentralActivo()?.elementos[0].valor).toBe('Bajo');
+    expect(component.catalogoActivo()).toBeNull();
+    expect(serializarBuilderModelAJson(component.model())).toBe(jsonAntes);
+    expect(component.tieneCambiosLocalesSinGuardar()).toBe(false);
+  });
+
   it('N5-P04R: reutiliza snapshots locales compatibles sin depender de la revisión central', () => {
     crearComponente(JSON.stringify({
       codigoFormulario: 'FORM_SNAPSHOT_LOCAL',

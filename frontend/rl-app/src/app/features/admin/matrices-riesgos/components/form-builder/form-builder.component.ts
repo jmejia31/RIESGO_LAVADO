@@ -159,6 +159,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
   readonly mensajeJson = signal('');
 
   readonly catalogoActivoCodigo = signal<string | null>(null);
+  readonly catalogoCentralActivoCodigo = signal<string | null>(null);
   readonly busquedaCatalogos = signal<string>('');
   readonly catalogoEnEdicion = signal<CatalogoEdicionForm | null>(null);
   readonly elementoEnEdicion = signal<ElementoEdicionForm | null>(null);
@@ -179,6 +180,12 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     const cod = this.catalogoActivoCodigo();
     if (!cod) return null;
     return this.catalogosList().find(c => canonicalCatalogCode(c.codigo) === canonicalCatalogCode(cod)) ?? null;
+  });
+
+  readonly catalogoCentralActivo = computed<CatalogoMatrices | null>(() => {
+    const cod = this.catalogoCentralActivoCodigo();
+    if (!cod) return null;
+    return this.catalogosCentralesSignal().find(c => canonicalCatalogCode(c.codigo) === canonicalCatalogCode(cod)) ?? null;
   });
 
   codigoCatalogoCanonico(codigo: string | null | undefined): string {
@@ -283,12 +290,12 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     return [...locales, ...adicionales];
   });
 
-  readonly catalogosCentralesDisponiblesEnTab = computed<Array<{ catalogo: CatalogoMatrices; estado: 'disponible' | 'pendiente' | 'actualizable' }>>(() => {
+  readonly catalogosCentralesDisponiblesEnTab = computed<Array<{ catalogo: CatalogoMatrices; estado: 'disponible' | 'pendiente' | 'actualizable' | 'incorporado' }>>(() => {
     const centrales = this.ordenarCentralesPorElegibilidad(this.catalogosCentralesSignal());
     if (centrales.length === 0) return [];
     const localesPorCodigo = new Map(this.catalogosList().map(c => [canonicalCatalogCode(c.codigo), c]));
     const q = this.busquedaCatalogos().trim().toLowerCase();
-    const items: Array<{ catalogo: CatalogoMatrices; estado: 'disponible' | 'pendiente' | 'actualizable' }> = [];
+    const items: Array<{ catalogo: CatalogoMatrices; estado: 'disponible' | 'pendiente' | 'actualizable' | 'incorporado' }> = [];
     const vistos = new Set<string>();
     for (const c of centrales) {
       const key = canonicalCatalogCode(c.codigo);
@@ -314,7 +321,11 @@ export class FormBuilderComponent implements OnInit, OnChanges {
         const revCentral = c.version ?? 0;
         if ((hashCentral && hashLocal && hashCentral !== hashLocal) || (revCentral > 0 && revLocal > 0 && revCentral > revLocal)) {
           items.push({ catalogo: c, estado: 'actualizable' });
+        } else {
+          items.push({ catalogo: c, estado: 'incorporado' });
         }
+      } else if (pendiente) {
+        items.push({ catalogo: c, estado: 'pendiente' });
       }
     }
     return items;
@@ -503,6 +514,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     if (!parsed.catalogos) parsed.catalogos = [];
     this.model.set(parsed);
     this.baselineSerializadoPersistido = serializarBuilderModelAJson(parsed);
+    this.catalogoCentralActivoCodigo.set(null);
     if (parsed.secciones.length > 0) this.seccionActivaId.set(parsed.secciones[0].id);
     const activoActual = this.catalogoActivoCodigo();
     const coincideActivo = activoActual
@@ -844,7 +856,16 @@ export class FormBuilderComponent implements OnInit, OnChanges {
   }
 
   seleccionarCatalogo(codigo: string): void {
+    this.catalogoCentralActivoCodigo.set(null);
     this.catalogoActivoCodigo.set(codigo);
+    this.catalogoEnEdicion.set(null);
+    this.elementoEnEdicion.set(null);
+    this.feedbackCatalogo.set(null);
+  }
+
+  seleccionarCatalogoCentral(catalogo: CatalogoMatrices): void {
+    this.catalogoActivoCodigo.set(null);
+    this.catalogoCentralActivoCodigo.set(catalogo.codigo);
     this.catalogoEnEdicion.set(null);
     this.elementoEnEdicion.set(null);
     this.feedbackCatalogo.set(null);
