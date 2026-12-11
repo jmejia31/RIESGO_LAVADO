@@ -716,6 +716,7 @@ public sealed class CalculoConfiguracionService : ICalculoConfiguracionService
     private static Task<ServiceResult> Changed(bool changed) => Task.FromResult(changed ? ServiceResult.Ok() : ServiceResult.Conflict("El recurso no existe, no está en borrador o fue modificado por otra operación."));
     private static ServiceResult Failure(Exception ex) => ex switch
     {
+        CalculoConfiguracionConflictException => ServiceResult.Conflict(ex.Message),
         InvalidOperationException or FormulaRuntimeException or ArgumentException => ServiceResult.BadRequest(ex.Message),
         KeyNotFoundException => ServiceResult.NotFound(ex.Message),
         OracleException oracle when oracle.Number is 1 or 2291 or 2292 => ServiceResult.Conflict("La operación viola una regla de integridad o un recurso ya existe."),
@@ -724,6 +725,7 @@ public sealed class CalculoConfiguracionService : ICalculoConfiguracionService
     };
     private static ServiceResult<T> Failure<T>(Exception ex) => ex switch
     {
+        CalculoConfiguracionConflictException => ServiceResult<T>.Conflict(ex.Message),
         InvalidOperationException => ServiceResult<T>.BadRequest(ex.Message),
         KeyNotFoundException => ServiceResult<T>.NotFound(ex.Message),
         OracleException oracle when oracle.Number is 1 or 2291 or 2292 => ServiceResult<T>.Conflict("La operación viola una regla de integridad o un recurso ya existe."),
