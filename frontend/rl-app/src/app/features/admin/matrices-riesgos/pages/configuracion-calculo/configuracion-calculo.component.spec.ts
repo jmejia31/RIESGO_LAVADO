@@ -529,7 +529,8 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(component.funcionVersiones()).toEqual([version]);
     expect(component.funcionUsages()).toEqual([]);
     expect(component.funcionUsagesVerificadas()).toBe(false);
-    expect(component.funcionUsagesError()).toContain('usos durables');
+    expect(component.funcionUsagesError()).toBe('usos no disponibles');
+    expect(component.funcionUsagesCargando()).toBe(false);
   });
 
   it('N5-P29-SYNC FORMULA: crea v2, edita dos veces con versionRow incrementada, cancela cambios no guardados y preserva v1 PUBLISHED', async () => {
