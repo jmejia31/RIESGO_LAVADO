@@ -15251,3 +15251,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Protecciones:** no se modificaron producción, backend funcional, DBA, motor, permisos, recursos institucionales, publicaciones, pins, MP01, históricos, `main`, #64, #66 ni se repiten R01–R04. Cambios locales ajenos permanecen fuera del stage.
 - **Punto exacto de continuación:** actualizar sidecars sobre el expediente definitivo, confirmar commit documental, realizar un único push selectivo, verificar HEAD remoto y enlazar el nuevo Quality Gate sin esperar su resultado; revisión CHAT y UAT de Javier quedan pendientes.
 
+# Corrección puntual Gate 48885884418 — 2026-12-12 01:14 -06:00 — COD
+
+- **Base / alcance:** `0aa6824825e3b535832f645beab40590cae47f1a` / `desarrollo`; únicamente la aserción R02 del spec `configuracion-calculo.component.spec.ts` y trazabilidad documental.
+- **Causa:** la prueba emitía `new Error('usos no disponibles')` y esperaba el texto de fallback `usos durables`. CHAT verificó que el componente conserva el mensaje de error recibido.
+- **Corrección funcional de pruebas:** commit `8ab55d0a02fe7e0b716d703cbf82b142dddee6b2`; `toBe('usos no disponibles')` y comprobación de carga finalizada. No se modificó producción ni se repitieron C1–C3/R01–R06.
+- **Gate heredado:** `48885884418 FAILURE`, con backend `1555/0/18`, E2E `110/0/7`, frontend `1257 PASS / 1 FAIL`, pasos XE 29/32 exitosos y `47/47`. Se registra como evidencia previa, no como resultado del nuevo delta.
+- **Trazabilidad:** se conserva la matriz A01–A13 y `UAT_PENDING`; se aclara que `81d0dbbc7e8b384a0251d8c21c3456d26e0bc35a` fue un asiento histórico incorrecto y el SHA real es `81d0dbbc3dc714180d38636c4767e9caa12d743a`.
+- **Verificación:** revisión estática y `git diff --check`; no pruebas, builds, lint, restore, Docker, XE, Playwright, SQL, servidores ni accesos institucionales. Cambios ajenos preservados fuera del stage.
+- **Punto de continuación:** recalcular ambos sidecars, commit documental, un único push selectivo, verificar HEAD remoto y registrar el nuevo Gate sin esperar CI. Issue #65 abierta; Nivel 6 prohibido.
+

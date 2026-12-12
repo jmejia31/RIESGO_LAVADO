@@ -7733,3 +7733,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Protecciones:** cambios ajenos permanecen fuera del stage; no se toca backend funcional, DBA, recursos institucionales, publicaciones, pins, MP01, históricos, motor, permisos, `main`, producción, #64, #66 ni Nivel 6. Issue #65 permanece abierta.
 - **Punto exacto de continuación:** recalcular y verificar ambos sidecars, commit documental, único push selectivo, comprobar HEAD remoto y obtener el enlace del nuevo Quality Gate sin esperar CI; revisión CHAT y UAT Javier/CHAT pendientes.
 
+# ESTADO VIGENTE — COD, corrección puntual R02 del Gate 48885884418 (2026-12-12)
+
+- **Continuidad:** base `0aa6824825e3b535832f645beab40590cae47f1a`; Gate `48885884418` `FAILURE` por una aserción frontend de texto. El alcance queda limitado al spec focal.
+- **Código:** commit funcional `8ab55d0a02fe7e0b716d703cbf82b142dddee6b2`; reemplaza la expectativa del fallback por el mensaje real `usos no disponibles` y verifica carga finalizada. Sin cambios productivos.
+- **Evidencia preservada:** backend `1555 PASS / 0 FAIL / 18 SKIP`, E2E `110 PASS / 0 FAIL / 7 SKIP`, frontend `1257 PASS / 1 FAIL`, pasos 29/32 y `47/47` heredados del Gate fallido; no se atribuyen al nuevo delta.
+- **Trazabilidad:** expediente, bitácora y estado actualizados; A01–A13 conserva significado original y `UAT_PENDING`. Se documenta la rectificación del SHA histórico `81d0dbbc7e8b384a0251d8c21c3456d26e0bc35a` a `81d0dbbc3dc714180d38636c4767e9caa12d743a`.
+- **Verificación:** revisión estática focal y `git diff --check`; no pruebas, builds, lint, restore, Docker, XE, Playwright, SQL, servidores ni accesos institucionales. Nuevo Gate pendiente.
+- **Protecciones:** cambios ajenos fuera del stage; no se toca backend, DBA, workflows, permisos, motor, recursos, MP01, históricos, main, producción, #64, #66 ni Nivel 6. Issue #65 abierta.
+
