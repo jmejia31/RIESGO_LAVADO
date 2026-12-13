@@ -15331,3 +15331,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **No ejecutado por orden:** tests, build, restore, lint, E2E, Docker, Oracle XE, SQL*Plus, Playwright, HTTP/SQL institucional y UAT visual. CI queda a cargo de GitHub Actions.
 - **Estado/publicación:** documentación, sidecars y estado se actualizarán en el commit documental; `QUALITY_GATE=PENDING_GITHUB_ACTIONS`, `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`. Issue #65 abierta; Nivel 6 no iniciado.
 
+# 2026-12-13 — Issue #65 Nivel 5: UAT-FUNC-03-R5, aislamiento de descarte físico (COD)
+
+- **Base y alcance:** `9d2ccfccf965797ef1a55c919e3f574745eb08f3`, rama `desarrollo`; el Gate `49168444203` falló en el paso 32 por interferencia entre escenarios del esquema compartido. Se corrige únicamente el orden de ejecución solicitado.
+- **Cambio:** `VerifyDraftDiscardPhysicalAsync` y `ISSUE65_XE_DRAFT_DISCARD=4/4` pasan al cierre de la prueba integral, después del rollback de publicación `ISSUE65_XE_AUDIT_ROLLBACK=PASS` y antes de `ISSUE65_XE_CERTIFICATION=PASS`.
+- **Preservación:** método y aserciones de los cuatro descartes, SQL, RBAC, auditoría `UPDATE` + `DISCARD_DRAFT`, locks, rollback, concurrencia, históricos, F1 y F2 intactos. No se modificó producción ni se eliminaron registros.
+- **Verificación ejecutada:** revisión estática de secuencia, estado de conexiones, toggle de auditoría, marcadores y dependencias; `git diff --check` y `git diff --cached --check` sin errores. Commit funcional: `abf671d39539cba78fbcd0b28258997884c6204e`.
+- **No ejecutado por orden:** tests, build, restore, lint, E2E, Docker, Oracle XE, SQL*Plus, Playwright, HTTP/SQL institucional y UAT visual. CI queda a cargo de GitHub Actions.
+- **Estado/publicación:** documentación, sidecars y estado quedan pendientes del commit documental; Issue #65 permanece abierta y Nivel 6 no iniciado.
+

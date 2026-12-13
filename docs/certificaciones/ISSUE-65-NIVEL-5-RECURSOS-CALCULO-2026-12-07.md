@@ -1476,3 +1476,12 @@ Resultados previamente verdes —incluidos Oracle XE, 47/47 publicaciones, pins,
 - **SOURCE_CODE_SHA / FUNCTIONAL_COMMIT_SHA:** `aa262102` (`test(issue-65): corregir lectura numerica de catalogo`).
 - **Verificación COD:** revisión estática focal y `git diff --check`/`git diff --cached --check` sin errores. No se ejecutaron pruebas, builds, lint, restore, Docker, Oracle XE, SQL*Plus, Playwright, HTTP/SQL institucional ni pruebas visuales por orden expresa.
 - **Estado:** `QUALITY_GATE=PENDING_GITHUB_ACTIONS`; `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`. F1/F2, auditoría, SQL, seguridad, concurrencia, rollback y preservación histórica quedan intactos. Issue #65 permanece abierta; Nivel 6 no iniciado.
+
+## UAT-FUNC-03-R5 — aislamiento de escenarios físicos de descarte — 2026-12-13 — COD
+
+- **Base verificada:** `9d2ccfccf965797ef1a55c919e3f574745eb08f3`, rama `desarrollo`. El Gate `49168444203` terminó `COMPLETED / FAILURE` en el paso físico 32 por interferencia de escenarios que compartían el esquema; el resultado no se atribuye al nuevo delta.
+- **Corrección exclusiva:** se retiró la invocación de `VerifyDraftDiscardPhysicalAsync` de la fase intermedia posterior a `47/47` y se reubicó, con su marcador `ISSUE65_XE_DRAFT_DISCARD=4/4`, al final de la prueba integral, después de `ISSUE65_XE_AUDIT_ROLLBACK=PASS` y antes de `ISSUE65_XE_CERTIFICATION=PASS`.
+- **Preservación:** el método, sus cuatro descartes físicos, consultas, aserciones RBAC, auditoría, rollback, concurrencia, históricos, F1 y F2 no fueron modificados. No se eliminan registros ni se debilita ningún control.
+- **SOURCE_CODE_SHA / FUNCTIONAL_COMMIT_SHA:** `abf671d39539cba78fbcd0b28258997884c6204e` (`test(issue-65): aislar descarte al cierre de certificacion`).
+- **Verificación COD:** revisión estática de la secuencia completa, marcadores únicos, precondiciones de `verifyConn`/`auditToggle`, dependencia del rollback y orden final de certificación; `git diff --check` y `git diff --cached --check` sin errores. No se ejecutaron pruebas, builds, lint, restore, Docker, Oracle XE, SQL*Plus, Playwright, HTTP/SQL institucional ni pruebas visuales.
+- **Estado:** `QUALITY_GATE=PENDING_GITHUB_ACTIONS`; `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`. Issue #65 permanece abierta; Nivel 6 no iniciado.

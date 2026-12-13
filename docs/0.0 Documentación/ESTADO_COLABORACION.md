@@ -7808,3 +7808,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Verificación:** `git diff --check`/`git diff --cached --check` (`PASS`). No se ejecutaron tests, builds, lint, restore, E2E, Docker, Oracle XE, SQL*Plus, Playwright, accesos institucionales ni pruebas visuales; nuevo Gate pendiente.
 - **Punto de continuación:** recalcular sidecars, commit documental, único push selectivo, verificar HEAD remoto y entregar el enlace de CI sin esperar su conclusión. Issue #65 permanece abierta.
 
+# ESTADO VIGENTE — COD, Issue #65 Nivel 5, UAT-FUNC-03-R5 (2026-12-13)
+
+- **Continuidad:** base remota `9d2ccfccf965797ef1a55c919e3f574745eb08f3`; Gate `49168444203` `FAILURE` en el paso 32 por interferencia entre escenarios físicos con esquema compartido.
+- **Código:** commit funcional `abf671d39539cba78fbcd0b28258997884c6204e`; el descarte físico se ejecuta al final, tras el rollback de publicación y antes del marcador de certificación.
+- **Orden verificado:** `ISSUE65_XE_AUDIT_ROLLBACK=PASS` → `VerifyDraftDiscardPhysicalAsync` → `ISSUE65_XE_DRAFT_DISCARD=4/4` → `ISSUE65_XE_CERTIFICATION=PASS`. Existe una sola invocación y un solo marcador.
+- **Preservación:** consultas, aserciones, RBAC, auditoría, rollback, concurrencia, históricos, F1, F2, 47 publicaciones, pins, MP01, motor, main, producción, #64, #66 y Nivel 6 intactos.
+- **Verificación:** revisión estática de secuencia y `git diff --check`/`git diff --cached --check` (`PASS`). No se ejecutaron pruebas, builds, lint, restore, E2E, Docker, Oracle XE, SQL*Plus, Playwright, accesos institucionales ni pruebas visuales.
+- **Punto de continuación:** recalcular sidecars, crear commit documental, realizar un único push selectivo y verificar el nuevo Quality Gate. Issue #65 permanece abierta.
+
