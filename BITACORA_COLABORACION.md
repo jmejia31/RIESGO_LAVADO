@@ -15322,3 +15322,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **No ejecutado por orden:** tests, build, restore, lint, E2E, Docker, Oracle XE, SQL*Plus, Playwright, HTTP/SQL institucional y UAT visual. GitHub Actions debe ejecutar CI; CHAT revisará y Javier realizará la aceptación visual/funcional.
 - **Estado/publicación:** documentación, sidecars y estado colaborativo quedan pendientes del commit documental; `QUALITY_GATE=PENDING_GITHUB_ACTIONS`, `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`. Issue #65 permanece abierta; no se inicia Nivel 6.
 
+# 2026-12-13 — Issue #65 Nivel 5: UAT-FUNC-03-R4, lectura directa de catálogo (COD)
+
+- **Base y alcance:** `655cb8ae8019a482fa9239cde2907f79cbef5b0c`, rama `desarrollo`; corrección exclusiva del fallo `ReadDataAsync<long>` reportado por el Gate `49162975096` en `VerifyDraftDiscardPhysicalAsync`.
+- **Cambio:** la creación de catálogo deserializa el número directo con `JsonSerializer.Deserialize<long>(..., WebJson)`, manteniendo `ReadDataAsync<T>` para los endpoints envelopados. El elemento de catálogo ya usaba el patrón directo y no se alteró.
+- **Preservación:** se mantienen auditoría `UPDATE` + evento `DISCARD_DRAFT`, descarte gobernado de fórmula/función/parámetro/catálogo, RBAC, rollback, concurrencia, consultas SQL, F1, F2, históricos y recursos publicados. No se modificó código productivo.
+- **Verificación ejecutada:** revisión estática de método, helpers, contratos JSON, consultas, aserciones y dependencias; `git diff --check` y `git diff --cached --check` sin errores. Commit funcional: `aa262102`.
+- **No ejecutado por orden:** tests, build, restore, lint, E2E, Docker, Oracle XE, SQL*Plus, Playwright, HTTP/SQL institucional y UAT visual. CI queda a cargo de GitHub Actions.
+- **Estado/publicación:** documentación, sidecars y estado se actualizarán en el commit documental; `QUALITY_GATE=PENDING_GITHUB_ACTIONS`, `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`. Issue #65 abierta; Nivel 6 no iniciado.
+

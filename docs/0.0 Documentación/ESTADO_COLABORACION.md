@@ -7799,3 +7799,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Trazabilidad:** expediente, sidecars, bitácora y este estado se actualizan con el commit documental posterior; `QUALITY_GATE=PENDING_GITHUB_ACTIONS`, `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`. Issue #65 permanece abierta.
 - **Punto de continuación:** recalcular y verificar ambos checksums sobre el expediente definitivo, crear el commit documental, realizar un único push selectivo a `origin/desarrollo`, verificar HEAD remoto y entregar el nuevo enlace de Quality Gate sin esperar su conclusión.
 
+# ESTADO VIGENTE — COD, Issue #65 Nivel 5, UAT-FUNC-03-R4 (2026-12-13)
+
+- **Continuidad:** base remota `655cb8ae8019a482fa9239cde2907f79cbef5b0c`; Gate `49162975096` `FAILURE` por lectura incorrecta de la respuesta numérica directa del endpoint de creación de catálogo. El Gate queda distinguido como evidencia previa.
+- **Código:** commit funcional `aa262102`; `catalogCreate` usa deserialización numérica directa con `WebJson`. Las respuestas envelopadas de cálculo mantienen `ReadDataAsync<T>` y el elemento de catálogo conserva su patrón directo.
+- **Revisión:** método físico completo, helpers JSON, consultas, aserciones, RBAC, auditoría, descarte de cuatro recursos, rollback, concurrencia y preservación histórica revisados estáticamente.
+- **Preservación:** correcciones SQL/auditoría, F1, F2, permisos, históricos, recursos publicados, MP01, motor, main, producción, #64, #66 y Nivel 6 intactos.
+- **Verificación:** `git diff --check`/`git diff --cached --check` (`PASS`). No se ejecutaron tests, builds, lint, restore, E2E, Docker, Oracle XE, SQL*Plus, Playwright, accesos institucionales ni pruebas visuales; nuevo Gate pendiente.
+- **Punto de continuación:** recalcular sidecars, commit documental, único push selectivo, verificar HEAD remoto y entregar el enlace de CI sin esperar su conclusión. Issue #65 permanece abierta.
+

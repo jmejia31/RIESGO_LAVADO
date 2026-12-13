@@ -1467,3 +1467,12 @@ Resultados previamente verdes —incluidos Oracle XE, 47/47 publicaciones, pins,
 - **SOURCE_CODE_SHA / FUNCTIONAL_COMMIT_SHA:** `e03190d6` (`fix(issue-65): corregir descarte y regresiones de biblioteca`).
 - **Verificación COD:** revisión estática de consultas y binds afectados, contratos de auditoría, clasificador semántico, identidades/estados/órdenes de fixtures y dependencias directas; `git diff --check` y `git diff --cached --check` sin errores. No se ejecutaron pruebas, builds, lint, restore, Docker, Oracle XE, SQL*Plus, Playwright, HTTP/SQL institucional ni pruebas visuales por orden expresa.
 - **Estado:** `QUALITY_GATE=PENDING_GITHUB_ACTIONS`; `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`. Los resultados heredados, incluidos Oracle XE y los recursos publicados, permanecen distinguidos y no se declaran nuevamente aprobados. Issue #65 permanece abierta; Nivel 6 no iniciado.
+
+## UAT-FUNC-03-R4 — lectura numérica directa del catálogo — 2026-12-13 — COD
+
+- **Base verificada:** `655cb8ae8019a482fa9239cde2907f79cbef5b0c`, rama `desarrollo`. El Gate `49162975096` terminó `COMPLETED / FAILURE` por interpretar la respuesta numérica directa de creación de catálogo con `ReadDataAsync<long>`.
+- **Corrección exclusiva:** `VerifyDraftDiscardPhysicalAsync` utiliza `JsonSerializer.Deserialize<long>(..., WebJson)` para `catalogCreate`, igual que el patrón ya existente para elementos y operaciones de la biblioteca. Las respuestas envelopadas de fórmulas, funciones, parámetros y rollback permanecen con `ReadDataAsync<T>`.
+- **Revisión estática:** se revisaron el método completo, `SendCatalogoJsonAsync`, `ReadDataAsync<T>`, lecturas numéricas directas, consultas, aserciones de RBAC, descarte de los cuatro recursos, auditoría `UPDATE` + `DISCARD_DRAFT`, rollback, concurrencia y preservación histórica. No se modificó código productivo.
+- **SOURCE_CODE_SHA / FUNCTIONAL_COMMIT_SHA:** `aa262102` (`test(issue-65): corregir lectura numerica de catalogo`).
+- **Verificación COD:** revisión estática focal y `git diff --check`/`git diff --cached --check` sin errores. No se ejecutaron pruebas, builds, lint, restore, Docker, Oracle XE, SQL*Plus, Playwright, HTTP/SQL institucional ni pruebas visuales por orden expresa.
+- **Estado:** `QUALITY_GATE=PENDING_GITHUB_ACTIONS`; `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`. F1/F2, auditoría, SQL, seguridad, concurrencia, rollback y preservación histórica quedan intactos. Issue #65 permanece abierta; Nivel 6 no iniciado.
