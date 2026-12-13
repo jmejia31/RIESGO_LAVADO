@@ -2937,7 +2937,7 @@ test('N5-DOBLE-PANEL y N5-CAT-GESTOR: mantiene geometría fija de dos tarjetas e
     res => res.request().method() === 'POST' && new URL(res.url()).pathname.endsWith('/api/catalogos/matrices') && res.status() === 200
   );
   await page.locator('#btn-guardar-catalogo-central').click();
-  await confirmarAccionInstitucional(page, 'Sí, guardar');
+  await confirmarAccionInstitucional(page, 'Guardar cambios');
   await createCatalogResponse;
   await expect(page.locator('#catalogo-seleccionado-titulo')).toHaveText('Canales de atención UAT');
   await expect(page.locator('.catalog-master')).toContainText('Canales de atención UAT');
@@ -2950,7 +2950,7 @@ test('N5-DOBLE-PANEL y N5-CAT-GESTOR: mantiene geometría fija de dos tarjetas e
     res => res.request().method() === 'POST' && /\/api\/catalogos\/matrices\/\d+\/elementos$/.test(new URL(res.url()).pathname) && res.status() === 200
   );
   await page.locator('#btn-guardar-elem-catalogo').click();
-  await confirmarAccionInstitucional(page, 'Sí, guardar');
+  await confirmarAccionInstitucional(page, 'Guardar elemento');
   await createElementResponse;
   await expect(page.locator('.catalog-detail__body')).toContainText('Portal web');
   expect(createdElementPosts).toBe(1);
