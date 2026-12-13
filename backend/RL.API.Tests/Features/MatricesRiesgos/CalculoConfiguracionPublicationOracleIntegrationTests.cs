@@ -431,11 +431,6 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             Assert.Equal(47, await ScalarIntAsync(verifyConn, "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_ACCION='UPDATE' AND DBMS_LOB.INSTR(AUD_DATOS_NVO, '\"accionNegocio\":\"PUBLISH\"') > 0"));
             _output.WriteLine("ISSUE65_XE_47_PUBLISHED=47/47");
 
-            // Physical draft-discard certification: all four resource families use
-            // the institutional UPDATE audit action and a durable DISCARD_DRAFT event.
-            await VerifyDraftDiscardPhysicalAsync(http, verifyConn, auditToggle);
-            _output.WriteLine("ISSUE65_XE_DRAFT_DISCARD=4/4");
-
             // 12b. N5-CHAIN physical end-to-end on REAL Oracle XE: bind published F03-F09 via RL_MR_FORMULA_USOS
             // to synthetic form version 9902 and execute VersionedCalculationRuntimeService against REAL XE.
             await VerifyPhysicalFormBindingsAndRuntimeOnXeAsync(app.Services, verifyConn, govDeps);
@@ -753,7 +748,13 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             Assert.Equal(3, await ScalarIntAsync(verifyConn, "SELECT PAV_VERSION_ROW FROM RL_MR_PARAMETRO_VERSIONES WHERE PAV_ID=:id", ("id", rbParamVer.Id)));
             _output.WriteLine("ISSUE65_XE_AUDIT_ROLLBACK=PASS");
 
-            // 17. N5-CAT-GESTOR + N5-CAT-REUTILIZACION + DBA proposal scripts 68/69/70 on disposable Governed XE.
+            // Final physical draft-discard certification: execute after all publication, dependency,
+            // historical-pin, catalog-governance, and publication-rollback scenarios have settled.
+            // All four resource families use UPDATE plus a durable DISCARD_DRAFT event.
+            await VerifyDraftDiscardPhysicalAsync(http, verifyConn, auditToggle);
+            _output.WriteLine("ISSUE65_XE_DRAFT_DISCARD=4/4");
+
+            // Final certification marker is emitted only after every physical scenario, including discard.
             _output.WriteLine("ISSUE65_XE_CERTIFICATION=PASS");
         }
         catch (Exception ex)
