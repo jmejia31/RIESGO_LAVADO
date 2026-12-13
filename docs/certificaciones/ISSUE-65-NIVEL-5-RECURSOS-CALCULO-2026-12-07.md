@@ -1435,3 +1435,13 @@ Resultados previamente verdes —incluidos Oracle XE, 47/47 publicaciones, pins,
 - **Verificación COD:** revisión estática focal de imports, símbolos, firmas, DTOs, rutas, roles, SQL parametrizado, bloqueos, transacciones, auditoría, tipos Angular, plantillas, mocks y aserciones; `git diff --check` sin errores. No se ejecutaron pruebas, build, restore, lint, E2E, Docker, Oracle XE, SQL*Plus, Playwright, HTTP/SQL institucional ni pruebas visuales.
 - **Estado:** `QUALITY_GATE=PENDING_GITHUB_ACTIONS`; `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`. Los resultados heredados permanecen distinguidos de la nueva implementación. Issue #65 continúa abierta; Issue #64 congelada; Issue #66 pausada; Nivel 6 prohibido.
 - **Punto de continuación:** commit documental y único push selectivo; verificar `origin/desarrollo` y entregar el enlace del nuevo Quality Gate sin esperar su conclusión.
+
+## UAT-FUNC-03-R1 — corrección de selectores de confirmación E2E — 2026-12-13 — COD
+
+- **Base verificada:** `58af96b08ddf5e3cab5c56ea575cabea1655b6bb`, rama `desarrollo`. Los Quality Gates fallidos `49141175114` y `49142983765` identificaron la misma incompatibilidad en `matrices-uat-integral.spec.ts`; sus resultados no se atribuyen a la corrección nueva.
+- **Corrección exclusiva:** en el escenario `N5-DOBLE-PANEL`/`N5-CAT-GESTOR`, la creación del catálogo usa `Guardar cambios` y la creación del elemento usa `Guardar elemento`, que son las etiquetas reales de las confirmaciones institucionales actuales. No se modificaron componentes, contratos, permisos, persistencia, datos, versiones ni aserciones funcionales.
+- **Revisión relacionada:** las demás confirmaciones del archivo fueron contrastadas con sus flujos reales; `Sí, guardar borrador` pertenece al guardado de evaluación y permanece intacto. No se detectaron incompatibilidades adicionales comprobadas.
+- **SOURCE_CODE_SHA / FUNCTIONAL_COMMIT_SHA:** `5ab31f85` (`test(issue-65): actualizar selectores de confirmacion UAT`).
+- **Archivo funcional:** `frontend/rl-app/e2e/matrices-uat-integral.spec.ts`.
+- **Verificación COD:** revisión estática focal y `git diff --check`/`git diff --cached --check` sin errores. No se ejecutaron pruebas, builds, lint, Docker, Oracle XE, Playwright ni accesos institucionales; GitHub Actions debe ejecutar la validación.
+- **Estado:** `QUALITY_GATE=PENDING_GITHUB_ACTIONS`; `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`. Issue #65 continúa abierta y Nivel 6 no iniciado.

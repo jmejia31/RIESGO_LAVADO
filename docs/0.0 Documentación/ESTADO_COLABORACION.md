@@ -7774,3 +7774,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Protecciones:** cambios ajenos fuera del stage; publicados, históricos, hashes, pins, MP01, motor, permisos, main, producción, #64, #66 y Nivel 6 intactos. Issue #65 permanece abierta.
 - **Punto exacto:** recalcular ambos sidecars sobre bytes definitivos, commit documental, único push selectivo, verificar `origin/desarrollo` y entregar el nuevo enlace del Quality Gate sin esperar su resultado.
 
+# ESTADO VIGENTE — COD, Issue #65 Nivel 5, UAT-FUNC-03-R1 (2026-12-13)
+
+- **Continuidad:** base `58af96b08ddf5e3cab5c56ea575cabea1655b6bb`; los Gates `49141175114` y `49142983765` fallaron por selectores obsoletos en dos confirmaciones E2E.
+- **Corrección:** `matrices-uat-integral.spec.ts` usa `Guardar cambios` al guardar el catálogo y `Guardar elemento` al guardar un elemento. No se modificó código productivo ni se repitió UAT-UI-02/UAT-FUNC-03.
+- **Revisión:** las confirmaciones restantes del escenario fueron contrastadas; `Sí, guardar borrador` corresponde al flujo de evaluación y se conserva.
+- **Código:** commit funcional `5ab31f85`; pruebas locales, builds, lint, Docker, Oracle XE, Playwright y accesos institucionales no ejecutados por orden expresa.
+- **Trazabilidad:** expediente, ambos sidecars y bitácora se actualizan sobre los bytes definitivos; `QUALITY_GATE=PENDING_GITHUB_ACTIONS`, `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`. Issue #65 abierta; Nivel 6 no iniciado.
+

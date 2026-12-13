@@ -15296,3 +15296,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Riesgos y límites:** el estado persistido de catálogo sigue siendo `RETIRED` por contrato físico existente; la intención de descarte se conserva en auditoría y no se elimina ninguna fila. No se modifican MP01, publicaciones, históricos, pins, main, producción, #64, #66 ni Nivel 6.
 - **Punto exacto:** commit funcional, commit documental, único push selectivo, verificación remota y entrega del nuevo Quality Gate sin declarar PASS anticipado. Issue #65 permanece abierta.
 
+# 2026-12-13 — Issue #65 Nivel 5: UAT-FUNC-03-R1, selectores de confirmación E2E (COD)
+
+- **Base y alcance:** `58af96b08ddf5e3cab5c56ea575cabea1655b6bb`, rama `desarrollo`; corrección exclusiva de dos selectores en `frontend/rl-app/e2e/matrices-uat-integral.spec.ts`. Los Gates `49141175114` y `49142983765` fallaron por esta incompatibilidad.
+- **Cambio:** `Sí, guardar` → `Guardar cambios` para guardar el catálogo; `Sí, guardar` → `Guardar elemento` para guardar su elemento. Las demás confirmaciones relacionadas fueron revisadas y permanecen sin cambios.
+- **Commit funcional:** `5ab31f85`.
+- **Verificación:** revisión estática focal y `git diff --check`/`git diff --cached --check` (`PASS`). No se ejecutaron pruebas, builds, lint, Docker, Oracle XE ni Playwright; CI queda a cargo de GitHub Actions.
+- **Documentación/publicación:** expediente, sidecars, estado y esta bitácora se actualizan en el commit documental; cambios ajenos permanecen fuera del stage. Issue #65 abierta; Nivel 6 prohibido.
+
