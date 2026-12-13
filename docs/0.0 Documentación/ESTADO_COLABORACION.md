@@ -7764,3 +7764,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Trazabilidad:** expediente, ambos sidecars y bitácora se actualizarán sobre los bytes definitivos en el commit documental. `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`.
 - **Punto de continuación:** calcular/verificar sidecars, commit documental, único push selectivo, comprobar `origin/desarrollo` y entregar el nuevo enlace de Quality Gate sin esperar CI. Issue #65 abierta; Nivel 6 prohibido.
 
+# ESTADO VIGENTE — COD, Issue #65 Nivel 5, UAT-FUNC-03 (2026-12-13)
+
+- **Continuidad:** base remota `2c0a3466f3acec7406a83b1b634a71e6e2462af8`; UAT-UI-02 permanece preservado. El nuevo delta está limitado al descarte gobernado de borradores en Fórmulas, Funciones, Parámetros y Catálogos.
+- **Código:** rutas administrativas DRAFT→ARCHIVED para cálculo con `VersionRow`, locks, comprobación de usos/pins exactos y auditoría `DISCARD_DRAFT`; catálogo conserva el endpoint de retiro, pero exige la intención estructurada `DISCARD_DRAFT`, DRAFT/inactivo y auditoría `CATALOG_DRAFT_DISCARDED`. Frontend agrega confirmación única, icono `reject`, revalidación de identidad y recarga autoritativa.
+- **Regresiones:** RBAC/contratos de las tres rutas nuevas y spec Angular de confirmación, cancelación, fila obsoleta, selección y separación del retiro. No ejecutadas localmente por orden expresa.
+- **Verificación:** revisión estática focal y `git diff --check` (`PASS`). Pruebas, build, lint, restore, E2E, Docker, Oracle XE, SQL*Plus, Playwright, accesos institucionales y UAT visual quedan pendientes de GitHub Actions, CHAT y Javier.
+- **Trazabilidad:** expediente, sidecars, bitácora y estado se actualizan en el commit documental; `QUALITY_GATE=PENDING_GITHUB_ACTIONS`, `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`. No se declara certificación ni se atribuyen Gate históricos al nuevo código.
+- **Protecciones:** cambios ajenos fuera del stage; publicados, históricos, hashes, pins, MP01, motor, permisos, main, producción, #64, #66 y Nivel 6 intactos. Issue #65 permanece abierta.
+- **Punto exacto:** recalcular ambos sidecars sobre bytes definitivos, commit documental, único push selectivo, verificar `origin/desarrollo` y entregar el nuevo enlace del Quality Gate sin esperar su resultado.
+

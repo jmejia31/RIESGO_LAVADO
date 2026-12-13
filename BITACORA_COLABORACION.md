@@ -15286,3 +15286,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Publicación/estado:** cambios ajenos fuera del stage; expediente, sidecars y estado se actualizan en el commit documental. `QUALITY_GATE=PENDING_GITHUB_ACTIONS`, `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`; Issue #65 abierta, #64 congelada, #66 pausada, Nivel 6 prohibido.
 - **Punto exacto:** recalcular sidecars, commit documental, único push selectivo, verificación remota y entrega del nuevo Gate sin esperar su conclusión.
 
+# 2026-12-13 — Issue #65 Nivel 5: UAT-FUNC-03, descarte gobernado de borradores (COD)
+
+- **Base y alcance:** `2c0a3466f3acec7406a83b1b634a71e6e2462af8`, rama `desarrollo`; fórmulas, funciones, parámetros y catálogos. Se preserva UAT-UI-02 y todo el trabajo ajeno fuera del stage.
+- **Cambios funcionales:** endpoints administrativos DRAFT→ARCHIVED para las tres familias de cálculo con locks, `VersionRow`, referencias exactas y auditoría diferenciada; catálogo reutiliza el endpoint de retiro con `accion=DISCARD_DRAFT`, exige DRAFT/inactivo y registra `CATALOG_DRAFT_DISCARDED`. Frontend añade confirmación única, identidad/versionado y recarga autoritativa.
+- **Pruebas incorporadas:** regresión RBAC/contratos de rutas nuevas, guardas de persistencia y spec Angular para confirmación, cancelación, fila de concurrencia y separación del retiro ordinario. No ejecutadas localmente por restricción expresa; CI queda a cargo de GitHub Actions.
+- **Verificación:** revisión estática focal y `git diff --check` realizados. No se ejecutaron tests, compilaciones, restore, lint, E2E, Docker, Oracle XE, SQL*Plus, Playwright, accesos institucionales ni UAT visual.
+- **Trazabilidad:** expediente y sidecars se recalcularán después del commit funcional y sobre los bytes documentales definitivos. `QUALITY_GATE=PENDING_GITHUB_ACTIONS`, `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`.
+- **Riesgos y límites:** el estado persistido de catálogo sigue siendo `RETIRED` por contrato físico existente; la intención de descarte se conserva en auditoría y no se elimina ninguna fila. No se modifican MP01, publicaciones, históricos, pins, main, producción, #64, #66 ni Nivel 6.
+- **Punto exacto:** commit funcional, commit documental, único push selectivo, verificación remota y entrega del nuevo Quality Gate sin declarar PASS anticipado. Issue #65 permanece abierta.
+
