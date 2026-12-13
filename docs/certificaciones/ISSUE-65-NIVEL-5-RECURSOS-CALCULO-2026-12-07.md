@@ -1389,6 +1389,29 @@ Resultados previamente verdes —incluidos Oracle XE, 47/47 publicaciones, pins,
 - **Verificación COD:** revisión estática focal y `git diff --check`; no se ejecutaron pruebas, compilaciones, lint, restore, Docker, Oracle XE, Playwright, SQL, servidores ni accesos institucionales. A01–A13 permanecen con significado original y `UAT_PENDING`.
 - **Preservación:** no se tocaron componentes productivos, backend, DBA, workflows, permisos, motor, fórmulas, publicaciones, pins, MP01, históricos, Excel, `main`, producción, #64, #66 ni Nivel 6. Issue #65 continúa abierta.
 
+## UAT-UI-02 — confirmaciones diferidas e iconos de versión — 2026-12-13 — COD
+
+- `BASELINE_SOURCE_CODE_SHA=99b4e25da8455af7fb7eed47bdaa5dd5ca0c45ff`.
+- `BASELINE_FUNCTIONAL_SHA=df1886a13154d9cf30931eff21a28ef5652cd16a`.
+- `BASELINE_QUALITY_GATE=49137000270 (COMPLETED/SUCCESS, heredado y no atribuido al nuevo delta)`.
+- `FUNCTIONAL_COMMIT_SHA=780dba87bf6787634def312448d260521018a568`.
+- `QUALITY_GATE_RUN=PENDING_GITHUB_ACTIONS`; no se declara PASS ni aceptación UAT anticipada.
+
+### Correcciones UAT-UI-02
+
+- **T01:** los cuatro controles de nueva versión usan el icono institucional `versions`; los controles de alta mantienen `create`, incluidos `Agregar elemento` y los encabezados de recursos. Se preservan etiquetas, colores, orden, permisos y UAT-UI-01.
+- **T02:** abrir catálogo aprobado/DRAFT, editar un elemento o preparar uno nuevo solo copia datos locales; no abre confirmación, no crea/reutiliza DRAFT y no escribe. El editor aprobado se habilita localmente sin convertir la revisión publicada en editable.
+- **T03:** cancelar un editor limpio cierra directamente; cancelar uno sucio solicita una sola confirmación y respeta rechazo/aceptación sin perder o persistir datos. Cambiar selección, pestaña o cerrar detalle aplica la misma guarda.
+- **T04:** guardar cambios confirma una vez, recupera o crea el DRAFT correspondiente y escribe solo allí; el no-op no crea DRAFT. Las mutaciones administrativas pasan el marcador interno del interceptor para evitar una segunda ventana sin deshabilitar la confirmación global.
+- **T05–T07:** las operaciones de elementos conservan identidad por código/ID, recargan desde la respuesta autoritativa y mantienen guardas, históricos, dependencias, RBAC y separación de usuarios. Las regresiones de comportamiento y cabeceras fueron incorporadas al spec focal y al spec del servicio.
+
+### Archivos y verificación
+
+- **Archivos funcionales:** `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/configuracion-calculo/configuracion-calculo.component.ts`, `.html`, `.spec.ts`, `frontend/rl-app/src/app/core/configuration/catalogo.service.ts` y `.spec.ts`.
+- **No modificados:** backend, base de datos, scripts DBA, permisos, motor, fórmulas, recursos institucionales, versiones publicadas, históricos, MP01, `main`, producción, #64, #66 y Nivel 6.
+- **Verificación COD:** revisión estática focal de imports, firmas, tipos, plantillas, contratos de servicio, mocks, aserciones y flujo de confirmación; `git diff --check` y `git diff --cached --check` sin errores. No se ejecutaron pruebas, builds, lint, restore, Docker, Oracle XE, SQL*Plus, Playwright, servidores, HTTP/SQL institucional ni pruebas visuales por orden expresa.
+- **Estado de evidencia:** `READY_FOR_INDEPENDENT_REVIEW`; CI queda a cargo de GitHub Actions y la aceptación visual/funcional a Javier y CHAT. Issue #65 permanece abierta; Nivel 6 no iniciado.
+
 ## UAT-UI-01 — normalización visual de acciones — 2026-12-13 — COD
 
 - **Base verificada:** rama `desarrollo`, HEAD `0e17cf95ad138ebf089db52a634361bd59b3ed79`; Gate heredado `48945971419 SUCCESS`, ejecutado sobre ese SHA y preservado sin repetición.

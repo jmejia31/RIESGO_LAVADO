@@ -7753,3 +7753,14 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Protecciones:** cambios ajenos fuera del stage; no se toca backend, DBA, MP01, recursos, pins, históricos, motor, main, producción, #64, #66 ni Nivel 6. Issue #65 permanece abierta.
 - **Punto exacto:** calcular SHA del expediente, actualizar ambos sidecars, crear commit documental, hacer un único push selectivo, verificar `origin/desarrollo` y obtener el enlace del nuevo Gate sin esperar CI. UAT visual de Javier/CHAT pendiente.
 
+# ESTADO VIGENTE — COD, Issue #65 Nivel 5, UAT-UI-02 (2026-12-13)
+
+- **Continuidad:** base `99b4e25da8455af7fb7eed47bdaa5dd5ca0c45ff`; UAT-UI-01 funcional `df1886a13154d9cf30931eff21a28ef5652cd16a`; Gate heredado `49137000270 COMPLETED/SUCCESS`, preservado y no repetido.
+- **Código:** `780dba87bf6787634def312448d260521018a568`; solo frontend de configuración de cálculo y servicio/spec de catálogos.
+- **UAT-UI-02:** iconos `versions` separados de `create`; editores de catálogos/elementos sin confirmación ni escritura anticipada; confirmación única para cambios, descarte sucio y operaciones mutantes; cabecera interna reutilizada para evitar doble modal sin desactivar el interceptor.
+- **Preservación:** UAT-UI-01, permisos, separación de usuarios, DRAFT/históricos, versiones publicadas, dependencias, backend, base de datos, MP01, recursos institucionales, `main`, producción, #64, #66 y Nivel 6 intactos.
+- **Regresiones:** spec focal cubre iconos, apertura sin mutación, descarte rechazado/aceptado, preparación de DRAFT al guardar y mapeo estable de elementos; spec del servicio cubre las cabeceras del contrato del interceptor.
+- **Verificación:** revisión estática focal y `git diff --check` realizados (`PASS`). No se ejecutaron tests, builds, lint, restore, E2E, Docker, Oracle XE, SQL*Plus, servidores, acceso institucional ni pruebas visuales. `QUALITY_GATE=PENDING_GITHUB_ACTIONS`.
+- **Trazabilidad:** expediente, ambos sidecars y bitácora se actualizarán sobre los bytes definitivos en el commit documental. `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`.
+- **Punto de continuación:** calcular/verificar sidecars, commit documental, único push selectivo, comprobar `origin/desarrollo` y entregar el nuevo enlace de Quality Gate sin esperar CI. Issue #65 abierta; Nivel 6 prohibido.
+

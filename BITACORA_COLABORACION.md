@@ -15274,3 +15274,15 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Estado:** nuevo Gate `PENDING_GITHUB_ACTIONS`; no se declara PASS ni aprobación UAT. Issue #65 abierta; #64 congelada; #66 pausada; Nivel 6 prohibido.
 - **Punto exacto:** actualizar expediente, ambos sidecars, estado, crear commit documental, realizar un único push selectivo, verificar HEAD remoto y registrar el enlace del nuevo Quality Gate sin esperar su conclusión.
 
+# UAT-UI-02 — confirmaciones diferidas e iconos de versión — 2026-12-13 11:30 -06:00 — COD
+
+- **Rama y continuidad:** `desarrollo`; base `99b4e25da8455af7fb7eed47bdaa5dd5ca0c45ff`; funcional UAT-UI-01 `df1886a13154d9cf30931eff21a28ef5652cd16a`; Gate heredado `49137000270 COMPLETED/SUCCESS`, preservado y no repetido.
+- **Objetivo:** diferenciar `create`/`versions`, impedir confirmaciones y escrituras al abrir editores, confirmar una sola vez al guardar/descartar/operar y eliminar la doble confirmación del flujo de catálogos.
+- **Commit funcional:** `780dba87bf6787634def312448d260521018a568`.
+- **Archivos:** `configuracion-calculo.component.ts`, `.html`, `.spec.ts`, `catalogo.service.ts` y `catalogo.service.spec.ts`.
+- **Corrección:** el editor aprobado trabaja localmente; DRAFT se recupera o crea solo al guardar/operar; elementos se resuelven por código estable y la recarga es autoritativa. El servicio propaga `X-RL-Confirmado` y metadatos internos, que el interceptor elimina antes de red.
+- **Regresiones:** iconos institucionales, apertura sin llamadas, descarte aceptado/rechazado, guardado sobre DRAFT y cabeceras de confirmación. UAT-UI-01, permisos, históricos y versiones publicadas permanecen intactos.
+- **Verificación:** revisión estática focal y `git diff --check`/`git diff --cached --check` (`PASS`). No se ejecutaron pruebas, build, lint, restore, E2E, Docker, Oracle XE, SQL*Plus, servidores, HTTP/SQL institucional ni pruebas visuales; CI queda a cargo de GitHub Actions y UAT a Javier/CHAT.
+- **Publicación/estado:** cambios ajenos fuera del stage; expediente, sidecars y estado se actualizan en el commit documental. `QUALITY_GATE=PENDING_GITHUB_ACTIONS`, `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`; Issue #65 abierta, #64 congelada, #66 pausada, Nivel 6 prohibido.
+- **Punto exacto:** recalcular sidecars, commit documental, único push selectivo, verificación remota y entrega del nuevo Gate sin esperar su conclusión.
+
