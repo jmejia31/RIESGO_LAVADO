@@ -1,10 +1,24 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable, filter, finalize, map, shareReplay } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Rol, Dominio, Modulo, CatalogoMatrices, CatalogoBibliotecaAdministracionDto } from './catalogo.models';
 import { createHttpErrorScopeContext, HttpErrorScope } from '../http/http-error-scope';
 import { SessionScopeService } from '../auth/session-scope.service';
+import {
+  CONFIRMACION_BOTON_HEADER,
+  CONFIRMACION_CAMBIOS_HEADER,
+  CONFIRMACION_ICONO_HEADER,
+  CONFIRMACION_TEXTO_HEADER,
+  CONFIRMACION_TITULO_HEADER
+} from '../interceptors/confirmacion-cambios.interceptor';
+
+export interface CatalogoMutationConfirmation {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  icon?: 'question' | 'warning';
+}
 
 @Injectable({
   providedIn: 'root'
@@ -81,75 +95,88 @@ export class CatalogoService {
     });
   }
 
-  crearMatriz(codigo: string, nombre: string, rolSemantico?: string | null): Observable<number> {
+  private mutationOptions(confirmation?: CatalogoMutationConfirmation) {
+    let headers = new HttpHeaders();
+    if (confirmation) {
+      headers = headers
+        .set(CONFIRMACION_CAMBIOS_HEADER, '1')
+        .set(CONFIRMACION_TITULO_HEADER, confirmation.title)
+        .set(CONFIRMACION_TEXTO_HEADER, confirmation.message)
+        .set(CONFIRMACION_BOTON_HEADER, confirmation.confirmLabel)
+        .set(CONFIRMACION_ICONO_HEADER, confirmation.icon ?? 'question');
+    }
+    return { context: createHttpErrorScopeContext('local'), headers };
+  }
+
+  crearMatriz(codigo: string, nombre: string, rolSemantico?: string | null, confirmation?: CatalogoMutationConfirmation): Observable<number> {
     return this.http.post<number>(
       `${this.apiUrl}/matrices`,
       { codigo, nombre, rolSemantico: rolSemantico ?? null },
-      { context: createHttpErrorScopeContext('local') }
+      this.mutationOptions(confirmation)
     );
   }
 
-  crearVersionMatriz(id: number): Observable<number> {
+  crearVersionMatriz(id: number, confirmation?: CatalogoMutationConfirmation): Observable<number> {
     return this.http.post<number>(
       `${this.apiUrl}/matrices/${id}/versiones`,
       {},
-      { context: createHttpErrorScopeContext('local') }
+      this.mutationOptions(confirmation)
     );
   }
 
-  enviarRevisionMatriz(id: number, comentario?: string | null): Observable<boolean> {
+  enviarRevisionMatriz(id: number, comentario?: string | null, confirmation?: CatalogoMutationConfirmation): Observable<boolean> {
     return this.http.post<boolean>(
       `${this.apiUrl}/matrices/${id}/revision`,
       { comentario: comentario ?? null },
-      { context: createHttpErrorScopeContext('local') }
+      this.mutationOptions(confirmation)
     );
   }
 
-  aprobarMatriz(id: number, comentario?: string | null): Observable<boolean> {
+  aprobarMatriz(id: number, comentario?: string | null, confirmation?: CatalogoMutationConfirmation): Observable<boolean> {
     return this.http.post<boolean>(
       `${this.apiUrl}/matrices/${id}/aprobar`,
       { comentario: comentario ?? null },
-      { context: createHttpErrorScopeContext('local') }
+      this.mutationOptions(confirmation)
     );
   }
 
-  retirarMatriz(id: number, comentario?: string | null): Observable<boolean> {
+  retirarMatriz(id: number, comentario?: string | null, confirmation?: CatalogoMutationConfirmation): Observable<boolean> {
     return this.http.post<boolean>(
       `${this.apiUrl}/matrices/${id}/retirar`,
       { comentario: comentario ?? null },
-      { context: createHttpErrorScopeContext('local') }
+      this.mutationOptions(confirmation)
     );
   }
 
-  actualizarMatriz(id: number, nombre: string, activo: boolean, rolSemantico?: string | null): Observable<boolean> {
+  actualizarMatriz(id: number, nombre: string, activo: boolean, rolSemantico?: string | null, confirmation?: CatalogoMutationConfirmation): Observable<boolean> {
     return this.http.put<boolean>(
       `${this.apiUrl}/matrices/${id}`,
       { nombre, activo, rolSemantico: rolSemantico ?? null },
-      { context: createHttpErrorScopeContext('local') }
+      this.mutationOptions(confirmation)
     );
   }
 
-  crearElemento(catalogoId: number, codigo: string, valor: string, orden: number): Observable<number> {
+  crearElemento(catalogoId: number, codigo: string, valor: string, orden: number, confirmation?: CatalogoMutationConfirmation): Observable<number> {
     return this.http.post<number>(
       `${this.apiUrl}/matrices/${catalogoId}/elementos`,
       { codigo, valor, orden },
-      { context: createHttpErrorScopeContext('local') }
+      this.mutationOptions(confirmation)
     );
   }
 
-  actualizarElemento(id: number, valor: string, orden: number, activo: boolean): Observable<boolean> {
+  actualizarElemento(id: number, valor: string, orden: number, activo: boolean, confirmation?: CatalogoMutationConfirmation): Observable<boolean> {
     return this.http.put<boolean>(
       `${this.apiUrl}/matrices/elementos/${id}`,
       { valor, orden, activo },
-      { context: createHttpErrorScopeContext('local') }
+      this.mutationOptions(confirmation)
     );
   }
 
-  reordenarElementos(catalogoId: number, elementoId: number, vecinoId: number, elementoOrdenEsperado: number, vecinoOrdenEsperado: number): Observable<boolean> {
+  reordenarElementos(catalogoId: number, elementoId: number, vecinoId: number, elementoOrdenEsperado: number, vecinoOrdenEsperado: number, confirmation?: CatalogoMutationConfirmation): Observable<boolean> {
     return this.http.post<boolean>(
       `${this.apiUrl}/matrices/${catalogoId}/elementos/reordenar`,
       { elementoId, vecinoId, elementoOrdenEsperado, vecinoOrdenEsperado },
-      { context: createHttpErrorScopeContext('local') }
+      this.mutationOptions(confirmation)
     );
   }
 }

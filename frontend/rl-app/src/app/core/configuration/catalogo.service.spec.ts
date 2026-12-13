@@ -37,6 +37,22 @@ describe('CatalogoService matrices', () => {
     request.flush(12);
   });
 
+  it('marks a component-confirmed catalog mutation for the global confirmation interceptor', () => {
+    service.crearVersionMatriz(7, {
+      title: 'Crear versión',
+      message: 'Se creará un borrador.',
+      confirmLabel: 'Continuar',
+      icon: 'question'
+    }).subscribe();
+    const request = http.expectOne('http://localhost:5043/api/catalogos/matrices/7/versiones');
+    expect(request.request.headers.get('X-RL-Confirmado')).toBe('1');
+    expect(request.request.headers.get('X-RL-Confirmacion-Titulo')).toBe('Crear versión');
+    expect(request.request.headers.get('X-RL-Confirmacion-Texto')).toBe('Se creará un borrador.');
+    expect(request.request.headers.get('X-RL-Confirmacion-Boton')).toBe('Continuar');
+    expect(request.request.headers.get('X-RL-Confirmacion-Icono')).toBe('question');
+    request.flush(8);
+  });
+
   it('preserves global module lookup by default and accepts a local consumer scope', () => {
     service.modulos().subscribe();
     const globalRequest = http.expectOne('http://localhost:5043/api/catalogos/modulos');
