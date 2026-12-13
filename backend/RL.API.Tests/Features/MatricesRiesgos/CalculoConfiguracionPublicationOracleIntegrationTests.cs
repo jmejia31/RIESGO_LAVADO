@@ -1354,7 +1354,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             new RL.API.Features.Catalogos.Contracts.CrearCatalogoMatricesDto("CAT_I65_DISCARD", "Catálogo descarte físico", "CAPTURA"),
             1001, SystemRoles.Administrador);
         Assert.Equal(HttpStatusCode.OK, catalogCreate.StatusCode);
-        long catalogId = await ReadDataAsync<long>(catalogCreate);
+        long catalogId = JsonSerializer.Deserialize<long>(await catalogCreate.Content.ReadAsStringAsync(), WebJson);
         HttpResponseMessage elementCreate = await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogId}/elementos",
             new RL.API.Features.Catalogos.Contracts.CrearElementoCatalogoMatricesDto("KEEP", "Conservar", 1),
             1001, SystemRoles.Administrador);
