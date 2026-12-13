@@ -1457,8 +1457,8 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
             int affected = await Execute(c, tx, update, P("id", id), P("row", dto.VersionRow));
             if (affected != 1) { await tx.RollbackAsync(); return false; }
             string before = JsonSerializer.Serialize(new { code, version, hash, state = "DRAFT", masterId, versionRow = dto.VersionRow });
-            string after = JsonSerializer.Serialize(new { code, version, hash, state = "ARCHIVED", masterId, versionRow = dto.VersionRow + 1 });
-            await _auditoria.RegistrarAsync(c, tx, table, id.ToString(), "DISCARD_DRAFT", before, after, userId, null, ip, Modulo);
+            string after = JsonSerializer.Serialize(new { evento = "DISCARD_DRAFT", code, version, hash, state = "ARCHIVED", masterId, versionRow = dto.VersionRow + 1 });
+            await _auditoria.RegistrarAsync(c, tx, table, id.ToString(), "UPDATE", before, after, userId, null, ip, Modulo);
             await tx.CommitAsync();
             return true;
         }

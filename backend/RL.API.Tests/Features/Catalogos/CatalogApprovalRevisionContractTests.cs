@@ -93,6 +93,12 @@ public sealed class CatalogApprovalRevisionContractTests
         Assert.DoesNotContain("AUD_ACCION='CATALOG_RETIRED'", guard, System.StringComparison.Ordinal);
         Assert.Contains("c.CAT_HASH", guard, System.StringComparison.Ordinal);
         Assert.Contains("r.CREV_HASH", guard, System.StringComparison.Ordinal);
+
+        string catalog = ReadCatalogRepository();
+        Assert.Contains("descartarBorrador ? \"DISCARD_DRAFT\" : \"CATALOG_RETIRED\"", catalog, System.StringComparison.Ordinal);
+        Assert.Contains("string audAccion = action is", catalog, System.StringComparison.Ordinal);
+        Assert.Contains("? \"INSERT\"", catalog, System.StringComparison.Ordinal);
+        Assert.Contains(": \"UPDATE\"", catalog, System.StringComparison.Ordinal);
     }
 
     private static string ReadCatalogRepository()

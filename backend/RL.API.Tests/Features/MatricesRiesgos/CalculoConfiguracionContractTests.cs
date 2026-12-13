@@ -330,6 +330,13 @@ public sealed class CalculoConfiguracionContractTests
         Assert.Contains("_auditoria.RegistrarAsync", repository, StringComparison.Ordinal);
         Assert.Contains("VersionRow", repository, StringComparison.Ordinal);
         Assert.Contains("DISCARD_DRAFT", repository, StringComparison.Ordinal);
+        int discardStart = repository.IndexOf("private async Task<bool> DiscardVersionState", StringComparison.Ordinal);
+        int discardEnd = repository.IndexOf("private async Task<bool> ChangeVersionState", discardStart, StringComparison.Ordinal);
+        Assert.True(discardStart >= 0 && discardEnd > discardStart);
+        string discardBody = repository[discardStart..discardEnd];
+        Assert.Contains("evento = \"DISCARD_DRAFT\"", discardBody, StringComparison.Ordinal);
+        Assert.Contains("id.ToString(), \"UPDATE\"", discardBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("id.ToString(), \"DISCARD_DRAFT\"", discardBody, StringComparison.Ordinal);
     }
 
     [Fact]

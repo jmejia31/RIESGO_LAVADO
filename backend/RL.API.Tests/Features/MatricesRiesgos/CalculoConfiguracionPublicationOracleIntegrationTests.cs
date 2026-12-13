@@ -431,6 +431,11 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             Assert.Equal(47, await ScalarIntAsync(verifyConn, "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_ACCION='UPDATE' AND DBMS_LOB.INSTR(AUD_DATOS_NVO, '\"accionNegocio\":\"PUBLISH\"') > 0"));
             _output.WriteLine("ISSUE65_XE_47_PUBLISHED=47/47");
 
+            // Physical draft-discard certification: all four resource families use
+            // the institutional UPDATE audit action and a durable DISCARD_DRAFT event.
+            await VerifyDraftDiscardPhysicalAsync(http, verifyConn, auditToggle);
+            _output.WriteLine("ISSUE65_XE_DRAFT_DISCARD=4/4");
+
             // 12b. N5-CHAIN physical end-to-end on REAL Oracle XE: bind published F03-F09 via RL_MR_FORMULA_USOS
             // to synthetic form version 9902 and execute VersionedCalculationRuntimeService against REAL XE.
             await VerifyPhysicalFormBindingsAndRuntimeOnXeAsync(app.Services, verifyConn, govDeps);
@@ -817,7 +822,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             AUD_ID NUMBER(15) PRIMARY KEY,
             AUD_TABLA VARCHAR2(128) NOT NULL,
             AUD_REGISTRO_ID VARCHAR2(100) NOT NULL,
-            AUD_ACCION VARCHAR2(20) NOT NULL,
+            AUD_ACCION VARCHAR2(10) NOT NULL,
             AUD_DATOS_ANT CLOB,
             AUD_DATOS_NVO CLOB,
             AUD_USR_ID NUMBER(10),
@@ -1260,6 +1265,168 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
 
     private static string ComputeRawSha256(string text) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
+
+    private static async Task VerifyDraftDiscardPhysicalAsync(HttpClient http, OracleConnection connection, AuditFailureToggle auditToggle)
+    {
+        // Formula: RBAC, DRAFT -> ARCHIVED, immutable hash and institutional audit action.
+        HttpResponseMessage formulaCreate = await SendJsonAsync(http, HttpMethod.Post, "/api/matrices-riesgos/configuracion-calculo/formulas",
+            new CrearFormulaDto
+            {
+                Codigo = "F_I65_DISCARD",
+                Nombre = "Fórmula descarte físico",
+                VersionInicial = new CrearFormulaVersionDto { Expresion = "1+1", TipoResultado = "DECIMAL" }
+            }, 1001, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.OK, formulaCreate.StatusCode);
+        long formulaId = await ReadDataAsync<long>(formulaCreate);
+        FormulaVersionDto formulaVersion = Assert.Single(await ReadDataAsync<List<FormulaVersionDto>>(
+            await SendAsync(http, HttpMethod.Get, $"/api/matrices-riesgos/configuracion-calculo/formulas/{formulaId}/versiones", 1001, SystemRoles.Administrador)));
+        string formulaHash = await ScalarTextAsync(connection, "SELECT FOV_HASH FROM RL_MR_FORMULA_VERSIONES WHERE FOV_ID=:id", ("id", formulaVersion.Id));
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendJsonAsync(http, HttpMethod.Post,
+            $"/api/matrices-riesgos/configuracion-calculo/formula-versiones/{formulaVersion.Id}/descartar",
+            new CambiarEstadoConfiguracionDto { Estado = "ARCHIVED", VersionRow = formulaVersion.VersionRow }, 1005, "Analista")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Post,
+            $"/api/matrices-riesgos/configuracion-calculo/formula-versiones/{formulaVersion.Id}/descartar",
+            new CambiarEstadoConfiguracionDto { Estado = "ARCHIVED", VersionRow = formulaVersion.VersionRow }, 1001, SystemRoles.Administrador)).StatusCode);
+        Assert.Equal("ARCHIVED", await ScalarTextAsync(connection, "SELECT FOV_ESTADO FROM RL_MR_FORMULA_VERSIONES WHERE FOV_ID=:id", ("id", formulaVersion.Id)));
+        Assert.Equal(formulaVersion.VersionRow + 1, await ScalarIntAsync(connection, "SELECT FOV_VERSION_ROW FROM RL_MR_FORMULA_VERSIONES WHERE FOV_ID=:id", ("id", formulaVersion.Id)));
+        Assert.Equal(formulaHash, await ScalarTextAsync(connection, "SELECT FOV_HASH FROM RL_MR_FORMULA_VERSIONES WHERE FOV_ID=:id", ("id", formulaVersion.Id)));
+        await AssertDiscardAuditAsync(connection, "RL_MR_FORMULA_VERSIONES", formulaVersion.Id);
+
+        // Function: distinct resource contract and durable audit event.
+        HttpResponseMessage functionCreate = await SendJsonAsync(http, HttpMethod.Post, "/api/matrices-riesgos/configuracion-calculo/funciones",
+            new CrearFuncionDto
+            {
+                Codigo = "FN_I65_DISCARD",
+                Nombre = "Función descarte físico",
+                Categoria = "CONTROL",
+                VersionInicial = new CrearFuncionVersionDto
+                {
+                    Tipo = "COMPOSITE",
+                    TipoResultado = "DECIMAL",
+                    DefinicionDsl = "LOOKUP(\"CAT_EFECTIVIDAD_NIVEL\", ESCALA, \"NUMBER\")",
+                    MinArity = 1,
+                    MaxArity = 1,
+                    Argumentos = [new FuncionArgumentoGuardarDto { Posicion = 1, Codigo = "ESCALA", Nombre = "Escala", Tipo = "TEXT", Requerido = true }]
+                }
+            }, 1001, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.OK, functionCreate.StatusCode);
+        long functionId = await ReadDataAsync<long>(functionCreate);
+        FuncionVersionDto functionVersion = Assert.Single(await ReadDataAsync<List<FuncionVersionDto>>(
+            await SendAsync(http, HttpMethod.Get, $"/api/matrices-riesgos/configuracion-calculo/funciones/{functionId}/versiones", 1001, SystemRoles.Administrador)));
+        string functionHash = await ScalarTextAsync(connection, "SELECT FUV_HASH FROM RL_MR_FUNCION_VERSIONES WHERE FUV_ID=:id", ("id", functionVersion.Id));
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendJsonAsync(http, HttpMethod.Post,
+            $"/api/matrices-riesgos/configuracion-calculo/funcion-versiones/{functionVersion.Id}/descartar",
+            new CambiarEstadoConfiguracionDto { Estado = "ARCHIVED", VersionRow = functionVersion.VersionRow }, 1005, "Analista")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Post,
+            $"/api/matrices-riesgos/configuracion-calculo/funcion-versiones/{functionVersion.Id}/descartar",
+            new CambiarEstadoConfiguracionDto { Estado = "ARCHIVED", VersionRow = functionVersion.VersionRow }, 1001, SystemRoles.Administrador)).StatusCode);
+        Assert.Equal("ARCHIVED", await ScalarTextAsync(connection, "SELECT FUV_ESTADO FROM RL_MR_FUNCION_VERSIONES WHERE FUV_ID=:id", ("id", functionVersion.Id)));
+        Assert.Equal(functionHash, await ScalarTextAsync(connection, "SELECT FUV_HASH FROM RL_MR_FUNCION_VERSIONES WHERE FUV_ID=:id", ("id", functionVersion.Id)));
+        await AssertDiscardAuditAsync(connection, "RL_MR_FUNCION_VERSIONES", functionVersion.Id);
+
+        // Parameter: preserve the value/hash while archiving the draft atomically.
+        HttpResponseMessage parameterCreate = await SendJsonAsync(http, HttpMethod.Post, "/api/matrices-riesgos/configuracion-calculo/parametros",
+            new CrearParametroDto
+            {
+                Codigo = "P_I65_DISCARD",
+                Nombre = "Parámetro descarte físico",
+                VersionInicial = new CrearParametroVersionDto { Tipo = "DECIMAL", ValorDecimal = 0.75m }
+            }, 1001, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.OK, parameterCreate.StatusCode);
+        long parameterId = await ReadDataAsync<long>(parameterCreate);
+        ParametroVersionDto parameterVersion = Assert.Single(await ReadDataAsync<List<ParametroVersionDto>>(
+            await SendAsync(http, HttpMethod.Get, $"/api/matrices-riesgos/configuracion-calculo/parametros/{parameterId}/versiones", 1001, SystemRoles.Administrador)));
+        string parameterHash = await ScalarTextAsync(connection, "SELECT PAV_HASH FROM RL_MR_PARAMETRO_VERSIONES WHERE PAV_ID=:id", ("id", parameterVersion.Id));
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendJsonAsync(http, HttpMethod.Post,
+            $"/api/matrices-riesgos/configuracion-calculo/parametro-versiones/{parameterVersion.Id}/descartar",
+            new CambiarEstadoConfiguracionDto { Estado = "ARCHIVED", VersionRow = parameterVersion.VersionRow }, 1005, "Analista")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Post,
+            $"/api/matrices-riesgos/configuracion-calculo/parametro-versiones/{parameterVersion.Id}/descartar",
+            new CambiarEstadoConfiguracionDto { Estado = "ARCHIVED", VersionRow = parameterVersion.VersionRow }, 1001, SystemRoles.Administrador)).StatusCode);
+        Assert.Equal("ARCHIVED", await ScalarTextAsync(connection, "SELECT PAV_ESTADO FROM RL_MR_PARAMETRO_VERSIONES WHERE PAV_ID=:id", ("id", parameterVersion.Id)));
+        Assert.Equal(parameterHash, await ScalarTextAsync(connection, "SELECT PAV_HASH FROM RL_MR_PARAMETRO_VERSIONES WHERE PAV_ID=:id", ("id", parameterVersion.Id)));
+        Assert.Equal("0.75", await ScalarTextAsync(connection, "SELECT TO_CHAR(PAV_VALOR_DECIMAL,'FM9999999990D00','NLS_NUMERIC_CHARACTERS=''.,''') FROM RL_MR_PARAMETRO_VERSIONES WHERE PAV_ID=:id", ("id", parameterVersion.Id)));
+        await AssertDiscardAuditAsync(connection, "RL_MR_PARAMETRO_VERSIONES", parameterVersion.Id);
+
+        // Catalog: the shared retirement endpoint still records UPDATE + DISCARD_DRAFT,
+        // keeps the draft identity and preserves its element without creating a revision.
+        HttpResponseMessage catalogCreate = await SendCatalogoJsonAsync(http, HttpMethod.Post, "/api/catalogos/matrices",
+            new RL.API.Features.Catalogos.Contracts.CrearCatalogoMatricesDto("CAT_I65_DISCARD", "Catálogo descarte físico", "CAPTURA"),
+            1001, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.OK, catalogCreate.StatusCode);
+        long catalogId = await ReadDataAsync<long>(catalogCreate);
+        HttpResponseMessage elementCreate = await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogId}/elementos",
+            new RL.API.Features.Catalogos.Contracts.CrearElementoCatalogoMatricesDto("KEEP", "Conservar", 1),
+            1001, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.OK, elementCreate.StatusCode);
+        long elementId = JsonSerializer.Deserialize<long>(await elementCreate.Content.ReadAsStringAsync(), WebJson);
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogId}/retirar",
+            new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("No autorizado", "DISCARD_DRAFT"), 1005, "Analista")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogId}/retirar",
+            new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Descartar borrador físico", "DISCARD_DRAFT"), 1001, SystemRoles.Administrador)).StatusCode);
+        Assert.Equal("RETIRED", await ScalarTextAsync(connection, "SELECT CAT_ESTADO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catalogId)));
+        Assert.Equal(0, await ScalarIntAsync(connection, "SELECT CAT_ACTIVO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catalogId)));
+        Assert.Equal(1, await ScalarIntAsync(connection, "SELECT COUNT(*) FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_ID=:id", ("id", elementId)));
+        Assert.Equal(0, await ScalarIntAsync(connection, "SELECT COUNT(*) FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_CATALOGO_ID=:id", ("id", catalogId)));
+        await AssertDiscardAuditAsync(connection, "RL_MR_CATALOGOS", catalogId);
+
+        // Rollback: an audit failure must leave the DRAFT and its row version untouched.
+        HttpResponseMessage rollbackCreate = await SendJsonAsync(http, HttpMethod.Post, "/api/matrices-riesgos/configuracion-calculo/parametros",
+            new CrearParametroDto
+            {
+                Codigo = "P_I65_DISCARD_RB",
+                Nombre = "Parámetro descarte rollback",
+                VersionInicial = new CrearParametroVersionDto { Tipo = "DECIMAL", ValorDecimal = 0.90m }
+            }, 1001, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.OK, rollbackCreate.StatusCode);
+        long rollbackParameterId = await ReadDataAsync<long>(rollbackCreate);
+        ParametroVersionDto rollbackVersion = Assert.Single(await ReadDataAsync<List<ParametroVersionDto>>(
+            await SendAsync(http, HttpMethod.Get, $"/api/matrices-riesgos/configuracion-calculo/parametros/{rollbackParameterId}/versiones", 1001, SystemRoles.Administrador)));
+        auditToggle.FailNextSharedWrite = true;
+        HttpResponseMessage rollbackDiscard = await SendJsonAsync(http, HttpMethod.Post,
+            $"/api/matrices-riesgos/configuracion-calculo/parametro-versiones/{rollbackVersion.Id}/descartar",
+            new CambiarEstadoConfiguracionDto { Estado = "ARCHIVED", VersionRow = rollbackVersion.VersionRow }, 1001, SystemRoles.Administrador);
+        Assert.False(rollbackDiscard.IsSuccessStatusCode);
+        Assert.Equal("DRAFT", await ScalarTextAsync(connection, "SELECT PAV_ESTADO FROM RL_MR_PARAMETRO_VERSIONES WHERE PAV_ID=:id", ("id", rollbackVersion.Id)));
+        Assert.Equal(rollbackVersion.VersionRow, await ScalarIntAsync(connection, "SELECT PAV_VERSION_ROW FROM RL_MR_PARAMETRO_VERSIONES WHERE PAV_ID=:id", ("id", rollbackVersion.Id)));
+        Assert.Equal(0, await ScalarIntAsync(connection, "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_PARAMETRO_VERSIONES' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='UPDATE' AND DBMS_LOB.INSTR(AUD_DATOS_NVO,:evento)>0", ("id", rollbackVersion.Id.ToString(CultureInfo.InvariantCulture)), ("evento", "DISCARD_DRAFT")));
+
+        // Concurrency: the row lock permits exactly one logical discard and one audit.
+        HttpResponseMessage concurrentCreate = await SendJsonAsync(http, HttpMethod.Post, "/api/matrices-riesgos/configuracion-calculo/formulas",
+            new CrearFormulaDto
+            {
+                Codigo = "F_I65_DISCARD_CONC",
+                Nombre = "Fórmula descarte concurrente",
+                VersionInicial = new CrearFormulaVersionDto { Expresion = "2+2", TipoResultado = "DECIMAL" }
+            }, 1001, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.OK, concurrentCreate.StatusCode);
+        long concurrentFormulaId = await ReadDataAsync<long>(concurrentCreate);
+        FormulaVersionDto concurrentVersion = Assert.Single(await ReadDataAsync<List<FormulaVersionDto>>(
+            await SendAsync(http, HttpMethod.Get, $"/api/matrices-riesgos/configuracion-calculo/formulas/{concurrentFormulaId}/versiones", 1001, SystemRoles.Administrador)));
+        HttpResponseMessage[] concurrentDiscard = await Task.WhenAll(
+            SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/formula-versiones/{concurrentVersion.Id}/descartar",
+                new CambiarEstadoConfiguracionDto { Estado = "ARCHIVED", VersionRow = concurrentVersion.VersionRow }, 1001, SystemRoles.Administrador),
+            SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/formula-versiones/{concurrentVersion.Id}/descartar",
+                new CambiarEstadoConfiguracionDto { Estado = "ARCHIVED", VersionRow = concurrentVersion.VersionRow }, 1001, SystemRoles.Administrador));
+        Assert.Equal(1, concurrentDiscard.Count(response => response.StatusCode == HttpStatusCode.OK));
+        Assert.Equal(1, concurrentDiscard.Count(response => response.StatusCode == HttpStatusCode.Conflict));
+        Assert.Equal("ARCHIVED", await ScalarTextAsync(connection, "SELECT FOV_ESTADO FROM RL_MR_FORMULA_VERSIONES WHERE FOV_ID=:id", ("id", concurrentVersion.Id)));
+        Assert.Equal(1, await ScalarIntAsync(connection, "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_FORMULA_VERSIONES' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='UPDATE' AND DBMS_LOB.INSTR(AUD_DATOS_NVO,:evento)>0", ("id", concurrentVersion.Id.ToString(CultureInfo.InvariantCulture)), ("evento", "DISCARD_DRAFT")));
+        foreach (HttpResponseMessage response in concurrentDiscard) response.Dispose();
+    }
+
+    private static async Task AssertDiscardAuditAsync(OracleConnection connection, string table, long id)
+    {
+        string recordId = id.ToString(CultureInfo.InvariantCulture);
+        Assert.Equal(1, await ScalarIntAsync(connection,
+            "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA=:tableName AND AUD_REGISTRO_ID=:recordId AND AUD_ACCION='UPDATE' AND DBMS_LOB.INSTR(AUD_DATOS_NVO,:evento)>0",
+            ("tableName", table), ("recordId", recordId), ("evento", "DISCARD_DRAFT")));
+        string payload = await ScalarTextAsync(connection,
+            "SELECT AUD_DATOS_NVO FROM (SELECT AUD_DATOS_NVO FROM RL_AUDITORIA WHERE AUD_TABLA=:tableName AND AUD_REGISTRO_ID=:recordId AND AUD_ACCION='UPDATE' ORDER BY AUD_ID DESC) WHERE ROWNUM=1",
+            ("tableName", table), ("recordId", recordId));
+        using JsonDocument document = JsonDocument.Parse(payload);
+        Assert.Equal("DISCARD_DRAFT", document.RootElement.GetProperty("evento").GetString());
+    }
 
     private static void AssertOracleErrorCode(OracleException ex, int expectedNumber, string context)
     {

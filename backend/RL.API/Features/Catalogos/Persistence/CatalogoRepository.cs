@@ -790,7 +790,7 @@ public class CatalogoRepository : ICatalogoRepository
                 }
             }
 
-            await AuditarAsync(conn, trans, catalogoId, descartarBorrador ? "CATALOG_DRAFT_DISCARDED" : "CATALOG_RETIRED",
+            await AuditarAsync(conn, trans, catalogoId, descartarBorrador ? "DISCARD_DRAFT" : "CATALOG_RETIRED",
                 new { codigo, estado, activo, version },
                 new { codigo, estado = "RETIRED", activo = false, version, comentario = comentario?.Trim() },
                 usuarioId);
