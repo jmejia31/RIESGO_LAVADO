@@ -15304,3 +15304,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Verificación:** revisión estática focal y `git diff --check`/`git diff --cached --check` (`PASS`). No se ejecutaron pruebas, builds, lint, Docker, Oracle XE ni Playwright; CI queda a cargo de GitHub Actions.
 - **Documentación/publicación:** expediente, sidecars, estado y esta bitácora se actualizan en el commit documental; cambios ajenos permanecen fuera del stage. Issue #65 abierta; Nivel 6 prohibido.
 
+# 2026-12-13 — Issue #65 Nivel 5: UAT-FUNC-03-R2, auditoría física del descarte (COD)
+
+- **Base y alcance:** `b78a631af8cdb5b131d8006019966c56616f6532`, rama `desarrollo`; se corrige únicamente el contrato de auditoría del descarte y sus regresiones físicas. F1/F2 quedan separados, sin cambios concurrentes.
+- **Código:** `CalculoConfiguracionRepository.DiscardVersionState` usa `UPDATE` y registra `evento=DISCARD_DRAFT` en JSON; `CatalogoRepository` usa la misma intención/evento mediante su mapeo institucional a `UPDATE`. No se modifican columnas, restricciones institucionales, motor, MP01, publicaciones ni históricos.
+- **Pruebas incorporadas para CI:** fórmula, función, parámetro y catálogo mediante API/Oracle XE; permisos, transición, preservación de identidad/contenido, restricción `AUD_ACCION`, rollback por fallo de auditoría y concurrencia. El fixture de auditoría usa `VARCHAR2(10)` y acciones `INSERT/UPDATE/DELETE/LOGIN/LOGOUT`.
+- **Commit funcional:** `e4427312`.
+- **Verificación:** revisión estática y `git diff --check`/`git diff --cached --check` (`PASS`). No se ejecutaron pruebas, builds, lint, Docker, Oracle XE ni Playwright locales; los resultados físicos quedan pendientes de GitHub Actions.
+- **Trazabilidad:** expediente, ambos sidecars, estado y bitácora se actualizan en el commit documental; cambios ajenos siguen fuera del stage. Issue #65 abierta; Nivel 6 prohibido.
+

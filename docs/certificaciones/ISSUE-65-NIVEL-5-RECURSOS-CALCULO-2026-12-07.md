@@ -1445,3 +1445,14 @@ Resultados previamente verdes —incluidos Oracle XE, 47/47 publicaciones, pins,
 - **Archivo funcional:** `frontend/rl-app/e2e/matrices-uat-integral.spec.ts`.
 - **Verificación COD:** revisión estática focal y `git diff --check`/`git diff --cached --check` sin errores. No se ejecutaron pruebas, builds, lint, Docker, Oracle XE, Playwright ni accesos institucionales; GitHub Actions debe ejecutar la validación.
 - **Estado:** `QUALITY_GATE=PENDING_GITHUB_ACTIONS`; `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`. Issue #65 continúa abierta y Nivel 6 no iniciado.
+
+## UAT-FUNC-03-R2 — contrato institucional de auditoría del descarte — 2026-12-13 — COD
+
+- **Base verificada:** `b78a631af8cdb5b131d8006019966c56616f6532`, rama `desarrollo`; el Gate `49145549211` quedó `COMPLETED/FAILURE` con las dos correcciones E2E ya publicadas. Esta intervención atiende exclusivamente el error adicional de descarte detectado en UAT; F1/F2 se mantienen como alcance separado y no se modifican concurrentemente.
+- **Causa:** `DiscardVersionState` enviaba `DISCARD_DRAFT` a `AUD_ACCION`, incompatible con el contrato institucional de acciones permitidas. El flujo de catálogos traducía a `UPDATE`, pero conservaba un evento distinto al contrato común.
+- **Corrección:** cálculo y catálogo persisten `AUD_ACCION='UPDATE'`; `DISCARD_DRAFT` queda como evento explícito en `AUD_DATOS_NVO`. Se preservan `DRAFT→ARCHIVED` para versiones de cálculo y `DRAFT/inactivo→RETIRED` para el estado físico vigente de catálogos, sin ampliar columnas ni eliminar restricciones.
+- **Atomicidad y preservación:** permanecen los bloqueos `FOR UPDATE`, `VersionRow`, validación de usos/dependencias, transacción única, rollback ante fallo de auditoría, hashes, argumentos/valores, elementos, IDs, revisiones históricas y publicaciones intactos.
+- **Regresiones físicas incorporadas:** el escenario Oracle XE crea y descarta fórmula, función, parámetro y catálogo mediante HTTP real; verifica RBAC, transición, fila/hash/valor/elemento/revisión, acción `UPDATE`, evento JSON `DISCARD_DRAFT`, rollback por fallo de auditoría y concurrencia de descarte. La tabla de auditoría de este fixture usa `VARCHAR2(10)` y la restricción institucional de acciones permitidas.
+- **SOURCE_CODE_SHA / FUNCTIONAL_COMMIT_SHA:** `e4427312` (`fix(issue-65): conciliar auditoria de descarte de borradores`).
+- **Verificación COD:** revisión estática focal, contratos, SQL parametrizado y `git diff --check`/`git diff --cached --check` sin errores. No se ejecutaron pruebas, builds, lint, Docker, Oracle XE, Playwright ni accesos institucionales; CI debe ejecutar la certificación física.
+- **Estado:** `QUALITY_GATE=PENDING_GITHUB_ACTIONS`; `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`. Issue #65 permanece abierta; Nivel 6 no iniciado.

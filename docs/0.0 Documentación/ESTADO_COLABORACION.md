@@ -7782,3 +7782,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Código:** commit funcional `5ab31f85`; pruebas locales, builds, lint, Docker, Oracle XE, Playwright y accesos institucionales no ejecutados por orden expresa.
 - **Trazabilidad:** expediente, ambos sidecars y bitácora se actualizan sobre los bytes definitivos; `QUALITY_GATE=PENDING_GITHUB_ACTIONS`, `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`. Issue #65 abierta; Nivel 6 no iniciado.
 
+# ESTADO VIGENTE — COD, Issue #65 Nivel 5, UAT-FUNC-03-R2 (2026-12-13)
+
+- **Continuidad:** base `b78a631af8cdb5b131d8006019966c56616f6532`; Gate `49145549211` fallido por dos selectores E2E ya corregidos. El delta actual atiende exclusivamente la incompatibilidad de `AUD_ACCION` en descarte; F1/F2 permanecen separados.
+- **Corrección:** fórmulas, funciones, parámetros y catálogos registran acción física `UPDATE` y evento JSON `DISCARD_DRAFT`. Las transiciones, locks, VersionRow, rollback y preservación histórica existentes se mantienen.
+- **Regresión CI:** prueba Oracle XE física de los cuatro tipos con RBAC, restricción `VARCHAR2(10)`, auditoría, concurrencia, rollback y preservación. No ejecutada localmente por orden expresa.
+- **Código:** commit funcional `e4427312`; backend/test y fixture físico selectivo. No se modifican Oracle institucional, MP01, motor, publicaciones, históricos, permisos ajenos, main, producción ni Nivel 6.
+- **Trazabilidad:** expediente y ambos sidecars recalculados sobre bytes definitivos; `QUALITY_GATE=PENDING_GITHUB_ACTIONS`, `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`. Issue #65 abierta.
+
