@@ -19,6 +19,7 @@ import { InstitutionalConfirmationService } from '../../../../../shared/confirma
 import { CatalogoService } from '../../../../../core/configuration/catalogo.service';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { CatalogoBibliotecaAdministracionDto, CatalogoMatrices as CatalogoBibliotecaDto } from '../../../../../core/configuration/catalogo.models';
+import { ACTION_ICON_PATHS, type ActionIconName } from '../../../../../shared/components/action-icon/action-icon.component';
 
 describe('ConfiguracionCalculoComponent', () => {
   let fixture: ComponentFixture<ConfiguracionCalculoComponent>;
@@ -298,6 +299,100 @@ describe('ConfiguracionCalculoComponent', () => {
     component.seleccionarCatalogo(component.catalogosBiblioteca()[0]);
     fixture.detectChanges();
     assertIconAction('Cerrar detalle del catálogo', 'Cerrar detalle');
+  });
+
+  it('UAT-UI-01: distingue activar, desactivar y retirar por geometría, color y estado', () => {
+    const iconPaths = (label: string): string[] => {
+      const button = fixture.nativeElement.querySelector(`button[aria-label="${label}"]`) as HTMLButtonElement;
+      expect(button).not.toBeNull();
+      return Array.from(button.querySelectorAll('svg path')).map(path => path.getAttribute('d') ?? '');
+    };
+    const assertAction = (label: string, action: ActionIconName, color: string) => {
+      const button = fixture.nativeElement.querySelector(`button[aria-label="${label}"]`) as HTMLButtonElement;
+      expect(button).not.toBeNull();
+      expect(button.classList.contains(`config-icon-button--${color}`)).toBe(true);
+      expect(iconPaths(label)).toEqual([...ACTION_ICON_PATHS[action]]);
+    };
+
+    const formulaActiva: FormulaDto = { id: 10, codigo: 'F_TOTAL', nombre: 'Total', estado: 'ACTIVE', versionRow: 1 };
+    component.formulas.set([formulaActiva]);
+    component.seleccionarTab('formulas');
+    component.seleccionarFormula(formulaActiva);
+    fixture.detectChanges();
+    assertAction('Desactivar fórmula', 'deactivate', 'warning');
+    assertAction('Retirar fórmula', 'delete', 'danger');
+
+    const formulaInactiva: FormulaDto = { ...formulaActiva, estado: 'INACTIVE' };
+    component.formulas.set([formulaInactiva]);
+    component.seleccionarFormula(formulaInactiva);
+    fixture.detectChanges();
+    assertAction('Activar fórmula', 'activate', 'success');
+    assertAction('Retirar fórmula', 'delete', 'danger');
+
+    const formulaRetirada: FormulaDto = { ...formulaActiva, estado: 'RETIRED' };
+    component.formulas.set([formulaRetirada]);
+    component.seleccionarFormula(formulaRetirada);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Editar nombre y descripción de fórmula"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Activar fórmula"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Desactivar fórmula"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Retirar fórmula"]')).toBeNull();
+
+    const funcionActiva: FuncionDto = { id: 20, codigo: 'AND', nombre: 'Conjunción', categoria: 'CALCULO', estado: 'ACTIVE', versionRow: 1 };
+    component.funciones.set([funcionActiva]);
+    component.seleccionarTab('funciones');
+    component.seleccionarFuncion(funcionActiva);
+    fixture.detectChanges();
+    assertAction('Desactivar función', 'deactivate', 'warning');
+    assertAction('Retirar función', 'delete', 'danger');
+
+    const funcionInactiva: FuncionDto = { ...funcionActiva, estado: 'INACTIVE' };
+    component.funciones.set([funcionInactiva]);
+    component.seleccionarFuncion(funcionInactiva);
+    fixture.detectChanges();
+    assertAction('Activar función', 'activate', 'success');
+    assertAction('Retirar función', 'delete', 'danger');
+
+    const funcionRetirada: FuncionDto = { ...funcionActiva, estado: 'RETIRED' };
+    component.funciones.set([funcionRetirada]);
+    component.seleccionarFuncion(funcionRetirada);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Editar metadatos de función"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Activar función"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Desactivar función"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Retirar función"]')).toBeNull();
+
+    const parametroActivo: ParametroDto = { id: 30, codigo: 'PESO', nombre: 'Peso', tipo: 'DECIMAL', estado: 'ACTIVE', versionRow: 1 };
+    component.parametros.set([parametroActivo]);
+    component.seleccionarTab('parametros');
+    component.seleccionarParametro(parametroActivo);
+    fixture.detectChanges();
+    assertAction('Desactivar parámetro', 'deactivate', 'warning');
+    assertAction('Retirar parámetro', 'delete', 'danger');
+
+    const parametroInactivo: ParametroDto = { ...parametroActivo, estado: 'INACTIVE' };
+    component.parametros.set([parametroInactivo]);
+    component.seleccionarParametro(parametroInactivo);
+    fixture.detectChanges();
+    assertAction('Activar parámetro', 'activate', 'success');
+    assertAction('Retirar parámetro', 'delete', 'danger');
+
+    const parametroRetirado: ParametroDto = { ...parametroActivo, estado: 'RETIRED' };
+    component.parametros.set([parametroRetirado]);
+    component.seleccionarParametro(parametroRetirado);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Editar metadatos de parámetro"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Activar parámetro"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Desactivar parámetro"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Retirar parámetro"]')).toBeNull();
+
+    component.seleccionarTab('catalogos');
+    component.flujoCatalogosGobernado.set(true);
+    component.seleccionarCatalogo(component.catalogosBiblioteca()[0]);
+    fixture.detectChanges();
+    assertAction('Retirar catálogo', 'delete', 'danger');
+    assertAction('Cerrar detalle del catálogo', 'close', 'muted');
+    expect(iconPaths('Retirar catálogo')).not.toEqual(iconPaths('Cerrar detalle del catálogo'));
   });
 
   it('no repite metadata genérica de funciones cuando código y nombre coinciden', () => {
