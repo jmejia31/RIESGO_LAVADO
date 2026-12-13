@@ -15261,3 +15261,16 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Verificación:** revisión estática y `git diff --check`; no pruebas, builds, lint, restore, Docker, XE, Playwright, SQL, servidores ni accesos institucionales. Cambios ajenos preservados fuera del stage.
 - **Punto de continuación:** recalcular ambos sidecars, commit documental, un único push selectivo, verificar HEAD remoto y registrar el nuevo Gate sin esperar CI. Issue #65 abierta; Nivel 6 prohibido.
 
+# UAT-UI-01 — normalización visual de acciones — 2026-12-13 10:51 -06:00 — COD
+
+- **Rama y continuidad:** `desarrollo`; HEAD remoto/base verificado `0e17cf95ad138ebf089db52a634361bd59b3ed79`; Gate heredado `48945971419 SUCCESS`, no repetido.
+- **Objetivo:** corregir únicamente la colisión visual entre activar, desactivar y retirar en Fórmulas, Funciones, Parámetros y Catálogos.
+- **Commit funcional:** `df1886a13154d9cf30931eff21a28ef5652cd16a`.
+- **Archivos funcionales:** plantilla de Configuración de cálculo y su spec focal. Funciones y Parámetros ahora mantienen el orden de Fórmulas; activar/desactivar conservan sus handlers y reciben colores `success/warning`; retirar usa `delete/danger`; catálogo retirar usa `delete` y cerrar conserva `close`.
+- **Regresión:** estados ACTIVE/INACTIVE/RETIRED de Fórmulas, Funciones y Parámetros; catálogo retirar/cerrar; geometrías SVG obtenidas del catálogo institucional `ACTION_ICON_PATHS`; no se relajan pruebas previas.
+- **Verificación ejecutada:** revisión estática de plantilla, imports, símbolos, estados y spec; `git diff --check` y `git diff --cached --check` (`PASS`).
+- **No ejecutado:** pruebas, build, lint, restore, E2E, Docker, Oracle XE, SQL*Plus, Playwright, servidores, HTTP/SQL institucional y pruebas visuales. Motivo: prohibición expresa; GitHub Actions ejecutará CI y Javier/CHAT harán UAT visual.
+- **Stage/publicación:** solo los dos archivos funcionales fueron stageados; documentación y sidecars se actualizarán en el commit documental. Cambios ajenos permanecen fuera del stage.
+- **Estado:** nuevo Gate `PENDING_GITHUB_ACTIONS`; no se declara PASS ni aprobación UAT. Issue #65 abierta; #64 congelada; #66 pausada; Nivel 6 prohibido.
+- **Punto exacto:** actualizar expediente, ambos sidecars, estado, crear commit documental, realizar un único push selectivo, verificar HEAD remoto y registrar el enlace del nuevo Quality Gate sin esperar su conclusión.
+

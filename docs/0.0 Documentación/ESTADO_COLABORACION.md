@@ -7742,3 +7742,14 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Verificación:** revisión estática focal y `git diff --check`; no pruebas, builds, lint, restore, Docker, XE, Playwright, SQL, servidores ni accesos institucionales. Nuevo Gate pendiente.
 - **Protecciones:** cambios ajenos fuera del stage; no se toca backend, DBA, workflows, permisos, motor, recursos, MP01, históricos, main, producción, #64, #66 ni Nivel 6. Issue #65 abierta.
 
+# ESTADO VIGENTE — COD, UAT-UI-01 acciones de cálculo (2026-12-13)
+
+- **Continuidad:** baseline remoto `0e17cf95ad138ebf089db52a634361bd59b3ed79`, rama `desarrollo`; Gate `48945971419 SUCCESS` verificado sobre el baseline y preservado.
+- **Código:** commit funcional `df1886a13154d9cf30931eff21a28ef5652cd16a`; únicamente plantilla y spec focal de Configuración de cálculo.
+- **Corrección:** acciones de Funciones y Parámetros alineadas con Fórmulas; `deactivate/warning`, `activate/success`, `delete/danger`; Catálogos usa `delete/danger` para retiro y `close/muted` para cierre. Handlers, permisos, dependencias, confirmaciones, versiones, históricos y persistencia intactos.
+- **Regresión incorporada:** geometría SVG institucional, colores, disponibilidad por ACTIVE/INACTIVE/RETIRED para Fórmulas/Funciones/Parámetros y separación retirar/cerrar en Catálogos.
+- **Verificación:** revisión estática focal y `git diff --check`/`git diff --cached --check` (`PASS`). No se ejecutaron tests, build, lint, restore, E2E, Docker, Oracle XE, SQL*Plus, Playwright, servidores, accesos institucionales ni pruebas visuales.
+- **Trazabilidad:** expediente y ambos sidecars quedan pendientes de checksum definitivo hasta cerrar la documentación; nuevo `QUALITY_GATE=PENDING_GITHUB_ACTIONS`; `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`.
+- **Protecciones:** cambios ajenos fuera del stage; no se toca backend, DBA, MP01, recursos, pins, históricos, motor, main, producción, #64, #66 ni Nivel 6. Issue #65 permanece abierta.
+- **Punto exacto:** calcular SHA del expediente, actualizar ambos sidecars, crear commit documental, hacer un único push selectivo, verificar `origin/desarrollo` y obtener el enlace del nuevo Gate sin esperar CI. UAT visual de Javier/CHAT pendiente.
+
