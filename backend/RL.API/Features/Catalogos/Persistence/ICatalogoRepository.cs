@@ -15,6 +15,7 @@ public interface ICatalogoRepository
     Task<bool> EnviarARevisionAsync(long catalogoId, long usuarioId, string? comentario);
     Task<bool> AprobarCatalogoAsync(long catalogoId, long usuarioId, string? comentario);
     Task<bool> RetirarCatalogoAsync(long catalogoId, long usuarioId, string? comentario);
+    Task<bool> DescartarBorradorCatalogoAsync(long catalogoId, long usuarioId, string? comentario) => RetirarCatalogoAsync(catalogoId, usuarioId, comentario);
     Task<bool> ActualizarCatalogoMatricesAsync(long id, string nombre, bool activo, string? rolSemantico, long usuarioId);
     Task<long> CrearElementoCatalogoMatricesAsync(long catalogoId, string codigo, string valor, int orden, long usuarioId);
     Task<bool> ActualizarElementoCatalogoMatricesAsync(long id, string valor, int orden, bool activo, long usuarioId);

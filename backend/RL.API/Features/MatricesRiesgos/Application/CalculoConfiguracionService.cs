@@ -79,6 +79,9 @@ public sealed class CalculoConfiguracionService : ICalculoConfiguracionService
     public async Task<ServiceResult> CambiarEstadoFormulaVersionAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip) =>
         await ChangeVersion(id, dto, (version, state, row) => _repository.CambiarEstadoFormulaVersionAsync(version, new CambiarEstadoConfiguracionDto { Estado = state, VersionRow = row }, usuarioId, ip));
 
+    public async Task<ServiceResult> DescartarFormulaVersionAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip) =>
+        await DiscardVersion(id, dto, (version, row) => _repository.DescartarFormulaVersionAsync(version, new CambiarEstadoConfiguracionDto { Estado = "ARCHIVED", VersionRow = row }, usuarioId, ip));
+
     public async Task<ServiceResult<IReadOnlyList<FormulaUsageDto>>> ListarFormulaUsagesAsync(long id) => id <= 0
         ? ServiceResult<IReadOnlyList<FormulaUsageDto>>.BadRequest("El ID de fórmula es inválido.")
         : ServiceResult<IReadOnlyList<FormulaUsageDto>>.Ok(await _repository.ListarFormulaUsagesAsync(id));
@@ -220,6 +223,9 @@ public sealed class CalculoConfiguracionService : ICalculoConfiguracionService
     public async Task<ServiceResult> CambiarEstadoFuncionVersionAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip) =>
         await ChangeVersion(id, dto, (version, state, row) => _repository.CambiarEstadoFuncionVersionAsync(version, new CambiarEstadoConfiguracionDto { Estado = state, VersionRow = row }, usuarioId, ip));
 
+    public async Task<ServiceResult> DescartarFuncionVersionAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip) =>
+        await DiscardVersion(id, dto, (version, row) => _repository.DescartarFuncionVersionAsync(version, new CambiarEstadoConfiguracionDto { Estado = "ARCHIVED", VersionRow = row }, usuarioId, ip));
+
     public async Task<ServiceResult<IReadOnlyList<FuncionVersionDto>>> ListarFuncionVersionesAsync(long id) => id <= 0
         ? ServiceResult<IReadOnlyList<FuncionVersionDto>>.BadRequest("El ID de función es inválido.")
         : ServiceResult<IReadOnlyList<FuncionVersionDto>>.Ok(await _repository.ListarFuncionVersionesAsync(id));
@@ -275,6 +281,9 @@ public sealed class CalculoConfiguracionService : ICalculoConfiguracionService
 
     public async Task<ServiceResult> CambiarEstadoParametroVersionAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip) =>
         await ChangeVersion(id, dto, (version, state, row) => _repository.CambiarEstadoParametroVersionAsync(version, new CambiarEstadoConfiguracionDto { Estado = state, VersionRow = row }, usuarioId, ip));
+
+    public async Task<ServiceResult> DescartarParametroVersionAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip) =>
+        await DiscardVersion(id, dto, (version, row) => _repository.DescartarParametroVersionAsync(version, new CambiarEstadoConfiguracionDto { Estado = "ARCHIVED", VersionRow = row }, usuarioId, ip));
 
     public async Task<ServiceResult<IReadOnlyList<DependenciaRecursoCalculoDto>>> ListarDependenciasPublicablesAsync()
     {
@@ -708,6 +717,13 @@ public sealed class CalculoConfiguracionService : ICalculoConfiguracionService
             return ServiceResult.BadRequest("La publicación requiere validación del Publication Gate único.");
         if (id <= 0 || string.IsNullOrWhiteSpace(dto.Estado) || !VersionStates.Contains(dto.Estado)) return ServiceResult.BadRequest("Estado de versión inválido.");
         try { return await Changed(await change(id, dto.Estado.Trim().ToUpperInvariant(), dto.VersionRow)); }
+        catch (Exception ex) { return Failure(ex); }
+    }
+    private static async Task<ServiceResult> DiscardVersion(long id, CambiarEstadoConfiguracionDto dto, Func<long, int, Task<bool>> discard)
+    {
+        if (dto is null || id <= 0 || dto.VersionRow < 1 || !string.Equals(dto.Estado?.Trim(), "ARCHIVED", StringComparison.OrdinalIgnoreCase))
+            return ServiceResult.BadRequest("El descarte requiere una versión de fila válida.");
+        try { return await Changed(await discard(id, dto.VersionRow)); }
         catch (Exception ex) { return Failure(ex); }
     }
     private static async Task<ServiceResult<T>> Found<T>(Task<T?> task, string message) where T : class => (await task) is { } item

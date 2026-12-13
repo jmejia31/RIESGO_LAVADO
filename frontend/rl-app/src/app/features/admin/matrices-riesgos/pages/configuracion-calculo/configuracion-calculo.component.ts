@@ -1552,6 +1552,33 @@ export class ConfiguracionCalculoComponent implements OnInit {
     });
   }
 
+  async descartarBorradorCatalogo(): Promise<void> {
+    const sel = this.catalogoSeleccionado();
+    if (!this.catalogoEsBorradorEditable(sel) || this.catalogoGuardando() || !sel) return;
+    const codigo = sel.codigo.trim().toUpperCase();
+    const version = sel.version;
+    const confirmation = await this.confirmarOperacionCatalogo({
+      title: 'Descartar borrador de catálogo',
+      message: `Se descartará el borrador «${sel.nombreValido ? sel.nombre : codigo}» v${version ?? '—'}. La revisión publicada, sus elementos, dependencias e historial permanecerán intactos.`,
+      confirmLabel: 'Descartar borrador',
+      confirmIcon: 'reject',
+      confirmVariant: 'danger'
+    });
+    if (!confirmation || this.catalogoGuardando()) return;
+    const current = this.catalogoSeleccionado();
+    if (!current || current.id !== sel.id || current.codigo.trim().toUpperCase() !== codigo || current.version !== version || !this.catalogoEsBorradorEditable(current)) return;
+    this.catalogoGuardando.set(true);
+    this.limpiarMensajes();
+    this.catalogosService.descartarBorradorMatriz(sel.id, `Descarte del borrador ${codigo} v${version ?? '—'} desde Configuración de cálculo`, confirmation).subscribe({
+      next: ok => {
+        this.catalogoGuardando.set(false);
+        if (ok !== true) { this.establecerError('No se pudo descartar el borrador del catálogo.'); return; }
+        this.cargarCatalogosBiblioteca(null, 'Borrador de catálogo descartado; la revisión publicada permanece intacta.', true);
+      },
+      error: error => { this.catalogoGuardando.set(false); this.establecerError(this.mensajeError(error, 'No se pudo descartar el borrador del catálogo.')); }
+    });
+  }
+
   formulaPosicion(): string {
     return this.posicion(this.formulasFiltradas(), this.formulaSeleccionada());
   }
@@ -2067,6 +2094,58 @@ export class ConfiguracionCalculoComponent implements OnInit {
         this.recargarVersiones(kind);
       },
       error: error => this.fallar(error, 'No se pudo cambiar el estado de la versión.', kind)
+    });
+  }
+
+  async descartarBorradorVersion(kind: TipoRecursoPublicacion, codigo: string, item: VersionRecursoCalculo): Promise<void> {
+    if (this.operacionEnCurso() || item.estado !== 'DRAFT') return;
+    const current = kind === 'FORMULA'
+      ? this.formulaVersiones().find(version => version.id === item.id)
+      : kind === 'FUNCTION'
+        ? this.funcionVersiones().find(version => version.id === item.id)
+        : this.parametroVersiones().find(version => version.id === item.id);
+    if (!current || current.estado !== 'DRAFT' || current.versionRow !== item.versionRow) return;
+    const selectedId = kind === 'FORMULA'
+      ? this.formulaSeleccionada()?.id
+      : kind === 'FUNCTION'
+        ? this.funcionSeleccionada()?.id
+        : this.parametroSeleccionado()?.id;
+    const masterId = kind === 'FORMULA'
+      ? this.formulaVersiones().find(version => version.id === item.id)?.formulaId
+      : kind === 'FUNCTION'
+        ? this.funcionVersiones().find(version => version.id === item.id)?.funcionId
+        : this.parametroVersiones().find(version => version.id === item.id)?.parametroId;
+    if (selectedId !== masterId || this.confirmando()) return;
+    this.confirmando.set(true);
+    let confirmado = false;
+    try {
+      confirmado = await this.confirmation.confirm({
+        title: 'Descartar borrador',
+        message: `Se descartará el borrador «${codigo}» v${item.version}. La versión publicada, sus dependencias y el historial permanecerán intactos.`,
+        icon: 'warning',
+        confirmLabel: 'Descartar borrador',
+        cancelLabel: 'Cancelar',
+        confirmIcon: 'reject',
+        confirmVariant: 'danger'
+      });
+    } finally {
+      this.confirmando.set(false);
+    }
+    if (!confirmado || this.operacionEnCurso()) return;
+    const stillCurrent = kind === 'FORMULA'
+      ? this.formulaVersiones().find(version => version.id === item.id)
+      : kind === 'FUNCTION'
+        ? this.funcionVersiones().find(version => version.id === item.id)
+        : this.parametroVersiones().find(version => version.id === item.id);
+    if (!stillCurrent || stillCurrent.estado !== 'DRAFT' || stillCurrent.versionRow !== item.versionRow) return;
+    const request = kind === 'FORMULA'
+      ? this.config.descartarFormulaVersion(item.id, item.versionRow)
+      : kind === 'FUNCTION'
+        ? this.config.descartarFuncionVersion(item.id, item.versionRow)
+        : this.config.descartarParametroVersion(item.id, item.versionRow);
+    this.ejecutar(request).subscribe({
+      next: () => { this.finalizar(`Borrador ${codigo} v${item.version} descartado.`); this.recargarVersiones(kind); },
+      error: error => this.fallar(error, 'No se pudo descartar el borrador.', kind)
     });
   }
 

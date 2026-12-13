@@ -727,7 +727,11 @@ public class CatalogoRepository : ICatalogoRepository
         catch { await trans.RollbackAsync(); throw; }
     }
 
-    public async Task<bool> RetirarCatalogoAsync(long catalogoId, long usuarioId, string? comentario)
+    public Task<bool> RetirarCatalogoAsync(long catalogoId, long usuarioId, string? comentario) => CambiarEstadoCatalogoAsync(catalogoId, usuarioId, comentario, false);
+
+    public Task<bool> DescartarBorradorCatalogoAsync(long catalogoId, long usuarioId, string? comentario) => CambiarEstadoCatalogoAsync(catalogoId, usuarioId, comentario, true);
+
+    private async Task<bool> CambiarEstadoCatalogoAsync(long catalogoId, long usuarioId, string? comentario, bool descartarBorrador)
     {
         await using var conn = _db.CreateConnection(); await conn.OpenAsync(); await using var trans = conn.BeginTransaction();
         try
@@ -755,13 +759,19 @@ public class CatalogoRepository : ICatalogoRepository
                 version = Convert.ToInt32(reader[3], System.Globalization.CultureInfo.InvariantCulture);
             }
 
-            if (estado == "RETIRED" && !activo)
+            if (descartarBorrador && (!estado.Equals("DRAFT", StringComparison.OrdinalIgnoreCase) || activo))
+            {
+                await trans.RollbackAsync();
+                return false;
+            }
+
+            if (!descartarBorrador && estado == "RETIRED" && !activo)
             {
                 await trans.CommitAsync();
                 return true;
             }
 
-            if (activo || estado is "APPROVED" or "LEGACY_REVIEW")
+            if (!descartarBorrador && (activo || estado is "APPROVED" or "LEGACY_REVIEW"))
             {
                 await ValidarSinDependenciasActivasParaRetiroAsync(conn, trans, catalogoId, codigo);
             }
@@ -769,8 +779,10 @@ public class CatalogoRepository : ICatalogoRepository
             await using (var update = conn.CreateCommand())
             {
                 update.Transaction = trans;
-                update.CommandText = "UPDATE RL_MR_CATALOGOS SET CAT_ESTADO='RETIRED',CAT_ACTIVO=0 WHERE CAT_ID=:id";
+                update.CommandText = "UPDATE RL_MR_CATALOGOS SET CAT_ESTADO='RETIRED',CAT_ACTIVO=0 WHERE CAT_ID=:id AND CAT_ESTADO=:estado AND CAT_ACTIVO=:activo";
                 update.Parameters.Add(new OracleParameter("id", catalogoId));
+                update.Parameters.Add(new OracleParameter("estado", estado));
+                update.Parameters.Add(new OracleParameter("activo", activo ? 1 : 0));
                 if (await update.ExecuteNonQueryAsync() != 1)
                 {
                     await trans.RollbackAsync();
@@ -778,7 +790,7 @@ public class CatalogoRepository : ICatalogoRepository
                 }
             }
 
-            await AuditarAsync(conn, trans, catalogoId, "CATALOG_RETIRED",
+            await AuditarAsync(conn, trans, catalogoId, descartarBorrador ? "CATALOG_DRAFT_DISCARDED" : "CATALOG_RETIRED",
                 new { codigo, estado, activo, version },
                 new { codigo, estado = "RETIRED", activo = false, version, comentario = comentario?.Trim() },
                 usuarioId);

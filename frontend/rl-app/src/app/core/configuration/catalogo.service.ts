@@ -148,6 +148,14 @@ export class CatalogoService {
     );
   }
 
+  descartarBorradorMatriz(id: number, comentario?: string | null, confirmation?: CatalogoMutationConfirmation): Observable<boolean> {
+    return this.http.post<boolean>(
+      `${this.apiUrl}/matrices/${id}/retirar`,
+      { comentario: comentario ?? null, accion: 'DISCARD_DRAFT' },
+      this.mutationOptions(confirmation)
+    );
+  }
+
   actualizarMatriz(id: number, nombre: string, activo: boolean, rolSemantico?: string | null, confirmation?: CatalogoMutationConfirmation): Observable<boolean> {
     return this.http.put<boolean>(
       `${this.apiUrl}/matrices/${id}`,

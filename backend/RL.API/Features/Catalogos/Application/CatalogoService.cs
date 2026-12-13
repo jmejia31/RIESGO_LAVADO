@@ -36,6 +36,7 @@ public class CatalogoService : ICatalogoService
     public Task<bool> EnviarARevisionAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => _repo.EnviarARevisionAsync(catalogoId, usuarioId, dto?.Comentario);
     public Task<bool> AprobarCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => _repo.AprobarCatalogoAsync(catalogoId, usuarioId, dto?.Comentario);
     public Task<bool> RetirarCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => _repo.RetirarCatalogoAsync(catalogoId, usuarioId, dto?.Comentario);
+    public Task<bool> DescartarBorradorCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => _repo.DescartarBorradorCatalogoAsync(catalogoId, usuarioId, dto?.Comentario);
 
     public Task<bool> ActualizarCatalogoMatricesAsync(long id, ActualizarCatalogoMatricesDto dto, long usuarioId)
     {

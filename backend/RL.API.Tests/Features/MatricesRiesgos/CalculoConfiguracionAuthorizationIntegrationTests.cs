@@ -35,8 +35,11 @@ public sealed class CalculoConfiguracionAuthorizationIntegrationTests
         ("GET", "recursos/dependencias-publicables"),
         ("GET", "recursos/{tipo}/{id:long}/usos"),
         ("PATCH", "formula-versiones/{id:long}/estado"),
+        ("POST", "formula-versiones/{id:long}/descartar"),
         ("PATCH", "funcion-versiones/{id:long}/estado"),
+        ("POST", "funcion-versiones/{id:long}/descartar"),
         ("PATCH", "parametro-versiones/{id:long}/estado"),
+        ("POST", "parametro-versiones/{id:long}/descartar"),
         ("PATCH", "formulas/{id:long}/estado"),
         ("POST", "recursos/{tipo}/{versionId:long}/publicar"),
         ("PUT", "formulas/{id:long}/metadatos"),
@@ -59,15 +62,15 @@ public sealed class CalculoConfiguracionAuthorizationIntegrationTests
             .Select(method => (Method: method, Http: method.GetCustomAttribute<HttpMethodAttribute>()))
             .Where(item => item.Http is not null)
             .ToArray();
-        Assert.Equal(35, endpoints.Length);
+        Assert.Equal(38, endpoints.Length);
         var mutationEndpoints = endpoints.Where(item => item.Http!.HttpMethods.Any(method => method != "GET")).ToArray();
-        Assert.Equal(22, mutationEndpoints.Length);
+        Assert.Equal(25, mutationEndpoints.Length);
         Assert.Equal(13, endpoints.Count(item => item.Http!.HttpMethods.All(method => method == "GET")));
-        Assert.Equal(9, mutationEndpoints.Count(item => item.Http!.Template!.StartsWith("formulas", StringComparison.Ordinal)
+        Assert.Equal(10, mutationEndpoints.Count(item => item.Http!.Template!.StartsWith("formulas", StringComparison.Ordinal)
             || item.Http.Template.StartsWith("formula-", StringComparison.Ordinal)));
-        Assert.Equal(6, mutationEndpoints.Count(item => item.Http!.Template!.StartsWith("funciones", StringComparison.Ordinal)
+        Assert.Equal(7, mutationEndpoints.Count(item => item.Http!.Template!.StartsWith("funciones", StringComparison.Ordinal)
             || item.Http.Template.StartsWith("funcion-versiones", StringComparison.Ordinal)));
-        Assert.Equal(6, mutationEndpoints.Count(item => item.Http!.Template!.StartsWith("parametros", StringComparison.Ordinal)
+        Assert.Equal(7, mutationEndpoints.Count(item => item.Http!.Template!.StartsWith("parametros", StringComparison.Ordinal)
             || item.Http.Template.StartsWith("parametro-versiones", StringComparison.Ordinal)));
         Assert.Equal(1, mutationEndpoints.Count(item => item.Http!.Template!.StartsWith("recursos/", StringComparison.Ordinal)));
 
@@ -98,7 +101,7 @@ public sealed class CalculoConfiguracionAuthorizationIntegrationTests
             .SelectMany(item => item.Http!.HttpMethods.Select(httpMethod =>
                 (item.Method, HttpMethod: httpMethod, RawTemplate: item.Http.Template!, Template: BuildRoute(item.Http.Template))))
             .ToArray();
-        Assert.Equal(22, mutations.Length);
+        Assert.Equal(25, mutations.Length);
 
         var adminGetRoute = Assert.Single(endpoints
             .Where(item => item.Http!.HttpMethods.Contains("GET", StringComparer.Ordinal)

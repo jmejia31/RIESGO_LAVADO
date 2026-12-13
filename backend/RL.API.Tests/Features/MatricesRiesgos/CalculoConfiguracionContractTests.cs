@@ -202,7 +202,9 @@ public sealed class CalculoConfiguracionContractTests
         Assert.Contains("La publicación requiere validación del Publication Gate único.", service);
         string controller = Read("backend/RL.API/Features/MatricesRiesgos/CalculoConfiguracionController.cs");
         Assert.Contains("[HttpPatch(\"formula-versiones/{id:long}/estado\")]", controller, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("[HttpPost(\"formula-versiones/{id:long}/descartar\")]", controller, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("CambiarEstadoFormulaVersionAsync", controller, StringComparison.Ordinal);
+        Assert.Contains("DescartarFormulaVersionAsync", controller, StringComparison.Ordinal);
         Assert.Contains("[Authorize(Roles = SystemRoles.Administrador)]", controller, StringComparison.Ordinal);
         string repository = Read("backend/RL.API/Features/MatricesRiesgos/Persistence/CalculoConfiguracionRepository.cs");
         Assert.Contains("VersionResource.Formula => (\"RL_MR_FORMULA_VERSIONES\", \"FOV_ID\", \"FOV_ESTADO\", \"FOV_VERSION_ROW\", \"FOV_USR_CREACION\")", repository, StringComparison.Ordinal);
@@ -327,6 +329,7 @@ public sealed class CalculoConfiguracionContractTests
         Assert.Contains("RL_MR_CALC_PUBLICACION_DEPS", repository, StringComparison.Ordinal);
         Assert.Contains("_auditoria.RegistrarAsync", repository, StringComparison.Ordinal);
         Assert.Contains("VersionRow", repository, StringComparison.Ordinal);
+        Assert.Contains("DISCARD_DRAFT", repository, StringComparison.Ordinal);
     }
 
     [Fact]

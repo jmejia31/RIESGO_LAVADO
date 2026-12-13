@@ -33,9 +33,9 @@ describe('ConfiguracionCalculoComponent', () => {
     listarParametroVersiones: vi.fn(() => of<ParametroVersionDto[]>([])),
     listarDependenciasPublicables: vi.fn(() => of<DependenciaRecursoCalculoDto[]>([])), publicarRecurso: vi.fn(() => of({ success: true })),
     crearFormula: vi.fn(() => of(10)), crearFormulaVersion: vi.fn(() => of(11)), actualizarFormulaBorrador: vi.fn(() => of({ success: true })), cambiarEstadoFormula: vi.fn(() => of({ success: true })), actualizarFormulaMetadata: vi.fn(() => of(true)), obtenerFormula: vi.fn(() => of({ id: 1, codigo: 'F_TOTAL', nombre: 'Total', estado: 'ACTIVE', versionRow: 2 })),
-    cambiarEstadoFormulaVersion: vi.fn(() => of({ success: true })),
-    crearFuncion: vi.fn(() => of(12)), crearFuncionVersion: vi.fn(() => of(13)), actualizarFuncionBorrador: vi.fn(() => of({ success: true })), cambiarEstadoFuncion: vi.fn(() => of({ success: true })), cambiarEstadoFuncionVersion: vi.fn(() => of({ success: true })), actualizarFuncionMetadata: vi.fn(() => of(true)), obtenerFuncion: vi.fn(() => of({ id: 2, codigo: 'IF', nombre: 'Condicional', categoria: 'CALCULO', estado: 'ACTIVE', versionRow: 2 })),
-    crearParametro: vi.fn(() => of(14)), crearParametroVersion: vi.fn(() => of(15)), actualizarParametroBorrador: vi.fn(() => of({ success: true })), cambiarEstadoParametro: vi.fn(() => of({ success: true })), cambiarEstadoParametroVersion: vi.fn(() => of({ success: true })), actualizarParametroMetadata: vi.fn(() => of(true)), obtenerParametro: vi.fn(() => of({ id: 3, codigo: 'LIMITE', nombre: 'Límite', tipo: 'DECIMAL', estado: 'ACTIVE', versionRow: 2 }))
+    cambiarEstadoFormulaVersion: vi.fn(() => of({ success: true })), descartarFormulaVersion: vi.fn(() => of({ success: true })),
+    crearFuncion: vi.fn(() => of(12)), crearFuncionVersion: vi.fn(() => of(13)), actualizarFuncionBorrador: vi.fn(() => of({ success: true })), cambiarEstadoFuncion: vi.fn(() => of({ success: true })), cambiarEstadoFuncionVersion: vi.fn(() => of({ success: true })), descartarFuncionVersion: vi.fn(() => of({ success: true })), actualizarFuncionMetadata: vi.fn(() => of(true)), obtenerFuncion: vi.fn(() => of({ id: 2, codigo: 'IF', nombre: 'Condicional', categoria: 'CALCULO', estado: 'ACTIVE', versionRow: 2 })),
+    crearParametro: vi.fn(() => of(14)), crearParametroVersion: vi.fn(() => of(15)), actualizarParametroBorrador: vi.fn(() => of({ success: true })), cambiarEstadoParametro: vi.fn(() => of({ success: true })), cambiarEstadoParametroVersion: vi.fn(() => of({ success: true })), descartarParametroVersion: vi.fn(() => of({ success: true })), actualizarParametroMetadata: vi.fn(() => of(true)), obtenerParametro: vi.fn(() => of({ id: 3, codigo: 'LIMITE', nombre: 'Límite', tipo: 'DECIMAL', estado: 'ACTIVE', versionRow: 2 }))
   };
   const catalogosDefault: CatalogoBibliotecaDto[] = [{
     id: 100, codigo: 'CAT_RIESGO', nombre: 'Niveles de riesgo', activo: true, version: 1, estado: 'PERSISTED', hash: 'a'.repeat(64), rolSemantico: 'CALCULO',
@@ -52,7 +52,7 @@ describe('ConfiguracionCalculoComponent', () => {
     crearVersionMatriz: vi.fn(() => of(201)),
     enviarRevisionMatriz: vi.fn(() => of(true)),
     aprobarMatriz: vi.fn(() => of(true)),
-    retirarMatriz: vi.fn(() => of(true)),
+    retirarMatriz: vi.fn(() => of(true)), descartarBorradorMatriz: vi.fn(() => of(true)),
     crearElemento: vi.fn(() => of(300)),
     actualizarElemento: vi.fn(() => of(true)),
     reordenarElementos: vi.fn(() => of(true))
@@ -79,11 +79,13 @@ describe('ConfiguracionCalculoComponent', () => {
     config.actualizarFormulaMetadata.mockReset().mockImplementation(() => of(true));
     config.obtenerFormula.mockReset().mockImplementation(() => of({ id: 1, codigo: 'F_TOTAL', nombre: 'Total', estado: 'ACTIVE', versionRow: 2 }));
     config.cambiarEstadoFormulaVersion.mockReset().mockImplementation(() => of({ success: true }));
+    config.descartarFormulaVersion.mockReset().mockImplementation(() => of({ success: true }));
     config.crearFuncion.mockReset().mockImplementation(() => of(12));
     config.crearFuncionVersion.mockReset().mockImplementation(() => of(13));
     config.actualizarFuncionBorrador.mockReset().mockImplementation(() => of({ success: true }));
     config.cambiarEstadoFuncion.mockReset().mockImplementation(() => of({ success: true }));
     config.cambiarEstadoFuncionVersion.mockReset().mockImplementation(() => of({ success: true }));
+    config.descartarFuncionVersion.mockReset().mockImplementation(() => of({ success: true }));
     config.actualizarFuncionMetadata.mockReset().mockImplementation(() => of(true));
     config.obtenerFuncion.mockReset().mockImplementation(() => of({ id: 2, codigo: 'IF', nombre: 'Condicional', categoria: 'CALCULO', estado: 'ACTIVE', versionRow: 2 }));
     config.crearParametro.mockReset().mockImplementation(() => of(14));
@@ -91,6 +93,7 @@ describe('ConfiguracionCalculoComponent', () => {
     config.actualizarParametroBorrador.mockReset().mockImplementation(() => of({ success: true }));
     config.cambiarEstadoParametro.mockReset().mockImplementation(() => of({ success: true }));
     config.cambiarEstadoParametroVersion.mockReset().mockImplementation(() => of({ success: true }));
+    config.descartarParametroVersion.mockReset().mockImplementation(() => of({ success: true }));
     config.actualizarParametroMetadata.mockReset().mockImplementation(() => of(true));
     config.obtenerParametro.mockReset().mockImplementation(() => of({ id: 3, codigo: 'LIMITE', nombre: 'Límite', tipo: 'DECIMAL', estado: 'ACTIVE', versionRow: 2 }));
 
@@ -105,6 +108,7 @@ describe('ConfiguracionCalculoComponent', () => {
     catalogosService.enviarRevisionMatriz.mockReset().mockImplementation(() => of(true));
     catalogosService.aprobarMatriz.mockReset().mockImplementation(() => of(true));
     catalogosService.retirarMatriz.mockReset().mockImplementation(() => of(true));
+    catalogosService.descartarBorradorMatriz.mockReset().mockImplementation(() => of(true));
     catalogosService.crearElemento.mockReset().mockImplementation(() => of(300));
     catalogosService.actualizarElemento.mockReset().mockImplementation(() => of(true));
     catalogosService.reordenarElementos.mockReset().mockImplementation(() => of(true));
@@ -1573,5 +1577,32 @@ describe('ConfiguracionCalculoComponent', () => {
 
     expect(catalogosService.matrices).not.toHaveBeenCalledWith(true, 'local');
     expect(component.catalogosError()).toContain('Sin permiso');
+  });
+
+  it('UAT-FUNC-03: descarta sólo borradores con confirmación única y conserva los flujos publicados', async () => {
+    const formula: FormulaDto = { id: 501, codigo: 'F_BORRADOR', nombre: 'Fórmula borrador', estado: 'ACTIVE', versionRow: 1 };
+    const draft: FormulaVersionDto = { id: 502, formulaId: 501, version: 2, expresion: '1', tipoResultado: 'DECIMAL', estado: 'DRAFT', hash: 'b'.repeat(64), versionRow: 4 };
+    component.formulas.set([formula]);
+    component.seleccionarTab('formulas');
+    component.seleccionarFormula(formula);
+    component.formulaVersiones.set([draft]);
+    confirmation.confirm.mockResolvedValueOnce(true);
+
+    await component.descartarBorradorVersion('FORMULA', formula.codigo, draft);
+
+    expect(confirmation.confirm).toHaveBeenCalledTimes(1);
+    expect(confirmation.confirm).toHaveBeenCalledWith(expect.objectContaining({ confirmLabel: 'Descartar borrador', confirmIcon: 'reject' }));
+    expect(config.descartarFormulaVersion).toHaveBeenCalledWith(502, 4);
+    expect(config.cambiarEstadoFormulaVersion).not.toHaveBeenCalledWith(502, expect.objectContaining({ estado: 'ARCHIVED' }));
+
+    const catalogo = { ...component.catalogosBiblioteca()[0], id: 601, codigo: 'CAT_BORRADOR', nombre: 'Catálogo borrador', activo: false, version: 2, estadoCodigo: 'DRAFT', estadoRevision: 'DRAFT' };
+    component.flujoCatalogosGobernado.set(true);
+    component.catalogosBiblioteca.set([catalogo]);
+    await component.seleccionarCatalogo(catalogo);
+    confirmation.confirm.mockResolvedValueOnce(true);
+    await component.descartarBorradorCatalogo();
+
+    expect(catalogosService.descartarBorradorMatriz).toHaveBeenCalledWith(601, expect.stringContaining('CAT_BORRADOR v2'), expect.objectContaining({ confirmLabel: 'Descartar borrador' }));
+    expect(catalogosService.retirarMatriz).not.toHaveBeenCalledWith(601, expect.anything(), expect.anything());
   });
 });

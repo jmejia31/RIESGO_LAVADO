@@ -112,7 +112,9 @@ public class CatalogosController : ControllerBase
     [ModuloAuthorize(2, 10)]
     [AuditRequired("Retiro lógico de catálogo institucional")]
     public Task<IActionResult> Retirar(long id, [FromBody] CatalogoAprobacionDto? dto = null) =>
-        EjecutarMutacionAsync(() => _service.RetirarCatalogoAsync(id, ObtenerUsuarioId(), dto ?? new CatalogoAprobacionDto()));
+        EjecutarMutacionAsync(() => string.Equals(dto?.Accion?.Trim(), "DISCARD_DRAFT", StringComparison.OrdinalIgnoreCase)
+            ? _service.DescartarBorradorCatalogoAsync(id, ObtenerUsuarioId(), dto ?? new CatalogoAprobacionDto())
+            : _service.RetirarCatalogoAsync(id, ObtenerUsuarioId(), dto ?? new CatalogoAprobacionDto()));
 
     [HttpPut("matrices/{id:long}")]
     [Authorize(Roles = SystemRoles.Administrador)]

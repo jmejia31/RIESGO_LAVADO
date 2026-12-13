@@ -21,5 +21,5 @@ public sealed record ActualizarCatalogoMatricesDto(string Nombre, bool Activo, s
 public sealed record CrearElementoCatalogoMatricesDto(string Codigo, string Valor, int Orden);
 public sealed record ActualizarElementoCatalogoMatricesDto(string Valor, int Orden, bool Activo);
 public sealed record ReordenarElementosCatalogoMatricesDto(long ElementoId, long VecinoId, int ElementoOrdenEsperado, int VecinoOrdenEsperado);
-public sealed record CatalogoAprobacionDto(string? Comentario = null);
+public sealed record CatalogoAprobacionDto(string? Comentario = null, string? Accion = null);
 public sealed record CatalogoBibliotecaAdministracionDto(bool FlujoGobernadoDisponible, IReadOnlyList<CatalogoMatricesDto> Catalogos);

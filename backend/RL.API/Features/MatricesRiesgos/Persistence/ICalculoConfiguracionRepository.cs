@@ -16,6 +16,7 @@ public interface ICalculoConfiguracionRepository
     Task<IReadOnlyList<FormulaManualRegistroDto>> RegistrarFormulasManualesAsync(IReadOnlyList<RegistrarFormulaManualDto> formulas, long usuarioId, string? ip);
     Task<IReadOnlyList<FormulaVersionDto>> ListarFormulaVersionesAsync(long formulaId);
     Task<bool> CambiarEstadoFormulaVersionAsync(long versionId, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip);
+    Task<bool> DescartarFormulaVersionAsync(long versionId, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip);
     Task<IReadOnlyList<FormulaUsageDto>> ListarFormulaUsagesAsync(long formulaId);
     Task<IReadOnlyList<RecursoCalculoUsoDto>> ListarRecursoUsagesAsync(string tipo, long id) => Task.FromResult<IReadOnlyList<RecursoCalculoUsoDto>>(Array.Empty<RecursoCalculoUsoDto>());
     Task<IReadOnlyList<FormulaBindingDto>> ListarFormulaBindingsPorVersionFormularioAsync(long versionFormularioId);
@@ -30,6 +31,7 @@ public interface ICalculoConfiguracionRepository
     Task<bool> ActualizarFuncionMetadataAsync(long functionId, ActualizarFuncionMetadataDto dto, long usuarioId, string? ip);
     Task<bool> CambiarEstadoFuncionAsync(long functionId, string estado, int versionRow, long usuarioId, string? ip);
     Task<bool> CambiarEstadoFuncionVersionAsync(long versionId, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip);
+    Task<bool> DescartarFuncionVersionAsync(long versionId, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip);
     Task<IReadOnlyList<FuncionVersionDto>> ListarFuncionVersionesAsync(long funcionId);
     Task<IReadOnlyList<FuncionArgumentoDto>> ListarFuncionArgumentosAsync(long versionId);
 
@@ -41,6 +43,7 @@ public interface ICalculoConfiguracionRepository
     Task<bool> ActualizarParametroMetadataAsync(long parameterId, ActualizarParametroMetadataDto dto, long usuarioId, string? ip);
     Task<bool> CambiarEstadoParametroAsync(long parameterId, string estado, int versionRow, long usuarioId, string? ip);
     Task<bool> CambiarEstadoParametroVersionAsync(long versionId, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip);
+    Task<bool> DescartarParametroVersionAsync(long versionId, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip);
     Task<IReadOnlyList<ParametroVersionDto>> ListarParametroVersionesAsync(long parametroId);
     Task<IReadOnlyList<CatalogRevisionSnapshot>> ListarRevisionesCatalogoPersistidasAsync();
     Task<CatalogRevisionSnapshot?> ObtenerRevisionCatalogoPorIdAsync(long catalogId, long revisionId);

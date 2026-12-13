@@ -561,7 +561,9 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
     }
 
     public async Task<bool> CambiarEstadoFormulaVersionAsync(long versionId,CambiarEstadoConfiguracionDto dto,long usuarioId,string? ip)=>await ChangeVersionState(VersionResource.Formula,versionId,dto,usuarioId,ip);
+    public async Task<bool> DescartarFormulaVersionAsync(long versionId,CambiarEstadoConfiguracionDto dto,long usuarioId,string? ip)=>await DiscardVersionState(VersionResource.Formula,versionId,dto,usuarioId,ip);
     public async Task<bool> CambiarEstadoFuncionVersionAsync(long versionId,CambiarEstadoConfiguracionDto dto,long usuarioId,string? ip)=>await ChangeVersionState(VersionResource.Function,versionId,dto,usuarioId,ip);
+    public async Task<bool> DescartarFuncionVersionAsync(long versionId,CambiarEstadoConfiguracionDto dto,long usuarioId,string? ip)=>await DiscardVersionState(VersionResource.Function,versionId,dto,usuarioId,ip);
 
     public async Task<IReadOnlyList<FuncionVersionDto>> ListarFuncionVersionesAsync(long funcionId)
     {
@@ -688,6 +690,7 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
     }
 
     public async Task<bool> CambiarEstadoParametroVersionAsync(long versionId,CambiarEstadoConfiguracionDto dto,long usuarioId,string? ip)=>await ChangeVersionState(VersionResource.Parameter,versionId,dto,usuarioId,ip);
+    public async Task<bool> DescartarParametroVersionAsync(long versionId,CambiarEstadoConfiguracionDto dto,long usuarioId,string? ip)=>await DiscardVersionState(VersionResource.Parameter,versionId,dto,usuarioId,ip);
 
     public async Task<IReadOnlyList<ParametroVersionDto>> ListarParametroVersionesAsync(long parametroId)
     {
@@ -1399,6 +1402,68 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
     {string hash=CalculoConfiguracionValidation.ComputeParameterHash(type,dto.ValorEntero,dto.ValorDecimal,dto.ValorBooleano,dto.ValorTexto,dto.ValorFecha);await Execute(c,tx,"INSERT INTO RL_MR_PARAMETRO_VERSIONES(PAV_ID,PAV_PARAMETRO_ID,PAV_VERSION,PAV_TIPO,PAV_VALOR_ENTERO,PAV_VALOR_DECIMAL,PAV_VALOR_BOOLEANO,PAV_VALOR_TEXTO,PAV_VALOR_FECHA,PAV_ESTADO,PAV_HASH,PAV_FECHA_CREACION,PAV_USR_CREACION,PAV_VERSION_ROW) VALUES(:id,:parameterId,:version,:type,:integerValue,:decimalValue,:booleanValue,:textValue,:dateValue,'DRAFT',:hash,SYSDATE,:userId,1)",P("id",id),P("parameterId",parameterId),P("version",version),P("type",type),P("integerValue",(object?)dto.ValorEntero??DBNull.Value),P("decimalValue",(object?)dto.ValorDecimal??DBNull.Value),P("booleanValue",dto.ValorBooleano.HasValue?(dto.ValorBooleano.Value?1:0):(object)DBNull.Value),P("textValue",(object?)dto.ValorTexto??DBNull.Value),P("dateValue",(object?)dto.ValorFecha??DBNull.Value),P("hash",hash),P("userId",userId));}
 
     private enum VersionResource { Formula, Function, Parameter }
+
+    private async Task<bool> DiscardVersionState(VersionResource resource, long id, CambiarEstadoConfiguracionDto dto, long userId, string? ip)
+    {
+        if (dto is null || dto.VersionRow < 1 || !string.Equals(dto.Estado?.Trim(), "ARCHIVED", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("El descarte requiere ARCHIVED y una versión de fila válida.", nameof(dto));
+
+        (string table, string idColumn, string stateColumn, string rowColumn, string masterColumn,
+            string masterTable, string masterIdColumn, string masterStateColumn, string codeColumn, string kind) = resource switch
+        {
+            VersionResource.Formula => ("RL_MR_FORMULA_VERSIONES", "FOV_ID", "FOV_ESTADO", "FOV_VERSION_ROW", "FOV_FORMULA_ID", "RL_MR_FORMULAS", "FOR_ID", "FOR_ESTADO", "FOR_CODIGO", "FORMULA"),
+            VersionResource.Function => ("RL_MR_FUNCION_VERSIONES", "FUV_ID", "FUV_ESTADO", "FUV_VERSION_ROW", "FUV_FUNCION_ID", "RL_MR_FUNCIONES", "FUN_ID", "FUN_ESTADO", "FUN_CODIGO", "FUNCTION"),
+            VersionResource.Parameter => ("RL_MR_PARAMETRO_VERSIONES", "PAV_ID", "PAV_ESTADO", "PAV_VERSION_ROW", "PAV_PARAMETRO_ID", "RL_MR_PARAMETROS_CALCULO", "PAC_ID", "PAC_ESTADO", "PAC_CODIGO", "PARAMETER"),
+            _ => throw new ArgumentOutOfRangeException(nameof(resource))
+        };
+
+        await using var c = _db.CreateConnection();
+        await c.OpenAsync();
+        await using var tx = c.BeginTransaction();
+        try
+        {
+            string select = $"SELECT v.{stateColumn},v.{rowColumn},v.{masterColumn},v.{table switch { "RL_MR_FORMULA_VERSIONES" => "FOV_VERSION", "RL_MR_FUNCION_VERSIONES" => "FUV_VERSION", _ => "PAV_VERSION" }},v.{table switch { "RL_MR_FORMULA_VERSIONES" => "FOV_HASH", "RL_MR_FUNCION_VERSIONES" => "FUV_HASH", _ => "PAV_HASH" }},m.{masterStateColumn},m.{codeColumn} FROM {table} v JOIN {masterTable} m ON m.{masterIdColumn}=v.{masterColumn} WHERE v.{idColumn}=:id FOR UPDATE";
+            await using var read = Command(select, c, tx);
+            read.Parameters.Add(P("id", id));
+            await using var reader = await read.ExecuteReaderAsync();
+            if (!await reader.ReadAsync()) { await tx.RollbackAsync(); return false; }
+            string currentState = reader.GetString(0);
+            int currentRow = reader.GetInt32(1);
+            long masterId = reader.GetInt64(2);
+            int version = reader.GetInt32(3);
+            string hash = reader.GetString(4);
+            string masterState = reader.GetString(5);
+            string code = reader.GetString(6);
+
+            if (currentRow != dto.VersionRow || !currentState.Equals("DRAFT", StringComparison.OrdinalIgnoreCase)
+                || !masterState.Equals("ACTIVE", StringComparison.OrdinalIgnoreCase))
+            { await tx.RollbackAsync(); return false; }
+
+            string? referenceMessage = kind switch
+            {
+                "FORMULA" => "No se puede descartar la fórmula porque el borrador ya tiene usos o una publicación durable.",
+                _ => $"No se puede descartar el {kind.ToLowerInvariant()} porque el borrador ya tiene una publicación o dependencia durable."
+            };
+            string referenceSql = kind == "FORMULA"
+                ? "SELECT (SELECT COUNT(*) FROM RL_MR_FORMULA_USOS WHERE FUS_FORMULA_VERSION_ID=:id) + (SELECT COUNT(*) FROM RL_MR_CALC_PUBLICACIONES WHERE RCP_RECURSO_TIPO='FORMULA' AND RCP_VERSION_ID=:id) FROM DUAL"
+                : $"SELECT (SELECT COUNT(*) FROM RL_MR_CALC_PUBLICACIONES WHERE RCP_RECURSO_TIPO=:kind AND RCP_VERSION_ID=:id) + (SELECT COUNT(*) FROM RL_MR_CALC_PUBLICACION_DEPS WHERE RCD_TIPO=:kind AND RCD_VERSION_ID=:id) FROM DUAL";
+            await using var refs = Command(referenceSql, c, tx);
+            refs.Parameters.Add(P("id", id));
+            if (kind != "FORMULA") refs.Parameters.Add(P("kind", kind));
+            if (Convert.ToInt32(await refs.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture) != 0)
+                throw new InvalidOperationException(referenceMessage);
+
+            string update = $"UPDATE {table} SET {stateColumn}='ARCHIVED',{rowColumn}={rowColumn}+1 WHERE {idColumn}=:id AND {rowColumn}=:row AND {stateColumn}='DRAFT'";
+            int affected = await Execute(c, tx, update, P("id", id), P("row", dto.VersionRow));
+            if (affected != 1) { await tx.RollbackAsync(); return false; }
+            string before = JsonSerializer.Serialize(new { code, version, hash, state = "DRAFT", masterId, versionRow = dto.VersionRow });
+            string after = JsonSerializer.Serialize(new { code, version, hash, state = "ARCHIVED", masterId, versionRow = dto.VersionRow + 1 });
+            await _auditoria.RegistrarAsync(c, tx, table, id.ToString(), "DISCARD_DRAFT", before, after, userId, null, ip, Modulo);
+            await tx.CommitAsync();
+            return true;
+        }
+        catch { await tx.RollbackAsync(); throw; }
+    }
 
     private async Task<bool> ChangeVersionState(VersionResource resource,long id,CambiarEstadoConfiguracionDto dto,long userId,string? ip)
     {
