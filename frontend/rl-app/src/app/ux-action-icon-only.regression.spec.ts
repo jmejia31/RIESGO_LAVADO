@@ -72,7 +72,7 @@ function isAction(attrs: string): boolean {
   return /\(click\)|\(ngSubmit\)|type\s*=\s*["']submit["']/i.test(attrs);
 }
 
-type SemanticAction = 'edit' | 'view' | 'delete' | 'create' | 'save' | 'close' | 'exit' | 'cancel' | 'refresh' | 'retry' | 'clear-filters' | 'filter' | 'export-excel' | 'export-pdf' | 'upload' | 'download' | 'print' | 'sync';
+type SemanticAction = 'edit' | 'view' | 'delete' | 'create' | 'versions' | 'save' | 'close' | 'exit' | 'cancel' | 'refresh' | 'retry' | 'clear-filters' | 'filter' | 'export-excel' | 'export-pdf' | 'upload' | 'download' | 'print' | 'sync';
 
 const SEMANTIC_ACTION_RULES: Array<{ action: SemanticAction; pattern: RegExp }> = [
   { action: 'close', pattern: /^(?:cerrar|close)\b/i },
@@ -85,6 +85,7 @@ const SEMANTIC_ACTION_RULES: Array<{ action: SemanticAction; pattern: RegExp }> 
   { action: 'edit', pattern: /^(?:editar|modificar|edit)\b/i },
   { action: 'view', pattern: /^(?:ver|consultar|visualizar|mostrar|view)\b/i },
   { action: 'delete', pattern: /^(?:eliminar|borrar|remover|delete)\b/i },
+  { action: 'versions', pattern: /^(?:nueva versión|crear nueva versión|new version)\b/i },
   { action: 'create', pattern: /^(?:crear|nuevo|nueva|agregar|añadir|add|new)\b/i },
   { action: 'save', pattern: /^(?:guardar|aplicar cambios|save)\b/i },
   { action: 'export-excel', pattern: /^(?:exportar|descargar) (?:a |en )?(?:excel|xlsx)\b|^descargar coincidencias\b/i },
@@ -220,5 +221,13 @@ describe('regla global de acciones con icono', () => {
     }
 
     expect(violations).toEqual([]);
+  });
+
+  it('distingue alta y nueva versión sin aceptar el icono de alta para versiones', () => {
+    expect(expectedSemanticActions('aria-label="Nueva fórmula" title="Nueva fórmula"')).toEqual(['create']);
+    expect(expectedSemanticActions('aria-label="Nueva versión de fórmula" title="Nueva versión"')).toEqual(['versions']);
+    expect(expectedSemanticActions('aria-label="Crear nueva versión de catálogo" title="Nueva versión"')).toEqual(['versions']);
+    expect(expectedSemanticActions('aria-label="Agregar elemento al catálogo" title="Agregar elemento"')).toEqual(['create']);
+    expect(expectedSemanticActions('aria-label="Nueva versión de parámetro" title="Nueva versión"')).not.toContain('create');
   });
 });

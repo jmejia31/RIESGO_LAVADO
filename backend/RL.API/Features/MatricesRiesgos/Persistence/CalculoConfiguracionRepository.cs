@@ -1453,8 +1453,8 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
             if (Convert.ToInt32(await refs.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture) != 0)
                 throw new InvalidOperationException(referenceMessage);
 
-            string update = $"UPDATE {table} SET {stateColumn}='ARCHIVED',{rowColumn}={rowColumn}+1 WHERE {idColumn}=:id AND {rowColumn}=:row AND {stateColumn}='DRAFT'";
-            int affected = await Execute(c, tx, update, P("id", id), P("row", dto.VersionRow));
+            string update = $"UPDATE {table} SET {stateColumn}='ARCHIVED',{rowColumn}={rowColumn}+1 WHERE {idColumn}=:id AND {rowColumn}=:p_version_row AND {stateColumn}='DRAFT'";
+            int affected = await Execute(c, tx, update, P("id", id), P("p_version_row", dto.VersionRow));
             if (affected != 1) { await tx.RollbackAsync(); return false; }
             string before = JsonSerializer.Serialize(new { code, version, hash, state = "DRAFT", masterId, versionRow = dto.VersionRow });
             string after = JsonSerializer.Serialize(new { evento = "DISCARD_DRAFT", code, version, hash, state = "ARCHIVED", masterId, versionRow = dto.VersionRow + 1 });

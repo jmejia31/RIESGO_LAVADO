@@ -1432,7 +1432,7 @@ describe('ConfiguracionCalculoComponent', () => {
       id: 510, codigo: 'CAT_VIGENTE', nombre: 'Catálogo vigente', activo: true, version: 1, estado: 'APPROVED', hash: 'b'.repeat(64), rolSemantico: 'CAPTURA',
       elementos: [{ id: 511, codigo: 'A', valor: 'Anterior', orden: 1, activo: true }]
     };
-    const draft: CatalogoBibliotecaDto = { ...approved, id: 520, activo: false, version: 2, estado: 'DRAFT', elementos: [{ id: 521, codigo: 'A', valor: 'Anterior', orden: 1, activo: true }] };
+    const draftBeforeSave: CatalogoBibliotecaDto = { ...approved, id: 520, activo: false, version: 2, estado: 'DRAFT', elementos: [{ id: 521, codigo: 'A', valor: 'Anterior', orden: 1, activo: true }] };
     catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [approved] }));
     catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([approved]));
     config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
@@ -1446,34 +1446,57 @@ describe('ConfiguracionCalculoComponent', () => {
     await component.editarElementoCatalogo(approved.elementos[0]);
     expect(component.elementoCatalogoEditando()?.id).toBe(511);
     component.elementoCatalogoForm.valor = 'Actualizado';
-    const draftWithSibling: CatalogoBibliotecaDto = {
-      ...draft,
+    const draftAfterSave: CatalogoBibliotecaDto = {
+      ...draftBeforeSave,
       elementos: [
         { id: 521, codigo: 'A', valor: 'Actualizado', orden: 1, activo: true },
         { id: 522, codigo: 'B', valor: 'Nuevo', orden: 2, activo: true }
       ]
     };
+    const draftAfterReorder: CatalogoBibliotecaDto = {
+      ...draftAfterSave,
+      elementos: [
+        { id: 522, codigo: 'B', valor: 'Nuevo', orden: 1, activo: true },
+        { id: 521, codigo: 'A', valor: 'Actualizado', orden: 2, activo: true }
+      ]
+    };
+    const draftAfterToggle: CatalogoBibliotecaDto = {
+      ...draftAfterReorder,
+      elementos: [
+        { id: 522, codigo: 'B', valor: 'Nuevo', orden: 1, activo: false },
+        { id: 521, codigo: 'A', valor: 'Actualizado', orden: 2, activo: true }
+      ]
+    };
     catalogosService.crearVersionMatriz.mockReturnValueOnce(of(520));
-    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [approved, draftWithSibling] }));
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [approved, draftBeforeSave] }));
     catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([approved]));
     catalogosService.actualizarElemento.mockReturnValueOnce(of(true));
+    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [approved, draftAfterSave] }));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([approved]));
+    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
     await component.guardarElementoCatalogo();
     expect(catalogosService.crearVersionMatriz).toHaveBeenCalledWith(510, expect.any(Object));
     expect(catalogosService.actualizarElemento).toHaveBeenCalledWith(521, 'Actualizado', 1, true, expect.any(Object));
+    expect(component.catalogoSeleccionado()?.id).toBe(520);
+    expect(component.catalogoSeleccionado()?.elementosMaestro.find(elemento => elemento.id === 521)).toMatchObject({ valor: 'Actualizado', orden: 1, activo: true });
 
-    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [approved, draftWithSibling] }));
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [approved, draftAfterReorder] }));
     catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([approved]));
+    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
     catalogosService.reordenarElementos.mockClear();
     catalogosService.reordenarElementos.mockReturnValueOnce(of(true));
-    await component.reordenarElementoCatalogo(draftWithSibling.elementos[0], 1);
+    await component.reordenarElementoCatalogo(draftAfterSave.elementos[0], 1);
     expect(catalogosService.reordenarElementos).toHaveBeenCalledWith(520, 521, 522, 1, 2, expect.any(Object));
+    expect(component.catalogoSeleccionado()?.elementosMaestro.map(elemento => [elemento.id, elemento.orden])).toEqual([[522, 1], [521, 2]]);
 
-    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [approved, draftWithSibling] }));
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [approved, draftAfterToggle] }));
     catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([approved]));
+    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
     catalogosService.actualizarElemento.mockClear();
     catalogosService.actualizarElemento.mockReturnValueOnce(of(true));
-    await component.alternarEstadoElementoCatalogo(draftWithSibling.elementos[1]);
-    expect(catalogosService.actualizarElemento).toHaveBeenCalledWith(522, 'Nuevo', 2, false, expect.any(Object));
+    await component.alternarEstadoElementoCatalogo(draftAfterReorder.elementos[0]);
+    expect(catalogosService.actualizarElemento).toHaveBeenCalledWith(522, 'Nuevo', 1, false, expect.any(Object));
 
     const parametro: ParametroDto = { id: 3, codigo: 'LIMITE', nombre: 'Límite', tipo: 'DECIMAL', estado: 'ACTIVE', versionRow: 1, descripcion: 'Maestro' };
     const draftVersion: ParametroVersionDto = { id: 530, parametroId: 3, version: 2, tipo: 'BOOLEAN', valorEntero: null, valorDecimal: null, valorBooleano: false, valorTexto: null, valorFecha: null, estado: 'DRAFT', hash: 'c'.repeat(64), versionRow: 4 };
