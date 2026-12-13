@@ -7790,3 +7790,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Código:** commit funcional `e4427312`; backend/test y fixture físico selectivo. No se modifican Oracle institucional, MP01, motor, publicaciones, históricos, permisos ajenos, main, producción ni Nivel 6.
 - **Trazabilidad:** expediente y ambos sidecars recalculados sobre bytes definitivos; `QUALITY_GATE=PENDING_GITHUB_ACTIONS`, `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`. Issue #65 abierta.
 
+# ESTADO VIGENTE — COD, Issue #65 Nivel 5, UAT-FUNC-03-R3 F1/F2 (2026-12-13)
+
+- **Continuidad:** base remota `5bc7ad58e4de9019f2fcb8fd6b9e0d0d4adce973`; Gate `49153816323` `FAILURE` por `ORA-01745` causado por el bind reservado `:row`. El Gate queda registrado como evidencia previa, no como resultado del nuevo código.
+- **Código:** commit funcional `e03190d6`; `DiscardVersionState` usa `:p_version_row`; la regresión global clasifica nuevas versiones como `versions`; el fixture F2 representa las recargas autoritativas de 520 y conserva la selección/identidades 521–522 durante guardar, reordenar y cambiar estado.
+- **Preservación:** auditoría `UPDATE` + evento `DISCARD_DRAFT`, transacciones, locks, rollback, permisos, concurrencia, revisiones históricas, publicaciones, 47 recursos, pins, MP01, motor, main, producción, #64, #66 y Nivel 6 intactos. No se modificó la UI productiva para F1.
+- **Verificación:** revisión estática focal y `git diff --check`/`git diff --cached --check` (`PASS`). No se ejecutaron pruebas, builds, lint, restore, E2E, Docker, Oracle XE, SQL*Plus, Playwright, accesos institucionales ni pruebas visuales; CI queda pendiente.
+- **Trazabilidad:** expediente, sidecars, bitácora y este estado se actualizan con el commit documental posterior; `QUALITY_GATE=PENDING_GITHUB_ACTIONS`, `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`. Issue #65 permanece abierta.
+- **Punto de continuación:** recalcular y verificar ambos checksums sobre el expediente definitivo, crear el commit documental, realizar un único push selectivo a `origin/desarrollo`, verificar HEAD remoto y entregar el nuevo enlace de Quality Gate sin esperar su conclusión.
+

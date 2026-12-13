@@ -15313,3 +15313,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Verificación:** revisión estática y `git diff --check`/`git diff --cached --check` (`PASS`). No se ejecutaron pruebas, builds, lint, Docker, Oracle XE ni Playwright locales; los resultados físicos quedan pendientes de GitHub Actions.
 - **Trazabilidad:** expediente, ambos sidecars, estado y bitácora se actualizan en el commit documental; cambios ajenos siguen fuera del stage. Issue #65 abierta; Nivel 6 prohibido.
 
+# 2026-12-13 — Issue #65 Nivel 5: UAT-FUNC-03-R3, bind Oracle y regresiones F1/F2 (COD)
+
+- **Base y alcance:** `5bc7ad58e4de9019f2fcb8fd6b9e0d0d4adce973`, rama `desarrollo`; corrección consolidada de los bloqueantes F1/F2 y del `ORA-01745` reportado por el Gate `49153816323`. No se repiten actividades aprobadas.
+- **Cambios:** `DiscardVersionState` sustituyó el bind reservado `:row` por `:p_version_row` y su enlace parametrizado. El regresor global distingue `versions` de `create`; el fixture Angular conserva respuestas autoritativas diferenciadas para creación, guardado, reordenamiento y activación/desactivación.
+- **Archivos funcionales:** repositorio C#, regresor global de iconos y spec focal de Configuración de cálculo. No se modificó la plantilla productiva, backend fuera del método indicado, base de datos, scripts DBA, permisos, motor, MP01, recursos publicados, históricos, main, producción, #64, #66 ni Nivel 6.
+- **Verificación ejecutada en esta intervención:** revisión estática focal de SQL/binds, auditoría, tipos, llamadas, identidades, estados, órdenes, mocks y aserciones; `git diff --check` y `git diff --cached --check` sin errores. Commit funcional: `e03190d6`.
+- **No ejecutado por orden:** tests, build, restore, lint, E2E, Docker, Oracle XE, SQL*Plus, Playwright, HTTP/SQL institucional y UAT visual. GitHub Actions debe ejecutar CI; CHAT revisará y Javier realizará la aceptación visual/funcional.
+- **Estado/publicación:** documentación, sidecars y estado colaborativo quedan pendientes del commit documental; `QUALITY_GATE=PENDING_GITHUB_ACTIONS`, `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`. Issue #65 permanece abierta; no se inicia Nivel 6.
+
