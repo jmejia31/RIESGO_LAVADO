@@ -15377,3 +15377,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 
 - Base `3f669dbda49c742b61b01da9a464f4d3595cc92f`. Gate final previo `49328166390 FAILURE` por import JSON duplicado; Gate `49328080509 CANCELLED`. Se eliminó el import duplicado, se reforzó el fail-closed en propiedades de reserva y se mejoró diagnóstico de concurrencia sin cambiar la expectativa de una alta.
 - Se revisaron imports, consultas y binds tocados. Sin pruebas/build/restore/lint/XE/Playwright locales ni acceso Oracle institucional. Pruebas adicionales de CLOB grande y pines aún pendientes de CI.
+
+# 2026-12-14 10:39 Honduras — COD — A05-R4 consolidado
+
+- **Base/commits:** rama `desarrollo`, base remota `0f2db5a7cda83bcf74512d137d69e1b73fbb2249`; commit funcional local `0fa67ef7`. `git pull --ff-only origin desarrollo` informó Already up to date.
+- **Alcance/archivos:** clasificación estructurada de auditorías de catálogo y cálculo; escritura explícita Oracle CLOB; regresiones XE para numeración inicial/máxima, auditoría malformada/ambigua, CLOB >32 KiB, consumidor con pin v1/borrador v2; regresiones Angular/E2E de consentimiento y descarte local. Ocho archivos funcionales, listados en el expediente.
+- **Resultado base:** Gate `49329667503 COMPLETED/FAILURE`, paso 29, 15 PASS/1 FAIL. El fixture histórico sin `evento` se conservó literalmente; el lector admite solo su forma conocida con after nulo y reserva números únicamente con before/after de borrado verificables.
+- **Verificación:** revisión estática y `git diff --check` PASS. No se ejecutaron pruebas, compilaciones, restore, lint, Docker, Oracle XE, SQL*Plus, Playwright ni validaciones visuales; no se accedió a Oracle institucional. CI/UAT pendientes.
+- **Límite de evidencia:** los logs locales disponibles no correlacionan la captura del 500 de guardado con ruta, HTTP, TraceId o excepción. Se marca `BLOCKED_EVIDENCE`; la regresión sintética cubre fallo de PUT y reintento, sin atribuirle la causa observada.
+- **Trazabilidad/publicación:** commit documental y checksums se preparan antes de publicar. Un único push selectivo a `origin/desarrollo` pendiente; cambios ajenos fuera del stage. Gate nuevo pendiente de Actions; no se afirma PASS. Issue #65 abierta, A06/Nivel 6 no iniciado.

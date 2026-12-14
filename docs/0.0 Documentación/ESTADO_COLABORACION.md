@@ -7856,3 +7856,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 
 - Base `3f669dbda49c742b61b01da9a464f4d3595cc92f`. Gate final anterior `49328166390 FAILURE` en compilación por import duplicado. Se retira esa directiva, se refuerza validación de reserva y se informan excepciones de concurrencia conservando aserción exacta.
 - CLOB >32K, casos adicionales de pines/supersesión y CI quedan pendientes, sin afirmar certificación. Sin ejecución local ni acceso Oracle institucional. Issue #65 abierta.
+
+# Estado vigente — 2026-12-14 — COD — A05-R4
+
+- **Continuidad:** base `0f2db5a7cda83bcf74512d137d69e1b73fbb2249`, rama `desarrollo`; commit funcional local `0fa67ef7`. Gate base `49329667503 COMPLETED/FAILURE` (15 PASS/1 FAIL en paso 29). Gate nuevo pendiente.
+- **Código y regresiones:** clasificador de auditoría acepta únicamente el fixture histórico legítimo conocido y exige snapshots coherentes para reservas; escritura CLOB explícita. Specs Oracle XE amplían numeración tras borrar primeras/máximas versiones, auditorías adversas, lectura CLOB >32 KiB y pin real de catálogo v1 mientras se borra v2. Angular/E2E distinguen `reject` de `cancel`, comprueban consentimiento, cancelación sin mutación y preservación de borrador persistido.
+- **Revisión:** contratos de auditoría, DTO, SQL/binds, publicación, referencias y orden de estados revisados estáticamente; `git diff --check` PASS. No se ejecutaron pruebas/build/restore/lint/Docker/XE/SQL*Plus/Playwright ni pruebas visuales; cero acceso a Oracle institucional. No se declara PASS de CI.
+- **Límite:** causa del error 500 mostrado en la captura no identificable con los logs locales disponibles (sin correlación de ruta, estado, TraceId ni excepción); `BLOCKED_EVIDENCE`. La prueba sintética sí cubre fallo de actualización, reintento del mismo borrador y conservación de la versión aprobada.
+- **Trazabilidad/publicación:** expediente y ambos sidecars se recalculan antes del push; stage selectivo. Commit documental y push único pendientes. Cambios ajenos fuera del stage; Issue #65 abierta; A06 y Nivel 6 no iniciados.
