@@ -15367,3 +15367,8 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Base `b8861d877abb66d81aaf2930e4d3aa1faa41adf2`. Funcional `65c76300b9ef62446defdff15a3f3da1cbadcf85`. Seis archivos de los repositorios de catálogo/cálculo, servicio y componente Angular y pruebas Oracle XE/E2E. Expediente, sidecars, bitácora y estado en el commit documental.
 - Registro existente: `ORA-00907` en POST de versiones, `NextCatalogVersionAsync`, línea 1001 del fuente indicado por la traza. Ajustada la misma gramática en las tres familias de cálculo. Diálogo institucional único con bloqueo de reentrada y consentimiento compartido por POST/PUT. Se corrigen los tres errores ESLint del Gate 49323192360, cuyos analizadores .NET aprobaron.
 - Revisión estática y diff selectivo. Pruebas y ejecución institucional excluidas por orden. Un push del complemento sobre R1 ya publicado. Próximo punto de control: verificar el Gate del nuevo SHA y realizar la aceptación Javier/CHAT.
+
+# 2026-12-14 — COD — A05-R2
+
+- Base `01aae290a93a0c7c04e3d54d97147c39d9ccca57`. Gate base `49324963080 FAILURE`, paso 29 con 12 PASS/4 FAIL. Se reemplaza SQL/JSON no compatible con Oracle 11g por lectura parametrizada de CLOB y parsing estructurado, se arreglan binds y se transmiten confirmaciones en dos operaciones de elementos.
+- Se incorporan regresiones XE de numeración, edición/clonación y publicación. No se ejecutaron tests/build/lint ni se accedió a Oracle institucional. Stage y push selectivos pendientes del cierre documental.

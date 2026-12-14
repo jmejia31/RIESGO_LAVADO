@@ -7845,3 +7845,9 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Base remota `b8861d877abb66d81aaf2930e4d3aa1faa41adf2`. Código `65c76300b9ef62446defdff15a3f3da1cbadcf85`. El Gate 49323192360 terminó en FAILURE por tres errores ESLint después de aprobar analizadores .NET. El nuevo Gate queda pendiente.
 - Los registros existentes confirman `ORA-00907` en la numeración de catálogos durante POST de versiones. Las consultas de las cuatro familias usan gramática Oracle 19c y conservan las reservas de auditoría. El componente comparte la confirmación positiva entre solicitudes y conserva la identidad del borrador durante la recarga.
 - Regresiones XE y E2E preparadas para GitHub Actions. Revisión independiente y UAT Javier/CHAT pendientes. Issue #65 abierta.
+
+# Estado vigente — 2026-12-14 — COD — A05-R2
+
+- Base `01aae290a93a0c7c04e3d54d97147c39d9ccca57`. Gate base `49324963080 FAILURE`, paso 29 12 PASS/4 FAIL. Causa Oracle 11g: SQL/JSON no soportado en numeración.
+- Se lee el CLOB completo de auditoría y se procesa JSON en C# para reservar versiones sin reciclar. Binds con nombre revisados. Reordenar/activar elementos entrega el consentimiento ya otorgado al preparador de borrador.
+- Regresiones XE/E2E nuevas pendientes de CI. Validación local e institucional no ejecutada. Issue #65 abierta, Nivel 6 no iniciado.
