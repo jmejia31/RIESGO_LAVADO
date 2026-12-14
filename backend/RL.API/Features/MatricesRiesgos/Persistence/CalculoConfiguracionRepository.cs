@@ -1699,30 +1699,59 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
 
     private static async Task<int> MaxDeletedVersionAsync(OracleConnection connection, OracleTransaction transaction, string auditTable, long masterId)
     {
-        await using var command = Command("SELECT AUD_DATOS_ANT FROM RL_AUDITORIA WHERE AUD_TABLA=:auditTable AND AUD_ACCION='DELETE' AND AUD_DATOS_ANT IS NOT NULL", connection, transaction);
+        await using var command = Command("SELECT AUD_ID,AUD_REGISTRO_ID,AUD_DATOS_ANT,AUD_DATOS_NVO FROM RL_AUDITORIA WHERE AUD_TABLA=:auditTable AND AUD_ACCION='DELETE'", connection, transaction);
         command.Parameters.Add(P("auditTable", auditTable));
         int max = 0;
         await using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
         {
-            if (reader.IsDBNull(0)) throw new InvalidOperationException("Auditoría DELETE sin contenido anterior. Se bloquea la numeración para evitar reutilizar una versión.");
-            string json = reader.GetValue(0) is OracleClob clob ? clob.Value : reader.GetValue(0).ToString() ?? string.Empty;
-            JsonDocument document;
-            try { document = JsonDocument.Parse(json); }
-            catch (JsonException ex) { throw new InvalidOperationException("Auditoría DELETE ilegible; numeración bloqueada.", ex); }
-            using (document)
+            long auditId = Convert.ToInt64(reader.GetValue(0), CultureInfo.InvariantCulture);
+            if (auditId <= 0) throw new InvalidOperationException("AUD_ID inválido en auditoría de eliminación.");
+            string? auditRecordId = reader.IsDBNull(1) ? null : reader.GetValue(1).ToString();
+            string? beforeJson = reader.IsDBNull(2) ? null : ReadAuditClobValue(reader.GetValue(2));
+            string? afterJson = reader.IsDBNull(3) ? null : ReadAuditClobValue(reader.GetValue(3));
+            if (beforeJson is null)
             {
-                JsonElement root = document.RootElement;
-                if (root.ValueKind != JsonValueKind.Object) throw new InvalidOperationException("Auditoría DELETE no es objeto JSON.");
-                JsonElement evento = UniqueReservationProperty(root, "evento");
-                if (evento.ValueKind != JsonValueKind.String || evento.GetString() != "DELETE_DRAFT") continue;
-                JsonElement master = UniqueReservationProperty(root, "masterId");
-                JsonElement version = UniqueReservationProperty(root, "version");
-                if (!master.TryGetInt64(out long identity) || identity <= 0
-                    || !version.TryGetInt32(out int number) || number < 1)
-                    throw new InvalidOperationException("Reserva DELETE_DRAFT sin identidad o versión válida; numeración bloqueada.");
-                if (identity == masterId) max = Math.Max(max, number);
+                if (HasCalculationReservationEvent(afterJson))
+                    throw new InvalidOperationException($"Reserva DELETE_DRAFT {auditId} sin snapshot anterior; numeración bloqueada.");
+                throw new InvalidOperationException($"Auditoría DELETE {auditId} sin snapshot clasificable; numeración bloqueada.");
             }
+
+            using JsonDocument before = ParseCalculationAudit(beforeJson, auditId, "anterior");
+            JsonElement root = before.RootElement;
+            JsonElement eventValue = OptionalUniqueProperty(root, "evento", out bool hasEvent);
+            if (!hasEvent)
+                throw new InvalidOperationException($"Auditoría DELETE {auditId} sin evento no coincide con un formato histórico admitido; numeración bloqueada.");
+            if (eventValue.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(eventValue.GetString()))
+                throw new InvalidOperationException($"Evento inválido en auditoría DELETE {auditId}; numeración bloqueada.");
+            if (!eventValue.GetString()!.Equals("DELETE_DRAFT", StringComparison.Ordinal))
+            {
+                if (HasCalculationReservationEvent(afterJson) || HasCalculationReservationFields(root))
+                    throw new InvalidOperationException($"Evento contradictorio en auditoría DELETE {auditId}; numeración bloqueada.");
+                throw new InvalidOperationException($"Evento DELETE no reconocido en {auditTable}; numeración bloqueada.");
+            }
+
+            if (!long.TryParse(auditRecordId, NumberStyles.Integer, CultureInfo.InvariantCulture, out long recordId) || recordId <= 0)
+                throw new InvalidOperationException($"AUD_REGISTRO_ID inválido en reserva DELETE_DRAFT {auditId}.");
+            long versionRowId = ReadPositiveAuditInt64(root, "id", auditId);
+            long identity = ReadPositiveAuditInt64(root, "masterId", auditId);
+            int number = ReadPositiveAuditInt32(root, "version", auditId);
+            string code = ReadRequiredAuditString(root, "code", auditId);
+            string state = ReadRequiredAuditString(root, "state", auditId);
+            if (recordId != versionRowId || !state.Equals("DRAFT", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"Identidad/estado contradictorios en reserva DELETE_DRAFT {auditId}.");
+
+            if (afterJson is null) throw new InvalidOperationException($"Reserva DELETE_DRAFT {auditId} sin snapshot posterior.");
+            using JsonDocument after = ParseCalculationAudit(afterJson, auditId, "posterior");
+            JsonElement afterRoot = after.RootElement;
+            if (!ReadRequiredAuditString(afterRoot, "evento", auditId).Equals("DELETE_DRAFT", StringComparison.Ordinal)
+                || ReadPositiveAuditInt64(afterRoot, "id", auditId) != versionRowId
+                || ReadPositiveAuditInt64(afterRoot, "masterId", auditId) != identity
+                || ReadPositiveAuditInt32(afterRoot, "version", auditId) != number
+                || !ReadRequiredAuditString(afterRoot, "code", auditId).Equals(code, StringComparison.Ordinal)
+                || !ReadRequiredAuditString(afterRoot, "state", auditId).Equals("DELETED", StringComparison.Ordinal))
+                throw new InvalidOperationException($"Snapshots anterior/posterior contradictorios en reserva DELETE_DRAFT {auditId}.");
+            if (identity == masterId) max = Math.Max(max, number);
         }
         return max;
     }
@@ -1735,6 +1764,72 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
             if (property.NameEquals(name)) { result = property.Value; count++; }
         if (count != 1) throw new InvalidOperationException($"Propiedad de reserva '{name}' ausente o ambigua.");
         return result;
+    }
+
+    private static JsonElement OptionalUniqueProperty(JsonElement root, string name, out bool found)
+    {
+        JsonElement result = default; int count = 0;
+        foreach (JsonProperty property in root.EnumerateObject()) if (property.NameEquals(name)) { result = property.Value; count++; }
+        if (count > 1) throw new InvalidOperationException($"Propiedad '{name}' duplicada en reserva.");
+        found = count == 1; return result;
+    }
+
+    private static bool HasCalculationReservationEvent(string? json)
+    {
+        if (json is null) return false;
+        using JsonDocument document = ParseCalculationAudit(json, 0, "posterior");
+        JsonElement eventValue = OptionalUniqueProperty(document.RootElement, "evento", out bool found);
+        return found && eventValue.ValueKind == JsonValueKind.String && eventValue.GetString() == "DELETE_DRAFT";
+    }
+
+    private static bool HasCalculationReservationFields(JsonElement root) =>
+        root.TryGetProperty("id", out _) || root.TryGetProperty("masterId", out _)
+        || root.TryGetProperty("version", out _) || root.TryGetProperty("versionRow", out _)
+        || root.TryGetProperty("hash", out _) || root.TryGetProperty("contenido", out _)
+        || root.TryGetProperty("argumentos", out _);
+
+    private static JsonDocument ParseCalculationAudit(string json, long auditId, string direction)
+    {
+        try
+        {
+            JsonDocument document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                document.Dispose();
+                throw new InvalidOperationException($"Snapshot {direction} de auditoría {auditId} no es un objeto JSON.");
+            }
+            return document;
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidOperationException($"Snapshot {direction} de auditoría {auditId} ilegible; numeración bloqueada.", exception);
+        }
+    }
+
+    private static string? ReadAuditClobValue(object value) => value is OracleClob clob ? clob.Value : value.ToString();
+
+    private static string ReadRequiredAuditString(JsonElement root, string name, long auditId)
+    {
+        JsonElement property = UniqueReservationProperty(root, name);
+        return property.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(property.GetString())
+            ? property.GetString()!
+            : throw new InvalidOperationException($"Propiedad '{name}' inválida en auditoría {auditId}.");
+    }
+
+    private static long ReadPositiveAuditInt64(JsonElement root, string name, long auditId)
+    {
+        JsonElement property = UniqueReservationProperty(root, name);
+        return property.ValueKind == JsonValueKind.Number && property.TryGetInt64(out long value) && value > 0
+            ? value
+            : throw new InvalidOperationException($"Propiedad '{name}' inválida en auditoría {auditId}.");
+    }
+
+    private static int ReadPositiveAuditInt32(JsonElement root, string name, long auditId)
+    {
+        JsonElement property = UniqueReservationProperty(root, name);
+        return property.ValueKind == JsonValueKind.Number && property.TryGetInt32(out int value) && value > 0
+            ? value
+            : throw new InvalidOperationException($"Propiedad '{name}' inválida en auditoría {auditId}.");
     }
 
     private static async Task<JsonObject> ReadRowSnapshotAsync(OracleConnection connection, OracleTransaction transaction, string table, string idColumn, long id)

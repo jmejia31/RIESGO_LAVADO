@@ -694,7 +694,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
       message: 'Hay cambios pendientes que todavía no se han guardado. ¿Desea descartarlos?',
       confirmLabel: 'Descartar cambios',
       cancelLabel: 'Continuar editando',
-      confirmIcon: 'cancel',
+      confirmIcon: 'reject',
       confirmVariant: 'danger'
     });
   }

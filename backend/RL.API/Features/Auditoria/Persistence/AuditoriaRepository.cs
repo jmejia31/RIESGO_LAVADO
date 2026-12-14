@@ -107,8 +107,8 @@ public class AuditoriaRepository : IAuditoriaRepository
         cmd.Parameters.Add(new OracleParameter("tabla", tabla));
         cmd.Parameters.Add(new OracleParameter("regId", registroId));
         cmd.Parameters.Add(new OracleParameter("accion", accion));
-        cmd.Parameters.Add(new OracleParameter("datosAnt", (object?)datosAnt ?? DBNull.Value));
-        cmd.Parameters.Add(new OracleParameter("datosNvo", (object?)datosNvo ?? DBNull.Value));
+        cmd.Parameters.Add(new OracleParameter("datosAnt", OracleDbType.Clob) { Value = (object?)datosAnt ?? DBNull.Value });
+        cmd.Parameters.Add(new OracleParameter("datosNvo", OracleDbType.Clob) { Value = (object?)datosNvo ?? DBNull.Value });
         cmd.Parameters.Add(new OracleParameter("usrId", (object?)usrId ?? DBNull.Value));
         cmd.Parameters.Add(new OracleParameter("email", (object?)email ?? DBNull.Value));
         cmd.Parameters.Add(new OracleParameter("ip", (object?)ip ?? DBNull.Value));

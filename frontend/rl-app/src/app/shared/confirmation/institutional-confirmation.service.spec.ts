@@ -1,4 +1,5 @@
 import { InstitutionalConfirmationDialog, InstitutionalConfirmationService } from './institutional-confirmation.service';
+import { renderActionIconSvg } from '../components/action-icon/action-icon.component';
 
 describe('InstitutionalConfirmationService', () => {
   let dialog: InstitutionalConfirmationDialog & { fire: ReturnType<typeof vi.fn> };
@@ -37,6 +38,10 @@ describe('InstitutionalConfirmationService', () => {
         cancelButton: expect.stringContaining('modal-action-icon')
       })
     }));
+    const options = dialog.fire.mock.calls[0][0] as { confirmButtonText: string; cancelButtonText: string };
+    expect(options.confirmButtonText).toBe(renderActionIconSvg('reject'));
+    expect(options.cancelButtonText).toBe(renderActionIconSvg('cancel'));
+    expect(options.confirmButtonText).not.toBe(options.cancelButtonText);
   });
 
   it('devuelve true sólo cuando se confirma la acción', async () => {

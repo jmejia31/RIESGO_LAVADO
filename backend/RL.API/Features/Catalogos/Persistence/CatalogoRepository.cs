@@ -4,6 +4,7 @@ using RL.API.Features.Auditoria.Persistence;
 using RL.API.Infrastructure.Database;
 using System.Text.Json.Nodes;
 using System.Text.Json;
+using System.Globalization;
 using Oracle.ManagedDataAccess.Types;
 using RL.API.Features.MatricesRiesgos.Domain;
 
@@ -1104,32 +1105,146 @@ public class CatalogoRepository : ICatalogoRepository
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.BindByName = true;
-        command.CommandText = "SELECT AUD_DATOS_ANT FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_ACCION='DELETE' AND AUD_DATOS_ANT IS NOT NULL";
+        command.CommandText = "SELECT AUD_ID,AUD_REGISTRO_ID,AUD_DATOS_ANT,AUD_DATOS_NVO FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_ACCION='DELETE'";
         int max = 0;
         await using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
         {
-            if (reader.IsDBNull(0)) throw new InvalidOperationException("Auditoría DELETE de catálogo sin contenido anterior. Se bloquea la numeración para evitar reutilizar una versión.");
-            object raw = reader.GetValue(0);
-            string json = raw is OracleClob clob ? clob.Value : raw.ToString() ?? string.Empty;
-            JsonDocument document;
-            try { document = JsonDocument.Parse(json); }
-            catch (JsonException ex) { throw new InvalidOperationException("Contenido de auditoría DELETE de catálogo ilegible; numeración bloqueada.", ex); }
-            using (document)
+            long auditId = ReadPositiveAuditId(reader.GetValue(0), "AUD_ID");
+            string? auditRecordId = reader.IsDBNull(1) ? null : reader.GetValue(1).ToString();
+            string? beforeJson = reader.IsDBNull(2) ? null : ReadAuditClob(reader.GetValue(2));
+            string? afterJson = reader.IsDBNull(3) ? null : ReadAuditClob(reader.GetValue(3));
+            if (beforeJson is null)
             {
-                JsonElement root = document.RootElement;
-                if (root.ValueKind != JsonValueKind.Object) throw new InvalidOperationException("Auditoría DELETE de catálogo no es objeto JSON.");
-                JsonElement evento = UniqueReservationProperty(root, "evento");
-                if (evento.ValueKind != JsonValueKind.String || evento.GetString() != "DELETE_DRAFT") continue;
-                JsonElement code = UniqueReservationProperty(root, "codigo");
-                JsonElement version = UniqueReservationProperty(root, "version");
-                if (code.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(code.GetString())
-                    || !version.TryGetInt32(out int number) || number < 1)
-                    throw new InvalidOperationException("Reserva DELETE_DRAFT de catálogo incompleta; numeración bloqueada.");
-                if (string.Equals(code.GetString()?.Trim(), codigo.Trim(), StringComparison.OrdinalIgnoreCase)) max = Math.Max(max, number);
+                if (HasCatalogReservationEvent(afterJson))
+                    throw new InvalidOperationException("Reserva de catálogo sin snapshot anterior; numeración bloqueada.");
+                throw new InvalidOperationException($"Auditoría DELETE de catálogo {auditId} sin snapshot clasificable; numeración bloqueada.");
             }
+
+            using JsonDocument before = ParseAuditObject(beforeJson, "snapshot anterior", auditId);
+            JsonElement beforeRoot = before.RootElement;
+            JsonElement beforeEvent = OptionalUniqueProperty(beforeRoot, "evento", out bool hasBeforeEvent);
+            if (!hasBeforeEvent)
+            {
+                // The legacy snapshot below is the exact, versioned fixture used by
+                // CatalogosBiblioteca_RecuperaInicialesPersisteNuevosYCreceEnVersionesYFamilias.
+                if (afterJson is null && IsKnownLegacyCatalogRetirement(beforeRoot)) continue;
+                throw new InvalidOperationException($"Auditoría DELETE de catálogo {auditId} sin evento no coincide con el formato histórico admitido; numeración bloqueada.");
+            }
+            if (beforeEvent.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(beforeEvent.GetString()))
+                throw new InvalidOperationException($"Evento de auditoría DELETE de catálogo {auditId} inválido; numeración bloqueada.");
+            if (!string.Equals(beforeEvent.GetString(), "DELETE_DRAFT", StringComparison.Ordinal))
+            {
+                if (HasReservationIndicators(beforeRoot) || HasCatalogReservationEvent(afterJson))
+                    throw new InvalidOperationException($"Evento de auditoría DELETE de catálogo {auditId} contradice una reserva; numeración bloqueada.");
+                throw new InvalidOperationException($"Evento DELETE de catálogo no reconocido ({beforeEvent.GetString()}); numeración bloqueada.");
+            }
+
+            if (!long.TryParse(auditRecordId, NumberStyles.Integer, CultureInfo.InvariantCulture, out long recordId) || recordId <= 0)
+                throw new InvalidOperationException($"AUD_REGISTRO_ID inválido en reserva de catálogo {auditId}.");
+            long beforeId = ReadPositiveJsonInt64(beforeRoot, "id", auditId);
+            string beforeCode = ReadRequiredJsonString(beforeRoot, "codigo", auditId);
+            int beforeVersion = ReadPositiveJsonInt32(beforeRoot, "version", auditId);
+            string beforeState = ReadRequiredJsonString(beforeRoot, "estado", auditId);
+            JsonElement beforeActive = UniqueReservationProperty(beforeRoot, "activo");
+            if (beforeId != recordId || !beforeState.Equals("DRAFT", StringComparison.OrdinalIgnoreCase)
+                || beforeActive.ValueKind != JsonValueKind.False)
+                throw new InvalidOperationException($"Snapshot anterior contradictorio en reserva de catálogo {auditId}.");
+
+            if (afterJson is null) throw new InvalidOperationException($"Reserva de catálogo {auditId} sin snapshot posterior.");
+            using JsonDocument after = ParseAuditObject(afterJson, "snapshot posterior", auditId);
+            JsonElement afterRoot = after.RootElement;
+            string afterEvent = ReadRequiredJsonString(afterRoot, "evento", auditId);
+            if (!afterEvent.Equals("CATALOG_DRAFT_DELETED", StringComparison.Ordinal))
+                throw new InvalidOperationException($"Evento posterior contradictorio en reserva de catálogo {auditId}.");
+            JsonElement detail = UniqueReservationProperty(afterRoot, "detalle");
+            if (detail.ValueKind != JsonValueKind.Object
+                || !ReadRequiredJsonString(detail, "evento", auditId).Equals("DELETE_DRAFT", StringComparison.Ordinal)
+                || ReadPositiveJsonInt64(detail, "id", auditId) != beforeId
+                || !ReadRequiredJsonString(detail, "codigo", auditId).Equals(beforeCode, StringComparison.Ordinal)
+                || ReadPositiveJsonInt32(detail, "version", auditId) != beforeVersion)
+                throw new InvalidOperationException($"Snapshots anterior/posterior contradictorios en reserva de catálogo {auditId}.");
+
+            if (string.Equals(beforeCode.Trim(), codigo.Trim(), StringComparison.OrdinalIgnoreCase)) max = Math.Max(max, beforeVersion);
         }
         return max;
+    }
+
+    private static bool IsKnownLegacyCatalogRetirement(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object || root.EnumerateObject().Count() != 2) return false;
+        JsonElement code = OptionalUniqueProperty(root, "codigo", out bool hasCode);
+        JsonElement active = OptionalUniqueProperty(root, "activo", out bool hasActive);
+        return hasCode && code.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(code.GetString())
+            && hasActive && active.ValueKind == JsonValueKind.False;
+    }
+
+    private static bool HasReservationIndicators(JsonElement root) =>
+        root.TryGetProperty("version", out _) || root.TryGetProperty("id", out _)
+        || root.TryGetProperty("hash", out _) || root.TryGetProperty("estado", out _)
+        || root.TryGetProperty("elementos", out _);
+
+    private static bool HasCatalogReservationEvent(string? json)
+    {
+        if (json is null) return false;
+        using JsonDocument document = ParseAuditObject(json, "snapshot posterior", 0);
+        JsonElement root = document.RootElement;
+        JsonElement eventValue = OptionalUniqueProperty(root, "evento", out bool hasEvent);
+        if (!hasEvent || eventValue.ValueKind != JsonValueKind.String) return false;
+        if (eventValue.GetString() == "DELETE_DRAFT") return true;
+        if (eventValue.GetString() != "CATALOG_DRAFT_DELETED") return false;
+        JsonElement detail = OptionalUniqueProperty(root, "detalle", out bool hasDetail);
+        return hasDetail && detail.ValueKind == JsonValueKind.Object
+            && OptionalUniqueProperty(detail, "evento", out bool hasDetailEvent).ValueKind == JsonValueKind.String
+            && hasDetailEvent && detail.GetProperty("evento").GetString() == "DELETE_DRAFT";
+    }
+
+    private static JsonDocument ParseAuditObject(string json, string label, long auditId)
+    {
+        try
+        {
+            JsonDocument document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                document.Dispose();
+                throw new InvalidOperationException($"Auditoría DELETE de catálogo {auditId} {label} no es objeto JSON.");
+            }
+            return document;
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidOperationException($"Auditoría DELETE de catálogo {auditId} {label} ilegible; numeración bloqueada.", exception);
+        }
+    }
+
+    private static long ReadPositiveAuditId(object value, string column)
+    {
+        long id = Convert.ToInt64(value, CultureInfo.InvariantCulture);
+        return id > 0 ? id : throw new InvalidOperationException($"{column} de auditoría debe ser positivo.");
+    }
+
+    private static string ReadRequiredJsonString(JsonElement root, string name, long auditId)
+    {
+        JsonElement value = UniqueReservationProperty(root, name);
+        return value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString())
+            ? value.GetString()!
+            : throw new InvalidOperationException($"Propiedad '{name}' inválida en auditoría {auditId}.");
+    }
+
+    private static long ReadPositiveJsonInt64(JsonElement root, string name, long auditId)
+    {
+        JsonElement value = UniqueReservationProperty(root, name);
+        return value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out long result) && result > 0
+            ? result
+            : throw new InvalidOperationException($"Propiedad '{name}' inválida en auditoría {auditId}.");
+    }
+
+    private static int ReadPositiveJsonInt32(JsonElement root, string name, long auditId)
+    {
+        JsonElement value = UniqueReservationProperty(root, name);
+        return value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int result) && result > 0
+            ? result
+            : throw new InvalidOperationException($"Propiedad '{name}' inválida en auditoría {auditId}.");
     }
 
     private static JsonElement UniqueReservationProperty(JsonElement root, string name)
@@ -1141,4 +1256,17 @@ public class CatalogoRepository : ICatalogoRepository
         if (count != 1) throw new InvalidOperationException($"Propiedad de reserva '{name}' ausente o ambigua.");
         return result;
     }
+
+    private static JsonElement OptionalUniqueProperty(JsonElement root, string name, out bool found)
+    {
+        JsonElement result = default;
+        int count = 0;
+        foreach (JsonProperty property in root.EnumerateObject())
+            if (property.NameEquals(name)) { result = property.Value; count++; }
+        if (count > 1) throw new InvalidOperationException($"Propiedad histórica '{name}' duplicada o ambigua.");
+        found = count == 1;
+        return result;
+    }
+
+    private static string ReadAuditClob(object value) => value is OracleClob clob ? clob.Value : value.ToString() ?? string.Empty;
 }

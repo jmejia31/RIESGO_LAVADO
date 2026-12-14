@@ -491,6 +491,22 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(catalogosService.actualizarMatriz).toHaveBeenCalledWith(702, 'Catálogo guardado en DRAFT', false, 'CAPTURA', expect.any(Object));
   });
 
+  it('T06-UI-01: descartar cambios pendientes usa reject y conserva las etiquetas accesibles del modal institucional', async () => {
+    component.seleccionarTab('catalogos');
+    component.prepararNuevoCatalogo();
+    component.catalogoForm.nombre = 'Pendiente';
+    confirmation.confirm.mockResolvedValueOnce(false);
+    await component.cancelarEdicionCatalogo();
+    expect(confirmation.confirm).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'Descartar cambios pendientes',
+      confirmLabel: 'Descartar cambios',
+      cancelLabel: 'Continuar editando',
+      confirmIcon: 'reject',
+      confirmVariant: 'danger'
+    }));
+    expect(component.modoCatalogo()).toBe('create');
+  });
+
   it('no repite metadata genérica de funciones cuando código y nombre coinciden', () => {
     component.funciones.set([{ id: 20, codigo: 'AND', nombre: 'AND', categoria: 'CALCULO', estado: 'ACTIVE', versionRow: 1 }]);
     component.seleccionarTab('funciones');

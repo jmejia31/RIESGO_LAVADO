@@ -2763,12 +2763,18 @@ test('N5-DOBLE-PANEL y N5-CAT-GESTOR: mantiene geometría fija de dos tarjetas e
     {
       id: 101, codigo: 'MR_AREA_PRINCIPAL', nombre: 'Área principal', activo: true, version: 1, estado: 'APPROVED',
       hash: 'a'.repeat(64), rolSemantico: 'CAPTURA',
-      elementos: [{ id: 1001, codigo: '1', valor: 'Gerencia General', orden: 1, activo: true }]
+      elementos: [
+        { id: 1001, codigo: '1', valor: 'Gerencia General', orden: 1, activo: true },
+        { id: 1003, codigo: '2', valor: 'Gerencia Financiera', orden: 2, activo: true }
+      ]
     },
     {
       id: 102, codigo: 'MR_TIPO_RIESGO', nombre: 'Tipo de riesgo', activo: true, version: 1, estado: 'APPROVED',
       hash: 'b'.repeat(64), rolSemantico: 'CAPTURA',
-      elementos: [{ id: 1002, codigo: '1', valor: 'Operativo', orden: 1, activo: true }]
+      elementos: [
+        { id: 1002, codigo: '1', valor: 'Operativo', orden: 1, activo: true },
+        { id: 1004, codigo: '2', valor: 'Legal', orden: 2, activo: true }
+      ]
     }
   ];
   let nextCatId = 200;
@@ -2776,6 +2782,8 @@ test('N5-DOBLE-PANEL y N5-CAT-GESTOR: mantiene geometría fija de dos tarjetas e
   let createdCatalogPosts = 0;
   let createdElementPosts = 0;
   const catalogEditRequests: string[] = [];
+  const catalogElementActions: Array<{ method: string; path: string; body: unknown }> = [];
+  let failFirstCatalogPut = true;
 
   await page.route('**/api/matrices-riesgos/configuracion-calculo/**', async route => {
     const pathname = new URL(route.request().url()).pathname;
@@ -2819,9 +2827,11 @@ test('N5-DOBLE-PANEL y N5-CAT-GESTOR: mantiene geometría fija de dos tarjetas e
       });
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(id) });
     }
-    if (req.method() === 'POST' && pathname.endsWith('/matrices/101/versiones')) {
+    if (req.method() === 'POST' && /\/matrices\/\d+\/versiones$/.test(pathname)) {
       catalogEditRequests.push('POST');
-      const [published] = catalogosState;
+      const idMatch = pathname.match(/\/matrices\/(\d+)\/versiones$/);
+      const sourceId = idMatch ? Number(idMatch[1]) : 0;
+      const published = catalogosState.find(c => c.id === sourceId && c.estado === 'APPROVED');
       if (!published) throw new Error('Falta el catálogo publicado del escenario');
       const id = nextCatId++;
       catalogosState.push({
@@ -2830,13 +2840,38 @@ test('N5-DOBLE-PANEL y N5-CAT-GESTOR: mantiene geometría fija de dos tarjetas e
       });
       return route.fulfill({ status: 200, json: id });
     }
-    if (req.method() === 'PUT') {
+    if (req.method() === 'PUT' && /^\/api\/catalogos\/matrices\/\d+$/.test(pathname)) {
       catalogEditRequests.push('PUT');
       const draft = catalogosState.find(c => pathname.endsWith(`/matrices/${c.id}`) && c.estado === 'DRAFT');
       if (!draft) return route.fulfill({ status: 409, json: false });
+      if (failFirstCatalogPut) {
+        failFirstCatalogPut = false;
+        return route.fulfill({ status: 500, json: { message: 'Fallo sintético de actualización del catálogo' } });
+      }
       const body = req.postDataJSON() as { nombre: string; rolSemantico: string };
       draft.nombre = body.nombre;
       draft.rolSemantico = body.rolSemantico;
+      return route.fulfill({ status: 200, json: true });
+    }
+    if (req.method() === 'PUT' && /\/matrices\/elementos\/\d+$/.test(pathname)) {
+      const body = req.postDataJSON() as { valor: string; orden: number; activo: boolean };
+      catalogElementActions.push({ method: req.method(), path: pathname, body });
+      const elementId = Number(pathname.split('/').at(-1));
+      const element = catalogosState.flatMap(c => c.elementos).find(item => item.id === elementId);
+      if (!element) return route.fulfill({ status: 404, json: false });
+      Object.assign(element, body);
+      return route.fulfill({ status: 200, json: true });
+    }
+    if (req.method() === 'POST' && /\/matrices\/\d+\/elementos\/reordenar$/.test(pathname)) {
+      const body = req.postDataJSON() as { elementoId: number; vecinoId: number; elementoOrdenEsperado: number; vecinoOrdenEsperado: number };
+      catalogElementActions.push({ method: req.method(), path: pathname, body });
+      const idMatch = pathname.match(/\/matrices\/(\d+)\/elementos\/reordenar$/);
+      const catalogId = idMatch ? Number(idMatch[1]) : 0;
+      const catalog = catalogosState.find(c => c.id === catalogId);
+      const element = catalog?.elementos.find(item => item.id === body.elementoId);
+      const neighbor = catalog?.elementos.find(item => item.id === body.vecinoId);
+      if (!element || !neighbor) return route.fulfill({ status: 409, json: false });
+      [element.orden, neighbor.orden] = [neighbor.orden, element.orden];
       return route.fulfill({ status: 200, json: true });
     }
     if (req.method() === 'POST' && pathname.endsWith('/elementos')) {
@@ -2980,6 +3015,7 @@ test('N5-DOBLE-PANEL y N5-CAT-GESTOR: mantiene geometría fija de dos tarjetas e
   await page.getByRole('button', { name: 'Editar catálogo', exact: true }).click();
   expect(catalogEditRequests).toEqual([]);
   await page.locator('#input-cat-nombre').fill('Área principal editada');
+  await page.locator('#select-cat-finalidad').selectOption('MONITOREO');
   const saveCatalog = page.locator('#btn-guardar-catalogo-central');
   await saveCatalog.click();
   const catalogConfirmation = page.locator('.swal2-popup.institutional-confirmation');
@@ -2991,9 +3027,71 @@ test('N5-DOBLE-PANEL y N5-CAT-GESTOR: mantiene geometría fija de dos tarjetas e
   await saveCatalog.dispatchEvent('click');
   expect(catalogEditRequests).toEqual([]);
   await confirmarAccionInstitucional(page, 'Guardar cambios');
-  await expect(page.locator('#catalogo-seleccionado-titulo')).toHaveText('Área principal editada');
+  await expect(page.locator('#input-cat-nombre')).toBeVisible();
+  await expect(page.getByText(/borrador v2 está disponible para reintentar el guardado/i)).toBeVisible();
   expect(catalogEditRequests).toEqual(['POST', 'PUT']);
+  const draftAfterPartialSave = catalogosState.find(c => c.codigo === 'MR_AREA_PRINCIPAL' && c.estado === 'DRAFT');
+  expect(draftAfterPartialSave?.id).toBeGreaterThan(0);
   expect(catalogosState.find(c => c.id === 101)?.nombre).toBe('Área principal');
+  await saveCatalog.click();
+  await confirmarAccionInstitucional(page, 'Guardar cambios');
+  expect(catalogEditRequests).toEqual(['POST', 'PUT', 'PUT']);
+  await expect(page.locator('#catalogo-seleccionado-titulo')).toHaveText('Área principal editada');
+  expect(catalogosState.find(c => c.id === 101)?.nombre).toBe('Área principal');
+  expect(catalogosState.find(c => c.id === 101)?.rolSemantico).toBe('CAPTURA');
+  const recoveredDraft = catalogosState.find(c => c.codigo === 'MR_AREA_PRINCIPAL' && c.estado === 'DRAFT');
+  expect(recoveredDraft?.id).toBe(draftAfterPartialSave?.id);
+  expect(recoveredDraft?.rolSemantico).toBe('MONITOREO');
+
+  // T06: approved catalog actions are consent-gated; the preparatory POST is deferred and reused once.
+  await page.locator('.catalog-master').getByText('Tipo de riesgo', { exact: true }).click();
+  const catalogMutationsBeforeCancel = catalogEditRequests.length + catalogElementActions.length;
+  await page.getByRole('button', { name: 'Mover elemento hacia abajo' }).first().click();
+  const reorderConfirmation = page.locator('.swal2-popup.institutional-confirmation');
+  await expect(reorderConfirmation).toContainText('Reordenar elementos del catálogo');
+  await reorderConfirmation.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  await expect(reorderConfirmation).toHaveCount(0);
+  expect(catalogEditRequests.length + catalogElementActions.length).toBe(catalogMutationsBeforeCancel);
+
+  await page.getByRole('button', { name: 'Mover elemento hacia abajo' }).first().click();
+  const reorderResponse = page.waitForResponse(res => res.request().method() === 'POST'
+    && /\/api\/catalogos\/matrices\/\d+\/elementos\/reordenar$/.test(new URL(res.url()).pathname) && res.status() === 200);
+  await confirmarAccionInstitucional(page, 'Reordenar elementos');
+  await reorderResponse;
+  const tipoRiesgoDrafts = catalogosState.filter(c => c.codigo === 'MR_TIPO_RIESGO' && c.estado === 'DRAFT');
+  expect(tipoRiesgoDrafts).toHaveLength(1);
+  expect(catalogElementActions.at(-1)).toMatchObject({ method: 'POST', body: { elementoId: expect.any(Number), vecinoId: expect.any(Number) } });
+  const actionsBeforeToggleCancel = catalogEditRequests.length + catalogElementActions.length;
+  await page.getByRole('button', { name: 'Desactivar elemento' }).first().click();
+  const toggleCancelConfirmation = page.locator('.swal2-popup.institutional-confirmation');
+  await toggleCancelConfirmation.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  expect(catalogEditRequests.length + catalogElementActions.length).toBe(actionsBeforeToggleCancel);
+  await page.getByRole('button', { name: 'Desactivar elemento' }).first().click();
+  const toggleResponse = page.waitForResponse(res => res.request().method() === 'PUT'
+    && /\/api\/catalogos\/matrices\/elementos\/\d+$/.test(new URL(res.url()).pathname) && res.status() === 200);
+  await confirmarAccionInstitucional(page, 'Desactivar elemento');
+  await toggleResponse;
+  expect(catalogosState.filter(c => c.codigo === 'MR_TIPO_RIESGO' && c.estado === 'DRAFT')).toHaveLength(1);
+  expect(catalogElementActions.at(-1)?.path).toMatch(/\/matrices\/elementos\/\d+$/);
+
+  // T06-UI: leaving a dirty editor distinguishes the two institutional actions and never writes.
+  await page.getByRole('button', { name: 'Editar catálogo', exact: true }).click();
+  const catalogNameInput = page.locator('#input-cat-nombre');
+  await catalogNameInput.fill('Cambio local sin guardar');
+  const mutationsBeforeDiscard = catalogEditRequests.length + catalogElementActions.length;
+  await page.getByRole('button', { name: 'Cancelar edición de catálogo' }).click();
+  let discardPending = page.locator('.swal2-popup.institutional-confirmation');
+  await expect(discardPending).toContainText('Descartar cambios pendientes');
+  await expect(discardPending.getByRole('button', { name: 'Continuar editando' })).toBeVisible();
+  await expect(discardPending.getByRole('button', { name: 'Descartar cambios' })).toBeVisible();
+  await discardPending.getByRole('button', { name: 'Continuar editando' }).click();
+  await expect(catalogNameInput).toHaveValue('Cambio local sin guardar');
+  expect(catalogEditRequests.length + catalogElementActions.length).toBe(mutationsBeforeDiscard);
+  await page.getByRole('button', { name: 'Cancelar edición de catálogo' }).click();
+  discardPending = page.locator('.swal2-popup.institutional-confirmation');
+  await discardPending.getByRole('button', { name: 'Descartar cambios' }).click();
+  await expect(catalogNameInput).toHaveCount(0);
+  expect(catalogEditRequests.length + catalogElementActions.length).toBe(mutationsBeforeDiscard);
 
   // Responsive 1024x768 y 390x844 sin overflow horizontal
   for (const narrow of [{ width: 1024, height: 768 }, { width: 390, height: 844 }]) {
