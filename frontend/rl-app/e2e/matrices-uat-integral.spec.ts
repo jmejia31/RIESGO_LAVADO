@@ -1,4 +1,4 @@
-import { expect, Page, test, expectHttpStatuses, expectRequestFailure } from './support/telemetry-test';
+import { expect, Page, test, expectHttpResponse, expectHttpStatuses, expectRequestFailure } from './support/telemetry-test';
 import type { Locator } from '@playwright/test';
 import { Buffer } from 'node:buffer';
 import * as ExcelJS from 'exceljs';
@@ -3026,12 +3026,22 @@ test('N5-DOBLE-PANEL y N5-CAT-GESTOR: mantiene geometría fija de dos tarjetas e
   await expect(catalogConfirmation).toContainText('Guardar cambios del catálogo');
   await saveCatalog.dispatchEvent('click');
   expect(catalogEditRequests).toEqual([]);
+  const expectedFailedDraftId = nextCatId;
+  const expectedFailedDraftPath = `/api/catalogos/matrices/${expectedFailedDraftId}`;
+  expectHttpResponse({
+    status: 500,
+    method: 'PUT',
+    path: expectedFailedDraftPath,
+    count: 1,
+    reason: 'Fallo sintético controlado para verificar la recuperación del borrador y el reintento exitoso.'
+  });
   await confirmarAccionInstitucional(page, 'Guardar cambios');
   await expect(page.locator('#input-cat-nombre')).toBeVisible();
   await expect(page.getByText(/borrador v2 está disponible para reintentar el guardado/i)).toBeVisible();
   expect(catalogEditRequests).toEqual(['POST', 'PUT']);
   const draftAfterPartialSave = catalogosState.find(c => c.codigo === 'MR_AREA_PRINCIPAL' && c.estado === 'DRAFT');
   expect(draftAfterPartialSave?.id).toBeGreaterThan(0);
+  expect(draftAfterPartialSave?.id).toBe(expectedFailedDraftId);
   expect(catalogosState.find(c => c.id === 101)?.nombre).toBe('Área principal');
   await saveCatalog.click();
   await confirmarAccionInstitucional(page, 'Guardar cambios');
@@ -3100,6 +3110,9 @@ test('N5-DOBLE-PANEL y N5-CAT-GESTOR: mantiene geometría fija de dos tarjetas e
     expect(n.scrollWidth, `overflow en ${narrow.width}x${narrow.height}`).toBeLessThanOrEqual(n.clientWidth);
   }
 
-  expect(consoleErrors).toHaveLength(0);
+  const controlledResourceError = 'Failed to load resource: the server responded with a status of 500 (Internal Server Error)';
+  const controlledResourceErrors = consoleErrors.filter(message => message === controlledResourceError);
+  expect(controlledResourceErrors).toHaveLength(1);
+  expect(consoleErrors.filter(message => message !== controlledResourceError)).toEqual([]);
   expect(pageErrors).toHaveLength(0);
 });
