@@ -7884,3 +7884,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Verificación:** revisión estática; `git diff --check` y `git diff --cached --check` PASS. Sin pruebas, builds, lint, Docker, XE o Playwright local por orden expresa.
 - **Límites:** el HTTP 500 de guardado de catálogo sigue `BLOCKED_EVIDENCE`. Gate para el nuevo SHA pendiente; no se declara éxito. Cambios preexistentes ajenos en el checkout siguen sin stagear. Issue #65 abierta; A06/Nivel 6 no iniciado.
 - **Continuación:** completar verificación de checksum, commit documental, un único push selectivo a `origin/desarrollo`, confirmar SHA remoto y enlace del Gate iniciado para el SHA publicado.
+
+# ESTADO VIGENTE — COD — Issue #65 A05-R4: HTTP 500 sintético del reintento E2E (2026-12-14)
+
+- **Base:** `dc448b18bc930267b5757133f73177b3b226be24`; Gate [49347228335](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/49347228335) `COMPLETED/FAILURE`, job `151858480650`, paso 37.
+- **Causa:** en `N5-DOBLE-PANEL y N5-CAT-GESTOR`, el primer `PUT /api/catalogos/matrices/201` es un `route.fulfill` HTTP 500 deliberado para probar recuperación. La aserción de consola pedía cero errores y faltaba registrar una respuesta negativa esperada; telemetría global hizo bien en rechazarla como no declarada. Es distinto al 500 institucional que permanece `BLOCKED_EVIDENCE`.
+- **Corrección funcional:** `d813587da23d999d8c61e65e4c9acfb46f719fc7`. El test declara una única respuesta esperada status 500/método PUT/ruta exacta armada desde ID dinámico, motivo explícito y confirma que el borrador creado tiene ese ID. La consola acepta solo una línea exacta del recurso 500; cualquier línea diferente, ocurrencia adicional, HTTP no declarado, error de página o respuesta esperada ausente sigue fallando.
+- **Preservación:** inyección del primer 500, reintento exitoso, borrador único y reusable, versión publicada y sus metadatos, cancelación sin escritura, finalidad/nombre, elementos y confirmaciones permanecen cubiertos. `telemetry-test.ts` no fue modificado; su diff local preexistente permanece fuera del commit.
+- **Evidencia base del Gate:** Release principal paso 26 PASS; backend 1555/0/18; Oracle XE Issue 65 paso 32 PASS y 47/47; paso 37 FAILURE en E2E; pasos 38–50 SKIPPED y 51–52 SUCCESS. No se atribuye el fallo al backend ni a Oracle.
+- **Verificación:** revisión estática y `git diff --check` PASS. Cero pruebas/build/lint/Docker/XE/Playwright locales por orden. Gate del nuevo SHA pendiente; no se declara éxito.
+- **Continuación:** comprobar sidecars, commit documental, un único push selectivo y HEAD remoto; dejar que GitHub Actions ejecute el Gate. Issue #65 abierta; no iniciar A06/Nivel 6.

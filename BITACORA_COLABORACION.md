@@ -15405,3 +15405,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - El Gate reporta backend 1555 PASS, 0 FAIL, 18 SKIP; compilación Release principal paso 26 PASS; certificación XE paso 32 PASS y 47/47 publicaciones; fallo final en host de Bloque 7. No se ejecutaron pruebas ni compilaciones locales por instrucción.
 - Revisión estática de interfaz, implementaciones, firmas, tipos y semántica del fake; `git diff --check` y `git diff --cached --check` PASS. Error HTTP 500 al guardar catálogo continúa `BLOCKED_EVIDENCE`.
 - Expediente, sidecars y estado actualizados para el nuevo SHA; commit documental y un único push selectivo en curso. Nuevo Quality Gate y aceptación externa pendientes; Issue #65 abierta, sin A06/Nivel 6.
+
+# 2026-12-14 11:51 Honduras — COD — A05-R4, clasificación del HTTP 500 sintético E2E
+
+- Base `dc448b18bc930267b5757133f73177b3b226be24`; Gate [49347228335](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/49347228335), job `151858480650`, paso 37 FAILURE. El escenario N5-DOBLE-PANEL/N5-CAT-GESTOR inyectó un 500 controlado en `PUT /api/catalogos/matrices/201`; el test falló por exigir cero errores de consola y por no declarar la respuesta esperada al control global.
+- El mismo job reportó backend 1555 PASS, 0 FAIL, 18 SKIP; Release paso 26 PASS; Oracle XE Issue 65 paso 32 PASS y 47/47 publicaciones. Pasos 38–50 se omitieron por el fallo del paso 37; 51–52 terminaron SUCCESS.
+- Se conservó la inyección/reintento. La prueba declara con `expectHttpResponse` una sola respuesta 500/PUT y la ruta dinámica del ID del borrador; compara la identidad esperada con el borrador recuperado. La consola acepta exactamente el mensaje de recurso 500 conocido y rechaza todos los demás; `pageErrors` permanece en cero. No se cambió `telemetry-test.ts` ni sus guardas globales.
+- Commit funcional `d813587da23d999d8c61e65e4c9acfb46f719fc7`. Cambios ajenos locales, incluido el diff preexistente de `telemetry-test.ts`, no se stagearon.
+- Revisión estática del escenario y controles, `git diff --check` PASS. No se ejecutaron pruebas/build/lint/Docker/XE/Playwright locales. El 500 observado por el propietario permanece `BLOCKED_EVIDENCE`; este fallo de CI corresponde a una respuesta sintética route.fulfill.
+- Expediente/sidecars, estado, commit documental y único push selectivo se preparan; nuevo Quality Gate pendiente. Issue #65 abierta; A06/Nivel 6 no iniciado.
