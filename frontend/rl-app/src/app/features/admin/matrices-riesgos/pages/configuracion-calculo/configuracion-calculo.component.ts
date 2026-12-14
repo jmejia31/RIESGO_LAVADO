@@ -1117,6 +1117,8 @@ export class ConfiguracionCalculoComponent implements OnInit {
     this.modoElementoCatalogo.set('none');
     this.elementoCatalogoEditando.set(null);
     this.catalogoForm = { codigo: '', nombre: '', rolSemantico: 'CAPTURA' };
+    this.catalogoFormularioInicial = { ...this.catalogoForm };
+    this.elementoCatalogoFormularioInicial = null;
     this.modoCatalogo.set('create');
   }
 

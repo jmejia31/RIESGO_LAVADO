@@ -520,6 +520,10 @@ describe('ConfiguracionCalculoComponent', () => {
 
   it('T06-UI-01: descartar cambios pendientes usa reject y conserva las etiquetas accesibles del modal institucional', async () => {
     component.seleccionarTab('catalogos');
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: catalogosDefault }));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of(catalogosDefault));
+    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
+    component.cargarCatalogosBiblioteca();
     component.prepararNuevoCatalogo();
     component.catalogoForm.nombre = 'Pendiente';
     confirmation.confirm.mockResolvedValueOnce(false);
@@ -1492,11 +1496,18 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(catalogosService.crearVersionMatriz).toHaveBeenCalledWith(200, expect.any(Object));
     expect(component.versionesCatalogoSeleccionado().map(v => v.id)).toEqual([201, 200]);
 
-    // Retiro lógico con falla de recarga post-escritura -> bloquea escritura fail-closed
+    // Retiro lógico sólo aplica a una revisión publicada; la versión DRAFT recién creada permanece protegida.
+    const approvedForRetirement = component.catalogosBiblioteca().find(item => item.id === 200);
+    if (!approvedForRetirement) throw new Error('No se normalizó la revisión aprobada requerida para probar el retiro.');
+    expect(component.catalogoAdmiteRetiro(approvedForRetirement)).toBe(true);
+    expect(component.catalogoAdmiteRetiro(component.catalogosBiblioteca().find(item => item.id === 201) ?? null)).toBe(false);
+    await component.seleccionarCatalogo(approvedForRetirement);
+
+    // Error de recarga post-escritura del retiro aprobado -> bloquea escritura fail-closed
     catalogosService.retirarMatriz.mockReturnValueOnce(of(true));
     catalogosService.bibliotecaAdministracion.mockReturnValueOnce(throwError(() => new Error('Timeout Oracle')));
     await component.retirarCatalogo();
-    expect(catalogosService.retirarMatriz).toHaveBeenCalledWith(201, expect.any(String), expect.any(Object));
+    expect(catalogosService.retirarMatriz).toHaveBeenCalledWith(200, expect.any(String), expect.any(Object));
     expect(component.catalogosEscrituraBloqueada()).toBe(true);
     expect(component.catalogosError()).toContain('Timeout Oracle');
   });
