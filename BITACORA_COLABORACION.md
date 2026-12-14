@@ -15396,3 +15396,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Pruebas locales prohibidas y no ejecutadas. Revisión estática/diff-check, expediente, ambos sidecars y un único push selectivo pendientes. Gate del nuevo SHA aún no existe.
 - **Cambio funcional:** commit `b4e54693ae66c54f2c2a6b8f43653f0bf815ecc3` cambia únicamente dos aserciones obsoletas del test fuente, alineándolas con `priorRows` y conservando guards de elegibilidad, cantidad y código canónico. Revisión estática/diff-check PASS. No se ejecutaron pruebas locales.
 - **Issue #65:** descripción actualizada con el diagnóstico de 49338258173 y un nuevo alcance correctivo; todo el cuerpo previo quedó preservado en sección histórica plegada. El estado continúa OPEN.
+
+# 2026-12-14 11:22 Honduras — COD — A05-R4 corrección de compilación del host E2E
+
+- Base remota `08718df249b112eb684c18e873b69e2368ce0e64`; Gate [49344027664](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/49344027664), job integral `151846976114`, paso 37 FAILURE. El log muestra CS0535 en `E2ECatalogoService` por los dos métodos nuevos de `ICatalogoService`; no es un fallo Oracle/UI.
+- Se añadieron al host las dos firmas `Task<bool>` con retorno `false`, coherentes con sus respuestas simuladas de mutaciones existentes. Interfaz sin cambios. El servicio productivo y dobles backend revisados ya implementaban ambas firmas.
+- SHA funcional `3faa92e938d59186876aae697201378dfa9714f3`; único cambio funcional staged: dos métodos en `tools/Block7OracleE2EHost/Program.cs`. Cambios locales ajenos en ese archivo y en otros paths permanecen fuera del stage.
+- El Gate reporta backend 1555 PASS, 0 FAIL, 18 SKIP; compilación Release principal paso 26 PASS; certificación XE paso 32 PASS y 47/47 publicaciones; fallo final en host de Bloque 7. No se ejecutaron pruebas ni compilaciones locales por instrucción.
+- Revisión estática de interfaz, implementaciones, firmas, tipos y semántica del fake; `git diff --check` y `git diff --cached --check` PASS. Error HTTP 500 al guardar catálogo continúa `BLOCKED_EVIDENCE`.
+- Expediente, sidecars y estado actualizados para el nuevo SHA; commit documental y un único push selectivo en curso. Nuevo Quality Gate y aceptación externa pendientes; Issue #65 abierta, sin A06/Nivel 6.

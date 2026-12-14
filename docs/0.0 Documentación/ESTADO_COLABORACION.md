@@ -7875,3 +7875,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Verificación/publicación:** pruebas locales no ejecutadas por orden. Diff-check, checksums y push único selectivo pendientes. No existe aún nuevo Gate; #65 sigue OPEN, A06/Nivel 6 no iniciado.
 - **SHA funcional:** `b4e54693ae66c54f2c2a6b8f43653f0bf815ecc3` (test-only). Se actualizaron las aserciones textuales fuente obsoletas; no cambió la implementación productiva. `git diff --check` PASS; pruebas locales no ejecutadas.
 - Descripción de Issue #65 actualizada; el texto operativo previo se conserva como historial plegado. Commit documental/checksums y un solo push selectivo pendientes; CI del nuevo SHA todavía no ha comenzado.
+
+# ESTADO VIGENTE — COD — Issue #65 Nivel 5 A05-R4, contrato host E2E (2026-12-14)
+
+- **Base:** `08718df249b112eb684c18e873b69e2368ce0e64`, rama `desarrollo`. Gate [49344027664](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/49344027664) `COMPLETED/FAILURE`, job `151846976114`, paso 37.
+- **Causa verificada:** compilación de `E2ECatalogoService` falló con dos `CS0535` por no implementar `EliminarBorradorCatalogoAsync(long,long,CatalogoAprobacionDto)` y `CambiarActivacionCatalogoAsync(long,long,bool,CatalogoAprobacionDto)`. Compilación Release principal pasó; paso 32 Oracle XE pasó con 47/47 publicaciones; el gate integral no terminó aprobado. Conteo reportado: backend 1555 PASS, 0 FAIL, 18 SKIP.
+- **Corrección funcional:** `3faa92e938d59186876aae697201378dfa9714f3` añade ambos métodos exactos a `E2ECatalogoService`, con respuestas simuladas `false`, sin cambiar interfaz institucional ni simular éxito. Otras implementaciones/dobles localizadas y firmas revisadas.
+- **Verificación:** revisión estática; `git diff --check` y `git diff --cached --check` PASS. Sin pruebas, builds, lint, Docker, XE o Playwright local por orden expresa.
+- **Límites:** el HTTP 500 de guardado de catálogo sigue `BLOCKED_EVIDENCE`. Gate para el nuevo SHA pendiente; no se declara éxito. Cambios preexistentes ajenos en el checkout siguen sin stagear. Issue #65 abierta; A06/Nivel 6 no iniciado.
+- **Continuación:** completar verificación de checksum, commit documental, un único push selectivo a `origin/desarrollo`, confirmar SHA remoto y enlace del Gate iniciado para el SHA publicado.
