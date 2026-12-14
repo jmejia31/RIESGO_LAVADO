@@ -495,7 +495,9 @@ export class ConfiguracionCalculoComponent implements OnInit {
         if (targetId !== null) {
           this.catalogoSeleccionado.set(items.find(item => item.id === targetId) ?? null);
         }
-        this.sincronizarSeleccionCatalogo();
+        // Una selección explícita tras recarga debe poder administrar incluso un catálogo inactivo.
+        // El filtro de la biblioteca no invalida una identidad física seleccionada explícitamente.
+        if (seleccionarIdTrasCarga === undefined) this.sincronizarSeleccionCatalogo();
         if (data.revisiones === null || data.dependencias === null) {
           this.catalogosAdvertencia.set('No se pudo verificar completamente la revisión de los catálogos. Recargue o contacte al administrador.');
         }
@@ -1237,8 +1239,18 @@ export class ConfiguracionCalculoComponent implements OnInit {
     });
   }
 
-  async cerrarDetalleCatalogo(): Promise<void> {
-    if (!(await this.confirmarSalidaEditorSiNecesario())) return;
+  cerrarDetalleCatalogo(): Promise<void> {
+    const decision = this.confirmarSalidaEditorSiNecesario();
+    if (decision === true) {
+      this.aplicarCierreDetalleCatalogo();
+      return Promise.resolve();
+    }
+    return Promise.resolve(decision).then(permitido => {
+      if (permitido) this.aplicarCierreDetalleCatalogo();
+    });
+  }
+
+  private aplicarCierreDetalleCatalogo(): void {
     this.modoCatalogo.set('none');
     this.modoElementoCatalogo.set('none');
     this.elementoCatalogoEditando.set(null);
