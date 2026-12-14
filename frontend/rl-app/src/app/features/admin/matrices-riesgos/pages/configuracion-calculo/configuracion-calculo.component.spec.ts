@@ -1469,14 +1469,24 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(component.catalogosFiltrados().some(c => c.id === 200 && c.estadoCodigo === 'DRAFT')).toBe(true);
     expect(component.catalogoSeleccionado()?.id).toBe(200);
 
-    // Editar borrador + respuesta false NO se trata como éxito
+    // A05-R5: editar cabecera no debe escribir en el endpoint legado ni crear una versión.
+    // Guardar la cabecera en el editor solo deja cambios pendientes para el batch transaccional.
     component.editarCatalogoBorrador();
     component.catalogoForm.nombre = 'Canales editados';
-    catalogosService.actualizarMatriz.mockReturnValueOnce(of(false));
     await component.guardarCatalogo();
-    expect(component.error()).toContain('No se pudo actualizar el borrador del catálogo');
+    expect(catalogosService.actualizarMatriz).not.toHaveBeenCalled();
+    expect(catalogosService.crearVersionMatriz).not.toHaveBeenCalled();
+    expect(catalogosService.guardarCambiosMatriz).not.toHaveBeenCalled();
+    expect(component.catalogoTieneCambiosPendientesLocales()).toBe(true);
+    expect(component.catalogoNombreVisibleActual(component.catalogoSeleccionado()!)).toBe('Canales editados');
     expect(component.mensaje()).toBeNull();
-    await component.cancelarEdicionCatalogo();
+    // Descartar cambios de la cabecera restaura el estado anterior sin solicitudes.
+    confirmation.confirmThreeActions.mockResolvedValueOnce('deny');
+    await component.cerrarDetalleCatalogo();
+    expect(component.catalogoSeleccionado()).toBeNull();
+    expect(catalogosService.guardarCambiosMatriz).not.toHaveBeenCalled();
+    await component.seleccionarCatalogo(component.catalogosBiblioteca().find(item => item.id === 200)!);
+    expect(component.catalogoNombreVisibleActual(component.catalogoSeleccionado()!)).toBe('Canales de atención');
 
     // Agregar elemento, reordenar y desactivar localmente -> un único guardado transaccional (A05-R5)
     component.prepararNuevoElementoCatalogo();
