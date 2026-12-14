@@ -2840,6 +2840,28 @@ test('N5-DOBLE-PANEL y N5-CAT-GESTOR: mantiene geometría fija de dos tarjetas e
       });
       return route.fulfill({ status: 200, json: id });
     }
+    if (req.method() === 'PUT' && /^\/api\/catalogos\/matrices\/\d+\/guardar-cambios$/.test(pathname)) {
+      catalogEditRequests.push('PUT_BATCH');
+      const idMatch = pathname.match(/\/matrices\/(\d+)\/guardar-cambios$/);
+      const targetId = idMatch ? Number(idMatch[1]) : 0;
+      const target = catalogosState.find(c => c.id === targetId);
+      if (!target) return route.fulfill({ status: 404, json: { mensaje: 'No encontrado' } });
+      if (targetId === 101 && failFirstCatalogPut) {
+        failFirstCatalogPut = false;
+        return route.fulfill({ status: 500, json: { mensaje: 'Fallo sintético de guardado conjunto' } });
+      }
+      const body = req.postDataJSON() as {
+        nombre: string;
+        rolSemantico: string | null;
+        elementos: Array<{ id: number | null; codigo: string; valor: string; orden: number; activo: boolean; eliminar?: boolean }>;
+      };
+      target.nombre = body.nombre;
+      target.rolSemantico = body.rolSemantico ?? 'CAPTURA';
+      target.elementos = body.elementos
+        .filter(e => !e.eliminar)
+        .map(e => ({ id: e.id && e.id > 0 ? e.id : nextElemId++, codigo: e.codigo, valor: e.valor, orden: e.orden, activo: e.activo }));
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(target) });
+    }
     if (req.method() === 'PUT' && /^\/api\/catalogos\/matrices\/\d+$/.test(pathname)) {
       catalogEditRequests.push('PUT');
       const draft = catalogosState.find(c => pathname.endsWith(`/matrices/${c.id}`) && c.estado === 'DRAFT');
@@ -2985,7 +3007,9 @@ test('N5-DOBLE-PANEL y N5-CAT-GESTOR: mantiene geometría fija de dos tarjetas e
   await page.locator('#input-cat-nombre').fill('Cancelado');
   await page.getByRole('button', { name: 'Cancelar edición de catálogo' }).click();
   const descarteCreacion = page.locator('.swal2-popup.institutional-confirmation');
-  await expect(descarteCreacion).toContainText('Descartar cambios pendientes');
+  await expect(descarteCreacion).toContainText('Cambios pendientes sin guardar');
+  await expect(descarteCreacion.getByRole('button', { name: 'Guardar cambios' })).toBeVisible();
+  await expect(descarteCreacion.getByRole('button', { name: 'Descartar cambios' })).toBeVisible();
   await expect(descarteCreacion.getByRole('button', { name: 'Continuar editando' })).toBeVisible();
   await confirmarAccionInstitucional(page, 'Descartar cambios');
   await expect(page.locator('#input-cat-codigo')).toHaveCount(0);
@@ -3004,101 +3028,81 @@ test('N5-DOBLE-PANEL y N5-CAT-GESTOR: mantiene geometría fija de dos tarjetas e
   await expect(page.locator('.catalog-master')).toContainText('Canales de atención UAT');
   expect(createdCatalogPosts).toBe(1);
 
+  // A05-R5: agregar elemento se acumula localmente y se persiste en bloque con Guardar cambios
   await page.getByRole('button', { name: 'Agregar elemento al catálogo' }).click();
   await page.locator('#input-elem-cat-codigo').fill('WEB');
   await page.locator('#input-elem-cat-valor').fill('Portal web');
-  const createElementResponse = page.waitForResponse(
-    res => res.request().method() === 'POST' && /\/api\/catalogos\/matrices\/\d+\/elementos$/.test(new URL(res.url()).pathname) && res.status() === 200
-  );
   await page.locator('#btn-guardar-elem-catalogo').click();
-  await confirmarAccionInstitucional(page, 'Guardar elemento');
-  await createElementResponse;
   await expect(page.locator('.catalog-detail__body')).toContainText('Portal web');
-  expect(createdElementPosts).toBe(1);
+  expect(createdElementPosts).toBe(0);
+  const saveDraftBatchResponse = page.waitForResponse(
+    res => res.request().method() === 'PUT' && /\/api\/catalogos\/matrices\/\d+\/guardar-cambios$/.test(new URL(res.url()).pathname) && res.status() === 200
+  );
+  await page.locator('#btn-guardar-cambios-catalogo').click();
+  await confirmarAccionInstitucional(page, 'Guardar cambios');
+  await saveDraftBatchResponse;
+  await expect(page.locator('.catalog-detail__body')).toContainText('Portal web');
 
+  // A05-R5: edición directa de catálogo vigente (id=101, v1) sin POST /versiones; error 500 conserva cambios pendientes y reintento guarda
   await page.locator('.catalog-master').getByText('Área principal', { exact: true }).click();
+  const requestsBeforeDirect = catalogEditRequests.length;
   await page.getByRole('button', { name: 'Editar catálogo', exact: true }).click();
-  expect(catalogEditRequests).toEqual([]);
   await page.locator('#input-cat-nombre').fill('Área principal editada');
   await page.locator('#select-cat-finalidad').selectOption('MONITOREO');
-  const saveCatalog = page.locator('#btn-guardar-catalogo-central');
-  await saveCatalog.click();
-  const catalogConfirmation = page.locator('.swal2-popup.institutional-confirmation');
-  await catalogConfirmation.getByRole('button', { name: 'Cancelar', exact: true }).click();
-  await expect(catalogConfirmation).toHaveCount(0);
-  expect(catalogEditRequests).toEqual([]);
-  await saveCatalog.click();
-  await expect(catalogConfirmation).toContainText('Guardar cambios del catálogo');
-  await saveCatalog.dispatchEvent('click');
-  expect(catalogEditRequests).toEqual([]);
-  const expectedFailedDraftId = nextCatId;
-  const expectedFailedDraftPath = `/api/catalogos/matrices/${expectedFailedDraftId}`;
+  await page.locator('#btn-guardar-catalogo-central').click();
+  expect(catalogEditRequests.length).toBe(requestsBeforeDirect);
+  await expect(page.locator('[data-catalog-pending-banner]')).toBeVisible();
+
   expectHttpResponse({
     status: 500,
     method: 'PUT',
-    path: expectedFailedDraftPath,
+    path: '/api/catalogos/matrices/101/guardar-cambios',
     count: 1,
-    reason: 'Fallo sintético controlado para verificar la recuperación del borrador y el reintento exitoso.'
+    reason: 'Fallo sintético controlado para verificar que los cambios pendientes se conservan y el reintento persiste.'
   });
+  await page.locator('#btn-guardar-cambios-catalogo').click();
   await confirmarAccionInstitucional(page, 'Guardar cambios');
-  await expect(page.locator('#input-cat-nombre')).toBeVisible();
-  await expect(page.getByText(/borrador v2 está disponible para reintentar el guardado/i)).toBeVisible();
-  expect(catalogEditRequests).toEqual(['POST', 'PUT']);
-  const draftAfterPartialSave = catalogosState.find(c => c.codigo === 'MR_AREA_PRINCIPAL' && c.estado === 'DRAFT');
-  expect(draftAfterPartialSave?.id).toBeGreaterThan(0);
-  expect(draftAfterPartialSave?.id).toBe(expectedFailedDraftId);
-  expect(catalogosState.find(c => c.id === 101)?.nombre).toBe('Área principal');
-  await saveCatalog.click();
-  await confirmarAccionInstitucional(page, 'Guardar cambios');
-  expect(catalogEditRequests).toEqual(['POST', 'PUT', 'PUT']);
+  await expect(page.locator('[data-catalog-pending-banner]')).toBeVisible();
   await expect(page.locator('#catalogo-seleccionado-titulo')).toHaveText('Área principal editada');
-  expect(catalogosState.find(c => c.id === 101)?.nombre).toBe('Área principal');
-  expect(catalogosState.find(c => c.id === 101)?.rolSemantico).toBe('CAPTURA');
-  const recoveredDraft = catalogosState.find(c => c.codigo === 'MR_AREA_PRINCIPAL' && c.estado === 'DRAFT');
-  expect(recoveredDraft?.id).toBe(draftAfterPartialSave?.id);
-  expect(recoveredDraft?.rolSemantico).toBe('MONITOREO');
 
-  // T06: approved catalog actions are consent-gated; the preparatory POST is deferred and reused once.
+  const retryDirectResponse = page.waitForResponse(
+    res => res.request().method() === 'PUT' && new URL(res.url()).pathname === '/api/catalogos/matrices/101/guardar-cambios' && res.status() === 200
+  );
+  await page.locator('#btn-guardar-cambios-catalogo').click();
+  await confirmarAccionInstitucional(page, 'Guardar cambios');
+  await retryDirectResponse;
+  expect(catalogEditRequests.filter(m => m === 'POST')).toHaveLength(0);
+  expect(catalogosState.find(c => c.id === 101)?.nombre).toBe('Área principal editada');
+  expect(catalogosState.find(c => c.id === 101)?.version).toBe(1);
+  expect(catalogosState.find(c => c.id === 101)?.rolSemantico).toBe('MONITOREO');
+
+  // A05-R5: reordenar y desactivar elementos sin confirmaciones ni HTTP inmediato; guardado conjunto en un solo PUT
   await page.locator('.catalog-master').getByText('Tipo de riesgo', { exact: true }).click();
-  const catalogMutationsBeforeCancel = catalogEditRequests.length + catalogElementActions.length;
+  const requestsBeforeReorder = catalogEditRequests.length + catalogElementActions.length;
   await page.getByRole('button', { name: 'Mover elemento hacia abajo' }).first().click();
-  const reorderConfirmation = page.locator('.swal2-popup.institutional-confirmation');
-  await expect(reorderConfirmation).toContainText('Reordenar elementos del catálogo');
-  await reorderConfirmation.getByRole('button', { name: 'Cancelar', exact: true }).click();
-  await expect(reorderConfirmation).toHaveCount(0);
-  expect(catalogEditRequests.length + catalogElementActions.length).toBe(catalogMutationsBeforeCancel);
-
-  await page.getByRole('button', { name: 'Mover elemento hacia abajo' }).first().click();
-  const reorderResponse = page.waitForResponse(res => res.request().method() === 'POST'
-    && /\/api\/catalogos\/matrices\/\d+\/elementos\/reordenar$/.test(new URL(res.url()).pathname) && res.status() === 200);
-  await confirmarAccionInstitucional(page, 'Reordenar elementos');
-  await reorderResponse;
-  const tipoRiesgoDrafts = catalogosState.filter(c => c.codigo === 'MR_TIPO_RIESGO' && c.estado === 'DRAFT');
-  expect(tipoRiesgoDrafts).toHaveLength(1);
-  expect(catalogElementActions.at(-1)).toMatchObject({ method: 'POST', body: { elementoId: expect.any(Number), vecinoId: expect.any(Number) } });
-  const actionsBeforeToggleCancel = catalogEditRequests.length + catalogElementActions.length;
+  await expect(page.locator('.swal2-popup.institutional-confirmation')).toHaveCount(0);
   await page.getByRole('button', { name: 'Desactivar elemento' }).first().click();
-  const toggleCancelConfirmation = page.locator('.swal2-popup.institutional-confirmation');
-  await toggleCancelConfirmation.getByRole('button', { name: 'Cancelar', exact: true }).click();
-  expect(catalogEditRequests.length + catalogElementActions.length).toBe(actionsBeforeToggleCancel);
-  await page.getByRole('button', { name: 'Desactivar elemento' }).first().click();
-  const toggleResponse = page.waitForResponse(res => res.request().method() === 'PUT'
-    && /\/api\/catalogos\/matrices\/elementos\/\d+$/.test(new URL(res.url()).pathname) && res.status() === 200);
-  await confirmarAccionInstitucional(page, 'Desactivar elemento');
-  await toggleResponse;
-  expect(catalogosState.filter(c => c.codigo === 'MR_TIPO_RIESGO' && c.estado === 'DRAFT')).toHaveLength(1);
-  expect(catalogElementActions.at(-1)?.path).toMatch(/\/matrices\/elementos\/\d+$/);
+  await expect(page.locator('.swal2-popup.institutional-confirmation')).toHaveCount(0);
+  expect(catalogEditRequests.length + catalogElementActions.length).toBe(requestsBeforeReorder);
+  const saveReorderBatch = page.waitForResponse(
+    res => res.request().method() === 'PUT' && /\/api\/catalogos\/matrices\/\d+\/guardar-cambios$/.test(new URL(res.url()).pathname) && res.status() === 200
+  );
+  await page.locator('#btn-guardar-cambios-catalogo').click();
+  await confirmarAccionInstitucional(page, 'Guardar cambios');
+  await saveReorderBatch;
+  expect(catalogosState.filter(c => c.codigo === 'MR_TIPO_RIESGO' && c.estado === 'DRAFT')).toHaveLength(0);
 
-  // T06-UI: leaving a dirty editor distinguishes the two institutional actions and never writes.
+  // A05-R5: diálogo de 3 acciones al salir con cambios pendientes (Continuar editando / Descartar cambios)
   await page.getByRole('button', { name: 'Editar catálogo', exact: true }).click();
   const catalogNameInput = page.locator('#input-cat-nombre');
   await catalogNameInput.fill('Cambio local sin guardar');
   const mutationsBeforeDiscard = catalogEditRequests.length + catalogElementActions.length;
   await page.getByRole('button', { name: 'Cancelar edición de catálogo' }).click();
   let discardPending = page.locator('.swal2-popup.institutional-confirmation');
-  await expect(discardPending).toContainText('Descartar cambios pendientes');
-  await expect(discardPending.getByRole('button', { name: 'Continuar editando' })).toBeVisible();
+  await expect(discardPending).toContainText('Cambios pendientes sin guardar');
+  await expect(discardPending.getByRole('button', { name: 'Guardar cambios' })).toBeVisible();
   await expect(discardPending.getByRole('button', { name: 'Descartar cambios' })).toBeVisible();
+  await expect(discardPending.getByRole('button', { name: 'Continuar editando' })).toBeVisible();
   await discardPending.getByRole('button', { name: 'Continuar editando' }).click();
   await expect(catalogNameInput).toHaveValue('Cambio local sin guardar');
   expect(catalogEditRequests.length + catalogElementActions.length).toBe(mutationsBeforeDiscard);

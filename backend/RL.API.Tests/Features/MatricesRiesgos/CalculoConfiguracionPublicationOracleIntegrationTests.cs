@@ -1629,6 +1629,107 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         await VerifyMalformedCatalogReservationFailsClosedAsync(http, connection);
         await VerifyPinnedCatalogDraftCanBeDeletedWithoutChangingPinAsync(http, connection);
         output.WriteLine("ISSUE65_XE_A05_T03_T04_T05=PASS");
+        await VerifyA05R5DirectEditBatchConcurrencyRollbackAndPinsAsync(http, connection, auditToggle);
+        output.WriteLine("ISSUE65_XE_A05_R5=PASS");
+    }
+
+    private static async Task VerifyA05R5DirectEditBatchConcurrencyRollbackAndPinsAsync(
+        HttpClient http,
+        OracleConnection connection,
+        AuditFailureToggle auditToggle)
+    {
+        const string code = "CAT_I65_A05_R5";
+        long catId = JsonSerializer.Deserialize<long>(await (await SendCatalogoJsonAsync(http, HttpMethod.Post,
+            "/api/catalogos/matrices", new RL.API.Features.Catalogos.Contracts.CrearCatalogoMatricesDto(code, "Catálogo A05-R5", "CAPTURA"),
+            1001, SystemRoles.Administrador)).Content.ReadAsStringAsync(), WebJson);
+        long e1Id = JsonSerializer.Deserialize<long>(await (await SendCatalogoJsonAsync(http, HttpMethod.Post,
+            $"/api/catalogos/matrices/{catId}/elementos", new RL.API.Features.Catalogos.Contracts.CrearElementoCatalogoMatricesDto("E1", "Uno", 1),
+            1001, SystemRoles.Administrador)).Content.ReadAsStringAsync(), WebJson);
+        long e2Id = JsonSerializer.Deserialize<long>(await (await SendCatalogoJsonAsync(http, HttpMethod.Post,
+            $"/api/catalogos/matrices/{catId}/elementos", new RL.API.Features.Catalogos.Contracts.CrearElementoCatalogoMatricesDto("E2", "Dos", 2),
+            1001, SystemRoles.Administrador)).Content.ReadAsStringAsync(), WebJson);
+        Assert.Equal(HttpStatusCode.OK, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catId}/revision",
+            new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Revisión A05-R5"), 1001, SystemRoles.Administrador)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catId}/aprobar",
+            new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Aprobación A05-R5"), 1003, SystemRoles.Administrador)).StatusCode);
+
+        CatalogLibraryDto beforeDirect = Assert.Single((await ReadCatalogInventoryAsync(http, true, 1001)).Where(item => item.Id == catId));
+        string rev1Hash = await ScalarTextAsync(connection, "SELECT CREV_HASH FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_CATALOGO_ID=:id AND CREV_VERSION=1", ("id", catId));
+
+        // 1. Edición directa de catálogo vigente sin crear nueva fila/versión: conserva CAT_ID y CAT_VERSION=1, crea CREV_VERSION=2 inmutable
+        var directPayload = new RL.API.Features.Catalogos.Contracts.GuardarCambiosCatalogoMatricesDto(
+            "Catálogo A05-R5 Editado",
+            "CAPTURA",
+            beforeDirect.Version,
+            beforeDirect.RevisionToken,
+            [
+                new RL.API.Features.Catalogos.Contracts.ElementoCatalogoCambioDto(e2Id, "E2", "Dos primero", 1, true),
+                new RL.API.Features.Catalogos.Contracts.ElementoCatalogoCambioDto(e1Id, "E1", "Uno inactivo", 2, false),
+                new RL.API.Features.Catalogos.Contracts.ElementoCatalogoCambioDto(null, "E3", "Tres nuevo", 3, true)
+            ]);
+        HttpResponseMessage directResp = await SendCatalogoJsonAsync(http, HttpMethod.Put, $"/api/catalogos/matrices/{catId}/guardar-cambios", directPayload, 1001, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.OK, directResp.StatusCode);
+        CatalogLibraryDto afterDirect = JsonSerializer.Deserialize<CatalogLibraryDto>(await directResp.Content.ReadAsStringAsync(), WebJson)!;
+        Assert.Equal(catId, afterDirect.Id);
+        Assert.Equal(1, afterDirect.Version);
+        Assert.Equal("Catálogo A05-R5 Editado", afterDirect.Nombre);
+        Assert.Equal(1, await ScalarIntAsync(connection, "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_CODIGO=:code", ("code", code)));
+        Assert.Equal(2, await ScalarIntAsync(connection, "SELECT COUNT(*) FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_CATALOGO_ID=:id", ("id", catId)));
+        Assert.Equal(rev1Hash, await ScalarTextAsync(connection, "SELECT CREV_HASH FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_CATALOGO_ID=:id AND CREV_VERSION=1", ("id", catId)));
+        await CatalogGovernancePostcheckValidator.VerifyAsync(connection);
+
+        // 2. Concurrencia optimista: token obsoleto debe rechazarse con 409 Conflict
+        HttpResponseMessage staleResp = await SendCatalogoJsonAsync(http, HttpMethod.Put, $"/api/catalogos/matrices/{catId}/guardar-cambios", directPayload, 1002, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.Conflict, staleResp.StatusCode);
+
+        // 3. Bloqueo de eliminación física en catálogo vigente (409 Conflict)
+        var physicalDeletePayload = new RL.API.Features.Catalogos.Contracts.GuardarCambiosCatalogoMatricesDto(
+            afterDirect.Nombre,
+            afterDirect.RolSemantico,
+            afterDirect.Version,
+            afterDirect.RevisionToken,
+            [
+                new RL.API.Features.Catalogos.Contracts.ElementoCatalogoCambioDto(e2Id, "E2", "Dos primero", 1, true),
+                new RL.API.Features.Catalogos.Contracts.ElementoCatalogoCambioDto(e1Id, "E1", "Uno inactivo", 2, false, Eliminar: true)
+            ]);
+        HttpResponseMessage physicalDeleteResp = await SendCatalogoJsonAsync(http, HttpMethod.Put, $"/api/catalogos/matrices/{catId}/guardar-cambios", physicalDeletePayload, 1001, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.Conflict, physicalDeleteResp.StatusCode);
+
+        // 4. Rollback transaccional completo ante fallo de auditoría
+        var rollbackPayload = new RL.API.Features.Catalogos.Contracts.GuardarCambiosCatalogoMatricesDto(
+            "Nombre que debe revertirse",
+            afterDirect.RolSemantico,
+            afterDirect.Version,
+            afterDirect.RevisionToken,
+            [
+                new RL.API.Features.Catalogos.Contracts.ElementoCatalogoCambioDto(e2Id, "E2", "Dos primero", 1, true),
+                new RL.API.Features.Catalogos.Contracts.ElementoCatalogoCambioDto(null, "E4", "No debe persistir", 2, true)
+            ]);
+        auditToggle.FailNextSharedWrite = true;
+        HttpResponseMessage rbResp = await SendCatalogoJsonAsync(http, HttpMethod.Put, $"/api/catalogos/matrices/{catId}/guardar-cambios", rollbackPayload, 1001, SystemRoles.Administrador);
+        Assert.False(rbResp.IsSuccessStatusCode);
+        Assert.Equal("Catálogo A05-R5 Editado", await ScalarTextAsync(connection, "SELECT CAT_NOMBRE FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catId)));
+        Assert.Equal(2, await ScalarIntAsync(connection, "SELECT COUNT(*) FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_CATALOGO_ID=:id", ("id", catId)));
+        Assert.Equal(0, await ScalarIntAsync(connection, "SELECT COUNT(*) FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_CATALOGO_ID=:id AND ELE_CODIGO='E4'", ("id", catId)));
+
+        // 5. Protección de pines históricos de cálculo: CAT_EFECTIVIDAD_NIVEL fijado en RL_MR_CALC_PUBLICACION_DEPS debe bloquear edición directa (409)
+        long pinnedCalcId = await ScalarLongAsync(connection, "SELECT CAT_ID FROM RL_MR_CATALOGOS WHERE CAT_CODIGO='CAT_EFECTIVIDAD_NIVEL' AND CAT_ACTIVO=1");
+        CatalogLibraryDto pinnedCalc = Assert.Single((await ReadCatalogInventoryAsync(http, true, 1001)).Where(item => item.Id == pinnedCalcId));
+        var pinnedEditPayload = new RL.API.Features.Catalogos.Contracts.GuardarCambiosCatalogoMatricesDto(
+            "Intento editar catálogo fijado",
+            pinnedCalc.RolSemantico,
+            pinnedCalc.Version,
+            pinnedCalc.RevisionToken,
+            pinnedCalc.Elementos.Select(e => new RL.API.Features.Catalogos.Contracts.ElementoCatalogoCambioDto(e.Id, e.Codigo, e.Valor, e.Orden, e.Activo)).ToArray());
+        HttpResponseMessage pinnedEditResp = await SendCatalogoJsonAsync(http, HttpMethod.Put, $"/api/catalogos/matrices/{pinnedCalcId}/guardar-cambios", pinnedEditPayload, 1001, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.Conflict, pinnedEditResp.StatusCode);
+
+        // 6. Creación explícita de nueva versión sigue funcionando cuando el administrador la solicita explícitamente
+        HttpResponseMessage explicitVersionResp = await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catId}/versiones", new { }, 1001, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.OK, explicitVersionResp.StatusCode);
+        long v2DraftId = JsonSerializer.Deserialize<long>(await explicitVersionResp.Content.ReadAsStringAsync(), WebJson);
+        Assert.True(v2DraftId > 0 && v2DraftId != catId);
+        Assert.Equal(2, await ScalarIntAsync(connection, "SELECT CAT_VERSION FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", v2DraftId)));
     }
 
     private static async Task VerifyPinnedCatalogDraftCanBeDeletedWithoutChangingPinAsync(HttpClient http, OracleConnection connection)

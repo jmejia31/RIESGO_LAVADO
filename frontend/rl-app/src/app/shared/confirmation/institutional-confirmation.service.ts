@@ -20,6 +20,14 @@ export interface InstitutionalConfirmationInputOptions extends InstitutionalConf
   inputValidator: (value: string) => string | null | Promise<string | null>;
 }
 
+export interface InstitutionalThreeActionOptions extends InstitutionalConfirmationOptions {
+  denyLabel: string;
+  denyIcon: ActionIconName;
+  denyVariant?: 'primary' | 'danger' | 'success';
+}
+
+export type InstitutionalThreeActionResult = 'confirm' | 'deny' | 'cancel';
+
 export interface InstitutionalConfirmationDialog {
   fire(options: SweetAlertOptions): Promise<SweetAlertResult>;
   close?: () => void;
@@ -47,6 +55,35 @@ export class InstitutionalConfirmationService {
   async confirm(options: InstitutionalConfirmationOptions): Promise<boolean> {
     const result = await this.dialog.fire(this.createDialogOptions(options));
     return result.isConfirmed;
+  }
+
+  async confirmThreeActions(options: InstitutionalThreeActionOptions): Promise<InstitutionalThreeActionResult> {
+    const denyVariant = options.denyVariant ?? 'danger';
+    const base = this.createDialogOptions(options);
+    const baseCustomClass = (base.customClass ?? {}) as Record<string, string>;
+    const baseDidOpen = base.didOpen;
+    const result = await this.dialog.fire({
+      ...base,
+      showDenyButton: true,
+      denyButtonText: renderActionIconSvg(options.denyIcon),
+      denyButtonAriaLabel: options.denyLabel,
+      customClass: {
+        ...baseCustomClass,
+        denyButton: `modal-action-icon modal-action-icon--${denyVariant}`
+      },
+      didOpen: popup => {
+        if (typeof baseDidOpen === 'function') baseDidOpen(popup);
+        const denyButton = popup.querySelector<HTMLButtonElement>('.swal2-deny');
+        if (denyButton) {
+          denyButton.type = 'button';
+          denyButton.disabled = false;
+          denyButton.title = options.denyLabel;
+        }
+      }
+    });
+    if (result.isConfirmed) return 'confirm';
+    if (result.isDenied) return 'deny';
+    return 'cancel';
   }
 
   async confirmWithInput(options: InstitutionalConfirmationInputOptions): Promise<string | null> {

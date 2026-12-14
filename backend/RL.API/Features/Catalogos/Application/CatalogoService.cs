@@ -80,6 +80,65 @@ public class CatalogoService : ICatalogoService
         return _repo.ReordenarElementosCatalogoMatricesAsync(catalogoId, dto, usuarioId);
     }
 
+    public Task<CatalogoMatricesDto> GuardarCambiosCatalogoMatricesAsync(long catalogoId, GuardarCambiosCatalogoMatricesDto dto, long usuarioId)
+    {
+        ArgumentNullException.ThrowIfNull(dto);
+        if (catalogoId <= 0)
+            throw new ArgumentException("El identificador del catálogo es obligatorio.", nameof(catalogoId));
+        if (string.IsNullOrWhiteSpace(dto.Nombre) || dto.Nombre.Trim().Length > 150)
+            throw new ArgumentException("El nombre del catálogo es obligatorio y no puede exceder 150 caracteres.", nameof(dto));
+        if (dto.Elementos is null)
+            throw new ArgumentException("La colección de elementos es obligatoria.", nameof(dto));
+
+        string? rol = ValidarRolSemantico(dto.RolSemantico);
+        var codigosVistos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var ordenesVistos = new HashSet<int>();
+        var normalizados = new List<ElementoCatalogoCambioDto>(dto.Elementos.Count);
+
+        foreach (ElementoCatalogoCambioDto item in dto.Elementos)
+        {
+            if (item is null)
+                throw new ArgumentException("No se admiten elementos nulos en el guardado de cambios.", nameof(dto));
+
+            if (item.Eliminar)
+            {
+                if (!item.Id.HasValue || item.Id.Value <= 0)
+                    throw new ArgumentException("Solo se pueden eliminar elementos persistidos con identificador válido.", nameof(dto));
+                normalizados.Add(item);
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(item.Codigo) || item.Codigo.Trim().Length > 50)
+                throw new ArgumentException("El código de cada elemento es obligatorio y no puede exceder 50 caracteres.", nameof(dto));
+            if (string.IsNullOrWhiteSpace(item.Valor) || item.Valor.Trim().Length > 255)
+                throw new ArgumentException("El valor de cada elemento es obligatorio y no puede exceder 255 caracteres.", nameof(dto));
+            if (item.Orden < 1)
+                throw new ArgumentException("El orden de cada elemento debe ser mayor o igual a 1.", nameof(dto));
+
+            string codigoNorm = item.Codigo.Trim().ToUpperInvariant();
+            if (!codigosVistos.Add(codigoNorm))
+                throw new ArgumentException($"El código de elemento '{codigoNorm}' está duplicado en la solicitud.", nameof(dto));
+            if (!ordenesVistos.Add(item.Orden))
+                throw new ArgumentException($"El orden {item.Orden} está duplicado en la solicitud.", nameof(dto));
+
+            normalizados.Add(new ElementoCatalogoCambioDto(
+                item.Id,
+                codigoNorm,
+                item.Valor.Trim(),
+                item.Orden,
+                item.Activo,
+                false));
+        }
+
+        var limpio = new GuardarCambiosCatalogoMatricesDto(
+            dto.Nombre.Trim(),
+            rol,
+            dto.VersionEsperada,
+            dto.RevisionTokenEsperado,
+            normalizados);
+        return _repo.GuardarCambiosCatalogoMatricesAsync(catalogoId, limpio, usuarioId);
+    }
+
     private static string? ValidarRolSemantico(string? rolSemantico)
     {
         if (string.IsNullOrWhiteSpace(rolSemantico)) return null;

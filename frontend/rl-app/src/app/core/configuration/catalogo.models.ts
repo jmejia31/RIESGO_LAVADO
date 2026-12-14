@@ -47,3 +47,20 @@ export interface CatalogoBibliotecaAdministracionDto {
   flujoGobernadoDisponible: boolean;
   catalogos: CatalogoMatrices[];
 }
+
+export interface ElementoCatalogoCambioDto {
+  id: number | null;
+  codigo: string;
+  valor: string;
+  orden: number;
+  activo: boolean;
+  eliminar?: boolean;
+}
+
+export interface GuardarCambiosCatalogoMatricesDto {
+  nombre: string;
+  rolSemantico: string | null;
+  versionEsperada: number | null;
+  revisionTokenEsperado: string | null;
+  elementos: ElementoCatalogoCambioDto[];
+}

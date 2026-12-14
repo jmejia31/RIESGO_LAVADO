@@ -55,9 +55,22 @@ describe('ConfiguracionCalculoComponent', () => {
     retirarMatriz: vi.fn(() => of(true)), descartarBorradorMatriz: vi.fn(() => of(true)), eliminarBorradorMatriz: vi.fn(() => of(true)), activarMatriz: vi.fn(() => of(true)), desactivarMatriz: vi.fn(() => of(true)),
     crearElemento: vi.fn(() => of(300)),
     actualizarElemento: vi.fn(() => of(true)),
-    reordenarElementos: vi.fn(() => of(true))
+    reordenarElementos: vi.fn(() => of(true)),
+    guardarCambiosMatriz: vi.fn((id: number) => of<CatalogoBibliotecaDto>({
+      id,
+      codigo: 'MR_GUARDADO',
+      nombre: 'Catálogo guardado',
+      activo: true,
+      version: 1,
+      estado: 'APPROVED',
+      rolSemantico: 'CAPTURA',
+      elementos: []
+    }))
   };
-  const confirmation = { confirm: vi.fn(() => Promise.resolve(true)) };
+  const confirmation = {
+    confirm: vi.fn(() => Promise.resolve(true)),
+    confirmThreeActions: vi.fn(() => Promise.resolve<'confirm' | 'deny' | 'cancel'>('deny'))
+  };
   const auth = { tieneRol: vi.fn(() => true) };
 
   const resetSharedMocks = () => {
@@ -118,7 +131,18 @@ describe('ConfiguracionCalculoComponent', () => {
     catalogosService.crearElemento.mockReset().mockImplementation(() => of(300));
     catalogosService.actualizarElemento.mockReset().mockImplementation(() => of(true));
     catalogosService.reordenarElementos.mockReset().mockImplementation(() => of(true));
+    catalogosService.guardarCambiosMatriz.mockReset().mockImplementation((id: number) => of<CatalogoBibliotecaDto>({
+      id,
+      codigo: 'MR_GUARDADO',
+      nombre: 'Catálogo guardado',
+      activo: true,
+      version: 1,
+      estado: 'APPROVED',
+      rolSemantico: 'CAPTURA',
+      elementos: []
+    }));
     confirmation.confirm.mockReset().mockImplementation(() => Promise.resolve(true));
+    confirmation.confirmThreeActions.mockReset().mockImplementation(() => Promise.resolve<'confirm' | 'deny' | 'cancel'>('deny'));
     auth.tieneRol.mockReset().mockImplementation(() => true);
   };
 
@@ -482,43 +506,52 @@ describe('ConfiguracionCalculoComponent', () => {
 
     component.editarCatalogoBorrador();
     expect(confirmation.confirm).not.toHaveBeenCalled();
+    expect(confirmation.confirmThreeActions).not.toHaveBeenCalled();
     expect(catalogosService.crearVersionMatriz).not.toHaveBeenCalled();
     component.catalogoForm.nombre = 'Catálogo UAT-UI-02 editado';
-    confirmation.confirm.mockResolvedValueOnce(false);
+    confirmation.confirmThreeActions.mockResolvedValueOnce('cancel');
     await component.cancelarEdicionCatalogo();
-    expect(confirmation.confirm).toHaveBeenCalledTimes(1);
+    expect(confirmation.confirmThreeActions).toHaveBeenCalledTimes(1);
     expect(component.modoCatalogo()).toBe('edit');
-    expect(catalogosService.actualizarMatriz).not.toHaveBeenCalled();
+    expect(catalogosService.guardarCambiosMatriz).not.toHaveBeenCalled();
 
-    confirmation.confirm.mockResolvedValueOnce(true);
+    confirmation.confirmThreeActions.mockResolvedValueOnce('deny');
     await component.cancelarEdicionCatalogo();
     expect(component.modoCatalogo()).toBe('none');
-    confirmation.confirm.mockClear();
+    confirmation.confirmThreeActions.mockClear();
     component.prepararNuevoElementoCatalogo();
-    expect(confirmation.confirm).not.toHaveBeenCalled();
+    expect(confirmation.confirmThreeActions).not.toHaveBeenCalled();
     expect(catalogosService.crearVersionMatriz).not.toHaveBeenCalled();
     component.elementoCatalogoForm.valor = 'Pendiente';
-    confirmation.confirm.mockResolvedValueOnce(false);
+    confirmation.confirmThreeActions.mockResolvedValueOnce('cancel');
     await component.cancelarEdicionElementoCatalogo();
-    expect(confirmation.confirm).toHaveBeenCalledTimes(1);
+    expect(confirmation.confirmThreeActions).toHaveBeenCalledTimes(1);
     expect(component.modoElementoCatalogo()).toBe('create');
-    expect(catalogosService.crearElemento).not.toHaveBeenCalled();
+    expect(catalogosService.guardarCambiosMatriz).not.toHaveBeenCalled();
 
-    confirmation.confirm.mockResolvedValueOnce(true);
+    confirmation.confirmThreeActions.mockResolvedValueOnce('deny');
     await component.cancelarEdicionElementoCatalogo();
     component.editarCatalogoBorrador();
-    component.catalogoForm.nombre = 'Catálogo guardado en DRAFT';
-    catalogosService.crearVersionMatriz.mockReturnValueOnce(of(702));
-    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [approved, draft] }));
-    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([approved]));
+    component.catalogoForm.nombre = 'Catálogo editado directamente';
+    await component.guardarCatalogo();
+    expect(catalogosService.crearVersionMatriz).not.toHaveBeenCalled();
+    expect(component.catalogoTieneCambiosPendientesLocales()).toBe(true);
+    const updatedApproved: CatalogoBibliotecaDto = { ...approved, nombre: 'Catálogo editado directamente' };
+    catalogosService.guardarCambiosMatriz.mockReturnValueOnce(of(updatedApproved));
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [updatedApproved] }));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([updatedApproved]));
     config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
     confirmation.confirm.mockResolvedValueOnce(true);
-    await component.guardarCatalogo();
-    expect(catalogosService.crearVersionMatriz).toHaveBeenCalledWith(700, expect.any(Object));
-    expect(catalogosService.actualizarMatriz).toHaveBeenCalledWith(702, 'Catálogo guardado en DRAFT', false, 'CAPTURA', expect.any(Object));
+    const savedDirect = await component.guardarCambiosCatalogoPendientes();
+    expect(savedDirect).toBe(true);
+    expect(catalogosService.crearVersionMatriz).not.toHaveBeenCalled();
+    expect(catalogosService.guardarCambiosMatriz).toHaveBeenCalledWith(700, expect.objectContaining({
+      nombre: 'Catálogo editado directamente',
+      versionEsperada: 1
+    }), expect.any(Object));
   });
 
-  it('T06-UI-01: descartar cambios pendientes usa reject y conserva las etiquetas accesibles del modal institucional', async () => {
+  it('T06-UI-01: cambios pendientes usa confirmación de 3 acciones (Guardar, Descartar, Continuar) con etiquetas accesibles', async () => {
     component.seleccionarTab('catalogos');
     catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: catalogosDefault }));
     catalogosService.bibliotecaMatrices.mockReturnValueOnce(of(catalogosDefault));
@@ -526,14 +559,15 @@ describe('ConfiguracionCalculoComponent', () => {
     component.cargarCatalogosBiblioteca();
     component.prepararNuevoCatalogo();
     component.catalogoForm.nombre = 'Pendiente';
-    confirmation.confirm.mockResolvedValueOnce(false);
+    confirmation.confirmThreeActions.mockResolvedValueOnce('cancel');
     await component.cancelarEdicionCatalogo();
-    expect(confirmation.confirm).toHaveBeenCalledWith(expect.objectContaining({
-      title: 'Descartar cambios pendientes',
-      confirmLabel: 'Descartar cambios',
+    expect(confirmation.confirmThreeActions).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'Cambios pendientes sin guardar',
+      confirmLabel: 'Guardar cambios',
+      denyLabel: 'Descartar cambios',
       cancelLabel: 'Continuar editando',
-      confirmIcon: 'reject',
-      confirmVariant: 'danger'
+      confirmIcon: 'save',
+      denyIcon: 'delete'
     }));
     expect(component.modoCatalogo()).toBe('create');
   });
@@ -1444,32 +1478,31 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(component.mensaje()).toBeNull();
     await component.cancelarEdicionCatalogo();
 
-    // Agregar elemento al borrador
+    // Agregar elemento, reordenar y desactivar localmente -> un único guardado transaccional (A05-R5)
     component.prepararNuevoElementoCatalogo();
     component.elementoCatalogoForm = { codigo: 'APP', valor: 'Aplicación móvil', orden: 3, activo: true };
-    catalogosService.crearElemento.mockReturnValueOnce(of(303));
-    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [...catalogosDefault, draftV1] }));
-    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of(catalogosDefault));
-    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
-    await component.guardarElementoCatalogo();
-    expect(catalogosService.crearElemento).toHaveBeenCalledWith(200, 'APP', 'Aplicación móvil', 3, expect.any(Object));
+    component.guardarElementoCatalogo();
+    expect(catalogosService.crearElemento).not.toHaveBeenCalled();
 
-    // Reordenar y desactivar elemento
-    catalogosService.reordenarElementos.mockClear();
-    catalogosService.reordenarElementos.mockReturnValueOnce(of(true));
-    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [...catalogosDefault, draftV1] }));
-    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of(catalogosDefault));
-    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
-    await component.reordenarElementoCatalogo(draftV1.elementos[0], 1);
-    expect(catalogosService.reordenarElementos).toHaveBeenCalledWith(200, 301, 302, 1, 2, expect.any(Object));
+    component.reordenarElementoCatalogo(draftV1.elementos[0], 1);
+    expect(catalogosService.reordenarElementos).not.toHaveBeenCalled();
 
-    catalogosService.actualizarElemento.mockClear();
-    catalogosService.actualizarElemento.mockReturnValueOnce(of(true));
+    component.alternarEstadoElementoCatalogo(draftV1.elementos[1]);
+    expect(catalogosService.actualizarElemento).not.toHaveBeenCalled();
+    expect(component.catalogoTieneCambiosPendientesLocales()).toBe(true);
+
+    catalogosService.guardarCambiosMatriz.mockReturnValueOnce(of(draftV1));
     catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [...catalogosDefault, draftV1] }));
     catalogosService.bibliotecaMatrices.mockReturnValueOnce(of(catalogosDefault));
     config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
-    await component.alternarEstadoElementoCatalogo(draftV1.elementos[1]);
-    expect(catalogosService.actualizarElemento).toHaveBeenCalledWith(302, 'Ventanilla', 2, false, expect.any(Object));
+    const batchOk = await component.guardarCambiosCatalogoPendientes();
+    expect(batchOk).toBe(true);
+    expect(catalogosService.guardarCambiosMatriz).toHaveBeenCalledWith(200, expect.objectContaining({
+      elementos: expect.arrayContaining([
+        expect.objectContaining({ codigo: 'APP', valor: 'Aplicación móvil', orden: 3, activo: true })
+      ])
+    }), expect.any(Object));
+    expect(catalogosService.crearVersionMatriz).not.toHaveBeenCalled();
 
     // Enviar a revisión -> Aprobar -> Crear nueva versión v2 (conserva v1)
     catalogosService.enviarRevisionMatriz.mockReturnValueOnce(of(true));
@@ -1512,77 +1545,72 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(component.catalogosError()).toContain('Timeout Oracle');
   });
 
-  it('N5-R3/R4: reutiliza borrador al editar elemento de catálogo vigente y conserva contrato del parámetro DRAFT', async () => {
+  it('A05-R5: edita catálogo vigente en memoria sin auto-versionar, reordena sin confirmaciones, guarda en bloque y protege cambios pendientes con 3 acciones', async () => {
     const approved: CatalogoBibliotecaDto = {
       id: 510, codigo: 'CAT_VIGENTE', nombre: 'Catálogo vigente', activo: true, version: 1, estado: 'APPROVED', hash: 'b'.repeat(64), rolSemantico: 'CAPTURA',
-      elementos: [{ id: 511, codigo: 'A', valor: 'Anterior', orden: 1, activo: true }]
+      elementos: [
+        { id: 511, codigo: 'A', valor: 'Primero', orden: 1, activo: true },
+        { id: 512, codigo: 'B', valor: 'Segundo', orden: 2, activo: true }
+      ]
     };
-    const draftBeforeSave: CatalogoBibliotecaDto = { ...approved, id: 520, activo: false, version: 2, estado: 'DRAFT', elementos: [{ id: 521, codigo: 'A', valor: 'Anterior', orden: 1, activo: true }] };
     catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [approved] }));
     catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([approved]));
     config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
     component.cargarCatalogosBiblioteca(510);
     expect(component.catalogoSeleccionado()?.id).toBe(510);
 
-    await component.prepararNuevoElementoCatalogo();
+    // 1. Reordenar sin confirmaciones ni peticiones HTTP
+    confirmation.confirm.mockClear();
+    confirmation.confirmThreeActions.mockClear();
+    catalogosService.crearVersionMatriz.mockClear();
+    component.reordenarElementoCatalogo(approved.elementos[0], 1);
+    expect(confirmation.confirm).not.toHaveBeenCalled();
+    expect(confirmation.confirmThreeActions).not.toHaveBeenCalled();
     expect(catalogosService.crearVersionMatriz).not.toHaveBeenCalled();
-    expect(component.catalogoSeleccionado()?.id).toBe(510);
+    expect(catalogosService.reordenarElementos).not.toHaveBeenCalled();
+    expect(component.catalogoElementosVisibles(component.catalogoSeleccionado()!).map(e => [e.codigo, e.orden])).toEqual([['B', 1], ['A', 2]]);
+    expect(component.catalogoTieneCambiosPendientesLocales()).toBe(true);
 
-    await component.editarElementoCatalogo(approved.elementos[0]);
-    expect(component.elementoCatalogoEditando()?.id).toBe(511);
+    // 2. Alternar estado sin HTTP inmediato
+    component.alternarEstadoElementoCatalogo(approved.elementos[1]);
+    expect(catalogosService.actualizarElemento).not.toHaveBeenCalled();
+    expect(component.catalogoElementosVisibles(component.catalogoSeleccionado()!)[0].activo).toBe(false);
+
+    // 3. Descartar cambios restaura orden y estado exactos sin escrituras
+    component.descartarCambiosCatalogoPendientes();
+    expect(component.catalogoTieneCambiosPendientesLocales()).toBe(false);
+    expect(component.catalogoElementosVisibles(component.catalogoSeleccionado()!).map(e => [e.codigo, e.orden, e.activo]))
+      .toEqual([['A', 1, true], ['B', 2, true]]);
+
+    // 4. Editar elemento + reordenar + intentar salir -> 'confirm' guarda todo junto y cierra solo tras recarga autoritativa
+    component.editarElementoCatalogo(approved.elementos[0]);
     component.elementoCatalogoForm.valor = 'Actualizado';
-    const draftAfterSave: CatalogoBibliotecaDto = {
-      ...draftBeforeSave,
+    component.guardarElementoCatalogo();
+    component.reordenarElementoCatalogo(approved.elementos[0], 1);
+    const persistedDirect: CatalogoBibliotecaDto = {
+      ...approved,
       elementos: [
-        { id: 521, codigo: 'A', valor: 'Actualizado', orden: 1, activo: true },
-        { id: 522, codigo: 'B', valor: 'Nuevo', orden: 2, activo: true }
+        { id: 512, codigo: 'B', valor: 'Segundo', orden: 1, activo: true },
+        { id: 511, codigo: 'A', valor: 'Actualizado', orden: 2, activo: true }
       ]
     };
-    const draftAfterReorder: CatalogoBibliotecaDto = {
-      ...draftAfterSave,
+    catalogosService.guardarCambiosMatriz.mockReturnValueOnce(of(persistedDirect));
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [persistedDirect] }));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([persistedDirect]));
+    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
+    confirmation.confirmThreeActions.mockResolvedValueOnce('confirm');
+    await component.cerrarDetalleCatalogo();
+    expect(catalogosService.crearVersionMatriz).not.toHaveBeenCalled();
+    expect(catalogosService.guardarCambiosMatriz).toHaveBeenCalledWith(510, expect.objectContaining({
+      versionEsperada: 1,
       elementos: [
-        { id: 522, codigo: 'B', valor: 'Nuevo', orden: 1, activo: true },
-        { id: 521, codigo: 'A', valor: 'Actualizado', orden: 2, activo: true }
+        expect.objectContaining({ id: 512, codigo: 'B', orden: 1 }),
+        expect.objectContaining({ id: 511, codigo: 'A', valor: 'Actualizado', orden: 2 })
       ]
-    };
-    const draftAfterToggle: CatalogoBibliotecaDto = {
-      ...draftAfterReorder,
-      elementos: [
-        { id: 522, codigo: 'B', valor: 'Nuevo', orden: 1, activo: false },
-        { id: 521, codigo: 'A', valor: 'Actualizado', orden: 2, activo: true }
-      ]
-    };
-    catalogosService.crearVersionMatriz.mockReturnValueOnce(of(520));
-    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [approved, draftBeforeSave] }));
-    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([approved]));
-    catalogosService.actualizarElemento.mockReturnValueOnce(of(true));
-    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
-    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [approved, draftAfterSave] }));
-    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([approved]));
-    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
-    await component.guardarElementoCatalogo();
-    expect(catalogosService.crearVersionMatriz).toHaveBeenCalledWith(510, expect.any(Object));
-    expect(catalogosService.actualizarElemento).toHaveBeenCalledWith(521, 'Actualizado', 1, true, expect.any(Object));
-    expect(component.catalogoSeleccionado()?.id).toBe(520);
-    expect(component.catalogoSeleccionado()?.elementosMaestro.find(elemento => elemento.id === 521)).toMatchObject({ valor: 'Actualizado', orden: 1, activo: true });
+    }), expect.any(Object));
+    expect(component.catalogoSeleccionado()).toBeNull();
 
-    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [approved, draftAfterReorder] }));
-    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([approved]));
-    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
-    catalogosService.reordenarElementos.mockClear();
-    catalogosService.reordenarElementos.mockReturnValueOnce(of(true));
-    await component.reordenarElementoCatalogo(draftAfterSave.elementos[0], 1);
-    expect(catalogosService.reordenarElementos).toHaveBeenCalledWith(520, 521, 522, 1, 2, expect.any(Object));
-    expect(component.catalogoSeleccionado()?.elementosMaestro.map(elemento => [elemento.id, elemento.orden])).toEqual([[522, 1], [521, 2]]);
-
-    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [approved, draftAfterToggle] }));
-    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([approved]));
-    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
-    catalogosService.actualizarElemento.mockClear();
-    catalogosService.actualizarElemento.mockReturnValueOnce(of(true));
-    await component.alternarEstadoElementoCatalogo(draftAfterReorder.elementos[0]);
-    expect(catalogosService.actualizarElemento).toHaveBeenCalledWith(522, 'Nuevo', 1, false, expect.any(Object));
-
+    // Conservar contrato de parámetro DRAFT
     const parametro: ParametroDto = { id: 3, codigo: 'LIMITE', nombre: 'Límite', tipo: 'DECIMAL', estado: 'ACTIVE', versionRow: 1, descripcion: 'Maestro' };
     const draftVersion: ParametroVersionDto = { id: 530, parametroId: 3, version: 2, tipo: 'BOOLEAN', valorEntero: null, valorDecimal: null, valorBooleano: false, valorTexto: null, valorFecha: null, estado: 'DRAFT', hash: 'c'.repeat(64), versionRow: 4 };
     component.seleccionarParametro(parametro);

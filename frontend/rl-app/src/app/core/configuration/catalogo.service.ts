@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable, filter, finalize, map, shareReplay } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Rol, Dominio, Modulo, CatalogoMatrices, CatalogoBibliotecaAdministracionDto } from './catalogo.models';
+import { Rol, Dominio, Modulo, CatalogoMatrices, CatalogoBibliotecaAdministracionDto, GuardarCambiosCatalogoMatricesDto } from './catalogo.models';
 import { createHttpErrorScopeContext, HttpErrorScope } from '../http/http-error-scope';
 import { SessionScopeService } from '../auth/session-scope.service';
 import {
@@ -217,6 +217,14 @@ export class CatalogoService {
     return this.http.post<boolean>(
       `${this.apiUrl}/matrices/${catalogoId}/elementos/reordenar`,
       { elementoId, vecinoId, elementoOrdenEsperado, vecinoOrdenEsperado },
+      this.mutationOptions(confirmation)
+    );
+  }
+
+  guardarCambiosMatriz(catalogoId: number, payload: GuardarCambiosCatalogoMatricesDto, confirmation?: CatalogoMutationConfirmation): Observable<CatalogoMatrices> {
+    return this.http.put<CatalogoMatrices>(
+      `${this.apiUrl}/matrices/${catalogoId}/guardar-cambios`,
+      payload,
       this.mutationOptions(confirmation)
     );
   }

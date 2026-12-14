@@ -165,6 +165,13 @@ public class CatalogosController : ControllerBase
     public Task<IActionResult> ReordenarElementos(long catalogoId, [FromBody] ReordenarElementosCatalogoMatricesDto dto) =>
         EjecutarMutacionAsync(() => _service.ReordenarElementosCatalogoMatricesAsync(catalogoId, dto, ObtenerUsuarioId()));
 
+    [HttpPut("matrices/{id:long}/guardar-cambios")]
+    [Authorize(Roles = SystemRoles.Administrador)]
+    [ModuloAuthorize(2, 10)]
+    [AuditRequired("Guardado transaccional de cambios de catálogo institucional")]
+    public Task<IActionResult> GuardarCambios(long id, [FromBody] GuardarCambiosCatalogoMatricesDto dto) =>
+        EjecutarMutacionAsync(() => _service.GuardarCambiosCatalogoMatricesAsync(id, dto, ObtenerUsuarioId()));
+
     private async Task<IActionResult> EjecutarMutacionAsync<T>(Func<Task<T>> operacion)
     {
         try

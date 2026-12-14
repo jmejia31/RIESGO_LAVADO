@@ -169,8 +169,8 @@ public class CatalogoRepository : ICatalogoRepository
                 string state = reader[4].ToString()!;
                 if (workflowDisponible)
                 {
-                    if (masterVersion != version)
-                        throw new InvalidOperationException($"La versión del maestro ({masterVersion}) diverge de la revisión persistida ({version}) del catálogo {code}; se excluyó la biblioteca inconsistente.");
+                    if (version < masterVersion)
+                        throw new InvalidOperationException($"La revisión persistida ({version}) es menor que la versión del maestro ({masterVersion}) del catálogo {code}; se excluyó la biblioteca inconsistente.");
                     if ((state == "APPROVED" && string.IsNullOrWhiteSpace(masterHash))
                         || (!string.IsNullOrWhiteSpace(masterHash) && !string.Equals(masterHash.Trim(), hash.Trim(), StringComparison.OrdinalIgnoreCase)))
                         throw new InvalidOperationException($"El hash del maestro diverge de la revisión persistida del catálogo {code}; se excluyó la biblioteca inconsistente.");
@@ -443,6 +443,15 @@ public class CatalogoRepository : ICatalogoRepository
                     return draftId;
                 }
             }
+            await using (var uqCheck = conn.CreateCommand())
+            {
+                uqCheck.Transaction = trans;
+                uqCheck.CommandText = "SELECT COUNT(*) FROM USER_CONSTRAINTS WHERE TABLE_NAME='RL_MR_CATALOGOS' AND CONSTRAINT_NAME='UQ_RL_MR_CAT_COD' AND STATUS='ENABLED'";
+                if (Convert.ToInt32(await uqCheck.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture) > 0)
+                    throw new InvalidOperationException(
+                        $"No se puede crear una nueva versión física del catálogo {codigo} porque el esquema Oracle aún conserva la restricción única heredada UQ_RL_MR_CAT_COD. " +
+                        "Solicite al DBA aplicar 68_ddl_catalogos_gobernanza_propuesta.sql o edite directamente el catálogo vigente cuando esté permitido.");
+            }
             version = await NextCatalogVersionAsync(conn, trans, codigo);
             const string insertSql = @"INSERT INTO RL_MR_CATALOGOS
                 (CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ACTIVO,CAT_VERSION,CAT_ESTADO,CAT_ROL_SEMANTICO,CAT_CREADOR_ID)
@@ -454,7 +463,16 @@ public class CatalogoRepository : ICatalogoRepository
                 insert.Parameters.Add(new OracleParameter("codigo", codigo)); insert.Parameters.Add(new OracleParameter("nombre", nombre));
                 insert.Parameters.Add(new OracleParameter("version", version)); insert.Parameters.Add(new OracleParameter("rol", (object?)rol ?? DBNull.Value));
                 insert.Parameters.Add(new OracleParameter("usuario", usuarioId)); var id = new OracleParameter("id", OracleDbType.Int64) { Direction = System.Data.ParameterDirection.Output }; insert.Parameters.Add(id);
-                await insert.ExecuteNonQueryAsync(); nuevaId = Convert.ToInt64(id.Value.ToString());
+                try
+                {
+                    await insert.ExecuteNonQueryAsync();
+                }
+                catch (OracleException ex) when (ex.Number == 1 && ex.Message.Contains("UQ_RL_MR_CAT_COD", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException(
+                        $"No se puede crear una nueva versión física del catálogo {codigo} porque la restricción única heredada UQ_RL_MR_CAT_COD impide filas múltiples con el mismo código.", ex);
+                }
+                nuevaId = Convert.ToInt64(id.Value.ToString());
             }
             await using (var copy = conn.CreateCommand())
             {
@@ -796,6 +814,266 @@ public class CatalogoRepository : ICatalogoRepository
             await trans.CommitAsync(); return true;
         }
         catch { await trans.RollbackAsync(); throw; }
+    }
+
+    public async Task<CatalogoMatricesDto> GuardarCambiosCatalogoMatricesAsync(long catalogoId, GuardarCambiosCatalogoMatricesDto dto, long usuarioId)
+    {
+        await using var conn = _db.CreateConnection();
+        await conn.OpenAsync();
+        await using var trans = conn.BeginTransaction();
+        try
+        {
+            await CatalogWorkflowSchema.LockCatalogIdentityWritesAsync(conn, trans);
+            CatalogLibrarySchemaState catalogSchema = await CatalogWorkflowSchema.InspectAsync(conn, trans);
+            CatalogWorkflowSchema.EnsureGovernedWorkflowAvailable(catalogSchema);
+
+            string codigo, nombreActual, estado;
+            bool activo;
+            int version;
+            string? hashActual, rolActual;
+            await using (var read = conn.CreateCommand())
+            {
+                read.Transaction = trans;
+                read.CommandText = "SELECT CAT_CODIGO,CAT_NOMBRE,CAT_ESTADO,CAT_ACTIVO,CAT_VERSION,CAT_HASH,CAT_ROL_SEMANTICO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id FOR UPDATE";
+                read.Parameters.Add(new OracleParameter("id", catalogoId));
+                await using var reader = await read.ExecuteReaderAsync();
+                if (!await reader.ReadAsync())
+                    throw new KeyNotFoundException("No se encontró el catálogo solicitado.");
+                codigo = reader.GetString(0);
+                nombreActual = reader.GetString(1);
+                estado = reader.GetString(2);
+                activo = Convert.ToInt32(reader[3], System.Globalization.CultureInfo.InvariantCulture) == 1;
+                version = Convert.ToInt32(reader[4], System.Globalization.CultureInfo.InvariantCulture);
+                hashActual = reader.IsDBNull(5) ? null : reader.GetString(5);
+                rolActual = reader.IsDBNull(6) ? null : reader.GetString(6);
+            }
+
+            bool esBorrador = estado.Equals("DRAFT", StringComparison.OrdinalIgnoreCase) && !activo;
+            bool esVigenteEditable = activo && (estado.Equals("APPROVED", StringComparison.OrdinalIgnoreCase)
+                || estado.Equals("LEGACY_REVIEW", StringComparison.OrdinalIgnoreCase));
+            if (!esBorrador && !esVigenteEditable)
+                throw new InvalidOperationException($"El catálogo {codigo} en estado {estado} no admite edición directa.");
+
+            IReadOnlyList<ElementoCatalogoMatricesDto> elementosAntes = await ElementosEnTransaccionAsync(conn, trans, catalogoId);
+            ValidarPrecondicionCatalogo(codigo, nombreActual, activo, version, estado, hashActual, rolActual, elementosAntes, dto.VersionEsperada, dto.RevisionTokenEsperado);
+
+            string? rolNuevo = string.IsNullOrWhiteSpace(dto.RolSemantico) ? null : dto.RolSemantico.Trim().ToUpperInvariant();
+            string nombreNuevo = dto.Nombre.Trim();
+
+            if (esVigenteEditable)
+            {
+                await ValidarSinPinsCalculoParaEdicionDirectaAsync(conn, trans, catalogoId, codigo);
+
+                if (dto.Elementos.Any(e => e.Eliminar))
+                    throw new InvalidOperationException(
+                        $"No se permite eliminar físicamente elementos de un catálogo vigente ({codigo}); desactive el elemento o cree una nueva versión explícita.");
+
+                bool cambioRolCritico = !string.Equals(rolActual?.Trim(), rolNuevo?.Trim(), StringComparison.OrdinalIgnoreCase)
+                    && (string.Equals(rolActual?.Trim(), "CALCULO", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(rolNuevo?.Trim(), "CALCULO", StringComparison.OrdinalIgnoreCase));
+                if (cambioRolCritico)
+                    await ValidarSinDependenciasActivasParaRetiroAsync(conn, trans, catalogoId, codigo);
+
+                int activosRestantes = dto.Elementos.Count(e => !e.Eliminar && e.Activo);
+                if (activosRestantes == 0)
+                    throw new InvalidOperationException($"El catálogo vigente {codigo} debe conservar al menos un elemento activo.");
+            }
+
+            // 1. Actualizar metadatos de cabecera conservando CAT_ID y CAT_VERSION
+            await using (var updateHeader = conn.CreateCommand())
+            {
+                updateHeader.Transaction = trans;
+                updateHeader.CommandText = "UPDATE RL_MR_CATALOGOS SET CAT_NOMBRE=:nombre,CAT_ROL_SEMANTICO=:rol WHERE CAT_ID=:id";
+                updateHeader.Parameters.Add(new OracleParameter("nombre", nombreNuevo));
+                updateHeader.Parameters.Add(new OracleParameter("rol", (object?)rolNuevo ?? DBNull.Value));
+                updateHeader.Parameters.Add(new OracleParameter("id", catalogoId));
+                if (await updateHeader.ExecuteNonQueryAsync() != 1)
+                    throw new InvalidOperationException("No se pudo actualizar la cabecera del catálogo.");
+            }
+
+            var existentesPorId = elementosAntes.ToDictionary(e => e.Id);
+
+            // 2. Eliminaciones físicas (solo permitidas en DRAFT)
+            foreach (ElementoCatalogoCambioDto item in dto.Elementos.Where(e => e.Eliminar))
+            {
+                if (!item.Id.HasValue || !existentesPorId.ContainsKey(item.Id.Value))
+                    throw new InvalidOperationException($"El elemento {item.Id} no pertenece al catálogo {codigo}.");
+                await using var delCmd = conn.CreateCommand();
+                delCmd.Transaction = trans;
+                delCmd.CommandText = "DELETE FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_ID=:eleId AND ELE_CATALOGO_ID=:catId";
+                delCmd.Parameters.Add(new OracleParameter("eleId", item.Id.Value));
+                delCmd.Parameters.Add(new OracleParameter("catId", catalogoId));
+                if (await delCmd.ExecuteNonQueryAsync() != 1)
+                    throw new InvalidOperationException($"No se pudo eliminar el elemento {item.Id} del borrador.");
+            }
+
+            // 3. Actualizaciones de elementos existentes
+            foreach (ElementoCatalogoCambioDto item in dto.Elementos.Where(e => !e.Eliminar && e.Id.HasValue && e.Id.Value > 0))
+            {
+                if (!existentesPorId.TryGetValue(item.Id!.Value, out var existente))
+                    throw new InvalidOperationException($"El elemento {item.Id} no pertenece al catálogo {codigo}.");
+                if (esVigenteEditable && !string.Equals(existente.Codigo.Trim(), item.Codigo.Trim(), StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException($"No se puede modificar la clave estable '{existente.Codigo}' en un catálogo vigente.");
+                await using var updCmd = conn.CreateCommand();
+                updCmd.Transaction = trans;
+                updCmd.CommandText = "UPDATE RL_MR_ELEMENTOS_CATALOGO SET ELE_VALOR=:valor,ELE_ORDEN=:orden,ELE_ACTIVO=:activo WHERE ELE_ID=:eleId AND ELE_CATALOGO_ID=:catId";
+                updCmd.Parameters.Add(new OracleParameter("valor", item.Valor.Trim()));
+                updCmd.Parameters.Add(new OracleParameter("orden", item.Orden));
+                updCmd.Parameters.Add(new OracleParameter("activo", item.Activo ? 1 : 0));
+                updCmd.Parameters.Add(new OracleParameter("eleId", item.Id.Value));
+                updCmd.Parameters.Add(new OracleParameter("catId", catalogoId));
+                if (await updCmd.ExecuteNonQueryAsync() != 1)
+                    throw new InvalidOperationException($"No se pudo actualizar el elemento {item.Codigo}.");
+            }
+
+            // 4. Inserciones de nuevos elementos
+            foreach (ElementoCatalogoCambioDto item in dto.Elementos.Where(e => !e.Eliminar && (!e.Id.HasValue || e.Id.Value <= 0)))
+            {
+                await using var insCmd = conn.CreateCommand();
+                insCmd.Transaction = trans;
+                insCmd.CommandText = "INSERT INTO RL_MR_ELEMENTOS_CATALOGO (ELE_ID,ELE_CATALOGO_ID,ELE_CODIGO,ELE_VALOR,ELE_ORDEN,ELE_ACTIVO) VALUES (SEQ_RL_MR_ELEMENTOS.NEXTVAL,:catId,:codigo,:valor,:orden,:activo)";
+                insCmd.Parameters.Add(new OracleParameter("catId", catalogoId));
+                insCmd.Parameters.Add(new OracleParameter("codigo", item.Codigo.Trim().ToUpperInvariant()));
+                insCmd.Parameters.Add(new OracleParameter("valor", item.Valor.Trim()));
+                insCmd.Parameters.Add(new OracleParameter("orden", item.Orden));
+                insCmd.Parameters.Add(new OracleParameter("activo", item.Activo ? 1 : 0));
+                await insCmd.ExecuteNonQueryAsync();
+            }
+
+            IReadOnlyList<ElementoCatalogoMatricesDto> elementosDespues = await ElementosEnTransaccionAsync(conn, trans, catalogoId);
+            string? hashFinal = hashActual;
+            int? nuevaRevisionInmutable = null;
+
+            // 5. Para catálogos vigentes: registrar nueva revisión inmutable en RL_MR_CATALOGOS_REVISIONES sin sobrescribir históricos
+            // y actualizar CAT_HASH conservando CAT_ID y CAT_VERSION intactos.
+            if (esVigenteEditable)
+            {
+                var snapshotElements = new JsonArray();
+                foreach (ElementoCatalogoMatricesDto el in elementosDespues.Where(e => e.Activo).OrderBy(e => e.Orden).ThenBy(e => e.Codigo, StringComparer.OrdinalIgnoreCase))
+                {
+                    snapshotElements.Add(new JsonObject
+                    {
+                        ["codigo"] = el.Codigo,
+                        ["valor"] = el.Valor,
+                        ["orden"] = el.Orden,
+                        ["activo"] = true
+                    });
+                }
+                if (snapshotElements.Count == 0)
+                    throw new InvalidOperationException($"El catálogo vigente {codigo} debe conservar al menos un elemento activo.");
+
+                var publishedSnapshot = new JsonObject
+                {
+                    ["codigo"] = codigo,
+                    ["nombre"] = nombreNuevo,
+                    ["elementos"] = snapshotElements
+                };
+                if (!string.IsNullOrWhiteSpace(rolNuevo))
+                {
+                    publishedSnapshot["metadatosOriginales"] = new JsonObject { ["rolSemantico"] = rolNuevo };
+                }
+
+                _ = CatalogoSnapshotBiblioteca.Leer("{\"catalogos\":[" + publishedSnapshot.ToJsonString() + "]}");
+                string snapshotJson = publishedSnapshot.ToJsonString();
+                hashFinal = CatalogoSnapshotBiblioteca.CalcularHash(publishedSnapshot);
+
+                int nextCrevVersion;
+                await using (var maxRev = conn.CreateCommand())
+                {
+                    maxRev.Transaction = trans;
+                    maxRev.CommandText = "SELECT NVL(MAX(CREV_VERSION),0) + 1 FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_CATALOGO_ID=:id";
+                    maxRev.Parameters.Add(new OracleParameter("id", catalogoId));
+                    nextCrevVersion = Convert.ToInt32(await maxRev.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture);
+                }
+                if (nextCrevVersion < version) nextCrevVersion = version;
+                nuevaRevisionInmutable = nextCrevVersion;
+
+                await using (var insRev = conn.CreateCommand())
+                {
+                    insRev.Transaction = trans;
+                    insRev.CommandText = @"INSERT INTO RL_MR_CATALOGOS_REVISIONES
+                        (CREV_ID,CREV_CATALOGO_ID,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON,CREV_USR_ID)
+                        VALUES (SEQ_RL_MR_CAT_REVISIONES.NEXTVAL,:catalogo,:version,:hash,:snapshot,:usuario)";
+                    insRev.Parameters.Add(new OracleParameter("catalogo", catalogoId));
+                    insRev.Parameters.Add(new OracleParameter("version", nextCrevVersion));
+                    insRev.Parameters.Add(new OracleParameter("hash", hashFinal));
+                    insRev.Parameters.Add(new OracleParameter("snapshot", OracleDbType.Clob) { Value = snapshotJson });
+                    insRev.Parameters.Add(new OracleParameter("usuario", usuarioId));
+                    await insRev.ExecuteNonQueryAsync();
+                }
+
+                await using (var updHash = conn.CreateCommand())
+                {
+                    updHash.Transaction = trans;
+                    updHash.CommandText = "UPDATE RL_MR_CATALOGOS SET CAT_HASH=:hash WHERE CAT_ID=:id";
+                    updHash.Parameters.Add(new OracleParameter("hash", hashFinal));
+                    updHash.Parameters.Add(new OracleParameter("id", catalogoId));
+                    if (await updHash.ExecuteNonQueryAsync() != 1)
+                        throw new InvalidOperationException("No se pudo actualizar el hash de integridad del catálogo.");
+                }
+            }
+
+            await AuditarAsync(
+                conn,
+                trans,
+                catalogoId,
+                esVigenteEditable ? "CATALOG_APPROVED_DIRECT_UPDATED" : "CATALOG_BATCH_UPDATED",
+                new { codigo, nombre = nombreActual, rolSemantico = rolActual, version, estado, activo, hash = hashActual, elementos = elementosAntes },
+                new { codigo, nombre = nombreNuevo, rolSemantico = rolNuevo, version, estado, activo, hash = hashFinal, revisionInmutable = nuevaRevisionInmutable, elementos = elementosDespues },
+                usuarioId);
+
+            await trans.CommitAsync();
+
+            string nuevoToken = CalcularRevisionToken(codigo, nombreNuevo, activo, version, estado, hashFinal, rolNuevo, elementosDespues);
+            return new CatalogoMatricesDto(
+                catalogoId,
+                codigo,
+                nombreNuevo,
+                activo,
+                elementosDespues,
+                version,
+                estado,
+                hashFinal,
+                rolNuevo,
+                RevisionToken: nuevoToken);
+        }
+        catch
+        {
+            await trans.RollbackAsync();
+            throw;
+        }
+    }
+
+    private static async Task ValidarSinPinsCalculoParaEdicionDirectaAsync(
+        OracleConnection conn, OracleTransaction trans, long catalogoId, string codigo)
+    {
+        bool tieneTablaPins;
+        await using (var tbl = conn.CreateCommand())
+        {
+            tbl.Transaction = trans;
+            tbl.CommandText = "SELECT COUNT(*) FROM USER_TABLES WHERE TABLE_NAME='RL_MR_CALC_PUBLICACION_DEPS'";
+            tieneTablaPins = Convert.ToInt32(await tbl.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture) == 1;
+        }
+        if (!tieneTablaPins) return;
+
+        await using var pins = conn.CreateCommand();
+        pins.Transaction = trans;
+        pins.BindByName = true;
+        pins.CommandText = @"SELECT COUNT(*)
+            FROM RL_MR_CALC_PUBLICACION_DEPS d
+            LEFT JOIN RL_MR_CATALOGOS pinned ON pinned.CAT_ID=d.RCD_VERSION_ID
+           WHERE d.RCD_TIPO='CATALOG'
+             AND (d.RCD_VERSION_ID=:id
+               OR (d.RCD_VERSION_ID IS NULL AND UPPER(TRIM(d.RCD_CODIGO))=UPPER(TRIM(:codigo)))
+               OR (d.RCD_VERSION_ID IS NOT NULL AND pinned.CAT_ID IS NULL)
+               OR (d.RCD_VERSION_ID IS NOT NULL AND d.RCD_CODIGO IS NOT NULL
+                   AND UPPER(TRIM(d.RCD_CODIGO))<>UPPER(TRIM(pinned.CAT_CODIGO))))";
+        pins.Parameters.Add(new OracleParameter("id", catalogoId));
+        pins.Parameters.Add(new OracleParameter("codigo", codigo));
+        if (Convert.ToInt32(await pins.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture) > 0)
+            throw new InvalidOperationException(
+                $"No se puede editar directamente el catálogo {codigo} porque está fijado en publicaciones de recursos de cálculo vigentes. " +
+                "Cree explícitamente una nueva versión si requiere modificarlo sin alterar cálculos publicados.");
     }
 
     public Task<bool> RetirarCatalogoAsync(long catalogoId, long usuarioId, string? comentario) => CambiarEstadoCatalogoAsync(catalogoId, usuarioId, comentario, false);

@@ -383,22 +383,28 @@
               @let muestraClave = catalogoMuestraClaveFuncional(catalogo);
               @let editable = catalogoEsBorradorEditable(catalogo);
               @let puedeEditar = catalogoPuedeAbrirEditor(catalogo);
+              @let elementosVisibles = catalogoElementosVisibles(catalogo);
+              @let cambiosPendientes = catalogoTieneCambiosPendientesLocales();
               @let versiones = versionesCatalogoSeleccionado();
               <header class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3 mb-3">
                 <div class="min-w-0 flex-1">
-                  <h4 id="catalogo-seleccionado-titulo" class="text-lg font-bold text-slate-950 break-words">{{ catalogo.nombreValido ? catalogo.nombre : 'Sin nombre registrado' }}</h4>
+                  <h4 id="catalogo-seleccionado-titulo" class="text-lg font-bold text-slate-950 break-words">{{ catalogoNombreVisibleActual(catalogo) }}</h4>
                   <p class="mt-0.5 text-xs text-slate-500">
                     @if (aclaracionDetalle) { {{ aclaracionDetalle }} · }
                     <span>{{ catalogoEstadoEtiqueta(catalogo) }}</span>
                     @if (catalogo.version !== null) { · v{{ catalogo.version }} }
-                    · {{ catalogo.elementosMaestro.length }} {{ catalogo.elementosMaestro.length === 1 ? 'elemento' : 'elementos' }}
+                    · {{ elementosVisibles.length }} {{ elementosVisibles.length === 1 ? 'elemento' : 'elementos' }}
                   </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                    @if (puedeEditar) {
+                    @if (cambiosPendientes) {
+                      <button type="button" id="btn-guardar-cambios-catalogo" class="config-icon-button config-icon-button--primary" [disabled]="catalogoGuardando()" (click)="guardarCambiosCatalogoPendientes()" aria-label="Guardar cambios" title="Guardar cambios"><app-action-icon action="save"></app-action-icon></button>
+                      <button type="button" id="btn-descartar-cambios-catalogo" class="config-icon-button config-icon-button--muted" [disabled]="catalogoGuardando()" (click)="descartarCambiosCatalogoPendientes()" aria-label="Descartar cambios pendientes" title="Descartar cambios"><app-action-icon action="cancel"></app-action-icon></button>
+                    }
                     <button type="button" class="config-icon-button config-icon-button--muted" [disabled]="catalogoGuardando()" (click)="editarCatalogoBorrador()" aria-label="Editar catálogo" title="Editar catálogo"><app-action-icon action="edit"></app-action-icon></button>
                     <button type="button" class="config-icon-button config-icon-button--primary" [disabled]="catalogoGuardando()" (click)="prepararNuevoElementoCatalogo()" aria-label="Agregar elemento al catálogo" title="Agregar elemento"><app-action-icon action="create"></app-action-icon></button>
-                    @if (editable) { <button type="button" class="config-icon-button config-icon-button--muted" [disabled]="catalogoGuardando()" (click)="enviarCatalogoARevision()" aria-label="Enviar catálogo a revisión" title="Enviar a revisión"><app-action-icon action="validate"></app-action-icon></button><button type="button" class="config-icon-button config-icon-button--danger" [disabled]="catalogoGuardando()" (click)="eliminarBorradorCatalogo()" aria-label="Eliminar borrador de catálogo" title="Eliminar borrador de catálogo"><app-action-icon action="delete"></app-action-icon></button> }
+                    @if (editable) { <button type="button" class="config-icon-button config-icon-button--muted" [disabled]="catalogoGuardando() || cambiosPendientes" (click)="enviarCatalogoARevision()" aria-label="Enviar catálogo a revisión" title="Enviar a revisión"><app-action-icon action="validate"></app-action-icon></button><button type="button" class="config-icon-button config-icon-button--danger" [disabled]="catalogoGuardando()" (click)="eliminarBorradorCatalogo()" aria-label="Eliminar borrador de catálogo" title="Eliminar borrador de catálogo"><app-action-icon action="delete"></app-action-icon></button> }
                   }
                   @if (catalogoAdmiteActivacion(catalogo) && !catalogo.activo) {
                     <button type="button" class="config-icon-button config-icon-button--success" [disabled]="catalogoGuardando()" (click)="cambiarActivacionCatalogo()" aria-label="Activar catálogo" title="Activar catálogo"><app-action-icon action="activate"></app-action-icon></button>
@@ -444,6 +450,11 @@
                   </div>
                 </div>
               }
+              @if (cambiosPendientes) {
+                <div role="status" class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900" data-catalog-pending-banner>
+                  <span>Hay cambios pendientes sin guardar en este catálogo.</span>
+                </div>
+              }
               <div class="catalog-detail__body overflow-y-auto">
                 @if (catalogo.discrepancia) {
                   <div role="alert" class="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">Se detectó una diferencia en la verificación de este catálogo. Recargue o contacte al administrador.</div>
@@ -458,7 +469,7 @@
                       }
                     </thead>
                     <tbody>
-                      @for (elemento of catalogo.elementosMaestro; track elemento.codigo; let idx = $index) {
+                      @for (elemento of elementosVisibles; track elemento.codigo; let idx = $index) {
                         <tr>
                           @if (muestraClave) {
                             <td class="font-medium text-slate-700">{{ elemento.codigo }}</td>
@@ -473,9 +484,12 @@
                             <td class="text-right">
                               <div class="inline-flex items-center gap-1">
                                 <button type="button" class="config-icon-button config-icon-button--muted" [disabled]="catalogoGuardando() || idx === 0" (click)="reordenarElementoCatalogo(elemento, -1)" aria-label="Mover elemento hacia arriba" title="Mover arriba"><app-action-icon action="move-up"></app-action-icon></button>
-                                <button type="button" class="config-icon-button config-icon-button--muted" [disabled]="catalogoGuardando() || idx === catalogo.elementosMaestro.length - 1" (click)="reordenarElementoCatalogo(elemento, 1)" aria-label="Mover elemento hacia abajo" title="Mover abajo"><app-action-icon action="move-down"></app-action-icon></button>
+                                <button type="button" class="config-icon-button config-icon-button--muted" [disabled]="catalogoGuardando() || idx === elementosVisibles.length - 1" (click)="reordenarElementoCatalogo(elemento, 1)" aria-label="Mover elemento hacia abajo" title="Mover abajo"><app-action-icon action="move-down"></app-action-icon></button>
                                 <button type="button" class="config-icon-button config-icon-button--muted" [disabled]="catalogoGuardando()" (click)="editarElementoCatalogo(elemento)" aria-label="Editar elemento" title="Editar"><app-action-icon action="edit"></app-action-icon></button>
                                 <button type="button" class="config-icon-button config-icon-button--muted" [disabled]="catalogoGuardando()" (click)="alternarEstadoElementoCatalogo(elemento)" [attr.aria-label]="elemento.activo ? 'Desactivar elemento' : 'Activar elemento'" [attr.title]="elemento.activo ? 'Desactivar' : 'Activar'"><app-action-icon [action]="elemento.activo ? 'deactivate' : 'activate'"></app-action-icon></button>
+                                @if (editable) {
+                                  <button type="button" class="config-icon-button config-icon-button--danger" [disabled]="catalogoGuardando()" (click)="eliminarElementoCatalogoLocal(elemento)" aria-label="Eliminar elemento del borrador" title="Eliminar elemento"><app-action-icon action="delete"></app-action-icon></button>
+                                }
                               </div>
                             </td>
                           }

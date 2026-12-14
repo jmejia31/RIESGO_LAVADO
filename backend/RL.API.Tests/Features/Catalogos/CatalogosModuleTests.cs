@@ -203,6 +203,89 @@ public sealed class CatalogosModuleTests
             throw new InvalidOperationException("BasePersisted");
     }
 
+    [Fact]
+    public async Task GuardarCambiosCatalogoMatrices_ValidaDuplicadosOrdenesYRolAntesDePersistir()
+    {
+        var repo = new RecordingCatalogoRepositoryStub();
+        var service = new CatalogoService(repo);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.GuardarCambiosCatalogoMatricesAsync(
+            10,
+            new GuardarCambiosCatalogoMatricesDto("Catálogo", "CAPTURA", 1, "tok", [
+                new ElementoCatalogoCambioDto(1, "A", "Uno", 1, true),
+                new ElementoCatalogoCambioDto(null, " a ", "Duplicado", 2, true)
+            ]),
+            1));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.GuardarCambiosCatalogoMatricesAsync(
+            10,
+            new GuardarCambiosCatalogoMatricesDto("Catálogo", "CAPTURA", 1, "tok", [
+                new ElementoCatalogoCambioDto(1, "A", "Uno", 1, true),
+                new ElementoCatalogoCambioDto(2, "B", "Dos", 1, true)
+            ]),
+            1));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.GuardarCambiosCatalogoMatricesAsync(
+            10,
+            new GuardarCambiosCatalogoMatricesDto("Catálogo", "CAPTURA", 1, "tok", [
+                new ElementoCatalogoCambioDto(null, "A", "Uno", 1, true, Eliminar: true)
+            ]),
+            1));
+
+        CatalogoMatricesDto saved = await service.GuardarCambiosCatalogoMatricesAsync(
+            10,
+            new GuardarCambiosCatalogoMatricesDto("  Catálogo editado  ", " captura ", 1, "tok", [
+                new ElementoCatalogoCambioDto(1, " a ", " Valor A ", 1, true),
+                new ElementoCatalogoCambioDto(null, " b ", " Valor B ", 2, true)
+            ]),
+            7);
+        Assert.Equal(10, saved.Id);
+        Assert.Equal("Catálogo editado", repo.UltimoGuardado?.Nombre);
+        Assert.Equal("CAPTURA", repo.UltimoGuardado?.RolSemantico);
+        Assert.Equal(new[] { "A", "B" }, repo.UltimoGuardado!.Elementos.Select(e => e.Codigo).ToArray());
+    }
+
+    [Fact]
+    public void CatalogosController_GuardarCambios_ExigeRolAdministradorModulosYAuditoria()
+    {
+        var method = typeof(CatalogosController).GetMethod(nameof(CatalogosController.GuardarCambios));
+        Assert.NotNull(method);
+        var authorize = Assert.Single(method!.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), true));
+        Assert.Equal(RL.API.Core.Security.SystemRoles.Administrador, ((Microsoft.AspNetCore.Authorization.AuthorizeAttribute)authorize).Roles);
+        var modulo = Assert.Single(method.GetCustomAttributes(typeof(RL.API.Core.Security.ModuloAuthorizeAttribute), true));
+        Assert.NotNull(modulo);
+        var audit = Assert.Single(method.GetCustomAttributes(typeof(RL.API.Core.Security.AuditRequiredAttribute), true));
+        Assert.NotNull(audit);
+    }
+
+    private sealed class RecordingCatalogoRepositoryStub : ICatalogoRepository
+    {
+        public GuardarCambiosCatalogoMatricesDto? UltimoGuardado { get; private set; }
+        public Task<List<KeyValuePair<int, string>>> ObtenerRolesAsync() => Task.FromResult(new List<KeyValuePair<int, string>>());
+        public Task<List<KeyValuePair<int, string>>> ObtenerDominiosAsync() => Task.FromResult(new List<KeyValuePair<int, string>>());
+        public Task<List<Modulo>> ObtenerModulosAsync() => Task.FromResult(new List<Modulo>());
+        public Task<List<CatalogoMatricesDto>> ListarMatricesAsync(bool incluirInactivos) => Task.FromResult(new List<CatalogoMatricesDto>());
+        public Task<List<CatalogoMatricesDto>> ListarBibliotecaAprobadaAsync() => Task.FromResult(new List<CatalogoMatricesDto>());
+        public Task<CatalogoBibliotecaAdministracionDto> ListarBibliotecaAdministracionAsync() => Task.FromResult(new CatalogoBibliotecaAdministracionDto(true, []));
+        public Task<long> CrearCatalogoMatricesAsync(string codigo, string nombre, string? rolSemantico, long usuarioId) => Task.FromResult(1L);
+        public Task<long> CrearVersionCatalogoAsync(long catalogoId, long usuarioId) => Task.FromResult(2L);
+        public Task<bool> EnviarARevisionAsync(long catalogoId, long usuarioId, string? comentario) => Task.FromResult(true);
+        public Task<bool> AprobarCatalogoAsync(long catalogoId, long usuarioId, string? comentario) => Task.FromResult(true);
+        public Task<bool> RetirarCatalogoAsync(long catalogoId, long usuarioId, string? comentario) => Task.FromResult(true);
+        public Task<bool> EliminarBorradorCatalogoAsync(long catalogoId, long usuarioId, string? comentario) => Task.FromResult(true);
+        public Task<bool> EliminarBorradorCatalogoConPrecondicionAsync(long catalogoId, long usuarioId, string? comentario, int? version, string? revisionToken) => Task.FromResult(true);
+        public Task<bool> CambiarActivacionCatalogoAsync(long catalogoId, long usuarioId, bool activar, string? comentario) => Task.FromResult(true);
+        public Task<bool> CambiarActivacionCatalogoConPrecondicionAsync(long catalogoId, long usuarioId, bool activar, string? comentario, int? version, string? revisionToken) => Task.FromResult(true);
+        public Task<bool> ActualizarCatalogoMatricesAsync(long id, string nombre, bool activo, string? rolSemantico, long usuarioId) => Task.FromResult(true);
+        public Task<long> CrearElementoCatalogoMatricesAsync(long catalogoId, string codigo, string valor, int orden, long usuarioId) => Task.FromResult(1L);
+        public Task<bool> ActualizarElementoCatalogoMatricesAsync(long id, string valor, int orden, bool activo, long usuarioId) => Task.FromResult(true);
+        public Task<CatalogoMatricesDto> GuardarCambiosCatalogoMatricesAsync(long catalogoId, GuardarCambiosCatalogoMatricesDto dto, long usuarioId)
+        {
+            UltimoGuardado = dto;
+            return Task.FromResult(new CatalogoMatricesDto(catalogoId, "MR_TEST", dto.Nombre, true, [], dto.VersionEsperada ?? 1, "APPROVED", "h", dto.RolSemantico));
+        }
+    }
+
     private static Modulo CrearModulo() => new()
     {
         ModId = 2,

@@ -1,11 +1,17 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Observable, catchError, forkJoin, map, of, throwError } from 'rxjs';
+import { Observable, catchError, firstValueFrom, forkJoin, map, of, throwError } from 'rxjs';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { CatalogoMutationConfirmation, CatalogoService } from '../../../../../core/configuration/catalogo.service';
-import { CatalogoBibliotecaAdministracionDto, CatalogoMatrices as CatalogoBibliotecaDto, ElementoCatalogoMatrices } from '../../../../../core/configuration/catalogo.models';
+import {
+  CatalogoBibliotecaAdministracionDto,
+  CatalogoMatrices as CatalogoBibliotecaDto,
+  ElementoCatalogoCambioDto,
+  ElementoCatalogoMatrices,
+  GuardarCambiosCatalogoMatricesDto
+} from '../../../../../core/configuration/catalogo.models';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
 import { CalculoConfiguracionService } from '../../data-access/calculo-configuracion.service';
 import {
@@ -235,6 +241,12 @@ export class ConfiguracionCalculoComponent implements OnInit {
   readonly modoElementoCatalogo = signal<'none' | 'create' | 'edit'>('none');
   readonly elementoCatalogoEditando = signal<ElementoCatalogoMatrices | null>(null);
   readonly catalogoGuardando = signal(false);
+  readonly catalogoEdicionLocal = signal<{
+    catalogoId: number;
+    nombre: string;
+    rolSemantico: string;
+    elementos: ElementoCatalogoCambioDto[];
+  } | null>(null);
   private catalogoConfirmando = false;
   catalogoForm: CatalogDraftForm = { codigo: '', nombre: '', rolSemantico: 'CAPTURA' };
   elementoCatalogoForm: CatalogElementDraftForm = { codigo: '', valor: '', orden: 1, activo: true };
@@ -298,8 +310,8 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   async seleccionarTab(tab: ConfigTab): Promise<void> {
-    const decision = this.confirmarSalidaEditorSiNecesario();
-    if (decision !== true && !(await decision)) return;
+    if (!(await this.confirmarSalidaEditorSiNecesario())) return;
+    this.catalogoEdicionLocal.set(null);
     this.solicitudDetalleSeq++;
     this.sincronizando.set(false);
     this.conflictoConcurrencia.set(null);
@@ -645,19 +657,93 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   catalogoPuedeAbrirEditor(item: CatalogoBibliotecaCentralItem | null): boolean {
-    return Boolean(item && (this.catalogoEsBorradorEditable(item) || this.catalogoAdmiteNuevaVersion(item)));
+    if (!item || !this.flujoCatalogosGobernado() || this.catalogosEscrituraBloqueada()) return false;
+    return this.catalogoEsBorradorEditable(item)
+      || (item.activo && (item.estadoCodigo === 'APPROVED' || item.estadoCodigo === 'LEGACY_REVIEW'));
   }
 
-  private catalogoEditorBase(item: CatalogoBibliotecaCentralItem): CatalogoBibliotecaCentralItem {
-    const codigo = item.codigo.trim().toUpperCase();
-    return this.catalogosBiblioteca()
-      .filter(candidate => candidate.codigo.trim().toUpperCase() === codigo && this.catalogoEsBorradorEditable(candidate))
-      .sort((a, b) => (b.version ?? 0) - (a.version ?? 0) || b.id - a.id)[0] ?? item;
+  private clonarElementosLocal(item: CatalogoBibliotecaCentralItem): ElementoCatalogoCambioDto[] {
+    return item.elementosMaestro
+      .slice()
+      .sort((a, b) => a.orden - b.orden || a.codigo.localeCompare(b.codigo, 'es', { sensitivity: 'base' }))
+      .map((el, index) => ({
+        id: el.id,
+        codigo: el.codigo,
+        valor: el.valor,
+        orden: el.orden > 0 ? el.orden : index + 1,
+        activo: el.activo,
+        eliminar: false
+      }));
   }
 
-  private catalogoBorradorExistente(item: CatalogoBibliotecaCentralItem): CatalogoBibliotecaCentralItem | null {
-    const borrador = this.catalogoEditorBase(item);
-    return this.catalogoEsBorradorEditable(borrador) ? borrador : null;
+  private asegurarEdicionLocal(item: CatalogoBibliotecaCentralItem): {
+    catalogoId: number;
+    nombre: string;
+    rolSemantico: string;
+    elementos: ElementoCatalogoCambioDto[];
+  } {
+    const actual = this.catalogoEdicionLocal();
+    if (actual && actual.catalogoId === item.id) {
+      return {
+        catalogoId: actual.catalogoId,
+        nombre: actual.nombre,
+        rolSemantico: actual.rolSemantico,
+        elementos: actual.elementos.map(el => ({ ...el }))
+      };
+    }
+    return {
+      catalogoId: item.id,
+      nombre: item.nombreValido ? item.nombre : item.codigo,
+      rolSemantico: item.rolSemantico ?? 'CAPTURA',
+      elementos: this.clonarElementosLocal(item)
+    };
+  }
+
+  catalogoNombreVisibleActual(catalogo: CatalogoBibliotecaCentralItem): string {
+    const local = this.catalogoEdicionLocal();
+    if (local && local.catalogoId === catalogo.id) return local.nombre;
+    return catalogo.nombreValido ? catalogo.nombre : 'Sin nombre registrado';
+  }
+
+  catalogoElementosVisibles(catalogo: CatalogoBibliotecaCentralItem): ElementoCatalogoMatrices[] {
+    const local = this.catalogoEdicionLocal();
+    if (local && local.catalogoId === catalogo.id) {
+      return local.elementos
+        .filter(el => !el.eliminar)
+        .map((el, index) => ({
+          id: el.id ?? -(index + 1),
+          codigo: el.codigo,
+          valor: el.valor,
+          orden: el.orden,
+          activo: el.activo
+        }));
+    }
+    return catalogo.elementosMaestro;
+  }
+
+  catalogoTieneCambiosPendientesLocales(): boolean {
+    const sel = this.catalogoSeleccionado();
+    const local = this.catalogoEdicionLocal();
+    if (!sel || !local || local.catalogoId !== sel.id) return false;
+    const nombreBase = sel.nombreValido ? sel.nombre : sel.codigo;
+    const rolBase = (sel.rolSemantico ?? 'CAPTURA').trim().toUpperCase();
+    if (local.nombre.trim() !== nombreBase.trim()) return true;
+    if (local.rolSemantico.trim().toUpperCase() !== rolBase) return true;
+    if (local.elementos.some(el => el.eliminar)) return true;
+    const baseElementos = this.clonarElementosLocal(sel);
+    if (local.elementos.length !== baseElementos.length) return true;
+    for (let i = 0; i < baseElementos.length; i++) {
+      const a = baseElementos[i];
+      const b = local.elementos[i];
+      if ((a.id ?? null) !== (b.id ?? null)
+        || a.codigo.trim().toUpperCase() !== b.codigo.trim().toUpperCase()
+        || a.valor.trim() !== b.valor.trim()
+        || a.orden !== b.orden
+        || a.activo !== b.activo) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private catalogoFormularioTieneCambios(): boolean {
@@ -682,21 +768,77 @@ export class ConfiguracionCalculoComponent implements OnInit {
     this.elementoCatalogoFormularioInicial = null;
   }
 
-  private editorCatalogoTieneCambios(): boolean {
-    return (this.modoCatalogo() !== 'none' && this.catalogoFormularioTieneCambios())
+  editorCatalogoTieneCambios(): boolean {
+    return this.catalogoTieneCambiosPendientesLocales()
+      || (this.modoCatalogo() !== 'none' && this.catalogoFormularioTieneCambios())
       || (this.modoElementoCatalogo() !== 'none' && this.elementoFormularioTieneCambios());
   }
 
-  private confirmarSalidaEditorSiNecesario(): boolean | Promise<boolean> {
+  @HostListener('window:beforeunload', ['$event'])
+  protegerSalidaNavegador(event: BeforeUnloadEvent): void {
+    if (this.editorCatalogoTieneCambios()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  }
+
+  private async confirmarSalidaEditorSiNecesario(): Promise<boolean> {
     if (!this.editorCatalogoTieneCambios()) return true;
-    return this.confirmation.confirm({
-      title: 'Descartar cambios pendientes',
-      message: 'Hay cambios pendientes que todavía no se han guardado. ¿Desea descartarlos?',
-      confirmLabel: 'Descartar cambios',
+    if (typeof this.confirmation.confirmThreeActions !== 'function') {
+      const descartar = await this.confirmation.confirm({
+        title: 'Cambios pendientes sin guardar',
+        message: 'Hay cambios pendientes que todavía no se han guardado. ¿Desea descartarlos?',
+        confirmLabel: 'Descartar cambios',
+        cancelLabel: 'Continuar editando',
+        confirmIcon: 'reject',
+        confirmVariant: 'danger'
+      });
+      if (descartar) this.descartarCambiosCatalogoPendientes();
+      return descartar;
+    }
+
+    const decision = await this.confirmation.confirmThreeActions({
+      title: 'Cambios pendientes sin guardar',
+      message: 'Tiene cambios pendientes en el catálogo. ¿Desea guardarlos antes de salir?',
+      confirmLabel: 'Guardar cambios',
+      denyLabel: 'Descartar cambios',
       cancelLabel: 'Continuar editando',
-      confirmIcon: 'reject',
-      confirmVariant: 'danger'
+      confirmIcon: 'save',
+      denyIcon: 'delete',
+      confirmVariant: 'primary',
+      denyVariant: 'danger',
+      icon: 'warning'
     });
+
+    if (decision === 'cancel') return false;
+    if (decision === 'deny') {
+      this.descartarCambiosCatalogoPendientes();
+      return true;
+    }
+
+    // decision === 'confirm': guardar cambios y permitir salida solo tras persistencia confirmada
+    if (this.modoCatalogo() === 'create') {
+      if (!this.catalogoFormularioValido()) {
+        this.establecerError('Complete el código y nombre del catálogo antes de guardar.');
+        return false;
+      }
+      return this.ejecutarCreacionCatalogoAsync(true);
+    }
+    if (this.modoCatalogo() === 'edit' && this.catalogoFormularioTieneCambios()) {
+      if (!this.catalogoFormularioValido()) {
+        this.establecerError('Complete el nombre del catálogo antes de guardar.');
+        return false;
+      }
+      this.aplicarCabeceraCatalogoEnLocal();
+    }
+    if (this.modoElementoCatalogo() !== 'none' && this.elementoFormularioTieneCambios()) {
+      if (!this.elementoCatalogoFormularioValido()) {
+        this.establecerError('Complete los datos del elemento antes de guardar.');
+        return false;
+      }
+      if (!this.aplicarElementoEnLocal()) return false;
+    }
+    return this.guardarCambiosCatalogoPendientes(true);
   }
 
   private confirmacionMutacion(title: string, message: string, confirmLabel: string, icon: 'question' | 'warning' = 'question'): CatalogoMutationConfirmation {
@@ -719,37 +861,6 @@ export class ConfiguracionCalculoComponent implements OnInit {
     } finally {
       this.catalogoConfirmando = false;
     }
-  }
-
-  private asegurarBorradorCatalogo(item: CatalogoBibliotecaCentralItem | null, despues: (borrador: CatalogoBibliotecaCentralItem, preparado: boolean) => void, confirmation: CatalogoMutationConfirmation): void {
-    if (!item || this.catalogosEscrituraBloqueada() || this.catalogosCargando() || this.catalogoGuardando()) return;
-    const existente = this.catalogoBorradorExistente(item);
-    if (existente) { despues(existente, false); return; }
-    if (!this.catalogoAdmiteNuevaVersion(item)) return;
-    if (this.catalogoGuardando() || this.catalogoSeleccionado()?.codigo.trim().toUpperCase() !== item.codigo.trim().toUpperCase()) return;
-    this.catalogoGuardando.set(true);
-    this.catalogosService.crearVersionMatriz(item.id, confirmation).subscribe({
-      next: id => {
-        this.catalogoGuardando.set(false);
-        if (!Number.isInteger(id) || id <= 0) { this.establecerError('El servidor no confirmó el borrador editable del catálogo.'); return; }
-        this.cargarCatalogosBiblioteca(id, null, true, draft => {
-          const rolEsperado = item.rolSemantico?.trim().toUpperCase() ?? null;
-          const rolRecibido = draft?.rolSemantico?.trim().toUpperCase() ?? null;
-          const esBorradorAutorizado = Boolean(draft)
-            && draft!.id === id
-            && draft!.codigo.trim().toUpperCase() === item.codigo.trim().toUpperCase()
-            && draft!.estadoCodigo === 'DRAFT'
-            && !draft!.activo
-            && rolRecibido === rolEsperado;
-          if (!esBorradorAutorizado) {
-            this.establecerError('El servidor no devolvió un borrador editable verificable para el catálogo seleccionado.');
-            return;
-          }
-          despues(draft!, true);
-        });
-      },
-      error: error => { this.catalogoGuardando.set(false); this.establecerError(this.mensajeError(error, 'No se pudo preparar el borrador del catálogo.')); }
-    });
   }
 
   catalogoSeleccionadoCoincide(item: CatalogoBibliotecaCentralItem): boolean {
@@ -1053,12 +1164,13 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   async seleccionarCatalogo(item: CatalogoBibliotecaCentralItem): Promise<void> {
-    const decision = this.confirmarSalidaEditorSiNecesario();
-    if (decision !== true && !(await decision)) return;
+    if (this.catalogoSeleccionado()?.id === item.id) return;
+    if (!(await this.confirmarSalidaEditorSiNecesario())) return;
     const seq = ++this.solicitudDetalleSeq;
     this.modoCatalogo.set('none');
     this.modoElementoCatalogo.set('none');
     this.elementoCatalogoEditando.set(null);
+    this.catalogoEdicionLocal.set(null);
     this.limpiarContextoEditorCatalogo();
     this.limpiarMensajes();
     this.catalogoSeleccionado.set(item);
@@ -1102,11 +1214,11 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   async cerrarDetalleCatalogo(): Promise<void> {
-    const decision = this.confirmarSalidaEditorSiNecesario();
-    if (decision !== true && !(await decision)) return;
+    if (!(await this.confirmarSalidaEditorSiNecesario())) return;
     this.modoCatalogo.set('none');
     this.modoElementoCatalogo.set('none');
     this.elementoCatalogoEditando.set(null);
+    this.catalogoEdicionLocal.set(null);
     this.limpiarContextoEditorCatalogo();
     this.catalogoSeleccionado.set(null);
   }
@@ -1116,6 +1228,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
     this.limpiarMensajes();
     this.modoElementoCatalogo.set('none');
     this.elementoCatalogoEditando.set(null);
+    this.catalogoEdicionLocal.set(null);
     this.catalogoForm = { codigo: '', nombre: '', rolSemantico: 'CAPTURA' };
     this.catalogoFormularioInicial = { ...this.catalogoForm };
     this.elementoCatalogoFormularioInicial = null;
@@ -1125,19 +1238,18 @@ export class ConfiguracionCalculoComponent implements OnInit {
   editarCatalogoBorrador(): void {
     const sel = this.catalogoSeleccionado();
     if (!sel || !this.catalogoPuedeAbrirEditor(sel)) return;
-    const base = this.catalogoEditorBase(sel);
+    const local = this.asegurarEdicionLocal(sel);
     this.limpiarMensajes();
     this.modoElementoCatalogo.set('none');
     this.elementoCatalogoEditando.set(null);
-    this.catalogoForm = { codigo: base.codigo, nombre: base.nombre, rolSemantico: base.rolSemantico ?? 'CAPTURA' };
+    this.catalogoForm = { codigo: sel.codigo, nombre: local.nombre, rolSemantico: local.rolSemantico };
     this.catalogoFormularioInicial = { ...this.catalogoForm };
     this.elementoCatalogoFormularioInicial = null;
     this.modoCatalogo.set('edit');
   }
 
   async cancelarEdicionCatalogo(): Promise<void> {
-    const decision = this.confirmarSalidaEditorSiNecesario();
-    if (decision !== true && !(await decision)) return;
+    if (!(await this.confirmarSalidaEditorSiNecesario())) return;
     this.modoCatalogo.set('none');
     this.limpiarContextoEditorCatalogo();
     this.limpiarMensajes();
@@ -1151,77 +1263,71 @@ export class ConfiguracionCalculoComponent implements OnInit {
     return nombreValido;
   }
 
-  async guardarCatalogo(): Promise<void> {
-    if (!this.flujoCatalogosGobernado() || this.catalogosEscrituraBloqueada() || this.catalogoGuardando() || !this.catalogoFormularioValido()) return;
-    this.limpiarMensajes();
+  private aplicarCabeceraCatalogoEnLocal(): void {
+    const sel = this.catalogoSeleccionado();
+    if (!sel) return;
+    const local = this.asegurarEdicionLocal(sel);
+    local.nombre = this.catalogoForm.nombre.trim();
+    local.rolSemantico = (this.catalogoForm.rolSemantico.trim() || 'CAPTURA').toUpperCase();
+    this.catalogoEdicionLocal.set(local);
+    this.modoCatalogo.set('none');
+    this.limpiarContextoEditorCatalogo();
+  }
+
+  private async ejecutarCreacionCatalogoAsync(omitirConfirmacion = false): Promise<boolean> {
     const rol = this.catalogoForm.rolSemantico.trim() || null;
     const codigo = this.catalogoForm.codigo.trim().toUpperCase();
     const nombre = this.catalogoForm.nombre.trim();
-    if (this.modoCatalogo() === 'edit' && !this.catalogoFormularioTieneCambios()) {
+    const confirmation = omitirConfirmacion
+      ? this.confirmacionMutacion('Crear borrador de catálogo', `Se creará el borrador «${codigo}» sin publicar cambios automáticamente.`, 'Guardar cambios')
+      : await this.confirmarOperacionCatalogo({
+          title: 'Crear borrador de catálogo',
+          message: `Se creará el borrador «${codigo}» sin publicar cambios automáticamente.`,
+          confirmLabel: 'Guardar cambios',
+          confirmIcon: 'save',
+          confirmVariant: 'primary'
+        });
+    if (!confirmation || this.catalogoGuardando()) return false;
+    this.catalogoGuardando.set(true);
+    try {
+      const nuevoId = await firstValueFrom(this.catalogosService.crearMatriz(codigo, nombre, rol, confirmation));
+      this.catalogoGuardando.set(false);
+      if (!Number.isInteger(nuevoId) || nuevoId <= 0) {
+        this.establecerError('El servidor no confirmó la creación del borrador del catálogo.');
+        return false;
+      }
+      this.modoCatalogo.set('none');
+      this.limpiarContextoEditorCatalogo();
+      return await this.recargarCatalogosAutoritativoAsync(nuevoId, 'Borrador de catálogo creado correctamente.');
+    } catch (error) {
+      this.catalogoGuardando.set(false);
+      this.establecerError(this.mensajeError(error, 'No se pudo crear el borrador del catálogo.'));
+      return false;
+    }
+  }
+
+  async guardarCatalogo(): Promise<void> {
+    if (!this.flujoCatalogosGobernado() || this.catalogosEscrituraBloqueada() || this.catalogoGuardando() || !this.catalogoFormularioValido()) return;
+    this.limpiarMensajes();
+    if (this.modoCatalogo() === 'create') {
+      await this.ejecutarCreacionCatalogoAsync(false);
+      return;
+    }
+    if (this.modoCatalogo() !== 'edit') return;
+    if (!this.catalogoFormularioTieneCambios()) {
       this.modoCatalogo.set('none');
       this.limpiarContextoEditorCatalogo();
       return;
     }
-    const confirmation = await this.confirmarOperacionCatalogo({
-      title: this.modoCatalogo() === 'create' ? 'Crear borrador de catálogo' : 'Guardar cambios del catálogo',
-      message: this.modoCatalogo() === 'create'
-        ? `Se creará el borrador «${codigo}» sin publicar cambios automáticamente.`
-        : `Se guardarán los cambios del catálogo «${nombre}» únicamente en un borrador editable.`,
-      confirmLabel: 'Guardar cambios',
-      confirmIcon: 'save',
-      confirmVariant: 'primary'
-    });
-    if (!confirmation || this.catalogoGuardando()) return;
-    if (this.modoCatalogo() === 'create') {
-      this.catalogoGuardando.set(true);
-      this.catalogosService.crearMatriz(codigo, nombre, rol, confirmation).subscribe({
-        next: nuevoId => {
-          this.catalogoGuardando.set(false);
-          if (!Number.isInteger(nuevoId) || nuevoId <= 0) {
-            this.establecerError('El servidor no confirmó la creación del borrador del catálogo.');
-            return;
-          }
-          this.modoCatalogo.set('none');
-          this.limpiarContextoEditorCatalogo();
-          this.cargarCatalogosBiblioteca(nuevoId, 'Borrador de catálogo creado correctamente.', true);
-        },
-        error: error => {
-          this.catalogoGuardando.set(false);
-          this.establecerError(this.mensajeError(error, 'No se pudo crear el borrador del catálogo.'));
-        }
-      });
-      return;
-    }
-    const sel = this.catalogoSeleccionado();
-    if (this.modoCatalogo() !== 'edit' || !sel || !this.catalogoPuedeAbrirEditor(sel)) return;
-    this.asegurarBorradorCatalogo(sel, (borrador, preparado) => {
-      this.catalogoGuardando.set(true);
-      this.catalogosService.actualizarMatriz(borrador.id, nombre, false, rol, confirmation).subscribe({
-        next: ok => {
-          this.catalogoGuardando.set(false);
-          if (ok !== true) {
-            this.establecerError('No se pudo actualizar el borrador del catálogo. Verifique que siga en estado Borrador.');
-            return;
-          }
-          this.modoCatalogo.set('none');
-          this.limpiarContextoEditorCatalogo();
-          this.cargarCatalogosBiblioteca(borrador.id, 'Borrador de catálogo actualizado correctamente.', true);
-        },
-        error: error => {
-          this.catalogoGuardando.set(false);
-          const mensaje = this.mensajeError(error, 'No se pudo actualizar el borrador del catálogo.');
-          this.establecerError(preparado ? `${mensaje} El borrador v${borrador.version} está disponible para reintentar el guardado.` : mensaje);
-        }
-      });
-    }, confirmation);
+    this.aplicarCabeceraCatalogoEnLocal();
   }
 
   prepararNuevoElementoCatalogo(): void {
     const sel = this.catalogoSeleccionado();
     if (!sel || !this.catalogoPuedeAbrirEditor(sel)) return;
-    const base = this.catalogoEditorBase(sel);
+    const visibles = this.catalogoElementosVisibles(sel);
     this.limpiarMensajes();
-    const siguienteOrden = base.elementosMaestro.reduce((max, el) => Math.max(max, el.orden), 0) + 1;
+    const siguienteOrden = visibles.reduce((max, el) => Math.max(max, el.orden), 0) + 1;
     this.elementoCatalogoEditando.set(null);
     this.elementoCatalogoForm = { codigo: '', valor: '', orden: siguienteOrden, activo: true };
     this.elementoCatalogoFormularioInicial = { ...this.elementoCatalogoForm };
@@ -1232,9 +1338,9 @@ export class ConfiguracionCalculoComponent implements OnInit {
   editarElementoCatalogo(el: ElementoCatalogoMatrices): void {
     const sel = this.catalogoSeleccionado();
     if (!sel || !this.catalogoPuedeAbrirEditor(sel)) return;
-    const base = this.catalogoEditorBase(sel);
-    const editable = base.elementosMaestro.find(item => item.codigo.trim().toUpperCase() === el.codigo.trim().toUpperCase());
-    if (!editable) { this.establecerError('No se encontró el elemento clonado por su código estable.'); return; }
+    const visibles = this.catalogoElementosVisibles(sel);
+    const editable = visibles.find(item => item.codigo.trim().toUpperCase() === el.codigo.trim().toUpperCase());
+    if (!editable) { this.establecerError('No se encontró el elemento por su código estable.'); return; }
     this.limpiarMensajes();
     this.elementoCatalogoEditando.set(editable);
     this.elementoCatalogoForm = { codigo: editable.codigo, valor: editable.valor, orden: editable.orden, activo: editable.activo };
@@ -1244,8 +1350,9 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   async cancelarEdicionElementoCatalogo(): Promise<void> {
-    const decision = this.confirmarSalidaEditorSiNecesario();
-    if (decision !== true && !(await decision)) return;
+    if (this.modoElementoCatalogo() !== 'none' && this.elementoFormularioTieneCambios()) {
+      if (!(await this.confirmarSalidaEditorSiNecesario())) return;
+    }
     this.modoElementoCatalogo.set('none');
     this.elementoCatalogoEditando.set(null);
     this.limpiarContextoEditorCatalogo();
@@ -1261,7 +1368,61 @@ export class ConfiguracionCalculoComponent implements OnInit {
     return valorValido && ordenValido;
   }
 
-  async guardarElementoCatalogo(): Promise<void> {
+  private normalizarOrdenesLocales(elementos: ElementoCatalogoCambioDto[]): ElementoCatalogoCambioDto[] {
+    let seq = 1;
+    return elementos.map(el => el.eliminar ? { ...el } : { ...el, orden: seq++ });
+  }
+
+  private aplicarElementoEnLocal(): boolean {
+    const sel = this.catalogoSeleccionado();
+    if (!sel || !this.catalogoPuedeAbrirEditor(sel) || !this.elementoCatalogoFormularioValido()) return false;
+    const local = this.asegurarEdicionLocal(sel);
+    const ordenSolicitado = Number(this.elementoCatalogoForm.orden);
+    const valor = this.elementoCatalogoForm.valor.trim();
+    const activo = this.elementoCatalogoForm.activo;
+
+    if (this.modoElementoCatalogo() === 'create') {
+      const codigo = this.elementoCatalogoForm.codigo.trim().toUpperCase();
+      if (local.elementos.some(e => !e.eliminar && e.codigo.trim().toUpperCase() === codigo)) {
+        this.establecerError(`Ya existe un elemento con la clave «${codigo}» en este catálogo.`);
+        return false;
+      }
+      const visibles = local.elementos.filter(e => !e.eliminar);
+      const eliminados = local.elementos.filter(e => e.eliminar);
+      const insertAt = Math.max(0, Math.min(ordenSolicitado - 1, visibles.length));
+      visibles.splice(insertAt, 0, { id: null, codigo, valor, orden: ordenSolicitado, activo: true, eliminar: false });
+      local.elementos = [...this.normalizarOrdenesLocales(visibles), ...eliminados];
+      this.catalogoEdicionLocal.set(local);
+      this.modoElementoCatalogo.set('none');
+      this.elementoCatalogoEditando.set(null);
+      this.limpiarContextoEditorCatalogo();
+      return true;
+    }
+
+    const editando = this.elementoCatalogoEditando();
+    if (this.modoElementoCatalogo() === 'edit' && editando) {
+      const visibles = local.elementos.filter(e => !e.eliminar);
+      const eliminados = local.elementos.filter(e => e.eliminar);
+      const idx = visibles.findIndex(e => e.codigo.trim().toUpperCase() === editando.codigo.trim().toUpperCase());
+      if (idx < 0) {
+        this.establecerError('No se encontró el elemento a actualizar en el estado local.');
+        return false;
+      }
+      const actualizado = { ...visibles[idx], valor, activo };
+      visibles.splice(idx, 1);
+      const destino = Math.max(0, Math.min(ordenSolicitado - 1, visibles.length));
+      visibles.splice(destino, 0, actualizado);
+      local.elementos = [...this.normalizarOrdenesLocales(visibles), ...eliminados];
+      this.catalogoEdicionLocal.set(local);
+      this.modoElementoCatalogo.set('none');
+      this.elementoCatalogoEditando.set(null);
+      this.limpiarContextoEditorCatalogo();
+      return true;
+    }
+    return false;
+  }
+
+  guardarElementoCatalogo(): void {
     const sel = this.catalogoSeleccionado();
     if (!this.catalogoPuedeAbrirEditor(sel) || this.catalogoGuardando() || !sel || !this.elementoCatalogoFormularioValido()) return;
     if (this.modoElementoCatalogo() === 'edit' && !this.elementoFormularioTieneCambios()) {
@@ -1271,146 +1432,122 @@ export class ConfiguracionCalculoComponent implements OnInit {
       return;
     }
     this.limpiarMensajes();
-    const orden = Number(this.elementoCatalogoForm.orden);
-    const { codigo, valor, activo } = this.elementoCatalogoForm;
-    const confirmation = await this.confirmarOperacionCatalogo({
-      title: this.modoElementoCatalogo() === 'create' ? 'Agregar elemento al catálogo' : 'Guardar cambios del elemento',
-      message: 'Los cambios se guardarán únicamente en el borrador editable del catálogo.',
-      confirmLabel: 'Guardar elemento',
-      confirmIcon: 'save',
-      confirmVariant: 'primary'
-    });
-    if (!confirmation || this.catalogoGuardando()) return;
-    const codigoElemento = codigo.trim();
-    if (this.modoElementoCatalogo() === 'create') {
-      this.asegurarBorradorCatalogo(sel, borrador => {
-        this.catalogoGuardando.set(true);
-        this.catalogosService.crearElemento(borrador.id, codigoElemento, valor.trim(), orden, confirmation).subscribe({
-          next: nuevoId => {
-            this.catalogoGuardando.set(false);
-            if (!Number.isInteger(nuevoId) || nuevoId <= 0) {
-              this.establecerError('El servidor no confirmó la creación del elemento.');
-              return;
-            }
-            this.modoElementoCatalogo.set('none');
-            this.elementoCatalogoEditando.set(null);
-            this.limpiarContextoEditorCatalogo();
-            this.cargarCatalogosBiblioteca(borrador.id, 'Elemento agregado al borrador del catálogo.', true);
-          },
-          error: error => {
-            this.catalogoGuardando.set(false);
-            this.establecerError(this.mensajeError(error, 'No se pudo agregar el elemento al catálogo.'));
-          }
-        });
-      }, confirmation);
-      return;
-    }
-    const editando = this.elementoCatalogoEditando();
-    if (this.modoElementoCatalogo() === 'edit' && editando) {
-      this.asegurarBorradorCatalogo(sel, borrador => {
-        const autoritativo = borrador.elementosMaestro.find(item => item.codigo.trim().toUpperCase() === editando.codigo.trim().toUpperCase());
-        if (!autoritativo) { this.establecerError('No se encontró el elemento en el borrador autoritativo.'); return; }
-        this.catalogoGuardando.set(true);
-        this.catalogosService.actualizarElemento(autoritativo.id, valor.trim(), orden, activo, confirmation).subscribe({
-        next: ok => {
-          this.catalogoGuardando.set(false);
-          if (ok !== true) {
-            this.establecerError('No se pudo actualizar el elemento del borrador.');
-            return;
-          }
-          this.modoElementoCatalogo.set('none');
-          this.elementoCatalogoEditando.set(null);
-          this.limpiarContextoEditorCatalogo();
-          this.cargarCatalogosBiblioteca(borrador.id, 'Elemento actualizado correctamente.', true);
-        },
-        error: error => {
-          this.catalogoGuardando.set(false);
-          this.establecerError(this.mensajeError(error, 'No se pudo actualizar el elemento del catálogo.'));
-        }
-        });
-      }, confirmation);
-    }
+    this.aplicarElementoEnLocal();
   }
 
-  async reordenarElementoCatalogo(el: ElementoCatalogoMatrices, delta: -1 | 1): Promise<void> {
+  reordenarElementoCatalogo(el: ElementoCatalogoMatrices, delta: -1 | 1): void {
     const sel = this.catalogoSeleccionado();
-    if (!sel || !this.catalogoPuedeAbrirEditor(sel)) return;
-    const base = this.catalogoEditorBase(sel);
-    const baseIdx = base.elementosMaestro.findIndex(item => item.id === el.id || item.codigo.trim().toUpperCase() === el.codigo.trim().toUpperCase());
-    const baseDestino = baseIdx + delta;
-    if (baseIdx < 0 || baseDestino < 0 || baseDestino >= base.elementosMaestro.length) return;
-    const confirmation = await this.confirmarOperacionCatalogo({
-      title: 'Reordenar elementos del catálogo',
-      message: 'Se actualizará el orden únicamente en el borrador editable del catálogo.',
-      confirmLabel: 'Reordenar elementos',
-      confirmIcon: delta < 0 ? 'move-up' : 'move-down',
-      confirmVariant: 'primary'
-    });
-    if (!confirmation || this.catalogoGuardando()) return;
-    this.asegurarBorradorCatalogo(sel, borrador => {
-      const lista = borrador.elementosMaestro;
-      const idx = lista.findIndex(item => item.id === el.id || item.codigo.trim().toUpperCase() === el.codigo.trim().toUpperCase());
-      const destino = idx + delta;
-      if (idx < 0 || destino < 0 || destino >= lista.length) return;
-      const actual = lista[idx];
-      const vecino = lista[destino];
-      this.catalogoGuardando.set(true);
-      this.limpiarMensajes();
-      this.catalogosService.reordenarElementos(borrador.id, actual.id, vecino.id, actual.orden, vecino.orden, confirmation).subscribe({
-        next: ok => {
-          this.catalogoGuardando.set(false);
-          if (ok !== true) {
-            this.establecerError('No se pudo completar el reordenamiento de elementos; se requiere recarga autoritativa.');
-            this.cargarCatalogosBiblioteca(borrador.id, null, true);
-            return;
-          }
-          this.cargarCatalogosBiblioteca(borrador.id, 'Orden de elementos actualizado.', true);
-        },
-        error: error => {
-          this.catalogoGuardando.set(false);
-          this.establecerError(this.mensajeError(error, 'No se pudo reordenar los elementos del catálogo.'));
-          this.cargarCatalogosBiblioteca(borrador.id, null, true);
-        }
-      });
-    }, confirmation);
+    if (!sel || !this.catalogoPuedeAbrirEditor(sel) || this.catalogoGuardando()) return;
+    const local = this.asegurarEdicionLocal(sel);
+    const visibles = local.elementos.filter(item => !item.eliminar);
+    const eliminados = local.elementos.filter(item => item.eliminar);
+    const idx = visibles.findIndex(item => item.codigo.trim().toUpperCase() === el.codigo.trim().toUpperCase());
+    const destino = idx + delta;
+    if (idx < 0 || destino < 0 || destino >= visibles.length) return;
+    const [movido] = visibles.splice(idx, 1);
+    visibles.splice(destino, 0, movido);
+    local.elementos = [...this.normalizarOrdenesLocales(visibles), ...eliminados];
+    this.limpiarMensajes();
+    this.catalogoEdicionLocal.set(local);
   }
 
-  async alternarEstadoElementoCatalogo(el: ElementoCatalogoMatrices): Promise<void> {
+  alternarEstadoElementoCatalogo(el: ElementoCatalogoMatrices): void {
     const sel = this.catalogoSeleccionado();
-    if (!sel || !this.catalogoPuedeAbrirEditor(sel)) return;
-    const base = this.catalogoEditorBase(sel);
-    const baseActual = base.elementosMaestro.find(item => item.id === el.id || item.codigo.trim().toUpperCase() === el.codigo.trim().toUpperCase());
-    if (!baseActual) return;
-    const confirmation = await this.confirmarOperacionCatalogo({
-      title: baseActual.activo ? 'Desactivar elemento del catálogo' : 'Activar elemento del catálogo',
-      message: 'Se cambiará el estado únicamente en el borrador editable del catálogo.',
-      confirmLabel: baseActual.activo ? 'Desactivar elemento' : 'Activar elemento',
-      confirmIcon: baseActual.activo ? 'deactivate' : 'activate',
-      confirmVariant: baseActual.activo ? 'danger' : 'success'
-    });
-    if (!confirmation || this.catalogoGuardando()) return;
-    this.asegurarBorradorCatalogo(sel, borrador => {
-      const actual = borrador.elementosMaestro.find(item => item.id === el.id || item.codigo.trim().toUpperCase() === el.codigo.trim().toUpperCase());
-      if (!actual) { this.establecerError('No se encontró el elemento en el borrador autoritativo.'); return; }
-      this.catalogoGuardando.set(true);
-      this.limpiarMensajes();
-      this.catalogosService.actualizarElemento(actual.id, actual.valor, actual.orden, !actual.activo, confirmation).subscribe({
-        next: ok => {
-          this.catalogoGuardando.set(false);
-          if (ok !== true) {
-            this.establecerError('No se pudo cambiar el estado del elemento.');
-            this.cargarCatalogosBiblioteca(borrador.id, null, true);
-            return;
-          }
-          this.cargarCatalogosBiblioteca(borrador.id, !actual.activo ? 'Elemento activado.' : 'Elemento desactivado.', true);
-        },
-        error: error => {
-          this.catalogoGuardando.set(false);
-          this.establecerError(this.mensajeError(error, 'No se pudo cambiar el estado del elemento.'));
-          this.cargarCatalogosBiblioteca(borrador.id, null, true);
+    if (!sel || !this.catalogoPuedeAbrirEditor(sel) || this.catalogoGuardando()) return;
+    const local = this.asegurarEdicionLocal(sel);
+    const idx = local.elementos.findIndex(item => !item.eliminar && item.codigo.trim().toUpperCase() === el.codigo.trim().toUpperCase());
+    if (idx < 0) return;
+    local.elementos[idx] = { ...local.elementos[idx], activo: !local.elementos[idx].activo };
+    this.limpiarMensajes();
+    this.catalogoEdicionLocal.set(local);
+  }
+
+  eliminarElementoCatalogoLocal(el: ElementoCatalogoMatrices): void {
+    const sel = this.catalogoSeleccionado();
+    if (!sel || !this.catalogoEsBorradorEditable(sel) || this.catalogoGuardando()) return;
+    const local = this.asegurarEdicionLocal(sel);
+    const visibles = local.elementos.filter(item => !item.eliminar);
+    const eliminados = local.elementos.filter(item => item.eliminar);
+    const idx = visibles.findIndex(item => item.codigo.trim().toUpperCase() === el.codigo.trim().toUpperCase());
+    if (idx < 0) return;
+    const [objetivo] = visibles.splice(idx, 1);
+    if (objetivo.id !== null && objetivo.id > 0) {
+      eliminados.push({ ...objetivo, eliminar: true });
+    }
+    local.elementos = [...this.normalizarOrdenesLocales(visibles), ...eliminados];
+    this.limpiarMensajes();
+    this.catalogoEdicionLocal.set(local);
+  }
+
+  descartarCambiosCatalogoPendientes(): void {
+    this.catalogoEdicionLocal.set(null);
+    this.modoCatalogo.set('none');
+    this.modoElementoCatalogo.set('none');
+    this.elementoCatalogoEditando.set(null);
+    this.limpiarContextoEditorCatalogo();
+    this.limpiarMensajes();
+  }
+
+  private recargarCatalogosAutoritativoAsync(seleccionarId: number, mensajeExito: string): Promise<boolean> {
+    return new Promise<boolean>(resolve => {
+      this.cargarCatalogosBiblioteca(seleccionarId, mensajeExito, true, cargado => {
+        if (cargado && !this.catalogosError() && !this.catalogosEscrituraBloqueada()) {
+          this.catalogoEdicionLocal.set(null);
+          resolve(true);
+        } else {
+          resolve(false);
         }
       });
-    }, confirmation);
+    });
+  }
+
+  async guardarCambiosCatalogoPendientes(omitirConfirmacion = false): Promise<boolean> {
+    const sel = this.catalogoSeleccionado();
+    const local = this.catalogoEdicionLocal();
+    if (!sel || !local || local.catalogoId !== sel.id || !this.catalogoTieneCambiosPendientesLocales() || this.catalogoGuardando()) {
+      return true;
+    }
+    const confirmation = omitirConfirmacion
+      ? this.confirmacionMutacion('Guardar cambios del catálogo', `Se guardarán conjuntamente los cambios pendientes de «${local.nombre}».`, 'Guardar cambios')
+      : await this.confirmarOperacionCatalogo({
+          title: 'Guardar cambios del catálogo',
+          message: `Se guardarán conjuntamente todos los cambios pendientes de «${local.nombre}» conservando su identidad y versión actual.`,
+          confirmLabel: 'Guardar cambios',
+          confirmIcon: 'save',
+          confirmVariant: 'primary'
+        });
+    if (!confirmation || this.catalogoGuardando()) return false;
+
+    const payload: GuardarCambiosCatalogoMatricesDto = {
+      nombre: local.nombre.trim(),
+      rolSemantico: local.rolSemantico.trim() || null,
+      versionEsperada: sel.version,
+      revisionTokenEsperado: sel.revisionToken ?? null,
+      elementos: local.elementos.map(el => ({
+        id: el.id,
+        codigo: el.codigo.trim().toUpperCase(),
+        valor: el.valor.trim(),
+        orden: el.orden,
+        activo: el.activo,
+        eliminar: Boolean(el.eliminar)
+      }))
+    };
+
+    this.catalogoGuardando.set(true);
+    this.limpiarMensajes();
+    try {
+      const guardado = await firstValueFrom(this.catalogosService.guardarCambiosMatriz(sel.id, payload, confirmation));
+      this.catalogoGuardando.set(false);
+      if (!guardado || guardado.id !== sel.id) {
+        this.establecerError('El servidor no confirmó la persistencia del catálogo.');
+        return false;
+      }
+      return await this.recargarCatalogosAutoritativoAsync(sel.id, 'Cambios del catálogo guardados correctamente.');
+    } catch (error) {
+      this.catalogoGuardando.set(false);
+      this.establecerError(this.mensajeError(error, 'No se pudieron guardar los cambios del catálogo.'));
+      return false;
+    }
   }
 
   async crearVersionCatalogo(): Promise<void> {

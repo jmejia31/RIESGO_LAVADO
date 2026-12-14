@@ -98,8 +98,8 @@ public static class CatalogGovernancePostcheckValidator
             if (row.RevVersion is null || row.RevHash is null || row.SnapshotJson is null)
                 throw new InvalidOperationException($"Postcheck autoritativo: el catálogo activo {row.Codigo} no tiene una revisión persistida completa.");
 
-            if (row.Version != row.RevVersion.Value)
-                throw new InvalidOperationException($"Postcheck autoritativo: versión divergente en {row.Codigo} (CAT_VERSION={row.Version}, CREV_VERSION={row.RevVersion}).");
+            if (row.RevVersion.Value < row.Version)
+                throw new InvalidOperationException($"Postcheck autoritativo: revisión inferior a la versión del maestro en {row.Codigo} (CAT_VERSION={row.Version}, CREV_VERSION={row.RevVersion}).");
 
             if (string.IsNullOrWhiteSpace(row.Hash) || !string.Equals(row.Hash.Trim(), row.RevHash!.Trim(), StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException($"Postcheck autoritativo: CAT_HASH diverge de CREV_HASH en {row.Codigo}.");

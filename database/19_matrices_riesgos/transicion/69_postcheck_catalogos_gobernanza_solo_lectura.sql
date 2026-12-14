@@ -320,7 +320,7 @@ BEGIN
           ) r ON r.CREV_CATALOGO_ID = c.CAT_ID AND r.RN = 1
          WHERE c.CAT_ACTIVO = 1
     ) LOOP
-        IF rec.CAT_VERSION <> rec.CREV_VERSION THEN
+        IF rec.CREV_VERSION < rec.CAT_VERSION THEN
             v_mismatch_ver := v_mismatch_ver + 1;
         END IF;
         IF rec.CAT_HASH IS NULL OR LOWER(TRIM(rec.CAT_HASH)) <> LOWER(TRIM(rec.CREV_HASH)) THEN
