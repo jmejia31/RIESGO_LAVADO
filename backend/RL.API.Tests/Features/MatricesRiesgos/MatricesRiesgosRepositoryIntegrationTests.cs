@@ -261,7 +261,10 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             try { await Task.WhenAll(createTasks); }
             catch (Exception) { /* exactamente una variante concurrente debe ser rechazada por unicidad */ }
             int succeededCreates = createTasks.Count(t => t.Status == TaskStatus.RanToCompletion);
-            Assert.Equal(1, succeededCreates);
+            string concurrentOutcomes = string.Join(" | ", createTasks.Select((task, index) => task.Status == TaskStatus.RanToCompletion
+                ? $"request[{index}]=success"
+                : $"request[{index}]={task.Exception?.GetBaseException().GetType().Name}: {task.Exception?.GetBaseException().Message ?? task.Status.ToString()}"));
+            Assert.True(succeededCreates == 1, $"Se esperaba exactamente una alta concurrente. {concurrentOutcomes}");
             catalogId = createTasks.Single(t => t.Status == TaskStatus.RanToCompletion).Result;
             await catalogRepository.CrearElementoCatalogoMatricesAsync(catalogId, "UNO", "Opción uno", 1, 1);
             await catalogRepository.CrearElementoCatalogoMatricesAsync(catalogId, "DOS", "Opción dos", 2, 1);

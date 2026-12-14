@@ -1699,7 +1699,7 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
 
     private static async Task<int> MaxDeletedVersionAsync(OracleConnection connection, OracleTransaction transaction, string auditTable, long masterId)
     {
-        await using var command = Command("SELECT AUD_DATOS_ANT FROM RL_AUDITORIA WHERE AUD_TABLA=:auditTable AND AUD_ACCION='DELETE'", connection, transaction);
+        await using var command = Command("SELECT AUD_DATOS_ANT FROM RL_AUDITORIA WHERE AUD_TABLA=:auditTable AND AUD_ACCION='DELETE' AND AUD_DATOS_ANT IS NOT NULL", connection, transaction);
         command.Parameters.Add(P("auditTable", auditTable));
         int max = 0;
         await using var reader = await command.ExecuteReaderAsync();
@@ -1713,14 +1713,28 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
             using (document)
             {
                 JsonElement root = document.RootElement;
-                if (!root.TryGetProperty("evento", out JsonElement evento) || evento.GetString() != "DELETE_DRAFT") continue;
-                if (!root.TryGetProperty("masterId", out JsonElement master) || !master.TryGetInt64(out long identity)
-                    || !root.TryGetProperty("version", out JsonElement version) || !version.TryGetInt32(out int number) || number < 1)
+                if (root.ValueKind != JsonValueKind.Object) throw new InvalidOperationException("Auditoría DELETE no es objeto JSON.");
+                JsonElement evento = UniqueReservationProperty(root, "evento");
+                if (evento.ValueKind != JsonValueKind.String || evento.GetString() != "DELETE_DRAFT") continue;
+                JsonElement master = UniqueReservationProperty(root, "masterId");
+                JsonElement version = UniqueReservationProperty(root, "version");
+                if (!master.TryGetInt64(out long identity) || identity <= 0
+                    || !version.TryGetInt32(out int number) || number < 1)
                     throw new InvalidOperationException("Reserva DELETE_DRAFT sin identidad o versión válida; numeración bloqueada.");
                 if (identity == masterId) max = Math.Max(max, number);
             }
         }
         return max;
+    }
+
+    private static JsonElement UniqueReservationProperty(JsonElement root, string name)
+    {
+        JsonElement result = default;
+        int count = 0;
+        foreach (JsonProperty property in root.EnumerateObject())
+            if (property.NameEquals(name)) { result = property.Value; count++; }
+        if (count != 1) throw new InvalidOperationException($"Propiedad de reserva '{name}' ausente o ambigua.");
+        return result;
     }
 
     private static async Task<JsonObject> ReadRowSnapshotAsync(OracleConnection connection, OracleTransaction transaction, string table, string idColumn, long id)

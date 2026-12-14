@@ -2,7 +2,6 @@ using Oracle.ManagedDataAccess.Client;
 using RL.API.Features.Catalogos.Contracts;
 using RL.API.Features.Auditoria.Persistence;
 using RL.API.Infrastructure.Database;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json;
 using Oracle.ManagedDataAccess.Types;
@@ -1105,7 +1104,7 @@ public class CatalogoRepository : ICatalogoRepository
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.BindByName = true;
-        command.CommandText = "SELECT AUD_DATOS_ANT FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_ACCION='DELETE'";
+        command.CommandText = "SELECT AUD_DATOS_ANT FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_ACCION='DELETE' AND AUD_DATOS_ANT IS NOT NULL";
         int max = 0;
         await using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
@@ -1119,13 +1118,27 @@ public class CatalogoRepository : ICatalogoRepository
             using (document)
             {
                 JsonElement root = document.RootElement;
-                if (!root.TryGetProperty("evento", out JsonElement evento) || evento.GetString() != "DELETE_DRAFT") continue;
-                if (!root.TryGetProperty("codigo", out JsonElement code) || !root.TryGetProperty("version", out JsonElement version)
+                if (root.ValueKind != JsonValueKind.Object) throw new InvalidOperationException("Auditoría DELETE de catálogo no es objeto JSON.");
+                JsonElement evento = UniqueReservationProperty(root, "evento");
+                if (evento.ValueKind != JsonValueKind.String || evento.GetString() != "DELETE_DRAFT") continue;
+                JsonElement code = UniqueReservationProperty(root, "codigo");
+                JsonElement version = UniqueReservationProperty(root, "version");
+                if (code.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(code.GetString())
                     || !version.TryGetInt32(out int number) || number < 1)
                     throw new InvalidOperationException("Reserva DELETE_DRAFT de catálogo incompleta; numeración bloqueada.");
                 if (string.Equals(code.GetString()?.Trim(), codigo.Trim(), StringComparison.OrdinalIgnoreCase)) max = Math.Max(max, number);
             }
         }
         return max;
+    }
+
+    private static JsonElement UniqueReservationProperty(JsonElement root, string name)
+    {
+        JsonElement result = default;
+        int count = 0;
+        foreach (JsonProperty property in root.EnumerateObject())
+            if (property.NameEquals(name)) { result = property.Value; count++; }
+        if (count != 1) throw new InvalidOperationException($"Propiedad de reserva '{name}' ausente o ambigua.");
+        return result;
     }
 }
