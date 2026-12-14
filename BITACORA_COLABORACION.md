@@ -15386,3 +15386,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Verificación:** revisión estática y `git diff --check` PASS. No se ejecutaron pruebas, compilaciones, restore, lint, Docker, Oracle XE, SQL*Plus, Playwright ni validaciones visuales; no se accedió a Oracle institucional. CI/UAT pendientes.
 - **Límite de evidencia:** los logs locales disponibles no correlacionan la captura del 500 de guardado con ruta, HTTP, TraceId o excepción. Se marca `BLOCKED_EVIDENCE`; la regresión sintética cubre fallo de PUT y reintento, sin atribuirle la causa observada.
 - **Trazabilidad/publicación:** commit documental y checksums se preparan antes de publicar. Un único push selectivo a `origin/desarrollo` pendiente; cambios ajenos fuera del stage. Gate nuevo pendiente de Actions; no se afirma PASS. Issue #65 abierta, A06/Nivel 6 no iniciado.
+
+# 2026-12-14 11:06 Honduras — COD — corrección posterior al Gate A05-R4
+
+- Se leyó el log completo del job `151826137973` de [Gate 49338258173](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/49338258173). Primer y único fallo ejecutado: paso 37, prueba backend `CatalogApprovalRevisionContractTests.Approval_RejectsCanonicalCollisionWithoutRewritingHistoricalIdentity`, línea 62. `Assert.Contains` buscaba lógica vieja de `activeCanonicalRows` y `canonicalRows`; el método actual deriva `priorRows`, mantiene guards de identidad/código y pasa al Gate físico A05 XE en paso 32.
+- Pasos 1–36 SUCCESS; paso 37 FAILURE, backend 1554 PASS / 1 FAIL / 18 SKIP; pasos 38–50 SKIPPED; pasos 51–52 SUCCESS. La causa es expectativa fuente obsoleta, no Oracle ni UI/E2E.
+- Se actualizaron exclusivamente dos assertions fuente a la expresión real `priorRows`, conservando comprobaciones de múltiples filas activas/elegibles y colisión canónica. No se cambió código productivo, fixture, workflow ni controles.
+- Se sincronizó la cabecera de la descripción de #65 con el diagnóstico actual y se preservó el cuerpo anterior como historial plegado. El 500 de guardado continúa `BLOCKED_EVIDENCE`.
+- Pruebas locales prohibidas y no ejecutadas. Revisión estática/diff-check, expediente, ambos sidecars y un único push selectivo pendientes. Gate del nuevo SHA aún no existe.
+- **Cambio funcional:** commit `b4e54693ae66c54f2c2a6b8f43653f0bf815ecc3` cambia únicamente dos aserciones obsoletas del test fuente, alineándolas con `priorRows` y conservando guards de elegibilidad, cantidad y código canónico. Revisión estática/diff-check PASS. No se ejecutaron pruebas locales.
+- **Issue #65:** descripción actualizada con el diagnóstico de 49338258173 y un nuevo alcance correctivo; todo el cuerpo previo quedó preservado en sección histórica plegada. El estado continúa OPEN.

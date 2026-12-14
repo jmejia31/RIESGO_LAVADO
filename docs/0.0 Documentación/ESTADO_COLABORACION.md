@@ -7864,3 +7864,14 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Revisión:** contratos de auditoría, DTO, SQL/binds, publicación, referencias y orden de estados revisados estáticamente; `git diff --check` PASS. No se ejecutaron pruebas/build/restore/lint/Docker/XE/SQL*Plus/Playwright ni pruebas visuales; cero acceso a Oracle institucional. No se declara PASS de CI.
 - **Límite:** causa del error 500 mostrado en la captura no identificable con los logs locales disponibles (sin correlación de ruta, estado, TraceId ni excepción); `BLOCKED_EVIDENCE`. La prueba sintética sí cubre fallo de actualización, reintento del mismo borrador y conservación de la versión aprobada.
 - **Trazabilidad/publicación:** expediente y ambos sidecars se recalculan antes del push; stage selectivo. Commit documental y push único pendientes. Cambios ajenos fuera del stage; Issue #65 abierta; A06 y Nivel 6 no iniciados.
+
+# Estado vigente — 2026-12-14 — COD — A05-R4 corrección CI
+
+- **Base evaluada:** `96aa7b46202986756904ff439adc41bfbf51c46c`; Gate [49338258173](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/49338258173), job `151826137973`.
+- **Causa comprobada:** paso 37 de calidad, test backend `CatalogApprovalRevisionContractTests.Approval_RejectsCanonicalCollisionWithoutRewritingHistoricalIdentity`, línea 62. Sus expectativas textuales señalaban arreglos previos (`activeCanonicalRows.Any`, `canonicalRows.Any`); el código aplica `priorRows` para exclusión de identidad y rechazo de código no canónico. Paso 32 A05 Oracle XE fue SUCCESS.
+- **Ejecución:** pasos 1–36 SUCCESS; paso 37 FAILURE, 1554 backend PASS, 1 FAIL, 18 SKIP; pasos 38–50 SKIPPED; pasos 51–52 SUCCESS. No se atribuye el fallo a Oracle, UI ni E2E.
+- **Cambio:** solo se alinean las dos assertions de contrato fuente con las guardas reales y se conservan controles de cantidad de filas activas/elegibles y código canónico. Sin código productivo, workflows o fixtures cambiados.
+- **Issue:** descripción sincronizada con la corrección vigente; instrucciones precedentes preservadas bajo historial plegado. Error de guardado HTTP 500 sigue `BLOCKED_EVIDENCE`.
+- **Verificación/publicación:** pruebas locales no ejecutadas por orden. Diff-check, checksums y push único selectivo pendientes. No existe aún nuevo Gate; #65 sigue OPEN, A06/Nivel 6 no iniciado.
+- **SHA funcional:** `b4e54693ae66c54f2c2a6b8f43653f0bf815ecc3` (test-only). Se actualizaron las aserciones textuales fuente obsoletas; no cambió la implementación productiva. `git diff --check` PASS; pruebas locales no ejecutadas.
+- Descripción de Issue #65 actualizada; el texto operativo previo se conserva como historial plegado. Commit documental/checksums y un solo push selectivo pendientes; CI del nuevo SHA todavía no ha comenzado.
