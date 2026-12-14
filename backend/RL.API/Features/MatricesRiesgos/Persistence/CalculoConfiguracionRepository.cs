@@ -1690,18 +1690,37 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
     private static async Task<int> NextVersion(OracleConnection c,OracleTransaction tx,string versionColumn,string foreignColumn,string table,long id)
     {
         string auditTable = table;
-        string sql = $@"SELECT GREATEST(
-                NVL((SELECT MAX({versionColumn}) FROM {table} WHERE {foreignColumn}=:masterId), 0),
-                NVL((SELECT MAX(JSON_VALUE(AUD_DATOS_ANT, '$.version' RETURNING NUMBER NULL ON ERROR))
-                    FROM RL_AUDITORIA
-                   WHERE AUD_TABLA=:auditTable AND AUD_ACCION='DELETE'
-                     AND JSON_VALUE(AUD_DATOS_ANT, '$.evento' RETURNING VARCHAR2(40) NULL ON ERROR)='DELETE_DRAFT'
-                     AND JSON_VALUE(AUD_DATOS_ANT, '$.masterId' RETURNING NUMBER NULL ON ERROR)=:masterId), 0)
-            ) + 1 FROM DUAL";
-        await using var cmd=Command(sql,c,tx);
-        cmd.Parameters.Add(P("masterId",id));
-        cmd.Parameters.Add(P("auditTable",auditTable));
-        return Convert.ToInt32(await cmd.ExecuteScalarAsync(), CultureInfo.InvariantCulture);
+        await using var cmd = Command($"SELECT NVL(MAX({versionColumn}),0) FROM {table} WHERE {foreignColumn}=:masterId", c, tx);
+        cmd.Parameters.Add(P("masterId", id));
+        int current = Convert.ToInt32(await cmd.ExecuteScalarAsync(), CultureInfo.InvariantCulture);
+        int reserved = await MaxDeletedVersionAsync(c, tx, auditTable, id);
+        return checked(Math.Max(current, reserved) + 1);
+    }
+
+    private static async Task<int> MaxDeletedVersionAsync(OracleConnection connection, OracleTransaction transaction, string auditTable, long masterId)
+    {
+        await using var command = Command("SELECT AUD_DATOS_ANT FROM RL_AUDITORIA WHERE AUD_TABLA=:auditTable AND AUD_ACCION='DELETE'", connection, transaction);
+        command.Parameters.Add(P("auditTable", auditTable));
+        int max = 0;
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            if (reader.IsDBNull(0)) throw new InvalidOperationException("Auditoría DELETE sin contenido anterior. Se bloquea la numeración para evitar reutilizar una versión.");
+            string json = reader.GetValue(0) is OracleClob clob ? clob.Value : reader.GetValue(0).ToString() ?? string.Empty;
+            JsonDocument document;
+            try { document = JsonDocument.Parse(json); }
+            catch (JsonException ex) { throw new InvalidOperationException("Auditoría DELETE ilegible; numeración bloqueada.", ex); }
+            using (document)
+            {
+                JsonElement root = document.RootElement;
+                if (!root.TryGetProperty("evento", out JsonElement evento) || evento.GetString() != "DELETE_DRAFT") continue;
+                if (!root.TryGetProperty("masterId", out JsonElement master) || !master.TryGetInt64(out long identity)
+                    || !root.TryGetProperty("version", out JsonElement version) || !version.TryGetInt32(out int number) || number < 1)
+                    throw new InvalidOperationException("Reserva DELETE_DRAFT sin identidad o versión válida; numeración bloqueada.");
+                if (identity == masterId) max = Math.Max(max, number);
+            }
+        }
+        return max;
     }
 
     private static async Task<JsonObject> ReadRowSnapshotAsync(OracleConnection connection, OracleTransaction transaction, string table, string idColumn, long id)

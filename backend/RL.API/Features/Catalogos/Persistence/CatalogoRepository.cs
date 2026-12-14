@@ -4,6 +4,8 @@ using RL.API.Features.Auditoria.Persistence;
 using RL.API.Infrastructure.Database;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json;
+using Oracle.ManagedDataAccess.Types;
 using RL.API.Features.MatricesRiesgos.Domain;
 
 namespace RL.API.Features.Catalogos.Persistence;
@@ -998,6 +1000,7 @@ public class CatalogoRepository : ICatalogoRepository
         {
             await using var pins = conn.CreateCommand();
             pins.Transaction = trans;
+            pins.BindByName = true;
             pins.CommandText = @"SELECT COUNT(*)
                 FROM RL_MR_CALC_PUBLICACION_DEPS d
                 LEFT JOIN RL_MR_CATALOGOS pinned ON pinned.CAT_ID=d.RCD_VERSION_ID
@@ -1007,8 +1010,8 @@ public class CatalogoRepository : ICatalogoRepository
                    OR (d.RCD_VERSION_ID IS NOT NULL AND pinned.CAT_ID IS NULL)
                    OR (d.RCD_VERSION_ID IS NOT NULL AND d.RCD_CODIGO IS NOT NULL
                        AND UPPER(TRIM(d.RCD_CODIGO))<>UPPER(TRIM(pinned.CAT_CODIGO))))";
-            pins.Parameters.Add(new OracleParameter("codigo", codigo));
             pins.Parameters.Add(new OracleParameter("id", catalogoId));
+            pins.Parameters.Add(new OracleParameter("codigo", codigo));
             if (Convert.ToInt32(await pins.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture) > 0)
                 throw new InvalidOperationException(
                     $"No se puede retirar el catálogo {codigo} porque está fijado en publicaciones de recursos de cálculo.");
@@ -1090,15 +1093,39 @@ public class CatalogoRepository : ICatalogoRepository
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.BindByName = true;
-        command.CommandText = @"SELECT GREATEST(
-                NVL((SELECT MAX(CAT_VERSION) FROM RL_MR_CATALOGOS WHERE UPPER(TRIM(CAT_CODIGO))=UPPER(TRIM(:codigo))), 0),
-                NVL((SELECT MAX(JSON_VALUE(AUD_DATOS_ANT, '$.version' RETURNING NUMBER NULL ON ERROR))
-                    FROM RL_AUDITORIA
-                   WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_ACCION='DELETE'
-                     AND JSON_VALUE(AUD_DATOS_ANT, '$.evento' RETURNING VARCHAR2(40) NULL ON ERROR)='DELETE_DRAFT'
-                     AND UPPER(TRIM(JSON_VALUE(AUD_DATOS_ANT, '$.codigo' RETURNING VARCHAR2(50) NULL ON ERROR)))=UPPER(TRIM(:codigo))), 0)
-            ) + 1 FROM DUAL";
+        command.CommandText = "SELECT NVL(MAX(CAT_VERSION),0) FROM RL_MR_CATALOGOS WHERE UPPER(TRIM(CAT_CODIGO))=UPPER(TRIM(:codigo))";
         command.Parameters.Add(new OracleParameter("codigo", codigo));
-        return Convert.ToInt32(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture);
+        int current = Convert.ToInt32(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture);
+        int reserved = await MaxDeletedCatalogVersionAsync(connection, transaction, codigo);
+        return checked(Math.Max(current, reserved) + 1);
+    }
+
+    private static async Task<int> MaxDeletedCatalogVersionAsync(OracleConnection connection, OracleTransaction transaction, string codigo)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.BindByName = true;
+        command.CommandText = "SELECT AUD_DATOS_ANT FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_ACCION='DELETE'";
+        int max = 0;
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            if (reader.IsDBNull(0)) throw new InvalidOperationException("Auditoría DELETE de catálogo sin contenido anterior. Se bloquea la numeración para evitar reutilizar una versión.");
+            object raw = reader.GetValue(0);
+            string json = raw is OracleClob clob ? clob.Value : raw.ToString() ?? string.Empty;
+            JsonDocument document;
+            try { document = JsonDocument.Parse(json); }
+            catch (JsonException ex) { throw new InvalidOperationException("Contenido de auditoría DELETE de catálogo ilegible; numeración bloqueada.", ex); }
+            using (document)
+            {
+                JsonElement root = document.RootElement;
+                if (!root.TryGetProperty("evento", out JsonElement evento) || evento.GetString() != "DELETE_DRAFT") continue;
+                if (!root.TryGetProperty("codigo", out JsonElement code) || !root.TryGetProperty("version", out JsonElement version)
+                    || !version.TryGetInt32(out int number) || number < 1)
+                    throw new InvalidOperationException("Reserva DELETE_DRAFT de catálogo incompleta; numeración bloqueada.");
+                if (string.Equals(code.GetString()?.Trim(), codigo.Trim(), StringComparison.OrdinalIgnoreCase)) max = Math.Max(max, number);
+            }
+        }
+        return max;
     }
 }

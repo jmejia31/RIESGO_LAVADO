@@ -1370,7 +1370,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
           this.cargarCatalogosBiblioteca(borrador.id, null, true);
         }
       });
-    });
+    }, confirmation);
   }
 
   async alternarEstadoElementoCatalogo(el: ElementoCatalogoMatrices): Promise<void> {
@@ -1408,7 +1408,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
           this.cargarCatalogosBiblioteca(borrador.id, null, true);
         }
       });
-    });
+    }, confirmation);
   }
 
   async crearVersionCatalogo(): Promise<void> {
