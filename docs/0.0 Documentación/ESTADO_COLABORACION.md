@@ -7839,3 +7839,9 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Trazabilidad:** expediente y sidecars se recalculan sobre bytes definitivos; `QUALITY_GATE_RUN=49315603953 FAILURE`, `QUALITY_GATE=PENDING_GITHUB_ACTIONS`, `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`. El 500 institucional previo queda `BLOCKED_EVIDENCE`, sin afirmación de resolución no demostrada.
 - **Preservación:** cambios ajenos fuera del stage; no se toca main, producción, MP01, recursos institucionales, publicaciones/pins/históricos aprobados, #64, #66 ni Nivel 6. Issue #65 permanece abierta.
 - **Punto exacto:** verificar checksum del expediente, actualizar sidecars, crear commit documental, ejecutar un único push selectivo, verificar `origin/desarrollo` y registrar el enlace del nuevo Quality Gate sin esperar su resultado.
+
+# 2026-12-14 09:40 Honduras — COD — A05-R1 con complemento
+
+- Base remota `b8861d877abb66d81aaf2930e4d3aa1faa41adf2`. Código `65c76300b9ef62446defdff15a3f3da1cbadcf85`. El Gate 49323192360 terminó en FAILURE por tres errores ESLint después de aprobar analizadores .NET. El nuevo Gate queda pendiente.
+- Los registros existentes confirman `ORA-00907` en la numeración de catálogos durante POST de versiones. Las consultas de las cuatro familias usan gramática Oracle 19c y conservan las reservas de auditoría. El componente comparte la confirmación positiva entre solicitudes y conserva la identidad del borrador durante la recarga.
+- Regresiones XE y E2E preparadas para GitHub Actions. Revisión independiente y UAT Javier/CHAT pendientes. Issue #65 abierta.

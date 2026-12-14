@@ -15361,3 +15361,9 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Verificación ejecutada:** revisión estática focal e inspección del stage; `git diff --check` y `git diff --cached --check` sin errores. No se ejecutaron tests, builds, restore, lint, Docker, Oracle XE, SQL*Plus, Playwright, HTTP/SQL institucional ni pruebas visuales.
 - **Documentación/publicación:** este expediente, ambos sidecars, el estado vivo y esta bitácora se actualizan en un commit documental posterior. Un único push selectivo a `origin/desarrollo` queda pendiente hasta cerrar checksums. No se declara un Quality Gate nuevo ni se espera CI en esta intervención.
 - **Preservación y pendientes:** no se modifican main, producción, MP01, recursos institucionales, 47 publicaciones, 81 pins, históricos, #64, #66 ni Nivel 6. El diagnóstico del 500 anterior permanece `BLOCKED_EVIDENCE` al no existir evidencia primaria reproducida por COD. Issue #65 permanece abierta.
+
+# 2026-12-14 09:40 Honduras — COD — Complemento A05-R1 en desarrollo
+
+- Base `b8861d877abb66d81aaf2930e4d3aa1faa41adf2`. Funcional `65c76300b9ef62446defdff15a3f3da1cbadcf85`. Seis archivos de los repositorios de catálogo/cálculo, servicio y componente Angular y pruebas Oracle XE/E2E. Expediente, sidecars, bitácora y estado en el commit documental.
+- Registro existente: `ORA-00907` en POST de versiones, `NextCatalogVersionAsync`, línea 1001 del fuente indicado por la traza. Ajustada la misma gramática en las tres familias de cálculo. Diálogo institucional único con bloqueo de reentrada y consentimiento compartido por POST/PUT. Se corrigen los tres errores ESLint del Gate 49323192360, cuyos analizadores .NET aprobaron.
+- Revisión estática y diff selectivo. Pruebas y ejecución institucional excluidas por orden. Un push del complemento sobre R1 ya publicado. Próximo punto de control: verificar el Gate del nuevo SHA y realizar la aceptación Javier/CHAT.
