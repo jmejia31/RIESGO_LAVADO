@@ -309,8 +309,18 @@ export class ConfiguracionCalculoComponent implements OnInit {
     });
   }
 
-  async seleccionarTab(tab: ConfigTab): Promise<void> {
-    if (!(await this.confirmarSalidaEditorSiNecesario())) return;
+  seleccionarTab(tab: ConfigTab): Promise<void> {
+    const decision = this.confirmarSalidaEditorSiNecesario();
+    if (decision === true) {
+      this.aplicarSeleccionTab(tab);
+      return Promise.resolve();
+    }
+    return Promise.resolve(decision).then(permitido => {
+      if (permitido) this.aplicarSeleccionTab(tab);
+    });
+  }
+
+  private aplicarSeleccionTab(tab: ConfigTab): void {
     this.catalogoEdicionLocal.set(null);
     this.solicitudDetalleSeq++;
     this.sincronizando.set(false);
@@ -782,8 +792,12 @@ export class ConfiguracionCalculoComponent implements OnInit {
     }
   }
 
-  private async confirmarSalidaEditorSiNecesario(): Promise<boolean> {
+  private confirmarSalidaEditorSiNecesario(): boolean | Promise<boolean> {
     if (!this.editorCatalogoTieneCambios()) return true;
+    return this.confirmarSalidaEditorConCambiosAsync();
+  }
+
+  private async confirmarSalidaEditorConCambiosAsync(): Promise<boolean> {
     if (typeof this.confirmation.confirmThreeActions !== 'function') {
       const descartar = await this.confirmation.confirm({
         title: 'Cambios pendientes sin guardar',
@@ -1163,9 +1177,19 @@ export class ConfiguracionCalculoComponent implements OnInit {
     });
   }
 
-  async seleccionarCatalogo(item: CatalogoBibliotecaCentralItem): Promise<void> {
-    if (this.catalogoSeleccionado()?.id === item.id) return;
-    if (!(await this.confirmarSalidaEditorSiNecesario())) return;
+  seleccionarCatalogo(item: CatalogoBibliotecaCentralItem): Promise<void> {
+    if (this.catalogoSeleccionado()?.id === item.id) return Promise.resolve();
+    const decision = this.confirmarSalidaEditorSiNecesario();
+    if (decision === true) {
+      this.aplicarSeleccionCatalogo(item);
+      return Promise.resolve();
+    }
+    return Promise.resolve(decision).then(permitido => {
+      if (permitido) this.aplicarSeleccionCatalogo(item);
+    });
+  }
+
+  private aplicarSeleccionCatalogo(item: CatalogoBibliotecaCentralItem): void {
     const seq = ++this.solicitudDetalleSeq;
     this.modoCatalogo.set('none');
     this.modoElementoCatalogo.set('none');
