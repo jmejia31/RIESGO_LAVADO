@@ -2984,6 +2984,11 @@ test('N5-DOBLE-PANEL y N5-CAT-GESTOR: mantiene geometría fija de dos tarjetas e
   await page.locator('#input-cat-codigo').fill('MR_CANCELADO');
   await page.locator('#input-cat-nombre').fill('Cancelado');
   await page.getByRole('button', { name: 'Cancelar edición de catálogo' }).click();
+  const descarteCreacion = page.locator('.swal2-popup.institutional-confirmation');
+  await expect(descarteCreacion).toContainText('Descartar cambios pendientes');
+  await expect(descarteCreacion.getByRole('button', { name: 'Continuar editando' })).toBeVisible();
+  await confirmarAccionInstitucional(page, 'Descartar cambios');
+  await expect(page.locator('#input-cat-codigo')).toHaveCount(0);
   expect(createdCatalogPosts).toBe(0);
 
   await page.getByRole('button', { name: 'Nuevo catálogo' }).click();
