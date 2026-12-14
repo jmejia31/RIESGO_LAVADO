@@ -7894,3 +7894,14 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Evidencia base del Gate:** Release principal paso 26 PASS; backend 1555/0/18; Oracle XE Issue 65 paso 32 PASS y 47/47; paso 37 FAILURE en E2E; pasos 38–50 SKIPPED y 51–52 SUCCESS. No se atribuye el fallo al backend ni a Oracle.
 - **Verificación:** revisión estática y `git diff --check` PASS. Cero pruebas/build/lint/Docker/XE/Playwright locales por orden. Gate del nuevo SHA pendiente; no se declara éxito.
 - **Continuación:** comprobar sidecars, commit documental, un único push selectivo y HEAD remoto; dejar que GitHub Actions ejecute el Gate. Issue #65 abierta; no iniciar A06/Nivel 6.
+
+# ESTADO VIGENTE — COD — Issue #65 A05-R4: contrato normalizado del test A05 (2026-12-14)
+
+- **Base/Gate:** `eb5c4c105478051b95db082b6d60204953ecec85`; [Gate 49353598689](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/49353598689), job `151881378645`, paso 37 `Run repository quality gates` FAILURE por diez diagnósticos TS2353/TS2740/TS2345.
+- **Causa:** el test A05 usaba DTOs `CatalogoMatrices` con propiedades de estado normalizado y los asignaba directamente al signal `CatalogoBibliotecaCentralItem[]`, además de pasarlos a métodos que requieren ese tipo normalizado.
+- **Cambio funcional:** `70edd745267c820193a15f6213657510b8b04c5c` corrige solo el spec. Mocks tipados de biblioteca administrativa, snapshots y dependencias pasan por `cargarCatalogosBiblioteca`; el test obtiene los objetos normalizados de identidades 810 y 812, conserva identidad 811 y valida estado, versión, eliminación y activación/desactivación. Las expectativas de token corresponden al `null` emitido por el normalizador.
+- **Integración revisada:** inventario estático del spec completo para usos del signal, selecciones y métodos de gobierno; otras asignaciones directas usan copias del objeto normalizado. DTOs, tipos, servicio y normalización cotejados. No se modificó producción.
+- **Evidencia heredada del Gate base:** backend 1555 PASS, 0 FAIL, 18 SKIP; Oracle XE PASS/47 de 47; E2E 110 PASS, 0 FAIL, 7 SKIP. El fallo determinante fue solo la compilación Angular en el paso 37. Estos resultados no certifican el nuevo SHA.
+- **Verificación:** revisión estática y `git diff --check` PASS. Pruebas/build/lint/Docker/XE/Playwright locales no ejecutados por orden. Nuevo Gate pendiente, no se declara PASS.
+- **Pendientes/límites:** 500 de guardado observado por Javier permanece `BLOCKED_EVIDENCE`; Issue #65 abierta, no iniciar A06/Nivel 6. Preservar los cambios ajenos locales fuera del stage y publicar una sola vez.
+- **Continuación:** completar expediente/sidecars, bitácora y registro de Issue #65; realizar push selectivo único; verificar HEAD remoto y enlazar el Quality Gate de `70edd...`.

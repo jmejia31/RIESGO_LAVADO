@@ -15414,3 +15414,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Commit funcional `d813587da23d999d8c61e65e4c9acfb46f719fc7`. Cambios ajenos locales, incluido el diff preexistente de `telemetry-test.ts`, no se stagearon.
 - Revisión estática del escenario y controles, `git diff --check` PASS. No se ejecutaron pruebas/build/lint/Docker/XE/Playwright locales. El 500 observado por el propietario permanece `BLOCKED_EVIDENCE`; este fallo de CI corresponde a una respuesta sintética route.fulfill.
 - Expediente/sidecars, estado, commit documental y único push selectivo se preparan; nuevo Quality Gate pendiente. Issue #65 abierta; A06/Nivel 6 no iniciado.
+
+# 2026-12-14 12:23 Honduras — COD — A05-R4-CI: normalizar datos de catálogos en regresión Angular
+
+- Base local/remota sincronizada antes del cambio: `eb5c4c105478051b95db082b6d60204953ecec85`, rama `desarrollo`.
+- Gate [49353598689](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/49353598689), job `151881378645`, paso 37 FAILURE: el compilador Angular registró diez diagnósticos TS2353/TS2740/TS2345 en el test A05 porque el spec asignaba `CatalogoMatrices` crudos directamente a `catalogosBiblioteca` y a métodos tipados con `CatalogoBibliotecaCentralItem`.
+- Se ajustó exclusivamente el spec A05 para alimentar DTOs vigentes mediante mocks de `bibliotecaAdministracion`, `bibliotecaMatrices` y dependencias; luego se invoca `cargarCatalogosBiblioteca()` y se recuperan los objetos normalizados por IDs 810/812. Se mantienen IDs, estados, versiones, el elemento 811 y las aserciones de eliminación/activación. Las llamadas esperan `revisionToken=null`, resultado contractual del normalizador.
+- Revisión estática de referencias del spec completo, DTOs, normalizador, servicios y argumentos; `git diff --check` PASS. No se ejecutaron pruebas, compilación, lint, Docker, XE ni Playwright localmente por orden.
+- En el Gate base se observaron backend 1555/0/18, Oracle XE PASS, 47/47 recursos y E2E 110 PASS/0 FAIL/7 SKIP; esos resultados son del SHA base y no certifican este cambio. Gate nuevo pendiente. Issue #65 abierta, A06/Nivel 6 prohibido; el error de guardado institucional permanece BLOCKED_EVIDENCE.
+- Commit funcional: `70edd745267c820193a15f6213657510b8b04c5c`. Stage selectivo, actualización de expediente/checksums y push único pendientes.
