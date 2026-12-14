@@ -73,6 +73,19 @@ describe('CatalogoService matrices', () => {
     activate.flush(true);
   });
 
+  it('sends the authoritative catalog revision token for guarded mutations', () => {
+    const confirmation = { title: 'Confirmar', message: 'Confirmar operación', confirmLabel: 'Continuar', icon: 'warning' as const };
+    service.eliminarBorradorMatriz(21, 'Eliminar', confirmation, 3, 'a'.repeat(64)).subscribe();
+    const deletion = http.expectOne('http://localhost:5043/api/catalogos/matrices/21/eliminar-borrador');
+    expect(deletion.request.body).toEqual({ comentario: 'Eliminar', version: 3, revisionToken: 'a'.repeat(64) });
+    deletion.flush(true);
+
+    service.desactivarMatriz(21, 'Desactivar', confirmation, 3, 'b'.repeat(64)).subscribe();
+    const deactivate = http.expectOne('http://localhost:5043/api/catalogos/matrices/21/desactivar');
+    expect(deactivate.request.body).toEqual({ comentario: 'Desactivar', version: 3, revisionToken: 'b'.repeat(64) });
+    deactivate.flush(true);
+  });
+
   it('preserves global module lookup by default and accepts a local consumer scope', () => {
     service.modulos().subscribe();
     const globalRequest = http.expectOne('http://localhost:5043/api/catalogos/modulos');

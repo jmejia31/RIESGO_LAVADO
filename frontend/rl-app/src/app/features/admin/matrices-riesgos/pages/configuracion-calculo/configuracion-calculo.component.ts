@@ -63,6 +63,7 @@ export interface CatalogoBibliotecaCentralItem {
   elegibleCalculo: boolean;
   revisionCatalogoId: number | null;
   runtimeHash: string | null;
+  revisionToken: string | null;
   discrepancia: string | null;
 }
 
@@ -462,6 +463,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
             elegibleCalculo,
             revisionCatalogoId: elegibleCalculo ? (dependencia?.revisionCatalogoId ?? null) : null,
             runtimeHash: elegibleCalculo ? (dependencia?.runtimeHash ?? null) : null,
+            revisionToken: maestro.revisionToken ?? null,
             discrepancia
           };
         });
@@ -1602,7 +1604,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
     if (!current || current.id !== sel.id || current.version !== version || !this.catalogoEsBorradorEditable(current)) return;
     this.catalogoGuardando.set(true);
     this.limpiarMensajes();
-    this.catalogosService.eliminarBorradorMatriz(sel.id, `Eliminación física del borrador ${codigo} v${version ?? '—'} desde Configuración de cálculo`, confirmation).subscribe({
+    this.catalogosService.eliminarBorradorMatriz(sel.id, `Eliminación física del borrador ${codigo} v${version ?? '—'} desde Configuración de cálculo`, confirmation, sel.version, sel.revisionToken).subscribe({
       next: ok => {
         this.catalogoGuardando.set(false);
         if (ok !== true) { this.establecerError('No se pudo eliminar físicamente el borrador del catálogo.'); return; }
@@ -1630,8 +1632,8 @@ export class ConfiguracionCalculoComponent implements OnInit {
     if (!current || current.id !== sel.id || current.activo !== sel.activo) return;
     this.catalogoGuardando.set(true);
     const request = activar
-      ? this.catalogosService.activarMatriz(sel.id, `Activación de ${sel.codigo}`, confirmation)
-      : this.catalogosService.desactivarMatriz(sel.id, `Desactivación de ${sel.codigo}`, confirmation);
+      ? this.catalogosService.activarMatriz(sel.id, `Activación de ${sel.codigo}`, confirmation, sel.version, sel.revisionToken)
+      : this.catalogosService.desactivarMatriz(sel.id, `Desactivación de ${sel.codigo}`, confirmation, sel.version, sel.revisionToken);
     request.subscribe({
       next: ok => { this.catalogoGuardando.set(false); if (ok !== true) { this.establecerError('El servidor no confirmó el cambio de activación del catálogo.'); return; } this.cargarCatalogosBiblioteca(sel.id, activar ? 'Catálogo activado.' : 'Catálogo desactivado.', true); },
       error: error => { this.catalogoGuardando.set(false); this.establecerError(this.mensajeError(error, 'No se pudo cambiar la activación del catálogo.')); }

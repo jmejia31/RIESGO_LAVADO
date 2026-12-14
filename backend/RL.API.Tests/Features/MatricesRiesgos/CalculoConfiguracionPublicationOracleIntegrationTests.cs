@@ -1474,8 +1474,11 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         Assert.Equal(HttpStatusCode.OK, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogV1Id}/aprobar", new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Aprobación A05 v1"), 1003, SystemRoles.Administrador)).StatusCode);
         int catalogRevisionCount = await ScalarIntAsync(connection, "SELECT COUNT(*) FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_CATALOGO_ID=:id", ("id", catalogV1Id));
         long catalogV2Id = JsonSerializer.Deserialize<long>(await (await SendCatalogoAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogV1Id}/versiones", 1001, SystemRoles.Administrador)).Content.ReadAsStringAsync(), WebJson);
+        CatalogLibraryDto catalogV2 = Assert.Single((await ReadCatalogInventoryAsync(http, true, 1001)).Where(item => item.Id == catalogV2Id));
         Assert.Equal(HttpStatusCode.Forbidden, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogV2Id}/eliminar-borrador", new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("No autorizado"), 1005, "Analista")).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogV2Id}/eliminar-borrador", new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Eliminar borrador A05"), 1001, SystemRoles.Administrador)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogV2Id}/eliminar-borrador", new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Token obsoleto", null, catalogV2.Version, new string('0', 64)), 1001, SystemRoles.Administrador)).StatusCode);
+        Assert.Equal(1, await ScalarIntAsync(connection, "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_ID=:id AND CAT_ESTADO='DRAFT'", ("id", catalogV2Id)));
+        Assert.Equal(HttpStatusCode.OK, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogV2Id}/eliminar-borrador", new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Eliminar borrador A05", null, catalogV2.Version, catalogV2.RevisionToken), 1001, SystemRoles.Administrador)).StatusCode);
         Assert.Equal("APPROVED", await ScalarTextAsync(connection, "SELECT CAT_ESTADO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catalogV1Id)));
         Assert.Equal(2, await ScalarIntAsync(connection, "SELECT COUNT(*) FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_CATALOGO_ID=:id", ("id", catalogV1Id)));
         Assert.Equal(0, await ScalarIntAsync(connection, "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catalogV2Id)));
@@ -1484,11 +1487,14 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         long catalogV3Id = JsonSerializer.Deserialize<long>(await (await SendCatalogoAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogV1Id}/versiones", 1001, SystemRoles.Administrador)).Content.ReadAsStringAsync(), WebJson);
         Assert.Equal(3, await ScalarIntAsync(connection, "SELECT CAT_VERSION FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catalogV3Id)));
         string catalogHash = await ScalarTextAsync(connection, "SELECT CAT_HASH FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catalogV1Id));
-        Assert.Equal(HttpStatusCode.OK, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogV1Id}/desactivar", new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Desactivar A05"), 1001, SystemRoles.Administrador)).StatusCode);
+        CatalogLibraryDto catalogV1Active = Assert.Single((await ReadCatalogInventoryAsync(http, true, 1001)).Where(item => item.Id == catalogV1Id));
+        Assert.Equal(HttpStatusCode.Conflict, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogV1Id}/desactivar", new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Token obsoleto", null, catalogV1Active.Version, new string('0', 64)), 1001, SystemRoles.Administrador)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogV1Id}/desactivar", new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Desactivar A05", null, catalogV1Active.Version, catalogV1Active.RevisionToken), 1001, SystemRoles.Administrador)).StatusCode);
         Assert.Equal(0, await ScalarIntAsync(connection, "SELECT CAT_ACTIVO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catalogV1Id)));
         Assert.DoesNotContain("CAT_I65_A05_MULTI", await (await SendCatalogoAsync(http, HttpMethod.Get, "/api/catalogos/matrices", 1001, SystemRoles.Administrador)).Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.Contains("CAT_I65_A05_MULTI", await (await SendCatalogoAsync(http, HttpMethod.Get, "/api/catalogos/matrices?incluirInactivos=true", 1001, SystemRoles.Administrador)).Content.ReadAsStringAsync(), StringComparison.Ordinal);
-        Assert.Equal(HttpStatusCode.OK, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogV1Id}/activar", new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Activar A05"), 1001, SystemRoles.Administrador)).StatusCode);
+        CatalogLibraryDto catalogV1Inactive = Assert.Single((await ReadCatalogInventoryAsync(http, true, 1001)).Where(item => item.Id == catalogV1Id));
+        Assert.Equal(HttpStatusCode.OK, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogV1Id}/activar", new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Activar A05", null, catalogV1Inactive.Version, catalogV1Inactive.RevisionToken), 1001, SystemRoles.Administrador)).StatusCode);
         Assert.Equal(1, await ScalarIntAsync(connection, "SELECT CAT_ACTIVO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catalogV1Id)));
         Assert.Equal(catalogHash, await ScalarTextAsync(connection, "SELECT CAT_HASH FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catalogV1Id)));
         Assert.Equal(HttpStatusCode.OK, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogV1Id}/retirar", new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Retiro terminal A05"), 1001, SystemRoles.Administrador)).StatusCode);
@@ -1525,13 +1531,14 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         // A05-E09: audit failure rolls back both the catalog row and its child elements.
         long rollbackElementId = JsonSerializer.Deserialize<long>(await (await SendCatalogoJsonAsync(http, HttpMethod.Post,
             $"/api/catalogos/matrices/{catalogV3Id}/elementos", new RL.API.Features.Catalogos.Contracts.CrearElementoCatalogoMatricesDto("RB", "Rollback", 9), 1001, SystemRoles.Administrador)).Content.ReadAsStringAsync(), WebJson);
+        CatalogLibraryDto catalogV3 = Assert.Single((await ReadCatalogInventoryAsync(http, true, 1001)).Where(item => item.Id == catalogV3Id));
         auditToggle.FailNextSharedWrite = true;
-        HttpResponseMessage rollbackDelete = await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogV3Id}/eliminar-borrador", new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Rollback A05"), 1001, SystemRoles.Administrador);
+        HttpResponseMessage rollbackDelete = await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogV3Id}/eliminar-borrador", new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Rollback A05", null, catalogV3.Version, catalogV3.RevisionToken), 1001, SystemRoles.Administrador);
         Assert.False(rollbackDelete.IsSuccessStatusCode);
         Assert.Equal(1, await ScalarIntAsync(connection, "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_ID=:id AND CAT_ESTADO='DRAFT'", ("id", catalogV3Id)));
         Assert.Equal(1, await ScalarIntAsync(connection, "SELECT COUNT(*) FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_ID=:id", ("id", rollbackElementId)));
         Assert.Equal(0, await ScalarIntAsync(connection, "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='DELETE'", ("id", catalogV3Id.ToString(CultureInfo.InvariantCulture))));
-        Assert.Equal(HttpStatusCode.OK, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogV3Id}/eliminar-borrador", new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Eliminar A05"), 1001, SystemRoles.Administrador)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogV3Id}/eliminar-borrador", new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Eliminar A05", null, catalogV3.Version, catalogV3.RevisionToken), 1001, SystemRoles.Administrador)).StatusCode);
         output.WriteLine("ISSUE65_XE_A05_E09=PASS");
 
         // A05-E10: authoritative reads exclude the deleted draft and preserve the approved catalog/history.
@@ -2716,6 +2723,15 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             return JsonSerializer.Deserialize<T>(doc.RootElement.GetProperty("datos").GetRawText(), WebJson)
                 ?? throw new InvalidOperationException($"Empty 'datos' payload: {raw}");
         }
+    }
+
+    private static async Task<List<CatalogLibraryDto>> ReadCatalogInventoryAsync(HttpClient http, bool incluirInactivos, long userId)
+    {
+        using HttpResponseMessage response = await SendCatalogoAsync(http, HttpMethod.Get,
+            $"/api/catalogos/matrices?incluirInactivos={incluirInactivos.ToString().ToLowerInvariant()}", userId, SystemRoles.Administrador);
+        string raw = await response.Content.ReadAsStringAsync();
+        return JsonSerializer.Deserialize<List<CatalogLibraryDto>>(raw, WebJson)
+            ?? throw new InvalidOperationException($"Empty catalog inventory payload: {raw}");
     }
 
     private static async Task ExecutePlSqlScriptAsync(OracleConnection conn, string relativePath, IReadOnlyDictionary<string, string>? substitutions = null)

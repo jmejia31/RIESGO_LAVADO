@@ -130,6 +130,10 @@ public sealed class CatalogosModuleTests
         public Task<bool> EnviarARevisionAsync(long catalogoId, long usuarioId, string? comentario) => Task.FromResult(true);
         public Task<bool> AprobarCatalogoAsync(long catalogoId, long usuarioId, string? comentario) => Task.FromResult(true);
         public Task<bool> RetirarCatalogoAsync(long catalogoId, long usuarioId, string? comentario) => Task.FromResult(true);
+        public Task<bool> EliminarBorradorCatalogoAsync(long catalogoId, long usuarioId, string? comentario) => Task.FromResult(true);
+        public Task<bool> EliminarBorradorCatalogoConPrecondicionAsync(long catalogoId, long usuarioId, string? comentario, int? version, string? revisionToken) => Task.FromResult(true);
+        public Task<bool> CambiarActivacionCatalogoAsync(long catalogoId, long usuarioId, bool activar, string? comentario) => Task.FromResult(true);
+        public Task<bool> CambiarActivacionCatalogoConPrecondicionAsync(long catalogoId, long usuarioId, bool activar, string? comentario, int? version, string? revisionToken) => Task.FromResult(true);
         public Task<bool> ActualizarCatalogoMatricesAsync(long id, string nombre, bool activo, string? rolSemantico, long usuarioId) => Task.FromResult(true);
         public Task<long> CrearElementoCatalogoMatricesAsync(long catalogoId, string codigo, string valor, int orden, long usuarioId) => Task.FromResult(20L);
         public Task<bool> ActualizarElementoCatalogoMatricesAsync(long id, string valor, int orden, bool activo, long usuarioId) => Task.FromResult(true);
@@ -155,6 +159,10 @@ public sealed class CatalogosModuleTests
         public Task<bool> EnviarARevisionAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => Task.FromResult(true);
         public Task<bool> AprobarCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => Task.FromResult(true);
         public Task<bool> RetirarCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => Task.FromResult(true);
+        public Task<bool> EliminarBorradorCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => Task.FromResult(true);
+        public Task<bool> EliminarBorradorCatalogoConPrecondicionAsync(long catalogoId, long usuarioId, string? comentario, int? version, string? revisionToken) => Task.FromResult(true);
+        public Task<bool> CambiarActivacionCatalogoAsync(long catalogoId, long usuarioId, bool activar, CatalogoAprobacionDto dto) => Task.FromResult(true);
+        public Task<bool> CambiarActivacionCatalogoConPrecondicionAsync(long catalogoId, long usuarioId, bool activar, string? comentario, int? version, string? revisionToken) => Task.FromResult(true);
         public Task<bool> ActualizarCatalogoMatricesAsync(long id, ActualizarCatalogoMatricesDto dto, long usuarioId) => Task.FromResult(true);
         public Task<long> CrearElementoCatalogoMatricesAsync(long catalogoId, CrearElementoCatalogoMatricesDto dto, long usuarioId) => Task.FromResult(1L);
         public Task<bool> ActualizarElementoCatalogoMatricesAsync(long id, ActualizarElementoCatalogoMatricesDto dto, long usuarioId) => Task.FromResult(true);
@@ -178,6 +186,14 @@ public sealed class CatalogosModuleTests
         public Task<bool> AprobarCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) =>
             throw new InvalidOperationException("BasePersisted");
         public Task<bool> RetirarCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) =>
+            throw new InvalidOperationException("BasePersisted");
+        public Task<bool> EliminarBorradorCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) =>
+            throw new InvalidOperationException("BasePersisted");
+        public Task<bool> EliminarBorradorCatalogoConPrecondicionAsync(long catalogoId, long usuarioId, string? comentario, int? version, string? revisionToken) =>
+            throw new InvalidOperationException("BasePersisted");
+        public Task<bool> CambiarActivacionCatalogoAsync(long catalogoId, long usuarioId, bool activar, CatalogoAprobacionDto dto) =>
+            throw new InvalidOperationException("BasePersisted");
+        public Task<bool> CambiarActivacionCatalogoConPrecondicionAsync(long catalogoId, long usuarioId, bool activar, string? comentario, int? version, string? revisionToken) =>
             throw new InvalidOperationException("BasePersisted");
         public Task<bool> ActualizarCatalogoMatricesAsync(long id, ActualizarCatalogoMatricesDto dto, long usuarioId) =>
             throw new ArgumentException("El nombre del catálogo es obligatorio.");

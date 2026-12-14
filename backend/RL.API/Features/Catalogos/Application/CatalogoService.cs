@@ -37,8 +37,8 @@ public class CatalogoService : ICatalogoService
     public Task<bool> AprobarCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => _repo.AprobarCatalogoAsync(catalogoId, usuarioId, dto?.Comentario);
     public Task<bool> RetirarCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => _repo.RetirarCatalogoAsync(catalogoId, usuarioId, dto?.Comentario);
     public Task<bool> DescartarBorradorCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => _repo.DescartarBorradorCatalogoAsync(catalogoId, usuarioId, dto?.Comentario);
-    public Task<bool> EliminarBorradorCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => _repo.EliminarBorradorCatalogoAsync(catalogoId, usuarioId, dto?.Comentario);
-    public Task<bool> CambiarActivacionCatalogoAsync(long catalogoId, long usuarioId, bool activar, CatalogoAprobacionDto dto) => _repo.CambiarActivacionCatalogoAsync(catalogoId, usuarioId, activar, dto?.Comentario);
+    public Task<bool> EliminarBorradorCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => _repo.EliminarBorradorCatalogoConPrecondicionAsync(catalogoId, usuarioId, dto?.Comentario, dto?.Version, dto?.RevisionToken);
+    public Task<bool> CambiarActivacionCatalogoAsync(long catalogoId, long usuarioId, bool activar, CatalogoAprobacionDto dto) => _repo.CambiarActivacionCatalogoConPrecondicionAsync(catalogoId, usuarioId, activar, dto?.Comentario, dto?.Version, dto?.RevisionToken);
 
     public Task<bool> ActualizarCatalogoMatricesAsync(long id, ActualizarCatalogoMatricesDto dto, long usuarioId)
     {

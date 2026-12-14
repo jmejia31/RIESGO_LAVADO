@@ -14,12 +14,17 @@ public sealed record CatalogoMatricesDto(
     string? RolSemantico = null,
     bool EsSnapshotLegado = false,
     long? FuenteVersionId = null,
-    string? FuenteVersionHash = null);
+    string? FuenteVersionHash = null,
+    string? RevisionToken = null);
 
 public sealed record CrearCatalogoMatricesDto(string Codigo, string Nombre, string? RolSemantico = null);
 public sealed record ActualizarCatalogoMatricesDto(string Nombre, bool Activo, string? RolSemantico = null);
 public sealed record CrearElementoCatalogoMatricesDto(string Codigo, string Valor, int Orden);
 public sealed record ActualizarElementoCatalogoMatricesDto(string Valor, int Orden, bool Activo);
 public sealed record ReordenarElementosCatalogoMatricesDto(long ElementoId, long VecinoId, int ElementoOrdenEsperado, int VecinoOrdenEsperado);
-public sealed record CatalogoAprobacionDto(string? Comentario = null, string? Accion = null);
+public sealed record CatalogoAprobacionDto(
+    string? Comentario = null,
+    string? Accion = null,
+    int? Version = null,
+    string? RevisionToken = null);
 public sealed record CatalogoBibliotecaAdministracionDto(bool FlujoGobernadoDisponible, IReadOnlyList<CatalogoMatricesDto> Catalogos);

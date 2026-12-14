@@ -42,6 +42,9 @@ public sealed class CatalogosAuthorizationIntegrationTests
             [nameof(CatalogosController.EnviarARevision)] = true,
             [nameof(CatalogosController.Aprobar)] = true,
             [nameof(CatalogosController.Retirar)] = true,
+            [nameof(CatalogosController.EliminarBorrador)] = true,
+            [nameof(CatalogosController.Activar)] = true,
+            [nameof(CatalogosController.Desactivar)] = true,
             [nameof(CatalogosController.ActualizarMatriz)] = true,
             [nameof(CatalogosController.CrearElemento)] = true,
             [nameof(CatalogosController.ActualizarElemento)] = true,
@@ -126,6 +129,9 @@ public sealed class CatalogosAuthorizationIntegrationTests
                 (HttpMethod.Post, "/api/catalogos/matrices/1/revision", "{}"),
                 (HttpMethod.Post, "/api/catalogos/matrices/1/aprobar", "{}"),
                 (HttpMethod.Post, "/api/catalogos/matrices/1/retirar", "{}"),
+                (HttpMethod.Post, "/api/catalogos/matrices/1/eliminar-borrador", "{}"),
+                (HttpMethod.Post, "/api/catalogos/matrices/1/activar", "{}"),
+                (HttpMethod.Post, "/api/catalogos/matrices/1/desactivar", "{}"),
                 (HttpMethod.Put, "/api/catalogos/matrices/1", "{\"nombre\":\"Autorizado\",\"activo\":true}"),
                 (HttpMethod.Post, "/api/catalogos/matrices/1/elementos", "{\"codigo\":\"A\",\"valor\":\"Activo\",\"orden\":1}"),
                 (HttpMethod.Put, "/api/catalogos/matrices/elementos/1", "{\"valor\":\"Activo\",\"orden\":1,\"activo\":true}"),
@@ -149,7 +155,7 @@ public sealed class CatalogosAuthorizationIntegrationTests
     }
 
     [Fact]
-    public async Task CatalogosMatrices_AdministradorSolo10PuedeEjecutarLasNueveMutaciones()
+    public async Task CatalogosMatrices_AdministradorSolo10PuedeEjecutarLasDoceMutaciones()
     {
         (WebApplication app, CatalogoAuthorizationStub stub) = await StartApplicationAsync();
         await using (app)
@@ -162,6 +168,9 @@ public sealed class CatalogosAuthorizationIntegrationTests
                 (HttpMethod.Post, "/api/catalogos/matrices/1/revision", "{}"),
                 (HttpMethod.Post, "/api/catalogos/matrices/1/aprobar", "{}"),
                 (HttpMethod.Post, "/api/catalogos/matrices/1/retirar", "{}"),
+                (HttpMethod.Post, "/api/catalogos/matrices/1/eliminar-borrador", "{}"),
+                (HttpMethod.Post, "/api/catalogos/matrices/1/activar", "{}"),
+                (HttpMethod.Post, "/api/catalogos/matrices/1/desactivar", "{}"),
                 (HttpMethod.Put, "/api/catalogos/matrices/1", "{\"nombre\":\"Autorizado\",\"activo\":true}"),
                 (HttpMethod.Post, "/api/catalogos/matrices/1/elementos", "{\"codigo\":\"A\",\"valor\":\"Activo\",\"orden\":1}"),
                 (HttpMethod.Put, "/api/catalogos/matrices/elementos/1", "{\"valor\":\"Activo\",\"orden\":1,\"activo\":true}"),
@@ -174,8 +183,8 @@ public sealed class CatalogosAuthorizationIntegrationTests
                 Assert.Equal(HttpStatusCode.OK, await SendAsync(client, method, path, Token("ADMINISTRADOR", "10"), body));
             }
 
-            Assert.Equal(9, stub.MutationCalls);
-            Assert.Equal(9, stub.ServiceCalls);
+            Assert.Equal(12, stub.MutationCalls);
+            Assert.Equal(12, stub.ServiceCalls);
         }
     }
 
@@ -279,6 +288,8 @@ public sealed class CatalogosAuthorizationIntegrationTests
         public Task<bool> EnviarARevisionAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => Mutate(true);
         public Task<bool> AprobarCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => Mutate(true);
         public Task<bool> RetirarCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => Mutate(true);
+        public Task<bool> EliminarBorradorCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => Mutate(true);
+        public Task<bool> CambiarActivacionCatalogoAsync(long catalogoId, long usuarioId, bool activar, CatalogoAprobacionDto dto) => Mutate(true);
         public Task<bool> ActualizarCatalogoMatricesAsync(long id, ActualizarCatalogoMatricesDto dto, long usuarioId) => Mutate(true);
         public Task<long> CrearElementoCatalogoMatricesAsync(long catalogoId, CrearElementoCatalogoMatricesDto dto, long usuarioId) => Mutate(3L);
         public Task<bool> ActualizarElementoCatalogoMatricesAsync(long id, ActualizarElementoCatalogoMatricesDto dto, long usuarioId) => Mutate(true);

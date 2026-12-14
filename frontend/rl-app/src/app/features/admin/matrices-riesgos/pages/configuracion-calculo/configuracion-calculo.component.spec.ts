@@ -423,18 +423,18 @@ describe('ConfiguracionCalculoComponent', () => {
     component.seleccionarCatalogo(draft);
     expect(component.catalogoAdmiteRetiro(draft)).toBe(false);
     await component.eliminarBorradorCatalogo();
-    expect(catalogosService.eliminarBorradorMatriz).toHaveBeenCalledWith(812, expect.any(String), expect.any(Object));
+    expect(catalogosService.eliminarBorradorMatriz).toHaveBeenCalledWith(812, expect.any(String), expect.any(Object), 2, undefined);
     expect(catalogosService.descartarBorradorMatriz).not.toHaveBeenCalled();
 
     component.catalogosBiblioteca.set([approved]);
     component.seleccionarCatalogo(approved);
     await component.cambiarActivacionCatalogo();
-    expect(catalogosService.desactivarMatriz).toHaveBeenCalledWith(810, expect.any(String), expect.any(Object));
+    expect(catalogosService.desactivarMatriz).toHaveBeenCalledWith(810, expect.any(String), expect.any(Object), 1, undefined);
     const inactiveApproved = { ...approved, activo: false };
     component.catalogosBiblioteca.set([inactiveApproved]);
     component.seleccionarCatalogo(inactiveApproved);
     await component.cambiarActivacionCatalogo();
-    expect(catalogosService.activarMatriz).toHaveBeenCalledWith(810, expect.any(String), expect.any(Object));
+    expect(catalogosService.activarMatriz).toHaveBeenCalledWith(810, expect.any(String), expect.any(Object), 1, undefined);
   });
 
   it('UAT-UI-02 T02-T05: abre editores sin mutar, confirma el descarte y prepara el borrador sólo al guardar', async () => {

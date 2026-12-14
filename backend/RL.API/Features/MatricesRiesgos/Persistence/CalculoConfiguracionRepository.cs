@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Oracle.ManagedDataAccess.Client;
+using Oracle.ManagedDataAccess.Types;
 using RL.API.Features.Auditoria.Persistence;
 using RL.API.Features.MatricesRiesgos.Contracts;
 using RL.API.Features.MatricesRiesgos.Domain;
@@ -1147,14 +1148,18 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
             if (reader.IsDBNull(0)) { result.Add(new(null, null, false)); continue; }
             try
             {
-                JsonObject root = JsonNode.Parse(reader.GetString(0)) as JsonObject
+                object rawValue = reader.GetValue(0);
+                string rawJson = rawValue is OracleClob clob ? clob.Value : rawValue.ToString() ?? string.Empty;
+                JsonObject root = JsonNode.Parse(rawJson) as JsonObject
                     ?? throw new JsonException("La auditoría no es un objeto JSON.");
                 string? evento = ReadText(root, "evento");
                 JsonNode? detailNode = root["detalle"];
                 if (detailNode is JsonValue value && value.TryGetValue<string>(out string? legacyDetail))
                     detailNode = JsonNode.Parse(legacyDetail);
                 JsonObject? detail = detailNode as JsonObject;
-                result.Add(new(evento, detail, evento is not null && detail is not null));
+                bool validEvent = evento is not null && evento.StartsWith("CATALOG_", StringComparison.Ordinal)
+                    && detail is not null;
+                result.Add(new(evento, detail, validEvent));
             }
             catch (JsonException) { result.Add(new(null, null, false)); }
         }
@@ -1455,13 +1460,18 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
                 }
             }
 
+            JsonObject deletedContent = await ReadRowSnapshotAsync(c, tx, table, idColumn, id);
+            JsonArray deletedChildren = childTable is not null && childColumn is not null
+                ? await ReadChildRowsSnapshotAsync(c, tx, childTable, childColumn, id)
+                : new JsonArray();
+
             if (childTable is not null && childColumn is not null)
                 await Execute(c, tx, $"DELETE FROM {childTable} WHERE {childColumn}=:id", P("id", id));
 
             int deleted = await Execute(c, tx, $"DELETE FROM {table} WHERE {idColumn}=:id AND {rowColumn}=:p_version_row AND {stateColumn}='DRAFT'", P("id", id), P("p_version_row", dto.VersionRow));
             if (deleted != 1) { await tx.RollbackAsync(); return false; }
 
-            string before = JsonSerializer.Serialize(new { evento = "DELETE_DRAFT", id, masterId, code, version, hash, state, versionRow = row });
+            string before = JsonSerializer.Serialize(new { evento = "DELETE_DRAFT", id, masterId, code, version, hash, state, versionRow = row, contenido = deletedContent, argumentos = deletedChildren });
             string after = JsonSerializer.Serialize(new { evento = "DELETE_DRAFT", id, masterId, code, version, state = "DELETED" });
             await _auditoria.RegistrarAsync(c, tx, table, id.ToString(CultureInfo.InvariantCulture), "DELETE", before, after, userId, null, ip, Modulo);
             await tx.CommitAsync();
@@ -1692,6 +1702,47 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
         cmd.Parameters.Add(P("masterId",id));
         cmd.Parameters.Add(P("auditTable",auditTable));
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(), CultureInfo.InvariantCulture);
+    }
+
+    private static async Task<JsonObject> ReadRowSnapshotAsync(OracleConnection connection, OracleTransaction transaction, string table, string idColumn, long id)
+    {
+        await using var command = Command($"SELECT * FROM {table} WHERE {idColumn}=:id", connection, transaction);
+        command.Parameters.Add(P("id", id));
+        await using var reader = await command.ExecuteReaderAsync();
+        if (!await reader.ReadAsync())
+            throw new InvalidOperationException($"No se pudo capturar el contenido durable de {table} antes de eliminar el borrador.");
+        var result = new JsonObject();
+        for (int ordinal = 0; ordinal < reader.FieldCount; ordinal++)
+        {
+            object value = reader.GetValue(ordinal);
+            result[reader.GetName(ordinal)] = SnapshotValue(value);
+        }
+        return result;
+    }
+
+    private static async Task<JsonArray> ReadChildRowsSnapshotAsync(OracleConnection connection, OracleTransaction transaction, string table, string foreignColumn, long id)
+    {
+        await using var command = Command($"SELECT * FROM {table} WHERE {foreignColumn}=:id ORDER BY 1", connection, transaction);
+        command.Parameters.Add(P("id", id));
+        await using var reader = await command.ExecuteReaderAsync();
+        var result = new JsonArray();
+        while (await reader.ReadAsync())
+        {
+            var row = new JsonObject();
+            for (int ordinal = 0; ordinal < reader.FieldCount; ordinal++)
+                row[reader.GetName(ordinal)] = SnapshotValue(reader.GetValue(ordinal));
+            result.Add(row);
+        }
+        return result;
+    }
+
+    private static JsonNode? SnapshotValue(object value)
+    {
+        if (value is DBNull) return null;
+        if (value is OracleClob clob) return JsonValue.Create(clob.Value);
+        if (value is DateTime date) return JsonValue.Create(date.ToString("O", CultureInfo.InvariantCulture));
+        if (value is IFormattable formattable) return JsonValue.Create(formattable.ToString(null, CultureInfo.InvariantCulture));
+        return JsonValue.Create(value.ToString());
     }
     private static string FormulaHash(string expression,string resultType)=>CalculoConfiguracionValidation.Hash(expression.Trim()+"|"+resultType.Trim().ToUpperInvariant());
     private static string AuditJson(object code,int version,string state)=>JsonSerializer.Serialize(new{code,version,state});

@@ -156,26 +156,35 @@ export class CatalogoService {
     );
   }
 
-  eliminarBorradorMatriz(id: number, comentario?: string | null, confirmation?: CatalogoMutationConfirmation): Observable<boolean> {
+  eliminarBorradorMatriz(id: number, comentario?: string | null, confirmation?: CatalogoMutationConfirmation, version?: number | null, revisionToken?: string | null): Observable<boolean> {
+    const body: { comentario: string | null; version?: number; revisionToken?: string } = { comentario: comentario ?? null };
+    if (version != null) body.version = version;
+    if (revisionToken) body.revisionToken = revisionToken;
     return this.http.post<boolean>(
       `${this.apiUrl}/matrices/${id}/eliminar-borrador`,
-      { comentario: comentario ?? null },
+      body,
       this.mutationOptions(confirmation)
     );
   }
 
-  activarMatriz(id: number, comentario?: string | null, confirmation?: CatalogoMutationConfirmation): Observable<boolean> {
+  activarMatriz(id: number, comentario?: string | null, confirmation?: CatalogoMutationConfirmation, version?: number | null, revisionToken?: string | null): Observable<boolean> {
+    const body: { comentario: string | null; version?: number; revisionToken?: string } = { comentario: comentario ?? null };
+    if (version != null) body.version = version;
+    if (revisionToken) body.revisionToken = revisionToken;
     return this.http.post<boolean>(
       `${this.apiUrl}/matrices/${id}/activar`,
-      { comentario: comentario ?? null },
+      body,
       this.mutationOptions(confirmation)
     );
   }
 
-  desactivarMatriz(id: number, comentario?: string | null, confirmation?: CatalogoMutationConfirmation): Observable<boolean> {
+  desactivarMatriz(id: number, comentario?: string | null, confirmation?: CatalogoMutationConfirmation, version?: number | null, revisionToken?: string | null): Observable<boolean> {
+    const body: { comentario: string | null; version?: number; revisionToken?: string } = { comentario: comentario ?? null };
+    if (version != null) body.version = version;
+    if (revisionToken) body.revisionToken = revisionToken;
     return this.http.post<boolean>(
       `${this.apiUrl}/matrices/${id}/desactivar`,
-      { comentario: comentario ?? null },
+      body,
       this.mutationOptions(confirmation)
     );
   }

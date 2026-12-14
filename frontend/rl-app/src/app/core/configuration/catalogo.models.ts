@@ -40,6 +40,7 @@ export interface CatalogoMatrices {
   esSnapshotLegado?: boolean;
   fuenteVersionId?: number | null;
   fuenteVersionHash?: string | null;
+  revisionToken?: string | null;
 }
 
 export interface CatalogoBibliotecaAdministracionDto {
