@@ -15431,3 +15431,9 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Commit funcional `da94d13816b9007a0b4f67c3c42335b46e96acb8`; archivos funcionales: `configuracion-calculo.component.ts` y su spec. Revisión estática y `git diff --check` sin errores. Sin pruebas/build/lint/Docker/XE/Playwright locales por orden.
 - El Gate 49360014865 evalúa el SHA anterior `e1e2eaf85fe5d2971ac69ff64bc94c41ff944f8e`, no el cambio nuevo. Gate del nuevo SHA pendiente; no se declara aprobación. El error HTTP 500 real sigue `BLOCKED_EVIDENCE`. #65 abierta; A06/Nivel 6 no iniciados.
 - Stage/commit documental y push selectivo único pendientes; preservar todos los cambios locales ajenos.
+
+# 2026-12-14 — CHAT — complemento A05-R4 integrado sobre el HEAD remoto de COD
+
+- En intervención concurrente, COD publicó `8a429e8fa6e216d7d04382c33dec1524ca11f354`; CHAT descartó la publicación de su primera base y aplicó exclusivamente el ajuste pendiente de E2E sobre el HEAD real con control de arrendamiento del ref.
+- El nuevo snapshot de `prepararNuevoCatalogo()` exige diálogo al cancelar una creación modificada. En `matrices-uat-integral.spec.ts` se valida el modal, se confirma «Descartar cambios» y se mantienen cero POST y editor cerrado.
+- Commit funcional `cf9d35f3df913320fda5cfc5a3310ba2590f91b0`. Backend, Oracle, componente productivo y specs unitarios ya modificados por COD se preservan. Nuevo Quality Gate pendiente; Issue #65 abierta, HTTP 500 real BLOCKED_EVIDENCE, no A06/Nivel 6.

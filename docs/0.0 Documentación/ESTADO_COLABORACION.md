@@ -7913,3 +7913,10 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Verificación:** revisión estática focal y `git diff --check` PASS. Pruebas, compilaciones, lint, Docker, XE y Playwright locales no ejecutados por orden.
 - **Estado:** expediente/checksums, stage documental y un solo push selectivo por completar. Gate para el nuevo SHA pendiente de GitHub Actions. HTTP 500 real al guardar catálogo sigue `BLOCKED_EVIDENCE`. Issue #65 abierta; A06/Nivel 6 no iniciados.
 - **Continuación:** verificar checksums sobre el expediente definitivo, commit documental, push selectivo único, confirmar HEAD remoto y registrar enlace/resultado del nuevo Gate sin atribuir aprobación anticipada.
+
+# Estado CHAT — A05-R4 E2E posterior a actualización concurrente (2026-12-14)
+
+- Baseline remoto `8a429e8fa6e216d7d04382c33dec1524ca11f354` publicado por COD mientras CHAT intervenía. El cambio de CHAT es únicamente el manejo de confirmación del editor nuevo modificado en el test E2E; código funcional `cf9d35f3df913320fda5cfc5a3310ba2590f91b0`.
+- Mantiene las correcciones de COD del componente y de dos aserciones Angular. Sin datos Oracle ni scripts de workflow modificados.
+- Validación estática por anclas y comparación de Git; pruebas no ejecutadas localmente por instrucción previa. QUALITY_GATE=PENDING, sin certificar.
+- Issue #65 OPEN; HTTP 500 de guardado real BLOCKED_EVIDENCE; A06/Nivel 6 bloqueados.
