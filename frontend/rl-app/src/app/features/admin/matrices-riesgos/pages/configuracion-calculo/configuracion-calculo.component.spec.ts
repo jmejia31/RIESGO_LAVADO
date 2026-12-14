@@ -413,28 +413,55 @@ describe('ConfiguracionCalculoComponent', () => {
   });
 
   it('A05: separa eliminación física de descarte y conserva retiro fuera de los borradores', async () => {
-    const approved: CatalogoBibliotecaDto = {
-      id: 810, codigo: 'CAT_A05_UI', nombre: 'Catálogo A05', activo: true, version: 1, estado: 'APPROVED', estadoCodigo: 'APPROVED',
+    const approvedDto: CatalogoBibliotecaDto = {
+      id: 810, codigo: 'CAT_A05_UI', nombre: 'Catálogo A05', activo: true, version: 1, estado: 'APPROVED',
       hash: 'e'.repeat(64), rolSemantico: 'CALCULO', elementos: [{ id: 811, codigo: 'A', valor: 'A', orden: 1, activo: true }]
     };
-    const draft: CatalogoBibliotecaDto = { ...approved, id: 812, activo: false, version: 2, estado: 'DRAFT', estadoCodigo: 'DRAFT' };
-    component.flujoCatalogosGobernado.set(true);
-    component.catalogosBiblioteca.set([approved, draft]);
-    component.seleccionarCatalogo(draft);
+    const draftDto: CatalogoBibliotecaDto = { ...approvedDto, id: 812, activo: false, version: 2, estado: 'DRAFT' };
+    const cargarCatalogosA05 = (
+      maestros: CatalogoBibliotecaDto[],
+      revisiones: CatalogoBibliotecaDto[],
+      seleccionarId: number
+    ) => {
+      catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: maestros }));
+      catalogosService.bibliotecaMatrices.mockReturnValueOnce(of(revisiones));
+      config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
+      component.cargarCatalogosBiblioteca(seleccionarId);
+    };
+    const obtenerCatalogoNormalizado = (id: number) => {
+      const catalogo = component.catalogosBiblioteca().find(item => item.id === id);
+      if (!catalogo) throw new Error(`No se normalizó el catálogo físico ${id}.`);
+      return catalogo;
+    };
+
+    cargarCatalogosA05([approvedDto, draftDto], [approvedDto], 812);
+    expect(component.flujoCatalogosGobernado()).toBe(true);
+    const approved = obtenerCatalogoNormalizado(810);
+    const draft = obtenerCatalogoNormalizado(812);
+    expect(approved.estadoCodigo).toBe('APPROVED');
+    expect(draft.estadoCodigo).toBe('DRAFT');
+    expect(draft.version).toBe(2);
+    expect(draft.activo).toBe(false);
+    await component.seleccionarCatalogo(draft);
     expect(component.catalogoAdmiteRetiro(draft)).toBe(false);
     await component.eliminarBorradorCatalogo();
-    expect(catalogosService.eliminarBorradorMatriz).toHaveBeenCalledWith(812, expect.any(String), expect.any(Object), 2, undefined);
+    expect(catalogosService.eliminarBorradorMatriz).toHaveBeenCalledWith(812, expect.any(String), expect.any(Object), 2, null);
     expect(catalogosService.descartarBorradorMatriz).not.toHaveBeenCalled();
 
-    component.catalogosBiblioteca.set([approved]);
-    component.seleccionarCatalogo(approved);
+    cargarCatalogosA05([approvedDto], [approvedDto], 810);
+    const activeApproved = obtenerCatalogoNormalizado(810);
+    await component.seleccionarCatalogo(activeApproved);
     await component.cambiarActivacionCatalogo();
-    expect(catalogosService.desactivarMatriz).toHaveBeenCalledWith(810, expect.any(String), expect.any(Object), 1, undefined);
-    const inactiveApproved = { ...approved, activo: false };
-    component.catalogosBiblioteca.set([inactiveApproved]);
-    component.seleccionarCatalogo(inactiveApproved);
+    expect(catalogosService.desactivarMatriz).toHaveBeenCalledWith(810, expect.any(String), expect.any(Object), 1, null);
+
+    const inactiveApprovedDto: CatalogoBibliotecaDto = { ...approvedDto, activo: false };
+    cargarCatalogosA05([inactiveApprovedDto], [inactiveApprovedDto], 810);
+    const inactiveApproved = obtenerCatalogoNormalizado(810);
+    expect(inactiveApproved.estadoCodigo).toBe('APPROVED');
+    expect(inactiveApproved.activo).toBe(false);
+    await component.seleccionarCatalogo(inactiveApproved);
     await component.cambiarActivacionCatalogo();
-    expect(catalogosService.activarMatriz).toHaveBeenCalledWith(810, expect.any(String), expect.any(Object), 1, undefined);
+    expect(catalogosService.activarMatriz).toHaveBeenCalledWith(810, expect.any(String), expect.any(Object), 1, null);
   });
 
   it('UAT-UI-02 T02-T05: abre editores sin mutar, confirma el descarte y prepara el borrador sólo al guardar', async () => {
