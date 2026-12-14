@@ -116,6 +116,27 @@ public class CatalogosController : ControllerBase
             ? _service.DescartarBorradorCatalogoAsync(id, ObtenerUsuarioId(), dto ?? new CatalogoAprobacionDto())
             : _service.RetirarCatalogoAsync(id, ObtenerUsuarioId(), dto ?? new CatalogoAprobacionDto()));
 
+    [HttpPost("matrices/{id:long}/eliminar-borrador")]
+    [Authorize(Roles = SystemRoles.Administrador)]
+    [ModuloAuthorize(2, 10)]
+    [AuditRequired("Eliminación física de borrador de catálogo institucional")]
+    public Task<IActionResult> EliminarBorrador(long id, [FromBody] CatalogoAprobacionDto? dto = null) =>
+        EjecutarMutacionAsync(() => _service.EliminarBorradorCatalogoAsync(id, ObtenerUsuarioId(), dto ?? new CatalogoAprobacionDto()));
+
+    [HttpPost("matrices/{id:long}/activar")]
+    [Authorize(Roles = SystemRoles.Administrador)]
+    [ModuloAuthorize(2, 10)]
+    [AuditRequired("Activación de catálogo institucional")]
+    public Task<IActionResult> Activar(long id, [FromBody] CatalogoAprobacionDto? dto = null) =>
+        EjecutarMutacionAsync(() => _service.CambiarActivacionCatalogoAsync(id, ObtenerUsuarioId(), true, dto ?? new CatalogoAprobacionDto()));
+
+    [HttpPost("matrices/{id:long}/desactivar")]
+    [Authorize(Roles = SystemRoles.Administrador)]
+    [ModuloAuthorize(2, 10)]
+    [AuditRequired("Desactivación de catálogo institucional")]
+    public Task<IActionResult> Desactivar(long id, [FromBody] CatalogoAprobacionDto? dto = null) =>
+        EjecutarMutacionAsync(() => _service.CambiarActivacionCatalogoAsync(id, ObtenerUsuarioId(), false, dto ?? new CatalogoAprobacionDto()));
+
     [HttpPut("matrices/{id:long}")]
     [Authorize(Roles = SystemRoles.Administrador)]
     [ModuloAuthorize(2, 10)]

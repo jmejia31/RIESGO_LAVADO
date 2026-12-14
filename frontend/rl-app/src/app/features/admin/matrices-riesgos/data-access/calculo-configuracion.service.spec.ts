@@ -79,4 +79,23 @@ describe('CalculoConfiguracionService', () => {
     expect(request.request.headers.get(CONFIRMACION_CAMBIOS_HEADER)).toBe('1');
     request.flush({ success: true, mensaje: 'Versión aprobada' });
   });
+
+  it('mantiene rutas separadas para eliminar borradores físicos de los tres recursos', () => {
+    service.eliminarFormulaVersion(11, 2).subscribe();
+    const formula = http.expectOne(`${base}/formula-versiones/11/eliminar-borrador`);
+    expect(formula.request.method).toBe('POST');
+    expect(formula.request.body).toEqual({ versionRow: 2 });
+    expect(formula.request.headers.get(CONFIRMACION_CAMBIOS_HEADER)).toBe('1');
+    formula.flush({ success: true, mensaje: 'Borrador eliminado' });
+
+    service.eliminarFuncionVersion(12, 3).subscribe();
+    const funcion = http.expectOne(`${base}/funcion-versiones/12/eliminar-borrador`);
+    expect(funcion.request.body).toEqual({ versionRow: 3 });
+    funcion.flush({ success: true });
+
+    service.eliminarParametroVersion(13, 4).subscribe();
+    const parametro = http.expectOne(`${base}/parametro-versiones/13/eliminar-borrador`);
+    expect(parametro.request.body).toEqual({ versionRow: 4 });
+    parametro.flush({ success: true });
+  });
 });

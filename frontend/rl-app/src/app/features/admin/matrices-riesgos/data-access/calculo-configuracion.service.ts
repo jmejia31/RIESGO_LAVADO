@@ -79,6 +79,10 @@ export class CalculoConfiguracionService {
     return this.http.post<ApiMessage>(`${this.apiUrl}/formula-versiones/${id}/descartar`, { estado: 'ARCHIVED', versionRow }, { ...this.confirmadoJson, context: createHttpErrorScopeContext('local') });
   }
 
+  eliminarFormulaVersion(id: number, versionRow: number): Observable<ApiMessage> {
+    return this.http.post<ApiMessage>(`${this.apiUrl}/formula-versiones/${id}/eliminar-borrador`, { versionRow }, { ...this.confirmadoJson, context: createHttpErrorScopeContext('local') });
+  }
+
   listarFormulaUsages(formulaId: number): Observable<FormulaUsageDto[]> {
     return this.http.get<ApiResponse<FormulaUsageDto[]>>(`${this.apiUrl}/formulas/${formulaId}/usos`, { context: createHttpErrorScopeContext('local') }).pipe(map(r => r.datos ?? []));
   }
@@ -147,6 +151,10 @@ export class CalculoConfiguracionService {
     return this.http.post<ApiMessage>(`${this.apiUrl}/funcion-versiones/${id}/descartar`, { estado: 'ARCHIVED', versionRow }, { ...this.confirmadoJson, context: createHttpErrorScopeContext('local') });
   }
 
+  eliminarFuncionVersion(id: number, versionRow: number): Observable<ApiMessage> {
+    return this.http.post<ApiMessage>(`${this.apiUrl}/funcion-versiones/${id}/eliminar-borrador`, { versionRow }, { ...this.confirmadoJson, context: createHttpErrorScopeContext('local') });
+  }
+
   listarParametros(incluirInactivas = true): Observable<ParametroDto[]> {
     return this.http.get<ApiResponse<ParametroDto[]>>(`${this.apiUrl}/parametros`, { params: this.allParams(incluirInactivas) , context: createHttpErrorScopeContext('local')}).pipe(map(r => r.datos ?? []));
   }
@@ -185,6 +193,10 @@ export class CalculoConfiguracionService {
 
   descartarParametroVersion(id: number, versionRow: number): Observable<ApiMessage> {
     return this.http.post<ApiMessage>(`${this.apiUrl}/parametro-versiones/${id}/descartar`, { estado: 'ARCHIVED', versionRow }, { ...this.confirmadoJson, context: createHttpErrorScopeContext('local') });
+  }
+
+  eliminarParametroVersion(id: number, versionRow: number): Observable<ApiMessage> {
+    return this.http.post<ApiMessage>(`${this.apiUrl}/parametro-versiones/${id}/eliminar-borrador`, { versionRow }, { ...this.confirmadoJson, context: createHttpErrorScopeContext('local') });
   }
 
   listarDependenciasPublicables(): Observable<DependenciaRecursoCalculoDto[]> {

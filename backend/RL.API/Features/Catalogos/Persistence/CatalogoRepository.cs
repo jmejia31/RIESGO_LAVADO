@@ -285,10 +285,7 @@ public class CatalogoRepository : ICatalogoRepository
                 if (rows > 0 && activeRows == 0)
                     throw new InvalidOperationException($"El código canónico {codigoNormalizado} está retirado y permanece reservado; no se creó una identidad nueva.");
             }
-            const string nextVersionSql = "SELECT NVL(MAX(CAT_VERSION), 0) + 1 FROM RL_MR_CATALOGOS WHERE UPPER(TRIM(CAT_CODIGO))=UPPER(TRIM(:codigo))";
-            await using var versionCmd = conn.CreateCommand(); versionCmd.Transaction = trans; versionCmd.CommandText = nextVersionSql;
-            versionCmd.Parameters.Add(new OracleParameter("codigo", codigoNormalizado));
-            int version = Convert.ToInt32(await versionCmd.ExecuteScalarAsync());
+            int version = await NextCatalogVersionAsync(conn, trans, codigoNormalizado);
             await using var cmd = conn.CreateCommand(); cmd.Transaction = trans;
             cmd.CommandText = @"INSERT INTO RL_MR_CATALOGOS
                 (CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ACTIVO,CAT_VERSION,CAT_ESTADO,CAT_ROL_SEMANTICO,CAT_CREADOR_ID)
@@ -373,11 +370,7 @@ public class CatalogoRepository : ICatalogoRepository
                     return draftId;
                 }
             }
-            await using (var next = conn.CreateCommand())
-            {
-                next.Transaction = trans; next.CommandText = "SELECT NVL(MAX(CAT_VERSION),0)+1 FROM RL_MR_CATALOGOS WHERE UPPER(TRIM(CAT_CODIGO))=UPPER(TRIM(:codigo))";
-                next.Parameters.Add(new OracleParameter("codigo", codigo)); version = Convert.ToInt32(await next.ExecuteScalarAsync()) - 1;
-            }
+            version = await NextCatalogVersionAsync(conn, trans, codigo);
             const string insertSql = @"INSERT INTO RL_MR_CATALOGOS
                 (CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ACTIVO,CAT_VERSION,CAT_ESTADO,CAT_ROL_SEMANTICO,CAT_CREADOR_ID)
                 VALUES (SEQ_RL_MR_CATALOGOS.NEXTVAL,:codigo,:nombre,0,:version,'DRAFT',:rol,:usuario) RETURNING CAT_ID INTO :id";
@@ -386,7 +379,7 @@ public class CatalogoRepository : ICatalogoRepository
             {
                 insert.Transaction = trans; insert.CommandText = insertSql;
                 insert.Parameters.Add(new OracleParameter("codigo", codigo)); insert.Parameters.Add(new OracleParameter("nombre", nombre));
-                insert.Parameters.Add(new OracleParameter("version", version + 1)); insert.Parameters.Add(new OracleParameter("rol", (object?)rol ?? DBNull.Value));
+                insert.Parameters.Add(new OracleParameter("version", version)); insert.Parameters.Add(new OracleParameter("rol", (object?)rol ?? DBNull.Value));
                 insert.Parameters.Add(new OracleParameter("usuario", usuarioId)); var id = new OracleParameter("id", OracleDbType.Int64) { Direction = System.Data.ParameterDirection.Output }; insert.Parameters.Add(id);
                 await insert.ExecuteNonQueryAsync(); nuevaId = Convert.ToInt64(id.Value.ToString());
             }
@@ -396,7 +389,7 @@ public class CatalogoRepository : ICatalogoRepository
                     SELECT SEQ_RL_MR_ELEMENTOS.NEXTVAL,:nuevo,ELE_CODIGO,ELE_VALOR,ELE_ORDEN,ELE_ACTIVO FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_CATALOGO_ID=:origen";
                 copy.Parameters.Add(new OracleParameter("nuevo", nuevaId)); copy.Parameters.Add(new OracleParameter("origen", catalogoId)); await copy.ExecuteNonQueryAsync();
             }
-            await AuditarAsync(conn, trans, nuevaId, "CATALOG_VERSION_DRAFT_CREATED", catalogoId.ToString(System.Globalization.CultureInfo.InvariantCulture), new { id = nuevaId, codigo, version = version + 1 }, usuarioId);
+            await AuditarAsync(conn, trans, nuevaId, "CATALOG_VERSION_DRAFT_CREATED", catalogoId.ToString(System.Globalization.CultureInfo.InvariantCulture), new { id = nuevaId, codigo, version }, usuarioId);
             await trans.CommitAsync(); return nuevaId;
         }
         catch { await trans.RollbackAsync(); throw; }
@@ -731,6 +724,102 @@ public class CatalogoRepository : ICatalogoRepository
 
     public Task<bool> DescartarBorradorCatalogoAsync(long catalogoId, long usuarioId, string? comentario) => CambiarEstadoCatalogoAsync(catalogoId, usuarioId, comentario, true);
 
+    public async Task<bool> EliminarBorradorCatalogoAsync(long catalogoId, long usuarioId, string? comentario)
+    {
+        await using var conn = _db.CreateConnection(); await conn.OpenAsync(); await using var trans = conn.BeginTransaction();
+        try
+        {
+            await CatalogWorkflowSchema.LockCatalogIdentityWritesAsync(conn, trans);
+            CatalogLibrarySchemaState schema = await CatalogWorkflowSchema.InspectAsync(conn, trans);
+            CatalogWorkflowSchema.EnsureGovernedWorkflowAvailable(schema);
+            string codigo; string nombre; string estado; bool activo; int version; string? hash;
+            await using (var read = conn.CreateCommand())
+            {
+                read.Transaction = trans;
+                read.CommandText = "SELECT CAT_CODIGO,CAT_NOMBRE,CAT_ESTADO,CAT_ACTIVO,CAT_VERSION,CAT_HASH FROM RL_MR_CATALOGOS WHERE CAT_ID=:id FOR UPDATE";
+                read.Parameters.Add(new OracleParameter("id", catalogoId));
+                await using var reader = await read.ExecuteReaderAsync();
+                if (!await reader.ReadAsync()) { await trans.RollbackAsync(); return false; }
+                codigo = reader.GetString(0); nombre = reader.GetString(1); estado = reader.GetString(2);
+                activo = Convert.ToInt32(reader[3], System.Globalization.CultureInfo.InvariantCulture) == 1;
+                version = Convert.ToInt32(reader[4], System.Globalization.CultureInfo.InvariantCulture);
+                hash = reader.IsDBNull(5) ? null : reader.GetString(5);
+            }
+            if (!estado.Equals("DRAFT", StringComparison.OrdinalIgnoreCase) || activo)
+            { await trans.RollbackAsync(); return false; }
+
+            await using (var refs = conn.CreateCommand())
+            {
+                refs.Transaction = trans;
+                refs.CommandText = "SELECT COUNT(*) FROM RL_MR_CALC_PUBLICACION_DEPS WHERE RCD_TIPO='CATALOG' AND (RCD_VERSION_ID=:id OR UPPER(TRIM(RCD_CODIGO))=UPPER(TRIM(:codigo)))";
+                refs.Parameters.Add(new OracleParameter("id", catalogoId)); refs.Parameters.Add(new OracleParameter("codigo", codigo));
+                if (Convert.ToInt32(await refs.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture) != 0)
+                {
+                    await trans.RollbackAsync();
+                    return false;
+                }
+            }
+            await using (var elements = conn.CreateCommand())
+            {
+                elements.Transaction = trans; elements.CommandText = "DELETE FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_CATALOGO_ID=:id";
+                elements.Parameters.Add(new OracleParameter("id", catalogoId)); await elements.ExecuteNonQueryAsync();
+            }
+            await using (var delete = conn.CreateCommand())
+            {
+                delete.Transaction = trans; delete.CommandText = "DELETE FROM RL_MR_CATALOGOS WHERE CAT_ID=:id AND CAT_ESTADO='DRAFT' AND CAT_ACTIVO=0";
+                delete.Parameters.Add(new OracleParameter("id", catalogoId));
+                if (await delete.ExecuteNonQueryAsync() != 1) { await trans.RollbackAsync(); return false; }
+            }
+            await AuditarAsync(conn, trans, catalogoId, "CATALOG_DRAFT_DELETED",
+                new { evento = "DELETE_DRAFT", id = catalogoId, codigo, nombre, version, hash, estado, activo },
+                new { evento = "DELETE_DRAFT", id = catalogoId, codigo, version, comentario = comentario?.Trim() }, usuarioId);
+            await trans.CommitAsync(); return true;
+        }
+        catch { await trans.RollbackAsync(); throw; }
+    }
+
+    public async Task<bool> CambiarActivacionCatalogoAsync(long catalogoId, long usuarioId, bool activar, string? comentario)
+    {
+        await using var conn = _db.CreateConnection(); await conn.OpenAsync(); await using var trans = conn.BeginTransaction();
+        try
+        {
+            await CatalogWorkflowSchema.LockCatalogIdentityWritesAsync(conn, trans);
+            CatalogLibrarySchemaState schema = await CatalogWorkflowSchema.InspectAsync(conn, trans);
+            CatalogWorkflowSchema.EnsureGovernedWorkflowAvailable(schema);
+            string codigo; string estado; bool activo; int version; string? hash;
+            await using (var read = conn.CreateCommand())
+            {
+                read.Transaction = trans; read.CommandText = "SELECT CAT_CODIGO,CAT_ESTADO,CAT_ACTIVO,CAT_VERSION,CAT_HASH FROM RL_MR_CATALOGOS WHERE CAT_ID=:id FOR UPDATE";
+                read.Parameters.Add(new OracleParameter("id", catalogoId)); await using var reader = await read.ExecuteReaderAsync();
+                if (!await reader.ReadAsync()) { await trans.RollbackAsync(); return false; }
+                codigo = reader.GetString(0); estado = reader.GetString(1); activo = Convert.ToInt32(reader[2], System.Globalization.CultureInfo.InvariantCulture) == 1;
+                version = Convert.ToInt32(reader[3], System.Globalization.CultureInfo.InvariantCulture); hash = reader.IsDBNull(4) ? null : reader.GetString(4);
+            }
+            if (estado is not ("APPROVED" or "LEGACY_REVIEW") || activo == activar)
+            { await trans.RollbackAsync(); return false; }
+            if (!activar) await ValidarSinDependenciasActivasParaRetiroAsync(conn, trans, catalogoId, codigo);
+            if (activar)
+            {
+                await using var identity = conn.CreateCommand(); identity.Transaction = trans;
+                identity.CommandText = "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE UPPER(TRIM(CAT_CODIGO))=UPPER(TRIM(:codigo)) AND CAT_ACTIVO=1 AND CAT_ID<>:id";
+                identity.Parameters.Add(new OracleParameter("codigo", codigo)); identity.Parameters.Add(new OracleParameter("id", catalogoId));
+                if (Convert.ToInt32(await identity.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture) != 0)
+                    throw new InvalidOperationException($"El catálogo {codigo} ya tiene otra revisión activa.");
+            }
+            await using (var update = conn.CreateCommand())
+            {
+                update.Transaction = trans; update.CommandText = "UPDATE RL_MR_CATALOGOS SET CAT_ACTIVO=:activo WHERE CAT_ID=:id AND CAT_ESTADO=:estado AND CAT_ACTIVO=:anterior";
+                update.Parameters.Add(new OracleParameter("activo", activar ? 1 : 0)); update.Parameters.Add(new OracleParameter("id", catalogoId));
+                update.Parameters.Add(new OracleParameter("estado", estado)); update.Parameters.Add(new OracleParameter("anterior", activo ? 1 : 0));
+                if (await update.ExecuteNonQueryAsync() != 1) { await trans.RollbackAsync(); return false; }
+            }
+            await AuditarAsync(conn, trans, catalogoId, activar ? "CATALOG_ACTIVATED" : "CATALOG_DEACTIVATED",
+                new { codigo, estado, activo, version, hash }, new { codigo, estado, activo = activar, version, hash, comentario = comentario?.Trim() }, usuarioId);
+            await trans.CommitAsync(); return true;
+        }
+        catch { await trans.RollbackAsync(); throw; }
+    }
+
     private async Task<bool> CambiarEstadoCatalogoAsync(long catalogoId, long usuarioId, string? comentario, bool descartarBorrador)
     {
         await using var conn = _db.CreateConnection(); await conn.OpenAsync(); await using var trans = conn.BeginTransaction();
@@ -878,8 +967,7 @@ public class CatalogoRepository : ICatalogoRepository
     private Task AuditarAsync(OracleConnection connection, OracleTransaction transaction, long catalogId, string action, object? before, object? after, long usuarioId)
     {
         string audAccion = action is "CATALOG_DRAFT_CREATED" or "CATALOG_VERSION_DRAFT_CREATED" or "CATALOG_ELEMENT_CREATED"
-            ? "INSERT"
-            : "UPDATE";
+            ? "INSERT" : action is "CATALOG_DRAFT_DELETED" ? "DELETE" : "UPDATE";
         string? beforeJson = before is null ? null : (before is string bs ? bs : JsonSerializer.Serialize(before));
         string afterJson = JsonSerializer.Serialize(new { evento = action, detalle = after });
         return _auditoriaRepository.RegistrarAsync(
@@ -894,5 +982,22 @@ public class CatalogoRepository : ICatalogoRepository
             null,
             null,
             "MatricesRiesgos");
+    }
+
+    private static async Task<int> NextCatalogVersionAsync(OracleConnection connection, OracleTransaction transaction, string codigo)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.BindByName = true;
+        command.CommandText = @"SELECT GREATEST(
+                NVL((SELECT MAX(CAT_VERSION) FROM RL_MR_CATALOGOS WHERE UPPER(TRIM(CAT_CODIGO))=UPPER(TRIM(:codigo))), 0),
+                NVL((SELECT MAX(JSON_VALUE(AUD_DATOS_ANT, '$.version' RETURNING NUMBER DEFAULT NULL ON ERROR))
+                    FROM RL_AUDITORIA
+                   WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_ACCION='DELETE'
+                     AND JSON_VALUE(AUD_DATOS_ANT, '$.evento' RETURNING VARCHAR2(40) DEFAULT NULL ON ERROR)='DELETE_DRAFT'
+                     AND UPPER(TRIM(JSON_VALUE(AUD_DATOS_ANT, '$.codigo' RETURNING VARCHAR2(50) DEFAULT NULL ON ERROR)))=UPPER(TRIM(:codigo))), 0)
+            ) + 1 FROM DUAL";
+        command.Parameters.Add(new OracleParameter("codigo", codigo));
+        return Convert.ToInt32(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture);
     }
 }

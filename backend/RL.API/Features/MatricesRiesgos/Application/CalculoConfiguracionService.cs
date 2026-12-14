@@ -82,6 +82,9 @@ public sealed class CalculoConfiguracionService : ICalculoConfiguracionService
     public async Task<ServiceResult> DescartarFormulaVersionAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip) =>
         await DiscardVersion(id, dto, (version, row) => _repository.DescartarFormulaVersionAsync(version, new CambiarEstadoConfiguracionDto { Estado = "ARCHIVED", VersionRow = row }, usuarioId, ip));
 
+    public async Task<ServiceResult> EliminarFormulaVersionAsync(long id, EliminarBorradorConfiguracionDto dto, long usuarioId, string? ip) =>
+        await DeleteDraftVersion(id, dto, (version, request) => _repository.EliminarFormulaVersionAsync(version, request, usuarioId, ip));
+
     public async Task<ServiceResult<IReadOnlyList<FormulaUsageDto>>> ListarFormulaUsagesAsync(long id) => id <= 0
         ? ServiceResult<IReadOnlyList<FormulaUsageDto>>.BadRequest("El ID de fórmula es inválido.")
         : ServiceResult<IReadOnlyList<FormulaUsageDto>>.Ok(await _repository.ListarFormulaUsagesAsync(id));
@@ -226,6 +229,9 @@ public sealed class CalculoConfiguracionService : ICalculoConfiguracionService
     public async Task<ServiceResult> DescartarFuncionVersionAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip) =>
         await DiscardVersion(id, dto, (version, row) => _repository.DescartarFuncionVersionAsync(version, new CambiarEstadoConfiguracionDto { Estado = "ARCHIVED", VersionRow = row }, usuarioId, ip));
 
+    public async Task<ServiceResult> EliminarFuncionVersionAsync(long id, EliminarBorradorConfiguracionDto dto, long usuarioId, string? ip) =>
+        await DeleteDraftVersion(id, dto, (version, request) => _repository.EliminarFuncionVersionAsync(version, request, usuarioId, ip));
+
     public async Task<ServiceResult<IReadOnlyList<FuncionVersionDto>>> ListarFuncionVersionesAsync(long id) => id <= 0
         ? ServiceResult<IReadOnlyList<FuncionVersionDto>>.BadRequest("El ID de función es inválido.")
         : ServiceResult<IReadOnlyList<FuncionVersionDto>>.Ok(await _repository.ListarFuncionVersionesAsync(id));
@@ -284,6 +290,9 @@ public sealed class CalculoConfiguracionService : ICalculoConfiguracionService
 
     public async Task<ServiceResult> DescartarParametroVersionAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip) =>
         await DiscardVersion(id, dto, (version, row) => _repository.DescartarParametroVersionAsync(version, new CambiarEstadoConfiguracionDto { Estado = "ARCHIVED", VersionRow = row }, usuarioId, ip));
+
+    public async Task<ServiceResult> EliminarParametroVersionAsync(long id, EliminarBorradorConfiguracionDto dto, long usuarioId, string? ip) =>
+        await DeleteDraftVersion(id, dto, (version, request) => _repository.EliminarParametroVersionAsync(version, request, usuarioId, ip));
 
     public async Task<ServiceResult<IReadOnlyList<DependenciaRecursoCalculoDto>>> ListarDependenciasPublicablesAsync()
     {
@@ -724,6 +733,13 @@ public sealed class CalculoConfiguracionService : ICalculoConfiguracionService
         if (dto is null || id <= 0 || dto.VersionRow < 1 || !string.Equals(dto.Estado?.Trim(), "ARCHIVED", StringComparison.OrdinalIgnoreCase))
             return ServiceResult.BadRequest("El descarte requiere una versión de fila válida.");
         try { return await Changed(await discard(id, dto.VersionRow)); }
+        catch (Exception ex) { return Failure(ex); }
+    }
+    private static async Task<ServiceResult> DeleteDraftVersion(long id, EliminarBorradorConfiguracionDto dto, Func<long, EliminarBorradorConfiguracionDto, Task<bool>> delete)
+    {
+        if (dto is null || id <= 0 || dto.VersionRow < 1)
+            return ServiceResult.BadRequest("La eliminación requiere una versión de fila válida.");
+        try { return await Changed(await delete(id, dto)); }
         catch (Exception ex) { return Failure(ex); }
     }
     private static async Task<ServiceResult<T>> Found<T>(Task<T?> task, string message) where T : class => (await task) is { } item

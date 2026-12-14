@@ -632,7 +632,13 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   catalogoAdmiteRetiro(item: CatalogoBibliotecaCentralItem | null): boolean {
-    return Boolean(item && this.flujoCatalogosGobernado() && !this.catalogosEscrituraBloqueada() && item.estadoCodigo !== 'RETIRED');
+    return Boolean(item && this.flujoCatalogosGobernado() && !this.catalogosEscrituraBloqueada()
+      && (item.estadoCodigo === 'APPROVED' || item.estadoCodigo === 'LEGACY_REVIEW'));
+  }
+
+  catalogoAdmiteActivacion(item: CatalogoBibliotecaCentralItem | null): boolean {
+    return Boolean(item && this.flujoCatalogosGobernado() && !this.catalogosEscrituraBloqueada()
+      && (item.estadoCodigo === 'APPROVED' || item.estadoCodigo === 'LEGACY_REVIEW'));
   }
 
   catalogoPuedeAbrirEditor(item: CatalogoBibliotecaCentralItem | null): boolean {
@@ -1579,6 +1585,59 @@ export class ConfiguracionCalculoComponent implements OnInit {
     });
   }
 
+  async eliminarBorradorCatalogo(): Promise<void> {
+    const sel = this.catalogoSeleccionado();
+    if (!this.catalogoEsBorradorEditable(sel) || this.catalogoGuardando() || !sel) return;
+    const codigo = sel.codigo.trim().toUpperCase();
+    const version = sel.version;
+    const confirmation = await this.confirmarOperacionCatalogo({
+      title: 'Eliminar borrador de catálogo',
+      message: `Se eliminará físicamente el borrador «${sel.nombreValido ? sel.nombre : codigo}» v${version ?? '—'} y sus elementos. La revisión publicada y el historial permanecerán intactos.`,
+      confirmLabel: 'Eliminar borrador',
+      confirmIcon: 'delete',
+      confirmVariant: 'danger'
+    });
+    if (!confirmation || this.catalogoGuardando()) return;
+    const current = this.catalogoSeleccionado();
+    if (!current || current.id !== sel.id || current.version !== version || !this.catalogoEsBorradorEditable(current)) return;
+    this.catalogoGuardando.set(true);
+    this.limpiarMensajes();
+    this.catalogosService.eliminarBorradorMatriz(sel.id, `Eliminación física del borrador ${codigo} v${version ?? '—'} desde Configuración de cálculo`, confirmation).subscribe({
+      next: ok => {
+        this.catalogoGuardando.set(false);
+        if (ok !== true) { this.establecerError('No se pudo eliminar físicamente el borrador del catálogo.'); return; }
+        this.cargarCatalogosBiblioteca(null, 'Borrador de catálogo eliminado; la revisión publicada permanece intacta.', true);
+      },
+      error: error => { this.catalogoGuardando.set(false); this.establecerError(this.mensajeError(error, 'No se pudo eliminar físicamente el borrador del catálogo.')); }
+    });
+  }
+
+  async cambiarActivacionCatalogo(): Promise<void> {
+    const sel = this.catalogoSeleccionado();
+    if (!this.catalogoAdmiteActivacion(sel) || this.catalogoGuardando() || !sel || sel.estadoCodigo === 'RETIRED') return;
+    const activar = !sel.activo;
+    const confirmation = await this.confirmarOperacionCatalogo({
+      title: activar ? 'Activar catálogo' : 'Desactivar catálogo',
+      message: activar
+        ? `Se activará «${sel.nombreValido ? sel.nombre : sel.codigo}» sin crear una revisión ni modificar su historial.`
+        : `Se desactivará «${sel.nombreValido ? sel.nombre : sel.codigo}». Sus revisiones, dependencias e historial permanecerán intactos.`,
+      confirmLabel: activar ? 'Activar catálogo' : 'Desactivar catálogo',
+      confirmIcon: activar ? 'activate' : 'deactivate',
+      confirmVariant: activar ? 'success' : 'danger'
+    });
+    if (!confirmation || this.catalogoGuardando()) return;
+    const current = this.catalogoSeleccionado();
+    if (!current || current.id !== sel.id || current.activo !== sel.activo) return;
+    this.catalogoGuardando.set(true);
+    const request = activar
+      ? this.catalogosService.activarMatriz(sel.id, `Activación de ${sel.codigo}`, confirmation)
+      : this.catalogosService.desactivarMatriz(sel.id, `Desactivación de ${sel.codigo}`, confirmation);
+    request.subscribe({
+      next: ok => { this.catalogoGuardando.set(false); if (ok !== true) { this.establecerError('El servidor no confirmó el cambio de activación del catálogo.'); return; } this.cargarCatalogosBiblioteca(sel.id, activar ? 'Catálogo activado.' : 'Catálogo desactivado.', true); },
+      error: error => { this.catalogoGuardando.set(false); this.establecerError(this.mensajeError(error, 'No se pudo cambiar la activación del catálogo.')); }
+    });
+  }
+
   formulaPosicion(): string {
     return this.posicion(this.formulasFiltradas(), this.formulaSeleccionada());
   }
@@ -2146,6 +2205,32 @@ export class ConfiguracionCalculoComponent implements OnInit {
     this.ejecutar(request).subscribe({
       next: () => { this.finalizar(`Borrador ${codigo} v${item.version} descartado.`); this.recargarVersiones(kind); },
       error: error => this.fallar(error, 'No se pudo descartar el borrador.', kind)
+    });
+  }
+
+  async eliminarBorradorVersion(kind: TipoRecursoPublicacion, codigo: string, item: VersionRecursoCalculo): Promise<void> {
+    if (this.operacionEnCurso() || item.estado !== 'DRAFT') return;
+    const selectedId = kind === 'FORMULA' ? this.formulaSeleccionada()?.id : kind === 'FUNCTION' ? this.funcionSeleccionada()?.id : this.parametroSeleccionado()?.id;
+    const masterId = kind === 'FORMULA' ? (item as FormulaVersionDto).formulaId : kind === 'FUNCTION' ? (item as FuncionVersionDto).funcionId : (item as ParametroVersionDto).parametroId;
+    if (selectedId !== masterId || this.confirmando()) return;
+    this.confirmando.set(true);
+    let confirmado = false;
+    try {
+      confirmado = await this.confirmation.confirm({
+        title: 'Eliminar borrador',
+        message: `Se eliminará físicamente el borrador «${codigo}» v${item.version}. Las versiones publicadas, dependencias e historial permanecerán intactos.`,
+        icon: 'warning', confirmLabel: 'Eliminar borrador', cancelLabel: 'Cancelar', confirmIcon: 'delete', confirmVariant: 'danger'
+      });
+    } finally { this.confirmando.set(false); }
+    if (!confirmado || this.operacionEnCurso()) return;
+    const request = kind === 'FORMULA'
+      ? this.config.eliminarFormulaVersion(item.id, item.versionRow)
+      : kind === 'FUNCTION'
+        ? this.config.eliminarFuncionVersion(item.id, item.versionRow)
+        : this.config.eliminarParametroVersion(item.id, item.versionRow);
+    this.ejecutar(request).subscribe({
+      next: () => { this.finalizar(`Borrador ${codigo} v${item.version} eliminado.`); this.recargarVersiones(kind); },
+      error: error => this.fallar(error, 'No se pudo eliminar físicamente el borrador.', kind)
     });
   }
 

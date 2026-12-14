@@ -163,6 +163,11 @@ public sealed class CambiarEstadoConfiguracionDto
     public int VersionRow { get; set; }
 }
 
+public sealed class EliminarBorradorConfiguracionDto
+{
+    [Range(1, int.MaxValue)] public int VersionRow { get; set; }
+}
+
 public sealed class PublicarRecursoCalculoDto
 {
     [Required, StringLength(64)] public string HashEsperado { get; set; } = string.Empty;

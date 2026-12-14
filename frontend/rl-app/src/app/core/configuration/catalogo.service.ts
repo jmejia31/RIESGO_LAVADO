@@ -156,6 +156,30 @@ export class CatalogoService {
     );
   }
 
+  eliminarBorradorMatriz(id: number, comentario?: string | null, confirmation?: CatalogoMutationConfirmation): Observable<boolean> {
+    return this.http.post<boolean>(
+      `${this.apiUrl}/matrices/${id}/eliminar-borrador`,
+      { comentario: comentario ?? null },
+      this.mutationOptions(confirmation)
+    );
+  }
+
+  activarMatriz(id: number, comentario?: string | null, confirmation?: CatalogoMutationConfirmation): Observable<boolean> {
+    return this.http.post<boolean>(
+      `${this.apiUrl}/matrices/${id}/activar`,
+      { comentario: comentario ?? null },
+      this.mutationOptions(confirmation)
+    );
+  }
+
+  desactivarMatriz(id: number, comentario?: string | null, confirmation?: CatalogoMutationConfirmation): Observable<boolean> {
+    return this.http.post<boolean>(
+      `${this.apiUrl}/matrices/${id}/desactivar`,
+      { comentario: comentario ?? null },
+      this.mutationOptions(confirmation)
+    );
+  }
+
   actualizarMatriz(id: number, nombre: string, activo: boolean, rolSemantico?: string | null, confirmation?: CatalogoMutationConfirmation): Observable<boolean> {
     return this.http.put<boolean>(
       `${this.apiUrl}/matrices/${id}`,

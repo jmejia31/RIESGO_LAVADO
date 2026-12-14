@@ -33,9 +33,9 @@ describe('ConfiguracionCalculoComponent', () => {
     listarParametroVersiones: vi.fn(() => of<ParametroVersionDto[]>([])),
     listarDependenciasPublicables: vi.fn(() => of<DependenciaRecursoCalculoDto[]>([])), publicarRecurso: vi.fn(() => of({ success: true })),
     crearFormula: vi.fn(() => of(10)), crearFormulaVersion: vi.fn(() => of(11)), actualizarFormulaBorrador: vi.fn(() => of({ success: true })), cambiarEstadoFormula: vi.fn(() => of({ success: true })), actualizarFormulaMetadata: vi.fn(() => of(true)), obtenerFormula: vi.fn(() => of({ id: 1, codigo: 'F_TOTAL', nombre: 'Total', estado: 'ACTIVE', versionRow: 2 })),
-    cambiarEstadoFormulaVersion: vi.fn(() => of({ success: true })), descartarFormulaVersion: vi.fn(() => of({ success: true })),
-    crearFuncion: vi.fn(() => of(12)), crearFuncionVersion: vi.fn(() => of(13)), actualizarFuncionBorrador: vi.fn(() => of({ success: true })), cambiarEstadoFuncion: vi.fn(() => of({ success: true })), cambiarEstadoFuncionVersion: vi.fn(() => of({ success: true })), descartarFuncionVersion: vi.fn(() => of({ success: true })), actualizarFuncionMetadata: vi.fn(() => of(true)), obtenerFuncion: vi.fn(() => of({ id: 2, codigo: 'IF', nombre: 'Condicional', categoria: 'CALCULO', estado: 'ACTIVE', versionRow: 2 })),
-    crearParametro: vi.fn(() => of(14)), crearParametroVersion: vi.fn(() => of(15)), actualizarParametroBorrador: vi.fn(() => of({ success: true })), cambiarEstadoParametro: vi.fn(() => of({ success: true })), cambiarEstadoParametroVersion: vi.fn(() => of({ success: true })), descartarParametroVersion: vi.fn(() => of({ success: true })), actualizarParametroMetadata: vi.fn(() => of(true)), obtenerParametro: vi.fn(() => of({ id: 3, codigo: 'LIMITE', nombre: 'Límite', tipo: 'DECIMAL', estado: 'ACTIVE', versionRow: 2 }))
+    cambiarEstadoFormulaVersion: vi.fn(() => of({ success: true })), descartarFormulaVersion: vi.fn(() => of({ success: true })), eliminarFormulaVersion: vi.fn(() => of({ success: true })),
+    crearFuncion: vi.fn(() => of(12)), crearFuncionVersion: vi.fn(() => of(13)), actualizarFuncionBorrador: vi.fn(() => of({ success: true })), cambiarEstadoFuncion: vi.fn(() => of({ success: true })), cambiarEstadoFuncionVersion: vi.fn(() => of({ success: true })), descartarFuncionVersion: vi.fn(() => of({ success: true })), eliminarFuncionVersion: vi.fn(() => of({ success: true })), actualizarFuncionMetadata: vi.fn(() => of(true)), obtenerFuncion: vi.fn(() => of({ id: 2, codigo: 'IF', nombre: 'Condicional', categoria: 'CALCULO', estado: 'ACTIVE', versionRow: 2 })),
+    crearParametro: vi.fn(() => of(14)), crearParametroVersion: vi.fn(() => of(15)), actualizarParametroBorrador: vi.fn(() => of({ success: true })), cambiarEstadoParametro: vi.fn(() => of({ success: true })), cambiarEstadoParametroVersion: vi.fn(() => of({ success: true })), descartarParametroVersion: vi.fn(() => of({ success: true })), eliminarParametroVersion: vi.fn(() => of({ success: true })), actualizarParametroMetadata: vi.fn(() => of(true)), obtenerParametro: vi.fn(() => of({ id: 3, codigo: 'LIMITE', nombre: 'Límite', tipo: 'DECIMAL', estado: 'ACTIVE', versionRow: 2 }))
   };
   const catalogosDefault: CatalogoBibliotecaDto[] = [{
     id: 100, codigo: 'CAT_RIESGO', nombre: 'Niveles de riesgo', activo: true, version: 1, estado: 'PERSISTED', hash: 'a'.repeat(64), rolSemantico: 'CALCULO',
@@ -52,7 +52,7 @@ describe('ConfiguracionCalculoComponent', () => {
     crearVersionMatriz: vi.fn(() => of(201)),
     enviarRevisionMatriz: vi.fn(() => of(true)),
     aprobarMatriz: vi.fn(() => of(true)),
-    retirarMatriz: vi.fn(() => of(true)), descartarBorradorMatriz: vi.fn(() => of(true)),
+    retirarMatriz: vi.fn(() => of(true)), descartarBorradorMatriz: vi.fn(() => of(true)), eliminarBorradorMatriz: vi.fn(() => of(true)), activarMatriz: vi.fn(() => of(true)), desactivarMatriz: vi.fn(() => of(true)),
     crearElemento: vi.fn(() => of(300)),
     actualizarElemento: vi.fn(() => of(true)),
     reordenarElementos: vi.fn(() => of(true))
@@ -80,12 +80,14 @@ describe('ConfiguracionCalculoComponent', () => {
     config.obtenerFormula.mockReset().mockImplementation(() => of({ id: 1, codigo: 'F_TOTAL', nombre: 'Total', estado: 'ACTIVE', versionRow: 2 }));
     config.cambiarEstadoFormulaVersion.mockReset().mockImplementation(() => of({ success: true }));
     config.descartarFormulaVersion.mockReset().mockImplementation(() => of({ success: true }));
+    config.eliminarFormulaVersion.mockReset().mockImplementation(() => of({ success: true }));
     config.crearFuncion.mockReset().mockImplementation(() => of(12));
     config.crearFuncionVersion.mockReset().mockImplementation(() => of(13));
     config.actualizarFuncionBorrador.mockReset().mockImplementation(() => of({ success: true }));
     config.cambiarEstadoFuncion.mockReset().mockImplementation(() => of({ success: true }));
     config.cambiarEstadoFuncionVersion.mockReset().mockImplementation(() => of({ success: true }));
     config.descartarFuncionVersion.mockReset().mockImplementation(() => of({ success: true }));
+    config.eliminarFuncionVersion.mockReset().mockImplementation(() => of({ success: true }));
     config.actualizarFuncionMetadata.mockReset().mockImplementation(() => of(true));
     config.obtenerFuncion.mockReset().mockImplementation(() => of({ id: 2, codigo: 'IF', nombre: 'Condicional', categoria: 'CALCULO', estado: 'ACTIVE', versionRow: 2 }));
     config.crearParametro.mockReset().mockImplementation(() => of(14));
@@ -94,6 +96,7 @@ describe('ConfiguracionCalculoComponent', () => {
     config.cambiarEstadoParametro.mockReset().mockImplementation(() => of({ success: true }));
     config.cambiarEstadoParametroVersion.mockReset().mockImplementation(() => of({ success: true }));
     config.descartarParametroVersion.mockReset().mockImplementation(() => of({ success: true }));
+    config.eliminarParametroVersion.mockReset().mockImplementation(() => of({ success: true }));
     config.actualizarParametroMetadata.mockReset().mockImplementation(() => of(true));
     config.obtenerParametro.mockReset().mockImplementation(() => of({ id: 3, codigo: 'LIMITE', nombre: 'Límite', tipo: 'DECIMAL', estado: 'ACTIVE', versionRow: 2 }));
 
@@ -109,6 +112,9 @@ describe('ConfiguracionCalculoComponent', () => {
     catalogosService.aprobarMatriz.mockReset().mockImplementation(() => of(true));
     catalogosService.retirarMatriz.mockReset().mockImplementation(() => of(true));
     catalogosService.descartarBorradorMatriz.mockReset().mockImplementation(() => of(true));
+    catalogosService.eliminarBorradorMatriz.mockReset().mockImplementation(() => of(true));
+    catalogosService.activarMatriz.mockReset().mockImplementation(() => of(true));
+    catalogosService.desactivarMatriz.mockReset().mockImplementation(() => of(true));
     catalogosService.crearElemento.mockReset().mockImplementation(() => of(300));
     catalogosService.actualizarElemento.mockReset().mockImplementation(() => of(true));
     catalogosService.reordenarElementos.mockReset().mockImplementation(() => of(true));
@@ -404,6 +410,31 @@ describe('ConfiguracionCalculoComponent', () => {
     assertAction('Retirar catálogo', 'delete', 'danger');
     assertAction('Cerrar detalle del catálogo', 'close', 'muted');
     expect(iconPaths('Retirar catálogo')).not.toEqual(iconPaths('Cerrar detalle del catálogo'));
+  });
+
+  it('A05: separa eliminación física de descarte y conserva retiro fuera de los borradores', async () => {
+    const approved: CatalogoBibliotecaDto = {
+      id: 810, codigo: 'CAT_A05_UI', nombre: 'Catálogo A05', activo: true, version: 1, estado: 'APPROVED', estadoCodigo: 'APPROVED',
+      hash: 'e'.repeat(64), rolSemantico: 'CALCULO', elementos: [{ id: 811, codigo: 'A', valor: 'A', orden: 1, activo: true }]
+    };
+    const draft: CatalogoBibliotecaDto = { ...approved, id: 812, activo: false, version: 2, estado: 'DRAFT', estadoCodigo: 'DRAFT' };
+    component.flujoCatalogosGobernado.set(true);
+    component.catalogosBiblioteca.set([approved, draft]);
+    component.seleccionarCatalogo(draft);
+    expect(component.catalogoAdmiteRetiro(draft)).toBe(false);
+    await component.eliminarBorradorCatalogo();
+    expect(catalogosService.eliminarBorradorMatriz).toHaveBeenCalledWith(812, expect.any(String), expect.any(Object));
+    expect(catalogosService.descartarBorradorMatriz).not.toHaveBeenCalled();
+
+    component.catalogosBiblioteca.set([approved]);
+    component.seleccionarCatalogo(approved);
+    await component.cambiarActivacionCatalogo();
+    expect(catalogosService.desactivarMatriz).toHaveBeenCalledWith(810, expect.any(String), expect.any(Object));
+    const inactiveApproved = { ...approved, activo: false };
+    component.catalogosBiblioteca.set([inactiveApproved]);
+    component.seleccionarCatalogo(inactiveApproved);
+    await component.cambiarActivacionCatalogo();
+    expect(catalogosService.activarMatriz).toHaveBeenCalledWith(810, expect.any(String), expect.any(Object));
   });
 
   it('UAT-UI-02 T02-T05: abre editores sin mutar, confirma el descarte y prepara el borrador sólo al guardar', async () => {

@@ -53,6 +53,26 @@ describe('CatalogoService matrices', () => {
     request.flush(8);
   });
 
+  it('uses distinct governed endpoints for draft deletion and reversible activation', () => {
+    const confirmation = { title: 'Confirmar', message: 'Confirmar operación', confirmLabel: 'Continuar', icon: 'warning' as const };
+    service.eliminarBorradorMatriz(21, 'Eliminar', confirmation).subscribe();
+    const deletion = http.expectOne('http://localhost:5043/api/catalogos/matrices/21/eliminar-borrador');
+    expect(deletion.request.method).toBe('POST');
+    expect(deletion.request.body).toEqual({ comentario: 'Eliminar' });
+    expect(deletion.request.headers.get('X-RL-Confirmado')).toBe('1');
+    deletion.flush(true);
+
+    service.desactivarMatriz(21, 'Desactivar', confirmation).subscribe();
+    const deactivate = http.expectOne('http://localhost:5043/api/catalogos/matrices/21/desactivar');
+    expect(deactivate.request.body).toEqual({ comentario: 'Desactivar' });
+    deactivate.flush(true);
+
+    service.activarMatriz(21, 'Activar', confirmation).subscribe();
+    const activate = http.expectOne('http://localhost:5043/api/catalogos/matrices/21/activar');
+    expect(activate.request.body).toEqual({ comentario: 'Activar' });
+    activate.flush(true);
+  });
+
   it('preserves global module lookup by default and accepts a local consumer scope', () => {
     service.modulos().subscribe();
     const globalRequest = http.expectOne('http://localhost:5043/api/catalogos/modulos');

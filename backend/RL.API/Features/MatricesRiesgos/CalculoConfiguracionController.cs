@@ -48,6 +48,11 @@ public sealed class CalculoConfiguracionController : ControllerBase
     [AuditRequired("Descarte de borrador de versión de fórmula")]
     public async Task<IActionResult> DescartarFormulaVersion(long id, [FromBody] CambiarEstadoConfiguracionDto dto) => Responder(await _service.DescartarFormulaVersionAsync(id, dto, UsuarioId(), Ip()));
 
+    [HttpPost("formula-versiones/{id:long}/eliminar-borrador")]
+    [Authorize(Roles = SystemRoles.Administrador)]
+    [AuditRequired("Eliminación física de borrador de versión de fórmula")]
+    public async Task<IActionResult> EliminarFormulaVersion(long id, [FromBody] EliminarBorradorConfiguracionDto dto) => Responder(await _service.EliminarFormulaVersionAsync(id, dto, UsuarioId(), Ip()));
+
     [HttpPut("formulas/{id:long}/metadatos")]
     [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Actualización de metadatos descriptivos de fórmula")]
@@ -125,6 +130,11 @@ public sealed class CalculoConfiguracionController : ControllerBase
     [AuditRequired("Descarte de borrador de versión de función")]
     public async Task<IActionResult> DescartarFuncionVersion(long id, [FromBody] CambiarEstadoConfiguracionDto dto) => Responder(await _service.DescartarFuncionVersionAsync(id, dto, UsuarioId(), Ip()));
 
+    [HttpPost("funcion-versiones/{id:long}/eliminar-borrador")]
+    [Authorize(Roles = SystemRoles.Administrador)]
+    [AuditRequired("Eliminación física de borrador de versión de función")]
+    public async Task<IActionResult> EliminarFuncionVersion(long id, [FromBody] EliminarBorradorConfiguracionDto dto) => Responder(await _service.EliminarFuncionVersionAsync(id, dto, UsuarioId(), Ip()));
+
     [HttpGet("parametros")]
     public async Task<IActionResult> ListarParametros([FromQuery] bool incluirInactivos = false) => Responder(await _service.ListarParametrosAsync(incluirInactivos));
 
@@ -165,6 +175,11 @@ public sealed class CalculoConfiguracionController : ControllerBase
     [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Descarte de borrador de versión de parámetro")]
     public async Task<IActionResult> DescartarParametroVersion(long id, [FromBody] CambiarEstadoConfiguracionDto dto) => Responder(await _service.DescartarParametroVersionAsync(id, dto, UsuarioId(), Ip()));
+
+    [HttpPost("parametro-versiones/{id:long}/eliminar-borrador")]
+    [Authorize(Roles = SystemRoles.Administrador)]
+    [AuditRequired("Eliminación física de borrador de versión de parámetro")]
+    public async Task<IActionResult> EliminarParametroVersion(long id, [FromBody] EliminarBorradorConfiguracionDto dto) => Responder(await _service.EliminarParametroVersionAsync(id, dto, UsuarioId(), Ip()));
 
     [HttpPost("recursos/{tipo}/{versionId:long}/publicar")]
     [Authorize(Roles = SystemRoles.Administrador)]

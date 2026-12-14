@@ -562,8 +562,10 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
 
     public async Task<bool> CambiarEstadoFormulaVersionAsync(long versionId,CambiarEstadoConfiguracionDto dto,long usuarioId,string? ip)=>await ChangeVersionState(VersionResource.Formula,versionId,dto,usuarioId,ip);
     public async Task<bool> DescartarFormulaVersionAsync(long versionId,CambiarEstadoConfiguracionDto dto,long usuarioId,string? ip)=>await DiscardVersionState(VersionResource.Formula,versionId,dto,usuarioId,ip);
+    public async Task<bool> EliminarFormulaVersionAsync(long versionId,EliminarBorradorConfiguracionDto dto,long usuarioId,string? ip)=>await DeleteDraftVersionState(VersionResource.Formula,versionId,dto,usuarioId,ip);
     public async Task<bool> CambiarEstadoFuncionVersionAsync(long versionId,CambiarEstadoConfiguracionDto dto,long usuarioId,string? ip)=>await ChangeVersionState(VersionResource.Function,versionId,dto,usuarioId,ip);
     public async Task<bool> DescartarFuncionVersionAsync(long versionId,CambiarEstadoConfiguracionDto dto,long usuarioId,string? ip)=>await DiscardVersionState(VersionResource.Function,versionId,dto,usuarioId,ip);
+    public async Task<bool> EliminarFuncionVersionAsync(long versionId,EliminarBorradorConfiguracionDto dto,long usuarioId,string? ip)=>await DeleteDraftVersionState(VersionResource.Function,versionId,dto,usuarioId,ip);
 
     public async Task<IReadOnlyList<FuncionVersionDto>> ListarFuncionVersionesAsync(long funcionId)
     {
@@ -691,6 +693,7 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
 
     public async Task<bool> CambiarEstadoParametroVersionAsync(long versionId,CambiarEstadoConfiguracionDto dto,long usuarioId,string? ip)=>await ChangeVersionState(VersionResource.Parameter,versionId,dto,usuarioId,ip);
     public async Task<bool> DescartarParametroVersionAsync(long versionId,CambiarEstadoConfiguracionDto dto,long usuarioId,string? ip)=>await DiscardVersionState(VersionResource.Parameter,versionId,dto,usuarioId,ip);
+    public async Task<bool> EliminarParametroVersionAsync(long versionId,EliminarBorradorConfiguracionDto dto,long usuarioId,string? ip)=>await DeleteDraftVersionState(VersionResource.Parameter,versionId,dto,usuarioId,ip);
 
     public async Task<IReadOnlyList<ParametroVersionDto>> ListarParametroVersionesAsync(long parametroId)
     {
@@ -1403,6 +1406,70 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
 
     private enum VersionResource { Formula, Function, Parameter }
 
+    private async Task<bool> DeleteDraftVersionState(VersionResource resource, long id, EliminarBorradorConfiguracionDto dto, long userId, string? ip)
+    {
+        if (dto is null || dto.VersionRow < 1)
+            throw new ArgumentException("La eliminación requiere una versión de fila válida.", nameof(dto));
+
+        (string table, string idColumn, string stateColumn, string rowColumn, string masterColumn,
+            string masterTable, string masterIdColumn, string masterStateColumn, string codeColumn,
+            string versionColumn, string hashColumn, string kind, string? childTable, string? childColumn) = resource switch
+        {
+            VersionResource.Formula => ("RL_MR_FORMULA_VERSIONES", "FOV_ID", "FOV_ESTADO", "FOV_VERSION_ROW", "FOV_FORMULA_ID",
+                "RL_MR_FORMULAS", "FOR_ID", "FOR_ESTADO", "FOR_CODIGO", "FOV_VERSION", "FOV_HASH", "FORMULA", null, null),
+            VersionResource.Function => ("RL_MR_FUNCION_VERSIONES", "FUV_ID", "FUV_ESTADO", "FUV_VERSION_ROW", "FUV_FUNCION_ID",
+                "RL_MR_FUNCIONES", "FUN_ID", "FUN_ESTADO", "FUN_CODIGO", "FUV_VERSION", "FUV_HASH", "FUNCTION", "RL_MR_FUNCION_ARGUMENTOS", "FUA_FUNCION_VERSION_ID"),
+            VersionResource.Parameter => ("RL_MR_PARAMETRO_VERSIONES", "PAV_ID", "PAV_ESTADO", "PAV_VERSION_ROW", "PAV_PARAMETRO_ID",
+                "RL_MR_PARAMETROS_CALCULO", "PAC_ID", "PAC_ESTADO", "PAC_CODIGO", "PAV_VERSION", "PAV_HASH", "PARAMETER", null, null),
+            _ => throw new ArgumentOutOfRangeException(nameof(resource))
+        };
+
+        await using var c = _db.CreateConnection(); await c.OpenAsync(); await using var tx = c.BeginTransaction();
+        try
+        {
+            string select = $"SELECT v.{stateColumn},v.{rowColumn},v.{masterColumn},v.{versionColumn},v.{hashColumn},m.{masterStateColumn},m.{codeColumn} FROM {table} v JOIN {masterTable} m ON m.{masterIdColumn}=v.{masterColumn} WHERE v.{idColumn}=:id FOR UPDATE";
+            string state; int row; long masterId; int version; string hash; string masterState; string code;
+            await using (var read = Command(select, c, tx))
+            {
+                read.Parameters.Add(P("id", id));
+                await using var reader = await read.ExecuteReaderAsync();
+                if (!await reader.ReadAsync()) { await tx.RollbackAsync(); return false; }
+                state = reader.GetString(0); row = reader.GetInt32(1); masterId = reader.GetInt64(2); version = reader.GetInt32(3);
+                hash = reader.GetString(4); masterState = reader.GetString(5); code = reader.GetString(6);
+            }
+            if (row != dto.VersionRow || !state.Equals("DRAFT", StringComparison.OrdinalIgnoreCase)
+                || masterState.Equals("RETIRED", StringComparison.OrdinalIgnoreCase))
+            { await tx.RollbackAsync(); return false; }
+
+            string referenceSql = kind == "FORMULA"
+                ? "SELECT (SELECT COUNT(*) FROM RL_MR_FORMULA_USOS WHERE FUS_FORMULA_VERSION_ID=:id) + (SELECT COUNT(*) FROM RL_MR_CALC_PUBLICACIONES WHERE RCP_RECURSO_TIPO='FORMULA' AND RCP_VERSION_ID=:id) FROM DUAL"
+                : "SELECT (SELECT COUNT(*) FROM RL_MR_CALC_PUBLICACIONES WHERE RCP_RECURSO_TIPO=:kind AND RCP_VERSION_ID=:id) + (SELECT COUNT(*) FROM RL_MR_CALC_PUBLICACION_DEPS WHERE RCD_TIPO=:kind AND RCD_VERSION_ID=:id) FROM DUAL";
+            await using (var refs = Command(referenceSql, c, tx))
+            {
+                refs.Parameters.Add(P("id", id));
+                if (kind != "FORMULA") refs.Parameters.Add(P("kind", kind));
+                if (Convert.ToInt32(await refs.ExecuteScalarAsync(), CultureInfo.InvariantCulture) != 0)
+                {
+                    await tx.RollbackAsync();
+                    return false;
+                }
+            }
+
+            if (childTable is not null && childColumn is not null)
+                await Execute(c, tx, $"DELETE FROM {childTable} WHERE {childColumn}=:id", P("id", id));
+
+            int deleted = await Execute(c, tx, $"DELETE FROM {table} WHERE {idColumn}=:id AND {rowColumn}=:p_version_row AND {stateColumn}='DRAFT'", P("id", id), P("p_version_row", dto.VersionRow));
+            if (deleted != 1) { await tx.RollbackAsync(); return false; }
+
+            string before = JsonSerializer.Serialize(new { evento = "DELETE_DRAFT", id, masterId, code, version, hash, state, versionRow = row });
+            string after = JsonSerializer.Serialize(new { evento = "DELETE_DRAFT", id, masterId, code, version, state = "DELETED" });
+            await _auditoria.RegistrarAsync(c, tx, table, id.ToString(CultureInfo.InvariantCulture), "DELETE", before, after, userId, null, ip, Modulo);
+            await tx.CommitAsync();
+            return true;
+        }
+        catch { await tx.RollbackAsync(); throw; }
+    }
+
     private async Task<bool> DiscardVersionState(VersionResource resource, long id, CambiarEstadoConfiguracionDto dto, long userId, string? ip)
     {
         if (dto is null || dto.VersionRow < 1 || !string.Equals(dto.Estado?.Trim(), "ARCHIVED", StringComparison.OrdinalIgnoreCase))
@@ -1610,7 +1677,22 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
     };
 
     private static async Task<long> Next(OracleConnection c,OracleTransaction tx,string sequence){await using var cmd=Command(ResolveSequenceSql(sequence),c,tx);return Convert.ToInt64(await cmd.ExecuteScalarAsync());}
-    private static async Task<int> NextVersion(OracleConnection c,OracleTransaction tx,string versionColumn,string foreignColumn,string table,long id){await using var cmd=Command($"SELECT NVL(MAX({versionColumn}),0)+1 FROM {table} WHERE {foreignColumn}=:id",c,tx);cmd.Parameters.Add(P("id",id));return Convert.ToInt32(await cmd.ExecuteScalarAsync());}
+    private static async Task<int> NextVersion(OracleConnection c,OracleTransaction tx,string versionColumn,string foreignColumn,string table,long id)
+    {
+        string auditTable = table;
+        string sql = $@"SELECT GREATEST(
+                NVL((SELECT MAX({versionColumn}) FROM {table} WHERE {foreignColumn}=:masterId), 0),
+                NVL((SELECT MAX(JSON_VALUE(AUD_DATOS_ANT, '$.version' RETURNING NUMBER DEFAULT NULL ON ERROR))
+                    FROM RL_AUDITORIA
+                   WHERE AUD_TABLA=:auditTable AND AUD_ACCION='DELETE'
+                     AND JSON_VALUE(AUD_DATOS_ANT, '$.evento' RETURNING VARCHAR2(40) DEFAULT NULL ON ERROR)='DELETE_DRAFT'
+                     AND JSON_VALUE(AUD_DATOS_ANT, '$.masterId' RETURNING NUMBER DEFAULT NULL ON ERROR)=:masterId), 0)
+            ) + 1 FROM DUAL";
+        await using var cmd=Command(sql,c,tx);
+        cmd.Parameters.Add(P("masterId",id));
+        cmd.Parameters.Add(P("auditTable",auditTable));
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync(), CultureInfo.InvariantCulture);
+    }
     private static string FormulaHash(string expression,string resultType)=>CalculoConfiguracionValidation.Hash(expression.Trim()+"|"+resultType.Trim().ToUpperInvariant());
     private static string AuditJson(object code,int version,string state)=>JsonSerializer.Serialize(new{code,version,state});
     private static string AuditFormulaMetadataJson(string code,string nombre,string? descripcion,int versionRow)=>JsonSerializer.Serialize(new{code,nombre,descripcion,versionRow});
