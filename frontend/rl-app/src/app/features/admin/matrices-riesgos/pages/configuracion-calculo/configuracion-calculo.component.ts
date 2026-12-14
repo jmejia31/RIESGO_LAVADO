@@ -235,6 +235,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
   readonly modoElementoCatalogo = signal<'none' | 'create' | 'edit'>('none');
   readonly elementoCatalogoEditando = signal<ElementoCatalogoMatrices | null>(null);
   readonly catalogoGuardando = signal(false);
+  private catalogoConfirmando = false;
   catalogoForm: CatalogDraftForm = { codigo: '', nombre: '', rolSemantico: 'CAPTURA' };
   elementoCatalogoForm: CatalogElementDraftForm = { codigo: '', valor: '', orden: 1, activo: true };
   private catalogoFormularioInicial: CatalogDraftForm | null = null;
@@ -703,42 +704,35 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   private async confirmarOperacionCatalogo(options: { title: string; message: string; confirmLabel: string; confirmIcon: ActionIconName; confirmVariant?: 'primary' | 'danger' | 'success' }): Promise<CatalogoMutationConfirmation | null> {
-    const confirmado = await this.confirmation.confirm({
-      ...options,
-      cancelLabel: 'Cancelar'
-    });
-    return confirmado ? this.confirmacionMutacion(options.title, options.message, options.confirmLabel, options.confirmVariant === 'danger' ? 'warning' : 'question') : null;
+    if (this.catalogoConfirmando || this.catalogoGuardando() || this.catalogosCargando() || this.catalogosEscrituraBloqueada()) return null;
+    const seleccion = this.catalogoSeleccionado();
+    const modo = this.modoCatalogo();
+    const modoElemento = this.modoElementoCatalogo();
+    const elemento = this.elementoCatalogoEditando();
+    this.catalogoConfirmando = true;
+    try {
+      const confirmado = await this.confirmation.confirm({ ...options, cancelLabel: 'Cancelar' });
+      if (!confirmado || this.catalogoGuardando() || this.catalogosCargando() || this.catalogosEscrituraBloqueada()
+          || seleccion !== this.catalogoSeleccionado() || modo !== this.modoCatalogo()
+          || modoElemento !== this.modoElementoCatalogo() || elemento !== this.elementoCatalogoEditando()) return null;
+      return this.confirmacionMutacion(options.title, options.message, options.confirmLabel, options.confirmVariant === 'danger' ? 'warning' : 'question');
+    } finally {
+      this.catalogoConfirmando = false;
+    }
   }
 
-  private async asegurarBorradorCatalogo(item: CatalogoBibliotecaCentralItem | null, despues: (borrador: CatalogoBibliotecaCentralItem) => void, confirmation?: CatalogoMutationConfirmation): Promise<void> {
-    if (!item || this.catalogosEscrituraBloqueada() || this.catalogoGuardando()) return;
+  private asegurarBorradorCatalogo(item: CatalogoBibliotecaCentralItem | null, despues: (borrador: CatalogoBibliotecaCentralItem, preparado: boolean) => void, confirmation: CatalogoMutationConfirmation): void {
+    if (!item || this.catalogosEscrituraBloqueada() || this.catalogosCargando() || this.catalogoGuardando()) return;
     const existente = this.catalogoBorradorExistente(item);
-    if (existente) { despues(existente); return; }
+    if (existente) { despues(existente, false); return; }
     if (!this.catalogoAdmiteNuevaVersion(item)) return;
-    const preparacion = confirmation ?? this.confirmacionMutacion(
-      'Preparar borrador de catálogo',
-      `Se creará el borrador editable de «${item.nombre}» sin modificar la revisión publicada ni los formularios existentes.`,
-      'Continuar',
-      'question'
-    );
-    if (!confirmation) {
-      const confirmado = await this.confirmation.confirm({
-        title: preparacion.title,
-        message: preparacion.message,
-        confirmLabel: preparacion.confirmLabel,
-        cancelLabel: 'Cancelar',
-        confirmIcon: 'versions',
-        confirmVariant: 'primary'
-      });
-      if (!confirmado) return;
-    }
     if (this.catalogoGuardando() || this.catalogoSeleccionado()?.codigo.trim().toUpperCase() !== item.codigo.trim().toUpperCase()) return;
     this.catalogoGuardando.set(true);
-    this.catalogosService.crearVersionMatriz(item.id, preparacion).subscribe({
+    this.catalogosService.crearVersionMatriz(item.id, confirmation).subscribe({
       next: id => {
         this.catalogoGuardando.set(false);
         if (!Number.isInteger(id) || id <= 0) { this.establecerError('El servidor no confirmó el borrador editable del catálogo.'); return; }
-        this.cargarCatalogosBiblioteca(id, 'Borrador editable preparado correctamente.', true, draft => {
+        this.cargarCatalogosBiblioteca(id, null, true, draft => {
           const rolEsperado = item.rolSemantico?.trim().toUpperCase() ?? null;
           const rolRecibido = draft?.rolSemantico?.trim().toUpperCase() ?? null;
           const esBorradorAutorizado = Boolean(draft)
@@ -751,7 +745,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
             this.establecerError('El servidor no devolvió un borrador editable verificable para el catálogo seleccionado.');
             return;
           }
-          despues(draft!);
+          despues(draft!, true);
         });
       },
       error: error => { this.catalogoGuardando.set(false); this.establecerError(this.mensajeError(error, 'No se pudo preparar el borrador del catálogo.')); }
@@ -1198,7 +1192,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
     }
     const sel = this.catalogoSeleccionado();
     if (this.modoCatalogo() !== 'edit' || !sel || !this.catalogoPuedeAbrirEditor(sel)) return;
-    this.asegurarBorradorCatalogo(sel, borrador => {
+    this.asegurarBorradorCatalogo(sel, (borrador, preparado) => {
       this.catalogoGuardando.set(true);
       this.catalogosService.actualizarMatriz(borrador.id, nombre, false, rol, confirmation).subscribe({
         next: ok => {
@@ -1213,7 +1207,8 @@ export class ConfiguracionCalculoComponent implements OnInit {
         },
         error: error => {
           this.catalogoGuardando.set(false);
-          this.establecerError(this.mensajeError(error, 'No se pudo actualizar el borrador del catálogo.'));
+          const mensaje = this.mensajeError(error, 'No se pudo actualizar el borrador del catálogo.');
+          this.establecerError(preparado ? `${mensaje} El borrador v${borrador.version} está disponible para reintentar el guardado.` : mensaje);
         }
       });
     }, confirmation);
@@ -1275,6 +1270,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
     }
     this.limpiarMensajes();
     const orden = Number(this.elementoCatalogoForm.orden);
+    const { codigo, valor, activo } = this.elementoCatalogoForm;
     const confirmation = await this.confirmarOperacionCatalogo({
       title: this.modoElementoCatalogo() === 'create' ? 'Agregar elemento al catálogo' : 'Guardar cambios del elemento',
       message: 'Los cambios se guardarán únicamente en el borrador editable del catálogo.',
@@ -1283,11 +1279,11 @@ export class ConfiguracionCalculoComponent implements OnInit {
       confirmVariant: 'primary'
     });
     if (!confirmation || this.catalogoGuardando()) return;
-    const codigoElemento = this.elementoCatalogoForm.codigo.trim();
+    const codigoElemento = codigo.trim();
     if (this.modoElementoCatalogo() === 'create') {
       this.asegurarBorradorCatalogo(sel, borrador => {
         this.catalogoGuardando.set(true);
-        this.catalogosService.crearElemento(borrador.id, codigoElemento, this.elementoCatalogoForm.valor.trim(), orden, confirmation).subscribe({
+        this.catalogosService.crearElemento(borrador.id, codigoElemento, valor.trim(), orden, confirmation).subscribe({
           next: nuevoId => {
             this.catalogoGuardando.set(false);
             if (!Number.isInteger(nuevoId) || nuevoId <= 0) {
@@ -1313,7 +1309,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
         const autoritativo = borrador.elementosMaestro.find(item => item.codigo.trim().toUpperCase() === editando.codigo.trim().toUpperCase());
         if (!autoritativo) { this.establecerError('No se encontró el elemento en el borrador autoritativo.'); return; }
         this.catalogoGuardando.set(true);
-        this.catalogosService.actualizarElemento(autoritativo.id, this.elementoCatalogoForm.valor.trim(), orden, this.elementoCatalogoForm.activo, confirmation).subscribe({
+        this.catalogosService.actualizarElemento(autoritativo.id, valor.trim(), orden, activo, confirmation).subscribe({
         next: ok => {
           this.catalogoGuardando.set(false);
           if (ok !== true) {
@@ -1349,7 +1345,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
       confirmVariant: 'primary'
     });
     if (!confirmation || this.catalogoGuardando()) return;
-    await this.asegurarBorradorCatalogo(sel, borrador => {
+    this.asegurarBorradorCatalogo(sel, borrador => {
       const lista = borrador.elementosMaestro;
       const idx = lista.findIndex(item => item.id === el.id || item.codigo.trim().toUpperCase() === el.codigo.trim().toUpperCase());
       const destino = idx + delta;
@@ -1391,7 +1387,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
       confirmVariant: baseActual.activo ? 'danger' : 'success'
     });
     if (!confirmation || this.catalogoGuardando()) return;
-    await this.asegurarBorradorCatalogo(sel, borrador => {
+    this.asegurarBorradorCatalogo(sel, borrador => {
       const actual = borrador.elementosMaestro.find(item => item.id === el.id || item.codigo.trim().toUpperCase() === el.codigo.trim().toUpperCase());
       if (!actual) { this.establecerError('No se encontró el elemento en el borrador autoritativo.'); return; }
       this.catalogoGuardando.set(true);
@@ -1418,20 +1414,14 @@ export class ConfiguracionCalculoComponent implements OnInit {
   async crearVersionCatalogo(): Promise<void> {
     const sel = this.catalogoSeleccionado();
     if (!this.catalogoAdmiteNuevaVersion(sel) || this.catalogoGuardando() || !sel) return;
-    const versionConfirmation = this.confirmacionMutacion(
-      'Crear nueva versión de catálogo',
-      `Se creará un nuevo borrador versionado de «${sel.nombreValido ? sel.nombre : sel.codigo}» sin modificar la revisión publicada ni los formularios existentes.`,
-      'Crear versión'
-    );
-    const confirmado = await this.confirmation.confirm({
+    const versionConfirmation = await this.confirmarOperacionCatalogo({
       title: 'Crear nueva versión de catálogo',
-      message: versionConfirmation.message,
+      message: `Se creará un nuevo borrador versionado de «${sel.nombreValido ? sel.nombre : sel.codigo}» sin modificar la revisión publicada ni los formularios existentes.`,
       confirmLabel: 'Crear versión',
-      cancelLabel: 'Cancelar',
       confirmIcon: 'versions',
       confirmVariant: 'primary'
     });
-    if (!confirmado || this.catalogoGuardando()) return;
+    if (!versionConfirmation || this.catalogoGuardando()) return;
     this.catalogoGuardando.set(true);
     this.limpiarMensajes();
     this.catalogosService.crearVersionMatriz(sel.id, versionConfirmation).subscribe({
@@ -1457,20 +1447,14 @@ export class ConfiguracionCalculoComponent implements OnInit {
       this.establecerError('Agregue al menos un elemento activo antes de enviar el catálogo a revisión.');
       return;
     }
-    const revisionConfirmation = this.confirmacionMutacion(
-      'Enviar catálogo a revisión',
-      `El borrador «${sel.nombreValido ? sel.nombre : sel.codigo}» pasará a estado En revisión y quedará listo para aprobación por otro administrador.`,
-      'Enviar a revisión'
-    );
-    const confirmado = await this.confirmation.confirm({
+    const revisionConfirmation = await this.confirmarOperacionCatalogo({
       title: 'Enviar catálogo a revisión',
-      message: revisionConfirmation.message,
+      message: `El borrador «${sel.nombreValido ? sel.nombre : sel.codigo}» pasará a estado En revisión y quedará listo para aprobación por otro administrador.`,
       confirmLabel: 'Enviar a revisión',
-      cancelLabel: 'Cancelar',
       confirmIcon: 'validate',
       confirmVariant: 'primary'
     });
-    if (!confirmado || this.catalogoGuardando()) return;
+    if (!revisionConfirmation || this.catalogoGuardando()) return;
     this.catalogoGuardando.set(true);
     this.limpiarMensajes();
     this.catalogosService.enviarRevisionMatriz(sel.id, 'Enviado a revisión desde Configuración de cálculo', revisionConfirmation).subscribe({
@@ -1492,20 +1476,14 @@ export class ConfiguracionCalculoComponent implements OnInit {
   async aprobarCatalogo(): Promise<void> {
     const sel = this.catalogoSeleccionado();
     if (!this.catalogoEnRevision(sel) || this.catalogoGuardando() || !sel) return;
-    const approveConfirmation = this.confirmacionMutacion(
-      'Aprobar y publicar catálogo',
-      `Se aprobará y publicará «${sel.nombreValido ? sel.nombre : sel.codigo}» generando su revisión inmutable. Las versiones anteriores y formularios publicados permanecerán intactos.`,
-      'Aprobar y publicar'
-    );
-    const confirmado = await this.confirmation.confirm({
+    const approveConfirmation = await this.confirmarOperacionCatalogo({
       title: 'Aprobar y publicar catálogo',
-      message: approveConfirmation.message,
+      message: `Se aprobará y publicará «${sel.nombreValido ? sel.nombre : sel.codigo}» generando su revisión inmutable. Las versiones anteriores y formularios publicados permanecerán intactos.`,
       confirmLabel: 'Aprobar y publicar',
-      cancelLabel: 'Cancelar',
       confirmIcon: 'approve',
       confirmVariant: 'primary'
     });
-    if (!confirmado || this.catalogoGuardando()) return;
+    if (!approveConfirmation || this.catalogoGuardando()) return;
     this.catalogoGuardando.set(true);
     this.limpiarMensajes();
     this.catalogosService.aprobarMatriz(sel.id, 'Aprobado desde Configuración de cálculo', approveConfirmation).subscribe({
@@ -1527,21 +1505,14 @@ export class ConfiguracionCalculoComponent implements OnInit {
   async retirarCatalogo(): Promise<void> {
     const sel = this.catalogoSeleccionado();
     if (!this.catalogoAdmiteRetiro(sel) || this.catalogoGuardando() || !sel) return;
-    const retireConfirmation = this.confirmacionMutacion(
-      'Retirar catálogo lógicamente',
-      `Se retirará lógicamente «${sel.nombreValido ? sel.nombre : sel.codigo}». No podrá asociarse a nuevos campos; el historial persistido se conserva intacto.`,
-      'Retirar catálogo',
-      'warning'
-    );
-    const confirmado = await this.confirmation.confirm({
+    const retireConfirmation = await this.confirmarOperacionCatalogo({
       title: 'Retirar catálogo lógicamente',
-      message: retireConfirmation.message,
+      message: `Se retirará lógicamente «${sel.nombreValido ? sel.nombre : sel.codigo}». No podrá asociarse a nuevos campos; el historial persistido se conserva intacto.`,
       confirmLabel: 'Retirar catálogo',
-      cancelLabel: 'Cancelar',
       confirmIcon: 'deactivate',
       confirmVariant: 'danger'
     });
-    if (!confirmado || this.catalogoGuardando()) return;
+    if (!retireConfirmation || this.catalogoGuardando()) return;
     this.catalogoGuardando.set(true);
     this.limpiarMensajes();
     this.catalogosService.retirarMatriz(sel.id, 'Retiro lógico desde Configuración de cálculo', retireConfirmation).subscribe({

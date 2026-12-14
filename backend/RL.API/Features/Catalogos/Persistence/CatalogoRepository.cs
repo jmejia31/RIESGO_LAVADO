@@ -1092,11 +1092,11 @@ public class CatalogoRepository : ICatalogoRepository
         command.BindByName = true;
         command.CommandText = @"SELECT GREATEST(
                 NVL((SELECT MAX(CAT_VERSION) FROM RL_MR_CATALOGOS WHERE UPPER(TRIM(CAT_CODIGO))=UPPER(TRIM(:codigo))), 0),
-                NVL((SELECT MAX(JSON_VALUE(AUD_DATOS_ANT, '$.version' RETURNING NUMBER DEFAULT NULL ON ERROR))
+                NVL((SELECT MAX(JSON_VALUE(AUD_DATOS_ANT, '$.version' RETURNING NUMBER NULL ON ERROR))
                     FROM RL_AUDITORIA
                    WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_ACCION='DELETE'
-                     AND JSON_VALUE(AUD_DATOS_ANT, '$.evento' RETURNING VARCHAR2(40) DEFAULT NULL ON ERROR)='DELETE_DRAFT'
-                     AND UPPER(TRIM(JSON_VALUE(AUD_DATOS_ANT, '$.codigo' RETURNING VARCHAR2(50) DEFAULT NULL ON ERROR)))=UPPER(TRIM(:codigo))), 0)
+                     AND JSON_VALUE(AUD_DATOS_ANT, '$.evento' RETURNING VARCHAR2(40) NULL ON ERROR)='DELETE_DRAFT'
+                     AND UPPER(TRIM(JSON_VALUE(AUD_DATOS_ANT, '$.codigo' RETURNING VARCHAR2(50) NULL ON ERROR)))=UPPER(TRIM(:codigo))), 0)
             ) + 1 FROM DUAL";
         command.Parameters.Add(new OracleParameter("codigo", codigo));
         return Convert.ToInt32(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture);

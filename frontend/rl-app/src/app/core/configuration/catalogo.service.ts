@@ -158,7 +158,7 @@ export class CatalogoService {
 
   eliminarBorradorMatriz(id: number, comentario?: string | null, confirmation?: CatalogoMutationConfirmation, version?: number | null, revisionToken?: string | null): Observable<boolean> {
     const body: { comentario: string | null; version?: number; revisionToken?: string } = { comentario: comentario ?? null };
-    if (version != null) body.version = version;
+    if (version !== null && version !== undefined) body.version = version;
     if (revisionToken) body.revisionToken = revisionToken;
     return this.http.post<boolean>(
       `${this.apiUrl}/matrices/${id}/eliminar-borrador`,
@@ -169,7 +169,7 @@ export class CatalogoService {
 
   activarMatriz(id: number, comentario?: string | null, confirmation?: CatalogoMutationConfirmation, version?: number | null, revisionToken?: string | null): Observable<boolean> {
     const body: { comentario: string | null; version?: number; revisionToken?: string } = { comentario: comentario ?? null };
-    if (version != null) body.version = version;
+    if (version !== null && version !== undefined) body.version = version;
     if (revisionToken) body.revisionToken = revisionToken;
     return this.http.post<boolean>(
       `${this.apiUrl}/matrices/${id}/activar`,
@@ -180,7 +180,7 @@ export class CatalogoService {
 
   desactivarMatriz(id: number, comentario?: string | null, confirmation?: CatalogoMutationConfirmation, version?: number | null, revisionToken?: string | null): Observable<boolean> {
     const body: { comentario: string | null; version?: number; revisionToken?: string } = { comentario: comentario ?? null };
-    if (version != null) body.version = version;
+    if (version !== null && version !== undefined) body.version = version;
     if (revisionToken) body.revisionToken = revisionToken;
     return this.http.post<boolean>(
       `${this.apiUrl}/matrices/${id}/desactivar`,

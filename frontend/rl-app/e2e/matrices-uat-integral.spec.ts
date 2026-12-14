@@ -2775,6 +2775,7 @@ test('N5-DOBLE-PANEL y N5-CAT-GESTOR: mantiene geometría fija de dos tarjetas e
   let nextElemId = 2000;
   let createdCatalogPosts = 0;
   let createdElementPosts = 0;
+  const catalogEditRequests: string[] = [];
 
   await page.route('**/api/matrices-riesgos/configuracion-calculo/**', async route => {
     const pathname = new URL(route.request().url()).pathname;
@@ -2817,6 +2818,26 @@ test('N5-DOBLE-PANEL y N5-CAT-GESTOR: mantiene geometría fija de dos tarjetas e
         elementos: []
       });
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(id) });
+    }
+    if (req.method() === 'POST' && pathname.endsWith('/matrices/101/versiones')) {
+      catalogEditRequests.push('POST');
+      const [published] = catalogosState;
+      if (!published) throw new Error('Falta el catálogo publicado del escenario');
+      const id = nextCatId++;
+      catalogosState.push({
+        ...published, id, version: 2, activo: false, estado: 'DRAFT', hash: undefined,
+        elementos: published.elementos.map(elemento => ({ ...elemento, id: nextElemId++ }))
+      });
+      return route.fulfill({ status: 200, json: id });
+    }
+    if (req.method() === 'PUT') {
+      catalogEditRequests.push('PUT');
+      const draft = catalogosState.find(c => pathname.endsWith(`/matrices/${c.id}`) && c.estado === 'DRAFT');
+      if (!draft) return route.fulfill({ status: 409, json: false });
+      const body = req.postDataJSON() as { nombre: string; rolSemantico: string };
+      draft.nombre = body.nombre;
+      draft.rolSemantico = body.rolSemantico;
+      return route.fulfill({ status: 200, json: true });
     }
     if (req.method() === 'POST' && pathname.endsWith('/elementos')) {
       createdElementPosts++;
@@ -2954,6 +2975,25 @@ test('N5-DOBLE-PANEL y N5-CAT-GESTOR: mantiene geometría fija de dos tarjetas e
   await createElementResponse;
   await expect(page.locator('.catalog-detail__body')).toContainText('Portal web');
   expect(createdElementPosts).toBe(1);
+
+  await page.locator('.catalog-master').getByText('Área principal', { exact: true }).click();
+  await page.getByRole('button', { name: 'Editar catálogo', exact: true }).click();
+  expect(catalogEditRequests).toEqual([]);
+  await page.locator('#input-cat-nombre').fill('Área principal editada');
+  const saveCatalog = page.locator('#btn-guardar-catalogo-central');
+  await saveCatalog.click();
+  const catalogConfirmation = page.locator('.swal2-popup.institutional-confirmation');
+  await catalogConfirmation.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  await expect(catalogConfirmation).toHaveCount(0);
+  expect(catalogEditRequests).toEqual([]);
+  await saveCatalog.click();
+  await expect(catalogConfirmation).toContainText('Guardar cambios del catálogo');
+  await saveCatalog.dispatchEvent('click');
+  expect(catalogEditRequests).toEqual([]);
+  await confirmarAccionInstitucional(page, 'Guardar cambios');
+  await expect(page.locator('#catalogo-seleccionado-titulo')).toHaveText('Área principal editada');
+  expect(catalogEditRequests).toEqual(['POST', 'PUT']);
+  expect(catalogosState.find(c => c.id === 101)?.nombre).toBe('Área principal');
 
   // Responsive 1024x768 y 390x844 sin overflow horizontal
   for (const narrow of [{ width: 1024, height: 768 }, { width: 390, height: 844 }]) {

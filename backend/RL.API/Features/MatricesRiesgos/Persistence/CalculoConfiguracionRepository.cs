@@ -1692,11 +1692,11 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
         string auditTable = table;
         string sql = $@"SELECT GREATEST(
                 NVL((SELECT MAX({versionColumn}) FROM {table} WHERE {foreignColumn}=:masterId), 0),
-                NVL((SELECT MAX(JSON_VALUE(AUD_DATOS_ANT, '$.version' RETURNING NUMBER DEFAULT NULL ON ERROR))
+                NVL((SELECT MAX(JSON_VALUE(AUD_DATOS_ANT, '$.version' RETURNING NUMBER NULL ON ERROR))
                     FROM RL_AUDITORIA
                    WHERE AUD_TABLA=:auditTable AND AUD_ACCION='DELETE'
-                     AND JSON_VALUE(AUD_DATOS_ANT, '$.evento' RETURNING VARCHAR2(40) DEFAULT NULL ON ERROR)='DELETE_DRAFT'
-                     AND JSON_VALUE(AUD_DATOS_ANT, '$.masterId' RETURNING NUMBER DEFAULT NULL ON ERROR)=:masterId), 0)
+                     AND JSON_VALUE(AUD_DATOS_ANT, '$.evento' RETURNING VARCHAR2(40) NULL ON ERROR)='DELETE_DRAFT'
+                     AND JSON_VALUE(AUD_DATOS_ANT, '$.masterId' RETURNING NUMBER NULL ON ERROR)=:masterId), 0)
             ) + 1 FROM DUAL";
         await using var cmd=Command(sql,c,tx);
         cmd.Parameters.Add(P("masterId",id));
