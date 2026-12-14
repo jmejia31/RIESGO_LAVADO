@@ -7905,3 +7905,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Verificación:** revisión estática y `git diff --check` PASS. Pruebas/build/lint/Docker/XE/Playwright locales no ejecutados por orden. Nuevo Gate pendiente, no se declara PASS.
 - **Pendientes/límites:** 500 de guardado observado por Javier permanece `BLOCKED_EVIDENCE`; Issue #65 abierta, no iniciar A06/Nivel 6. Preservar los cambios ajenos locales fuera del stage y publicar una sola vez.
 - **Continuación:** completar expediente/sidecars, bitácora y registro de Issue #65; realizar push selectivo único; verificar HEAD remoto y enlazar el Quality Gate de `70edd...`.
+# ESTADO VIGENTE — COD — Issue #65 A05-R4, runtime Angular (2026-12-14)
+
+- **Base funcional:** `e1e2eaf85fe5d2971ac69ff64bc94c41ff944f8e`; Gate [49360014865](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/49360014865), job `151904420600`, FAILURE en paso 37.
+- **Resultado real del Gate:** Angular compiló después de resolver los tipos normalizados, pero el runner reportó 1266 PASS y dos fallos runtime (T06-UI-01 y N5-CAT-GESTOR) entre 1268 tests. Backend 1555/0/18, Oracle XE PASS con 47/47 publicaciones, E2E 110 PASS/0 FAIL/7 SKIP. El resultado es del SHA base, no del nuevo commit.
+- **Cambios funcionales:** `da94d13816b9007a0b4f67c3c42335b46e96acb8` captura la línea base vacía en creación de catálogo para detectar cambios pendientes. La prueba T06 ahora inicia el flujo gobernado mediante los servicios tipados. La prueba N5-CAT-GESTOR confirma que DRAFT no admite retiro y usa revisión aprobada ID 200 para el escenario de retiro con recarga fallida.
+- **Verificación:** revisión estática focal y `git diff --check` PASS. Pruebas, compilaciones, lint, Docker, XE y Playwright locales no ejecutados por orden.
+- **Estado:** expediente/checksums, stage documental y un solo push selectivo por completar. Gate para el nuevo SHA pendiente de GitHub Actions. HTTP 500 real al guardar catálogo sigue `BLOCKED_EVIDENCE`. Issue #65 abierta; A06/Nivel 6 no iniciados.
+- **Continuación:** verificar checksums sobre el expediente definitivo, commit documental, push selectivo único, confirmar HEAD remoto y registrar enlace/resultado del nuevo Gate sin atribuir aprobación anticipada.
