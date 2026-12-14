@@ -58,9 +58,10 @@ public sealed class CatalogApprovalRevisionContractTests
         int end = source.IndexOf("public async Task<bool> ActualizarCatalogoMatricesAsync", start, System.StringComparison.Ordinal);
         string method = source[start..end];
         Assert.Contains("UPPER(TRIM(CAT_CODIGO))=UPPER(TRIM(:codigo)) ORDER BY CAT_ID FOR UPDATE", method, System.StringComparison.Ordinal);
+        Assert.Contains("var priorRows = canonicalRows.Where(row => row.Id != catalogoId).ToArray()", method, System.StringComparison.Ordinal);
         Assert.Contains("activeCanonicalRows.Length > 1", method, System.StringComparison.Ordinal);
-        Assert.Contains("activeCanonicalRows.Any(row => !string.Equals(row.Code, codigo, StringComparison.Ordinal))", method, System.StringComparison.Ordinal);
-        Assert.Contains("canonicalRows.Any(row => row.Id != catalogoId)", method, System.StringComparison.Ordinal);
+        Assert.Contains("eligiblePriorRows.Length > 1", method, System.StringComparison.Ordinal);
+        Assert.Contains("priorRows.Any(row => !string.Equals(row.Code, codigo, StringComparison.Ordinal))", method, System.StringComparison.Ordinal);
         Assert.Contains("la aprobación se canceló sin reactivar ni renombrar identidades", method, System.StringComparison.Ordinal);
     }
 
