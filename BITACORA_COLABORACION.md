@@ -15372,3 +15372,8 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 
 - Base `01aae290a93a0c7c04e3d54d97147c39d9ccca57`. Gate base `49324963080 FAILURE`, paso 29 con 12 PASS/4 FAIL. Se reemplaza SQL/JSON no compatible con Oracle 11g por lectura parametrizada de CLOB y parsing estructurado, se arreglan binds y se transmiten confirmaciones en dos operaciones de elementos.
 - Se incorporan regresiones XE de numeración, edición/clonación y publicación. No se ejecutaron tests/build/lint ni se accedió a Oracle institucional. Stage y push selectivos pendientes del cierre documental.
+
+# 2026-12-14 — COD — A05-R3
+
+- Base `3f669dbda49c742b61b01da9a464f4d3595cc92f`. Gate final previo `49328166390 FAILURE` por import JSON duplicado; Gate `49328080509 CANCELLED`. Se eliminó el import duplicado, se reforzó el fail-closed en propiedades de reserva y se mejoró diagnóstico de concurrencia sin cambiar la expectativa de una alta.
+- Se revisaron imports, consultas y binds tocados. Sin pruebas/build/restore/lint/XE/Playwright locales ni acceso Oracle institucional. Pruebas adicionales de CLOB grande y pines aún pendientes de CI.

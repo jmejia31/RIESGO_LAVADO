@@ -7851,3 +7851,8 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Base `01aae290a93a0c7c04e3d54d97147c39d9ccca57`. Gate base `49324963080 FAILURE`, paso 29 12 PASS/4 FAIL. Causa Oracle 11g: SQL/JSON no soportado en numeración.
 - Se lee el CLOB completo de auditoría y se procesa JSON en C# para reservar versiones sin reciclar. Binds con nombre revisados. Reordenar/activar elementos entrega el consentimiento ya otorgado al preparador de borrador.
 - Regresiones XE/E2E nuevas pendientes de CI. Validación local e institucional no ejecutada. Issue #65 abierta, Nivel 6 no iniciado.
+
+# Estado vigente — 2026-12-14 — COD — A05-R3
+
+- Base `3f669dbda49c742b61b01da9a464f4d3595cc92f`. Gate final anterior `49328166390 FAILURE` en compilación por import duplicado. Se retira esa directiva, se refuerza validación de reserva y se informan excepciones de concurrencia conservando aserción exacta.
+- CLOB >32K, casos adicionales de pines/supersesión y CI quedan pendientes, sin afirmar certificación. Sin ejecución local ni acceso Oracle institucional. Issue #65 abierta.

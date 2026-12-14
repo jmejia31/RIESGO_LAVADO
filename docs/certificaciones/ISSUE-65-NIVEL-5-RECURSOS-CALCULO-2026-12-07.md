@@ -1521,6 +1521,14 @@ Resultados previamente verdes —incluidos Oracle XE, 47/47 publicaciones, pins,
 - Regresiones preparadas en Oracle XE y Playwright. A05-E04 ejecuta las tres altas de versión después de comprobar la eliminación física. El catálogo prueba clonación, dos ediciones del mismo borrador, versión y hash previo preservados y rechazo del token capturado antes de editar. Playwright conserva el interceptor activo y comprueba cancelación, clic repetido y la secuencia POST y PUT con una confirmación. CI y UAT pendientes.
 - `SOURCE_CODE_SHA=65c76300b9ef62446defdff15a3f3da1cbadcf85`. `EVIDENCE_COMMIT_SHA=SELF_COMMIT_SHA`. `SECURITY_SCAN=PENDING_GITHUB_ACTIONS`. `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW`. El antecedente de descarte de otro flujo sigue sujeto a su propia evidencia. Issue #65 abierta.
 
+## A05-R3 — guardas de reservas y regresión de concurrencia — 2026-12-14 — COD
+
+- Gate `49328166390` FAILURE por CS0105 de import duplicado en `CatalogoRepository.cs`. Gate `49328080509` CANCELLED durante inicialización. Ninguno ejecutó el bloque completo de A05.
+- Se eliminó una sola importación `System.Text.Json` duplicada. Las reservas `DELETE_DRAFT` ahora exigen objeto, evento y campos de identidad/versionado únicos; códigos vacíos, masterId no positivo, versión no positiva y propiedades duplicadas producen error explícito. Se ignoran eventos DELETE que no son DELETE_DRAFT. La lectura continúa usando CLOB íntegro.
+- La prueba concurrente mantiene exactamente una alta exitosa y ahora reporta la excepción real de cada tarea si falla. Los escenarios físicos previos de E01–E10 se preservan; los casos de gran CLOB, reservas ambiguas, pines/supersesión adicionales y E2E completo siguen pendientes de ejecución CI y aceptación Javier/CHAT.
+- La auditoría existente enlaza datos como parámetros Oracle sin especificar OracleDbType.Clob. La ruta física con CLOB mayor de 32K queda pendiente de evidencia CI, no se declara compatible por inspección.
+- `SOURCE_CODE_SHA / FUNCTIONAL_COMMIT_SHA=8567acb94808151023b73058d7a512b8965606af`. Incluye regresión de diagnóstico concurrente y guardas JSON estrictas.
+
 ## A05-R2 — Oracle 11g y confirmación única — 2026-12-14 — COD
 
 - Gate base [49324963080](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/49324963080): 12 PASS/4 FAIL en paso 29. Este resultado es heredado.
