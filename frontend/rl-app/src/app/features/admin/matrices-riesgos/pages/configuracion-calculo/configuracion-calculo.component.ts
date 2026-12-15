@@ -501,6 +501,10 @@ export class ConfiguracionCalculoComponent implements OnInit {
         const targetId = seleccionarIdTrasCarga !== undefined ? seleccionarIdTrasCarga : (this.catalogoSeleccionado()?.id ?? null);
         if (targetId !== null) {
           this.catalogoSeleccionado.set(items.find(item => item.id === targetId) ?? null);
+        } else if (seleccionarIdTrasCarga === null) {
+          // null is an explicit "close" instruction; do not keep a DRAFT
+          // that the server already deleted in the selected detail panel.
+          this.aplicarCierreDetalleCatalogo();
         }
         // Una selección explícita tras recarga debe poder administrar incluso un catálogo inactivo.
         // El filtro de la biblioteca no invalida una identidad física seleccionada explícitamente.
@@ -1761,7 +1765,15 @@ export class ConfiguracionCalculoComponent implements OnInit {
       next: ok => {
         this.catalogoGuardando.set(false);
         if (ok !== true) { this.establecerError('No se pudo eliminar físicamente el borrador del catálogo.'); return; }
-        this.cargarCatalogosBiblioteca(null, 'Borrador de catálogo eliminado; la revisión publicada permanece intacta.', true);
+        // The deleted DRAFT is no longer selectable. Prefer the existing
+        // approved/legacy active version after an authoritative reload.
+        const vigenteId = this.catalogosBiblioteca().find(item =>
+          item.id !== sel.id
+          && item.codigo.trim().toUpperCase() === codigo
+          && item.activo
+          && (item.estadoCodigo === 'APPROVED' || item.estadoCodigo === 'LEGACY_REVIEW'))?.id ?? null;
+        this.aplicarCierreDetalleCatalogo();
+        this.cargarCatalogosBiblioteca(vigenteId, 'Borrador de catálogo eliminado; la revisión publicada permanece intacta.', true);
       },
       error: error => { this.catalogoGuardando.set(false); this.establecerError(this.mensajeError(error, 'No se pudo eliminar físicamente el borrador del catálogo.')); }
     });

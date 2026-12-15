@@ -1392,17 +1392,20 @@ public class CatalogoRepository : ICatalogoRepository
         command.CommandText = "SELECT NVL(MAX(CAT_VERSION),0) FROM RL_MR_CATALOGOS WHERE UPPER(TRIM(CAT_CODIGO))=UPPER(TRIM(:codigo))";
         command.Parameters.Add(new OracleParameter("codigo", codigo));
         int current = Convert.ToInt32(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture);
-        int reserved = await MaxDeletedCatalogVersionAsync(connection, transaction, codigo);
-        return checked(Math.Max(current, reserved) + 1);
+        // A DRAFT removed physically is not a formal version anymore.
+        // Keep its immutable DELETE audit (identified by CAT_ID) and validate
+        // that audit, but never reserve the deleted draft's display number.
+        // The catalog table lock and composite code/version UQ protect writers.
+        await ValidateDeletedCatalogAuditIntegrityAsync(connection, transaction);
+        return checked(current + 1);
     }
 
-    private static async Task<int> MaxDeletedCatalogVersionAsync(OracleConnection connection, OracleTransaction transaction, string codigo)
+    private static async Task ValidateDeletedCatalogAuditIntegrityAsync(OracleConnection connection, OracleTransaction transaction)
     {
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.BindByName = true;
         command.CommandText = "SELECT AUD_ID,AUD_REGISTRO_ID,AUD_DATOS_ANT,AUD_DATOS_NVO FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_ACCION='DELETE'";
-        int max = 0;
         await using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
         {
@@ -1461,9 +1464,9 @@ public class CatalogoRepository : ICatalogoRepository
                 || ReadPositiveJsonInt32(detail, "version", auditId) != beforeVersion)
                 throw new InvalidOperationException($"Snapshots anterior/posterior contradictorios en reserva de catálogo {auditId}.");
 
-            if (string.Equals(beforeCode.Trim(), codigo.Trim(), StringComparison.OrdinalIgnoreCase)) max = Math.Max(max, beforeVersion);
+            // CAT_ID remains the immutable identity of this deleted attempt,
+            // even when a subsequent draft reuses CAT_VERSION.
         }
-        return max;
     }
 
     private static bool IsKnownLegacyCatalogRetirement(JsonElement root)

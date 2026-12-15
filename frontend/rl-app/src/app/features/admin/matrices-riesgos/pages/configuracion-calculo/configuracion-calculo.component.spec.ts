@@ -468,9 +468,16 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(draft.activo).toBe(false);
     await component.seleccionarCatalogo(draft);
     expect(component.catalogoAdmiteRetiro(draft)).toBe(false);
+    // The next admin response must be authoritative: the deleted v2 is gone.
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [approvedDto] }));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([approvedDto]));
+    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
     await component.eliminarBorradorCatalogo();
     expect(catalogosService.eliminarBorradorMatriz).toHaveBeenCalledWith(812, expect.any(String), expect.any(Object), 2, null);
     expect(catalogosService.descartarBorradorMatriz).not.toHaveBeenCalled();
+    expect(component.catalogosBiblioteca().some(item => item.id === 812)).toBe(false);
+    expect(component.catalogoSeleccionado()?.id).toBe(810);
+    expect(component.versionesCatalogoSeleccionado().map(v => v.version)).toEqual([1]);
 
     cargarCatalogosA05([approvedDto], [approvedDto], 810);
     const activeApproved = obtenerCatalogoNormalizado(810);
