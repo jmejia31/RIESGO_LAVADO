@@ -1586,12 +1586,14 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         Assert.Equal(catalogHash, await ScalarTextAsync(connection, "SELECT CAT_HASH FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catalogV1Id)));
         Assert.Equal(HttpStatusCode.OK, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogV1Id}/retirar", new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Retiro terminal A05"), 1001, SystemRoles.Administrador)).StatusCode);
         Assert.Equal("RETIRED", await ScalarTextAsync(connection, "SELECT CAT_ESTADO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catalogV1Id)));
-        // Retain audit of deleted drafts while keeping only approved v1
-        // physically present after deleting the last v2.
+        // E09 still requires a real v2 DRAFT to exercise audit-failure rollback.
+        // Retiring v1 must leave that DRAFT and the earlier deletion audit intact.
         Assert.Equal(1, await ScalarIntAsync(connection,
-            "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_CODIGO='CAT_I65_A05_MULTI' AND CAT_VERSION=1"));
-        Assert.Equal(0, await ScalarIntAsync(connection,
-            "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_CODIGO='CAT_I65_A05_MULTI' AND CAT_ESTADO='DRAFT'"));
+            "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_ID=:id AND CAT_VERSION=1 AND CAT_ESTADO='RETIRED'",
+            ("id", catalogV1Id)));
+        Assert.Equal(1, await ScalarIntAsync(connection,
+            "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_ID=:id AND CAT_VERSION=2 AND CAT_ESTADO='DRAFT'",
+            ("id", catalogV2ForRollbackId)));
         Assert.Equal(1, await ScalarIntAsync(connection,
             "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='DELETE'",
             ("id", catalogV2RecreatedId.ToString(CultureInfo.InvariantCulture))));
@@ -1635,6 +1637,26 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         Assert.Equal(1, await ScalarIntAsync(connection, "SELECT COUNT(*) FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_ID=:id", ("id", rollbackElementId)));
         Assert.Equal(0, await ScalarIntAsync(connection, "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='DELETE'", ("id", catalogV2ForRollbackId.ToString(CultureInfo.InvariantCulture))));
         Assert.Equal(HttpStatusCode.OK, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogV2ForRollbackId}/eliminar-borrador", new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Eliminar A05", null, catalogV4.Version, catalogV4.RevisionToken), 1001, SystemRoles.Administrador)).StatusCode);
+        // Only after the successful E09 deletion should no v2 DRAFT exist.
+        // The retired v1, its elements/history and all deleted-DRAFT audits remain.
+        Assert.Equal(0, await ScalarIntAsync(connection,
+            "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catalogV2ForRollbackId)));
+        Assert.Equal(0, await ScalarIntAsync(connection,
+            "SELECT COUNT(*) FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_CATALOGO_ID=:id", ("id", catalogV2ForRollbackId)));
+        Assert.Equal(0, await ScalarIntAsync(connection,
+            "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_CODIGO='CAT_I65_A05_MULTI' AND CAT_ESTADO='DRAFT'"));
+        Assert.Equal(1, await ScalarIntAsync(connection,
+            "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_ID=:id AND CAT_VERSION=1 AND CAT_ESTADO='RETIRED'", ("id", catalogV1Id)));
+        Assert.Equal(2, await ScalarIntAsync(connection,
+            "SELECT COUNT(*) FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_CATALOGO_ID=:id", ("id", catalogV1Id)));
+        Assert.Equal(catalogRevisionCount, await ScalarIntAsync(connection,
+            "SELECT COUNT(*) FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_CATALOGO_ID=:id", ("id", catalogV1Id)));
+        Assert.Equal(1, await ScalarIntAsync(connection,
+            "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='DELETE'",
+            ("id", catalogV2ForRollbackId.ToString(CultureInfo.InvariantCulture))));
+        Assert.Equal(1, await ScalarIntAsync(connection,
+            "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='DELETE'",
+            ("id", catalogV2Id.ToString(CultureInfo.InvariantCulture))));
         output.WriteLine("ISSUE65_XE_A05_E09=PASS");
 
         // A05-E10: authoritative reads exclude the deleted draft and preserve the approved catalog/history.
