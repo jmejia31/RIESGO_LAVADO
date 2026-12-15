@@ -1830,7 +1830,7 @@ public static class Program
 
     private static async Task<int> EjecutarGobernanzaCatalogosAsync(string repoRoot, bool aplicar)
     {
-        string stage = aplicar ? "apply" : "preflight";
+        string operation = aplicar ? "apply" : "preflight";
         string? connectionString = Environment.GetEnvironmentVariable("RL_ORACLE_CONNECTION_STRING");
         if (string.IsNullOrWhiteSpace(connectionString))
         {
@@ -1843,30 +1843,34 @@ public static class Program
         {
             await using var conn = new OracleConnection(connectionString);
             await conn.OpenAsync();
-            CatalogLibrarySchemaState state = await CatalogWorkflowSchema.InspectAsync(conn);
-            if (state == CatalogLibrarySchemaState.Governed)
+            CatalogLibrarySchemaState schemaState = await CatalogWorkflowSchema.InspectAsync(conn);
+            CatalogGovernanceMigrationStage stage =
+                await CatalogWorkflowSchema.InspectMigrationStageAsync(conn, schemaState);
+
+            if (stage == CatalogGovernanceMigrationStage.AlreadyApplied)
             {
                 await EjecutarScriptGobernanzaAsync(conn, Path.Combine(repoRoot, "database", "19_matrices_riesgos", "transicion", "67_precheck_catalogos_gobernanza_solo_lectura.sql"));
                 await EjecutarScriptGobernanzaAsync(conn, Path.Combine(repoRoot, "database", "19_matrices_riesgos", "transicion", "69_postcheck_catalogos_gobernanza_solo_lectura.sql"));
                 await RL.API.Features.Catalogos.Persistence.CatalogGovernancePostcheckValidator.VerifyAsync(conn);
-                if (!aplicar)
-                {
-                    Console.WriteLine("CATALOG_GOVERNANCE_PREFLIGHT=PASS_IDEMPOTENT");
-                    return 0;
-                }
-
-                Console.WriteLine("CATALOG_GOVERNANCE_APPLY=PASS_IDEMPOTENT");
+                Console.WriteLine(aplicar
+                    ? "CATALOG_GOVERNANCE_APPLY=PASS_IDEMPOTENT"
+                    : "CATALOG_GOVERNANCE_PREFLIGHT=PASS_IDEMPOTENT");
                 return 0;
             }
 
-            if (state != CatalogLibrarySchemaState.BasePersisted)
-                throw new InvalidOperationException($"El esquema no es BasePersisted ni Governed: {state}.");
-
-            List<CatalogGovernancePlanRow> plan = await LeerPlanGobernanzaAsync(conn);
+            bool governedSnapshots = stage == CatalogGovernanceMigrationStage.HybridConstraintUpgrade;
+            List<CatalogGovernancePlanRow> plan = await LeerPlanGobernanzaAsync(conn, governedSnapshots);
+            // Before any irreversible DDL, verify governed master headers, SHA-256,
+            // approved snapshot and active elements with the authoritative validator.
+            // SQL 69 cannot pass until legacy UQ is replaced, but this .NET data
+            // postcheck is already applicable to the hybrid governed schema.
+            if (governedSnapshots)
+                await RL.API.Features.Catalogos.Persistence.CatalogGovernancePostcheckValidator.VerifyAsync(conn);
             if (!aplicar)
             {
                 await EjecutarScriptGobernanzaAsync(conn, Path.Combine(repoRoot, "database", "19_matrices_riesgos", "transicion", "67_precheck_catalogos_gobernanza_solo_lectura.sql"));
-                Console.WriteLine($"CATALOG_GOVERNANCE_PREFLIGHT=PASS");
+                Console.WriteLine("CATALOG_GOVERNANCE_PREFLIGHT=PASS_NEEDS_DDL_68");
+                Console.WriteLine($"CATALOG_GOVERNANCE_MIGRATION_STAGE={stage}");
                 Console.WriteLine($"CATALOG_GOVERNANCE_PLAN_ROWS={plan.Count}");
                 return 0;
             }
@@ -1876,12 +1880,16 @@ public static class Program
             await EjecutarScriptGobernanzaAsync(conn, Path.Combine(repoRoot, "database", "19_matrices_riesgos", "transicion", "67_precheck_catalogos_gobernanza_solo_lectura.sql"));
             plan = await LeerPlanGobernanzaAsync(conn);
             await EjecutarScriptGobernanzaAsync(conn, Path.Combine(repoRoot, "database", "19_matrices_riesgos", "transicion", "68_ddl_catalogos_gobernanza_propuesta.sql"));
-            List<CatalogGovernancePlanRow> planAfterDdl = await LeerPlanGobernanzaAsync(conn);
+            List<CatalogGovernancePlanRow> planAfterDdl = await LeerPlanGobernanzaAsync(conn, governedSnapshots);
             VerificarPlanSinCambios(plan, planAfterDdl);
-            await AplicarRolesGobernanzaAsync(conn, plan);
+            // BasePersisted requires metadata transfer. Governed + legacy UQ
+            // already has approved versions, hashes and roles. Never rewrite them.
+            if (stage == CatalogGovernanceMigrationStage.BaseUpgrade)
+                await AplicarRolesGobernanzaAsync(conn, plan);
             await EjecutarScriptGobernanzaAsync(conn, Path.Combine(repoRoot, "database", "19_matrices_riesgos", "transicion", "69_postcheck_catalogos_gobernanza_solo_lectura.sql"));
             var report = await RL.API.Features.Catalogos.Persistence.CatalogGovernancePostcheckValidator.VerifyAsync(conn);
             Console.WriteLine("CATALOG_GOVERNANCE_APPLY=PASS");
+            Console.WriteLine($"CATALOG_GOVERNANCE_MIGRATION_STAGE={stage}");
             Console.WriteLine($"CATALOGOS_ACTIVOS_VERIFICADOS={report.ActiveCatalogsVerified}");
             Console.WriteLine($"ELEMENTOS_ACTIVOS_VERIFICADOS={report.ActiveElementsVerified}");
             return 0;
@@ -1889,13 +1897,13 @@ public static class Program
         catch (Exception ex)
         {
             Console.Error.WriteLine("CATALOG_GOVERNANCE=FAIL");
-            Console.Error.WriteLine($"ETAPA={stage}");
+            Console.Error.WriteLine($"ETAPA={operation}");
             Console.Error.WriteLine($"ERROR CONTROLADO: {ex.Message}");
             return 1;
         }
     }
 
-    private static async Task<List<CatalogGovernancePlanRow>> LeerPlanGobernanzaAsync(OracleConnection conn)
+    private static async Task<List<CatalogGovernancePlanRow>> LeerPlanGobernanzaAsync(OracleConnection conn, bool governedSnapshots)
     {
         const string sql = """
             SELECT c.CAT_ID, c.CAT_CODIGO, c.CAT_NOMBRE, c.CAT_ACTIVO,
@@ -1944,7 +1952,7 @@ public static class Program
                     throw new InvalidOperationException($"Revisión incompleta para {codigo}.");
                 role = RL.API.Features.Catalogos.Persistence.CatalogGovernancePostcheckValidator
                     .ValidateSnapshotForGovernance(snapshot, codigo, nombre, revisionHash);
-                await ValidarElementosPlanAsync(conn, id, codigo, snapshot);
+                await ValidarElementosPlanAsync(conn, id, codigo, snapshot, governedSnapshots);
             }
             else if (activo)
             {
@@ -1983,7 +1991,7 @@ public static class Program
         }
     }
 
-    private static async Task ValidarElementosPlanAsync(OracleConnection conn, long catalogId, string codigo, string snapshotJson)
+    private static async Task ValidarElementosPlanAsync(OracleConnection conn, long catalogId, string codigo, string snapshotJson, bool governedSnapshots)
     {
         JsonObject root = JsonNode.Parse(snapshotJson) as JsonObject
             ?? throw new InvalidOperationException($"Snapshot no objeto para {codigo}.");
@@ -2005,12 +2013,14 @@ public static class Program
                 throw new InvalidOperationException($"Elemento duplicado en snapshot para {codigo}: {itemCode}.");
             bool active = item["activo"]?.GetValue<bool>() ?? true;
             int order = item["orden"]?.GetValue<int>() ?? fallbackOrder;
-            expected.Add((itemCode, itemValue, order, active));
+            if (!governedSnapshots || active)
+                expected.Add((itemCode, itemValue, order, active));
         }
 
         var actual = new List<(string Codigo, string Valor, int Orden, bool Activo)>();
         var actualCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        const string sql = "SELECT ELE_CODIGO,ELE_VALOR,ELE_ORDEN,ELE_ACTIVO FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_CATALOGO_ID=:id";
+        string sql = "SELECT ELE_CODIGO,ELE_VALOR,ELE_ORDEN,ELE_ACTIVO FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_CATALOGO_ID=:id"
+            + (governedSnapshots ? " AND ELE_ACTIVO=1" : string.Empty);
         await using (var cmd = new OracleCommand(sql, conn) { BindByName = true })
         {
             cmd.Parameters.Add("id", catalogId);

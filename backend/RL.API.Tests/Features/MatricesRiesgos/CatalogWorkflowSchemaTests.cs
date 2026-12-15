@@ -67,6 +67,55 @@ public sealed class CatalogWorkflowSchemaTests
         CatalogWorkflowSchema.EnsureLibraryAvailable(state);
     }
 
+    [Theory]
+    [InlineData(CatalogLibrarySchemaState.BasePersisted, CatalogGovernanceMigrationStage.BaseUpgrade)]
+    [InlineData(CatalogLibrarySchemaState.Governed, CatalogGovernanceMigrationStage.HybridConstraintUpgrade)]
+    public void MigracionCatalogos_RestriccionHeredadaIdentificaActualizacionPendiente(
+        CatalogLibrarySchemaState schema, CatalogGovernanceMigrationStage expected)
+    {
+        Assert.Equal(expected, CatalogWorkflowSchema.ClassifyMigrationStage(
+            schema, legacyCodeUniqueCount: 1, allCodeOnlyUniqueCount: 1,
+            versionUniqueCount: 0, activeUniqueIndexCount: 0));
+    }
+
+    [Fact]
+    public void MigracionCatalogos_DdlCompletoEsIdempotenteSoloConContratoFisico()
+    {
+        Assert.Equal(CatalogGovernanceMigrationStage.AlreadyApplied,
+            CatalogWorkflowSchema.ClassifyMigrationStage(
+                CatalogLibrarySchemaState.Governed, 0, 0, 1, 1));
+    }
+
+    [Theory]
+    [InlineData(CatalogLibrarySchemaState.Governed, 1, 1, 1, 0)]
+    [InlineData(CatalogLibrarySchemaState.Governed, 0, 0, 1, 0)]
+    [InlineData(CatalogLibrarySchemaState.Governed, 0, 0, 0, 1)]
+    [InlineData(CatalogLibrarySchemaState.Governed, 1, 2, 0, 0)]
+    [InlineData(CatalogLibrarySchemaState.BasePersisted, 0, 0, 0, 0)]
+    [InlineData(CatalogLibrarySchemaState.BasePersisted, 1, 1, 1, 1)]
+    [InlineData(CatalogLibrarySchemaState.Inconsistent, 1, 1, 0, 0)]
+    [InlineData(CatalogLibrarySchemaState.Incomplete, 1, 1, 0, 0)]
+    public void MigracionCatalogos_TopologiasParcialesONoReconocidasFallanCerradas(
+        CatalogLibrarySchemaState schema, int legacyUq, int allCodeUq, int versionUq, int activeIndex)
+    {
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            CatalogWorkflowSchema.ClassifyMigrationStage(schema, legacyUq, allCodeUq, versionUq, activeIndex));
+        Assert.Contains("Migración de catálogos bloqueada", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MigradorCatalogos_NoTrataColumnasGovernedComoDDLCompleto()
+    {
+        string root = FindRepositoryRoot();
+        string source = File.ReadAllText(Path.Combine(root, "tools", "MatricesRiesgosMigrator", "Program.cs"));
+        Assert.Contains("CatalogWorkflowSchema.InspectMigrationStageAsync", source, StringComparison.Ordinal);
+        Assert.Contains("CatalogGovernanceMigrationStage.HybridConstraintUpgrade", source, StringComparison.Ordinal);
+        Assert.Contains("CatalogGovernanceMigrationStage.BaseUpgrade", source, StringComparison.Ordinal);
+        Assert.Contains("ValidarElementosPlanAsync(conn, id, codigo, snapshot, governedSnapshots)", source, StringComparison.Ordinal);
+        Assert.Contains("if (stage == CatalogGovernanceMigrationStage.BaseUpgrade)", source, StringComparison.Ordinal);
+        Assert.Contains("if (stage == CatalogGovernanceMigrationStage.AlreadyApplied)", source, StringComparison.Ordinal);
+    }
+
     private static string FindRepositoryRoot()
     {
         DirectoryInfo? directory = new(AppContext.BaseDirectory);

@@ -26,6 +26,85 @@ public static class CatalogWorkflowSchema
         "CAT_CREADOR_ID", "CAT_APROBADOR_ID", "CAT_FECHA_APROBACION", "CAT_COMENTARIO_APROBACION"
     ];
 
+    /// <summary>
+    /// Inspects uniqueness topology independently of the eight governance columns.
+    /// Governed columns can coexist with legacy code uniqueness, blocking catalog v2.
+    /// </summary>
+    public static async Task<CatalogGovernanceMigrationStage> InspectMigrationStageAsync(
+        OracleConnection connection, CatalogLibrarySchemaState schemaState)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        const string sql = """
+            SELECT
+                (SELECT COUNT(*) FROM USER_CONSTRAINTS
+                  WHERE TABLE_NAME='RL_MR_CATALOGOS'
+                    AND CONSTRAINT_NAME='UQ_RL_MR_CAT_COD' AND CONSTRAINT_TYPE='U'),
+                (SELECT COUNT(*) FROM (
+                    SELECT c.CONSTRAINT_NAME
+                      FROM USER_CONSTRAINTS c
+                      JOIN USER_CONS_COLUMNS cc
+                        ON cc.CONSTRAINT_NAME=c.CONSTRAINT_NAME
+                       AND cc.TABLE_NAME=c.TABLE_NAME
+                     WHERE c.TABLE_NAME='RL_MR_CATALOGOS'
+                       AND c.CONSTRAINT_TYPE='U'
+                     GROUP BY c.CONSTRAINT_NAME
+                    HAVING COUNT(*)=1 AND MAX(cc.COLUMN_NAME)='CAT_CODIGO'
+                )),
+                (SELECT COUNT(*) FROM USER_CONSTRAINTS
+                  WHERE TABLE_NAME='RL_MR_CATALOGOS'
+                    AND CONSTRAINT_NAME='UQ_RL_MR_CAT_COD_VER' AND CONSTRAINT_TYPE='U'),
+                (SELECT COUNT(*) FROM USER_INDEXES
+                  WHERE TABLE_NAME='RL_MR_CATALOGOS'
+                    AND INDEX_NAME='UX_RL_MR_CAT_COD_ACTIVO')
+              FROM DUAL
+            """;
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        await using var reader = await command.ExecuteReaderAsync();
+        if (!await reader.ReadAsync())
+            throw new InvalidOperationException("No se pudo inspeccionar la topología física de versiones de catálogos.");
+        return ClassifyMigrationStage(
+            schemaState,
+            Convert.ToInt32(reader[0], CultureInfo.InvariantCulture),
+            Convert.ToInt32(reader[1], CultureInfo.InvariantCulture),
+            Convert.ToInt32(reader[2], CultureInfo.InvariantCulture),
+            Convert.ToInt32(reader[3], CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>
+    /// Rejects partial/unknown uniqueness structures before any catalog DDL.
+    /// SQL 69 remains authoritative for exact index and constraint definitions.
+    /// </summary>
+    public static CatalogGovernanceMigrationStage ClassifyMigrationStage(
+        CatalogLibrarySchemaState schemaState,
+        int legacyCodeUniqueCount,
+        int allCodeOnlyUniqueCount,
+        int versionUniqueCount,
+        int activeUniqueIndexCount)
+    {
+        bool legacyTopology = legacyCodeUniqueCount == 1
+            && allCodeOnlyUniqueCount == 1
+            && versionUniqueCount == 0
+            && activeUniqueIndexCount == 0;
+        bool versionedTopology = legacyCodeUniqueCount == 0
+            && allCodeOnlyUniqueCount == 0
+            && versionUniqueCount == 1
+            && activeUniqueIndexCount == 1;
+
+        if (schemaState == CatalogLibrarySchemaState.BasePersisted && legacyTopology)
+            return CatalogGovernanceMigrationStage.BaseUpgrade;
+        if (schemaState == CatalogLibrarySchemaState.Governed && legacyTopology)
+            return CatalogGovernanceMigrationStage.HybridConstraintUpgrade;
+        if (schemaState == CatalogLibrarySchemaState.Governed && versionedTopology)
+            return CatalogGovernanceMigrationStage.AlreadyApplied;
+
+        throw new InvalidOperationException(
+            "Migración de catálogos bloqueada: estructura parcial o desconocida de unicidad " +
+            $"(schema={schemaState}, legacyUq={legacyCodeUniqueCount}, uqCodigo={allCodeOnlyUniqueCount}, " +
+            $"uqCodigoVersion={versionUniqueCount}, indiceActivo={activeUniqueIndexCount}). " +
+            "Requiere reconciliación DBA sin eliminación automática de restricciones.");
+    }
+
     public static void EnsureLibraryAvailable(CatalogLibrarySchemaState schemaState)
     {
         if (schemaState is not (CatalogLibrarySchemaState.BasePersisted or CatalogLibrarySchemaState.Governed))
@@ -212,4 +291,11 @@ public enum CatalogLibrarySchemaState
     Inconsistent,
     BasePersisted,
     Governed
+}
+
+public enum CatalogGovernanceMigrationStage
+{
+    BaseUpgrade,
+    HybridConstraintUpgrade,
+    AlreadyApplied
 }
