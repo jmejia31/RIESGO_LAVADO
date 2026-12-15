@@ -1631,6 +1631,62 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(component.modoParametro()).toBe('edit');
   });
 
+  it('A05-R5-REGRESION: una revisión administrativa v2 conserva CAT_VERSION v1 y permite guardar nuevamente', async () => {
+    const maestro: CatalogoBibliotecaDto = {
+      id: 44, codigo: 'CAT_PRUEBA_NIVEL5', nombre: 'Catálogo de prueba Nivel 5',
+      activo: true, version: 1, estado: 'APPROVED', hash: 'b'.repeat(64),
+      rolSemantico: 'CAPTURA', revisionToken: 'revision-token-vigente-2',
+      elementos: [
+        { id: 91, codigo: 'A', valor: 'Opción A', orden: 2, activo: true },
+        { id: 92, codigo: 'B', valor: 'Opción B', orden: 1, activo: true }
+      ]
+    };
+    // La lectura de biblioteca devuelve la última CREV_VERSION=2, pero NO equivale a CAT_VERSION=1.
+    const revisionPersistida: CatalogoBibliotecaDto = { ...maestro, version: 2 };
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({
+      flujoGobernadoDisponible: true, catalogos: [maestro]
+    }));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([revisionPersistida]));
+    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
+    component.cargarCatalogosBiblioteca(44);
+
+    const seleccionado = component.catalogoSeleccionado();
+    expect(seleccionado?.version).toBe(1);
+    expect(seleccionado?.revisionToken).toBe('revision-token-vigente-2');
+
+    component.reordenarElementoCatalogo(maestro.elementos[0], -1);
+    expect(component.catalogoTieneCambiosPendientesLocales()).toBe(true);
+    catalogosService.guardarCambiosMatriz.mockReturnValueOnce(of({
+      ...maestro, elementos: [
+        { id: 91, codigo: 'A', valor: 'Opción A', orden: 1, activo: true },
+        { id: 92, codigo: 'B', valor: 'Opción B', orden: 2, activo: true }
+      ]
+    }));
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({
+      flujoGobernadoDisponible: true, catalogos: [{
+        ...maestro, revisionToken: 'revision-token-vigente-3', elementos: [
+          { id: 91, codigo: 'A', valor: 'Opción A', orden: 1, activo: true },
+          { id: 92, codigo: 'B', valor: 'Opción B', orden: 2, activo: true }
+        ]
+      }]
+    }));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([{
+      ...revisionPersistida, version: 3, elementos: [
+        { id: 91, codigo: 'A', valor: 'Opción A', orden: 1, activo: true },
+        { id: 92, codigo: 'B', valor: 'Opción B', orden: 2, activo: true }
+      ]
+    }]));
+    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
+    expect(await component.guardarCambiosCatalogoPendientes()).toBe(true);
+    expect(catalogosService.guardarCambiosMatriz).toHaveBeenCalledWith(44, expect.objectContaining({
+      versionEsperada: 1,
+      revisionTokenEsperado: 'revision-token-vigente-2'
+    }), expect.any(Object));
+    expect(component.catalogoSeleccionado()?.version).toBe(1);
+    expect(component.catalogoSeleccionado()?.revisionToken).toBe('revision-token-vigente-3');
+    expect(catalogosService.crearVersionMatriz).not.toHaveBeenCalled();
+  });
+
   it('N5-CAT-CONTADOR: catalogoPosicion y catalogosContadorTexto son coherentes con versiones agrupadas, pendientes DRAFT y búsqueda activa', () => {
     const aprobadoV1: CatalogoBibliotecaDto = {
       id: 401,
