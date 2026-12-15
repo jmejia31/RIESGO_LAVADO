@@ -1654,7 +1654,11 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(seleccionado?.version).toBe(1);
     expect(seleccionado?.revisionToken).toBe('revision-token-vigente-2');
 
-    component.reordenarElementoCatalogo(maestro.elementos[0], -1);
+    // Opción B ya ocupa el primer lugar; subir B no modifica nada.
+    // Subimos la segunda opción (A) para verificar un reordenamiento real B,A -> A,B.
+    expect(component.catalogoElementosVisibles(seleccionado!).map(el => el.codigo)).toEqual(['B', 'A']);
+    component.reordenarElementoCatalogo(maestro.elementos[1], -1);
+    expect(component.catalogoElementosVisibles(seleccionado!).map(el => [el.codigo, el.orden])).toEqual([['A', 1], ['B', 2]]);
     expect(component.catalogoTieneCambiosPendientesLocales()).toBe(true);
     catalogosService.guardarCambiosMatriz.mockReturnValueOnce(of({
       ...maestro, elementos: [
