@@ -1637,8 +1637,8 @@ describe('ConfiguracionCalculoComponent', () => {
       activo: true, version: 1, estado: 'APPROVED', hash: 'b'.repeat(64),
       rolSemantico: 'CAPTURA', revisionToken: 'revision-token-vigente-2',
       elementos: [
-        { id: 91, codigo: 'A', valor: 'Opción A', orden: 2, activo: true },
-        { id: 92, codigo: 'B', valor: 'Opción B', orden: 1, activo: true }
+        { id: 92, codigo: 'B', valor: 'Opción B', orden: 1, activo: true },
+        { id: 91, codigo: 'A', valor: 'Opción A', orden: 2, activo: true }
       ]
     };
     // La lectura de biblioteca devuelve la última CREV_VERSION=2, pero NO equivale a CAT_VERSION=1.
