@@ -100,6 +100,13 @@ public class CatalogosController : ControllerBase
     public Task<IActionResult> EnviarARevision(long id, [FromBody] CatalogoAprobacionDto dto) =>
         EjecutarMutacionAsync(() => _service.EnviarARevisionAsync(id, ObtenerUsuarioId(), dto));
 
+    [HttpPost("matrices/{id:long}/devolver-borrador")]
+    [Authorize(Roles = SystemRoles.Administrador)]
+    [ModuloAuthorize(2, 10)]
+    [AuditRequired("Devolución de catálogo en revisión a borrador")]
+    public Task<IActionResult> DevolverABorrador(long id, [FromBody] CatalogoAprobacionDto dto) =>
+        EjecutarMutacionAsync(() => _service.DevolverABorradorAsync(id, ObtenerUsuarioId(), dto));
+
     [HttpPost("matrices/{id:long}/aprobar")]
     [Authorize(Roles = SystemRoles.Administrador)]
     [ModuloAuthorize(2, 10)]

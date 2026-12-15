@@ -34,6 +34,8 @@ public class CatalogoService : ICatalogoService
 
     public Task<long> CrearVersionCatalogoAsync(long catalogoId, long usuarioId) => _repo.CrearVersionCatalogoAsync(catalogoId, usuarioId);
     public Task<bool> EnviarARevisionAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => _repo.EnviarARevisionAsync(catalogoId, usuarioId, dto?.Comentario);
+    public Task<bool> DevolverABorradorAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) =>
+        _repo.DevolverABorradorAsync(catalogoId, usuarioId, dto?.Comentario, dto?.Version, dto?.RevisionToken);
     public Task<bool> AprobarCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => _repo.AprobarCatalogoAsync(catalogoId, usuarioId, dto?.Comentario);
     public Task<bool> RetirarCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => _repo.RetirarCatalogoAsync(catalogoId, usuarioId, dto?.Comentario);
     public Task<bool> DescartarBorradorCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => _repo.DescartarBorradorCatalogoAsync(catalogoId, usuarioId, dto?.Comentario);

@@ -558,6 +558,72 @@ public class CatalogoRepository : ICatalogoRepository
         catch { await trans.RollbackAsync(); throw; }
     }
 
+    public async Task<bool> DevolverABorradorAsync(long catalogoId, long usuarioId, string? comentario, int? expectedVersion, string? expectedRevisionToken)
+    {
+        string motivo = comentario?.Trim() ?? string.Empty;
+        if (motivo.Length == 0 || motivo.Length > 500)
+            throw new ArgumentException("La devolución requiere un motivo de hasta 500 caracteres.", nameof(comentario));
+
+        await using var conn = _db.CreateConnection();
+        await conn.OpenAsync();
+        await using var trans = conn.BeginTransaction();
+        try
+        {
+            await CatalogWorkflowSchema.LockCatalogIdentityWritesAsync(conn, trans);
+            CatalogLibrarySchemaState schema = await CatalogWorkflowSchema.InspectAsync(conn, trans);
+            CatalogWorkflowSchema.EnsureGovernedWorkflowAvailable(schema);
+            string codigo, nombre, estado;
+            bool activo;
+            int version;
+            string? hash, rolSemantico;
+            await using (var read = conn.CreateCommand())
+            {
+                read.Transaction = trans;
+                read.CommandText = "SELECT CAT_CODIGO,CAT_NOMBRE,CAT_ESTADO,CAT_ACTIVO,CAT_VERSION,CAT_HASH,CAT_ROL_SEMANTICO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id FOR UPDATE";
+                read.Parameters.Add(new OracleParameter("id", catalogoId));
+                await using var reader = await read.ExecuteReaderAsync();
+                if (!await reader.ReadAsync()) throw new KeyNotFoundException("No se encontró el catálogo.");
+                codigo = reader.GetString(0); nombre = reader.GetString(1); estado = reader.GetString(2);
+                activo = Convert.ToInt32(reader[3], CultureInfo.InvariantCulture) == 1;
+                version = Convert.ToInt32(reader[4], CultureInfo.InvariantCulture);
+                hash = reader.IsDBNull(5) ? null : reader.GetString(5);
+                rolSemantico = reader.IsDBNull(6) ? null : reader.GetString(6);
+            }
+            if (estado != "IN_REVIEW" || activo)
+                throw new InvalidOperationException("Solo un catálogo no publicado en revisión puede regresar a borrador.");
+            await CatalogWorkflowSchema.EnsureCatalogIdentityConsistencyAsync(conn, trans, codigo, schema);
+            IReadOnlyList<ElementoCatalogoMatricesDto> elementos = await ElementosEnTransaccionAsync(conn, trans, catalogoId);
+            ValidarPrecondicionCatalogo(codigo, nombre, activo, version, estado, hash, rolSemantico, elementos, expectedVersion, expectedRevisionToken);
+
+            // A review candidate must not already have a published revision or durable pin.
+            await using (var refs = conn.CreateCommand())
+            {
+                refs.Transaction = trans;
+                refs.BindByName = true;
+                refs.CommandText = @"SELECT
+                    (SELECT COUNT(*) FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_CATALOGO_ID=:id)
+                    + (SELECT COUNT(*) FROM RL_MR_CALC_PUBLICACION_DEPS WHERE RCD_TIPO='CATALOG' AND RCD_VERSION_ID=:id)
+                    FROM DUAL";
+                refs.Parameters.Add(new OracleParameter("id", catalogoId));
+                if (Convert.ToInt32(await refs.ExecuteScalarAsync(), CultureInfo.InvariantCulture) != 0)
+                    throw new InvalidOperationException("El catálogo tiene una revisión publicada o dependencia durable; no puede regresar a borrador.");
+            }
+
+            await using var update = conn.CreateCommand();
+            update.Transaction = trans;
+            update.CommandText = "UPDATE RL_MR_CATALOGOS SET CAT_ESTADO='DRAFT' WHERE CAT_ID=:id AND CAT_ESTADO='IN_REVIEW' AND CAT_ACTIVO=0";
+            update.Parameters.Add(new OracleParameter("id", catalogoId));
+            if (await update.ExecuteNonQueryAsync() != 1)
+                throw new InvalidOperationException("El estado del catálogo cambió; recargue la biblioteca.");
+            await AuditarAsync(conn, trans, catalogoId, "CATALOG_RETURNED_TO_DRAFT",
+                new { id = catalogoId, codigo, version, estado, activo },
+                new { id = catalogoId, codigo, version, estado = "DRAFT", activo = false, comentario = motivo }, usuarioId);
+            await trans.CommitAsync();
+            return true;
+        }
+        catch { await trans.RollbackAsync(); throw; }
+    }
+
     public async Task<bool> AprobarCatalogoAsync(long catalogoId, long usuarioId, string? comentario)
     {
         await using var conn = _db.CreateConnection(); await conn.OpenAsync(); await using var trans = conn.BeginTransaction();

@@ -127,6 +127,7 @@ public sealed class CatalogosAuthorizationIntegrationTests
                 (HttpMethod.Post, "/api/catalogos/matrices", "{\"codigo\":\"CAT_AUTH_MATRIX\",\"nombre\":\"Autorizado\"}"),
                 (HttpMethod.Post, "/api/catalogos/matrices/1/versiones", ""),
                 (HttpMethod.Post, "/api/catalogos/matrices/1/revision", "{}"),
+                (HttpMethod.Post, "/api/catalogos/matrices/1/devolver-borrador", "{}"),
                 (HttpMethod.Post, "/api/catalogos/matrices/1/aprobar", "{}"),
                 (HttpMethod.Post, "/api/catalogos/matrices/1/retirar", "{}"),
                 (HttpMethod.Post, "/api/catalogos/matrices/1/eliminar-borrador", "{}"),
@@ -155,7 +156,7 @@ public sealed class CatalogosAuthorizationIntegrationTests
     }
 
     [Fact]
-    public async Task CatalogosMatrices_AdministradorSolo10PuedeEjecutarLasDoceMutaciones()
+    public async Task CatalogosMatrices_AdministradorSolo10PuedeEjecutarLasTreceMutaciones()
     {
         (WebApplication app, CatalogoAuthorizationStub stub) = await StartApplicationAsync();
         await using (app)
@@ -166,6 +167,7 @@ public sealed class CatalogosAuthorizationIntegrationTests
                 (HttpMethod.Post, "/api/catalogos/matrices", "{\"codigo\":\"CAT_AUTH\",\"nombre\":\"Autorizado\"}"),
                 (HttpMethod.Post, "/api/catalogos/matrices/1/versiones", ""),
                 (HttpMethod.Post, "/api/catalogos/matrices/1/revision", "{}"),
+                (HttpMethod.Post, "/api/catalogos/matrices/1/devolver-borrador", "{}"),
                 (HttpMethod.Post, "/api/catalogos/matrices/1/aprobar", "{}"),
                 (HttpMethod.Post, "/api/catalogos/matrices/1/retirar", "{}"),
                 (HttpMethod.Post, "/api/catalogos/matrices/1/eliminar-borrador", "{}"),
@@ -183,8 +185,8 @@ public sealed class CatalogosAuthorizationIntegrationTests
                 Assert.Equal(HttpStatusCode.OK, await SendAsync(client, method, path, Token("ADMINISTRADOR", "10"), body));
             }
 
-            Assert.Equal(12, stub.MutationCalls);
-            Assert.Equal(12, stub.ServiceCalls);
+            Assert.Equal(13, stub.MutationCalls);
+            Assert.Equal(13, stub.ServiceCalls);
         }
     }
 
@@ -286,6 +288,7 @@ public sealed class CatalogosAuthorizationIntegrationTests
         public Task<long> CrearCatalogoMatricesAsync(CrearCatalogoMatricesDto dto, long usuarioId) => Mutate(1L);
         public Task<long> CrearVersionCatalogoAsync(long catalogoId, long usuarioId) => Mutate(2L);
         public Task<bool> EnviarARevisionAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => Mutate(true);
+        public Task<bool> DevolverABorradorAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => Mutate(true);
         public Task<bool> AprobarCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => Mutate(true);
         public Task<bool> RetirarCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => Mutate(true);
         public Task<bool> EliminarBorradorCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => Mutate(true);

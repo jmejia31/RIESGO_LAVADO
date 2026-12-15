@@ -1693,8 +1693,11 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
         await using var cmd = Command($"SELECT NVL(MAX({versionColumn}),0) FROM {table} WHERE {foreignColumn}=:masterId", c, tx);
         cmd.Parameters.Add(P("masterId", id));
         int current = Convert.ToInt32(await cmd.ExecuteScalarAsync(), CultureInfo.InvariantCulture);
-        int reserved = await MaxDeletedVersionAsync(c, tx, auditTable, id);
-        return checked(Math.Max(current, reserved) + 1);
+        // A physically deleted DRAFT releases its visible number, not its immutable ID.
+        // Preserve fail-closed validation of DELETE audit; it no longer reserves numbers.
+        // Existing published/archived/retired rows still count.
+        _ = await MaxDeletedVersionAsync(c, tx, auditTable, id);
+        return checked(current + 1);
     }
 
     private static async Task<int> MaxDeletedVersionAsync(OracleConnection connection, OracleTransaction transaction, string auditTable, long masterId)

@@ -51,6 +51,7 @@ describe('ConfiguracionCalculoComponent', () => {
     actualizarMatriz: vi.fn(() => of(true)),
     crearVersionMatriz: vi.fn(() => of(201)),
     enviarRevisionMatriz: vi.fn(() => of(true)),
+    devolverBorradorMatriz: vi.fn(() => of(true)),
     aprobarMatriz: vi.fn(() => of(true)),
     retirarMatriz: vi.fn(() => of(true)), descartarBorradorMatriz: vi.fn(() => of(true)), eliminarBorradorMatriz: vi.fn(() => of(true)), activarMatriz: vi.fn(() => of(true)), desactivarMatriz: vi.fn(() => of(true)),
     crearElemento: vi.fn(() => of(300)),
@@ -122,6 +123,7 @@ describe('ConfiguracionCalculoComponent', () => {
     catalogosService.actualizarMatriz.mockReset().mockImplementation(() => of(true));
     catalogosService.crearVersionMatriz.mockReset().mockImplementation(() => of(201));
     catalogosService.enviarRevisionMatriz.mockReset().mockImplementation(() => of(true));
+    catalogosService.devolverBorradorMatriz.mockReset().mockImplementation(() => of(true));
     catalogosService.aprobarMatriz.mockReset().mockImplementation(() => of(true));
     catalogosService.retirarMatriz.mockReset().mockImplementation(() => of(true));
     catalogosService.descartarBorradorMatriz.mockReset().mockImplementation(() => of(true));
@@ -180,6 +182,21 @@ describe('ConfiguracionCalculoComponent', () => {
     component.funcionForm.handlerKey = '';
     await component.guardarFuncion();
     expect(config.crearFuncion).toHaveBeenCalled();
+  });
+
+  it('identifica una sola versión vigente sin cambiar el estado de publicaciones históricas', () => {
+    const versions = [
+      { id: 11, version: 1, estado: 'PUBLISHED' },
+      { id: 14, version: 4, estado: 'DRAFT' },
+      { id: 12, version: 2, estado: 'PUBLISHED' },
+      { id: 13, version: 3, estado: 'ARCHIVED' }
+    ] as unknown as FormulaVersionDto[];
+    expect(component.versionPublicadaVigente(versions)?.id).toBe(12);
+    expect(component.etiquetaVigenciaVersion(versions[0], versions, true)).toBe('Histórica');
+    expect(component.etiquetaVigenciaVersion(versions[2], versions, true)).toBe('Vigente');
+    expect(component.etiquetaVigenciaVersion(versions[2], versions, false)).toBe('Histórica');
+    expect(component.etiquetaVigenciaVersion(versions[1], versions, true)).toBe('');
+    expect(versions.map(version => version.id)).toEqual([11, 14, 12, 13]);
   });
 
   it('no ofrece publicación directa de versiones', () => {
@@ -1510,7 +1527,7 @@ describe('ConfiguracionCalculoComponent', () => {
         { id: 302, codigo: 'VENT', valor: 'Ventanilla', orden: 2, activo: true }
       ]
     };
-    const inReviewV1: CatalogoBibliotecaDto = { ...draftV1, estado: 'IN_REVIEW' };
+    const inReviewV1: CatalogoBibliotecaDto = { ...draftV1, estado: 'IN_REVIEW', revisionToken: 'b'.repeat(64) };
     const approvedV1: CatalogoBibliotecaDto = { ...draftV1, activo: true, estado: 'APPROVED', hash: 'a'.repeat(64) };
     const draftV2: CatalogoBibliotecaDto = { ...draftV1, id: 201, version: 2, activo: false, estado: 'DRAFT', nombre: 'Canales v2' };
 
@@ -1599,6 +1616,23 @@ describe('ConfiguracionCalculoComponent', () => {
     config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
     await component.enviarCatalogoARevision();
     expect(catalogosService.enviarRevisionMatriz).toHaveBeenCalledWith(200, expect.any(String), expect.any(Object));
+    expect(component.catalogoSeleccionado()?.estadoCodigo).toBe('IN_REVIEW');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Devolver catálogo a borrador"]')).not.toBeNull();
+    confirmation.confirm.mockResolvedValueOnce(false);
+    await component.devolverCatalogoABorrador();
+    expect(catalogosService.devolverBorradorMatriz).not.toHaveBeenCalled();
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [...catalogosDefault, draftV1] }));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of(catalogosDefault));
+    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
+    await component.devolverCatalogoABorrador();
+    expect(catalogosService.devolverBorradorMatriz).toHaveBeenCalledWith(200, expect.any(String), expect.any(Object), 1, 'b'.repeat(64));
+    expect(component.catalogoSeleccionado()?.id).toBe(200);
+    expect(component.catalogoSeleccionado()?.estadoCodigo).toBe('DRAFT');
+    catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({ flujoGobernadoDisponible: true, catalogos: [...catalogosDefault, inReviewV1] }));
+    catalogosService.bibliotecaMatrices.mockReturnValueOnce(of(catalogosDefault));
+    config.listarDependenciasPublicables.mockReturnValueOnce(of([]));
+    await component.enviarCatalogoARevision();
     expect(component.catalogoSeleccionado()?.estadoCodigo).toBe('IN_REVIEW');
 
     catalogosService.aprobarMatriz.mockReturnValueOnce(of(true));

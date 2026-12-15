@@ -13,6 +13,7 @@ public interface ICatalogoService
     Task<long> CrearCatalogoMatricesAsync(CrearCatalogoMatricesDto dto, long usuarioId);
     Task<long> CrearVersionCatalogoAsync(long catalogoId, long usuarioId);
     Task<bool> EnviarARevisionAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto);
+    Task<bool> DevolverABorradorAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => Task.FromResult(false);
     Task<bool> AprobarCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto);
     Task<bool> RetirarCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => Task.FromResult(false);
     Task<bool> DescartarBorradorCatalogoAsync(long catalogoId, long usuarioId, CatalogoAprobacionDto dto) => RetirarCatalogoAsync(catalogoId, usuarioId, dto);

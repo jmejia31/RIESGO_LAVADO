@@ -1659,6 +1659,32 @@ export class ConfiguracionCalculoComponent implements OnInit {
     });
   }
 
+  async devolverCatalogoABorrador(): Promise<void> {
+    const sel = this.catalogoSeleccionado();
+    if (!sel || !this.esAdministrador() || !this.catalogoEnRevision(sel) || this.catalogoGuardando()) return;
+    const confirmation = await this.confirmarOperacionCatalogo({
+      title: 'Devolver catálogo a borrador',
+      message: `«${sel.nombreValido ? sel.nombre : sel.codigo}» v${sel.version ?? '—'} regresará a borrador para permitir correcciones. Conservará su identidad, elementos y número de versión; no se alterará el catálogo vigente.`,
+      confirmLabel: 'Devolver a borrador',
+      confirmIcon: 'back',
+      confirmVariant: 'primary'
+    });
+    if (!confirmation || this.catalogoGuardando() || this.catalogoSeleccionado() !== sel || !this.catalogoEnRevision(sel)) return;
+    this.catalogoGuardando.set(true);
+    this.limpiarMensajes();
+    this.catalogosService.devolverBorradorMatriz(sel.id, 'Devuelto a borrador para correcciones desde Configuración de cálculo', confirmation, sel.version, sel.revisionToken).subscribe({
+      next: ok => {
+        this.catalogoGuardando.set(false);
+        if (ok !== true) { this.establecerError('No se pudo devolver el catálogo a borrador.'); return; }
+        this.cargarCatalogosBiblioteca(sel.id, 'Catálogo devuelto a borrador correctamente.', true);
+      },
+      error: error => {
+        this.catalogoGuardando.set(false);
+        this.establecerError(this.mensajeError(error, 'No se pudo devolver el catálogo a borrador.'));
+      }
+    });
+  }
+
   async aprobarCatalogo(): Promise<void> {
     const sel = this.catalogoSeleccionado();
     if (!this.catalogoEnRevision(sel) || this.catalogoGuardando() || !sel) return;
@@ -1914,6 +1940,17 @@ export class ConfiguracionCalculoComponent implements OnInit {
 
   formulaNombreVisible(item: FormulaDto): string { return nombreFormulaLegible(item); }
 
+  // Match the runtime default: the highest surviving PUBLISHED version.
+  // Historical publications remain resolvable by explicit immutable pins.
+  versionPublicadaVigente<T extends VersionRecursoCalculo>(versions: readonly T[]): T | undefined {
+    return versions.filter(version => version.estado === 'PUBLISHED').sort((a, b) => b.version - a.version)[0];
+  }
+
+  etiquetaVigenciaVersion(version: VersionRecursoCalculo, versions: readonly VersionRecursoCalculo[], maestroActivo: boolean): string {
+    if (version.estado !== 'PUBLISHED') return '';
+    return maestroActivo && this.versionPublicadaVigente(versions)?.id === version.id ? 'Vigente' : 'Histórica';
+  }
+
   prepararNuevaFormula(): void { this.conflictoConcurrencia.set(null); this.limpiarMensajes(); this.formulaForm = this.nuevaFormulaForm(); this.formulaVersionEditando.set(null); this.modoFormula.set('create'); this.formulaSeleccionada.set(null); }
   prepararVersionFormula(): void {
     const selected = this.formulaSeleccionada();
@@ -1922,7 +1959,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
     if (drafts.length > 1) { this.establecerError('Existen varios borradores de fórmula; recargue para resolver la selección de forma segura.'); return; }
     if (drafts.length === 1) { this.cargarFormulaVersion(drafts[0]); return; }
     if (this.formulaVersiones().some(version => version.estado === 'IN_REVIEW')) { this.establecerError('La fórmula tiene una versión en revisión; continúe ese ciclo sin crear otro borrador.'); return; }
-    const vigente = this.formulaVersiones().find(version => version.estado === 'PUBLISHED')
+    const vigente = this.versionPublicadaVigente(this.formulaVersiones())
       ?? this.formulaVersiones().find(version => version.estado === 'APPROVED');
     this.conflictoConcurrencia.set(null); this.limpiarMensajes(); this.formulaVersionEditando.set(null);
     this.formulaForm = vigente
@@ -1939,7 +1976,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
     const borrador = drafts[0];
     if (borrador) { this.seleccionarFuncionVersion(borrador); return; }
     if (this.funcionVersiones().some(version => version.estado === 'IN_REVIEW')) { this.establecerError('La función tiene una versión en revisión; continúe ese ciclo sin crear otro borrador.'); return; }
-    const vigente = this.funcionVersiones().find(version => version.estado === 'PUBLISHED')
+    const vigente = this.versionPublicadaVigente(this.funcionVersiones())
       ?? this.funcionVersiones().find(version => version.estado === 'APPROVED');
     this.conflictoConcurrencia.set(null); this.limpiarMensajes(); this.funcionVersionEditando.set(null); this.modoFuncion.set('version');
     if (!vigente) { this.funcionForm = this.nuevaFuncionForm(); this.funcionArgumentosForm = []; return; }
@@ -1980,7 +2017,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
       return;
     }
     if (this.parametroVersiones().some(version => version.estado === 'IN_REVIEW')) { this.establecerError('El parámetro tiene una versión en revisión; continúe ese ciclo sin crear otro borrador.'); return; }
-    const vigente = this.parametroVersiones().find(version => version.estado === 'PUBLISHED')
+    const vigente = this.versionPublicadaVigente(this.parametroVersiones())
       ?? this.parametroVersiones().find(version => version.estado === 'APPROVED');
     this.parametroVersionEditando.set(null); this.modoParametro.set('version');
     this.parametroForm = vigente ? {
@@ -2306,7 +2343,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
   async cambiarCicloVersion(kind: TipoRecursoPublicacion, codigo: string, item: VersionRecursoCalculo, estado: EstadoConfiguracion): Promise<void> {
     if (this.operacionEnCurso() || estado === 'PUBLISHED' || !this.estadosVersionPermitidos(item.estado).includes(estado)) return;
     const seq = this.solicitudDetalleSeq;
-    if (!await this.confirmar(`¿${this.estadoLabel(estado)} la versión ${codigo} v${item.version}?`)) return;
+    if (!await this.confirmar(`¿${this.etiquetaAccionEstado(estado)} la versión ${codigo} v${item.version}?`)) return;
     if (seq !== this.solicitudDetalleSeq || this.guardando()) return;
     const dto: CambiarEstadoConfiguracionDto = { estado, versionRow: item.versionRow };
     const request = kind === 'FORMULA'

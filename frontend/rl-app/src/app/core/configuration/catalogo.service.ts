@@ -132,6 +132,14 @@ export class CatalogoService {
     );
   }
 
+  devolverBorradorMatriz(id: number, comentario: string, confirmation: CatalogoMutationConfirmation, version: number | null, revisionToken: string | null): Observable<boolean> {
+    return this.http.post<boolean>(
+      `${this.apiUrl}/matrices/${id}/devolver-borrador`,
+      { comentario, version, revisionToken },
+      this.mutationOptions(confirmation)
+    );
+  }
+
   aprobarMatriz(id: number, comentario?: string | null, confirmation?: CatalogoMutationConfirmation): Observable<boolean> {
     return this.http.post<boolean>(
       `${this.apiUrl}/matrices/${id}/aprobar`,

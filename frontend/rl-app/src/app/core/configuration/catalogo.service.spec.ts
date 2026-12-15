@@ -73,6 +73,16 @@ describe('CatalogoService matrices', () => {
     activate.flush(true);
   });
 
+  it('returns a catalog in review to draft using its exact identity and revision token', () => {
+    const confirmation = { title: 'Devolver catálogo a borrador', message: 'Corregir', confirmLabel: 'Devolver a borrador', icon: 'question' as const };
+    service.devolverBorradorMatriz(21, 'Corregir catálogo', confirmation, 2, 'c'.repeat(64)).subscribe();
+    const request = http.expectOne('http://localhost:5043/api/catalogos/matrices/21/devolver-borrador');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ comentario: 'Corregir catálogo', version: 2, revisionToken: 'c'.repeat(64) });
+    expect(request.request.headers.get('X-RL-Confirmado')).toBe('1');
+    request.flush(true);
+  });
+
   it('sends the authoritative catalog revision token for guarded mutations', () => {
     const confirmation = { title: 'Confirmar', message: 'Confirmar operación', confirmLabel: 'Continuar', icon: 'warning' as const };
     service.eliminarBorradorMatriz(21, 'Eliminar', confirmation, 3, 'a'.repeat(64)).subscribe();
