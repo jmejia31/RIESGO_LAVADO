@@ -2521,6 +2521,73 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         Assert.Equal(0, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", longSnapshotId)));
         Assert.Equal(0, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", activeLongSnapshotId)));
         await ExecuteAsync(schemaConn, "COMMIT");
+
+        // Oracle XE: reproduce the institutional hybrid state (8 governance
+        // columns + original UQ_RL_MR_CAT_COD) after a valid BaseUpgrade.
+        CliResult hybridSetup = await RunGovernanceCliAsync(connectionString, true, "--apply-catalog-governance");
+        Assert.True(hybridSetup.ExitCode == 0, SafeCliDiagnostic("hybrid setup", hybridSetup));
+        int hybridVersion = await ScalarIntAsync(schemaConn,
+            "SELECT CAT_VERSION FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", governedNivelId));
+        string hybridHash = await ScalarTextAsync(schemaConn,
+            "SELECT CAT_HASH FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", governedNivelId));
+        long hybridRevision = await ScalarLongAsync(schemaConn,
+            "SELECT MAX(CREV_VERSION) FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_CATALOGO_ID=:id", ("id", governedNivelId));
+        await ExecuteAsync(schemaConn, "DROP INDEX UX_RL_MR_CAT_COD_ACTIVO");
+        await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS DROP CONSTRAINT UQ_RL_MR_CAT_COD_VER");
+        await ExecuteAsync(schemaConn, "ALTER TABLE RL_MR_CATALOGOS ADD CONSTRAINT UQ_RL_MR_CAT_COD UNIQUE (CAT_CODIGO)");
+        Assert.Equal(CatalogGovernanceMigrationStage.HybridConstraintUpgrade,
+            await CatalogWorkflowSchema.InspectMigrationStageAsync(schemaConn, CatalogLibrarySchemaState.Governed));
+
+        // An inactive master entry is intentionally absent from the published
+        // active-only snapshot, and must not block the safe hybrid migration.
+        long hybridInactiveId = await ScalarLongAsync(schemaConn, "SELECT SEQ_RL_MR_ELEMENTOS.NEXTVAL FROM DUAL");
+        await ExecuteAsync(schemaConn, @"INSERT INTO RL_MR_ELEMENTOS_CATALOGO
+            (ELE_ID,ELE_CATALOGO_ID,ELE_CODIGO,ELE_VALOR,ELE_ORDEN,ELE_ACTIVO)
+            VALUES (:id,:catId,'I65_HYBRID_INACTIVE','Inactivo deliberado',999,0)",
+            ("id", hybridInactiveId), ("catId", governedNivelId));
+        await ExecuteAsync(schemaConn, "COMMIT");
+        await CatalogGovernancePostcheckValidator.VerifyAsync(schemaConn);
+        CliResult hybridPreflight = await RunGovernanceCliAsync(connectionString, true, "--preflight-catalog-governance");
+        Assert.True(hybridPreflight.ExitCode == 0, SafeCliDiagnostic("hybrid preflight", hybridPreflight));
+        Assert.Contains("CATALOG_GOVERNANCE_PREFLIGHT=PASS_NEEDS_DDL_68", hybridPreflight.StdOut, StringComparison.Ordinal);
+        Assert.Contains("CATALOG_GOVERNANCE_MIGRATION_STAGE=HybridConstraintUpgrade", hybridPreflight.StdOut, StringComparison.Ordinal);
+        Assert.Equal(1, await ScalarIntAsync(schemaConn,
+            "SELECT COUNT(*) FROM USER_CONSTRAINTS WHERE CONSTRAINT_NAME='UQ_RL_MR_CAT_COD'"));
+
+        CliResult hybridApply = await RunGovernanceCliAsync(connectionString, true, "--apply-catalog-governance");
+        Assert.True(hybridApply.ExitCode == 0, SafeCliDiagnostic("hybrid apply", hybridApply));
+        Assert.Contains("CATALOG_GOVERNANCE_MIGRATION_STAGE=HybridConstraintUpgrade", hybridApply.StdOut, StringComparison.Ordinal);
+        Assert.Equal(CatalogGovernanceMigrationStage.AlreadyApplied,
+            await CatalogWorkflowSchema.InspectMigrationStageAsync(schemaConn, CatalogLibrarySchemaState.Governed));
+        Assert.Equal(hybridVersion, await ScalarIntAsync(schemaConn,
+            "SELECT CAT_VERSION FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", governedNivelId)));
+        Assert.Equal(hybridHash, await ScalarTextAsync(schemaConn,
+            "SELECT CAT_HASH FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", governedNivelId)));
+        Assert.Equal(hybridRevision, await ScalarLongAsync(schemaConn,
+            "SELECT MAX(CREV_VERSION) FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_CATALOGO_ID=:id", ("id", governedNivelId)));
+        Assert.Equal(1, await ScalarIntAsync(schemaConn,
+            "SELECT COUNT(*) FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_ID=:id AND ELE_ACTIVO=0", ("id", hybridInactiveId)));
+
+        // The new composite UQ now accepts a physical v2 DRAFT under the
+        // same code while leaving approved v1 and its hash untouched.
+        long hybridDraftId = await ScalarLongAsync(schemaConn, "SELECT SEQ_RL_MR_CATALOGOS.NEXTVAL FROM DUAL");
+        await ExecuteAsync(schemaConn, @"INSERT INTO RL_MR_CATALOGOS
+            (CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ACTIVO,CAT_VERSION,CAT_ESTADO,CAT_ROL_SEMANTICO,CAT_CREADOR_ID)
+            SELECT :newId,CAT_CODIGO,CAT_NOMBRE,0,:version,'DRAFT',CAT_ROL_SEMANTICO,1001
+              FROM RL_MR_CATALOGOS WHERE CAT_ID=:sourceId",
+            ("newId", hybridDraftId), ("version", hybridVersion + 1), ("sourceId", governedNivelId));
+        Assert.Equal(hybridVersion + 1, await ScalarIntAsync(schemaConn,
+            "SELECT CAT_VERSION FROM RL_MR_CATALOGOS WHERE CAT_ID=:id AND CAT_ESTADO='DRAFT' AND CAT_ACTIVO=0",
+            ("id", hybridDraftId)));
+        await ExecuteAsync(schemaConn, "DELETE FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", hybridDraftId));
+        await ExecuteAsync(schemaConn, "DELETE FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_ID=:id", ("id", hybridInactiveId));
+        await ExecuteAsync(schemaConn, "COMMIT");
+        CliResult hybridReapply = await RunGovernanceCliAsync(connectionString, true, "--apply-catalog-governance");
+        Assert.True(hybridReapply.ExitCode == 0, SafeCliDiagnostic("hybrid reapply", hybridReapply));
+        Assert.Contains("CATALOG_GOVERNANCE_APPLY=PASS_IDEMPOTENT", hybridReapply.StdOut, StringComparison.Ordinal);
+        await ExecutePlSqlScriptAsync(schemaConn, "database/19_matrices_riesgos/transicion/70_rollback_catalogos_gobernanza_propuesta.sql");
+        Assert.Equal(CatalogLibrarySchemaState.BasePersisted, await CatalogWorkflowSchema.InspectAsync(schemaConn));
+        _output.WriteLine("ISSUE65_XE_DBA_HYBRID_8COLS_UQ=PASS");
     }
 
     private static async Task<CliResult> RunGovernanceCliAsync(string? connectionString, bool includeConnectionString, params string[] arguments)

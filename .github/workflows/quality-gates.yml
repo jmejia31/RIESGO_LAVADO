@@ -313,6 +313,7 @@ jobs:
           grep -q 'ISSUE65_XE_DBA_ROLE_CLOB=PASS' <<<"$output"
           grep -q 'ISSUE65_XE_DBA_SQL_LITERALS=PASS' <<<"$output"
           grep -q 'ISSUE65_XE_DBA_ROLLBACK_SAFETY=PASS' <<<"$output"
+          grep -q 'ISSUE65_XE_DBA_HYBRID_8COLS_UQ=PASS' <<<"$output"
           echo 'ISSUE65_LEVEL5_ORACLE_XE=PASS'
 
       - name: Certify Matrices synthetic purge 10th test against disposable Oracle XE
