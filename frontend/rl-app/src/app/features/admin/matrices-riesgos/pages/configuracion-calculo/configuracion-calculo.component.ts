@@ -449,7 +449,11 @@ export class ConfiguracionCalculoComponent implements OnInit {
             : rolSemantico
               ? rolSemantico
               : 'Rol no declarado (esquema base)';
-          const version = dependencia?.version ?? revision?.version ?? (typeof maestro.version === 'number' && estadoCodigo !== 'LEGACY_REVIEW' ? maestro.version : null);
+          // La revisión inmutable CREV_VERSION cambia con cada guardado directo; CAT_VERSION sólo cambia al crear una versión explícita.
+          // En modo gobernado, los comandos deben usar CAT_VERSION para no disparar 409 falsos después del primer guardado.
+          const version = data.admin.flujoGobernadoDisponible
+            ? (typeof maestro.version === 'number' ? maestro.version : null)
+            : (dependencia?.version ?? revision?.version ?? (typeof maestro.version === 'number' && estadoCodigo !== 'LEGACY_REVIEW' ? maestro.version : null));
           const estadoRevision = revision?.estado ?? (maestro.estado && estadoCodigo !== 'LEGACY_REVIEW' ? maestro.estado : null);
           const conciliacionCompleta = revisionesDisponibles && dependenciasDisponibles && !discrepancia;
           const elegibleCalculo = conciliacionCompleta && revision !== null && dependencia !== null && Boolean(revision.hash) && Boolean(dependencia.hash);
