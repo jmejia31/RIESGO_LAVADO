@@ -1878,7 +1878,7 @@ public static class Program
             await using (var context = new OracleCommand("BEGIN DBMS_SESSION.SET_IDENTIFIER('ISSUE65-CATALOG-GOVERNANCE-APPLY'); END;", conn))
                 await context.ExecuteNonQueryAsync();
             await EjecutarScriptGobernanzaAsync(conn, Path.Combine(repoRoot, "database", "19_matrices_riesgos", "transicion", "67_precheck_catalogos_gobernanza_solo_lectura.sql"));
-            plan = await LeerPlanGobernanzaAsync(conn);
+            plan = await LeerPlanGobernanzaAsync(conn, governedSnapshots);
             await EjecutarScriptGobernanzaAsync(conn, Path.Combine(repoRoot, "database", "19_matrices_riesgos", "transicion", "68_ddl_catalogos_gobernanza_propuesta.sql"));
             List<CatalogGovernancePlanRow> planAfterDdl = await LeerPlanGobernanzaAsync(conn, governedSnapshots);
             VerificarPlanSinCambios(plan, planAfterDdl);
