@@ -443,15 +443,16 @@ public class CatalogoRepository : ICatalogoRepository
                     return draftId;
                 }
             }
-            await using (var uqCheck = conn.CreateCommand())
-            {
-                uqCheck.Transaction = trans;
-                uqCheck.CommandText = "SELECT COUNT(*) FROM USER_CONSTRAINTS WHERE TABLE_NAME='RL_MR_CATALOGOS' AND CONSTRAINT_NAME='UQ_RL_MR_CAT_COD' AND STATUS='ENABLED'";
-                if (Convert.ToInt32(await uqCheck.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture) > 0)
-                    throw new InvalidOperationException(
-                        $"No se puede crear una nueva versión física del catálogo {codigo} porque el esquema Oracle aún conserva la restricción única heredada UQ_RL_MR_CAT_COD. " +
-                        "Solicite al DBA aplicar 68_ddl_catalogos_gobernanza_propuesta.sql o edite directamente el catálogo vigente cuando esté permitido.");
-            }
+            // The API must inspect the topology of the exact Oracle session
+            // serving this POST. Successful CLI preflight on another connection
+            // is not evidence that the running backend uses the same schema.
+            CatalogGovernanceMigrationStage migrationStage =
+                await CatalogWorkflowSchema.InspectMigrationStageAsync(conn, catalogSchema, trans);
+            if (migrationStage != CatalogGovernanceMigrationStage.AlreadyApplied)
+                throw new InvalidOperationException(
+                    $"La conexión Oracle de esta API no tiene habilitado el versionamiento físico de catálogos " +
+                    $"(estado={migrationStage}). No se creó ninguna versión. " +
+                    "Compare la identidad Oracle del backend con la del migrador antes de realizar cualquier cambio DBA.");
             version = await NextCatalogVersionAsync(conn, trans, codigo);
             const string insertSql = @"INSERT INTO RL_MR_CATALOGOS
                 (CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ACTIVO,CAT_VERSION,CAT_ESTADO,CAT_ROL_SEMANTICO,CAT_CREADOR_ID)
@@ -467,10 +468,27 @@ public class CatalogoRepository : ICatalogoRepository
                 {
                     await insert.ExecuteNonQueryAsync();
                 }
-                catch (OracleException ex) when (ex.Number == 1 && ex.Message.Contains("UQ_RL_MR_CAT_COD", StringComparison.OrdinalIgnoreCase))
+                catch (OracleException ex) when (ex.Number == 1)
                 {
+                    // Match complete constraint names: the new composite UQ
+                    // begins with the legacy UQ's name and must not be reported
+                    // as evidence that DDL 68 is missing.
+                    if (CatalogWorkflowSchema.OracleErrorMentionsConstraint(ex.Message, "UQ_RL_MR_CAT_COD"))
+                        throw new InvalidOperationException(
+                            $"La conexión Oracle de la API rechazó la versión del catálogo {codigo} " +
+                            "porque conserva la restricción heredada UQ_RL_MR_CAT_COD. " +
+                            "No se creó la versión. Verifique la identidad del esquema de la API; no repita DDL 68 automáticamente.", ex);
+
+                    if (CatalogWorkflowSchema.OracleErrorMentionsConstraint(ex.Message, "UQ_RL_MR_CAT_COD_VER"))
+                        throw new InvalidOperationException(
+                            $"Oracle rechazó la versión v{version} del catálogo {codigo} por conflicto de " +
+                            "unicidad entre código y versión (UQ_RL_MR_CAT_COD_VER). No se creó la versión. " +
+                            "Verifique las versiones existentes, reservas de auditoría y el esquema de la API.", ex);
+
                     throw new InvalidOperationException(
-                        $"No se puede crear una nueva versión física del catálogo {codigo} porque la restricción única heredada UQ_RL_MR_CAT_COD impide filas múltiples con el mismo código.", ex);
+                        $"Oracle rechazó la creación de la versión v{version} del catálogo {codigo} " +
+                        "por otra restricción de unicidad. No se creó la versión; investigue el nombre exacto " +
+                        "de la restricción en el registro del servidor, sin modificar datos institucionales.", ex);
                 }
                 nuevaId = Convert.ToInt64(id.Value.ToString());
             }

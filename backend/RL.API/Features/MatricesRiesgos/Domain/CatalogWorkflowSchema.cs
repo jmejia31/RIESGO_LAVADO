@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Text.RegularExpressions;
 using Oracle.ManagedDataAccess.Client;
 
 namespace RL.API.Features.MatricesRiesgos.Domain;
@@ -31,7 +32,7 @@ public static class CatalogWorkflowSchema
     /// Governed columns can coexist with legacy code uniqueness, blocking catalog v2.
     /// </summary>
     public static async Task<CatalogGovernanceMigrationStage> InspectMigrationStageAsync(
-        OracleConnection connection, CatalogLibrarySchemaState schemaState)
+        OracleConnection connection, CatalogLibrarySchemaState schemaState, OracleTransaction? transaction = null)
     {
         ArgumentNullException.ThrowIfNull(connection);
         const string sql = """
@@ -59,6 +60,7 @@ public static class CatalogWorkflowSchema
               FROM DUAL
             """;
         await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = sql;
         await using var reader = await command.ExecuteReaderAsync();
         if (!await reader.ReadAsync())
@@ -103,6 +105,22 @@ public static class CatalogWorkflowSchema
             $"(schema={schemaState}, legacyUq={legacyCodeUniqueCount}, uqCodigo={allCodeOnlyUniqueCount}, " +
             $"uqCodigoVersion={versionUniqueCount}, indiceActivo={activeUniqueIndexCount}). " +
             "Requiere reconciliación DBA sin eliminación automática de restricciones.");
+    }
+
+    /// <summary>
+    /// Compares an Oracle constraint name as a complete identifier, never a
+    /// substring. UQ_RL_MR_CAT_COD is a prefix of UQ_RL_MR_CAT_COD_VER:
+    /// treating either as the other hides a genuine code/version collision.
+    /// </summary>
+    public static bool OracleErrorMentionsConstraint(string? errorMessage, string constraintName)
+    {
+        if (string.IsNullOrWhiteSpace(errorMessage) || string.IsNullOrWhiteSpace(constraintName))
+            return false;
+        return Regex.IsMatch(
+            errorMessage,
+            $@"(?<![A-Z0-9_$#]){Regex.Escape(constraintName)}(?![A-Z0-9_$#])",
+            RegexOptions.CultureInvariant | RegexOptions.IgnoreCase,
+            TimeSpan.FromMilliseconds(100));
     }
 
     public static void EnsureLibraryAvailable(CatalogLibrarySchemaState schemaState)

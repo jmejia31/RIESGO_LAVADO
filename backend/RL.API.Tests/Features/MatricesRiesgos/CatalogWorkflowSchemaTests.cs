@@ -116,6 +116,31 @@ public sealed class CatalogWorkflowSchemaTests
         Assert.Contains("if (stage == CatalogGovernanceMigrationStage.AlreadyApplied)", source, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("ORA-00001: unique constraint (RIESGO_LAVADO.UQ_RL_MR_CAT_COD) violated", true, false)]
+    [InlineData("ORA-00001: unique constraint (RIESGO_LAVADO.UQ_RL_MR_CAT_COD_VER) violated", false, true)]
+    [InlineData("ORA-00001: restricción única (RIESGO_LAVADO.UQ_RL_MR_CAT_COD_VER) violada", false, true)]
+    [InlineData("ORA-00001: unique constraint (UQ_RL_MR_CAT_COD_VER) violated", false, true)]
+    [InlineData("ORA-00001: unique constraint (RIESGO_LAVADO.PK_RL_MR_CATALOGOS) violated", false, false)]
+    public void ErrorOracleUnicidad_DistingueRestriccionHeredadaDeCompuesta(
+        string message, bool legacy, bool composite)
+    {
+        Assert.Equal(legacy, CatalogWorkflowSchema.OracleErrorMentionsConstraint(message, "UQ_RL_MR_CAT_COD"));
+        Assert.Equal(composite, CatalogWorkflowSchema.OracleErrorMentionsConstraint(message, "UQ_RL_MR_CAT_COD_VER"));
+    }
+
+    [Fact]
+    public void CrearVersionCatalogo_ExigeTopologiaDeLaConexionAPIYNoConfundeUnicidad()
+    {
+        string root = FindRepositoryRoot();
+        string code = File.ReadAllText(Path.Combine(root, "backend", "RL.API", "Features", "Catalogos",
+            "Persistence", "CatalogoRepository.cs"));
+        Assert.Contains("InspectMigrationStageAsync(conn, catalogSchema, trans)", code, StringComparison.Ordinal);
+        Assert.Contains("CatalogGovernanceMigrationStage.AlreadyApplied", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("ex.Message.Contains(\"UQ_RL_MR_CAT_COD\"", code, StringComparison.Ordinal);
+        Assert.Contains("UQ_RL_MR_CAT_COD_VER", code, StringComparison.Ordinal);
+    }
+
     private static string FindRepositoryRoot()
     {
         DirectoryInfo? directory = new(AppContext.BaseDirectory);
