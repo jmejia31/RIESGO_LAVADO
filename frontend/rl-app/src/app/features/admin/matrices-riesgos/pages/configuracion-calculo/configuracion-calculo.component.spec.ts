@@ -1332,6 +1332,77 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(text).not.toContain('IDENTIDAD DE REGLA');
   });
 
+  it('A05-R5-REVISION-ACTIVOS: no marca Revisar por inactivos, pero detecta diferencias verdaderas de datos y hashes', () => {
+    const hash = 'b'.repeat(64);
+    const maestro: CatalogoBibliotecaDto = {
+      id: 44, codigo: 'CAT_PRUEBA_NIVEL5', nombre: 'Catálogo de prueba Nivel 5',
+      activo: true, version: 1, estado: 'APPROVED', hash, rolSemantico: 'CALCULO',
+      elementos: [
+        { id: 41, codigo: 'A', valor: 'Opción A', orden: 1, activo: true },
+        { id: 42, codigo: 'B', valor: 'Opción B', orden: 2, activo: true },
+        { id: 43, codigo: 'C', valor: 'Opción C', orden: 3, activo: true },
+        { id: 44, codigo: 'E', valor: 'Opción E', orden: 4, activo: false }
+      ]
+    };
+    // El snapshot inmutable se construye sólo con activos y usa CREV_VERSION=5;
+    // el maestro conserva CAT_VERSION=1 tras los cambios administrativos.
+    const revision: CatalogoBibliotecaDto = {
+      ...maestro, version: 5, elementos: maestro.elementos.filter(item => item.activo)
+    };
+    const cargar = (rev: CatalogoBibliotecaDto, depHash = hash) => {
+      catalogosService.bibliotecaAdministracion.mockReturnValueOnce(of({
+        flujoGobernadoDisponible: true, catalogos: [maestro]
+      }));
+      catalogosService.bibliotecaMatrices.mockReturnValueOnce(of([rev]));
+      config.listarDependenciasPublicables.mockReturnValueOnce(of([{
+        tipo: 'CATALOG', codigo: maestro.codigo, versionId: maestro.id, version: 5,
+        hash: depHash, revisionCatalogoId: 78, runtimeHash: 'c'.repeat(64)
+      }]));
+      component.cargarCatalogosBiblioteca(44);
+      fixture.detectChanges();
+      return component.catalogosBiblioteca()[0];
+    };
+    component.seleccionarTab('catalogos');
+    const limpio = cargar(revision);
+    expect(limpio.version).toBe(1);
+    expect(limpio.elementosMaestro).toHaveLength(4);
+    expect(limpio.elementosRevision).toHaveLength(3);
+    expect(limpio.elementosRevisionDifieren).toBe(false);
+    expect(limpio.discrepancia).toBeNull();
+    expect(limpio.elegibleCalculo).toBe(true);
+    expect(fixture.nativeElement.querySelector('.catalog-detail [role="alert"]')).toBeNull();
+    expect((fixture.nativeElement.textContent as string)).not.toContain('Valores de la revisión persistida');
+
+    // Una diferencia real en el valor de un elemento ACTIVO sigue siendo un bloqueo.
+    const revisionAdulterada: CatalogoBibliotecaDto = {
+      ...revision, elementos: revision.elementos.map(item =>
+        item.codigo === 'B' ? { ...item, valor: 'Valor incompatible' } : item)
+    };
+    const distinto = cargar(revisionAdulterada);
+    expect(distinto.elementosRevisionDifieren).toBe(true);
+    expect(distinto.discrepancia).toContain('Los elementos actuales del maestro difieren');
+    expect(distinto.elegibleCalculo).toBe(false);
+    expect(fixture.nativeElement.querySelector('.catalog-detail [role="alert"]')?.textContent)
+      .toContain('diferencia en la verificación');
+    expect(fixture.nativeElement.textContent).toContain('Valores de la revisión persistida');
+
+    // No ocultar un snapshot indebido que incluya elementos marcados inactivos.
+    const snapshotInvalido = cargar({ ...revision, elementos: maestro.elementos });
+    expect(snapshotInvalido.elementosRevisionDifieren).toBe(true);
+    expect(snapshotInvalido.elegibleCalculo).toBe(false);
+
+    // Hash de dependencia discrepante: permanecer fail-closed aunque los activos coincidan.
+    const hashIncompatible = cargar(revision, 'f'.repeat(64));
+    expect(hashIncompatible.elementosRevisionDifieren).toBe(false);
+    expect(hashIncompatible.discrepancia).toContain('Hash de dependencia difiere');
+    expect(hashIncompatible.elegibleCalculo).toBe(false);
+
+    // La conciliación del catálogo no modifica Fórmulas, Funciones ni Parámetros.
+    expect(component.formulas().map(item => item.codigo)).toEqual(['F_TOTAL']);
+    expect(component.funciones().map(item => item.codigo)).toEqual(['IF']);
+    expect(component.parametros().map(item => item.codigo)).toEqual(['LIMITE']);
+  });
+
   it('N5-P28-VISTA: bloquea elegibilidad ante falla de revisiones con dependencia presente, duplicados, discrepancia de hash/rol/elementos/nombre y falla total', () => {
     catalogosService.bibliotecaAdministracion.mockReturnValueOnce(throwError(() => ({ status: 500, error: { mensaje: 'Falla de lectura en biblioteca Oracle' } })));
     catalogosService.bibliotecaMatrices.mockReturnValueOnce(throwError(() => new Error('Falla de lectura de revisiones')));

@@ -429,7 +429,10 @@ export class ConfiguracionCalculoComponent implements OnInit {
           const elementosRevision = revision ? revision.elementos : null;
           let elementosRevisionDifieren = false;
           if (elementosRevision !== null) {
-            const cmpMaestro = normalizarElementosComparables(elementosMaestro);
+            // La revisión aprobada contiene únicamente las opciones activas; los inactivos del maestro
+            // permanecen administrables, pero NO forman parte del snapshot publicable.
+            // No filtrar elementosRevision: una opción inactiva dentro del snapshot sí sería una anomalía.
+            const cmpMaestro = normalizarElementosComparables(elementosMaestro.filter(elemento => elemento.activo));
             const cmpRevision = normalizarElementosComparables(elementosRevision);
             elementosRevisionDifieren = cmpMaestro.length !== cmpRevision.length || cmpMaestro.some((v, idx) => v !== cmpRevision[idx]);
             if (elementosRevisionDifieren) {
