@@ -1,3 +1,12 @@
+# ESTADO VIGENTE — ANTIG — Issue #66, Punto #1 autorización integral módulo 2 + confirmación única, Gate VERDE `49933091221` (2026-12-16 17:55 -06:00)
+
+- **Quality Gate integral aprobado:** [49933091221](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/49933091221) sobre `SOURCE_CODE_SHA=a011e3a9989db2d36d73187252a61b7096cbc3aa` — **`completed / success`** (**57/57 pasos PASS, 0 FAIL, 0 SKIP**; backend `1,595 PASS / 0 FAIL / 18 SKIP`, P0F XE `3/3`, Matrices XE `16/16`, Issue #65 `47/47`, E2E `110 passed`, `SECURITY_AUDIT=PASS_FULL_TREE`).
+- **Corrección integral `#7789187522`:** los 5 endpoints de Usuarios en `AuthController.cs` (`GET paginado`, `POST`, `PUT {uid}`, `PUT {uid}/estado`, `GET validar-dominio`) se autorizan por acceso efectivo al módulo 2 (`[Authorize]` + `[ModuloAuthorize(2)]`, sin restricción por nombre de rol, preservando `[AuditRequired]` y revocación viva); `usuarios.component.ts` envía `X-RL-Confirmado: 1` tras su confirmación única institucional en `guardar()` y `reiniciarPassword()` (1 sola confirmación y 1 sola petición HTTP).
+- **Respaldo e integridad:** respaldo `issue66-punto1-mod2-full-20261216.bundle` (`6BFE1609...`) verificado; `INSTITUTIONAL_ORACLE=0`, `MAIN_PROD=UNTOUCHED`, `P05=NOT_STARTED`.
+- **Estado y punto de continuación:** `ISSUE_66_POINT1=READY_FOR_OWNER_UAT` — listo para que Javier reinicie su API/frontend locales tras sincronizar `desarrollo` y compruebe guardado real con `SUPERVISOR` y `ANALISTA` con confirmación única. No iniciar P05 hasta cierre expreso del Punto #1.
+
+---
+
 # ESTADO VIGENTE — ANTIG — Issue #66, Punto #1 con Quality Gate integral VERDE `49911431971` (2026-12-16 16:00 -06:00)
 
 - **Quality Gate integral aprobado:** [49911431971](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/49911431971) sobre `SOURCE_CODE_SHA=a23501b35834a64fd82936caa546df456a0465e9` — **`completed / success`** (**57/57 pasos PASS, 0 FAIL, 0 SKIP**).
