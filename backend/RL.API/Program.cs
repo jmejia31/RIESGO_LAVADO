@@ -13,7 +13,6 @@ using RL.API.Infrastructure.Http;
 using RL.API.Infrastructure.RateLimiting;
 using RL.API.Infrastructure.Reporting;
 using RL.API.Middleware;
-using RL.API.Core.Security;
 using RL.API.Features.Auditoria.Application;
 using RL.API.Features.Auditoria.Persistence;
 using RL.API.Features.Catalogos.Application;
@@ -204,8 +203,6 @@ builder.Services.AddSingleton<ISystemReadinessProbe, OracleReadinessProbe>();
 
 // Proceso de persistencia: registra repositorios responsables de acceso a tablas y consultas Oracle.
 builder.Services.AddScoped<IUsuarioRepository, UsuarioRepository>();
-builder.Services.AddScoped<ICurrentUserAuthorizationStore>(sp =>
-    (ICurrentUserAuthorizationStore)sp.GetRequiredService<IUsuarioRepository>());
 builder.Services.AddScoped<ICatalogoRepository, CatalogoRepository>();
 builder.Services.AddScoped<IConfiguracionRepository, ConfiguracionRepository>();
 builder.Services.AddScoped<IAuditoriaRepository, AuditoriaRepository>();

@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using System.Globalization;
 using System.Security.Claims;
+using RL.API.Features.Identidad.Persistence;
 
 namespace RL.API.Core.Security;
 
@@ -51,7 +52,11 @@ public sealed class ModuloAuthorizeAttribute : Attribute, IAsyncAuthorizationFil
         }
 
         var services = context.HttpContext.RequestServices;
-        var store = services.GetService<ICurrentUserAuthorizationStore>();
+        // The production container already exposes UsuarioRepository through
+        // IUsuarioRepository. Test/alternate hosts can register the narrower
+        // authorization store directly without replacing identity persistence.
+        var store = services.GetService<ICurrentUserAuthorizationStore>()
+            ?? services.GetService<IUsuarioRepository>() as ICurrentUserAuthorizationStore;
         var logger = services.GetService<ILogger<ModuloAuthorizeAttribute>>();
         if (store is null)
         {
