@@ -1,3 +1,12 @@
+# ESTADO VIGENTE — ANTIG — Issue #66, Punto #1 con Quality Gate integral VERDE `49911431971` (2026-12-16 16:00 -06:00)
+
+- **Quality Gate integral aprobado:** [49911431971](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/49911431971) sobre `SOURCE_CODE_SHA=a23501b35834a64fd82936caa546df456a0465e9` — **`completed / success`** (**57/57 pasos PASS, 0 FAIL, 0 SKIP**).
+- **Resultados verificados en CI:** `Initialize containers` (`gvenzl/oracle-xe:11.2.0.2-faststart` autenticado con `DOCKERHUB_USERNAME`/`DOCKERHUB_TOKEN`) PASS, `P06_PREFLIGHT=PASS`, `SECURITY_AUDIT=PASS_FULL_TREE` (0 vulnerabilidades prod y dev), P0F Usuarios Oracle XE **3/3 PASS**, Matrices XE **16/16 PASS**, Issue #65 **47/47 PASS**, backend general **1,590 PASS / 0 FAIL / 18 SKIP**, Playwright E2E **110 passed**, identidades **59/59**, paridad matemática **2,006/2,006** y contenedores non-root PASS.
+- **Integridad y alcance:** código productivo del Punto #1 (`f952f2f9`) preservado intacto; `INSTITUTIONAL_ORACLE=0`, `MAIN_PROD=UNTOUCHED`, `P05=NOT_STARTED`, respaldos `DB9162BA...` y `A4D4A5BA...` íntegros.
+- **Estado y punto de continuación:** `ISSUE_66_POINT1=READY_FOR_INDEPENDENT_REVIEW_AND_OWNER_ACCEPTANCE` — listo para revisión independiente de `CHAT` y aceptación funcional de Javier antes de cerrar el Punto #1 o autorizar P05.
+
+---
+
 # ESTADO VIGENTE — ANTIG — Issue #66, Punto #1 verificado en Oracle XE local + npm audit 0 vulnerabilidades (2026-12-16 15:01 -06:00)
 
 - **Continuidad:** rama `desarrollo`; `SOURCE_CODE_SHA=f3dc34d2529e7229131cc3a522562b9ea94cf015` (parche autorizado de devDependencies Angular `22.3.2` + `vite 8.3.8` + `semver 6.3.2` + `P06_QA_PACKAGE_MANIFEST.json`); código funcional Punto #1 (`f952f2f9`) intacto. Respaldos `DB9162BA...` y `A4D4A5BA...` preservados.
