@@ -252,7 +252,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpGet("usuarios/paginado")]
-    [Authorize(Roles = "ADMINISTRADOR")]
+    [Authorize]
     [ModuloAuthorize(2)]
     public async Task<IActionResult> ListarUsuariosPaginado([FromQuery] ConsultaUsuariosPaginadaDto consulta)
     {

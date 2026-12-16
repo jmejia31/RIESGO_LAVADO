@@ -13,6 +13,111 @@ public sealed partial class UsuarioRepositoryAtomicityOracleIntegrationTests
 {
     [P0FOracleRequiredFact]
     [Trait("Category", "P0FOracleIntegration")]
+    public async Task CurrentAuthorizationReflectsLiveModuleAndUserRevocation()
+    {
+        string connectionString = OracleTestDatabaseProfile.RequireLocalXeConnection(
+            Environment.GetEnvironmentVariable("P0F_ORACLE_CONNECTION_STRING"));
+        ValidarDestinoDisposableXe(connectionString);
+
+        OracleConnection.ClearAllPools();
+        await using var connection = new OracleConnection(connectionString);
+        await connection.OpenAsync();
+        Fixture fixture = await EnsureFixtureAsync(connection);
+        var repository = new UsuarioRepository(new OracleDbContext(connectionString));
+        int moduleId = await CrearModuloSinteticoAsync(connection);
+        string email = $"P0F_AUTH_{Guid.NewGuid():N}@example.invalid";
+        const string refreshToken = "synthetic-authorization-revocation-token";
+        long? userId = null;
+
+        try
+        {
+            userId = await repository.CrearAsync(new CrearUsuarioDto
+            {
+                Nombre = "Autorización",
+                Apellido = "Revocable",
+                Email = email,
+                RolId = fixture.RoleId,
+                Dni = "P0F-IDENTITY-9123",
+                EsUsuarioDominio = 1,
+                UsuarioDominio = "p0f.authorization",
+                ModulosIds = [moduleId]
+            }, "synthetic-hash", "BCRYPT");
+
+            var current = await repository.GetCurrentAsync(userId.Value);
+            Assert.NotNull(current);
+            Assert.True(current.UserIsActive);
+            Assert.Contains(moduleId, current.ActiveModuleIds);
+            Assert.Contains(moduleId, await repository.ObtenerModulosIdsPorUsuarioAsync(userId.Value));
+            Assert.Contains(moduleId, await repository.ObtenerModulosActivosIdsPorUsuarioAsync(userId.Value));
+            if (await TableExistsAsync(connection, "RL_ROLES"))
+            {
+                var activeListing = await repository.ListarPaginadoAsync(new ConsultaUsuariosPaginadaDto { Buscar = email });
+                var listedActiveUser = Assert.Single(activeListing.Items);
+                Assert.Equal(1, activeListing.TotalRegistros);
+                Assert.Equal(1, activeListing.TotalPaginas);
+                Assert.Equal(email, listedActiveUser.Email);
+                Assert.Equal(fixture.RoleId, listedActiveUser.RolId);
+                Assert.Equal("P0F-IDENTITY-9123", listedActiveUser.Dni);
+                Assert.Equal("p0f.authorization", listedActiveUser.UsuarioDominio);
+                Assert.Contains(moduleId, listedActiveUser.ModulosIds);
+            }
+
+            await ExecuteAsync(connection,
+                "DELETE FROM RL_USUARIO_MODULOS WHERE USM_USR_ID = :userId AND USM_MOD_ID = :moduleId",
+                ("userId", userId.Value), ("moduleId", moduleId));
+            connection.Commit();
+            var unassigned = await repository.GetCurrentAsync(userId.Value);
+            Assert.NotNull(unassigned);
+            Assert.True(unassigned.UserIsActive);
+            Assert.DoesNotContain(moduleId, unassigned.ActiveModuleIds);
+
+            await ExecuteAsync(connection,
+                "INSERT INTO RL_USUARIO_MODULOS (USM_USR_ID, USM_MOD_ID) VALUES (:userId, :moduleId)",
+                ("userId", userId.Value), ("moduleId", moduleId));
+            await ExecuteAsync(connection,
+                "UPDATE RL_MODULOS SET MOD_ACTIVO = 0 WHERE MOD_ID = :moduleId",
+                ("moduleId", moduleId));
+            connection.Commit();
+
+            var globallyDisabled = await repository.GetCurrentAsync(userId.Value);
+            Assert.NotNull(globallyDisabled);
+            Assert.True(globallyDisabled.UserIsActive);
+            Assert.DoesNotContain(moduleId, globallyDisabled.ActiveModuleIds);
+            Assert.Contains(moduleId, await repository.ObtenerModulosIdsPorUsuarioAsync(userId.Value));
+            Assert.DoesNotContain(moduleId, await repository.ObtenerModulosActivosIdsPorUsuarioAsync(userId.Value));
+
+            await repository.GuardarRefreshTokenAsync(userId.Value, refreshToken, 1, "127.0.0.1");
+            Assert.True(await repository.ActualizarEstadoAsync(userId.Value, activo: false));
+            var inactive = await repository.GetCurrentAsync(userId.Value);
+            Assert.NotNull(inactive);
+            Assert.False(inactive.UserIsActive);
+            Assert.Null(await repository.ObtenerRefreshTokenAsync(userId.Value, refreshToken));
+            if (await TableExistsAsync(connection, "RL_ROLES"))
+            {
+                var inactiveListing = await repository.ListarPaginadoAsync(new ConsultaUsuariosPaginadaDto { Buscar = email });
+                var listedInactiveUser = Assert.Single(inactiveListing.Items);
+                Assert.Equal(email, listedInactiveUser.Email);
+                Assert.Equal(fixture.RoleId, listedInactiveUser.RolId);
+                Assert.Contains(moduleId, listedInactiveUser.ModulosIds);
+            }
+
+            Console.WriteLine("P0F_LIVE_MODULE_ASSIGNMENT_REVOCATION=PASS; P0F_GLOBAL_MODULE_DISABLE=PASS; P0F_INACTIVE_USER_ACCESS_REVOCATION=PASS; P0F_REFRESH_TOKEN_REVOCATION_ATOMIC=PASS; P0F_DISABLED_MODULE_OMITTED_FROM_REFRESH_CLAIMS=PASS");
+            if (await TableExistsAsync(connection, "RL_ROLES"))
+                Console.WriteLine("P0F_USERS_LIST_INCLUDES_ACTIVE_AND_INACTIVE=PASS; P0F_OPTION_A_INSTITUTIONAL_FIELDS=PASS");
+        }
+        finally
+        {
+            await DeleteUserByEmailAsync(connection, email);
+            await ExecuteAsync(connection, "DELETE FROM RL_MODULOS WHERE MOD_ID = :id", ("id", moduleId));
+            connection.Commit();
+            if (fixture.CreatedModuleId.HasValue)
+                await ExecuteAsync(connection, "DELETE FROM RL_MODULOS WHERE MOD_ID = :id", ("id", fixture.CreatedModuleId.Value));
+            await DropFixtureObjectsAsync(connection, fixture);
+        }
+    }
+
+    [P0FOracleRequiredFact]
+    [Trait("Category", "P0FOracleIntegration")]
     public async Task UserAndModuleWritesRollbackWhenNthAssignmentFails()
     {
         string connectionString = OracleTestDatabaseProfile.RequireLocalXeConnection(
@@ -158,7 +263,7 @@ public sealed partial class UsuarioRepositoryAtomicityOracleIntegrationTests
         if (createdUsers)
             await ExecuteAsync(connection, "CREATE TABLE RL_USUARIOS (USR_ID NUMBER(10) PRIMARY KEY, USR_NOMBRE VARCHAR2(100) NOT NULL, USR_APELLIDO VARCHAR2(100) NOT NULL, USR_EMAIL VARCHAR2(150) NOT NULL UNIQUE, USR_PASSWORD_HASH VARCHAR2(256) NOT NULL, USR_PASSWORD_SALT VARCHAR2(256) NOT NULL, USR_ROL_ID NUMBER(3) NOT NULL, USR_EMPLEADO_ID VARCHAR2(20), USR_DNI VARCHAR2(25), ES_USUARIO_DOMINIO NUMBER(1), USUARIO_DOMINIO VARCHAR2(500), USR_DOM_ID NUMBER(5), USR_DEBE_CAMBIAR_PASS NUMBER(1), USR_FECHA_CLAVE_TEMP DATE, USR_ACTIVO NUMBER(1) DEFAULT 1 NOT NULL, USR_FECHA_CREACION DATE DEFAULT SYSDATE NOT NULL)");
         if (createdModules)
-            await ExecuteAsync(connection, "CREATE TABLE RL_MODULOS (MOD_ID NUMBER(5) PRIMARY KEY)");
+            await ExecuteAsync(connection, "CREATE TABLE RL_MODULOS (MOD_ID NUMBER(5) PRIMARY KEY, MOD_ACTIVO NUMBER(1) DEFAULT 1 NOT NULL)");
         if (createdAssignments)
             await ExecuteAsync(connection, "CREATE TABLE RL_USUARIO_MODULOS (USM_USR_ID NUMBER(10) NOT NULL, USM_MOD_ID NUMBER(5) NOT NULL, CONSTRAINT PK_P0F_USUARIO_MODULOS PRIMARY KEY (USM_USR_ID, USM_MOD_ID), CONSTRAINT FK_P0F_USM_USUARIO FOREIGN KEY (USM_USR_ID) REFERENCES RL_USUARIOS(USR_ID), CONSTRAINT FK_P0F_USM_MODULO FOREIGN KEY (USM_MOD_ID) REFERENCES RL_MODULOS(MOD_ID))");
         if (createdRefreshTokens)
@@ -168,7 +273,7 @@ public sealed partial class UsuarioRepositoryAtomicityOracleIntegrationTests
         if (createdRefreshSequence)
             await ExecuteAsync(connection, "CREATE SEQUENCE SEQ_RL_REFRESH_TOKENS START WITH 9000000000 INCREMENT BY 1 NOCACHE");
 
-        long moduleId = await ScalarAsync(connection, "SELECT NVL(MIN(MOD_ID), 0) FROM RL_MODULOS");
+        long moduleId = await ScalarAsync(connection, "SELECT NVL(MIN(MOD_ID), 0) FROM RL_MODULOS WHERE MOD_ACTIVO = 1");
         long? createdModuleId = null;
         if (moduleId == 0)
         {
@@ -193,6 +298,35 @@ public sealed partial class UsuarioRepositoryAtomicityOracleIntegrationTests
         return new Fixture(createdUsers, createdModules, createdAssignments, createdSequence, createdRefreshTokens, createdRefreshSequence, createdModuleId, roleId, checked((int)moduleId));
     }
 
+    private static async Task<int> CrearModuloSinteticoAsync(OracleConnection connection)
+    {
+        bool fullSchema = await ColumnExistsAsync(connection, "RL_MODULOS", "MOD_NOMBRE");
+        for (var attempt = 0; attempt < 25; attempt++)
+        {
+            int id = Random.Shared.Next(90000, 99999);
+            if (await ScalarAsync(connection, "SELECT COUNT(*) FROM RL_MODULOS WHERE MOD_ID = :id", ("id", id)) != 0)
+                continue;
+
+            if (fullSchema)
+            {
+                await ExecuteAsync(connection,
+                    "INSERT INTO RL_MODULOS (MOD_ID, MOD_NOMBRE, MOD_RUTA, MOD_ICONO, MOD_SECCION, MOD_ACTIVO) VALUES (:id, 'P0F authorization fixture', :route, 'shield', 'P0F', 1)",
+                    ("id", id), ("route", $"/p0f-authorization-{id}"));
+            }
+            else
+            {
+                await ExecuteAsync(connection,
+                    "INSERT INTO RL_MODULOS (MOD_ID, MOD_ACTIVO) VALUES (:id, 1)",
+                    ("id", id));
+            }
+
+            connection.Commit();
+            return id;
+        }
+
+        throw new InvalidOperationException("No se pudo reservar un identificador sintético libre para el módulo Oracle XE.");
+    }
+
     private static async Task DropFixtureObjectsAsync(OracleConnection connection, Fixture fixture)
     {
         if (fixture.CreatedRefreshTokens) await ExecuteAsync(connection, "DROP TABLE RL_REFRESH_TOKENS PURGE");
@@ -205,6 +339,9 @@ public sealed partial class UsuarioRepositoryAtomicityOracleIntegrationTests
 
     private static async Task<bool> TableExistsAsync(OracleConnection connection, string tableName) =>
         await ScalarAsync(connection, "SELECT COUNT(*) FROM USER_TABLES WHERE TABLE_NAME = :name", ("name", tableName)) > 0;
+
+    private static async Task<bool> ColumnExistsAsync(OracleConnection connection, string tableName, string columnName) =>
+        await ScalarAsync(connection, "SELECT COUNT(*) FROM USER_TAB_COLUMNS WHERE TABLE_NAME = :tableName AND COLUMN_NAME = :columnName", ("tableName", tableName), ("columnName", columnName)) > 0;
 
     private static async Task<bool> SequenceExistsAsync(OracleConnection connection, string sequenceName) =>
         await ScalarAsync(connection, "SELECT COUNT(*) FROM USER_SEQUENCES WHERE SEQUENCE_NAME = :name", ("name", sequenceName)) > 0;

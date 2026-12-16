@@ -296,6 +296,7 @@ public class AuthService : IAuthService
 
     private async Task<LoginResponseDto> GenerarTokensParaUsuarioAsync(Usuario usuario, string ip)
     {
+        usuario.ModulosIds = await _usuarioRepo.ObtenerModulosActivosIdsPorUsuarioAsync(usuario.UsrId);
         var (accessToken, expires) = CrearAccessToken(usuario);
         string refreshToken = GenerarRefreshToken();
         var refreshExpires = DateTime.UtcNow.AddDays(ObtenerDiasExpiracionRefresh());
@@ -379,6 +380,7 @@ public class AuthService : IAuthService
             return null;
         }
 
+        usuario.ModulosIds = await _usuarioRepo.ObtenerModulosActivosIdsPorUsuarioAsync(usuario.UsrId);
         var (accessToken, expires) = CrearAccessToken(usuario);
         var refreshTokenNuevo = GenerarRefreshToken();
         var refreshExpires = DateTime.UtcNow.AddDays(ObtenerDiasExpiracionRefresh());

@@ -1,14 +1,19 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using System.Globalization;
+using System.Security.Claims;
 
 namespace RL.API.Core.Security;
 
 /// <summary>
-/// Valida que el JWT tenga acceso a uno de los módulos requeridos por el endpoint.
+/// Valida contra el estado actual de Oracle que el usuario siga activo y tenga
+/// asignado al menos uno de los módulos requeridos por el endpoint.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = false)]
-public sealed class ModuloAuthorizeAttribute : Attribute, IAuthorizationFilter
+public sealed class ModuloAuthorizeAttribute : Attribute, IAsyncAuthorizationFilter
 {
     private readonly HashSet<int> _moduloIds;
 
@@ -17,43 +22,78 @@ public sealed class ModuloAuthorizeAttribute : Attribute, IAuthorizationFilter
         _moduloIds = moduloIds.Where(id => id > 0).ToHashSet();
     }
 
-    public void OnAuthorization(AuthorizationFilterContext context)
+    public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
-        // Proceso de autorización por módulo: el sistema no valida permisos por acción.
-        // Cada endpoint declara el MOD_ID permitido y se compara contra el claim "modulos" del JWT.
+        // Los claims del JWT son una fotografía tomada al iniciar/renovar sesión;
+        // no bastan para conservar acceso tras una revocación.
         var user = context.HttpContext.User;
         if (user?.Identity?.IsAuthenticated != true)
         {
-            context.Result = new UnauthorizedObjectResult(new
-            {
-                success = false,
-                mensaje = "No autenticado."
-            });
+            context.Result = CrearUnauthorized();
             return;
         }
 
         if (_moduloIds.Count == 0)
-            return;
-
-        var modulosClaim = user.FindFirst("modulos")?.Value;
-        if (string.IsNullOrWhiteSpace(modulosClaim))
         {
-            context.Result = CrearForbidden("No tiene módulos asignados para esta acción.");
+            context.Result = CrearServiceUnavailable();
             return;
         }
 
-        var modulosUsuario = modulosClaim
-            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(valor => int.TryParse(valor, out var id) ? id : (int?)null)
-            .Where(id => id.HasValue)
-            .Select(id => id!.Value)
-            .ToHashSet();
-
-        if (!_moduloIds.Any(modulosUsuario.Contains))
+        if (!long.TryParse(
+                user.FindFirst(ClaimTypes.NameIdentifier)?.Value,
+                NumberStyles.None,
+                CultureInfo.InvariantCulture,
+                out var userId)
+            || userId <= 0)
         {
-            context.Result = CrearForbidden("No tiene permiso para acceder a este módulo.");
+            context.Result = CrearUnauthorized();
+            return;
+        }
+
+        var services = context.HttpContext.RequestServices;
+        var store = services.GetService<ICurrentUserAuthorizationStore>();
+        var logger = services.GetService<ILogger<ModuloAuthorizeAttribute>>();
+        if (store is null)
+        {
+            logger?.LogError("Current authorization store is unavailable for TraceId {TraceId}.", context.HttpContext.TraceIdentifier);
+            context.Result = CrearServiceUnavailable();
+            return;
+        }
+
+        try
+        {
+            // Una lectura pequeña por petición evita permisos obsoletos en caché.
+            var snapshot = await store.GetCurrentAsync(userId, context.HttpContext.RequestAborted);
+            if (snapshot is null || !snapshot.UserIsActive)
+            {
+                context.Result = CrearUnauthorized();
+                return;
+            }
+
+            if (!_moduloIds.Any(snapshot.ActiveModuleIds.Contains))
+                context.Result = CrearForbidden("No tiene permiso para acceder a este módulo.");
+        }
+        catch (OperationCanceledException) when (context.HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // No registrar excepción Oracle potencialmente sensible. La respuesta
+            // falla cerrada y solo expone un mensaje genérico y un TraceId.
+            logger?.LogError(
+                "Current authorization lookup failed ({ErrorType}) for TraceId {TraceId}.",
+                ex.GetType().Name,
+                context.HttpContext.TraceIdentifier);
+            context.Result = CrearServiceUnavailable();
         }
     }
+
+    private static UnauthorizedObjectResult CrearUnauthorized() => new(new
+    {
+        success = false,
+        mensaje = "La sesión no está autorizada o ya no se encuentra activa."
+    });
 
     private static ObjectResult CrearForbidden(string mensaje)
     {
@@ -66,4 +106,13 @@ public sealed class ModuloAuthorizeAttribute : Attribute, IAuthorizationFilter
             StatusCode = StatusCodes.Status403Forbidden
         };
     }
+
+    private static ObjectResult CrearServiceUnavailable() => new(new
+    {
+        success = false,
+        mensaje = "No fue posible verificar los permisos actuales. Intente nuevamente."
+    })
+    {
+        StatusCode = StatusCodes.Status503ServiceUnavailable
+    };
 }

@@ -197,6 +197,7 @@ public sealed class CatalogosAuthorizationIntegrationTests
         builder.Services.AddControllers().AddApplicationPart(typeof(CatalogosController).Assembly);
         var stub = new CatalogoAuthorizationStub();
         builder.Services.AddSingleton<ICatalogoService>(stub);
+        builder.Services.AddSingleton<ICurrentUserAuthorizationStore, CatalogosCurrentAuthorizationStore>();
         builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options => options.TokenValidationParameters = new TokenValidationParameters
             {
@@ -251,7 +252,7 @@ public sealed class CatalogosAuthorizationIntegrationTests
     {
         var claims = new List<Claim>
         {
-            new Claim(ClaimTypes.NameIdentifier, "27"),
+            new Claim(ClaimTypes.NameIdentifier, UserIdForModules(modules).ToString(System.Globalization.CultureInfo.InvariantCulture)),
             new Claim(ClaimTypes.Role, role)
         };
         if (modules is not null) claims.Add(new Claim("modulos", modules));
@@ -260,6 +261,36 @@ public sealed class CatalogosAuthorizationIntegrationTests
             expired ? DateTime.UtcNow.AddMinutes(-10) : DateTime.UtcNow.AddMinutes(-1),
             expired ? DateTime.UtcNow.AddMinutes(-5) : DateTime.UtcNow.AddMinutes(5), credentials);
         return new JwtSecurityTokenHandler().WriteToken(jwt);
+    }
+
+    private static long UserIdForModules(string? modules) => modules switch
+    {
+        "2" => 27,
+        "10" => 28,
+        "2,10" => 29,
+        "9" => 30,
+        null => 31,
+        _ => 32
+    };
+
+    private sealed class CatalogosCurrentAuthorizationStore : ICurrentUserAuthorizationStore
+    {
+        private static readonly IReadOnlyDictionary<long, CurrentUserAuthorizationSnapshot> Snapshots =
+            new Dictionary<long, CurrentUserAuthorizationSnapshot>
+            {
+                [27] = new(true, new[] { 2 }),
+                [28] = new(true, new[] { 10 }),
+                [29] = new(true, new[] { 2, 10 }),
+                [30] = new(true, new[] { 9 }),
+                [31] = new(true, Array.Empty<int>()),
+                [32] = new(true, Array.Empty<int>())
+            };
+
+        public Task<CurrentUserAuthorizationSnapshot?> GetCurrentAsync(long userId, CancellationToken cancellationToken = default)
+        {
+            Snapshots.TryGetValue(userId, out CurrentUserAuthorizationSnapshot? snapshot);
+            return Task.FromResult(snapshot);
+        }
     }
 
     private static int[] ReadRequiredModules(ModuloAuthorizeAttribute attribute)

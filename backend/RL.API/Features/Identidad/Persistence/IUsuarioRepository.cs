@@ -21,6 +21,7 @@ public interface IUsuarioRepository
     Task<bool> ActualizarAsync(long id, ActualizarUsuarioDto dto, string? hash, string? salt);
     Task<bool> ActualizarEstadoAsync(long id, bool activo);
     Task<List<int>> ObtenerModulosIdsPorUsuarioAsync(long usrId);
+    Task<List<int>> ObtenerModulosActivosIdsPorUsuarioAsync(long usrId);
     Task RegistrarIntentoFallidoAsync(long usrId, int nuevosIntentos, DateTime? fechaBloqueo);
     Task RestablecerIntentosAsync(long usrId);
 }

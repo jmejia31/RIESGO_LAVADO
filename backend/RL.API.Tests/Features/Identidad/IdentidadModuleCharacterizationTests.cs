@@ -38,6 +38,7 @@ public sealed class IdentidadModuleCharacterizationTests
         var recuperar = type.GetMethod(nameof(AuthController.RecuperarPassword))!;
         var perfil = type.GetMethod(nameof(AuthController.Perfil))!;
         var crear = type.GetMethod(nameof(AuthController.CrearUsuario))!;
+        var listado = type.GetMethod(nameof(AuthController.ListarUsuariosPaginado))!;
 
         Assert.Equal("api/[controller]", route.Template);
         Assert.NotNull(login.GetCustomAttributes(typeof(AllowAnonymousAttribute), true).SingleOrDefault());
@@ -47,8 +48,73 @@ public sealed class IdentidadModuleCharacterizationTests
         Assert.NotNull(type.GetMethod(nameof(AuthController.Logout))!.GetCustomAttributes(typeof(ValidateAntiForgeryTokenAttribute), true).SingleOrDefault());
         Assert.NotNull(recuperar.GetCustomAttributes(typeof(AllowAnonymousAttribute), true).SingleOrDefault());
         Assert.NotNull(perfil.GetCustomAttributes(typeof(AuthorizeAttribute), true).SingleOrDefault());
+        var listAuthorize = Assert.Single(listado.GetCustomAttributes(typeof(AuthorizeAttribute), true).Cast<AuthorizeAttribute>());
+        Assert.Null(listAuthorize.Roles);
+        Assert.Equal(new[] { 2 }, ObtenerModulos(Assert.Single(listado.GetCustomAttributes(typeof(ModuloAuthorizeAttribute), true).Cast<ModuloAuthorizeAttribute>())));
         Assert.Equal("ADMINISTRADOR", Assert.Single(crear.GetCustomAttributes(typeof(AuthorizeAttribute), true).Cast<AuthorizeAttribute>()).Roles);
         Assert.Equal(new[] { 2 }, ObtenerModulos(Assert.Single(crear.GetCustomAttributes(typeof(ModuloAuthorizeAttribute), true).Cast<ModuloAuthorizeAttribute>())));
+    }
+
+    [Fact]
+    public async Task AuthController_ListadoDevuelveLaProyeccionACompletaSinSecretos()
+    {
+        var expected = new UsuariosPaginadosDto
+        {
+            Pagina = 1,
+            TamanoPagina = 25,
+            TotalRegistros = 1,
+            TotalPaginas = 1,
+            Items =
+            [
+                new UsuarioInfoDto
+                {
+                    Id = 9123,
+                    Nombre = "Ana",
+                    Apellido = "Pérez",
+                    Email = "ana@example.invalid",
+                    Rol = SystemRoles.Supervisor,
+                    RolId = 2,
+                    EsUsuarioDominio = 1,
+                    UsuarioDominio = "ana.perez",
+                    Dominio = "IHSS",
+                    DominioId = 7,
+                    Dni = "0000000000000",
+                    ModulosIds = [2, 5],
+                    DebeCambiarPassword = false
+                }
+            ]
+        };
+        var controller = CrearController(new AuthServiceFake { UsuariosListado = expected }, new ActivoDirectorioServiceFake());
+
+        var result = Assert.IsType<OkObjectResult>(await controller.ListarUsuariosPaginado(new ConsultaUsuariosPaginadaDto()));
+        var json = Newtonsoft.Json.JsonConvert.SerializeObject(result.Value);
+
+        Assert.Contains("ana@example.invalid", json, StringComparison.Ordinal);
+        Assert.Contains("0000000000000", json, StringComparison.Ordinal);
+        Assert.Contains("ana.perez", json, StringComparison.Ordinal);
+        Assert.Contains("\"modulosIds\":[2,5]", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("passwordHash", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("passwordSalt", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("refreshToken", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("secret", json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void AuthController_MutacionesDeUsuariosMantienenGatesPrivilegiadosYAuditoria()
+    {
+        foreach (string methodName in new[]
+        {
+            nameof(AuthController.CrearUsuario),
+            nameof(AuthController.ActualizarUsuario),
+            nameof(AuthController.CambiarEstadoUsuario),
+            nameof(AuthController.ValidarDominio)
+        })
+        {
+            var method = typeof(AuthController).GetMethod(methodName)!;
+            var authorize = Assert.Single(method.GetCustomAttributes(typeof(AuthorizeAttribute), true).Cast<AuthorizeAttribute>());
+            Assert.Equal(SystemRoles.Administrador, authorize.Roles);
+            Assert.Equal(new[] { 2 }, ObtenerModulos(Assert.Single(method.GetCustomAttributes(typeof(ModuloAuthorizeAttribute), true).Cast<ModuloAuthorizeAttribute>())));
+        }
     }
 
     [Fact]
@@ -517,6 +583,7 @@ public sealed class IdentidadModuleCharacterizationTests
         public LoginResponseDto? LoginResponse { get; init; }
         public LoginResponseDto? RefreshResponse { get; init; }
         public bool LogoutResult { get; init; }
+        public UsuariosPaginadosDto? UsuariosListado { get; init; }
         public string? LogoutToken { get; private set; }
         public Task<LoginResponseDto?> LoginAsync(LoginRequestDto dto, string ip)
         {
@@ -528,7 +595,7 @@ public sealed class IdentidadModuleCharacterizationTests
         public Task<bool> CambiarPasswordAsync(long usrId, CambiarPasswordDto dto) => Task.FromResult(false);
         public Task<UsuarioInfoDto?> CrearUsuarioAsync(CrearUsuarioDto dto, long creadoPor) => Task.FromResult<UsuarioInfoDto?>(null);
         public Task<bool> ActualizarUsuarioAsync(string uid, ActualizarUsuarioDto dto, long actualizadoPor) => Task.FromResult(false);
-        public Task<UsuariosPaginadosDto> ListarUsuariosPaginadoAsync(ConsultaUsuariosPaginadaDto dto) => Task.FromResult(new UsuariosPaginadosDto { Pagina = 1, TamanoPagina = dto.TamanoPagina, TotalRegistros = 0, TotalPaginas = 0 });
+        public Task<UsuariosPaginadosDto> ListarUsuariosPaginadoAsync(ConsultaUsuariosPaginadaDto dto) => Task.FromResult(UsuariosListado ?? new UsuariosPaginadosDto { Pagina = 1, TamanoPagina = dto.TamanoPagina, TotalRegistros = 0, TotalPaginas = 0 });
         public Task<bool> ActualizarEstadoUsuarioAsync(string uid, bool activo, long actualizadoPor) => Task.FromResult(false);
         public Task<bool> RecuperarPasswordAsync(string email) => Task.FromResult(false);
     }
@@ -574,6 +641,7 @@ public sealed class IdentidadModuleCharacterizationTests
         public Task<bool> ActualizarAsync(long id, ActualizarUsuarioDto dto, string? hash, string? salt) => Task.FromResult(false);
         public Task<bool> ActualizarEstadoAsync(long id, bool activo) => Task.FromResult(false);
         public Task<List<int>> ObtenerModulosIdsPorUsuarioAsync(long usrId) => Task.FromResult(new List<int>());
+        public Task<List<int>> ObtenerModulosActivosIdsPorUsuarioAsync(long usrId) => Task.FromResult(UsuarioPorId?.ModulosIds ?? UsuarioPorLogin?.ModulosIds ?? new List<int>());
         public Task RegistrarIntentoFallidoAsync(long usrId, int nuevosIntentos, DateTime? fechaBloqueo) { UltimoIntentoFallido = (nuevosIntentos, fechaBloqueo); return Task.CompletedTask; }
         public Task RestablecerIntentosAsync(long usrId) => Task.CompletedTask;
     }

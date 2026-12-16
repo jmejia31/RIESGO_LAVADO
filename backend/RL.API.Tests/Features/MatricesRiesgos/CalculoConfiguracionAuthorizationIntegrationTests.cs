@@ -210,6 +210,7 @@ public sealed class CalculoConfiguracionAuthorizationIntegrationTests
         builder.Services
             .AddControllers()
             .AddApplicationPart(typeof(CalculoConfiguracionController).Assembly);
+        builder.Services.AddSingleton<ICurrentUserAuthorizationStore, CalculoCurrentAuthorizationStore>();
         ICalculoConfiguracionService serviceProxy = InterfaceStub.Create<ICalculoConfiguracionService>(out InterfaceStub stub);
         stub.On(
             nameof(ICalculoConfiguracionService.ListarDependenciasPublicablesAsync),
@@ -305,7 +306,7 @@ public sealed class CalculoConfiguracionAuthorizationIntegrationTests
     {
         var claims = new List<Claim>
         {
-            new(ClaimTypes.NameIdentifier, "27"),
+            new(ClaimTypes.NameIdentifier, UserIdForModules(modules).ToString(System.Globalization.CultureInfo.InvariantCulture)),
             new(ClaimTypes.Role, role)
         };
         if (modules is not null)
@@ -316,6 +317,32 @@ public sealed class CalculoConfiguracionAuthorizationIntegrationTests
             SecurityAlgorithms.HmacSha256);
         var token = new JwtSecurityToken(Issuer, Audience, claims, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow.AddMinutes(5), credentials);
         return new JwtSecurityTokenHandler().WriteToken(token);
+    }
+
+    private static long UserIdForModules(string? modules) => modules switch
+    {
+        "10" => 27,
+        "9" => 28,
+        null => 29,
+        _ => 30
+    };
+
+    private sealed class CalculoCurrentAuthorizationStore : ICurrentUserAuthorizationStore
+    {
+        private static readonly IReadOnlyDictionary<long, CurrentUserAuthorizationSnapshot> Snapshots =
+            new Dictionary<long, CurrentUserAuthorizationSnapshot>
+            {
+                [27] = new(true, new[] { 10 }),
+                [28] = new(true, new[] { 9 }),
+                [29] = new(true, Array.Empty<int>()),
+                [30] = new(true, Array.Empty<int>())
+            };
+
+        public Task<CurrentUserAuthorizationSnapshot?> GetCurrentAsync(long userId, CancellationToken cancellationToken = default)
+        {
+            Snapshots.TryGetValue(userId, out CurrentUserAuthorizationSnapshot? snapshot);
+            return Task.FromResult(snapshot);
+        }
     }
 
     private static int[] ReadRequiredModules(ModuloAuthorizeAttribute attribute)

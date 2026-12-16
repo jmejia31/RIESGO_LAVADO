@@ -1,11 +1,12 @@
 using Oracle.ManagedDataAccess.Client;
 using RL.API.Features.Identidad.Contracts;
 using RL.API.Features.Identidad.Domain;
+using RL.API.Core.Security;
 using RL.API.Infrastructure.Database;
 
 namespace RL.API.Features.Identidad.Persistence;
 
-public class UsuarioRepository : IUsuarioRepository
+public class UsuarioRepository : IUsuarioRepository, ICurrentUserAuthorizationStore
 {
     private readonly OracleDbContext _db;
     public UsuarioRepository(OracleDbContext db) => _db = db;
@@ -297,14 +298,71 @@ public class UsuarioRepository : IUsuarioRepository
     {
         await using var conn = _db.CreateConnection();
         await conn.OpenAsync();
+        await using var transaction = conn.BeginTransaction();
+        try
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.Transaction = transaction;
+            cmd.CommandText = "UPDATE RL_USUARIOS SET USR_ACTIVO = :activo, USR_FECHA_MODIFICACION = SYSDATE WHERE USR_ID = :id";
+            cmd.Parameters.Add(new OracleParameter("activo", activo ? 1 : 0));
+            cmd.Parameters.Add(new OracleParameter("id", id));
+
+            var rows = await cmd.ExecuteNonQueryAsync();
+            if (rows == 0)
+            {
+                await transaction.RollbackAsync();
+                return false;
+            }
+
+            if (!activo)
+            {
+                await using var revoke = conn.CreateCommand();
+                revoke.Transaction = transaction;
+                revoke.CommandText = "UPDATE RL_REFRESH_TOKENS SET RFT_REVOCADO = 1 WHERE RFT_USR_ID = :usr_id AND RFT_REVOCADO = 0";
+                revoke.Parameters.Add(new OracleParameter("usr_id", id));
+                await revoke.ExecuteNonQueryAsync();
+            }
+
+            await transaction.CommitAsync();
+            return true;
+        }
+        catch
+        {
+            await transaction.RollbackAsync();
+            throw;
+        }
+    }
+
+    public async Task<CurrentUserAuthorizationSnapshot?> GetCurrentAsync(long userId, CancellationToken cancellationToken = default)
+    {
+        await using var conn = _db.CreateConnection();
+        await conn.OpenAsync(cancellationToken);
 
         await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "UPDATE RL_USUARIOS SET USR_ACTIVO = :activo, USR_FECHA_MODIFICACION = SYSDATE WHERE USR_ID = :id";
-        cmd.Parameters.Add(new OracleParameter("activo", activo ? 1 : 0));
-        cmd.Parameters.Add(new OracleParameter("id", id));
+        cmd.BindByName = true;
+        cmd.CommandText = @"
+            SELECT U.USR_ACTIVO, M.MOD_ID
+            FROM RL_USUARIOS U
+            LEFT JOIN RL_USUARIO_MODULOS UM ON UM.USM_USR_ID = U.USR_ID
+            LEFT JOIN RL_MODULOS M
+                ON M.MOD_ID = UM.USM_MOD_ID
+               AND M.MOD_ACTIVO = 1
+            WHERE U.USR_ID = :usr_id";
+        cmd.Parameters.Add(new OracleParameter("usr_id", userId));
 
-        var rows = await cmd.ExecuteNonQueryAsync();
-        return rows > 0;
+        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken))
+            return null;
+
+        bool userIsActive = Convert.ToInt32(reader["USR_ACTIVO"]) == 1;
+        var activeModules = new HashSet<int>();
+        do
+        {
+            if (reader["MOD_ID"] != DBNull.Value)
+                activeModules.Add(Convert.ToInt32(reader["MOD_ID"]));
+        } while (await reader.ReadAsync(cancellationToken));
+
+        return new CurrentUserAuthorizationSnapshot(userIsActive, activeModules);
     }
 
     public async Task<long?> BuscarUsuarioIdPorRefreshTokenAsync(string token)
@@ -571,6 +629,28 @@ public class UsuarioRepository : IUsuarioRepository
         {
             list.Add(Convert.ToInt32(reader["USM_MOD_ID"]));
         }
+        return list;
+    }
+
+    public async Task<List<int>> ObtenerModulosActivosIdsPorUsuarioAsync(long usrId)
+    {
+        await using var conn = _db.CreateConnection();
+        await conn.OpenAsync();
+
+        await using var cmd = conn.CreateCommand();
+        cmd.BindByName = true;
+        cmd.CommandText = @"
+            SELECT UM.USM_MOD_ID
+            FROM RL_USUARIO_MODULOS UM
+            INNER JOIN RL_MODULOS M ON M.MOD_ID = UM.USM_MOD_ID
+            WHERE UM.USM_USR_ID = :usr_id
+              AND M.MOD_ACTIVO = 1";
+        cmd.Parameters.Add(new OracleParameter("usr_id", usrId));
+
+        var list = new List<int>();
+        await using var reader = await cmd.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+            list.Add(Convert.ToInt32(reader["USM_MOD_ID"]));
         return list;
     }
 
