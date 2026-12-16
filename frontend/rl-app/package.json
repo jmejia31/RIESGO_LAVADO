@@ -45,7 +45,13 @@
     "tslib": "^2.3.0"
   },
   "overrides": {
-    "@babel/core": "7.29.7",
+    "@babel/core": {
+      ".": "7.29.7",
+      "semver": "6.3.2"
+    },
+    "@babel/helper-compilation-targets": {
+      "semver": "6.3.2"
+    },
     "esbuild": "0.28.1",
     "@modelcontextprotocol/sdk": "1.30.0",
     "@hono/node-server": "2.0.12",
@@ -69,13 +75,13 @@
     "archiver-utils": {
       "glob": "14.0.6"
     },
-    "vite": "8.3.4",
+    "vite": "8.3.8",
     "css-what": "8.1.0",
     "picomatch": "file:vendor/picomatch-hardened-4.0.7-rl.2.tgz"
   },
   "devDependencies": {
-    "@angular/build": "22.2.3",
-    "@angular/cli": "22.2.3",
+    "@angular/build": "22.3.2",
+    "@angular/cli": "22.3.2",
     "@angular/compiler-cli": "22.2.3",
     "@playwright/test": "^1.61.1",
     "@tailwindcss/forms": "^0.5.9",
