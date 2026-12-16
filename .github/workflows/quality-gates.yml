@@ -63,6 +63,9 @@ jobs:
     services:
       oracle:
         image: gvenzl/oracle-xe:11.2.0.2-faststart
+        credentials:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
         env:
           ORACLE_PASSWORD: ${{ github.run_id }}-Block6-CI
         ports:
