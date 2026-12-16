@@ -7956,3 +7956,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Mantiene las correcciones de COD del componente y de dos aserciones Angular. Sin datos Oracle ni scripts de workflow modificados.
 - Validación estática por anclas y comparación de Git; pruebas no ejecutadas localmente por instrucción previa. QUALITY_GATE=PENDING, sin certificar.
 - Issue #65 OPEN; HTTP 500 de guardado real BLOCKED_EVIDENCE; A06/Nivel 6 bloqueados.
+
+# ESTADO VIGENTE — 2026-12-16 — COD — Issue #66, punto #1: conteo P0F
+
+- **Base:** rama `desarrollo`, remoto sincronizado en `6bb52f5d779b2fce1215db758552430f710c900e` antes de esta actualización. El respaldo recuperable previo sigue en `database_custodia_local/Respaldos/Issue-66-Punto-1/`; sus hashes y guía constan en el expediente.
+- **Evidencia nueva:** Gate [49890272277](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/49890272277) ejecutó las tres pruebas P0F contra Oracle XE descartable y reportó 3 PASS, 0 FAIL, 0 SKIP. Los marcadores de revocación y atomicidad son PASS. El wrapper reportó FAILURE porque aún exigía 2 pruebas.
+- **Corrección para publicar:** workflow cambia la aserción P0F a 3/3 y su marcador de cantidad; conserva controles fail-closed y marcadores funcionales. La auditoría de producción npm está limpia; el audit completo mantiene 8 vulnerabilidades de desarrollo y es un bloqueo independiente fuera del punto #1. No se actualizaron dependencias sin autorización aparte.
+- **Pruebas:** evidencia CI XE reutilizada (3/3) y validación focal local previa (46 PASS, 3 SKIP por ausencia de XE local, 0 FAIL). No se conectó a Oracle institucional. `git diff --check` PASS; `tools/validate_documentation_links.ps1` PASS (285 Markdown, 323 enlaces).
+- **Estado:** Gate del SHA final pendiente; `POINT_1=IMPLEMENTED_PENDING_GATE_SECURITY_REVIEW_AND_OWNER_ACCEPTANCE`; revisión CHAT/aceptación Javier pendientes. `P05=NOT_STARTED`; `INSTITUTIONAL_ORACLE_DDL_DML=0`.
+- **Continuación:** confirmar SHA remoto y revisar el nuevo Gate. Si solo queda full npm audit en rojo, bloquear certificación y obtener alcance independiente para la remediación.
