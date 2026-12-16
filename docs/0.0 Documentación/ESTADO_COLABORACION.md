@@ -1,3 +1,14 @@
+# ESTADO VIGENTE — COD — Issue #66, punto #1 Usuarios del Sistema (2026-12-16 13:18 -06:00)
+
+- **Continuidad:** checkout `C:\RIESGO_LAVADO`, rama `desarrollo`; base `8b2b05aa84de6a1a0d592e5f6dc9c1bad6ef97df`, igual a `origin/desarrollo` antes de editar. Respaldo Git verificable en `database_custodia_local/Respaldos/Issue-66-Punto-1`; bundle SHA-256 `DB9162BAB2913FAF80EADA7240F436DFB9D8855DE826A75D2B99D7456695C426`, guía de recuperación validada por clon separado y `git fsck --full`.
+- **Código:** commit funcional local `6052542ba494112a07f06958b0ddf1c5ebdb1872`. `GET /api/auth/usuarios/paginado` ahora usa autenticación y asignación actual del módulo 2, no el nombre del rol. El filtro compartido verifica en cada solicitud cuenta activa y módulos asignados activos para que JWT previos no preserven acceso; login/refresh emiten módulos activos, y desactivar una cuenta revoca refresh tokens en la transacción del cambio de estado. Operaciones privilegiadas conservan sus gates. Proyección de usuarios sin cambios y secretos excluidos.
+- **Pruebas ejecutadas:** dos integraciones HTTP focales: 5 PASS. Suite backend general: 1,579 PASS, 29 SKIP Oracle XE, 1 fallo local en un test contractual no modificado que compara LF literal mientras el working tree Windows tiene CRLF; los blobs y el test versionados son LF y `quality-gates.yml` ejecuta Ubuntu. El fallo no pertenece al delta. Docker CLI accesible, daemon no disponible en esta sesión; las pruebas P0F de Oracle XE quedan pendientes del runner CI.
+- **Evidencia:** expediente `docs/certificaciones/ISSUE-66-PUNTO-1-USUARIOS-2026-12-16.md`, con matriz de autorización, respaldo, resultados y límites. Commit documental y SHA final/Gate remoto se registrarán tras publicar; no declarar Gate verde anticipadamente.
+- **Restricciones:** no hubo acceso a Oracle institucional ni cambios DDL/DML, no se tocó frontend ni otros módulos funcionales, no se inició P05. Se preservan todos los elementos ajenos/no rastreados fuera del stage.
+- **Continuación:** revisar expediente y hashes, commit documental y push selectivo único; verificar el SHA remoto y Quality Gate; completar revisión CHAT y aceptación funcional de Javier. El punto #1 no se declara certificado hasta resolver estas dependencias.
+
+---
+
 # 2026-12-15 — CHAT — Issue #65 A05-R9: gobernanza uniforme de versiones
 
 - Base remota certificada: `01cb1bd58a02cf03548a10ad7b97c465b03ad8c4`, Quality Gate 49610773446 SUCCESS (evidencia heredada). El propietario verificó manualmente creación/revisión/aprobación/publicación y sustitución de Catálogos, y devolución/eliminación de borradores de Fórmulas, Funciones y Parámetros. Detectó discrepancia en numeración física de estos tres últimos.

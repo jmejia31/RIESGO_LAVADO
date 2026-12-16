@@ -1,0 +1,109 @@
+# Issue #66 — Punto 1: autorización y listado de Usuarios del Sistema
+
+- **Autor:** COD (Codex)
+- **Fecha:** 2026-12-16, America/Tegucigalpa
+- **Alcance:** únicamente autorización y revocación efectiva de Usuarios del Sistema, punto #1.
+- **Estado:** implementación publicada a revisión; aceptación de CHAT/Javier y Gate del SHA final pendientes.
+- **SOURCE_CODE_SHA:** `6052542ba494112a07f06958b0ddf1c5ebdb1872`
+- **BASE_SHA:** `8b2b05aa84de6a1a0d592e5f6dc9c1bad6ef97df` (HEAD local y `origin/desarrollo` antes de cambios).
+- **EVIDENCE_COMMIT_SHA:** se identifica en el comentario de cierre de esta intervención, una vez publicado este expediente.
+- **GITHUB_EVIDENCE_INDEX_URL:** pendiente del comentario de cierre.
+- **GITHUB_REMOTE_VERIFIED:** pendiente del push.
+- **QUALITY_GATE:** pendiente para el SHA final; no se anticipa PASS.
+
+## Respaldo y recuperación previa
+
+Antes de cambiar código se verificó rama `desarrollo`, igualdad local/remota `0/0`, árbol rastreado limpio y existencia de artefactos locales ajenos no rastreados. Estos últimos permanecieron en su ubicación y fuera del stage.
+
+Punto de recuperación de los objetos Git rastreados:
+
+- Bundle: `C:\RIESGO_LAVADO\database_custodia_local\Respaldos\Issue-66-Punto-1\issue66-punto1-baseline-20261216-123957.bundle`
+- SHA-256 bundle: `DB9162BAB2913FAF80EADA7240F436DFB9D8855DE826A75D2B99D7456695C426`
+- Manifiesto: `C:\RIESGO_LAVADO\database_custodia_local\Respaldos\Issue-66-Punto-1\manifest-20261216-123957.json`
+- SHA-256 manifiesto: `9FBEAA7C500E42FCB77FD60DEA764ED4EDDCBA00D98BBC5A6BCB25ACE9EACE70`
+- Guía de recuperación: `C:\RIESGO_LAVADO\database_custodia_local\Respaldos\Issue-66-Punto-1\RESTORE-20261216-123957.txt`
+- SHA-256 guía: `0F81275B6FD0A68F79D1A3AF105F89BE9F2109718780B93FEB464304C9E5A0B0`
+
+**Evidencia reportada y verificada antes de la edición:** `git bundle verify`, clon de recuperación en ubicación separada con SHA `8b2b05aa84de6a1a0d592e5f6dc9c1bad6ef97df`, y `git fsck --full` finalizaron correctamente. El bundle respalda los objetos rastreados. Los archivos no rastreados no se incluyeron en él, no se modificaron y permanecen en el checkout original.
+
+Para recuperar el baseline sin sobrescribir el checkout ni archivos ajenos, clonar el bundle a una carpeta nueva y comprobar el SHA:
+
+```powershell
+git clone --branch desarrollo "C:\RIESGO_LAVADO\database_custodia_local\Respaldos\Issue-66-Punto-1\issue66-punto1-baseline-20261216-123957.bundle" "C:\RIESGO_LAVADO\database_custodia_local\Respaldos\Issue-66-Punto-1\restore-baseline"
+git -C "C:\RIESGO_LAVADO\database_custodia_local\Respaldos\Issue-66-Punto-1\restore-baseline" rev-parse HEAD
+```
+
+La ruta de restauración debe ser nueva o estar vacía. No se debe clonar sobre el checkout actual.
+
+## Causa y corrección
+
+`GET /api/auth/usuarios/paginado` tenía `[Authorize(Roles = "ADMINISTRADOR")]` aunque la decisión de Javier autoriza el listado mediante autenticación y asignación efectiva del módulo 2. Además, `ModuloAuthorizeAttribute` confiaba en los módulos fotografiados en el JWT, por lo que una sesión ya emitida podía conservar acceso después de revocar una asignación o desactivar un módulo.
+
+El endpoint GET ahora requiere autenticación y `[ModuloAuthorize(2)]`, sin filtro por nombre de rol. El filtro consulta por petición el usuario y sus módulos asignados actualmente que siguen activos en `RL_MODULOS`; sesión/usuario inexistentes o inactivos reciben 401, asignación ausente recibe 403, y fallo de la consulta recibe 503 genérico con denegación cerrada. No se utiliza caché de permisos.
+
+Login y renovación emiten claims de módulo solo para asignaciones cuyo módulo está activo. Desactivar una cuenta actualiza su estado y revoca sus refresh tokens dentro de la misma transacción. El GET mantiene la proyección paginada existente e incluye cuentas activas e inactivas, nombre, apellido, correo, DNI, rol/ID, dominio/ID, indicador/identidad de AD y módulos asignados. `UsuarioInfoDto` no contiene hash/salt; la prueba serializa el contrato y comprueba que no aparezcan. Contraseñas, hashes, tokens y secretos no se incorporan a la respuesta ni a los logs de denegación.
+
+Las operaciones privilegiadas conservan sus gates de rol y módulo existentes: creación, edición, cambio de estado, consulta/validación AD y administración de roles/módulos. No se añadieron permisos universales ni se habilitó autoasignación o autoescalada.
+
+La verificación de módulos es un filtro de seguridad compartido: rutas protegidas con `ModuloAuthorize` de los demás módulos también comprueban asignaciones actuales, para que una revocación no dependa de la expiración del JWT. No se alteró la lógica funcional de esos módulos. Se añadió una regresión que recorre los atributos de módulo de la API y comprueba autorización con asignación actual y rechazo sin ella.
+
+## Matriz de autorización y evidencia
+
+| Caso | Resultado contractual | Evidencia ejecutada |
+|---|---|---|
+| Anónimo hacia ruta protegida | 401 | Pruebas HTTP/unitarias focales |
+| ADMINISTRADOR, SUPERVISOR o ANALISTA con módulo 2 activo | 200 para el listado | Contrato HTTP por módulo; la ruta no exige rol |
+| Cualquiera de esos roles sin módulo 2 | 403 | Contrato HTTP y filtro con snapshot sin asignación, aunque el JWT declare módulo 2 |
+| JWT anterior tras retirar la asignación | 403 en la siguiente solicitud | Filtro usa snapshot actual; caso focal. La persistencia Oracle queda para XE/CI |
+| Módulo asignado pero globalmente inactivo | Sin acceso al módulo | Consulta actual excluye módulos inactivos; caso de integración P0F agregado para XE |
+| Usuario desactivado con JWT anterior | 401 en la siguiente solicitud | Filtro consulta estado actual; caso focal. La persistencia Oracle queda para XE/CI |
+| Renovación después de retirar/desactivar módulo | Nuevo access token no incorpora módulo inactivo/no asignado | Claims se construyen desde `ObtenerModulosActivosIdsPorUsuarioAsync`; P0F agregado para XE |
+| Desactivar usuario | Cuenta pasa a inactiva y refresh tokens se revocan atómicamente | Prueba P0F Oracle XE agregada |
+| Listado y búsqueda por correo | Conserva paginación/búsqueda y campos aprobados | Contrato de proyección; P0F Oracle XE verifica fixture sintético activo/inactivo |
+| Operaciones administrativas | Conservan gates previos; no se autoriza autoescalada | Pruebas de endpoints y regresión de roles/módulos |
+| Error al consultar asignaciones | 503 genérico; fail-closed; no expone texto de excepción | Prueba focal del filtro |
+
+La selección de página, orden allowlist, desempate por ID, conteo, búsqueda y carga por lote de módulos existentes permanecen sin cambios. El listado no excluye filas por `USR_ACTIVO`.
+
+## Cambios publicados en el commit funcional
+
+`6052542ba494112a07f06958b0ddf1c5ebdb1872` modifica únicamente:
+
+- `backend/RL.API/Core/Security/CurrentUserAuthorizationSnapshot.cs` (nuevo)
+- `backend/RL.API/Core/Security/ModuloAuthorizeAttribute.cs`
+- `backend/RL.API/Features/Identidad/Application/AuthService.cs`
+- `backend/RL.API/Features/Identidad/AuthController.cs`
+- `backend/RL.API/Features/Identidad/Persistence/IUsuarioRepository.cs`
+- `backend/RL.API/Features/Identidad/Persistence/UsuarioRepository.cs`
+- `backend/RL.API/Program.cs`
+- `backend/RL.API.Tests/Features/Identidad/IdentidadModuleCharacterizationTests.cs`
+- `backend/RL.API.Tests/Features/Identidad/UsuarioRepositoryAtomicityOracleIntegrationTests.cs`
+- `backend/RL.API.Tests/Features/MatricesRiesgos/MatricesRiesgosAuthorizationContractTests.cs`
+- `backend/RL.API.Tests/Features/Catalogos/CatalogosAuthorizationIntegrationTests.cs`
+- `backend/RL.API.Tests/Features/MatricesRiesgos/CalculoConfiguracionAuthorizationIntegrationTests.cs`
+
+No se modificó frontend, contratos de listado, estructura ni datos Oracle. No hubo consultas ni escrituras a Oracle institucional. No se inició P05.
+
+## Pruebas y límites
+
+**Ejecutado en esta intervención:**
+
+- Integración HTTP focal de Catálogos y configuración de cálculo: 5 aprobadas, 0 fallidas.
+- Suite general backend `dotnet test backend/RL.API.Tests/RL.API.Tests.csproj --configuration Release --no-restore --no-build`: 1,579 aprobadas, 29 omitidas, 1 fallida, total 1,609.
+- `git diff --cached --check`: PASS.
+- Prueba de serialización de listado sin hashes/salts, pruebas de autorización por módulo actual, prueba fail-closed y recorrido de atributos de módulo están incluidas en el conjunto backend aprobado.
+
+**Fallo local no relacionado con este cambio:** `CalculoConfiguracionContractTests.CatalogPublication_UsesCatalogWorkflowSchemaContractForBaseAndGovernedModes`, línea 256. Los dos archivos implicados están intactos respecto al baseline; el test exige `LF` literal mientras el checkout Windows tiene `CRLF` en el archivo productivo (`git ls-files --eol`: blob/test `i/lf`, productivo `w/crlf`). El workflow `quality-gates.yml` usa `ubuntu-latest`; en GitHub ambos archivos se materializan con `LF`. El defecto de fin de línea no se corrigió aquí porque pertenece a otra prueba/módulo y no es una regresión de este cambio.
+
+**29 omitidas:** integraciones que requieren Oracle XE descartable. El CLI Docker local es 29.6.2, pero el daemon de Docker Desktop no estaba disponible en esta sesión (pipe `dockerDesktopLinuxEngine` ausente); no había `P0F_ORACLE_CONNECTION_STRING`. Por tanto, la nueva prueba P0F de revocación persistente y la prueba real de listado de filas activas/inactivas se ejecutarán en el Gate aislado de GitHub Actions. No se conectó al Oracle institucional como alternativa.
+
+**Pendiente:** Quality Gate del SHA final, su lectura remota, revisión independiente de CHAT y aceptación funcional de Javier. No se declara certificación hasta esos resultados.
+
+## Seguridad y riesgos residuales
+
+- La lectura actual de permisos añade una consulta breve a Oracle por solicitud protegida. Se eligió no cachear para que cambios de asignación/estado tengan efecto en la siguiente solicitud.
+- Ante indisponibilidad de Oracle, las rutas con módulo fallan cerradas con 503; login/refresh también dependen de la consulta de módulos activos.
+- Un request ya autorizado y en curso puede terminar si su autorización fue evaluada antes de la revocación; solicitudes posteriores se reevaluan.
+- La consulta aprobada de usuarios expone la proyección institucional de datos personales indicada por Javier solo a autenticados con asignación efectiva del módulo 2. Los secretos siguen excluidos.
+
+**Estado:** `POINT_1=IMPLEMENTED_PENDING_GATE_AND_OWNER_ACCEPTANCE`; `P05=NOT_STARTED`; `INSTITUTIONAL_ORACLE_DDL_DML=0`.
