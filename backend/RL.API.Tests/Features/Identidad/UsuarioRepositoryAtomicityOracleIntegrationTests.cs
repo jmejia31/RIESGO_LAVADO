@@ -49,7 +49,9 @@ public sealed partial class UsuarioRepositoryAtomicityOracleIntegrationTests
             Assert.Contains(moduleId, current.ActiveModuleIds);
             Assert.Contains(moduleId, await repository.ObtenerModulosIdsPorUsuarioAsync(userId.Value));
             Assert.Contains(moduleId, await repository.ObtenerModulosActivosIdsPorUsuarioAsync(userId.Value));
-            if (await TableExistsAsync(connection, "RL_ROLES"))
+            bool canVerifyListing = await TableExistsAsync(connection, "RL_ROLES")
+                && await TableExistsAsync(connection, "RL_DOMINIO");
+            if (canVerifyListing)
             {
                 var activeListing = await repository.ListarPaginadoAsync(new ConsultaUsuariosPaginadaDto { Buscar = email });
                 var listedActiveUser = Assert.Single(activeListing.Items);
@@ -92,7 +94,7 @@ public sealed partial class UsuarioRepositoryAtomicityOracleIntegrationTests
             Assert.NotNull(inactive);
             Assert.False(inactive.UserIsActive);
             Assert.Null(await repository.ObtenerRefreshTokenAsync(userId.Value, refreshToken));
-            if (await TableExistsAsync(connection, "RL_ROLES"))
+            if (canVerifyListing)
             {
                 var inactiveListing = await repository.ListarPaginadoAsync(new ConsultaUsuariosPaginadaDto { Buscar = email });
                 var listedInactiveUser = Assert.Single(inactiveListing.Items);
@@ -102,7 +104,7 @@ public sealed partial class UsuarioRepositoryAtomicityOracleIntegrationTests
             }
 
             Console.WriteLine("P0F_LIVE_MODULE_ASSIGNMENT_REVOCATION=PASS; P0F_GLOBAL_MODULE_DISABLE=PASS; P0F_INACTIVE_USER_ACCESS_REVOCATION=PASS; P0F_REFRESH_TOKEN_REVOCATION_ATOMIC=PASS; P0F_DISABLED_MODULE_OMITTED_FROM_REFRESH_CLAIMS=PASS");
-            if (await TableExistsAsync(connection, "RL_ROLES"))
+            if (canVerifyListing)
                 Console.WriteLine("P0F_USERS_LIST_INCLUDES_ACTIVE_AND_INACTIVE=PASS; P0F_OPTION_A_INSTITUTIONAL_FIELDS=PASS");
         }
         finally
