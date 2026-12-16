@@ -1,3 +1,13 @@
+# ESTADO VIGENTE — ANTIG — Issue #66, diagnóstico Quality Gate 49895529201 y Punto #1 (2026-12-16 14:46 -06:00)
+
+- **Continuidad y respaldos:** rama `desarrollo`, `HEAD == origin/desarrollo == fdaececbfe06c89c263bec1ad041d5ea8d07bd9e` (`0/0`), `0` cambios de código fuente (`f952f2f9cf8e765177b168155e8b5e779a34e1e8` intacto). Respaldo `COD` (`DB9162BA...`) verificado y respaldo adicional pre-`ANTIG` creado (`issue66-punto1-pre-antig-20261216.bundle`, SHA-256 `A4D4A5BA006636937366E352CAB5DFFC72058A3B4368C74B68567C8820F9FFE3`).
+- **Causa raíz confirmada (`ROOT_CAUSE=CONFIRMED`):** fallo de `Initialize containers` por rate limit anónimo de Docker Hub (`POST https://auth.docker.io/token: 429 Too Many Requests`) sobre runners compartidos `ubuntu-latest`, confirmado en `49897693132` intento 1 (`20:30Z`) y reintento autorizado intento 2 (`20:42Z`). La imagen `gvenzl/oracle-xe:11.2.0.2-faststart` sigue pública/activa (`HTTP 200`, `sha256:f01e0340...`) y el workflow no cambió `services.oracle`. Solo existe el secreto `SONAR_TOKEN`.
+- **Verificación local ejecutada:** suite focal de autorización/revocación `46 PASS / 0 FAIL / 3 SKIP` (Oracle XE); `validate_matrices_authorization_contract.ps1` `PASS`.
+- **Auditoría npm (solo lectura):** producción `0` vulnerabilidades (`PASS`); árbol completo `4` paquetes vulnerables en `devDependencies` (`vite` critical `GHSA-p4f5-76q4-ffq7`, `semver` moderate `GHSA-rfgr-cjwv-66j6`, vía `@angular/build` y `@angular/cli` `22.2.3`, fix `22.3.2` sin cambio mayor). Bloquea paso 51 del Gate; no se alteraron dependencias sin autorización.
+- **Estado y bloqueo:** `BLOCKED` a la espera de autorización del propietario para: (1) configurar `DOCKERHUB_USERNAME`/`DOCKERHUB_TOKEN` o mirror en `ghcr.io/jmejia31/oracle-xe:11.2.0.2-faststart` (mismo digest 11g), y (2) actualizar `@angular/build`/`@angular/cli` a `22.3.2` + `overrides.vite` + manifiesto P06. `INSTITUTIONAL_ORACLE=UNTOUCHED`, `P05=NOT_STARTED`.
+
+---
+
 # ESTADO VIGENTE — COD — Issue #66, punto #1 Usuarios del Sistema (2026-12-16 13:53 -06:00)
 
 - **Continuidad:** checkout `C:\RIESGO_LAVADO`, rama `desarrollo`; baseline `8b2b05aa84de6a1a0d592e5f6dc9c1bad6ef97df`. Remoto confirmado en `ef316d2a6d8e63286c65efc9dae4da032ff56125`; fixture Oracle XE corregido en `e5ed8f4e75179eb5ff9e77e657fdfa11489bbd86`, aún local. Documentación/sidecar actualizados pendientes de commit y push.
