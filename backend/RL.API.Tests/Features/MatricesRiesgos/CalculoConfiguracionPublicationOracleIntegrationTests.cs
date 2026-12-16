@@ -2366,6 +2366,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             .AddScheme<AuthenticationSchemeOptions, HeaderTestAuthHandler>("Issue65TestAuth", _ => { });
         builder.Services.AddAuthorization();
         builder.Services.AddHttpContextAccessor();
+        builder.Services.AddSingleton<ICurrentUserAuthorizationStore, Issue65CurrentAuthorizationStore>();
         builder.Services.AddControllers().AddNewtonsoftJson().AddApplicationPart(typeof(CalculoConfiguracionController).Assembly);
         builder.Services.AddSingleton(new OracleDbContext(BoundedPool(connectionString)));
         builder.Services.AddSingleton(auditToggle);
@@ -3519,6 +3520,25 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             };
             var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name));
             return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name)));
+        }
+    }
+
+    private sealed class Issue65CurrentAuthorizationStore : ICurrentUserAuthorizationStore
+    {
+        private static readonly CurrentUserAuthorizationSnapshot SyntheticUserWithModule10 = new(true, [10]);
+
+        public Issue65CurrentAuthorizationStore() { }
+
+        public Task<CurrentUserAuthorizationSnapshot?> GetCurrentAsync(long userId, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            // This host uses synthetic identities 1001–1005 and exercises the
+            // calculation APIs with module 10 assigned. Role-specific mutation
+            // checks remain covered by the real controller authorization gates.
+            CurrentUserAuthorizationSnapshot? snapshot = userId is >= 1001 and <= 1005
+                ? SyntheticUserWithModule10
+                : null;
+            return Task.FromResult(snapshot);
         }
     }
 }

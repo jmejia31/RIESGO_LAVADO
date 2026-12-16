@@ -7965,3 +7965,10 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Pruebas:** evidencia CI XE reutilizada (3/3) y validación focal local previa (46 PASS, 3 SKIP por ausencia de XE local, 0 FAIL). No se conectó a Oracle institucional. `git diff --check` PASS; `tools/validate_documentation_links.ps1` PASS (285 Markdown, 323 enlaces).
 - **Estado:** Gate del SHA final pendiente; `POINT_1=IMPLEMENTED_PENDING_GATE_SECURITY_REVIEW_AND_OWNER_ACCEPTANCE`; revisión CHAT/aceptación Javier pendientes. `P05=NOT_STARTED`; `INSTITUTIONAL_ORACLE_DDL_DML=0`.
 - **Continuación:** confirmar SHA remoto y revisar el nuevo Gate. Si solo queda full npm audit en rojo, bloquear certificación y obtener alcance independiente para la remediación.
+
+# ESTADO VIGENTE — 2026-12-16 — COD — Issue #66, host XE y autorización actual
+
+- Gate [49892707951](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/49892707951), SHA `c2b743e6b062159827b3a5c7a253714715011f00`: el step P0F pasó 3/3 en XE. El test de gobernanza Level 5 recibió 503 porque el host HTTP sintético no tenía `ICurrentUserAuthorizationStore`; el proveedor productivo existe en el host real. Corrección focal pendiente de publicación en el fixture de prueba: registrar store de test para actores sintéticos 1001–1005, módulo 10, manteniendo las validaciones de rol.
+- La invocación local focal compiló y descubrió un test, pero se autoomitió por no habilitar `RL_ISSUE65_ORACLE_INTEGRATION_REQUIRED`; no cuenta como prueba Oracle. CI debe repetirla.
+- El full npm audit continúa bloqueando el Gate con vulnerabilidades de desarrollo; producción auditó cero. No se amplía el alcance con cambios de dependencias.
+- Sin DDL/DML institucional, sin producción, sin cambios de código funcional, y P05 no iniciado. Próximo paso: validar el fixture, actualizar SHA de expediente/sidecar, publicar y observar CI. Punto #1 requiere Gate verde, revisión independiente y aceptación Javier.

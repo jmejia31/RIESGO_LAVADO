@@ -15501,3 +15501,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Se actualizan expediente, bitácora, estado vivo y checksum. Sin SQL institucional; sin cambios funcionales de otros módulos, `main`, producción o P05. Los archivos locales ajenos siguen sin stage.
 - Validación: el log remoto acredita 3/3 en Oracle XE, cero omitidas en ese filtro y marcadores de revocación PASS. `git diff --check` PASS; `tools/validate_documentation_links.ps1` PASS (285 Markdown, 323 enlaces); SHA-256 del expediente actualizado y sidecar sincronizado. Gate del nuevo SHA pendiente; no se certifica el Punto #1.
 - Continuación: publicar únicamente este delta; inspeccionar el nuevo Gate. Si el único bloqueo es el audit de desarrollo, hace falta alcance explícito separado para actualizar dependencias sin `--force`. CHAT independiente y aceptación Javier pendientes.
+
+# 2026-12-16 14:17 Honduras — COD — Issue #66, dependencia de autorización del host XE
+
+- Gate `49892707951`, SHA `c2b743e6b062159827b3a5c7a253714715011f00`: P0F corrigió el conteo y pasó las 3 pruebas Oracle XE. Una prueba Oracle del flujo Level 5 falló porque su `CreateApiHostAsync` sintético no registra `ICurrentUserAuthorizationStore`; en producción el repositorio de usuarios sí implementa el contrato.
+- Corrección solo en el fixture `CalculoConfiguracionPublicationOracleIntegrationTests.cs`: el host sintético registra un proveedor actual restringido a los IDs de prueba 1001–1005 y módulo 10. Los controles de roles para operaciones privilegiadas no cambian y no se modifica el código productivo.
+- Prueba local focal compiló y descubrió 1 caso, pero este retornó antes de ejecutarse porque no está habilitado `RL_ISSUE65_ORACLE_INTEGRATION_REQUIRED`; se registra como compilación, no como prueba Oracle ejecutada. CI repetirá el recorrido con XE descartable.
+- El audit de producción npm pasó. El audit completo bloqueó el Gate por 8 vulnerabilidades de desarrollo, fuera del alcance #66/Punto #1; no se modificaron dependencias ni se usó `--force`.
+- Sin Oracle institucional, escrituras, otros cambios funcionales, `main`, producción o P05. El nuevo Gate del delta pendiente determinará la siguiente evidencia; no se declara certificado el punto.
