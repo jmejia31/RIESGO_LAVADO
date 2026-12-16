@@ -4,7 +4,7 @@
 - **Fecha:** 2026-12-16, America/Tegucigalpa
 - **Alcance:** únicamente autorización y revocación efectiva de Usuarios del Sistema, punto #1.
 - **Estado:** autorización implementada; los dos hallazgos de Gate 49885938368 fueron analizados y el contrato del validador se corrigió. Hay una auditoría completa de npm todavía bloqueante; Gate del SHA actual, revisión CHAT y aceptación de Javier pendientes.
-- **SOURCE_CODE_SHA:** `3128dc08a9ad57f33ec518a63251e6a7869fe066` (incluye el ajuste del validador de regresión).
+- **SOURCE_CODE_SHA:** `e5ed8f4e75179eb5ff9e77e657fdfa11489bbd86` (incluye ajuste del validador y del fixture Oracle XE).
 - **BASE_SHA:** `8b2b05aa84de6a1a0d592e5f6dc9c1bad6ef97df` (HEAD local y `origin/desarrollo` antes de cambios).
 - **EVIDENCE_COMMIT_SHA:** se identifica en el comentario de cierre de esta intervención, una vez publicado este expediente.
 - **GITHUB_EVIDENCE_INDEX_URL:** pendiente del comentario de cierre.
@@ -126,3 +126,12 @@ No se modificó frontend, contratos de listado, estructura ni datos Oracle. No h
 - **Cobertura del run:** el preflight P06, analyzers y validaciones npm de producción/completa iniciaron; la validación contractual de Matrices fue el otro paso fallido. El build, suites automatizadas y pruebas Oracle XE posteriores quedaron omitidos, por lo que el Gate no certifica esos resultados.
 - **Verificación local nueva:** el validador corregido terminó `VALIDACION AUTORIZACION MATRICES: CORRECTA`; `git diff --check` pasó. No se repitió la suite .NET ni se preparó Oracle XE. No se realizaron lecturas/escrituras institucionales.
 - **Bloqueo restante:** el Gate completo seguirá rojo mientras la auditoría npm total tenga esas vulnerabilidades. Se requiere una intervención autorizada de actualización/reconciliación de dependencias frontend, con validación de compatibilidad; no se aplicó `npm audit fix --force`. Nuevo Gate para el SHA corregido pendiente del push documental.
+
+## Addendum — fixture de revocación en Oracle XE
+
+- **Run:** [Quality Gate 49888300642](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/49888300642), SHA `ef316d2a6d8e63286c65efc9dae4da032ff56125`. P06, analyzers, validador contractual y build pasaron. La prueba `CurrentAuthorizationReflectsLiveModuleAndUserRevocation` falló en el Oracle XE descartable con `ORA-00904: USR_FECHA_MODIFICACION`; pruebas Oracle posteriores quedaron omitidas. La autenticación y validación no tocaron Oracle institucional.
+- **Causa:** el fixture creaba `RL_USUARIOS` sin `USR_FECHA_MODIFICACION`, aunque `database/01_create_tables.sql` sí contiene esa columna y `ActualizarEstadoAsync` la actualiza. El defecto estaba limitado a la estructura sintética de la prueba.
+- **Corrección:** se agregó `USR_FECHA_MODIFICACION DATE` al CREATE TABLE del fixture de `UsuarioRepositoryAtomicityOracleIntegrationTests`; no se modificó el SQL institucional ni el repositorio productivo. Commit `e5ed8f4e75179eb5ff9e77e657fdfa11489bbd86`.
+- **Verificación local posterior:** suite focal, 46 PASS, 3 SKIP por falta de conexión XE local, 0 FAIL; validador de autorización de Matrices PASS; `git diff --check` PASS. El recorrido de persistencia Oracle XE queda para el nuevo Gate.
+- **Bloqueo separado:** en el mismo run, `npm audit --omit=dev` aprobó (0 vulnerabilidades) y el árbol completo conserva 8 vulnerabilidades de dependencias de desarrollo reportadas arriba; `SECURITY_AUDIT=FAIL`. No se alteraron dependencias ajenas al alcance ni se usó `--force`.
+- **Pendiente:** publicar esta actualización de evidencia y el fixture, verificar el nuevo Gate del SHA final, revisión CHAT y aceptación funcional de Javier. No se declara `POINT_1=PASS` antes de resolver el Gate.
