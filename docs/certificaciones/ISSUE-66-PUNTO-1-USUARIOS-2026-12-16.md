@@ -3,13 +3,13 @@
 - **Autor:** COD (Codex)
 - **Fecha:** 2026-12-16, America/Tegucigalpa
 - **Alcance:** únicamente autorización y revocación efectiva de Usuarios del Sistema, punto #1.
-- **Estado:** autorización implementada; los dos hallazgos de Gate 49885938368 fueron analizados y el contrato del validador se corrigió. Hay una auditoría completa de npm todavía bloqueante; Gate del SHA actual, revisión CHAT y aceptación de Javier pendientes.
-- **SOURCE_CODE_SHA:** `e5ed8f4e75179eb5ff9e77e657fdfa11489bbd86` (incluye ajuste del validador y del fixture Oracle XE).
+- **Estado:** autorización implementada; el último Gate del SHA publicado falló en la inicialización de Oracle XE antes de ejecutar pruebas. Revisión CHAT y aceptación de Javier pendientes.
+- **SOURCE_CODE_SHA:** `f952f2f9cf8e765177b168155e8b5e779a34e1e8` (incluye fixture sintético de autorización actual para la prueba HTTP de publicación de cálculo).
 - **BASE_SHA:** `8b2b05aa84de6a1a0d592e5f6dc9c1bad6ef97df` (HEAD local y `origin/desarrollo` antes de cambios).
-- **EVIDENCE_COMMIT_SHA:** se identifica en el comentario de cierre de esta intervención, una vez publicado este expediente.
-- **GITHUB_EVIDENCE_INDEX_URL:** pendiente del comentario de cierre.
-- **GITHUB_REMOTE_VERIFIED:** pendiente del push.
-- **QUALITY_GATE:** pendiente para el SHA final; no se anticipa PASS.
+- **EVIDENCE_COMMIT_SHA:** se identifica en el comentario de cierre una vez publicado este addendum.
+- **GITHUB_EVIDENCE_INDEX_URL:** Issue #66; comentario de cierre de esta intervención.
+- **GITHUB_REMOTE_VERIFIED:** el SHA de código `f952f2f9cf8e765177b168155e8b5e779a34e1e8` estaba en `origin/desarrollo`; el commit documental final se verificará después del push.
+- **QUALITY_GATE:** [49895529201](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/49895529201) `FAILURE`; contenedor Oracle XE no pudo inicializarse. No es PASS.
 
 ## Respaldo y recuperación previa
 
@@ -154,3 +154,11 @@ No se modificó frontend, contratos de listado, estructura ni datos Oracle. No h
 - **Verificación local:** `dotnet test ... --filter FullyQualifiedName~CalculoConfiguracionPublicationOracleIntegrationTests.EndToEndLevel5GovernancePublicationRetryTransitiveAndRollbackOnDisposableXe` compiló y descubrió 1 test. La prueba se autoomitió al no estar configurado `RL_ISSUE65_ORACLE_INTEGRATION_REQUIRED=true`; por tanto, esta ejecución local no acredita el recorrido Oracle XE. La repetición real queda en CI.
 - **Bloqueo separado:** en el Gate, la auditoría de producción npm aprobó; la auditoría completa de desarrollo falló con 8 vulnerabilidades conocidas. Ese bloqueo de dependencias sigue fuera del punto #1 y no se cambió ni se eludió.
 - **Estado:** fixture corregido y pendiente de nuevo Gate; `POINT_1` sigue sin certificarse mientras el Gate total esté rojo, y quedan revisión CHAT y aceptación de Javier. No se conectó a Oracle institucional; `P05=NOT_STARTED`.
+
+## Addendum — Gate 49895529201 y cierre de la intervención
+
+- **SHA de código y HEAD remoto:** `f952f2f9cf8e765177b168155e8b5e779a34e1e8` en `desarrollo`; `HEAD == origin/desarrollo` al verificar. La corrección de composición del host sintético de Level 5 está publicada en ese SHA: el test registra un `ICurrentUserAuthorizationStore` limitado a identidades sintéticas 1001–1005 y módulo 10. No altera autorización productiva de cálculo ni las protecciones por rol de sus mutaciones. El caso local compiló y fue descubierto, pero retornó por el guard `RL_ISSUE65_ORACLE_INTEGRATION_REQUIRED`; no cuenta como ejecución contra XE.
+- **Quality Gate:** [run 49895529201](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/49895529201), correspondiente al SHA indicado, terminó `FAILURE`. La clasificación de alcance pasó. El job principal falló en `Initialize containers`, antes de checkout, build, auditoría o pruebas: intentó descargar `gvenzl/oracle-xe:11.2.0.2-faststart` tres veces y Docker respondió `authentication required - incorrect username or password`. Por tanto, este Gate no verificó la corrección del host sintético ni ejecutó tests. `quality-gates.yml` declara el servicio Oracle directamente y no referencia una credencial Docker Hub; no hay un nombre de secreto ya configurado que pueda citarse. Requiere restablecer el acceso del runner al registro/la imagen XE y ejecutar el Gate del SHA final. No se modificó el workflow para eludir el servicio o sus controles.
+- **Auditoría de dependencias:** el último run que alcanzó esa fase, [49892707951](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/49892707951), encontró 8 vulnerabilidades en dependencias de desarrollo y 0 en producción. En el run 498955 la auditoría quedó omitida por el fallo de inicialización y su verificación final informó `SECURITY_AUDIT=FAIL (outcome=skipped)`. No se cambiaron dependencias ni se usó `npm audit fix --force`: la remediación sugerida excede el alcance exclusivo de Usuarios y altera rangos de paquetes frontend.
+- **Respaldo anterior a los cambios:** `C:\RIESGO_LAVADO\database_custodia_local\Respaldos\Issue-66-Punto-1\issue66-punto1-baseline-20261216-123957.bundle`, SHA-256 `DB9162BAB2913FAF80EADA7240F436DFB9D8855DE826A75D2B99D7456695C426`; manifiesto `manifest-20261216-123957.json`, SHA-256 `9FBEAA7C500E42FCB77FD60DEA764ED4EDDCBA00D98BBC5A6BCB25ACE9EACE70`; guía `RESTORE-20261216-123957.txt`, SHA-256 `0F81275B6FD0A68F79D1A3AF105F89BE9F2109718780B93FEB464304C9E5A0B0`. La verificación del bundle y el ensayo de recuperación en un clon separado se completaron antes del primer cambio, como consta en esta intervención.
+- **Resultado y límites:** implementación, fixtures y regresiones están publicados; el Gate global no está verde. `POINT_1=IMPLEMENTED_PENDING_GATE_AND_INDEPENDENT_REVIEW`; no se certifica PASS. `GITHUB_REMOTE_VERIFIED=YES`; `INSTITUTIONAL_ORACLE_DDL_DML=0`; `P05=NOT_STARTED`. El bloqueo inmediato es el acceso del runner a la imagen Oracle XE; después de corregirlo, el mismo Gate debe confirmar las pruebas XE del SHA. La auditoría completa de desarrollo es otro bloqueo observado previamente. Revisión independiente de CHAT y aceptación funcional de Javier pendientes.
