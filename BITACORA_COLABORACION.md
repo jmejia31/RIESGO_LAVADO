@@ -1,3 +1,13 @@
+# 2026-12-16 15:01 -06:00 — Issue #66 Punto #1: pruebas físicas Oracle XE 11g locales (20/20 PASS) y remediación autorizada de auditoría npm (0 vulnerabilidades) (ANTIG)
+
+- **Rama y commits:** `desarrollo`; base `5e1399218b50086621119942180d27d01c78b79a`; `SOURCE_CODE_SHA=f3dc34d2529e7229131cc3a522562b9ea94cf015` (`3` archivos: `frontend/rl-app/package.json`, `frontend/rl-app/package-lock.json`, `tools/qa/P06_QA_PACKAGE_MANIFEST.json`). Código funcional Punto #1 (`f952f2f9`) intacto.
+- **Pruebas físicas en Docker local + Oracle XE 11g descartable (`gvenzl/oracle-xe:11.2.0.2-faststart`, `sha256:f01e0340...`, puerto aislado `1532`, contenedor eliminado tras finalizar):**
+  - `UsuarioRepositoryAtomicityOracleIntegrationTests` (P0F): **3/3 PASS, 0 FAIL, 0 SKIP** (`18.43s`), todos los marcadores de revocación viva, módulo/usuario inactivo, CSRF, refresh y rollback `PASS`.
+  - `CalculoConfiguracionPublicationOracleIntegrationTests` (valida fix `f952f2f9`): **1/1 PASS, 0 FAIL, 0 SKIP** (`1m 41s`).
+  - `MatricesRiesgosRepositoryIntegrationTests`: **16/16 PASS, 0 FAIL, 0 SKIP** (`55s`).
+- **Remediación npm autorizada (`#7785397217`):** `@angular/build` y `@angular/cli` `22.2.3 → 22.3.2`, `overrides.vite` `8.3.4 → 8.3.8`, `semver: 6.3.2` acotado a `@babel/core` y `@babel/helper-compilation-targets`, y sincronización `P06_QA_PACKAGE_MANIFEST.json` (`8eee9903...`). Validado en copia limpia aislada: `npm ci --ignore-scripts` `PASS`, `npm audit --omit=dev` **0 vulnerabilidades**, `npm audit` **0 vulnerabilidades**, `npm run lint` `PASS`, `npm run build` `PASS`, `verify-vendored-picomatch` `5/5 PASS`, `p06-qa-runner.ps1 -Mode PREFLIGHT` `PASS`, más validadores de estructura, BD, enlaces, skills y modales/tema `PASS`.
+- **Bloqueo externo pendiente en CI:** `gh secret list` solo contiene `SONAR_TOKEN`; si el nuevo Gate remoto vuelve a fallar en `Initialize containers` por `429 Too Many Requests`, se requiere únicamente que Javier configure `DOCKERHUB_USERNAME` y `DOCKERHUB_TOKEN` (PAT de solo lectura) en GitHub para habilitar `services.oracle.credentials`. `P05=NOT_STARTED`; Oracle institucional intacto.
+
 # 2026-12-16 14:46 -06:00 — Issue #66 Punto #1: diagnóstico confirmado del Quality Gate `49895529201`, reintento `49897693132` #2, verificación local de autorización y auditoría npm (ANTIG)
 
 - **Rama y commits:** `desarrollo`; `HEAD == origin/desarrollo == fdaececbfe06c89c263bec1ad041d5ea8d07bd9e` (`0/0`); `SOURCE_CODE_SHA` sin cambios (`f952f2f9cf8e765177b168155e8b5e779a34e1e8` preservado intacto); cero modificaciones de código fuente o workflow.

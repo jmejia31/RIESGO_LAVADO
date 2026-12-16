@@ -1,3 +1,12 @@
+# ESTADO VIGENTE — ANTIG — Issue #66, Punto #1 verificado en Oracle XE local + npm audit 0 vulnerabilidades (2026-12-16 15:01 -06:00)
+
+- **Continuidad:** rama `desarrollo`; `SOURCE_CODE_SHA=f3dc34d2529e7229131cc3a522562b9ea94cf015` (parche autorizado de devDependencies Angular `22.3.2` + `vite 8.3.8` + `semver 6.3.2` + `P06_QA_PACKAGE_MANIFEST.json`); código funcional Punto #1 (`f952f2f9`) intacto. Respaldos `DB9162BA...` y `A4D4A5BA...` preservados.
+- **Pruebas físicas locales en Oracle XE 11g descartable (`gvenzl/oracle-xe:11.2.0.2-faststart`, `sha256:f01e0340...`, puerto aislado `1532`, contenedor limpiado):** P0F Usuarios **3/3 PASS**, Issue #65 Cálculo (`f952f2f9`) **1/1 PASS**, Matrices repositorio **16/16 PASS**, más suite focal autorización/revocación **46 PASS / 0 FAIL / 3 SKIP** y validadores de contrato, estructura, BD, enlaces, skills, P06 preflight (`PASS`), modales y tema (`PASS`).
+- **Auditoría npm resuelta:** `npm audit --omit=dev` **0 vulnerabilidades** y `npm audit` (árbol completo) **0 vulnerabilidades**, con `npm ci --ignore-scripts`, `npm run lint` y `npm run build` en `PASS` (verificados en copia limpia aislada sin alterar `ng serve` local).
+- **Único bloqueo externo pendiente para Gate verde en GitHub Actions:** `gh secret list` solo tiene `SONAR_TOKEN`; si el nuevo Gate del push falla en `Initialize containers` (`429 Too Many Requests` en `auth.docker.io/token`), se requiere que Javier cree `DOCKERHUB_USERNAME` y `DOCKERHUB_TOKEN` (PAT solo lectura) en los secretos del repositorio para añadir `services.oracle.credentials`. `INSTITUTIONAL_ORACLE=UNTOUCHED`, `P05=NOT_STARTED`, `ISSUE_66_POINT1=PENDING_CI_GREEN_AND_OWNER_ACCEPTANCE`.
+
+---
+
 # ESTADO VIGENTE — ANTIG — Issue #66, diagnóstico Quality Gate 49895529201 y Punto #1 (2026-12-16 14:46 -06:00)
 
 - **Continuidad y respaldos:** rama `desarrollo`, `HEAD == origin/desarrollo == fdaececbfe06c89c263bec1ad041d5ea8d07bd9e` (`0/0`), `0` cambios de código fuente (`f952f2f9cf8e765177b168155e8b5e779a34e1e8` intacto). Respaldo `COD` (`DB9162BA...`) verificado y respaldo adicional pre-`ANTIG` creado (`issue66-punto1-pre-antig-20261216.bundle`, SHA-256 `A4D4A5BA006636937366E352CAB5DFFC72058A3B4368C74B68567C8820F9FFE3`).
