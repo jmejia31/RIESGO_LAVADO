@@ -234,6 +234,7 @@ builder.Services.AddAuthentication("Block7E2E")
     .AddScheme<AuthenticationSchemeOptions, E2EAuthenticationHandler>("Block7E2E", _ => { });
 builder.Services.AddAuthorization();
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<ICurrentUserAuthorizationStore, E2ECurrentAuthorizationStore>();
 builder.Services.AddMemoryCache();
 builder.Services.AddControllers()
     .AddApplicationPart(typeof(MatricesRiesgosController).Assembly)
@@ -1129,6 +1130,33 @@ public sealed class E2EAuthenticationHandler(IOptionsMonitor<AuthenticationSchem
             : "10";
         var identity = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, userId), new Claim(ClaimTypes.Role, SystemRoles.Administrador), new Claim("modulos", modules)], Scheme.Name);
         return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name)));
+    }
+}
+
+public sealed class E2ECurrentAuthorizationStore(IHttpContextAccessor httpContextAccessor) : ICurrentUserAuthorizationStore
+{
+    public Task<CurrentUserAuthorizationSnapshot?> GetCurrentAsync(long userId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        bool block9Enabled = string.Equals(Environment.GetEnvironmentVariable("RL_BLOCK9_REAL_E2E_REQUIRED"), "true", StringComparison.OrdinalIgnoreCase);
+        if (!block9Enabled && userId != 987654)
+            return Task.FromResult<CurrentUserAuthorizationSnapshot?>(null);
+        if (userId <= 0)
+            return Task.FromResult<CurrentUserAuthorizationSnapshot?>(null);
+
+        string? requestedModules = block9Enabled
+            ? httpContextAccessor.HttpContext?.Request.Headers["X-E2E-Modules"].FirstOrDefault()
+            : null;
+        int[] moduleIds = string.IsNullOrWhiteSpace(requestedModules)
+            ? [10]
+            : requestedModules
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(value => int.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out int id) ? id : -1)
+                .Where(id => id > 0)
+                .Distinct()
+                .ToArray();
+
+        return Task.FromResult<CurrentUserAuthorizationSnapshot?>(new CurrentUserAuthorizationSnapshot(true, moduleIds));
     }
 }
 

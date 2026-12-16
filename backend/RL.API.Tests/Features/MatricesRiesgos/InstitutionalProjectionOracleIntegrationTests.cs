@@ -20,6 +20,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Oracle.ManagedDataAccess.Client;
+using RL.API.Core.Security;
 using RL.API.Features.MatricesRiesgos;
 using RL.API.Features.MatricesRiesgos.Application;
 using RL.API.Features.MatricesRiesgos.Contracts;
@@ -1227,6 +1228,7 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
         builder.Services.AddAuthentication("Block7OracleIntegration")
             .AddScheme<AuthenticationSchemeOptions, Block6IntegrationAuthenticationHandler>("Block7OracleIntegration", _ => { });
         builder.Services.AddAuthorization();
+        builder.Services.AddSingleton<ICurrentUserAuthorizationStore, Block6CurrentAuthorizationStore>();
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddControllers().AddApplicationPart(typeof(MatricesRiesgosController).Assembly);
         builder.Services.AddSingleton(new OracleDbContext(
@@ -1401,6 +1403,7 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             builder.Services.AddAuthentication("Block6Integration")
                 .AddScheme<AuthenticationSchemeOptions, Block6IntegrationAuthenticationHandler>("Block6Integration", _ => { });
             builder.Services.AddAuthorization();
+            builder.Services.AddSingleton<ICurrentUserAuthorizationStore, Block6CurrentAuthorizationStore>();
             builder.Services.AddControllers().AddApplicationPart(typeof(InstitutionalProjectionController).Assembly);
             builder.Services.AddSingleton(new OracleDbContext(WithoutPooling(connectionString)));
             builder.Services.AddSingleton<InstitutionalProjectionMapper>();
@@ -1661,6 +1664,20 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                 new Claim("modulos", "10")
             ], Scheme.Name);
             return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name)));
+        }
+    }
+
+    private sealed class Block6CurrentAuthorizationStore : ICurrentUserAuthorizationStore
+    {
+        private static readonly CurrentUserAuthorizationSnapshot SyntheticUserWithModule10 = new(true, [10]);
+
+        public Task<CurrentUserAuthorizationSnapshot?> GetCurrentAsync(long userId, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            CurrentUserAuthorizationSnapshot? snapshot = userId == 987654
+                ? SyntheticUserWithModule10
+                : null;
+            return Task.FromResult(snapshot);
         }
     }
 }
