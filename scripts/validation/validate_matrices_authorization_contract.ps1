@@ -40,8 +40,11 @@ Require $authService 'new Claim(ClaimTypes.Role, usuario.Rol.RolNombre)' 'AuthSe
 Require $authService 'new Claim("modulos", string.Join(",", usuario.ModulosIds ?? new List<int>()))' 'AuthService no emite el claim modulos desde los módulos reales del usuario.'
 
 Require $moduleAuthorize 'StatusCodes.Status403Forbidden' 'ModuloAuthorize no conserva respuesta 403.'
-Require $moduleAuthorize 'new UnauthorizedObjectResult' 'ModuloAuthorize no conserva respuesta 401 para no autenticados.'
-Require $moduleAuthorize 'FindFirst("modulos")' 'ModuloAuthorize no valida el claim modulos.'
+Require $moduleAuthorize 'context.Result = CrearUnauthorized();' 'ModuloAuthorize no devuelve 401 cuando la sesión no es válida.'
+Require $moduleAuthorize 'GetCurrentAsync(userId, context.HttpContext.RequestAborted)' 'ModuloAuthorize no consulta la asignación actual del usuario en cada solicitud.'
+Require $moduleAuthorize 'snapshot.UserIsActive' 'ModuloAuthorize no rechaza usuarios desactivados según el estado actual.'
+Require $moduleAuthorize 'snapshot.ActiveModuleIds.Contains' 'ModuloAuthorize no valida módulos activos asignados actualmente.'
+Forbid $moduleAuthorize 'FindFirst("modulos")' 'ModuloAuthorize no debe confiar en el claim modulos obsoleto del JWT como fuente de autorización.'
 
 foreach ($entry in @(
     @{ Name = 'MatricesRiesgosController'; Content = $controller },
@@ -87,18 +90,19 @@ foreach ($legacy in @('ADMIN, DBA, RIESGOS_ADMIN','RIESGOS_ADMIN')) {
 
 foreach ($token in @(
     'ModuloMatrices_NoAutenticado_Devuelve401',
-    'ModuloMatrices_AutenticadoSinClaimModulos_Devuelve403',
-    'ModuloMatrices_AutenticadoSinModulo10_Devuelve403',
-    'ModuloMatrices_AdministradorConModulo10_PasaFiltroDeModulo',
+    'ModuloMatrices_SinAsignacionActual_Devuelve403',
+    'ModuloMatrices_ClaimObsoletoNoConservaModulo10',
+    'ModuloMatrices_AdministradorConAsignacionActual10_PasaFiltroDeModulo',
+    'ModuloMatrices_LecturaActualNoDependeDelNombreDeRol',
     'OperacionesAdministrativasFormulario_ExigenAdministradorCanonico',
     'RolesAliasesHeredados_NoFormanParteDelContratoDePlantillas'
 )) { Require $tests $token "La suite de autorización no contiene '$token'." }
 
 if ($errors.Count -gt 0) {
     Write-Host "VALIDACION AUTORIZACION MATRICES: INCORRECTA ($($errors.Count) hallazgos)" -ForegroundColor Red
-    foreach ($error in $errors) { Write-Host " - $error" -ForegroundColor Red }
+    foreach ($validationError in $errors) { Write-Host " - $validationError" -ForegroundColor Red }
     exit 1
 }
 
 Write-Host 'VALIDACION AUTORIZACION MATRICES: CORRECTA' -ForegroundColor Green
-Write-Host 'Contrato: no autenticado=401; autenticado sin modulo=403; ADMINISTRADOR + modulo 10 habilita operaciones administrativas de Plantillas.' -ForegroundColor Green
+Write-Host 'Contrato: no autenticado=401; usuario inactivo=401; sin asignación activa actual=403; la asignación actual habilita el módulo sin confiar en claims obsoletos; ADMINISTRADOR conserva las operaciones administrativas de Plantillas.' -ForegroundColor Green
