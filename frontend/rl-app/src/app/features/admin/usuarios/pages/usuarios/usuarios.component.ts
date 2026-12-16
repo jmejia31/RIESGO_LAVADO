@@ -17,6 +17,7 @@ import { InstitutionalTooltipDirective } from '../../../../../shared/components/
 import { DataPaginationComponent } from '../../../../../shared/components/data-pagination/data-pagination.component';
 import { PageSizeSelectorComponent } from '../../../../../shared/components/page-size-selector/page-size-selector.component';
 import { createHttpErrorScopeContext } from '../../../../../core/http/http-error-scope';
+import { CONFIRMACION_CAMBIOS_HEADER } from '../../../../../core/interceptors/confirmacion-cambios.interceptor';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
 import { SortableTableHeaderComponent, SortDirection } from '../../../../../shared/components/sortable-table-header/sortable-table-header.component';
@@ -275,6 +276,7 @@ export class UsuariosComponent implements OnInit, OnDestroy {
   }
 
   async guardar(): Promise<void> {
+    if (this.guardando()) return;
     if (this.esDominio && (this.estadoAd() === 'verificando' || this.estadoAd() === 'no-existe' || this.estadoAd() === 'bloqueado' || this.estadoAd() === 'inactivo')) {
       return;
     }
@@ -295,9 +297,13 @@ export class UsuariosComponent implements OnInit, OnDestroy {
 
     this.guardando.set(true);
 
-    const obs = this.editando() 
-        ? this.http.put<{ success: boolean; mensaje: string }>(`${environment.apiUrl}/auth/usuarios/${this.usuarioUidParaEditar()}`, this.form.value, { context: createHttpErrorScopeContext('local') })
-        : this.http.post<{ success: boolean; mensaje: string }>(`${environment.apiUrl}/auth/usuarios`, this.form.value, { context: createHttpErrorScopeContext('local') });
+    const requestOptions = {
+      context: createHttpErrorScopeContext('local'),
+      headers: { [CONFIRMACION_CAMBIOS_HEADER]: '1' }
+    };
+    const obs = this.editando()
+        ? this.http.put<{ success: boolean; mensaje: string }>(`${environment.apiUrl}/auth/usuarios/${this.usuarioUidParaEditar()}`, this.form.value, requestOptions)
+        : this.http.post<{ success: boolean; mensaje: string }>(`${environment.apiUrl}/auth/usuarios`, this.form.value, requestOptions);
 
     obs.subscribe({
       next:  () => {
@@ -341,9 +347,12 @@ export class UsuariosComponent implements OnInit, OnDestroy {
       if (!confirmed) return;
       void this.notification.showLoading('Procesando reinicio', 'Por favor, espere mientras se genera la nueva clave provisional.');
       this.http.post<{ success: boolean; mensaje: string }>(
-            `${environment.apiUrl}/auth/recuperar-password`, 
-            { email: u.email }
-          , { context: createHttpErrorScopeContext('local') }).subscribe({
+            `${environment.apiUrl}/auth/recuperar-password`,
+            { email: u.email },
+            {
+              context: createHttpErrorScopeContext('local'),
+              headers: { [CONFIRMACION_CAMBIOS_HEADER]: '1' }
+            }).subscribe({
             next: (resp) => {
               this.notification.closeLoading();
               void this.notification.notify({ title: 'Contraseña reiniciada', message: 'Se ha enviado la nueva clave provisional al correo electrónico del usuario.', icon: 'success', confirmIcon: 'confirm', confirmVariant: 'success' });

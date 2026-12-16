@@ -51,8 +51,10 @@ public sealed class IdentidadModuleCharacterizationTests
         var listAuthorize = Assert.Single(listado.GetCustomAttributes(typeof(AuthorizeAttribute), true).Cast<AuthorizeAttribute>());
         Assert.Null(listAuthorize.Roles);
         Assert.Equal(new[] { 2 }, ObtenerModulos(Assert.Single(listado.GetCustomAttributes(typeof(ModuloAuthorizeAttribute), true).Cast<ModuloAuthorizeAttribute>())));
-        Assert.Equal("ADMINISTRADOR", Assert.Single(crear.GetCustomAttributes(typeof(AuthorizeAttribute), true).Cast<AuthorizeAttribute>()).Roles);
+        var crearAuthorize = Assert.Single(crear.GetCustomAttributes(typeof(AuthorizeAttribute), true).Cast<AuthorizeAttribute>());
+        Assert.Null(crearAuthorize.Roles);
         Assert.Equal(new[] { 2 }, ObtenerModulos(Assert.Single(crear.GetCustomAttributes(typeof(ModuloAuthorizeAttribute), true).Cast<ModuloAuthorizeAttribute>())));
+        Assert.NotNull(crear.GetCustomAttributes(typeof(AuditRequiredAttribute), true).SingleOrDefault());
     }
 
     [Fact]
@@ -112,8 +114,10 @@ public sealed class IdentidadModuleCharacterizationTests
         {
             var method = typeof(AuthController).GetMethod(methodName)!;
             var authorize = Assert.Single(method.GetCustomAttributes(typeof(AuthorizeAttribute), true).Cast<AuthorizeAttribute>());
-            Assert.Equal(SystemRoles.Administrador, authorize.Roles);
+            Assert.Null(authorize.Roles);
             Assert.Equal(new[] { 2 }, ObtenerModulos(Assert.Single(method.GetCustomAttributes(typeof(ModuloAuthorizeAttribute), true).Cast<ModuloAuthorizeAttribute>())));
+            if (methodName != nameof(AuthController.ValidarDominio))
+                Assert.NotNull(method.GetCustomAttributes(typeof(AuditRequiredAttribute), true).SingleOrDefault());
         }
     }
 

@@ -191,14 +191,14 @@ public class AuthController : ControllerBase
         });
     }
 
-    /// <summary>Crear nuevo usuario (solo Admin)</summary>
+    /// <summary>Crear nuevo usuario (requiere acceso efectivo al módulo 2)</summary>
     [HttpPost("usuarios")]
-    [Authorize(Roles = "ADMINISTRADOR")]
+    [Authorize]
     [ModuloAuthorize(2)]
     [AuditRequired("Creación de usuario")]
     public async Task<IActionResult> CrearUsuario([FromBody] CrearUsuarioDto dto)
     {
-        // Punto de entrada de administración de usuarios: mantiene autorización por rol y módulo;
+        // Punto de entrada de administración de usuarios: autorización efectiva por módulo 2;
         // las reglas de negocio quedan en AuthService para evitar lógica crítica en el controlador.
         if (!ModelState.IsValid)
             return BadRequest(new { success = false, errores = ModelState.Values.SelectMany(v => v.Errors.Select(e => e.ErrorMessage)) });
@@ -223,9 +223,9 @@ public class AuthController : ControllerBase
         }
     }
 
-    /// <summary>Actualizar usuario existente (solo Admin)</summary>
+    /// <summary>Actualizar usuario existente (requiere acceso efectivo al módulo 2)</summary>
     [HttpPut("usuarios/{uid}")]
-    [Authorize(Roles = "ADMINISTRADOR")]
+    [Authorize]
     [ModuloAuthorize(2)]
     [AuditRequired("Edición de usuario")]
     public async Task<IActionResult> ActualizarUsuario(string uid, [FromBody] ActualizarUsuarioDto dto)
@@ -260,9 +260,9 @@ public class AuthController : ControllerBase
         return Ok(new { success = true, datos = usuarios });
     }
 
-    /// <summary>Activar o desactivar usuario (solo Admin)</summary>
+    /// <summary>Activar o desactivar usuario (requiere acceso efectivo al módulo 2)</summary>
     [HttpPut("usuarios/{uid}/estado")]
-    [Authorize(Roles = "ADMINISTRADOR")]
+    [Authorize]
     [ModuloAuthorize(2)]
     [AuditRequired("Cambio de estado de usuario")]
     public async Task<IActionResult> CambiarEstadoUsuario(string uid, [FromBody] EstadoUsuarioDto dto)
@@ -281,9 +281,9 @@ public class AuthController : ControllerBase
         }
     }
 
-    /// <summary>Validar usuario en Active Directory</summary>
+    /// <summary>Validar usuario en Active Directory (requiere acceso efectivo al módulo 2)</summary>
     [HttpGet("validar-dominio")]
-    [Authorize(Roles = "ADMINISTRADOR")]
+    [Authorize]
     [ModuloAuthorize(2)]
     public async Task<IActionResult> ValidarDominio([FromQuery] string usuario, [FromQuery] string dominio = "")
     {
