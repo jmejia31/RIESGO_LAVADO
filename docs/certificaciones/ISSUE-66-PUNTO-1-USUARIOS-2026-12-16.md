@@ -3,8 +3,8 @@
 - **Autor:** COD (Codex)
 - **Fecha:** 2026-12-16, America/Tegucigalpa
 - **Alcance:** únicamente autorización y revocación efectiva de Usuarios del Sistema, punto #1.
-- **Estado:** implementación publicada a revisión; aceptación de CHAT/Javier y Gate del SHA final pendientes.
-- **SOURCE_CODE_SHA:** `6052542ba494112a07f06958b0ddf1c5ebdb1872`
+- **Estado:** implementación publicada a revisión; el primer Gate detectó un bloqueo de integridad P06 ya corregido en el SHA indicado abajo. Nuevo Gate, revisión CHAT y aceptación de Javier pendientes.
+- **SOURCE_CODE_SHA:** `afb12053effcd13e0ab9068858434a697f5c37eb` (commit correctivo final).
 - **BASE_SHA:** `8b2b05aa84de6a1a0d592e5f6dc9c1bad6ef97df` (HEAD local y `origin/desarrollo` antes de cambios).
 - **EVIDENCE_COMMIT_SHA:** se identifica en el comentario de cierre de esta intervención, una vez publicado este expediente.
 - **GITHUB_EVIDENCE_INDEX_URL:** pendiente del comentario de cierre.
@@ -107,3 +107,13 @@ No se modificó frontend, contratos de listado, estructura ni datos Oracle. No h
 - La consulta aprobada de usuarios expone la proyección institucional de datos personales indicada por Javier solo a autenticados con asignación efectiva del módulo 2. Los secretos siguen excluidos.
 
 **Estado:** `POINT_1=IMPLEMENTED_PENDING_GATE_AND_OWNER_ACCEPTANCE`; `P05=NOT_STARTED`; `INSTITUTIONAL_ORACLE_DDL_DML=0`.
+
+## Addendum — corrección del bloqueo P06
+
+- **Gate observado:** [run 49883364841](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/49883364841), SHA de la entrega anterior `a3bb11b9c982d025ffeef57cd178077d53d13d79`, terminó `FAILURE` antes de compilar. La verificación bloqueante P06 informó `PACKAGE_HASH_MISMATCH` para `backend/RL.API/Program.cs`. Los pasos posteriores —incluidos analyzers, pruebas y las auditorías npm completas— quedaron omitidos; el paso que exige el resultado de auditoría npm falló al recibir un resultado omitido. Ese run no acredita ni un resultado de auditoría ni fallos funcionales de este cambio.
+- **Causa demostrada:** el commit funcional inicial agregó en `Program.cs` el registro explícito de `ICurrentUserAuthorizationStore`; el paquete QA P06 fija el contenido íntegro de ese archivo y su SHA autorizado es `0db901f605f68dd2ab8014620b6fc6406adc91d5f565506141c87a2219b54237`.
+- **Corrección:** el contenedor productivo ya registra `IUsuarioRepository`, cuyo `UsuarioRepository` implementa también `ICurrentUserAuthorizationStore`. `ModuloAuthorizeAttribute` resuelve primero la interfaz acotada si está registrada y, en producción, usa como fallback el repositorio de identidad ya registrado. Se retiró el registro añadido en `Program.cs`; el archivo ahora coincide byte a byte con el baseline y su SHA-256 coincide con el pin P06. No se modificaron `P06_QA_PACKAGE_MANIFEST.json`, workflows, anclas de confianza ni otros controles.
+- **Commit correctivo:** `afb12053` (`fix(auth): reuse identity repository for live module checks`). El cambio corrige la composición de dependencias sin alterar la regla de autorización efectiva, la revocación en cada petición ni los gates de operaciones privilegiadas.
+- **Verificación local ejecutada después de la corrección:** `dotnet test backend/RL.API.Tests/RL.API.Tests.csproj --configuration Release --no-restore --filter "FullyQualifiedName~IdentidadModuleCharacterizationTests|FullyQualifiedName~MatricesRiesgosAuthorizationContractTests|FullyQualifiedName~UsuarioRepositoryAtomicityOracleIntegrationTests|FullyQualifiedName~CatalogosAuthorizationIntegrationTests|FullyQualifiedName~CalculoConfiguracionAuthorizationIntegrationTests" --logger "console;verbosity=minimal"`: 46 aprobadas, 3 omitidas por requerir Oracle XE, 0 fallidas. `git diff --check`: PASS. `Program.cs` SHA-256 `0db901f605f68dd2ab8014620b6fc6406adc91d5f565506141c87a2219b54237`, igual al pin P06.
+- **Límites:** no se repitió la suite completa backend ni la infraestructura Oracle XE. La suite completa anterior dejó un fallo local ajeno al delta por fin de línea en `CalculoConfiguracionContractTests`; se conserva registrado arriba. Docker daemon/Oracle XE no estuvieron disponibles localmente. No hubo consultas ni escrituras institucionales.
+- **Pendiente:** publicar el delta documental y correctivo en `origin/desarrollo`, verificar el SHA remoto y el nuevo Quality Gate del SHA final. `POINT_1` sigue pendiente de CI, revisión independiente CHAT y aceptación funcional de Javier; `P05=NOT_STARTED`.
