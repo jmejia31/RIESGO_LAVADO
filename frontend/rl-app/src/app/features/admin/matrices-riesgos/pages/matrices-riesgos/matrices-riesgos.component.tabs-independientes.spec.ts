@@ -434,6 +434,7 @@ describe('MatricesRiesgosComponent — pestañas y cargas independientes', () =>
   it('muestra el mensaje de ausencia general para filtros del Consolidado', () => {
     component.tab.set('consolidado');
     component.consolidadoEvaluaciones.set([]);
+    component.consolidadoInicializado.set(true);
     fixture.detectChanges();
 
     const panel = (fixture.nativeElement as HTMLElement).querySelector('#panel-consolidado');

@@ -279,6 +279,9 @@
                 @for (fam of opcionesConsolidado().familias; track fam.familiaId) {
                   <option [value]="fam.familiaId">{{ fam.nombre }} ({{ fam.codigo }})@if (fam.archivada) { · Archivada }@else if (!fam.activa) { · Inactiva }</option>
                 }
+                @if (estadoOpcionesConsolidado() === 'loaded' && opcionesConsolidado().familias.length === 0) {
+                  <option value="" disabled>No hay familias autorizadas disponibles</option>
+                }
               }
             </select>
           </div>
@@ -297,6 +300,9 @@
               <option value="">Todos los registradores</option>
               @for (reg of opcionesConsolidado().registradores; track reg.registradorId) {
                 <option [value]="reg.registradorId">{{ reg.nombre }}</option>
+              }
+              @if (estadoOpcionesConsolidado() === 'loaded' && opcionesConsolidado().registradores.length === 0) {
+                <option value="" disabled>No hay registradores asociados</option>
               }
             </select>
           </div>
@@ -337,6 +343,16 @@
 
         <p class="text-[11px] text-gray-500">El periodo es inclusivo sobre la fecha calendario local de registro. En modo Predeterminada puede filtrar por cualquier versión histórica de esa familia.</p>
 
+        @if (estadoOpcionesConsolidado() === 'options-loading') {
+          <p class="text-[11px] text-gray-500" role="status" data-consolidado-options-state="loading">Cargando las opciones autorizadas…</p>
+        } @else if (estadoOpcionesConsolidado() === 'options-error' && estadoConsultaConsolidada() !== 'unauthorized') {
+          <p class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800" role="alert" data-consolidado-options-state="error">
+            {{ errorOpcionesConsolidado() || 'No se pudieron cargar las opciones de los filtros.' }}
+          </p>
+        } @else if (estadoOpcionesConsolidado() === 'loaded' && opcionesConsolidado().registradores.length === 0) {
+          <p class="text-[11px] text-gray-500" data-consolidado-options-state="registradores-empty">No hay registradores asociados a las evaluaciones autorizadas en este contexto.</p>
+        }
+
         @if (errorValidacionConsolidado(); as errorVal) {
           <div class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800" role="alert">
             {{ errorVal }}
@@ -344,21 +360,19 @@
         }
       </div>
 
-      @if (errorConsolidado(); as errorCons) {
+      @if (estadoConsultaConsolidada() === 'query-error') {
         <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-800 flex items-center justify-between gap-3" role="alert" data-consolidado-state="error">
-          <span>{{ errorCons }}</span>
+          <span>{{ errorConsolidado() }}</span>
           <button type="button" class="inline-flex h-8 w-8 items-center justify-center bg-red-600 text-white font-bold rounded-lg hover:bg-red-700 transition-colors" title="Reintentar carga del consolidado" aria-label="Reintentar carga del consolidado" (click)="cargarConsolidado(true)">
             <app-action-icon action="retry"></app-action-icon>
           </button>
         </div>
-      }
-
-      @if (sinAutorizacionConsolidado()) {
+      } @else if (estadoConsultaConsolidada() === 'unauthorized') {
         <div class="rounded-xl border border-amber-200 bg-amber-50 p-6 text-center" role="alert" data-consolidado-state="unauthorized">
           <h3 class="text-sm font-bold text-amber-900">Acceso no autorizado</h3>
           <p class="mt-1 text-xs text-amber-800">No cuenta con permisos efectivos vigentes para consultar las evaluaciones consolidadas. Si considera que es un error, contacte al administrador.</p>
         </div>
-      } @else if (sinFamiliaPredeterminadaConsolidado()) {
+      } @else if (estadoConsultaConsolidada() === 'no-default') {
         <div class="rounded-xl border border-ihss-200 bg-ihss-50 p-6 text-center space-y-3" data-consolidado-state="no-default-family">
           <h3 class="text-sm font-bold text-ihss-900">No hay familia predeterminada configurada</h3>
           <p class="text-xs text-ihss-800">El modo Predeterminada no sustituye automáticamente el alcance. Seleccione una familia específica o consulte todas las familias autorizadas.</p>
@@ -375,16 +389,20 @@
             </button>
           </div>
         </div>
-      } @else {
+      } @else if (estadoConsultaConsolidada() === 'query-loading') {
+        <div class="rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-600" role="status" aria-live="polite" data-consolidado-state="loading">
+          Consultando evaluaciones y opciones autorizadas…
+        </div>
+      } @else if (estadoConsultaConsolidada() === 'initial') {
+        <div class="rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-600" data-consolidado-state="initial">
+          Seleccione los filtros y presione Consultar para cargar las evaluaciones.
+        </div>
+      }
+
+      @if (estadoConsultaConsolidada() === 'success-with-rows'
+        || estadoConsultaConsolidada() === 'success-empty'
+        || (estadoConsultaConsolidada() === 'query-error' && consolidadoEvaluaciones().length > 0)) {
         <div class="matrices-table-surface relative h-[55vh] min-h-[22rem] max-h-[36rem] overflow-x-auto overflow-y-scroll overscroll-contain rounded-xl border border-gray-200" aria-label="Tabla de evaluaciones de riesgo consolidadas">
-          @if (cargandoConsolidado() && !consolidadoInicializado()) {
-            <div class="pointer-events-none absolute inset-0 z-10 flex items-start justify-center bg-white/70 pt-5" role="status" aria-live="polite">
-              <span class="inline-flex items-center gap-2 rounded-lg border border-ihss-100 bg-white px-3 py-2 text-xs font-semibold text-ihss-800 shadow-sm">
-                <svg class="h-4 w-4 animate-spin text-ihss-700" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 0 12 12h4z"></path></svg>
-                Actualizando consolidado...
-              </span>
-            </div>
-          }
           <table class="min-w-[1100px] w-full divide-y divide-gray-200 text-sm b03-single-header">
             <thead class="bg-gray-50 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">
               <tr>
@@ -449,11 +467,13 @@
                   </td>
                 </tr>
               } @empty {
-                <tr>
-                  <td colspan="9" class="px-6 py-12 text-center text-gray-500 text-sm" data-consolidado-state="empty">
-                    No se encontraron evaluaciones con los filtros seleccionados.
-                  </td>
-                </tr>
+                @if (estadoConsultaConsolidada() === 'success-empty') {
+                  <tr>
+                    <td colspan="9" class="px-6 py-12 text-center text-gray-500 text-sm" data-consolidado-state="empty">
+                      No se encontraron evaluaciones con los filtros seleccionados.
+                    </td>
+                  </tr>
+                }
               }
             </tbody>
           </table>

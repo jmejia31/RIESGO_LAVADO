@@ -10,13 +10,10 @@
 }
 
 .matrices-cycle-nav {
-  position: sticky;
-  top: 0.75rem;
-  z-index: 10;
+  position: static;
   border-color: var(--cycle-line) !important;
   background: rgb(255 255 255 / 0.94) !important;
   box-shadow: 0 10px 26px rgb(var(--ihss-primary-rgb, 30 58 138) / 0.07) !important;
-  backdrop-filter: blur(14px);
 }
 
 .matrices-cycle-nav h1 {
@@ -45,7 +42,6 @@
 
 @media (max-width: 640px) {
   .matrices-cycle-nav {
-    position: static;
     padding: 0.9rem !important;
   }
 

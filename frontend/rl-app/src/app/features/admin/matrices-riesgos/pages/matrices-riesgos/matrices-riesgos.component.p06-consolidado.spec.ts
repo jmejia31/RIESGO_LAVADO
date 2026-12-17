@@ -236,6 +236,76 @@ describe('MatricesRiesgosComponent — P06 Evaluaciones Consolidadas', () => {
     expect(fixture.nativeElement.querySelector('[data-consolidado-state="unauthorized"]')).not.toBeNull();
   });
 
+  it('mantiene el resultado anterior ante error HTTP y nunca lo presenta como vacío', () => {
+    component.seleccionarTab('consolidado');
+    fixture.detectChanges();
+    expect(component.consolidadoEvaluaciones()).toHaveLength(2);
+
+    serviceMock['listarEvaluacionesConsolidadas'].mockReturnValueOnce(throwError(() => ({ status: 404 })));
+    component.cargarConsolidado(true);
+    fixture.detectChanges();
+
+    expect(component.estadoConsultaConsolidada()).toBe('query-error');
+    expect(component.consolidadoEvaluaciones()).toHaveLength(2);
+    expect(component.totalRegistrosConsolidado()).toBe(205);
+    expect(fixture.nativeElement.querySelector('[data-consolidado-state="error"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-consolidado-state="empty"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#panel-consolidado table')).not.toBeNull();
+  });
+
+  it('muestra el estado vacío únicamente después de una respuesta exitosa sin filas', () => {
+    serviceMock['listarEvaluacionesConsolidadas'].mockReturnValue(of(baseResponse({
+      items: [],
+      totalEvaluaciones: 0,
+      totalRiesgos: 0,
+      totalRegistros: 0,
+      totalPaginas: 0
+    })));
+
+    component.seleccionarTab('consolidado');
+    fixture.detectChanges();
+
+    expect(component.estadoConsultaConsolidada()).toBe('success-empty');
+    expect(fixture.nativeElement.querySelector('[data-consolidado-state="empty"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-consolidado-state="error"]')).toBeNull();
+  });
+
+  it('no convierte una respuesta vacía previa en estado vacío si falla su actualización', () => {
+    serviceMock['listarEvaluacionesConsolidadas'].mockReturnValueOnce(of(baseResponse({
+      items: [],
+      totalEvaluaciones: 0,
+      totalRiesgos: 0,
+      totalRegistros: 0,
+      totalPaginas: 0
+    }))).mockReturnValueOnce(throwError(() => ({ status: 503 })));
+
+    component.seleccionarTab('consolidado');
+    fixture.detectChanges();
+    expect(component.estadoConsultaConsolidada()).toBe('success-empty');
+
+    component.cargarConsolidado(true);
+    fixture.detectChanges();
+
+    expect(component.estadoConsultaConsolidada()).toBe('query-error');
+    expect(fixture.nativeElement.querySelector('[data-consolidado-state="error"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-consolidado-state="empty"]')).toBeNull();
+  });
+
+  it('distingue opciones omitidas de una lista autorizada de registradores vacía', () => {
+    serviceMock['listarEvaluacionesConsolidadas'].mockReturnValue(of({
+      ...baseResponse(),
+      opciones: undefined
+    }));
+
+    component.seleccionarTab('consolidado');
+    fixture.detectChanges();
+
+    expect(component.estadoConsultaConsolidada()).toBe('success-with-rows');
+    expect(component.estadoOpcionesConsolidado()).toBe('options-error');
+    expect(fixture.nativeElement.querySelector('[data-consolidado-options-state="error"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-consolidado-options-state="registradores-empty"]')).toBeNull();
+  });
+
   it('descarta respuestas tardías obsoletas para evitar race conditions al cambiar filtros rápido', () => {
     const primera = new Subject<EvaluacionesConsolidadasPaginadas>();
     const segunda = new Subject<EvaluacionesConsolidadasPaginadas>();

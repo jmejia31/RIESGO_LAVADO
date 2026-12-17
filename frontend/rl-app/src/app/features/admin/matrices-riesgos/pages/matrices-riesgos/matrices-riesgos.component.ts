@@ -62,6 +62,15 @@ import { MATRIX_BLOCK_1_FIELDS, MATRIX_BLOCK_2_FIELDS, MATRIX_BLOCK_3_FIELDS, MA
 
 type TabMatrices = 'evaluaciones' | 'consolidado' | 'plantillas';
 type AlertScope = 'page' | 'newEvaluation' | 'editEvaluation' | 'formBuilder';
+type EstadoConsultaConsolidada =
+  | 'initial'
+  | 'query-loading'
+  | 'no-default'
+  | 'success-with-rows'
+  | 'success-empty'
+  | 'query-error'
+  | 'unauthorized';
+type EstadoOpcionesConsolidado = 'initial' | 'options-loading' | 'loaded' | 'options-error';
 
 import { ActionIconComponent } from '../../../../../shared/components/action-icon/action-icon.component';
 import { InstitutionalTooltipDirective } from '../../../../../shared/components/institutional-tooltip/institutional-tooltip.directive';
@@ -302,11 +311,22 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   readonly errorValidacionConsolidado = signal<string | null>(null);
   readonly sinAutorizacionConsolidado = signal(false);
   readonly sinFamiliaPredeterminadaConsolidado = signal(false);
+  readonly estadoOpcionesConsolidado = signal<EstadoOpcionesConsolidado>('initial');
+  readonly errorOpcionesConsolidado = signal<string | null>(null);
   readonly familiaResueltaConsolidado = signal<{ id: number; codigo: string; nombre: string } | null>(null);
   readonly opcionesConsolidado = signal<EvaluacionesConsolidadasOpciones>({
     familias: [],
     versiones: [],
     registradores: []
+  });
+  readonly estadoConsultaConsolidada = computed<EstadoConsultaConsolidada>(() => {
+    if (this.sinAutorizacionConsolidado()) return 'unauthorized';
+    if (this.errorConsolidado()) return 'query-error';
+    if (this.cargandoConsolidado() && !this.consolidadoInicializado()) return 'query-loading';
+    if (this.consolidadoEvaluaciones().length > 0) return 'success-with-rows';
+    if (!this.consolidadoInicializado()) return 'initial';
+    if (this.sinFamiliaPredeterminadaConsolidado()) return 'no-default';
+    return 'success-empty';
   });
   readonly ordenConsolidado = signal('fechaRegistro');
   readonly direccionConsolidado = signal<SortDirection>('desc');
@@ -1742,12 +1762,17 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     if (!this.validarFiltrosConsolidadoAntesDeConsultar()) return;
     const consulta = this.consultaEvaluacionesConsolidadasActual();
     const contexto = JSON.stringify(consulta);
+    const contextoCargadoAntesDeLaSolicitud = this.consolidadoContextoCargado;
     if (!forzar && this.consolidadoContextoEnCarga === contexto) return;
     const solicitudId = ++this.secuenciaCargaConsolidado;
     this.consolidadoContextoEnCarga = contexto;
     this.cargandoConsolidado.set(true);
     this.errorConsolidado.set(null);
     this.sinAutorizacionConsolidado.set(false);
+    if (this.estadoOpcionesConsolidado() !== 'loaded') {
+      this.estadoOpcionesConsolidado.set('options-loading');
+    }
+    this.errorOpcionesConsolidado.set(null);
     this.service.listarEvaluacionesConsolidadas(consulta).subscribe({
       next: (resultado: EvaluacionesConsolidadasPaginadas) => {
         if (solicitudId !== this.secuenciaCargaConsolidado) return;
@@ -1774,18 +1799,27 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
               }
             : null
         );
-        if (resultado?.opciones) {
+        const opciones = resultado?.opciones;
+        if (opciones
+          && Array.isArray(opciones.familias)
+          && Array.isArray(opciones.versiones)
+          && Array.isArray(opciones.registradores)) {
           this.opcionesConsolidado.set({
-            familias: (resultado.opciones.familias ?? []).map(f => ({
+            familias: opciones.familias.map(f => ({
               ...f,
               nombre: normalizarMojibakeVisibleUtf8(f.nombre)
             })),
-            versiones: resultado.opciones.versiones ?? [],
-            registradores: (resultado.opciones.registradores ?? []).map(r => ({
+            versiones: opciones.versiones,
+            registradores: opciones.registradores.map(r => ({
               ...r,
               nombre: normalizarMojibakeVisibleUtf8(r.nombre)
             }))
           });
+          this.estadoOpcionesConsolidado.set('loaded');
+        } else {
+          this.opcionesConsolidado.set({ familias: [], versiones: [], registradores: [] });
+          this.errorOpcionesConsolidado.set('La respuesta no incluyó opciones válidas para los filtros autorizados.');
+          this.estadoOpcionesConsolidado.set('options-error');
         }
         this.consolidadoInicializado.set(true);
         this.cargandoConsolidado.set(false);
@@ -1801,13 +1835,27 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
           this.totalRegistrosConsolidado.set(0);
           this.totalRiesgosConsolidado.set(0);
           this.totalPaginasServidorConsolidado.set(0);
+          this.opcionesConsolidado.set({ familias: [], versiones: [], registradores: [] });
           this.errorConsolidado.set(null);
+          this.estadoOpcionesConsolidado.set('options-error');
+          this.errorOpcionesConsolidado.set('No fue posible verificar las opciones autorizadas para esta sesión.');
         } else {
           const msg = this.obtenerMensajeError(error, 'No se pudieron consultar las evaluaciones consolidadas.');
           this.errorConsolidado.set(msg);
+          if (contextoCargadoAntesDeLaSolicitud !== contexto) {
+            this.consolidadoEvaluaciones.set([]);
+            this.totalRegistrosConsolidado.set(0);
+            this.totalRiesgosConsolidado.set(0);
+            this.totalPaginasServidorConsolidado.set(0);
+          }
+          if (this.estadoOpcionesConsolidado() !== 'loaded') {
+            this.estadoOpcionesConsolidado.set('options-error');
+            this.errorOpcionesConsolidado.set('No se pudieron cargar las opciones de los filtros.');
+          }
         }
         this.cargandoConsolidado.set(false);
         this.consolidadoContextoEnCarga = null;
+        this.consolidadoContextoCargado = null;
       }
     });
   }
