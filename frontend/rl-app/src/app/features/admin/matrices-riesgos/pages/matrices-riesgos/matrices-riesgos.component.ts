@@ -2320,6 +2320,9 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       return this.bloqueEvaluacionActual() < 6;
     }
     const total = this.seccionesModal().length;
+    if (total === 0 && !this.familiaSeleccionada() && !this.evaluacionSeleccionada()) {
+      return true;
+    }
     return total > 1 && this.indiceSeccionEvaluacionActual() < total - 1;
   }
 
