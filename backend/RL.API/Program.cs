@@ -219,6 +219,9 @@ builder.Services.AddScoped<IMatricesRiesgosMonitoreoRepository, MatricesRiesgosM
 builder.Services.AddSingleton<InstitutionalProjectionMapper>();
 builder.Services.AddScoped<IInstitutionalProjectionReadRepository, InstitutionalProjectionReadRepository>();
 builder.Services.AddScoped<IInstitutionalProjectionService, InstitutionalProjectionService>();
+builder.Services.AddSingleton<DynamicEvaluationProjectionMapper>();
+builder.Services.AddScoped<IDynamicEvaluationProjectionReadRepository, DynamicEvaluationProjectionReadRepository>();
+builder.Services.AddScoped<IDynamicEvaluationProjectionService, DynamicEvaluationProjectionService>();
 builder.Services.AddScoped<ICalculoConfiguracionRepository, CalculoConfiguracionRepository>();
 builder.Services.AddScoped<DbDrivenCalculationRuntimeFactory>();
 builder.Services.AddScoped<VersionedCalculationRuntimeService>();

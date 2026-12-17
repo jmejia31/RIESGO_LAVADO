@@ -1,0 +1,168 @@
+import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import {
+  DynamicEvaluationFieldDto,
+  DynamicEvaluationProjectionDto
+} from '../../models/dynamic-evaluation-projection.models';
+
+@Component({
+  selector: 'app-evaluacion-detalle-dinamico',
+  standalone: true,
+  imports: [CommonModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @if (proyeccion(); as data) {
+      <div class="space-y-6" data-dynamic-evaluation-detail [attr.data-eva-id]="data.evaluationId" [attr.data-ver-id]="data.versionId">
+        <dl class="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-4 text-xs sm:grid-cols-2 lg:grid-cols-4" data-dynamic-metadata>
+          <div>
+            <dt class="font-semibold text-gray-500">Familia</dt>
+            <dd class="mt-0.5 font-bold text-gray-900">{{ data.familyName }}</dd>
+          </div>
+          <div>
+            <dt class="font-semibold text-gray-500">Versión histórica</dt>
+            <dd class="mt-0.5 font-bold text-gray-900">
+              v{{ data.versionNumber }}
+              <span class="ml-1 inline-flex rounded bg-ihss-50 px-1.5 py-0.5 text-[10px] font-semibold text-ihss-700">{{ data.versionState }}</span>
+            </dd>
+          </div>
+          <div>
+            <dt class="font-semibold text-gray-500">Registrador</dt>
+            <dd class="mt-0.5 font-bold text-gray-900">{{ data.registradorNombre }}</dd>
+          </div>
+          <div>
+            <dt class="font-semibold text-gray-500">Estructura del formulario</dt>
+            <dd class="mt-0.5 font-bold text-gray-900">{{ data.totalSecciones }} secciones · {{ data.totalCampos }} campos ({{ data.totalCamposVisibles }} visibles)</dd>
+          </div>
+        </dl>
+
+        @for (seccion of data.secciones; track seccion.seccionId) {
+          <section class="space-y-3" [attr.data-dynamic-section]="seccion.seccionId" [attr.aria-labelledby]="'dyn-sec-' + seccion.seccionId">
+            <div>
+              <h3 [attr.id]="'dyn-sec-' + seccion.seccionId" class="text-base font-bold text-ihss-900">
+                {{ seccion.orden }}. {{ seccion.titulo }}
+              </h3>
+              @if (seccion.descripcion) {
+                <p class="mt-0.5 text-xs text-gray-500">{{ seccion.descripcion }}</p>
+              }
+            </div>
+
+            <dl class="grid grid-cols-1 gap-3 md:grid-cols-2">
+              @for (campo of seccion.campos; track campo.clave) {
+                <div
+                  class="min-w-0 rounded-xl border p-3.5"
+                  [class.border-gray-200]="campo.visible"
+                  [class.bg-white]="campo.visible"
+                  [class.border-dashed]="!campo.visible"
+                  [class.border-slate-200]="!campo.visible"
+                  [class.bg-slate-50]="!campo.visible"
+                  [attr.data-dynamic-field]="campo.clave"
+                  [attr.data-dynamic-field-state]="campo.estado">
+                  <dt class="flex flex-wrap items-center justify-between gap-1 text-xs font-bold leading-5 text-gray-700" [attr.id]="'dyn-lbl-' + seccion.seccionId + '-' + campo.clave">
+                    <span>{{ campo.etiqueta }}</span>
+                    @if (campo.esCalculado) {
+                      <span class="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700">Calculado persistido</span>
+                    }
+                  </dt>
+                  <dd
+                    class="mt-1.5 whitespace-pre-wrap break-words text-sm text-gray-900"
+                    [attr.aria-labelledby]="'dyn-lbl-' + seccion.seccionId + '-' + campo.clave"
+                    aria-readonly="true">
+                    @if (campo.estado === 'VALUE') {
+                      @if (esListaDeElementos(campo)) {
+                        <ul class="list-disc space-y-1 pl-4 text-sm text-gray-900">
+                          @for (item of listaDeElementos(campo); track $index) {
+                            <li>{{ item }}</li>
+                          }
+                        </ul>
+                      } @else {
+                        <span>{{ textoValor(campo) }}</span>
+                      }
+                    } @else {
+                      <span class="inline-flex rounded-md px-2 py-0.5 text-xs font-semibold" [ngClass]="claseEstado(campo.estado)">
+                        {{ etiquetaEstado(campo.estado) }}
+                      </span>
+                    }
+                  </dd>
+                  @if (campo.catalogoNombre || campo.catalogoCodigo) {
+                    <span class="mt-1 block text-[11px] text-gray-500">
+                      Catálogo histórico: {{ campo.catalogoNombre || campo.catalogoCodigo }}
+                    </span>
+                  }
+                </div>
+              }
+            </dl>
+          </section>
+        }
+
+        @if (calculosPersistidosEntradas().length > 0) {
+          <section class="space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/40 p-4" data-dynamic-calculations>
+            <h3 class="text-sm font-bold text-indigo-950">Resultados matemáticos persistidos (solo lectura)</h3>
+            <dl class="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2 lg:grid-cols-3">
+              @for (entry of calculosPersistidosEntradas(); track entry.clave) {
+                <div class="rounded-lg border border-indigo-100 bg-white p-2.5">
+                  <dt class="font-semibold text-gray-600">{{ entry.clave }}</dt>
+                  <dd class="mt-0.5 font-bold text-gray-900">{{ entry.valor }}</dd>
+                </div>
+              }
+            </dl>
+          </section>
+        }
+      </div>
+    }
+  `
+})
+export class EvaluacionDetalleDinamicoComponent {
+  readonly proyeccion = input<DynamicEvaluationProjectionDto | null>(null);
+
+  readonly calculosPersistidosEntradas = computed(() => {
+    const raw = this.proyeccion()?.resumenCalculosPersistidos;
+    if (!raw || typeof raw !== 'object') return [];
+    return Object.entries(raw).map(([clave, valor]) => ({
+      clave,
+      valor: valor === null || valor === undefined ? 'Sin valor' : typeof valor === 'object' ? JSON.stringify(valor) : String(valor)
+    }));
+  });
+
+  esListaDeElementos(campo: DynamicEvaluationFieldDto): boolean {
+    return Array.isArray(campo.valor) && campo.valor.length > 0;
+  }
+
+  listaDeElementos(campo: DynamicEvaluationFieldDto): string[] {
+    if (!Array.isArray(campo.valor)) return [];
+    if (campo.valorVisible && campo.cardinalidad === 'MULTIPLE') {
+      return campo.valorVisible.split(',').map(v => v.trim()).filter(Boolean);
+    }
+    return campo.valor.map(item => (typeof item === 'object' && item !== null ? JSON.stringify(item) : String(item ?? '')));
+  }
+
+  textoValor(campo: DynamicEvaluationFieldDto): string {
+    if (campo.valorVisible !== null && campo.valorVisible !== undefined) {
+      return campo.valorVisible;
+    }
+    if (campo.valor === 0) return '0';
+    if (campo.valor === false) return 'No';
+    if (campo.valor === true) return 'Sí';
+    return campo.valor === null || campo.valor === undefined ? '' : String(campo.valor);
+  }
+
+  etiquetaEstado(estado: string): string {
+    switch (estado) {
+      case 'EMPTY': return 'Vacío';
+      case 'NULL': return 'Sin valor (nulo)';
+      case 'NOT_APPLICABLE': return 'No aplica';
+      case 'PENDING': return 'Pendiente';
+      case 'ERROR': return 'Error de integridad';
+      case 'NOT_CAPTURED': return 'No capturado';
+      default: return estado;
+    }
+  }
+
+  claseEstado(estado: string): string {
+    switch (estado) {
+      case 'ERROR': return 'bg-red-50 text-red-700 border border-red-200';
+      case 'NOT_APPLICABLE': return 'bg-slate-100 text-slate-600';
+      case 'PENDING': return 'bg-amber-50 text-amber-800';
+      default: return 'bg-gray-100 text-gray-600';
+    }
+  }
+}

@@ -80,6 +80,8 @@ import { SortableTableHeaderComponent, SortDirection } from '../../../../../shar
 import { ReportPreviewService } from '../../../../../shared/report-preview/report-preview.service';
 import { MatricesRiesgosMitigacionComponent } from '../../components/matrices-riesgos-mitigacion/matrices-riesgos-mitigacion.component';
 import { MatricesRiesgosMonitoreoOperativoComponent } from '../../components/matrices-riesgos-monitoreo-operativo/matrices-riesgos-monitoreo-operativo.component';
+import { EvaluacionDetalleDinamicoComponent } from '../../components/evaluacion-detalle-dinamico/evaluacion-detalle-dinamico.component';
+import { DynamicEvaluationProjectionDto } from '../../models/dynamic-evaluation-projection.models';
 
 type BloqueEvaluacion = 1 | 2 | 3 | 4 | 5 | 6;
 type EstadoCargaWorkflow = 'LOADING' | 'SUCCESS_WITH_DATA' | 'SUCCESS_EMPTY' | 'ERROR';
@@ -89,7 +91,7 @@ const FORMULA_VERSION_REQUEST_CONCURRENCY = 4;
 @Component({
   selector: 'app-matrices-riesgos',
   standalone: true,
-  imports: [ActionIconComponent, InstitutionalTooltipDirective, BoundedSelectComponent, DataPaginationComponent, PageSizeSelectorComponent, SortableTableHeaderComponent, CommonModule, FormsModule, FormBuilderComponent, DynamicFieldRendererComponent, MatricesRiesgosMitigacionComponent, MatricesRiesgosMonitoreoOperativoComponent],
+  imports: [ActionIconComponent, InstitutionalTooltipDirective, BoundedSelectComponent, DataPaginationComponent, PageSizeSelectorComponent, SortableTableHeaderComponent, CommonModule, FormsModule, FormBuilderComponent, DynamicFieldRendererComponent, MatricesRiesgosMitigacionComponent, MatricesRiesgosMonitoreoOperativoComponent, EvaluacionDetalleDinamicoComponent],
   templateUrl: './matrices-riesgos.component.html',
   styleUrl: './matrices-riesgos.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -272,6 +274,13 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   readonly evaluacionResumenSeleccionada = signal<EvaluacionRiesgoResumenDto | null>(null);
   readonly proyeccionMatrizCompleta = signal<InstitutionalEvaluationProjectionDto | null>(null);
   readonly proyeccionMatrizCompletaEnCarga = signal(false);
+  readonly proyeccionDinamicaMatriz = signal<DynamicEvaluationProjectionDto | null>(null);
+  readonly proyeccionDinamicaEnCarga = signal(false);
+  readonly proyeccionDinamicaError = signal<string | null>(null);
+  readonly usarVistaDinamicaMatrizCompleta = computed(() => {
+    const dinamica = this.proyeccionDinamicaMatriz();
+    return dinamica !== null && !dinamica.esContratoInstitucional82;
+  });
   readonly metodologiaMatrizCompleta = signal<MetodologiaFormulario | null>(null);
   readonly metodologiaMatrizCompletaEnCarga = signal(false);
   readonly metodologiaMatrizCompletaError = signal<string | null>(null);
@@ -2635,6 +2644,9 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.evaluacionSeleccionada.set(null);
     this.proyeccionMatrizCompleta.set(null);
     this.proyeccionMatrizCompletaEnCarga.set(true);
+    this.proyeccionDinamicaMatriz.set(null);
+    this.proyeccionDinamicaError.set(null);
+    this.proyeccionDinamicaEnCarga.set(false);
     this.metodologiaMatrizCompleta.set(null);
     this.metodologiaMatrizCompletaEnCarga.set(false);
     this.metodologiaMatrizCompletaError.set(null);
@@ -2650,6 +2662,36 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.bloque6MatrizError.set(null);
     this.matrizCompletaEnCarga.set(true);
     this.modalMatrizCompletaAbierto.set(true);
+
+    if (typeof this.service.obtenerProyeccionDinamicaEvaluacion === 'function') {
+      const dynamicRequest = this.service.obtenerProyeccionDinamicaEvaluacion(resumen.evaId);
+      if (dynamicRequest && typeof dynamicRequest.subscribe === 'function') {
+        this.proyeccionDinamicaEnCarga.set(true);
+        dynamicRequest.subscribe({
+          next: dinamica => {
+            if (solicitudId !== this.secuenciaCargaMatrizCompleta || !this.modalMatrizCompletaAbierto()) return;
+            if (
+              dinamica.evaluationId !== resumen.evaId
+              || (resumen.evaVersionId > 0 && dinamica.versionId !== resumen.evaVersionId)
+            ) {
+              this.proyeccionDinamicaError.set('La respuesta recibida no coincide con la evaluación o versión histórica seleccionada.');
+              this.proyeccionDinamicaMatriz.set(null);
+            } else {
+              this.proyeccionDinamicaMatriz.set(dinamica);
+              if (!dinamica.esContratoInstitucional82) {
+                this.matrizCompletaError.set(null);
+              }
+            }
+            this.proyeccionDinamicaEnCarga.set(false);
+          },
+          error: error => {
+            if (solicitudId !== this.secuenciaCargaMatrizCompleta || !this.modalMatrizCompletaAbierto()) return;
+            this.proyeccionDinamicaError.set(this.obtenerMensajeErrorLectura(error, 'No se pudo cargar el detalle histórico de la evaluación.'));
+            this.proyeccionDinamicaEnCarga.set(false);
+          }
+        });
+      }
+    }
 
     const projectionRequest = this.solicitarProyeccion(resumen.evaId);
     if (!projectionRequest) {
@@ -2749,6 +2791,9 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.modalMatrizCompletaAbierto.set(false);
     this.proyeccionMatrizCompleta.set(null);
     this.proyeccionMatrizCompletaEnCarga.set(false);
+    this.proyeccionDinamicaMatriz.set(null);
+    this.proyeccionDinamicaEnCarga.set(false);
+    this.proyeccionDinamicaError.set(null);
     this.matrizCompletaEnCarga.set(false);
     this.metodologiaMatrizCompletaEnCarga.set(false);
     this.controlesMatrizEnCarga.set(false);

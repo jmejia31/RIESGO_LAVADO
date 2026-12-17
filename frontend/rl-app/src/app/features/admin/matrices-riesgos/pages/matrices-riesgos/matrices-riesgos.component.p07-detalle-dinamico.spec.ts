@@ -1,0 +1,215 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Subject, of, throwError } from 'rxjs';
+import { MatricesRiesgosComponent } from './matrices-riesgos.component';
+import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
+import { GlobalHttpStateService } from '../../../../../core/services/global-http-state.service';
+import { AuthService } from '../../../../../core/auth/auth.service';
+import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
+import { DynamicEvaluationProjectionDto } from '../../models/dynamic-evaluation-projection.models';
+
+describe('MatricesRiesgosComponent — P07 Ver detalle dinámico histórico (10/15/25/82/150 campos)', () => {
+  let fixture: ComponentFixture<MatricesRiesgosComponent>;
+  let component: MatricesRiesgosComponent;
+  let serviceMock: Record<string, ReturnType<typeof vi.fn>>;
+
+  const buildDynamicProjection = (
+    evaId: number,
+    verId: number,
+    verNum: number,
+    familyName: string,
+    fieldCount: number,
+    esInstitucional82 = false
+  ): DynamicEvaluationProjectionDto => ({
+    evaluationId: evaId,
+    riskId: 100 + evaId,
+    riskCode: `R-${evaId}`,
+    riskName: `Riesgo ${evaId}`,
+    riskDescription: 'Descripción',
+    familyId: 10,
+    familyCode: `FAM_${verId}`,
+    familyName,
+    familyActive: true,
+    familyArchived: false,
+    versionId: verId,
+    versionCode: `FAM_${verId}_V${verNum}`,
+    versionNumber: verNum,
+    versionState: 'PUBLISHED',
+    versionHash: 'abc123',
+    versionCurrent: verNum > 1,
+    registradorId: 9001,
+    registradorNombre: 'Analista Histórico',
+    registradorEmail: 'analista@xe.local',
+    estado: 'APROBADA',
+    fechaRegistro: '2026-12-17T10:00:00',
+    versionRow: 1,
+    totalSecciones: 1,
+    totalCampos: fieldCount,
+    totalCamposVisibles: fieldCount,
+    esContratoInstitucional82: esInstitucional82,
+    secciones: [
+      {
+        seccionId: 'sec_1',
+        orden: 1,
+        titulo: `Sección ${familyName} v${verNum}`,
+        descripcion: null,
+        campos: Array.from({ length: fieldCount }, (_, idx) => ({
+          campoId: `c_${idx + 1}`,
+          clave: `clave_${idx + 1}`,
+          etiqueta: `Campo ${idx + 1}`,
+          tipo: idx === 0 ? 'numero' : idx === 1 ? 'booleano' : 'texto',
+          orden: idx + 1,
+          requerido: idx === 0,
+          esCalculado: false,
+          soloLectura: true,
+          visible: true,
+          cardinalidad: 'SCALAR',
+          origen: 'CAPTURED',
+          valor: idx === 0 ? 0 : idx === 1 ? false : `Valor ${idx + 1}`,
+          valorVisible: idx === 0 ? '0' : idx === 1 ? 'No' : `Valor ${idx + 1}`,
+          estado: 'VALUE',
+          catalogoCodigo: null,
+          catalogoRevisionId: null,
+          catalogoNombre: null
+        }))
+      }
+    ],
+    resumenCalculosPersistidos: { puntaje_final: 12.5 },
+    datosComplementarios: { controlesCount: 0, planesCount: 0, tieneProyeccionInstitucional: esInstitucional82 }
+  });
+
+  beforeEach(async () => {
+    serviceMock = {
+      obtenerFamiliaPredeterminada: vi.fn().mockReturnValue(of({ configurada: true, familiaId: 1, familiaCodigo: 'FAM_A', familiaNombre: 'Familia A', tieneVersionVigente: true, versionVigenteId: 10, versionCodigo: 'FAM_A_V1', version: 1 })),
+      obtenerVersionVigenteFormulario: vi.fn().mockReturnValue(of({ verId: 10, verFamiliaId: 1, verCodigo: 'FAM_A_V1', verVersion: 1, verJson: '{"secciones":[]}', verHash: 'h', verEstado: 'PUBLISHED', verVigente: true, verFechaCreacion: '2026-01-01', verUsrCreacion: 1 })),
+      obtenerVersionFormulario: vi.fn().mockReturnValue(of({ verId: 10, verFamiliaId: 1, verCodigo: 'FAM_A_V1', verVersion: 1, verJson: '{"secciones":[]}', verHash: 'h', verEstado: 'PUBLISHED', verVigente: true, verFechaCreacion: '2026-01-01', verUsrCreacion: 1 })),
+      metodologiaVigente: vi.fn().mockReturnValue(of({ versionFormularioId: 10, codigo: 'FAM_A_V1', version: 1, secciones: [], catalogos: [], reglas: [] })),
+      metodologiaPorVersion: vi.fn().mockReturnValue(of({ versionFormularioId: 10, codigo: 'FAM_A_V1', version: 1, secciones: [], catalogos: [], reglas: [] })),
+      obtenerCatalogoEstadosEvaluacion: vi.fn().mockReturnValue(of([{ codigo: 'APROBADA', etiqueta: 'Aprobada' }])),
+      listarFamiliasFormularioPaginadas: vi.fn().mockReturnValue(of({ items: [], pagina: 1, tamanoPagina: 10, totalRegistros: 0, totalPaginas: 0 })),
+      listarRiesgos: vi.fn().mockReturnValue(of([])),
+      listarRiesgosPaginados: vi.fn().mockReturnValue(of({ items: [], pagina: 1, tamanoPagina: 10, totalRegistros: 0, totalPaginas: 0 })),
+      listarEvaluaciones: vi.fn().mockReturnValue(of({ items: [], pagina: 1, registrosPorPagina: 10, totalRegistros: 0, totalPaginas: 0 })),
+      listarEvaluacionesPaginadas: vi.fn().mockReturnValue(of({ items: [], pagina: 1, registrosPorPagina: 10, totalRegistros: 0, totalPaginas: 0 })),
+      listarHistorialVersionesFormulario: vi.fn().mockReturnValue(of([])),
+      listarEvaluacionesConsolidadas: vi.fn().mockReturnValue(of({ items: [], pagina: 1, registrosPorPagina: 10, totalEvaluaciones: 0, totalRiesgos: 0, totalRegistros: 0, totalPaginas: 0, modoAplicado: 'PREDETERMINADA', familiaResueltaId: 1, familiaResueltaCodigo: 'FAM_A', familiaResueltaNombre: 'Familia A', sinFamiliaPredeterminada: false, versionResueltaId: null, opciones: { familias: [], versiones: [], registradores: [] } })),
+      obtenerEvaluacion: vi.fn().mockReturnValue(of({ evaId: 1, evaRiesgoId: 101, evaVersionId: 10, evaEstado: 'APROBADA', evaDataJson: '{}', evaDataCalcJson: '{}', evaFechaEval: '2026-12-17', evaUsrEval: 9001, evaVersionRow: 1, evaActivo: true })),
+      obtenerRiesgo: vi.fn().mockReturnValue(of({ rieId: 101, rieCodigo: 'R-1', rieNombre: 'Riesgo 1', rieActivo: true })),
+      listarControles: vi.fn().mockReturnValue(of([])),
+      obtenerControlesPorEvaluacion: vi.fn().mockReturnValue(of([])),
+      obtenerMitigacionBloque4: vi.fn().mockReturnValue(of({ planes: [] })),
+      obtenerBloque4: vi.fn().mockReturnValue(of({ planes: [] })),
+      obtenerBloque6: vi.fn().mockReturnValue(of({ senalesAlerta: [], controles: [], estadoRiesgo: null, observacionesArea: null, observacionesUgr: null, puedeEditarObservacionesArea: false, puedeEditarObservacionesUgr: false })),
+      obtenerProyeccionInstitucional: vi.fn().mockReturnValue(throwError(() => ({ status: 409 }))),
+      obtenerProyeccionDinamicaEvaluacion: vi.fn()
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [MatricesRiesgosComponent],
+      providers: [
+        { provide: MatricesRiesgosService, useValue: serviceMock },
+        { provide: GlobalHttpStateService, useValue: { limpiarError: vi.fn(), establecerError: vi.fn() } },
+        { provide: AuthService, useValue: { esAdministrador: () => false, tieneModulo: () => true, usuarioActual: () => ({ id: 9001, rol: 'SUPERVISOR', modulosIds: [10] }) } },
+        { provide: InstitutionalConfirmationService, useValue: { confirmar: vi.fn().mockResolvedValue(true) } }
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(MatricesRiesgosComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  for (const [label, evaId, verId, verNum, count] of [
+    ['Familia A V1 (10 campos)', 101, 11, 1, 10],
+    ['Familia A V2 (15 campos)', 102, 12, 2, 15],
+    ['Familia B V1 (25 campos)', 103, 21, 1, 25],
+    ['Familia C V1 (150 campos)', 104, 31, 1, 150]
+  ] as const) {
+    it(`renderiza ${label} en modo 100% solo lectura sin inputs ni botones de edición`, () => {
+      serviceMock['obtenerProyeccionDinamicaEvaluacion'].mockReturnValue(
+        of(buildDynamicProjection(evaId, verId, verNum, label, count))
+      );
+
+      component.abrirMatrizCompletaDesdeConsolidado({
+        evaId,
+        evaRiesgoId: 100 + evaId,
+        riesgoCodigo: `R-${evaId}`,
+        riesgoNombre: `Riesgo ${evaId}`,
+        familiaId: 10,
+        familiaCodigo: `FAM_${verId}`,
+        familiaNombre: label,
+        familiaActiva: true,
+        familiaArchivada: false,
+        evaVersionId: verId,
+        versionCodigo: `FAM_${verId}_V${verNum}`,
+        versionNumero: verNum,
+        versionEtiqueta: `v${verNum}`,
+        versionEstado: 'PUBLISHED',
+        versionVigente: true,
+        registradorId: 9001,
+        registradorNombre: 'Analista Histórico',
+        registradorEmail: 'analista@xe.local',
+        estado: 'APROBADA',
+        fechaRegistro: '2026-12-17T10:00:00',
+        tieneProyeccion: false
+      });
+      fixture.detectChanges();
+
+      const detail = fixture.nativeElement.querySelector('[data-dynamic-evaluation-detail]') as HTMLElement | null;
+      expect(detail).not.toBeNull();
+      expect(detail?.querySelectorAll('[data-dynamic-field]').length).toBe(count);
+      expect(detail?.querySelectorAll('input, select, textarea, button').length).toBe(0);
+      expect(detail?.textContent).toContain('0');
+      expect(detail?.textContent).toContain('No');
+      expect(detail?.textContent).toContain('12.5');
+    });
+  }
+
+  it('rechaza fail-closed una respuesta con EVA_ID o VER_ID distinto y descarta respuestas tardías al cerrar', () => {
+    serviceMock['obtenerProyeccionDinamicaEvaluacion'].mockReturnValueOnce(
+      of(buildDynamicProjection(999, 11, 1, 'Otro registro', 10))
+    );
+
+    component.abrirMatrizCompleta({
+      evaId: 101,
+      evaRiesgoId: 201,
+      riesgoCodigo: 'R-101',
+      riesgoNombre: 'Riesgo 101',
+      evaVersionId: 11,
+      versionCodigo: 'V1',
+      versionNumero: 1,
+      estado: 'APROBADA',
+      evaEstado: 'APROBADA',
+      vri: null,
+      vrr: null,
+      nivelResidual: null,
+      fechaEval: '2026-12-17'
+    });
+    fixture.detectChanges();
+
+    expect(component.proyeccionDinamicaMatriz()).toBeNull();
+    expect(component.proyeccionDinamicaError()).toContain('no coincide');
+
+    const tardia = new Subject<DynamicEvaluationProjectionDto>();
+    serviceMock['obtenerProyeccionDinamicaEvaluacion'].mockReturnValueOnce(tardia.asObservable());
+    component.abrirMatrizCompleta({
+      evaId: 102,
+      evaRiesgoId: 202,
+      riesgoCodigo: 'R-102',
+      riesgoNombre: 'Riesgo 102',
+      evaVersionId: 12,
+      versionCodigo: 'V2',
+      versionNumero: 2,
+      estado: 'APROBADA',
+      evaEstado: 'APROBADA',
+      vri: null,
+      vrr: null,
+      nivelResidual: null,
+      fechaEval: '2026-12-17'
+    });
+    component.cerrarMatrizCompleta();
+    tardia.next(buildDynamicProjection(102, 12, 2, 'Tardía', 15));
+
+    expect(component.modalMatrizCompletaAbierto()).toBe(false);
+    expect(component.proyeccionDinamicaMatriz()).toBeNull();
+  });
+});

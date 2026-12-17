@@ -31,6 +31,7 @@ import {
   VincularEvidenciaDto,
   VersionFormularioDto
 } from '../models/matrices-riesgos.models';
+import { DynamicEvaluationProjectionDto } from '../models/dynamic-evaluation-projection.models';
 import {
   ActividadPlanDto,
   ActividadPlanGuardarDto,
@@ -490,6 +491,12 @@ export class MatricesRiesgosService {
   obtenerProyeccionInstitucional(id: number): Observable<InstitutionalEvaluationProjectionDto> {
     return this.http
       .get<ApiResponse<InstitutionalEvaluationProjectionDto>>(`${this.apiUrl}/evaluaciones/${id}/proyeccion-institucional`, { context: createHttpErrorScopeContext('local') })
+      .pipe(map(response => response.datos));
+  }
+
+  obtenerProyeccionDinamicaEvaluacion(id: number): Observable<DynamicEvaluationProjectionDto> {
+    return this.http
+      .get<ApiResponse<DynamicEvaluationProjectionDto>>(`${this.apiUrl}/evaluaciones/${id}/proyeccion`, { context: createHttpErrorScopeContext('local') })
       .pipe(map(response => response.datos));
   }
 
