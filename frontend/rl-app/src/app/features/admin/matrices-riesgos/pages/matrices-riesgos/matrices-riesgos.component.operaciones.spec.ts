@@ -114,6 +114,8 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
       listarEvaluacionesConsolidadas: vi.fn().mockReturnValue(of({ items: [], pagina: 1, registrosPorPagina: 10, totalEvaluaciones: 0, totalRiesgos: 0, totalRegistros: 0, totalPaginas: 0, modoAplicado: 'PREDETERMINADA', familiaResueltaId: 1, familiaResueltaCodigo: 'MATRIZ_RIESGOS_LAFT', familiaResueltaNombre: 'Matriz LAFT', sinFamiliaPredeterminada: false, versionResueltaId: null, opciones: { familias: [], versiones: [], registradores: [] } })),
       descargarConsolidadoExcel: vi.fn().mockReturnValue(of(new Blob(['excel']))),
       descargarConsolidadoPdf: vi.fn().mockReturnValue(of(new Blob(['pdf']))),
+      descargarEvaluacionesConsolidadasExcel: vi.fn().mockReturnValue(of(new Blob(['excel']))),
+      descargarEvaluacionesConsolidadasPdf: vi.fn().mockReturnValue(of(new Blob(['pdf']))),
       listarHistorialVersionesFormulario: vi.fn().mockReturnValue(of([version])),
       crearEvaluacion: vi.fn().mockReturnValue(of({ success: true })),
       actualizarEvaluacion: vi.fn().mockReturnValue(of({ success: true })),
@@ -301,13 +303,53 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revocarUrl });
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
 
+    service['listarEvaluacionesConsolidadas'].mockReturnValue(of({
+      items: [{
+        evaId: 501,
+        evaRiesgoId: 101,
+        riesgoCodigo: 'ROP-CUMP-55',
+        riesgoNombre: 'Riesgo de cumplimiento',
+        familiaId: 3,
+        familiaCodigo: 'MATRIZ_RIESGOS_LAFT',
+        familiaNombre: 'Matriz LAFT',
+        familiaActiva: true,
+        familiaArchivada: false,
+        evaVersionId: 61,
+        versionCodigo: 'MATRIZ_RIESGOS_LAFT_V1',
+        versionNumero: 1,
+        versionEtiqueta: 'v1',
+        versionEstado: 'PUBLISHED',
+        versionVigente: true,
+        registradorId: 1,
+        registradorNombre: 'Administrador Sistema',
+        registradorEmail: 'admin@ihss.hn',
+        estado: 'APROBADA',
+        fechaRegistro: '2026-09-17T10:00:00',
+        tieneProyeccion: true
+      }],
+      pagina: 1,
+      registrosPorPagina: 10,
+      totalEvaluaciones: 1,
+      totalRiesgos: 1,
+      totalRegistros: 1,
+      totalPaginas: 1,
+      modoAplicado: 'PREDETERMINADA',
+      familiaResueltaId: 3,
+      familiaResueltaCodigo: 'MATRIZ_RIESGOS_LAFT',
+      familiaResueltaNombre: 'Matriz LAFT',
+      sinFamiliaPredeterminada: false,
+      versionResueltaId: null,
+      opciones: { familias: [], versiones: [], registradores: [] }
+    }));
+    component.seleccionarTab('consolidado');
+
     component.descargarConsolidado('excel');
-    expect(service['descargarConsolidadoExcel']).toHaveBeenCalled();
+    expect(service['descargarEvaluacionesConsolidadasExcel']).toHaveBeenCalled();
     await vi.waitFor(() => expect((component as any).reportPreview.state()).not.toBeNull());
     expect((component as any).reportPreview.state().kind).toBe('excel');
     expect(click).not.toHaveBeenCalled();
 
-    service['descargarConsolidadoPdf'].mockReturnValue(throwError(() => ({ error: { detail: 'PDF no disponible' } })));
+    service['descargarEvaluacionesConsolidadasPdf'].mockReturnValue(throwError(() => ({ error: { detail: 'PDF no disponible' } })));
     component.descargarConsolidado('pdf');
     expect(component.error()).toBe('PDF no disponible');
   });

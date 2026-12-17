@@ -178,6 +178,9 @@ public sealed class CachedMatricesRiesgosAppService : IMatricesRiesgosAppService
     public Task<ServiceResult<EvaluacionesConsolidadasPaginadasDto>> ListarEvaluacionesConsolidadasAsync(ConsultaEvaluacionesConsolidadasDto filtro) =>
         _inner.ListarEvaluacionesConsolidadasAsync(filtro);
 
+    public Task<ServiceResult<EvaluacionesConsolidadasPaginadasDto>> ListarEvaluacionesConsolidadasParaExportacionAsync(ConsultaEvaluacionesConsolidadasDto filtro) =>
+        _inner.ListarEvaluacionesConsolidadasParaExportacionAsync(filtro);
+
     public Task<ServiceResult<long>> CrearEvaluacionAsync(EvaluacionRiesgoDto dto, long usuarioId, string? ip) =>
         _inner.CrearEvaluacionAsync(dto, usuarioId, ip);
 

@@ -2871,19 +2871,48 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         };
     }
 
-    public async Task<EvaluacionesConsolidadasPaginadasDto> ListarEvaluacionesConsolidadasAsync(
+    public Task<EvaluacionesConsolidadasPaginadasDto> ListarEvaluacionesConsolidadasAsync(
         ConsultaEvaluacionesConsolidadasNormalizada filtro,
         long? familiaResueltaId,
         string? familiaResueltaCodigo,
         string? familiaResueltaNombre,
-        bool sinFamiliaPredeterminada)
+        bool sinFamiliaPredeterminada) =>
+        EjecutarConsultaEvaluacionesConsolidadasAsync(
+            filtro,
+            familiaResueltaId,
+            familiaResueltaCodigo,
+            familiaResueltaNombre,
+            sinFamiliaPredeterminada,
+            aplicarPaginacion: true);
+
+    public Task<EvaluacionesConsolidadasPaginadasDto> ListarEvaluacionesConsolidadasParaExportacionAsync(
+        ConsultaEvaluacionesConsolidadasNormalizada filtro,
+        long? familiaResueltaId,
+        string? familiaResueltaCodigo,
+        string? familiaResueltaNombre,
+        bool sinFamiliaPredeterminada) =>
+        EjecutarConsultaEvaluacionesConsolidadasAsync(
+            filtro,
+            familiaResueltaId,
+            familiaResueltaCodigo,
+            familiaResueltaNombre,
+            sinFamiliaPredeterminada,
+            aplicarPaginacion: false);
+
+    private async Task<EvaluacionesConsolidadasPaginadasDto> EjecutarConsultaEvaluacionesConsolidadasAsync(
+        ConsultaEvaluacionesConsolidadasNormalizada filtro,
+        long? familiaResueltaId,
+        string? familiaResueltaCodigo,
+        string? familiaResueltaNombre,
+        bool sinFamiliaPredeterminada,
+        bool aplicarPaginacion)
     {
         await using var conn = _db.CreateConnection();
         await conn.OpenAsync();
 
         if (sinFamiliaPredeterminada)
         {
-            EvaluacionesConsolidadasOpcionesDto? opcionesSinDefault = filtro.IncluirOpciones
+            EvaluacionesConsolidadasOpcionesDto? opcionesSinDefault = aplicarPaginacion && filtro.IncluirOpciones
                 ? await CargarOpcionesEvaluacionesConsolidadasAsync(conn, null, sinFamiliaPredeterminada: true)
                 : null;
 
@@ -3047,24 +3076,32 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             {joinsSql}
             {whereSql}";
 
-        string paginatedQuery = $@"
+        string orderBySql = ConstruirOrdenEvaluacionesConsolidadas(filtro);
+        string query = aplicarPaginacion
+            ? $@"
             SELECT *
               FROM (
                     SELECT q.*, ROWNUM NUMERO_FILA
                       FROM (
                             {selectDataSql}
-                            {ConstruirOrdenEvaluacionesConsolidadas(filtro)}
+                            {orderBySql}
                            ) q
                      WHERE ROWNUM <= :filaFinal
                    )
-             WHERE NUMERO_FILA > :filaInicial";
+             WHERE NUMERO_FILA > :filaInicial"
+            : $@"
+            {selectDataSql}
+            {orderBySql}";
 
         var items = new List<EvaluacionConsolidadaItemDto>();
-        await using (var cmd = CrearComando(paginatedQuery, conn))
+        await using (var cmd = CrearComando(query, conn))
         {
             ClonarParametros(parameters, cmd);
-            cmd.Parameters.Add(new OracleParameter("filaFinal", offset + filtro.RegistrosPorPagina));
-            cmd.Parameters.Add(new OracleParameter("filaInicial", offset));
+            if (aplicarPaginacion)
+            {
+                cmd.Parameters.Add(new OracleParameter("filaFinal", offset + filtro.RegistrosPorPagina));
+                cmd.Parameters.Add(new OracleParameter("filaInicial", offset));
+            }
 
             await using var reader = await cmd.ExecuteReaderAsync();
             while (await reader.ReadAsync())
@@ -3104,7 +3141,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             }
         }
 
-        EvaluacionesConsolidadasOpcionesDto? opciones = filtro.IncluirOpciones
+        EvaluacionesConsolidadasOpcionesDto? opciones = aplicarPaginacion && filtro.IncluirOpciones
             ? await CargarOpcionesEvaluacionesConsolidadasAsync(conn, familiaResueltaId, sinFamiliaPredeterminada: false)
             : null;
 

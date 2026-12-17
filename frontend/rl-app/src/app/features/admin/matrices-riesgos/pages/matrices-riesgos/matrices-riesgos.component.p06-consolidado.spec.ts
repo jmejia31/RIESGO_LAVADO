@@ -103,6 +103,8 @@ describe('MatricesRiesgosComponent — P06 Evaluaciones Consolidadas', () => {
         { codigo: 'BORRADOR', etiqueta: 'Borrador' },
         { codigo: 'EN_REVISION', etiqueta: 'En revisión' }
       ])),
+      descargarEvaluacionesConsolidadasExcel: vi.fn().mockReturnValue(of(new Blob(['xlsx']))),
+      descargarEvaluacionesConsolidadasPdf: vi.fn().mockReturnValue(of(new Blob(['pdf']))),
       listarFamiliasFormularioPaginadas: vi.fn().mockReturnValue(of({ items: [], pagina: 1, tamanoPagina: 10, totalRegistros: 0, totalPaginas: 0 })),
       listarRiesgosPaginados: vi.fn().mockReturnValue(of({ items: [], pagina: 1, tamanoPagina: 200, totalRegistros: 0, totalPaginas: 0 })),
       listarEvaluaciones: vi.fn().mockReturnValue(of({ items: [], pagina: 1, registrosPorPagina: 10, totalRegistros: 0, totalPaginas: 0 })),
@@ -330,5 +332,63 @@ describe('MatricesRiesgosComponent — P06 Evaluaciones Consolidadas', () => {
 
     expect(component.modoAplicadoConsolidado()).toBe('TODAS_AUTORIZADAS');
     expect(component.totalRegistrosConsolidado()).toBe(300);
+  });
+
+  it('exporta Excel y PDF usando exactamente la consulta aplicada con todos sus filtros', () => {
+    component.seleccionarTab('consolidado');
+    component.cambiarModoConsolidado('FAMILIA');
+    component.cambiarFamiliaConsolidado('2');
+    component.filtroBuscarConsolidado.set('ROP-CUMP-55');
+    component.cargarConsolidado(true);
+    fixture.detectChanges();
+
+    expect(component.puedeExportarConsolidado()).toBe(true);
+    component.descargarConsolidado('excel');
+    component.descargarConsolidado('pdf');
+
+    expect(serviceMock['descargarEvaluacionesConsolidadasExcel']).toHaveBeenCalledWith(expect.objectContaining({
+      modo: 'FAMILIA',
+      familiaId: 2,
+      buscar: 'ROP-CUMP-55',
+      incluirOpciones: false
+    }));
+    expect(serviceMock['descargarEvaluacionesConsolidadasPdf']).toHaveBeenCalledWith(expect.objectContaining({
+      modo: 'FAMILIA',
+      familiaId: 2,
+      buscar: 'ROP-CUMP-55',
+      incluirOpciones: false
+    }));
+  });
+
+  it('impide exportar cuando la consulta aplicada devuelve cero evaluaciones', () => {
+    serviceMock['listarEvaluacionesConsolidadas'].mockReturnValue(of(baseResponse({
+      items: [],
+      totalEvaluaciones: 0,
+      totalRiesgos: 0,
+      totalRegistros: 0,
+      totalPaginas: 0
+    })));
+    component.seleccionarTab('consolidado');
+    fixture.detectChanges();
+
+    expect(component.puedeExportarConsolidado()).toBe(false);
+    component.descargarConsolidado('excel');
+    expect(serviceMock['descargarEvaluacionesConsolidadasExcel']).not.toHaveBeenCalled();
+    expect(component.error()).toContain('No existen evaluaciones');
+  });
+
+  it('impide exportar resultados obsoletos si se editan filtros sin presionar Consultar', () => {
+    component.seleccionarTab('consolidado');
+    fixture.detectChanges();
+    expect(component.puedeExportarConsolidado()).toBe(true);
+
+    component.filtroBuscarConsolidado.set('ROP-CUMP-58');
+    fixture.detectChanges();
+
+    expect(component.filtrosConsolidadoPendientesDeAplicar()).toBe(true);
+    expect(component.puedeExportarConsolidado()).toBe(false);
+    component.descargarConsolidado('pdf');
+    expect(serviceMock['descargarEvaluacionesConsolidadasPdf']).not.toHaveBeenCalled();
+    expect(component.error()).toContain('Consultar');
   });
 });

@@ -551,8 +551,17 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
         return ServiceResult<EvaluacionesPaginadasDto>.Ok(evaluaciones);
     }
 
-    public async Task<ServiceResult<EvaluacionesConsolidadasPaginadasDto>> ListarEvaluacionesConsolidadasAsync(
-        ConsultaEvaluacionesConsolidadasDto filtro)
+    public Task<ServiceResult<EvaluacionesConsolidadasPaginadasDto>> ListarEvaluacionesConsolidadasAsync(
+        ConsultaEvaluacionesConsolidadasDto filtro) =>
+        EjecutarConsultaEvaluacionesConsolidadasAsync(filtro, paraExportacion: false);
+
+    public Task<ServiceResult<EvaluacionesConsolidadasPaginadasDto>> ListarEvaluacionesConsolidadasParaExportacionAsync(
+        ConsultaEvaluacionesConsolidadasDto filtro) =>
+        EjecutarConsultaEvaluacionesConsolidadasAsync(filtro, paraExportacion: true);
+
+    private async Task<ServiceResult<EvaluacionesConsolidadasPaginadasDto>> EjecutarConsultaEvaluacionesConsolidadasAsync(
+        ConsultaEvaluacionesConsolidadasDto filtro,
+        bool paraExportacion)
     {
         if (!ConsultaEvaluacionesConsolidadasNormalizer.TryNormalizar(
                 filtro,
@@ -613,12 +622,19 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
             }
         }
 
-        EvaluacionesConsolidadasPaginadasDto resultado = await _repo.ListarEvaluacionesConsolidadasAsync(
-            normalizada,
-            familiaResueltaId,
-            familiaResueltaCodigo,
-            familiaResueltaNombre,
-            sinFamiliaPredeterminada);
+        EvaluacionesConsolidadasPaginadasDto resultado = paraExportacion
+            ? await _repo.ListarEvaluacionesConsolidadasParaExportacionAsync(
+                normalizada,
+                familiaResueltaId,
+                familiaResueltaCodigo,
+                familiaResueltaNombre,
+                sinFamiliaPredeterminada)
+            : await _repo.ListarEvaluacionesConsolidadasAsync(
+                normalizada,
+                familiaResueltaId,
+                familiaResueltaCodigo,
+                familiaResueltaNombre,
+                sinFamiliaPredeterminada);
 
         return ServiceResult<EvaluacionesConsolidadasPaginadasDto>.Ok(resultado);
     }

@@ -242,10 +242,10 @@
           <button type="button" title="Actualizar matriz consolidada" aria-label="Actualizar matriz consolidada" class="inline-flex h-10 w-10 items-center justify-center border border-gray-200 rounded-xl bg-white text-gray-700 hover:bg-gray-50 transition-colors shadow-sm" (click)="cargarConsolidado(true)">
             <app-action-icon action="refresh"></app-action-icon>
           </button>
-          <button type="button" title="Exportar matriz consolidada a Excel" aria-label="Exportar matriz consolidada a Excel" class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition-all shadow-sm" (click)="descargarConsolidado('excel')">
+          <button type="button" [title]="tituloExportarExcelConsolidado()" aria-label="Exportar matriz consolidada a Excel" [disabled]="!puedeExportarConsolidado()" class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50 transition-all shadow-sm" (click)="descargarConsolidado('excel')">
             <app-action-icon action="export-excel"></app-action-icon>
           </button>
-          <button type="button" title="Generar reporte PDF de la matriz consolidada" aria-label="Generar reporte PDF de la matriz consolidada" class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-red-600 text-white hover:bg-red-700 transition-all shadow-sm" (click)="descargarConsolidado('pdf')">
+          <button type="button" [title]="tituloExportarPdfConsolidado()" aria-label="Generar reporte PDF de la matriz consolidada" [disabled]="!puedeExportarConsolidado()" class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-red-600 text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50 transition-all shadow-sm" (click)="descargarConsolidado('pdf')">
             <app-action-icon action="export-pdf"></app-action-icon>
           </button>
         </div>

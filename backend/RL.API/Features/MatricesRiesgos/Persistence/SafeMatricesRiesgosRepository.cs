@@ -307,6 +307,19 @@ public sealed class SafeMatricesRiesgosRepository : IMatricesRiesgosRepository
             familiaResueltaNombre,
             sinFamiliaPredeterminada);
 
+    public Task<EvaluacionesConsolidadasPaginadasDto> ListarEvaluacionesConsolidadasParaExportacionAsync(
+        Domain.ConsultaEvaluacionesConsolidadasNormalizada filtro,
+        long? familiaResueltaId,
+        string? familiaResueltaCodigo,
+        string? familiaResueltaNombre,
+        bool sinFamiliaPredeterminada) =>
+        _inner.ListarEvaluacionesConsolidadasParaExportacionAsync(
+            filtro,
+            familiaResueltaId,
+            familiaResueltaCodigo,
+            familiaResueltaNombre,
+            sinFamiliaPredeterminada);
+
     public Task<long> CrearEvaluacionAsync(EvaluacionRiesgoDto dto, long usuarioId, string? ip) =>
         _inner.CrearEvaluacionAsync(dto, usuarioId, ip);
 

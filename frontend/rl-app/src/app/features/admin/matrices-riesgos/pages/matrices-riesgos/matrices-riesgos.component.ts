@@ -20,7 +20,6 @@ import {
   CalculoPreviewEvaluacionDto,
   FamiliaFormularioDto,
   FamiliaPredeterminadaDto,
-  FiltroReporteMatrices,
   FlujoEvaluacionDto,
   EstadoEvaluacionCatalogoDto,
   ModoConsultaEvaluacionesConsolidadas,
@@ -167,7 +166,9 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   readonly motivoRestauracion = signal('');
 
   readonly cargandoConsolidado = signal(false);
+  readonly exportandoConsolidado = signal(false);
   readonly errorConsolidado = signal<string | null>(null);
+  readonly consultaConsolidadoAplicada = signal<ConsultaEvaluacionesConsolidadas | null>(null);
 
   readonly cargandoPlantillas = signal(false);
   readonly errorPlantillas = signal<string | null>(null);
@@ -327,6 +328,38 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     if (!this.consolidadoInicializado()) return 'initial';
     if (this.sinFamiliaPredeterminadaConsolidado()) return 'no-default';
     return 'success-empty';
+  });
+  readonly filtrosConsolidadoPendientesDeAplicar = computed(() => {
+    const aplicada = this.consultaConsolidadoAplicada();
+    if (!aplicada) return false;
+    return this.firmaFiltrosConsolidado(this.consultaEvaluacionesConsolidadasActual())
+      !== this.firmaFiltrosConsolidado(aplicada);
+  });
+  readonly puedeExportarConsolidado = computed(() =>
+    !this.cargandoConsolidado()
+    && !this.exportandoConsolidado()
+    && this.estadoConsultaConsolidada() === 'success-with-rows'
+    && this.totalRegistrosConsolidado() > 0
+    && this.consultaConsolidadoAplicada() !== null
+    && !this.filtrosConsolidadoPendientesDeAplicar()
+  );
+  readonly tituloExportarExcelConsolidado = computed(() => {
+    if (this.filtrosConsolidadoPendientesDeAplicar()) {
+      return 'Presione Consultar para aplicar los cambios en los filtros antes de exportar a Excel';
+    }
+    if (this.totalRegistrosConsolidado() === 0 || this.estadoConsultaConsolidada() !== 'success-with-rows') {
+      return 'No existen evaluaciones en la consulta aplicada para exportar a Excel';
+    }
+    return 'Exportar evaluaciones consolidadas filtradas a Excel';
+  });
+  readonly tituloExportarPdfConsolidado = computed(() => {
+    if (this.filtrosConsolidadoPendientesDeAplicar()) {
+      return 'Presione Consultar para aplicar los cambios en los filtros antes de exportar a PDF';
+    }
+    if (this.totalRegistrosConsolidado() === 0 || this.estadoConsultaConsolidada() !== 'success-with-rows') {
+      return 'No existen evaluaciones en la consulta aplicada para exportar a PDF';
+    }
+    return 'Generar reporte PDF de las evaluaciones consolidadas filtradas';
   });
   readonly ordenConsolidado = signal('fechaRegistro');
   readonly direccionConsolidado = signal<SortDirection>('desc');
@@ -1825,6 +1858,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         this.cargandoConsolidado.set(false);
         this.consolidadoContextoEnCarga = null;
         this.consolidadoContextoCargado = contexto;
+        this.consultaConsolidadoAplicada.set({ ...consulta });
       },
       error: error => {
         if (solicitudId !== this.secuenciaCargaConsolidado) return;
@@ -1856,6 +1890,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         this.cargandoConsolidado.set(false);
         this.consolidadoContextoEnCarga = null;
         this.consolidadoContextoCargado = null;
+        this.consultaConsolidadoAplicada.set(null);
       }
     });
   }
@@ -1970,30 +2005,70 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
   descargarConsolidado(formato: 'excel' | 'pdf'): void {
     this.limpiarAlertas();
+    if (this.cargandoConsolidado() || this.exportandoConsolidado()) return;
+    if (this.filtrosConsolidadoPendientesDeAplicar()) {
+      this.mostrarError('Hay cambios en los filtros pendientes de consultar. Presione «Consultar» antes de exportar.');
+      return;
+    }
+
+    const consultaAplicada = this.consultaConsolidadoAplicada();
+    if (
+      !consultaAplicada
+      || this.estadoConsultaConsolidada() !== 'success-with-rows'
+      || this.totalRegistrosConsolidado() <= 0
+    ) {
+      this.mostrarError('No existen evaluaciones en la consulta aplicada para exportar.');
+      return;
+    }
+
+    const consultaExportacion: ConsultaEvaluacionesConsolidadas = {
+      ...consultaAplicada,
+      incluirOpciones: false
+    };
+
+    this.exportandoConsolidado.set(true);
     const solicitud = formato === 'excel'
-      ? this.service.descargarConsolidadoExcel(this.filtroReporteConsolidado())
-      : this.service.descargarConsolidadoPdf(this.filtroReporteConsolidado());
+      ? this.service.descargarEvaluacionesConsolidadasExcel(consultaExportacion)
+      : this.service.descargarEvaluacionesConsolidadasPdf(consultaExportacion);
 
     solicitud.subscribe({
-        next: blob => {
-          const esExcel = formato === 'excel';
-          if (esExcel) {
-            void this.reportPreview.openExcelBlob(
-              blob,
-              'Matriz_Riesgos.xlsx',
-              'Vista previa de la matriz consolidada de riesgos',
-              'Revise los riesgos y filtros aplicados antes de descargar el libro Excel.'
-            );
-          } else {
-            this.reportPreview.openPdf(
-              blob,
-              'Matriz_Riesgos.pdf',
-              'Vista previa del reporte consolidado de riesgos',
-              'Revise la proyección consolidada antes de descargar el documento.'
-            );
-          }
-        },
-      error: error => this.mostrarError(this.obtenerMensajeError(error, `No se pudo generar el reporte ${formato.toUpperCase()}.`))
+      next: blob => {
+        this.exportandoConsolidado.set(false);
+        const esExcel = formato === 'excel';
+        if (esExcel) {
+          void this.reportPreview.openExcelBlob(
+            blob,
+            'Evaluaciones_Consolidadas.xlsx',
+            'Vista previa de evaluaciones consolidadas',
+            'Revise las evaluaciones y filtros aplicados antes de descargar el libro Excel.'
+          );
+        } else {
+          this.reportPreview.openPdf(
+            blob,
+            'Evaluaciones_Consolidadas.pdf',
+            'Vista previa del reporte de evaluaciones consolidadas',
+            'Revise las evaluaciones y filtros aplicados antes de descargar el documento.'
+          );
+        }
+      },
+      error: error => {
+        this.exportandoConsolidado.set(false);
+        this.mostrarError(this.obtenerMensajeError(error, `No se pudo generar el reporte ${formato.toUpperCase()}.`));
+      }
+    });
+  }
+
+  private firmaFiltrosConsolidado(consulta: ConsultaEvaluacionesConsolidadas): string {
+    return JSON.stringify({
+      modo: consulta.modo ?? 'PREDETERMINADA',
+      familiaId: consulta.familiaId ?? null,
+      versionId: consulta.versionId ?? null,
+      riesgoId: consulta.riesgoId ?? null,
+      registradorId: consulta.registradorId ?? null,
+      fechaRegistroDesde: consulta.fechaRegistroDesde?.trim() || '',
+      fechaRegistroHasta: consulta.fechaRegistroHasta?.trim() || '',
+      estado: consulta.estado?.trim().toUpperCase() || '',
+      buscar: consulta.buscar?.trim() || ''
     });
   }
 
@@ -2400,19 +2475,6 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       filtro.versionId = this.versionConsolidadoId();
     }
     return filtro;
-  }
-
-  private filtroReporteConsolidado(): FiltroReporteMatrices {
-    return {
-      buscar: this.filtroBuscarConsolidado().trim() || undefined,
-      estadoEvaluacion: this.filtroEstadoConsolidado() === 'TODOS' ? undefined : this.filtroEstadoConsolidado(),
-      fechaInicio: this.fechaDesdeConsolidado().trim() || undefined,
-      fechaFin: this.fechaHastaConsolidado().trim() || undefined,
-      pagina: this.paginaConsolidado(),
-      tamanoPagina: this.registrosPorPaginaConsolidado() as 10 | 20 | 50,
-      ordenarPor: this.ordenConsolidado(),
-      orden: this.direccionConsolidado()
-    };
   }
 
   private contextoConsolidadoActual(): string {

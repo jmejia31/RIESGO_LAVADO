@@ -92,11 +92,29 @@ export class MatricesRiesgosService {
   }
 
   listarEvaluacionesConsolidadas(filtro: ConsultaEvaluacionesConsolidadas): Observable<EvaluacionesConsolidadasPaginadas> {
+    const params = this.parametrosEvaluacionesConsolidadas(filtro, true);
+
+    return this.http
+      .get<ApiResponse<EvaluacionesConsolidadasPaginadas>>(`${this.apiUrl}/evaluaciones/consolidadas`, {
+        params,
+        context: createHttpErrorScopeContext('local')
+      })
+      .pipe(map(response => response.datos));
+  }
+
+  private parametrosEvaluacionesConsolidadas(
+    filtro: ConsultaEvaluacionesConsolidadas,
+    incluirPaginacion: boolean
+  ): HttpParams {
     let params = new HttpParams()
-      .set('pagina', String(filtro.pagina ?? 1))
-      .set('registrosPorPagina', String(filtro.registrosPorPagina ?? 10))
       .set('modo', filtro.modo ?? 'PREDETERMINADA')
-      .set('incluirOpciones', String(filtro.incluirOpciones ?? true));
+      .set('incluirOpciones', String(incluirPaginacion ? (filtro.incluirOpciones ?? true) : false));
+
+    if (incluirPaginacion) {
+      params = params
+        .set('pagina', String(filtro.pagina ?? 1))
+        .set('registrosPorPagina', String(filtro.registrosPorPagina ?? 10));
+    }
 
     if (filtro.familiaId && filtro.familiaId > 0) params = params.set('familiaId', String(filtro.familiaId));
     if (filtro.versionId && filtro.versionId > 0) params = params.set('versionId', String(filtro.versionId));
@@ -111,12 +129,7 @@ export class MatricesRiesgosService {
     if (filtro.ordenarPor?.trim()) params = params.set('ordenarPor', filtro.ordenarPor.trim());
     if (filtro.orden) params = params.set('orden', filtro.orden);
 
-    return this.http
-      .get<ApiResponse<EvaluacionesConsolidadasPaginadas>>(`${this.apiUrl}/evaluaciones/consolidadas`, {
-        params,
-        context: createHttpErrorScopeContext('local')
-      })
-      .pipe(map(response => response.datos));
+    return params;
   }
 
   listarFamiliasFormularioPaginadas(filtro: ConsultaFamiliasFormularioPaginada): Observable<FamiliasFormularioPaginadasDto> {
@@ -598,6 +611,22 @@ export class MatricesRiesgosService {
 
   descargarConsolidadoPdf(filtro?: FiltroReporteMatrices): Observable<Blob> {
     return this.http.get(`${this.apiUrl}/reportes/consolidado.pdf`, { responseType: 'blob', params: this.parametrosReporte(filtro), context: createHttpErrorScopeContext('local') });
+  }
+
+  descargarEvaluacionesConsolidadasExcel(filtro: ConsultaEvaluacionesConsolidadas): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/reportes/evaluaciones-consolidadas.xlsx`, {
+      responseType: 'blob',
+      params: this.parametrosEvaluacionesConsolidadas(filtro, false),
+      context: createHttpErrorScopeContext('local')
+    });
+  }
+
+  descargarEvaluacionesConsolidadasPdf(filtro: ConsultaEvaluacionesConsolidadas): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/reportes/evaluaciones-consolidadas.pdf`, {
+      responseType: 'blob',
+      params: this.parametrosEvaluacionesConsolidadas(filtro, false),
+      context: createHttpErrorScopeContext('local')
+    });
   }
 
   private parametrosReporte(filtro?: FiltroReporteMatrices): HttpParams {
