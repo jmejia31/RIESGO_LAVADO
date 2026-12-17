@@ -1,3 +1,13 @@
+# ESTADO VIGENTE — ANTIG — Issue #66, P06-R6 Exportaciones Excel/PDF Filtradas + Gate VERDE `50099188185` (2026-12-17 10:45 -06:00)
+
+- **Quality Gate integral aprobado:** [50099188185](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50099188185) sobre `SOURCE_CODE_SHA=18b72ad8bb9a0123de1738c550c3bff5b003e7f4` — **`completed / success`** (**58/58 pasos PASS, 0 FAIL**; Playwright `110/110`, backend + Angular + Oracle XE `59/59` y `2006/2006`, `SECURITY_AUDIT=PASS_FULL_TREE`, contenedores PASS).
+- **Corrección quirúrgica P06-R6 (`#7810902514`):** nuevos endpoints aditivos `GET /api/matrices-riesgos/reportes/evaluaciones-consolidadas.xlsx` y `.pdf` (`[Authorize]` + `[ModuloAuthorize(10)]`) reutilizando la consulta P05 sin truncamiento por paginación (`ListarEvaluacionesConsolidadasParaExportacionAsync`), preservando intactos los exportadores legados y P05. Angular conecta los botones verde Excel / rojo PDF a la consulta aplicada (`consultaConsolidadoAplicada`), bloqueando exportaciones con `0` filas o con filtros pendientes de pulsar **Consultar**, sin alterar **Restablecer** ni filtros compactos.
+- **Verificación de archivos reales descargados en `LOCAL_XE` (`5045`):** `401` sin token, `ROP-CUMP-55` → `1` fila (`7 KB` XLSX / `22 KB` PDF), `ROP-CUMP-58` → `1` fila, `BLOCK7_FAMILIA` vacía → `0` evaluaciones sin fuga, `FAM=3` con `registrosPorPagina=10` → todas las `59` evaluaciones sin truncar. Entorno UAT aislado `http://127.0.0.1:4201` → `http://127.0.0.1:5045` actualizado y activo (`UAT_DIST_5043_HITS=0`).
+- **Respaldo y expediente:** respaldo `issue66-p06-r6-export-baseline-20261217.bundle` (`0620F1D3...`) verificado; expediente [`ISSUE-66-P06-R6-EXPORTACIONES-EXCEL-PDF-FILTRADAS-2026-12-17.md`](../certificaciones/ISSUE-66-P06-R6-EXPORTACIONES-EXCEL-PDF-FILTRADAS-2026-12-17.md); `ORACLE_INSTITUCIONAL/MAIN/PROD=UNTOUCHED`, `P05=FORMALLY_CLOSED_BACKEND`, `USUARIOS_POINT1=FINAL_CLOSED`.
+- **Estado y punto de continuación:** **`P06_CONSOLIDATED_EXPORTS_FILTERED=PASS`**, **`P06_UAT_LOCAL_ENV=READY`**, **`P06_OWNER_UAT=PENDING`** (listo para validación visual y funcional final de Javier en `http://127.0.0.1:4201`). **`P07+=NOT_STARTED / NOT_AUTHORIZED`**.
+
+---
+
 # ESTADO VIGENTE — ANTIG — Issue #66, P06-R4 Autorización XE Local y Certificación HTTP Real P06 (2026-12-17 08:28 -06:00)
 
 - **Quality Gate vigente (sin cambios de código ni CI redundante):** [50065891167](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50065891167) sobre `SOURCE_CODE_SHA=d23bc2b6f274bbbe26670a7a278e54c69f0ece52` — **`completed / success`** (**58/58 pasos PASS, 0 FAIL**).
