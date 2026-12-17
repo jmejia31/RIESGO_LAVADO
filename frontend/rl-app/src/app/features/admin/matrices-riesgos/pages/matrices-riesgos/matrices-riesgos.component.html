@@ -1415,13 +1415,13 @@
                [attr.data-evaluation-dynamic-tabs]="esContratoInstitucional6Bloques() ? null : 'edit'">
             @if (esContratoInstitucional6Bloques()) {
               @for (bloque of bloquesEvaluacion; track bloque) {
-                <button type="button" class="institutional-selection__item rounded-lg px-3 py-2 text-left text-xs" [attr.aria-pressed]="bloqueEvaluacionActual() === bloque" [attr.aria-current]="bloqueEvaluacionActual() === bloque ? 'step' : null" (click)="irABloqueEvaluacion(bloque)">
+                <button type="button" data-ui-control="navigation" class="institutional-selection__item rounded-lg px-3 py-2 text-left text-xs" [attr.aria-pressed]="bloqueEvaluacionActual() === bloque" [attr.aria-current]="bloqueEvaluacionActual() === bloque ? 'step' : null" (click)="irABloqueEvaluacion(bloque)">
                   {{ tituloBloqueEvaluacion(bloque) }}
                 </button>
               }
             } @else {
               @for (tab of pestanasDinamicasEvaluacion(); track tab.clave) {
-                <button type="button" class="institutional-selection__item rounded-lg px-3 py-2 text-left text-xs" [attr.aria-pressed]="indiceSeccionEvaluacionActual() === tab.indice" [attr.aria-current]="indiceSeccionEvaluacionActual() === tab.indice ? 'step' : null" (click)="irASeccionEvaluacion(tab.indice)">
+                <button type="button" data-ui-control="navigation" class="institutional-selection__item rounded-lg px-3 py-2 text-left text-xs" [attr.aria-pressed]="indiceSeccionEvaluacionActual() === tab.indice" [attr.aria-current]="indiceSeccionEvaluacionActual() === tab.indice ? 'step' : null" (click)="irASeccionEvaluacion(tab.indice)">
                   {{ tab.titulo }}
                 </button>
               }
@@ -1760,13 +1760,13 @@
                [attr.data-evaluation-dynamic-tabs]="esContratoInstitucional6Bloques() ? null : 'create'">
             @if (esContratoInstitucional6Bloques()) {
               @for (bloque of bloquesEvaluacion; track bloque) {
-                <button type="button" class="institutional-selection__item rounded-lg px-3 py-2 text-left text-xs" [attr.aria-pressed]="bloqueEvaluacionActual() === bloque" [attr.aria-current]="bloqueEvaluacionActual() === bloque ? 'step' : null" (click)="irABloqueEvaluacion(bloque)">
+                <button type="button" data-ui-control="navigation" class="institutional-selection__item rounded-lg px-3 py-2 text-left text-xs" [attr.aria-pressed]="bloqueEvaluacionActual() === bloque" [attr.aria-current]="bloqueEvaluacionActual() === bloque ? 'step' : null" (click)="irABloqueEvaluacion(bloque)">
                   {{ tituloBloqueEvaluacion(bloque) }}
                 </button>
               }
             } @else {
               @for (tab of pestanasDinamicasEvaluacion(); track tab.clave) {
-                <button type="button" class="institutional-selection__item rounded-lg px-3 py-2 text-left text-xs" [attr.aria-pressed]="indiceSeccionEvaluacionActual() === tab.indice" [attr.aria-current]="indiceSeccionEvaluacionActual() === tab.indice ? 'step' : null" (click)="irASeccionEvaluacion(tab.indice)">
+                <button type="button" data-ui-control="navigation" class="institutional-selection__item rounded-lg px-3 py-2 text-left text-xs" [attr.aria-pressed]="indiceSeccionEvaluacionActual() === tab.indice" [attr.aria-current]="indiceSeccionEvaluacionActual() === tab.indice ? 'step' : null" (click)="irASeccionEvaluacion(tab.indice)">
                   {{ tab.titulo }}
                 </button>
               }
