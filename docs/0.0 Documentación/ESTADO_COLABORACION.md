@@ -1,3 +1,13 @@
+# ESTADO VIGENTE — COD — Issue #66 P06-R7 ajuste visual de Evaluaciones Consolidadas (2026-12-17 11:24 -06:00)
+
+- **Baseline remoto:** `desarrollo` HEAD local/remoto `062a04e06d0e0fb6d6305564ff96ffff84f974ad`; Gate de R6 [50099188185](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50099188185) verificado `completed / success` sobre SHA `18b72ad8bb9a0123de1738c550c3bff5b003e7f4`.
+- **P06-R7:** corrección solo frontend en `MatricesRiesgosComponent`: nombres funcionales sin códigos técnicos, tarjeta “Matriz seleccionada”, filtros/acciones adaptables, sin modificar IDs enviados, consultas, backend, permisos o exportadores Excel/PDF de R6. `SOURCE_CODE_SHA=96b0eef574f8dbd7c1d0f56468fc439d7c99aa76`; ver [`ISSUE-66-P06-R7-DETALLE-VISUAL-CONSOLIDADO-2026-12-17.md`](../certificaciones/ISSUE-66-P06-R7-DETALLE-VISUAL-CONSOLIDADO-2026-12-17.md).
+- **Pruebas locales ejecutadas:** unitarias focales `14/14 PASS`; Playwright Chromium `1/1 PASS` con fixture y diez anchos; ESLint focal sin errores; build PASS (advertencias SCSS de presupuesto y CommonJS); `git diff --check` PASS. No se ejecutó UAT manual; no atribuir la prueba sintética a Oracle/API.
+- **Quality Gate R7:** pendiente de ejecución remota después de publicar. El Gate R6 no se reutiliza como resultado del SHA nuevo.
+- **Punto de control:** `P06_R7=IMPLEMENTED`; `P06_OWNER_UAT=PENDING`; P06 permanece abierto. `P07=BLOCKED_PENDING_P06_OWNER_UAT`; P07–P17 no iniciados. Oracle institucional, `main`, producción, P05 y exportaciones R6 preservados.
+
+---
+
 # ESTADO VIGENTE — ANTIG — Issue #66, P06-R6 Exportaciones Excel/PDF Filtradas + Gate VERDE `50099188185` (2026-12-17 10:45 -06:00)
 
 - **Quality Gate integral aprobado:** [50099188185](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50099188185) sobre `SOURCE_CODE_SHA=18b72ad8bb9a0123de1738c550c3bff5b003e7f4` — **`completed / success`** (**58/58 pasos PASS, 0 FAIL**; Playwright `110/110`, backend + Angular + Oracle XE `59/59` y `2006/2006`, `SECURITY_AUDIT=PASS_FULL_TREE`, contenedores PASS).
@@ -8091,3 +8101,5 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Causa runtime pendiente de propietario:** el código fuente tiene el GET consolidado, mientras la DLL local (SHA-256 `E89FB9B8044A1B211ABAF09FB813807C7DDD40C74FEA3865ADE3B47B27C12A5E`, fecha 2026-12-16 17:58:45 -06:00) carece del marcador de ruta; el log operativo restringido tiene respuestas HTTP 404. El API existente no se reinició y Oracle no fue consultado ni modificado. La carga de las dos familias y registradores reales sigue sin verificar con una respuesta vigente.
 - **Pruebas:** frontend 1292/1292 PASS (111 archivos); build PASS con advertencias existentes CSS/CommonJS; lint PASS; diff check PASS. No se obtuvo captura real posterior: aunque el propietario autorizó lectura, la política persistente denegó acceso a `http://localhost:4200`. El resultado visual/UAT sigue pendiente de Javier.
 - **Evidencia:** `docs/certificaciones/ISSUE-66-P06-CORRECCION-UAT-2026-12-17.md` y checksum. El SHA publicado y el Quality Gate se completarán en el registro de entrega de Issue #66; no se declara P06 certificado. No Oracle, no backend, no P07/P12.
+
+---
