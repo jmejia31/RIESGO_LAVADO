@@ -69,12 +69,25 @@ public static class EvaluationCalculationContractClassifier
                     "La definición del formulario debe ser un objeto JSON.");
             }
 
-            if (hasGovernedBindings || HasGovernedDeclarations(root))
+            JsonElement definitionRoot = root;
+            if (TryGetPropertyIgnoreCase(root, "definicionFormulario", out JsonElement nested))
+            {
+                if (nested.ValueKind != JsonValueKind.Object)
+                {
+                    return new EvaluationCalculationClassification(
+                        EvaluationCalculationMode.Inconsistente,
+                        "La propiedad definicionFormulario debe ser un objeto JSON.");
+                }
+                definitionRoot = nested;
+            }
+
+            if (hasGovernedBindings || HasGovernedDeclarations(root) || HasGovernedDeclarations(definitionRoot))
             {
                 return new EvaluationCalculationClassification(EvaluationCalculationMode.Gobernado);
             }
 
-            if (HasMalformedRuleDeclaration(root, out string? ruleError))
+            if (HasMalformedRuleDeclaration(root, out string? ruleError)
+                || HasMalformedRuleDeclaration(definitionRoot, out ruleError))
             {
                 return new EvaluationCalculationClassification(
                     EvaluationCalculationMode.Inconsistente,
@@ -87,7 +100,7 @@ public static class EvaluationCalculationContractClassifier
             bool hasImpactoInherente = false;
             int declaredFieldCount = 0;
 
-            if (TryGetPropertyIgnoreCase(root, "secciones", out JsonElement secciones)
+            if (TryGetPropertyIgnoreCase(definitionRoot, "secciones", out JsonElement secciones)
                 && secciones.ValueKind == JsonValueKind.Array)
             {
                 foreach (JsonElement seccion in secciones.EnumerateArray())
@@ -140,7 +153,8 @@ public static class EvaluationCalculationContractClassifier
                 }
             }
 
-            if (HasTopLevelInlineFormulas(root, out bool malformedTopLevel))
+            if (HasTopLevelInlineFormulas(root, out bool malformedTopLevel)
+                || HasTopLevelInlineFormulas(definitionRoot, out malformedTopLevel))
             {
                 if (malformedTopLevel)
                 {

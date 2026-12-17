@@ -281,6 +281,109 @@ public sealed class DynamicEvaluationWithoutCalculationTests
         Assert.Equal(10, calc.RootElement.GetProperty("doble").GetInt32());
     }
 
+    [Fact]
+    public async Task DefinicionFormularioEnvuelta_PruebaV2SinCalculo_ClasificaGuardaEditaYProyectaP07()
+    {
+        string wrappedPruebaV2Json = $$"""{"definicionFormulario":{{PruebaV1TwoSectionsEightFieldsJson}}}""";
+
+        Assert.Equal(
+            EvaluationCalculationMode.SinCalculo,
+            EvaluationCalculationContractClassifier.Classify(wrappedPruebaV2Json, false).Mode);
+
+        (MatricesRiesgosAppService app, Dictionary<long, EvaluacionRiesgoDto> store) =
+            CreateAppService(wrappedPruebaV2Json, verId: 405);
+
+        var createDto = new EvaluacionRiesgoDto
+        {
+            EvaRiesgoId = 10,
+            EvaVersionId = 405,
+            EvaEstado = "BORRADOR",
+            EvaDataJson = JsonSerializer.Serialize(new
+            {
+                area_principal = "Cumplimiento",
+                dueno_riesgo = "Gerencia",
+                nombre = "Ana",
+                apellido = 55,
+                fecha = "2026-12-17",
+                ubicacion = "Tegucigalpa",
+                informacion = "Prueba v2 envuelta",
+                celular = "99112233"
+            }),
+            EvaDataCalcJson = "{}",
+            EvaVersionRow = 1,
+            EvaActivo = true
+        };
+
+        ServiceResult<long> draftResult = await app.GuardarBorradorEvaluacionAsync(createDto, usuarioId: 7, ip: "127.0.0.1");
+        Assert.True(draftResult.Success, draftResult.Message);
+        Assert.Equal("{}", createDto.EvaDataCalcJson);
+        Assert.Null(createDto.EvaVri);
+
+        EvaluacionRiesgoDto persisted = store[draftResult.Data];
+        var editDto = new EvaluacionRiesgoDto
+        {
+            EvaId = persisted.EvaId,
+            EvaRiesgoId = persisted.EvaRiesgoId,
+            EvaVersionId = persisted.EvaVersionId,
+            EvaEstado = "BORRADOR",
+            EvaDataJson = JsonSerializer.Serialize(new
+            {
+                area_principal = "Cumplimiento",
+                dueno_riesgo = "Gerencia",
+                nombre = "Ana Editada",
+                apellido = 0,
+                fecha = "2026-12-17",
+                ubicacion = "La Ceiba",
+                informacion = "Actualizada en borrador",
+                celular = "99112233"
+            }),
+            EvaDataCalcJson = "{}",
+            EvaVersionRow = persisted.EvaVersionRow,
+            EvaActivo = true
+        };
+
+        ServiceResult editResult = await app.ActualizarBorradorEvaluacionAsync(editDto, usuarioId: 7, ip: "127.0.0.1");
+        Assert.True(editResult.Success, editResult.Message);
+
+        string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(wrappedPruebaV2Json))).ToLowerInvariant();
+        var mapper = new DynamicEvaluationProjectionMapper();
+        DynamicEvaluationProjectionDto p07 = mapper.Map(new DynamicEvaluationSnapshot(
+            EvaluationId: persisted.EvaId,
+            RiskId: 10,
+            RiskCode: "ROTR-AFIL-1",
+            RiskName: "Riesgo Prueba",
+            RiskDescription: "Desc",
+            FamilyId: 99,
+            FamilyCode: "PRUEBA",
+            FamilyName: "Prueba",
+            FamilyActive: true,
+            FamilyArchived: false,
+            VersionId: 405,
+            VersionCode: "PRUEBA",
+            VersionNumber: 2,
+            VersionState: "PUBLISHED",
+            VersionHash: hash,
+            VersionCurrent: true,
+            VersionJson: wrappedPruebaV2Json,
+            RegistradorId: 7,
+            RegistradorNombre: "Usuario Prueba",
+            RegistradorEmail: "usuario@prueba.local",
+            Estado: "BORRADOR",
+            FechaRegistro: DateTime.UtcNow,
+            VersionRow: 2,
+            EvaluationDataJson: editDto.EvaDataJson,
+            EvaluationCalcJson: "{}",
+            ControlesCount: 0,
+            PlanesCount: 0,
+            TieneProyeccionInstitucional: false,
+            QueryCount: 1));
+
+        Assert.False(p07.EsContratoInstitucional82);
+        Assert.Equal(2, p07.Secciones.Count);
+        Assert.Equal(8, p07.TotalCampos);
+    }
+
     private static (MatricesRiesgosAppService App, Dictionary<long, EvaluacionRiesgoDto> Store) CreateAppService(
         string verJson,
         long verId)

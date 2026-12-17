@@ -5101,6 +5101,24 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         referencia = null;
         using JsonDocument document = JsonDocument.Parse(versionJson);
         JsonElement root = document.RootElement;
+        if (TryExtraerReferenciaReglaDesdeElemento(root, out referencia))
+        {
+            return true;
+        }
+
+        if (TryGetPropertyIgnoreCase(root, "definicionFormulario", out JsonElement nested)
+            && nested.ValueKind == JsonValueKind.Object
+            && TryExtraerReferenciaReglaDesdeElemento(nested, out referencia))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool TryExtraerReferenciaReglaDesdeElemento(JsonElement root, out ReferenciaReglaDeclarada? referencia)
+    {
+        referencia = null;
 
         foreach (string propertyName in new[] { "reglaCalculo", "regla_calculo" })
         {

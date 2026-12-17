@@ -515,7 +515,15 @@ public sealed class FormularioValidador : IFormularioValidador
             using var configDoc = JsonDocument.Parse(jsonConfigFormulario);
             using var respuestasDoc = JsonDocument.Parse(jsonRespuestas);
 
-            var camposDefinidos = ObtenerCamposDefinidos(configDoc.RootElement);
+            JsonElement configRoot = configDoc.RootElement;
+            if (configRoot.ValueKind == JsonValueKind.Object
+                && configRoot.TryGetProperty("definicionFormulario", out JsonElement nestedConfig)
+                && nestedConfig.ValueKind == JsonValueKind.Object)
+            {
+                configRoot = nestedConfig;
+            }
+
+            var camposDefinidos = ObtenerCamposDefinidos(configRoot);
             var respuestasDict = ObtenerRespuestas(respuestasDoc.RootElement);
 
             // 1. Validar campos sucios (propiedades del payload de entrada no declaradas en la plantilla ni por su clave canónica ni aliases)

@@ -454,7 +454,10 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     const limpio = (codigo ?? '').trim().toUpperCase();
     return limpio === 'MATRIZ_RIESGOS_LAFT'
       || limpio === 'MATRIZ_RIESGOS_LAFT_V1'
-      || limpio === 'MP01';
+      || limpio === 'FORM_MATRIZ_LAFT'
+      || limpio === 'MATRIZ_LAFT'
+      || limpio === 'MP01'
+      || limpio === 'BLOCK7_FAMILIA';
   }
 
   readonly esContratoInstitucional6Bloques = computed<boolean>(() => {
@@ -462,23 +465,25 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       return true;
     }
 
+    const esEdicion = this.evaluacionSeleccionada() !== null || this.modalEditarAbierto();
+    const codigosActivos = esEdicion
+      ? [
+          this.versionHistorica()?.verCodigo,
+          this.metodologiaHistorica()?.codigo,
+          this.evaluacionResumenSeleccionada()?.versionCodigo
+        ]
+      : [
+          this.versionVigente()?.verCodigo,
+          this.metodologia()?.codigo,
+          this.familiaSeleccionada()
+        ];
+    if (codigosActivos.some(c => this.esCodigoContratoInstitucional6Bloques(c))) {
+      return true;
+    }
+
     const secciones = this.seccionesModal();
     if (secciones.length === 0) {
       return false;
-    }
-
-    const esEdicion = this.evaluacionSeleccionada() !== null || this.modalEditarAbierto();
-    const codigoActivo = esEdicion
-      ? (this.versionHistorica()?.verCodigo
-          ?? this.metodologiaHistorica()?.codigo
-          ?? this.evaluacionResumenSeleccionada()?.versionCodigo
-          ?? '')
-      : (this.versionVigente()?.verCodigo
-          ?? this.metodologia()?.codigo
-          ?? this.familiaSeleccionada()
-          ?? '');
-    if (this.esCodigoContratoInstitucional6Bloques(codigoActivo)) {
-      return true;
     }
 
     let tieneFrecuenciaInherente = false;
@@ -2359,8 +2364,13 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   async guardarBorradorEvaluacion(): Promise<void> {
     const actual = this.evaluacionSeleccionada();
     const versionId = actual?.evaVersionId ?? this.versionVigente()?.verId ?? 0;
-    if (this.riesgoId() <= 0 || versionId <= 0 || this.guardando()) {
-      this.mostrarError('Seleccione un riesgo y una versión vigente antes de guardar el borrador.');
+    if (this.guardando()) return;
+    if (versionId <= 0) {
+      this.mostrarError('Seleccione una familia con versión vigente antes de guardar el borrador.');
+      return;
+    }
+    if (this.riesgoId() <= 0) {
+      this.mostrarError('Seleccione un Riesgo Institucional a Evaluar antes de guardar el borrador.');
       return;
     }
 

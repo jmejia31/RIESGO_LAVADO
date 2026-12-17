@@ -953,8 +953,17 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
     private static HashSet<string> ObtenerClavesFormulario(JsonElement definicion)
     {
         var claves = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (definicion.ValueKind != JsonValueKind.Object
-            || !definicion.TryGetProperty("secciones", out JsonElement secciones)
+        if (definicion.ValueKind != JsonValueKind.Object)
+            return claves;
+
+        JsonElement root = definicion;
+        if (root.TryGetProperty("definicionFormulario", out JsonElement nested)
+            && nested.ValueKind == JsonValueKind.Object)
+        {
+            root = nested;
+        }
+
+        if (!root.TryGetProperty("secciones", out JsonElement secciones)
             || secciones.ValueKind != JsonValueKind.Array)
             return claves;
 

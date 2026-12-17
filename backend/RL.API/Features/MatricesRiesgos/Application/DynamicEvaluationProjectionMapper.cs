@@ -52,9 +52,16 @@ public sealed class DynamicEvaluationProjectionMapper
         Dictionary<string, JsonElement> calculatedByKey = calcDoc is null
             ? new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase)
             : ExtractRootProperties(calcDoc.RootElement);
-        Dictionary<string, HistoricalCatalog> catalogsByCode = ExtractHistoricalCatalogs(versionDoc.RootElement);
+        JsonElement definitionRoot = versionDoc.RootElement;
+        if (TryGetPropertyCI(versionDoc.RootElement, "definicionFormulario", out JsonElement nestedDef)
+            && nestedDef.ValueKind == JsonValueKind.Object)
+        {
+            definitionRoot = nestedDef;
+        }
 
-        if (!TryGetPropertyCI(versionDoc.RootElement, "secciones", out JsonElement seccionesEl)
+        Dictionary<string, HistoricalCatalog> catalogsByCode = ExtractHistoricalCatalogs(definitionRoot);
+
+        if (!TryGetPropertyCI(definitionRoot, "secciones", out JsonElement seccionesEl)
             || seccionesEl.ValueKind != JsonValueKind.Array)
         {
             throw new DynamicEvaluationProjectionException(
