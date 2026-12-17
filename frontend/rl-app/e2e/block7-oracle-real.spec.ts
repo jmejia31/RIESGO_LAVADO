@@ -946,6 +946,11 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
     && new URL(response.url()).pathname.endsWith('/evaluaciones/consolidadas'));
   await consolidatedTab.click();
   expect((await baselineConsolidatedRead).status()).toBe(200);
+  const allModeRead = page.waitForResponse(response => response.request().method() === 'GET'
+    && new URL(response.url()).pathname.endsWith('/evaluaciones/consolidadas')
+    && new URL(response.url()).searchParams.get('modo') === 'TODAS_AUTORIZADAS');
+  await page.locator('#consolidado-modo').selectOption('TODAS_AUTORIZADAS');
+  expect((await allModeRead).status()).toBe(200);
   const consolidatedSearch = page.locator('#consolidado-buscar');
   const baselineSearchRead = page.waitForResponse(response => response.request().method() === 'GET'
     && new URL(response.url()).pathname.endsWith('/evaluaciones/consolidadas'));
@@ -1328,6 +1333,11 @@ test('Block 12 Full Matrix UI preserves all 2006 workbook calculation results fr
   const initialConsolidatedRequest = waitForConsolidatedRequest(page, '', 'TODOS');
   await page.getByRole('tab', { name: /Consolidado|Evaluaciones consolidadas/i }).click();
   expect((await initialConsolidatedRequest).status()).toBe(200);
+  const initialAllModeRequest = page.waitForResponse(response => response.request().method() === 'GET'
+    && new URL(response.url()).pathname.endsWith('/evaluaciones/consolidadas')
+    && new URL(response.url()).searchParams.get('modo') === 'TODAS_AUTORIZADAS');
+  await page.locator('#consolidado-modo').selectOption('TODAS_AUTORIZADAS');
+  expect((await initialAllModeRequest).status()).toBe(200);
 
   let uiCalculationValues = 0;
   let preTransitionBusinessHash = '';
@@ -1605,6 +1615,11 @@ test('Block 12 Full Matrix UI preserves all 2006 workbook calculation results fr
   const resetConsolidatedRequest = waitForConsolidatedRequest(page, '', 'TODOS');
   await page.getByRole('tab', { name: /Consolidado|Evaluaciones consolidadas/i }).click();
   expect((await resetConsolidatedRequest).status()).toBe(200);
+  const resetAllModeRequest = page.waitForResponse(response => response.request().method() === 'GET'
+    && new URL(response.url()).pathname.endsWith('/evaluaciones/consolidadas')
+    && new URL(response.url()).searchParams.get('modo') === 'TODAS_AUTORIZADAS');
+  await page.locator('#consolidado-modo').selectOption('TODAS_AUTORIZADAS');
+  expect((await resetAllModeRequest).status()).toBe(200);
   await expect(page.locator('#consolidado-buscar')).toHaveValue('');
   await expect(page.locator('#consolidado-estado')).toHaveValue('TODOS');
 
