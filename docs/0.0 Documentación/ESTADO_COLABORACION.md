@@ -1,3 +1,12 @@
+# ESTADO VIGENTE — ANTIG — Issue #66, Punto P05 Evaluaciones Consolidadas (backend) + Gate VERDE `49956587890` (2026-12-16 20:30 -06:00)
+
+- **Quality Gate integral aprobado:** [49956587890](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/49956587890) sobre `SOURCE_CODE_SHA=e9cd969d17959d4df3a9430f657758242896c0d2` — **`completed / success`** (**58/58 pasos PASS, 0 FAIL**: `ISSUE66_P05_ORACLE_XE=PASS`, Matrices XE `16/16`, Issue #65 `47/47`, Playwright `110 passed`, Bloques 6/8/10/59/30/34/2,006 PASS y contenedores PASS).
+- **Implementación quirúrgica P05 (`#7792130805` / `#7792058650`):** nuevo endpoint aditivo `GET /api/matrices-riesgos/evaluaciones/consolidadas` bajo `[Authorize]` + `[ModuloAuthorize(10)]` (sin filtro por nombre de rol ni caché compartida), grano `EVA_ID`, modos `PREDETERMINADA` (`H01=A`, estado explícito sin fallback silencioso si falta default), `FAMILIA` (incluye archivadas/inactivas en solo lectura) y `TODAS_AUTORIZADAS`, rango `H04=A` sobre `EVA_FECHA_REGISTRO` (`DATE`), `TotalEvaluaciones` vs `TotalRiesgos`, opciones coherentes y orden allowlist con desempate `EVA_ID`. `GET /evaluaciones`, `GET /consolidado/paginado`, exportaciones legacy y Punto #1 permanecen intactos.
+- **Respaldo y expediente:** respaldo `issue66-p05-baseline-20261216.bundle` (`F124936F...`) verificado; expediente [`ISSUE-66-P05-EVALUACIONES-CONSOLIDADAS-2026-12-16.md`](../certificaciones/ISSUE-66-P05-EVALUACIONES-CONSOLIDADAS-2026-12-16.md); `INSTITUTIONAL_ORACLE=0`, `MAIN_PROD=UNTOUCHED`, `P06=NOT_STARTED`.
+- **Estado y parada secuencial:** `IMPLEMENTED=YES`, `CI_GREEN=YES`, `READY_FOR_INDEPENDENT_REVIEW=YES`, `OWNER_ACCEPTED=PENDING`. Listo para revisión independiente de `CHAT` y aceptación de Javier; P06 (UI/filtros y ajuste de ruta inicial) no iniciado.
+
+---
+
 # ESTADO VIGENTE — ANTIG — Issue #66, Punto #1 sincronización de sesión en F5 + Gate VERDE `49941754766` (2026-12-16 18:50 -06:00)
 
 - **Quality Gate integral aprobado:** [49941754766](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/49941754766) sobre `SOURCE_CODE_SHA=8582769fbefb4255a7966e7cb662526268984c9e` — **`completed / success`** (**57/57 pasos PASS, 0 FAIL, 0 SKIP**; backend `1,596 PASS / 0 FAIL / 18 SKIP`, P0F XE `3/3`, Matrices XE `16/16`, Issue #65 `47/47`, E2E `110 passed`, `SECURITY_AUDIT=PASS_FULL_TREE`).
