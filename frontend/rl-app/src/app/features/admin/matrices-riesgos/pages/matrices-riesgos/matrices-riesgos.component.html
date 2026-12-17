@@ -1408,20 +1408,23 @@
           </button>
         </div>
 
-        @if (esContratoInstitucional6Bloques()) {
-          <nav class="institutional-selection institutional-selection--card mx-5 mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6" aria-label="Bloques funcionales de la evaluación">
-            @for (bloque of bloquesEvaluacion; track bloque) {
-              <button type="button" class="institutional-selection__item rounded-lg px-3 py-2 text-left text-xs" [attr.aria-pressed]="bloqueEvaluacionActual() === bloque" [attr.aria-current]="bloqueEvaluacionActual() === bloque ? 'step' : null" (click)="irABloqueEvaluacion(bloque)">
-                {{ tituloBloqueEvaluacion(bloque) }}
-              </button>
-            }
-          </nav>
-        } @else if (pestanasDinamicasEvaluacion().length > 0) {
-          <nav class="institutional-selection institutional-selection--card mx-5 mt-4 grid gap-2" [ngClass]="claseGridPestanasDinamicas(pestanasDinamicasEvaluacion().length)" aria-label="Secciones de la evaluación" data-evaluation-dynamic-tabs="edit">
-            @for (tab of pestanasDinamicasEvaluacion(); track tab.clave) {
-              <button type="button" class="institutional-selection__item rounded-lg px-3 py-2 text-left text-xs" [attr.aria-pressed]="indiceSeccionEvaluacionActual() === tab.indice" [attr.aria-current]="indiceSeccionEvaluacionActual() === tab.indice ? 'step' : null" (click)="irASeccionEvaluacion(tab.indice)">
-                {{ tab.titulo }}
-              </button>
+        @if (esContratoInstitucional6Bloques() || pestanasDinamicasEvaluacion().length > 0) {
+          <nav class="institutional-selection institutional-selection--card mx-5 mt-4 grid gap-2"
+               [ngClass]="esContratoInstitucional6Bloques() ? 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-6' : claseGridPestanasDinamicas(pestanasDinamicasEvaluacion().length)"
+               aria-label="Bloques funcionales de la evaluación"
+               [attr.data-evaluation-dynamic-tabs]="esContratoInstitucional6Bloques() ? null : 'edit'">
+            @if (esContratoInstitucional6Bloques()) {
+              @for (bloque of bloquesEvaluacion; track bloque) {
+                <button type="button" class="institutional-selection__item rounded-lg px-3 py-2 text-left text-xs" [attr.aria-pressed]="bloqueEvaluacionActual() === bloque" [attr.aria-current]="bloqueEvaluacionActual() === bloque ? 'step' : null" (click)="irABloqueEvaluacion(bloque)">
+                  {{ tituloBloqueEvaluacion(bloque) }}
+                </button>
+              }
+            } @else {
+              @for (tab of pestanasDinamicasEvaluacion(); track tab.clave) {
+                <button type="button" class="institutional-selection__item rounded-lg px-3 py-2 text-left text-xs" [attr.aria-pressed]="indiceSeccionEvaluacionActual() === tab.indice" [attr.aria-current]="indiceSeccionEvaluacionActual() === tab.indice ? 'step' : null" (click)="irASeccionEvaluacion(tab.indice)">
+                  {{ tab.titulo }}
+                </button>
+              }
             }
           </nav>
         }
@@ -1750,20 +1753,23 @@
           </button>
         </div>
 
-        @if (esContratoInstitucional6Bloques()) {
-          <nav class="institutional-selection institutional-selection--card mx-5 mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6" aria-label="Bloques funcionales de la evaluación">
-            @for (bloque of bloquesEvaluacion; track bloque) {
-              <button type="button" class="institutional-selection__item rounded-lg px-3 py-2 text-left text-xs" [attr.aria-pressed]="bloqueEvaluacionActual() === bloque" [attr.aria-current]="bloqueEvaluacionActual() === bloque ? 'step' : null" (click)="irABloqueEvaluacion(bloque)">
-                {{ tituloBloqueEvaluacion(bloque) }}
-              </button>
-            }
-          </nav>
-        } @else if (pestanasDinamicasEvaluacion().length > 0) {
-          <nav class="institutional-selection institutional-selection--card mx-5 mt-4 grid gap-2" [ngClass]="claseGridPestanasDinamicas(pestanasDinamicasEvaluacion().length)" aria-label="Secciones de la evaluación" data-evaluation-dynamic-tabs="create">
-            @for (tab of pestanasDinamicasEvaluacion(); track tab.clave) {
-              <button type="button" class="institutional-selection__item rounded-lg px-3 py-2 text-left text-xs" [attr.aria-pressed]="indiceSeccionEvaluacionActual() === tab.indice" [attr.aria-current]="indiceSeccionEvaluacionActual() === tab.indice ? 'step' : null" (click)="irASeccionEvaluacion(tab.indice)">
-                {{ tab.titulo }}
-              </button>
+        @if (esContratoInstitucional6Bloques() || pestanasDinamicasEvaluacion().length > 0) {
+          <nav class="institutional-selection institutional-selection--card mx-5 mt-4 grid gap-2"
+               [ngClass]="esContratoInstitucional6Bloques() ? 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-6' : claseGridPestanasDinamicas(pestanasDinamicasEvaluacion().length)"
+               aria-label="Bloques funcionales de la evaluación"
+               [attr.data-evaluation-dynamic-tabs]="esContratoInstitucional6Bloques() ? null : 'create'">
+            @if (esContratoInstitucional6Bloques()) {
+              @for (bloque of bloquesEvaluacion; track bloque) {
+                <button type="button" class="institutional-selection__item rounded-lg px-3 py-2 text-left text-xs" [attr.aria-pressed]="bloqueEvaluacionActual() === bloque" [attr.aria-current]="bloqueEvaluacionActual() === bloque ? 'step' : null" (click)="irABloqueEvaluacion(bloque)">
+                  {{ tituloBloqueEvaluacion(bloque) }}
+                </button>
+              }
+            } @else {
+              @for (tab of pestanasDinamicasEvaluacion(); track tab.clave) {
+                <button type="button" class="institutional-selection__item rounded-lg px-3 py-2 text-left text-xs" [attr.aria-pressed]="indiceSeccionEvaluacionActual() === tab.indice" [attr.aria-current]="indiceSeccionEvaluacionActual() === tab.indice ? 'step' : null" (click)="irASeccionEvaluacion(tab.indice)">
+                  {{ tab.titulo }}
+                </button>
+              }
             }
           </nav>
         }
