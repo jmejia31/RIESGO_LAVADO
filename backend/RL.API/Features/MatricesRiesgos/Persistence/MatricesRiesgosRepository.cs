@@ -3353,7 +3353,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             // while still allowing independent dependency writers concurrently.
             await CatalogWorkflowSchema.LockCatalogDependencyWritesAsync(conn, trans);
 
-            ReglaCalculoResuelta regla = await ResolverReglaVersionFormularioAsync(
+            ReglaCalculoResuelta? regla = await ResolverReglaVersionFormularioAsync(
                 conn,
                 trans,
                 dto.EvaVersionId,
@@ -3361,9 +3361,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             string definicionVersion = await ObtenerJsonVersionAsync(conn, trans, dto.EvaVersionId);
             string calculosJson = IncorporarMetadatosRegla(
                 dto.EvaDataCalcJson,
-                regla.Codigo,
-                regla.Version,
-                regla.AlgoritmoId);
+                regla);
             long evaluacionId = await ObtenerSiguienteSecuenciaAsync(conn, trans, "SEQ_RL_MR_EVALUACIONES");
             ProyeccionEvaluacion? proyeccion = IntentarConstruirProyeccion(dto, definicionVersion);
             string codigoRiesgo = await ObtenerCodigoRiesgoAsync(conn, trans, dto.EvaRiesgoId);
@@ -3482,7 +3480,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 throw new DBConcurrencyException($"Conflicto de modificación concurrente en la evaluación {dto.EvaId}.");
             }
 
-            ReglaCalculoResuelta regla = await ResolverReglaVersionFormularioAsync(
+            ReglaCalculoResuelta? regla = await ResolverReglaVersionFormularioAsync(
                 conn,
                 trans,
                 versionFormularioId,
@@ -3490,9 +3488,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             string definicionVersion = await ObtenerJsonVersionAsync(conn, trans, versionFormularioId);
             string calculosJson = IncorporarMetadatosRegla(
                 dto.EvaDataCalcJson,
-                regla.Codigo,
-                regla.Version,
-                regla.AlgoritmoId);
+                regla);
 
             const string sqlUpdate = @"
                 UPDATE RL_MR_EVALUACIONES_RIESGO
@@ -4653,9 +4649,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
 
     private static string IncorporarMetadatosRegla(
         string calculosJson,
-        string reglaCodigo,
-        string reglaVersion,
-        string algoritmoId)
+        ReglaCalculoResuelta? regla)
     {
         JsonNode? raiz;
         try
@@ -4672,9 +4666,12 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             throw new ArgumentException("Los resultados calculados deben ser un objeto JSON.", nameof(calculosJson));
         }
 
-        calculos["reglaCodigo"] = reglaCodigo;
-        calculos["reglaVersion"] = reglaVersion;
-        calculos["algoritmoId"] = algoritmoId;
+        if (regla is not null)
+        {
+            calculos["reglaCodigo"] = regla.Codigo;
+            calculos["reglaVersion"] = regla.Version;
+            calculos["algoritmoId"] = regla.AlgoritmoId;
+        }
 
         return calculos.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
     }
@@ -5036,7 +5033,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         await cmd.ExecuteNonQueryAsync();
     }
 
-    private static async Task<ReglaCalculoResuelta> ResolverReglaVersionFormularioAsync(
+    private static async Task<ReglaCalculoResuelta?> ResolverReglaVersionFormularioAsync(
         OracleConnection conn,
         OracleTransaction transaction,
         long versionFormularioId,
@@ -5058,7 +5055,19 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             throw new InvalidOperationException($"La versión {versionFormularioId} no está publicada" + (exigirVigente ? " y vigente." : "."));
         }
 
-        ReferenciaReglaDeclarada referencia = ExtraerReferenciaRegla(jsonObj.ToString()!);
+        string versionJson = jsonObj.ToString()!;
+        if (!TryExtraerReferenciaRegla(versionJson, out ReferenciaReglaDeclarada? referencia))
+        {
+            EvaluationCalculationClassification contract =
+                EvaluationCalculationContractClassifier.Classify(versionJson, hasGovernedBindings: false);
+            if (contract.Mode == EvaluationCalculationMode.SinCalculo)
+            {
+                return null;
+            }
+
+            throw new InvalidOperationException("La versión publicada del formulario no declara código y versión de la regla de cálculo.");
+        }
+
         const string sqlRegla = @"
             SELECT REG_ALGORITMO_ID
               FROM RL_MR_REGLAS_CALCULO
@@ -5066,7 +5075,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                AND REG_VERSION = :version
                AND REG_ACTIVA = 1";
         await using var cmdRegla = CrearComando(sqlRegla, conn, transaction);
-        cmdRegla.Parameters.Add(new OracleParameter("codigo", referencia.Codigo));
+        cmdRegla.Parameters.Add(new OracleParameter("codigo", referencia!.Codigo));
         cmdRegla.Parameters.Add(new OracleParameter("version", referencia.Version));
         object? algoritmoObj = await cmdRegla.ExecuteScalarAsync();
         if (algoritmoObj is null || string.IsNullOrWhiteSpace(algoritmoObj.ToString()))
@@ -5080,17 +5089,19 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             algoritmoObj.ToString()!);
     }
 
-    private static ReferenciaReglaDeclarada ExtraerReferenciaRegla(string versionJson)
+    private static bool TryExtraerReferenciaRegla(string versionJson, out ReferenciaReglaDeclarada? referencia)
     {
+        referencia = null;
         using JsonDocument document = JsonDocument.Parse(versionJson);
         JsonElement root = document.RootElement;
 
         foreach (string propertyName in new[] { "reglaCalculo", "regla_calculo" })
         {
             if (TryGetPropertyIgnoreCase(root, propertyName, out JsonElement regla)
-                && TryLeerReferenciaRegla(regla, out ReferenciaReglaDeclarada? referencia))
+                && TryLeerReferenciaRegla(regla, out ReferenciaReglaDeclarada? encontrada))
             {
-                return referencia!;
+                referencia = encontrada;
+                return true;
             }
         }
 
@@ -5101,20 +5112,32 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             {
                 foreach (JsonElement regla in reglas.EnumerateArray())
                 {
-                    if (TryLeerReferenciaRegla(regla, out ReferenciaReglaDeclarada? referencia)) return referencia!;
+                    if (TryLeerReferenciaRegla(regla, out ReferenciaReglaDeclarada? encontrada))
+                    {
+                        referencia = encontrada;
+                        return true;
+                    }
                 }
             }
             else if (reglas.ValueKind == JsonValueKind.Object)
             {
-                if (TryLeerReferenciaRegla(reglas, out ReferenciaReglaDeclarada? directa)) return directa!;
+                if (TryLeerReferenciaRegla(reglas, out ReferenciaReglaDeclarada? directa))
+                {
+                    referencia = directa;
+                    return true;
+                }
                 foreach (JsonProperty property in reglas.EnumerateObject())
                 {
-                    if (TryLeerReferenciaRegla(property.Value, out ReferenciaReglaDeclarada? referencia)) return referencia!;
+                    if (TryLeerReferenciaRegla(property.Value, out ReferenciaReglaDeclarada? encontrada))
+                    {
+                        referencia = encontrada;
+                        return true;
+                    }
                 }
             }
         }
 
-        throw new InvalidOperationException("La versión publicada del formulario no declara código y versión de la regla de cálculo.");
+        return false;
     }
 
     private static bool TryLeerReferenciaRegla(JsonElement element, out ReferenciaReglaDeclarada? referencia)

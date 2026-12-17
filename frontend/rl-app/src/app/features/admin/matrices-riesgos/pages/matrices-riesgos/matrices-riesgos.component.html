@@ -1408,13 +1408,23 @@
           </button>
         </div>
 
-        <nav class="institutional-selection institutional-selection--card mx-5 mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6" aria-label="Bloques funcionales de la evaluación">
-          @for (bloque of bloquesEvaluacion; track bloque) {
-            <button type="button" class="institutional-selection__item rounded-lg px-3 py-2 text-left text-xs" [attr.aria-pressed]="bloqueEvaluacionActual() === bloque" [attr.aria-current]="bloqueEvaluacionActual() === bloque ? 'step' : null" (click)="irABloqueEvaluacion(bloque)">
-              {{ tituloBloqueEvaluacion(bloque) }}
-            </button>
-          }
-        </nav>
+        @if (esContratoInstitucional6Bloques()) {
+          <nav class="institutional-selection institutional-selection--card mx-5 mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6" aria-label="Bloques funcionales de la evaluación">
+            @for (bloque of bloquesEvaluacion; track bloque) {
+              <button type="button" class="institutional-selection__item rounded-lg px-3 py-2 text-left text-xs" [attr.aria-pressed]="bloqueEvaluacionActual() === bloque" [attr.aria-current]="bloqueEvaluacionActual() === bloque ? 'step' : null" (click)="irABloqueEvaluacion(bloque)">
+                {{ tituloBloqueEvaluacion(bloque) }}
+              </button>
+            }
+          </nav>
+        } @else if (pestanasDinamicasEvaluacion().length > 0) {
+          <nav class="institutional-selection institutional-selection--card mx-5 mt-4 grid gap-2" [ngClass]="claseGridPestanasDinamicas(pestanasDinamicasEvaluacion().length)" aria-label="Secciones de la evaluación" data-evaluation-dynamic-tabs="edit">
+            @for (tab of pestanasDinamicasEvaluacion(); track tab.clave) {
+              <button type="button" class="institutional-selection__item rounded-lg px-3 py-2 text-left text-xs" [attr.aria-pressed]="indiceSeccionEvaluacionActual() === tab.indice" [attr.aria-current]="indiceSeccionEvaluacionActual() === tab.indice ? 'step' : null" (click)="irASeccionEvaluacion(tab.indice)">
+                {{ tab.titulo }}
+              </button>
+            }
+          </nav>
+        }
 
         @if (errorEdicionEvaluacion(); as errorEdicion) {
           <div class="mx-5 mt-4 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert" aria-live="assertive" data-uat="feedback-edicion-error">
@@ -1446,6 +1456,7 @@
           @if (actualizandoCalculo()) { <p class="text-xs text-ihss-700" role="status">Actualizando cálculo institucional…</p> }
           @if (errorCalculoPreview()) { <p class="text-xs text-red-700" role="alert">{{ errorCalculoPreview() }}</p> }
 
+          @if (esContratoInstitucional6Bloques()) {
           @if (bloqueEvaluacionActual() === 1) {
           @for (seccion of seccionesDelBloqueActual(); track seccion.clave) {
             <section class="rounded-xl border border-gray-200 bg-white p-4 space-y-4">
@@ -1564,6 +1575,30 @@
               }
             </section>
           }
+          } @else {
+            @if (seccionDinamicaActual(); as seccion) {
+              <section class="rounded-xl border border-gray-200 bg-white p-4 space-y-4" [attr.data-evaluation-section]="seccion.clave">
+                <h4 class="text-sm font-bold text-ihss-900 border-b border-gray-100 pb-2">{{ seccion.titulo }}</h4>
+
+                <div class="grid gap-4" [style.grid-template-columns]="'repeat(' + (seccion.columnasPorFila || 2) + ', minmax(0, 1fr))'">
+                  @for (campo of seccion.campos; track campo.clave) {
+                    <app-dynamic-field-renderer
+                      [campo]="campo"
+                      [valor]="valorRespuesta(campo)"
+                      [opcionesCatalogo]="opcionesCatalogo(campo)"
+                      [validationError]="errorCampoEditor(campo)"
+                      [evaluacionId]="evaluacionSeleccionada()?.evaId ?? null"
+                      [controlesRevision]="controlesVinculadosRevision()"
+                      [proyeccion]="proyeccionEvaluacion()"
+                      idPrefix="campo-edit"
+                      [style.grid-column]="'span ' + (campo.anchoColumnas || 1) + ' / span ' + (campo.anchoColumnas || 1)"
+                      [attr.data-evaluation-field]="campo.clave"
+                      (valorChange)="actualizarRespuesta(campo, $event)" />
+                  }
+                </div>
+              </section>
+            }
+          }
         </div>
 
         <div class="modal-footer-institutional flex-wrap">
@@ -1571,10 +1606,10 @@
             <app-action-icon action="cancel"></app-action-icon>
           </button>
           <button type="button" class="modal-action-icon modal-action-icon--secondary" title="Guardar borrador" aria-label="Guardar borrador" [disabled]="guardando()" (click)="guardarBorradorEvaluacion()"><app-action-icon action="save"></app-action-icon></button>
-          <button type="button" class="modal-action-icon modal-action-icon--secondary" title="Ir al bloque anterior" aria-label="Ir al bloque anterior" [disabled]="guardando() || bloqueEvaluacionActual() <= 1" (click)="volverBloqueEvaluacion()"><app-action-icon action="back"></app-action-icon></button>
+          <button type="button" class="modal-action-icon modal-action-icon--secondary" title="Ir al bloque anterior" aria-label="Ir al bloque anterior" [disabled]="guardando() || !puedeVolverPasoEvaluacion()" (click)="volverBloqueEvaluacion()"><app-action-icon action="back"></app-action-icon></button>
           <button type="button" title="Continuar al siguiente bloque" aria-label="Continuar al siguiente bloque"
                   class="modal-action-icon modal-action-icon--primary"
-                  [disabled]="guardando() || bloqueEvaluacionActual() === 6"
+                  [disabled]="guardando() || !puedeContinuarPasoEvaluacion()"
                   (click)="continuarBloqueEvaluacion()">
             <app-action-icon action="next"></app-action-icon>
           </button>
@@ -1689,25 +1724,6 @@
   @if (modalNuevaEvaluacionAbierto()) {
     <dialog open class="modal-backdrop-overlay" aria-modal="true" aria-labelledby="titulo-modal-nueva-eval">
       <div class="modal-container-card modal-size-workspace" data-modal="nueva-evaluacion">
-        @if (errorNuevaEvaluacion(); as errorNueva) {
-          <div class="mx-5 mt-4 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert" aria-live="assertive" data-uat="feedback-nueva-error">
-            <span class="flex-1 font-medium">{{ errorNueva }}</span>
-            <button type="button" class="rounded p-1 text-red-500 hover:bg-red-100" aria-label="Cerrar error de nueva evaluación" title="Cerrar error de nueva evaluación" (click)="errorNuevaEvaluacion.set(null)"><app-action-icon action="close"></app-action-icon></button>
-          </div>
-        }
-        @if (mensajeNuevaEvaluacion(); as mensajeNueva) {
-          <output class="mx-5 mt-4 flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" aria-live="polite" data-uat="feedback-nueva-exito">
-            <span class="flex-1 font-medium">{{ mensajeNueva }}</span>
-            <button type="button" class="rounded p-1 text-emerald-500 hover:bg-emerald-100" aria-label="Cerrar confirmación de nueva evaluación" title="Cerrar confirmación de nueva evaluación" (click)="mensajeNuevaEvaluacion.set(null)"><app-action-icon action="close"></app-action-icon></button>
-          </output>
-        }
-        <nav class="institutional-selection institutional-selection--card mx-5 mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6" aria-label="Bloques funcionales de la evaluación">
-          @for (bloque of bloquesEvaluacion; track bloque) {
-            <button type="button" class="institutional-selection__item rounded-lg px-3 py-2 text-left text-xs" [attr.aria-pressed]="bloqueEvaluacionActual() === bloque" [attr.aria-current]="bloqueEvaluacionActual() === bloque ? 'step' : null" (click)="irABloqueEvaluacion(bloque)">
-              {{ tituloBloqueEvaluacion(bloque) }}
-            </button>
-          }
-        </nav>
         <div class="modal-header-institutional">
           <div class="flex min-w-0 items-center gap-4">
             <div class="modal-header-icon" aria-hidden="true"><app-action-icon action="create"></app-action-icon></div>
@@ -1733,6 +1749,37 @@
             <app-action-icon action="close"></app-action-icon>
           </button>
         </div>
+
+        @if (esContratoInstitucional6Bloques()) {
+          <nav class="institutional-selection institutional-selection--card mx-5 mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6" aria-label="Bloques funcionales de la evaluación">
+            @for (bloque of bloquesEvaluacion; track bloque) {
+              <button type="button" class="institutional-selection__item rounded-lg px-3 py-2 text-left text-xs" [attr.aria-pressed]="bloqueEvaluacionActual() === bloque" [attr.aria-current]="bloqueEvaluacionActual() === bloque ? 'step' : null" (click)="irABloqueEvaluacion(bloque)">
+                {{ tituloBloqueEvaluacion(bloque) }}
+              </button>
+            }
+          </nav>
+        } @else if (pestanasDinamicasEvaluacion().length > 0) {
+          <nav class="institutional-selection institutional-selection--card mx-5 mt-4 grid gap-2" [ngClass]="claseGridPestanasDinamicas(pestanasDinamicasEvaluacion().length)" aria-label="Secciones de la evaluación" data-evaluation-dynamic-tabs="create">
+            @for (tab of pestanasDinamicasEvaluacion(); track tab.clave) {
+              <button type="button" class="institutional-selection__item rounded-lg px-3 py-2 text-left text-xs" [attr.aria-pressed]="indiceSeccionEvaluacionActual() === tab.indice" [attr.aria-current]="indiceSeccionEvaluacionActual() === tab.indice ? 'step' : null" (click)="irASeccionEvaluacion(tab.indice)">
+                {{ tab.titulo }}
+              </button>
+            }
+          </nav>
+        }
+
+        @if (errorNuevaEvaluacion(); as errorNueva) {
+          <div class="mx-5 mt-4 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert" aria-live="assertive" data-uat="feedback-nueva-error">
+            <span class="flex-1 font-medium">{{ errorNueva }}</span>
+            <button type="button" class="rounded p-1 text-red-500 hover:bg-red-100" aria-label="Cerrar error de nueva evaluación" title="Cerrar error de nueva evaluación" (click)="errorNuevaEvaluacion.set(null)"><app-action-icon action="close"></app-action-icon></button>
+          </div>
+        }
+        @if (mensajeNuevaEvaluacion(); as mensajeNueva) {
+          <output class="mx-5 mt-4 flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" aria-live="polite" data-uat="feedback-nueva-exito">
+            <span class="flex-1 font-medium">{{ mensajeNueva }}</span>
+            <button type="button" class="rounded p-1 text-emerald-500 hover:bg-emerald-100" aria-label="Cerrar confirmación de nueva evaluación" title="Cerrar confirmación de nueva evaluación" (click)="mensajeNuevaEvaluacion.set(null)"><app-action-icon action="close"></app-action-icon></button>
+          </output>
+        }
 
         <div class="modal-body-scrollable space-y-6">
           <section class="space-y-4 rounded-2xl border border-ihss-100 bg-ihss-50/30 p-5" aria-labelledby="titulo-configuracion-nueva-eval">
@@ -1804,34 +1851,60 @@
             </div>
           }
 
-          @for (seccion of seccionesDelBloqueActual(); track seccion.clave) {
-            <section class="rounded-xl border border-gray-200 bg-white p-4 space-y-4" [attr.data-evaluation-section]="seccion.clave">
-              <h4 class="text-sm font-bold text-ihss-900 border-b border-gray-100 pb-2">{{ seccion.titulo }}</h4>
+          @if (esContratoInstitucional6Bloques()) {
+            @for (seccion of seccionesDelBloqueActual(); track seccion.clave) {
+              <section class="rounded-xl border border-gray-200 bg-white p-4 space-y-4" [attr.data-evaluation-section]="seccion.clave">
+                <h4 class="text-sm font-bold text-ihss-900 border-b border-gray-100 pb-2">{{ seccion.titulo }}</h4>
 
-              <div class="grid gap-4"
-                   [style.grid-template-columns]="'repeat(' + (seccion.columnasPorFila || 1) + ', minmax(0, 1fr))'">
-                @for (campo of seccion.campos; track campo.clave) {
-                  <app-dynamic-field-renderer
-                    [campo]="campo"
-                    [valor]="valorRespuesta(campo)"
-                    [opcionesCatalogo]="opcionesCatalogo(campo)"
-                    [validationError]="errorCampoEditor(campo)"
-                    [evaluacionId]="evaluacionSeleccionada()?.evaId ?? null"
-                    [controlesRevision]="controlesVinculadosRevision()"
-                    [proyeccion]="proyeccionEvaluacion()"
-                    idPrefix="campo-new"
-                    [style.grid-column]="'span ' + (campo.anchoColumnas || 1) + ' / span ' + (campo.anchoColumnas || 1)"
-                    [attr.data-evaluation-field]="campo.clave"
-                    (valorChange)="actualizarRespuesta(campo, $event)" />
-                }
-              </div>
-            </section>
-          }
+                <div class="grid gap-4"
+                     [style.grid-template-columns]="'repeat(' + (seccion.columnasPorFila || 1) + ', minmax(0, 1fr))'">
+                  @for (campo of seccion.campos; track campo.clave) {
+                    <app-dynamic-field-renderer
+                      [campo]="campo"
+                      [valor]="valorRespuesta(campo)"
+                      [opcionesCatalogo]="opcionesCatalogo(campo)"
+                      [validationError]="errorCampoEditor(campo)"
+                      [evaluacionId]="evaluacionSeleccionada()?.evaId ?? null"
+                      [controlesRevision]="controlesVinculadosRevision()"
+                      [proyeccion]="proyeccionEvaluacion()"
+                      idPrefix="campo-new"
+                      [style.grid-column]="'span ' + (campo.anchoColumnas || 1) + ' / span ' + (campo.anchoColumnas || 1)"
+                      [attr.data-evaluation-field]="campo.clave"
+                      (valorChange)="actualizarRespuesta(campo, $event)" />
+                  }
+                </div>
+              </section>
+            }
 
-          @if ([2, 4, 6].includes(bloqueEvaluacionActual())) {
-            <p class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">Guarde el borrador explícitamente para habilitar la administración de controles, planes y seguimiento.</p>
-          } @else if (bloqueEvaluacionActual() === 5) {
-            <p class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">Los cálculos se actualizan como vista previa mientras completa la evaluación. Navegar entre bloques no guarda los cambios.</p>
+            @if ([2, 4, 6].includes(bloqueEvaluacionActual())) {
+              <p class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">Guarde el borrador explícitamente para habilitar la administración de controles, planes y seguimiento.</p>
+            } @else if (bloqueEvaluacionActual() === 5) {
+              <p class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">Los cálculos se actualizan como vista previa mientras completa la evaluación. Navegar entre bloques no guarda los cambios.</p>
+            }
+          } @else {
+            @if (seccionDinamicaActual(); as seccion) {
+              <section class="rounded-xl border border-gray-200 bg-white p-4 space-y-4" [attr.data-evaluation-section]="seccion.clave">
+                <h4 class="text-sm font-bold text-ihss-900 border-b border-gray-100 pb-2">{{ seccion.titulo }}</h4>
+
+                <div class="grid gap-4"
+                     [style.grid-template-columns]="'repeat(' + (seccion.columnasPorFila || 1) + ', minmax(0, 1fr))'">
+                  @for (campo of seccion.campos; track campo.clave) {
+                    <app-dynamic-field-renderer
+                      [campo]="campo"
+                      [valor]="valorRespuesta(campo)"
+                      [opcionesCatalogo]="opcionesCatalogo(campo)"
+                      [validationError]="errorCampoEditor(campo)"
+                      [evaluacionId]="evaluacionSeleccionada()?.evaId ?? null"
+                      [controlesRevision]="controlesVinculadosRevision()"
+                      [proyeccion]="proyeccionEvaluacion()"
+                      idPrefix="campo-new"
+                      [style.grid-column]="'span ' + (campo.anchoColumnas || 1) + ' / span ' + (campo.anchoColumnas || 1)"
+                      [attr.data-evaluation-field]="campo.clave"
+                      (valorChange)="actualizarRespuesta(campo, $event)" />
+                  }
+                </div>
+              </section>
+            }
           }
 
           @if (familiaNuevaSeleccionada() && versionVigente() && seccionesModal().length === 0) {
@@ -1849,11 +1922,11 @@
           <button type="button" class="modal-action-icon modal-action-icon--neutral" title="Cancelar nueva evaluación" aria-label="Cancelar nueva evaluación" (click)="cerrarModalNuevaEvaluacion()">
             <app-action-icon action="cancel"></app-action-icon>
           </button>
-          <button type="button" class="modal-action-icon modal-action-icon--secondary" title="Ir al bloque anterior" aria-label="Ir al bloque anterior" [disabled]="guardando() || bloqueEvaluacionActual() <= 1" (click)="volverBloqueEvaluacion()"><app-action-icon action="back"></app-action-icon></button>
+          <button type="button" class="modal-action-icon modal-action-icon--secondary" title="Ir al bloque anterior" aria-label="Ir al bloque anterior" [disabled]="guardando() || !puedeVolverPasoEvaluacion()" (click)="volverBloqueEvaluacion()"><app-action-icon action="back"></app-action-icon></button>
           <button type="button" class="modal-action-icon modal-action-icon--secondary" title="Guardar borrador" aria-label="Guardar borrador" [disabled]="guardando()" (click)="guardarBorradorEvaluacion()"><app-action-icon action="save"></app-action-icon></button>
           <button type="button" title="Continuar al siguiente bloque" aria-label="Continuar al siguiente bloque"
                   class="modal-action-icon modal-action-icon--primary"
-                  [disabled]="guardando() || bloqueEvaluacionActual() === 6"
+                  [disabled]="guardando() || !puedeContinuarPasoEvaluacion()"
                   (click)="continuarBloqueEvaluacion()">
                   <app-action-icon action="next"></app-action-icon>
           </button>

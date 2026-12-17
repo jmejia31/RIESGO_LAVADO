@@ -1425,18 +1425,44 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
             }
         }
 
-        // El motor DSL es autoritativo para definiciones inline históricas sin formula usages.
-        // El payload de cálculos recibido del cliente nunca participa en este flujo.
-        var motor = new FormulaEngine();
-        FormulaEvaluationResult evaluacionFormula = motor.Evaluate(definicionFormulario, dto.EvaDataJson);
-        if (!evaluacionFormula.Success)
+        // Clasificación explícita por contrato para formularios sin vinculaciones gobernadas:
+        // nunca degradar silenciosamente un contrato matemático inválido a SIN_CALCULO,
+        // ni imponer frecuencia/impacto inherente a formularios legítimamente sin cálculo.
+        EvaluationCalculationClassification contract =
+            EvaluationCalculationContractClassifier.Classify(definicionFormulario, hasGovernedBindings: false);
+
+        if (contract.Mode == EvaluationCalculationMode.Inconsistente)
         {
             return ServiceResult.BadRequest(
-                "Error de cálculo: " + string.Join("; ", evaluacionFormula.Errors.Select(e => e.Code.ToString())));
+                contract.ErrorMessage ?? "La configuración matemática de la versión del formulario es inconsistente.");
         }
 
-        if (evaluacionFormula.Values.Count > 0)
+        if (contract.Mode == EvaluationCalculationMode.SinCalculo)
         {
+            dto.EvaDataCalcJson = "{}";
+            dto.EvaVri = null;
+            dto.EvaEtp = null;
+            dto.EvaVrr = null;
+            return null;
+        }
+
+        if (contract.Mode == EvaluationCalculationMode.InlineDsl)
+        {
+            // El motor DSL es autoritativo para definiciones inline históricas sin formula usages.
+            // El payload de cálculos recibido del cliente nunca participa en este flujo.
+            var motor = new FormulaEngine();
+            FormulaEvaluationResult evaluacionFormula = motor.Evaluate(definicionFormulario, dto.EvaDataJson);
+            if (!evaluacionFormula.Success)
+            {
+                return ServiceResult.BadRequest(
+                    "Error de cálculo: " + string.Join("; ", evaluacionFormula.Errors.Select(e => e.Code.ToString())));
+            }
+
+            if (evaluacionFormula.Values.Count == 0)
+            {
+                return ServiceResult.BadRequest("La definición declara fórmulas inline pero no produjo resultados de cálculo.");
+            }
+
             dto.EvaDataCalcJson = JsonSerializer.Serialize(evaluacionFormula.Values);
             dto.EvaVri = ObtenerEnteroCalculado(evaluacionFormula.Values, "vri", "vri_calculado");
             dto.EvaEtp = ObtenerDecimalCalculado(evaluacionFormula.Values, "etp", "etp_calculado");
@@ -1444,8 +1470,7 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
             return null;
         }
 
-        // Compatibilidad temporal para contratos históricos que aún no declaran
-        // fórmulas; no se usa cuando el contrato versionado sí las contiene.
+        // Contrato INSTITUCIONAL_LEGACY explícito (declara frecuencia_inherente e impacto_inherente).
         var variables = ExtraerVariablesCalculo(dto.EvaDataJson);
         var calculo = _calculador.CalcularYValidarRiesgo(
             variables.Frecuencia,

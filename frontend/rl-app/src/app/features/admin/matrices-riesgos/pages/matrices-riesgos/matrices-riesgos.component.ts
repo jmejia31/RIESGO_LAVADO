@@ -430,6 +430,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   readonly modalSeguimientoAbierto = signal<boolean>(false);
   readonly modalNuevaEvaluacionAbierto = signal<boolean>(false);
   readonly bloqueEvaluacionActual = signal<BloqueEvaluacion>(1);
+  readonly indiceSeccionEvaluacionActual = signal<number>(0);
   readonly erroresValidacionBloque = signal<Record<string, string>>({});
   readonly proyeccionEvaluacion = signal<InstitutionalEvaluationProjectionDto | null>(null);
   readonly cargandoProyeccionEvaluacion = signal(false);
@@ -448,6 +449,102 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   readonly respuestas = signal<RespuestasFormulario>({});
 
   readonly bloquesEvaluacion: readonly BloqueEvaluacion[] = [1, 2, 3, 4, 5, 6];
+
+  private esCodigoContratoInstitucional6Bloques(codigo: string | null | undefined): boolean {
+    const limpio = (codigo ?? '').trim().toUpperCase();
+    return limpio === 'MATRIZ_RIESGOS_LAFT'
+      || limpio === 'MATRIZ_RIESGOS_LAFT_V1'
+      || limpio === 'MP01';
+  }
+
+  readonly esContratoInstitucional6Bloques = computed<boolean>(() => {
+    if (!this.modalNuevaEvaluacionAbierto() && !this.modalEditarAbierto()) {
+      return true;
+    }
+
+    const secciones = this.seccionesModal();
+    if (secciones.length === 0) {
+      return false;
+    }
+
+    const esEdicion = this.evaluacionSeleccionada() !== null || this.modalEditarAbierto();
+    const codigoActivo = esEdicion
+      ? (this.versionHistorica()?.verCodigo
+          ?? this.metodologiaHistorica()?.codigo
+          ?? this.evaluacionResumenSeleccionada()?.versionCodigo
+          ?? '')
+      : (this.versionVigente()?.verCodigo
+          ?? this.metodologia()?.codigo
+          ?? this.familiaSeleccionada()
+          ?? '');
+    if (this.esCodigoContratoInstitucional6Bloques(codigoActivo)) {
+      return true;
+    }
+
+    let tieneFrecuenciaInherente = false;
+    let tieneImpactoInherente = false;
+    for (const seccion of secciones) {
+      const claveSec = (seccion.clave ?? '').trim().toLowerCase();
+      if (claveSec === 'bloque_2' || claveSec === 'bloque_3' || claveSec === 'bloque_4'
+        || claveSec === 'bloque_5' || claveSec === 'bloque_6') {
+        return true;
+      }
+      for (const campo of seccion.campos) {
+        if (campo.campoCanonicoId === 32
+          || campo.tipo === 'controles-vinculados'
+          || campo.tipo === 'mitigacion-vinculada') {
+          return true;
+        }
+        const claveCampo = (campo.clave ?? '').trim().toLowerCase();
+        if (claveCampo === 'frecuencia_inherente') tieneFrecuenciaInherente = true;
+        if (claveCampo === 'impacto_inherente') tieneImpactoInherente = true;
+      }
+    }
+
+    return tieneFrecuenciaInherente && tieneImpactoInherente;
+  });
+
+  readonly pestanasDinamicasEvaluacion = computed<Array<{
+    indice: number;
+    clave: string;
+    titulo: string;
+    seccion: SeccionFormulario;
+  }>>(() =>
+    this.seccionesModal().map((seccion, indice) => {
+      const limpio = (seccion.titulo ?? '').trim();
+      const titulo = /^\d+\.\s/.test(limpio)
+        ? limpio
+        : `${indice + 1}. ${limpio || `Sección ${indice + 1}`}`;
+      return {
+        indice,
+        clave: seccion.clave || `seccion_${indice + 1}`,
+        titulo,
+        seccion
+      };
+    })
+  );
+
+  readonly seccionDinamicaActual = computed<SeccionFormulario | null>(() => {
+    const secciones = this.seccionesModal();
+    if (secciones.length === 0) return null;
+    const indice = Math.min(Math.max(this.indiceSeccionEvaluacionActual(), 0), secciones.length - 1);
+    return secciones[indice] ?? null;
+  });
+
+  claseGridPestanasDinamicas(cantidad: number): string {
+    if (cantidad <= 1) return 'grid-cols-1';
+    if (cantidad === 2) return 'grid-cols-1 sm:grid-cols-2';
+    if (cantidad === 3) return 'grid-cols-1 sm:grid-cols-3';
+    if (cantidad === 4) return 'grid-cols-2 sm:grid-cols-4';
+    return 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-6';
+  }
+
+  private formularioActualTieneCalculos(): boolean {
+    if (this.esContratoInstitucional6Bloques()) return true;
+    return this.seccionesModal().some(sec =>
+      sec.campos.some(campo => campo.tipo === 'formula' || Boolean(campo.formula?.trim()))
+    );
+  }
 
   private resolverVersionIdAplicablePresentacion(): number | null {
     return this.evaluacionSeleccionada()?.evaVersionId
@@ -857,12 +954,21 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   seleccionarFamilia(codigo: string): void {
     if (!codigo) {
       ++this.secuenciaVersionNuevaEvaluacion;
+      this.calculoPreviewSubscription?.unsubscribe();
+      this.calculoPreviewSubscription = null;
+      this.actualizandoCalculo.set(false);
+      this.calculoPreview.set(null);
+      this.errorCalculoPreview.set(null);
       this.familiaSeleccionada.set('');
       this.versionVigente.set(null);
       this.metodologia.set(null);
       this.errorFormulario.set(null);
       this.cargandoFormulario.set(false);
       this.respuestas.set({});
+      this.erroresValidacionBloque.set({});
+      this.indiceSeccionEvaluacionActual.set(0);
+      this.bloqueEvaluacionActual.set(1);
+      this.cambiosSinGuardar.set(false);
       this.riesgoId.set(0);
       this.cerrarModalVerFamilia();
       return;
@@ -879,6 +985,17 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     }
 
     const secuencia = ++this.secuenciaVersionNuevaEvaluacion;
+    this.calculoPreviewSubscription?.unsubscribe();
+    this.calculoPreviewSubscription = null;
+    this.actualizandoCalculo.set(false);
+    this.calculoPreview.set(null);
+    this.errorCalculoPreview.set(null);
+    this.errorNuevaEvaluacion.set(null);
+    this.mensajeNuevaEvaluacion.set(null);
+    this.erroresValidacionBloque.set({});
+    this.indiceSeccionEvaluacionActual.set(0);
+    this.bloqueEvaluacionActual.set(1);
+    this.cambiosSinGuardar.set(false);
     this.familiaSeleccionada.set(codigo);
     this.versionEditando.set(null);
     this.soloLecturaDefinicion.set(false);
@@ -2093,7 +2210,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       });
     }
     this.cambiosSinGuardar.set(true);
-    if (this.modalNuevaEvaluacionAbierto() || this.modalEditarAbierto()) {
+    if ((this.modalNuevaEvaluacionAbierto() || this.modalEditarAbierto()) && this.formularioActualTieneCalculos()) {
       this.solicitarCalculoPreview();
     }
   }
@@ -2181,15 +2298,48 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.bloqueEvaluacionActual.set(bloque);
   }
 
+  irASeccionEvaluacion(indice: number): void {
+    const total = this.seccionesModal().length;
+    if (indice < 0 || indice >= total) return;
+    this.indiceSeccionEvaluacionActual.set(indice);
+  }
+
+  puedeVolverPasoEvaluacion(): boolean {
+    return this.esContratoInstitucional6Bloques()
+      ? this.bloqueEvaluacionActual() > 1
+      : this.indiceSeccionEvaluacionActual() > 0;
+  }
+
+  puedeContinuarPasoEvaluacion(): boolean {
+    if (this.esContratoInstitucional6Bloques()) {
+      return this.bloqueEvaluacionActual() < 6;
+    }
+    const total = this.seccionesModal().length;
+    return total > 1 && this.indiceSeccionEvaluacionActual() < total - 1;
+  }
+
   volverBloqueEvaluacion(): void {
-    if (this.bloqueEvaluacionActual() > 1) {
-      this.bloqueEvaluacionActual.update(current => (current - 1) as BloqueEvaluacion);
+    if (this.esContratoInstitucional6Bloques()) {
+      if (this.bloqueEvaluacionActual() > 1) {
+        this.bloqueEvaluacionActual.update(current => (current - 1) as BloqueEvaluacion);
+      }
+      return;
+    }
+    if (this.indiceSeccionEvaluacionActual() > 0) {
+      this.indiceSeccionEvaluacionActual.update(current => current - 1);
     }
   }
 
   continuarBloqueEvaluacion(): void {
-    const bloqueActual = this.bloqueEvaluacionActual();
-    if (bloqueActual < 6) this.irABloqueEvaluacion((bloqueActual + 1) as BloqueEvaluacion);
+    if (this.esContratoInstitucional6Bloques()) {
+      const bloqueActual = this.bloqueEvaluacionActual();
+      if (bloqueActual < 6) this.irABloqueEvaluacion((bloqueActual + 1) as BloqueEvaluacion);
+      return;
+    }
+    const siguiente = this.indiceSeccionEvaluacionActual() + 1;
+    if (siguiente < this.seccionesModal().length) {
+      this.irASeccionEvaluacion(siguiente);
+    }
   }
 
   errorCampoEditor(campo: CampoFormulario): string | null {
@@ -2293,6 +2443,14 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         }
         this.modalNuevaEvaluacionAbierto.set(false);
         this.modalEditarAbierto.set(true);
+        if (!this.esContratoInstitucional6Bloques()) {
+          this.proyeccionEvaluacion.set(null);
+          this.cargandoProyeccionEvaluacion.set(false);
+          this.guardando.set(false);
+          this.mostrarMensaje(`Borrador #${evaluationId} guardado.`);
+          this.cargarEvaluaciones();
+          return;
+        }
         this.cargandoProyeccionEvaluacion.set(true);
         const projectionRequest = this.solicitarProyeccion(evaluationId);
         if (!projectionRequest) {
@@ -2447,6 +2605,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.metodologiaHistorica.set(null);
     this.respuestas.set({});
     this.bloqueEvaluacionActual.set(1);
+    this.indiceSeccionEvaluacionActual.set(0);
     this.proyeccionEvaluacion.set(null);
     // La publicación o reactivación puede haber ocurrido después de la carga inicial.
     // Refrescar el contrato servidor antes de evaluar evita reutilizar una elegibilidad obsoleta.
@@ -3222,21 +3381,8 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         this.respuestas.set(this.parsearRespuestas(detalle.evaDataJson));
         this.cambiosSinGuardar.set(false);
         this.bloqueEvaluacionActual.set(1);
-        this.cargandoProyeccionEvaluacion.set(true);
-        const projectionRequest = this.solicitarProyeccion(detalle.evaId);
-        if (!projectionRequest) this.cargandoProyeccionEvaluacion.set(false);
-        projectionRequest?.subscribe({
-          next: projection => {
-            if (solicitudId !== this.secuenciaEdicionEvaluacion) return;
-            this.proyeccionEvaluacion.set(projection);
-            this.cargandoProyeccionEvaluacion.set(false);
-          },
-          error: error => {
-            if (solicitudId !== this.secuenciaEdicionEvaluacion) return;
-            this.cargandoProyeccionEvaluacion.set(false);
-            this.mostrarError(this.obtenerMensajeError(error, 'No se pudo cargar la proyección institucional de la evaluación.'));
-          }
-        });
+        this.indiceSeccionEvaluacionActual.set(0);
+        this.proyeccionEvaluacion.set(null);
 
         const versionRequest$: Observable<VersionFormularioDto | null> =
           typeof this.service.obtenerVersionFormulario === 'function'
@@ -3260,6 +3406,28 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
             this.versionHistorica.set(versionValida);
             this.cargando.set(false);
             this.modalEditarAbierto.set(true);
+
+            if (this.esContratoInstitucional6Bloques()) {
+              this.cargandoProyeccionEvaluacion.set(true);
+              const projectionRequest = this.solicitarProyeccion(detalle.evaId);
+              if (!projectionRequest) {
+                this.cargandoProyeccionEvaluacion.set(false);
+              }
+              projectionRequest?.subscribe({
+                next: projection => {
+                  if (solicitudId !== this.secuenciaEdicionEvaluacion) return;
+                  this.proyeccionEvaluacion.set(projection);
+                  this.cargandoProyeccionEvaluacion.set(false);
+                },
+                error: error => {
+                  if (solicitudId !== this.secuenciaEdicionEvaluacion) return;
+                  this.cargandoProyeccionEvaluacion.set(false);
+                  this.mostrarError(this.obtenerMensajeError(error, 'No se pudo cargar la proyección institucional de la evaluación.'));
+                }
+              });
+            } else {
+              this.cargandoProyeccionEvaluacion.set(false);
+            }
           },
           error: error => {
             if (solicitudId !== this.secuenciaEdicionEvaluacion) return;
