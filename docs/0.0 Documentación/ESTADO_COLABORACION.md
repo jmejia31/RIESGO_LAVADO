@@ -1,3 +1,12 @@
+# ESTADO VIGENTE — ANTIG — Issue #66, Cierre Formal Documental P05 (`P05=FORMALLY_CLOSED_BACKEND`) (2026-12-16 20:55 -06:00)
+
+- **Estado acreditado de P05:** **`P05=FORMALLY_CLOSED_BACKEND`** (`TECHNICALLY_CERTIFIED / BACKEND_SCOPE_CLOSED` por revisión independiente `CHAT` [#7793136341](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7793136341) y orden de cierre exclusivo [#7793296370](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7793296370)). Este cierre es exclusivamente del alcance backend sobre entorno sintético/Oracle XE y **no equivale** a UAT visual P06 ni a prueba sobre Oracle institucional.
+- **Referencia funcional y Quality Gate aprobado (sin cambios de código):** `SOURCE_CODE_SHA=e9cd969d17959d4df3a9430f657758242896c0d2`; Quality Gate [49956587890](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/49956587890) **`completed / success`** (dos jobs success: 58 pasos job principal, 8 control, `0 FAIL`; 27 pruebas P05 focales + 1 física Oracle XE `ISSUE66_P05_ORACLE_XE=PASS` + regresión integral). No se ejecutaron nuevos builds/tests ni se relanzó Quality Gate por este cierre puramente documental.
+- **Expediente y respaldos:** [`ISSUE-66-P05-EVALUACIONES-CONSOLIDADAS-2026-12-16.md`](../certificaciones/ISSUE-66-P05-EVALUACIONES-CONSOLIDADAS-2026-12-16.md) (con `.sha256` actualizado); respaldo previo de código `issue66-p05-baseline-20261216.bundle` (`F124936F...`) intacto + respaldo reversible del delta documental `issue66-p05-close-doc-20261216.bundle`.
+- **Observación reservada para P06 y parada secuencial:** totales en `Opciones` están contextualizados por familia y no deben mostrarse en UI como KPIs filtrados (`TotalEvaluaciones` principal es el conteo filtrado). **`P06=NOT_STARTED / NOT_AUTHORIZED_FOR_EXECUTION`** (autorización previa de P06 suspendida por `#7793296370` hasta nueva orden expresa de Javier), `ORACLE_INSTITUCIONAL=UNTOUCHED`, `MAIN_PROD=UNTOUCHED`, `USUARIOS_POINT1=CLOSED`.
+
+---
+
 # ESTADO VIGENTE — ANTIG — Issue #66, Punto P05 Evaluaciones Consolidadas (backend) + Gate VERDE `49956587890` (2026-12-16 20:30 -06:00)
 
 - **Quality Gate integral aprobado:** [49956587890](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/49956587890) sobre `SOURCE_CODE_SHA=e9cd969d17959d4df3a9430f657758242896c0d2` — **`completed / success`** (**58/58 pasos PASS, 0 FAIL**: `ISSUE66_P05_ORACLE_XE=PASS`, Matrices XE `16/16`, Issue #65 `47/47`, Playwright `110 passed`, Bloques 6/8/10/59/30/34/2,006 PASS y contenedores PASS).

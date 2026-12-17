@@ -3,11 +3,11 @@
 - **Fecha:** 2026-12-16 20:30 -06:00
 - **Autor:** `ANTIG` (Antigravity)
 - **Repositorio / Rama:** `jmejia31/RIESGO_LAVADO` / `desarrollo`
-- **Órdenes vinculantes:** [Issue #66](https://github.com/jmejia31/RIESGO_LAVADO/issues/66), precisión operativa [#7792130805](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7792130805), adenda vinculante [#7792058650](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7792058650), orden de reanudación [#7791978752](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7791978752)
-- **Estado de madurez:** `IMPLEMENTED=YES` · `CI_GREEN=YES` · `READY_FOR_INDEPENDENT_REVIEW=YES` · `OWNER_ACCEPTED=PENDING` · `P06=NOT_STARTED`
+- **Órdenes vinculantes:** [Issue #66](https://github.com/jmejia31/RIESGO_LAVADO/issues/66), precisión operativa [#7792130805](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7792130805), adenda vinculante [#7792058650](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7792058650), orden de reanudación [#7791978752](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7791978752), certificación independiente CHAT [#7793136341](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7793136341) y orden de cierre exclusivo [#7793296370](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7793296370)
+- **Estado de madurez:** `IMPLEMENTED=YES` · `CI_GREEN=YES` · `TECHNICALLY_CERTIFIED=YES` (`CHAT #7793136341`) · **`P05=FORMALLY_CLOSED_BACKEND`** · `P06=NOT_STARTED / NOT_AUTHORIZED_FOR_EXECUTION`
 - **Baseline previo verificado:** `78eb309e2eaebf1ad7e7a91334394d91137b2243`
 - **`SOURCE_CODE_SHA`:** `e9cd969d17959d4df3a9430f657758242896c0d2`
-- **Quality Gate integral:** [49956587890](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/49956587890) — **`completed / success` (58/58 pasos PASS, 0 FAIL, 0 SKIP en job principal; 6/8 PASS, 0 FAIL en job de control)**
+- **Quality Gate integral:** [49956587890](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/49956587890) — **`completed / success` (dos jobs success: 58 pasos en job principal, 8 en job de control; 0 FAIL)**
 
 ---
 
@@ -94,11 +94,13 @@
 
 ---
 
-## 5. Límites, Seguridad y Parada Secuencial
+## 5. Límites, Seguridad, Observaciones para P06 y Cierre Formal Backend
 
-- `INSTITUTIONAL_ORACLE=0` (cero consultas o escrituras en Oracle institucional).
+- `ORACLE_INSTITUCIONAL=UNTOUCHED` (`INSTITUTIONAL_ORACLE=0`, cero consultas o escrituras en Oracle institucional).
 - `MAIN_PROD=UNTOUCHED`.
-- `USERS_POINT1=FINAL_CLOSED` (intacto).
-- `P06=NOT_STARTED` (no se modificó UI, filtros frontend ni la ruta de aterrizaje inicial; reservados para P06).
+- `USUARIOS_POINT1=CLOSED` (`FINAL_CLOSED`, intacto).
+- `P05=FORMALLY_CLOSED_BACKEND` (`TECHNICALLY_CERTIFIED / BACKEND_SCOPE_CLOSED` por revisión independiente `CHAT` [#7793136341](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7793136341) y orden de cierre exclusivo [#7793296370](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7793296370)).
+- **Alcance explícito del cierre:** este cierre formal corresponde exclusivamente al alcance backend P05 sobre entorno sintético y Oracle XE 11g descartable; **no equivale** a UAT visual/funcional de P06 ni a prueba sobre Oracle institucional.
+- **Observación no bloqueante reservada para P06:** los contadores en `Opciones` están contextualizados por familia; `TotalEvaluaciones` de la respuesta principal refleja los resultados filtrados y los totales de `Opciones` no deben presentarse en UI como KPIs filtrados.
+- `P06=NOT_STARTED / NOT_AUTHORIZED_FOR_EXECUTION` (la autorización ejecutiva previa de P06 en `#7793136341` fue suspendida por `#7793296370` hasta nueva orden expresa del propietario; no se modificó UI, filtros frontend ni ruta de aterrizaje inicial; no se inició P07).
 - `SECURITY_SCAN=PASS` (sin credenciales, sin secretos, sin datos personales ni dumps en el expediente).
-- **Pendiente de cierre:** revisión independiente de `CHAT` y aceptación del propietario (`jmejia31`).
