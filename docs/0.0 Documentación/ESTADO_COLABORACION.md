@@ -1,3 +1,12 @@
+# ESTADO VIGENTE — ANTIG — Issue #66, Punto #1 sincronización de sesión en F5 + Gate VERDE `49941754766` (2026-12-16 18:50 -06:00)
+
+- **Quality Gate integral aprobado:** [49941754766](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/49941754766) sobre `SOURCE_CODE_SHA=8582769fbefb4255a7966e7cb662526268984c9e` — **`completed / success`** (**57/57 pasos PASS, 0 FAIL, 0 SKIP**; backend `1,596 PASS / 0 FAIL / 18 SKIP`, P0F XE `3/3`, Matrices XE `16/16`, Issue #65 `47/47`, E2E `110 passed`, `SECURITY_AUDIT=PASS_FULL_TREE`).
+- **Corrección quirúrgica `#7790307138`:** `AuthService` reconcilia la sesión restaurada en F5/nueva pestaña reutilizando `refreshToken()` (single-flight, Web Locks, CSRF, `sessionEpoch`, sin reiniciar inactividad y sin borrar sesión ante `5xx`) antes de que `authGuard`/`moduloGuard`/`MainLayoutComponent` evalúen rol o módulos, y propaga tokens renovados entre pestañas vía `storage`.
+- **Respaldo e integridad:** respaldo `issue66-punto1-f5-sync-20261216.bundle` (`1365F569...`) verificado; `INSTITUTIONAL_ORACLE=0`, `MAIN_PROD=UNTOUCHED`, `P05=NOT_STARTED`.
+- **Estado y punto de continuación:** `ISSUE_66_POINT1=READY_FOR_OWNER_FINAL_UAT` — listo para UAT visual final de Javier (cambio de rol/módulos en otra sesión + F5 sin relogin) y cierre formal con `CHAT`. P05 continúa no autorizado.
+
+---
+
 # ESTADO VIGENTE — ANTIG — Issue #66, Punto #1 autorización integral módulo 2 + confirmación única, Gate VERDE `49933091221` (2026-12-16 17:55 -06:00)
 
 - **Quality Gate integral aprobado:** [49933091221](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/49933091221) sobre `SOURCE_CODE_SHA=a011e3a9989db2d36d73187252a61b7096cbc3aa` — **`completed / success`** (**57/57 pasos PASS, 0 FAIL, 0 SKIP**; backend `1,595 PASS / 0 FAIL / 18 SKIP`, P0F XE `3/3`, Matrices XE `16/16`, Issue #65 `47/47`, E2E `110 passed`, `SECURITY_AUDIT=PASS_FULL_TREE`).

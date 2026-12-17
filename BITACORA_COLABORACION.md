@@ -1,3 +1,10 @@
+# 2026-12-16 18:50 -06:00 — Issue #66 Punto #1 (`#7790307138`): sincronización de rol y módulos vigentes en F5 y entre pestañas, Quality Gate VERDE `49941754766` (ANTIG)
+
+- **Rama y commits:** `desarrollo`; respaldo previo `issue66-punto1-f5-sync-20261216.bundle` (SHA-256 `1365F569...`); `SOURCE_CODE_SHA=8582769fbefb4255a7966e7cb662526268984c9e` (`5` archivos: `auth.service.ts`, `auth.guard.ts`, `auth.service.spec.ts`, `guards.spec.ts`, `IdentidadModuleCharacterizationTests.cs`).
+- **Corrección quirúrgica:** reutilizado el flujo existente de `refreshToken()` (sin mecanismos paralelos) mediante `requiereReconciliacionInicial()` / `reconciliarSesionInicial()` (single-flight en `AuthService`) invocado por `authGuard` antes de `moduloGuard`/`MainLayoutComponent` en F5 o nueva pestaña, más sincronización entre pestañas por evento `storage` (`aplicarTokenSincronizado`) sin reiniciar el reloj de inactividad ni borrar sesión ante `5xx`/red.
+- **Validaciones y Quality Gate integral:** local `27/27 PASS` backend + `46/46 PASS` Angular + `lint` PASS; **Quality Gate [49941754766](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/49941754766)** **`completed / success`** (**57/57 pasos PASS, 0 FAIL, 0 SKIP**: P0F XE `3/3`, Matrices XE `16/16`, Issue #65 `47/47`, backend `1,596 PASS / 0 FAIL / 18 SKIP`, E2E `110 passed`, `SECURITY_AUDIT=PASS_FULL_TREE`).
+- **Estado:** `INSTITUTIONAL_ORACLE=0`, `MAIN_PROD=UNTOUCHED`, `P05=NOT_STARTED`, `ISSUE_66_POINT1=READY_FOR_OWNER_FINAL_UAT`.
+
 # 2026-12-16 17:55 -06:00 — Issue #66 Punto #1 (`#7789187522`): autorización integral por módulo 2 en Usuarios, eliminación de doble confirmación y Quality Gate VERDE `49933091221` (ANTIG)
 
 - **Rama y commits:** `desarrollo`; respaldo previo `issue66-punto1-mod2-full-20261216.bundle` (SHA-256 `6BFE1609...`); `SOURCE_CODE_SHA=a011e3a9989db2d36d73187252a61b7096cbc3aa` (`5` archivos: `AuthController.cs`, `IdentidadModuleCharacterizationTests.cs`, `UsuariosModuleAuthorizationIntegrationTests.cs`, `usuarios.component.ts`, `usuarios.component.http-scope.spec.ts`).
