@@ -324,8 +324,8 @@
           </div>
           <app-page-size-selector [value]="registrosPorPaginaConsolidado()" [options]="opcionesRegistrosPorPagina" ariaLabel="Consolidado por página" (valueChange)="cambiarRegistrosPorPaginaConsolidado($event)" />
           <div class="flex items-center gap-2">
-            <button type="button" class="inline-flex h-11 items-center gap-2 rounded-xl bg-ihss-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-ihss-800 disabled:cursor-not-allowed disabled:opacity-50" [disabled]="cargandoConsolidado()" (click)="consultarConsolidado()">
-              <app-action-icon action="search"></app-action-icon>
+            <button type="button" title="Consultar evaluaciones consolidadas" aria-label="Consultar evaluaciones consolidadas" class="inline-flex h-11 items-center gap-2 rounded-xl bg-ihss-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-ihss-800 disabled:cursor-not-allowed disabled:opacity-50" [disabled]="cargandoConsolidado()" (click)="consultarConsolidado()">
+              <app-action-icon action="view"></app-action-icon>
               <span>Consultar</span>
             </button>
             <button type="button" title="Limpiar filtros del consolidado" aria-label="Limpiar filtros del consolidado" class="inline-flex h-11 items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40" [disabled]="!consolidadoTieneFiltrosActivos()" (click)="limpiarFiltrosConsolidado()">
@@ -364,9 +364,15 @@
           <p class="text-xs text-ihss-800">El modo Predeterminada no sustituye automáticamente el alcance. Seleccione una familia específica o consulte todas las familias autorizadas.</p>
           <div class="flex flex-wrap justify-center gap-2">
             @if (opcionesConsolidado().familias.length > 0) {
-              <button type="button" class="rounded-xl border border-ihss-300 bg-white px-4 py-2 text-xs font-semibold text-ihss-800 hover:bg-ihss-100 transition-colors" (click)="cambiarModoConsolidado('FAMILIA')">Seleccionar una familia</button>
+              <button type="button" title="Seleccionar una familia" aria-label="Seleccionar una familia" class="inline-flex items-center gap-1.5 rounded-xl border border-ihss-300 bg-white px-4 py-2 text-xs font-semibold text-ihss-800 hover:bg-ihss-100 transition-colors" (click)="cambiarModoConsolidado('FAMILIA')">
+                <app-action-icon action="view"></app-action-icon>
+                <span>Seleccionar una familia</span>
+              </button>
             }
-            <button type="button" class="rounded-xl bg-ihss-700 px-4 py-2 text-xs font-semibold text-white hover:bg-ihss-800 transition-colors" (click)="cambiarModoConsolidado('TODAS_AUTORIZADAS')">Consultar todas las autorizadas</button>
+            <button type="button" title="Consultar todas las familias autorizadas" aria-label="Consultar todas las familias autorizadas" class="inline-flex items-center gap-1.5 rounded-xl bg-ihss-700 px-4 py-2 text-xs font-semibold text-white hover:bg-ihss-800 transition-colors" (click)="cambiarModoConsolidado('TODAS_AUTORIZADAS')">
+              <app-action-icon action="view"></app-action-icon>
+              <span>Consultar todas las autorizadas</span>
+            </button>
           </div>
         </div>
       } @else {
