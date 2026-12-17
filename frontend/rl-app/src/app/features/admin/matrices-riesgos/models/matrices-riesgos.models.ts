@@ -189,6 +189,14 @@ export interface EvaluacionRiesgoResumenDto {
   evaVersionId: number;
   versionCodigo: string;
   versionNumero: number;
+  versionEtiqueta?: string;
+  versionVigente?: boolean;
+  familiaId?: number;
+  familiaCodigo?: string;
+  familiaNombre?: string;
+  familiaArchivada?: boolean;
+  registradorId?: number;
+  registradorNombre?: string;
   estado: string;
   evaEstado?: string;
   vri?: number | null;
@@ -204,18 +212,35 @@ export interface EvaluacionesPaginadasDto {
   registrosPorPagina: number;
   totalRegistros: number;
   totalPaginas: number;
+  modoAplicado?: ModoConsultaEvaluacionesConsolidadas;
+  familiaResueltaId?: number | null;
+  familiaResueltaCodigo?: string | null;
+  familiaResueltaNombre?: string | null;
+  sinFamiliaPredeterminada?: boolean;
+  versionResueltaId?: number | null;
+  opciones?: EvaluacionesConsolidadasOpciones | null;
+  totalBorrador?: number;
+  totalEnRevision?: number;
+  totalAprobadas?: number;
 }
 
 export interface ConsultaEvaluacionPaginadaDto {
+  modo?: ModoConsultaEvaluacionesConsolidadas;
+  familiaId?: number | null;
+  versionId?: number | null;
   riesgoId?: number;
+  registradorId?: number | null;
+  fechaRegistroDesde?: string | null;
+  fechaRegistroHasta?: string | null;
   buscar?: string;
   estado?: string;
   area?: string;
   nivelResidual?: string;
   pagina: number;
   registrosPorPagina: number;
-  ordenarPor?: 'id' | 'codigo' | 'version' | 'estado' | 'vri' | 'vrr' | 'nivelResidual' | 'fecha';
+  ordenarPor?: 'id' | 'codigo' | 'familia' | 'version' | 'registrador' | 'estado' | 'vri' | 'vrr' | 'nivelResidual' | 'fecha';
   orden?: 'asc' | 'desc';
+  incluirOpciones?: boolean;
 }
 
 export interface FlujoEvaluacionDto {
@@ -383,6 +408,9 @@ export interface EvaluacionConsolidadaItem {
   estado: string;
   fechaRegistro: string;
   tieneProyeccion: boolean;
+  vri?: number | null;
+  vrr?: number | null;
+  nivelResidual?: string | null;
 }
 
 export interface FamiliaOpcionConsolidada {
@@ -425,6 +453,9 @@ export interface EvaluacionesConsolidadasPaginadas {
   registrosPorPagina: number;
   totalEvaluaciones: number;
   totalRiesgos: number;
+  totalBorrador?: number;
+  totalEnRevision?: number;
+  totalAprobadas?: number;
   totalRegistros: number;
   totalPaginas: number;
   modoAplicado: ModoConsultaEvaluacionesConsolidadas;

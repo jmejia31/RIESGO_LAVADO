@@ -25,4 +25,7 @@ public sealed class EvaluacionConsolidadaItemDto
     public string Estado { get; set; } = string.Empty;
     public DateTime FechaRegistro { get; set; }
     public bool TieneProyeccion { get; set; }
+    public int? Vri { get; set; }
+    public int? Vrr { get; set; }
+    public string? NivelResidual { get; set; }
 }

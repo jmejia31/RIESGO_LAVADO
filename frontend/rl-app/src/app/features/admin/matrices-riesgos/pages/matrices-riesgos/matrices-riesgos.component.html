@@ -51,9 +51,9 @@
   <div class="matrices-kpi-strip grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3" data-ui-kpis-context>
     @if (tab() === 'evaluaciones') {
       <article class="rounded-xl border border-ihss-100 bg-ihss-50 p-4 shadow-sm"><p class="text-[11px] font-bold uppercase tracking-wide text-ihss-700">Total evaluaciones</p><p class="mt-2 text-3xl font-bold text-ihss-700">{{ totalRegistros() }}</p><p class="text-xs text-ihss-700/80">Total según la consulta actual</p></article>
-      <article class="rounded-xl border border-amber-100 bg-amber-50 p-4 shadow-sm"><p class="text-[11px] font-bold uppercase tracking-wide text-amber-700">En borrador</p><p class="mt-2 text-3xl font-bold text-amber-700">{{ contarEvaluacionesPorEstado('BORRADOR') }}</p><p class="text-xs text-amber-700/80">Pendientes en la página actual</p></article>
-      <article class="rounded-xl border border-ihss-100 bg-ihss-50 p-4 shadow-sm"><p class="text-[11px] font-bold uppercase tracking-wide text-ihss-700">En revisión</p><p class="mt-2 text-3xl font-bold text-ihss-700">{{ contarEvaluacionesPorEstado('EN_REVISION') }}</p><p class="text-xs text-ihss-700/80">En análisis en la página actual</p></article>
-      <article class="rounded-xl border border-emerald-100 bg-emerald-50 p-4 shadow-sm"><p class="text-[11px] font-bold uppercase tracking-wide text-emerald-700">Aprobadas</p><p class="mt-2 text-3xl font-bold text-emerald-700">{{ contarEvaluacionesPorEstado('APROBADA') }}</p><p class="text-xs text-emerald-700/80">Oficiales en la página actual</p></article>
+      <article class="rounded-xl border border-amber-100 bg-amber-50 p-4 shadow-sm"><p class="text-[11px] font-bold uppercase tracking-wide text-amber-700">En borrador</p><p class="mt-2 text-3xl font-bold text-amber-700">{{ contarEvaluacionesPorEstado('BORRADOR') }}</p><p class="text-xs text-amber-700/80">{{ totalesEstadoEvaluacionesServidor() ? 'Pendientes en la consulta actual' : 'Pendientes en la página actual' }}</p></article>
+      <article class="rounded-xl border border-ihss-100 bg-ihss-50 p-4 shadow-sm"><p class="text-[11px] font-bold uppercase tracking-wide text-ihss-700">En revisión</p><p class="mt-2 text-3xl font-bold text-ihss-700">{{ contarEvaluacionesPorEstado('EN_REVISION') }}</p><p class="text-xs text-ihss-700/80">{{ totalesEstadoEvaluacionesServidor() ? 'En análisis en la consulta actual' : 'En análisis en la página actual' }}</p></article>
+      <article class="rounded-xl border border-emerald-100 bg-emerald-50 p-4 shadow-sm"><p class="text-[11px] font-bold uppercase tracking-wide text-emerald-700">Aprobadas</p><p class="mt-2 text-3xl font-bold text-emerald-700">{{ contarEvaluacionesPorEstado('APROBADA') }}</p><p class="text-xs text-emerald-700/80">{{ totalesEstadoEvaluacionesServidor() ? 'Oficiales en la consulta actual' : 'Oficiales en la página actual' }}</p></article>
     } @else if (tab() === 'plantillas') {
       <article class="rounded-xl border border-ihss-100 bg-ihss-50 p-4 shadow-sm"><p class="text-[11px] font-bold uppercase tracking-wide text-ihss-700">Total familias</p><p class="mt-2 text-3xl font-bold text-ihss-700" data-ui-fam-kpi="total">{{ totalFamilias() }}</p><p class="text-xs text-ihss-700/80">Familias registradas</p></article>
       <article class="rounded-xl border border-emerald-100 bg-emerald-50 p-4 shadow-sm"><p class="text-[11px] font-bold uppercase tracking-wide text-emerald-700">Activas</p><p class="mt-2 text-3xl font-bold text-emerald-700" data-ui-fam-kpi="activas">{{ totalFamiliasActivas() }}</p><p class="text-xs text-emerald-700/80">Disponibles para uso</p></article>
@@ -127,16 +127,139 @@
             <app-action-icon action="create"></app-action-icon>
           </button>
       </div>
-      <div class="matrices-filter-surface flex flex-col sm:flex-row sm:items-end gap-3">
-      <div class="flex-1 min-w-[200px]"><label for="filtro-buscar" class="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1">Buscar</label><input id="filtro-buscar" class="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-ihss-600 transition-colors" type="search" placeholder="Buscar por Código de Riesgo, Riesgo Inherente o Evaluación..." [ngModel]="filtroBuscar()" (ngModelChange)="alCambiarFiltroBuscar($event)"></div>
-        <div class="w-full sm:w-48"><label for="filtro-estado" class="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1">Estado</label><select id="filtro-estado" class="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-ihss-600 transition-colors" [ngModel]="filtroEstado()" (ngModelChange)="alCambiarFiltroEstado($event)"><option value="">Todos los estados</option>@for (estado of catalogoEstadosEvaluacion(); track estado.codigo) { <option [value]="estado.codigo">{{ estado.etiqueta }}</option> }</select></div>
-        <div class="w-full sm:w-auto">
-          <button type="button" title="Limpiar filtros de evaluaciones" aria-label="Limpiar filtros de evaluaciones" class="inline-flex h-10 w-10 items-center justify-center border border-gray-200 rounded-xl bg-white text-gray-700 hover:bg-gray-50 transition-colors shadow-sm disabled:opacity-50" [disabled]="!filtroBuscar() && !filtroEstado()" (click)="limpiarFiltrosEvaluaciones()">
-            <app-action-icon action="clear-filters"></app-action-icon>
-          </button>
+      <div class="matrices-filter-surface space-y-3 rounded-xl border border-gray-100 bg-gray-50/70 p-4" data-ui-filter-block="evaluaciones">
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <div>
+            <label for="evaluaciones-modo" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">Modo de consulta</label>
+            <select id="evaluaciones-modo" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600" [ngModel]="modoEvaluaciones()" (ngModelChange)="cambiarModoEvaluaciones($event)">
+              <option value="PREDETERMINADA">Predeterminada</option>
+              <option value="FAMILIA">Por familia</option>
+              <option value="TODAS_AUTORIZADAS">Todas las autorizadas</option>
+            </select>
+          </div>
+          <div>
+            <label for="evaluaciones-familia" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">
+              @if (modoEvaluaciones() === 'PREDETERMINADA') { Familia (predeterminada) } @else { Familia }
+            </label>
+            <select id="evaluaciones-familia" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600 disabled:bg-gray-100 disabled:text-gray-500" [disabled]="modoEvaluaciones() !== 'FAMILIA'" [ngModel]="modoEvaluaciones() === 'FAMILIA' ? (familiaEvaluacionesId() ?? '') : (familiaResueltaEvaluaciones()?.id ?? '')" (ngModelChange)="cambiarFamiliaEvaluaciones($event)">
+              @if (modoEvaluaciones() === 'TODAS_AUTORIZADAS') {
+                <option value="">Todas las familias autorizadas</option>
+              } @else if (modoEvaluaciones() === 'PREDETERMINADA') {
+                @if (familiaResueltaEvaluaciones(); as famRes) {
+                  <option [value]="famRes.id">{{ famRes.nombre }}</option>
+                } @else {
+                  <option value="">Sin familia predeterminada</option>
+                }
+              } @else {
+                <option value="">Seleccione una familia</option>
+                @for (fam of opcionesEvaluaciones().familias; track fam.familiaId) {
+                  <option [value]="fam.familiaId">{{ fam.nombre }}@if (fam.archivada) { · Archivada }@else if (!fam.activa) { · Inactiva }</option>
+                }
+                @if (estadoOpcionesEvaluaciones() === 'loaded' && opcionesEvaluaciones().familias.length === 0) {
+                  <option value="" disabled>No hay familias autorizadas disponibles</option>
+                }
+              }
+            </select>
+          </div>
+          <div>
+            <label for="evaluaciones-version" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">Versión</label>
+            <select id="evaluaciones-version" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600 disabled:bg-gray-100 disabled:text-gray-500" [disabled]="modoEvaluaciones() === 'TODAS_AUTORIZADAS' || versionesEvaluacionesDisponibles().length === 0" [ngModel]="versionEvaluacionesId() ?? ''" (ngModelChange)="cambiarVersionEvaluaciones($event)">
+              <option value="">Todas las versiones</option>
+              @for (ver of versionesEvaluacionesDisponibles(); track ver.verId) {
+                <option [value]="ver.verId">{{ ver.versionEtiqueta }}@if (!ver.vigente) { · Histórica }</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label for="evaluaciones-registrador" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">Registrador</label>
+            <select id="evaluaciones-registrador" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600" [ngModel]="registradorEvaluacionesId() ?? ''" (ngModelChange)="cambiarRegistradorEvaluaciones($event)">
+              <option value="">Todos los registradores</option>
+              @if (usuarioActualId(); as uidActual) {
+                <option [value]="uidActual">Mis evaluaciones</option>
+              }
+              @for (reg of registradoresEvaluacionesDisponibles(); track reg.registradorId) {
+                <option [value]="reg.registradorId">{{ reg.nombre }}</option>
+              }
+              @if (estadoOpcionesEvaluaciones() === 'loaded' && opcionesEvaluaciones().registradores.length === 0 && !usuarioActualId()) {
+                <option value="" disabled>No hay registradores asociados</option>
+              }
+            </select>
+          </div>
         </div>
-        <app-page-size-selector selectId="filtro-registros-por-pagina" [value]="registrosPorPagina()" [options]="opcionesRegistrosPorPagina" ariaLabel="Evaluaciones por página" (valueChange)="cambiarRegistrosPorPagina($event)" />
+
+        <div class="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[repeat(20,minmax(0,1fr))] xl:items-end" data-evaluaciones-filter-grid>
+          <div class="min-w-0 xl:col-span-3">
+            <label for="evaluaciones-fecha-desde" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">Desde</label>
+            <input id="evaluaciones-fecha-desde" type="date" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600" [ngModel]="fechaDesdeEvaluaciones()" (ngModelChange)="cambiarFechaDesdeEvaluaciones($event)" />
+          </div>
+          <div class="min-w-0 xl:col-span-3">
+            <label for="evaluaciones-fecha-hasta" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">Hasta</label>
+            <input id="evaluaciones-fecha-hasta" type="date" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600" [ngModel]="fechaHastaEvaluaciones()" (ngModelChange)="cambiarFechaHastaEvaluaciones($event)" />
+          </div>
+          <div class="min-w-0 xl:col-span-3">
+            <label for="filtro-estado" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">Estado</label>
+            <select id="filtro-estado" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600" [ngModel]="filtroEstado()" (ngModelChange)="alCambiarFiltroEstado($event)">
+              <option value="">Todos los estados</option>
+              @for (estado of catalogoEstadosEvaluacion(); track estado.codigo) { <option [value]="estado.codigo">{{ estado.etiqueta }}</option> }
+            </select>
+          </div>
+          <div class="min-w-0 xl:col-span-4">
+            <label for="filtro-buscar" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">Buscar</label>
+            <input id="filtro-buscar" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600" type="search" placeholder="Código, riesgo, familia, registrador o ID" [ngModel]="filtroBuscar()" (ngModelChange)="alCambiarFiltroBuscar($event)">
+          </div>
+          <div class="min-w-0 xl:col-span-2">
+            <app-page-size-selector class="block min-w-0" selectId="filtro-registros-por-pagina" [value]="registrosPorPagina()" [options]="opcionesRegistrosPorPagina" ariaLabel="Evaluaciones por página" (valueChange)="cambiarRegistrosPorPagina($event)" />
+          </div>
+          <div class="flex min-w-0 flex-wrap items-center justify-start gap-2 md:col-span-2 md:justify-end xl:col-span-5" data-evaluaciones-filter-actions>
+            <button type="button" title="Consultar evaluaciones" aria-label="Consultar evaluaciones" class="inline-flex h-11 w-11 min-w-0 flex-none items-center justify-center rounded-xl bg-ihss-700 p-0 text-white transition-colors hover:bg-ihss-800 disabled:cursor-not-allowed disabled:opacity-50" [disabled]="cargandoEvaluaciones()" (click)="consultarEvaluaciones()">
+              <app-action-icon action="view"></app-action-icon>
+            </button>
+            <button type="button" title="Limpiar filtros de evaluaciones" aria-label="Limpiar filtros de evaluaciones" class="inline-flex h-11 w-11 min-w-0 flex-none items-center justify-center rounded-xl border border-gray-200 bg-white p-0 text-gray-700 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40" [disabled]="!evaluacionesTieneFiltrosActivos()" (click)="limpiarFiltrosEvaluaciones()">
+              <app-action-icon action="clear-filters"></app-action-icon>
+            </button>
+          </div>
+        </div>
+
+        <p class="text-[11px] text-gray-500">El periodo es inclusivo sobre la fecha calendario local de registro. En modo Predeterminada puede filtrar por cualquier versión histórica de esa familia.</p>
+
+        @if (estadoOpcionesEvaluaciones() === 'options-loading') {
+          <p class="text-[11px] text-gray-500" role="status" data-evaluaciones-options-state="loading">Cargando las opciones autorizadas…</p>
+        } @else if (estadoOpcionesEvaluaciones() === 'options-error' && !sinAutorizacionEvaluaciones()) {
+          <p class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800" role="alert" data-evaluaciones-options-state="error">
+            {{ errorOpcionesEvaluaciones() || 'No se pudieron cargar las opciones de los filtros.' }}
+          </p>
+        }
+
+        @if (errorValidacionEvaluaciones(); as errorValEv) {
+          <div class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800" role="alert" data-evaluaciones-state="validation-error">
+            {{ errorValEv }}
+          </div>
+        }
       </div>
+
+      @if (sinAutorizacionEvaluaciones()) {
+        <div class="rounded-xl border border-amber-200 bg-amber-50 p-6 text-center" role="alert" data-evaluaciones-state="unauthorized">
+          <h3 class="text-sm font-bold text-amber-900">Acceso no autorizado</h3>
+          <p class="mt-1 text-xs text-amber-800">No cuenta con permisos efectivos vigentes para consultar las evaluaciones. Si considera que es un error, contacte al administrador.</p>
+        </div>
+      } @else if (sinFamiliaPredeterminadaEvaluaciones() && evaluaciones().length === 0) {
+        <div class="rounded-xl border border-ihss-200 bg-ihss-50 p-6 text-center space-y-3" data-evaluaciones-state="no-default-family">
+          <h3 class="text-sm font-bold text-ihss-900">No hay familia predeterminada configurada</h3>
+          <p class="text-xs text-ihss-800">El modo Predeterminada no sustituye automáticamente el alcance. Seleccione una familia específica o consulte todas las familias autorizadas.</p>
+          <div class="flex flex-wrap justify-center gap-2">
+            @if (opcionesEvaluaciones().familias.length > 0) {
+              <button type="button" title="Seleccionar una familia" aria-label="Seleccionar una familia" class="inline-flex items-center gap-1.5 rounded-xl border border-ihss-300 bg-white px-4 py-2 text-xs font-semibold text-ihss-800 hover:bg-ihss-100 transition-colors" (click)="cambiarModoEvaluaciones('FAMILIA')">
+                <app-action-icon action="view"></app-action-icon>
+                <span>Seleccionar una familia</span>
+              </button>
+            }
+            <button type="button" title="Consultar todas las familias autorizadas" aria-label="Consultar todas las familias autorizadas" class="inline-flex items-center gap-1.5 rounded-xl bg-ihss-700 px-4 py-2 text-xs font-semibold text-white hover:bg-ihss-800 transition-colors" (click)="cambiarModoEvaluaciones('TODAS_AUTORIZADAS')">
+              <app-action-icon action="view"></app-action-icon>
+              <span>Consultar todas las autorizadas</span>
+            </button>
+          </div>
+        </div>
+      } @else {
       <div class="matrices-table-surface relative h-[55vh] min-h-[22rem] max-h-[36rem] overflow-x-auto overflow-y-scroll overscroll-contain rounded-xl border border-gray-200" aria-label="Tabla de evaluaciones de riesgo">
         @if (cargandoEvaluaciones() && evaluaciones().length === 0) {
           <div class="pointer-events-none absolute inset-0 z-10 flex items-start justify-center bg-white/70 pt-5" role="status" aria-live="polite">
@@ -151,7 +274,7 @@
             <tr>
               <th class="px-6 py-3"><app-sortable-table-header column="id" label="Evaluación" [activeColumn]="ordenEvaluaciones()" [direction]="direccionEvaluaciones()" ariaLabel="Ordenar evaluaciones por identificador" (sortChange)="ordenarEvaluaciones($event)" /></th>
               <th class="px-6 py-3"><app-sortable-table-header column="codigo" label="Código de riesgo / riesgo inherente" [activeColumn]="ordenEvaluaciones()" [direction]="direccionEvaluaciones()" ariaLabel="Ordenar evaluaciones por código de riesgo" (sortChange)="ordenarEvaluaciones($event)" /></th>
-              <th class="px-6 py-3"><app-sortable-table-header column="version" label="Versión" [activeColumn]="ordenEvaluaciones()" [direction]="direccionEvaluaciones()" ariaLabel="Ordenar evaluaciones por versión" (sortChange)="ordenarEvaluaciones($event)" /></th>
+              <th class="px-6 py-3"><app-sortable-table-header column="version" label="Familia / Versión" [activeColumn]="ordenEvaluaciones()" [direction]="direccionEvaluaciones()" ariaLabel="Ordenar evaluaciones por familia y versión" (sortChange)="ordenarEvaluaciones($event)" /></th>
               <th class="px-6 py-3"><app-sortable-table-header column="estado" label="Estado" [activeColumn]="ordenEvaluaciones()" [direction]="direccionEvaluaciones()" ariaLabel="Ordenar evaluaciones por estado" (sortChange)="ordenarEvaluaciones($event)" /></th>
               <th class="px-6 py-3"><app-sortable-table-header column="vri" label="VRI" [activeColumn]="ordenEvaluaciones()" [direction]="direccionEvaluaciones()" ariaLabel="Ordenar evaluaciones por VRI" (sortChange)="ordenarEvaluaciones($event)" /></th>
               <th class="px-6 py-3"><app-sortable-table-header column="vrr" label="VRR" [activeColumn]="ordenEvaluaciones()" [direction]="direccionEvaluaciones()" ariaLabel="Ordenar evaluaciones por VRR" (sortChange)="ordenarEvaluaciones($event)" /></th>
@@ -163,14 +286,32 @@
           <tbody class="divide-y divide-gray-100 bg-white text-gray-700">
             @for (evaluacion of evaluaciones(); track evaluacion.evaId) {
               <tr class="hover:bg-gray-50/50 transition-colors">
-                <td class="px-6 py-4 font-bold text-gray-900">#{{ evaluacion.evaId }}</td>
+                <td class="px-6 py-4">
+                  <div class="font-bold text-gray-900">#{{ evaluacion.evaId }}</div>
+                  @if (evaluacion.registradorNombre) {
+                    <div class="mt-0.5 text-[11px] text-gray-500 truncate max-w-[160px]" [title]="evaluacion.registradorNombre">{{ evaluacion.registradorNombre }}</div>
+                  }
+                </td>
                 <td class="px-6 py-4 font-medium">
                   <div class="font-bold text-gray-900">{{ evaluacion.riesgoCodigo }}</div>
                   <div class="mt-1 text-xs font-semibold text-gray-500">Riesgo Inherente</div>
                   <div class="text-xs text-gray-500 truncate max-w-[220px]" title="{{ evaluacion.riesgoNombre }}">{{ evaluacion.riesgoNombre }}</div>
                 </td>
-                <td class="px-6 py-4 text-xs font-semibold text-gray-600">
-                  {{ evaluacion.versionCodigo }} · v{{ evaluacion.versionNumero }}
+                <td class="px-6 py-4 text-xs">
+                  @if (evaluacion.familiaNombre) {
+                    <div class="font-semibold text-gray-900">{{ evaluacion.familiaNombre }}</div>
+                    <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-gray-500">
+                      <span class="font-mono font-semibold text-gray-700">{{ evaluacion.versionEtiqueta || ('v' + evaluacion.versionNumero) }}</span>
+                      @if (evaluacion.versionVigente === false) {
+                        <span class="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">Histórica</span>
+                      }
+                      @if (evaluacion.familiaArchivada) {
+                        <span class="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600">Archivada</span>
+                      }
+                    </div>
+                  } @else {
+                    <span class="font-semibold text-gray-600">{{ evaluacion.versionCodigo }} · v{{ evaluacion.versionNumero }}</span>
+                  }
                 </td>
                 <td class="px-6 py-4">
                   <span class="inline-flex px-2.5 py-1 rounded-md text-xs font-semibold"
@@ -228,6 +369,7 @@
       </div>
 
       <app-data-pagination [page]="pagina()" [pageSize]="registrosPorPagina()" [totalRecords]="totalRegistros()" itemLabel="registros" [disabled]="cargandoEvaluaciones()" (pageChange)="cambiarPagina($event)" />
+      }
       </section>
   }
 

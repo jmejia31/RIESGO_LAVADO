@@ -173,7 +173,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(encabezados).toEqual([
       'Evaluación',
       'Código de riesgo / riesgo inherente',
-      'Versión',
+      'Familia / Versión',
       'Estado',
       'VRI',
       'VRR',

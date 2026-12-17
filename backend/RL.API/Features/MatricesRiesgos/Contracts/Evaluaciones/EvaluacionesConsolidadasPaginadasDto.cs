@@ -10,6 +10,9 @@ public sealed class EvaluacionesConsolidadasPaginadasDto
     public int RegistrosPorPagina { get; set; }
     public int TotalEvaluaciones { get; set; }
     public int TotalRiesgos { get; set; }
+    public int TotalBorrador { get; set; }
+    public int TotalEnRevision { get; set; }
+    public int TotalAprobadas { get; set; }
     public int TotalRegistros => TotalEvaluaciones;
     public int TotalPaginas => RegistrosPorPagina > 0
         ? (int)Math.Ceiling((double)TotalEvaluaciones / RegistrosPorPagina)

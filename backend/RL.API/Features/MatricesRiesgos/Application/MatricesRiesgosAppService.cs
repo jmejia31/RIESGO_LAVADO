@@ -547,9 +547,93 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
     public async Task<ServiceResult<EvaluacionesPaginadasDto>> ListarEvaluacionesPaginadasAsync(
         ConsultaEvaluacionPaginadaDto filtro)
     {
+        if (UsaConsultaMultifamiliaP05(filtro))
+        {
+            var consultaP05 = new ConsultaEvaluacionesConsolidadasDto
+            {
+                Pagina = filtro.Pagina,
+                RegistrosPorPagina = filtro.RegistrosPorPagina,
+                Modo = filtro.Modo,
+                FamiliaId = filtro.FamiliaId,
+                VersionId = filtro.VersionId,
+                RiesgoId = filtro.RiesgoId,
+                RegistradorId = filtro.RegistradorId,
+                FechaRegistroDesde = filtro.FechaRegistroDesde,
+                FechaRegistroHasta = filtro.FechaRegistroHasta,
+                Estado = filtro.Estado,
+                Buscar = filtro.Buscar,
+                OrdenarPor = string.IsNullOrWhiteSpace(filtro.OrdenarPor) ? "id" : filtro.OrdenarPor,
+                Orden = string.IsNullOrWhiteSpace(filtro.Orden) ? "asc" : filtro.Orden,
+                IncluirOpciones = filtro.IncluirOpciones ?? true
+            };
+
+            ServiceResult<EvaluacionesConsolidadasPaginadasDto> resultadoP05 =
+                await EjecutarConsultaEvaluacionesConsolidadasAsync(consultaP05, paraExportacion: false);
+
+            if (!resultadoP05.Success || resultadoP05.Data is null)
+            {
+                return new ServiceResult<EvaluacionesPaginadasDto>(
+                    false,
+                    default,
+                    resultadoP05.Message ?? "No se pudieron consultar las evaluaciones.",
+                    resultadoP05.StatusCode);
+            }
+
+            EvaluacionesConsolidadasPaginadasDto datos = resultadoP05.Data;
+            return ServiceResult<EvaluacionesPaginadasDto>.Ok(new EvaluacionesPaginadasDto
+            {
+                Items = datos.Items.Select(item => new EvaluacionRiesgoResumenDto
+                {
+                    EvaId = item.EvaId,
+                    EvaRiesgoId = item.EvaRiesgoId,
+                    RiesgoCodigo = item.RiesgoCodigo,
+                    RiesgoNombre = item.RiesgoNombre,
+                    EvaVersionId = item.EvaVersionId,
+                    VersionCodigo = item.VersionCodigo,
+                    VersionNumero = item.VersionNumero,
+                    VersionEtiqueta = item.VersionEtiqueta,
+                    VersionVigente = item.VersionVigente,
+                    FamiliaId = item.FamiliaId,
+                    FamiliaCodigo = item.FamiliaCodigo,
+                    FamiliaNombre = item.FamiliaNombre,
+                    FamiliaArchivada = item.FamiliaArchivada,
+                    RegistradorId = item.RegistradorId,
+                    RegistradorNombre = item.RegistradorNombre,
+                    Estado = item.Estado,
+                    Vri = item.Vri,
+                    Vrr = item.Vrr,
+                    NivelResidual = item.NivelResidual,
+                    FechaEval = item.FechaRegistro
+                }).ToList(),
+                Pagina = datos.Pagina,
+                RegistrosPorPagina = datos.RegistrosPorPagina,
+                TotalRegistros = datos.TotalEvaluaciones,
+                ModoAplicado = datos.ModoAplicado,
+                FamiliaResueltaId = datos.FamiliaResueltaId,
+                FamiliaResueltaCodigo = datos.FamiliaResueltaCodigo,
+                FamiliaResueltaNombre = datos.FamiliaResueltaNombre,
+                SinFamiliaPredeterminada = datos.SinFamiliaPredeterminada,
+                VersionResueltaId = datos.VersionResueltaId,
+                Opciones = datos.Opciones,
+                TotalBorrador = datos.TotalBorrador,
+                TotalEnRevision = datos.TotalEnRevision,
+                TotalAprobadas = datos.TotalAprobadas
+            });
+        }
+
         EvaluacionesPaginadasDto evaluaciones = await _repo.ListarEvaluacionesPaginadasAsync(filtro);
         return ServiceResult<EvaluacionesPaginadasDto>.Ok(evaluaciones);
     }
+
+    private static bool UsaConsultaMultifamiliaP05(ConsultaEvaluacionPaginadaDto? filtro) =>
+        filtro is not null && (
+            !string.IsNullOrWhiteSpace(filtro.Modo)
+            || filtro.FamiliaId.HasValue
+            || filtro.VersionId.HasValue
+            || filtro.RegistradorId.HasValue
+            || !string.IsNullOrWhiteSpace(filtro.FechaRegistroDesde)
+            || !string.IsNullOrWhiteSpace(filtro.FechaRegistroHasta)
+            || filtro.IncluirOpciones == true);
 
     public Task<ServiceResult<EvaluacionesConsolidadasPaginadasDto>> ListarEvaluacionesConsolidadasAsync(
         ConsultaEvaluacionesConsolidadasDto filtro) =>

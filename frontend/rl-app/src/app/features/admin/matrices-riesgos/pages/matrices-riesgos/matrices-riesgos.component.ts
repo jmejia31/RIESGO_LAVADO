@@ -8,6 +8,7 @@ import { CatalogoService } from '../../../../../core/configuration/catalogo.serv
 import { CatalogoMatrices } from '../../../../../core/configuration/catalogo.models';
 import {
   CampoFormulario,
+  ConsultaEvaluacionPaginadaDto,
   ConsultaEvaluacionesConsolidadas,
   DefinicionFormularioEditable,
   EvaluacionConsolidadaItem,
@@ -264,11 +265,61 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     searchText: `${riesgo.rieCodigo} ${riesgo.rieNombre} ${riesgo.rieDescripcion ?? ''}`
   })));
   readonly evaluaciones = signal<EvaluacionRiesgoResumenDto[]>([]);
-  readonly ordenEvaluaciones = signal<'id' | 'codigo' | 'version' | 'estado' | 'vri' | 'vrr' | 'nivelResidual' | 'fecha'>('id');
+  readonly ordenEvaluaciones = signal<'id' | 'codigo' | 'familia' | 'version' | 'registrador' | 'estado' | 'vri' | 'vrr' | 'nivelResidual' | 'fecha'>('id');
   readonly direccionEvaluaciones = signal<SortDirection>('asc');
   readonly evaluacionesInicializadas = signal(false);
   readonly totalRegistros = signal(0);
   readonly totalPaginas = signal(0);
+  readonly modoEvaluaciones = signal<ModoConsultaEvaluacionesConsolidadas>('PREDETERMINADA');
+  readonly modoAplicadoEvaluaciones = signal<ModoConsultaEvaluacionesConsolidadas>('PREDETERMINADA');
+  readonly familiaEvaluacionesId = signal<number | null>(null);
+  readonly versionEvaluacionesId = signal<number | null>(null);
+  readonly registradorEvaluacionesId = signal<number | null>(null);
+  readonly fechaDesdeEvaluaciones = signal('');
+  readonly fechaHastaEvaluaciones = signal('');
+  readonly errorValidacionEvaluaciones = signal<string | null>(null);
+  readonly sinAutorizacionEvaluaciones = signal(false);
+  readonly sinFamiliaPredeterminadaEvaluaciones = signal(false);
+  readonly estadoOpcionesEvaluaciones = signal<EstadoOpcionesConsolidado>('initial');
+  readonly errorOpcionesEvaluaciones = signal<string | null>(null);
+  readonly familiaResueltaEvaluaciones = signal<{ id: number; codigo: string; nombre: string } | null>(null);
+  readonly opcionesEvaluaciones = signal<EvaluacionesConsolidadasOpciones>({
+    familias: [],
+    versiones: [],
+    registradores: []
+  });
+  readonly totalesEstadoEvaluacionesServidor = signal<{
+    borrador: number;
+    enRevision: number;
+    aprobadas: number;
+  } | null>(null);
+  readonly usuarioActualId = computed<number | null>(() => {
+    const auth = this.authService as AuthService & { usuario?: () => { id?: number } | null };
+    const id = typeof auth.usuario === 'function' ? Number(auth.usuario()?.id ?? 0) : 0;
+    return Number.isInteger(id) && id > 0 ? id : null;
+  });
+  readonly versionesEvaluacionesDisponibles = computed(() =>
+    this.filtrarVersionesPorContexto(
+      this.modoEvaluaciones(),
+      this.familiaEvaluacionesId(),
+      this.familiaResueltaEvaluaciones()?.id ?? null,
+      this.opcionesEvaluaciones().versiones
+    )
+  );
+  readonly registradoresEvaluacionesDisponibles = computed(() => {
+    const actualId = this.usuarioActualId();
+    return this.opcionesEvaluaciones().registradores.filter(r => actualId === null || r.registradorId !== actualId);
+  });
+  readonly evaluacionesTieneFiltrosActivos = computed(() =>
+    this.modoEvaluaciones() !== 'PREDETERMINADA'
+    || this.familiaEvaluacionesId() !== null
+    || this.versionEvaluacionesId() !== null
+    || this.registradorEvaluacionesId() !== null
+    || this.fechaDesdeEvaluaciones().trim().length > 0
+    || this.fechaHastaEvaluaciones().trim().length > 0
+    || this.filtroBuscar().trim().length > 0
+    || this.filtroEstado().trim().length > 0
+  );
 
   readonly evaluacionSeleccionada = signal<EvaluacionRiesgoDto | null>(null);
   readonly evaluacionResumenSeleccionada = signal<EvaluacionRiesgoResumenDto | null>(null);
@@ -373,16 +424,14 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   readonly ordenConsolidado = signal('fechaRegistro');
   readonly direccionConsolidado = signal<SortDirection>('desc');
 
-  readonly versionesConsolidadoDisponibles = computed(() => {
-    const modo = this.modoConsolidado();
-    const opciones = this.opcionesConsolidado().versiones;
-    if (modo === 'TODAS_AUTORIZADAS') return [];
-    const famId = modo === 'FAMILIA'
-      ? this.familiaConsolidadoId()
-      : (this.familiaResueltaConsolidado()?.id ?? null);
-    if (!famId) return [];
-    return opciones.filter(v => v.familiaId === famId);
-  });
+  readonly versionesConsolidadoDisponibles = computed(() =>
+    this.filtrarVersionesPorContexto(
+      this.modoConsolidado(),
+      this.familiaConsolidadoId(),
+      this.familiaResueltaConsolidado()?.id ?? null,
+      this.opcionesConsolidado().versiones
+    )
+  );
 
   readonly consolidadoTieneFiltrosActivos = computed(() =>
     this.modoConsolidado() !== 'PREDETERMINADA'
@@ -726,9 +775,16 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   );
 
   contarEvaluacionesPorEstado(estado: string): number {
+    const normalizado = estado.toUpperCase();
+    const totalesServidor = this.totalesEstadoEvaluacionesServidor();
+    if (totalesServidor) {
+      if (normalizado === 'BORRADOR') return totalesServidor.borrador;
+      if (normalizado === 'EN_REVISION') return totalesServidor.enRevision;
+      if (normalizado === 'APROBADA') return totalesServidor.aprobadas;
+    }
     const list = this.evaluaciones();
     if (!Array.isArray(list)) return 0;
-    return list.filter(e => (e?.estado || '').toUpperCase() === estado.toUpperCase()).length;
+    return list.filter(e => (e?.estado || '').toUpperCase() === normalizado).length;
   }
 
   readonly totalCompletados = computed(() => {
@@ -1227,23 +1283,58 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   }
 
   private validarRangoFechasConsolidado(): boolean {
-    const desde = this.fechaDesdeConsolidado().trim();
-    const hasta = this.fechaHastaConsolidado().trim();
+    const error = this.validarRangoFechasFiltro(this.fechaDesdeConsolidado(), this.fechaHastaConsolidado());
+    this.errorValidacionConsolidado.set(error);
+    return error === null;
+  }
+
+  private parsearIdFiltroPositivo(valor: string | number | null): number | null {
+    const parsed = valor === null || valor === '' ? null : Number(valor);
+    return parsed !== null && Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+  }
+
+  private validarRangoFechasFiltro(desdeRaw: string, hastaRaw: string): string | null {
+    const desde = (desdeRaw ?? '').trim();
+    const hasta = (hastaRaw ?? '').trim();
     const regexFecha = /^\d{4}-\d{2}-\d{2}$/;
     if (desde && !regexFecha.test(desde)) {
-      this.errorValidacionConsolidado.set('La fecha inicial debe tener formato YYYY-MM-DD.');
-      return false;
+      return 'La fecha inicial debe tener formato YYYY-MM-DD.';
     }
     if (hasta && !regexFecha.test(hasta)) {
-      this.errorValidacionConsolidado.set('La fecha final debe tener formato YYYY-MM-DD.');
-      return false;
+      return 'La fecha final debe tener formato YYYY-MM-DD.';
     }
     if (desde && hasta && desde > hasta) {
-      this.errorValidacionConsolidado.set('El rango de fechas es inválido: la fecha inicial no puede ser posterior a la fecha final.');
-      return false;
+      return 'El rango de fechas es inválido: la fecha inicial no puede ser posterior a la fecha final.';
     }
-    this.errorValidacionConsolidado.set(null);
-    return true;
+    return null;
+  }
+
+  private filtrarVersionesPorContexto(
+    modo: ModoConsultaEvaluacionesConsolidadas,
+    familiaId: number | null,
+    familiaResueltaId: number | null,
+    versiones: EvaluacionesConsolidadasOpciones['versiones']
+  ): EvaluacionesConsolidadasOpciones['versiones'] {
+    if (modo === 'TODAS_AUTORIZADAS') return [];
+    const famId = modo === 'FAMILIA' ? familiaId : familiaResueltaId;
+    if (!famId) return [];
+    return versiones.filter(v => v.familiaId === famId);
+  }
+
+  private normalizarOpcionesConsultaEvaluaciones(
+    opciones: EvaluacionesConsolidadasOpciones
+  ): EvaluacionesConsolidadasOpciones {
+    return {
+      familias: opciones.familias.map(f => ({
+        ...f,
+        nombre: normalizarMojibakeVisibleUtf8(f.nombre)
+      })),
+      versiones: opciones.versiones,
+      registradores: opciones.registradores.map(r => ({
+        ...r,
+        nombre: normalizarMojibakeVisibleUtf8(r.nombre)
+      }))
+    };
   }
 
   private validarFiltrosConsolidadoAntesDeConsultar(): boolean {
@@ -1830,16 +1921,127 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.cargarEvaluaciones();
   }
 
+  cambiarModoEvaluaciones(valor: string): void {
+    this.cancelarDebounceBuscarPendiente();
+    const modo = (valor === 'FAMILIA' || valor === 'TODAS_AUTORIZADAS' ? valor : 'PREDETERMINADA') as ModoConsultaEvaluacionesConsolidadas;
+    this.modoEvaluaciones.set(modo);
+    this.errorValidacionEvaluaciones.set(null);
+    this.versionEvaluacionesId.set(null);
+    this.registradorEvaluacionesId.set(null);
+    this.pagina.set(1);
+
+    if (modo === 'FAMILIA') {
+      const actual = this.familiaEvaluacionesId();
+      if (!actual) {
+        const familias = this.opcionesEvaluaciones().familias;
+        const candidata = familias.find(f => f.predeterminada) ?? familias[0] ?? null;
+        this.familiaEvaluacionesId.set(candidata ? candidata.familiaId : null);
+      }
+      if (this.familiaEvaluacionesId()) {
+        this.cargarEvaluaciones();
+      }
+      return;
+    }
+
+    this.familiaEvaluacionesId.set(null);
+    this.cargarEvaluaciones();
+  }
+
+  cambiarFamiliaEvaluaciones(valor: string | number | null): void {
+    this.cancelarDebounceBuscarPendiente();
+    const id = this.parsearIdFiltroPositivo(valor);
+    this.familiaEvaluacionesId.set(id);
+    this.versionEvaluacionesId.set(null);
+    this.registradorEvaluacionesId.set(null);
+    this.errorValidacionEvaluaciones.set(null);
+    this.pagina.set(1);
+    if (this.modoEvaluaciones() === 'FAMILIA' && id !== null) {
+      this.cargarEvaluaciones();
+    }
+  }
+
+  cambiarVersionEvaluaciones(valor: string | number | null): void {
+    this.cancelarDebounceBuscarPendiente();
+    const id = this.parsearIdFiltroPositivo(valor);
+    this.versionEvaluacionesId.set(id);
+    this.errorValidacionEvaluaciones.set(null);
+    this.pagina.set(1);
+    this.cargarEvaluaciones();
+  }
+
+  cambiarRegistradorEvaluaciones(valor: string | number | null): void {
+    this.cancelarDebounceBuscarPendiente();
+    const id = this.parsearIdFiltroPositivo(valor);
+    this.registradorEvaluacionesId.set(id);
+    this.errorValidacionEvaluaciones.set(null);
+    this.pagina.set(1);
+    this.cargarEvaluaciones();
+  }
+
+  cambiarFechaDesdeEvaluaciones(valor: string): void {
+    this.fechaDesdeEvaluaciones.set((valor ?? '').trim());
+    this.validarRangoFechasEvaluaciones();
+  }
+
+  cambiarFechaHastaEvaluaciones(valor: string): void {
+    this.fechaHastaEvaluaciones.set((valor ?? '').trim());
+    this.validarRangoFechasEvaluaciones();
+  }
+
+  consultarEvaluaciones(): void {
+    this.cancelarDebounceBuscarPendiente();
+    if (!this.validarFiltrosEvaluacionesAntesDeConsultar()) return;
+    this.pagina.set(1);
+    this.cargarEvaluaciones();
+  }
+
+  private validarRangoFechasEvaluaciones(): boolean {
+    const error = this.validarRangoFechasFiltro(this.fechaDesdeEvaluaciones(), this.fechaHastaEvaluaciones());
+    this.errorValidacionEvaluaciones.set(error);
+    return error === null;
+  }
+
+  private validarFiltrosEvaluacionesAntesDeConsultar(): boolean {
+    if (!this.validarRangoFechasEvaluaciones()) return false;
+    if (this.modoEvaluaciones() === 'FAMILIA' && !this.familiaEvaluacionesId()) {
+      this.errorValidacionEvaluaciones.set('Seleccione una familia para consultar en modo Por familia.');
+      return false;
+    }
+    return true;
+  }
+
+  private usaConsultaMultifamiliaEvaluaciones(): boolean {
+    const listarConsolidadas = (this.service as MatricesRiesgosService & {
+      listarEvaluacionesConsolidadas?: unknown;
+    }).listarEvaluacionesConsolidadas;
+    return typeof listarConsolidadas === 'function'
+      || this.modoEvaluaciones() !== 'PREDETERMINADA'
+      || this.familiaEvaluacionesId() !== null
+      || this.versionEvaluacionesId() !== null
+      || this.registradorEvaluacionesId() !== null
+      || this.fechaDesdeEvaluaciones().trim().length > 0
+      || this.fechaHastaEvaluaciones().trim().length > 0;
+  }
+
   limpiarFiltrosEvaluaciones(): void {
     this.cancelarDebounceBuscarPendiente();
+    this.modoEvaluaciones.set('PREDETERMINADA');
+    this.familiaEvaluacionesId.set(null);
+    this.versionEvaluacionesId.set(null);
+    this.registradorEvaluacionesId.set(null);
+    this.fechaDesdeEvaluaciones.set('');
+    this.fechaHastaEvaluaciones.set('');
     this.filtroBuscar.set('');
     this.filtroEstado.set('');
+    this.ordenEvaluaciones.set('id');
+    this.direccionEvaluaciones.set('asc');
+    this.errorValidacionEvaluaciones.set(null);
     this.pagina.set(1);
     this.cargarEvaluaciones();
   }
 
   ordenarEvaluaciones(campo: string): void {
-    const camposPermitidos = ['id', 'codigo', 'version', 'estado', 'vri', 'vrr', 'nivelResidual', 'fecha'] as const;
+    const camposPermitidos = ['id', 'codigo', 'familia', 'version', 'registrador', 'estado', 'vri', 'vrr', 'nivelResidual', 'fecha'] as const;
     if (!camposPermitidos.includes(campo as (typeof camposPermitidos)[number])) return;
     const campoSeguro = campo as (typeof camposPermitidos)[number];
     if (this.ordenEvaluaciones() === campoSeguro) this.direccionEvaluaciones.update(actual => actual === 'asc' ? 'desc' : 'asc');
@@ -1849,7 +2051,13 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   }
 
   cargarEvaluaciones(): void {
-    const filtrosSnapshot = {
+    const usaMultifamilia = this.usaConsultaMultifamiliaEvaluaciones();
+    if (usaMultifamilia && !this.validarFiltrosEvaluacionesAntesDeConsultar()) {
+      return;
+    }
+
+    const modo = this.modoEvaluaciones();
+    const filtrosSnapshot: ConsultaEvaluacionPaginadaDto = {
       buscar: this.filtroBuscar().trim() || undefined,
       estado: this.filtroEstado().trim() || undefined,
       pagina: this.pagina(),
@@ -1859,6 +2067,26 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         : {})
     };
 
+    if (usaMultifamilia) {
+      filtrosSnapshot.modo = modo;
+      filtrosSnapshot.incluirOpciones = true;
+      if (modo === 'FAMILIA') {
+        filtrosSnapshot.familiaId = this.familiaEvaluacionesId();
+        if (this.versionEvaluacionesId()) filtrosSnapshot.versionId = this.versionEvaluacionesId();
+      } else if (modo === 'PREDETERMINADA' && this.versionEvaluacionesId()) {
+        filtrosSnapshot.versionId = this.versionEvaluacionesId();
+      }
+      if (this.registradorEvaluacionesId()) {
+        filtrosSnapshot.registradorId = this.registradorEvaluacionesId();
+      }
+      if (this.fechaDesdeEvaluaciones().trim()) {
+        filtrosSnapshot.fechaRegistroDesde = this.fechaDesdeEvaluaciones().trim();
+      }
+      if (this.fechaHastaEvaluaciones().trim()) {
+        filtrosSnapshot.fechaRegistroHasta = this.fechaHastaEvaluaciones().trim();
+      }
+    }
+
     const solicitudId = ++this.secuenciaCargaEvaluaciones;
 
     this.suscripcionEvaluaciones?.unsubscribe();
@@ -1866,6 +2094,11 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
     this.cargandoEvaluaciones.set(true);
     this.errorEvaluaciones.set(null);
+    this.sinAutorizacionEvaluaciones.set(false);
+    if (usaMultifamilia && this.estadoOpcionesEvaluaciones() !== 'loaded') {
+      this.estadoOpcionesEvaluaciones.set('options-loading');
+    }
+    this.errorOpcionesEvaluaciones.set(null);
 
     this.suscripcionEvaluaciones = this.service.listarEvaluaciones(filtrosSnapshot).subscribe({
       next: paginado => {
@@ -1876,7 +2109,9 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         const items = Array.isArray(paginado?.items)
           ? paginado.items.map(item => ({
               ...item,
-              riesgoNombre: normalizarMojibakeVisibleUtf8(item.riesgoNombre)
+              riesgoNombre: normalizarMojibakeVisibleUtf8(item.riesgoNombre),
+              familiaNombre: item.familiaNombre ? normalizarMojibakeVisibleUtf8(item.familiaNombre) : item.familiaNombre,
+              registradorNombre: item.registradorNombre ? normalizarMojibakeVisibleUtf8(item.registradorNombre) : item.registradorNombre
             }))
           : [];
         this.evaluaciones.set(items);
@@ -1891,6 +2126,43 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
           ? Math.floor(paginado.totalPaginas)
           : (filtrosSnapshot.registrosPorPagina > 0 ? Math.ceil(totalReg / filtrosSnapshot.registrosPorPagina) : 0);
         this.totalPaginas.set(totalPag);
+
+        if (typeof paginado?.totalBorrador === 'number'
+          && typeof paginado?.totalEnRevision === 'number'
+          && typeof paginado?.totalAprobadas === 'number') {
+          this.totalesEstadoEvaluacionesServidor.set({
+            borrador: paginado.totalBorrador,
+            enRevision: paginado.totalEnRevision,
+            aprobadas: paginado.totalAprobadas
+          });
+        } else {
+          this.totalesEstadoEvaluacionesServidor.set(null);
+        }
+
+        if (usaMultifamilia) {
+          this.modoAplicadoEvaluaciones.set(paginado?.modoAplicado ?? modo);
+          this.sinFamiliaPredeterminadaEvaluaciones.set(Boolean(paginado?.sinFamiliaPredeterminada));
+          this.familiaResueltaEvaluaciones.set(
+            paginado?.familiaResueltaId
+              ? {
+                  id: paginado.familiaResueltaId,
+                  codigo: paginado.familiaResueltaCodigo ?? '',
+                  nombre: normalizarMojibakeVisibleUtf8(paginado.familiaResueltaNombre ?? '')
+                }
+              : null
+          );
+
+          const opciones = paginado?.opciones;
+          if (opciones
+            && Array.isArray(opciones.familias)
+            && Array.isArray(opciones.versiones)
+            && Array.isArray(opciones.registradores)) {
+            this.opcionesEvaluaciones.set(this.normalizarOpcionesConsultaEvaluaciones(opciones));
+            this.estadoOpcionesEvaluaciones.set('loaded');
+          } else if (this.estadoOpcionesEvaluaciones() !== 'loaded') {
+            this.estadoOpcionesEvaluaciones.set('initial');
+          }
+        }
 
         let pagEfectiva = Number.isFinite(paginado?.pagina) && Math.floor(paginado.pagina) >= 1
           ? Math.floor(paginado.pagina)
@@ -1910,12 +2182,30 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
           return;
         }
 
-        const msg = this.obtenerMensajeError(error, 'No se pudieron consultar las evaluaciones.');
-        this.errorEvaluaciones.set(msg);
-        if (!this.evaluacionesInicializadas()) {
+        const status = Number((error as { status?: number })?.status ?? 0);
+        if (status === 401 || status === 403) {
+          this.sinAutorizacionEvaluaciones.set(true);
           this.evaluaciones.set([]);
           this.totalRegistros.set(0);
           this.totalPaginas.set(0);
+          this.totalesEstadoEvaluacionesServidor.set(null);
+          this.opcionesEvaluaciones.set({ familias: [], versiones: [], registradores: [] });
+          this.errorEvaluaciones.set(null);
+          this.estadoOpcionesEvaluaciones.set('options-error');
+          this.errorOpcionesEvaluaciones.set('No fue posible verificar las opciones autorizadas para esta sesión.');
+        } else {
+          const msg = this.obtenerMensajeError(error, 'No se pudieron consultar las evaluaciones.');
+          this.errorEvaluaciones.set(msg);
+          if (!this.evaluacionesInicializadas()) {
+            this.evaluaciones.set([]);
+            this.totalRegistros.set(0);
+            this.totalPaginas.set(0);
+            this.totalesEstadoEvaluacionesServidor.set(null);
+          }
+          if (usaMultifamilia && this.estadoOpcionesEvaluaciones() !== 'loaded') {
+            this.estadoOpcionesEvaluaciones.set('options-error');
+            this.errorOpcionesEvaluaciones.set('No se pudieron cargar las opciones de los filtros.');
+          }
         }
         this.cargandoEvaluaciones.set(false);
       }
@@ -1968,17 +2258,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
           && Array.isArray(opciones.familias)
           && Array.isArray(opciones.versiones)
           && Array.isArray(opciones.registradores)) {
-          this.opcionesConsolidado.set({
-            familias: opciones.familias.map(f => ({
-              ...f,
-              nombre: normalizarMojibakeVisibleUtf8(f.nombre)
-            })),
-            versiones: opciones.versiones,
-            registradores: opciones.registradores.map(r => ({
-              ...r,
-              nombre: normalizarMojibakeVisibleUtf8(r.nombre)
-            }))
-          });
+          this.opcionesConsolidado.set(this.normalizarOpcionesConsultaEvaluaciones(opciones));
           this.estadoOpcionesConsolidado.set('loaded');
         } else {
           this.opcionesConsolidado.set({ familias: [], versiones: [], registradores: [] });

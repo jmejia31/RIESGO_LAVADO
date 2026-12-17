@@ -49,6 +49,9 @@ public static class ConsultaEvaluacionesConsolidadasNormalizer
         ["version"] = "version",
         ["registrador"] = "registrador",
         ["estado"] = "estado",
+        ["vri"] = "vri",
+        ["vrr"] = "vrr",
+        ["nivelresidual"] = "nivelresidual",
         ["fecha"] = "fecharegistro",
         ["fecharegistro"] = "fecharegistro"
     };

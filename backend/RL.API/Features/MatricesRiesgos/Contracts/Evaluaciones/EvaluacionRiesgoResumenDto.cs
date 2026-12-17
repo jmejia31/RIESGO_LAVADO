@@ -11,6 +11,14 @@ public sealed class EvaluacionRiesgoResumenDto
     public long EvaVersionId { get; set; }
     public string VersionCodigo { get; set; } = string.Empty;
     public int VersionNumero { get; set; }
+    public string? VersionEtiqueta { get; set; }
+    public bool? VersionVigente { get; set; }
+    public long? FamiliaId { get; set; }
+    public string? FamiliaCodigo { get; set; }
+    public string? FamiliaNombre { get; set; }
+    public bool? FamiliaArchivada { get; set; }
+    public long? RegistradorId { get; set; }
+    public string? RegistradorNombre { get; set; }
     public string Estado { get; set; } = string.Empty;
     public int? Vri { get; set; }
     public int? Vrr { get; set; }

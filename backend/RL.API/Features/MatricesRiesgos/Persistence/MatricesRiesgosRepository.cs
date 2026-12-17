@@ -3029,12 +3029,19 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 ON f.FLU_EVALUACION_ID = e.EVA_ID";
 
         string countQuery = $@"
-            SELECT COUNT(*), COUNT(DISTINCT e.EVA_RIESGO_ID)
+            SELECT COUNT(*),
+                   COUNT(DISTINCT e.EVA_RIESGO_ID),
+                   NVL(SUM(CASE WHEN NVL(f.FLU_ESTADO, 'BORRADOR') = 'BORRADOR' THEN 1 ELSE 0 END), 0),
+                   NVL(SUM(CASE WHEN NVL(f.FLU_ESTADO, 'BORRADOR') = 'EN_REVISION' THEN 1 ELSE 0 END), 0),
+                   NVL(SUM(CASE WHEN NVL(f.FLU_ESTADO, 'BORRADOR') = 'APROBADA' THEN 1 ELSE 0 END), 0)
             {joinsSql}
             {whereSql}";
 
         int totalEvaluaciones = 0;
         int totalRiesgos = 0;
+        int totalBorrador = 0;
+        int totalEnRevision = 0;
+        int totalAprobadas = 0;
         await using (var cmdCount = CrearComando(countQuery, conn))
         {
             ClonarParametros(parameters, cmdCount);
@@ -3043,6 +3050,9 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             {
                 totalEvaluaciones = Convert.ToInt32(countReader.GetValue(0));
                 totalRiesgos = Convert.ToInt32(countReader.GetValue(1));
+                totalBorrador = Convert.ToInt32(countReader.GetValue(2));
+                totalEnRevision = Convert.ToInt32(countReader.GetValue(3));
+                totalAprobadas = Convert.ToInt32(countReader.GetValue(4));
             }
         }
 
@@ -3072,7 +3082,10 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                    u.USR_EMAIL,
                    NVL(f.FLU_ESTADO, 'BORRADOR') AS ESTADO,
                    e.EVA_FECHA_REGISTRO,
-                   CASE WHEN p.PROY_EVALUACION_ID IS NOT NULL THEN 1 ELSE 0 END AS TIENE_PROYECCION
+                   CASE WHEN p.PROY_EVALUACION_ID IS NOT NULL THEN 1 ELSE 0 END AS TIENE_PROYECCION,
+                   p.PROY_VRI,
+                   p.PROY_VRR,
+                   p.PROY_NIVEL_RESIDUAL
             {joinsSql}
             {whereSql}";
 
@@ -3136,7 +3149,10 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                     RegistradorEmail = string.IsNullOrWhiteSpace(emailRaw) ? null : emailRaw.Trim(),
                     Estado = reader.GetString(17),
                     FechaRegistro = reader.GetDateTime(18),
-                    TieneProyeccion = Convert.ToInt32(reader.GetValue(19)) == 1
+                    TieneProyeccion = Convert.ToInt32(reader.GetValue(19)) == 1,
+                    Vri = reader.IsDBNull(20) ? null : Convert.ToInt32(reader.GetValue(20)),
+                    Vrr = reader.IsDBNull(21) ? null : Convert.ToInt32(reader.GetValue(21)),
+                    NivelResidual = reader.IsDBNull(22) ? null : reader.GetString(22)
                 });
             }
         }
@@ -3152,6 +3168,9 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             RegistrosPorPagina = filtro.RegistrosPorPagina,
             TotalEvaluaciones = totalEvaluaciones,
             TotalRiesgos = totalRiesgos,
+            TotalBorrador = totalBorrador,
+            TotalEnRevision = totalEnRevision,
+            TotalAprobadas = totalAprobadas,
             ModoAplicado = filtro.Modo,
             FamiliaResueltaId = familiaResueltaId,
             FamiliaResueltaCodigo = familiaResueltaCodigo,
@@ -4337,6 +4356,9 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             "version" => $"ORDER BY fam.FAM_CODIGO {direccion}, v.VER_VERSION {direccion}, e.EVA_ID ASC",
             "registrador" => $"ORDER BY NVL(TRIM(NVL(u.USR_NOMBRE, '') || ' ' || NVL(u.USR_APELLIDO, '')), NVL(u.USR_EMAIL, '')) {direccion}, e.EVA_ID ASC",
             "estado" => $"ORDER BY NVL(f.FLU_ESTADO, 'BORRADOR') {direccion}, e.EVA_ID ASC",
+            "vri" => $"ORDER BY p.PROY_VRI {direccion}, e.EVA_ID ASC",
+            "vrr" => $"ORDER BY p.PROY_VRR {direccion}, e.EVA_ID ASC",
+            "nivelresidual" => $"ORDER BY p.PROY_NIVEL_RESIDUAL {direccion}, e.EVA_ID ASC",
             "fecharegistro" => $"ORDER BY e.EVA_FECHA_REGISTRO {direccion}, e.EVA_ID {direccion}",
             _ => $"ORDER BY e.EVA_FECHA_REGISTRO DESC, e.EVA_ID DESC"
         };
