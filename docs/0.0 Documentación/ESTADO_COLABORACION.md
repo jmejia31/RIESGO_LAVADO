@@ -1,9 +1,9 @@
-# ESTADO VIGENTE — COD — Issue #66 P06-R7 ajuste visual de Evaluaciones Consolidadas (2026-12-17 11:24 -06:00)
+# ESTADO VIGENTE — COD — Issue #66 P06-R7 ajuste visual de Evaluaciones Consolidadas (2026-12-17 11:52 -06:00)
 
 - **Baseline remoto:** `desarrollo` HEAD local/remoto `062a04e06d0e0fb6d6305564ff96ffff84f974ad`; Gate de R6 [50099188185](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50099188185) verificado `completed / success` sobre SHA `18b72ad8bb9a0123de1738c550c3bff5b003e7f4`.
-- **P06-R7:** corrección solo frontend en `MatricesRiesgosComponent`: nombres funcionales sin códigos técnicos, tarjeta “Matriz seleccionada”, filtros/acciones adaptables, sin modificar IDs enviados, consultas, backend, permisos o exportadores Excel/PDF de R6. `SOURCE_CODE_SHA=96b0eef574f8dbd7c1d0f56468fc439d7c99aa76`; ver [`ISSUE-66-P06-R7-DETALLE-VISUAL-CONSOLIDADO-2026-12-17.md`](../certificaciones/ISSUE-66-P06-R7-DETALLE-VISUAL-CONSOLIDADO-2026-12-17.md).
+- **P06-R7:** corrección solo frontend en `MatricesRiesgosComponent`: nombres funcionales sin códigos técnicos, tarjeta “Matriz seleccionada”, filtros/acciones adaptables, sin modificar IDs enviados, consultas, backend, permisos o exportadores Excel/PDF de R6. Corregida regresión global del icono Consultar, `SOURCE_CODE_SHA=161798a3ab17121b7766b0b5f1fdc0e6787b0c35`; ver [`ISSUE-66-P06-R7-DETALLE-VISUAL-CONSOLIDADO-2026-12-17.md`](../certificaciones/ISSUE-66-P06-R7-DETALLE-VISUAL-CONSOLIDADO-2026-12-17.md).
 - **Pruebas locales ejecutadas:** unitarias focales `14/14 PASS`; Playwright Chromium `1/1 PASS` con fixture y diez anchos; ESLint focal sin errores; build PASS (advertencias SCSS de presupuesto y CommonJS); `git diff --check` PASS. No se ejecutó UAT manual; no atribuir la prueba sintética a Oracle/API.
-- **Quality Gate R7:** pendiente de ejecución remota después de publicar. El Gate R6 no se reutiliza como resultado del SHA nuevo.
+- **Quality Gate:** primer Gate [50114117786](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50114117786) `failure` por una prueba global que exigía icono `view`; corregido conforme al contrato. Revalidaciones locales `3/3`, `14/14`, Playwright `1/1`; Gate del SHA corregido pendiente. El Gate R6 no sustituye ninguno de ellos.
 - **Punto de control:** `P06_R7=IMPLEMENTED`; `P06_OWNER_UAT=PENDING`; P06 permanece abierto. `P07=BLOCKED_PENDING_P06_OWNER_UAT`; P07–P17 no iniciados. Oracle institucional, `main`, producción, P05 y exportaciones R6 preservados.
 
 ---
