@@ -2871,6 +2871,436 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         };
     }
 
+    public async Task<EvaluacionesConsolidadasPaginadasDto> ListarEvaluacionesConsolidadasAsync(
+        ConsultaEvaluacionesConsolidadasNormalizada filtro,
+        long? familiaResueltaId,
+        string? familiaResueltaCodigo,
+        string? familiaResueltaNombre,
+        bool sinFamiliaPredeterminada)
+    {
+        await using var conn = _db.CreateConnection();
+        await conn.OpenAsync();
+
+        if (sinFamiliaPredeterminada)
+        {
+            EvaluacionesConsolidadasOpcionesDto? opcionesSinDefault = filtro.IncluirOpciones
+                ? await CargarOpcionesEvaluacionesConsolidadasAsync(conn, null, sinFamiliaPredeterminada: true)
+                : null;
+
+            return new EvaluacionesConsolidadasPaginadasDto
+            {
+                Items = new List<EvaluacionConsolidadaItemDto>(),
+                Pagina = 1,
+                RegistrosPorPagina = filtro.RegistrosPorPagina,
+                TotalEvaluaciones = 0,
+                TotalRiesgos = 0,
+                ModoAplicado = filtro.Modo,
+                FamiliaResueltaId = null,
+                FamiliaResueltaCodigo = null,
+                FamiliaResueltaNombre = null,
+                SinFamiliaPredeterminada = true,
+                VersionResueltaId = null,
+                Opciones = opcionesSinDefault
+            };
+        }
+
+        var whereSql = new StringBuilder(@"
+             WHERE e.EVA_ACTIVO = 1");
+        var parameters = new List<OracleParameter>();
+
+        if (familiaResueltaId.HasValue)
+        {
+            whereSql.Append(" AND v.VER_FAMILIA_ID = :familiaId");
+            parameters.Add(new OracleParameter("familiaId", familiaResueltaId.Value));
+        }
+
+        if (filtro.VersionId.HasValue)
+        {
+            whereSql.Append(" AND e.EVA_VERSION_ID = :versionId");
+            parameters.Add(new OracleParameter("versionId", filtro.VersionId.Value));
+        }
+
+        if (filtro.RiesgoId.HasValue)
+        {
+            whereSql.Append(" AND e.EVA_RIESGO_ID = :riesgoId");
+            parameters.Add(new OracleParameter("riesgoId", filtro.RiesgoId.Value));
+        }
+
+        if (filtro.RegistradorId.HasValue)
+        {
+            whereSql.Append(" AND e.EVA_USR_REGISTRO = :registradorId");
+            parameters.Add(new OracleParameter("registradorId", filtro.RegistradorId.Value));
+        }
+
+        if (filtro.FechaRegistroDesdeInclusiva.HasValue)
+        {
+            whereSql.Append(" AND e.EVA_FECHA_REGISTRO >= :fechaDesde");
+            parameters.Add(new OracleParameter("fechaDesde", OracleDbType.Date)
+            {
+                Value = filtro.FechaRegistroDesdeInclusiva.Value
+            });
+        }
+
+        if (filtro.FechaRegistroHastaExclusiva.HasValue)
+        {
+            whereSql.Append(" AND e.EVA_FECHA_REGISTRO < :fechaHastaExclusiva");
+            parameters.Add(new OracleParameter("fechaHastaExclusiva", OracleDbType.Date)
+            {
+                Value = filtro.FechaRegistroHastaExclusiva.Value
+            });
+        }
+
+        if (!string.IsNullOrWhiteSpace(filtro.Estado))
+        {
+            whereSql.Append(" AND NVL(f.FLU_ESTADO, 'BORRADOR') = :estado");
+            parameters.Add(new OracleParameter("estado", filtro.Estado));
+        }
+
+        if (!string.IsNullOrWhiteSpace(filtro.Buscar))
+        {
+            string busqueda = $"%{filtro.Buscar.ToUpperInvariant()}%";
+            whereSql.Append(@" AND (
+                UPPER(r.RIE_CODIGO) LIKE :buscar
+                OR UPPER(r.RIE_NOMBRE) LIKE :buscar
+                OR UPPER(fam.FAM_CODIGO) LIKE :buscar
+                OR UPPER(fam.FAM_NOMBRE) LIKE :buscar
+                OR UPPER(v.VER_CODIGO) LIKE :buscar
+                OR UPPER(NVL(u.USR_NOMBRE, '') || ' ' || NVL(u.USR_APELLIDO, '')) LIKE :buscar
+                OR UPPER(NVL(u.USR_EMAIL, '')) LIKE :buscar
+                OR TO_CHAR(e.EVA_ID) LIKE :buscar
+            )");
+            parameters.Add(new OracleParameter("buscar", busqueda));
+        }
+
+        const string joinsSql = @"
+              FROM RL_MR_EVALUACIONES_RIESGO e
+              JOIN RL_MR_RIESGOS r
+                ON r.RIE_ID = e.EVA_RIESGO_ID
+              JOIN RL_MR_VERSIONES_FORMULARIO v
+                ON v.VER_ID = e.EVA_VERSION_ID
+              JOIN RL_MR_FAMILIAS_FORMULARIO fam
+                ON fam.FAM_ID = v.VER_FAMILIA_ID
+              LEFT JOIN RL_USUARIOS u
+                ON u.USR_ID = e.EVA_USR_REGISTRO
+              LEFT JOIN RL_MR_PROYECCIONES_EVALUACION p
+                ON p.PROY_EVALUACION_ID = e.EVA_ID
+              LEFT JOIN (
+                    SELECT FLU_EVALUACION_ID, FLU_ESTADO
+                      FROM (
+                            SELECT FLU_EVALUACION_ID,
+                                   FLU_ESTADO,
+                                   ROW_NUMBER() OVER (
+                                       PARTITION BY FLU_EVALUACION_ID
+                                       ORDER BY FLU_FECHA DESC, FLU_ID DESC
+                                   ) RN
+                              FROM RL_MR_FLUJOS_EVALUACION
+                           )
+                     WHERE RN = 1
+              ) f
+                ON f.FLU_EVALUACION_ID = e.EVA_ID";
+
+        string countQuery = $@"
+            SELECT COUNT(*), COUNT(DISTINCT e.EVA_RIESGO_ID)
+            {joinsSql}
+            {whereSql}";
+
+        int totalEvaluaciones = 0;
+        int totalRiesgos = 0;
+        await using (var cmdCount = CrearComando(countQuery, conn))
+        {
+            ClonarParametros(parameters, cmdCount);
+            await using var countReader = await cmdCount.ExecuteReaderAsync();
+            if (await countReader.ReadAsync())
+            {
+                totalEvaluaciones = Convert.ToInt32(countReader.GetValue(0));
+                totalRiesgos = Convert.ToInt32(countReader.GetValue(1));
+            }
+        }
+
+        int paginaEfectiva = PaginacionEvaluacionesHelper.CalcularPaginaEfectiva(
+            totalEvaluaciones,
+            filtro.RegistrosPorPagina,
+            filtro.Pagina);
+
+        int offset = (paginaEfectiva - 1) * filtro.RegistrosPorPagina;
+        string selectDataSql = $@"
+            SELECT e.EVA_ID,
+                   e.EVA_RIESGO_ID,
+                   r.RIE_CODIGO,
+                   r.RIE_NOMBRE,
+                   fam.FAM_ID,
+                   fam.FAM_CODIGO,
+                   fam.FAM_NOMBRE,
+                   fam.FAM_ACTIVO,
+                   NVL(fam.FAM_ARCHIVADA, 0) AS FAM_ARCHIVADA,
+                   e.EVA_VERSION_ID,
+                   v.VER_CODIGO,
+                   v.VER_VERSION,
+                   v.VER_ESTADO,
+                   v.VER_VIGENTE,
+                   e.EVA_USR_REGISTRO,
+                   TRIM(NVL(u.USR_NOMBRE, '') || ' ' || NVL(u.USR_APELLIDO, '')) AS REGISTRADOR_NOMBRE,
+                   u.USR_EMAIL,
+                   NVL(f.FLU_ESTADO, 'BORRADOR') AS ESTADO,
+                   e.EVA_FECHA_REGISTRO,
+                   CASE WHEN p.PROY_EVALUACION_ID IS NOT NULL THEN 1 ELSE 0 END AS TIENE_PROYECCION
+            {joinsSql}
+            {whereSql}";
+
+        string paginatedQuery = $@"
+            SELECT *
+              FROM (
+                    SELECT q.*, ROWNUM NUMERO_FILA
+                      FROM (
+                            {selectDataSql}
+                            {ConstruirOrdenEvaluacionesConsolidadas(filtro)}
+                           ) q
+                     WHERE ROWNUM <= :filaFinal
+                   )
+             WHERE NUMERO_FILA > :filaInicial";
+
+        var items = new List<EvaluacionConsolidadaItemDto>();
+        await using (var cmd = CrearComando(paginatedQuery, conn))
+        {
+            ClonarParametros(parameters, cmd);
+            cmd.Parameters.Add(new OracleParameter("filaFinal", offset + filtro.RegistrosPorPagina));
+            cmd.Parameters.Add(new OracleParameter("filaInicial", offset));
+
+            await using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                long registradorId = reader.GetInt64(14);
+                string? nombreRaw = reader.IsDBNull(15) ? null : reader.GetString(15);
+                string? emailRaw = reader.IsDBNull(16) ? null : reader.GetString(16);
+                string registradorNombre = !string.IsNullOrWhiteSpace(nombreRaw)
+                    ? TextoVisibleUtf8Normalizer.Normalizar(nombreRaw.Trim())
+                    : (!string.IsNullOrWhiteSpace(emailRaw)
+                        ? emailRaw.Trim()
+                        : $"Usuario #{registradorId}");
+
+                items.Add(new EvaluacionConsolidadaItemDto
+                {
+                    EvaId = reader.GetInt64(0),
+                    EvaRiesgoId = reader.GetInt64(1),
+                    RiesgoCodigo = reader.GetString(2),
+                    RiesgoNombre = TextoVisibleUtf8Normalizer.Normalizar(reader.GetString(3)),
+                    FamiliaId = reader.GetInt64(4),
+                    FamiliaCodigo = reader.GetString(5),
+                    FamiliaNombre = TextoVisibleUtf8Normalizer.Normalizar(reader.GetString(6)),
+                    FamiliaActiva = Convert.ToInt32(reader.GetValue(7)) == 1,
+                    FamiliaArchivada = Convert.ToInt32(reader.GetValue(8)) == 1,
+                    EvaVersionId = reader.GetInt64(9),
+                    VersionCodigo = reader.GetString(10),
+                    VersionNumero = reader.GetInt32(11),
+                    VersionEstado = reader.GetString(12),
+                    VersionVigente = Convert.ToInt32(reader.GetValue(13)) == 1,
+                    RegistradorId = registradorId,
+                    RegistradorNombre = registradorNombre,
+                    RegistradorEmail = string.IsNullOrWhiteSpace(emailRaw) ? null : emailRaw.Trim(),
+                    Estado = reader.GetString(17),
+                    FechaRegistro = reader.GetDateTime(18),
+                    TieneProyeccion = Convert.ToInt32(reader.GetValue(19)) == 1
+                });
+            }
+        }
+
+        EvaluacionesConsolidadasOpcionesDto? opciones = filtro.IncluirOpciones
+            ? await CargarOpcionesEvaluacionesConsolidadasAsync(conn, familiaResueltaId, sinFamiliaPredeterminada: false)
+            : null;
+
+        return new EvaluacionesConsolidadasPaginadasDto
+        {
+            Items = items,
+            Pagina = paginaEfectiva,
+            RegistrosPorPagina = filtro.RegistrosPorPagina,
+            TotalEvaluaciones = totalEvaluaciones,
+            TotalRiesgos = totalRiesgos,
+            ModoAplicado = filtro.Modo,
+            FamiliaResueltaId = familiaResueltaId,
+            FamiliaResueltaCodigo = familiaResueltaCodigo,
+            FamiliaResueltaNombre = familiaResueltaNombre is null
+                ? null
+                : TextoVisibleUtf8Normalizer.Normalizar(familiaResueltaNombre),
+            SinFamiliaPredeterminada = false,
+            VersionResueltaId = filtro.VersionId,
+            Opciones = opciones
+        };
+    }
+
+    private static void ClonarParametros(IEnumerable<OracleParameter> origen, OracleCommand destino)
+    {
+        foreach (OracleParameter parameter in origen)
+        {
+            var copia = new OracleParameter(parameter.ParameterName, parameter.OracleDbType)
+            {
+                Value = parameter.Value
+            };
+            destino.Parameters.Add(copia);
+        }
+    }
+
+    private async Task<EvaluacionesConsolidadasOpcionesDto> CargarOpcionesEvaluacionesConsolidadasAsync(
+        OracleConnection conn,
+        long? familiaResueltaId,
+        bool sinFamiliaPredeterminada)
+    {
+        var opciones = new EvaluacionesConsolidadasOpcionesDto();
+
+        const string sqlFamilias = @"
+            SELECT fam.FAM_ID,
+                   fam.FAM_CODIGO,
+                   fam.FAM_NOMBRE,
+                   fam.FAM_ACTIVO,
+                   NVL(fam.FAM_ARCHIVADA, 0) AS FAM_ARCHIVADA,
+                   NVL(fam.FAM_PREDETERMINADA, 0) AS FAM_PREDETERMINADA,
+                   COUNT(e.EVA_ID) AS TOTAL_EVALUACIONES
+              FROM RL_MR_FAMILIAS_FORMULARIO fam
+              LEFT JOIN RL_MR_VERSIONES_FORMULARIO v
+                ON v.VER_FAMILIA_ID = fam.FAM_ID
+              LEFT JOIN RL_MR_EVALUACIONES_RIESGO e
+                ON e.EVA_VERSION_ID = v.VER_ID
+               AND e.EVA_ACTIVO = 1
+             GROUP BY fam.FAM_ID, fam.FAM_CODIGO, fam.FAM_NOMBRE, fam.FAM_ACTIVO, fam.FAM_ARCHIVADA, fam.FAM_PREDETERMINADA
+             ORDER BY NVL(fam.FAM_PREDETERMINADA, 0) DESC, fam.FAM_ACTIVO DESC, fam.FAM_CODIGO ASC";
+
+        await using (var cmdFam = CrearComando(sqlFamilias, conn))
+        await using (var rFam = await cmdFam.ExecuteReaderAsync())
+        {
+            while (await rFam.ReadAsync())
+            {
+                opciones.Familias.Add(new FamiliaOpcionConsolidadaDto
+                {
+                    FamiliaId = rFam.GetInt64(0),
+                    Codigo = rFam.GetString(1),
+                    Nombre = TextoVisibleUtf8Normalizer.Normalizar(rFam.GetString(2)),
+                    Activa = Convert.ToInt32(rFam.GetValue(3)) == 1,
+                    Archivada = Convert.ToInt32(rFam.GetValue(4)) == 1,
+                    Predeterminada = Convert.ToInt32(rFam.GetValue(5)) == 1,
+                    TotalEvaluaciones = Convert.ToInt32(rFam.GetValue(6))
+                });
+            }
+        }
+
+        if (sinFamiliaPredeterminada)
+        {
+            return opciones;
+        }
+
+        string sqlVersiones = familiaResueltaId.HasValue
+            ? @"
+                SELECT v.VER_ID,
+                       v.VER_FAMILIA_ID,
+                       v.VER_CODIGO,
+                       v.VER_VERSION,
+                       v.VER_ESTADO,
+                       v.VER_VIGENTE,
+                       COUNT(e.EVA_ID) AS TOTAL_EVALUACIONES
+                  FROM RL_MR_VERSIONES_FORMULARIO v
+                  LEFT JOIN RL_MR_EVALUACIONES_RIESGO e
+                    ON e.EVA_VERSION_ID = v.VER_ID
+                   AND e.EVA_ACTIVO = 1
+                 WHERE v.VER_FAMILIA_ID = :familiaId
+                 GROUP BY v.VER_ID, v.VER_FAMILIA_ID, v.VER_CODIGO, v.VER_VERSION, v.VER_ESTADO, v.VER_VIGENTE
+                 ORDER BY v.VER_VERSION DESC, v.VER_ID DESC"
+            : @"
+                SELECT v.VER_ID,
+                       v.VER_FAMILIA_ID,
+                       v.VER_CODIGO,
+                       v.VER_VERSION,
+                       v.VER_ESTADO,
+                       v.VER_VIGENTE,
+                       COUNT(e.EVA_ID) AS TOTAL_EVALUACIONES
+                  FROM RL_MR_VERSIONES_FORMULARIO v
+                  JOIN RL_MR_FAMILIAS_FORMULARIO fam
+                    ON fam.FAM_ID = v.VER_FAMILIA_ID
+                  LEFT JOIN RL_MR_EVALUACIONES_RIESGO e
+                    ON e.EVA_VERSION_ID = v.VER_ID
+                   AND e.EVA_ACTIVO = 1
+                 GROUP BY v.VER_ID, v.VER_FAMILIA_ID, v.VER_CODIGO, v.VER_VERSION, v.VER_ESTADO, v.VER_VIGENTE, fam.FAM_CODIGO
+                 ORDER BY fam.FAM_CODIGO ASC, v.VER_VERSION DESC, v.VER_ID DESC";
+
+        await using (var cmdVer = CrearComando(sqlVersiones, conn))
+        {
+            if (familiaResueltaId.HasValue)
+            {
+                cmdVer.Parameters.Add(new OracleParameter("familiaId", familiaResueltaId.Value));
+            }
+
+            await using var rVer = await cmdVer.ExecuteReaderAsync();
+            while (await rVer.ReadAsync())
+            {
+                opciones.Versiones.Add(new VersionOpcionConsolidadaDto
+                {
+                    VerId = rVer.GetInt64(0),
+                    FamiliaId = rVer.GetInt64(1),
+                    Codigo = rVer.GetString(2),
+                    VersionNumero = rVer.GetInt32(3),
+                    Estado = rVer.GetString(4),
+                    Vigente = Convert.ToInt32(rVer.GetValue(5)) == 1,
+                    TotalEvaluaciones = Convert.ToInt32(rVer.GetValue(6))
+                });
+            }
+        }
+
+        string sqlRegistradores = familiaResueltaId.HasValue
+            ? @"
+                SELECT e.EVA_USR_REGISTRO,
+                       TRIM(NVL(u.USR_NOMBRE, '') || ' ' || NVL(u.USR_APELLIDO, '')) AS REGISTRADOR_NOMBRE,
+                       u.USR_EMAIL,
+                       COUNT(e.EVA_ID) AS TOTAL_EVALUACIONES
+                  FROM RL_MR_EVALUACIONES_RIESGO e
+                  JOIN RL_MR_VERSIONES_FORMULARIO v
+                    ON v.VER_ID = e.EVA_VERSION_ID
+                  LEFT JOIN RL_USUARIOS u
+                    ON u.USR_ID = e.EVA_USR_REGISTRO
+                 WHERE e.EVA_ACTIVO = 1
+                   AND v.VER_FAMILIA_ID = :familiaId
+                 GROUP BY e.EVA_USR_REGISTRO, TRIM(NVL(u.USR_NOMBRE, '') || ' ' || NVL(u.USR_APELLIDO, '')), u.USR_EMAIL
+                 ORDER BY NVL(TRIM(NVL(u.USR_NOMBRE, '') || ' ' || NVL(u.USR_APELLIDO, '')), NVL(u.USR_EMAIL, '')) ASC, e.EVA_USR_REGISTRO ASC"
+            : @"
+                SELECT e.EVA_USR_REGISTRO,
+                       TRIM(NVL(u.USR_NOMBRE, '') || ' ' || NVL(u.USR_APELLIDO, '')) AS REGISTRADOR_NOMBRE,
+                       u.USR_EMAIL,
+                       COUNT(e.EVA_ID) AS TOTAL_EVALUACIONES
+                  FROM RL_MR_EVALUACIONES_RIESGO e
+                  LEFT JOIN RL_USUARIOS u
+                    ON u.USR_ID = e.EVA_USR_REGISTRO
+                 WHERE e.EVA_ACTIVO = 1
+                 GROUP BY e.EVA_USR_REGISTRO, TRIM(NVL(u.USR_NOMBRE, '') || ' ' || NVL(u.USR_APELLIDO, '')), u.USR_EMAIL
+                 ORDER BY NVL(TRIM(NVL(u.USR_NOMBRE, '') || ' ' || NVL(u.USR_APELLIDO, '')), NVL(u.USR_EMAIL, '')) ASC, e.EVA_USR_REGISTRO ASC";
+
+        await using (var cmdReg = CrearComando(sqlRegistradores, conn))
+        {
+            if (familiaResueltaId.HasValue)
+            {
+                cmdReg.Parameters.Add(new OracleParameter("familiaId", familiaResueltaId.Value));
+            }
+
+            await using var rReg = await cmdReg.ExecuteReaderAsync();
+            while (await rReg.ReadAsync())
+            {
+                long regId = rReg.GetInt64(0);
+                string? nombreRaw = rReg.IsDBNull(1) ? null : rReg.GetString(1);
+                string? emailRaw = rReg.IsDBNull(2) ? null : rReg.GetString(2);
+                string nombre = !string.IsNullOrWhiteSpace(nombreRaw)
+                    ? TextoVisibleUtf8Normalizer.Normalizar(nombreRaw.Trim())
+                    : (!string.IsNullOrWhiteSpace(emailRaw)
+                        ? emailRaw.Trim()
+                        : $"Usuario #{regId}");
+
+                opciones.Registradores.Add(new RegistradorOpcionConsolidadaDto
+                {
+                    RegistradorId = regId,
+                    Nombre = nombre,
+                    Email = string.IsNullOrWhiteSpace(emailRaw) ? null : emailRaw.Trim(),
+                    TotalEvaluaciones = Convert.ToInt32(rReg.GetValue(3))
+                });
+            }
+        }
+
+        return opciones;
+    }
+
     public async Task<long> CrearEvaluacionAsync(EvaluacionRiesgoDto dto, long usuarioId, string? ip)
     {
         ValidarDatosEvaluacion(dto);
@@ -3853,6 +4283,22 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         };
         string desempate = columna == "e.EVA_ID" ? string.Empty : ", e.EVA_ID ASC";
         return $"ORDER BY {columna} {direccion}{desempate}";
+    }
+
+    private static string ConstruirOrdenEvaluacionesConsolidadas(ConsultaEvaluacionesConsolidadasNormalizada filtro)
+    {
+        string direccion = string.Equals(filtro.Orden, "desc", StringComparison.OrdinalIgnoreCase) ? "DESC" : "ASC";
+        return filtro.OrdenarPor switch
+        {
+            "id" => $"ORDER BY e.EVA_ID {direccion}",
+            "codigo" => $"ORDER BY r.RIE_CODIGO {direccion}, e.EVA_ID ASC",
+            "familia" => $"ORDER BY fam.FAM_CODIGO {direccion}, e.EVA_ID ASC",
+            "version" => $"ORDER BY fam.FAM_CODIGO {direccion}, v.VER_VERSION {direccion}, e.EVA_ID ASC",
+            "registrador" => $"ORDER BY NVL(TRIM(NVL(u.USR_NOMBRE, '') || ' ' || NVL(u.USR_APELLIDO, '')), NVL(u.USR_EMAIL, '')) {direccion}, e.EVA_ID ASC",
+            "estado" => $"ORDER BY NVL(f.FLU_ESTADO, 'BORRADOR') {direccion}, e.EVA_ID ASC",
+            "fecharegistro" => $"ORDER BY e.EVA_FECHA_REGISTRO {direccion}, e.EVA_ID {direccion}",
+            _ => $"ORDER BY e.EVA_FECHA_REGISTRO DESC, e.EVA_ID DESC"
+        };
     }
 
     private static string ConstruirOrdenFamilias(ConsultaFamiliasFormularioPaginadaDto filtro)

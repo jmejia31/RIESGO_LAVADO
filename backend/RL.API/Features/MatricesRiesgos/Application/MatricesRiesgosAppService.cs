@@ -551,6 +551,78 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
         return ServiceResult<EvaluacionesPaginadasDto>.Ok(evaluaciones);
     }
 
+    public async Task<ServiceResult<EvaluacionesConsolidadasPaginadasDto>> ListarEvaluacionesConsolidadasAsync(
+        ConsultaEvaluacionesConsolidadasDto filtro)
+    {
+        if (!ConsultaEvaluacionesConsolidadasNormalizer.TryNormalizar(
+                filtro,
+                out ConsultaEvaluacionesConsolidadasNormalizada? normalizada,
+                out string? error)
+            || normalizada is null)
+        {
+            return ServiceResult<EvaluacionesConsolidadasPaginadasDto>.BadRequest(
+                error ?? "Los parámetros de consulta de evaluaciones consolidadas no son válidos.");
+        }
+
+        long? familiaResueltaId = null;
+        string? familiaResueltaCodigo = null;
+        string? familiaResueltaNombre = null;
+        bool sinFamiliaPredeterminada = false;
+
+        if (normalizada.Modo == ConsultaEvaluacionesConsolidadasNormalizer.ModoPredeterminada)
+        {
+            FamiliaPredeterminadaDto? predeterminada = await _repo.ObtenerFamiliaPredeterminadaAsync();
+            if (predeterminada is null || !predeterminada.Configurada || !predeterminada.FamiliaId.HasValue)
+            {
+                if (normalizada.VersionId.HasValue)
+                {
+                    return ServiceResult<EvaluacionesConsolidadasPaginadasDto>.BadRequest(
+                        "La versión especificada no es válida porque no existe una familia predeterminada disponible.");
+                }
+
+                sinFamiliaPredeterminada = true;
+            }
+            else
+            {
+                familiaResueltaId = predeterminada.FamiliaId.Value;
+                familiaResueltaCodigo = predeterminada.FamiliaCodigo;
+                familiaResueltaNombre = predeterminada.FamiliaNombre;
+            }
+        }
+        else if (normalizada.Modo == ConsultaEvaluacionesConsolidadasNormalizer.ModoFamilia)
+        {
+            FamiliaFormularioDto? familia = await _repo.ObtenerFamiliaFormularioPorIdAsync(normalizada.FamiliaId!.Value);
+            if (familia is null)
+            {
+                return ServiceResult<EvaluacionesConsolidadasPaginadasDto>.BadRequest(
+                    "La familia especificada no es válida.");
+            }
+
+            familiaResueltaId = familia.FamId;
+            familiaResueltaCodigo = familia.FamCodigo;
+            familiaResueltaNombre = familia.FamNombre;
+        }
+
+        if (normalizada.VersionId.HasValue)
+        {
+            VersionFormularioDto? version = await _repo.ObtenerVersionFormularioAsync(normalizada.VersionId.Value);
+            if (version is null || !familiaResueltaId.HasValue || version.VerFamiliaId != familiaResueltaId.Value)
+            {
+                return ServiceResult<EvaluacionesConsolidadasPaginadasDto>.BadRequest(
+                    "La versión especificada no es válida para la familia seleccionada.");
+            }
+        }
+
+        EvaluacionesConsolidadasPaginadasDto resultado = await _repo.ListarEvaluacionesConsolidadasAsync(
+            normalizada,
+            familiaResueltaId,
+            familiaResueltaCodigo,
+            familiaResueltaNombre,
+            sinFamiliaPredeterminada);
+
+        return ServiceResult<EvaluacionesConsolidadasPaginadasDto>.Ok(resultado);
+    }
+
     public async Task<ServiceResult<long>> CrearEvaluacionAsync(
         EvaluacionRiesgoDto dto,
         long usuarioId,

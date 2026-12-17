@@ -55,6 +55,12 @@ public interface IMatricesRiesgosRepository
 
     Task<EvaluacionRiesgoDto?> ObtenerEvaluacionAsync(long evaId);
     Task<EvaluacionesPaginadasDto> ListarEvaluacionesPaginadasAsync(ConsultaEvaluacionPaginadaDto filtro);
+    Task<EvaluacionesConsolidadasPaginadasDto> ListarEvaluacionesConsolidadasAsync(
+        Domain.ConsultaEvaluacionesConsolidadasNormalizada filtro,
+        long? familiaResueltaId,
+        string? familiaResueltaCodigo,
+        string? familiaResueltaNombre,
+        bool sinFamiliaPredeterminada);
     Task<long> CrearEvaluacionAsync(EvaluacionRiesgoDto dto, long usuarioId, string? ip);
     Task<bool> ActualizarEvaluacionAsync(EvaluacionRiesgoDto dto, long usuarioId, string? ip);
     Task<bool> TransicionarEstadoEvaluacionAsync(long evaId, string nuevoEstado, string? motivo, long usuarioId, string? ip);

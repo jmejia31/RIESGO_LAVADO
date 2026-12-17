@@ -309,6 +309,21 @@ public sealed class MatricesRiesgosController : ControllerBase
         }
     }
 
+    [HttpGet("evaluaciones/consolidadas")]
+    public async Task<IActionResult> ListarEvaluacionesConsolidadas([FromQuery] ConsultaEvaluacionesConsolidadasDto filtro)
+    {
+        try
+        {
+            var result = await _service.ListarEvaluacionesConsolidadasAsync(filtro);
+            return Responder(result);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error al listar evaluaciones consolidadas.");
+            return Error500(ex);
+        }
+    }
+
     [HttpPost("evaluaciones")]
     [AuditRequired("Creación y cálculo de evaluación de riesgo")]
     public async Task<IActionResult> CrearEvaluacion([FromBody] EvaluacionRiesgoDto dto)
