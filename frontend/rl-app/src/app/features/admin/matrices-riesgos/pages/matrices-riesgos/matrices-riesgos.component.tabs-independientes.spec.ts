@@ -281,7 +281,7 @@ describe('MatricesRiesgosComponent — pestañas y cargas independientes', () =>
     expect(kpis()[0].textContent).toContain('Evaluaciones consolidadas');
     expect((fixture.nativeElement as HTMLElement).querySelector('[data-kpi="matrices-registradas"]')?.textContent?.trim()).toBe('11');
     expect(component.filtroEstadoConsolidado()).toBe('TODOS');
-    expect(component['filtroReporteConsolidado']().estadoEvaluacion).toBeUndefined();
+    expect(component['consultaEvaluacionesConsolidadasActual']().estado).toBeUndefined();
     expect(kpis()[0].textContent).not.toContain('Solo evaluaciones con estado vigente APROBADA');
     expect(kpis()[0].textContent).not.toContain('Total evaluaciones');
 
