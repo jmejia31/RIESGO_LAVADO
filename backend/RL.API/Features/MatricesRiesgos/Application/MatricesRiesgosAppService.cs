@@ -1429,7 +1429,7 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
         // nunca degradar silenciosamente un contrato matemático inválido a SIN_CALCULO,
         // ni imponer frecuencia/impacto inherente a formularios legítimamente sin cálculo.
         EvaluationCalculationClassification contract =
-            EvaluationCalculationContractClassifier.Classify(definicionFormulario, hasGovernedBindings: false);
+            EvaluationCalculationContractClassifier.Classify(definicionFormulario, hasGovernedBindings: false, answersJson: dto.EvaDataJson);
 
         if (contract.Mode == EvaluationCalculationMode.Inconsistente)
         {

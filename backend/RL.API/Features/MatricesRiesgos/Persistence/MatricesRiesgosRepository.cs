@@ -3359,9 +3359,13 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 dto.EvaVersionId,
                 exigirVigente: true);
             string definicionVersion = await ObtenerJsonVersionAsync(conn, trans, dto.EvaVersionId);
-            string calculosJson = IncorporarMetadatosRegla(
-                dto.EvaDataCalcJson,
-                regla);
+            string calculosJson = regla is null
+                ? dto.EvaDataCalcJson
+                : IncorporarMetadatosRegla(
+                    dto.EvaDataCalcJson,
+                    regla.Codigo,
+                    regla.Version,
+                    regla.AlgoritmoId);
             long evaluacionId = await ObtenerSiguienteSecuenciaAsync(conn, trans, "SEQ_RL_MR_EVALUACIONES");
             ProyeccionEvaluacion? proyeccion = IntentarConstruirProyeccion(dto, definicionVersion);
             string codigoRiesgo = await ObtenerCodigoRiesgoAsync(conn, trans, dto.EvaRiesgoId);
@@ -3486,9 +3490,13 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 versionFormularioId,
                 exigirVigente: false);
             string definicionVersion = await ObtenerJsonVersionAsync(conn, trans, versionFormularioId);
-            string calculosJson = IncorporarMetadatosRegla(
-                dto.EvaDataCalcJson,
-                regla);
+            string calculosJson = regla is null
+                ? dto.EvaDataCalcJson
+                : IncorporarMetadatosRegla(
+                    dto.EvaDataCalcJson,
+                    regla.Codigo,
+                    regla.Version,
+                    regla.AlgoritmoId);
 
             const string sqlUpdate = @"
                 UPDATE RL_MR_EVALUACIONES_RIESGO
@@ -4649,7 +4657,9 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
 
     private static string IncorporarMetadatosRegla(
         string calculosJson,
-        ReglaCalculoResuelta? regla)
+        string reglaCodigo,
+        string reglaVersion,
+        string algoritmoId)
     {
         JsonNode? raiz;
         try
@@ -4666,12 +4676,9 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             throw new ArgumentException("Los resultados calculados deben ser un objeto JSON.", nameof(calculosJson));
         }
 
-        if (regla is not null)
-        {
-            calculos["reglaCodigo"] = regla.Codigo;
-            calculos["reglaVersion"] = regla.Version;
-            calculos["algoritmoId"] = regla.AlgoritmoId;
-        }
+        calculos["reglaCodigo"] = reglaCodigo;
+        calculos["reglaVersion"] = reglaVersion;
+        calculos["algoritmoId"] = algoritmoId;
 
         return calculos.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
     }

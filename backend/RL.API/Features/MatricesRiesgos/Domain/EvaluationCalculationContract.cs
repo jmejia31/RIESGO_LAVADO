@@ -35,7 +35,10 @@ public static class EvaluationCalculationContractClassifier
         "calculos"
     ];
 
-    public static EvaluationCalculationClassification Classify(string? definitionJson, bool hasGovernedBindings)
+    public static EvaluationCalculationClassification Classify(
+        string? definitionJson,
+        bool hasGovernedBindings,
+        string? answersJson = null)
     {
         if (string.IsNullOrWhiteSpace(definitionJson))
         {
@@ -82,6 +85,7 @@ public static class EvaluationCalculationContractClassifier
             bool hasBrokenFormulaField = false;
             bool hasFrecuenciaInherente = false;
             bool hasImpactoInherente = false;
+            int declaredFieldCount = 0;
 
             if (TryGetPropertyIgnoreCase(root, "secciones", out JsonElement secciones)
                 && secciones.ValueKind == JsonValueKind.Array)
@@ -95,6 +99,7 @@ public static class EvaluationCalculationContractClassifier
                     foreach (JsonElement campo in campos.EnumerateArray())
                     {
                         if (campo.ValueKind != JsonValueKind.Object) continue;
+                        declaredFieldCount++;
                         string clave = ReadString(campo, "clave") ?? ReadString(campo, "key") ?? string.Empty;
                         string tipo = (ReadString(campo, "tipo") ?? ReadString(campo, "type") ?? string.Empty).Trim();
 
@@ -158,7 +163,7 @@ public static class EvaluationCalculationContractClassifier
                 return new EvaluationCalculationClassification(EvaluationCalculationMode.InlineDsl);
             }
 
-            if (hasFrecuenciaInherente && hasImpactoInherente)
+            if ((hasFrecuenciaInherente && hasImpactoInherente) || declaredFieldCount == 0)
             {
                 return new EvaluationCalculationClassification(EvaluationCalculationMode.InstitucionalLegacy);
             }
