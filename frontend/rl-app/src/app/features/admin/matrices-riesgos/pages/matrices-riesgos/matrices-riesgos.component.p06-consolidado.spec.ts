@@ -176,7 +176,7 @@ describe('MatricesRiesgosComponent — P06 Evaluaciones Consolidadas', () => {
 
     const consultar = panel.querySelector('[aria-label="Consultar evaluaciones consolidadas"]') as HTMLButtonElement;
     const restablecer = panel.querySelector('[aria-label="Restablecer filtros del consolidado"]') as HTMLButtonElement;
-    expect(consultar.querySelector('app-action-icon')?.getAttribute('action')).toBe('search');
+    expect(consultar.querySelector('app-action-icon')?.getAttribute('action')).toBe('view');
     expect(restablecer.querySelector('app-action-icon')?.getAttribute('action')).toBe('clear-filters');
   });
 
