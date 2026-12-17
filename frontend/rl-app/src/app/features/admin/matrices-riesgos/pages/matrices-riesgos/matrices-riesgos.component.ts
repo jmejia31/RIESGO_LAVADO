@@ -2038,14 +2038,14 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         if (esExcel) {
           void this.reportPreview.openExcelBlob(
             blob,
-            'Evaluaciones_Consolidadas.xlsx',
+            'Matriz_Riesgos.xlsx',
             'Vista previa de evaluaciones consolidadas',
             'Revise las evaluaciones y filtros aplicados antes de descargar el libro Excel.'
           );
         } else {
           this.reportPreview.openPdf(
             blob,
-            'Evaluaciones_Consolidadas.pdf',
+            'Matriz_Riesgos.pdf',
             'Vista previa del reporte de evaluaciones consolidadas',
             'Revise las evaluaciones y filtros aplicados antes de descargar el documento.'
           );

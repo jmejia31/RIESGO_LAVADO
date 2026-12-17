@@ -92,10 +92,10 @@ async function preparar(page: Page): Promise<void> {
         { codigo: 'RECHAZADA', etiqueta: 'Rechazada' }
       ];
     }
-    else if (path.endsWith('/reportes/consolidado.pdf')) {
+    else if (path.endsWith('/reportes/consolidado.pdf') || path.endsWith('/reportes/evaluaciones-consolidadas.pdf')) {
       return route.fulfill({ status: 200, contentType: 'application/pdf', body: Buffer.from(pdfFixture) });
     }
-    if (path.endsWith('/reportes/consolidado.xlsx')) {
+    if (path.endsWith('/reportes/consolidado.xlsx') || path.endsWith('/reportes/evaluaciones-consolidadas.xlsx')) {
       const canonicalFields = JSON.parse(await readFile(resolve(process.cwd(), '../../backend/RL.API/Features/MatricesRiesgos/Contracts/matriz_riesgos_82_campos_manifest.json'), 'utf8')) as Array<{ number: number; label: string }>;
       const reportWorkbook = new ExcelJS.Workbook();
       const reportSheet = reportWorkbook.addWorksheet('Matriz Consolidada');
