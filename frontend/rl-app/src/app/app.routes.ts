@@ -4,6 +4,38 @@ import { authGuard } from './core/guards/auth.guard';
 import { moduloGuard } from './core/guards/modulo.guard';
 import { AuthService } from './core/auth/auth.service';
 
+export function resolverRutaInicial(modulosIds?: readonly number[] | null): string {
+  const ids = modulosIds ?? [];
+  if (ids.includes(10)) {
+    return '/matrices-riesgos';
+  }
+  if (ids.includes(2)) {
+    return '/usuarios';
+  }
+  if (ids.includes(3)) {
+    return '/configuracion';
+  }
+  if (ids.includes(4)) {
+    return '/monitoreo-listas';
+  }
+  if (ids.includes(5)) {
+    return '/bitacora';
+  }
+  if (ids.includes(6)) {
+    return '/tipo-listas';
+  }
+  if (ids.includes(7)) {
+    return '/cargar-listas';
+  }
+  if (ids.includes(8)) {
+    return '/coincidencias-patrono';
+  }
+  if (ids.includes(9)) {
+    return '/coincidencias-empleado';
+  }
+  return '/sin-acceso';
+}
+
 export const routes: Routes = [
   {
     path: 'login',
@@ -22,7 +54,7 @@ export const routes: Routes = [
     children: [
       {
         path: 'home',
-        // Ruta técnica: redirige al primer módulo autorizado del usuario.
+        // Ruta técnica: prioriza /matrices-riesgos si tiene módulo 10 efectivo; si no, primer módulo autorizado o /sin-acceso.
         loadComponent: () => import('./shared/pages/sin-acceso/sin-acceso.component').then(m => m.SinAccesoComponent),
         canActivate: [() => {
           const auth = inject(AuthService);
@@ -37,44 +69,7 @@ export const routes: Routes = [
             router.navigate(['/login'], { queryParams: { razon: 'cambio-password' } });
             return false;
           }
-          const ids = usr.modulosIds ?? [];
-          if (ids.includes(2)) {
-            router.navigate(['/usuarios']);
-            return false;
-          }
-          if (ids.includes(3)) {
-            router.navigate(['/configuracion']);
-            return false;
-          }
-          if (ids.includes(4)) {
-            router.navigate(['/monitoreo-listas']);
-            return false;
-          }
-          if (ids.includes(5)) {
-            router.navigate(['/bitacora']);
-            return false;
-          }
-          if (ids.includes(6)) {
-            router.navigate(['/tipo-listas']);
-            return false;
-          }
-          if (ids.includes(7)) {
-            router.navigate(['/cargar-listas']);
-            return false;
-          }
-          if (ids.includes(8)) {
-            router.navigate(['/coincidencias-patrono']);
-            return false;
-          }
-          if (ids.includes(9)) {
-            router.navigate(['/coincidencias-empleado']);
-            return false;
-          }
-          if (ids.includes(10)) {
-            router.navigate(['/matrices-riesgos']);
-            return false;
-          }
-          router.navigate(['/sin-acceso']);
+          router.navigate([resolverRutaInicial(usr.modulosIds)]);
           return false;
         }]
       },

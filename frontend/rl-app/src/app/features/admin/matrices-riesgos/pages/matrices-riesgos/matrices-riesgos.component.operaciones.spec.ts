@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+﻿import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
 import { EvaluacionRiesgoDto, EvaluacionRiesgoResumenDto, VersionFormularioDto } from '../../models/matrices-riesgos.models';
@@ -6,7 +6,7 @@ import { MatricesRiesgosComponent } from './matrices-riesgos.component';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 
-describe('MatricesRiesgosComponent — operaciones del componente', () => {
+describe('MatricesRiesgosComponent â€” operaciones del componente', () => {
   let fixture: ComponentFixture<MatricesRiesgosComponent>;
   let component: MatricesRiesgosComponent;
   let service: Record<string, ReturnType<typeof vi.fn>>;
@@ -111,6 +111,7 @@ describe('MatricesRiesgosComponent — operaciones del componente', () => {
       })),
 obtenerConsolidado: vi.fn().mockReturnValue(of([])),
       obtenerConsolidadoPaginado: vi.fn().mockReturnValue(of({ items: [], pagina: 1, tamanoPagina: 10, totalRegistros: 0, totalPaginas: 0, totales: { totalRiesgos: 0, totalConEvaluacionOficial: 0, totalSinEvaluacionOficial: 0, totalAltoCritico: 0 } })),
+      listarEvaluacionesConsolidadas: vi.fn().mockReturnValue(of({ items: [], pagina: 1, registrosPorPagina: 10, totalEvaluaciones: 0, totalRiesgos: 0, totalRegistros: 0, totalPaginas: 0, modoAplicado: 'PREDETERMINADA', familiaResueltaId: 1, familiaResueltaCodigo: 'MATRIZ_RIESGOS_LAFT', familiaResueltaNombre: 'Matriz LAFT', sinFamiliaPredeterminada: false, versionResueltaId: null, opciones: { familias: [], versiones: [], registradores: [] } })),
       descargarConsolidadoExcel: vi.fn().mockReturnValue(of(new Blob(['excel']))),
       descargarConsolidadoPdf: vi.fn().mockReturnValue(of(new Blob(['pdf']))),
       listarHistorialVersionesFormulario: vi.fn().mockReturnValue(of([version])),
@@ -165,7 +166,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(service['obtenerVersionVigenteFormulario']).toHaveBeenLastCalledWith('FORM_B');
   });
 
-  it('responde a Escape solo para diálogos administrados por el componente padre', () => {
+  it('responde a Escape solo para diÃ¡logos administrados por el componente padre', () => {
     const event = new Event('keydown', { cancelable: true });
     const preventDefault = vi.spyOn(event, 'preventDefault');
 
@@ -206,7 +207,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.errorEvaluaciones()).toBe('Evaluaciones no disponibles');
     expect(component.cargandoEvaluaciones()).toBe(false);
 
-    service['obtenerConsolidadoPaginado'].mockReturnValue(throwError(() => ({ error: { errors: { filtro: ['Filtro invalido'] } } })));
+    service['listarEvaluacionesConsolidadas'].mockReturnValue(throwError(() => ({ error: { errors: { filtro: ['Filtro invalido'] } } })));
     component.cargarConsolidado();
     expect(component.errorConsolidado()).toBe('Filtro invalido');
     expect(component.cargandoConsolidado()).toBe(false);
@@ -223,7 +224,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(() => component.cargarRiesgos()).not.toThrow();
     expect(component.riesgos()).toEqual([]);
 
-    service['obtenerConsolidadoPaginado'].mockReturnValue(of({
+    service['listarEvaluacionesConsolidadas'].mockReturnValue(of({
       items: { invalid: true },
       pagina: 1,
       tamanoPagina: 25,
@@ -232,7 +233,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
       totales: null
     }));
     expect(() => component.cargarConsolidado()).not.toThrow();
-    expect(component.consolidado()).toEqual([]);
+    expect(component.consolidadoEvaluaciones()).toEqual([]);
     expect(component.totalRegistrosConsolidado()).toBe(0);
     expect(component.totalPaginasServidorConsolidado()).toBe(0);
     expect(component.totalesConsolidado()).toEqual({
@@ -311,7 +312,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.error()).toBe('PDF no disponible');
   });
 
-  it('rechaza crear una versión si el contexto de familia es inválido', () => {
+  it('rechaza crear una versiÃ³n si el contexto de familia es invÃ¡lido', () => {
     component.crearNuevaVersionDesdeDetalle({ famId: 0 } as never);
     expect(component.error()).toContain('familia');
     expect(service['crearBorradorFormulario']).not.toHaveBeenCalled();

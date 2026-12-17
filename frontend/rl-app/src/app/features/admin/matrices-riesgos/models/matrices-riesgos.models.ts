@@ -340,3 +340,98 @@ export interface DefinicionFormularioEditable {
   catalogos?: CatalogoMatrices[];
   reglas?: Array<{ codigo: string; version: string; algoritmoId?: string; parametros?: unknown }>;
 }
+
+
+export type ModoConsultaEvaluacionesConsolidadas = 'PREDETERMINADA' | 'FAMILIA' | 'TODAS_AUTORIZADAS';
+
+export interface ConsultaEvaluacionesConsolidadas {
+  pagina?: number;
+  registrosPorPagina?: number;
+  modo?: ModoConsultaEvaluacionesConsolidadas;
+  familiaId?: number | null;
+  versionId?: number | null;
+  riesgoId?: number | null;
+  registradorId?: number | null;
+  fechaRegistroDesde?: string | null;
+  fechaRegistroHasta?: string | null;
+  estado?: string | null;
+  buscar?: string | null;
+  ordenarPor?: string | null;
+  orden?: 'asc' | 'desc';
+  incluirOpciones?: boolean;
+}
+
+export interface EvaluacionConsolidadaItem {
+  evaId: number;
+  evaRiesgoId: number;
+  riesgoCodigo: string;
+  riesgoNombre: string;
+  familiaId: number;
+  familiaCodigo: string;
+  familiaNombre: string;
+  familiaActiva: boolean;
+  familiaArchivada: boolean;
+  evaVersionId: number;
+  versionCodigo: string;
+  versionNumero: number;
+  versionEtiqueta: string;
+  versionEstado: string;
+  versionVigente: boolean;
+  registradorId: number;
+  registradorNombre: string;
+  registradorEmail?: string | null;
+  estado: string;
+  fechaRegistro: string;
+  tieneProyeccion: boolean;
+}
+
+export interface FamiliaOpcionConsolidada {
+  familiaId: number;
+  codigo: string;
+  nombre: string;
+  activa: boolean;
+  archivada: boolean;
+  predeterminada: boolean;
+  totalEvaluaciones: number;
+}
+
+export interface VersionOpcionConsolidada {
+  verId: number;
+  familiaId: number;
+  codigo: string;
+  versionNumero: number;
+  versionEtiqueta: string;
+  estado: string;
+  vigente: boolean;
+  totalEvaluaciones: number;
+}
+
+export interface RegistradorOpcionConsolidada {
+  registradorId: number;
+  nombre: string;
+  email?: string | null;
+  totalEvaluaciones: number;
+}
+
+export interface EvaluacionesConsolidadasOpciones {
+  familias: FamiliaOpcionConsolidada[];
+  versiones: VersionOpcionConsolidada[];
+  registradores: RegistradorOpcionConsolidada[];
+}
+
+export interface EvaluacionesConsolidadasPaginadas {
+  items: EvaluacionConsolidadaItem[];
+  pagina: number;
+  registrosPorPagina: number;
+  totalEvaluaciones: number;
+  totalRiesgos: number;
+  totalRegistros: number;
+  totalPaginas: number;
+  modoAplicado: ModoConsultaEvaluacionesConsolidadas;
+  familiaResueltaId: number | null;
+  familiaResueltaCodigo: string | null;
+  familiaResueltaNombre: string | null;
+  sinFamiliaPredeterminada: boolean;
+  versionResueltaId: number | null;
+  opciones: EvaluacionesConsolidadasOpciones | null;
+}

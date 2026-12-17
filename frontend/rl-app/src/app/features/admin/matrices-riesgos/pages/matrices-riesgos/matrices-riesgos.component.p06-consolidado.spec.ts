@@ -1,0 +1,264 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Subject, of, throwError } from 'rxjs';
+import { MatricesRiesgosComponent } from './matrices-riesgos.component';
+import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
+import { AuthService } from '../../../../../core/auth/auth.service';
+import { GlobalHttpStateService } from '../../../../../core/services/global-http-state.service';
+import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
+import { EvaluacionesConsolidadasPaginadas } from '../../models/matrices-riesgos.models';
+
+describe('MatricesRiesgosComponent — P06 Evaluaciones Consolidadas', () => {
+  let fixture: ComponentFixture<MatricesRiesgosComponent>;
+  let component: MatricesRiesgosComponent;
+  let serviceMock: Record<string, ReturnType<typeof vi.fn>>;
+
+  const baseResponse = (overrides: Partial<EvaluacionesConsolidadasPaginadas> = {}): EvaluacionesConsolidadasPaginadas => ({
+    items: [
+      {
+        evaId: 501,
+        evaRiesgoId: 10,
+        riesgoCodigo: 'R-010',
+        riesgoNombre: 'Riesgo compartido',
+        familiaId: 1,
+        familiaCodigo: 'FAM_A',
+        familiaNombre: 'Familia A',
+        familiaActiva: true,
+        familiaArchivada: false,
+        evaVersionId: 101,
+        versionCodigo: 'FAM_A_V1',
+        versionNumero: 1,
+        versionEtiqueta: 'v1',
+        versionEstado: 'RETIRED',
+        versionVigente: false,
+        registradorId: 7,
+        registradorNombre: 'Ana Registradora',
+        registradorEmail: 'ana@ihss.local',
+        estado: 'APROBADA',
+        fechaRegistro: '2026-03-31T10:15:00',
+        tieneProyeccion: true
+      },
+      {
+        evaId: 502,
+        evaRiesgoId: 10,
+        riesgoCodigo: 'R-010',
+        riesgoNombre: 'Riesgo compartido',
+        familiaId: 1,
+        familiaCodigo: 'FAM_A',
+        familiaNombre: 'Familia A',
+        familiaActiva: true,
+        familiaArchivada: false,
+        evaVersionId: 102,
+        versionCodigo: 'FAM_A_V2',
+        versionNumero: 2,
+        versionEtiqueta: 'v2',
+        versionEstado: 'PUBLISHED',
+        versionVigente: true,
+        registradorId: 8,
+        registradorNombre: 'Bruno Analista',
+        registradorEmail: 'bruno@ihss.local',
+        estado: 'BORRADOR',
+        fechaRegistro: '2026-03-31T23:59:59',
+        tieneProyeccion: false
+      }
+    ],
+    pagina: 1,
+    registrosPorPagina: 10,
+    totalEvaluaciones: 205,
+    totalRiesgos: 198,
+    totalRegistros: 205,
+    totalPaginas: 21,
+    modoAplicado: 'PREDETERMINADA',
+    familiaResueltaId: 1,
+    familiaResueltaCodigo: 'FAM_A',
+    familiaResueltaNombre: 'Familia A',
+    sinFamiliaPredeterminada: false,
+    versionResueltaId: null,
+    opciones: {
+      familias: [
+        { familiaId: 1, codigo: 'FAM_A', nombre: 'Familia A', activa: true, archivada: false, predeterminada: true, totalEvaluaciones: 25 },
+        { familiaId: 2, codigo: 'FAM_B', nombre: 'Familia B', activa: true, archivada: false, predeterminada: false, totalEvaluaciones: 180 },
+        { familiaId: 3, codigo: 'FAM_ARCH', nombre: 'Familia Archivada', activa: false, archivada: true, predeterminada: false, totalEvaluaciones: 2 }
+      ],
+      versiones: [
+        { verId: 101, familiaId: 1, codigo: 'FAM_A_V1', versionNumero: 1, versionEtiqueta: 'v1', estado: 'RETIRED', vigente: false, totalEvaluaciones: 10 },
+        { verId: 102, familiaId: 1, codigo: 'FAM_A_V2', versionNumero: 2, versionEtiqueta: 'v2', estado: 'PUBLISHED', vigente: true, totalEvaluaciones: 15 }
+      ],
+      registradores: [
+        { registradorId: 7, nombre: 'Ana Registradora', email: 'ana@ihss.local', totalEvaluaciones: 120 },
+        { registradorId: 8, nombre: 'Bruno Analista', email: 'bruno@ihss.local', totalEvaluaciones: 85 }
+      ]
+    },
+    ...overrides
+  });
+
+  beforeEach(async () => {
+    serviceMock = {
+      obtenerFamiliaPredeterminada: vi.fn().mockReturnValue(of({ configurada: true, familiaId: 1, familiaCodigo: 'FAM_A', familiaNombre: 'Familia A', tieneVersionVigente: true, versionVigenteId: 102, versionCodigo: 'FAM_A_V2', version: 2 })),
+      obtenerVersionVigenteFormulario: vi.fn().mockReturnValue(of({ verId: 102, verFamiliaId: 1, verCodigo: 'FAM_A_V2', verVersion: 2, verJson: '{"secciones":[]}', verHash: 'h', verEstado: 'PUBLISHED', verVigente: true, verFechaCreacion: '2026-01-01', verUsrCreacion: 1 })),
+      obtenerVersionFormulario: vi.fn().mockReturnValue(of({ verId: 102, verFamiliaId: 1, verCodigo: 'FAM_A_V2', verVersion: 2, verJson: '{"secciones":[]}', verHash: 'h', verEstado: 'PUBLISHED', verVigente: true, verFechaCreacion: '2026-01-01', verUsrCreacion: 1 })),
+      metodologiaVigente: vi.fn().mockReturnValue(of({ versionFormularioId: 102, codigo: 'FAM_A_V2', version: 2, secciones: [], catalogos: [], reglas: [] })),
+      metodologiaPorVersion: vi.fn().mockReturnValue(of({ versionFormularioId: 102, codigo: 'FAM_A_V2', version: 2, secciones: [], catalogos: [], reglas: [] })),
+      obtenerCatalogoEstadosEvaluacion: vi.fn().mockReturnValue(of([
+        { codigo: 'APROBADA', etiqueta: 'Aprobada' },
+        { codigo: 'BORRADOR', etiqueta: 'Borrador' },
+        { codigo: 'EN_REVISION', etiqueta: 'En revisión' }
+      ])),
+      listarFamiliasFormularioPaginadas: vi.fn().mockReturnValue(of({ items: [], pagina: 1, tamanoPagina: 10, totalRegistros: 0, totalPaginas: 0 })),
+      listarRiesgosPaginados: vi.fn().mockReturnValue(of({ items: [], pagina: 1, tamanoPagina: 200, totalRegistros: 0, totalPaginas: 0 })),
+      listarEvaluaciones: vi.fn().mockReturnValue(of({ items: [], pagina: 1, registrosPorPagina: 10, totalRegistros: 0, totalPaginas: 0 })),
+      listarEvaluacionesConsolidadas: vi.fn().mockReturnValue(of(baseResponse())),
+      obtenerEvaluacion: vi.fn().mockReturnValue(of({ evaId: 501, evaRiesgoId: 10, evaVersionId: 101, evaDatosJson: '{}', evaCalculosJson: '{}', evaEstado: 'APROBADA' })),
+      obtenerProyeccionEvaluacion: vi.fn().mockReturnValue(of(null)),
+      listarControlesEvaluacion: vi.fn().mockReturnValue(of([])),
+      obtenerMitigacionBloque4: vi.fn().mockReturnValue(of({ cantidadAcciones: 0, planes: [] })),
+      obtenerBloque6: vi.fn().mockReturnValue(of({ senalesAlerta: [], estadoRiesgo: null, controles: [], observacionesArea: null, observacionesUgr: null, puedeEditarObservacionesArea: false, puedeEditarObservacionesUgr: false })),
+      obtenerFlujos: vi.fn().mockReturnValue(of([])),
+      listarHistorialVersionesFormulario: vi.fn().mockReturnValue(of([])),
+      obtenerConsolidadoPaginado: vi.fn().mockReturnValue(of({ items: [], pagina: 1, tamanoPagina: 10, totalRegistros: 0, totalPaginas: 0, totales: { totalRiesgos: 0, totalConEvaluacionOficial: 0, totalSinEvaluacionOficial: 0, totalAltoCritico: 0 } }))
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [MatricesRiesgosComponent],
+      providers: [
+        { provide: MatricesRiesgosService, useValue: serviceMock },
+        { provide: AuthService, useValue: { tieneRol: vi.fn().mockReturnValue(true) } },
+        { provide: GlobalHttpStateService, useValue: { limpiarError: vi.fn() } },
+        { provide: InstitutionalConfirmationService, useValue: { confirm: vi.fn().mockResolvedValue(false) } }
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(MatricesRiesgosComponent);
+    component = fixture.componentInstance;
+  });
+
+  it('muestra dos filas distintas del mismo riesgo, KPIs reales (205 vs 198) y etiquetas vN históricas', () => {
+    component.seleccionarTab('consolidado');
+    fixture.detectChanges();
+
+    const rows = fixture.nativeElement.querySelectorAll('#panel-consolidado tbody tr[data-evaluacion-id]');
+    expect(rows.length).toBe(2);
+    expect(rows[0].getAttribute('data-evaluacion-id')).toBe('501');
+    expect(rows[1].getAttribute('data-evaluacion-id')).toBe('502');
+    expect(fixture.nativeElement.querySelector('[data-kpi="matrices-registradas"]').textContent.trim()).toBe('205');
+    expect(fixture.nativeElement.querySelector('[data-kpi="riesgos-distintos"]').textContent.trim()).toBe('198');
+    expect(fixture.nativeElement.textContent).toContain('v1');
+    expect(fixture.nativeElement.textContent).toContain('Histórica');
+    expect(fixture.nativeElement.textContent).toContain('Ana Registradora');
+  });
+
+  it('soporta H01=A (versión histórica en PREDETERMINADA), cambio de modos y limpieza de selecciones incompatibles', () => {
+    component.seleccionarTab('consolidado');
+    serviceMock['listarEvaluacionesConsolidadas'].mockClear();
+
+    // H01=A: versión histórica v1 dentro de PREDETERMINADA
+    component.cambiarVersionConsolidado('101');
+    expect(serviceMock['listarEvaluacionesConsolidadas']).toHaveBeenLastCalledWith(expect.objectContaining({
+      modo: 'PREDETERMINADA',
+      versionId: 101
+    }));
+
+    // Cambiar a FAMILIA limpia versión previa y selecciona familia
+    component.cambiarModoConsolidado('FAMILIA');
+    expect(component.versionConsolidadoId()).toBeNull();
+    expect(serviceMock['listarEvaluacionesConsolidadas']).toHaveBeenLastCalledWith(expect.objectContaining({
+      modo: 'FAMILIA',
+      familiaId: 1,
+      versionId: null
+    }));
+
+    // Cambiar a TODAS_AUTORIZADAS limpia familiaId y versionId
+    component.cambiarModoConsolidado('TODAS_AUTORIZADAS');
+    expect(component.familiaConsolidadoId()).toBeNull();
+    expect(component.versionConsolidadoId()).toBeNull();
+    expect(serviceMock['listarEvaluacionesConsolidadas']).toHaveBeenLastCalledWith(expect.objectContaining({
+      modo: 'TODAS_AUTORIZADAS'
+    }));
+  });
+
+  it('valida fechas H04=A (mismo día válido, rango invertido bloqueado antes de llamar al backend)', () => {
+    component.seleccionarTab('consolidado');
+    serviceMock['listarEvaluacionesConsolidadas'].mockClear();
+
+    component.cambiarFechaDesdeConsolidado('2026-04-10');
+    component.cambiarFechaHastaConsolidado('2026-04-01');
+    component.consultarConsolidado();
+
+    expect(component.errorValidacionConsolidado()).toContain('posterior');
+    expect(serviceMock['listarEvaluacionesConsolidadas']).not.toHaveBeenCalled();
+
+    // Mismo día válido
+    component.cambiarFechaDesdeConsolidado('2026-03-31');
+    component.cambiarFechaHastaConsolidado('2026-03-31');
+    component.consultarConsolidado();
+
+    expect(component.errorValidacionConsolidado()).toBeNull();
+    expect(serviceMock['listarEvaluacionesConsolidadas']).toHaveBeenLastCalledWith(expect.objectContaining({
+      fechaRegistroDesde: '2026-03-31',
+      fechaRegistroHasta: '2026-03-31'
+    }));
+  });
+
+  it('muestra estado explícito sin familia predeterminada y NO hace fallback silencioso a todas', () => {
+    serviceMock['listarEvaluacionesConsolidadas'].mockReturnValue(of(baseResponse({
+      items: [],
+      totalEvaluaciones: 0,
+      totalRiesgos: 0,
+      totalRegistros: 0,
+      totalPaginas: 0,
+      familiaResueltaId: null,
+      familiaResueltaCodigo: null,
+      familiaResueltaNombre: null,
+      sinFamiliaPredeterminada: true
+    })));
+
+    component.seleccionarTab('consolidado');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-consolidado-state="no-default-family"]')).not.toBeNull();
+    expect(serviceMock['listarEvaluacionesConsolidadas']).toHaveBeenCalledTimes(1);
+    expect(serviceMock['listarEvaluacionesConsolidadas']).toHaveBeenCalledWith(expect.objectContaining({
+      modo: 'PREDETERMINADA'
+    }));
+  });
+
+  it('ante 401 o 403 limpia datos previos y muestra estado Acceso no autorizado sin fuga', () => {
+    component.seleccionarTab('consolidado');
+    fixture.detectChanges();
+    expect(component.consolidadoEvaluaciones()).toHaveLength(2);
+
+    serviceMock['listarEvaluacionesConsolidadas'].mockReturnValueOnce(throwError(() => ({ status: 403 })));
+    component.cargarConsolidado(true);
+    fixture.detectChanges();
+
+    expect(component.sinAutorizacionConsolidado()).toBe(true);
+    expect(component.consolidadoEvaluaciones()).toEqual([]);
+    expect(component.totalRegistrosConsolidado()).toBe(0);
+    expect(fixture.nativeElement.querySelector('[data-consolidado-state="unauthorized"]')).not.toBeNull();
+  });
+
+  it('descarta respuestas tardías obsoletas para evitar race conditions al cambiar filtros rápido', () => {
+    const primera = new Subject<EvaluacionesConsolidadasPaginadas>();
+    const segunda = new Subject<EvaluacionesConsolidadasPaginadas>();
+    serviceMock['listarEvaluacionesConsolidadas']
+      .mockReturnValueOnce(primera)
+      .mockReturnValueOnce(segunda);
+
+    component.seleccionarTab('consolidado');
+    component.cambiarModoConsolidado('TODAS_AUTORIZADAS');
+
+    segunda.next(baseResponse({
+      modoAplicado: 'TODAS_AUTORIZADAS',
+      totalEvaluaciones: 300,
+      totalRegistros: 300
+    }));
+    // Respuesta tardía de la primera solicitud NO debe sobrescribir la segunda
+    primera.next(baseResponse({
+      modoAplicado: 'PREDETERMINADA',
+      totalEvaluaciones: 12,
+      totalRegistros: 12
+    }));
+
+    expect(component.modoAplicadoConsolidado()).toBe('TODAS_AUTORIZADAS');
+    expect(component.totalRegistrosConsolidado()).toBe(300);
+  });
+});

@@ -7,6 +7,7 @@ import { createHttpErrorScopeContext, HttpErrorScope } from '../../../../core/ht
 import {
   ActualizarFamiliaFormularioDto,
   ConsultaEvaluacionPaginadaDto,
+  ConsultaEvaluacionesConsolidadas,
   CrearFamiliaFormularioDto,
   EvidenciaDto,
   DesvincularEvidenciaDto,
@@ -14,6 +15,7 @@ import {
   EvaluacionRiesgoDto,
   CalculoPreviewEvaluacionDto,
   InstitutionalEvaluationProjectionDto,
+  EvaluacionesConsolidadasPaginadas,
   EvaluacionesPaginadasDto,
   FamiliaFormularioDto,
   FamiliasFormularioPaginadasDto,
@@ -86,6 +88,34 @@ export class MatricesRiesgosService {
   obtenerConsolidadoPaginado(filtro: FiltroReporteMatrices): Observable<ReporteMatricesPaginado> {
     return this.http
       .get<ApiResponse<ReporteMatricesPaginado>>(`${this.apiUrl}/consolidado/paginado`, { params: this.parametrosReporte(filtro) , context: createHttpErrorScopeContext('local')})
+      .pipe(map(response => response.datos));
+  }
+
+  listarEvaluacionesConsolidadas(filtro: ConsultaEvaluacionesConsolidadas): Observable<EvaluacionesConsolidadasPaginadas> {
+    let params = new HttpParams()
+      .set('pagina', String(filtro.pagina ?? 1))
+      .set('registrosPorPagina', String(filtro.registrosPorPagina ?? 10))
+      .set('modo', filtro.modo ?? 'PREDETERMINADA')
+      .set('incluirOpciones', String(filtro.incluirOpciones ?? true));
+
+    if (filtro.familiaId && filtro.familiaId > 0) params = params.set('familiaId', String(filtro.familiaId));
+    if (filtro.versionId && filtro.versionId > 0) params = params.set('versionId', String(filtro.versionId));
+    if (filtro.riesgoId && filtro.riesgoId > 0) params = params.set('riesgoId', String(filtro.riesgoId));
+    if (filtro.registradorId && filtro.registradorId > 0) params = params.set('registradorId', String(filtro.registradorId));
+    if (filtro.fechaRegistroDesde?.trim()) params = params.set('fechaRegistroDesde', filtro.fechaRegistroDesde.trim());
+    if (filtro.fechaRegistroHasta?.trim()) params = params.set('fechaRegistroHasta', filtro.fechaRegistroHasta.trim());
+    if (filtro.estado?.trim() && filtro.estado.trim().toUpperCase() !== 'TODOS') {
+      params = params.set('estado', filtro.estado.trim().toUpperCase());
+    }
+    if (filtro.buscar?.trim()) params = params.set('buscar', filtro.buscar.trim());
+    if (filtro.ordenarPor?.trim()) params = params.set('ordenarPor', filtro.ordenarPor.trim());
+    if (filtro.orden) params = params.set('orden', filtro.orden);
+
+    return this.http
+      .get<ApiResponse<EvaluacionesConsolidadasPaginadas>>(`${this.apiUrl}/evaluaciones/consolidadas`, {
+        params,
+        context: createHttpErrorScopeContext('local')
+      })
       .pipe(map(response => response.datos));
   }
 

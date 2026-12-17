@@ -138,6 +138,7 @@ async function preparar(page: Page): Promise<void> {
     else if (path.endsWith('/riesgos/7') && method === 'GET') datos = riesgo;
     else if (path.endsWith('/riesgos/paginado') && method === 'GET') datos = { items: [riesgo], pagina: 1, tamanoPagina: 10, totalRegistros: 1, totalPaginas: 1 };
     else if (path.endsWith('/riesgos') && method === 'GET') datos = [riesgo];
+    else if (path.endsWith('/evaluaciones/consolidadas')) datos = { items: [{ evaId: 20, evaRiesgoId: 7, riesgoCodigo: 'R-007', riesgoNombre: 'Riesgo UAT', familiaId: 1, familiaCodigo: 'MATRIZ_RIESGOS_LAFT', familiaNombre: 'Matriz LAFT', familiaActiva: true, familiaArchivada: false, evaVersionId: 10, versionCodigo: 'MP01', versionNumero: 1, versionEtiqueta: 'v1', versionEstado: 'PUBLISHED', versionVigente: true, registradorId: 27, registradorNombre: 'Responsable UAT', registradorEmail: 'uat@ihss.local', estado: 'APROBADA', fechaRegistro: '2026-08-07T12:00:00Z', tieneProyeccion: true }], pagina: 1, registrosPorPagina: 10, totalEvaluaciones: 1, totalRiesgos: 1, totalRegistros: 1, totalPaginas: 1, modoAplicado: 'PREDETERMINADA', familiaResueltaId: 1, familiaResueltaCodigo: 'MATRIZ_RIESGOS_LAFT', familiaResueltaNombre: 'Matriz LAFT', sinFamiliaPredeterminada: false, versionResueltaId: null, opciones: { familias: [], versiones: [], registradores: [] } };
     else if (path.endsWith('/consolidado/paginado')) datos = { items: [{ riesgoId: 7, evaluacionId: 20, codigoRiesgo: 'R-007', areaPrincipal: 'Área de Cumplimiento', duenoRiesgo: 'Responsable UAT', vri: 7, nivelInherente: 'Riesgo moderado', vrr: 4, nivelResidual: 'Riesgo bajo', respuestaRiesgo: 'Mitigar', estadoEvaluacion: 'APROBADA', versionFormularioId: 10, fechaEvaluacion: '2026-08-07T12:00:00Z' }], pagina: 1, tamanoPagina: 10, totalRegistros: 1, totalPaginas: 1, totales: { totalRiesgos: 1, totalConEvaluacionOficial: 1, totalSinEvaluacionOficial: 0, totalAltoCritico: 0 } };
     else if (path.endsWith('/consolidado')) datos = [];
     else if (path.endsWith('/mitigacion/evaluaciones/20/controles')) datos = controles;
@@ -942,6 +943,56 @@ test('Consolidado muestra todos los estados y abre una matriz BORRADOR por su ev
     { riesgoId: 7, evaluacionId: 23, codigoRiesgo: 'R-007', areaPrincipal: 'Área', duenoRiesgo: 'Responsable', vri: 7, nivelInherente: 'MEDIO', vrr: 4, nivelResidual: 'BAJO', respuestaRiesgo: 'Mitigar', estadoEvaluacion: 'RECHAZADA', versionFormularioId: 10, fechaEvaluacion: '2026-08-07T12:00:00Z' },
     { riesgoId: 7, evaluacionId: 24, codigoRiesgo: 'R-007', areaPrincipal: 'Área', duenoRiesgo: 'Responsable', vri: 7, nivelInherente: 'MEDIO', vrr: 4, nivelResidual: 'BAJO', respuestaRiesgo: 'Mitigar', estadoEvaluacion: 'CERRADA', versionFormularioId: 10, fechaEvaluacion: '2026-08-07T12:00:00Z' }
   ];
+  await page.route('**/api/matrices-riesgos/evaluaciones/consolidadas*', async route => {
+    const state = new URL(route.request().url()).searchParams.get('estado');
+    const filtered = state ? rows.filter(row => row.estadoEvaluacion === state) : rows;
+    const items = filtered.map(row => ({
+      evaId: row.evaluacionId,
+      evaRiesgoId: row.riesgoId,
+      riesgoCodigo: row.codigoRiesgo,
+      riesgoNombre: 'Riesgo UAT',
+      familiaId: 1,
+      familiaCodigo: 'MATRIZ_RIESGOS_LAFT',
+      familiaNombre: 'Matriz LAFT',
+      familiaActiva: true,
+      familiaArchivada: false,
+      evaVersionId: row.versionFormularioId,
+      versionCodigo: 'MP01',
+      versionNumero: 1,
+      versionEtiqueta: 'v1',
+      versionEstado: 'PUBLISHED',
+      versionVigente: true,
+      registradorId: 27,
+      registradorNombre: row.duenoRiesgo,
+      registradorEmail: 'uat@ihss.local',
+      estado: row.estadoEvaluacion,
+      fechaRegistro: row.fechaEvaluacion,
+      tieneProyeccion: true
+    }));
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        success: true,
+        datos: {
+          items,
+          pagina: 1,
+          registrosPorPagina: 10,
+          totalEvaluaciones: items.length,
+          totalRiesgos: items.length ? 1 : 0,
+          totalRegistros: items.length,
+          totalPaginas: items.length ? 1 : 0,
+          modoAplicado: 'PREDETERMINADA',
+          familiaResueltaId: 1,
+          familiaResueltaCodigo: 'MATRIZ_RIESGOS_LAFT',
+          familiaResueltaNombre: 'Matriz LAFT',
+          sinFamiliaPredeterminada: false,
+          versionResueltaId: null,
+          opciones: { familias: [], versiones: [], registradores: [] }
+        }
+      })
+    });
+  });
   await page.route('**/api/matrices-riesgos/consolidado/paginado*', async route => {
     const state = new URL(route.request().url()).searchParams.get('estadoEvaluacion');
     const items = state ? rows.filter(row => row.estadoEvaluacion === state) : rows;

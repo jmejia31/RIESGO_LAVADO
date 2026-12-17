@@ -106,6 +106,7 @@ describe('MatricesRiesgosComponent — pestañas y cargas independientes', () =>
       obtenerBloque6: vi.fn().mockReturnValue(of({ senalesAlerta: [], estadoRiesgo: null, controles: [], observacionesArea: null, observacionesUgr: null, puedeEditarObservacionesArea: false, puedeEditarObservacionesUgr: false })),
       obtenerConsolidadoReporte: vi.fn().mockReturnValue(of([])),
       obtenerConsolidadoPaginado: vi.fn().mockReturnValue(of({ items: [], pagina: 1, tamanoPagina: 10, totalRegistros: 0, totalPaginas: 0, totales: { totalRiesgos: 0, totalConEvaluacionOficial: 0, totalSinEvaluacionOficial: 0, totalAltoCritico: 0 } })),
+      listarEvaluacionesConsolidadas: vi.fn().mockReturnValue(of({ items: [], pagina: 1, registrosPorPagina: 10, totalEvaluaciones: 0, totalRiesgos: 0, totalRegistros: 0, totalPaginas: 0, modoAplicado: 'PREDETERMINADA', familiaResueltaId: 1, familiaResueltaCodigo: 'MATRIZ_RIESGOS_LAFT', familiaResueltaNombre: 'Matriz LAFT', sinFamiliaPredeterminada: false, versionResueltaId: null, opciones: { familias: [], versiones: [], registradores: [] } })),
       obtenerConsolidado: vi.fn().mockReturnValue(of([]))
     };
 
@@ -195,7 +196,7 @@ describe('MatricesRiesgosComponent — pestañas y cargas independientes', () =>
 
   // 7. fallo Consolidado no bloquea otras tabs.
   it('7. fallo Consolidado no bloquea otras tabs', () => {
-    serviceMock.obtenerConsolidadoPaginado.mockReturnValue(throwError(() => new Error('Error consolidado')));
+    serviceMock.listarEvaluacionesConsolidadas.mockReturnValue(throwError(() => new Error('Error consolidado')));
     component.seleccionarTab('consolidado');
 
     expect(component.errorConsolidado()).toBeTruthy();
@@ -277,7 +278,7 @@ describe('MatricesRiesgosComponent — pestañas y cargas independientes', () =>
     component.tab.set('consolidado');
     fixture.detectChanges();
     expect(kpis()).toHaveLength(1);
-    expect(kpis()[0].textContent).toContain('Matrices registradas');
+    expect(kpis()[0].textContent).toContain('Evaluaciones consolidadas');
     expect((fixture.nativeElement as HTMLElement).querySelector('[data-kpi="matrices-registradas"]')?.textContent?.trim()).toBe('11');
     expect(component.filtroEstadoConsolidado()).toBe('TODOS');
     expect(component['filtroReporteConsolidado']().estadoEvaluacion).toBeUndefined();
@@ -375,20 +376,28 @@ describe('MatricesRiesgosComponent — pestañas y cargas independientes', () =>
 
   it('17. abre la Matriz completa desde un borrador con el ID exacto de evaluación', () => {
     const abrirMatriz = vi.spyOn(component, 'abrirMatrizCompleta').mockImplementation(() => undefined);
-    component.consolidado.set([{
-      riesgoId: 5,
-      evaluacionId: 101,
-      codigoRiesgo: 'RIE-005',
-      areaPrincipal: null,
-      duenoRiesgo: null,
-      vri: null,
-      nivelInherente: null,
-      vrr: null,
-      nivelResidual: null,
-      respuestaRiesgo: null,
-      estadoEvaluacion: 'BORRADOR',
-      versionFormularioId: 10,
-      fechaEvaluacion: null
+    component.consolidadoEvaluaciones.set([{
+      evaId: 101,
+      evaRiesgoId: 5,
+      riesgoCodigo: 'RIE-005',
+      riesgoNombre: 'Riesgo operativo',
+      familiaId: 1,
+      familiaCodigo: 'FAM_A',
+      familiaNombre: 'Familia A',
+      familiaActiva: true,
+      familiaArchivada: false,
+      evaVersionId: 10,
+      versionCodigo: 'MP01',
+      versionNumero: 1,
+      versionEtiqueta: 'v1',
+      versionEstado: 'PUBLISHED',
+      versionVigente: true,
+      registradorId: 7,
+      registradorNombre: 'Dueño 1',
+      registradorEmail: 'dueno@ihss.local',
+      estado: 'BORRADOR',
+      fechaRegistro: '2026-12-10T10:00:00',
+      tieneProyeccion: false
     }]);
     component.totalRegistrosConsolidado.set(1);
     component.tab.set('consolidado');
@@ -405,14 +414,14 @@ describe('MatricesRiesgosComponent — pestañas y cargas independientes', () =>
     expect(acciones?.classList.contains('flex-nowrap')).toBe(true);
     const encabezados = Array.from(root.querySelectorAll('#panel-consolidado thead th')).map(th => th.textContent?.trim());
     expect(encabezados).toEqual([
-      'Evaluación', 'Código de riesgo', 'Área', 'Dueño', 'VRI', 'Riesgo inherente',
-      'VRR', 'Residual', 'Respuesta', 'Estado', 'Versión', 'Acciones'
+      'N.º', 'Código', 'Riesgo', 'Familia', 'Versión', 'Registrador',
+      'Fecha de registro', 'Estado', 'Acciones'
     ]);
     const fila = root.querySelector('#panel-consolidado tbody tr') as HTMLTableRowElement;
-    expect(fila.cells).toHaveLength(12);
-    expect(fila.cells[0].textContent).toContain('#101');
-    expect(fila.cells[10].textContent).toContain('10');
-    expect(fila.cells[11].querySelector('[aria-label="Ver Matriz completa"]')).not.toBeNull();
+    expect(fila.cells).toHaveLength(9);
+    expect(fila.cells[1].textContent).toContain('EVA-101');
+    expect(fila.cells[4].textContent).toContain('v1');
+    expect(fila.cells[8].querySelector('[aria-label="Ver Matriz completa"]')).not.toBeNull();
     const etiquetas = Array.from(acciones?.querySelectorAll('button') ?? []).map(button => button.getAttribute('aria-label'));
     expect(etiquetas).toEqual(['Ver Matriz completa']);
     expect(root.querySelectorAll('#panel-consolidado [aria-label="Ver detalle del consolidado"]')).toHaveLength(0);
@@ -424,11 +433,11 @@ describe('MatricesRiesgosComponent — pestañas y cargas independientes', () =>
 
   it('muestra el mensaje de ausencia general para filtros del Consolidado', () => {
     component.tab.set('consolidado');
-    component.consolidado.set([]);
+    component.consolidadoEvaluaciones.set([]);
     fixture.detectChanges();
 
     const panel = (fixture.nativeElement as HTMLElement).querySelector('#panel-consolidado');
-    expect(panel?.textContent).toContain('No hay matrices que coincidan con los filtros seleccionados.');
+    expect(panel?.textContent).toContain('No se encontraron evaluaciones con los filtros seleccionados.');
     expect(panel?.textContent).not.toContain('Sin evaluaciones aprobadas');
   });
 

@@ -8,9 +8,13 @@ import { CatalogoService } from '../../../../../core/configuration/catalogo.serv
 import { CatalogoMatrices } from '../../../../../core/configuration/catalogo.models';
 import {
   CampoFormulario,
+  ConsultaEvaluacionesConsolidadas,
   DefinicionFormularioEditable,
+  EvaluacionConsolidadaItem,
   EvaluacionRiesgoDto,
   EvaluacionRiesgoResumenDto,
+  EvaluacionesConsolidadasOpciones,
+  EvaluacionesConsolidadasPaginadas,
   EvaluacionesPaginadasDto,
   InstitutionalEvaluationProjectionDto,
   CalculoPreviewEvaluacionDto,
@@ -19,6 +23,7 @@ import {
   FiltroReporteMatrices,
   FlujoEvaluacionDto,
   EstadoEvaluacionCatalogoDto,
+  ModoConsultaEvaluacionesConsolidadas,
   TransicionesEvaluacionDto,
   MetodologiaFormulario,
   RespuestasFormulario,
@@ -276,8 +281,10 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   readonly riesgoMaestroMatriz = signal<RiesgoDto | null>(null);
   readonly flujos = signal<FlujoEvaluacionDto[]>([]);
   readonly consolidado = signal<RiesgoReporteFila[]>([]);
+  readonly consolidadoEvaluaciones = signal<EvaluacionConsolidadaItem[]>([]);
   readonly consolidadoInicializado = signal(false);
   readonly totalRegistrosConsolidado = signal(0);
+  readonly totalRiesgosConsolidado = signal(0);
   readonly totalPaginasServidorConsolidado = signal(0);
   readonly totalesConsolidado = signal<ReporteMatricesTotales>({
     totalRiesgos: 0,
@@ -285,8 +292,55 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     totalSinEvaluacionOficial: 0,
     totalAltoCritico: 0
   });
-  readonly ordenConsolidado = signal('evaluacionId');
-  readonly direccionConsolidado = signal<SortDirection>('asc');
+  readonly modoConsolidado = signal<ModoConsultaEvaluacionesConsolidadas>('PREDETERMINADA');
+  readonly modoAplicadoConsolidado = signal<ModoConsultaEvaluacionesConsolidadas>('PREDETERMINADA');
+  readonly familiaConsolidadoId = signal<number | null>(null);
+  readonly versionConsolidadoId = signal<number | null>(null);
+  readonly registradorConsolidadoId = signal<number | null>(null);
+  readonly fechaDesdeConsolidado = signal('');
+  readonly fechaHastaConsolidado = signal('');
+  readonly errorValidacionConsolidado = signal<string | null>(null);
+  readonly sinAutorizacionConsolidado = signal(false);
+  readonly sinFamiliaPredeterminadaConsolidado = signal(false);
+  readonly familiaResueltaConsolidado = signal<{ id: number; codigo: string; nombre: string } | null>(null);
+  readonly opcionesConsolidado = signal<EvaluacionesConsolidadasOpciones>({
+    familias: [],
+    versiones: [],
+    registradores: []
+  });
+  readonly ordenConsolidado = signal('fechaRegistro');
+  readonly direccionConsolidado = signal<SortDirection>('desc');
+
+  readonly versionesConsolidadoDisponibles = computed(() => {
+    const modo = this.modoConsolidado();
+    const opciones = this.opcionesConsolidado().versiones;
+    if (modo === 'TODAS_AUTORIZADAS') return [];
+    const famId = modo === 'FAMILIA'
+      ? this.familiaConsolidadoId()
+      : (this.familiaResueltaConsolidado()?.id ?? null);
+    if (!famId) return [];
+    return opciones.filter(v => v.familiaId === famId);
+  });
+
+  readonly consolidadoTieneFiltrosActivos = computed(() =>
+    this.modoConsolidado() !== 'PREDETERMINADA'
+    || this.familiaConsolidadoId() !== null
+    || this.versionConsolidadoId() !== null
+    || this.registradorConsolidadoId() !== null
+    || this.fechaDesdeConsolidado().trim().length > 0
+    || this.fechaHastaConsolidado().trim().length > 0
+    || this.filtroBuscarConsolidado().trim().length > 0
+    || this.filtroEstadoConsolidado() !== 'TODOS'
+  );
+
+  readonly resumenContextoConsolidado = computed(() => {
+    const modo = this.modoAplicadoConsolidado();
+    const fam = this.familiaResueltaConsolidado();
+    if (modo === 'TODAS_AUTORIZADAS') return 'Todas las familias autorizadas';
+    if (this.sinFamiliaPredeterminadaConsolidado()) return 'Sin familia predeterminada configurada';
+    if (fam) return `${fam.nombre} (${fam.codigo})`;
+    return modo === 'FAMILIA' ? 'Seleccione una familia' : 'Familia predeterminada';
+  });
 
   private static readonly ESTADOS_EVALUACION_CANONICOS: EstadoEvaluacionCatalogoDto[] = [
     { codigo: 'APROBADA', etiqueta: 'Aprobada' },
@@ -882,10 +936,82 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       this.direccionConsolidado.update(actual => actual === 'asc' ? 'desc' : 'asc');
     } else {
       this.ordenConsolidado.set(campo);
-      this.direccionConsolidado.set('asc');
+      this.direccionConsolidado.set(campo === 'fechaRegistro' ? 'desc' : 'asc');
     }
     this.paginaConsolidado.set(1);
     this.cargarConsolidado();
+  }
+
+  cambiarModoConsolidado(valor: string): void {
+    const modo = (valor === 'FAMILIA' || valor === 'TODAS_AUTORIZADAS' ? valor : 'PREDETERMINADA') as ModoConsultaEvaluacionesConsolidadas;
+    this.modoConsolidado.set(modo);
+    this.errorValidacionConsolidado.set(null);
+    this.versionConsolidadoId.set(null);
+    this.registradorConsolidadoId.set(null);
+    this.paginaConsolidado.set(1);
+
+    if (modo === 'FAMILIA') {
+      const actual = this.familiaConsolidadoId();
+      if (!actual) {
+        const familias = this.opcionesConsolidado().familias;
+        const candidata = familias.find(f => f.predeterminada) ?? familias[0] ?? null;
+        this.familiaConsolidadoId.set(candidata ? candidata.familiaId : null);
+      }
+      if (this.familiaConsolidadoId()) {
+        this.cargarConsolidado(true);
+      }
+      return;
+    }
+
+    this.familiaConsolidadoId.set(null);
+    this.cargarConsolidado(true);
+  }
+
+  cambiarFamiliaConsolidado(valor: string | number | null): void {
+    const parsed = valor === null || valor === '' ? null : Number(valor);
+    const id = parsed !== null && Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+    this.familiaConsolidadoId.set(id);
+    this.versionConsolidadoId.set(null);
+    this.registradorConsolidadoId.set(null);
+    this.errorValidacionConsolidado.set(null);
+    this.paginaConsolidado.set(1);
+    if (this.modoConsolidado() === 'FAMILIA' && id !== null) {
+      this.cargarConsolidado(true);
+    }
+  }
+
+  cambiarVersionConsolidado(valor: string | number | null): void {
+    const parsed = valor === null || valor === '' ? null : Number(valor);
+    const id = parsed !== null && Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+    this.versionConsolidadoId.set(id);
+    this.errorValidacionConsolidado.set(null);
+    this.paginaConsolidado.set(1);
+    this.cargarConsolidado(true);
+  }
+
+  cambiarRegistradorConsolidado(valor: string | number | null): void {
+    const parsed = valor === null || valor === '' ? null : Number(valor);
+    const id = parsed !== null && Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+    this.registradorConsolidadoId.set(id);
+    this.errorValidacionConsolidado.set(null);
+    this.paginaConsolidado.set(1);
+    this.cargarConsolidado(true);
+  }
+
+  cambiarFechaDesdeConsolidado(valor: string): void {
+    this.fechaDesdeConsolidado.set((valor ?? '').trim());
+    this.validarRangoFechasConsolidado();
+  }
+
+  cambiarFechaHastaConsolidado(valor: string): void {
+    this.fechaHastaConsolidado.set((valor ?? '').trim());
+    this.validarRangoFechasConsolidado();
+  }
+
+  consultarConsolidado(): void {
+    if (!this.validarFiltrosConsolidadoAntesDeConsultar()) return;
+    this.paginaConsolidado.set(1);
+    this.cargarConsolidado(true);
   }
 
   cambiarBuscarConsolidado(valor: string): void {
@@ -901,10 +1027,48 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   }
 
   limpiarFiltrosConsolidado(): void {
+    this.modoConsolidado.set('PREDETERMINADA');
+    this.familiaConsolidadoId.set(null);
+    this.versionConsolidadoId.set(null);
+    this.registradorConsolidadoId.set(null);
+    this.fechaDesdeConsolidado.set('');
+    this.fechaHastaConsolidado.set('');
     this.filtroBuscarConsolidado.set('');
     this.filtroEstadoConsolidado.set('TODOS');
+    this.ordenConsolidado.set('fechaRegistro');
+    this.direccionConsolidado.set('desc');
+    this.errorValidacionConsolidado.set(null);
     this.paginaConsolidado.set(1);
-    this.cargarConsolidado();
+    this.cargarConsolidado(true);
+  }
+
+  private validarRangoFechasConsolidado(): boolean {
+    const desde = this.fechaDesdeConsolidado().trim();
+    const hasta = this.fechaHastaConsolidado().trim();
+    const regexFecha = /^\d{4}-\d{2}-\d{2}$/;
+    if (desde && !regexFecha.test(desde)) {
+      this.errorValidacionConsolidado.set('La fecha inicial debe tener formato YYYY-MM-DD.');
+      return false;
+    }
+    if (hasta && !regexFecha.test(hasta)) {
+      this.errorValidacionConsolidado.set('La fecha final debe tener formato YYYY-MM-DD.');
+      return false;
+    }
+    if (desde && hasta && desde > hasta) {
+      this.errorValidacionConsolidado.set('El rango de fechas es inválido: la fecha inicial no puede ser posterior a la fecha final.');
+      return false;
+    }
+    this.errorValidacionConsolidado.set(null);
+    return true;
+  }
+
+  private validarFiltrosConsolidadoAntesDeConsultar(): boolean {
+    if (!this.validarRangoFechasConsolidado()) return false;
+    if (this.modoConsolidado() === 'FAMILIA' && !this.familiaConsolidadoId()) {
+      this.errorValidacionConsolidado.set('Seleccione una familia para consultar en modo Por familia.');
+      return false;
+    }
+    return true;
   }
 
   limiteSuperiorConsolidado(): number {
@@ -1574,31 +1738,54 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     });
   }
 
-  cargarConsolidado(): void {
-    const contexto = this.contextoConsolidadoActual();
-    if (this.consolidadoContextoEnCarga === contexto) return;
+  cargarConsolidado(forzar = false): void {
+    if (!this.validarFiltrosConsolidadoAntesDeConsultar()) return;
+    const consulta = this.consultaEvaluacionesConsolidadasActual();
+    const contexto = JSON.stringify(consulta);
+    if (!forzar && this.consolidadoContextoEnCarga === contexto) return;
     const solicitudId = ++this.secuenciaCargaConsolidado;
     this.consolidadoContextoEnCarga = contexto;
     this.cargandoConsolidado.set(true);
     this.errorConsolidado.set(null);
-    const filtro = this.filtroReporteConsolidado();
-    this.service.obtenerConsolidadoPaginado(filtro).subscribe({
-      next: resultado => {
+    this.sinAutorizacionConsolidado.set(false);
+    this.service.listarEvaluacionesConsolidadas(consulta).subscribe({
+      next: (resultado: EvaluacionesConsolidadasPaginadas) => {
         if (solicitudId !== this.secuenciaCargaConsolidado) return;
-        const items = Array.isArray(resultado?.items) ? resultado.items : [];
-        this.consolidado.set(items.map(fila => this.normalizarFilaReporte(fila)));
-        this.totalRegistrosConsolidado.set(resultado?.totalRegistros ?? 0);
+        const items = Array.isArray(resultado?.items)
+          ? resultado.items.map(item => this.normalizarItemConsolidado(item))
+          : [];
+        this.consolidadoEvaluaciones.set(items);
+        this.totalRegistrosConsolidado.set(resultado?.totalEvaluaciones ?? resultado?.totalRegistros ?? 0);
+        this.totalRiesgosConsolidado.set(resultado?.totalRiesgos ?? 0);
         this.totalPaginasServidorConsolidado.set(resultado?.totalPaginas ?? 0);
-        this.totalesConsolidado.set(resultado?.totales ?? {
-          totalRiesgos: 0,
-          totalConEvaluacionOficial: 0,
-          totalSinEvaluacionOficial: 0,
-          totalAltoCritico: 0
-        });
         this.paginaConsolidado.set(resultado?.pagina ?? 1);
-        const tamanoPagina = resultado?.tamanoPagina;
+        const tamanoPagina = resultado?.registrosPorPagina;
         if (tamanoPagina === 10 || tamanoPagina === 20 || tamanoPagina === 50) {
           this.registrosPorPaginaConsolidado.set(tamanoPagina);
+        }
+        this.modoAplicadoConsolidado.set(resultado?.modoAplicado ?? consulta.modo ?? 'PREDETERMINADA');
+        this.sinFamiliaPredeterminadaConsolidado.set(Boolean(resultado?.sinFamiliaPredeterminada));
+        this.familiaResueltaConsolidado.set(
+          resultado?.familiaResueltaId
+            ? {
+                id: resultado.familiaResueltaId,
+                codigo: resultado.familiaResueltaCodigo ?? '',
+                nombre: normalizarMojibakeVisibleUtf8(resultado.familiaResueltaNombre ?? '')
+              }
+            : null
+        );
+        if (resultado?.opciones) {
+          this.opcionesConsolidado.set({
+            familias: (resultado.opciones.familias ?? []).map(f => ({
+              ...f,
+              nombre: normalizarMojibakeVisibleUtf8(f.nombre)
+            })),
+            versiones: resultado.opciones.versiones ?? [],
+            registradores: (resultado.opciones.registradores ?? []).map(r => ({
+              ...r,
+              nombre: normalizarMojibakeVisibleUtf8(r.nombre)
+            }))
+          });
         }
         this.consolidadoInicializado.set(true);
         this.cargandoConsolidado.set(false);
@@ -1607,12 +1794,32 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       },
       error: error => {
         if (solicitudId !== this.secuenciaCargaConsolidado) return;
-        const msg = this.obtenerMensajeError(error, 'No se pudo cargar la matriz consolidada.');
-        this.errorConsolidado.set(msg);
+        const status = Number((error as { status?: number })?.status ?? 0);
+        if (status === 401 || status === 403) {
+          this.sinAutorizacionConsolidado.set(true);
+          this.consolidadoEvaluaciones.set([]);
+          this.totalRegistrosConsolidado.set(0);
+          this.totalRiesgosConsolidado.set(0);
+          this.totalPaginasServidorConsolidado.set(0);
+          this.errorConsolidado.set(null);
+        } else {
+          const msg = this.obtenerMensajeError(error, 'No se pudieron consultar las evaluaciones consolidadas.');
+          this.errorConsolidado.set(msg);
+        }
         this.cargandoConsolidado.set(false);
         this.consolidadoContextoEnCarga = null;
       }
     });
+  }
+
+  private normalizarItemConsolidado(item: EvaluacionConsolidadaItem): EvaluacionConsolidadaItem {
+    return {
+      ...item,
+      riesgoNombre: normalizarMojibakeVisibleUtf8(item.riesgoNombre),
+      familiaNombre: normalizarMojibakeVisibleUtf8(item.familiaNombre),
+      registradorNombre: normalizarMojibakeVisibleUtf8(item.registradorNombre),
+      estado: normalizarMojibakeVisibleUtf8(item.estado)
+    };
   }
 
   private normalizarFilaReporte(fila: RiesgoReporteFila): RiesgoReporteFila {
@@ -2123,10 +2330,36 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     }
   }
 
+  private consultaEvaluacionesConsolidadasActual(): ConsultaEvaluacionesConsolidadas {
+    const modo = this.modoConsolidado();
+    const filtro: ConsultaEvaluacionesConsolidadas = {
+      pagina: this.paginaConsolidado(),
+      registrosPorPagina: this.registrosPorPaginaConsolidado(),
+      modo,
+      registradorId: this.registradorConsolidadoId(),
+      fechaRegistroDesde: this.fechaDesdeConsolidado().trim() || undefined,
+      fechaRegistroHasta: this.fechaHastaConsolidado().trim() || undefined,
+      estado: this.filtroEstadoConsolidado() === 'TODOS' ? undefined : this.filtroEstadoConsolidado(),
+      buscar: this.filtroBuscarConsolidado().trim() || undefined,
+      ordenarPor: this.ordenConsolidado(),
+      orden: this.direccionConsolidado(),
+      incluirOpciones: true
+    };
+    if (modo === 'FAMILIA') {
+      filtro.familiaId = this.familiaConsolidadoId();
+      filtro.versionId = this.versionConsolidadoId();
+    } else if (modo === 'PREDETERMINADA') {
+      filtro.versionId = this.versionConsolidadoId();
+    }
+    return filtro;
+  }
+
   private filtroReporteConsolidado(): FiltroReporteMatrices {
     return {
       buscar: this.filtroBuscarConsolidado().trim() || undefined,
       estadoEvaluacion: this.filtroEstadoConsolidado() === 'TODOS' ? undefined : this.filtroEstadoConsolidado(),
+      fechaInicio: this.fechaDesdeConsolidado().trim() || undefined,
+      fechaFin: this.fechaHastaConsolidado().trim() || undefined,
       pagina: this.paginaConsolidado(),
       tamanoPagina: this.registrosPorPaginaConsolidado() as 10 | 20 | 50,
       ordenarPor: this.ordenConsolidado(),
@@ -2135,7 +2368,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   }
 
   private contextoConsolidadoActual(): string {
-    return JSON.stringify(this.filtroReporteConsolidado());
+    return JSON.stringify(this.consultaEvaluacionesConsolidadasActual());
   }
 
   private contextoFamiliasActual(): string {
@@ -2755,7 +2988,27 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     return opcion?.label ?? `Clave no válida del catálogo institucional: ${codigo || 'vacía'}`;
   }
 
-  abrirMatrizCompletaDesdeConsolidado(fila: RiesgoReporteFila): void {
+  abrirMatrizCompletaDesdeConsolidado(fila: EvaluacionConsolidadaItem | RiesgoReporteFila): void {
+    if ('evaId' in fila) {
+      this.abrirMatrizCompleta({
+        evaId: fila.evaId,
+        evaRiesgoId: fila.evaRiesgoId,
+        riesgoCodigo: fila.riesgoCodigo,
+        riesgoNombre: fila.riesgoNombre,
+        evaVersionId: fila.evaVersionId,
+        versionCodigo: fila.versionCodigo,
+        versionNumero: fila.versionNumero,
+        estado: fila.estado,
+        evaEstado: fila.estado,
+        vri: null,
+        vrr: null,
+        nivelResidual: null,
+        fechaEval: fila.fechaRegistro ?? '',
+        evaFechaEval: fila.fechaRegistro ?? undefined
+      });
+      return;
+    }
+
     this.abrirMatrizCompleta({
       evaId: fila.evaluacionId,
       evaRiesgoId: fila.riesgoId,
@@ -2780,7 +3033,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     const indexListado = this.evaluaciones().findIndex(item => item.evaId === evaluacionId);
     if (indexListado >= 0) return (this.pagina() - 1) * this.registrosPorPagina() + indexListado + 1;
 
-    const indexConsolidado = this.consolidado().findIndex(item => item.evaluacionId === evaluacionId);
+    const indexConsolidado = this.consolidadoEvaluaciones().findIndex(item => item.evaId === evaluacionId);
     return indexConsolidado >= 0
       ? (this.paginaConsolidado() - 1) * this.registrosPorPaginaConsolidado() + indexConsolidado + 1
       : null;

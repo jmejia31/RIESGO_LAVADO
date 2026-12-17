@@ -137,7 +137,7 @@ test.beforeEach(async ({ page }, testInfo) => {
 test('actualizar consolidado consulta el backend sin overlay y conserva el registro durante el refresco', async ({ page }) => {
   let lecturas = 0;
   let liberarRefresco: (() => void) | undefined;
-  await page.route('**/api/matrices-riesgos/consolidado/paginado*', async route => {
+  await page.route('**/api/matrices-riesgos/evaluaciones/consolidadas*', async route => {
     lecturas++;
     if (lecturas === 1) {
       return route.fulfill({
@@ -146,9 +146,17 @@ test('actualizar consolidado consulta el backend sin overlay y conserva el regis
         body: JSON.stringify({
           success: true,
           datos: {
-            items: [{ evaluacionId: 91, riesgoId: 5, versionFormularioId: 10, codigoRiesgo: 'R-INITIAL', areaPrincipal: 'Inicial', duenoRiesgo: 'Equipo A', vri: 1, nivelInherente: 'Bajo', vrr: 1, nivelResidual: 'Bajo', respuestaRiesgo: 'Aceptar', estadoEvaluacion: 'BORRADOR', fechaEvaluacion: null }],
-            pagina: 1, tamanoPagina: 10, totalRegistros: 1, totalPaginas: 1,
-            totales: { totalRiesgos: 1, totalConEvaluacionOficial: 0, totalSinEvaluacionOficial: 1, totalAltoCritico: 0 }
+            items: [{
+              evaId: 91, evaRiesgoId: 5, riesgoCodigo: 'R-INITIAL', riesgoNombre: 'Inicial',
+              familiaId: 1, familiaCodigo: 'MATRIZ_RIESGOS_LAFT', familiaNombre: 'Matriz LAFT', familiaActiva: true, familiaArchivada: false,
+              evaVersionId: 10, versionCodigo: 'MP01', versionNumero: 1, versionEtiqueta: 'v1', versionEstado: 'PUBLISHED', versionVigente: true,
+              registradorId: 27, registradorNombre: 'Equipo A', registradorEmail: 'equipo@ihss.local',
+              estado: 'BORRADOR', fechaRegistro: '2026-12-10T10:00:00', tieneProyeccion: true
+            }],
+            pagina: 1, registrosPorPagina: 10, totalEvaluaciones: 1, totalRiesgos: 1, totalRegistros: 1, totalPaginas: 1,
+            modoAplicado: 'PREDETERMINADA', familiaResueltaId: 1, familiaResueltaCodigo: 'MATRIZ_RIESGOS_LAFT', familiaResueltaNombre: 'Matriz LAFT',
+            sinFamiliaPredeterminada: false, versionResueltaId: null,
+            opciones: { familias: [], versiones: [], registradores: [] }
           }
         })
       });
@@ -161,9 +169,17 @@ test('actualizar consolidado consulta el backend sin overlay y conserva el regis
       body: JSON.stringify({
         success: true,
         datos: {
-          items: [{ evaluacionId: 91, riesgoId: 5, versionFormularioId: 10, codigoRiesgo: 'R-UPDATED', areaPrincipal: 'Actualizada', duenoRiesgo: 'Equipo A', vri: 2, nivelInherente: 'Medio', vrr: 2, nivelResidual: 'Medio', respuestaRiesgo: 'Mitigar', estadoEvaluacion: 'BORRADOR', fechaEvaluacion: null }],
-          pagina: 1, tamanoPagina: 10, totalRegistros: 1, totalPaginas: 1,
-          totales: { totalRiesgos: 1, totalConEvaluacionOficial: 0, totalSinEvaluacionOficial: 1, totalAltoCritico: 0 }
+          items: [{
+            evaId: 91, evaRiesgoId: 5, riesgoCodigo: 'R-UPDATED', riesgoNombre: 'Actualizada',
+            familiaId: 1, familiaCodigo: 'MATRIZ_RIESGOS_LAFT', familiaNombre: 'Matriz LAFT', familiaActiva: true, familiaArchivada: false,
+            evaVersionId: 10, versionCodigo: 'MP01', versionNumero: 1, versionEtiqueta: 'v1', versionEstado: 'PUBLISHED', versionVigente: true,
+            registradorId: 27, registradorNombre: 'Equipo A', registradorEmail: 'equipo@ihss.local',
+            estado: 'BORRADOR', fechaRegistro: '2026-12-10T10:00:00', tieneProyeccion: true
+          }],
+          pagina: 1, registrosPorPagina: 10, totalEvaluaciones: 1, totalRiesgos: 1, totalRegistros: 1, totalPaginas: 1,
+          modoAplicado: 'PREDETERMINADA', familiaResueltaId: 1, familiaResueltaCodigo: 'MATRIZ_RIESGOS_LAFT', familiaResueltaNombre: 'Matriz LAFT',
+          sinFamiliaPredeterminada: false, versionResueltaId: null,
+          opciones: { familias: [], versiones: [], registradores: [] }
         }
       })
     });
@@ -172,7 +188,7 @@ test('actualizar consolidado consulta el backend sin overlay y conserva el regis
   await page.goto('/matrices-riesgos');
   const tab = page.getByRole('tab', { name: 'Evaluaciones consolidadas' });
   const cargaInicial = page.waitForResponse(response => response.request().method() === 'GET'
-    && new URL(response.url()).pathname.endsWith('/consolidado/paginado'));
+    && new URL(response.url()).pathname.endsWith('/evaluaciones/consolidadas'));
   await tab.click();
   expect((await cargaInicial).status()).toBe(200);
   await expect(page.getByText('R-INITIAL')).toBeVisible();
@@ -180,7 +196,7 @@ test('actualizar consolidado consulta el backend sin overlay y conserva el regis
   const actualizar = page.getByRole('button', { name: 'Actualizar matriz consolidada' });
   await actualizar.focus();
   const refresco = page.waitForRequest(request => request.method() === 'GET'
-    && new URL(request.url()).pathname.endsWith('/consolidado/paginado'));
+    && new URL(request.url()).pathname.endsWith('/evaluaciones/consolidadas'));
   await actualizar.click();
   await refresco;
   await expect.poll(() => lecturas).toBe(2);

@@ -271,6 +271,45 @@ async function stubAuthenticatedMatrices(page: Page, fixture: { version?: unknow
         });
       }
       datos = versionCandidate;
+    } else if (path.endsWith('/evaluaciones/consolidadas')) {
+      datos = {
+        items: consolidadoTipado.map(fila => ({
+          evaId: fila.evaluacionId,
+          evaRiesgoId: fila.riesgoId,
+          riesgoCodigo: fila.codigoRiesgo,
+          riesgoNombre: fila.codigoRiesgo,
+          familiaId: 1,
+          familiaCodigo: 'MATRIZ_RIESGOS_LAFT',
+          familiaNombre: 'Matriz de Riesgos LA/FT',
+          familiaActiva: true,
+          familiaArchivada: false,
+          evaVersionId: fila.versionFormularioId,
+          versionCodigo: 'FORM_MATRIZ_LAFT',
+          versionNumero: 3,
+          versionEtiqueta: 'v3',
+          versionEstado: 'PUBLISHED',
+          versionVigente: true,
+          registradorId: 27,
+          registradorNombre: fila.duenoRiesgo ?? 'Responsable',
+          registradorEmail: 'uat@ihss.local',
+          estado: fila.estadoEvaluacion,
+          fechaRegistro: fila.fechaEvaluacion ?? '2026-08-03T10:00:00Z',
+          tieneProyeccion: true,
+        })),
+        pagina: 1,
+        registrosPorPagina: 10,
+        totalEvaluaciones: consolidadoTipado.length,
+        totalRiesgos: consolidadoTipado.length,
+        totalRegistros: consolidadoTipado.length,
+        totalPaginas: 1,
+        modoAplicado: 'PREDETERMINADA',
+        familiaResueltaId: 1,
+        familiaResueltaCodigo: 'MATRIZ_RIESGOS_LAFT',
+        familiaResueltaNombre: 'Matriz de Riesgos LA/FT',
+        sinFamiliaPredeterminada: false,
+        versionResueltaId: null,
+        opciones: { familias: [], versiones: [], registradores: [] },
+      };
     } else if (path.endsWith('/consolidado/paginado')) {
       datos = {
         items: consolidadoTipado,

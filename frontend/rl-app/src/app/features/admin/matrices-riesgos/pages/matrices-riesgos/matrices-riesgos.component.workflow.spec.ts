@@ -100,6 +100,7 @@ describe('MatricesRiesgosComponent flujos y evidencias', () => {
       })),
 obtenerConsolidado: vi.fn().mockReturnValue(of([])),
       obtenerConsolidadoPaginado: vi.fn().mockReturnValue(of({ items: [], pagina: 1, tamanoPagina: 10, totalRegistros: 0, totalPaginas: 0, totales: { totalRiesgos: 0, totalConEvaluacionOficial: 0, totalSinEvaluacionOficial: 0, totalAltoCritico: 0 } })),
+      listarEvaluacionesConsolidadas: vi.fn().mockReturnValue(of({ items: [], pagina: 1, registrosPorPagina: 10, totalEvaluaciones: 0, totalRiesgos: 0, totalRegistros: 0, totalPaginas: 0, modoAplicado: 'PREDETERMINADA', familiaResueltaId: 1, familiaResueltaCodigo: 'MATRIZ_RIESGOS_LAFT', familiaResueltaNombre: 'Matriz LAFT', sinFamiliaPredeterminada: false, versionResueltaId: null, opciones: { familias: [], versiones: [], registradores: [] } })),
       listarHistorialVersionesFormulario: vi.fn().mockReturnValue(of([version])),
       crearEvaluacion: vi.fn().mockReturnValue(of({ success: true, datos: 20 })),
       actualizarEvaluacion: vi.fn().mockReturnValue(of({ success: true })),
@@ -239,11 +240,11 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
 
   it('invalida el consolidado tras una transición persistida y vuelve a consultar el servidor', () => {
     component.seleccionarTab('consolidado');
-    expect(service['obtenerConsolidadoPaginado']).toHaveBeenCalledTimes(1);
+    expect(service['listarEvaluacionesConsolidadas']).toHaveBeenCalledTimes(1);
 
     // Sin mutaciones, repetir la pestaña no duplica solicitudes (B02).
     component.seleccionarTab('consolidado');
-    expect(service['obtenerConsolidadoPaginado']).toHaveBeenCalledTimes(1);
+    expect(service['listarEvaluacionesConsolidadas']).toHaveBeenCalledTimes(1);
 
     component.seleccionarTab('evaluaciones');
     component.abrirModalSeguimiento(evaluacionResumen);
@@ -253,14 +254,14 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(service['transicionarEvaluacion']).toHaveBeenCalledWith(15, 'APROBADA', 'Certificación de invalidación contextual');
 
     component.seleccionarTab('consolidado');
-    expect(service['obtenerConsolidadoPaginado']).toHaveBeenCalledTimes(2);
+    expect(service['listarEvaluacionesConsolidadas']).toHaveBeenCalledTimes(2);
     component.seleccionarTab('consolidado');
-    expect(service['obtenerConsolidadoPaginado']).toHaveBeenCalledTimes(2);
+    expect(service['listarEvaluacionesConsolidadas']).toHaveBeenCalledTimes(2);
   });
 
   it('recarga un consolidado activo al re-seleccionarlo únicamente después de una transición válida', () => {
     component.seleccionarTab('consolidado');
-    expect(service['obtenerConsolidadoPaginado']).toHaveBeenCalledTimes(1);
+    expect(service['listarEvaluacionesConsolidadas']).toHaveBeenCalledTimes(1);
 
     component.abrirModalSeguimiento(evaluacionResumen);
     component.nuevoEstado = 'APROBADA';
@@ -268,21 +269,21 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     component.transicionarEvaluacionModal();
 
     component.seleccionarTab('consolidado');
-    expect(service['obtenerConsolidadoPaginado']).toHaveBeenCalledTimes(2);
+    expect(service['listarEvaluacionesConsolidadas']).toHaveBeenCalledTimes(2);
     component.seleccionarTab('consolidado');
-    expect(service['obtenerConsolidadoPaginado']).toHaveBeenCalledTimes(2);
+    expect(service['listarEvaluacionesConsolidadas']).toHaveBeenCalledTimes(2);
   });
 
   it('no invalida el consolidado cuando la transición falla', () => {
     component.seleccionarTab('consolidado');
-    expect(service['obtenerConsolidadoPaginado']).toHaveBeenCalledTimes(1);
+    expect(service['listarEvaluacionesConsolidadas']).toHaveBeenCalledTimes(1);
     service['transicionarEvaluacion'].mockReturnValue(throwError(() => ({ status: 409, error: { detail: 'Transición rechazada' } })));
     component.abrirModalSeguimiento(evaluacionResumen);
     component.nuevoEstado = 'APROBADA';
     component.transicionarEvaluacionModal();
 
     component.seleccionarTab('consolidado');
-    expect(service['obtenerConsolidadoPaginado']).toHaveBeenCalledTimes(1);
+    expect(service['listarEvaluacionesConsolidadas']).toHaveBeenCalledTimes(1);
     expect(component.errorSeguimiento()).toMatch(/La evaluación fue modificada por otra/);
   });
 

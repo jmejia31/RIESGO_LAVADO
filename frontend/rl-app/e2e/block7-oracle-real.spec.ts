@@ -141,10 +141,10 @@ async function assertRenderedMatrixMatchesProjection(matrix: Locator, fields: Ma
 function consolidatedRequestMatches(response: Response, search: string, state: string): boolean {
   if (response.request().method() !== 'GET') return false;
   const url = new URL(response.url());
-  if (!url.pathname.endsWith('/consolidado/paginado')) return false;
+  if (!url.pathname.endsWith('/evaluaciones/consolidadas')) return false;
 
   const actualSearch = url.searchParams.get('buscar') ?? '';
-  const actualState = url.searchParams.get('estadoEvaluacion') ?? 'TODOS';
+  const actualState = url.searchParams.get('estado') ?? 'TODOS';
   return actualSearch === search && actualState === state;
 }
 
@@ -269,7 +269,7 @@ async function installNonCriticalFixtures(
       await route.continue();
       return;
     }
-    if (options.useRealConsolidated && method === 'GET' && path.endsWith('/consolidado/paginado')) {
+    if (options.useRealConsolidated && method === 'GET' && (path.endsWith('/consolidado/paginado') || path.endsWith('/evaluaciones/consolidadas'))) {
       await route.continue();
       return;
     }
@@ -943,12 +943,12 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
 
   const consolidatedTab = page.getByRole('tab', { name: /Consolidado|Evaluaciones consolidadas/i });
   const baselineConsolidatedRead = page.waitForResponse(response => response.request().method() === 'GET'
-    && new URL(response.url()).pathname.endsWith('/consolidado/paginado'));
+    && new URL(response.url()).pathname.endsWith('/evaluaciones/consolidadas'));
   await consolidatedTab.click();
   expect((await baselineConsolidatedRead).status()).toBe(200);
   const consolidatedSearch = page.locator('#consolidado-buscar');
   const baselineSearchRead = page.waitForResponse(response => response.request().method() === 'GET'
-    && new URL(response.url()).pathname.endsWith('/consolidado/paginado'));
+    && new URL(response.url()).pathname.endsWith('/evaluaciones/consolidadas'));
   await consolidatedSearch.fill(fixture.riskCode);
   expect((await baselineSearchRead).status()).toBe(200);
   const evaluationRow = page.locator(`#panel-consolidado tbody tr[data-evaluacion-id="${evaluation.id}"]`);
@@ -1062,7 +1062,7 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   expect((await approvedDetail.json() as { datos: { evaEstado: string } }).datos.evaEstado).toBe('APROBADA');
   await expect(page.locator('#panel-evaluaciones')).toContainText('Aprobada');
   const approvedConsolidatedRequest = page.waitForResponse(response => response.request().method() === 'GET'
-    && new URL(response.url()).pathname.endsWith('/consolidado/paginado'));
+    && new URL(response.url()).pathname.endsWith('/evaluaciones/consolidadas'));
   await followUpModal.getByRole('button', { name: 'Cerrar seguimiento' }).last().click();
   await expect(followUpModal).toBeHidden();
   await page.getByRole('tab', { name: /Consolidado|Evaluaciones consolidadas/i }).click();

@@ -60,9 +60,9 @@
       <article class="rounded-xl border border-rose-100 bg-rose-50 p-4 shadow-sm"><p class="text-[11px] font-bold uppercase tracking-wide text-rose-700">Inactivas</p><p class="mt-2 text-3xl font-bold text-rose-700" data-ui-fam-kpi="inactivas">{{ totalFamiliasInactivas() }}</p><p class="text-xs text-rose-700/80">Fuera de uso</p></article>
       <article class="rounded-xl border border-violet-100 bg-violet-50 p-4 shadow-sm"><p class="text-[11px] font-bold uppercase tracking-wide text-violet-700">Total versiones</p><p class="mt-2 text-3xl font-bold text-violet-700" data-ui-fam-kpi="versiones">{{ totalVersionesFamilias() }}</p><p class="text-xs text-violet-700/80">Versiones disponibles</p></article>
     } @else if (tab() === 'consolidado') {
-      <article class="rounded-xl border border-ihss-100 bg-ihss-50 p-4 shadow-sm"><p class="text-[11px] font-bold uppercase tracking-wide text-ihss-700">Matrices registradas</p><p class="mt-2 text-3xl font-bold text-ihss-700" data-kpi="matrices-registradas">{{ totalRegistrosConsolidado() }}</p><p class="text-xs text-ihss-700/80">Evaluaciones activas según los filtros seleccionados</p></article>
-      <article class="rounded-xl border border-amber-100 bg-amber-50 p-4 shadow-sm"><p class="text-[11px] font-bold uppercase tracking-wide text-amber-700">Nivel alto/crítico</p><p class="mt-2 text-3xl font-bold text-amber-700">{{ totalesConsolidado().totalAltoCritico }}</p><p class="text-xs text-amber-700/80">Según nivel residual</p></article>
-      <article class="rounded-xl border border-emerald-100 bg-emerald-50 p-4 shadow-sm"><p class="text-[11px] font-bold uppercase tracking-wide text-emerald-700">Estados disponibles</p><p class="mt-2 text-3xl font-bold text-emerald-700">{{ estadosConsolidado().length }}</p><p class="text-xs text-emerald-700/80">En la consulta actual</p></article>
+      <article class="rounded-xl border border-ihss-100 bg-ihss-50 p-4 shadow-sm"><p class="text-[11px] font-bold uppercase tracking-wide text-ihss-700">Evaluaciones consolidadas</p><p class="mt-2 text-3xl font-bold text-ihss-700" data-kpi="matrices-registradas">{{ totalRegistrosConsolidado() }}</p><p class="text-xs text-ihss-700/80">Total filtrado por EVA_ID</p></article>
+      <article class="rounded-xl border border-emerald-100 bg-emerald-50 p-4 shadow-sm"><p class="text-[11px] font-bold uppercase tracking-wide text-emerald-700">Riesgos distintos</p><p class="mt-2 text-3xl font-bold text-emerald-700" data-kpi="riesgos-distintos">{{ totalRiesgosConsolidado() }}</p><p class="text-xs text-emerald-700/80">Riesgos únicos en el conjunto filtrado</p></article>
+      <article class="rounded-xl border border-slate-200 bg-slate-50 p-4 shadow-sm sm:col-span-2"><p class="text-[11px] font-bold uppercase tracking-wide text-slate-600">Contexto de consulta activo</p><p class="mt-2 text-sm font-bold text-slate-900" data-kpi="contexto-consolidado">{{ resumenContextoConsolidado() }}</p><p class="mt-1 text-xs text-slate-600">@if (fechaDesdeConsolidado() || fechaHastaConsolidado()) { Periodo: {{ fechaDesdeConsolidado() || 'Inicio' }} — {{ fechaHastaConsolidado() || 'Hoy' }} } @else { Sin filtro de periodo · Modo {{ modoAplicadoConsolidado() }} }</p></article>
     }
   </div>
 
@@ -233,103 +233,227 @@
 
   @if (tab() === 'consolidado') {
     <section id="panel-consolidado" role="tabpanel" aria-labelledby="tab-consolidado" class="matrices-panel space-y-5 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-      @if (errorConsolidado(); as errorCons) {
-        <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-800 flex items-center justify-between gap-3">
-          <span>{{ errorCons }}</span>
-          <button type="button" class="inline-flex h-8 w-8 items-center justify-center bg-red-600 text-white font-bold rounded-lg hover:bg-red-700 transition-colors" title="Reintentar carga del consolidado" aria-label="Reintentar carga del consolidado" (click)="cargarConsolidado()">
-            <app-action-icon action="retry"></app-action-icon>
-          </button>
-        </div>
-      }
       <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div><h2 class="text-lg font-bold text-gray-900">Evaluaciones de Riesgo Consolidadas</h2><p class="text-xs text-gray-500">Proyección relacional tipada y exportable institucionalmente.</p></div>
+        <div>
+          <h2 class="text-lg font-bold text-gray-900">Evaluaciones Consolidadas</h2>
+          <p class="text-xs text-gray-500">Consulta integrada de evaluaciones por familia, versión histórica, registrador y periodo.</p>
+        </div>
         <div class="flex flex-wrap gap-2">
-          <button type="button" title="Actualizar matriz consolidada" aria-label="Actualizar matriz consolidada" class="inline-flex h-10 w-10 items-center justify-center border border-gray-200 rounded-xl bg-white text-gray-700 hover:bg-gray-50 transition-colors shadow-sm" (click)="cargarConsolidado()">
+          <button type="button" title="Actualizar matriz consolidada" aria-label="Actualizar matriz consolidada" class="inline-flex h-10 w-10 items-center justify-center border border-gray-200 rounded-xl bg-white text-gray-700 hover:bg-gray-50 transition-colors shadow-sm" (click)="cargarConsolidado(true)">
             <app-action-icon action="refresh"></app-action-icon>
           </button>
-           <button type="button" title="Exportar matriz consolidada a Excel" aria-label="Exportar matriz consolidada a Excel" class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition-all shadow-sm" (click)="descargarConsolidado('excel')">
+          <button type="button" title="Exportar matriz consolidada a Excel" aria-label="Exportar matriz consolidada a Excel" class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition-all shadow-sm" (click)="descargarConsolidado('excel')">
             <app-action-icon action="export-excel"></app-action-icon>
           </button>
-           <button type="button" title="Generar reporte PDF de la matriz consolidada" aria-label="Generar reporte PDF de la matriz consolidada" class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-red-600 text-white hover:bg-red-700 transition-all shadow-sm" (click)="descargarConsolidado('pdf')">
+          <button type="button" title="Generar reporte PDF de la matriz consolidada" aria-label="Generar reporte PDF de la matriz consolidada" class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-red-600 text-white hover:bg-red-700 transition-all shadow-sm" (click)="descargarConsolidado('pdf')">
             <app-action-icon action="export-pdf"></app-action-icon>
           </button>
         </div>
       </div>
-      <div class="matrices-filter-surface grid grid-cols-1 gap-3 rounded-xl border border-gray-100 bg-gray-50/70 p-4 lg:grid-cols-[minmax(260px,1fr)_200px_120px_auto] lg:items-end" data-ui-filter-block="consolidado">
-        <div>
-          <label for="consolidado-buscar" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">Buscar</label>
-          <input id="consolidado-buscar" type="search" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600" placeholder="Buscar por código, área o dueño" [ngModel]="filtroBuscarConsolidado()" (ngModelChange)="cambiarBuscarConsolidado($event)" />
+
+      <div class="matrices-filter-surface space-y-3 rounded-xl border border-gray-100 bg-gray-50/70 p-4" data-ui-filter-block="consolidado">
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <div>
+            <label for="consolidado-modo" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">Modo de consulta</label>
+            <select id="consolidado-modo" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600" [ngModel]="modoConsolidado()" (ngModelChange)="cambiarModoConsolidado($event)">
+              <option value="PREDETERMINADA">Predeterminada</option>
+              <option value="FAMILIA">Por familia</option>
+              <option value="TODAS_AUTORIZADAS">Todas las autorizadas</option>
+            </select>
+          </div>
+          <div>
+            <label for="consolidado-familia" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">
+              @if (modoConsolidado() === 'PREDETERMINADA') { Familia (predeterminada) } @else { Familia }
+            </label>
+            <select id="consolidado-familia" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600 disabled:bg-gray-100 disabled:text-gray-500" [disabled]="modoConsolidado() !== 'FAMILIA'" [ngModel]="modoConsolidado() === 'FAMILIA' ? (familiaConsolidadoId() ?? '') : (familiaResueltaConsolidado()?.id ?? '')" (ngModelChange)="cambiarFamiliaConsolidado($event)">
+              @if (modoConsolidado() === 'TODAS_AUTORIZADAS') {
+                <option value="">Todas las familias autorizadas</option>
+              } @else if (modoConsolidado() === 'PREDETERMINADA') {
+                @if (familiaResueltaConsolidado(); as famRes) {
+                  <option [value]="famRes.id">{{ famRes.nombre }} ({{ famRes.codigo }})</option>
+                } @else {
+                  <option value="">Sin familia predeterminada</option>
+                }
+              } @else {
+                <option value="">Seleccione una familia</option>
+                @for (fam of opcionesConsolidado().familias; track fam.familiaId) {
+                  <option [value]="fam.familiaId">{{ fam.nombre }} ({{ fam.codigo }})@if (fam.archivada) { · Archivada }@else if (!fam.activa) { · Inactiva }</option>
+                }
+              }
+            </select>
+          </div>
+          <div>
+            <label for="consolidado-version" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">Versión</label>
+            <select id="consolidado-version" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600 disabled:bg-gray-100 disabled:text-gray-500" [disabled]="modoConsolidado() === 'TODAS_AUTORIZADAS' || versionesConsolidadoDisponibles().length === 0" [ngModel]="versionConsolidadoId() ?? ''" (ngModelChange)="cambiarVersionConsolidado($event)">
+              <option value="">Todas las versiones</option>
+              @for (ver of versionesConsolidadoDisponibles(); track ver.verId) {
+                <option [value]="ver.verId">{{ ver.versionEtiqueta }} ({{ ver.codigo }})@if (!ver.vigente) { · Histórica }</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label for="consolidado-registrador" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">Registrador</label>
+            <select id="consolidado-registrador" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600" [ngModel]="registradorConsolidadoId() ?? ''" (ngModelChange)="cambiarRegistradorConsolidado($event)">
+              <option value="">Todos los registradores</option>
+              @for (reg of opcionesConsolidado().registradores; track reg.registradorId) {
+                <option [value]="reg.registradorId">{{ reg.nombre }}</option>
+              }
+            </select>
+          </div>
         </div>
-        <div>
-          <label for="consolidado-estado" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">Estado</label>
-          <select id="consolidado-estado" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600" [ngModel]="filtroEstadoConsolidado()" (ngModelChange)="cambiarEstadoConsolidado($event)">
-            <option value="TODOS">Todos los estados</option>
-            @for (estado of catalogoEstadosEvaluacion(); track estado.codigo) { <option [value]="estado.codigo">{{ estado.etiqueta }}</option> }
-          </select>
+
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[160px_160px_180px_minmax(180px,1fr)_120px_auto] xl:items-end">
+          <div>
+            <label for="consolidado-fecha-desde" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">Desde</label>
+            <input id="consolidado-fecha-desde" type="date" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600" [ngModel]="fechaDesdeConsolidado()" (ngModelChange)="cambiarFechaDesdeConsolidado($event)" />
+          </div>
+          <div>
+            <label for="consolidado-fecha-hasta" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">Hasta</label>
+            <input id="consolidado-fecha-hasta" type="date" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600" [ngModel]="fechaHastaConsolidado()" (ngModelChange)="cambiarFechaHastaConsolidado($event)" />
+          </div>
+          <div>
+            <label for="consolidado-estado" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">Estado</label>
+            <select id="consolidado-estado" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600" [ngModel]="filtroEstadoConsolidado()" (ngModelChange)="cambiarEstadoConsolidado($event)">
+              <option value="TODOS">Todos los estados</option>
+              @for (estado of catalogoEstadosEvaluacion(); track estado.codigo) { <option [value]="estado.codigo">{{ estado.etiqueta }}</option> }
+            </select>
+          </div>
+          <div>
+            <label for="consolidado-buscar" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">Buscar</label>
+            <input id="consolidado-buscar" type="search" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600" placeholder="Código, riesgo, familia, registrador o ID" [ngModel]="filtroBuscarConsolidado()" (ngModelChange)="cambiarBuscarConsolidado($event)" />
+          </div>
+          <app-page-size-selector [value]="registrosPorPaginaConsolidado()" [options]="opcionesRegistrosPorPagina" ariaLabel="Consolidado por página" (valueChange)="cambiarRegistrosPorPaginaConsolidado($event)" />
+          <div class="flex items-center gap-2">
+            <button type="button" class="inline-flex h-11 items-center gap-2 rounded-xl bg-ihss-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-ihss-800 disabled:cursor-not-allowed disabled:opacity-50" [disabled]="cargandoConsolidado()" (click)="consultarConsolidado()">
+              <app-action-icon action="search"></app-action-icon>
+              <span>Consultar</span>
+            </button>
+            <button type="button" title="Limpiar filtros del consolidado" aria-label="Limpiar filtros del consolidado" class="inline-flex h-11 items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40" [disabled]="!consolidadoTieneFiltrosActivos()" (click)="limpiarFiltrosConsolidado()">
+              <app-action-icon action="clear-filters"></app-action-icon>
+              <span class="hidden sm:inline">Restablecer</span>
+            </button>
+          </div>
         </div>
-        <app-page-size-selector [value]="registrosPorPaginaConsolidado()" [options]="opcionesRegistrosPorPagina" ariaLabel="Consolidado por página" (valueChange)="cambiarRegistrosPorPaginaConsolidado($event)" />
-        <button type="button" title="Limpiar filtros del consolidado" aria-label="Limpiar filtros del consolidado" class="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-700 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40" [disabled]="!filtroBuscarConsolidado().trim() && filtroEstadoConsolidado() === 'TODOS'" (click)="limpiarFiltrosConsolidado()">
-            <app-action-icon action="clear-filters"></app-action-icon>
-          </button>
-      </div>
-      <div class="matrices-table-surface relative h-[55vh] min-h-[22rem] max-h-[36rem] overflow-x-auto overflow-y-scroll overscroll-contain rounded-xl border border-gray-200" aria-label="Tabla de evaluaciones de riesgo consolidadas">
-        @if (cargandoConsolidado() && !consolidadoInicializado()) {
-          <div class="pointer-events-none absolute inset-0 z-10 flex items-start justify-center bg-white/70 pt-5" role="status" aria-live="polite">
-            <span class="inline-flex items-center gap-2 rounded-lg border border-ihss-100 bg-white px-3 py-2 text-xs font-semibold text-ihss-800 shadow-sm">
-              <svg class="h-4 w-4 animate-spin text-ihss-700" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 0 12 12h4z"></path></svg>
-              Actualizando consolidado...
-            </span>
+
+        <p class="text-[11px] text-gray-500">El periodo es inclusivo sobre la fecha calendario local de registro. En modo Predeterminada puede filtrar por cualquier versión histórica de esa familia.</p>
+
+        @if (errorValidacionConsolidado(); as errorVal) {
+          <div class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800" role="alert">
+            {{ errorVal }}
           </div>
         }
-        <table class="min-w-[1100px] w-full divide-y divide-gray-200 text-sm b03-single-header">
-          <thead class="bg-gray-50 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">
-            <tr>
-              <th class="px-6 py-3"><app-sortable-table-header column="evaluacionId" label="Evaluación" [activeColumn]="ordenConsolidado()" [direction]="direccionConsolidado()" ariaLabel="Ordenar consolidado por identificador" (sortChange)="ordenarConsolidado($event)" /></th>
-              <th class="px-6 py-3"><app-sortable-table-header column="codigo" label="Código de riesgo" [activeColumn]="ordenConsolidado()" [direction]="direccionConsolidado()" ariaLabel="Ordenar consolidado por código" (sortChange)="ordenarConsolidado($event)" /></th>
-              <th class="px-6 py-3"><app-sortable-table-header column="area" label="Área" [activeColumn]="ordenConsolidado()" [direction]="direccionConsolidado()" ariaLabel="Ordenar consolidado por área" (sortChange)="ordenarConsolidado($event)" /></th>
-              <th class="px-6 py-3"><app-sortable-table-header column="dueno" label="Dueño" [activeColumn]="ordenConsolidado()" [direction]="direccionConsolidado()" ariaLabel="Ordenar consolidado por dueño" (sortChange)="ordenarConsolidado($event)" /></th>
-              <th class="px-6 py-3"><app-sortable-table-header column="vri" label="VRI" [activeColumn]="ordenConsolidado()" [direction]="direccionConsolidado()" ariaLabel="Ordenar consolidado por VRI" (sortChange)="ordenarConsolidado($event)" /></th>
-              <th class="px-6 py-3">Riesgo inherente</th>
-              <th class="px-6 py-3"><app-sortable-table-header column="vrr" label="VRR" [activeColumn]="ordenConsolidado()" [direction]="direccionConsolidado()" ariaLabel="Ordenar consolidado por VRR" (sortChange)="ordenarConsolidado($event)" /></th>
-              <th class="px-6 py-3">Residual</th>
-              <th class="px-6 py-3">Respuesta</th>
-              <th class="px-6 py-3"><app-sortable-table-header column="estado" label="Estado" [activeColumn]="ordenConsolidado()" [direction]="direccionConsolidado()" ariaLabel="Ordenar consolidado por estado" (sortChange)="ordenarConsolidado($event)" /></th>
-              <th class="px-6 py-3">Versión</th>
-              <th class="px-6 py-3">Acciones</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-gray-100 bg-white text-gray-700">
-            @for (fila of consolidadoPaginado(); track fila.evaluacionId) {
-              <tr class="hover:bg-gray-50/50 transition-colors" [attr.data-evaluacion-id]="fila.evaluacionId">
-                <td class="px-6 py-4 font-bold text-gray-900">#{{ fila.evaluacionId }}</td>
-                <td class="px-6 py-4 font-bold text-gray-900">{{ fila.codigoRiesgo }}</td>
-                <td class="px-6 py-4">{{ fila.areaPrincipal }}</td>
-                <td class="px-6 py-4">{{ fila.duenoRiesgo }}</td>
-                <td class="px-6 py-4 font-mono font-bold">{{ fila.vri }}</td>
-                <td class="px-6 py-4"><span class="inline-flex px-2 py-0.5 rounded text-xs font-semibold bg-gray-100 text-gray-800">{{ etiquetaNivelRiesgo(fila.vri) }}</span></td>
-                <td class="px-6 py-4 font-mono font-bold">{{ fila.vrr }}</td>
-                <td class="px-6 py-4"><span class="inline-flex px-2 py-0.5 rounded text-xs font-semibold bg-gray-100 text-gray-800">{{ etiquetaNivelRiesgo(fila.vrr) }}</span></td>
-                <td class="px-6 py-4">{{ etiquetaRespuestaRiesgo(fila.respuestaRiesgo) }}</td>
-                <td class="px-6 py-4"><span class="inline-flex px-2.5 py-1 rounded-md text-xs font-semibold bg-ihss-50 text-ihss-700">{{ etiquetaEstadoEvaluacion(fila.estadoEvaluacion) }}</span></td>
-                <td class="px-6 py-4 font-mono">{{ fila.versionFormularioId }}</td>
-                <td class="px-6 py-4 text-center whitespace-nowrap">
-                  <div class="inline-flex flex-nowrap items-center justify-center gap-1.5" data-consolidado-actions>
-                    <button type="button"
-                            class="inline-flex items-center justify-center p-1.5 text-ihss-900 bg-slate-50 hover:bg-slate-100 rounded-lg transition-colors border border-slate-200"
-                            title="Ver Matriz completa"
-                            aria-label="Ver Matriz completa"
-                            data-matrix-open="complete"
-                            (click)="abrirMatrizCompletaDesdeConsolidado(fila)">
-                      <app-action-icon action="view"></app-action-icon>
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            } @empty { <tr><td colspan="12" class="px-6 py-12 text-center text-gray-400 text-sm">No hay matrices que coincidan con los filtros seleccionados.</td></tr> }
-          </tbody>
-        </table>
       </div>
-      <app-data-pagination [page]="paginaConsolidado()" [pageSize]="registrosPorPaginaConsolidado()" [totalRecords]="totalRegistrosConsolidado()" itemLabel="registros" [disabled]="cargandoConsolidado()" (pageChange)="cambiarPaginaConsolidado($event)" />
+
+      @if (errorConsolidado(); as errorCons) {
+        <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-800 flex items-center justify-between gap-3" role="alert" data-consolidado-state="error">
+          <span>{{ errorCons }}</span>
+          <button type="button" class="inline-flex h-8 w-8 items-center justify-center bg-red-600 text-white font-bold rounded-lg hover:bg-red-700 transition-colors" title="Reintentar carga del consolidado" aria-label="Reintentar carga del consolidado" (click)="cargarConsolidado(true)">
+            <app-action-icon action="retry"></app-action-icon>
+          </button>
+        </div>
+      }
+
+      @if (sinAutorizacionConsolidado()) {
+        <div class="rounded-xl border border-amber-200 bg-amber-50 p-6 text-center" role="alert" data-consolidado-state="unauthorized">
+          <h3 class="text-sm font-bold text-amber-900">Acceso no autorizado</h3>
+          <p class="mt-1 text-xs text-amber-800">No cuenta con permisos efectivos vigentes para consultar las evaluaciones consolidadas. Si considera que es un error, contacte al administrador.</p>
+        </div>
+      } @else if (sinFamiliaPredeterminadaConsolidado()) {
+        <div class="rounded-xl border border-ihss-200 bg-ihss-50 p-6 text-center space-y-3" data-consolidado-state="no-default-family">
+          <h3 class="text-sm font-bold text-ihss-900">No hay familia predeterminada configurada</h3>
+          <p class="text-xs text-ihss-800">El modo Predeterminada no sustituye automáticamente el alcance. Seleccione una familia específica o consulte todas las familias autorizadas.</p>
+          <div class="flex flex-wrap justify-center gap-2">
+            @if (opcionesConsolidado().familias.length > 0) {
+              <button type="button" class="rounded-xl border border-ihss-300 bg-white px-4 py-2 text-xs font-semibold text-ihss-800 hover:bg-ihss-100 transition-colors" (click)="cambiarModoConsolidado('FAMILIA')">Seleccionar una familia</button>
+            }
+            <button type="button" class="rounded-xl bg-ihss-700 px-4 py-2 text-xs font-semibold text-white hover:bg-ihss-800 transition-colors" (click)="cambiarModoConsolidado('TODAS_AUTORIZADAS')">Consultar todas las autorizadas</button>
+          </div>
+        </div>
+      } @else {
+        <div class="matrices-table-surface relative h-[55vh] min-h-[22rem] max-h-[36rem] overflow-x-auto overflow-y-scroll overscroll-contain rounded-xl border border-gray-200" aria-label="Tabla de evaluaciones de riesgo consolidadas">
+          @if (cargandoConsolidado() && !consolidadoInicializado()) {
+            <div class="pointer-events-none absolute inset-0 z-10 flex items-start justify-center bg-white/70 pt-5" role="status" aria-live="polite">
+              <span class="inline-flex items-center gap-2 rounded-lg border border-ihss-100 bg-white px-3 py-2 text-xs font-semibold text-ihss-800 shadow-sm">
+                <svg class="h-4 w-4 animate-spin text-ihss-700" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 0 12 12h4z"></path></svg>
+                Actualizando consolidado...
+              </span>
+            </div>
+          }
+          <table class="min-w-[1100px] w-full divide-y divide-gray-200 text-sm b03-single-header">
+            <thead class="bg-gray-50 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">
+              <tr>
+                <th class="px-4 py-3">N.º</th>
+                <th class="px-4 py-3"><app-sortable-table-header column="codigo" label="Código" [activeColumn]="ordenConsolidado()" [direction]="direccionConsolidado()" ariaLabel="Ordenar consolidado por código" (sortChange)="ordenarConsolidado($event)" /></th>
+                <th class="px-4 py-3">Riesgo</th>
+                <th class="px-4 py-3"><app-sortable-table-header column="familia" label="Familia" [activeColumn]="ordenConsolidado()" [direction]="direccionConsolidado()" ariaLabel="Ordenar consolidado por familia" (sortChange)="ordenarConsolidado($event)" /></th>
+                <th class="px-4 py-3"><app-sortable-table-header column="version" label="Versión" [activeColumn]="ordenConsolidado()" [direction]="direccionConsolidado()" ariaLabel="Ordenar consolidado por versión" (sortChange)="ordenarConsolidado($event)" /></th>
+                <th class="px-4 py-3"><app-sortable-table-header column="registrador" label="Registrador" [activeColumn]="ordenConsolidado()" [direction]="direccionConsolidado()" ariaLabel="Ordenar consolidado por registrador" (sortChange)="ordenarConsolidado($event)" /></th>
+                <th class="px-4 py-3"><app-sortable-table-header column="fechaRegistro" label="Fecha de registro" [activeColumn]="ordenConsolidado()" [direction]="direccionConsolidado()" ariaLabel="Ordenar consolidado por fecha de registro" (sortChange)="ordenarConsolidado($event)" /></th>
+                <th class="px-4 py-3"><app-sortable-table-header column="estado" label="Estado" [activeColumn]="ordenConsolidado()" [direction]="direccionConsolidado()" ariaLabel="Ordenar consolidado por estado" (sortChange)="ordenarConsolidado($event)" /></th>
+                <th class="px-4 py-3 text-center">Acciones</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100 bg-white text-gray-700">
+              @for (fila of consolidadoEvaluaciones(); track fila.evaId; let idx = $index) {
+                <tr class="hover:bg-gray-50/50 transition-colors" [attr.data-evaluacion-id]="fila.evaId">
+                  <td class="px-4 py-3.5 text-xs font-semibold text-gray-500">{{ ((paginaConsolidado() - 1) * registrosPorPaginaConsolidado()) + idx + 1 }}</td>
+                  <td class="px-4 py-3.5">
+                    <div class="font-bold text-gray-900">{{ fila.riesgoCodigo }}</div>
+                    <div class="font-mono text-[11px] text-gray-500">EVA-{{ fila.evaId }}</div>
+                  </td>
+                  <td class="px-4 py-3.5 max-w-[240px]">
+                    <div class="font-medium text-gray-900 truncate" [title]="fila.riesgoNombre">{{ fila.riesgoNombre }}</div>
+                  </td>
+                  <td class="px-4 py-3.5">
+                    <div class="font-medium text-gray-900">{{ fila.familiaNombre }}</div>
+                    <div class="flex items-center gap-1.5 text-[11px] text-gray-500">
+                      <span class="font-mono">{{ fila.familiaCodigo }}</span>
+                      @if (fila.familiaArchivada) {
+                        <span class="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600">Archivada</span>
+                      }
+                    </div>
+                  </td>
+                  <td class="px-4 py-3.5 whitespace-nowrap">
+                    <div class="font-mono font-semibold text-gray-900">{{ fila.versionEtiqueta }}</div>
+                    <div class="flex items-center gap-1.5 text-[11px] text-gray-500">
+                      <span>{{ fila.versionCodigo }}</span>
+                      @if (!fila.versionVigente) {
+                        <span class="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">Histórica</span>
+                      }
+                    </div>
+                  </td>
+                  <td class="px-4 py-3.5">
+                    <div class="font-medium text-gray-900">{{ fila.registradorNombre }}</div>
+                  </td>
+                  <td class="px-4 py-3.5 whitespace-nowrap text-xs font-medium text-gray-700">{{ fila.fechaRegistro | date:'dd/MM/yyyy HH:mm' }}</td>
+                  <td class="px-4 py-3.5 whitespace-nowrap">
+                    <span class="inline-flex px-2.5 py-1 rounded-md text-xs font-semibold bg-ihss-50 text-ihss-700">{{ etiquetaEstadoEvaluacion(fila.estado) }}</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-center whitespace-nowrap">
+                    <div class="inline-flex flex-nowrap items-center justify-center gap-1.5" data-consolidado-actions>
+                      <button type="button"
+                              class="inline-flex items-center justify-center p-1.5 text-ihss-900 bg-slate-50 hover:bg-slate-100 rounded-lg transition-colors border border-slate-200"
+                              title="Ver Matriz completa"
+                              aria-label="Ver Matriz completa"
+                              data-matrix-open="complete"
+                              (click)="abrirMatrizCompletaDesdeConsolidado(fila)">
+                        <app-action-icon action="view"></app-action-icon>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="9" class="px-6 py-12 text-center text-gray-500 text-sm" data-consolidado-state="empty">
+                    No se encontraron evaluaciones con los filtros seleccionados.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <app-data-pagination [page]="paginaConsolidado()" [pageSize]="registrosPorPaginaConsolidado()" [totalRecords]="totalRegistrosConsolidado()" itemLabel="evaluaciones" [disabled]="cargandoConsolidado()" (pageChange)="cambiarPaginaConsolidado($event)" />
+      }
     </section>
   }
 

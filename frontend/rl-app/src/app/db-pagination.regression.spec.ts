@@ -38,7 +38,7 @@ describe('DB pagination regression contract', () => {
     const users = readFileSync(join(appRoot, 'features/admin/usuarios/pages/usuarios/usuarios.component.ts'), 'utf8');
 
     expect(matrices).toContain('listarFamiliasFormularioPaginadas');
-    expect(matrices).toContain('obtenerConsolidadoPaginado');
+    expect(matrices).toContain('listarEvaluacionesConsolidadas');
     expect(matrices).toContain('listarRiesgosPaginados(false, 1, 200)');
     expect(matrices).not.toContain('this.service.listarRiesgos()');
     expect(matrices).not.toMatch(/this\.service\.obtenerConsolidado\(\)/);
