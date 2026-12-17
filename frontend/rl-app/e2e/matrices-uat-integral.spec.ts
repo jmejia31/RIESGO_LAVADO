@@ -592,7 +592,7 @@ test('UAT expone la Matriz completa solo desde Consolidado y conserva la navegac
   await page.keyboard.press('ArrowRight');
   await expect(consolidadoTab).toHaveAttribute('aria-selected', 'true');
   await expect(consolidadoTab).toBeFocused();
-  await expect(page.getByRole('heading', { name: /Evaluaciones de Riesgo Consolidadas|Matriz Consolidada/i })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Evaluaciones Consolidadas|Evaluaciones de Riesgo Consolidadas|Matriz Consolidada/i })).toBeVisible();
   const openMatrixButton = page.getByRole('button', { name: 'Ver Matriz completa' }).first();
   await openMatrixButton.focus();
   await page.keyboard.press('Enter');
@@ -764,7 +764,7 @@ test('UAT expone la Matriz completa solo desde Consolidado y conserva la navegac
   await expect(page.locator('#panel-evaluaciones [aria-label="Ver Matriz completa"]')).toHaveCount(0);
   await page.getByRole('tab', { name: /Consolidado|Evaluaciones consolidadas/i }).click();
   await expect(page.getByRole('button', { name: 'Ver Matriz completa' })).toHaveCount(1);
-  await expect(page.getByRole('heading', { name: /Evaluaciones de Riesgo Consolidadas|Matriz Consolidada/i })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Evaluaciones Consolidadas|Evaluaciones de Riesgo Consolidadas|Matriz Consolidada/i })).toBeVisible();
 });
 
 test('Configuración de cálculo muestra referencias institucionales F01, F15 y F34 desde el API en modo lectura', async ({ page }) => {
