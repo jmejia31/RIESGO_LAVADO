@@ -2743,7 +2743,7 @@ test('N5-UX-NAV: la barra superior del ciclo mantiene geometría idéntica en la
   });
 
   const baseline = await measureCycleBar();
-  expect(baseline.position).toBe('sticky');
+  expect(baseline.position).toBe('static');
   expect(baseline.headingVisible).toBe(true);
   expect(baseline.subtitleVisible).toBe(true);
   expect(baseline.buttons).toHaveLength(5);
@@ -2753,7 +2753,7 @@ test('N5-UX-NAV: la barra superior del ciclo mantiene geometría idéntica en la
     await page.locator('.matrices-cycle-nav__tabs').getByRole('button', { name: label, exact: true }).click();
     const current = await measureCycleBar();
     const scrollbarDelta = current.scrollerClientWidth - baseline.scrollerClientWidth;
-    expect(current.position, `position sticky en ${label}`).toBe('sticky');
+    expect(current.position, `position static en ${label}`).toBe('static');
     expect(current.className, `clases de barra idénticas en ${label}`).toBe(baseline.className);
     expect(current.headingVisible, `título visible en ${label}`).toBe(true);
     expect(current.subtitleVisible, `subtítulo visible en ${label}`).toBe(true);
