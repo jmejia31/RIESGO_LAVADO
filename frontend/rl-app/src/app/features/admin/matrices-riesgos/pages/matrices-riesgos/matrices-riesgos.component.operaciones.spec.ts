@@ -1,4 +1,4 @@
-﻿import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
 import { EvaluacionRiesgoDto, EvaluacionRiesgoResumenDto, VersionFormularioDto } from '../../models/matrices-riesgos.models';
@@ -6,7 +6,7 @@ import { MatricesRiesgosComponent } from './matrices-riesgos.component';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 
-describe('MatricesRiesgosComponent â€” operaciones del componente', () => {
+describe('MatricesRiesgosComponent — operaciones del componente', () => {
   let fixture: ComponentFixture<MatricesRiesgosComponent>;
   let component: MatricesRiesgosComponent;
   let service: Record<string, ReturnType<typeof vi.fn>>;
@@ -166,7 +166,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(service['obtenerVersionVigenteFormulario']).toHaveBeenLastCalledWith('FORM_B');
   });
 
-  it('responde a Escape solo para diÃ¡logos administrados por el componente padre', () => {
+  it('responde a Escape solo para diálogos administrados por el componente padre', () => {
     const event = new Event('keydown', { cancelable: true });
     const preventDefault = vi.spyOn(event, 'preventDefault');
 
@@ -312,7 +312,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.error()).toBe('PDF no disponible');
   });
 
-  it('rechaza crear una versiÃ³n si el contexto de familia es invÃ¡lido', () => {
+  it('rechaza crear una versión si el contexto de familia es inválido', () => {
     component.crearNuevaVersionDesdeDetalle({ famId: 0 } as never);
     expect(component.error()).toContain('familia');
     expect(service['crearBorradorFormulario']).not.toHaveBeenCalled();

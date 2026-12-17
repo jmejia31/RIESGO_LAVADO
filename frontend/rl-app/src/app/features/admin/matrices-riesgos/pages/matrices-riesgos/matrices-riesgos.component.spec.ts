@@ -1,4 +1,4 @@
-﻿import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
 import { CampoFormulario, EvaluacionRiesgoDto, EvaluacionRiesgoResumenDto, VersionFormularioDto } from '../../models/matrices-riesgos.models';
@@ -84,11 +84,11 @@ describe('MatricesRiesgosComponent', () => {
           nombreFormulario: 'Formulario A',
           secciones: [{
             clave: 'identificacion',
-            titulo: 'IdentificaciÃ³n',
+            titulo: 'Identificación',
             orden: 1,
             campos: [{
               clave: 'area_principal',
-              etiqueta: 'Ãrea principal',
+              etiqueta: 'Área principal',
               tipo: 'texto',
               obligatorio: true,
               soloLectura: false
@@ -111,11 +111,11 @@ describe('MatricesRiesgosComponent', () => {
           nombreFormulario: 'Formulario A',
           secciones: [{
             clave: 'identificacion',
-            titulo: 'IdentificaciÃ³n',
+            titulo: 'Identificación',
             orden: 1,
             campos: [{
               clave: 'area_principal',
-              etiqueta: 'Ãrea principal',
+              etiqueta: 'Área principal',
               tipo: 'texto',
               obligatorio: true,
               soloLectura: false
@@ -152,7 +152,7 @@ describe('MatricesRiesgosComponent', () => {
           source: 'fixture',
         })),
       })),
-      obtenerRiesgo: vi.fn().mockReturnValue(of({ rieId: 5, rieCodigo: 'R-005', rieNombre: 'Riesgo institucional', rieDescripcion: 'EvaluaciÃ³n', rieActivo: true, rieUsrCreacion: 1, rieFechaCreacion: '2026-08-07T08:00:00' })),
+      obtenerRiesgo: vi.fn().mockReturnValue(of({ rieId: 5, rieCodigo: 'R-005', rieNombre: 'Riesgo institucional', rieDescripcion: 'Evaluación', rieActivo: true, rieUsrCreacion: 1, rieFechaCreacion: '2026-08-07T08:00:00' })),
       listarControles: vi.fn().mockReturnValue(of([])),
       listarPlanes: vi.fn().mockReturnValue(of([])),
       listarAlertas: vi.fn().mockReturnValue(of([])),
@@ -210,7 +210,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
       obtenerTransicionesEvaluacion: vi.fn().mockReturnValue(of({ estadoActual: 'BORRADOR', destinosPermitidos: ['APROBADA', 'CERRADA', 'EN_REVISION', 'OBSERVADA', 'RECHAZADA'] })),
       obtenerCatalogoEstadosEvaluacion: vi.fn().mockReturnValue(of([
         { codigo: 'APROBADA', etiqueta: 'Aprobada' }, { codigo: 'BORRADOR', etiqueta: 'Borrador' },
-        { codigo: 'CERRADA', etiqueta: 'Cerrada' }, { codigo: 'EN_REVISION', etiqueta: 'En revisiÃ³n' },
+        { codigo: 'CERRADA', etiqueta: 'Cerrada' }, { codigo: 'EN_REVISION', etiqueta: 'En revisión' },
         { codigo: 'OBSERVADA', etiqueta: 'Observada' }, { codigo: 'RECHAZADA', etiqueta: 'Rechazada' }
       ])),
       obtenerFlujos: vi.fn().mockReturnValue(of([])),
@@ -237,7 +237,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     fixture.detectChanges();
   });
 
-  it('crea el componente y carga la versiÃ³n dinÃ¡mica y los riesgos reales', () => {
+  it('crea el componente y carga la versión dinámica y los riesgos reales', () => {
     expect(component).toBeTruthy();
     expect(service.obtenerVersionVigenteFormulario).toHaveBeenCalled();
     expect(service.metodologiaVigente).toHaveBeenCalled();
@@ -246,7 +246,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.riesgos()[0].rieCodigo).toBe('R-005');
   });
 
-  it('carga controles de forma aislada y protege la Matriz completa ante respuestas tardÃ­as', () => {
+  it('carga controles de forma aislada y protege la Matriz completa ante respuestas tardías', () => {
     const responseA = new Subject<ControlRiesgoDto[]>();
     const responseB = new Subject<ControlRiesgoDto[]>();
     service.listarControles.mockReturnValueOnce(responseA).mockReturnValueOnce(responseB);
@@ -266,7 +266,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.controlesPorTipo('PREVENTIVO')).toHaveLength(0);
   });
 
-  it('vincula metodologÃ­a a la versiÃ³n de cada evaluaciÃ³n y descarta respuestas tardÃ­as', () => {
+  it('vincula metodología a la versión de cada evaluación y descarta respuestas tardías', () => {
     const methodologyA = new Subject<{ versionFormularioId: number; codigo: string; version: number; secciones: never[]; catalogos: { codigo: string; nombre: string; elementos: { codigo: string; valor: string; orden: number }[] }[]; reglas: never[] }>();
     const methodologyB = new Subject<typeof methodologyA extends Subject<infer T> ? T : never>();
     service.obtenerEvaluacion.mockImplementation((id: number) => of({
@@ -295,7 +295,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.valorCampoControl(MATRIX_BLOCK_2_FIELDS.find(field => field.ordinal === 21)!)).toBe('Etiqueta B');
   });
 
-  it('presenta porcentajes histÃ³ricos V1 y ratios runtime con unidad explÃ­cita, sin inferencia', () => {
+  it('presenta porcentajes históricos V1 y ratios runtime con unidad explícita, sin inferencia', () => {
     const field = (ordinal: number) => MATRIX_BLOCK_2_FIELDS.find(item => item.ordinal === ordinal)!;
     component.evaluacionResumenSeleccionada.set({ evaId: 20, evaRiesgoId: 5, riesgoCodigo: 'R-005', riesgoNombre: 'Riesgo', evaVersionId: 10, versionCodigo: 'V1', versionNumero: 1, estado: 'CERRADA', fechaEval: '' });
     component.evaluacionSeleccionada.set({ evaId: 20, evaRiesgoId: 5, evaVersionId: 10, evaEstado: 'CERRADA', evaDataJson: '{"controles_preventivo":90,"controles_detectivo":50,"controles_correctivo":0}', evaDataCalcJson: '{"etp":90}', evaFechaEval: '', evaUsrEval: 1, evaVersionRow: 1, evaActivo: true });
@@ -308,11 +308,11 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.valorCampoControl(field(31))).toBe('0%');
     expect(component.valorCampoControl(field(33))).toBe('90%');
     expect(component.formatearPorcentajeRuntime0A1(0.9)).toBe('90%');
-    expect(component.formatearPorcentajeRuntime0A1(null)).toBe('â€”');
-    expect(component.formatearPorcentajeRuntime0A1('')).toBe('â€”');
+    expect(component.formatearPorcentajeRuntime0A1(null)).toBe('—');
+    expect(component.formatearPorcentajeRuntime0A1('')).toBe('—');
   });
 
-  it('distingue valor real cero/falso, ausencia y no aplicabilidad desde la proyecciÃ³n canÃ³nica', () => {
+  it('distingue valor real cero/falso, ausencia y no aplicabilidad desde la proyección canónica', () => {
     component.proyeccionMatrizCompleta.set({
       evaluationId: 20,
       riskCode: 'R-005',
@@ -389,7 +389,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
       .toContain('incompatible');
     expect(component.matrizCompletaError()).not.toContain('modified by another session');
   });
-  it('normaliza mojibake del catÃ¡logo maestro de riesgos antes de renderizarlo', () => {
+  it('normaliza mojibake del catálogo maestro de riesgos antes de renderizarlo', () => {
     const bad = '\u00EF\u00BF\u00BD';
     service.listarRiesgosPaginados.mockReturnValue(of({
       items: [{
@@ -409,11 +409,11 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
 
     component.cargarRiesgos();
 
-    expect(component.riesgos()[0].rieNombre).toBe('Registro de proveedores con informaciÃ³n inconsistente');
-    expect(component.riesgos()[0].rieDescripcion).toBe('EvaluaciÃ³n tÃ©cnica del proveedor');
+    expect(component.riesgos()[0].rieNombre).toBe('Registro de proveedores con información inconsistente');
+    expect(component.riesgos()[0].rieDescripcion).toBe('Evaluación técnica del proveedor');
   });
 
-  it('lee el cÃ¡lculo protegido y asigna campos relacionales a su bloque por identidad canÃ³nica', () => {
+  it('lee el cálculo protegido y asigna campos relacionales a su bloque por identidad canónica', () => {
     const field: CampoFormulario = {
       campoCanonicoId: 34, clave: 'riesgo_residual_descripcion', etiqueta: 'Riesgo Residual',
       tipo: 'formula', obligatorio: false, soloLectura: true, persistirRespuesta: false
@@ -440,12 +440,12 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.camposDeBloqueActual().map(campo => campo.campoCanonicoId)).toEqual([74]);
   });
 
-  it('proyecta automÃ¡ticamente los campos maestros 8/9 y los considera al validar guardado', () => {
+  it('proyecta automáticamente los campos maestros 8/9 y los considera al validar guardado', () => {
     component.riesgos.set([{
       rieId: 5,
       rieCodigo: 'R-005',
       rieNombre: 'Riesgo maestro MP01',
-      rieDescripcion: 'DescripciÃ³n oficial del riesgo MP01',
+      rieDescripcion: 'Descripción oficial del riesgo MP01',
       rieActivo: true,
       rieUsrCreacion: 1,
       rieFechaCreacion: '2026-08-07T08:00:00'
@@ -463,7 +463,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     const campo9: CampoFormulario = {
       campoCanonicoId: 9,
       clave: 'rieDescripcion',
-      etiqueta: 'EvaluaciÃ³n',
+      etiqueta: 'Evaluación',
       tipo: 'texto-largo',
       obligatorio: false,
       soloLectura: true
@@ -475,7 +475,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     component.riesgoId.set(5);
 
     expect(component.valorRespuesta(campo8)).toBe('Riesgo maestro MP01');
-    expect(component.valorRespuesta(campo9)).toBe('DescripciÃ³n oficial del riesgo MP01');
+    expect(component.valorRespuesta(campo9)).toBe('Descripción oficial del riesgo MP01');
 
     const versionActual = component.versionVigente();
     expect(versionActual).not.toBeNull();
@@ -490,7 +490,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.puedeGuardar()).toBe(false);
   });
 
-  it('construye secciones y campos desde la versiÃ³n del formulario', () => {
+  it('construye secciones y campos desde la versión del formulario', () => {
     expect(component.secciones()).toHaveLength(1);
     expect(component.secciones()[0].campos[0].clave).toBe('area_principal');
     expect(component.totalCampos()).toBe(1);
@@ -507,7 +507,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.puedeGuardar()).toBe(true);
   });
 
-  it('crea una evaluaciÃ³n enviando respuestas dinÃ¡micas', async () => {
+  it('crea una evaluación enviando respuestas dinámicas', async () => {
     component.nuevaEvaluacion();
     component.seleccionarFamilia('MATRIZ_RIESGOS_LAFT');
     component.riesgoId.set(5);
@@ -521,14 +521,14 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     }));
   });
 
-  it('no expone formularios ni cÃ¡lculos locales retirados', () => {
+  it('no expone formularios ni cálculos locales retirados', () => {
     const instancia = component as unknown as Record<string, unknown>;
     expect('nuevaMatriz' in instancia).toBe(false);
     expect('criteriosForm' in instancia).toBe(false);
     expect('nivelResidualLocal' in instancia).toBe(false);
   });
 
-  it('delega creaciÃ³n y ediciÃ³n en modales standalone y permite desactivar familias', () => {
+  it('delega creación y edición en modales standalone y permite desactivar familias', () => {
     component.abrirModalCrearFamilia();
     expect(document.body.querySelector('app-familia-crear-modal')).not.toBeNull();
     expect(component.modalFamiliaAbierto()).toBe(false);
@@ -560,7 +560,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(service.listarEvaluacionesConsolidadas).toHaveBeenCalled();
   });
 
-  it('no repite consolidado ni familias al reabrir pestaÃ±as con el mismo contexto', () => {
+  it('no repite consolidado ni familias al reabrir pestañas con el mismo contexto', () => {
     service.listarEvaluacionesConsolidadas.mockClear();
     service.listarFamiliasFormularioPaginadas.mockClear();
 
@@ -721,7 +721,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.guardando()).toBe(false);
   });
 
-  it('crea el borrador con los campos 03 y 14 textuales y sin asociaciÃ³n automÃ¡tica', () => {
+  it('crea el borrador con los campos 03 y 14 textuales y sin asociación automática', () => {
     component.crearNuevaVersionDesdeDetalle({ famId: 1, famCodigo: 'FORM_NUEVO', famNombre: 'Formulario nuevo' } as never);
     expect(service.crearBorradorFormulario).toHaveBeenCalledWith(
       1,
@@ -770,7 +770,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     });
   });
 
-  it('cubre navegaciÃ³n por teclado en pestaÃ±as para todas las teclas (ArrowRight, ArrowLeft, ArrowDown, ArrowUp, Home, tecla no manejada)', () => {
+  it('cubre navegación por teclado en pestañas para todas las teclas (ArrowRight, ArrowLeft, ArrowDown, ArrowUp, Home, tecla no manejada)', () => {
     component.seleccionarTab('evaluaciones');
 
     const evRight = new KeyboardEvent('keydown', { key: 'ArrowRight' });
@@ -807,11 +807,11 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     component.onKeydownTab(evRight, 'invalida' as never);
   });
 
-  it('maneja tecla Escape cerrando modales y editor de definiciÃ³n secuencialmente', () => {
+  it('maneja tecla Escape cerrando modales y editor de definición secuencialmente', () => {
     const ev = new CustomEvent('keydown');
     const spy = vi.spyOn(ev, 'preventDefault');
 
-    // 1. Editor de versiÃ³n abierto
+    // 1. Editor de versión abierto
     component.abrirDefinicion(component.versionVigente()!);
     expect(component.versionEditando()).not.toBeNull();
     component.manejarTeclaEscape(ev);
@@ -821,7 +821,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     // 2. Modal formulario abierto. Los modales standalone gestionan Escape internamente.
   });
 
-  it('cuenta evaluaciones por estado sin distinciÃ³n de mayÃºsculas/minÃºsculas', () => {
+  it('cuenta evaluaciones por estado sin distinción de mayúsculas/minúsculas', () => {
     component.evaluaciones.set([
       { evaId: 1, estado: 'BORRADOR' } as never,
       { evaId: 2, estado: 'borrador' } as never,
@@ -838,7 +838,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     component.seleccionarFamilia('MATRIZ_RIESGOS_LAFT');
     component.riesgoId.set(5);
 
-    // Valores nulos, indefinidos, cadenas vacÃ­as
+    // Valores nulos, indefinidos, cadenas vacías
     component.respuestas.set({ area_principal: '' });
     expect(component.totalCompletados()).toBe(0);
     expect(component.puedeGuardar()).toBe(false);
@@ -860,7 +860,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.puedeGuardar()).toBe(true);
   });
 
-  it('limpia completamente el contexto dinÃ¡mico al volver a seleccionar una familia vacÃ­a', () => {
+  it('limpia completamente el contexto dinámico al volver a seleccionar una familia vacía', () => {
     component.nuevaEvaluacion();
     component.seleccionarFamilia('MATRIZ_RIESGOS_LAFT');
     expect(component.versionVigente()).not.toBeNull();
@@ -877,7 +877,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.cargandoFormulario()).toBe(false);
   });
 
-  it('ignora una respuesta tardÃ­a de una familia anterior', () => {
+  it('ignora una respuesta tardía de una familia anterior', () => {
     const versionA = component.versionVigente()!;
     const respuestaA = new Subject<VersionFormularioDto>();
     service.obtenerVersionVigenteFormulario
@@ -893,7 +893,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.versionVigente()?.verCodigo).toBe('FORM_B');
   });
 
-  it('bloquea transiciÃ³n de estado cuando nuevoEstado estÃ¡ vacÃ­o', () => {
+  it('bloquea transición de estado cuando nuevoEstado está vacío', () => {
     component.evaluacionResumenSeleccionada.set({
       evaId: 20,
       evaRiesgoId: 5,
@@ -914,14 +914,14 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.errorSeguimiento()).toContain('Seleccione un estado');
   });
 
-  it('extrae definiciÃ³n con fallback seguro cuando verJson estÃ¡ corrupto o es nulo', () => {
+  it('extrae definición con fallback seguro cuando verJson está corrupto o es nulo', () => {
     const versionCorrupta = { ...component.versionVigente()!, verJson: 'invalido{' };
     service.obtenerVersionFormulario.mockReturnValueOnce(of(versionCorrupta));
     component.abrirDefinicion(versionCorrupta);
     expect(component.definicionTecnica).toBe('invalido{');
   });
 
-  it('gestiona debounce de bÃºsqueda y filtrado de estado', async () => {
+  it('gestiona debounce de búsqueda y filtrado de estado', async () => {
     vi.useFakeTimers();
     component.alCambiarFiltroBuscar('LAFT');
     expect(component.filtroBuscar()).toBe('LAFT');
@@ -934,7 +934,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     vi.useRealTimers();
   });
 
-  it('proyecta y formatea con autoridad de servidor el Bloque 3 (Riesgo Residual y Respuesta, 34â€“39)', () => {
+  it('proyecta y formatea con autoridad de servidor el Bloque 3 (Riesgo Residual y Respuesta, 34–39)', () => {
     expect(component.camposResidualMatriz).toHaveLength(6);
     expect(component.camposResidualMatriz.map(field => field.ordinal)).toEqual([34, 35, 36, 37, 38, 39]);
     expect(component.camposResidualMatriz.map(field => field.label)).toEqual([
@@ -949,17 +949,17 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
 
     const field = (ordinal: number) => MATRIX_BLOCK_3_FIELDS.find(item => item.ordinal === ordinal)!;
 
-    // Estado sin evaluaciÃ³n seleccionada -> 'â€”'
+    // Estado sin evaluación seleccionada -> '—'
     component.evaluacionSeleccionada.set(null);
     component.evaluacionResumenSeleccionada.set(null);
-    expect(component.valorCampoResidual(field(34))).toBe('â€”');
-    expect(component.valorCampoResidual(field(35))).toBe('â€”');
-    expect(component.valorCampoResidual(field(36))).toBe('â€”');
-    expect(component.valorCampoResidual(field(37))).toBe('â€”');
-    expect(component.valorCampoResidual(field(38))).toBe('â€”');
-    expect(component.valorCampoResidual(field(39))).toBe('â€”');
+    expect(component.valorCampoResidual(field(34))).toBe('—');
+    expect(component.valorCampoResidual(field(35))).toBe('—');
+    expect(component.valorCampoResidual(field(36))).toBe('—');
+    expect(component.valorCampoResidual(field(37))).toBe('—');
+    expect(component.valorCampoResidual(field(38))).toBe('—');
+    expect(component.valorCampoResidual(field(39))).toBe('—');
 
-    // EvaluaciÃ³n con cÃ¡lculos autoritativos de backend
+    // Evaluación con cálculos autoritativos de backend
     component.evaluacionResumenSeleccionada.set({
       evaId: 50,
       evaRiesgoId: 10,
@@ -979,7 +979,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
       evaEstado: 'BORRADOR',
       evaDataJson: '{"respuesta_riesgo":"MITIGAR"}',
       evaDataCalcJson: JSON.stringify({
-        riesgo_residual_descripcion: 'DescripciÃ³n residual calculada por F10',
+        riesgo_residual_descripcion: 'Descripción residual calculada por F10',
         frecuencia_residual: 2,
         impacto_residual: 1,
         valor_riesgo_residual: 2,
@@ -994,7 +994,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     });
     component.respuestas.set({ respuesta_riesgo: 'MITIGAR' });
 
-    expect(component.valorCampoResidual(field(34))).toBe('DescripciÃ³n residual calculada por F10');
+    expect(component.valorCampoResidual(field(34))).toBe('Descripción residual calculada por F10');
     expect(component.valorCampoResidual(field(35))).toBe('2');
     expect(component.valorCampoResidual(field(36))).toBe('1');
     expect(component.valorCampoResidual(field(37))).toBe('2');
@@ -1002,20 +1002,20 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.valorCampoResidual(field(39))).toBe('Mitigar');
 
     // F10 no puede sustituirse con el nombre del riesgo maestro cuando falta
-    // el resultado oficial de la fÃ³rmula.
+    // el resultado oficial de la fórmula.
     component.evaluacionSeleccionada.update(e => e ? { ...e, evaDataCalcJson: '{}' } : null);
     component.riesgoMaestroMatriz.set({
       rieId: 10,
       rieCodigo: 'R-010',
       rieNombre: 'Nombre del riesgo maestro',
-      rieDescripcion: 'DescripciÃ³n del riesgo maestro',
+      rieDescripcion: 'Descripción del riesgo maestro',
       rieActivo: true,
       rieUsrCreacion: 1,
       rieFechaCreacion: ''
     });
-    expect(component.valorCampoResidual(field(34))).toBe('â€”');
+    expect(component.valorCampoResidual(field(34))).toBe('—');
 
-    // Fallback de versiÃ³n 1 histÃ³rica para frecuencia/impacto si no vienen en calculados
+    // Fallback de versión 1 histórica para frecuencia/impacto si no vienen en calculados
     component.evaluacionResumenSeleccionada.update(r => r ? { ...r, versionNumero: 1 } : null);
     component.respuestas.set({ frecuencia_residual: 3, impacto_residual: 2, respuesta_riesgo: 'ACEPTAR' });
     expect(component.valorCampoResidual(field(35))).toBe('3');
@@ -1023,10 +1023,10 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.valorCampoResidual(field(39))).toBe('Aceptar');
   });
 
-  it('proyecta campos plan-level 40â€“49 con conteos, textos, fechas y presupuesto seguros', () => {
+  it('proyecta campos plan-level 40–49 con conteos, textos, fechas y presupuesto seguros', () => {
     expect(MATRIX_BLOCK_4_FIELDS.map(item => item.ordinal)).toEqual([40, 41, 42, 43, 44, 45, 46, 47, 48, 49]);
     expect(MATRIX_BLOCK_4_FIELDS.map(item => item.label)).toEqual([
-      'Plan de MitigaciÃ³n/Acciones Correctivas', 'No. Acciones de MitigaciÃ³n', 'Actividades',
+      'Plan de Mitigación/Acciones Correctivas', 'No. Acciones de Mitigación', 'Actividades',
       'Cantidad de Actividades', 'Monitoreo/ Seguimiento', 'Responsables', 'Fecha inicio', 'Fecha final',
       'Recursos', 'Presupuesto'
     ]);
@@ -1040,15 +1040,15 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.valorCampoBloque4(field(43), plan)).toBe('2');
     expect(component.valorCampoBloque4(field(44), plan)).toBe('Seguimiento mensual');
     expect(component.valorCampoBloque4(field(45), plan)).toBe('Unidad responsable');
-    expect(component.valorCampoBloque4(field(46), plan)).not.toBe('â€”');
-    expect(component.valorCampoBloque4(field(47), plan)).not.toBe('â€”');
+    expect(component.valorCampoBloque4(field(46), plan)).not.toBe('—');
+    expect(component.valorCampoBloque4(field(47), plan)).not.toBe('—');
     expect(component.valorCampoBloque4(field(48), plan)).toBe('Equipo especializado');
-    expect(component.valorCampoBloque4(field(49), plan)).not.toBe('â€”');
-    expect(component.valorCampoBloque4(field(44), { ...plan, plaMonitoreoSeguimiento: '   ' })).toBe('â€”');
-    expect(component.fechaMatrizPublica('fecha-invalida')).toBe('â€”');
+    expect(component.valorCampoBloque4(field(49), plan)).not.toBe('—');
+    expect(component.valorCampoBloque4(field(44), { ...plan, plaMonitoreoSeguimiento: '   ' })).toBe('—');
+    expect(component.fechaMatrizPublica('fecha-invalida')).toBe('—');
   });
 
-  it('proyecta F15â€“F34 solo desde evaDataCalcJson y aplica estados de verificaciÃ³n estrictos', () => {
+  it('proyecta F15–F34 solo desde evaDataCalcJson y aplica estados de verificación estrictos', () => {
     const calculated = {
       frecuencia_residual_aux: 0.3,
       impacto_residual_aux: 0.5,
@@ -1098,13 +1098,13 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
 
     for (const absent of [null, '', undefined]) {
       component.evaluacionSeleccionada.update(e => e ? { ...e, evaDataCalcJson: JSON.stringify({ verificacion: absent }) } : null);
-      expect(component.valorCampoBloque5(MATRIX_BLOCK_5_FIELDS[14])).toBe('â€”');
+      expect(component.valorCampoBloque5(MATRIX_BLOCK_5_FIELDS[14])).toBe('—');
       expect(component.estadoVerificacionBloque5(MATRIX_BLOCK_5_FIELDS[14])).toBe('Sin dato');
       expect(component.estadoVerificacionBloque5(MATRIX_BLOCK_5_FIELDS[16])).toBe('Sin dato');
     }
   });
 
-  it('guarda una evaluaciÃ³n histÃ³rica enviando sÃ³lo las claves de su versiÃ³n', async () => {
+  it('guarda una evaluación histórica enviando sólo las claves de su versión', async () => {
     component.evaluacionSeleccionada.set({
       evaId: 87, evaRiesgoId: 5, evaVersionId: 9, evaEstado: 'BORRADOR', evaDataJson: '{}',
       evaFechaEval: '2026-08-14T00:00:00', evaUsrEval: 1, evaVersionRow: 2, evaActivo: true
@@ -1133,7 +1133,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
   });
 
   it('navega por los seis bloques sin guardar, recargar ni perder respuestas locales', () => {
-    const localResponses = { area_principal: 'Ãrea en memoria', dueno_riesgo: 'DueÃ±o local' };
+    const localResponses = { area_principal: 'Área en memoria', dueno_riesgo: 'Dueño local' };
     component.respuestas.set(localResponses);
     component.bloqueEvaluacionActual.set(1);
     component.cambiosSinGuardar.set(true);
@@ -1156,13 +1156,13 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(service.obtenerEvaluacion).not.toHaveBeenCalled();
   });
 
-  it('crearNuevaVersionDesdeDetalle usa el tÃ­tulo aprobado N3 del bloque 1 conservando la secciÃ³n Ãºnica y campos 03/14', () => {
+  it('crearNuevaVersionDesdeDetalle usa el título aprobado N3 del bloque 1 conservando la sección única y campos 03/14', () => {
     service.crearBorradorFormulario.mockClear();
     component.crearNuevaVersionDesdeDetalle({
       famId: 42,
       famCodigo: 'MP_N5_NUEVA',
       famNombre: 'Matriz N5 Nueva',
-      famDescripcion: 'Familia sintÃ©tica',
+      famDescripcion: 'Familia sintética',
       famActiva: true
     } as never);
 
@@ -1173,16 +1173,16 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     const parsed = JSON.parse(jsonPayload);
     expect(parsed.secciones).toHaveLength(1);
     expect(parsed.secciones[0].clave).toBe('identificacion');
-    expect(parsed.secciones[0].titulo).toBe('1. IdentificaciÃ³n y evaluaciÃ³n del riesgo inherente');
+    expect(parsed.secciones[0].titulo).toBe('1. Identificación y evaluación del riesgo inherente');
     expect(parsed.secciones[0].campos.map((c: { clave: string }) => c.clave)).toEqual(['area_principal', 'dueno_riesgo']);
     expect(parsed.catalogos).toEqual([]);
     expect(parsed.reglas).toEqual([]);
   });
 
-  it('resuelve tÃ­tulos de bloque y etiquetas de bloque 5 (incluida F34) segÃºn versiÃ³n nueva, personalizada e histÃ³rica', () => {
+  it('resuelve títulos de bloque y etiquetas de bloque 5 (incluida F34) según versión nueva, personalizada e histórica', () => {
     const campo69 = MATRIX_BLOCK_5_FIELDS.find(f => f.ordinal === 69)!;
 
-    // 1. Nueva definiciÃ³n vigente con defaults N5-NOM (y fallback N2/N3 si bloque 5 no estÃ¡ listado explÃ­citamente)
+    // 1. Nueva definición vigente con defaults N5-NOM (y fallback N2/N3 si bloque 5 no está listado explícitamente)
     component.metodologiaHistorica.set(null);
     component.versionHistorica.set(null);
     component.versionVigente.set({
@@ -1190,18 +1190,18 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
       verJson: JSON.stringify({
         secciones: [{
           clave: 'identificacion',
-          titulo: '1. IdentificaciÃ³n y evaluaciÃ³n del riesgo inherente',
+          titulo: '1. Identificación y evaluación del riesgo inherente',
           orden: 1,
-          campos: [{ clave: 'area_principal', campoCanonicoId: 3, etiqueta: 'Ãrea', tipo: 'texto', obligatorio: true, soloLectura: false }]
+          campos: [{ clave: 'area_principal', campoCanonicoId: 3, etiqueta: 'Área', tipo: 'texto', obligatorio: true, soloLectura: false }]
         }]
       }),
       verHash: 'h', verEstado: 'PUBLISHED', verVigente: true, verFechaCreacion: '2026-12-09', verUsrCreacion: 1
     });
-    expect(component.tituloBloqueEvaluacion(1)).toBe('1. IdentificaciÃ³n y evaluaciÃ³n del riesgo inherente');
-    expect(component.tituloBloqueEvaluacion(5)).toBe('5. CÃ¡lculos auxiliares y verificaciones matemÃ¡ticas');
+    expect(component.tituloBloqueEvaluacion(1)).toBe('1. Identificación y evaluación del riesgo inherente');
+    expect(component.tituloBloqueEvaluacion(5)).toBe('5. Cálculos auxiliares y verificaciones matemáticas');
     expect(component.etiquetaCampoBloque5Evaluacion(campo69)).toBe('Diferencia entre el VRI-VRR');
 
-    // 2. VersiÃ³n personalizada por el administrador: respeta tÃ­tulo y etiqueta explÃ­citos
+    // 2. Versión personalizada por el administrador: respeta título y etiqueta explícitos
     component.versionVigente.set({
       verId: 201, verFamiliaId: 1, verCodigo: 'MP_CUSTOM', verVersion: 4,
       verJson: JSON.stringify({
@@ -1217,40 +1217,40 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.tituloBloqueEvaluacion(5)).toBe('5. Bloque 5 personalizado');
     expect(component.etiquetaCampoBloque5Evaluacion(campo69)).toBe('Brecha inherente vs residual');
 
-    // 3. VersiÃ³n histÃ³rica (MP01 v1): preserva etiquetas/tÃ­tulos histÃ³ricos y contrato histÃ³rico
+    // 3. Versión histórica (MP01 v1): preserva etiquetas/títulos históricos y contrato histórico
     component.versionHistorica.set({
       verId: 1, verFamiliaId: 1, verCodigo: 'MP01', verVersion: 1,
       verJson: JSON.stringify({
         secciones: [{
           clave: 'bloque_5',
-          titulo: '5. CÃ¡lculos Auxiliares y Verificaciones',
+          titulo: '5. Cálculos Auxiliares y Verificaciones',
           orden: 5,
           campos: [{ clave: 'diferencia_vri_vrr', campoCanonicoId: 69, etiqueta: 'VRI-VRR', tipo: 'formula', obligatorio: false, soloLectura: true }]
         }]
       }),
       verHash: 'h1', verEstado: 'PUBLISHED', verVigente: false, verFechaCreacion: '2025-01-01', verUsrCreacion: 1
     });
-    expect(component.tituloBloqueEvaluacion(5)).toBe('5. CÃ¡lculos Auxiliares y Verificaciones');
+    expect(component.tituloBloqueEvaluacion(5)).toBe('5. Cálculos Auxiliares y Verificaciones');
     expect(component.tituloBloqueEvaluacion(3)).toBe('3. Riesgo Residual y Respuesta');
     expect(component.etiquetaCampoBloque5Evaluacion(campo69)).toBe('VRI-VRR');
   });
 
-  it('conserva exactamente los mismos tÃ­tulos y etiquetas antes y despuÃ©s de guardar/reabrir la misma versiÃ³n vigente y tolera key null', () => {
+  it('conserva exactamente los mismos títulos y etiquetas antes y después de guardar/reabrir la misma versión vigente y tolera key null', () => {
     const campo69 = MATRIX_BLOCK_5_FIELDS.find(f => f.ordinal === 69)!;
     const versionActual: VersionFormularioDto = {
       verId: 300, verFamiliaId: 1, verCodigo: 'MP_N5_VIG', verVersion: 3,
       verJson: JSON.stringify({
         secciones: [{
           clave: 'identificacion',
-          titulo: '1. IdentificaciÃ³n y evaluaciÃ³n del riesgo inherente',
+          titulo: '1. Identificación y evaluación del riesgo inherente',
           orden: 1,
-          campos: [{ clave: 'area_principal', campoCanonicoId: 3, etiqueta: 'Ãrea', tipo: 'texto', obligatorio: true, soloLectura: false }]
+          campos: [{ clave: 'area_principal', campoCanonicoId: 3, etiqueta: 'Área', tipo: 'texto', obligatorio: true, soloLectura: false }]
         }]
       }),
       verHash: 'h300', verEstado: 'PUBLISHED', verVigente: true, verFechaCreacion: '2026-12-09', verUsrCreacion: 1
     };
 
-    // Antes de guardar (evaluaciÃ³n nueva sobre versiÃ³n vigente)
+    // Antes de guardar (evaluación nueva sobre versión vigente)
     component.evaluacionSeleccionada.set(null);
     component.evaluacionResumenSeleccionada.set(null);
     component.versionHistorica.set(null);
@@ -1260,11 +1260,11 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     const tituloB1Antes = component.tituloBloqueEvaluacion(1);
     const tituloB5Antes = component.tituloBloqueEvaluacion(5);
     const etiqueta69Antes = component.etiquetaCampoBloque5Evaluacion(campo69);
-    expect(tituloB1Antes).toBe('1. IdentificaciÃ³n y evaluaciÃ³n del riesgo inherente');
-    expect(tituloB5Antes).toBe('5. CÃ¡lculos auxiliares y verificaciones matemÃ¡ticas');
+    expect(tituloB1Antes).toBe('1. Identificación y evaluación del riesgo inherente');
+    expect(tituloB5Antes).toBe('5. Cálculos auxiliares y verificaciones matemáticas');
     expect(etiqueta69Antes).toBe('Diferencia entre el VRI-VRR');
 
-    // DespuÃ©s de guardar/reabrir (recargarBorradorGuardado asigna la misma versiÃ³n vigente a versionHistorica/metodologiaHistorica)
+    // Después de guardar/reabrir (recargarBorradorGuardado asigna la misma versión vigente a versionHistorica/metodologiaHistorica)
     component.evaluacionSeleccionada.set({
       evaId: 901, evaRiesgoId: 5, evaVersionId: 300, evaEstado: 'BORRADOR', evaDataJson: '{}',
       evaFechaEval: '2026-12-09T00:00:00', evaUsrEval: 1, evaVersionRow: 1, evaActivo: true
@@ -1274,9 +1274,9 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
       versionFormularioId: 300, codigo: 'MP_N5_VIG', version: 3,
       secciones: [{
         clave: 'identificacion',
-        titulo: '1. IdentificaciÃ³n y evaluaciÃ³n del riesgo inherente',
+        titulo: '1. Identificación y evaluación del riesgo inherente',
         orden: 1,
-        campos: [{ clave: 'area_principal', campoCanonicoId: 3, etiqueta: 'Ãrea', tipo: 'texto', obligatorio: true, soloLectura: false }]
+        campos: [{ clave: 'area_principal', campoCanonicoId: 3, etiqueta: 'Área', tipo: 'texto', obligatorio: true, soloLectura: false }]
       }],
       catalogos: [], reglas: []
     });
@@ -1288,17 +1288,17 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     // Tolerancia segura ante MatrixFieldContract.key === null (sin coincidencia espuria por clave ausente)
     expect(component.etiquetaCampoBloque5Evaluacion({ ...campo69, key: null })).toBe('Diferencia entre el VRI-VRR');
 
-    // EvaluaciÃ³n de versiÃ³n histÃ³rica distinta sin JSON histÃ³rico cargado: no toma prestada la definiciÃ³n vigente ajena
+    // Evaluación de versión histórica distinta sin JSON histórico cargado: no toma prestada la definición vigente ajena
     component.evaluacionSeleccionada.set({
       evaId: 902, evaRiesgoId: 5, evaVersionId: 1, evaEstado: 'BORRADOR', evaDataJson: '{}',
       evaFechaEval: '2025-01-01T00:00:00', evaUsrEval: 1, evaVersionRow: 1, evaActivo: true
     });
     component.versionHistorica.set(null);
     component.metodologiaHistorica.set(null);
-    expect(component.tituloBloqueEvaluacion(5)).toBe('5. CÃ¡lculos Auxiliares y Verificaciones');
+    expect(component.tituloBloqueEvaluacion(5)).toBe('5. Cálculos Auxiliares y Verificaciones');
     expect(component.etiquetaCampoBloque5Evaluacion(campo69)).toBe('VRI-VRR');
 
-    // Escenario multifamilia: evaluaciÃ³n sobre versiÃ³n vigente de otra familia (verId 400 !== versionVigente 300)
+    // Escenario multifamilia: evaluación sobre versión vigente de otra familia (verId 400 !== versionVigente 300)
     component.evaluacionSeleccionada.set({
       evaId: 903, evaRiesgoId: 5, evaVersionId: 400, evaEstado: 'BORRADOR', evaDataJson: '{}',
       evaFechaEval: '2026-12-09T00:00:00', evaUsrEval: 1, evaVersionRow: 1, evaActivo: true
@@ -1308,20 +1308,20 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
       verJson: JSON.stringify({
         secciones: [{
           clave: 'identificacion',
-          titulo: 'IdentificaciÃ³n del riesgo',
+          titulo: 'Identificación del riesgo',
           orden: 1,
-          campos: [{ clave: 'area_principal', campoCanonicoId: 3, etiqueta: 'Ãrea', tipo: 'texto', obligatorio: true, soloLectura: false }]
+          campos: [{ clave: 'area_principal', campoCanonicoId: 3, etiqueta: 'Área', tipo: 'texto', obligatorio: true, soloLectura: false }]
         }]
       }),
       verHash: 'h400', verEstado: 'PUBLISHED', verVigente: true, verFechaCreacion: '2026-12-09', verUsrCreacion: 1
     });
     component.metodologiaHistorica.set(null);
-    expect(component.tituloBloqueEvaluacion(1)).toBe('1. IdentificaciÃ³n del riesgo');
-    expect(component.tituloBloqueEvaluacion(5)).toBe('5. CÃ¡lculos auxiliares y verificaciones matemÃ¡ticas');
+    expect(component.tituloBloqueEvaluacion(1)).toBe('1. Identificación del riesgo');
+    expect(component.tituloBloqueEvaluacion(5)).toBe('5. Cálculos auxiliares y verificaciones matemáticas');
     expect(component.etiquetaCampoBloque5Evaluacion(campo69)).toBe('Diferencia entre el VRI-VRR');
   });
 
-  it('editarEvaluacion recupera la versiÃ³n exacta por identidad (reapertura tras reload, multifamilia, histÃ³rica, fallo/mismatch y respuesta obsoleta)', () => {
+  it('editarEvaluacion recupera la versión exacta por identidad (reapertura tras reload, multifamilia, histórica, fallo/mismatch y respuesta obsoleta)', () => {
     const campo69 = MATRIX_BLOCK_5_FIELDS.find(f => f.ordinal === 69)!;
     const resumenBase = (evaId: number, evaVersionId: number): EvaluacionRiesgoResumenDto => ({
       evaId, evaRiesgoId: 5, riesgoCodigo: 'R-5', riesgoNombre: 'Riesgo 5',
@@ -1329,12 +1329,12 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
       estado: 'BORRADOR', fechaEval: '2026-12-09T00:00:00'
     });
 
-    // 1. Reapertura real tras recarga sin familia predeterminada cargada (versionVigente = null), versiÃ³n vigente 300
+    // 1. Reapertura real tras recarga sin familia predeterminada cargada (versionVigente = null), versión vigente 300
     component.versionVigente.set(null);
     const ver300: VersionFormularioDto = {
       verId: 300, verFamiliaId: 1, verCodigo: 'MP_N5_VIG', verVersion: 3,
       verJson: JSON.stringify({
-        secciones: [{ clave: 'identificacion', titulo: 'IdentificaciÃ³n del riesgo', orden: 1, campos: [] }]
+        secciones: [{ clave: 'identificacion', titulo: 'Identificación del riesgo', orden: 1, campos: [] }]
       }),
       verHash: 'h300', verEstado: 'PUBLISHED', verVigente: true, verFechaCreacion: '2026-12-09', verUsrCreacion: 1
     };
@@ -1344,7 +1344,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     }));
     service.metodologiaPorVersion.mockReturnValueOnce(of({
       versionFormularioId: 300, codigo: 'MP_N5_VIG', version: 3,
-      secciones: [{ clave: 'identificacion', titulo: 'IdentificaciÃ³n del riesgo', orden: 1, campos: [] }],
+      secciones: [{ clave: 'identificacion', titulo: 'Identificación del riesgo', orden: 1, campos: [] }],
       catalogos: [], reglas: []
     }));
     service.obtenerVersionFormulario.mockReturnValueOnce(of(ver300));
@@ -1354,12 +1354,12 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(service.obtenerVersionFormulario).toHaveBeenCalledWith(300);
     expect(component.modalEditarAbierto()).toBe(true);
     expect(component.versionHistorica()?.verId).toBe(300);
-    expect(component.tituloBloqueEvaluacion(1)).toBe('1. IdentificaciÃ³n del riesgo');
-    expect(component.tituloBloqueEvaluacion(2)).toBe('2. IdentificaciÃ³n y evaluaciÃ³n de controles');
-    expect(component.tituloBloqueEvaluacion(5)).toBe('5. CÃ¡lculos auxiliares y verificaciones matemÃ¡ticas');
+    expect(component.tituloBloqueEvaluacion(1)).toBe('1. Identificación del riesgo');
+    expect(component.tituloBloqueEvaluacion(2)).toBe('2. Identificación y evaluación de controles');
+    expect(component.tituloBloqueEvaluacion(5)).toBe('5. Cálculos auxiliares y verificaciones matemáticas');
     expect(component.etiquetaCampoBloque5Evaluacion(campo69)).toBe('Diferencia entre el VRI-VRR');
 
-    // 2. Reapertura real multifamilia: versionVigente global es Familia A (verId 100), evaluaciÃ³n pertenece a Familia B (verId 400, verVigente=true)
+    // 2. Reapertura real multifamilia: versionVigente global es Familia A (verId 100), evaluación pertenece a Familia B (verId 400, verVigente=true)
     const ver100: VersionFormularioDto = { ...ver300, verId: 100, verFamiliaId: 1, verCodigo: 'FAM_A' };
     const ver400: VersionFormularioDto = { ...ver300, verId: 400, verFamiliaId: 2, verCodigo: 'FAM_B', verVigente: true };
     component.versionVigente.set(ver100);
@@ -1369,7 +1369,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     }));
     service.metodologiaPorVersion.mockReturnValueOnce(of({
       versionFormularioId: 400, codigo: 'FAM_B', version: 1,
-      secciones: [{ clave: 'identificacion', titulo: 'IdentificaciÃ³n del riesgo', orden: 1, campos: [] }],
+      secciones: [{ clave: 'identificacion', titulo: 'Identificación del riesgo', orden: 1, campos: [] }],
       catalogos: [], reglas: []
     }));
     service.obtenerVersionFormulario.mockReturnValueOnce(of(ver400));
@@ -1378,11 +1378,11 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
 
     expect(service.obtenerVersionFormulario).toHaveBeenCalledWith(400);
     expect(component.versionVigente()?.verId).toBe(100);
-    expect(component.tituloBloqueEvaluacion(2)).toBe('2. IdentificaciÃ³n y evaluaciÃ³n de controles');
-    expect(component.tituloBloqueEvaluacion(5)).toBe('5. CÃ¡lculos auxiliares y verificaciones matemÃ¡ticas');
+    expect(component.tituloBloqueEvaluacion(2)).toBe('2. Identificación y evaluación de controles');
+    expect(component.tituloBloqueEvaluacion(5)).toBe('5. Cálculos auxiliares y verificaciones matemáticas');
     expect(component.etiquetaCampoBloque5Evaluacion(campo69)).toBe('Diferencia entre el VRI-VRR');
 
-    // 3. Reapertura real de versiÃ³n histÃ³rica no vigente (verId 1, verVigente=false): conserva fallback histÃ³rico seguro
+    // 3. Reapertura real de versión histórica no vigente (verId 1, verVigente=false): conserva fallback histórico seguro
     const ver1Hist: VersionFormularioDto = { ...ver300, verId: 1, verCodigo: 'MP01', verVersion: 1, verVigente: false };
     service.obtenerEvaluacion.mockReturnValueOnce(of({
       evaId: 912, evaRiesgoId: 5, evaVersionId: 1, evaEstado: 'BORRADOR', evaDataJson: '{}',
@@ -1390,7 +1390,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     }));
     service.metodologiaPorVersion.mockReturnValueOnce(of({
       versionFormularioId: 1, codigo: 'MP01', version: 1,
-      secciones: [{ clave: 'identificacion', titulo: '1. IdentificaciÃ³n y Riesgo Inherente', orden: 1, campos: [] }],
+      secciones: [{ clave: 'identificacion', titulo: '1. Identificación y Riesgo Inherente', orden: 1, campos: [] }],
       catalogos: [], reglas: []
     }));
     service.obtenerVersionFormulario.mockReturnValueOnce(of(ver1Hist));
@@ -1398,7 +1398,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     component.editarEvaluacion(resumenBase(912, 1));
 
     expect(component.versionHistorica()?.verVigente).toBe(false);
-    expect(component.tituloBloqueEvaluacion(5)).toBe('5. CÃ¡lculos Auxiliares y Verificaciones');
+    expect(component.tituloBloqueEvaluacion(5)).toBe('5. Cálculos Auxiliares y Verificaciones');
     expect(component.etiquetaCampoBloque5Evaluacion(campo69)).toBe('VRI-VRR');
 
     // 4. Fallo de obtenerVersionFormulario o verId distinto: no bloquea apertura, pero no atribuye vigencia
@@ -1408,7 +1408,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     }));
     service.metodologiaPorVersion.mockReturnValueOnce(of({
       versionFormularioId: 500, codigo: 'FAM_C', version: 1,
-      secciones: [{ clave: 'identificacion', titulo: 'IdentificaciÃ³n del riesgo', orden: 1, campos: [] }],
+      secciones: [{ clave: 'identificacion', titulo: 'Identificación del riesgo', orden: 1, campos: [] }],
       catalogos: [], reglas: []
     }));
     service.obtenerVersionFormulario.mockReturnValueOnce(throwError(() => new Error('404')));
@@ -1417,7 +1417,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
 
     expect(component.modalEditarAbierto()).toBe(true);
     expect(component.versionHistorica()).toBeNull();
-    expect(component.tituloBloqueEvaluacion(5)).toBe('5. CÃ¡lculos Auxiliares y Verificaciones');
+    expect(component.tituloBloqueEvaluacion(5)).toBe('5. Cálculos Auxiliares y Verificaciones');
     expect(component.etiquetaCampoBloque5Evaluacion(campo69)).toBe('VRI-VRR');
 
     // 5. Respuesta obsoleta ignorada al cerrar el modal antes de completar la carga
@@ -1434,13 +1434,13 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.modalEditarAbierto()).toBe(false);
   });
 
-  it('bloquea ediciÃ³n y guardado si la metodologÃ­a y el DTO no coinciden con evaVersionId (no usa definiciÃ³n vigente de otra familia)', async () => {
+  it('bloquea edición y guardado si la metodología y el DTO no coinciden con evaVersionId (no usa definición vigente de otra familia)', async () => {
     const verOtraFamilia: VersionFormularioDto = {
       verId: 100, verFamiliaId: 1, verCodigo: 'FAM_A', verVersion: 1,
       verJson: JSON.stringify({
         secciones: [{
           clave: 'identificacion',
-          titulo: '1. IdentificaciÃ³n y evaluaciÃ³n del riesgo inherente',
+          titulo: '1. Identificación y evaluación del riesgo inherente',
           orden: 1,
           campos: [{ clave: 'campo_otra_familia', etiqueta: 'Campo ajeno', tipo: 'texto', obligatorio: false, soloLectura: false }]
         }]
@@ -1450,7 +1450,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     component.versionVigente.set(verOtraFamilia);
     component.cerrarModalEditar();
 
-    // MetodologÃ­a con ID distinto (999 != 600) y DTO con ID distinto (888 != 600): fail-closed al abrir y al intentar guardar
+    // Metodología con ID distinto (999 != 600) y DTO con ID distinto (888 != 600): fail-closed al abrir y al intentar guardar
     service.obtenerEvaluacion.mockReturnValueOnce(of({
       evaId: 920, evaRiesgoId: 5, evaVersionId: 600, evaEstado: 'BORRADOR', evaDataJson: '{}',
       evaFechaEval: '2026-12-09T00:00:00', evaUsrEval: 1, evaVersionRow: 1, evaActivo: true
