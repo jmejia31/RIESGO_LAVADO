@@ -9,7 +9,7 @@
       </p>
     </div>
     <div class="grid grid-cols-3 gap-3 rounded-xl bg-gray-50/80 p-3 text-sm border border-gray-100">
-      <dl class="px-2"><dt class="text-[11px] font-bold uppercase tracking-wide text-gray-400">Formulario</dt><dd class="mt-1 font-bold text-gray-900 truncate">{{ familiaPredeterminada()?.familiaNombre || versionVigente()?.verCodigo || 'Sin configurar' }}</dd></dl>
+      <dl class="px-2"><dt class="text-[11px] font-bold uppercase tracking-wide text-gray-400">Formulario</dt><dd class="mt-1 font-bold text-gray-900 truncate">{{ familiaPredeterminada()?.familiaNombre || 'Sin configurar' }}</dd></dl>
       <dl class="px-2 border-l border-gray-200"><dt class="text-[11px] font-bold uppercase tracking-wide text-gray-400">Versión</dt><dd class="mt-1 font-bold text-gray-900">{{ versionVigente()?.verVersion ? 'v' + versionVigente()?.verVersion : '-' }}</dd></dl>
       <dl class="px-2 border-l border-gray-200"><dt class="text-[11px] font-bold uppercase tracking-wide text-gray-400">Campos</dt><dd class="mt-1 font-bold text-ihss-700">{{ totalCampos() }}</dd></dl>
     </div>
@@ -62,7 +62,7 @@
     } @else if (tab() === 'consolidado') {
       <article class="rounded-xl border border-ihss-100 bg-ihss-50 p-4 shadow-sm"><p class="text-[11px] font-bold uppercase tracking-wide text-ihss-700">Evaluaciones consolidadas</p><p class="mt-2 text-3xl font-bold text-ihss-700" data-kpi="matrices-registradas">{{ totalRegistrosConsolidado() }}</p><p class="text-xs text-ihss-700/80">Total filtrado por EVA_ID</p></article>
       <article class="rounded-xl border border-emerald-100 bg-emerald-50 p-4 shadow-sm"><p class="text-[11px] font-bold uppercase tracking-wide text-emerald-700">Riesgos distintos</p><p class="mt-2 text-3xl font-bold text-emerald-700" data-kpi="riesgos-distintos">{{ totalRiesgosConsolidado() }}</p><p class="text-xs text-emerald-700/80">Riesgos únicos en el conjunto filtrado</p></article>
-      <article class="rounded-xl border border-slate-200 bg-slate-50 p-4 shadow-sm sm:col-span-2"><p class="text-[11px] font-bold uppercase tracking-wide text-slate-600">Contexto de consulta activo</p><p class="mt-2 text-sm font-bold text-slate-900" data-kpi="contexto-consolidado">{{ resumenContextoConsolidado() }}</p><p class="mt-1 text-xs text-slate-600">@if (fechaDesdeConsolidado() || fechaHastaConsolidado()) { Periodo: {{ fechaDesdeConsolidado() || 'Inicio' }} — {{ fechaHastaConsolidado() || 'Hoy' }} } @else { Sin filtro de periodo · Modo {{ modoAplicadoConsolidado() }} }</p></article>
+      <article class="flex min-w-0 flex-col justify-center rounded-xl border border-slate-200 bg-slate-50 p-4 shadow-sm sm:col-span-2" data-kpi-card="selected-matrix"><p class="text-[11px] font-bold uppercase tracking-wide text-slate-600">Matriz seleccionada</p><p class="mt-2 min-w-0 break-words text-sm font-bold leading-snug text-slate-900" data-kpi="contexto-consolidado">{{ resumenContextoConsolidado() }}</p><p class="mt-1 break-words text-xs leading-4 text-slate-600">@if (fechaDesdeConsolidado() || fechaHastaConsolidado()) { Periodo: {{ fechaDesdeConsolidado() || 'Inicio' }} — {{ fechaHastaConsolidado() || 'Hoy' }} } @else { Sin filtro de periodo · Modo {{ modoAplicadoConsolidado() }} }</p></article>
     }
   </div>
 
@@ -270,14 +270,14 @@
                 <option value="">Todas las familias autorizadas</option>
               } @else if (modoConsolidado() === 'PREDETERMINADA') {
                 @if (familiaResueltaConsolidado(); as famRes) {
-                  <option [value]="famRes.id">{{ famRes.nombre }} ({{ famRes.codigo }})</option>
+                  <option [value]="famRes.id">{{ famRes.nombre }}</option>
                 } @else {
                   <option value="">Sin familia predeterminada</option>
                 }
               } @else {
                 <option value="">Seleccione una familia</option>
                 @for (fam of opcionesConsolidado().familias; track fam.familiaId) {
-                  <option [value]="fam.familiaId">{{ fam.nombre }} ({{ fam.codigo }})@if (fam.archivada) { · Archivada }@else if (!fam.activa) { · Inactiva }</option>
+                  <option [value]="fam.familiaId">{{ fam.nombre }}@if (fam.archivada) { · Archivada }@else if (!fam.activa) { · Inactiva }</option>
                 }
                 @if (estadoOpcionesConsolidado() === 'loaded' && opcionesConsolidado().familias.length === 0) {
                   <option value="" disabled>No hay familias autorizadas disponibles</option>
@@ -290,7 +290,7 @@
             <select id="consolidado-version" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600 disabled:bg-gray-100 disabled:text-gray-500" [disabled]="modoConsolidado() === 'TODAS_AUTORIZADAS' || versionesConsolidadoDisponibles().length === 0" [ngModel]="versionConsolidadoId() ?? ''" (ngModelChange)="cambiarVersionConsolidado($event)">
               <option value="">Todas las versiones</option>
               @for (ver of versionesConsolidadoDisponibles(); track ver.verId) {
-                <option [value]="ver.verId">{{ ver.versionEtiqueta }} ({{ ver.codigo }})@if (!ver.vigente) { · Histórica }</option>
+                <option [value]="ver.verId">{{ ver.versionEtiqueta }}@if (!ver.vigente) { · Histórica }</option>
               }
             </select>
           </div>
@@ -308,35 +308,37 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[160px_160px_180px_minmax(180px,1fr)_120px_auto] xl:items-end">
-          <div>
+        <div class="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[repeat(20,minmax(0,1fr))] xl:items-end" data-consolidado-filter-grid>
+          <div class="min-w-0 xl:col-span-3">
             <label for="consolidado-fecha-desde" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">Desde</label>
             <input id="consolidado-fecha-desde" type="date" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600" [ngModel]="fechaDesdeConsolidado()" (ngModelChange)="cambiarFechaDesdeConsolidado($event)" />
           </div>
-          <div>
+          <div class="min-w-0 xl:col-span-3">
             <label for="consolidado-fecha-hasta" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">Hasta</label>
             <input id="consolidado-fecha-hasta" type="date" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600" [ngModel]="fechaHastaConsolidado()" (ngModelChange)="cambiarFechaHastaConsolidado($event)" />
           </div>
-          <div>
+          <div class="min-w-0 xl:col-span-3">
             <label for="consolidado-estado" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">Estado</label>
             <select id="consolidado-estado" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600" [ngModel]="filtroEstadoConsolidado()" (ngModelChange)="cambiarEstadoConsolidado($event)">
               <option value="TODOS">Todos los estados</option>
               @for (estado of catalogoEstadosEvaluacion(); track estado.codigo) { <option [value]="estado.codigo">{{ estado.etiqueta }}</option> }
             </select>
           </div>
-          <div>
+          <div class="min-w-0 xl:col-span-4">
             <label for="consolidado-buscar" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">Buscar</label>
             <input id="consolidado-buscar" type="search" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600" placeholder="Código, riesgo, familia, registrador o ID" [ngModel]="filtroBuscarConsolidado()" (ngModelChange)="cambiarBuscarConsolidado($event)" />
           </div>
-          <app-page-size-selector [value]="registrosPorPaginaConsolidado()" [options]="opcionesRegistrosPorPagina" ariaLabel="Consolidado por página" (valueChange)="cambiarRegistrosPorPaginaConsolidado($event)" />
-          <div class="flex items-center gap-2">
-            <button type="button" title="Consultar evaluaciones consolidadas" aria-label="Consultar evaluaciones consolidadas" class="inline-flex h-11 items-center gap-2 rounded-xl bg-ihss-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-ihss-800 disabled:cursor-not-allowed disabled:opacity-50" [disabled]="cargandoConsolidado()" (click)="consultarConsolidado()">
-              <app-action-icon action="view"></app-action-icon>
-              <span>Consultar</span>
+          <div class="min-w-0 xl:col-span-2">
+            <app-page-size-selector class="block min-w-0" [value]="registrosPorPaginaConsolidado()" [options]="opcionesRegistrosPorPagina" ariaLabel="Consolidado por página" (valueChange)="cambiarRegistrosPorPaginaConsolidado($event)" />
+          </div>
+          <div class="flex min-w-0 flex-wrap items-center justify-start gap-2 md:col-span-2 md:justify-end xl:col-span-5 xl:flex-nowrap" data-consolidado-filter-actions>
+            <button type="button" title="Consultar evaluaciones consolidadas" aria-label="Consultar evaluaciones consolidadas" class="inline-flex h-11 min-w-0 items-center justify-center gap-2 rounded-xl bg-ihss-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-ihss-800 disabled:cursor-not-allowed disabled:opacity-50 xl:w-11 xl:flex-none xl:px-0 2xl:w-auto 2xl:px-4" [disabled]="cargandoConsolidado()" (click)="consultarConsolidado()">
+              <app-action-icon action="search"></app-action-icon>
+              <span class="hidden md:inline xl:hidden 2xl:inline">Consultar</span>
             </button>
-            <button type="button" title="Limpiar filtros del consolidado" aria-label="Limpiar filtros del consolidado" class="inline-flex h-11 items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40" [disabled]="!consolidadoTieneFiltrosActivos()" (click)="limpiarFiltrosConsolidado()">
+            <button type="button" title="Restablecer filtros del consolidado" aria-label="Restablecer filtros del consolidado" class="inline-flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 xl:w-11 xl:flex-none xl:px-0 2xl:w-auto 2xl:px-3" [disabled]="!consolidadoTieneFiltrosActivos()" (click)="limpiarFiltrosConsolidado()">
               <app-action-icon action="clear-filters"></app-action-icon>
-              <span class="hidden sm:inline">Restablecer</span>
+              <span class="hidden md:inline xl:hidden 2xl:inline">Restablecer</span>
             </button>
           </div>
         </div>
@@ -431,7 +433,6 @@
                   <td class="px-4 py-3.5">
                     <div class="font-medium text-gray-900">{{ fila.familiaNombre }}</div>
                     <div class="flex items-center gap-1.5 text-[11px] text-gray-500">
-                      <span class="font-mono">{{ fila.familiaCodigo }}</span>
                       @if (fila.familiaArchivada) {
                         <span class="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600">Archivada</span>
                       }
@@ -440,7 +441,6 @@
                   <td class="px-4 py-3.5 whitespace-nowrap">
                     <div class="font-mono font-semibold text-gray-900">{{ fila.versionEtiqueta }}</div>
                     <div class="flex items-center gap-1.5 text-[11px] text-gray-500">
-                      <span>{{ fila.versionCodigo }}</span>
                       @if (!fila.versionVigente) {
                         <span class="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">Histórica</span>
                       }

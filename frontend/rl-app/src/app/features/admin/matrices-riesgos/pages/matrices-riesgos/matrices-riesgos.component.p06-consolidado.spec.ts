@@ -148,6 +148,38 @@ describe('MatricesRiesgosComponent — P06 Evaluaciones Consolidadas', () => {
     expect(fixture.nativeElement.textContent).toContain('Ana Registradora');
   });
 
+  it('presenta nombres funcionales, oculta códigos técnicos y conserva los IDs de familia y versión', () => {
+    component.seleccionarTab('consolidado');
+    fixture.detectChanges();
+
+    const panel = fixture.nativeElement.querySelector('#panel-consolidado') as HTMLElement;
+    const familia = panel.querySelector('#consolidado-familia') as HTMLSelectElement;
+    const versiones = panel.querySelector('#consolidado-version') as HTMLSelectElement;
+    const familiaTexto = Array.from(familia.options).map(option => option.textContent?.trim() ?? '');
+    const versionTexto = Array.from(versiones.options).map(option => option.textContent?.trim() ?? '');
+
+    expect(fixture.nativeElement.querySelector('[data-kpi-card="selected-matrix"]')?.textContent).toContain('Matriz seleccionada');
+    expect(fixture.nativeElement.querySelector('[data-kpi="contexto-consolidado"]')?.textContent?.trim()).toBe('Familia A');
+    expect(familiaTexto).toContain('Familia A');
+    expect(versionTexto).toContain('v1 · Histórica');
+    expect(versionTexto).toContain('v2');
+    expect(familiaTexto.join(' ')).not.toMatch(/FAM_A/);
+    expect(versionTexto.join(' ')).not.toMatch(/FAM_A_V/);
+    expect(panel.textContent).not.toContain('FAM_A');
+
+    component.cambiarModoConsolidado('FAMILIA');
+    fixture.detectChanges();
+    expect(Array.from(familia.options).map(option => option.value)).toContain('2');
+    expect(Array.from(familia.options).map(option => option.textContent?.trim())).toContain('Familia B');
+    expect(Array.from(familia.options).map(option => option.textContent?.trim()).join(' ')).not.toMatch(/FAM_/);
+    expect(Array.from(versiones.options).map(option => option.value)).toEqual(['', '101', '102']);
+
+    const consultar = panel.querySelector('[aria-label="Consultar evaluaciones consolidadas"]') as HTMLButtonElement;
+    const restablecer = panel.querySelector('[aria-label="Restablecer filtros del consolidado"]') as HTMLButtonElement;
+    expect(consultar.querySelector('app-action-icon')?.getAttribute('action')).toBe('search');
+    expect(restablecer.querySelector('app-action-icon')?.getAttribute('action')).toBe('clear-filters');
+  });
+
   it('soporta H01=A (versión histórica en PREDETERMINADA), cambio de modos y limpieza de selecciones incompatibles', () => {
     component.seleccionarTab('consolidado');
     serviceMock['listarEvaluacionesConsolidadas'].mockClear();

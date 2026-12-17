@@ -391,7 +391,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     const fam = this.familiaResueltaConsolidado();
     if (modo === 'TODAS_AUTORIZADAS') return 'Todas las familias autorizadas';
     if (this.sinFamiliaPredeterminadaConsolidado()) return 'Sin familia predeterminada configurada';
-    if (fam) return `${fam.nombre} (${fam.codigo})`;
+    if (fam) return fam.nombre;
     return modo === 'FAMILIA' ? 'Seleccione una familia' : 'Familia predeterminada';
   });
 

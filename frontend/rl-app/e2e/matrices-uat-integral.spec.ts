@@ -812,6 +812,101 @@ test('Configuración de cálculo muestra referencias institucionales F01, F15 y 
   expect(pageErrors).toHaveLength(0);
 });
 
+test('P06-R7 oculta códigos técnicos y mantiene los filtros consolidados dentro del viewport', async ({ page }) => {
+  const familyName = 'Matriz Institucional de Evaluación Integral de Riesgos';
+  const technicalFamilyCode = 'FAM_RIESGO_INSTITUCIONAL_INTERNA';
+  const technicalVersionCode = 'MATRIZ_RIESGOS_INSTITUCIONAL_VERSION_03';
+  await page.route('**/api/matrices-riesgos/evaluaciones/consolidadas*', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ success: true, datos: {
+      items: [{
+        evaId: 9601, evaRiesgoId: 7, riesgoCodigo: 'R-007', riesgoNombre: 'Riesgo de prueba visual',
+        familiaId: 41, familiaCodigo: technicalFamilyCode, familiaNombre: familyName,
+        familiaActiva: true, familiaArchivada: false,
+        evaVersionId: 301, versionCodigo: technicalVersionCode, versionNumero: 3,
+        versionEtiqueta: 'v3', versionEstado: 'PUBLISHED', versionVigente: true,
+        registradorId: 27, registradorNombre: 'Registrador de prueba', registradorEmail: 'uat@ihss.local',
+        estado: 'APROBADA', fechaRegistro: '2026-12-17T12:00:00Z', tieneProyeccion: true
+      }],
+      pagina: 1, registrosPorPagina: 10, totalEvaluaciones: 1, totalRiesgos: 1,
+      totalRegistros: 1, totalPaginas: 1, modoAplicado: 'PREDETERMINADA',
+      familiaResueltaId: 41, familiaResueltaCodigo: technicalFamilyCode,
+      familiaResueltaNombre: familyName, sinFamiliaPredeterminada: false,
+      versionResueltaId: null,
+      opciones: {
+        familias: [
+          { familiaId: 41, codigo: technicalFamilyCode, nombre: familyName, activa: true, archivada: false, predeterminada: true, totalEvaluaciones: 1 },
+          { familiaId: 42, codigo: 'FAM_RIESGO_SECUNDARIA_INTERNA', nombre: 'Matriz Complementaria', activa: true, archivada: false, predeterminada: false, totalEvaluaciones: 0 }
+        ],
+        versiones: [
+          { verId: 301, familiaId: 41, codigo: technicalVersionCode, versionNumero: 3, versionEtiqueta: 'v3', estado: 'PUBLISHED', vigente: true, totalEvaluaciones: 1 },
+          { verId: 300, familiaId: 41, codigo: 'MATRIZ_RIESGOS_INSTITUCIONAL_VERSION_02', versionNumero: 2, versionEtiqueta: 'v2', estado: 'RETIRED', vigente: false, totalEvaluaciones: 0 }
+        ],
+        registradores: [{ registradorId: 27, nombre: 'Registrador de prueba', email: 'uat@ihss.local', totalEvaluaciones: 1 }]
+      }
+    } })
+  }));
+
+  await page.goto('/matrices-riesgos');
+  await page.getByRole('tab', { name: /Evaluaciones consolidadas/i }).click();
+  await expect(page.locator('#panel-consolidado tbody tr[data-evaluacion-id="9601"]')).toBeVisible();
+
+  const panel = page.locator('#panel-consolidado');
+  const familySelect = panel.locator('#consolidado-familia');
+  const versionSelect = panel.locator('#consolidado-version');
+  await expect(page.locator('[data-kpi-card="selected-matrix"]')).toContainText('Matriz seleccionada');
+  await expect(page.locator('[data-kpi="contexto-consolidado"]')).toHaveText(familyName);
+  await expect(familySelect).toHaveValue('41');
+  await expect(versionSelect.locator('option[value="301"]')).toHaveText('v3');
+  await expect(versionSelect.locator('option[value="300"]')).toHaveText('v2 · Histórica');
+  await expect(panel).not.toContainText(technicalFamilyCode);
+  await expect(panel).not.toContainText(technicalVersionCode);
+
+  await panel.locator('#consolidado-modo').selectOption('FAMILIA');
+  await expect(familySelect).toBeEnabled();
+  await expect(familySelect.locator('option[value="41"]')).toHaveText(familyName);
+  await expect(familySelect.locator('option[value="42"]')).toHaveText('Matriz Complementaria');
+  await expect(panel.locator('[data-consolidado-filter-actions] button[aria-label="Consultar evaluaciones consolidadas"]')).toBeVisible();
+  await expect(panel.locator('[data-consolidado-filter-actions] button[aria-label="Restablecer filtros del consolidado"]')).toBeVisible();
+  await expect(panel.locator('[data-consolidado-filter-actions] button[aria-label="Restablecer filtros del consolidado"]')).toHaveAttribute('title', 'Restablecer filtros del consolidado');
+
+  // CSS viewport equivalences exercise 125%/150% desktop zoom without changing the owner's browser session.
+  const viewports = [
+    { width: 1366, height: 900 }, { width: 1280, height: 900 },
+    { width: 1024, height: 768 }, { width: 390, height: 844 },
+    { width: 1093, height: 720 }, { width: 911, height: 720 },
+    { width: 853, height: 720 }, { width: 819, height: 680 },
+    { width: 1536, height: 900 }, { width: 1600, height: 900 }
+  ];
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport);
+    const geometry = await panel.evaluate(element => {
+      const filter = element.querySelector('[data-ui-filter-block="consolidado"]');
+      const grid = element.querySelector('[data-consolidado-filter-grid]');
+      const actions = element.querySelector('[data-consolidado-filter-actions]');
+      if (!filter || !grid || !actions) throw new Error('No se encontraron los contenedores de filtros R7');
+      const rect = (target: Element) => {
+        const bounds = target.getBoundingClientRect();
+        return { left: bounds.left, right: bounds.right, width: bounds.width, clientWidth: target.clientWidth, scrollWidth: target.scrollWidth };
+      };
+      return { filter: rect(filter), grid: rect(grid), actions: rect(actions), buttons: Array.from(actions.querySelectorAll('button')).map(rect) };
+    });
+    expect(geometry.filter.scrollWidth, `desborde interno del filtro en ${viewport.width}px`).toBeLessThanOrEqual(geometry.filter.clientWidth + 1);
+    expect(geometry.grid.right, `la cuadrícula excede el filtro en ${viewport.width}px`).toBeLessThanOrEqual(geometry.filter.right + 1);
+    expect(geometry.actions.scrollWidth, `desborde de acciones en ${viewport.width}px`).toBeLessThanOrEqual(geometry.actions.clientWidth + 1);
+    for (const button of geometry.buttons) {
+      expect(button.left, `botón fuera del bloque en ${viewport.width}px`).toBeGreaterThanOrEqual(geometry.actions.left - 1);
+      expect(button.right, `botón fuera del bloque en ${viewport.width}px`).toBeLessThanOrEqual(geometry.actions.right + 1);
+    }
+    const consultText = panel.locator('[data-consolidado-filter-actions] button[aria-label="Consultar evaluaciones consolidadas"] span');
+    const resetText = panel.locator('[data-consolidado-filter-actions] button[aria-label="Restablecer filtros del consolidado"] span');
+    const showText = (viewport.width >= 768 && viewport.width < 1280) || viewport.width >= 1536;
+    expect(await consultText.isVisible(), `texto de Consultar en ${viewport.width}px`).toBe(showText);
+    expect(await resetText.isVisible(), `texto de Restablecer en ${viewport.width}px`).toBe(showText);
+  }
+});
+
 test('Configuracion de calculo conserva un 422 en el feedback local sin contaminar el shell', async ({ page }) => {
   expectHttpStatuses(422);
   for (const path of [
