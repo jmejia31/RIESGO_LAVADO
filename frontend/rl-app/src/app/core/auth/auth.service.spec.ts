@@ -485,6 +485,87 @@ describe('AuthService', () => {
     retry.flush({ success: true, datos: crearLoginResponse('recuperado', 'rotado') });
   });
 
+  it('reconcilia rol ANALISTA->SUPERVISOR y módulos vigentes en F5 sin reiniciar reloj de inactividad', () => {
+    const initialToken = crearLoginResponse('viejo', 'r0', '2099-12-31T23:59:59Z', 'ANALISTA', '2').accessToken;
+    const savedActivity = now.getTime() - 10 * 60 * 1000;
+    localStorage.setItem('access_token', initialToken);
+    localStorage.setItem('rl_session_last_activity_at', String(savedActivity));
+    document.cookie = 'XSRF-TOKEN=csrf-f5-test; Path=/';
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: Router, useValue: router },
+        { provide: ConfiguracionService, useValue: { configSistema } }
+      ]
+    });
+    const reloaded = TestBed.inject(AuthService);
+    const reloadedHttp = TestBed.inject(HttpTestingController);
+
+    expect(reloaded.rol()).toBe('ANALISTA');
+    expect(reloaded.requiereReconciliacionInicial()).toBe(true);
+
+    const results: boolean[] = [];
+    reloaded.reconciliarSesionInicial().subscribe(v => results.push(v));
+    reloaded.reconciliarSesionInicial().subscribe(v => results.push(v));
+
+    const refresh = reloadedHttp.expectOne('http://localhost:5043/api/auth/refresh');
+    refresh.flush({
+      success: true,
+      datos: crearLoginResponse('nuevo', 'r1', '2099-12-31T23:59:59Z', 'SUPERVISOR', '2,10')
+    });
+
+    expect(results).toEqual([true, true]);
+    expect(reloaded.rol()).toBe('SUPERVISOR');
+    expect(reloaded.usuario()?.modulosIds).toEqual([2, 10]);
+    expect(reloaded.requiereReconciliacionInicial()).toBe(false);
+    expect(localStorage.getItem('rl_session_last_activity_at')).toBe(String(savedActivity));
+    reloadedHttp.verify();
+    document.cookie = 'XSRF-TOKEN=; Max-Age=0; Path=/';
+  });
+
+  it('conserva sesión ante fallo transitorio 503 en F5 sin entrar en ciclo infinito', () => {
+    const initialToken = crearLoginResponse('viejo', 'r0', '2099-12-31T23:59:59Z', 'ANALISTA', '2').accessToken;
+    localStorage.setItem('access_token', initialToken);
+    localStorage.setItem('rl_session_last_activity_at', String(now.getTime()));
+    document.cookie = 'XSRF-TOKEN=csrf-f5-503; Path=/';
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: Router, useValue: router },
+        { provide: ConfiguracionService, useValue: { configSistema } }
+      ]
+    });
+    const reloaded = TestBed.inject(AuthService);
+    const reloadedHttp = TestBed.inject(HttpTestingController);
+
+    let result: boolean | undefined;
+    reloaded.reconciliarSesionInicial().subscribe(v => result = v);
+    reloadedHttp.expectOne('http://localhost:5043/api/auth/refresh').flush({}, { status: 503, statusText: 'Service Unavailable' });
+
+    expect(result).toBe(true);
+    expect(reloaded.estaLogueado()).toBe(true);
+    expect(reloaded.requiereReconciliacionInicial()).toBe(false);
+    reloadedHttp.verify();
+    document.cookie = 'XSRF-TOKEN=; Max-Age=0; Path=/';
+  });
+
+  it('sincroniza rol y módulos entre pestañas por evento storage sin reiniciar actividad', () => {
+    iniciarSesionActiva();
+    const savedActivity = localStorage.getItem('rl_session_last_activity_at');
+    const updated = crearLoginResponse('otra-pestana', 'r2', '2099-12-31T23:59:59Z', 'SUPERVISOR', '2,10');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'access_token', newValue: updated.accessToken }));
+
+    expect(service.rol()).toBe('SUPERVISOR');
+    expect(service.usuario()?.modulosIds).toEqual([2, 10]);
+    expect(localStorage.getItem('rl_session_last_activity_at')).toBe(savedActivity);
+  });
+
   function iniciarSesionActiva(expiresAt = '2099-12-31T23:59:59Z') {
     const response = crearLoginResponse('access-activo', 'refresh-token-activo', expiresAt);
     service.login({ email: 'ana@ihss.hn', password: 'ClaveSegura123!' }).subscribe();
@@ -496,7 +577,8 @@ describe('AuthService', () => {
     accessLabel: string,
     _refreshToken: string,
     expiresAt = '2099-12-31T23:59:59Z',
-    role = 'ADMINISTRADOR'
+    role = 'ADMINISTRADOR',
+    modulos = '2,5,invalido,9'
   ): LoginResponse {
     const payload = {
       nameid: '27',
@@ -507,7 +589,7 @@ describe('AuthService', () => {
       role,
       rol_id: '1',
       es_dom: '0',
-      modulos: '2,5,invalido,9',
+      modulos,
       debe_cambiar_pass: '1',
       exp: Math.floor(Date.parse(expiresAt) / 1000),
       etiqueta: accessLabel

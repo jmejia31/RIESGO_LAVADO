@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot } from '@angular/router';
+import { firstValueFrom, isObservable, Observable, of } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { authGuard } from './auth.guard';
 import { roleGuard } from './role.guard';
@@ -14,6 +15,8 @@ describe('security guards', () => {
     cerrarSesionLocal: ReturnType<typeof vi.fn>;
     tieneRol: ReturnType<typeof vi.fn>;
     usuario: ReturnType<typeof vi.fn>;
+    requiereReconciliacionInicial: ReturnType<typeof vi.fn>;
+    reconciliarSesionInicial: ReturnType<typeof vi.fn>;
   };
   let router: { navigate: ReturnType<typeof vi.fn> };
 
@@ -23,7 +26,9 @@ describe('security guards', () => {
       requiereCambioPassword: vi.fn(() => false),
       cerrarSesionLocal: vi.fn(),
       tieneRol: vi.fn(() => true),
-      usuario: vi.fn(() => ({ modulosIds: [2, 5, 9] }))
+      usuario: vi.fn(() => ({ modulosIds: [2, 5, 9] })),
+      requiereReconciliacionInicial: vi.fn(() => false),
+      reconciliarSesionInicial: vi.fn(() => of(true))
     };
     router = { navigate: vi.fn() };
     TestBed.configureTestingModule({
@@ -95,6 +100,24 @@ describe('security guards', () => {
   it('moduloGuard rechaza un módulo no asignado', () => {
     const result = TestBed.runInInjectionContext(() => moduloGuard(7)(route, state));
     expect(result).toBe(false);
+    expect(router.navigate).toHaveBeenCalledWith(['/sin-acceso']);
+  });
+
+  it('authGuard reconcilia la sesión en F5 antes de autorizar y bloquea si fue revocada', async () => {
+    auth.requiereReconciliacionInicial.mockReturnValue(true);
+    auth.reconciliarSesionInicial.mockImplementation(() => {
+      auth.usuario.mockReturnValue({ modulosIds: [5] });
+      return of(true);
+    });
+
+    const guardResult = TestBed.runInInjectionContext(() => authGuard(route, state));
+    expect(isObservable(guardResult)).toBe(true);
+    expect(await firstValueFrom(guardResult as Observable<boolean>)).toBe(true);
+    expect(auth.reconciliarSesionInicial).toHaveBeenCalledOnce();
+
+    // Tras la reconciliación de F5, módulo 2 revocado redirige a /sin-acceso
+    const modResult = TestBed.runInInjectionContext(() => moduloGuard(2)(route, state));
+    expect(modResult).toBe(false);
     expect(router.navigate).toHaveBeenCalledWith(['/sin-acceso']);
   });
 });

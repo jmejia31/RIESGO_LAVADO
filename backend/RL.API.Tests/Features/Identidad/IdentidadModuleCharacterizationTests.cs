@@ -316,6 +316,49 @@ public sealed class IdentidadModuleCharacterizationTests
     }
 
     [Fact]
+    public async Task AuthService_RefreshReconstruyeRolYModulosVigentesEnJwtSinRelogin()
+    {
+        var usuario = new Usuario
+        {
+            UsrId = 27,
+            UsrNombre = "Javier",
+            UsrApellido = "QA",
+            UsrEmail = "javier.qa@example.invalid",
+            UsrRolId = 3,
+            Rol = new Rol { RolId = 3, RolNombre = SystemRoles.Analista },
+            UsrActivo = true,
+            ModulosIds = [2]
+        };
+        var repository = new UsuarioRepositoryFake
+        {
+            UsuarioPorId = usuario,
+            UsuarioIdPorRefreshToken = 27,
+            RefreshTokenValido = "r1"
+        };
+        var service = CrearServicio(repository, new AuditoriaRepositoryFake(), new ConfiguracionRepositoryFake());
+
+        // Simular cambio realizado por otra sesión ADMINISTRADOR: ANALISTA -> SUPERVISOR y alta de módulo 10
+        usuario.UsrRolId = 2;
+        usuario.Rol = new Rol { RolId = 2, RolNombre = SystemRoles.Supervisor };
+        usuario.ModulosIds = [2, 10];
+
+        var refreshed = await service.RefreshTokenAsync("r1", "127.0.0.1");
+        Assert.NotNull(refreshed);
+        var handler = new JwtSecurityTokenHandler();
+        var jwt1 = handler.ReadJwtToken(refreshed!.AccessToken);
+        Assert.Equal(SystemRoles.Supervisor, jwt1.Claims.First(c => c.Type == ClaimTypes.Role).Value);
+        Assert.Equal("2", jwt1.Claims.First(c => c.Type == "rol_id").Value);
+        Assert.Equal("2,10", jwt1.Claims.First(c => c.Type == "modulos").Value);
+
+        // Revocación de módulo 2 (o desactivación global): el siguiente refresh ya no incluye 2
+        usuario.ModulosIds = [10];
+        var refreshed2 = await service.RefreshTokenAsync("r1", "127.0.0.1");
+        Assert.NotNull(refreshed2);
+        var jwt2 = handler.ReadJwtToken(refreshed2!.AccessToken);
+        Assert.Equal("10", jwt2.Claims.First(c => c.Type == "modulos").Value);
+    }
+
+    [Fact]
     public async Task AuthService_Logout_AuditaSoloCuandoLaRevocacionAfectaLaFila()
     {
         var repository = new UsuarioRepositoryFake

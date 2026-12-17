@@ -33,6 +33,8 @@ export class AuthService {
   private lastActivityAt = 0;
   private nextRefreshAttemptAt = 0;
   private refreshRequest$: Observable<RefreshResponse> | null = null;
+  private reconciliacionInicial$: Observable<boolean> | null = null;
+  private necesitaReconciliacionInicial = false;
   private logoutInProgress = false;
   private sessionEpoch = 0;
   private logoutCompletion$: ReplaySubject<LogoutOutcome> | null = null;
@@ -63,6 +65,7 @@ export class AuthService {
         this.limpiarSesion();
       } else {
         this.lastActivityAt = guardada;
+        this.necesitaReconciliacionInicial = true;
       }
     }
     // El cambio del JWT por refresh no reinicia el reloj de inactividad.
@@ -187,6 +190,40 @@ export class AuthService {
     return request$;
   }
 
+  requiereReconciliacionInicial(): boolean {
+    return this.necesitaReconciliacionInicial && this.estaLogueado() && this.tieneCookieAntiforgery();
+  }
+
+  reconciliarSesionInicial(): Observable<boolean> {
+    if (!this.estaLogueado()) {
+      this.necesitaReconciliacionInicial = false;
+      return of(false);
+    }
+    if (!this.necesitaReconciliacionInicial) {
+      return of(true);
+    }
+    if (!this.tieneCookieAntiforgery()) {
+      this.necesitaReconciliacionInicial = false;
+      return of(true);
+    }
+    if (this.reconciliacionInicial$) {
+      return this.reconciliacionInicial$;
+    }
+
+    const request$ = this.refreshToken().pipe(
+      map(() => this.estaLogueado()),
+      catchError(() => of(this.estaLogueado())),
+      finalize(() => {
+        this.necesitaReconciliacionInicial = false;
+        this.reconciliacionInicial$ = null;
+      }),
+      shareReplay({ bufferSize: 1, refCount: true })
+    );
+
+    this.reconciliacionInicial$ = request$;
+    return request$;
+  }
+
   getAccessToken(): string | null {
     if (this.monitoringActive && this.verificarVencimientoInactividad()) return null;
     return this._token();
@@ -207,6 +244,7 @@ export class AuthService {
 
   private guardarSesion(datos: LoginResponse, esLoginHumano = false) {
     this.sessionEpoch++;
+    this.necesitaReconciliacionInicial = false;
     if (esLoginHumano || this.ultimaActividadPersistida() === null) {
       this.lastActivityAt = Date.now();
       localStorage.setItem(this.ACTIVIDAD_KEY, String(this.lastActivityAt));
@@ -226,6 +264,7 @@ export class AuthService {
 
   private limpiarSesion() {
     this.sessionEpoch++;
+    this.necesitaReconciliacionInicial = false;
     this.detenerMonitoreoInactividad();
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
@@ -233,6 +272,22 @@ export class AuthService {
     localStorage.removeItem(this.ACTIVIDAD_KEY);
     this._token.set(null);
     this._usuario.set(null);
+  }
+
+  private tieneCookieAntiforgery(): boolean {
+    return typeof document !== 'undefined' && Object.keys(this.xsrfHeaders()).length > 0;
+  }
+
+  private aplicarTokenSincronizado(token: string): void {
+    if (this.logoutInProgress) return;
+    const usuario = this.obtenerUsuarioDeToken(token);
+    if (!usuario) return;
+    this.necesitaReconciliacionInicial = false;
+    this._token.set(token);
+    this._usuario.set(usuario);
+    if (this.monitoringActive) {
+      this.programarRenovacionProactiva();
+    }
   }
 
   private xsrfHeaders(): { [name: string]: string } {
@@ -474,6 +529,8 @@ export class AuthService {
       if (event.key === 'access_token' && event.newValue === null) {
         this.limpiarSesion();
         this.router.navigate(['/login'], { queryParams: { razon: 'sesion-cerrada' } });
+      } else if (event.key === 'access_token' && event.newValue) {
+        this.aplicarTokenSincronizado(event.newValue);
       } else if (event.key === this.ACTIVIDAD_KEY) {
         this.programarCierrePorInactividad();
       }
