@@ -1644,22 +1644,22 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
 
             await ExecuteAsync(connection, "INSERT INTO RL_MR_CONTROLES_RIESGO VALUES (:id,:eva,'PREVENTIVO','Control A','MANUAL','ACTIVO','VIGENTE',80)", ("id", controlA), ("eva", evaluationA));
             await ExecuteAsync(connection, "INSERT INTO RL_MR_CONTROLES_RIESGO VALUES (:id,:eva,'DETECTIVO','Control B','MANUAL','ACTIVO','EN_REVISION',60)", ("id", controlB), ("eva", evaluationB));
-            await ExecuteAsync(connection, "INSERT INTO RL_MR_PLANES VALUES (:id,:eva,'Plan A',10,100,:start,:finish,'PENDIENTE','Seguimiento A','Responsable A','Recursos A')", ("id", planA), ("eva", evaluationA), ("start", eventDate), ("finish", eventDate.AddDays(30)));
-            await ExecuteAsync(connection, "INSERT INTO RL_MR_PLANES VALUES (:id,:eva,'Plan B',20,200,:start,:finish,'EN_PROCESO','Seguimiento B','Responsable B','Recursos B')", ("id", planB), ("eva", evaluationB), ("start", eventDate), ("finish", eventDate.AddDays(45)));
-            await ExecuteAsync(connection, "INSERT INTO RL_MR_ACTIVIDADES VALUES (:id,:plan,'Actividad A1','Equipo A',10,:start,:finish,'PENDIENTE')", ("id", activityA1), ("plan", planA), ("start", eventDate), ("finish", eventDate.AddDays(10)));
-            await ExecuteAsync(connection, "INSERT INTO RL_MR_ACTIVIDADES VALUES (:id,:plan,'Actividad A2','Equipo A',20,:start,:finish,'EN_PROCESO')", ("id", activityA2), ("plan", planA), ("start", eventDate), ("finish", eventDate.AddDays(20)));
-            await ExecuteAsync(connection, "INSERT INTO RL_MR_ACTIVIDADES VALUES (:id,:plan,'Actividad B','Equipo B',30,:start,:finish,'EN_PROCESO')", ("id", activityB), ("plan", planB), ("start", eventDate), ("finish", eventDate.AddDays(30)));
-            await ExecuteAsync(connection, "INSERT INTO RL_MR_SENALES_ALERTA VALUES (:id,:eva,'ALERTA_A','Indicador A','ACTIVO',:date)", ("id", alertA), ("eva", evaluationA), ("date", eventDate));
-            await ExecuteAsync(connection, "INSERT INTO RL_MR_SENALES_ALERTA VALUES (:id,:eva,'ALERTA_B','Indicador B','ACTIVO',:date)", ("id", alertB), ("eva", evaluationB), ("date", eventDate.AddDays(1)));
-            await ExecuteAsync(connection, "INSERT INTO RL_MR_AUTOMONITOREO (MON_ID,MON_EVALUACION_ID,MON_ESTADO_RIESGO,MON_ESTADO_CONTR,MON_RESULTADO,MON_USR_ID,MON_OBSERVACIONES_AREA,MON_OBSERVACIONES_UGR,MON_FECHA) VALUES (:id,:eva,:state,'VIGENTE','P10',:usr,:area,:ugr,:date)", ("id", monitorA), ("eva", evaluationA), ("state", "ALTO"), ("usr", userId), ("area", "A-area"), ("ugr", "A-ugr"), ("date", eventDate));
-            await ExecuteAsync(connection, "INSERT INTO RL_MR_AUTOMONITOREO (MON_ID,MON_EVALUACION_ID,MON_ESTADO_RIESGO,MON_ESTADO_CONTR,MON_RESULTADO,MON_USR_ID,MON_OBSERVACIONES_AREA,MON_OBSERVACIONES_UGR,MON_FECHA) VALUES (:id,:eva,:state,'VIGENTE','P10',:usr,:area,:ugr,:date)", ("id", monitorB), ("eva", evaluationB), ("state", "BAJO"), ("usr", userId), ("area", "B-area"), ("ugr", "B-ugr"), ("date", eventDate.AddDays(1)));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_PLANES VALUES (:id,:eva,'Plan A',10,100,:p10StartDate,:p10FinishDate,'PENDIENTE','Seguimiento A','Responsable A','Recursos A')", ("id", planA), ("eva", evaluationA), ("p10StartDate", eventDate), ("p10FinishDate", eventDate.AddDays(30)));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_PLANES VALUES (:id,:eva,'Plan B',20,200,:p10StartDate,:p10FinishDate,'EN_PROCESO','Seguimiento B','Responsable B','Recursos B')", ("id", planB), ("eva", evaluationB), ("p10StartDate", eventDate), ("p10FinishDate", eventDate.AddDays(45)));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_ACTIVIDADES VALUES (:id,:plan,'Actividad A1','Equipo A',10,:p10StartDate,:p10FinishDate,'PENDIENTE')", ("id", activityA1), ("plan", planA), ("p10StartDate", eventDate), ("p10FinishDate", eventDate.AddDays(10)));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_ACTIVIDADES VALUES (:id,:plan,'Actividad A2','Equipo A',20,:p10StartDate,:p10FinishDate,'EN_PROCESO')", ("id", activityA2), ("plan", planA), ("p10StartDate", eventDate), ("p10FinishDate", eventDate.AddDays(20)));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_ACTIVIDADES VALUES (:id,:plan,'Actividad B','Equipo B',30,:p10StartDate,:p10FinishDate,'EN_PROCESO')", ("id", activityB), ("plan", planB), ("p10StartDate", eventDate), ("p10FinishDate", eventDate.AddDays(30)));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_SENALES_ALERTA VALUES (:id,:eva,'ALERTA_A','Indicador A','ACTIVO',:p10Date)", ("id", alertA), ("eva", evaluationA), ("p10Date", eventDate));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_SENALES_ALERTA VALUES (:id,:eva,'ALERTA_B','Indicador B','ACTIVO',:p10Date)", ("id", alertB), ("eva", evaluationB), ("p10Date", eventDate.AddDays(1)));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_AUTOMONITOREO (MON_ID,MON_EVALUACION_ID,MON_ESTADO_RIESGO,MON_ESTADO_CONTR,MON_RESULTADO,MON_USR_ID,MON_OBSERVACIONES_AREA,MON_OBSERVACIONES_UGR,MON_FECHA) VALUES (:id,:eva,:state,'VIGENTE','P10',:usr,:area,:ugr,:p10Date)", ("id", monitorA), ("eva", evaluationA), ("state", "ALTO"), ("usr", userId), ("area", "A-area"), ("ugr", "A-ugr"), ("p10Date", eventDate));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_AUTOMONITOREO (MON_ID,MON_EVALUACION_ID,MON_ESTADO_RIESGO,MON_ESTADO_CONTR,MON_RESULTADO,MON_USR_ID,MON_OBSERVACIONES_AREA,MON_OBSERVACIONES_UGR,MON_FECHA) VALUES (:id,:eva,:state,'VIGENTE','P10',:usr,:area,:ugr,:p10Date)", ("id", monitorB), ("eva", evaluationB), ("state", "BAJO"), ("usr", userId), ("area", "B-area"), ("ugr", "B-ugr"), ("p10Date", eventDate.AddDays(1)));
             await InsertEvidenceAsync(connection, evidenceA1, "p10-a1.pdf", eventDate, controlA, userId);
             await InsertEvidenceAsync(connection, evidenceA2, "p10-a2.pdf", eventDate.AddDays(1), controlA, userId);
             await InsertEvidenceAsync(connection, evidenceB, "p10-b.pdf", eventDate, controlB, userId);
-            await ExecuteAsync(connection, "INSERT INTO RL_MR_EVIDENCIAS (EVI_ID,EVI_NOMBRE_ARCHIVO,EVI_EXTENSION,EVI_TAMANO,EVI_HASH,EVI_RUTA,EVI_USR_CREACION,EVI_FECHA_CREACION) VALUES (:id,:name,'.pdf',1,'P10-WRONG-TYPE','/p10',:usr,:date)",
-                ("id", evidenceWrongType), ("name", "p10-plan-only.pdf"), ("usr", userId), ("date", eventDate));
-            await ExecuteAsync(connection, "INSERT INTO RL_MR_EVIDENCIAS_VINCULOS (EVV_ID,EVV_EVIDENCIA_ID,EVV_TIPO_ENTIDAD,EVV_ENTIDAD_ID,EVV_USR_CREACION,EVV_FECHA_CREACION) VALUES (:link,:evidence,'PLAN',:entity,:usr,:date)",
-                ("link", stamp + 1_900), ("evidence", evidenceWrongType), ("entity", controlB), ("usr", userId), ("date", eventDate));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_EVIDENCIAS (EVI_ID,EVI_NOMBRE_ARCHIVO,EVI_EXTENSION,EVI_TAMANO,EVI_HASH,EVI_RUTA,EVI_USR_CREACION,EVI_FECHA_CREACION) VALUES (:id,:name,'.pdf',1,'P10-WRONG-TYPE','/p10',:usr,:p10Date)",
+                ("id", evidenceWrongType), ("name", "p10-plan-only.pdf"), ("usr", userId), ("p10Date", eventDate));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_EVIDENCIAS_VINCULOS (EVV_ID,EVV_EVIDENCIA_ID,EVV_TIPO_ENTIDAD,EVV_ENTIDAD_ID,EVV_USR_CREACION,EVV_FECHA_CREACION) VALUES (:link,:evidence,'PLAN',:entity,:usr,:p10Date)",
+                ("link", stamp + 1_900), ("evidence", evidenceWrongType), ("entity", controlB), ("usr", userId), ("p10Date", eventDate));
             await ExecuteAsync(connection, "INSERT INTO RL_MR_EVALUACIONES_CONTROL VALUES (:id,:control,95,'A-eco-1')", ("id", ecoA1), ("control", controlA));
             await ExecuteAsync(connection, "INSERT INTO RL_MR_EVALUACIONES_CONTROL VALUES (:id,:control,90,'A-eco-2')", ("id", ecoA2), ("control", controlA));
             await ExecuteAsync(connection, "INSERT INTO RL_MR_EVALUACIONES_CONTROL VALUES (:id,:control,55,'B-eco')", ("id", ecoB), ("control", controlB));
@@ -1753,38 +1753,48 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             _output.WriteLine("P10_XE_HISTORY_EXACT_VERSION_AND_CATALOG_PINS=PASS");
             _output.WriteLine("P10_XE_RELATIONS_EVALUATION_CONTROL_PLAN_ACTIVITY_MONITOR_EVIDENCE=PASS");
             _output.WriteLine("P10_XE_READS_PRESERVE_JSON_HASH_AND_RELATION_COUNTS=PASS");
+            Console.WriteLine("P10_XE_HISTORY_EXACT_VERSION_AND_CATALOG_PINS=PASS");
+            Console.WriteLine("P10_XE_RELATIONS_EVALUATION_CONTROL_PLAN_ACTIVITY_MONITOR_EVIDENCE=PASS");
+            Console.WriteLine("P10_XE_READS_PRESERVE_JSON_HASH_AND_RELATION_COUNTS=PASS");
         }
         finally
         {
             if (connection.State != System.Data.ConnectionState.Open) await connection.OpenAsync();
-            foreach (long evidenceId in new[] { evidenceA1, evidenceA2, evidenceB, evidenceWrongType })
-                await ExecuteAsync(connection, "DELETE FROM RL_MR_EVIDENCIAS_VINCULOS WHERE EVV_EVIDENCIA_ID=:id", ("id", evidenceId));
-            foreach (long evidenceId in new[] { evidenceA1, evidenceA2, evidenceB, evidenceWrongType })
-                await ExecuteAsync(connection, "DELETE FROM RL_MR_EVIDENCIAS WHERE EVI_ID=:id", ("id", evidenceId));
-            foreach (long controlId in new[] { controlA, controlB })
-                await ExecuteAsync(connection, "DELETE FROM RL_MR_EVALUACIONES_CONTROL WHERE ECO_CONTROL_ID=:id", ("id", controlId));
-            foreach (long activityId in new[] { activityA1, activityA2, activityB })
-                await ExecuteAsync(connection, "DELETE FROM RL_MR_ACTIVIDADES WHERE ACT_ID=:id", ("id", activityId));
-            foreach (long planId in new[] { planA, planB })
-                await ExecuteAsync(connection, "DELETE FROM RL_MR_PLANES WHERE PLA_ID=:id", ("id", planId));
-            foreach (long controlId in new[] { controlA, controlB })
-                await ExecuteAsync(connection, "DELETE FROM RL_MR_CONTROLES_RIESGO WHERE CON_ID=:id", ("id", controlId));
-            foreach (long alertId in new[] { alertA, alertB })
-                await ExecuteAsync(connection, "DELETE FROM RL_MR_SENALES_ALERTA WHERE ALE_ID=:id", ("id", alertId));
-            foreach (long monitorId in new[] { monitorA, monitorB })
-                await ExecuteAsync(connection, "DELETE FROM RL_MR_AUTOMONITOREO WHERE MON_ID=:id", ("id", monitorId));
-            foreach (long evaluationId in new[] { evaluationA, evaluationB })
-                await ExecuteAsync(connection, "DELETE FROM RL_MR_EVALUACIONES_RIESGO WHERE EVA_ID=:id", ("id", evaluationId));
-            foreach (long evaluationId in new[] { evaluationMissingVersion, evaluationMissingRisk, evaluationMissingFamily })
-                await ExecuteAsync(connection, "DELETE FROM RL_MR_EVALUACIONES_RIESGO WHERE EVA_ID=:id", ("id", evaluationId));
-            foreach (long versionId in new[] { versionV1Id, versionV2Id, versionOrphanFamilyId, versionAlternateFamilyId })
-                await ExecuteAsync(connection, "DELETE FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id", ("id", versionId));
-            foreach (long syntheticFamilyId in new[] { familyId, otherFamilyId })
-                await ExecuteAsync(connection, "DELETE FROM RL_MR_FAMILIAS_FORMULARIO WHERE FAM_ID=:id", ("id", syntheticFamilyId));
-            await ExecuteAsync(connection, "DELETE FROM RL_MR_RIESGOS WHERE RIE_ID=:id", ("id", riskId));
-            await RestoreP10CorruptLineageConstraintsAsync(connection, disabledLineageConstraints);
+            try
+            {
+                foreach (long evidenceId in new[] { evidenceA1, evidenceA2, evidenceB, evidenceWrongType })
+                    await ExecuteAsync(connection, "DELETE FROM RL_MR_EVIDENCIAS_VINCULOS WHERE EVV_EVIDENCIA_ID=:id", ("id", evidenceId));
+                foreach (long evidenceId in new[] { evidenceA1, evidenceA2, evidenceB, evidenceWrongType })
+                    await ExecuteAsync(connection, "DELETE FROM RL_MR_EVIDENCIAS WHERE EVI_ID=:id", ("id", evidenceId));
+                foreach (long controlId in new[] { controlA, controlB })
+                    await ExecuteAsync(connection, "DELETE FROM RL_MR_EVALUACIONES_CONTROL WHERE ECO_CONTROL_ID=:id", ("id", controlId));
+                foreach (long activityId in new[] { activityA1, activityA2, activityB })
+                    await ExecuteAsync(connection, "DELETE FROM RL_MR_ACTIVIDADES WHERE ACT_ID=:id", ("id", activityId));
+                foreach (long planId in new[] { planA, planB })
+                    await ExecuteAsync(connection, "DELETE FROM RL_MR_PLANES WHERE PLA_ID=:id", ("id", planId));
+                foreach (long controlId in new[] { controlA, controlB })
+                    await ExecuteAsync(connection, "DELETE FROM RL_MR_CONTROLES_RIESGO WHERE CON_ID=:id", ("id", controlId));
+                foreach (long alertId in new[] { alertA, alertB })
+                    await ExecuteAsync(connection, "DELETE FROM RL_MR_SENALES_ALERTA WHERE ALE_ID=:id", ("id", alertId));
+                foreach (long monitorId in new[] { monitorA, monitorB })
+                    await ExecuteAsync(connection, "DELETE FROM RL_MR_AUTOMONITOREO WHERE MON_ID=:id", ("id", monitorId));
+                foreach (long evaluationId in new[] { evaluationA, evaluationB })
+                    await ExecuteAsync(connection, "DELETE FROM RL_MR_EVALUACIONES_RIESGO WHERE EVA_ID=:id", ("id", evaluationId));
+                foreach (long evaluationId in new[] { evaluationMissingVersion, evaluationMissingRisk, evaluationMissingFamily })
+                    await ExecuteAsync(connection, "DELETE FROM RL_MR_EVALUACIONES_RIESGO WHERE EVA_ID=:id", ("id", evaluationId));
+                foreach (long versionId in new[] { versionV1Id, versionV2Id, versionOrphanFamilyId, versionAlternateFamilyId })
+                    await ExecuteAsync(connection, "DELETE FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id", ("id", versionId));
+                foreach (long syntheticFamilyId in new[] { familyId, otherFamilyId })
+                    await ExecuteAsync(connection, "DELETE FROM RL_MR_FAMILIAS_FORMULARIO WHERE FAM_ID=:id", ("id", syntheticFamilyId));
+                await ExecuteAsync(connection, "DELETE FROM RL_MR_RIESGOS WHERE RIE_ID=:id", ("id", riskId));
+            }
+            finally
+            {
+                await RestoreP10CorruptLineageConstraintsAsync(connection, disabledLineageConstraints);
+            }
         }
         _output.WriteLine("P10_XE_SYNTHETIC_ORPHAN_FIXTURE_CONSTRAINTS_RESTORED=PASS");
+        Console.WriteLine("P10_XE_SYNTHETIC_ORPHAN_FIXTURE_CONSTRAINTS_RESTORED=PASS");
     }
 
     private static async Task InsertEvidenceAsync(OracleConnection connection,long id,string name,DateTime date,long controlId,long userId)
