@@ -7,7 +7,8 @@
 - **Rama:** `desarrollo`
 - **SHA base local/remoto verificado:** `54d0a94e40c2af12db2b8d2855df5fb29a1a3a99`
 - **`SOURCE_CODE_SHA`:** `96d1e5c2b082333d2c078bf35bca714db803c2cb`
-- **`EVIDENCE_COMMIT_SHA`:** pendiente de registrar después del commit documental.
+- **`EVIDENCE_COMMIT_SHA`:** `8c39f3eeec2cc9c64f5132e11b05d41ce8fff9a3` (commit que incorporó el expediente y el handoff).
+- **Índice remoto del expediente:** [ISSUE-66-P07-R1](https://github.com/jmejia31/RIESGO_LAVADO/blob/8c39f3eeec2cc9c64f5132e11b05d41ce8fff9a3/docs/certificaciones/ISSUE-66-P07-R1-DETALLE-DESDE-EVALUACIONES-2026-12-17.md); checksum declarado en el sidecar `.sha256`.
 - **Gate previo de base:** [50200126071](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50200126071), `completed / success` sobre el SHA base; no valida este delta.
 - **Gate de la implementación P07 original:** [50131361030](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50131361030), `completed / success`, evidencia previa reutilizada, no repetida.
 - **Respaldo reversible del HEAD base:** `database_custodia_local/Respaldos/Issue-66-Punto-7/issue66-p07-cod-before-r2-20261217.bundle`; `git bundle verify` PASS; SHA-256 `39BE1D3117760C3F363F5D9E39092B14D7D7B85202A9367808E522B3FFB8F1DD`; contiene historia completa hasta `54d0a94e40c2af12db2b8d2855df5fb29a1a3a99`.
