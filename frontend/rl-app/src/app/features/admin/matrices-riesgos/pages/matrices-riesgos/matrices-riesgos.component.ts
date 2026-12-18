@@ -3180,6 +3180,14 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
           next: dinamica => {
             if (solicitudId !== this.secuenciaCargaMatrizCompleta || !this.modalMatrizCompletaAbierto()) return;
             if (
+              !dinamica
+              || typeof dinamica !== 'object'
+              || Array.isArray(dinamica)
+              || typeof dinamica.evaluationId !== 'number'
+            ) {
+              this.proyeccionDinamicaErrorBloqueante.set(false);
+              this.proyeccionDinamicaMatriz.set(null);
+            } else if (
               dinamica.evaluationId !== resumen.evaId
               || (resumen.evaVersionId > 0 && dinamica.versionId !== resumen.evaVersionId)
             ) {
