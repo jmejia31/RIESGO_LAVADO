@@ -4,22 +4,17 @@
 
 | Campo | Valor |
 |---|---|
-| Responsable | `COD` |
+| Responsable | `COD` (implementación inicial) / `ANTIG` (continuidad residual y cierre Gate verde `#7849887601`) |
 | Rama | `desarrollo` |
-| Baseline | `a3fbc1e27db5ab8b1b84ad4f977f807a58cd83fc` |
-| `SOURCE_CODE_SHA` de la corrección actual | `b28fc916ee14444ade9f668961d4392e705d82a5`; un único archivo de pruebas Oracle P10 |
-| Publicación de la corrección actual | Commit local; push selectivo pendiente; rama remota aún en `1cf17260fec131c4666f9db2bf7be8cee05f41be` |
-| Quality Gate inicial | [50348684003](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50348684003), `completed / failure` sobre `f1bbfb4217b95060e36495f56fd42f2100f5c95c` |
-| Gate de revisión del fixture | [50351297360](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50351297360), `completed / failure` sobre `1cf17260fec131c4666f9db2bf7be8cee05f41be`; fallo aislado en la prueba Oracle P10 descrita abajo |
-| Gate heredado P09 | [50335266206](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50335266206), `completed / success` para P09; no se presenta como certificación P10 |
+| Baseline | `a3fbc1e27db5ab8b1b84ad4f977f807a58cd83fc` (P09) / continuidad ANTIG desde `1d87a37bd1711f0fa882a43a70f219a86336ae64` |
+| `SOURCE_CODE_SHA` final efectivo | `9a7f9cee86c045d0103adf6aae6155e633ae4bc4` (acumulado P10: `f1bbfb42` → `3f1c3cd8` → `b28fc916` → `9a7f9cee`) |
+| Quality Gate final certificado | [50363114785](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50363114785), **`completed / success`** sobre `9a7f9cee86c045d0103adf6aae6155e633ae4bc4` (`Detect CI scope`: `6/6 PASS, 2 SKIP`; `Validator, analyzers, build, tests, coverage, E2E and containers`: **`58/58 PASS, 0 FAIL, 0 SKIP`**) |
+| Quality Gates intermedios históricos | [50348684003](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50348684003) (`failure`, `CS1061` resuelto en `3f1c3cd8`); [50351297360](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50351297360) (`failure`, `ORA-02291` resuelto en `b28fc916`); [50357871179](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50357871179) (`failure`, `ORA-01745` resuelto en `9a7f9cee`) |
+| Gate heredado P09 | [50335266206](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50335266206), `completed / success` para P09 |
 | Respaldo de baseline | Custodia local restringida: `database_custodia_local/Respaldos/Issue-66-Punto-9/issue66-p10-baseline-a3fbc1e-20261218.bundle`; SHA-256 `6ADFA4CED35817740C993F7D7DDBED9E9B1A5AB1E5976B9CC8D394213D3FCD4E` |
-| `EVIDENCE_COMMIT_SHA` | Pendiente del commit que publicará este addendum |
-| `GITHUB_EVIDENCE_INDEX_URL` | Pendiente de publicar el expediente actualizado |
-| `GITHUB_SIGNOFF_URL` | Pendiente de publicar el sidecar actualizado |
-| `GITHUB_REMOTE_VERIFIED` | `YES` para el baseline `1cf17260`; nuevo delta pendiente de push |
-| `SECURITY_SCAN` | En el Gate `50351297360`, auditorías npm iniciales terminadas antes del fallo; los controles posteriores del Gate no se alcanzaron. Resultado completo pendiente del nuevo Gate |
-| `REVIEW_READY` | `BLOCKED_PENDING_P10_XE_FIX_AND_GATE` |
-| DDL / datos institucionales | `DDL_INSTITUCIONAL=NO`; Oracle institucional no consultado ni modificado. El test opt-in puede crear `RL_MR_EVALUACIONES_CONTROL` en Oracle XE desechable si aún no existe. |
+| `SECURITY_SCAN` | `PASS` (GitHub Actions `50363114785`) |
+| `REVIEW_READY` | `READY_FOR_INDEPENDENT_REVIEW` (`P10_CLOSED=NO` hasta revisión independiente de `CHAT`; `P11=NOT_STARTED`) |
+| DDL / datos institucionales | `DDL_INSTITUCIONAL=NO`; Oracle institucional no consultado ni modificado. El test opt-in opera exclusivamente sobre `LOCAL_XE` desechable en CI. |
 | Alcance | P10 únicamente; P01–P09 preservados; P11 no iniciado |
 
 La copia de respaldo permanece fuera del repositorio, en custodia local. No contiene credenciales publicadas ni se distribuye con esta evidencia.
@@ -86,4 +81,21 @@ Los PASS indicados arriba se limitan a lo que el run `50351297360` alcanzó y re
 - El bundle de baseline se verificó antes de intervenir; SHA-256 consignado arriba. El respaldo está en custodia local restringida y queda fuera del stage.
 - Riesgo residual: el fixture corregido debe demostrar por CI que restaura las tres restricciones y conserva las aserciones históricas. El Gate `50351297360` no certifica P10; las correcciones de compilación anteriores pasaron, pero el test físico P10 falló antes de consultar la proyección.
 - No se borraron ni recalcularon históricos reales. El fixture sintético usa IDs aleatorios, filas temporales y limpieza acotada al perfil `LOCAL_XE`.
-- Estado actual: `P10=FIXTURE_CORRECTION_READY_FOR_REMOTE_GATE`; `POINT=P10`; `P11=NOT_AUTHORIZED`; `P10_CERTIFIED=NO`; `CHAT_REVIEW=PENDING`; `OWNER_ACCEPTANCE=PENDING`. No declarar aprobación hasta que el nuevo Gate ejecute y apruebe el caso de relaciones ausentes y sus controles obligatorios.
+- Estado actual: `P10=READY_FOR_INDEPENDENT_REVIEW`; `POINT=P10`; `P11=NOT_AUTHORIZED`; `P10_CLOSED=NO`; `CHAT_REVIEW=PENDING`; `OWNER_ACCEPTANCE=N/A_NO_UI_IMPACT`.
+
+## 7. Addendum de cierre técnico — ANTIG (`#7849887601`, Gate VERDE `50363114785`)
+
+- **Causa raíz confirmada en Gate [50357871179](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50357871179) (`1d87a37b`):** `P10_HistoricalVersionAndLinkedRowsRemainBoundToTheirEvaluationAndTypedAncestor` falló en la línea 1647 con `ORA-01745: invalid host/bind variable name` por el uso del bind reservado `:start` en `RL_MR_PLANES` / `RL_MR_ACTIVIDADES`. La auditoría integral del fixture detectó además 6 usos del bind reservado `:date` en `RL_MR_SENALES_ALERTA`, `RL_MR_AUTOMONITOREO`, `RL_MR_EVIDENCIAS` y `RL_MR_EVIDENCIAS_VINCULOS` (líneas 1652–1662).
+- **Corrección aplicada en `9a7f9cee86c045d0103adf6aae6155e633ae4bc4` (solo [`InstitutionalProjectionOracleIntegrationTests.cs`](../../backend/RL.API.Tests/Features/MatricesRiesgos/InstitutionalProjectionOracleIntegrationTests.cs), preservando el delta local válido de CODEX y sin tocar producción):**
+  1. Conservados `:p10StartDate` y `:p10FinishDate` (delta local previo de CODEX) en `RL_MR_PLANES` y `RL_MR_ACTIVIDADES`.
+  2. Reemplazados los 6 binds reservados `:date` por `:p10Date`.
+  3. Blindado el `finally` con `try { DELETE ... } finally { RestoreP10CorruptLineageConstraintsAsync(...); }` para garantizar restauración `ENABLE VALIDATE` incluso ante excepción durante la limpieza de filas sintéticas.
+  4. Emitidos los 4 tokens de verificación física P10 por `Console.WriteLine` y `_output.WriteLine`.
+- **Evidencia real verificada en Quality Gate [50363114785](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50363114785) (`completed / success`, `58/58 PASS, 0 FAIL, 0 SKIP`):**
+  - `P10_XE_HISTORY_EXACT_VERSION_AND_CATALOG_PINS=PASS`
+  - `P10_XE_RELATIONS_EVALUATION_CONTROL_PLAN_ACTIVITY_MONITOR_EVIDENCE=PASS`
+  - `P10_XE_READS_PRESERVE_JSON_HASH_AND_RELATION_COUNTS=PASS`
+  - `P10_XE_SYNTHETIC_ORPHAN_FIXTURE_CONSTRAINTS_RESTORED=PASS`
+  - `Passed P10_HistoricalVersionAndLinkedRowsRemainBoundToTheirEvaluationAndTypedAncestor [1 s]`
+  - `BLOCK12_ORACLE_59_IDENTITY_DB_API_CONSOLIDATED=59/59`, `MATRICES_XE_REPOSITORY_TESTS=16/16`, `ISSUE66_P05_ORACLE_XE=PASS`, `ISSUE65_LEVEL5_ORACLE_XE=PASS`, analizadores .NET, ESLint, `npm audit`, pruebas unitarias backend/Angular, Playwright E2E y contenedores no-root PASS.
+- **Omitido localmente:** cero pruebas, builds, lint, Docker, XE ni Playwright locales conforme a `#7849887601`. Cambio ajeno local (`MatricesRiesgosReportesController.cs`), P01–P09, `main`, `PROD` y Oracle institucional preservados intactos. **STOP P10; P11 no iniciado.**

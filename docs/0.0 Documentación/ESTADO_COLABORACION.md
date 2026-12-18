@@ -1,4 +1,13 @@
-# ESTADO VIGENTE — COD — Issue #66 P10, corrección del fixture Oracle XE (2026-12-18 12:04 -06:00)
+# ESTADO VIGENTE — ANTIG — Issue #66 Punto P10 (Históricos y Relaciones de Información) + Gate VERDE `50363114785` (2026-12-18 13:10 -06:00)
+
+- **Continuidad y Quality Gate integral aprobado:** asumido desde `1d87a37bd1711f0fa882a43a70f219a86336ae64` (Gate [50357871179](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50357871179) `failure` por `ORA-01745` en fixture XE), preservando todo el trabajo válido previo de CODEX (`f1bbfb42` → `3f1c3cd8` → `b28fc916`). Nuevo `SOURCE_CODE_SHA=9a7f9cee86c045d0103adf6aae6155e633ae4bc4` certificado por **Quality Gate [50363114785](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50363114785)** — **`completed / success`** (**58/58 pasos PASS, 0 FAIL, 0 SKIP**; `Detect CI scope`: `6/6 PASS`).
+- **Corrección quirúrgica (`#7849887601`):** en `InstitutionalProjectionOracleIntegrationTests.cs` se consolidó el reemplazo de binds reservados Oracle `:start`/`:finish` → `:p10StartDate`/`:p10FinishDate` (aprovechando delta local de CODEX), se corrigieron además 6 binds reservados `:date` → `:p10Date` detectados por auditoría integral del fixture, se blindó `finally` con `try/finally` para restaurar siempre `ENABLE VALIDATE` en XE descartable y se emitieron los 4 tokens P10 (`P10_XE_HISTORY_EXACT_VERSION_AND_CATALOG_PINS=PASS`, `P10_XE_RELATIONS_EVALUATION_CONTROL_PLAN_ACTIVITY_MONITOR_EVIDENCE=PASS`, `P10_XE_READS_PRESERVE_JSON_HASH_AND_RELATION_COUNTS=PASS`, `P10_XE_SYNTHETIC_ORPHAN_FIXTURE_CONSTRAINTS_RESTORED=PASS`).
+- **Verificación y salvaguardas:** cero pruebas/builds/lint/Docker/XE locales; sin cambios de frontend ni DDL institucional (`DDL_INSTITUCIONAL=NO`). Respaldo verificado `issue66-p10-baseline-a3fbc1e-20261218.bundle` (`6ADFA4CE...`); expediente actualizado en [`ISSUE-66-P10-HISTORICOS-RELACIONES-2026-12-18.md`](../certificaciones/ISSUE-66-P10-HISTORICOS-RELACIONES-2026-12-18.md); cambio local ajeno (`MatricesRiesgosReportesController.cs`) preservado; `ORACLE_INSTITUCIONAL/MAIN/PROD=UNTOUCHED`.
+- **Punto de control:** **`P10=READY_FOR_INDEPENDENT_REVIEW`** (pendiente revisión independiente de `CHAT`; sin impacto visual UAT); **`P01–P09=PRESERVED`**, **`P11+=NOT_STARTED / NOT_AUTHORIZED`**.
+
+---
+
+# ANTERIOR — COD — Issue #66 P10, corrección del fixture Oracle XE (2026-12-18 12:04 -06:00)
 
 - **Punto activo:** P10 únicamente; P01–P09 preservados; P11 `NOT_AUTHORIZED`.
 - **Base y Gate remoto:** `desarrollo`, HEAD local/remoto `1cf17260fec131c4666f9db2bf7be8cee05f41be` al iniciar esta corrección. Gate [50351297360](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50351297360) terminó `failure` en la prueba Oracle XE P10 con `ORA-02291 / FK_RL_MR_VER_FAM`.
