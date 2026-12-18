@@ -125,12 +125,12 @@ public sealed class DynamicEvaluationProjectionTests
         Assert.Equal("estado_v1", oldField.Clave);
         Assert.Equal("select", oldField.Tipo);
         Assert.Equal("Activo V1", oldField.ValorVisible);
-        Assert.Equal((long?)31, oldField.CatalogRevisionId);
+        Assert.Equal((long?)31, oldField.CatalogoRevisionId);
         Assert.Equal(702L, currentV2.VersionId);
         Assert.Equal("estados_v2", currentField.Clave);
         Assert.Equal("multiselect", currentField.Tipo);
         Assert.Equal("En revisión V2, Cerrado V2", currentField.ValorVisible);
-        Assert.Equal((long?)32, currentField.CatalogRevisionId);
+        Assert.Equal((long?)32, currentField.CatalogoRevisionId);
         Assert.Equal(1L, Convert.ToInt64(historicalV1.ResumenCalculosPersistidos["resultado"]));
         Assert.Equal(2L, Convert.ToInt64(currentV2.ResumenCalculosPersistidos["resultado"]));
     }

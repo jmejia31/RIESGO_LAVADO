@@ -1708,9 +1708,9 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             DynamicEvaluationFieldDto fieldV1 = Assert.Single(mappedV1.Secciones[0].Campos);
             DynamicEvaluationFieldDto fieldV2 = Assert.Single(mappedV2.Secciones[0].Campos);
             Assert.Equal("Activo V1", fieldV1.ValorVisible);
-            Assert.Equal(31L, fieldV1.CatalogRevisionId);
+            Assert.Equal(31L, fieldV1.CatalogoRevisionId);
             Assert.Equal("En revisión V2, Cerrado V2", fieldV2.ValorVisible);
-            Assert.Equal(32L, fieldV2.CatalogRevisionId);
+            Assert.Equal(32L, fieldV2.CatalogoRevisionId);
             await Assert.ThrowsAsync<DynamicEvaluationProjectionIntegrityException>(
                 () => dynamicRepository.ReadAsync(evaluationMissingVersion, userId, CancellationToken.None));
             await Assert.ThrowsAsync<DynamicEvaluationProjectionIntegrityException>(
