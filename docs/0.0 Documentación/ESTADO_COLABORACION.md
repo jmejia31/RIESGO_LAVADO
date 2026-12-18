@@ -8146,3 +8146,10 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Preservación:** owner diffs y no rastreados permanecen fuera del stage; en particular los iconos del consolidado no se incluyeron aunque comparten archivo HTML. Sin cambios Oracle, exportaciones, filtros, temas, `main`, producción ni puntos posteriores.
 - **Expediente:** SHA-256 `8D39B2407FBDFFFF15EE1B5C1BFD6728DEEA3FE732B9C1D1CF5484168BA95A20`; sidecar publicado junto al Markdown. Evidence commit y enlace remoto se registran en el apunte de publicación. `P06=OPEN`; `READY_FOR_OWNER_UAT`; no se declara certificación.
 - **Estado Git al corte:** el código está comprometido localmente; documentación/evidencia se agregará de forma selectiva. Push todavía no realizado. Próximo paso: metadatos finales de evidencia, commit documental, un solo push a `origin/desarrollo`, verificar remoto y reportar estado de CI sin afirmar resultados anticipados.
+# PUBLICACIÓN PENDIENTE — Issue #66 P06, columnas dinámicas (2026-12-17 18:38:27 -06:00)
+
+- SOURCE_CODE_SHA=7d3513bc18b41a647cfcab240d800f4d7cddd399.
+- EVIDENCE_COMMIT_SHA=decd62e2418e777606659d95876d5e7348382fe5; EVIDENCE_SHA256=45371DB7F58EEFC7EDFE1308224A23CD249227A8AECFE864AE12DCEFD1291D35.
+- GITHUB_EVIDENCE_INDEX_URL=https://github.com/jmejia31/RIESGO_LAVADO/blob/decd62e2418e777606659d95876d5e7348382fe5/docs/certificaciones/ISSUE-66-P06-COLUMNAS-DINAMICAS-2026-12-17.md.
+- GITHUB_REMOTE_VERIFIED=TO_BE_VERIFIED_AFTER_SINGLE_PUSH; QUALITY_GATE=PENDING; SECURITY_SCAN=NOT_RUN; REVIEW_READY=FOCAL_CODE_REVIEW_READY_WITH_REAL_DATA_UAT_PENDING.
+- Estado de aceptación: READY_FOR_OWNER_UAT; P06=OPEN; no se declara certificación. La integración física XE/API y aceptación visual de Javier siguen pendientes.

@@ -11,6 +11,8 @@
 - `BRANCH=desarrollo`
 - `BASE_SHA=8c7f68ba80c03127130e7c98e947727981ab3713`
 - `SOURCE_CODE_SHA=7d3513bc18b41a647cfcab240d800f4d7cddd399`
+- `EVIDENCE_COMMIT_SHA=decd62e2418e777606659d95876d5e7348382fe5` (primer commit que publica este expediente)
+- `GITHUB_EVIDENCE_INDEX_URL=https://github.com/jmejia31/RIESGO_LAVADO/blob/decd62e2418e777606659d95876d5e7348382fe5/docs/certificaciones/ISSUE-66-P06-COLUMNAS-DINAMICAS-2026-12-17.md`
 - `REMOTE_PUSH=pendiente al generar este expediente`
 - `QUALITY_GATE=pendiente para el SHA publicado`
 
@@ -56,4 +58,4 @@ Punto de recuperación privado: `C:\RIESGO_LAVADO\database_custodia_local\Respal
 
 No hubo DDL/DML, acceso a Oracle institucional, cambios de datos, reinicios de servicios, modificaciones de `main`/producción ni alteraciones a P05/P06/P07/P13 o exportaciones.
 
-`GITHUB_EVIDENCE_INDEX_URL` y `EVIDENCE_COMMIT_SHA` se consignarán al finalizar la publicación. `GITHUB_REMOTE_VERIFIED`, `SECURITY_SCAN` y `REVIEW_READY` quedan pendientes; no se declara Quality Gate exitoso ni certificación independiente.
+`GITHUB_REMOTE_VERIFIED=TO_BE_VERIFIED_AFTER_SINGLE_PUSH`; `SECURITY_SCAN=NOT_RUN` (el cambio no altera autenticación ni permisos); `REVIEW_READY=FOCAL_CODE_REVIEW_READY_WITH_REAL_DATA_UAT_PENDING`. No se declara Quality Gate exitoso ni certificación independiente.

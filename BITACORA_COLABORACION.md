@@ -15654,3 +15654,8 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Documentación:** expediente `docs/certificaciones/ISSUE-66-P06-COLUMNAS-DINAMICAS-2026-12-17.md`, SHA-256 `8D39B2407FBDFFFF15EE1B5C1BFD6728DEEA3FE732B9C1D1CF5484168BA95A20`, con sidecar. Publicación/evidence commit y Gate aún pendientes al registrar este apunte.
 - **Estado:** `READY_FOR_OWNER_UAT`; `QUALITY_GATE=PENDING`; `REAL_ORACLE_XE_DATA=NOT_VERIFIED`; `BROWSER_API_INTEGRATION=NOT_VERIFIED`; `P06=OPEN`. No certificar cierre ni UAT.
 - **Continuación:** completar metadatos finales de evidencia después del commit documental; verificar el SHA de `origin/desarrollo`, publicar el delta consolidado en un solo push, verificar GitHub remoto y dejar el expediente para aceptación de Javier. El resultado del Gate correspondiente al SHA publicado se reporta solo cuando exista.
+## 2026-12-17 18:38:27 -06:00 — COD — Issue #66 P06, expediente/publicación consolidada
+
+- SOURCE_CODE_SHA=7d3513bc18b41a647cfcab240d800f4d7cddd399; EVIDENCE_COMMIT_SHA=decd62e2418e777606659d95876d5e7348382fe5; EVIDENCE_SHA256=45371DB7F58EEFC7EDFE1308224A23CD249227A8AECFE864AE12DCEFD1291D35.
+- Índice GitHub fijado al commit de evidencia: https://github.com/jmejia31/RIESGO_LAVADO/blob/decd62e2418e777606659d95876d5e7348382fe5/docs/certificaciones/ISSUE-66-P06-COLUMNAS-DINAMICAS-2026-12-17.md . Verificación remota final y resultado del Gate quedan pendientes del push único y su ejecución.
+- Respaldo privado validado: manifiesto SHA-256 8E0D93E8DE70B81FB5ED74B20391E0E524033444045F30F61FB1BEAD56740450. Sin escritura Oracle ni reinicio de servicios. READY_FOR_OWNER_UAT; P06 continúa abierto.
