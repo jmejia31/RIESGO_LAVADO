@@ -240,7 +240,7 @@ describe('MatricesRiesgosComponent — evaluaciones: paginación y concurrencia'
     expect(serviceMock.listarEvaluaciones).not.toHaveBeenCalled();
   });
 
-  it('16. Concurrencia: Respuesta A pendiente, B nueva, B SUCCESS, A SUCCESS -> Prevalece B', () => {
+  it('16. Concurrencia: el cambio de filtro cancela A y la respuesta de B prevalece', () => {
     const subjectA = new Subject<EvaluacionesPaginadasDto>();
     const subjectB = new Subject<EvaluacionesPaginadasDto>();
 
@@ -248,32 +248,35 @@ describe('MatricesRiesgosComponent — evaluaciones: paginación y concurrencia'
       .mockReturnValueOnce(subjectA)
       .mockReturnValueOnce(subjectB);
 
-    // Consulta A (página 2)
+    // Consulta A (página 2).
     component.cambiarPagina(2);
     expect(component.cargandoEvaluaciones()).toBe(true);
 
-    // Consulta B (página 3)
-    component.cambiarPagina(3);
+    // Una nueva consulta permitida durante la carga cambia el filtro; la petición previa se cancela.
+    component.alCambiarFiltroEstado('APROBADA');
+    expect(subjectA.observed).toBe(false);
+    expect(subjectB.observed).toBe(true);
+    expect(serviceMock.listarEvaluaciones).toHaveBeenLastCalledWith(expect.objectContaining({ estado: 'APROBADA', pagina: 1 }));
 
-    // B responde primero con éxito
-    const resB = crearPaginado(3, 10, 35, 4, 2);
-    resB.items[0].riesgoCodigo = 'RIE-B-PAGE3';
+    // B responde con éxito para el nuevo contexto.
+    const resB = crearPaginado(1, 10, 35, 4, 2);
+    resB.items[0].riesgoCodigo = 'RIE-B-FILTER';
     subjectB.next(resB);
     subjectB.complete();
 
-    expect(component.pagina()).toBe(3);
-    expect(component.evaluaciones()[0].riesgoCodigo).toBe('RIE-B-PAGE3');
+    expect(component.pagina()).toBe(1);
+    expect(component.evaluaciones()[0].riesgoCodigo).toBe('RIE-B-FILTER');
     expect(component.cargandoEvaluaciones()).toBe(false);
 
-    // A responde después con éxito (stale)
+    // A intenta responder después de haber sido cancelada.
     const resA = crearPaginado(2, 10, 35, 4, 2);
     resA.items[0].riesgoCodigo = 'RIE-A-PAGE2';
     subjectA.next(resA);
     subjectA.complete();
 
-    // Deberá IGNORAR A y mantener B (página 3)
-    expect(component.pagina()).toBe(3);
-    expect(component.evaluaciones()[0].riesgoCodigo).toBe('RIE-B-PAGE3');
+    // La emisión tardía de A no altera el resultado del contexto B.
+    expect(component.pagina()).toBe(1);
+    expect(component.evaluaciones()[0].riesgoCodigo).toBe('RIE-B-FILTER');
   });
 
   it('17. Concurrencia: A pendiente, B nueva, B SUCCESS, A ERROR -> Error de A es ignorado', () => {
@@ -393,7 +396,7 @@ describe('MatricesRiesgosComponent — evaluaciones: paginación y concurrencia'
     });
   });
 
-  it('25. loading solo termina por consulta vigente', () => {
+  it('25. loading solo termina por la consulta vigente tras un cambio de filtro', () => {
     const subjectA = new Subject<EvaluacionesPaginadasDto>();
     const subjectB = new Subject<EvaluacionesPaginadasDto>();
 
@@ -402,9 +405,12 @@ describe('MatricesRiesgosComponent — evaluaciones: paginación y concurrencia'
       .mockReturnValueOnce(subjectB);
 
     component.cambiarPagina(2); // A
-    component.cambiarPagina(3); // B
+    component.alCambiarFiltroEstado('APROBADA'); // B reemplaza A mediante un cambio de filtro permitido.
 
     expect(component.cargandoEvaluaciones()).toBe(true);
+    expect(subjectA.observed).toBe(false);
+    expect(subjectB.observed).toBe(true);
+    expect(serviceMock.listarEvaluaciones).toHaveBeenLastCalledWith(expect.objectContaining({ estado: 'APROBADA', pagina: 1 }));
 
     // A responde (stale)
     subjectA.next(crearPaginado(2, 10, 30, 3));
@@ -420,19 +426,19 @@ describe('MatricesRiesgosComponent — evaluaciones: paginación y concurrencia'
     expect(component.cargandoEvaluaciones()).toBe(false);
   });
 
-  it('26. ngOnDestroy: cancelación e invalida request pendiente', () => {
-    const itemsIniciales = crearPaginado(1, 10, 10, 1).items;
-    component.evaluaciones.set(itemsIniciales);
-    component.pagina.set(1);
-    component.totalRegistros.set(10);
-    component.totalPaginas.set(1);
-    component.errorEvaluaciones.set(null);
-
+  it('26. ngOnDestroy: cancela la petición pendiente e ignora cualquier respuesta tardía', () => {
     const subjectA = new Subject<EvaluacionesPaginadasDto>();
     serviceMock.listarEvaluaciones.mockReturnValue(subjectA);
 
     component.cargarEvaluaciones();
     expect(component.cargandoEvaluaciones()).toBe(true);
+    const estadoAlIniciarCarga = {
+      evaluaciones: component.evaluaciones(),
+      pagina: component.pagina(),
+      totalRegistros: component.totalRegistros(),
+      totalPaginas: component.totalPaginas(),
+      error: component.errorEvaluaciones()
+    };
 
     component.ngOnDestroy();
 
@@ -441,11 +447,11 @@ describe('MatricesRiesgosComponent — evaluaciones: paginación y concurrencia'
     subjectA.next(respuestaTardia);
     subjectA.complete();
 
-    expect(component.evaluaciones()).toBe(itemsIniciales);
-    expect(component.pagina()).toBe(1);
-    expect(component.totalRegistros()).toBe(10);
-    expect(component.totalPaginas()).toBe(1);
-    expect(component.errorEvaluaciones()).toBeNull();
+    expect(component.evaluaciones()).toBe(estadoAlIniciarCarga.evaluaciones);
+    expect(component.pagina()).toBe(estadoAlIniciarCarga.pagina);
+    expect(component.totalRegistros()).toBe(estadoAlIniciarCarga.totalRegistros);
+    expect(component.totalPaginas()).toBe(estadoAlIniciarCarga.totalPaginas);
+    expect(component.errorEvaluaciones()).toBe(estadoAlIniciarCarga.error);
     expect(subjectA.observed).toBe(false);
   });
 
@@ -483,16 +489,17 @@ describe('MatricesRiesgosComponent — evaluaciones: paginación y concurrencia'
     });
   });
 
-  it('29. Botón Anterior: deshabilitado cuando totalPaginas === 0', () => {
+  it('29. Sin resultados: no renderiza controles de tabla ni paginación', () => {
     component.evaluaciones.set([]);
     component.totalRegistros.set(0);
     component.totalPaginas.set(0);
     component.pagina.set(1);
+    component.cargandoEvaluaciones.set(false);
+    component.errorEvaluaciones.set(null);
     fixture.detectChanges();
 
-    const btnAnterior = Array.from(fixture.nativeElement.querySelectorAll('button'))
-      .find((b: any) => b.getAttribute('aria-label')?.startsWith('Página anterior'));
-
-    expect((btnAnterior as HTMLButtonElement).disabled).toBe(true);
+    expect(fixture.nativeElement.querySelector('[data-evaluaciones-state="empty"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('table')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-data-pagination')).toBeNull();
   });
 });

@@ -244,21 +244,16 @@ describe('MatricesRiesgosComponent — evaluaciones: integración funcional', ()
     expect(fixture.nativeElement.querySelectorAll('app-data-pagination button[aria-label^="Ir a página"]').length).toBeLessThanOrEqual(7);
   });
 
-  // 7. 0 REGISTROS
-  it('7. 0 Registros: muestra "Mostrando 0 – 0 de 0 registros" y deshabilita Anterior y Siguiente', () => {
+  // 7. 0 REGISTROS: el estado vacío aprobado no renderiza una tabla ni su paginador.
+  it('7. 0 Registros: muestra el estado vacío institucional sin encabezados ni paginador', () => {
     serviceMock.listarEvaluaciones.mockReturnValue(of({ items: [], pagina: 1, registrosPorPagina: 10, totalRegistros: 0, totalPaginas: 0 }));
     component.cargarEvaluaciones();
     fixture.detectChanges();
 
-    const text = fixture.nativeElement.textContent;
-    expect(text).toContain('Mostrando 0 a 0');
-
-    const buttons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
-    const btnAnterior = buttons.find(b => b.getAttribute('aria-label')?.startsWith('Página anterior'));
-    const btnSiguiente = buttons.find(b => b.getAttribute('aria-label')?.startsWith('Página siguiente'));
-
-    expect(btnAnterior?.disabled).toBe(true);
-    expect(btnSiguiente?.disabled).toBe(true);
+    expect(fixture.nativeElement.querySelector('[data-evaluaciones-state="empty"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('table')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-data-pagination')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('No se encontraron evaluaciones');
   });
 
   // 8. UNA PÁGINA

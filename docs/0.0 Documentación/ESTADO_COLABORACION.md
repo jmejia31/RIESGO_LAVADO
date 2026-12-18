@@ -8146,6 +8146,14 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Preservación:** owner diffs y no rastreados permanecen fuera del stage; en particular los iconos del consolidado no se incluyeron aunque comparten archivo HTML. Sin cambios Oracle, exportaciones, filtros, temas, `main`, producción ni puntos posteriores.
 - **Expediente:** SHA-256 `8D39B2407FBDFFFF15EE1B5C1BFD6728DEEA3FE732B9C1D1CF5484168BA95A20`; sidecar publicado junto al Markdown. Evidence commit y enlace remoto se registran en el apunte de publicación. `P06=OPEN`; `READY_FOR_OWNER_UAT`; no se declara certificación.
 - **Estado Git al corte:** el código está comprometido localmente; documentación/evidencia se agregará de forma selectiva. Push todavía no realizado. Próximo paso: metadatos finales de evidencia, commit documental, un solo push a `origin/desarrollo`, verificar remoto y reportar estado de CI sin afirmar resultados anticipados.
+
+## ESTADO VIGENTE — 2026-12-17 — COD — Issue #66 P06, Gate Angular 50194313706
+
+- **Base:** `desarrollo`, HEAD local/remoto `5f72fadb9c235132908629d9870a4b898580d2c4`. Gate 50194313706 falló con 1,309/1,314 pruebas PASS; los cinco fallos se limitaron a los dos specs de integración/paginación.
+- **Corrección:** solo se alinearon esos escenarios de prueba con la interfaz vacía sin tabla/paginador y la cancelación/limpieza de cargas. Los casos de concurrencia ahora inician B mediante cambio de filtro válido y verifican que A se cancela y no sustituye el estado de B. Código productivo, contratos, filtros, exportaciones y datos históricos no cambiaron.
+- **Verificación focal:** ambos specs: 2 archivos, 42/42 PASS; `git diff --check` PASS. No se repitió suite general, E2E, XE ni build separado porque no hay dependencia técnica a un cambio de producto.
+- **Expediente:** [`ISSUE-66-P06-GATE-50194313706-PRUEBAS-ANGULAR-2026-12-17.md`](../certificaciones/ISSUE-66-P06-GATE-50194313706-PRUEBAS-ANGULAR-2026-12-17.md) con sidecar SHA-256.
+- **Estado:** `FOCAL_ANGULAR_TESTS=PASS_42_OF_42`; Quality Gate del SHA corregido pendiente; `P06=OPEN`; UAT/aceptación de Javier pendiente. Cambios locales ajenos, incluyendo el ajuste ANTIG de iconos, permanecen sin stage.
 # PUBLICACIÓN PENDIENTE — Issue #66 P06, columnas dinámicas (2026-12-17 18:38:27 -06:00)
 
 - SOURCE_CODE_SHA=7d3513bc18b41a647cfcab240d800f4d7cddd399.

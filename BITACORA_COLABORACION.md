@@ -15659,3 +15659,14 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - SOURCE_CODE_SHA=7d3513bc18b41a647cfcab240d800f4d7cddd399; EVIDENCE_COMMIT_SHA=decd62e2418e777606659d95876d5e7348382fe5; EVIDENCE_SHA256=45371DB7F58EEFC7EDFE1308224A23CD249227A8AECFE864AE12DCEFD1291D35.
 - Índice GitHub fijado al commit de evidencia: https://github.com/jmejia31/RIESGO_LAVADO/blob/decd62e2418e777606659d95876d5e7348382fe5/docs/certificaciones/ISSUE-66-P06-COLUMNAS-DINAMICAS-2026-12-17.md . Verificación remota final y resultado del Gate quedan pendientes del push único y su ejecución.
 - Respaldo privado validado: manifiesto SHA-256 8E0D93E8DE70B81FB5ED74B20391E0E524033444045F30F61FB1BEAD56740450. Sin escritura Oracle ni reinicio de servicios. READY_FOR_OWNER_UAT; P06 continúa abierto.
+
+## 2026-12-17 19:14 -06:00 — COD — Issue #66 P06, rectificación focal Gate 50194313706
+
+- **Base verificada:** rama `desarrollo`; HEAD local y `origin/desarrollo` `5f72fadb9c235132908629d9870a4b898580d2c4`. Gate [50194313706](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50194313706), `FAILURE`: 1,309 PASS y cinco fallas en dos specs Angular.
+- **Causa y corrección:** los tests esperaban un pie/paginador en el estado vacío, intentaban iniciar una segunda página cuando el paginador está deshabilitado durante carga, o atribuían a `ngOnDestroy` el vaciado de datos que ocurre al comenzar una consulta. Se alinearon únicamente esos escenarios con el contrato actual: estado vacío sin tabla/paginador, reemplazo de consulta por cambio de filtro, cancelación, loading de consulta vigente e inmunidad a respuestas tardías. Sin cambios productivos ni fixtures históricos.
+- **Specs modificados:** `matrices-riesgos.component.evaluaciones-integracion.spec.ts` y `matrices-riesgos.component.evaluaciones-paginacion.spec.ts`.
+- **Verificación:** reproducción focal antes del cambio: 2 archivos, 42 pruebas, 37 PASS y los mismos 5 fallos. Después: 2 archivos, 42/42 PASS. Angular generó el bundle de prueba requerido. `git diff --check` focal PASS.
+- **Omitido con justificación:** suite general, build general, E2E/Playwright, API/navegador, Oracle XE y Quality Gate local; no hubo cambio productivo ni dependencia técnica de esos entornos. El Gate para el SHA corregido queda a cargo del workflow después de publicar.
+- **Evidencia:** `docs/certificaciones/ISSUE-66-P06-GATE-50194313706-PRUEBAS-ANGULAR-2026-12-17.md` y sidecar SHA-256. Copias previas privadas de ambos specs verificadas fuera del repositorio; hashes consignados en el expediente.
+- **Preservación:** todos los cambios locales ajenos quedaron fuera del stage; no se modificó el diff ANTIG de iconos del consolidado. Sin cambios en backend, exportaciones, permisos, Oracle, `main` o producción.
+- **Estado:** `FOCAL_ANGULAR_TESTS=PASS_42_OF_42`; Gate del SHA corregido y UAT/aceptación de Javier pendientes; P06 e Issue #66 siguen abiertos. No se declara certificación.
