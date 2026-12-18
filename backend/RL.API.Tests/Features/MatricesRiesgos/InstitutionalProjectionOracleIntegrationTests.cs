@@ -1613,8 +1613,10 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
         string hashV2 = DynamicEvaluationProjectionMapper.ComputeCanonicalSha256(formV2);
         string answersA = "{\"estado_v1\":\"A\"}", calculationsA = "{\"resultado\":1}";
         string answersB = "{\"estados_v2\":[\"B\",\"C\"]}", calculationsB = "{\"resultado\":2}";
+        IReadOnlyList<(string Table, string Constraint)> disabledLineageConstraints = [];
         try
         {
+            disabledLineageConstraints = await DisableP10CorruptLineageConstraintsAsync(connection);
             await ExecuteAsync(connection, "INSERT INTO RL_MR_FAMILIAS_FORMULARIO (FAM_ID,FAM_CODIGO,FAM_NOMBRE,FAM_DESCRIPCION,FAM_ACTIVO,FAM_ARCHIVADA,FAM_PREDETERMINADA,FAM_FECHA_CREACION) VALUES (:id,:code,:name,'P10 synthetic history',1,0,:defaultValue,SYSDATE)",
                 ("id", familyId), ("code", $"P10-{stamp}"), ("name", "P10 histórica"), ("defaultValue", 0));
             await ExecuteAsync(connection, "INSERT INTO RL_MR_FAMILIAS_FORMULARIO (FAM_ID,FAM_CODIGO,FAM_NOMBRE,FAM_DESCRIPCION,FAM_ACTIVO,FAM_ARCHIVADA,FAM_PREDETERMINADA,FAM_FECHA_CREACION) VALUES (:id,:code,:name,'P10 synthetic default',1,0,0,SYSDATE)",
@@ -1780,7 +1782,9 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             foreach (long syntheticFamilyId in new[] { familyId, otherFamilyId })
                 await ExecuteAsync(connection, "DELETE FROM RL_MR_FAMILIAS_FORMULARIO WHERE FAM_ID=:id", ("id", syntheticFamilyId));
             await ExecuteAsync(connection, "DELETE FROM RL_MR_RIESGOS WHERE RIE_ID=:id", ("id", riskId));
+            await RestoreP10CorruptLineageConstraintsAsync(connection, disabledLineageConstraints);
         }
+        _output.WriteLine("P10_XE_SYNTHETIC_ORPHAN_FIXTURE_CONSTRAINTS_RESTORED=PASS");
     }
 
     private static async Task InsertEvidenceAsync(OracleConnection connection,long id,string name,DateTime date,long controlId,long userId)
@@ -1810,6 +1814,51 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
         await using var command=new OracleCommand(sql,connection){BindByName=true};
         foreach(var (name,value) in parameters) command.Parameters.Add(new OracleParameter(name,value));
         await command.ExecuteNonQueryAsync();
+    }
+
+    private static async Task<IReadOnlyList<(string Table, string Constraint)>> DisableP10CorruptLineageConstraintsAsync(OracleConnection connection)
+    {
+        (string Table, string Constraint)[] constraints =
+        [
+            ("RL_MR_VERSIONES_FORMULARIO", "FK_RL_MR_VER_FAM"),
+            ("RL_MR_EVALUACIONES_RIESGO", "FK_RL_MR_EVA_RIE"),
+            ("RL_MR_EVALUACIONES_RIESGO", "FK_RL_MR_EVA_VER")
+        ];
+        foreach ((string table, string constraint) in constraints)
+        {
+            string state = await ScalarTextAsync(connection,
+                "SELECT STATUS || ':' || VALIDATED FROM USER_CONSTRAINTS WHERE TABLE_NAME=:tableName AND CONSTRAINT_NAME=:constraintName AND CONSTRAINT_TYPE='R'",
+                ("tableName", table), ("constraintName", constraint));
+            if (!string.Equals(state, "ENABLED:VALIDATED", StringComparison.Ordinal))
+                throw new InvalidOperationException($"The disposable P10 corruption fixture requires {constraint} to start ENABLED and VALIDATED; observed '{state}'.");
+        }
+
+        var disabled = new List<(string Table, string Constraint)>(constraints.Length);
+        try
+        {
+            foreach ((string table, string constraint) in constraints)
+            {
+                await ExecuteAsync(connection, $"ALTER TABLE {table} DISABLE CONSTRAINT {constraint}");
+                disabled.Add((table, constraint));
+            }
+            return disabled;
+        }
+        catch
+        {
+            await RestoreP10CorruptLineageConstraintsAsync(connection, disabled);
+            throw;
+        }
+    }
+
+    private static async Task RestoreP10CorruptLineageConstraintsAsync(
+        OracleConnection connection,
+        IReadOnlyList<(string Table, string Constraint)> disabledConstraints)
+    {
+        for (int index = disabledConstraints.Count - 1; index >= 0; index--)
+        {
+            (string table, string constraint) = disabledConstraints[index];
+            await ExecuteAsync(connection, $"ALTER TABLE {table} ENABLE VALIDATE CONSTRAINT {constraint}");
+        }
     }
 
     private static async Task<string> ReadRiskNameAsync(OracleConnection connection,OracleTransaction transaction,long id)

@@ -1,4 +1,17 @@
-# ESTADO VIGENTE — COD — Issue #66 P10, corrección del Gate de compilación (2026-12-18 11:32 -06:00)
+# ESTADO VIGENTE — COD — Issue #66 P10, corrección del fixture Oracle XE (2026-12-18 12:04 -06:00)
+
+- **Punto activo:** P10 únicamente; P01–P09 preservados; P11 `NOT_AUTHORIZED`.
+- **Base y Gate remoto:** `desarrollo`, HEAD local/remoto `1cf17260fec131c4666f9db2bf7be8cee05f41be` al iniciar esta corrección. Gate [50351297360](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50351297360) terminó `failure` en la prueba Oracle XE P10 con `ORA-02291 / FK_RL_MR_VER_FAM`.
+- **Resultados acreditados por ese Gate:** compilación/analyzers pasaron; la suite matrices XE pasó `16/16`; grupo de proyección informó `10` tests (`8 PASS`, `1 FAIL` P10, `1 SKIP`). P10 falló insertando una versión huérfana del fixture, antes de invocar la proyección; los pasos posteriores no se ejecutaron.
+- **Corrección local focal:** solo `InstitutionalProjectionOracleIntegrationTests.cs`. Verifica las FK `FK_RL_MR_VER_FAM`, `FK_RL_MR_EVA_RIE`, `FK_RL_MR_EVA_VER` como `ENABLED:VALIDATED`, las deshabilita temporalmente en el Oracle XE opt-in para construir ancestros ausentes sintéticos, limpia en `finally` y las restaura con `ENABLE VALIDATE`. Sin cambios productivos; nuevo Gate pendiente.
+- **Stage y preservación:** modificación ajena del propietario en `MatricesRiesgosReportesController.cs` y no rastreados siguen intactos y fuera del stage. `git diff --check` PASS; no se ejecutaron tests, builds, lint, Docker, XE local ni Playwright.
+- **Respaldo:** bundle verificado `database_custodia_local/Respaldos/Issue-66-Punto-9/issue66-p10-baseline-a3fbc1e-20261218.bundle`; SHA-256 `6ADFA4CED35817740C993F7D7DDBED9E9B1A5AB1E5976B9CC8D394213D3FCD4E`; restringido y fuera del repositorio.
+- **Integridad institucional:** Oracle institucional no conectado ni modificado; `main`, producción, exportaciones, frontend, permisos y módulos previos intactos.
+- **Expediente:** [`ISSUE-66-P10-HISTORICOS-RELACIONES-2026-12-18.md`](../certificaciones/ISSUE-66-P10-HISTORICOS-RELACIONES-2026-12-18.md); sidecar SHA-256 se recalculará sobre el texto final.
+- **Estado:** `P10=FIXTURE_CORRECTION_READY_FOR_REMOTE_GATE`; `P10_CERTIFIED=NO`; `CHAT_REVIEW=PENDING`; `OWNER_ACCEPTANCE=PENDING`; `P11=NOT_AUTHORIZED`.
+- **Continuación exacta:** stage selectivo de código y documentos P10, publicar, verificar el nuevo Gate y documentar el resultado; si pasa, dejar `READY_FOR_INDEPENDENT_REVIEW` y detenerse antes de P11.
+
+# ANTERIOR — COD — Issue #66 P10, corrección del Gate de compilación (2026-12-18 11:32 -06:00)
 
 - **Punto activo:** P10 únicamente; P01–P09 preservados; P11 `NOT_AUTHORIZED`.
 - **Base y publicación de código:** baseline remoto P10 `a3fbc1e27db5ab8b1b84ad4f977f807a58cd83fc`; primer delta `f1bbfb4217b95060e36495f56fd42f2100f5c95c` en `origin/desarrollo`; corrección de pruebas local `3f1c3cd80f019b505bc160e32c4ce2ccd168e46d`, pendiente de push.

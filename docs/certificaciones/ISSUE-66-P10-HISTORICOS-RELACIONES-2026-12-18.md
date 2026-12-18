@@ -7,18 +7,18 @@
 | Responsable | `COD` |
 | Rama | `desarrollo` |
 | Baseline | `a3fbc1e27db5ab8b1b84ad4f977f807a58cd83fc` |
-| `SOURCE_CODE_SHA` candidato corregido | `3f1c3cd80f019b505bc160e32c4ce2ccd168e46d` |
-| Publicación del candidato corregido | Pendiente del push selectivo; remoto actual conserva `f1bbfb4217b95060e36495f56fd42f2100f5c95c` |
+| `SOURCE_CODE_SHA` publicado antes del hallazgo XE | `3f1c3cd80f019b505bc160e32c4ce2ccd168e46d` |
+| Corrección actual del fixture | Local y sin commit; solo `InstitutionalProjectionOracleIntegrationTests.cs`; publicación y nuevo Gate pendientes |
 | Quality Gate inicial | [50348684003](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50348684003), `completed / failure` sobre `f1bbfb4217b95060e36495f56fd42f2100f5c95c` |
-| Gate del candidato corregido | Pendiente de ejecución remota después del push; no atribuir el resultado del Gate inicial al candidato |
+| Gate de revisión del fixture | [50351297360](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50351297360), `completed / failure` sobre `1cf17260fec131c4666f9db2bf7be8cee05f41be`; fallo aislado en la prueba Oracle P10 descrita abajo |
 | Gate heredado P09 | [50335266206](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50335266206), `completed / success` para P09; no se presenta como certificación P10 |
 | Respaldo de baseline | Custodia local restringida: `database_custodia_local/Respaldos/Issue-66-Punto-9/issue66-p10-baseline-a3fbc1e-20261218.bundle`; SHA-256 `6ADFA4CED35817740C993F7D7DDBED9E9B1A5AB1E5976B9CC8D394213D3FCD4E` |
-| `EVIDENCE_COMMIT_SHA` | Pendiente de publicación documental |
-| `GITHUB_EVIDENCE_INDEX_URL` | Pendiente de publicación documental |
-| `GITHUB_SIGNOFF_URL` | Pendiente de publicar el sidecar SHA-256 |
-| `GITHUB_REMOTE_VERIFIED` | Pendiente de verificar el push del candidato y expediente |
-| `SECURITY_SCAN` | Gate inicial completó `SECURITY_AUDIT=PASS_FULL_TREE`; resultado del candidato corregido pendiente |
-| `REVIEW_READY` | `WAITING_FOR_CORRECTED_GATE_AND_CHAT_REVIEW` |
+| `EVIDENCE_COMMIT_SHA` actual | `1cf17260fec131c4666f9db2bf7be8cee05f41be` (expediente y sidecar iniciales; addendum actual pendiente de publicación) |
+| `GITHUB_EVIDENCE_INDEX_URL` actual | [Expediente P10 en `1cf17260`](https://github.com/jmejia31/RIESGO_LAVADO/blob/1cf17260fec131c4666f9db2bf7be8cee05f41be/docs/certificaciones/ISSUE-66-P10-HISTORICOS-RELACIONES-2026-12-18.md); addendum actual pendiente de publicación |
+| `GITHUB_SIGNOFF_URL` actual | [Sidecar SHA-256 en `1cf17260`](https://github.com/jmejia31/RIESGO_LAVADO/blob/1cf17260fec131c4666f9db2bf7be8cee05f41be/docs/certificaciones/ISSUE-66-P10-HISTORICOS-RELACIONES-2026-12-18.md.sha256); addendum actual pendiente de publicación |
+| `GITHUB_REMOTE_VERIFIED` | `YES` para `1cf17260`; corrección del fixture sin publicar |
+| `SECURITY_SCAN` | En el Gate `50351297360`, auditorías npm iniciales terminadas antes del fallo; los controles posteriores del Gate no se alcanzaron. Resultado completo pendiente del nuevo Gate |
+| `REVIEW_READY` | `BLOCKED_PENDING_P10_XE_FIX_AND_GATE` |
 | DDL / datos institucionales | `DDL_INSTITUCIONAL=NO`; Oracle institucional no consultado ni modificado. El test opt-in puede crear `RL_MR_EVALUACIONES_CONTROL` en Oracle XE desechable si aún no existe. |
 | Alcance | P10 únicamente; P01–P09 preservados; P11 no iniciado |
 
@@ -57,25 +57,33 @@ Las reglas de acceso de lectura siguen las políticas previas del módulo y de P
 
 No se modificaron frontend, controladores, autorizaciones, scripts SQL versionados, configuración, workflows, exportaciones ni datos institucionales. El test opt-in solo crea su tabla fixture en Oracle XE desechable; no ejecuta DDL institucional. El cambio local ajeno en `MatricesRiesgosReportesController.cs` y los archivos no rastreados del propietario permanecieron fuera del stage.
 
+### Corrección focal posterior al Gate `50351297360`
+
+El Gate terminó rojo en `InstitutionalProjectionOracleIntegrationTests.P10_HistoricalVersionAndLinkedRowsRemainBoundToTheirEvaluationAndTypedAncestor`: `ORA-02291`, restricción `FK_RL_MR_VER_FAM`, al insertar deliberadamente una versión histórica con `VER_FAMILIA_ID` ausente (línea 1626 del SHA evaluado). El test necesita ese estado físicamente inconsistente para comprobar que la lectura devuelve un error explícito en vez de ocultar o sustituir el ancestro. Las restricciones del XE compartido por el bootstrap no permitían construir ese caso; el test fallaba antes de ejecutar las aserciones de integridad.
+
+El delta local desactiva temporalmente, y solo durante ese fixture de CI con conexión `LOCAL_XE`, las tres FK que impiden crear los ancestros huérfanos sintéticos (`FK_RL_MR_VER_FAM`, `FK_RL_MR_EVA_RIE`, `FK_RL_MR_EVA_VER`). Antes de hacerlo verifica en `USER_CONSTRAINTS` que existen habilitadas y validadas; la limpieza elimina las filas sintéticas en orden hijo→padre y el `finally` las restaura con `ENABLE VALIDATE`. Si su estado inicial no coincide, el test falla cerrado sin cambiarlo. No cambia producción ni permite que el escenario use una conexión institucional.
+
 ## 5. Matriz de verificación
 
 | Verificación | Estado | Evidencia / límite |
 |---|---|---|
-| Revisión focal del diff corregido | `PASS` | El delta de corrección contiene exclusivamente cuatro cambios de identificador en dos archivos de pruebas. |
-| `git diff --cached --check` | `PASS` | Revisado para el delta de pruebas antes del commit `3f1c3cd8`. |
+| Revisión focal del diff inicial | `PASS` | Cuatro correcciones de identificador en dos archivos de pruebas, publicadas antes del Gate `50351297360`. |
+| `git diff --check` del delta actual | `PASS` | Revisión estática local; no ejecuta tests ni build. Una advertencia de conversión de fin de línea pertenece al archivo ajeno del propietario, no al diff staged de P10. |
 | Gate inicial [50348684003](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50348684003) | `FAILURE` | El job principal falló en `Run .NET analyzers with compiler warnings blocking`; cuatro `CS1061` porque `CatalogRevisionId` no existe en el DTO (la propiedad contractual se llama `CatalogoRevisionId`). El error impidió compilar `RL.API.Tests`; estas pruebas no alcanzaron ejecución en ese run. El detector de alcance pasó. |
-| Unitarias nuevas V1/V2 y `409` | `PENDING_CI` | Corregido el nombre contractual en `DynamicEvaluationProjectionTests.cs`; no se ejecutaron localmente. |
-| Integración Oracle XE P10 | `PENDING_CI` | Corregido el nombre contractual en `InstitutionalProjectionOracleIntegrationTests.cs`; debe compilar y ejecutarse mediante `LOCAL_XE` descartable en el Gate nuevo. No se ejecutó Oracle local ni institucional. |
-| Gate del candidato `3f1c3cd8` | `PENDING_PUSH_AND_CI` | Debe verificarse sobre el SHA remoto efectivo antes de afirmar cualquier PASS. |
+| Unitarias nuevas V1/V2 y `409` | `PASS_CI` | Compilación/analyzers y gates de tests alcanzados pasaron en el run `50351297360`; no se ejecutaron localmente. |
+| Repositorio de matrices en Oracle XE | `PASS_CI` | `50351297360`: 16 ejecutadas, 16 aprobadas, cero omitidas. |
+| Prueba P10 de ancestros históricos en Oracle XE | `FAILURE_CI_FIXTURE` | La clase ejecutó 10 pruebas (8 aprobadas, 1 fallida, 1 omitida); falló exclusivamente el test P10 al intentar insertar una versión huérfana con la FK habilitada. La lectura productiva no alcanzó esa aserción. |
+| Corrección de fixture y nuevo Gate | `PENDING_PUBLICATION_AND_CI` | Se modificó únicamente el test Oracle P10 para deshabilitar/restaurar de forma acotada las FK sintéticas; no se ejecutó localmente. Debe validarse por CI antes de declarar PASS. |
+| Resto de pasos posteriores al fallo | `NOT_REACHED` | El job se detuvo en el paso de proyección Block 6; pruebas, seguridad final y contenedores posteriores no deben presentarse como ejecutados en este Gate. |
 | P01–P09 | `PRESERVED` | Gate y decisiones P09 reutilizados como antecedente; no se repitieron pruebas cerradas. |
 | UAT visual/funcional | `NOT_RUN_BY_COD` | No hay cambios de UI; aceptación manual corresponde a Javier cuando aplique. |
 | Oracle institucional / `main` / producción | `NOT_TOUCHED` | Sin conexión, SQL, DDL/DML ni despliegue. |
 
-No se declara ningún resultado PASS de pruebas nuevas hasta que exista salida verificable del workflow. La suite local, builds, lint, Docker, Playwright y Oracle local no se ejecutaron conforme al mandato P10. El Gate remoto es el control aplicable para el SHA publicado.
+Los PASS indicados arriba se limitan a lo que el run `50351297360` alcanzó y reportó; no representan aprobación del escenario físico P10. La suite local, builds, lint, Docker, Playwright y Oracle local no se ejecutaron conforme al mandato. Un nuevo Gate remoto debe ejecutar el fixture corregido y los controles bloqueantes posteriores.
 
 ## 6. Respaldo, riesgos y estado
 
 - El bundle de baseline se verificó antes de intervenir; SHA-256 consignado arriba. El respaldo está en custodia local restringida y queda fuera del stage.
-- Riesgo residual: el Gate nuevo puede descubrir incompatibilidades del fixture Oracle XE; si ocurre, corregir solo causa P10 y conservar aserciones históricas. El fallo inicial fue una referencia de propiedad incorrecta en pruebas, ya corregida en el candidato local `3f1c3cd8`.
+- Riesgo residual: el fixture corregido debe demostrar por CI que restaura las tres restricciones y conserva las aserciones históricas. El Gate `50351297360` no certifica P10; las correcciones de compilación anteriores pasaron, pero el test físico P10 falló antes de consultar la proyección.
 - No se borraron ni recalcularon históricos reales. El fixture sintético usa IDs aleatorios, filas temporales y limpieza acotada al perfil `LOCAL_XE`.
-- Estado actual: `P10=CORRECTION_READY_FOR_REMOTE_GATE`; `POINT=P10`; `P11=NOT_AUTHORIZED`; `P10_CERTIFIED=NO`; `CHAT_REVIEW=PENDING`; `OWNER_ACCEPTANCE=PENDING`. No declarar aprobación hasta revisar el Gate del SHA corregido.
+- Estado actual: `P10=FIXTURE_CORRECTION_READY_FOR_REMOTE_GATE`; `POINT=P10`; `P11=NOT_AUTHORIZED`; `P10_CERTIFIED=NO`; `CHAT_REVIEW=PENDING`; `OWNER_ACCEPTANCE=PENDING`. No declarar aprobación hasta que el nuevo Gate ejecute y apruebe el caso de relaciones ausentes y sus controles obligatorios.
