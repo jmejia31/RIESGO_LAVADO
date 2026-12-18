@@ -8161,3 +8161,15 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - GITHUB_EVIDENCE_INDEX_URL=https://github.com/jmejia31/RIESGO_LAVADO/blob/decd62e2418e777606659d95876d5e7348382fe5/docs/certificaciones/ISSUE-66-P06-COLUMNAS-DINAMICAS-2026-12-17.md.
 - GITHUB_REMOTE_VERIFIED=TO_BE_VERIFIED_AFTER_SINGLE_PUSH; QUALITY_GATE=PENDING; SECURITY_SCAN=NOT_RUN; REVIEW_READY=FOCAL_CODE_REVIEW_READY_WITH_REAL_DATA_UAT_PENDING.
 - Estado de aceptación: READY_FOR_OWNER_UAT; P06=OPEN; no se declara certificación. La integración física XE/API y aceptación visual de Javier siguen pendientes.
+# ESTADO VIGENTE — COD — Issue #66 P07-R1 (2026-12-17 20:47 -06:00)
+
+- **Punto activo:** P07 — detalle dinámico de cualquier formulario. P01–P06 preservados; P08 no iniciado.
+- **Base verificada:** `desarrollo` local/remoto `54d0a94e40c2af12db2b8d2855df5fb29a1a3a99`; Gate base [50200126071](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50200126071) SUCCESS antes del cambio.
+- **Respaldo privado local:** `database_custodia_local/Respaldos/Issue-66-Punto-7/issue66-p07-cod-before-r2-20261217.bundle`, Git bundle verificado, SHA-256 `39BE1D3117760C3F363F5D9E39092B14D7D7B85202A9367808E522B3FFB8F1DD`.
+- **Defectos y solución:** botón **Ver evaluación** de la pestaña Evaluaciones omitía la proyección histórica P07; ahora entra al mismo modal y endpoint dinámico ya usados por Consolidado. `VER_HASH` vacío se omitía en la validación; ahora falla cerrado. Regresiones agregadas para la activación desde Evaluaciones y el hash ausente.
+- **`SOURCE_CODE_SHA`:** `96d1e5c2b082333d2c078bf35bca714db803c2cb`. Cambios limitados a cuatro archivos de P07, documentados en [`ISSUE-66-P07-R1-DETALLE-DESDE-EVALUACIONES-2026-12-17.md`](../certificaciones/ISSUE-66-P07-R1-DETALLE-DESDE-EVALUACIONES-2026-12-17.md).
+- **Verificación de esta intervención:** revisión estática focal y `git diff --check` PASS. Pruebas automatizadas/build/lint/infra no ejecutadas por la orden P07; pendientes en CI remoto.
+- **Preservación/estado:** cambios locales del propietario y ANTIG permanecen fuera del stage; P06 iconos incluidos en la misma plantilla continúan unstaged. Sin escrituras Oracle institucionales, ni cambios de permisos, P05, P06, exportaciones, `main` o producción.
+- **Estado:** `P07_R1=IMPLEMENTED_PENDING_REMOTE_GATE_AND_OWNER_UAT`; nuevo Gate pendiente; revisión CHAT y UAT visual/funcional de Javier pendientes; `P07_CLOSED=NO`; `P08=NOT_STARTED`.
+
+# ESTADO VIGENTE — ANTIG — Issue #66 Filtros Multifamilia en Pestaña «Evaluaciones» (Reutilización P05/P06) + Gate VERDE `50169042818` (2026-12-17 16:30 -06:00)
