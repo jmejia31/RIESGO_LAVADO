@@ -378,6 +378,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   readonly matrizCompletaEnCarga = signal(false);
   readonly matrizCompletaError = signal<string | null>(null);
   readonly modalMatrizCompletaAbierto = signal(false);
+  readonly detalleDesdeEvaluaciones = signal(false);
   readonly controlesMatrizCompleta = signal<ControlRiesgoDto[]>([]);
   readonly controlesVinculadosRevision = signal(0);
   readonly controlesMatrizEnCarga = signal(false);
@@ -3140,8 +3141,9 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     });
   }
 
-  abrirMatrizCompleta(resumen: EvaluacionRiesgoResumenDto): void {
+  abrirMatrizCompleta(resumen: EvaluacionRiesgoResumenDto, desdeEvaluaciones = false): void {
     const solicitudId = ++this.secuenciaCargaMatrizCompleta;
+    this.detalleDesdeEvaluaciones.set(desdeEvaluaciones);
     this.bloque5DetalleExpandido.set(false);
     this.limpiarAlertas();
     this.focoRetornoMatrizCompleta = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -3294,6 +3296,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     ++this.secuenciaCargaMatrizCompleta;
     this.bloque5DetalleExpandido.set(false);
     this.modalMatrizCompletaAbierto.set(false);
+    this.detalleDesdeEvaluaciones.set(false);
     this.proyeccionMatrizCompleta.set(null);
     this.proyeccionMatrizCompletaEnCarga.set(false);
     this.proyeccionDinamicaMatriz.set(null);

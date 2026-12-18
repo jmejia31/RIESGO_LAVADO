@@ -342,7 +342,7 @@
                             class="inline-flex items-center justify-center p-1.5 text-ihss-600 bg-ihss-50 hover:bg-ihss-100 rounded-lg transition-colors border border-ihss-200"
                             title="Ver evaluación"
                             aria-label="Ver evaluación"
-                            (click)="abrirMatrizCompleta(evaluacion)">
+                            (click)="abrirMatrizCompleta(evaluacion, true)">
                       <app-action-icon action="view"></app-action-icon>
                     </button>
 
@@ -639,18 +639,23 @@
   }
 
   @if (modalMatrizCompletaAbierto()) {
-    <dialog open class="modal-backdrop-overlay" aria-modal="true" aria-labelledby="titulo-modal-matriz-completa" aria-describedby="descripcion-modal-matriz-completa" data-matrix-modal="complete">
+    <dialog open class="modal-backdrop-overlay" aria-modal="true" [attr.aria-labelledby]="detalleDesdeEvaluaciones() ? 'titulo-modal-ver' : 'titulo-modal-matriz-completa'" [attr.aria-describedby]="detalleDesdeEvaluaciones() ? null : 'descripcion-modal-matriz-completa'" data-matrix-modal="complete">
       <div class="modal-container-card modal-size-workspace">
         <div class="modal-header-institutional">
           <div class="flex min-w-0 items-center gap-4">
             <div class="modal-header-icon" aria-hidden="true"><app-action-icon action="view"></app-action-icon></div>
             <div class="min-w-0">
             <p class="text-xs font-bold uppercase tracking-[0.14em]" data-modal-eyebrow>Matriz de Riesgos</p>
-            <h3 id="titulo-modal-matriz-completa" class="mt-1 text-lg font-bold sm:text-xl">Matriz completa</h3>
-            <p id="descripcion-modal-matriz-completa" class="mt-1 text-sm">Vista institucional de campos en el orden original de la matriz.</p>
+            @if (detalleDesdeEvaluaciones()) {
+              <h3 id="titulo-modal-ver" class="mt-1 text-lg font-bold sm:text-xl">Evaluación #{{ evaluacionResumenSeleccionada()?.evaId }} · {{ evaluacionResumenSeleccionada()?.riesgoCodigo }}</h3>
+              <p class="mt-1 text-sm">{{ evaluacionResumenSeleccionada()?.riesgoNombre }} | Versión: <strong>{{ evaluacionResumenSeleccionada()?.versionCodigo }} · v{{ evaluacionResumenSeleccionada()?.versionNumero }}</strong></p>
+            } @else {
+              <h3 id="titulo-modal-matriz-completa" class="mt-1 text-lg font-bold sm:text-xl">Matriz completa</h3>
+              <p id="descripcion-modal-matriz-completa" class="mt-1 text-sm">Vista institucional de campos en el orden original de la matriz.</p>
+            }
             </div>
           </div>
-          <button type="button" autofocus class="rounded-xl p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors focus:outline-none focus:ring-2 focus:ring-ihss-600/30" aria-label="Cerrar Matriz completa" title="Cerrar Matriz completa" (click)="cerrarMatrizCompleta()">
+          <button type="button" autofocus class="rounded-xl p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors focus:outline-none focus:ring-2 focus:ring-ihss-600/30" [attr.aria-label]="detalleDesdeEvaluaciones() ? 'Cerrar vista' : 'Cerrar Matriz completa'" [attr.title]="detalleDesdeEvaluaciones() ? 'Cerrar vista' : 'Cerrar Matriz completa'" (click)="cerrarMatrizCompleta()">
             <app-action-icon action="close"></app-action-icon>
           </button>
         </div>
@@ -957,7 +962,7 @@
         </div>
 
         <div class="modal-footer-institutional">
-          <button type="button" class="modal-action-icon modal-action-icon--neutral" title="Cerrar Matriz completa" aria-label="Cerrar Matriz completa" (click)="cerrarMatrizCompleta()">
+          <button type="button" class="modal-action-icon modal-action-icon--neutral" [attr.title]="detalleDesdeEvaluaciones() ? 'Cerrar vista de evaluación' : 'Cerrar Matriz completa'" [attr.aria-label]="detalleDesdeEvaluaciones() ? 'Cerrar vista de evaluación' : 'Cerrar Matriz completa'" (click)="cerrarMatrizCompleta()">
             <app-action-icon action="exit"></app-action-icon>
           </button>
         </div>

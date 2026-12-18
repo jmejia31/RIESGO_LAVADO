@@ -220,7 +220,11 @@ describe('MatricesRiesgosComponent — P07 Ver detalle dinámico histórico (10/
 
     expect(serviceMock['obtenerProyeccionDinamicaEvaluacion']).toHaveBeenCalledWith(evaId);
     expect(component.modalMatrizCompletaAbierto()).toBe(true);
+    expect(component.detalleDesdeEvaluaciones()).toBe(true);
     expect(component.modalVerAbierto()).toBe(false);
+    expect(fixture.nativeElement.querySelector('#titulo-modal-ver')?.textContent).toContain(`Evaluación #${evaId}`);
+    expect(fixture.nativeElement.querySelector('[data-matrix-modal="complete"] [aria-label="Cerrar vista"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-matrix-modal="complete"] [aria-label="Cerrar vista de evaluación"]')).not.toBeNull();
     expect(component.proyeccionDinamicaMatriz()?.evaluationId).toBe(evaId);
     expect(component.proyeccionDinamicaMatriz()?.versionId).toBe(verId);
     expect(fixture.nativeElement.querySelectorAll('[data-dynamic-evaluation-detail] [data-dynamic-field]')).toHaveLength(15);
