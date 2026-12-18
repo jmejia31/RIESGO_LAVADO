@@ -676,8 +676,8 @@
               <app-evaluacion-detalle-dinamico [proyeccion]="proyeccionDinamica" />
             } @else if (proyeccionDinamicaEnCarga() && !evaluacionSeleccionada()) {
               <div class="rounded-xl border border-gray-100 bg-slate-50 p-8 text-center text-sm font-semibold text-gray-600" role="status" aria-live="polite">Cargando detalle histórico de la evaluación…</div>
-            } @else if (proyeccionDinamicaError() && !proyeccionMatrizCompleta() && !evaluacionSeleccionada()) {
-              <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">{{ proyeccionDinamicaError() }}</div>
+            } @else if (proyeccionDinamicaError() && (proyeccionDinamicaErrorBloqueante() || (!proyeccionMatrizCompleta() && !evaluacionSeleccionada()))) {
+              <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert" data-matrix-contract-error>{{ proyeccionDinamicaError() }}</div>
             } @else if (matrizCompletaEnCarga() || proyeccionMatrizCompletaEnCarga()) {
               <div class="rounded-xl border border-gray-100 bg-slate-50 p-8 text-center text-sm font-semibold text-gray-600" role="status" aria-live="polite">Cargando la evaluación y su riesgo maestro…</div>
             } @else if (matrizCompletaError(); as errorMatriz) {

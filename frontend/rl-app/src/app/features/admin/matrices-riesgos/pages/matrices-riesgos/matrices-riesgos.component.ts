@@ -368,6 +368,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   readonly proyeccionDinamicaMatriz = signal<DynamicEvaluationProjectionDto | null>(null);
   readonly proyeccionDinamicaEnCarga = signal(false);
   readonly proyeccionDinamicaError = signal<string | null>(null);
+  readonly proyeccionDinamicaErrorBloqueante = signal(false);
   readonly usarVistaDinamicaMatrizCompleta = computed(() => {
     const dinamica = this.proyeccionDinamicaMatriz();
     return dinamica !== null && !dinamica.esContratoInstitucional82;
@@ -3153,6 +3154,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.proyeccionMatrizCompletaEnCarga.set(true);
     this.proyeccionDinamicaMatriz.set(null);
     this.proyeccionDinamicaError.set(null);
+    this.proyeccionDinamicaErrorBloqueante.set(false);
     this.proyeccionDinamicaEnCarga.set(false);
     this.metodologiaMatrizCompleta.set(null);
     this.metodologiaMatrizCompletaEnCarga.set(false);
@@ -3182,8 +3184,10 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
               || (resumen.evaVersionId > 0 && dinamica.versionId !== resumen.evaVersionId)
             ) {
               this.proyeccionDinamicaError.set('La respuesta recibida no coincide con la evaluación o versión histórica seleccionada.');
+              this.proyeccionDinamicaErrorBloqueante.set(true);
               this.proyeccionDinamicaMatriz.set(null);
             } else {
+              this.proyeccionDinamicaErrorBloqueante.set(false);
               this.proyeccionDinamicaMatriz.set(dinamica);
               if (!dinamica.esContratoInstitucional82) {
                 this.matrizCompletaError.set(null);
@@ -3193,6 +3197,8 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
           },
           error: error => {
             if (solicitudId !== this.secuenciaCargaMatrizCompleta || !this.modalMatrizCompletaAbierto()) return;
+            const status = Number((error as { status?: number })?.status ?? 0);
+            this.proyeccionDinamicaErrorBloqueante.set(status === 409);
             this.proyeccionDinamicaError.set(this.obtenerMensajeErrorLectura(error, 'No se pudo cargar el detalle histórico de la evaluación.'));
             this.proyeccionDinamicaEnCarga.set(false);
           }
@@ -3302,6 +3308,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.proyeccionDinamicaMatriz.set(null);
     this.proyeccionDinamicaEnCarga.set(false);
     this.proyeccionDinamicaError.set(null);
+    this.proyeccionDinamicaErrorBloqueante.set(false);
     this.matrizCompletaEnCarga.set(false);
     this.metodologiaMatrizCompletaEnCarga.set(false);
     this.controlesMatrizEnCarga.set(false);

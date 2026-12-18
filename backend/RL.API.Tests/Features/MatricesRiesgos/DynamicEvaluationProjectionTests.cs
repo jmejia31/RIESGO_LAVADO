@@ -183,15 +183,70 @@ public sealed class DynamicEvaluationProjectionTests
     [Fact]
     public void Map_Institutional82FieldsWithProjection_FlagsEsContratoInstitucional82True()
     {
-        (string verJson, string dataJson) = BuildDynamicForm(82, "MP01");
+        string verJson = BuildAccreditedInstitutionalFormJson();
+        const string dataJson = "{\"area_principal\":\"Cumplimiento\",\"tipo_riesgo\":\"Operativo\",\"frecuencia_inherente\":2,\"impacto_inherente\":2,\"dueno_riesgo\":\"UGR\",\"respuesta_riesgo\":\"Aceptar\"}";
         DynamicEvaluationSnapshot snapshot = CreateSnapshot(
             evaluationId: 820, familyId: 3, familyCode: "MATRIZ_RIESGOS_LAFT", versionId: 61, versionNumber: 1,
             versionJson: verJson, dataJson: dataJson, tieneProyeccionInstitucional: true);
 
         DynamicEvaluationProjectionDto dto = _mapper.Map(snapshot);
-        Assert.Equal(82, dto.TotalCampos);
         Assert.True(dto.EsContratoInstitucional82);
     }
+
+    [Fact]
+    public void Map_ContractSelection_RejectsGenericOrPartialFormsAndAcceptsInstitutionalDraftByExactVersionMetadata()
+    {
+        // 1. Generic 82-field form even with institutional family name and projection row -> MUST NOT be institutional 82
+        (string generic82VerJson, string generic82DataJson) = BuildDynamicForm(82, "MATRIZ_RIESGOS_LAFT");
+        DynamicEvaluationProjectionDto generic82 = _mapper.Map(CreateSnapshot(
+            evaluationId: 821, familyId: 1, familyCode: "MATRIZ_RIESGOS_LAFT", versionId: 62, versionNumber: 1,
+            versionJson: generic82VerJson, dataJson: generic82DataJson, tieneProyeccionInstitucional: true));
+        Assert.False(generic82.EsContratoInstitucional82);
+        Assert.Equal(82, generic82.TotalCampos);
+
+        // 2. Partial custom form reusing only 2 canonical keys -> MUST NOT be institutional 82
+        const string partialVerJson = """
+        {
+          "secciones": [{
+            "id": "s1", "orden": 1, "titulo": "Parcial",
+            "campos": [
+              { "id": "c1", "clave": "area_principal", "etiqueta": "Área", "tipo": "texto", "orden": 1 },
+              { "id": "c2", "clave": "dueno_riesgo", "etiqueta": "Responsable", "tipo": "texto", "orden": 2 }
+            ]
+          }]
+        }
+        """;
+        DynamicEvaluationProjectionDto partial = _mapper.Map(CreateSnapshot(
+            evaluationId: 822, familyId: 2, familyCode: "PARCIAL", versionId: 63, versionNumber: 1,
+            versionJson: partialVerJson, dataJson: "{\"area_principal\":\"UGR\",\"dueno_riesgo\":\"Ana\"}",
+            tieneProyeccionInstitucional: true));
+        Assert.False(partial.EsContratoInstitucional82);
+        Assert.Equal(2, partial.TotalCampos);
+
+        // 3. Authentic institutional draft without RL_MR_PROYECCIONES_EVALUACION row -> MUST be institutional 82
+        DynamicEvaluationProjectionDto institutionalDraft = _mapper.Map(CreateSnapshot(
+            evaluationId: 823, familyId: 99, familyCode: "FAM_CUSTOM_CODE", versionId: 64, versionNumber: 1,
+            versionJson: BuildAccreditedInstitutionalFormJson(),
+            dataJson: "{\"area_principal\":\"Cumplimiento\"}",
+            tieneProyeccionInstitucional: false));
+        Assert.True(institutionalDraft.EsContratoInstitucional82);
+    }
+
+    private static string BuildAccreditedInstitutionalFormJson() => """
+        {
+          "secciones": [{
+            "id": "bloque_1", "orden": 1, "titulo": "1. Identificación y Riesgo Inherente",
+            "campos": [
+              { "id": "c_area", "clave": "area_principal", "etiqueta": "Área", "tipo": "texto", "orden": 1 },
+              { "id": "c_tipo", "clave": "tipo_riesgo", "etiqueta": "Tipo de riesgo", "tipo": "texto", "orden": 2 },
+              { "id": "c_frec", "clave": "frecuencia_inherente", "etiqueta": "Frecuencia inherente", "tipo": "numero", "orden": 3 },
+              { "id": "c_imp", "clave": "impacto_inherente", "etiqueta": "Impacto inherente", "tipo": "numero", "orden": 4 },
+              { "id": "c_dueno", "clave": "dueno_riesgo", "etiqueta": "Dueño del riesgo", "tipo": "texto", "orden": 5 },
+              { "id": "c_resp", "clave": "respuesta_riesgo", "etiqueta": "Respuesta al riesgo", "tipo": "texto", "orden": 6 }
+            ]
+          }]
+        }
+        """;
 
     [Fact]
     public async Task Service_FailsClosedOnCorruptHashCorruptJsonAndMissingEvaluation_AndControllerEnforcesModulo10()

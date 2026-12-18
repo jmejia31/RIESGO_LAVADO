@@ -26,6 +26,10 @@ public sealed class InstitutionalProjectionMapper
     private const string DraftInputPendingState = "OPERATIONAL_PENDING";
     private static readonly ProjectionManifestField[] Fields = LoadManifest();
     private static readonly IReadOnlyDictionary<string, int> Ordinals = LoadOrdinals();
+    private static readonly string[] VriLegacyAliases = ["vri", "vri_calculado"];
+    private static readonly string[] VrrLegacyAliases = ["vrr", "vrr_calculado"];
+    private static readonly string[] NivelInherenteLegacyAliases = ["nivel_inherente"];
+    private static readonly string[] NivelResidualLegacyAliases = ["nivel_residual"];
 
     public IReadOnlyList<InstitutionalProjectionFieldDefinitionDto> GetFieldCatalog() => Fields
         .Select(field => new InstitutionalProjectionFieldDefinitionDto(
@@ -153,6 +157,14 @@ public sealed class InstitutionalProjectionMapper
             return ResolveMonitoredControl(field.Number, source);
         if (field.Number is 81 or 82)
             return Optional(field.Number == 81 ? source.Monitoring.ObservacionesArea : source.Monitoring.ObservacionesUgr, "MONITORING");
+        if (field.Number == 12)
+            return ResolvePersistedScore(calculations, JsonKey(field), VriLegacyAliases, source.Evaluation.EvaVri);
+        if (field.Number == 13)
+            return ResolvePersistedFormulaWithAliases(calculations, JsonKey(field), NivelInherenteLegacyAliases);
+        if (field.Number == 37)
+            return ResolvePersistedScore(calculations, JsonKey(field), VrrLegacyAliases, source.Evaluation.EvaVrr);
+        if (field.Number == 38)
+            return ResolvePersistedFormulaWithAliases(calculations, JsonKey(field), NivelResidualLegacyAliases);
         if (field.Source.Equals("EXCEL_FORMULA", StringComparison.Ordinal))
             return FromFormulaJson(calculations, JsonKey(field), MissingReadState(CalculationPendingState));
         if (field.Number is 17 or 18 or 19)
@@ -322,6 +334,41 @@ public sealed class InstitutionalProjectionMapper
     }
 
     private static string MissingReadState(string pendingState) => pendingState;
+
+    private static (object? Value, string State) ResolvePersistedScore(
+        IReadOnlyDictionary<string, JsonElement> calculations,
+        string primaryKey,
+        string[] legacyAliases,
+        int? persistedProjectionValue)
+    {
+        (object? value, string state) = ResolvePersistedFormulaWithAliases(calculations, primaryKey, legacyAliases);
+        if (value is not null || state == "LEGIT_FORMULA_BLANK")
+            return (value, state);
+
+        if (persistedProjectionValue.HasValue)
+            return ((long)persistedProjectionValue.Value, "VALUE");
+
+        return (null, MissingReadState(CalculationPendingState));
+    }
+
+    private static (object? Value, string State) ResolvePersistedFormulaWithAliases(
+        IReadOnlyDictionary<string, JsonElement> calculations,
+        string primaryKey,
+        string[] legacyAliases)
+    {
+        (object? primaryValue, string primaryState) = FromFormulaJson(calculations, primaryKey, MissingReadState(CalculationPendingState));
+        if (primaryValue is not null || primaryState == "LEGIT_FORMULA_BLANK")
+            return (primaryValue, primaryState);
+
+        foreach (string alias in legacyAliases)
+        {
+            (object? aliasValue, string aliasState) = FromFormulaJson(calculations, alias, MissingReadState(CalculationPendingState));
+            if (aliasValue is not null || aliasState == "LEGIT_FORMULA_BLANK")
+                return (aliasValue, aliasState);
+        }
+
+        return (null, MissingReadState(CalculationPendingState));
+    }
 
     private static (object? Value, string State) FromFormulaJson(
         IReadOnlyDictionary<string, JsonElement> source,

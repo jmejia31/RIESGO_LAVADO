@@ -383,6 +383,86 @@ public sealed class InstitutionalProjectionMapperTests
         Assert.Equal(expectedState, result.Fields[39].State);
     }
 
+    [Theory]
+    [InlineData("ROP-CUMP-58", 4, 2)]
+    [InlineData("ROP-CUMP-59", 3, 1)]
+    public void Map_ResolvesPersistedVriAndVrrFromProyeccionAndLegacyAliasesWithoutRecalculation(
+        string riskCode,
+        int persistedProyVri,
+        int persistedProyVrr)
+    {
+        InstitutionalProjectionSource baseSource = CreateSource();
+        JsonObject calculationsWithoutCanonicalVriVrr = JsonNode.Parse(baseSource.Evaluation.EvaDataCalcJson)!.AsObject();
+        calculationsWithoutCanonicalVriVrr.Remove(FormulaKey(12));
+        calculationsWithoutCanonicalVriVrr.Remove(FormulaKey(13));
+        calculationsWithoutCanonicalVriVrr.Remove(FormulaKey(37));
+        calculationsWithoutCanonicalVriVrr.Remove(FormulaKey(38));
+        calculationsWithoutCanonicalVriVrr["nivel_inherente"] = "Bajo";
+        calculationsWithoutCanonicalVriVrr["nivel_residual"] = "Bajo";
+
+        InstitutionalProjectionSource fromProjectionOnly = baseSource with
+        {
+            Evaluation = new EvaluacionRiesgoDto
+            {
+                EvaId = baseSource.Evaluation.EvaId,
+                EvaRiesgoId = baseSource.Evaluation.EvaRiesgoId,
+                EvaDataJson = baseSource.Evaluation.EvaDataJson,
+                EvaDataCalcJson = calculationsWithoutCanonicalVriVrr.ToJsonString(),
+                EvaVri = persistedProyVri,
+                EvaVrr = persistedProyVrr
+            },
+            Risk = new RiesgoDto
+            {
+                RieId = baseSource.Risk.RieId,
+                RieCodigo = riskCode,
+                RieNombre = baseSource.Risk.RieNombre,
+                RieDescripcion = baseSource.Risk.RieDescripcion
+            }
+        };
+
+        InstitutionalEvaluationProjectionDto projectionResult = new InstitutionalProjectionMapper().Map(fromProjectionOnly);
+
+        Assert.Equal((long)persistedProyVri, projectionResult.Fields[11].Value);
+        Assert.Equal("VALUE", projectionResult.Fields[11].State);
+        Assert.Equal("Bajo", projectionResult.Fields[12].Value);
+        Assert.Equal("VALUE", projectionResult.Fields[12].State);
+        Assert.Equal((long)persistedProyVrr, projectionResult.Fields[36].Value);
+        Assert.Equal("VALUE", projectionResult.Fields[36].State);
+        Assert.Equal("Bajo", projectionResult.Fields[37].Value);
+        Assert.Equal("VALUE", projectionResult.Fields[37].State);
+
+        JsonObject legacyAliasCalc = JsonNode.Parse(calculationsWithoutCanonicalVriVrr.ToJsonString())!.AsObject();
+        legacyAliasCalc["vri"] = persistedProyVri;
+        legacyAliasCalc["vrr"] = persistedProyVrr;
+        InstitutionalProjectionSource fromLegacyAlias = fromProjectionOnly with
+        {
+            Evaluation = new EvaluacionRiesgoDto
+            {
+                EvaId = baseSource.Evaluation.EvaId,
+                EvaRiesgoId = baseSource.Evaluation.EvaRiesgoId,
+                EvaDataJson = baseSource.Evaluation.EvaDataJson,
+                EvaDataCalcJson = legacyAliasCalc.ToJsonString(),
+                EvaVri = null,
+                EvaVrr = null
+            }
+        };
+
+        InstitutionalEvaluationProjectionDto aliasResult = new InstitutionalProjectionMapper().Map(fromLegacyAlias);
+        Assert.Equal((long)persistedProyVri, aliasResult.Fields[11].Value);
+        Assert.Equal((long)persistedProyVrr, aliasResult.Fields[36].Value);
+
+        // Explicit blank in canonical key must never be overwritten by PROY_VRI
+        JsonObject explicitBlankCalc = JsonNode.Parse(calculationsWithoutCanonicalVriVrr.ToJsonString())!.AsObject();
+        explicitBlankCalc[FormulaKey(12)] = string.Empty;
+        InstitutionalProjectionSource explicitBlankSource = fromProjectionOnly with
+        {
+            Evaluation = WithCalculations(fromProjectionOnly.Evaluation, explicitBlankCalc)
+        };
+        InstitutionalEvaluationProjectionDto blankResult = new InstitutionalProjectionMapper().Map(explicitBlankSource);
+        Assert.Null(blankResult.Fields[11].Value);
+        Assert.Equal("LEGIT_FORMULA_BLANK", blankResult.Fields[11].State);
+    }
+
     internal static InstitutionalProjectionSource CreateSource()
     {
         string answers = """

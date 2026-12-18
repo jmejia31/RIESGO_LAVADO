@@ -132,7 +132,7 @@ public sealed class DynamicEvaluationProjectionMapper
             persistedCalculations[key] = ConvertJsonElement(value);
         }
 
-        bool isInstitutional82 = snapshot.TieneProyeccionInstitucional;
+        bool isInstitutional82 = EsContratoInstitucional82Acreditado(definitionRoot);
 
         return new DynamicEvaluationProjectionDto(
             EvaluationId: snapshot.EvaluationId,
@@ -167,6 +167,59 @@ public sealed class DynamicEvaluationProjectionMapper
                 snapshot.ControlesCount,
                 snapshot.PlanesCount,
                 snapshot.TieneProyeccionInstitucional));
+    }
+
+    private static bool EsContratoInstitucional82Acreditado(JsonElement definitionRoot)
+    {
+        if (!TryGetPropertyCI(definitionRoot, "secciones", out JsonElement seccionesEl)
+            || seccionesEl.ValueKind != JsonValueKind.Array)
+        {
+            return false;
+        }
+
+        var canonicalIds = new HashSet<long>();
+        foreach (JsonElement secEl in seccionesEl.EnumerateArray())
+        {
+            if (secEl.ValueKind != JsonValueKind.Object) continue;
+            if (!TryGetPropertyCI(secEl, "campos", out JsonElement camposEl)
+                || camposEl.ValueKind != JsonValueKind.Array)
+            {
+                continue;
+            }
+
+            foreach (JsonElement campoEl in camposEl.EnumerateArray())
+            {
+                if (campoEl.ValueKind != JsonValueKind.Object) continue;
+
+                int? declaredId = ReadInt(campoEl, "campoCanonicoId");
+                if (declaredId.HasValue && CampoCanonicoRegistry.TryGet(declaredId.Value, out _))
+                {
+                    canonicalIds.Add(declaredId.Value);
+                    continue;
+                }
+
+                string? clave = ReadString(campoEl, "clave") ?? ReadString(campoEl, "key");
+                if (string.IsNullOrWhiteSpace(clave)) continue;
+
+                foreach (CampoCanonicoRegistro registro in CampoCanonicoRegistry.Todos)
+                {
+                    if (clave.Equals(registro.ClaveActual, StringComparison.OrdinalIgnoreCase)
+                        || clave.Equals(registro.ClaveBuilder, StringComparison.OrdinalIgnoreCase)
+                        || clave.Equals(registro.ClaveCanonica, StringComparison.OrdinalIgnoreCase))
+                    {
+                        canonicalIds.Add(registro.Id);
+                        break;
+                    }
+                }
+            }
+        }
+
+        // Selección contractual acreditada por VER_JSON + VER_HASH (nunca por nombre, ID, default,
+        // conteo bruto de campos ni una sola clave): exige ambos anclajes de riesgo inherente
+        // (10=frecuencia_inherente, 11=impacto_inherente) más al menos 2 campos canónicos adicionales.
+        return canonicalIds.Contains(10)
+            && canonicalIds.Contains(11)
+            && canonicalIds.Count >= 4;
     }
 
     public static string ComputeCanonicalSha256(string content)

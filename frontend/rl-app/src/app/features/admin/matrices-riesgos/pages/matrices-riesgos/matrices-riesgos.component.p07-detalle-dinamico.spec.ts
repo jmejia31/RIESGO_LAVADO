@@ -278,4 +278,33 @@ describe('MatricesRiesgosComponent — P07 Ver detalle dinámico histórico (10/
     expect(component.modalMatrizCompletaAbierto()).toBe(false);
     expect(component.proyeccionDinamicaMatriz()).toBeNull();
   });
+
+  it('falla cerrado con error explícito ante contrato inválido (HTTP 409) sin degradar a vista de 82 campos', () => {
+    serviceMock['obtenerProyeccionDinamicaEvaluacion'].mockReturnValueOnce(
+      throwError(() => ({ status: 409, error: { mensaje: 'Inconsistencia de integridad (VER_HASH) detectada.' } }))
+    );
+
+    component.abrirMatrizCompleta({
+      evaId: 109,
+      evaRiesgoId: 209,
+      riesgoCodigo: 'R-109',
+      riesgoNombre: 'Riesgo con hash corrupto',
+      evaVersionId: 19,
+      versionCodigo: 'V1',
+      versionNumero: 1,
+      estado: 'APROBADA',
+      evaEstado: 'APROBADA',
+      vri: 4,
+      vrr: 2,
+      nivelResidual: 'BAJO',
+      fechaEval: '2026-12-18'
+    });
+    fixture.detectChanges();
+
+    expect(component.proyeccionDinamicaErrorBloqueante()).toBe(true);
+    const alert = fixture.nativeElement.querySelector('[data-matrix-contract-error]') as HTMLElement | null;
+    expect(alert).not.toBeNull();
+    expect(alert?.textContent).toContain('VER_HASH');
+    expect(fixture.nativeElement.querySelector('[data-matrix-block="1"]')).toBeNull();
+  });
 });
