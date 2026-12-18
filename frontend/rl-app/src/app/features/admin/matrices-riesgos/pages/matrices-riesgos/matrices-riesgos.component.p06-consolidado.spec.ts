@@ -178,6 +178,10 @@ describe('MatricesRiesgosComponent — P06 Evaluaciones Consolidadas', () => {
     const restablecer = panel.querySelector('[aria-label="Restablecer filtros del consolidado"]') as HTMLButtonElement;
     expect(consultar.querySelector('app-action-icon')?.getAttribute('action')).toBe('view');
     expect(restablecer.querySelector('app-action-icon')?.getAttribute('action')).toBe('clear-filters');
+    expect(consultar.textContent?.trim()).toBe('');
+    expect(restablecer.textContent?.trim()).toBe('');
+    expect(consultar.getAttribute('aria-label')).toBe('Consultar evaluaciones consolidadas');
+    expect(restablecer.getAttribute('aria-label')).toBe('Restablecer filtros del consolidado');
   });
 
   it('soporta H01=A (versión histórica en PREDETERMINADA), cambio de modos y limpieza de selecciones incompatibles', () => {
