@@ -1,3 +1,8 @@
+# 2026-12-18 12:07 -06:00 — COD — Issue #66 P10: commit focal del fixture XE
+
+- **Rama y commits:** `desarrollo`; HEAD local `b28fc916ee14444ade9f668961d4392e705d82a5`, padre/remoto `1cf17260fec131c4666f9db2bf7be8cee05f41be`; el push permanece pendiente. El commit `b28fc916` contiene exclusivamente el ajuste del test Oracle P10; el commit y expediente se publicarán juntos tras stage documental selectivo.
+- **Revisión del commit:** solo `InstitutionalProjectionOracleIntegrationTests.cs`; no se incluyó el cambio del propietario `MatricesRiesgosReportesController.cs` ni ningún archivo no rastreado. No se ejecutaron pruebas locales. El resultado P10 sigue `PENDING_CI` por Gate fallido previo `50351297360`.
+
 # 2026-12-18 12:04 -06:00 — COD — Issue #66 P10: fixture Oracle XE de ancestros huérfanos y resultado del Gate `50351297360`
 
 - **Continuidad y preservación:** rama `desarrollo`; HEAD remoto/local verificado al iniciar esta corrección `1cf17260fec131c4666f9db2bf7be8cee05f41be` (0 commits de divergencia). Se preserva el bundle de baseline P10 ya verificado (`issue66-p10-baseline-a3fbc1e-20261218.bundle`, SHA-256 `6ADFA4CED35817740C993F7D7DDBED9E9B1A5AB1E5976B9CC8D394213D3FCD4E`). Modificación ajena `MatricesRiesgosReportesController.cs` y todos los artefactos no rastreados siguen fuera del stage y sin alteración.

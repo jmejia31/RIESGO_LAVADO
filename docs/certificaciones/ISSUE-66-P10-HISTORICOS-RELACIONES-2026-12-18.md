@@ -7,16 +7,16 @@
 | Responsable | `COD` |
 | Rama | `desarrollo` |
 | Baseline | `a3fbc1e27db5ab8b1b84ad4f977f807a58cd83fc` |
-| `SOURCE_CODE_SHA` publicado antes del hallazgo XE | `3f1c3cd80f019b505bc160e32c4ce2ccd168e46d` |
-| Corrección actual del fixture | Local y sin commit; solo `InstitutionalProjectionOracleIntegrationTests.cs`; publicación y nuevo Gate pendientes |
+| `SOURCE_CODE_SHA` de la corrección actual | `b28fc916ee14444ade9f668961d4392e705d82a5`; un único archivo de pruebas Oracle P10 |
+| Publicación de la corrección actual | Commit local; push selectivo pendiente; rama remota aún en `1cf17260fec131c4666f9db2bf7be8cee05f41be` |
 | Quality Gate inicial | [50348684003](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50348684003), `completed / failure` sobre `f1bbfb4217b95060e36495f56fd42f2100f5c95c` |
 | Gate de revisión del fixture | [50351297360](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50351297360), `completed / failure` sobre `1cf17260fec131c4666f9db2bf7be8cee05f41be`; fallo aislado en la prueba Oracle P10 descrita abajo |
 | Gate heredado P09 | [50335266206](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50335266206), `completed / success` para P09; no se presenta como certificación P10 |
 | Respaldo de baseline | Custodia local restringida: `database_custodia_local/Respaldos/Issue-66-Punto-9/issue66-p10-baseline-a3fbc1e-20261218.bundle`; SHA-256 `6ADFA4CED35817740C993F7D7DDBED9E9B1A5AB1E5976B9CC8D394213D3FCD4E` |
-| `EVIDENCE_COMMIT_SHA` actual | `1cf17260fec131c4666f9db2bf7be8cee05f41be` (expediente y sidecar iniciales; addendum actual pendiente de publicación) |
-| `GITHUB_EVIDENCE_INDEX_URL` actual | [Expediente P10 en `1cf17260`](https://github.com/jmejia31/RIESGO_LAVADO/blob/1cf17260fec131c4666f9db2bf7be8cee05f41be/docs/certificaciones/ISSUE-66-P10-HISTORICOS-RELACIONES-2026-12-18.md); addendum actual pendiente de publicación |
-| `GITHUB_SIGNOFF_URL` actual | [Sidecar SHA-256 en `1cf17260`](https://github.com/jmejia31/RIESGO_LAVADO/blob/1cf17260fec131c4666f9db2bf7be8cee05f41be/docs/certificaciones/ISSUE-66-P10-HISTORICOS-RELACIONES-2026-12-18.md.sha256); addendum actual pendiente de publicación |
-| `GITHUB_REMOTE_VERIFIED` | `YES` para `1cf17260`; corrección del fixture sin publicar |
+| `EVIDENCE_COMMIT_SHA` | Pendiente del commit que publicará este addendum |
+| `GITHUB_EVIDENCE_INDEX_URL` | Pendiente de publicar el expediente actualizado |
+| `GITHUB_SIGNOFF_URL` | Pendiente de publicar el sidecar actualizado |
+| `GITHUB_REMOTE_VERIFIED` | `YES` para el baseline `1cf17260`; nuevo delta pendiente de push |
 | `SECURITY_SCAN` | En el Gate `50351297360`, auditorías npm iniciales terminadas antes del fallo; los controles posteriores del Gate no se alcanzaron. Resultado completo pendiente del nuevo Gate |
 | `REVIEW_READY` | `BLOCKED_PENDING_P10_XE_FIX_AND_GATE` |
 | DDL / datos institucionales | `DDL_INSTITUCIONAL=NO`; Oracle institucional no consultado ni modificado. El test opt-in puede crear `RL_MR_EVALUACIONES_CONTROL` en Oracle XE desechable si aún no existe. |
@@ -61,7 +61,7 @@ No se modificaron frontend, controladores, autorizaciones, scripts SQL versionad
 
 El Gate terminó rojo en `InstitutionalProjectionOracleIntegrationTests.P10_HistoricalVersionAndLinkedRowsRemainBoundToTheirEvaluationAndTypedAncestor`: `ORA-02291`, restricción `FK_RL_MR_VER_FAM`, al insertar deliberadamente una versión histórica con `VER_FAMILIA_ID` ausente (línea 1626 del SHA evaluado). El test necesita ese estado físicamente inconsistente para comprobar que la lectura devuelve un error explícito en vez de ocultar o sustituir el ancestro. Las restricciones del XE compartido por el bootstrap no permitían construir ese caso; el test fallaba antes de ejecutar las aserciones de integridad.
 
-El delta local desactiva temporalmente, y solo durante ese fixture de CI con conexión `LOCAL_XE`, las tres FK que impiden crear los ancestros huérfanos sintéticos (`FK_RL_MR_VER_FAM`, `FK_RL_MR_EVA_RIE`, `FK_RL_MR_EVA_VER`). Antes de hacerlo verifica en `USER_CONSTRAINTS` que existen habilitadas y validadas; la limpieza elimina las filas sintéticas en orden hijo→padre y el `finally` las restaura con `ENABLE VALIDATE`. Si su estado inicial no coincide, el test falla cerrado sin cambiarlo. No cambia producción ni permite que el escenario use una conexión institucional.
+El commit local `b28fc916` desactiva temporalmente, y solo durante ese fixture de CI con conexión `LOCAL_XE`, las tres FK que impiden crear los ancestros huérfanos sintéticos (`FK_RL_MR_VER_FAM`, `FK_RL_MR_EVA_RIE`, `FK_RL_MR_EVA_VER`). Antes de hacerlo verifica en `USER_CONSTRAINTS` que existen habilitadas y validadas; la limpieza elimina las filas sintéticas en orden hijo→padre y el `finally` las restaura con `ENABLE VALIDATE`. Si su estado inicial no coincide, el test falla cerrado sin cambiarlo. No cambia producción ni permite que el escenario use una conexión institucional.
 
 ## 5. Matriz de verificación
 
@@ -73,7 +73,7 @@ El delta local desactiva temporalmente, y solo durante ese fixture de CI con con
 | Unitarias nuevas V1/V2 y `409` | `PASS_CI` | Compilación/analyzers y gates de tests alcanzados pasaron en el run `50351297360`; no se ejecutaron localmente. |
 | Repositorio de matrices en Oracle XE | `PASS_CI` | `50351297360`: 16 ejecutadas, 16 aprobadas, cero omitidas. |
 | Prueba P10 de ancestros históricos en Oracle XE | `FAILURE_CI_FIXTURE` | La clase ejecutó 10 pruebas (8 aprobadas, 1 fallida, 1 omitida); falló exclusivamente el test P10 al intentar insertar una versión huérfana con la FK habilitada. La lectura productiva no alcanzó esa aserción. |
-| Corrección de fixture y nuevo Gate | `PENDING_PUBLICATION_AND_CI` | Se modificó únicamente el test Oracle P10 para deshabilitar/restaurar de forma acotada las FK sintéticas; no se ejecutó localmente. Debe validarse por CI antes de declarar PASS. |
+| Corrección de fixture y nuevo Gate | `PENDING_PUSH_AND_CI` | Commit focal `b28fc916ee14444ade9f668961d4392e705d82a5`, solo en el test Oracle P10; no se ejecutó localmente. Debe validarse por CI antes de declarar PASS. |
 | Resto de pasos posteriores al fallo | `NOT_REACHED` | El job se detuvo en el paso de proyección Block 6; pruebas, seguridad final y contenedores posteriores no deben presentarse como ejecutados en este Gate. |
 | P01–P09 | `PRESERVED` | Gate y decisiones P09 reutilizados como antecedente; no se repitieron pruebas cerradas. |
 | UAT visual/funcional | `NOT_RUN_BY_COD` | No hay cambios de UI; aceptación manual corresponde a Javier cuando aplique. |
