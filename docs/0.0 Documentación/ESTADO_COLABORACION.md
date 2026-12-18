@@ -8187,3 +8187,16 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Estado:** `P07_R1=IMPLEMENTED_PENDING_REMOTE_GATE_AND_OWNER_UAT`; nuevo Gate pendiente; revisión CHAT y UAT visual/funcional de Javier pendientes; `P07_CLOSED=NO`; `P08=NOT_STARTED`.
 
 # ESTADO VIGENTE — ANTIG — Issue #66 Filtros Multifamilia en Pestaña «Evaluaciones» (Reutilización P05/P06) + Gate VERDE `50169042818` (2026-12-17 16:30 -06:00)
+
+# ESTADO VIGENTE — 2026-12-17 — COD — Issue #66 P07-R3
+
+- **Punto activo:** P07 únicamente; P01–P06 preservados; P08 no iniciado.
+- **Base verificada:** rama desarrollo, HEAD local/remoto antes de R3 6d2d211c0ac76fc171b08112bb431161129aa742.
+- **Gate anterior:** [50217304865](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50217304865) FAILURE. Logs: dos errores no controlados this.service.listarControles is not a function durante el test de Ver evaluación, por un fixture incompleto, más auditoría npm bloqueante omitida tras ese fallo.
+- **Corrección lista:** fixture de Evaluaciones preparado con las cinco respuestas auxiliares que llama el modal existente; ninguna modificación productiva.
+- **Icon-only Consultar/Restablecer:** por aclaración expresa del propietario, se incluyó el cambio acotado existente y cuatro aserciones de no-texto-visible más etiquetas accesibles. Javier confirma funcionamiento visual/funcional; el nuevo Gate verificará el contrato automatizado.
+- **SOURCE_CODE_SHA:** 0efd721d789f354f5c81218be577914063865b06. Commits: 6fc971bad99cac598880da43d1e480d2141cc239, 71e6e8a79c397473355be5d9634108f7269618b2, 0efd721d789f354f5c81218be577914063865b06.
+- **Evidencia:** [expediente P07-R3](../certificaciones/ISSUE-66-P07-R1-DETALLE-DESDE-EVALUACIONES-2026-12-17.md), hash lateral. Commit de evidencia y enlace inmutable pendientes de registrar tras el commit documental.
+- **Pruebas:** no ejecutadas localmente conforme a la orden P07. git diff --check PASS; revisión causal/estática de logs, mock y llamadas del modal PASS. La corrección y el contrato de iconos quedan pendientes de CI en el SHA publicado.
+- **Preservación:** cambios restantes y artefactos locales del propietario/ANTIG siguen sin stage; no hubo backend, Oracle, P05, filtros/columnas, exportaciones, main o producción.
+- **Estado:** P07_R3=READY_FOR_CONSOLIDATED_PUSH; QUALITY_GATE=FAILURE_50217304865; nuevo Gate pendiente; OWNER_ICON_UAT=CONFIRMED_BY_JAVIER; P07=OPEN; revisión CHAT/aceptación P07 pendientes; P08=NOT_STARTED.

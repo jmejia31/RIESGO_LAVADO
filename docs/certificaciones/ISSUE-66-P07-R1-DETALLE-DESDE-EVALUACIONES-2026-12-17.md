@@ -57,3 +57,24 @@ También se detectó que `ValidateVersionHash` aceptaba un hash vacío al omitir
 - **Gate R2:** pendiente hasta que concluya el workflow único disparado por la publicación consolidada. El Gate `50212925781` permanece FAILURE y no se presenta como PASS ni como validación del arreglo R2.
 - **`EVIDENCE_COMMIT_SHA`:** `965145d2a0e0781b5f361f426a0c835e0e395d7d` — commit que publicó el expediente R2, bitácora y handoff; [índice de evidencia](https://github.com/jmejia31/RIESGO_LAVADO/blob/965145d2a0e0781b5f361f426a0c835e0e395d7d/docs/certificaciones/ISSUE-66-P07-R1-DETALLE-DESDE-EVALUACIONES-2026-12-17.md). La verificación remota se registra tras la publicación consolidada.
 - **Límites/aceptación:** no hubo UAT manual; Javier conserva aceptación visual/funcional y CHAT la revisión independiente. `P07=OPEN`; no se declara certificación ni se inicia P08.
+
+---
+
+## Rectificación P07-R3 — fixture CI y confirmación de iconos
+
+- **Fecha/hora local:** 2026-12-17 21:53 -06:00.
+- **Autor:** COD (Codex).
+- **Rama/base:** `desarrollo`; Gate fallido evaluó el SHA `6d2d211c0ac76fc171b08112bb431161129aa742`; HEAD remoto y local coincidían antes de esta corrección.
+- **Quality Gate revisado:** [50217304865](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50217304865), `completed / failure`.
+- **Causa específica acreditada por log:** al pulsar «Ver evaluación», el flujo dinámico P07 reutiliza `abrirMatrizCompleta` y sus lecturas existentes. El fixture de `matrices-riesgos.component.evaluaciones-tabla.spec.ts` no definía cinco métodos que esa ruta invoca (`obtenerRiesgo`, `obtenerVersionFormulario`, `listarControles`, `obtenerMitigacionBloque4`, `obtenerBloque6`). Vitest registró dos excepciones no controladas `this.service.listarControles is not a function`; no se alteró el comportamiento productivo ni se cambiaron aserciones para obtener PASS. La consulta remota también muestra que la auditoría npm bloqueante quedó omitida tras el fallo previo; su reevaluación pertenece al siguiente Gate y no se afirma como aprobada aquí.
+- **Corrección del fixture:** se añadieron respuestas sintéticas con contrato mínimo para esas cinco lecturas a `matrices-riesgos.component.evaluaciones-tabla.spec.ts`. La prueba continúa activando el botón real de Evaluaciones; los métodos de servicio ahora están preparados como en la ruta existente. No se toca producción.
+- **Acciones Consultar/Restablecer:** conforme a la instrucción expresa de Javier, se incluye en el mismo delta el hunk icon-only ya presente en el checkout, junto con aserciones que requieren iconos institucionales `view` y `clear-filters`, texto visible vacío y nombres accesibles. Javier reporta que ambas acciones funcionan visualmente. Esto se registra como **confirmación funcional del propietario**, no como prueba visual realizada por COD; el nuevo Gate verificará el contrato automatizado. No se modifican filtros, consultas, exportaciones ni estilos compartidos adicionales.
+- **`SOURCE_CODE_SHA`:** `0efd721d789f354f5c81218be577914063865b06` (`test(matrices): completa mocks del detalle dinamico` y `fix(matrices): conserva acciones de filtro solo con iconos`, más la prueba de contrato icon-only solicitada).
+- **Archivos funcionales de este delta:**
+  - `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.evaluaciones-tabla.spec.ts`
+  - `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.html` (solo los dos botones del filtro consolidado)
+  - `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.p06-consolidado.spec.ts` (solo contrato de icon-only, sin texto visible)
+- **Verificación ejecutada:** revisión de logs del Gate, causa y llamadas consumidoras; revisión de los diffs selectivos; `git diff --check` PASS. Pruebas locales, builds, lint, navegador, Playwright, Docker y Oracle no ejecutados conforme a la orden P07. No se atribuye PASS al fixture antes de GitHub Actions.
+- **Preservación:** se mantuvieron sin stage y sin modificación los demás diffs locales y archivos no rastreados del propietario/ANTIG. Sin backend, API, Oracle, permisos, filtros/columnas, exportaciones, `main` o producción.
+- **Publicación:** commits de código preparados localmente; el índice/evidence commit, push único y verificación del SHA remoto se completarán en el handoff documental. El Gate nuevo del SHA final todavía no existe.
+- **Estado:** `P07_R3=FIXED_PENDING_REMOTE_GATE`; `ICONOS_CONSULTAR_RESTABLECER=OWNER_CONFIRMED_UAT`; validación automatizada de icon-only pendiente del nuevo Gate; `P07=OPEN`; `CHAT_REVIEW=PENDING`; `P08=NOT_STARTED`.
