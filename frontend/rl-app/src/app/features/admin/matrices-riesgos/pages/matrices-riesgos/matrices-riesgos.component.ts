@@ -306,6 +306,46 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       this.opcionesEvaluaciones().versiones
     )
   );
+  readonly mostrarIndicadoresCalculoEvaluaciones = computed(() => {
+    if (!this.usaConsultaMultifamiliaEvaluaciones()) return false;
+
+    const modo = this.modoEvaluaciones();
+    if (modo === 'TODAS_AUTORIZADAS') return false;
+
+    const familiaId = modo === 'FAMILIA'
+      ? this.familiaEvaluacionesId()
+      : this.familiaResueltaEvaluaciones()?.id ?? null;
+    if (!familiaId) return false;
+
+    const versiones = this.versionesEvaluacionesDisponibles();
+    const versionSeleccionadaId = this.versionEvaluacionesId();
+    if (versionSeleccionadaId !== null) {
+      const version = versiones.find(item => item.verId === versionSeleccionadaId);
+      return version?.incluyeIndicadoresCalculoInstitucional === true;
+    }
+
+    const versionesConEvaluaciones = versiones.filter(version => version.totalEvaluaciones > 0);
+    return versionesConEvaluaciones.length > 0
+      && versionesConEvaluaciones.every(version => version.incluyeIndicadoresCalculoInstitucional === true);
+  });
+  readonly familiaEvaluacionesSinFormularioPublicado = computed(() => {
+    if (this.estadoOpcionesEvaluaciones() !== 'loaded' || this.modoEvaluaciones() === 'TODAS_AUTORIZADAS') return false;
+
+    const familiaId = this.modoEvaluaciones() === 'FAMILIA'
+      ? this.familiaEvaluacionesId()
+      : this.familiaResueltaEvaluaciones()?.id ?? null;
+    if (!familiaId) return false;
+
+    const familia = this.opcionesEvaluaciones().familias.find(item => item.familiaId === familiaId);
+    if (!familia) return false;
+
+    const versiones = this.opcionesEvaluaciones().versiones.filter(item => item.familiaId === familiaId);
+    const tieneVersionPublicada = versiones.some(version => version.estado.trim().toUpperCase() === 'PUBLISHED');
+    const tieneEvaluacionesHistoricas = familia.totalEvaluaciones > 0
+      || versiones.some(version => version.totalEvaluaciones > 0);
+
+    return !tieneVersionPublicada && !tieneEvaluacionesHistoricas;
+  });
   readonly registradoresEvaluacionesDisponibles = computed(() => {
     const actualId = this.usuarioActualId();
     return this.opcionesEvaluaciones().registradores.filter(r => actualId === null || r.registradorId !== actualId);
@@ -2044,6 +2084,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     const camposPermitidos = ['id', 'codigo', 'familia', 'version', 'registrador', 'estado', 'vri', 'vrr', 'nivelResidual', 'fecha'] as const;
     if (!camposPermitidos.includes(campo as (typeof camposPermitidos)[number])) return;
     const campoSeguro = campo as (typeof camposPermitidos)[number];
+    if (['vri', 'vrr', 'nivelResidual'].includes(campoSeguro) && !this.mostrarIndicadoresCalculoEvaluaciones()) return;
     if (this.ordenEvaluaciones() === campoSeguro) this.direccionEvaluaciones.update(actual => actual === 'asc' ? 'desc' : 'asc');
     else { this.ordenEvaluaciones.set(campoSeguro); this.direccionEvaluaciones.set('asc'); }
     this.pagina.set(1);
@@ -2054,6 +2095,12 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     const usaMultifamilia = this.usaConsultaMultifamiliaEvaluaciones();
     if (usaMultifamilia && !this.validarFiltrosEvaluacionesAntesDeConsultar()) {
       return;
+    }
+
+    if (['vri', 'vrr', 'nivelResidual'].includes(this.ordenEvaluaciones())
+      && !this.mostrarIndicadoresCalculoEvaluaciones()) {
+      this.ordenEvaluaciones.set('id');
+      this.direccionEvaluaciones.set('asc');
     }
 
     const modo = this.modoEvaluaciones();
@@ -2095,6 +2142,12 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.cargandoEvaluaciones.set(true);
     this.errorEvaluaciones.set(null);
     this.sinAutorizacionEvaluaciones.set(false);
+    this.sinFamiliaPredeterminadaEvaluaciones.set(false);
+    this.evaluaciones.set([]);
+    this.evaluacionesInicializadas.set(false);
+    this.totalRegistros.set(0);
+    this.totalPaginas.set(0);
+    this.totalesEstadoEvaluacionesServidor.set(null);
     if (usaMultifamilia && this.estadoOpcionesEvaluaciones() !== 'loaded') {
       this.estadoOpcionesEvaluaciones.set('options-loading');
     }

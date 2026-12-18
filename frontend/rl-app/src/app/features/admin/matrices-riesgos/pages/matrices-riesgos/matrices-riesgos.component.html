@@ -242,7 +242,7 @@
           <h3 class="text-sm font-bold text-amber-900">Acceso no autorizado</h3>
           <p class="mt-1 text-xs text-amber-800">No cuenta con permisos efectivos vigentes para consultar las evaluaciones. Si considera que es un error, contacte al administrador.</p>
         </div>
-      } @else if (sinFamiliaPredeterminadaEvaluaciones() && evaluaciones().length === 0) {
+      } @else if (sinFamiliaPredeterminadaEvaluaciones() && evaluaciones().length === 0 && !cargandoEvaluaciones() && !errorEvaluaciones()) {
         <div class="rounded-xl border border-ihss-200 bg-ihss-50 p-6 text-center space-y-3" data-evaluaciones-state="no-default-family">
           <h3 class="text-sm font-bold text-ihss-900">No hay familia predeterminada configurada</h3>
           <p class="text-xs text-ihss-800">El modo Predeterminada no sustituye automáticamente el alcance. Seleccione una familia específica o consulte todas las familias autorizadas.</p>
@@ -259,16 +259,15 @@
             </button>
           </div>
         </div>
-      } @else {
-      <div class="matrices-table-surface relative h-[55vh] min-h-[22rem] max-h-[36rem] overflow-x-auto overflow-y-scroll overscroll-contain rounded-xl border border-gray-200" aria-label="Tabla de evaluaciones de riesgo">
-        @if (cargandoEvaluaciones() && evaluaciones().length === 0) {
-          <div class="pointer-events-none absolute inset-0 z-10 flex items-start justify-center bg-white/70 pt-5" role="status" aria-live="polite">
-            <span class="inline-flex items-center gap-2 rounded-lg border border-ihss-100 bg-white px-3 py-2 text-xs font-semibold text-ihss-800 shadow-sm">
-              <svg class="h-4 w-4 animate-spin text-ihss-700" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
-              Actualizando evaluaciones...
-            </span>
-          </div>
-        }
+      } @else if (cargandoEvaluaciones()) {
+        <div class="flex min-h-56 items-center justify-center rounded-xl border border-gray-200 bg-white" role="status" aria-live="polite" data-evaluaciones-state="loading">
+          <span class="inline-flex items-center gap-2 rounded-lg border border-ihss-100 bg-white px-3 py-2 text-xs font-semibold text-ihss-800 shadow-sm">
+            <svg class="h-4 w-4 animate-spin text-ihss-700" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+            Actualizando evaluaciones...
+          </span>
+        </div>
+      } @else if (evaluaciones().length > 0) {
+        <div class="matrices-table-surface relative h-[55vh] min-h-[22rem] max-h-[36rem] overflow-x-auto overflow-y-scroll overscroll-contain rounded-xl border border-gray-200" aria-label="Tabla de evaluaciones de riesgo">
         <table class="min-w-[900px] w-full divide-y divide-gray-200 text-sm b03-single-header">
           <thead class="bg-gray-50 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">
             <tr>
@@ -276,9 +275,11 @@
               <th class="px-6 py-3"><app-sortable-table-header column="codigo" label="Código de riesgo / riesgo inherente" [activeColumn]="ordenEvaluaciones()" [direction]="direccionEvaluaciones()" ariaLabel="Ordenar evaluaciones por código de riesgo" (sortChange)="ordenarEvaluaciones($event)" /></th>
               <th class="px-6 py-3"><app-sortable-table-header column="version" label="Familia / Versión" [activeColumn]="ordenEvaluaciones()" [direction]="direccionEvaluaciones()" ariaLabel="Ordenar evaluaciones por familia y versión" (sortChange)="ordenarEvaluaciones($event)" /></th>
               <th class="px-6 py-3"><app-sortable-table-header column="estado" label="Estado" [activeColumn]="ordenEvaluaciones()" [direction]="direccionEvaluaciones()" ariaLabel="Ordenar evaluaciones por estado" (sortChange)="ordenarEvaluaciones($event)" /></th>
-              <th class="px-6 py-3"><app-sortable-table-header column="vri" label="VRI" [activeColumn]="ordenEvaluaciones()" [direction]="direccionEvaluaciones()" ariaLabel="Ordenar evaluaciones por VRI" (sortChange)="ordenarEvaluaciones($event)" /></th>
-              <th class="px-6 py-3"><app-sortable-table-header column="vrr" label="VRR" [activeColumn]="ordenEvaluaciones()" [direction]="direccionEvaluaciones()" ariaLabel="Ordenar evaluaciones por VRR" (sortChange)="ordenarEvaluaciones($event)" /></th>
-              <th class="px-6 py-3"><app-sortable-table-header column="nivelResidual" label="Nivel residual" [activeColumn]="ordenEvaluaciones()" [direction]="direccionEvaluaciones()" ariaLabel="Ordenar evaluaciones por nivel residual" (sortChange)="ordenarEvaluaciones($event)" /></th>
+              @if (mostrarIndicadoresCalculoEvaluaciones()) {
+                <th class="px-6 py-3"><app-sortable-table-header column="vri" label="VRI" [activeColumn]="ordenEvaluaciones()" [direction]="direccionEvaluaciones()" ariaLabel="Ordenar evaluaciones por VRI" (sortChange)="ordenarEvaluaciones($event)" /></th>
+                <th class="px-6 py-3"><app-sortable-table-header column="vrr" label="VRR" [activeColumn]="ordenEvaluaciones()" [direction]="direccionEvaluaciones()" ariaLabel="Ordenar evaluaciones por VRR" (sortChange)="ordenarEvaluaciones($event)" /></th>
+                <th class="px-6 py-3"><app-sortable-table-header column="nivelResidual" label="Nivel residual" [activeColumn]="ordenEvaluaciones()" [direction]="direccionEvaluaciones()" ariaLabel="Ordenar evaluaciones por nivel residual" (sortChange)="ordenarEvaluaciones($event)" /></th>
+              }
               <th class="px-6 py-3"><app-sortable-table-header column="fecha" label="Fecha" [activeColumn]="ordenEvaluaciones()" [direction]="direccionEvaluaciones()" ariaLabel="Ordenar evaluaciones por fecha" (sortChange)="ordenarEvaluaciones($event)" /></th>
               <th class="px-6 py-3 text-center">ACCIONES</th>
             </tr>
@@ -324,14 +325,16 @@
                     {{ etiquetaEstadoEvaluacion(evaluacion.estado) }}
                   </span>
                 </td>
-                <td class="px-6 py-4 font-mono font-bold text-gray-800">{{ evaluacion.vri ?? '-' }}</td>
-                <td class="px-6 py-4 font-mono font-bold text-gray-800">{{ evaluacion.vrr ?? '-' }}</td>
-                <td class="px-6 py-4 text-xs font-bold"
-                    [class.text-emerald-600]="evaluacion.vrr !== null && evaluacion.vrr !== undefined && evaluacion.vrr <= 4"
-                    [class.text-amber-600]="evaluacion.vrr === 5"
-                    [class.text-red-600]="evaluacion.vrr !== null && evaluacion.vrr !== undefined && evaluacion.vrr >= 6">
-                  {{ etiquetaNivelRiesgo(evaluacion.vrr) }}
-                </td>
+                @if (mostrarIndicadoresCalculoEvaluaciones()) {
+                  <td class="px-6 py-4 font-mono font-bold text-gray-800">{{ evaluacion.vri ?? '-' }}</td>
+                  <td class="px-6 py-4 font-mono font-bold text-gray-800">{{ evaluacion.vrr ?? '-' }}</td>
+                  <td class="px-6 py-4 text-xs font-bold"
+                      [class.text-emerald-600]="evaluacion.vrr !== null && evaluacion.vrr !== undefined && evaluacion.vrr <= 4"
+                      [class.text-amber-600]="evaluacion.vrr === 5"
+                      [class.text-red-600]="evaluacion.vrr !== null && evaluacion.vrr !== undefined && evaluacion.vrr >= 6">
+                    {{ etiquetaNivelRiesgo(evaluacion.vrr) }}
+                  </td>
+                }
                 <td class="px-6 py-4 text-xs text-gray-500">{{ evaluacion.fechaEval | date:'dd/MM/yyyy HH:mm' }}</td>
                 <td class="px-6 py-4 text-center whitespace-nowrap">
                   <div class="inline-flex flex-nowrap items-center justify-center gap-1.5">
@@ -363,12 +366,22 @@
                   </div>
                 </td>
               </tr>
-            } @empty { <tr><td colspan="9" class="px-6 py-12 text-center text-gray-400 text-sm">Sin evaluaciones registradas con los filtros seleccionados.</td></tr> }
+            }
           </tbody>
         </table>
       </div>
 
-      <app-data-pagination [page]="pagina()" [pageSize]="registrosPorPagina()" [totalRecords]="totalRegistros()" itemLabel="registros" [disabled]="cargandoEvaluaciones()" (pageChange)="cambiarPagina($event)" />
+        <app-data-pagination [page]="pagina()" [pageSize]="registrosPorPagina()" [totalRecords]="totalRegistros()" itemLabel="registros" [disabled]="cargandoEvaluaciones()" (pageChange)="cambiarPagina($event)" />
+      } @else if (!errorEvaluaciones()) {
+        <div class="rounded-xl border border-gray-200 bg-gray-50 p-8 text-center" role="status" aria-live="polite" data-evaluaciones-state="empty">
+          @if (familiaEvaluacionesSinFormularioPublicado()) {
+            <h3 class="text-sm font-bold text-gray-800">Esta familia no tiene un formulario publicado</h3>
+            <p class="mt-1 text-xs text-gray-600">La familia seleccionada no tiene versiones publicadas ni evaluaciones históricas disponibles.</p>
+          } @else {
+            <h3 class="text-sm font-bold text-gray-800">No se encontraron evaluaciones</h3>
+            <p class="mt-1 text-xs text-gray-600">No hay evaluaciones registradas para los filtros seleccionados.</p>
+          }
+        </div>
       }
       </section>
   }

@@ -54,6 +54,7 @@ public sealed class VersionOpcionConsolidadaDto
     public string Estado { get; set; } = string.Empty;
     public bool Vigente { get; set; }
     public int TotalEvaluaciones { get; set; }
+    public bool IncluyeIndicadoresCalculoInstitucional { get; set; }
 }
 
 public sealed class RegistradorOpcionConsolidadaDto

@@ -49,6 +49,50 @@ describe('MatricesRiesgosComponent — tabla de evaluaciones', () => {
     fechaEval: '2026-08-17T10:30:00Z'
   });
 
+  const configurarContratoEvaluaciones = (
+    familiaId: number,
+    versiones: Array<{
+      verId: number;
+      versionNumero?: number;
+      codigo?: string;
+      versionEtiqueta?: string;
+      estado: string;
+      totalEvaluaciones: number;
+      incluyeIndicadoresCalculoInstitucional: boolean;
+    }>,
+    familiaTotal = versiones.reduce((total, version) => total + version.totalEvaluaciones, 0),
+    familiaNombre = `Familia ${familiaId}`
+  ): void => {
+    component.modoEvaluaciones.set('FAMILIA');
+    component.familiaEvaluacionesId.set(familiaId);
+    component.versionEvaluacionesId.set(null);
+    component.familiaResueltaEvaluaciones.set(null);
+    component.estadoOpcionesEvaluaciones.set('loaded');
+    component.opcionesEvaluaciones.set({
+      familias: [{
+        familiaId,
+        codigo: `FAM-${familiaId}`,
+        nombre: familiaNombre,
+        activa: true,
+        archivada: false,
+        predeterminada: false,
+        totalEvaluaciones: familiaTotal
+      }],
+      versiones: versiones.map(version => ({
+        verId: version.verId,
+        familiaId,
+        codigo: version.codigo ?? `V${version.verId}`,
+        versionNumero: version.versionNumero ?? version.verId,
+        versionEtiqueta: version.versionEtiqueta ?? `v${version.versionNumero ?? version.verId}`,
+        estado: version.estado,
+        vigente: version.estado === 'PUBLISHED',
+        totalEvaluaciones: version.totalEvaluaciones,
+        incluyeIndicadoresCalculoInstitucional: version.incluyeIndicadoresCalculoInstitucional
+      })),
+      registradores: []
+    });
+  };
+
   const paginado: EvaluacionesPaginadasDto = {
     items: [
       {
@@ -161,7 +205,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     });
   });
 
-  it('renderiza las nueve columnas institucionales de Evaluaciones', () => {
+  it('usa las columnas comunes cuando la respuesta no aporta el contrato versionado', () => {
     const panel = fixture.nativeElement.querySelector('#panel-evaluaciones') as HTMLElement;
     const superficieTabla = panel.querySelector('[aria-label="Tabla de evaluaciones de riesgo"]') as HTMLElement;
     const encabezados = Array.from(panel.querySelectorAll('table.b03-single-header thead:not(.hidden) th'))
@@ -175,9 +219,6 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
       'Código de riesgo / riesgo inherente',
       'Familia / Versión',
       'Estado',
-      'VRI',
-      'VRR',
-      'Nivel residual',
       'Fecha',
       'ACCIONES'
     ]);
@@ -190,7 +231,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
 
     expect(encabezadosVisibles).toHaveLength(1);
     expect(tabla.textContent).not.toContain('Ordenar por:');
-    expect(tabla.querySelectorAll('thead:not(.hidden) app-sortable-table-header')).toHaveLength(8);
+    expect(tabla.querySelectorAll('thead:not(.hidden) app-sortable-table-header')).toHaveLength(5);
     expect(tabla.querySelector('thead:not(.hidden) th:last-child')?.textContent).toContain('ACCIONES');
   });
 
@@ -206,11 +247,11 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(filas[0].textContent).toContain('17/08/2026');
     expect(filas[0].querySelector('td:nth-child(2) div[title]')?.getAttribute('title'))
       .toBe('Riesgo institucional cinco');
-    expect(filas[0].querySelectorAll('td:nth-child(9) button')).toHaveLength(3);
+    expect(filas[0].querySelectorAll('td:last-child button')).toHaveLength(3);
 
     expect(filas[1].textContent).toContain('#102');
     expect(filas[1].textContent).toContain('RIE-006');
-    expect(filas[1].querySelectorAll('td:nth-child(9) button')).toHaveLength(2);
+    expect(filas[1].querySelectorAll('td:last-child button')).toHaveLength(2);
   });
 
   it('cubre los seis estados institucionales y restringe Editar a BORRADOR', () => {
@@ -227,7 +268,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(filas).toHaveLength(6);
     estados.forEach((estado, indice) => {
       const fila = filas[indice];
-      const acciones = Array.from(fila.querySelectorAll('td:nth-child(9) button')) as HTMLButtonElement[];
+      const acciones = Array.from(fila.querySelectorAll('td:last-child button')) as HTMLButtonElement[];
       const etiquetas = acciones.map(boton => boton.getAttribute('aria-label'));
 
       expect(fila.querySelector('td:nth-child(4)')?.textContent).toContain(component.etiquetaEstadoEvaluacion(estado));
@@ -244,10 +285,19 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     });
   });
 
-  it('preserva cero como valor valido de VRI/VRR y usa guion solo para ausencia', () => {
+  it('muestra VRI/VRR para la versión institucional exacta y preserva cero como valor valido', () => {
+    configurarContratoEvaluaciones(1, [{
+      verId: 10,
+      versionNumero: 1,
+      codigo: 'MP01',
+      versionEtiqueta: 'v1',
+      estado: 'PUBLISHED',
+      totalEvaluaciones: 2,
+      incluyeIndicadoresCalculoInstitucional: true
+    }], 2, 'Matriz de Riesgos LA/FT');
     component.evaluaciones.set([
-      crearEvaluacion(301, 'BORRADOR', 'BAJO', 0, 0),
-      crearEvaluacion(302, 'EN_REVISION', null, null, null)
+      { ...crearEvaluacion(301, 'BORRADOR', 'BAJO', 0, 0), familiaNombre: 'Matriz de Riesgos LA/FT', versionEtiqueta: 'v1' },
+      { ...crearEvaluacion(302, 'EN_REVISION', null, null, null), familiaNombre: 'Matriz de Riesgos LA/FT', versionEtiqueta: 'v1' }
     ]);
     fixture.detectChanges();
 
@@ -262,7 +312,157 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(filas[1].querySelector('td:nth-child(7)')?.textContent?.trim()).toBe('—');
   });
 
+  it('oculta los indicadores de cálculo para Prueba v2 aunque el resumen incluya valores', () => {
+    configurarContratoEvaluaciones(2, [{
+      verId: 20,
+      versionNumero: 2,
+      codigo: 'PRUEBA',
+      versionEtiqueta: 'v2',
+      estado: 'PUBLISHED',
+      totalEvaluaciones: 2,
+      incluyeIndicadoresCalculoInstitucional: false
+    }], 2, 'Prueba');
+    component.evaluaciones.set([{
+      ...crearEvaluacion(113, 'BORRADOR', null, 12, 4),
+      evaVersionId: 20,
+      versionCodigo: 'PRUEBA',
+      versionNumero: 2,
+      familiaNombre: 'Prueba'
+    }]);
+    fixture.detectChanges();
+
+    const tabla = fixture.nativeElement.querySelector('#panel-evaluaciones table') as HTMLTableElement;
+    const encabezados = Array.from(tabla.querySelectorAll('thead th')).map(th => th.textContent?.trim());
+
+    expect(encabezados).toHaveLength(6);
+    expect(encabezados).not.toContain('VRI');
+    expect(encabezados).not.toContain('VRR');
+    expect(encabezados).not.toContain('Nivel residual');
+    expect(tabla.textContent).not.toContain('Riesgo no significativo');
+    expect(tabla.querySelectorAll('tbody tr td')).toHaveLength(6);
+  });
+
+  it('muestra solo columnas comunes al combinar versiones con contratos incompatibles', () => {
+    configurarContratoEvaluaciones(1, [
+      { verId: 10, estado: 'PUBLISHED', totalEvaluaciones: 1, incluyeIndicadoresCalculoInstitucional: true },
+      { verId: 11, estado: 'PUBLISHED', totalEvaluaciones: 1, incluyeIndicadoresCalculoInstitucional: false }
+    ]);
+    component.evaluaciones.set([
+      crearEvaluacion(501, 'BORRADOR', 'BAJO'),
+      { ...crearEvaluacion(502, 'APROBADA', 'BAJO'), evaVersionId: 11, versionNumero: 11 }
+    ]);
+    fixture.detectChanges();
+
+    const tabla = fixture.nativeElement.querySelector('#panel-evaluaciones table') as HTMLTableElement;
+    const encabezados = Array.from(tabla.querySelectorAll('thead th')).map(th => th.textContent?.trim());
+
+    expect(encabezados).toHaveLength(6);
+    expect(encabezados).not.toContain('VRI');
+    expect(encabezados).not.toContain('VRR');
+    expect(encabezados).not.toContain('Nivel residual');
+    expect(Array.from(tabla.querySelectorAll('tbody tr')).every(row => row.querySelectorAll('td').length === 6)).toBe(true);
+  });
+
+  it('mantiene las acciones de fila y oculta los indicadores al consultar varias familias autorizadas', () => {
+    configurarContratoEvaluaciones(1, [{
+      verId: 10,
+      versionNumero: 1,
+      codigo: 'MP01',
+      versionEtiqueta: 'v1',
+      estado: 'PUBLISHED',
+      totalEvaluaciones: 2,
+      incluyeIndicadoresCalculoInstitucional: true
+    }], 2, 'Matriz de Riesgos LA/FT');
+    component.opcionesEvaluaciones.update(actual => ({
+      ...actual,
+      familias: [
+        ...actual.familias,
+        {
+          familiaId: 2,
+          codigo: 'PRUEBA',
+          nombre: 'Prueba',
+          activa: true,
+          archivada: false,
+          predeterminada: false,
+          totalEvaluaciones: 1
+        }
+      ],
+      versiones: [
+        ...actual.versiones,
+        {
+          verId: 20,
+          familiaId: 2,
+          codigo: 'PRUEBA',
+          versionNumero: 2,
+          versionEtiqueta: 'v2',
+          estado: 'PUBLISHED',
+          vigente: true,
+          totalEvaluaciones: 1,
+          incluyeIndicadoresCalculoInstitucional: false
+        }
+      ]
+    }));
+    component.modoEvaluaciones.set('TODAS_AUTORIZADAS');
+    component.evaluaciones.set([
+      {
+        ...crearEvaluacion(503, 'BORRADOR', 'BAJO'),
+        evaVersionId: 10,
+        familiaNombre: 'Matriz de Riesgos LA/FT',
+        versionNumero: 1,
+        versionEtiqueta: 'v1'
+      },
+      {
+        ...crearEvaluacion(504, 'APROBADA', null, 12, 4),
+        evaVersionId: 20,
+        familiaNombre: 'Prueba',
+        versionCodigo: 'PRUEBA',
+        versionNumero: 2,
+        versionEtiqueta: 'v2'
+      }
+    ]);
+    fixture.detectChanges();
+
+    const tabla = fixture.nativeElement.querySelector('#panel-evaluaciones table') as HTMLTableElement;
+    const encabezados = Array.from(tabla.querySelectorAll('thead th')).map(th => th.textContent?.trim());
+    expect(encabezados).toHaveLength(6);
+    expect(encabezados).not.toContain('VRI');
+    expect(tabla.textContent).toContain('Matriz de Riesgos LA/FT');
+    expect(tabla.textContent).toContain('Prueba');
+    expect(Array.from(tabla.querySelectorAll('tbody tr')).every(row => row.querySelectorAll('td').length === 6)).toBe(true);
+    expect(tabla.querySelectorAll('tbody tr td:last-child button[aria-label="Ver evaluación"]')).toHaveLength(2);
+    expect(tabla.querySelectorAll('tbody tr td:last-child button[aria-label="Editar evaluación"]')).toHaveLength(1);
+    expect(tabla.querySelectorAll('tbody tr td:last-child button[aria-label="Seguimiento de evaluación"]')).toHaveLength(2);
+  });
+
+  it('rechaza ordenar por indicadores cuando el contrato visible no los incluye', () => {
+    configurarContratoEvaluaciones(2, [{
+      verId: 20,
+      versionNumero: 2,
+      codigo: 'PRUEBA',
+      versionEtiqueta: 'v2',
+      estado: 'PUBLISHED',
+      totalEvaluaciones: 2,
+      incluyeIndicadoresCalculoInstitucional: false
+    }], 2, 'Prueba');
+    const ordenarAntes = component.ordenEvaluaciones();
+    const paginaAntes = component.pagina();
+
+    component.ordenarEvaluaciones('vri');
+
+    expect(component.ordenEvaluaciones()).toBe(ordenarAntes);
+    expect(component.pagina()).toBe(paginaAntes);
+  });
+
   it('renderiza las etiquetas canonicas de los niveles numericos y ausencia con semantica visual estable', () => {
+    configurarContratoEvaluaciones(1, [{
+      verId: 10,
+      versionNumero: 1,
+      codigo: 'MP01',
+      versionEtiqueta: 'v1',
+      estado: 'PUBLISHED',
+      totalEvaluaciones: 5,
+      incluyeIndicadoresCalculoInstitucional: true
+    }], 5, 'Matriz de Riesgos LA/FT');
     const niveles = [1, 5, 6, 8, null];
     component.evaluaciones.set(niveles.map((nivel, indice) =>
       crearEvaluacion(401 + indice, 'APROBADA', null, 3, nivel)
@@ -291,17 +491,30 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(textoSinEspacios).toContain('Mostrando1a10de37registros');
   });
 
-  it('presenta estado vacio institucional sin romper las nueve columnas', () => {
+  it('distingue una familia sin formulario publicado de una versión publicada sin evaluaciones', () => {
     component.evaluaciones.set([]);
     component.totalRegistros.set(0);
     component.totalPaginas.set(0);
+    configurarContratoEvaluaciones(3, [], 0, 'Familia sin formulario publicado');
     fixture.detectChanges();
 
-    const filaVacia = fixture.nativeElement.querySelector('#panel-evaluaciones tbody tr') as HTMLTableRowElement;
-    const celda = filaVacia.querySelector('td') as HTMLTableCellElement;
+    expect(fixture.nativeElement.querySelector('#panel-evaluaciones table')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#panel-evaluaciones [data-evaluaciones-state="empty"]')?.textContent)
+      .toContain('Esta familia no tiene un formulario publicado');
 
-    expect(celda.getAttribute('colspan')).toBe('9');
-    expect(celda.textContent).toContain('Sin evaluaciones registradas con los filtros seleccionados.');
+    configurarContratoEvaluaciones(4, [{
+      verId: 40,
+      estado: 'PUBLISHED',
+      totalEvaluaciones: 0,
+      incluyeIndicadoresCalculoInstitucional: false
+    }], 0, 'Familia publicada sin evaluaciones');
+    fixture.detectChanges();
+
+    const estadoVacio = fixture.nativeElement.querySelector('#panel-evaluaciones [data-evaluaciones-state="empty"]') as HTMLElement;
+    expect(fixture.nativeElement.querySelector('#panel-evaluaciones table')).toBeNull();
+    expect(estadoVacio.textContent).toContain('No se encontraron evaluaciones');
+    expect(estadoVacio.textContent).not.toContain('Esta familia no tiene un formulario publicado');
+    expect(estadoVacio.querySelector('table')).toBeNull();
   });
 
   it('mantiene loading independiente mientras la consulta de Evaluaciones esta pendiente', () => {
@@ -314,8 +527,8 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.cargandoEvaluaciones()).toBe(true);
     expect(component.errorEvaluaciones()).toBeNull();
     const panel = fixture.nativeElement.querySelector('#panel-evaluaciones') as HTMLElement;
-    expect(panel.querySelector('table.b03-single-header')).toBeTruthy();
-    expect(panel.textContent).not.toContain('Actualizando evaluaciones...');
+    expect(panel.querySelector('table.b03-single-header')).toBeNull();
+    expect(panel.querySelector('[data-evaluaciones-state="loading"]')?.textContent).toContain('Actualizando evaluaciones...');
     expect(panel.textContent).not.toContain('Ordenar por:');
 
     pendiente.next(paginado);
@@ -324,7 +537,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.cargandoEvaluaciones()).toBe(false);
   });
 
-  it('ante error conserva filas validas, muestra el mensaje real y ofrece reintento', () => {
+  it('ante error limpia resultados anteriores y no mezcla el error con el estado vacío', () => {
     serviceMock.listarEvaluaciones.mockReturnValue(throwError(() => ({
       error: { detail: 'Fallo controlado F3.2' }
     })));
@@ -332,13 +545,15 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     component.cargarEvaluaciones();
     fixture.detectChanges();
 
-    expect(component.evaluaciones()).toEqual(paginado.items);
+    expect(component.evaluaciones()).toEqual([]);
     expect(component.errorEvaluaciones()).toBe('Fallo controlado F3.2');
     expect(component.cargandoEvaluaciones()).toBe(false);
     expect(fixture.nativeElement.textContent).toContain('Fallo controlado F3.2');
     const retryButton = fixture.nativeElement.querySelector('button[aria-label="Reintentar carga de evaluaciones"]') as HTMLButtonElement;
     expect(retryButton).toBeTruthy();
     expect(retryButton.getAttribute('title')).toBe('Reintentar carga de evaluaciones');
+    expect(fixture.nativeElement.querySelector('#panel-evaluaciones table')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#panel-evaluaciones [data-evaluaciones-state="empty"]')).toBeNull();
   });
 
   it('normaliza items nulos sin romper el contrato Array de la tabla', () => {
@@ -385,7 +600,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
   });
 
   it('accion Ver abre la evaluacion seleccionada con el evaId exacto', () => {
-    const botonVerFila1 = fixture.nativeElement.querySelector('#panel-evaluaciones tbody tr:nth-child(1) td:nth-child(9) button:nth-child(1)') as HTMLButtonElement;
+    const botonVerFila1 = fixture.nativeElement.querySelector('#panel-evaluaciones tbody tr:nth-child(1) td:last-child button:nth-child(1)') as HTMLButtonElement;
     botonVerFila1.click();
     fixture.detectChanges();
 
@@ -393,7 +608,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.evaluacionResumenSeleccionada()?.evaId).toBe(101);
     expect(component.evaluacionResumenSeleccionada()?.riesgoCodigo).toBe('RIE-005');
 
-    const botonVerFila2 = fixture.nativeElement.querySelector('#panel-evaluaciones tbody tr:nth-child(2) td:nth-child(9) button:nth-child(1)') as HTMLButtonElement;
+    const botonVerFila2 = fixture.nativeElement.querySelector('#panel-evaluaciones tbody tr:nth-child(2) td:last-child button:nth-child(1)') as HTMLButtonElement;
     botonVerFila2.click();
     fixture.detectChanges();
 
@@ -403,14 +618,14 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
   });
 
   it('accion Seguimiento recibe EXACTAMENTE el evaId de la fila seleccionada', () => {
-    const botonSeguimientoFila1 = fixture.nativeElement.querySelector('#panel-evaluaciones tbody tr:nth-child(1) td:nth-child(9) button:last-child') as HTMLButtonElement;
+    const botonSeguimientoFila1 = fixture.nativeElement.querySelector('#panel-evaluaciones tbody tr:nth-child(1) td:last-child button:last-child') as HTMLButtonElement;
     botonSeguimientoFila1.click();
     fixture.detectChanges();
 
     expect(serviceMock.obtenerFlujos).toHaveBeenCalledWith(101);
     expect(component.evaluacionResumenSeleccionada()?.evaId).toBe(101);
 
-    const botonSeguimientoFila2 = fixture.nativeElement.querySelector('#panel-evaluaciones tbody tr:nth-child(2) td:nth-child(9) button:last-child') as HTMLButtonElement;
+    const botonSeguimientoFila2 = fixture.nativeElement.querySelector('#panel-evaluaciones tbody tr:nth-child(2) td:last-child button:last-child') as HTMLButtonElement;
     botonSeguimientoFila2.click();
     fixture.detectChanges();
 

@@ -7,6 +7,25 @@ namespace RL.API.Tests.Features.MatricesRiesgos;
 public sealed class MatricesRiesgosRepositorySqlContractTests
 {
     [Fact]
+    public void OpcionesDeEvaluaciones_ClasificanElContratoExactoDeCadaVersion()
+    {
+        string source = LeerRepositorioMatrices();
+        int start = source.IndexOf(
+            "private async Task<EvaluacionesConsolidadasOpcionesDto> CargarOpcionesEvaluacionesConsolidadasAsync",
+            StringComparison.Ordinal);
+        Assert.True(start >= 0, "No se encontró la consulta de opciones de Evaluaciones.");
+
+        int end = source.IndexOf("\n    private ", start + 1, StringComparison.Ordinal);
+        string method = end > start ? source[start..end] : source[start..];
+        Assert.Contains("v.VER_JSON", method, StringComparison.Ordinal);
+        Assert.Contains("FUS_VERSION_FORMULARIO_ID = v.VER_ID", method, StringComparison.Ordinal);
+        Assert.Contains("EvaluationCalculationContractClassifier", method, StringComparison.Ordinal);
+        Assert.Contains("IncluyeIndicadoresCalculoInstitucional = calculationMode == EvaluationCalculationMode.InstitucionalLegacy", method, StringComparison.Ordinal);
+        Assert.Contains("WHERE v.VER_FAMILIA_ID = :familiaId", method, StringComparison.Ordinal);
+        Assert.DoesNotContain("MATRIZ_RIESGOS_LAFT", method, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ActualizarEvaluacion_NoUsaNombreLegacySingularDeFlujos()
     {
         string source = LeerRepositorioMatrices();

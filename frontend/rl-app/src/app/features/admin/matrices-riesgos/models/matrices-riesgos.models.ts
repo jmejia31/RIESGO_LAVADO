@@ -432,6 +432,7 @@ export interface VersionOpcionConsolidada {
   estado: string;
   vigente: boolean;
   totalEvaluaciones: number;
+  incluyeIndicadoresCalculoInstitucional?: boolean;
 }
 
 export interface RegistradorOpcionConsolidada {

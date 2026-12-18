@@ -3250,13 +3250,21 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                        v.VER_VERSION,
                        v.VER_ESTADO,
                        v.VER_VIGENTE,
-                       COUNT(e.EVA_ID) AS TOTAL_EVALUACIONES
+                       NVL(ev.TOTAL_EVALUACIONES, 0) AS TOTAL_EVALUACIONES,
+                       v.VER_JSON,
+                       CASE WHEN EXISTS (
+                           SELECT 1
+                             FROM RL_MR_FORMULA_USOS fu
+                            WHERE fu.FUS_VERSION_FORMULARIO_ID = v.VER_ID
+                       ) THEN 1 ELSE 0 END AS TIENE_FORMULAS_GOBERNADAS
                   FROM RL_MR_VERSIONES_FORMULARIO v
-                  LEFT JOIN RL_MR_EVALUACIONES_RIESGO e
-                    ON e.EVA_VERSION_ID = v.VER_ID
-                   AND e.EVA_ACTIVO = 1
+                  LEFT JOIN (
+                      SELECT e.EVA_VERSION_ID, COUNT(*) AS TOTAL_EVALUACIONES
+                        FROM RL_MR_EVALUACIONES_RIESGO e
+                       WHERE e.EVA_ACTIVO = 1
+                       GROUP BY e.EVA_VERSION_ID
+                  ) ev ON ev.EVA_VERSION_ID = v.VER_ID
                  WHERE v.VER_FAMILIA_ID = :familiaId
-                 GROUP BY v.VER_ID, v.VER_FAMILIA_ID, v.VER_CODIGO, v.VER_VERSION, v.VER_ESTADO, v.VER_VIGENTE
                  ORDER BY v.VER_VERSION DESC, v.VER_ID DESC"
             : @"
                 SELECT v.VER_ID,
@@ -3265,14 +3273,22 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                        v.VER_VERSION,
                        v.VER_ESTADO,
                        v.VER_VIGENTE,
-                       COUNT(e.EVA_ID) AS TOTAL_EVALUACIONES
+                       NVL(ev.TOTAL_EVALUACIONES, 0) AS TOTAL_EVALUACIONES,
+                       v.VER_JSON,
+                       CASE WHEN EXISTS (
+                           SELECT 1
+                             FROM RL_MR_FORMULA_USOS fu
+                            WHERE fu.FUS_VERSION_FORMULARIO_ID = v.VER_ID
+                       ) THEN 1 ELSE 0 END AS TIENE_FORMULAS_GOBERNADAS
                   FROM RL_MR_VERSIONES_FORMULARIO v
                   JOIN RL_MR_FAMILIAS_FORMULARIO fam
                     ON fam.FAM_ID = v.VER_FAMILIA_ID
-                  LEFT JOIN RL_MR_EVALUACIONES_RIESGO e
-                    ON e.EVA_VERSION_ID = v.VER_ID
-                   AND e.EVA_ACTIVO = 1
-                 GROUP BY v.VER_ID, v.VER_FAMILIA_ID, v.VER_CODIGO, v.VER_VERSION, v.VER_ESTADO, v.VER_VIGENTE, fam.FAM_CODIGO
+                  LEFT JOIN (
+                      SELECT e.EVA_VERSION_ID, COUNT(*) AS TOTAL_EVALUACIONES
+                        FROM RL_MR_EVALUACIONES_RIESGO e
+                       WHERE e.EVA_ACTIVO = 1
+                       GROUP BY e.EVA_VERSION_ID
+                  ) ev ON ev.EVA_VERSION_ID = v.VER_ID
                  ORDER BY fam.FAM_CODIGO ASC, v.VER_VERSION DESC, v.VER_ID DESC";
 
         await using (var cmdVer = CrearComando(sqlVersiones, conn))
@@ -3285,6 +3301,15 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             await using var rVer = await cmdVer.ExecuteReaderAsync();
             while (await rVer.ReadAsync())
             {
+                object definitionValue = rVer.IsDBNull(7) ? string.Empty : rVer.GetValue(7);
+                string definitionJson = definitionValue is Oracle.ManagedDataAccess.Types.OracleClob clob
+                    ? clob.Value
+                    : definitionValue.ToString() ?? string.Empty;
+                bool hasGovernedBindings = Convert.ToInt32(rVer.GetValue(8)) == 1;
+                EvaluationCalculationMode calculationMode = EvaluationCalculationContractClassifier
+                    .Classify(definitionJson, hasGovernedBindings)
+                    .Mode;
+
                 opciones.Versiones.Add(new VersionOpcionConsolidadaDto
                 {
                     VerId = rVer.GetInt64(0),
@@ -3293,7 +3318,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                     VersionNumero = rVer.GetInt32(3),
                     Estado = rVer.GetString(4),
                     Vigente = Convert.ToInt32(rVer.GetValue(5)) == 1,
-                    TotalEvaluaciones = Convert.ToInt32(rVer.GetValue(6))
+                    TotalEvaluaciones = Convert.ToInt32(rVer.GetValue(6)),
+                    IncluyeIndicadoresCalculoInstitucional = calculationMode == EvaluationCalculationMode.InstitucionalLegacy
                 });
             }
         }
