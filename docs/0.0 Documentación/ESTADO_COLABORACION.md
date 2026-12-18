@@ -8133,3 +8133,16 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Evidencia:** `docs/certificaciones/ISSUE-66-P06-CORRECCION-UAT-2026-12-17.md` y checksum. El SHA publicado y el Quality Gate se completarán en el registro de entrega de Issue #66; no se declara P06 certificado. No Oracle, no backend, no P07/P12.
 
 ---
+
+# ESTADO VIGENTE — 2026-12-17 — COD — Issue #66 P06: columnas dinámicas de Evaluaciones
+
+- **Punto de continuación:** corrección focal de las columnas VRI/VRR/nivel residual, sin reimplementar los filtros multifamilia certificados.
+- **Rama/base:** `desarrollo`; HEAD remoto/local inicial `8c7f68ba80c03127130e7c98e947727981ab3713`. `SOURCE_CODE_SHA=7d3513bc18b41a647cfcab240d800f4d7cddd399`.
+- **Resultado:** la clasificación del contrato exacto de versión, no su nombre, gobierna los indicadores institucionales. Consultas multifamilia y contratos incompatibles usan columnas comunes; no se proyectan automáticamente campos del formulario. Estados vacíos y ausencia de formulario publicado son distintos y sin tabla vacía/cabeceras. Se conservan acciones y ordenamiento compatible.
+- **Archivos funcionales:** DTO/resolución en backend; consulta SQL de opciones de versión; modelos Angular; `MatricesRiesgosComponent` HTML/TS; pruebas focales Angular y prueba contractual .NET. Detalle y líneas en [`ISSUE-66-P06-COLUMNAS-DINAMICAS-2026-12-17.md`](../certificaciones/ISSUE-66-P06-COLUMNAS-DINAMICAS-2026-12-17.md).
+- **Pruebas ejecutadas:** Angular 1 spec / 23 PASS; .NET `MatricesRiesgosRepositorySqlContractTests` 20 PASS / 0 fallos; diff staged check PASS; validador de enlaces PASS (295 Markdown, 370 locales). Son pruebas automatizadas focales/sintéticas.
+- **Pendiente:** Oracle XE físico, API/navegador y datos reales no verificados porque el destino de base de datos del proceso activo no fue acreditado como XE descartable. No se enviaron solicitudes ni se reinició servicio. No se ejecutaron suite general ni Gate local. UAT real de Prueba v2 (#113/#114), Matriz LA/FT v1, mezcla y familia sin registros, CI del SHA publicado y aceptación de Javier pendientes.
+- **Respaldo privado:** `database_custodia_local/Respaldos/Issue-66-Evaluaciones-Columnas/20261217-175925228`, ocho archivos verificados; manifiesto SHA-256 `8E0D93E8DE70B81FB5ED74B20391E0E524033444045F30F61FB1BEAD56740450`.
+- **Preservación:** owner diffs y no rastreados permanecen fuera del stage; en particular los iconos del consolidado no se incluyeron aunque comparten archivo HTML. Sin cambios Oracle, exportaciones, filtros, temas, `main`, producción ni puntos posteriores.
+- **Expediente:** SHA-256 `8D39B2407FBDFFFF15EE1B5C1BFD6728DEEA3FE732B9C1D1CF5484168BA95A20`; sidecar publicado junto al Markdown. Evidence commit y enlace remoto se registran en el apunte de publicación. `P06=OPEN`; `READY_FOR_OWNER_UAT`; no se declara certificación.
+- **Estado Git al corte:** el código está comprometido localmente; documentación/evidencia se agregará de forma selectiva. Push todavía no realizado. Próximo paso: metadatos finales de evidencia, commit documental, un solo push a `origin/desarrollo`, verificar remoto y reportar estado de CI sin afirmar resultados anticipados.
