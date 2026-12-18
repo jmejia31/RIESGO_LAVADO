@@ -1,3 +1,15 @@
+# ESTADO VIGENTE — COD — Issue #66 P07-R2 compatibilidad de «Ver evaluación» (2026-12-17 21:22 -06:00)
+
+- **Rama/SHA base:** `desarrollo`, HEAD local=`origin/desarrollo`=`e4a9c96ea9a95a7de57340af7e8c096babf488b5` antes de R2. Se preservaron sin stage los cambios y archivos no rastreados preexistentes del propietario/ANTIG.
+- **Incidente:** Gate [50212925781](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50212925781) terminó `failure` por dos E2E de compatibilidad del modal al usar «Ver evaluación»; 109 E2E PASS, 2 FAIL, 7 SKIP. Los pasos de build, lint y Oracle XE ejecutados antes del bloque E2E aparecen SUCCESS en GitHub.
+- **Causa/corrección R2:** el renderer de detalle dinámico P07 funcionaba, pero el modal abierto desde la tabla Evaluaciones conservaba el título/etiquetas accesibles «Matriz completa». Se añade una presentación contextual para entrada desde Evaluaciones, preservando el modal y las etiquetas originales al entrar desde otros orígenes. Se agregan aserciones al spec P07; no se cambia backend, endpoints, exportaciones, filtros, permisos ni datos.
+- **`SOURCE_CODE_SHA`:** `9cbdbe58e3c0005cb42d65a62140aa7d230bd80f`.
+- **Archivos R2:** `matrices-riesgos.component.ts`, `.html`, `.p07-detalle-dinamico.spec.ts`; expediente P07, bitácora y este estado. Los hunks preexistentes de iconos Consultar/Restablecer del HTML permanecen ajenos y fuera del stage.
+- **Verificación:** diff revisado y `git diff --cached --check` PASS antes del commit de código. Sin pruebas/build/lint/Playwright/Docker/Oracle locales; Gate remoto del nuevo SHA pendiente. UAT manual corresponde a Javier.
+- **Punto de control:** `P07=OPEN_PENDING_GATE_CHAT_REVIEW_AND_OWNER_UAT`; `P08=NOT_STARTED`. No certifica P07 ni la Issue #66.
+
+---
+
 # ESTADO VIGENTE — ANTIG — Issue #66 Filtros Multifamilia en Pestaña «Evaluaciones» (Reutilización P05/P06) + Gate VERDE `50169042818` (2026-12-17 16:30 -06:00)
 
 - **Quality Gate integral aprobado:** [50169042818](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50169042818) sobre `SOURCE_CODE_SHA=42a965231b415fa36b4a35e0c455e7a8cf4faa0f` — **`completed / success`** (**58/58 pasos PASS, 0 FAIL, 0 SKIP**, 21m 38s; `Detect CI scope`: `6/6 PASS`).

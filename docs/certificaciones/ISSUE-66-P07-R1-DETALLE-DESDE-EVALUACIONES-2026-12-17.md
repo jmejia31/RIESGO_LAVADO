@@ -40,3 +40,20 @@ También se detectó que `ValidateVersionHash` aceptaba un hash vacío al omitir
 
 `P07_R1=IMPLEMENTED_PENDING_REMOTE_GATE_AND_OWNER_UAT`
 `P07_OWNER_UAT=PENDING` · `CHAT_REVIEW=PENDING` · `P07_CLOSED=NO` · `P08=NOT_STARTED`
+
+---
+
+## Rectificación P07-R2 — compatibilidad del modal de Evaluaciones
+
+- **Fecha/hora local:** 2026-12-17 21:22 -06:00 (actualización posterior al Gate; el SHA de esta rectificación se registra en el handoff publicado).
+- **`R2_SOURCE_CODE_SHA`:** `9cbdbe58e3c0005cb42d65a62140aa7d230bd80f` (`fix(matrices): preserve evaluation detail modal contract`).
+- **Hallazgo CI primario:** [Quality Gate 50212925781](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50212925781), `completed / failure`, `HEAD=e4a9c96ea9a95a7de57340af7e8c096babf488b5`. Sus validadores, ESLint, build Release y pasos Oracle XE anteriores al quality gate completaron sin fallos; el bloque E2E de `run_quality_gates.ps1` registró `109 passed`, `2 failed`, `7 skipped`.
+- **Falla 1:** `matrices-uat-integral.spec.ts:424`, “Vista de evaluación presenta su acción de cierre de footer icon-only”; el flujo P07 abría el modal dinámico correcto, pero su botón de pie conservaba `aria-label="Cerrar Matriz completa"` y no el contrato de la acción «Ver evaluación» (`Cerrar vista de evaluación`).
+- **Falla 2:** `matrices-uat-integral.spec.ts:1924`, H5-B; el modal dinámico no exponía el selector histórico `#titulo-modal-ver`, esperado para identificar `Evaluación #20`. No se observó en ese escenario evidencia de 404; el fallo fue de compatibilidad de presentación/accesibilidad.
+- **Causa raíz:** el cambio R1 reutilizó `abrirMatrizCompleta` y su proyección dinámica, pero no adaptó el título ni las etiquetas accesibles a la entrada desde la tabla «Evaluaciones». La vista desde «Evaluaciones Consolidadas» debe conservar su identidad «Matriz completa».
+- **Corrección quirúrgica R2:** el flujo compartido conserva el renderer P07, cargas, validación de `EVA_ID`/`VER_ID`, guardas de respuestas tardías y modo lectura. Un indicador de contexto diferencia únicamente la presentación cuando el origen es «Evaluaciones»: título con ID de evaluación, nombre accesible del cierre superior `Cerrar vista` y cierre de pie `Cerrar vista de evaluación`. Al entrar desde otros orígenes se conservan los nombres de «Matriz completa». Cerrar limpia el contexto. Se añadieron aserciones al spec P07 existente para fijar esos contratos y la proyección dinámica.
+- **Archivos de código R2:** `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.ts`, `.../matrices-riesgos.component.html` y `.../matrices-riesgos.component.p07-detalle-dinamico.spec.ts`. No se modificó el E2E existente, el backend, consultas, permisos, P05/P06, exportaciones, Oracle, `main` ni producción.
+- **Verificación de esta intervención:** revisión del diff causal y de los dos selectores en los logs remotos; `git diff --check` PASS. No se ejecutaron pruebas, build, lint, Playwright, Docker ni Oracle localmente, según las restricciones P07. Las nuevas aserciones y regresiones quedan para el Gate remoto del SHA correctivo.
+- **Gate R2:** pendiente hasta que concluya el workflow único disparado por la publicación consolidada. El Gate `50212925781` permanece FAILURE y no se presenta como PASS ni como validación del arreglo R2.
+- **`EVIDENCE_COMMIT_SHA`:** se incorpora en el siguiente commit de metadatos después de publicar el expediente; el `SOURCE_CODE_SHA` corregido es `9cbdbe58e3c0005cb42d65a62140aa7d230bd80f`.
+- **Límites/aceptación:** no hubo UAT manual; Javier conserva aceptación visual/funcional y CHAT la revisión independiente. `P07=OPEN`; no se declara certificación ni se inicia P08.
