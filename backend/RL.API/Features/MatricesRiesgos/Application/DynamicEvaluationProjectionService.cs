@@ -72,6 +72,17 @@ public sealed class DynamicEvaluationProjectionService(
                 timer.ElapsedMilliseconds);
             return ServiceResult<DynamicEvaluationProjectionDto>.Conflict(exception.Message);
         }
+        catch (DynamicEvaluationProjectionIntegrityException exception)
+        {
+            timer.Stop();
+            logger.LogWarning(
+                exception,
+                "Relación histórica incompleta al consultar evaluación dinámica. EvaluationId={EvaluationId}, DurationMs={DurationMs}",
+                evaluationId,
+                timer.ElapsedMilliseconds);
+            return ServiceResult<DynamicEvaluationProjectionDto>.Conflict(
+                "La evaluación tiene relaciones históricas incompletas. No se sustituyó su versión ni se alteraron sus datos.");
+        }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
@@ -121,6 +132,12 @@ public sealed class DynamicEvaluationProjectionService(
         catch (DynamicEvaluationProjectionException exception)
         {
             return ServiceResult<IReadOnlyDictionary<long, DynamicEvaluationProjectionDto>>.Conflict(exception.Message);
+        }
+        catch (DynamicEvaluationProjectionIntegrityException exception)
+        {
+            logger.LogWarning(exception, "Una consulta por lotes encontró relaciones históricas incompletas.");
+            return ServiceResult<IReadOnlyDictionary<long, DynamicEvaluationProjectionDto>>.Conflict(
+                "Una evaluación seleccionada tiene relaciones históricas incompletas. No se sustituyó su versión ni se alteraron sus datos.");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

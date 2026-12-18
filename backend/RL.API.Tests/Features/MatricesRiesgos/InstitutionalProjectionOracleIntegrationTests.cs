@@ -1571,6 +1571,218 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
         }
     }
 
+    [Fact]
+    [Trait("Category", "Block6OracleIntegration")]
+    public async Task P10_HistoricalVersionAndLinkedRowsRemainBoundToTheirEvaluationAndTypedAncestor()
+    {
+        if (!string.Equals(Environment.GetEnvironmentVariable("RL_BLOCK6_ORACLE_INTEGRATION_REQUIRED"), "true", StringComparison.OrdinalIgnoreCase)) return;
+        string connectionString = OracleTestDatabaseProfile.RequireLocalXeConnection(
+            Environment.GetEnvironmentVariable("BLOCK6_ORACLE_CONNECTION_STRING"));
+        await using var connection = CreateConnection(connectionString);
+        await OpenWithRetryAsync(connection);
+        await EnsureFixtureTablesAsync(connection);
+        try
+        {
+            await ExecuteAsync(connection,
+                "CREATE TABLE RL_MR_EVALUACIONES_CONTROL (ECO_ID NUMBER(15) PRIMARY KEY,ECO_CONTROL_ID NUMBER(15),ECO_EFECTIVIDAD NUMBER(5,2),ECO_COMENTARIO VARCHAR2(500))");
+        }
+        catch (OracleException exception) when (exception.Number == 955) { }
+
+        long stamp = Random.Shared.NextInt64(100_000_000_000_000, 900_000_000_000_000);
+        long familyId = stamp + 70, otherFamilyId = stamp + 71, versionV1Id = stamp + 80, versionV2Id = stamp + 81;
+        long riskId = stamp + 100, evaluationA = stamp + 200, evaluationB = stamp + 201;
+        long versionOrphanFamilyId = stamp + 82, versionAlternateFamilyId = stamp + 83;
+        long missingRiskId = stamp + 9_000, missingFamilyId = stamp + 9_001;
+        long evaluationMissingVersion = stamp + 202, evaluationMissingRisk = stamp + 203, evaluationMissingFamily = stamp + 204;
+        long controlA = stamp + 400, controlB = evaluationA, planA = stamp + 300, planB = controlB;
+        long activityA1 = stamp + 500, activityA2 = stamp + 501, activityB = planA;
+        long evidenceA1 = stamp + 600, evidenceA2 = stamp + 601, evidenceB = stamp + 602, evidenceWrongType = stamp + 603;
+        long alertA = stamp + 700, alertB = stamp + 701, monitorA = stamp + 710, monitorB = stamp + 711;
+        long ecoA1 = stamp + 720, ecoA2 = stamp + 721, ecoB = stamp + 722;
+        const long userId = 987654;
+        DateTime eventDate = new(2026, 12, 18, 10, 0, 0);
+        const string formV1 = """
+        {"catalogos":[{"codigo":"CAT_P10_ESTADO","revisionId":31,"nombre":"Estados V1","elementos":[{"codigo":"A","etiqueta":"Activo V1"}]}],
+         "secciones":[{"id":"s1","orden":1,"titulo":"V1","campos":[{"id":"f_estado_v1","clave":"estado_v1","etiqueta":"Estado V1","tipo":"select","catalogoCodigo":"CAT_P10_ESTADO","orden":1}]}]}
+        """;
+        const string formV2 = """
+        {"catalogos":[{"codigo":"CAT_P10_ESTADO","revisionId":32,"nombre":"Estados V2","elementos":[{"codigo":"B","etiqueta":"En revisión V2"},{"codigo":"C","etiqueta":"Cerrado V2"}]}],
+         "secciones":[{"id":"s1","orden":1,"titulo":"V2","campos":[{"id":"f_estados_v2","clave":"estados_v2","etiqueta":"Estados nuevos","tipo":"multiselect","catalogoCodigo":"CAT_P10_ESTADO","orden":1}]}]}
+        """;
+        string hashV1 = DynamicEvaluationProjectionMapper.ComputeCanonicalSha256(formV1);
+        string hashV2 = DynamicEvaluationProjectionMapper.ComputeCanonicalSha256(formV2);
+        string answersA = "{\"estado_v1\":\"A\"}", calculationsA = "{\"resultado\":1}";
+        string answersB = "{\"estados_v2\":[\"B\",\"C\"]}", calculationsB = "{\"resultado\":2}";
+        try
+        {
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_FAMILIAS_FORMULARIO (FAM_ID,FAM_CODIGO,FAM_NOMBRE,FAM_DESCRIPCION,FAM_ACTIVO,FAM_ARCHIVADA,FAM_PREDETERMINADA,FAM_FECHA_CREACION) VALUES (:id,:code,:name,'P10 synthetic history',1,0,:defaultValue,SYSDATE)",
+                ("id", familyId), ("code", $"P10-{stamp}"), ("name", "P10 histórica"), ("defaultValue", 0));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_FAMILIAS_FORMULARIO (FAM_ID,FAM_CODIGO,FAM_NOMBRE,FAM_DESCRIPCION,FAM_ACTIVO,FAM_ARCHIVADA,FAM_PREDETERMINADA,FAM_FECHA_CREACION) VALUES (:id,:code,:name,'P10 synthetic default',1,0,0,SYSDATE)",
+                ("id", otherFamilyId), ("code", $"P10-D-{stamp}"), ("name", "P10 nueva predeterminada"));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_VERSIONES_FORMULARIO (VER_ID,VER_FAMILIA_ID,VER_CODIGO,VER_VERSION,VER_JSON,VER_HASH,VER_ESTADO,VER_VIGENTE,VER_FECHA_CREACION,VER_USR_CREACION) VALUES (:id,:family,:code,1,:json,:hash,'PUBLISHED',0,SYSDATE,:usr)",
+                ("id", versionV1Id), ("family", familyId), ("code", $"P10V1-{stamp}"), ("json", formV1), ("hash", hashV1), ("usr", userId));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_VERSIONES_FORMULARIO (VER_ID,VER_FAMILIA_ID,VER_CODIGO,VER_VERSION,VER_JSON,VER_HASH,VER_ESTADO,VER_VIGENTE,VER_FECHA_CREACION,VER_USR_CREACION) VALUES (:id,:family,:code,2,:json,:hash,'PUBLISHED',1,SYSDATE,:usr)",
+                ("id", versionV2Id), ("family", familyId), ("code", $"P10V2-{stamp}"), ("json", formV2), ("hash", hashV2), ("usr", userId));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_VERSIONES_FORMULARIO (VER_ID,VER_FAMILIA_ID,VER_CODIGO,VER_VERSION,VER_JSON,VER_HASH,VER_ESTADO,VER_VIGENTE,VER_FECHA_CREACION,VER_USR_CREACION) VALUES (:id,:family,:code,3,:json,:hash,'PUBLISHED',0,SYSDATE,:usr)",
+                ("id", versionOrphanFamilyId), ("family", missingFamilyId), ("code", $"P10-ORPHAN-{stamp}"), ("json", formV1), ("hash", hashV1), ("usr", userId));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_VERSIONES_FORMULARIO (VER_ID,VER_FAMILIA_ID,VER_CODIGO,VER_VERSION,VER_JSON,VER_HASH,VER_ESTADO,VER_VIGENTE,VER_FECHA_CREACION,VER_USR_CREACION) VALUES (:id,:family,:code,1,:json,:hash,'PUBLISHED',1,SYSDATE,:usr)",
+                ("id", versionAlternateFamilyId), ("family", otherFamilyId), ("code", $"P10-ALT-{stamp}"), ("json", formV2), ("hash", hashV2), ("usr", userId));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_RIESGOS VALUES (:id,:code,'P10 shared risk','Synthetic relation fixture',1,:usr,SYSDATE)",
+                ("id", riskId), ("code", $"P10-R-{stamp}"), ("usr", userId));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_EVALUACIONES_RIESGO (EVA_ID,EVA_RIESGO_ID,EVA_VERSION_ID,EVA_DATOS_JSON,EVA_CALCULOS_JSON,EVA_FECHA_REGISTRO,EVA_USR_REGISTRO,EVA_VERSION_ROW,EVA_ACTIVO) VALUES (:id,:risk,:version,:answers,:calculations,:registered,:usr,1,1)",
+                ("id", evaluationA), ("risk", riskId), ("version", versionV1Id), ("answers", answersA), ("calculations", calculationsA), ("registered", eventDate), ("usr", userId));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_EVALUACIONES_RIESGO (EVA_ID,EVA_RIESGO_ID,EVA_VERSION_ID,EVA_DATOS_JSON,EVA_CALCULOS_JSON,EVA_FECHA_REGISTRO,EVA_USR_REGISTRO,EVA_VERSION_ROW,EVA_ACTIVO) VALUES (:id,:risk,:version,:answers,:calculations,:registered,:usr,2,1)",
+                ("id", evaluationB), ("risk", riskId), ("version", versionV2Id), ("answers", answersB), ("calculations", calculationsB), ("registered", eventDate), ("usr", userId));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_EVALUACIONES_RIESGO (EVA_ID,EVA_RIESGO_ID,EVA_VERSION_ID,EVA_DATOS_JSON,EVA_CALCULOS_JSON,EVA_FECHA_REGISTRO,EVA_USR_REGISTRO,EVA_VERSION_ROW,EVA_ACTIVO) VALUES (:id,:risk,:version,'{}','{}',:registered,:usr,3,1)",
+                ("id", evaluationMissingVersion), ("risk", riskId), ("version", stamp + 9_002), ("registered", eventDate), ("usr", userId));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_EVALUACIONES_RIESGO (EVA_ID,EVA_RIESGO_ID,EVA_VERSION_ID,EVA_DATOS_JSON,EVA_CALCULOS_JSON,EVA_FECHA_REGISTRO,EVA_USR_REGISTRO,EVA_VERSION_ROW,EVA_ACTIVO) VALUES (:id,:risk,:version,'{}','{}',:registered,:usr,4,1)",
+                ("id", evaluationMissingRisk), ("risk", missingRiskId), ("version", versionV2Id), ("registered", eventDate), ("usr", userId));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_EVALUACIONES_RIESGO (EVA_ID,EVA_RIESGO_ID,EVA_VERSION_ID,EVA_DATOS_JSON,EVA_CALCULOS_JSON,EVA_FECHA_REGISTRO,EVA_USR_REGISTRO,EVA_VERSION_ROW,EVA_ACTIVO) VALUES (:id,:risk,:version,'{}','{}',:registered,:usr,5,1)",
+                ("id", evaluationMissingFamily), ("risk", riskId), ("version", versionOrphanFamilyId), ("registered", eventDate), ("usr", userId));
+
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_CONTROLES_RIESGO VALUES (:id,:eva,'PREVENTIVO','Control A','MANUAL','ACTIVO','VIGENTE',80)", ("id", controlA), ("eva", evaluationA));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_CONTROLES_RIESGO VALUES (:id,:eva,'DETECTIVO','Control B','MANUAL','ACTIVO','EN_REVISION',60)", ("id", controlB), ("eva", evaluationB));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_PLANES VALUES (:id,:eva,'Plan A',10,100,:start,:finish,'PENDIENTE','Seguimiento A','Responsable A','Recursos A')", ("id", planA), ("eva", evaluationA), ("start", eventDate), ("finish", eventDate.AddDays(30)));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_PLANES VALUES (:id,:eva,'Plan B',20,200,:start,:finish,'EN_PROCESO','Seguimiento B','Responsable B','Recursos B')", ("id", planB), ("eva", evaluationB), ("start", eventDate), ("finish", eventDate.AddDays(45)));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_ACTIVIDADES VALUES (:id,:plan,'Actividad A1','Equipo A',10,:start,:finish,'PENDIENTE')", ("id", activityA1), ("plan", planA), ("start", eventDate), ("finish", eventDate.AddDays(10)));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_ACTIVIDADES VALUES (:id,:plan,'Actividad A2','Equipo A',20,:start,:finish,'EN_PROCESO')", ("id", activityA2), ("plan", planA), ("start", eventDate), ("finish", eventDate.AddDays(20)));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_ACTIVIDADES VALUES (:id,:plan,'Actividad B','Equipo B',30,:start,:finish,'EN_PROCESO')", ("id", activityB), ("plan", planB), ("start", eventDate), ("finish", eventDate.AddDays(30)));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_SENALES_ALERTA VALUES (:id,:eva,'ALERTA_A','Indicador A','ACTIVO',:date)", ("id", alertA), ("eva", evaluationA), ("date", eventDate));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_SENALES_ALERTA VALUES (:id,:eva,'ALERTA_B','Indicador B','ACTIVO',:date)", ("id", alertB), ("eva", evaluationB), ("date", eventDate.AddDays(1)));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_AUTOMONITOREO (MON_ID,MON_EVALUACION_ID,MON_ESTADO_RIESGO,MON_ESTADO_CONTR,MON_RESULTADO,MON_USR_ID,MON_OBSERVACIONES_AREA,MON_OBSERVACIONES_UGR,MON_FECHA) VALUES (:id,:eva,:state,'VIGENTE','P10',:usr,:area,:ugr,:date)", ("id", monitorA), ("eva", evaluationA), ("state", "ALTO"), ("usr", userId), ("area", "A-area"), ("ugr", "A-ugr"), ("date", eventDate));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_AUTOMONITOREO (MON_ID,MON_EVALUACION_ID,MON_ESTADO_RIESGO,MON_ESTADO_CONTR,MON_RESULTADO,MON_USR_ID,MON_OBSERVACIONES_AREA,MON_OBSERVACIONES_UGR,MON_FECHA) VALUES (:id,:eva,:state,'VIGENTE','P10',:usr,:area,:ugr,:date)", ("id", monitorB), ("eva", evaluationB), ("state", "BAJO"), ("usr", userId), ("area", "B-area"), ("ugr", "B-ugr"), ("date", eventDate.AddDays(1)));
+            await InsertEvidenceAsync(connection, evidenceA1, "p10-a1.pdf", eventDate, controlA, userId);
+            await InsertEvidenceAsync(connection, evidenceA2, "p10-a2.pdf", eventDate.AddDays(1), controlA, userId);
+            await InsertEvidenceAsync(connection, evidenceB, "p10-b.pdf", eventDate, controlB, userId);
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_EVIDENCIAS (EVI_ID,EVI_NOMBRE_ARCHIVO,EVI_EXTENSION,EVI_TAMANO,EVI_HASH,EVI_RUTA,EVI_USR_CREACION,EVI_FECHA_CREACION) VALUES (:id,:name,'.pdf',1,'P10-WRONG-TYPE','/p10',:usr,:date)",
+                ("id", evidenceWrongType), ("name", "p10-plan-only.pdf"), ("usr", userId), ("date", eventDate));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_EVIDENCIAS_VINCULOS (EVV_ID,EVV_EVIDENCIA_ID,EVV_TIPO_ENTIDAD,EVV_ENTIDAD_ID,EVV_USR_CREACION,EVV_FECHA_CREACION) VALUES (:link,:evidence,'PLAN',:entity,:usr,:date)",
+                ("link", stamp + 1_900), ("evidence", evidenceWrongType), ("entity", controlB), ("usr", userId), ("date", eventDate));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_EVALUACIONES_CONTROL VALUES (:id,:control,95,'A-eco-1')", ("id", ecoA1), ("control", controlA));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_EVALUACIONES_CONTROL VALUES (:id,:control,90,'A-eco-2')", ("id", ecoA2), ("control", controlA));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_EVALUACIONES_CONTROL VALUES (:id,:control,55,'B-eco')", ("id", ecoB), ("control", controlB));
+
+            await ExecuteAsync(connection, "UPDATE RL_MR_FAMILIAS_FORMULARIO SET FAM_ARCHIVADA=1 WHERE FAM_ID=:id", ("id", familyId));
+
+            async Task<string[]> FingerprintAsync()
+            {
+                return
+                [
+                    await ScalarTextAsync(connection, "SELECT VER_JSON FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id", ("id", versionV1Id)),
+                    await ScalarTextAsync(connection, "SELECT VER_HASH FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id", ("id", versionV1Id)),
+                    await ScalarTextAsync(connection, "SELECT VER_JSON FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id", ("id", versionV2Id)),
+                    await ScalarTextAsync(connection, "SELECT VER_HASH FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id", ("id", versionV2Id)),
+                    await ScalarTextAsync(connection, "SELECT VER_JSON FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id", ("id", versionAlternateFamilyId)),
+                    await ScalarTextAsync(connection, "SELECT VER_HASH FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id", ("id", versionAlternateFamilyId)),
+                    await ScalarTextAsync(connection, "SELECT EVA_DATOS_JSON FROM RL_MR_EVALUACIONES_RIESGO WHERE EVA_ID=:id", ("id", evaluationA)),
+                    await ScalarTextAsync(connection, "SELECT EVA_CALCULOS_JSON FROM RL_MR_EVALUACIONES_RIESGO WHERE EVA_ID=:id", ("id", evaluationA)),
+                    await ScalarTextAsync(connection, "SELECT EVA_DATOS_JSON FROM RL_MR_EVALUACIONES_RIESGO WHERE EVA_ID=:id", ("id", evaluationB)),
+                    await ScalarTextAsync(connection, "SELECT EVA_CALCULOS_JSON FROM RL_MR_EVALUACIONES_RIESGO WHERE EVA_ID=:id", ("id", evaluationB)),
+                    (await ScalarLongAsync(connection, "SELECT COUNT(*) FROM RL_MR_CONTROLES_RIESGO WHERE CON_EVALUACION_ID IN (:a,:b)", ("a", evaluationA), ("b", evaluationB))).ToString(),
+                    (await ScalarLongAsync(connection, "SELECT COUNT(*) FROM RL_MR_PLANES WHERE PLA_EVALUACION_ID IN (:a,:b)", ("a", evaluationA), ("b", evaluationB))).ToString(),
+                    (await ScalarLongAsync(connection, "SELECT COUNT(*) FROM RL_MR_ACTIVIDADES WHERE ACT_PLAN_ID IN (:a,:b)", ("a", planA), ("b", planB))).ToString(),
+                    (await ScalarLongAsync(connection, "SELECT COUNT(*) FROM RL_MR_EVALUACIONES_CONTROL WHERE ECO_CONTROL_ID IN (:a,:b)", ("a", controlA), ("b", controlB))).ToString(),
+                    (await ScalarLongAsync(connection, "SELECT COUNT(*) FROM RL_MR_EVIDENCIAS_VINCULOS WHERE EVV_EVIDENCIA_ID IN (:a,:b,:c,:d)", ("a", evidenceA1), ("b", evidenceA2), ("c", evidenceB), ("d", evidenceWrongType))).ToString()
+                ];
+            }
+
+            string[] before = await FingerprintAsync();
+            var database = new OracleDbContext(WithoutPooling(connectionString));
+            var dynamicRepository = new DynamicEvaluationProjectionReadRepository(database);
+            IReadOnlyDictionary<long, DynamicEvaluationSnapshot> historical =
+                await dynamicRepository.ReadManyAsync([evaluationA, evaluationB], userId, CancellationToken.None);
+            Assert.Equal(2, historical.Count);
+            Assert.Equal(versionV1Id, historical[evaluationA].VersionId);
+            Assert.Equal(formV1, historical[evaluationA].VersionJson);
+            Assert.Equal(hashV1, historical[evaluationA].VersionHash);
+            Assert.Equal(versionV2Id, historical[evaluationB].VersionId);
+            Assert.Equal(formV2, historical[evaluationB].VersionJson);
+            Assert.Equal(hashV2, historical[evaluationB].VersionHash);
+            Assert.True(historical[evaluationA].FamilyArchived);
+            Assert.False(historical[evaluationA].VersionCurrent);
+            Assert.True(historical[evaluationB].VersionCurrent);
+
+            var dynamicMapper = new DynamicEvaluationProjectionMapper();
+            DynamicEvaluationProjectionDto mappedV1 = dynamicMapper.Map(historical[evaluationA]);
+            DynamicEvaluationProjectionDto mappedV2 = dynamicMapper.Map(historical[evaluationB]);
+            DynamicEvaluationFieldDto fieldV1 = Assert.Single(mappedV1.Secciones[0].Campos);
+            DynamicEvaluationFieldDto fieldV2 = Assert.Single(mappedV2.Secciones[0].Campos);
+            Assert.Equal("Activo V1", fieldV1.ValorVisible);
+            Assert.Equal(31L, fieldV1.CatalogRevisionId);
+            Assert.Equal("En revisión V2, Cerrado V2", fieldV2.ValorVisible);
+            Assert.Equal(32L, fieldV2.CatalogRevisionId);
+            await Assert.ThrowsAsync<DynamicEvaluationProjectionIntegrityException>(
+                () => dynamicRepository.ReadAsync(evaluationMissingVersion, userId, CancellationToken.None));
+            await Assert.ThrowsAsync<DynamicEvaluationProjectionIntegrityException>(
+                () => dynamicRepository.ReadAsync(evaluationMissingRisk, userId, CancellationToken.None));
+            await Assert.ThrowsAsync<DynamicEvaluationProjectionIntegrityException>(
+                () => dynamicRepository.ReadAsync(evaluationMissingFamily, userId, CancellationToken.None));
+
+            var institutionalRepository = new InstitutionalProjectionReadRepository(database);
+            IReadOnlyDictionary<long, InstitutionalProjectionSnapshot> linked =
+                await institutionalRepository.ReadManyAsync([evaluationA, evaluationB], userId, CancellationToken.None);
+            Assert.Equal(2, linked.Count);
+            Assert.Equal(new[] { controlA }, linked[evaluationA].Controls.Select(control => control.ConId));
+            Assert.Equal(new[] { controlB }, linked[evaluationB].Controls.Select(control => control.ConId));
+            PlanMitigacionDto onlyPlanA = Assert.Single(linked[evaluationA].Mitigation.Planes);
+            PlanMitigacionDto onlyPlanB = Assert.Single(linked[evaluationB].Mitigation.Planes);
+            Assert.Equal(planA, onlyPlanA.PlaId);
+            Assert.Equal(2, onlyPlanA.Actividades.Count);
+            Assert.All(onlyPlanA.Actividades, activity => Assert.Equal(planA, activity.ActPlanId));
+            Assert.Equal(planB, onlyPlanB.PlaId);
+            Assert.Equal(activityB, Assert.Single(onlyPlanB.Actividades).ActId);
+            Assert.Equal(new[] { "ALERTA_A" }, linked[evaluationA].Monitoring.SenalesAlerta.Select(alert => alert.AleCodigo));
+            Assert.Equal(new[] { "ALERTA_B" }, linked[evaluationB].Monitoring.SenalesAlerta.Select(alert => alert.AleCodigo));
+            Assert.Equal("ALTO", linked[evaluationA].Monitoring.EstadoRiesgo);
+            Assert.Equal("BAJO", linked[evaluationB].Monitoring.EstadoRiesgo);
+            var controlEvidenceA = Assert.Single(linked[evaluationA].Monitoring.Controles).Evidencias;
+            Assert.Equal(new[] { "p10-a1.pdf", "p10-a2.pdf" }, controlEvidenceA.Select(evidence => evidence.NombreArchivo));
+            var controlEvidenceB = Assert.Single(linked[evaluationB].Monitoring.Controles).Evidencias;
+            Assert.Equal(new[] { "p10-b.pdf" }, controlEvidenceB.Select(evidence => evidence.NombreArchivo));
+
+            IAuditoriaRepository audit = InterfaceStub.Create<IAuditoriaRepository>(out _);
+            var mitigationRepository = new MatricesRiesgosMitigacionRepository(database, audit);
+            IReadOnlyList<EvaluacionControlDto> historyA = await mitigationRepository.ListarEvaluacionesControlAsync(controlA);
+            IReadOnlyList<EvaluacionControlDto> historyB = await mitigationRepository.ListarEvaluacionesControlAsync(controlB);
+            Assert.Equal(new[] { "A-eco-2", "A-eco-1" }, historyA.Select(item => item.EcoComentario));
+            Assert.Equal(new[] { "B-eco" }, historyB.Select(item => item.EcoComentario));
+
+            Assert.Equal(before, await FingerprintAsync());
+            _output.WriteLine("P10_XE_HISTORY_EXACT_VERSION_AND_CATALOG_PINS=PASS");
+            _output.WriteLine("P10_XE_RELATIONS_EVALUATION_CONTROL_PLAN_ACTIVITY_MONITOR_EVIDENCE=PASS");
+            _output.WriteLine("P10_XE_READS_PRESERVE_JSON_HASH_AND_RELATION_COUNTS=PASS");
+        }
+        finally
+        {
+            if (connection.State != System.Data.ConnectionState.Open) await connection.OpenAsync();
+            foreach (long evidenceId in new[] { evidenceA1, evidenceA2, evidenceB, evidenceWrongType })
+                await ExecuteAsync(connection, "DELETE FROM RL_MR_EVIDENCIAS_VINCULOS WHERE EVV_EVIDENCIA_ID=:id", ("id", evidenceId));
+            foreach (long evidenceId in new[] { evidenceA1, evidenceA2, evidenceB, evidenceWrongType })
+                await ExecuteAsync(connection, "DELETE FROM RL_MR_EVIDENCIAS WHERE EVI_ID=:id", ("id", evidenceId));
+            foreach (long controlId in new[] { controlA, controlB })
+                await ExecuteAsync(connection, "DELETE FROM RL_MR_EVALUACIONES_CONTROL WHERE ECO_CONTROL_ID=:id", ("id", controlId));
+            foreach (long activityId in new[] { activityA1, activityA2, activityB })
+                await ExecuteAsync(connection, "DELETE FROM RL_MR_ACTIVIDADES WHERE ACT_ID=:id", ("id", activityId));
+            foreach (long planId in new[] { planA, planB })
+                await ExecuteAsync(connection, "DELETE FROM RL_MR_PLANES WHERE PLA_ID=:id", ("id", planId));
+            foreach (long controlId in new[] { controlA, controlB })
+                await ExecuteAsync(connection, "DELETE FROM RL_MR_CONTROLES_RIESGO WHERE CON_ID=:id", ("id", controlId));
+            foreach (long alertId in new[] { alertA, alertB })
+                await ExecuteAsync(connection, "DELETE FROM RL_MR_SENALES_ALERTA WHERE ALE_ID=:id", ("id", alertId));
+            foreach (long monitorId in new[] { monitorA, monitorB })
+                await ExecuteAsync(connection, "DELETE FROM RL_MR_AUTOMONITOREO WHERE MON_ID=:id", ("id", monitorId));
+            foreach (long evaluationId in new[] { evaluationA, evaluationB })
+                await ExecuteAsync(connection, "DELETE FROM RL_MR_EVALUACIONES_RIESGO WHERE EVA_ID=:id", ("id", evaluationId));
+            foreach (long evaluationId in new[] { evaluationMissingVersion, evaluationMissingRisk, evaluationMissingFamily })
+                await ExecuteAsync(connection, "DELETE FROM RL_MR_EVALUACIONES_RIESGO WHERE EVA_ID=:id", ("id", evaluationId));
+            foreach (long versionId in new[] { versionV1Id, versionV2Id, versionOrphanFamilyId, versionAlternateFamilyId })
+                await ExecuteAsync(connection, "DELETE FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id", ("id", versionId));
+            foreach (long syntheticFamilyId in new[] { familyId, otherFamilyId })
+                await ExecuteAsync(connection, "DELETE FROM RL_MR_FAMILIAS_FORMULARIO WHERE FAM_ID=:id", ("id", syntheticFamilyId));
+            await ExecuteAsync(connection, "DELETE FROM RL_MR_RIESGOS WHERE RIE_ID=:id", ("id", riskId));
+        }
+    }
+
     private static async Task InsertEvidenceAsync(OracleConnection connection,long id,string name,DateTime date,long controlId,long userId)
     {
         await ExecuteAsync(connection,"INSERT INTO RL_MR_EVIDENCIAS (EVI_ID,EVI_NOMBRE_ARCHIVO,EVI_EXTENSION,EVI_TAMANO,EVI_HASH,EVI_RUTA,EVI_USR_CREACION,EVI_FECHA_CREACION) VALUES (:id,:name,'.pdf',1,'BLOCK6-FIXTURE','/block6-fixture',:usr,:fixtureDate)",("id",id),("name",name),("usr",userId),("fixtureDate",date));

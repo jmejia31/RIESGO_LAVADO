@@ -95,6 +95,47 @@ public sealed class DynamicEvaluationProjectionTests
     }
 
     [Fact]
+    public void Map_SameFamilyV1AfterDefaultMovesToV2_UsesEachVersionCatalogAndFieldContract()
+    {
+        const string versionV1 = """
+        {
+          "catalogos": [{"codigo":"CAT_ESTADO","revisionId":31,"nombre":"Estados V1","elementos":[{"codigo":"A","etiqueta":"Activo V1"}]}],
+          "secciones": [{"id":"s1","orden":1,"titulo":"Versión 1","campos":[
+            {"id":"f_estado_v1","clave":"estado_v1","etiqueta":"Estado V1","tipo":"select","catalogoCodigo":"CAT_ESTADO","orden":1}
+          ]}]
+        }
+        """;
+        const string versionV2 = """
+        {
+          "catalogos": [{"codigo":"CAT_ESTADO","revisionId":32,"nombre":"Estados V2","elementos":[{"codigo":"B","etiqueta":"En revisión V2"},{"codigo":"C","etiqueta":"Cerrado V2"}]}],
+          "secciones": [{"id":"s1","orden":1,"titulo":"Versión 2","campos":[
+            {"id":"f_estados_v2","clave":"estados_v2","etiqueta":"Estados nuevos","tipo":"multiselect","catalogoCodigo":"CAT_ESTADO","orden":1}
+          ]}]
+        }
+        """;
+
+        DynamicEvaluationProjectionDto historicalV1 = _mapper.Map(CreateSnapshot(
+            601, 77, "FAM_HIST", 701, 1, versionV1, "{\"estado_v1\":\"A\"}", "{\"resultado\":1}"));
+        DynamicEvaluationProjectionDto currentV2 = _mapper.Map(CreateSnapshot(
+            602, 77, "FAM_HIST", 702, 2, versionV2, "{\"estados_v2\":[\"B\",\"C\"]}", "{\"resultado\":2}"));
+
+        DynamicEvaluationFieldDto oldField = Assert.Single(historicalV1.Secciones[0].Campos);
+        DynamicEvaluationFieldDto currentField = Assert.Single(currentV2.Secciones[0].Campos);
+        Assert.Equal(701L, historicalV1.VersionId);
+        Assert.Equal("estado_v1", oldField.Clave);
+        Assert.Equal("select", oldField.Tipo);
+        Assert.Equal("Activo V1", oldField.ValorVisible);
+        Assert.Equal((long?)31, oldField.CatalogRevisionId);
+        Assert.Equal(702L, currentV2.VersionId);
+        Assert.Equal("estados_v2", currentField.Clave);
+        Assert.Equal("multiselect", currentField.Tipo);
+        Assert.Equal("En revisión V2, Cerrado V2", currentField.ValorVisible);
+        Assert.Equal((long?)32, currentField.CatalogRevisionId);
+        Assert.Equal(1L, Convert.ToInt64(historicalV1.ResumenCalculosPersistidos["resultado"]));
+        Assert.Equal(2L, Convert.ToInt64(currentV2.ResumenCalculosPersistidos["resultado"]));
+    }
+
+    [Fact]
     public void Map_DistinguishesZeroFalseNullEmptyPendingNotCapturedNotApplicableAndHistoricalCatalogs()
     {
         const string verJson = """
@@ -304,6 +345,26 @@ public sealed class DynamicEvaluationProjectionTests
         Assert.Equal(409, conflictAction.StatusCode);
     }
 
+    [Fact]
+    public async Task Service_ReturnsExplicitConflictWhenHistoricalAncestorCannotBeResolved()
+    {
+        var service = new DynamicEvaluationProjectionService(
+            new IntegrityFailureDynamicRepo(),
+            _mapper,
+            NullLogger<DynamicEvaluationProjectionService>.Instance);
+
+        ServiceResult<DynamicEvaluationProjectionDto> one = await service.GetAsync(701, 1, CancellationToken.None);
+        Assert.False(one.Success);
+        Assert.Equal(409, one.StatusCode);
+        Assert.Contains("relaciones históricas incompletas", one.Message, StringComparison.OrdinalIgnoreCase);
+
+        ServiceResult<IReadOnlyDictionary<long, DynamicEvaluationProjectionDto>> many =
+            await service.GetManyAsync([701], 1, CancellationToken.None);
+        Assert.False(many.Success);
+        Assert.Equal(409, many.StatusCode);
+        Assert.Contains("relaciones históricas incompletas", many.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static (string VerJson, string DataJson) BuildDynamicForm(int fieldCount, string familyCode)
     {
         var campos = Enumerable.Range(1, fieldCount)
@@ -388,5 +449,15 @@ public sealed class DynamicEvaluationProjectionTests
                 .ToDictionary(id => id, id => data[id]);
             return Task.FromResult(result);
         }
+    }
+
+    private sealed class IntegrityFailureDynamicRepo : IDynamicEvaluationProjectionReadRepository
+    {
+        public Task<DynamicEvaluationSnapshot?> ReadAsync(long evaluationId, long userId, CancellationToken cancellationToken) =>
+            throw new DynamicEvaluationProjectionIntegrityException("La versión histórica no existe.");
+
+        public Task<IReadOnlyDictionary<long, DynamicEvaluationSnapshot>> ReadManyAsync(
+            IReadOnlyCollection<long> evaluationIds, long userId, CancellationToken cancellationToken) =>
+            throw new DynamicEvaluationProjectionIntegrityException("La versión histórica no existe.");
     }
 }

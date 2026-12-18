@@ -36,6 +36,8 @@ public sealed record DynamicEvaluationSnapshot(
     bool TieneProyeccionInstitucional,
     int QueryCount);
 
+public sealed class DynamicEvaluationProjectionIntegrityException(string message) : InvalidOperationException(message);
+
 public interface IDynamicEvaluationProjectionReadRepository
 {
     Task<DynamicEvaluationSnapshot?> ReadAsync(long evaluationId, long userId, CancellationToken cancellationToken);
@@ -143,13 +145,14 @@ SELECT e.EVA_ID,
        e.EVA_VERSION_ROW,
        e.EVA_DATOS_JSON,
        e.EVA_CALCULOS_JSON,
-       CASE WHEN p.PROY_EVALUACION_ID IS NOT NULL THEN 1 ELSE 0 END AS TIENE_PROYECCION
+       CASE WHEN p.PROY_EVALUACION_ID IS NOT NULL THEN 1 ELSE 0 END AS TIENE_PROYECCION,
+       r.RIE_ID AS RESOLVED_RISK_ID
   FROM RL_MR_EVALUACIONES_RIESGO e
-  JOIN RL_MR_RIESGOS r
+  LEFT JOIN RL_MR_RIESGOS r
     ON r.RIE_ID = e.EVA_RIESGO_ID
-  JOIN RL_MR_VERSIONES_FORMULARIO v
+  LEFT JOIN RL_MR_VERSIONES_FORMULARIO v
     ON v.VER_ID = e.EVA_VERSION_ID
-  JOIN RL_MR_FAMILIAS_FORMULARIO fam
+  LEFT JOIN RL_MR_FAMILIAS_FORMULARIO fam
     ON fam.FAM_ID = v.VER_FAMILIA_ID
   LEFT JOIN RL_USUARIOS u
     ON u.USR_ID = e.EVA_USR_REGISTRO
@@ -177,6 +180,12 @@ SELECT e.EVA_ID,
                 while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
                 {
                     long evaId = reader.GetInt64(0);
+                    if (reader.IsDBNull(26) || reader.IsDBNull(5) || reader.IsDBNull(10))
+                    {
+                        throw new DynamicEvaluationProjectionIntegrityException(
+                            $"La evaluación {evaId} conserva una relación incompleta con su riesgo, versión histórica o familia; no se aplicó sustitución ni recuperación automática.");
+                    }
+
                     long registradorId = reader.GetInt64(17);
                     string? regNombreRaw = reader.IsDBNull(18) ? null : reader.GetString(18);
                     string? regEmailRaw = reader.IsDBNull(19) ? null : reader.GetString(19);
