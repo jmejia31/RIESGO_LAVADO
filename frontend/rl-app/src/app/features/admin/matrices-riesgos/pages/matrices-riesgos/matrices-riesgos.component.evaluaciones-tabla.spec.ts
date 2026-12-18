@@ -165,6 +165,21 @@ describe('MatricesRiesgosComponent — tabla de evaluaciones', () => {
         evaVersionRow: 1,
         evaActivo: true
       })),
+      obtenerRiesgo: vi.fn().mockReturnValue(of({ rieId: 5, rieCodigo: 'RIE-005', rieNombre: 'Riesgo 5', rieDescripcion: '' })),
+      obtenerVersionFormulario: vi.fn().mockImplementation((id: number) => of({
+        verId: id,
+        verCodigo: 'MATRIZ_RIESGOS_LAFT',
+        verVersion: 1,
+        verJson: '{"secciones":[]}',
+        verHash: 'hash-test',
+        verEstado: 'PUBLISHED',
+        verVigente: true,
+        verFechaCreacion: '2026-01-01',
+        verUsrCreacion: 1
+      })),
+      listarControles: vi.fn().mockReturnValue(of([])),
+      obtenerMitigacionBloque4: vi.fn().mockReturnValue(of({ planes: [], cantidadAcciones: 0 })),
+      obtenerBloque6: vi.fn().mockReturnValue(of({ senalesAlerta: [], controles: [] })),
       metodologiaPorVersion: vi.fn().mockReturnValue(of({
         versionFormularioId: 10,
         codigo: 'MATRIZ_RIESGOS_LAFT',
