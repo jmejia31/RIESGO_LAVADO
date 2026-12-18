@@ -15724,3 +15724,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Pruebas:** sin pruebas locales conforme a P07; diff check y revisión del log PASS. El Gate del nuevo SHA queda pendiente.
 - **Evidencia:** expediente P07 actualizado con rectificación R4 y hash por recalcular/publicar. Los otros cambios locales permanecen sin stage; no se alteraron sus archivos.
 - **Estado:** P07 abierto; un push consolidado y el Gate del SHA corregido pendientes; no iniciar P08.
+## 2026-12-18 07:46 -06:00 — COD — P07-R4, metadatos de evidencia
+
+- SOURCE_CODE_SHA=2075cd1981b28cfdf14fad49ce54a41f7757afcd.
+- EVIDENCE_COMMIT_SHA=50e8312da96a8f2d821a64b44f8c8948f7de8bd0.
+- GITHUB_EVIDENCE_INDEX_URL=https://github.com/jmejia31/RIESGO_LAVADO/blob/50e8312da96a8f2d821a64b44f8c8948f7de8bd0/docs/certificaciones/ISSUE-66-P07-R1-DETALLE-DESDE-EVALUACIONES-2026-12-17.md.
+- EVIDENCE_SHA256=F809760A8BEB6E88A51CD6688B229AB748B514F618EB507105DA2653A39EB821.
+- GITHUB_REMOTE_VERIFIED=PENDING_SINGLE_PUSH; QUALITY_GATE=NOT_YET_RUN_FOR_R4; SECURITY_SCAN=NOT_YET_RUN_FOR_R4; REVIEW_READY=WAITING_FOR_REMOTE_GATE_AND_CHAT.
+- No se ejecutó la prueba local; se publicará el delta consolidado una vez. El estado ajeno/no rastreado sigue excluido del stage.

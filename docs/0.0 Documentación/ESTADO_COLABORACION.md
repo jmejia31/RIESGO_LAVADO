@@ -8218,3 +8218,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Expediente:** rectificación R4 en ISSUE-66-P07-R1-DETALLE-DESDE-EVALUACIONES-2026-12-17.md; hash actualizado. Evidence commit y URL se registrarán tras commit.
 - **Pruebas:** no ejecutadas localmente por la orden P07. Logs CI revisados; diff check PASS. Nuevo Gate pendiente.
 - **Estado:** R4 listo para push selectivo; P07 continúa abierto; P08 no iniciado; cambios ajenos fuera del stage.
+## P07-R4 — índice y Gate del candidato
+
+- SOURCE_CODE_SHA=2075cd1981b28cfdf14fad49ce54a41f7757afcd.
+- EVIDENCE_COMMIT_SHA=50e8312da96a8f2d821a64b44f8c8948f7de8bd0.
+- GITHUB_EVIDENCE_INDEX_URL=https://github.com/jmejia31/RIESGO_LAVADO/blob/50e8312da96a8f2d821a64b44f8c8948f7de8bd0/docs/certificaciones/ISSUE-66-P07-R1-DETALLE-DESDE-EVALUACIONES-2026-12-17.md.
+- EVIDENCE_SHA256=F809760A8BEB6E88A51CD6688B229AB748B514F618EB507105DA2653A39EB821.
+- GITHUB_REMOTE_VERIFIED=PENDING_SINGLE_PUSH; QUALITY_GATE=NOT_YET_RUN_FOR_R4; REVIEW_READY=WAITING_FOR_REMOTE_GATE_AND_CHAT.
+- UAT de iconos: confirmada por Javier; CI del contrato icon-only y test de detalle P07 pendientes del SHA final. P07 abierto; P08 no iniciado.
