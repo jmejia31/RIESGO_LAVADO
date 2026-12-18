@@ -1,7 +1,9 @@
 #pragma warning disable CA1416
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -313,6 +315,156 @@ public sealed class MatricesRiesgosP05OracleIntegrationTests
             Assert.NotEmpty(rSinDef.Data.Opciones!.Familias);
             Assert.Empty(rSinDef.Data.Opciones.Versiones);
             Assert.Empty(rSinDef.Data.Opciones.Registradores);
+
+            // 9. P09: Inventario físico de índices C2, EXPLAIN PLAN, mediciones XE, batch >1000 (límite IN Oracle),
+            //    CLOB >32K Unicode, cancelación y solo lectura sin mutaciones.
+            await EjecutarAsync(conn, "UPDATE RL_MR_FAMILIAS_FORMULARIO SET FAM_PREDETERMINADA = 1 WHERE FAM_ID = :id", ("id", famA));
+
+            long validC2Indexes = await ObtenerScalarLongAsync(
+                conn,
+                @"SELECT COUNT(*)
+                    FROM USER_INDEXES
+                   WHERE INDEX_NAME IN (
+                         'IDX_RL_MR_EVA_VER',
+                         'IDX_RL_MR_EVA_RIE',
+                         'IDX_RL_MR_VER_VIG',
+                         'IDX_RL_MR_FLU_EVA_FEC',
+                         'IDX_RL_MR_PROY_BUSQ',
+                         'IDX_RL_MR_EVV_ENTIDAD'
+                   )
+                     AND STATUS = 'VALID'");
+            Assert.Equal(6, validC2Indexes);
+            Console.WriteLine("P09_XE_INDEXES=6/6");
+
+            string planQ1 = await ExplicarConsultaXeAsync(
+                conn,
+                $"P09Q1_{runTag[..8]}",
+                @"SELECT COUNT(*), COUNT(DISTINCT e.EVA_RIESGO_ID)
+                    FROM RL_MR_EVALUACIONES_RIESGO e
+                    JOIN RL_MR_RIESGOS r ON r.RIE_ID = e.EVA_RIESGO_ID
+                    JOIN RL_MR_VERSIONES_FORMULARIO v ON v.VER_ID = e.EVA_VERSION_ID
+                    JOIN RL_MR_FAMILIAS_FORMULARIO fam ON fam.FAM_ID = v.VER_FAMILIA_ID
+                    LEFT JOIN RL_MR_PROYECCIONES_EVALUACION p ON p.PROY_EVALUACION_ID = e.EVA_ID
+                   WHERE e.EVA_ACTIVO = 1 AND v.VER_FAMILIA_ID = :familiaId");
+            string planQ2 = await ExplicarConsultaXeAsync(
+                conn,
+                $"P09Q2_{runTag[..8]}",
+                @"SELECT * FROM (
+                    SELECT q.*, ROWNUM NUMERO_FILA FROM (
+                      SELECT e.EVA_ID, fam.FAM_ID, v.VER_ID, v.VER_VERSION, e.EVA_USR_REGISTRO, e.EVA_FECHA_REGISTRO
+                        FROM RL_MR_EVALUACIONES_RIESGO e
+                        JOIN RL_MR_VERSIONES_FORMULARIO v ON v.VER_ID = e.EVA_VERSION_ID
+                        JOIN RL_MR_FAMILIAS_FORMULARIO fam ON fam.FAM_ID = v.VER_FAMILIA_ID
+                       WHERE e.EVA_ACTIVO = 1 AND v.VER_FAMILIA_ID = :familiaId
+                       ORDER BY e.EVA_FECHA_REGISTRO DESC, e.EVA_ID DESC
+                    ) q WHERE ROWNUM <= :filaFinal
+                  ) WHERE NUMERO_FILA > :filaInicial");
+            string planQ3 = await ExplicarConsultaXeAsync(
+                conn,
+                $"P09Q3_{runTag[..8]}",
+                @"SELECT e.EVA_ID, v.VER_ID, fam.FAM_ID
+                    FROM RL_MR_EVALUACIONES_RIESGO e
+                    JOIN RL_MR_VERSIONES_FORMULARIO v ON v.VER_ID = e.EVA_VERSION_ID
+                    JOIN RL_MR_FAMILIAS_FORMULARIO fam ON fam.FAM_ID = v.VER_FAMILIA_ID
+                   WHERE e.EVA_ACTIVO = 1 AND e.EVA_ID IN (:eva0, :eva1)");
+            Assert.Contains("RL_MR_EVALUACIONES_RIESGO", planQ1, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("COUNT STOPKEY", planQ2, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("RL_MR_EVALUACIONES_RIESGO", planQ3, StringComparison.OrdinalIgnoreCase);
+            Console.WriteLine($"P09_XE_EXPLAIN_Q1={CompactarPlan(planQ1)}");
+            Console.WriteLine($"P09_XE_EXPLAIN_Q2={CompactarPlan(planQ2)}");
+            Console.WriteLine($"P09_XE_EXPLAIN_Q3={CompactarPlan(planQ3)}");
+
+            var swPage = Stopwatch.StartNew();
+            ServiceResult<EvaluacionesConsolidadasPaginadasDto> rTimed = await appService.ListarEvaluacionesConsolidadasAsync(
+                new ConsultaEvaluacionesConsolidadasDto
+                {
+                    Modo = "TODAS_AUTORIZADAS",
+                    Buscar = runTag,
+                    Pagina = 1,
+                    RegistrosPorPagina = 50,
+                    IncluirOpciones = true
+                });
+            swPage.Stop();
+            Assert.True(rTimed.Success, rTimed.Message);
+            Assert.Equal(202, rTimed.Data!.TotalEvaluaciones);
+
+            var dynRepo = new DynamicEvaluationProjectionReadRepository(db);
+            var instRepo = new InstitutionalProjectionReadRepository(db);
+            long[] ids1050 = createdEvaIds
+                .Concat(Enumerable.Range(1, 848).Select(i => 990_000_000L + i))
+                .ToArray();
+            Assert.Equal(1050, ids1050.Length);
+
+            var swDynBatch = Stopwatch.StartNew();
+            IReadOnlyDictionary<long, DynamicEvaluationSnapshot> dynBatch =
+                await dynRepo.ReadManyAsync(ids1050, usrA, CancellationToken.None);
+            swDynBatch.Stop();
+            Assert.Equal(202, dynBatch.Count);
+            Assert.All(dynBatch.Values, snap => Assert.Equal(9, snap.QueryCount));
+
+            var swInstBatch = Stopwatch.StartNew();
+            IReadOnlyDictionary<long, InstitutionalProjectionSnapshot> instBatch =
+                await instRepo.ReadManyAsync(ids1050, usrA, CancellationToken.None);
+            swInstBatch.Stop();
+            Assert.Equal(202, instBatch.Count);
+            Assert.All(instBatch.Values, snap => Assert.Equal(23, snap.QueryCount));
+            Console.WriteLine("P09_XE_BATCH_1050_IN_LIMIT=PASS DYN_Q=9 INST_Q=23");
+            Console.WriteLine($"P09_XE_TIMING_MS PAGE_202={swPage.ElapsedMilliseconds} DYN_BATCH_1050={swDynBatch.ElapsedMilliseconds} INST_BATCH_1050={swInstBatch.ElapsedMilliseconds}");
+
+            string unicodeBlock = string.Concat(Enumerable.Repeat("IHSS-P09-áéíóúñÜ¿¡—€-", 1850));
+            string largeVerJson = $"{{\"version\":\"P09\",\"payload\":\"{unicodeBlock}\"}}";
+            string largeDatosJson = $"{{\"campo_unicode\":\"{unicodeBlock}\"}}";
+            string largeCalcJson = $"{{\"resultado_unicode\":\"{unicodeBlock}\"}}";
+            Assert.True(largeVerJson.Length > 36_000);
+            Assert.True(largeDatosJson.Length > 36_000);
+
+            long verClob = await ObtenerScalarLongAsync(conn, "SELECT SEQ_RL_MR_VERSIONES.NEXTVAL FROM DUAL");
+            await using (var cmdVerClob = new OracleCommand(
+                @"INSERT INTO RL_MR_VERSIONES_FORMULARIO
+                  (VER_ID, VER_FAMILIA_ID, VER_CODIGO, VER_VERSION, VER_JSON, VER_HASH, VER_ESTADO, VER_VIGENTE, VER_FECHA_CREACION, VER_USR_CREACION)
+                  VALUES (:id, :famId, :codigo, 99, :verJson, LPAD('C', 64, 'C'), 'PUBLISHED', 0, SYSDATE, :usrId)",
+                conn) { BindByName = true })
+            {
+                cmdVerClob.Parameters.Add(new OracleParameter("id", verClob));
+                cmdVerClob.Parameters.Add(new OracleParameter("famId", famB));
+                cmdVerClob.Parameters.Add(new OracleParameter("codigo", $"{runTag}_CLOB"));
+                cmdVerClob.Parameters.Add(new OracleParameter("verJson", OracleDbType.Clob) { Value = largeVerJson });
+                cmdVerClob.Parameters.Add(new OracleParameter("usrId", usrA));
+                await cmdVerClob.ExecuteNonQueryAsync();
+            }
+            createdVerIds.Add(verClob);
+
+            long evaClob = await ObtenerScalarLongAsync(conn, "SELECT SEQ_RL_MR_EVALUACIONES.NEXTVAL FROM DUAL");
+            await using (var cmdEvaClob = new OracleCommand(
+                @"INSERT INTO RL_MR_EVALUACIONES_RIESGO
+                  (EVA_ID, EVA_RIESGO_ID, EVA_VERSION_ID, EVA_DATOS_JSON, EVA_CALCULOS_JSON, EVA_FECHA_REGISTRO, EVA_USR_REGISTRO, EVA_VERSION_ROW, EVA_ACTIVO)
+                  VALUES (:id, :rieId, :verId, :datosJson, :calcJson, SYSDATE, :usrId, 1, 1)",
+                conn) { BindByName = true })
+            {
+                cmdEvaClob.Parameters.Add(new OracleParameter("id", evaClob));
+                cmdEvaClob.Parameters.Add(new OracleParameter("rieId", rieCompartido));
+                cmdEvaClob.Parameters.Add(new OracleParameter("verId", verClob));
+                cmdEvaClob.Parameters.Add(new OracleParameter("datosJson", OracleDbType.Clob) { Value = largeDatosJson });
+                cmdEvaClob.Parameters.Add(new OracleParameter("calcJson", OracleDbType.Clob) { Value = largeCalcJson });
+                cmdEvaClob.Parameters.Add(new OracleParameter("usrId", usrA));
+                await cmdEvaClob.ExecuteNonQueryAsync();
+            }
+            createdEvaIds.Add(evaClob);
+
+            DynamicEvaluationSnapshot? clobSnap = await dynRepo.ReadAsync(evaClob, usrA, CancellationToken.None);
+            Assert.NotNull(clobSnap);
+            Assert.Equal(largeVerJson, clobSnap!.VersionJson);
+            Assert.Equal(largeDatosJson, clobSnap.EvaluationDataJson);
+            Assert.Equal(largeCalcJson, clobSnap.EvaluationCalcJson);
+            Assert.Equal(1, clobSnap.VersionRow);
+            Assert.Null(await dynRepo.ReadAsync(evaClob, 0, CancellationToken.None));
+            Console.WriteLine($"P09_XE_CLOB_38K_UNICODE=PASS LEN={clobSnap.EvaluationDataJson.Length}");
+
+            using var cancelledCts = new CancellationTokenSource();
+            cancelledCts.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => dynRepo.ReadAsync(evaClob, usrA, cancelledCts.Token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => instRepo.ReadManyAsync([evaClob], usrA, cancelledCts.Token));
+            Console.WriteLine("P09_XE_CANCEL_READONLY=PASS");
         }
         finally
         {
@@ -479,6 +631,41 @@ public sealed class MatricesRiesgosP05OracleIntegrationTests
         cmd.Parameters.Add(new OracleParameter("fecha", OracleDbType.Date) { Value = fecha });
         await cmd.ExecuteNonQueryAsync();
     }
+
+    private static async Task<string> ExplicarConsultaXeAsync(OracleConnection conn, string statementId, string querySql)
+    {
+        try
+        {
+            await EjecutarAsync(conn, $"EXPLAIN PLAN SET STATEMENT_ID = '{statementId}' FOR {querySql}");
+            var lines = new List<string>();
+            await using var cmd = new OracleCommand(
+                "SELECT PLAN_TABLE_OUTPUT FROM TABLE(DBMS_XPLAN.DISPLAY(NULL, :stmtId, 'BASIC +PREDICATE'))",
+                conn) { BindByName = true };
+            cmd.Parameters.Add(new OracleParameter("stmtId", statementId));
+            await using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                if (!reader.IsDBNull(0))
+                {
+                    lines.Add(reader.GetString(0));
+                }
+            }
+
+            return string.Join("\n", lines);
+        }
+        finally
+        {
+            await EjecutarIgnorandoErrorAsync(conn, "DELETE FROM PLAN_TABLE WHERE STATEMENT_ID = :stmtId", ("stmtId", statementId));
+        }
+    }
+
+    private static string CompactarPlan(string planOutput) =>
+        string.Join(
+            " | ",
+            planOutput
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                .Select(line => line.Trim())
+                .Where(line => line.StartsWith('|') && !line.StartsWith("| Id", StringComparison.OrdinalIgnoreCase)));
 
     private static async Task<long> ObtenerScalarLongAsync(OracleConnection conn, string sql)
     {
