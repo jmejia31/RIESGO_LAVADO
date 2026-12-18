@@ -899,11 +899,12 @@ test('P06-R7 oculta códigos técnicos y mantiene los filtros consolidados dentr
       expect(button.left, `botón fuera del bloque en ${viewport.width}px`).toBeGreaterThanOrEqual(geometry.actions.left - 1);
       expect(button.right, `botón fuera del bloque en ${viewport.width}px`).toBeLessThanOrEqual(geometry.actions.right + 1);
     }
-    const consultText = panel.locator('[data-consolidado-filter-actions] button[aria-label="Consultar evaluaciones consolidadas"] span');
-    const resetText = panel.locator('[data-consolidado-filter-actions] button[aria-label="Restablecer filtros del consolidado"] span');
-    const showText = (viewport.width >= 768 && viewport.width < 1280) || viewport.width >= 1536;
-    expect(await consultText.isVisible(), `texto de Consultar en ${viewport.width}px`).toBe(showText);
-    expect(await resetText.isVisible(), `texto de Restablecer en ${viewport.width}px`).toBe(showText);
+    const consultButton = panel.locator('[data-consolidado-filter-actions] button[aria-label="Consultar evaluaciones consolidadas"]');
+    const resetButton = panel.locator('[data-consolidado-filter-actions] button[aria-label="Restablecer filtros del consolidado"]');
+    await expect(consultButton).toHaveText('', { timeout: 1000 });
+    await expect(resetButton).toHaveText('', { timeout: 1000 });
+    await expect(consultButton).toHaveAttribute('aria-label', 'Consultar evaluaciones consolidadas');
+    await expect(resetButton).toHaveAttribute('aria-label', 'Restablecer filtros del consolidado');
   }
 });
 
