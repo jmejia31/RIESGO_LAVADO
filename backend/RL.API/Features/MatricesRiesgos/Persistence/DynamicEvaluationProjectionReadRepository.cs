@@ -89,6 +89,7 @@ public sealed class DynamicEvaluationProjectionReadRepository(OracleDbContext da
             return new Dictionary<long, DynamicEvaluationSnapshot>();
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         await using OracleConnection connection = database.CreateConnection();
         connection.UseHourOffsetForUnsupportedTimezone = true;
         await connection.OpenAsync(cancellationToken).ConfigureAwait(false);

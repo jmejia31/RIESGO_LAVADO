@@ -41,6 +41,7 @@ public sealed class InstitutionalProjectionReadRepository(OracleDbContext databa
         long[] ids = evaluationIds.Distinct().Order().ToArray();
         if (ids.Length == 0) return new Dictionary<long, InstitutionalProjectionSnapshot>();
 
+        cancellationToken.ThrowIfCancellationRequested();
         await using OracleConnection connection = database.CreateConnection();
         connection.UseHourOffsetForUnsupportedTimezone = true;
         await connection.OpenAsync(cancellationToken);
@@ -279,6 +280,7 @@ ORDER BY c.CON_EVALUACION_ID,c.CON_ID,e.EVI_FECHA_CREACION,e.EVI_ID";
     }
     public async Task<InstitutionalProjectionSnapshot?> ReadAsync(long evaluationId, long userId, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         await using OracleConnection connection = database.CreateConnection();
         // Oracle 11g XE can have an older timezone file than the ODP.NET client.
         // ODP.NET retries with a numeric offset only when that server rejects the client region.
