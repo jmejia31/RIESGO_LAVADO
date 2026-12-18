@@ -1,3 +1,20 @@
+# ESTADO VIGENTE — COD — Issue #66 P10, corrección del Gate de compilación (2026-12-18 11:32 -06:00)
+
+- **Punto activo:** P10 únicamente; P01–P09 preservados; P11 `NOT_AUTHORIZED`.
+- **Base y publicación de código:** baseline remoto P10 `a3fbc1e27db5ab8b1b84ad4f977f807a58cd83fc`; primer delta `f1bbfb4217b95060e36495f56fd42f2100f5c95c` en `origin/desarrollo`; corrección de pruebas local `3f1c3cd80f019b505bc160e32c4ce2ccd168e46d`, pendiente de push.
+- **Corrección:** proyección dinámica ahora distingue ancestros históricos faltantes (`RIE_ID`, `VER_ID`, `FAM_ID`) del caso inexistente; el servicio responde `409` sin fallback. Añadidas pruebas unitarias V1/V2 y fixture opt-in Oracle XE para relaciones tipadas/múltiples y huellas de integridad.
+- **Archivos de código:** `DynamicEvaluationProjectionReadRepository.cs`, `DynamicEvaluationProjectionService.cs`, `DynamicEvaluationProjectionTests.cs`, `InstitutionalProjectionOracleIntegrationTests.cs`. Stage del código fue selectivo; el cambio previo en `MatricesRiesgosReportesController.cs` y los no rastreados permanecen fuera.
+- **Fallo y causa:** Gate [50348684003](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50348684003) terminó `failure` en compilación/analyzers: cuatro `CS1061`; las pruebas usaban `CatalogRevisionId`, pero el DTO contractual declara `CatalogoRevisionId`.
+- **Corrección focal:** solo cuatro referencias en `DynamicEvaluationProjectionTests.cs` e `InstitutionalProjectionOracleIntegrationTests.cs`; no se modificó código productivo ni el contrato. `git diff --cached --check` PASS antes del commit `3f1c3cd8`.
+- **Pruebas:** no se ejecutaron tests, builds, lint, Docker, Oracle XE local ni Playwright por instrucción P10. El candidato corregido requiere push y Gate remoto; las pruebas P10 aún no constan como ejecutadas.
+- **Respaldo:** bundle local verificado `database_custodia_local/Respaldos/Issue-66-Punto-9/issue66-p10-baseline-a3fbc1e-20261218.bundle`; SHA-256 `6ADFA4CED35817740C993F7D7DDBED9E9B1A5AB1E5976B9CC8D394213D3FCD4E`; custodia restringida, no stage.
+- **Integridad institucional:** sin conexión ni SQL/DDL/DML en Oracle institucional; sin cambios en `main`, producción, exportaciones, frontend ni permisos. La tabla de ECO puede crearse solamente como fixture en Oracle XE desechable por el test opt-in.
+- **Expediente:** [`ISSUE-66-P10-HISTORICOS-RELACIONES-2026-12-18.md`](../certificaciones/ISSUE-66-P10-HISTORICOS-RELACIONES-2026-12-18.md); hash y enlace remoto se registran después del commit documental.
+- **Estado:** `P10=CORRECTION_READY_FOR_REMOTE_GATE`; `P10_CERTIFIED=NO`; `CHAT_REVIEW=PENDING`; `OWNER_ACCEPTANCE=PENDING`; `P11=NOT_AUTHORIZED`.
+- **Continuación exacta:** completar el expediente/bitácora/sidecar, hacer stage selectivo de los archivos P10, publicar, verificar el SHA remoto y revisar el Gate nuevo; si CI falla, corregir exclusivamente la causa P10.
+
+---
+
 # ESTADO VIGENTE — ANTIG — Issue #66 Punto P09 (Arquitectura y Compatibilidad Oracle) + Gate VERDE `50335266206` (2026-12-18 10:40 -06:00)
 
 - **Baseline y Quality Gate integral aprobado:** baseline `d09a35b390c468d36b23424055dd0a9d7da8be14` (P08 aceptado tras UAT `#86/#87` y Gate [50319194617](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50319194617) `success`); nuevo `SOURCE_CODE_SHA=6656ba5b1be73d4b15186ba509ebf47447bbbf24` certificado por **Quality Gate [50335266206](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50335266206)** — **`completed / success`** (**58/58 pasos PASS, 0 FAIL, 0 SKIP**; `Detect CI scope`: `6/6 PASS`). Gate intermedio [50334261149](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50334261149) (`failure` por `ORA-01013` en cancelación previa a `OpenAsync`) resuelto en `6656ba5b`.

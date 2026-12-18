@@ -15746,3 +15746,25 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - EVIDENCE_SHA256=F809760A8BEB6E88A51CD6688B229AB748B514F618EB507105DA2653A39EB821.
 - GITHUB_REMOTE_VERIFIED=PENDING_SINGLE_PUSH; QUALITY_GATE=NOT_YET_RUN_FOR_R4; SECURITY_SCAN=NOT_YET_RUN_FOR_R4; REVIEW_READY=WAITING_FOR_REMOTE_GATE_AND_CHAT.
 - No se ejecutó la prueba local; se publicará el delta consolidado una vez. El estado ajeno/no rastreado sigue excluido del stage.
+
+## 2026-12-18 11:23 -06:00 — COD — Issue #66 P10, integridad histórica y relaciones
+
+- **Baseline:** rama `desarrollo`, local/remoto `a3fbc1e27db5ab8b1b84ad4f977f807a58cd83fc`; respaldo previo verificado `database_custodia_local/Respaldos/Issue-66-Punto-9/issue66-p10-baseline-a3fbc1e-20261218.bundle`, SHA-256 `6ADFA4CED35817740C993F7D7DDBED9E9B1A5AB1E5976B9CC8D394213D3FCD4E`.
+- **Causa corregida:** joins internos ocultaban evaluaciones cuyos ancestros de riesgo, versión o familia faltaban. `DynamicEvaluationProjectionReadRepository` ahora expone la fila con joins externos y falla explícitamente con `DynamicEvaluationProjectionIntegrityException`; el servicio comunica `409` sin fallback ni mutación.
+- **Cobertura añadida:** V1/V2 de una familia y catálogo histórico; integridad single/batch; integración opt-in contra Oracle XE descartable con registros sintéticos por evaluación, relaciones `CON/ECO`, `PLA/ACT`, `ALE/MON`, vínculos tipados `EVV`, colisiones numéricas entre tipos, múltiples elementos y fingerprint antes/después. No ejecutada localmente.
+- **Commit de código / `SOURCE_CODE_SHA`:** `f1bbfb4217b95060e36495f56fd42f2100f5c95c`, publicación confirmada en `origin/desarrollo`.
+- **Archivos de código:** `backend/RL.API/Features/MatricesRiesgos/Persistence/DynamicEvaluationProjectionReadRepository.cs`; `backend/RL.API/Features/MatricesRiesgos/Application/DynamicEvaluationProjectionService.cs`; `backend/RL.API.Tests/Features/MatricesRiesgos/DynamicEvaluationProjectionTests.cs`; `backend/RL.API.Tests/Features/MatricesRiesgos/InstitutionalProjectionOracleIntegrationTests.cs`.
+- **Verificación ejecutada por COD:** stage selectivo y revisión de diff; `git diff --check` PASS; HEAD y remoto coinciden. No se ejecutaron tests, builds, lint, Oracle XE local, Docker ni Playwright por instrucción. Validación automática de Agent Skills del hook de push: `PASS (14 skills)`.
+- **CI remoto:** [Quality Gates 50348684003](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50348684003); al registrar, job de alcance `success`, job principal `in_progress`; sin conclusión P10 todavía.
+- **Preservación:** P01–P09 intactos; P11 no iniciado; Oracle institucional, `main`, producción, exportaciones y permisos intactos. Cambio local previo en `MatricesRiesgosReportesController.cs` y artefactos no rastreados preservados sin stage.
+- **Documentación:** expediente P10, estado vivo y bitácora actualizados; `EVIDENCE_COMMIT_SHA`, índice remoto, hashes del expediente y resultado final del Gate quedan pendientes de los commits de evidencia/verificación remota.
+- **Estado al registrar:** `P10=CI_PENDING`; `P10_CERTIFIED=NO`; revisión CHAT y aceptación funcional del propietario pendientes; `P11=NOT_AUTHORIZED`.
+
+## 2026-12-18 11:32 -06:00 — COD — Issue #66 P10, corrección de compilación en pruebas
+
+- **Gate analizado:** [50348684003](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50348684003), SHA `f1bbfb4217b95060e36495f56fd42f2100f5c95c`, terminó `completed / failure`. `Detect CI scope and validate control files` fue `success`; el job principal falló en `Run .NET analyzers with compiler warnings blocking` antes de ejecutar las pruebas .NET.
+- **Causa exacta:** cuatro `CS1061` en las pruebas P10. `DynamicEvaluationFieldDto` declara `CatalogoRevisionId`; las nuevas aserciones habían escrito `CatalogRevisionId` en `DynamicEvaluationProjectionTests.cs` (líneas 128/133) y `InstitutionalProjectionOracleIntegrationTests.cs` (1711/1713 del SHA fallido).
+- **Corrección:** se cambiaron solo esas cuatro referencias al nombre contractual. No se alteró el DTO, el backend, las aserciones ni el fixture. Commit local `3f1c3cd80f019b505bc160e32c4ce2ccd168e46d`; diff revisado y `git diff --cached --check` PASS.
+- **Archivos corregidos:** `backend/RL.API.Tests/Features/MatricesRiesgos/DynamicEvaluationProjectionTests.cs`; `backend/RL.API.Tests/Features/MatricesRiesgos/InstitutionalProjectionOracleIntegrationTests.cs`.
+- **Pruebas omitidas:** sin ejecución local de pruebas/build/lint/Docker/XE/Playwright por la orden P10. La compilación fallida de CI impidió que los tests P10 se ejecutaran; el Gate del nuevo SHA queda pendiente.
+- **Estado y preservación:** el commit correctivo aún es local al registrar esta nota. `MatricesRiesgosReportesController.cs` y todos los archivos ajenos/no rastreados siguen fuera de stage; Oracle institucional, `main`, producción, P11, exportaciones y permisos sin cambios. P10 sigue abierto y no certificado.
