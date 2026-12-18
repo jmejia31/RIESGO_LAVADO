@@ -15705,3 +15705,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Documentación/evidencia:** expediente P07 actualizado y sidecar SHA-256; el SHA del commit que contiene el expediente se asentará en el siguiente apunte de publicación.
 - **Preservación:** solo se stagearon las tres rutas indicadas. Resto de cambios previos/no rastreados del propietario y ANTIG permanecen fuera del stage. Sin cambios backend, API, Oracle, P05, filtros/columnas P06, exportaciones, main o producción.
 - **Estado:** corrección lista para push consolidado y un nuevo Gate. P07=OPEN; QUALITY_GATE=FAILURE_50217304865; OWNER_ICON_UAT=CONFIRMED_BY_JAVIER; revisión CHAT y aceptación P07 completas pendientes; P08=NOT_STARTED.
+
+## 2026-12-17 21:56 -06:00 — COD — P07-R3, índice documental antes del push
+
+- SOURCE_CODE_SHA=0efd721d789f354f5c81218be577914063865b06.
+- EVIDENCE_COMMIT_SHA=e26e3917ba61708102edf687ae32845ff019e83d.
+- GITHUB_EVIDENCE_INDEX_URL=https://github.com/jmejia31/RIESGO_LAVADO/blob/e26e3917ba61708102edf687ae32845ff019e83d/docs/certificaciones/ISSUE-66-P07-R1-DETALLE-DESDE-EVALUACIONES-2026-12-17.md.
+- EVIDENCE_SHA256=9FF6A46E624CC818640D38F014014C4C262477E054BA693826F0EB9D7AB6C157.
+- GITHUB_REMOTE_VERIFIED=PENDING_SINGLE_PUSH; QUALITY_GATE=NOT_YET_RUN_FOR_CANDIDATE; SECURITY_SCAN=NOT_YET_RUN_FOR_CANDIDATE; REVIEW_READY=WAITING_FOR_GATE_AND_CHAT.
+- Se publicará un único conjunto consolidado; los demás archivos ajenos permanecen fuera del stage. Después del push se verificará el SHA remoto y se registrará el Gate, sin iniciar otro punto.

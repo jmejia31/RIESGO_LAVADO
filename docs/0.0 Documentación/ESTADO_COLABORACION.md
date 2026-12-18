@@ -8200,3 +8200,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Pruebas:** no ejecutadas localmente conforme a la orden P07. git diff --check PASS; revisión causal/estática de logs, mock y llamadas del modal PASS. La corrección y el contrato de iconos quedan pendientes de CI en el SHA publicado.
 - **Preservación:** cambios restantes y artefactos locales del propietario/ANTIG siguen sin stage; no hubo backend, Oracle, P05, filtros/columnas, exportaciones, main o producción.
 - **Estado:** P07_R3=READY_FOR_CONSOLIDATED_PUSH; QUALITY_GATE=FAILURE_50217304865; nuevo Gate pendiente; OWNER_ICON_UAT=CONFIRMED_BY_JAVIER; P07=OPEN; revisión CHAT/aceptación P07 pendientes; P08=NOT_STARTED.
+
+## P07-R3 — metadatos de evidencia y publicación pendiente
+
+- SOURCE_CODE_SHA=0efd721d789f354f5c81218be577914063865b06.
+- EVIDENCE_COMMIT_SHA=e26e3917ba61708102edf687ae32845ff019e83d.
+- GITHUB_EVIDENCE_INDEX_URL=https://github.com/jmejia31/RIESGO_LAVADO/blob/e26e3917ba61708102edf687ae32845ff019e83d/docs/certificaciones/ISSUE-66-P07-R1-DETALLE-DESDE-EVALUACIONES-2026-12-17.md.
+- EVIDENCE_SHA256=9FF6A46E624CC818640D38F014014C4C262477E054BA693826F0EB9D7AB6C157.
+- GITHUB_REMOTE_VERIFIED=PENDING_SINGLE_PUSH; QUALITY_GATE=NOT_YET_RUN_FOR_CANDIDATE; SECURITY_SCAN=NOT_YET_RUN_FOR_CANDIDATE; REVIEW_READY=WAITING_FOR_GATE_AND_CHAT.
+- El expediente diferencia la UAT reportada por Javier sobre icon-only de la verificación automatizada pendiente. P07 sigue abierto; P08 no autorizado en esta intervención.
