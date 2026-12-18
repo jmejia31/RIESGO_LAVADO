@@ -179,7 +179,8 @@ public sealed class DynamicEvaluationProjectionMapper
     {
         if (string.IsNullOrWhiteSpace(expectedHash))
         {
-            return;
+            throw new DynamicEvaluationProjectionException(
+                $"Inconsistencia de integridad (VER_HASH ausente) detectada en la versión histórica {versionId}.");
         }
 
         string computed = ComputeCanonicalSha256(versionJson);

@@ -204,7 +204,10 @@ public sealed class DynamicEvaluationProjectionTests
         var repo = new StubDynamicRepo(new Dictionary<long, DynamicEvaluationSnapshot>
         {
             [401] = badHashSnapshot,
-            [402] = CreateSnapshot(402, 1, "FAM_ERR", 12, 1, "{corrupt json", dataJson, overrideHash: string.Empty)
+            [402] = CreateSnapshot(
+                402, 1, "FAM_ERR", 12, 1, "{corrupt json", dataJson,
+                overrideHash: DynamicEvaluationProjectionMapper.ComputeCanonicalSha256("{corrupt json")),
+            [403] = CreateSnapshot(403, 1, "FAM_ERR", 13, 1, verJson, dataJson, overrideHash: string.Empty)
         });
         var service = new DynamicEvaluationProjectionService(repo, _mapper, NullLogger<DynamicEvaluationProjectionService>.Instance);
 
@@ -212,6 +215,11 @@ public sealed class DynamicEvaluationProjectionTests
         Assert.False(hashRes.Success);
         Assert.Equal(409, hashRes.StatusCode);
         Assert.Contains("VER_HASH", hashRes.Message, StringComparison.OrdinalIgnoreCase);
+
+        ServiceResult<DynamicEvaluationProjectionDto> missingHashRes = await service.GetAsync(403, 1, CancellationToken.None);
+        Assert.False(missingHashRes.Success);
+        Assert.Equal(409, missingHashRes.StatusCode);
+        Assert.Contains("VER_HASH", missingHashRes.Message, StringComparison.OrdinalIgnoreCase);
 
         ServiceResult<DynamicEvaluationProjectionDto> jsonRes = await service.GetAsync(402, 1, CancellationToken.None);
         Assert.False(jsonRes.Success);

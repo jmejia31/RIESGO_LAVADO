@@ -164,6 +164,68 @@ describe('MatricesRiesgosComponent — P07 Ver detalle dinámico histórico (10/
     });
   }
 
+  it('abre el detalle dinámico histórico desde Ver en Evaluaciones con la identidad exacta', () => {
+    const evaId = 105;
+    const verId = 41;
+    serviceMock['obtenerEvaluacion'].mockReturnValue(of({
+      evaId,
+      evaRiesgoId: 205,
+      evaVersionId: verId,
+      evaEstado: 'APROBADA',
+      evaDataJson: '{}',
+      evaDataCalcJson: '{}',
+      evaFechaEval: '2026-12-17',
+      evaUsrEval: 9001,
+      evaVersionRow: 1,
+      evaActivo: true
+    }));
+    serviceMock['obtenerVersionFormulario'].mockReturnValue(of({
+      verId,
+      verFamiliaId: 10,
+      verCodigo: 'FAM_41_V3',
+      verVersion: 3,
+      verJson: '{"secciones":[]}',
+      verHash: 'hash-41',
+      verEstado: 'PUBLISHED',
+      verVigente: false,
+      verFechaCreacion: '2026-01-01',
+      verUsrCreacion: 1
+    }));
+    serviceMock['obtenerProyeccionDinamicaEvaluacion'].mockReturnValue(
+      of(buildDynamicProjection(evaId, verId, 3, 'Familia histórica', 15))
+    );
+    component.evaluaciones.set([{
+      evaId,
+      evaRiesgoId: 205,
+      riesgoCodigo: 'R-105',
+      riesgoNombre: 'Riesgo 105',
+      evaVersionId: verId,
+      versionCodigo: 'FAM_41_V3',
+      versionNumero: 3,
+      estado: 'APROBADA',
+      evaEstado: 'APROBADA',
+      vri: null,
+      vrr: null,
+      nivelResidual: null,
+      fechaEval: '2026-12-17'
+    }]);
+    fixture.detectChanges();
+
+    const verButton = fixture.nativeElement.querySelector(
+      '#panel-evaluaciones button[aria-label="Ver evaluación"]'
+    ) as HTMLButtonElement | null;
+    expect(verButton).not.toBeNull();
+    verButton?.click();
+    fixture.detectChanges();
+
+    expect(serviceMock['obtenerProyeccionDinamicaEvaluacion']).toHaveBeenCalledWith(evaId);
+    expect(component.modalMatrizCompletaAbierto()).toBe(true);
+    expect(component.modalVerAbierto()).toBe(false);
+    expect(component.proyeccionDinamicaMatriz()?.evaluationId).toBe(evaId);
+    expect(component.proyeccionDinamicaMatriz()?.versionId).toBe(verId);
+    expect(fixture.nativeElement.querySelectorAll('[data-dynamic-evaluation-detail] [data-dynamic-field]')).toHaveLength(15);
+  });
+
   it('rechaza fail-closed una respuesta con EVA_ID o VER_ID distinto y descarta respuestas tardías al cerrar', () => {
     serviceMock['obtenerProyeccionDinamicaEvaluacion'].mockReturnValueOnce(
       of(buildDynamicProjection(999, 11, 1, 'Otro registro', 10))
