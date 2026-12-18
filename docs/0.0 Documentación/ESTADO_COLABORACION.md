@@ -8209,3 +8209,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - EVIDENCE_SHA256=9FF6A46E624CC818640D38F014014C4C262477E054BA693826F0EB9D7AB6C157.
 - GITHUB_REMOTE_VERIFIED=PENDING_SINGLE_PUSH; QUALITY_GATE=NOT_YET_RUN_FOR_CANDIDATE; SECURITY_SCAN=NOT_YET_RUN_FOR_CANDIDATE; REVIEW_READY=WAITING_FOR_GATE_AND_CHAT.
 - El expediente diferencia la UAT reportada por Javier sobre icon-only de la verificación automatizada pendiente. P07 sigue abierto; P08 no autorizado en esta intervención.
+# ESTADO VIGENTE — 2026-12-18 — COD — Issue #66 P07-R4
+
+- **Punto:** P07 solamente; P08 no iniciado.
+- **Gate 50221771841:** FAILURE. E2E 110 PASS / 7 SKIP / 1 FAIL; el único fallo fue la antigua expectativa de texto «Consultar» visible a 1024 px. Icon-only es el comportamiento aprobado por Javier. SECURITY_AUDIT=PASS_FULL_TREE.
+- **Corrección focal:** E2E responsive ahora verifica ausencia de texto visible en Consultar y Restablecer en todas las anchuras y mantiene aria-label/geometry. Ningún cambio productivo.
+- **SOURCE_CODE_SHA candidato:** 2075cd1981b28cfdf14fad49ce54a41f7757afcd.
+- **Expediente:** rectificación R4 en ISSUE-66-P07-R1-DETALLE-DESDE-EVALUACIONES-2026-12-17.md; hash actualizado. Evidence commit y URL se registrarán tras commit.
+- **Pruebas:** no ejecutadas localmente por la orden P07. Logs CI revisados; diff check PASS. Nuevo Gate pendiente.
+- **Estado:** R4 listo para push selectivo; P07 continúa abierto; P08 no iniciado; cambios ajenos fuera del stage.

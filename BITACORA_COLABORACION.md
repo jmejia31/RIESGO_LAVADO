@@ -15714,3 +15714,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - EVIDENCE_SHA256=9FF6A46E624CC818640D38F014014C4C262477E054BA693826F0EB9D7AB6C157.
 - GITHUB_REMOTE_VERIFIED=PENDING_SINGLE_PUSH; QUALITY_GATE=NOT_YET_RUN_FOR_CANDIDATE; SECURITY_SCAN=NOT_YET_RUN_FOR_CANDIDATE; REVIEW_READY=WAITING_FOR_GATE_AND_CHAT.
 - Se publicará un único conjunto consolidado; los demás archivos ajenos permanecen fuera del stage. Después del push se verificará el SHA remoto y se registrará el Gate, sin iniciar otro punto.
+## 2026-12-18 07:45 -06:00 — COD — Issue #66 P07-R4, alineación E2E icon-only
+
+- **Base remota:** desarrollo en ebf4cc0d271ea2d742b900957c431bf776e20771.
+- **Gate inspeccionado:** 50221771841 terminó FAILURE. El job E2E informó 110 PASS, 7 SKIP y una falla: matriz UAT integral esperaba texto visible «Consultar» a 1024 px, contrario al requisito icon-only. Los logs reportaron SECURITY_AUDIT=PASS_FULL_TREE.
+- **Corrección:** se cambió exclusivamente esa expectativa E2E para afirmar texto visible vacío en ambos controles en cada viewport, manteniendo aria-label y geometría. No se tocó la UI ni se debilitó cobertura.
+- **Archivo focal:** frontend/rl-app/e2e/matrices-uat-integral.spec.ts; un hunk relacionado con el contrato icon-only.
+- **SOURCE_CODE_SHA candidato:** 2075cd1981b28cfdf14fad49ce54a41f7757afcd.
+- **Pruebas:** sin pruebas locales conforme a P07; diff check y revisión del log PASS. El Gate del nuevo SHA queda pendiente.
+- **Evidencia:** expediente P07 actualizado con rectificación R4 y hash por recalcular/publicar. Los otros cambios locales permanecen sin stage; no se alteraron sus archivos.
+- **Estado:** P07 abierto; un push consolidado y el Gate del SHA corregido pendientes; no iniciar P08.

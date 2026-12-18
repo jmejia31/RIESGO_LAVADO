@@ -78,3 +78,19 @@ También se detectó que `ValidateVersionHash` aceptaba un hash vacío al omitir
 - **Preservación:** se mantuvieron sin stage y sin modificación los demás diffs locales y archivos no rastreados del propietario/ANTIG. Sin backend, API, Oracle, permisos, filtros/columnas, exportaciones, `main` o producción.
 - **Publicación:** commits de código preparados localmente; el índice/evidence commit, push único y verificación del SHA remoto se completarán en el handoff documental. El Gate nuevo del SHA final todavía no existe.
 - **Estado:** `P07_R3=FIXED_PENDING_REMOTE_GATE`; `ICONOS_CONSULTAR_RESTABLECER=OWNER_CONFIRMED_UAT`; validación automatizada de icon-only pendiente del nuevo Gate; `P07=OPEN`; `CHAT_REVIEW=PENDING`; `P08=NOT_STARTED`.
+
+---
+
+## Rectificación P07-R4 — expectativa E2E de botones icon-only
+
+- **Fecha/hora local:** 2026-12-18 07:45 -06:00.
+- **Quality Gate revisado:** [50221771841](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50221771841), `completed / failure` sobre `ebf4cc0d271ea2d742b900957c431bf776e20771`.
+- **Resultado del job E2E:** 110 passed, 7 skipped, 1 failed. El único fallo fue `matrices-uat-integral.spec.ts:815`, a 1024 px: la aserción previa esperaba que el texto «Consultar» fuera visible. La interfaz icon-only cumplió la instrucción vigente y no mostró ese texto; es una expectativa E2E obsoleta, no un fallo de acción, geometría ni carga. La traza también confirmó etiqueta accesible; no se modificó el producto para reintroducir texto.
+- **Seguridad del Gate:** `SECURITY_AUDIT=PASS_FULL_TREE`; los demás validadores y pruebas no reportaron fallos en el job inspeccionado.
+- **Corrección focal:** en `frontend/rl-app/e2e/matrices-uat-integral.spec.ts`, el escenario responsive ahora exige para todas sus anchuras texto visible vacío en ambos botones y conserva las comprobaciones de `aria-label`. No se eliminó el escenario, no se redujo cobertura y no se relajaron los controles geométricos.
+- **`SOURCE_CODE_SHA`:** `2075cd1981b28cfdf14fad49ce54a41f7757afcd`.
+- **Archivo de este delta:** `frontend/rl-app/e2e/matrices-uat-integral.spec.ts` (un hunk de expectativas icon-only; el diff local previo de esta ruta era exclusivamente este cambio).
+- **Verificación:** revisión del log Playwright y diff exacto; `git diff --check` PASS. No se ejecutaron pruebas/build/lint/Playwright localmente por la orden P07.
+- **Iconos Consultar/Restablecer:** el cambio icon-only y su aserción unitaria del R3 siguen incluidos; Javier confirmó que funcionan. R4 alinea el E2E responsive con esa aceptación. La verificación CI del nuevo SHA queda pendiente.
+- **Preservación:** sin cambios de producto adicionales, backend, API, Oracle, permisos, exportaciones, `main`, producción u otras tareas. Los demás cambios locales permanecen fuera del stage.
+- **Estado:** `P07_R4=FIXED_PENDING_REMOTE_GATE`; `P07=OPEN`; `P08=NOT_STARTED`.
