@@ -511,11 +511,11 @@ public class CatalogoRepository : ICatalogoRepository
         {
             CatalogLibrarySchemaState catalogSchema = await CatalogWorkflowSchema.InspectAsync(conn, trans);
             CatalogWorkflowSchema.EnsureGovernedWorkflowAvailable(catalogSchema);
-            long creador; string estado;
+            string estado;
             await using (var read = conn.CreateCommand())
             {
                 read.Transaction = trans;
-                read.CommandText = "SELECT CAT_CREADOR_ID,CAT_ESTADO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id FOR UPDATE";
+                read.CommandText = "SELECT CAT_ESTADO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id FOR UPDATE";
                 read.Parameters.Add(new OracleParameter("id", catalogoId));
                 await using var reader = await read.ExecuteReaderAsync();
                 if (!await reader.ReadAsync())
@@ -524,10 +524,8 @@ public class CatalogoRepository : ICatalogoRepository
                     await trans.RollbackAsync();
                     return false;
                 }
-                creador = Convert.ToInt64(reader[0], System.Globalization.CultureInfo.InvariantCulture);
-                estado = reader.GetString(1);
+                estado = reader.GetString(0);
             }
-            if (creador != usuarioId) throw new InvalidOperationException("Solo quien creó el borrador puede enviarlo a revisión.");
             if (estado == "IN_REVIEW")
             {
                 await trans.CommitAsync();

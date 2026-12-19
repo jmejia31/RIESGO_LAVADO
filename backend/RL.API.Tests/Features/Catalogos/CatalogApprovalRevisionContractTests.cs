@@ -6,6 +6,23 @@ namespace RL.API.Tests.Features.Catalogos;
 public sealed class CatalogApprovalRevisionContractTests
 {
     [Fact]
+    public void ReviewSubmission_UsesLockedStateAndModuleAuthorizationWithoutCreatorOnlyGate()
+    {
+        string source = ReadCatalogRepository();
+        int start = source.IndexOf("public async Task<bool> EnviarARevisionAsync", System.StringComparison.Ordinal);
+        int end = source.IndexOf("public async Task<bool> DevolverABorradorAsync", start, System.StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start);
+        string method = source[start..end];
+
+        Assert.Contains("SELECT CAT_ESTADO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id FOR UPDATE", method, System.StringComparison.Ordinal);
+        Assert.DoesNotContain("CAT_CREADOR_ID", method, System.StringComparison.Ordinal);
+        Assert.DoesNotContain("creador != usuarioId", method, System.StringComparison.Ordinal);
+        Assert.Contains("if (estado != \"DRAFT\")", method, System.StringComparison.Ordinal);
+        Assert.Contains("CATALOG_SUBMITTED_FOR_REVIEW", method, System.StringComparison.Ordinal);
+        Assert.Contains("usuarioId", method, System.StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Approval_TransitionsReviewCatalogAndPersistsTheExactReadableSnapshotAtomically()
     {
         string source = ReadCatalogRepository();
