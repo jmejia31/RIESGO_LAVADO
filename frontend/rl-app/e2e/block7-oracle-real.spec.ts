@@ -5,6 +5,15 @@ import { createHash } from 'node:crypto';
 type Fixture = { riskId: number; riskCode: string; versionId: number; familyId: number; versionCode: string; areaOnlyUserId: number; ugrOnlyUserId: number; bothUserId: number; neitherUserId: number; definition: { secciones: Array<Record<string, unknown>> } };
 type MatrixProjectionField = { fieldNumber: number; fieldLabel: string; value: unknown; state: string };
 
+async function aceptarNotificacionInstitucional(page: Page, mensaje: string): Promise<void> {
+  const notification = page.getByRole('dialog', { name: /Notificación institucional/ });
+  await expect(notification).toBeVisible();
+  await expect(notification).toContainText(mensaje);
+  await expect(page.locator('.institutional-confirmation')).toHaveCount(1);
+  await notification.getByRole('button', { name: 'Aceptar', exact: true }).click();
+  await expect(notification).toHaveCount(0);
+}
+
 function expectedProjectionDisplay(field: MatrixProjectionField): string {
   if (field.value === null || field.value === undefined) {
     return ['NOT_APPLICABLE', 'ABSENT_CONTROL_PROJECTED'].includes(field.state) ? 'No aplica' : 'Sin dato';
@@ -703,7 +712,7 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   const savedProjection = await projectionAfterSave.json() as { datos: { evaluationId: number; fields: MatrixProjectionField[] } };
   expect(savedProjection.datos.evaluationId).toBe(evaluation.id);
   expect(savedProjection.datos.fields).toHaveLength(82);
-  await expect(page.getByText(`Borrador #${evaluation.id} guardado.`)).toBeVisible();
+  await aceptarNotificacionInstitucional(page, 'Los cambios de la evaluación se guardaron y verificaron correctamente.');
   const savedEditModal = page.locator('dialog[aria-labelledby="titulo-modal-editar"]');
   await expect(savedEditModal).toBeVisible();
   await savedEditModal.locator('button[aria-label="Cerrar edición"]').click();
@@ -1484,6 +1493,7 @@ test('Block 12 Full Matrix UI preserves all 2006 workbook calculation results fr
   expect(firstFollowUpResponse.status()).toBe(200);
   uiEvaluation.state = 'EN_REVISION';
   await expect(followUpModal.locator('.modal-header-institutional p strong')).toHaveText('En revisión');
+  await aceptarNotificacionInstitucional(page, 'El estado de la evaluación se actualizó a En revisión.');
   await followUpModal.getByRole('button', { name: 'Cerrar seguimiento' }).last().click();
   await expect(followUpModal).toBeHidden();
 
@@ -1500,6 +1510,7 @@ test('Block 12 Full Matrix UI preserves all 2006 workbook calculation results fr
   expect(transitionResponse.status()).toBe(200);
   uiEvaluation.state = 'APROBADA';
   await expect(followUpModal.locator('.modal-header-institutional p strong')).toHaveText('Aprobada');
+  await aceptarNotificacionInstitucional(page, 'El estado de la evaluación se actualizó a Aprobada.');
   const postTransitionDetailResponse = await request.get(`http://127.0.0.1:5043/api/matrices-riesgos/evaluaciones/${transitionFixture.evaluationId}`);
   expect(postTransitionDetailResponse.status()).toBe(200);
   const postTransitionDetail = (await postTransitionDetailResponse.json() as { datos: {
