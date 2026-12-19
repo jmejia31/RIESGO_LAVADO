@@ -123,7 +123,7 @@ test('P0 certifica eliminación permanente de DRAFT mediante Angular, API y Orac
   await expect(detail.locator('table tbody tr').filter({ hasText: 'P0_DELETE_B' })).toHaveCount(1);
   const feedback = detail.locator('[role="status"]').filter({ hasText: 'borrador v1' });
   await expect(feedback).toBeVisible();
-  await expect(feedback).toContainText('eliminado correctamente');
+  await expect(feedback).toContainText('se eliminó correctamente');
   await expect(feedback.locator('button[aria-label="Cerrar mensaje"] app-action-icon[action="close"]')).toHaveCount(1);
   await feedback.getByRole('button', { name: 'Cerrar mensaje' }).click();
   await expect(feedback).toBeHidden();
