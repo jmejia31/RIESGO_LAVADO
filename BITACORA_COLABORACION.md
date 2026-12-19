@@ -15936,3 +15936,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Expediente:** se incorporó el fallo observado y su corrección a P11-R9, matriz CSV, INDEX, bitácora y estado vivo. Manifiesto SHA-256 recalculado y verificado para el expediente y la matriz.
 - **Preservación:** sin Oracle institucional, main, producción, P01–P10 ni datos de formularios. Archivos ajenos no rastreados permanecen sin stage ni modificación.
 - **Continuación:** publicar en un único push el delta fuente/documentación, comprobar origin/desarrollo, y verificar el Gate automático del SHA efectivo. P11 no está cerrado/certificado; revisión CHAT y UAT de Javier pendientes; P12=NOT_AUTHORIZED.
+
+## 2026-12-19 16:28 -06:00 — COD — Issue #66 P11-R9: ajuste E2E tras segundo Gate
+
+- **Continuidad:** el Gate correctivo 50545958146 del SHA 1d3c47f5635cdc1936942222de4e99cbb46566f1 terminó FAILURE en Block 7 E2E. El job backend fue 1.691 pass, 19 omitidas, 0 fail; la compilación TypeScript ya pasó.
+- **Causa de los E2E:** el flujo de guardado todavía esperaba el antiguo banner «Borrador #<id> guardado.» en vez del diálogo institucional sin ID. El test se detenía en esa aserción y por ello no alcanzaba la expectativa HTTP posterior de concurrencia. En el flujo de cambio de estado del Block 12 el diálogo institucional recién abierto impedía interactuar con el modal de seguimiento subyacente hasta que se aceptara.
+- **Corrección de cobertura:** commit fuente/test fafba59a1a1e48287d95e25401fdfed60ba2321d actualiza solo e2e/block7-oracle-real.spec.ts. Un helper comprueba el rol de diálogo institucional, mensaje seguro, unicidad del host real y aceptación; se usa para guardado y para los estados EN_REVISION/APROBADA antes de seguir con el flujo. No se cambió código productivo ni se debilitó la aserción.
+- **Documentación/evidencia:** expediente R9, matriz CSV, índice, hashes, bitácora y estado describen los dos Gates fallidos y la corrección de cada causa. Manifiesto SHA-256 recalculado y verificado antes del commit documental.
+- **Verificación:** inspección del diff y git diff --check PASS. Ninguna prueba, build, lint, Docker, Oracle XE ni Playwright ejecutado localmente, según la orden. Gate final pendiente.
+- **Publicación/continuidad:** el delta de test y evidencia se publicará selectivamente en un único push; confirmar remoto y esperar Quality Gate del SHA efectivo. Los artefactos no rastreados del propietario quedan intactos y fuera del stage.
+- **Límites:** sin cambios a Oracle institucional, main, producción, backend, permisos, motor de cálculo o datos históricos. P11 no cerrado/certificado; CHAT y UAT Javier pendientes; P12 NOT_AUTHORIZED.

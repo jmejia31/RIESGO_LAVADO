@@ -8428,3 +8428,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Publicación:** falta un push selectivo consolidado que incluya corrección, evidencia, INDEX.json, bitácora y este estado. Después verificar SHA remoto y Gate real antes de reportar.
 - **Límites:** trabajo sin Oracle institucional, main, producción ni cambios P01–P10. Archivos no rastreados del propietario siguen fuera del stage. Respaldo previamente verificado con manifiesto SHA-256 1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129.
 - **Aceptación:** UAT de Javier y revisión independiente de CHAT pendientes. P11 no certificado/cerrado; STOP P11, P12 no autorizado.
+
+## ESTADO VIGENTE — 2026-12-19 16:28 -06:00 — COD — Issue #66 P11-R9, Gate final pendiente
+
+- **Punto:** P11-R9 exclusivamente. P11 permanece abierto/no certificado; P12 NOT_AUTHORIZED.
+- **Publicación y Gates:** SHA 1d3c47f5635cdc1936942222de4e99cbb46566f1 (run 50545958146) falló en Block 7 E2E luego de corregir compilación. Backend pasó 1.691, 19 omitidas, 0 fallidas. El primer run 50544619950 quedó registrado con TS2554/TS2345; no se alteran sus resultados históricos.
+- **Causa E2E/fix:** las pruebas esperaban un banner local con ID y no cerraban la notificación institucional que bloquea el fondo. La spec ahora afirma el host DOM institucional y contenido real sin código técnico y acepta el aviso antes de continuar. Fuente/test fafba59a1a1e48287d95e25401fdfed60ba2321d.
+- **Verificación:** solo inspección de logs CI y diff; git diff check PASS. Sin pruebas/build/lint/Docker/XE/Playwright local por orden. Gate final posterior a este arreglo pendiente.
+- **Publicación:** el test y expediente corregido se publicarán en un solo push; luego verificar el SHA en origin/desarrollo y esperar resultado final de Actions.
+- **Límites/preservación:** sin Oracle institucional, main, producción ni cambios fuera de P11-R9. Archivos no rastreados del propietario permanecen intactos y fuera del stage. Respaldo previo verificado, manifiesto SHA-256 1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129.
+- **Aceptación:** UAT visual/funcional de Javier y revisión CHAT pendientes. STOP P11, no iniciar P12.
