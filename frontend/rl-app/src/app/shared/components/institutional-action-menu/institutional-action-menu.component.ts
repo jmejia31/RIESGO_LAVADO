@@ -29,6 +29,7 @@ import {
         [class]="triggerClass"
         [disabled]="disabled"
         [attr.aria-label]="ariaLabel"
+        [attr.title]="ariaLabel"
         [attr.aria-expanded]="abierto()"
         [attr.aria-controls]="panelId"
         aria-haspopup="menu"

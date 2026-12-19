@@ -36,6 +36,7 @@ type FeedbackVersiones = { tipo: 'success' | 'error'; mensaje: string };
 
 import { ActionIconComponent } from '../../../../../shared/components/action-icon/action-icon.component';
 import { InstitutionalTooltipDirective } from '../../../../../shared/components/institutional-tooltip/institutional-tooltip.directive';
+import { mensajeUsuarioSeguro } from '../../../../../shared/notification/user-message.util';
 
 @Component({
   selector: 'app-familia-detalle-modal',
@@ -580,9 +581,10 @@ export class FamiliaDetalleModalComponent implements OnChanges, AfterViewInit, O
       };
     };
 
-    return respuesta?.error?.detail
+    const detalle = respuesta?.error?.detail
       || respuesta?.error?.mensaje
       || respuesta?.error?.title
       || fallback;
+    return mensajeUsuarioSeguro(detalle, fallback);
   }
 }

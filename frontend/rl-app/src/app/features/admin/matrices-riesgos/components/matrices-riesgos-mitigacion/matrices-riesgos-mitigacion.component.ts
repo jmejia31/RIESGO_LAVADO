@@ -22,6 +22,7 @@ import { InstitutionalTooltipDirective } from '../../../../../shared/components/
 import { canonicalCatalogSelectOptions } from '../../utils/matrices-riesgos-catalogos-canonicos';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
+import { mensajeUsuarioSeguro } from '../../../../../shared/notification/user-message.util';
 
 @Component({
   selector: 'app-matrices-riesgos-mitigacion',
@@ -499,7 +500,7 @@ export class MatricesRiesgosMitigacionComponent implements OnChanges, OnInit {
 
   private mensajeError(error: unknown, mensaje: string): string {
     const respuesta = error as { error?: { mensaje?: string }; message?: string };
-    return respuesta?.error?.mensaje || respuesta?.message || mensaje;
+    return mensajeUsuarioSeguro(respuesta?.error?.mensaje ?? respuesta?.message, mensaje);
   }
 
   operacionEnCurso(): boolean {

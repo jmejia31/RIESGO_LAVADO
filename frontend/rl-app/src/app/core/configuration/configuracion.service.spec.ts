@@ -246,16 +246,37 @@ describe('ConfiguracionService', () => {
     service.crearSlide(slide).subscribe();
     const create = http.expectOne('http://localhost:5043/api/configuracion/slides');
     expect(create.request.context.get(HTTP_ERROR_SCOPE)).toBe('local');
+    expect(create.request.headers.has(CONFIRMACION_CAMBIOS_HEADER)).toBe(false);
     create.flush({ success: true, mensaje: 'ok' });
 
     service.actualizarSlide(1, slide).subscribe();
     const update = http.expectOne('http://localhost:5043/api/configuracion/slides/1');
     expect(update.request.context.get(HTTP_ERROR_SCOPE)).toBe('local');
+    expect(update.request.headers.has(CONFIRMACION_CAMBIOS_HEADER)).toBe(false);
     update.flush({ success: true, mensaje: 'ok' });
 
     service.eliminarSlide(1).subscribe();
     const remove = http.expectOne('http://localhost:5043/api/configuracion/slides/1');
     expect(remove.request.context.get(HTTP_ERROR_SCOPE)).toBe('local');
+    expect(remove.request.headers.has(CONFIRMACION_CAMBIOS_HEADER)).toBe(false);
+    remove.flush({ success: true, mensaje: 'ok' });
+  });
+
+  it('permite omitir una segunda confirmación después del diálogo institucional del slide', () => {
+    const slide = { id: 1, imagenUrl: '/uploads/slide.png', titulo: 'Slide', descripcion: '', imagenIcono: '', orden: 1, activo: true };
+    service.crearSlide(slide, true).subscribe();
+    const create = http.expectOne('http://localhost:5043/api/configuracion/slides');
+    expect(create.request.headers.get(CONFIRMACION_CAMBIOS_HEADER)).toBe('1');
+    create.flush({ success: true, mensaje: 'ok' });
+
+    service.actualizarSlide(1, slide, true).subscribe();
+    const update = http.expectOne('http://localhost:5043/api/configuracion/slides/1');
+    expect(update.request.headers.get(CONFIRMACION_CAMBIOS_HEADER)).toBe('1');
+    update.flush({ success: true, mensaje: 'ok' });
+
+    service.eliminarSlide(1, true).subscribe();
+    const remove = http.expectOne('http://localhost:5043/api/configuracion/slides/1');
+    expect(remove.request.headers.get(CONFIRMACION_CAMBIOS_HEADER)).toBe('1');
     remove.flush({ success: true, mensaje: 'ok' });
   });
 

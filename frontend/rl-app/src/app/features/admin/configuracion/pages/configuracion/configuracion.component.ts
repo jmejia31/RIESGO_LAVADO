@@ -10,6 +10,7 @@ import { InstitutionalFileUploadComponent } from '../../../../../shared/componen
 import { INSTITUTIONAL_FAVICON_FILE_POLICY, INSTITUTIONAL_LOGO_FILE_POLICY, LOGIN_SLIDE_IMAGE_FILE_POLICY } from '../../../../../shared/components/institutional-file-upload/institutional-file-upload-policy';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
+import { mensajeErrorHttpUsuario, mensajeUsuarioSeguro } from '../../../../../shared/notification/user-message.util';
 import { InstitutionalTooltipDirective } from '../../../../../shared/components/institutional-tooltip/institutional-tooltip.directive';
 
 @Component({
@@ -169,7 +170,7 @@ export class ConfiguracionComponent implements OnInit {
         this.guardando.set(false);
         this.estadoLogo.set('LOGO_SAVE_FAILED');
         this.estadoFavicon.set('FAVICON_SAVE_FAILED');
-        const msg = err?.error?.mensaje || 'Error al guardar los cambios en la base de datos.';
+        const msg = mensajeErrorHttpUsuario(err, 'No se pudieron guardar los cambios de configuración.');
         this.mostrarError(msg);
       }
     });
@@ -227,8 +228,8 @@ export class ConfiguracionComponent implements OnInit {
     };
 
     const request = this.slideEditando() 
-      ? this.configService.actualizarSlide(body.id, body)
-      : this.configService.crearSlide(body);
+      ? this.configService.actualizarSlide(body.id, body, true)
+      : this.configService.crearSlide(body, true);
 
     request.subscribe({
       next: () => {
@@ -239,7 +240,7 @@ export class ConfiguracionComponent implements OnInit {
       },
       error: (err) => {
         this.guardandoSlide.set(false);
-        const msg = err?.error?.mensaje || 'Error al procesar la solicitud.';
+        const msg = mensajeErrorHttpUsuario(err, 'No se pudo procesar el slide.');
         this.mostrarError(msg);
       }
     });
@@ -256,13 +257,13 @@ export class ConfiguracionComponent implements OnInit {
       confirmVariant: 'danger'
     }).then(confirmed => {
       if (confirmed) {
-        this.configService.eliminarSlide(id).subscribe({
+        this.configService.eliminarSlide(id, true).subscribe({
           next: () => {
-            this.mostrarExito('Slide eliminado de la base de datos');
+            this.mostrarExito('La diapositiva se eliminó correctamente.');
             this.cargarSlides();
           },
           error: (err) => {
-            const msg = err?.error?.mensaje || 'No se pudo eliminar el slide.';
+            const msg = mensajeErrorHttpUsuario(err, 'No se pudo eliminar el slide.');
             this.mostrarError(msg);
           }
         });
@@ -292,11 +293,12 @@ export class ConfiguracionComponent implements OnInit {
   }
 
   private mostrarError(msg: string) {
-    this.mensajeError.set(msg);
+    const mensaje = mensajeUsuarioSeguro(msg, 'No fue posible completar la operación. Inténtelo nuevamente.');
+    this.mensajeError.set(mensaje);
     setTimeout(() => this.mensajeError.set(null), 7000);
     void this.notification.notify({
       title: 'No se pudo completar la operación',
-      message: msg,
+      message: mensaje,
       icon: 'error',
       confirmIcon: 'cancel',
       confirmVariant: 'danger'
@@ -319,7 +321,7 @@ export class ConfiguracionComponent implements OnInit {
       },
       error: (err) => {
         this.subiendoImagen.set(false);
-        const msg = err?.error?.mensaje || 'Error al subir el archivo de imagen.';
+        const msg = mensajeErrorHttpUsuario(err, 'No se pudo subir el archivo de imagen.');
         this.mostrarError(msg);
       }
     });
@@ -348,7 +350,7 @@ export class ConfiguracionComponent implements OnInit {
           this.estadoLogo.set('LOGO_SAVE_FAILED');
 
           this.archivosLogoPendientes.set([]);
-          this.mostrarError(error?.error?.mensaje || 'No se pudo cargar el logo institucional.');
+          this.mostrarError(mensajeErrorHttpUsuario(error, 'No se pudo cargar el logo institucional.'));
         }
       });
     }).catch(() => {
@@ -447,7 +449,7 @@ export class ConfiguracionComponent implements OnInit {
           this.estadoFavicon.set('FAVICON_SAVE_FAILED');
           this.archivosFaviconPendientes.set([]);
           this.faviconVistaPreviaUrl.set(null);
-          this.mostrarError(error?.error?.mensaje || 'No se pudo cargar el favicon institucional.');
+          this.mostrarError(mensajeErrorHttpUsuario(error, 'No se pudo cargar el favicon institucional.'));
         }
       });
     }).catch(() => {

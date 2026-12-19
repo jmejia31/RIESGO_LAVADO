@@ -35,7 +35,7 @@
         [selectedFiles]="archivoSeleccionado() ? [archivoSeleccionado()!] : []"
         (filesChange)="onArchivoSeleccionado($event)" />
 
-      <button type="button" (click)="cargarArchivo()" [disabled]="procesandoCarga() || form.invalid || !archivoSeleccionado()" title="Validar y cargar archivo" aria-label="Validar y cargar archivo"
+      <button type="button" (click)="cargarArchivo()" [disabled]="procesandoCarga() || form.invalid || !archivoSeleccionado()" title="Cargar archivo" aria-label="Cargar archivo"
         class="inline-flex items-center gap-2 bg-ihss-600 hover:bg-ihss-700 disabled:bg-ihss-400 disabled:cursor-not-allowed text-white px-5 py-2.5 rounded-xl font-medium transition-colors shadow-sm text-sm w-full lg:w-auto justify-center whitespace-nowrap">
 <app-action-icon action="upload" [loading]="procesandoCarga()"></app-action-icon>
           </button>

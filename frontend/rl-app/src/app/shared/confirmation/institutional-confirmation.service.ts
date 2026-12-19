@@ -1,6 +1,7 @@
 import { Inject, Injectable, InjectionToken } from '@angular/core';
 import Swal, { SweetAlertIcon, SweetAlertOptions, SweetAlertResult } from 'sweetalert2';
 import { ActionIconName, renderActionIconSvg } from '../components/action-icon/action-icon.component';
+import { mensajeUsuarioSeguro } from '../notification/user-message.util';
 
 export interface InstitutionalConfirmationOptions {
   title: string;
@@ -96,7 +97,12 @@ export class InstitutionalConfirmationService {
         maxlength: String(options.inputMaxLength),
         'aria-label': options.inputLabel
       },
-      inputValidator: options.inputValidator
+      inputValidator: async value => {
+        const validationMessage = await options.inputValidator(value);
+        return validationMessage
+          ? mensajeUsuarioSeguro(validationMessage, 'Revise el dato ingresado.')
+          : null;
+      }
     });
 
     if (!result.isConfirmed || typeof result.value !== 'string') return null;
@@ -107,8 +113,10 @@ export class InstitutionalConfirmationService {
   private createDialogOptions(options: InstitutionalConfirmationOptions): SweetAlertOptions {
     const confirmVariant = options.confirmVariant ?? 'primary';
     const encabezado = options.icon === 'warning' ? 'Confirmación requerida' : 'Confirmación institucional';
+    const safeTitle = mensajeUsuarioSeguro(options.title, 'Confirmar operación');
+    const safeMessage = mensajeUsuarioSeguro(options.message, 'Confirme si desea continuar.');
     return {
-      title: `<span class="modal-header-icon" aria-hidden="true">${renderActionIconSvg(options.confirmIcon)}</span><span class="institutional-confirmation__copy"><span data-modal-eyebrow>${encabezado}</span><span class="institutional-confirmation__heading">${escapeHtml(options.title)}</span><span class="institutional-confirmation__message">${escapeHtml(options.message)}</span></span>`,
+      title: `<span class="modal-header-icon" aria-hidden="true">${renderActionIconSvg(options.confirmIcon)}</span><span class="institutional-confirmation__copy"><span data-modal-eyebrow>${encabezado}</span><span class="institutional-confirmation__heading">${escapeHtml(safeTitle)}</span><span class="institutional-confirmation__message">${escapeHtml(safeMessage)}</span></span>`,
       showCancelButton: true,
       showDenyButton: false,
       showCloseButton: false,

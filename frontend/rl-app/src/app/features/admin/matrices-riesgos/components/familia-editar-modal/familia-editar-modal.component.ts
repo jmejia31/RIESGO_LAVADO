@@ -29,6 +29,7 @@ export interface FamiliaEstadoCambiadoEvent {
 
 import { ActionIconComponent } from '../../../../../shared/components/action-icon/action-icon.component';
 import { InstitutionalTooltipDirective } from '../../../../../shared/components/institutional-tooltip/institutional-tooltip.directive';
+import { mensajeUsuarioSeguro } from '../../../../../shared/notification/user-message.util';
 
 @Component({
   selector: 'app-familia-editar-modal',
@@ -460,12 +461,13 @@ export class FamiliaEditarModalComponent implements OnChanges, AfterViewInit, On
     };
     const errorValidacion = Object.values(respuesta?.error?.errors ?? {}).flat().find(Boolean);
 
-    return respuesta?.error?.detail
+    const detalle = respuesta?.error?.detail
       || respuesta?.error?.mensaje
       || errorValidacion
       || (respuesta?.error?.title === 'One or more validation errors occurred.'
         ? 'Los datos de la familia contienen errores de validación.'
         : respuesta?.error?.title)
       || mensaje;
+    return mensajeUsuarioSeguro(detalle, mensaje);
   }
 }

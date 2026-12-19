@@ -18,6 +18,7 @@ import { INSTITUTIONAL_EVIDENCE_FILE_POLICY, InstitutionalFileUploadPolicy } fro
 import { ReportPreviewService } from '../../../../../shared/report-preview/report-preview.service';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
+import { mensajeUsuarioSeguro, resumenErrorTecnico } from '../../../../../shared/notification/user-message.util';
 import { SortableTableHeaderComponent, SortDirection } from '../../../../../shared/components/sortable-table-header/sortable-table-header.component';
 
 type FiltroTipo = 'juridica' | 'natural' | 'empleado';
@@ -226,7 +227,7 @@ export class MonitoreoListasComponent implements OnInit, OnDestroy {
           this.formTipoDocId.set(this.deducirTipoDocumentoDefault(this.entidadSeleccionada(), this.tipoActivo()));
         }
       },
-      error: (err) => console.error('Error al cargar tipos de documento:', err)
+      error: (err) => console.error('Error al cargar tipos de documento:', resumenErrorTecnico(err))
     });
     this.listasService.getTiposListasCautela().subscribe({
       next: (res) => {
@@ -235,14 +236,14 @@ export class MonitoreoListasComponent implements OnInit, OnDestroy {
           this.formTipoListaCautelaId.set(this.deducirTipoListaCautelaDefault(this.entidadSeleccionada()));
         }
       },
-      error: (err) => console.error('Error al cargar tipos de listas de cautela:', err)
+      error: (err) => console.error('Error al cargar tipos de listas de cautela:', resumenErrorTecnico(err))
     });
     this.listasService.getPoliticaEvidencias().subscribe({
       next: (res) => this.politicaEvidencias.set({
         ...res,
         extensionesPermitidas: res.extensionesPermitidas?.length ? res.extensionesPermitidas : this.politicaEvidencias().extensionesPermitidas
       }),
-      error: (err) => console.warn('No se pudo cargar la política de evidencias; se usará la política por defecto.', err)
+      error: (err) => console.warn('No se pudo cargar la política de evidencias; se usará la política por defecto.', resumenErrorTecnico(err))
     });
   }
 
@@ -550,7 +551,7 @@ export class MonitoreoListasComponent implements OnInit, OnDestroy {
     const codigo = err?.error?.codigo;
     if (codigo === 'AMBIGUOUS_IDENTITY') return 'No es posible identificar inequívocamente este registro. La operación quedó bloqueada.';
     if (codigo === 'UNVERIFIED_ASSOCIATION') return 'La asociación encontrada no está verificada. La operación quedó bloqueada.';
-    return err?.error?.mensaje || err?.error?.message || fallback;
+    return mensajeUsuarioSeguro(err?.error?.mensaje ?? err?.error?.detail ?? err?.error?.message, fallback);
   }
 
   private notificar(title: string, message: string, icon: 'success' | 'error' | 'warning' | 'info', confirmIcon: 'confirm' | 'cancel' | 'view' | 'download' = 'confirm'): void {
@@ -1080,7 +1081,7 @@ export class MonitoreoListasComponent implements OnInit, OnDestroy {
       : row.numeroIdentificacion;
     const rangoSeguimiento = this.obtenerRangoSeguimientoReporte(docNum);
 
-    const obsDetalles = this.listasService.getDetalleNatural(row.numeroIdentificacion, 'global', row.idRegistroFuente, row.tipoFuente);
+    const obsDetalles = this.listasService.getDetalleNatural(row.numeroIdentificacion, 'local', row.idRegistroFuente, row.tipoFuente);
     const obsPositivo = row.tieneMotivo
       ? this.listasService.getPositivoPorDocumento(docNum, 2, row.idRegistroFuente)
       : of(null);
@@ -1265,7 +1266,7 @@ export class MonitoreoListasComponent implements OnInit, OnDestroy {
       : row.identidad;
     const rangoSeguimiento = this.obtenerRangoSeguimientoReporte(docNum);
 
-    const obsDetalles = this.listasService.getDetalleEmpleado(row.identidad, 'global', row.idRegistroFuente, row.tipoFuente, this.periodoPlanilla() ? `${this.periodoPlanilla()}-01` : undefined);
+    const obsDetalles = this.listasService.getDetalleEmpleado(row.identidad, 'local', row.idRegistroFuente, row.tipoFuente, this.periodoPlanilla() ? `${this.periodoPlanilla()}-01` : undefined);
     const obsPositivo = row.tieneMotivo
       ? this.listasService.getPositivoPorDocumento(docNum, 3, row.idRegistroFuente)
       : of(null);
@@ -1567,13 +1568,13 @@ export class MonitoreoListasComponent implements OnInit, OnDestroy {
   }
 
   private manejarErrorAuditoriaObligatoria(err: unknown, operacion: string) {
-    console.error(`No se pudo registrar auditoría de ${operacion}:`, err);
+    console.error(`No se pudo registrar auditoría de ${operacion}:`, resumenErrorTecnico(err));
     this.cargando.set(false);
     this.notificar('Auditoría requerida', `No se pudo registrar la auditoría de ${operacion}. La operación fue cancelada.`, 'error', 'cancel');
   }
 
   public manejarErrorReporte(err: unknown, operacion: string): void {
-    console.error(`No se pudo completar la ${operacion}:`, err);
+    console.error(`No se pudo completar la ${operacion}:`, resumenErrorTecnico(err));
     this.cargando.set(false);
     this.notificar('Reporte no generado', this.mensajeErrorApi(err, `No se pudo completar la ${operacion}. No se creó ningún archivo vacío.`), 'error', 'cancel');
   }
@@ -1655,7 +1656,7 @@ export class MonitoreoListasComponent implements OnInit, OnDestroy {
       : row.numeroIdentificacion;
     const rangoSeguimiento = this.obtenerRangoSeguimientoReporte(docNum);
 
-    const obsDetalles = this.listasService.getDetalleNatural(row.numeroIdentificacion, 'global', row.idRegistroFuente, row.tipoFuente);
+    const obsDetalles = this.listasService.getDetalleNatural(row.numeroIdentificacion, 'local', row.idRegistroFuente, row.tipoFuente);
     const obsPositivo = row.tieneMotivo
       ? this.listasService.getPositivoPorDocumento(docNum, 2, row.idRegistroFuente)
       : of(null);
@@ -1718,7 +1719,7 @@ export class MonitoreoListasComponent implements OnInit, OnDestroy {
       : row.identidad;
     const rangoSeguimiento = this.obtenerRangoSeguimientoReporte(docNum);
 
-    const obsDetalles = this.listasService.getDetalleEmpleado(row.identidad, 'global', row.idRegistroFuente, row.tipoFuente, this.periodoPlanilla() ? `${this.periodoPlanilla()}-01` : undefined);
+    const obsDetalles = this.listasService.getDetalleEmpleado(row.identidad, 'local', row.idRegistroFuente, row.tipoFuente, this.periodoPlanilla() ? `${this.periodoPlanilla()}-01` : undefined);
     const obsPositivo = row.tieneMotivo
       ? this.listasService.getPositivoPorDocumento(docNum, 3, row.idRegistroFuente)
       : of(null);
@@ -2349,7 +2350,7 @@ export class MonitoreoListasComponent implements OnInit, OnDestroy {
         this.modalMotivoAbierto.set(true);
       },
       error: (err) => {
-        console.error('Error al obtener datos existentes de la lista de positivos:', err);
+        console.error('Error al obtener datos existentes de la lista de positivos:', resumenErrorTecnico(err));
         this.formTipoDocId.set(defaultTipoDoc);
         this.formTipoListaCautelaId.set(defaultTipoCautela);
         this.formOrigenRegistro.set(defaultOrigen);
@@ -2493,7 +2494,7 @@ export class MonitoreoListasComponent implements OnInit, OnDestroy {
               error: (errSeg) => {
                 this.guardandoMotivo.set(false);
                 this.cerrarModalMotivo();
-                this.notificar('Registro parcial', 'El motivo se registró con éxito, pero hubo un error al registrar el seguimiento: ' + (errSeg.error?.mensaje || 'Error desconocido'), 'warning', 'view');
+                this.notificar('Registro parcial', 'El motivo se registró correctamente, pero no se pudo guardar el seguimiento. Puede intentarlo nuevamente.', 'warning', 'view');
                 this.cargarDatos({ force: true, mostrarLoader: false });
               }
             });
@@ -2509,7 +2510,7 @@ export class MonitoreoListasComponent implements OnInit, OnDestroy {
           if (err?.status === 499) {
             return;
           }
-          this.notificar('No se pudo guardar el registro', err.error?.mensaje || 'No se pudo guardar el registro.', 'error', 'cancel');
+          this.notificar('No se pudo guardar el registro', this.mensajeErrorApi(err, 'No se pudo guardar el registro.'), 'error', 'cancel');
         }
       });
   }
@@ -2585,7 +2586,7 @@ export class MonitoreoListasComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         if (solicitud !== this.seguimientoSolicitud) return;
-        console.error('Error al obtener historial de seguimientos:', err);
+        console.error('Error al obtener historial de seguimientos:', resumenErrorTecnico(err));
         this.seguimientoError.set(this.mensajeErrorApi(err, 'No se pudo cargar el historial de seguimientos.'));
         this.cargandoSeguimiento.set(false);
       }
@@ -2715,7 +2716,7 @@ export class MonitoreoListasComponent implements OnInit, OnDestroy {
             },
             error: (err) => {
               this.notification.closeLoading();
-              this.notificar('No se pudo eliminar la evidencia', err.error?.mensaje || 'No se pudo eliminar la evidencia.', 'error', 'cancel');
+              this.notificar('No se pudo eliminar la evidencia', this.mensajeErrorApi(err, 'No se pudo eliminar la evidencia.'), 'error', 'cancel');
             }
           });
       }
@@ -2763,7 +2764,7 @@ export class MonitoreoListasComponent implements OnInit, OnDestroy {
           if (err?.status === 499) {
             return;
           }
-          this.notificar('No se pudo guardar el seguimiento', err.error?.mensaje || 'No se pudo guardar el seguimiento.', 'error', 'cancel');
+          this.notificar('No se pudo guardar el seguimiento', this.mensajeErrorApi(err, 'No se pudo guardar el seguimiento.'), 'error', 'cancel');
         }
       });
   }
@@ -2823,7 +2824,7 @@ export class MonitoreoListasComponent implements OnInit, OnDestroy {
             },
             error: (err) => {
               this.notification.closeLoading();
-              this.notificar('No se pudo eliminar el seguimiento', err.error?.mensaje || 'No se pudo eliminar el seguimiento.', 'error', 'cancel');
+              this.notificar('No se pudo eliminar el seguimiento', this.mensajeErrorApi(err, 'No se pudo eliminar el seguimiento.'), 'error', 'cancel');
             }
           });
       }

@@ -239,20 +239,23 @@ export class ConfiguracionService {
       );
   }
 
-  crearSlide(slide: LoginSlide) {
+  crearSlide(slide: LoginSlide, confirmadaInstitucionalmente = false) {
     return this.http.post<{ success: boolean, mensaje: string }>(`${this.apiUrl}/slides`, slide, {
+      ...(confirmadaInstitucionalmente ? { headers: { [CONFIRMACION_CAMBIOS_HEADER]: '1' } } : {}),
       context: createHttpErrorScopeContext('local')
     });
   }
 
-  actualizarSlide(id: number, slide: LoginSlide) {
+  actualizarSlide(id: number, slide: LoginSlide, confirmadaInstitucionalmente = false) {
     return this.http.put<{ success: boolean, mensaje: string }>(`${this.apiUrl}/slides/${id}`, slide, {
+      ...(confirmadaInstitucionalmente ? { headers: { [CONFIRMACION_CAMBIOS_HEADER]: '1' } } : {}),
       context: createHttpErrorScopeContext('local')
     });
   }
 
-  eliminarSlide(id: number) {
+  eliminarSlide(id: number, confirmadaInstitucionalmente = false) {
     return this.http.delete<{ success: boolean, mensaje: string }>(`${this.apiUrl}/slides/${id}`, {
+      ...(confirmadaInstitucionalmente ? { headers: { [CONFIRMACION_CAMBIOS_HEADER]: '1' } } : {}),
       context: createHttpErrorScopeContext('local')
     });
   }

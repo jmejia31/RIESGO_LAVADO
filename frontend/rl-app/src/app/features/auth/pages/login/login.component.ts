@@ -8,6 +8,7 @@ import { LoginSlide } from '../../../../core/configuration/configuracion.models'
 import { ActionIconComponent, renderActionIconSvg } from '../../../../shared/components/action-icon/action-icon.component';
 import { InstitutionalTooltipDirective } from '../../../../shared/components/institutional-tooltip/institutional-tooltip.directive';
 import { InstitutionalNotificationService } from '../../../../shared/notification/institutional-notification.service';
+import { mensajeUsuarioSeguro } from '../../../../shared/notification/user-message.util';
 
 @Component({
   selector:    'app-login',
@@ -159,25 +160,23 @@ export class LoginComponent implements OnInit, OnDestroy {
     import('sweetalert2').then(Swal => {
       Swal.default.fire({
         allowOutsideClick: false,
-        title: 'Cambio de Contraseña Obligatorio',
-        text: 'Por seguridad, debe cambiar la contraseña provisional que se le asignó.',
-        icon: 'warning',
+        title: `<span class="modal-header-icon" aria-hidden="true">${renderActionIconSvg('lock')}</span><span class="institutional-confirmation__copy"><span data-modal-eyebrow>Seguridad de la cuenta</span><span class="institutional-confirmation__heading">Cambio de contraseña obligatorio</span><span class="institutional-confirmation__message">Por seguridad, debe cambiar la contraseña provisional que se le asignó.</span></span>`,
         html: `
           <div class="space-y-4 text-left">
             <div>
               <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Nueva Contraseña</label>
-              <div style="position: relative;">
-                <input id="swal-new-password" type="password" class="w-full p-3 border rounded-xl focus:outline-none focus:ring-2 focus:ring-ihss-500" placeholder="Mínimo 8 caracteres" style="margin-bottom: 15px; padding-right: 40px; width: 100%;">
-                <button type="button" id="toggle-new-pw" aria-label="Mostrar contraseña" title="Mostrar contraseña" style="position: absolute; right: 10px; top: 12px; border: none; background: none; cursor: pointer; color: #9ca3af;">
+              <div class="relative">
+                <input id="swal-new-password" type="password" class="w-full p-3 pr-12 border rounded-xl focus:outline-none focus:ring-2 focus:ring-ihss-500" placeholder="Mínimo 8 caracteres" style="margin-bottom: 15px; width: 100%;">
+                <button type="button" id="toggle-new-pw" class="modal-action-icon modal-action-icon--neutral absolute right-2 top-2" aria-label="Mostrar contraseña" title="Mostrar contraseña">
                   ${renderActionIconSvg('show-password')}
                 </button>
               </div>
             </div>
             <div>
               <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Confirmar Nueva Contraseña</label>
-              <div style="position: relative;">
-                <input id="swal-confirm-password" type="password" class="w-full p-3 border rounded-xl focus:outline-none focus:ring-2 focus:ring-ihss-500" placeholder="Repita la contraseña" style="padding-right: 40px; width: 100%;">
-                <button type="button" id="toggle-confirm-pw" aria-label="Mostrar contraseña" title="Mostrar contraseña" style="position: absolute; right: 10px; top: 12px; border: none; background: none; cursor: pointer; color: #9ca3af;">
+              <div class="relative">
+                <input id="swal-confirm-password" type="password" class="w-full p-3 pr-12 border rounded-xl focus:outline-none focus:ring-2 focus:ring-ihss-500" placeholder="Repita la contraseña" style="width: 100%;">
+                <button type="button" id="toggle-confirm-pw" class="modal-action-icon modal-action-icon--neutral absolute right-2 top-2" aria-label="Mostrar contraseña" title="Mostrar contraseña">
                   ${renderActionIconSvg('show-password')}
                 </button>
               </div>
@@ -186,8 +185,16 @@ export class LoginComponent implements OnInit, OnDestroy {
         `,
         focusConfirm: false,
         allowEscapeKey: false,
-        confirmButtonText: 'Actualizar Contraseña',
-        confirmButtonColor: 'var(--ihss-primary-color)',
+        buttonsStyling: false,
+        confirmButtonText: renderActionIconSvg('save'),
+        confirmButtonAriaLabel: 'Actualizar contraseña',
+        customClass: {
+          container: 'modal-backdrop-overlay institutional-confirmation-overlay',
+          popup: 'modal-container-card modal-size-md institutional-confirmation',
+          title: 'modal-header-institutional institutional-confirmation__header',
+          actions: 'modal-footer-institutional institutional-confirmation__footer',
+          confirmButton: 'modal-action-icon modal-action-icon--primary'
+        },
         showLoaderOnConfirm: true,
         didOpen: () => {
           const toggleNew = document.getElementById('toggle-new-pw');
@@ -203,13 +210,23 @@ export class LoginComponent implements OnInit, OnDestroy {
             const isPassword = newPwInput.type === 'password';
             newPwInput.type = isPassword ? 'text' : 'password';
             toggleNew.innerHTML = isPassword ? eyeClosed : eyeOpen;
+            toggleNew.setAttribute('aria-label', isPassword ? 'Ocultar contraseña' : 'Mostrar contraseña');
+            toggleNew.title = isPassword ? 'Ocultar contraseña' : 'Mostrar contraseña';
           });
 
           toggleConfirm?.addEventListener('click', () => {
             const isPassword = confirmPwInput.type === 'password';
             confirmPwInput.type = isPassword ? 'text' : 'password';
             toggleConfirm.innerHTML = isPassword ? eyeClosed : eyeOpen;
+            toggleConfirm.setAttribute('aria-label', isPassword ? 'Ocultar contraseña' : 'Mostrar contraseña');
+            toggleConfirm.title = isPassword ? 'Ocultar contraseña' : 'Mostrar contraseña';
           });
+
+          const confirmButton = document.querySelector<HTMLButtonElement>('.swal2-confirm');
+          if (confirmButton) {
+            confirmButton.type = 'button';
+            confirmButton.title = 'Actualizar contraseña';
+          }
         },
         preConfirm: () => {
           const newPassword = (document.getElementById('swal-new-password') as HTMLInputElement).value;
@@ -237,7 +254,7 @@ export class LoginComponent implements OnInit, OnDestroy {
                 return { success: true, newPassword };
               },
               error => {
-                Swal.default.showValidationMessage(error.error?.mensaje || 'Error de red al actualizar la contraseña.');
+                Swal.default.showValidationMessage(mensajeUsuarioSeguro(error?.error?.mensaje, 'No fue posible actualizar la contraseña. Inténtelo nuevamente.'));
                 return false;
               }
             );
@@ -275,15 +292,38 @@ export class LoginComponent implements OnInit, OnDestroy {
     import('sweetalert2').then(Swal => {
       Swal.default.fire({
         allowOutsideClick: false,
-        title: 'Recuperar Contraseña',
-        text: 'Ingrese su correo electrónico institucional para enviarle una clave provisional.',
+        title: `<span class="modal-header-icon" aria-hidden="true">${renderActionIconSvg('reset-password')}</span><span class="institutional-confirmation__copy"><span data-modal-eyebrow>Acceso a la cuenta</span><span class="institutional-confirmation__heading">Recuperar contraseña</span><span class="institutional-confirmation__message">Ingrese su correo electrónico institucional para enviarle una clave provisional.</span></span>`,
         input: 'email',
         inputPlaceholder: 'ejemplo@ihss.hn',
         showCancelButton: true,
-        confirmButtonText: 'Enviar Clave',
-        cancelButtonText: 'Cancelar',
-        confirmButtonColor: 'var(--ihss-primary-color)',
+        buttonsStyling: false,
+        confirmButtonText: renderActionIconSvg('reset-password'),
+        cancelButtonText: renderActionIconSvg('cancel'),
+        confirmButtonAriaLabel: 'Enviar clave provisional',
+        cancelButtonAriaLabel: 'Cancelar recuperación de contraseña',
+        customClass: {
+          container: 'modal-backdrop-overlay institutional-confirmation-overlay',
+          popup: 'modal-container-card modal-size-md institutional-confirmation',
+          title: 'modal-header-institutional institutional-confirmation__header',
+          actions: 'modal-footer-institutional institutional-confirmation__footer',
+          confirmButton: 'modal-action-icon modal-action-icon--primary',
+          cancelButton: 'modal-action-icon modal-action-icon--neutral'
+        },
         showLoaderOnConfirm: true,
+        didOpen: popup => {
+          const confirmButton = popup.querySelector<HTMLButtonElement>('.swal2-confirm');
+          const cancelButton = popup.querySelector<HTMLButtonElement>('.swal2-cancel');
+          if (confirmButton) {
+            confirmButton.type = 'button';
+            confirmButton.disabled = false;
+            confirmButton.title = 'Enviar clave provisional';
+          }
+          if (cancelButton) {
+            cancelButton.type = 'button';
+            cancelButton.disabled = false;
+            cancelButton.title = 'Cancelar recuperación de contraseña';
+          }
+        },
         preConfirm: (email) => {
           if (!email) {
             Swal.default.showValidationMessage('El correo electrónico es requerido.');
@@ -298,7 +338,7 @@ export class LoginComponent implements OnInit, OnDestroy {
                 return response;
               },
               error => {
-                Swal.default.showValidationMessage(error.error?.mensaje || 'Error al procesar la solicitud.');
+                Swal.default.showValidationMessage(mensajeUsuarioSeguro(error?.error?.mensaje, 'No fue posible procesar la solicitud. Inténtelo nuevamente.'));
                 return false;
               }
             );

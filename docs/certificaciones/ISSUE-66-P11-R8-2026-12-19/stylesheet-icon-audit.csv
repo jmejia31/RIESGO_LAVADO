@@ -1,0 +1,3 @@
+source,mask_declarations,data_svg_icons,pseudo_elements,emoji_codepoints,classification,audit_status,evidence_note
+frontend/rl-app/src/styles.css,0,0,6,0,stylesheet with visual pseudo-element/icon rule; no secondary action SVG mask,PASS_STYLESHEET_REVIEWED,All inventoried stylesheet icon constructs reviewed; no CSS data-SVG/mask or emoji alternate action icon is reported.
+frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.scss,0,0,1,0,stylesheet with visual pseudo-element/icon rule; no secondary action SVG mask,PASS_STYLESHEET_REVIEWED,All inventoried stylesheet icon constructs reviewed; no CSS data-SVG/mask or emoji alternate action icon is reported.

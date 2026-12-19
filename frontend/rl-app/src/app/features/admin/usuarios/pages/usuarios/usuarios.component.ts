@@ -20,6 +20,7 @@ import { createHttpErrorScopeContext } from '../../../../../core/http/http-error
 import { CONFIRMACION_CAMBIOS_HEADER } from '../../../../../core/interceptors/confirmacion-cambios.interceptor';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
+import { mensajeErrorHttpUsuario, mensajeUsuarioSeguro, resumenErrorTecnico, textoUsuarioSeguro } from '../../../../../shared/notification/user-message.util';
 import { SortableTableHeaderComponent, SortDirection } from '../../../../../shared/components/sortable-table-header/sortable-table-header.component';
 
 @Component({
@@ -80,7 +81,7 @@ export class UsuariosComponent implements OnInit, OnDestroy {
         this.listaDominios.set(d);
       },
       error: e => {
-        console.error('Error cargando dominios:', e);
+        console.error('Error cargando dominios:', resumenErrorTecnico(e));
         const mensaje = 'Error al cargar la lista de dominios.';
         this.errorCatalogos.set(mensaje);
         void this.notification.notify({ title: 'No se pudieron cargar los dominios', message: mensaje, icon: 'error', confirmIcon: 'cancel', confirmVariant: 'danger' });
@@ -89,7 +90,7 @@ export class UsuariosComponent implements OnInit, OnDestroy {
     this.cat.modulos('local').subscribe({
       next: m => this.listaModulos.set(m),
       error: e => {
-        console.error('Error cargando módulos:', e);
+        console.error('Error cargando módulos:', resumenErrorTecnico(e));
         const mensaje = 'Error al cargar los módulos del sistema.';
         this.errorCatalogos.set(mensaje);
         void this.notification.notify({ title: 'No se pudieron cargar los módulos', message: mensaje, icon: 'error', confirmIcon: 'cancel', confirmVariant: 'danger' });
@@ -181,15 +182,16 @@ export class UsuariosComponent implements OnInit, OnDestroy {
     this.cargando.set(true);
     this.errorListado.set(null);
     this.http.get<{ success: boolean; datos: { items: UsuarioInfoDto[]; pagina: number; tamanoPagina: number; totalRegistros: number; totalPaginas: number } }>(`${environment.apiUrl}/auth/usuarios/paginado`, {
-      params: { pagina: this.paginaActual(), tamanoPagina: this.registrosPorPagina(), buscar: this.buscar(), orden: this.orden(), direccion: this.direccion() }
-    , context: createHttpErrorScopeContext('local')})
+      params: { pagina: this.paginaActual(), tamanoPagina: this.registrosPorPagina(), buscar: this.buscar(), orden: this.orden(), direccion: this.direccion() },
+      context: createHttpErrorScopeContext('local')
+    })
       .subscribe({
         next:  r => { if (solicitudId !== this.secuenciaCarga) return; this.usuarios.set(r.datos.items); this.totalRegistros.set(r.datos.totalRegistros); this.paginaActual.set(r.datos.pagina); this.cargando.set(false); },
         error: (err) => {
           if (solicitudId !== this.secuenciaCarga) return;
           this.usuarios.set([]);
           this.totalRegistros.set(0);
-          const mensaje = err?.error?.mensaje || 'No se pudo cargar el listado de usuarios.';
+          const mensaje = mensajeErrorHttpUsuario(err, 'No se pudo cargar el listado de usuarios.');
           this.errorListado.set(mensaje);
           void this.notification.notify({ title: 'No se pudo cargar el listado de usuarios', message: mensaje, icon: 'error', confirmIcon: 'cancel', confirmVariant: 'danger' });
           this.cargando.set(false);
@@ -314,13 +316,11 @@ export class UsuariosComponent implements OnInit, OnDestroy {
       error: (err) => {
         this.guardando.set(false);
         const errorData = err?.error;
-        let msg = 'Error al guardar el usuario.';
-
-        if (errorData?.errores && Array.isArray(errorData.errores)) {
-          msg = errorData.errores.join(', ');
-        } else if (errorData?.mensaje) {
-          msg = errorData.mensaje;
-        }
+        const erroresValidacion = Array.isArray(errorData?.errores)
+          ? errorData.errores.map(textoUsuarioSeguro).filter((mensaje): mensaje is string => Boolean(mensaje))
+          : [];
+        const detalle = erroresValidacion.length > 0 ? erroresValidacion.join(', ') : errorData?.mensaje;
+        const msg = mensajeUsuarioSeguro(detalle, 'No se pudo guardar el usuario.');
 
         this.errorGuardar.set(msg);
         void this.notification.notify({
@@ -359,7 +359,7 @@ export class UsuariosComponent implements OnInit, OnDestroy {
             },
             error: (err) => {
               this.notification.closeLoading();
-              void this.notification.notify({ title: 'No se pudo reiniciar la contraseña', message: err.error?.mensaje || 'No se pudo reiniciar la contraseña.', icon: 'error', confirmIcon: 'cancel', confirmVariant: 'danger' });
+              void this.notification.notify({ title: 'No se pudo reiniciar la contraseña', message: mensajeErrorHttpUsuario(err, 'No se pudo reiniciar la contraseña.'), icon: 'error', confirmIcon: 'cancel', confirmVariant: 'danger' });
             }
           });
     });

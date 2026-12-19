@@ -13,6 +13,7 @@ import { LIST_IMPORT_FILE_POLICY } from '../../../../../shared/components/instit
 import { InstitutionalTooltipDirective } from '../../../../../shared/components/institutional-tooltip/institutional-tooltip.directive';
 import { SortableTableHeaderComponent, SortDirection } from '../../../../../shared/components/sortable-table-header/sortable-table-header.component';
 import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
+import { mensajeErrorHttpUsuario, resumenErrorTecnico } from '../../../../../shared/notification/user-message.util';
 
 @Component({
   selector: 'app-cargar-listas',
@@ -90,9 +91,9 @@ export class CargarListasComponent implements OnInit {
         this.cargandoTipos.set(false);
       },
       error: (err) => {
-        console.error('Error al cargar tipos de listas:', err);
+        console.error('Error al cargar tipos de listas:', resumenErrorTecnico(err));
         this.tiposListas.set([]);
-        const mensaje = err?.error?.mensaje || 'No se pudieron cargar los tipos de listas disponibles.';
+        const mensaje = mensajeErrorHttpUsuario(err, 'No se pudieron cargar los tipos de listas disponibles.');
         this.errorTipos.set(mensaje);
         void this.notification.notify({ title: 'No se pudieron cargar los tipos de listas', message: mensaje, icon: 'error', confirmIcon: 'cancel', confirmVariant: 'danger' });
         this.cargandoTipos.set(false);
@@ -109,9 +110,9 @@ export class CargarListasComponent implements OnInit {
         this.cargandoResumen.set(false);
       },
       error: (err) => {
-        console.error('Error al cargar resumen de listas:', err);
+        console.error('Error al cargar resumen de listas:', resumenErrorTecnico(err));
         this.resumenListas.set([]);
-        const mensaje = err?.error?.mensaje || 'No se pudo cargar el resumen de listas.';
+        const mensaje = mensajeErrorHttpUsuario(err, 'No se pudo cargar el resumen de listas.');
         this.errorResumen.set(mensaje);
         void this.notification.notify({ title: 'No se pudo cargar el resumen de listas', message: mensaje, icon: 'error', confirmIcon: 'cancel', confirmVariant: 'danger' });
         this.cargandoResumen.set(false);
@@ -167,8 +168,8 @@ export class CargarListasComponent implements OnInit {
         },
         error: (err) => {
           this.procesandoCarga.set(false);
-          console.error('Error en validación:', err);
-          const msg = err.error?.mensaje || 'Error al validar el archivo. Asegúrese de que tenga el formato y las columnas correctas.';
+          console.error('Error en validación:', resumenErrorTecnico(err));
+          const msg = mensajeErrorHttpUsuario(err, 'No fue posible validar el archivo. Revise el formato y las columnas requeridas.');
           this.notification.closeLoading();
           void this.notification.notify({ title: 'Error de validación', message: msg, icon: 'error', confirmIcon: 'cancel', confirmVariant: 'danger' });
         }
@@ -275,9 +276,9 @@ export class CargarListasComponent implements OnInit {
         },
         error: (err) => {
           this.exportandoTipoId.set(null);
-          console.error('Error al exportar lista:', err);
+          console.error('Error al exportar lista:', resumenErrorTecnico(err));
           this.notification.closeLoading();
-          void this.notification.notify({ title: 'No se pudo exportar la lista', message: err?.error?.mensaje || 'Ocurrió un error al intentar exportar la lista de cautela.', icon: 'error', confirmIcon: 'cancel', confirmVariant: 'danger' });
+          void this.notification.notify({ title: 'No se pudo exportar la lista', message: mensajeErrorHttpUsuario(err, 'No se pudo exportar la lista de cautela.'), icon: 'error', confirmIcon: 'cancel', confirmVariant: 'danger' });
         }
       });
   }

@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, OnInit, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { mensajeErrorHttpUsuario, resumenErrorTecnico } from '../../../../../shared/notification/user-message.util';
 import { FormsModule } from '@angular/forms';
 import { ListasService } from '../../data-access/listas.service';
 import { CoincidenciaPatronoDetalle, CoincidenciaPatronoResumen, Paginado } from '../../models/listas.models';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import * as XLSX from '../../../../../core/utils/excel-export.util';
 
-import { ActionIconComponent } from '../../../../../shared/components/action-icon/action-icon.component';
+import { ActionIconComponent, renderActionIconSvg } from '../../../../../shared/components/action-icon/action-icon.component';
 import { DataPaginationComponent } from '../../../../../shared/components/data-pagination/data-pagination.component';
 import { PageSizeSelectorComponent } from '../../../../../shared/components/page-size-selector/page-size-selector.component';
 import { ReportPreviewService } from '../../../../../shared/report-preview/report-preview.service';
@@ -81,10 +82,10 @@ export class CoincidenciasPatronoComponent implements OnInit {
       },
       error: (err) => {
         if (solicitudId !== this.secuenciaCargaResumen) return;
-        console.error('Error al cargar resumen:', err);
+        console.error('Error al cargar resumen:', resumenErrorTecnico(err));
         this.cargando.set(false);
         this.mostrarError(
-          'Error',
+          'No se pudieron cargar las coincidencias de patrono',
           'No se pudo cargar el resumen de coincidencias de patrono.'
         );
       }
@@ -200,10 +201,10 @@ export class CoincidenciasPatronoComponent implements OnInit {
       },
       error: (err) => {
         if (solicitudId !== this.secuenciaCargaDetalle) return;
-        console.error('Error al cargar detalle:', err);
+        console.error('Error al cargar detalle:', resumenErrorTecnico(err));
         this.cargandoDetalle.set(false);
         this.mostrarError(
-          'Error',
+          'No se pudo cargar el detalle de coincidencias de patrono',
           'No se pudo cargar el detalle de coincidencias de patrono.'
         );
       }
@@ -345,7 +346,7 @@ export class CoincidenciasPatronoComponent implements OnInit {
                 );
             },
             error: err => {
-              console.error('No se pudo registrar auditoría de exportación:', err);
+              console.error('No se pudo registrar auditoría de exportación:', resumenErrorTecnico(err));
               this.notification.closeLoading();
               void this.notification.notify({ title: 'Auditoría requerida', message: 'No se pudo registrar la auditoría de exportación. La exportación fue cancelada.', icon: 'error', confirmIcon: 'cancel', confirmVariant: 'danger' });
             }
@@ -353,9 +354,9 @@ export class CoincidenciasPatronoComponent implements OnInit {
 
         },
         error: (err) => {
-          console.error('Error al exportar:', err);
+          console.error('Error al exportar:', resumenErrorTecnico(err));
           this.notification.closeLoading();
-          void this.notification.notify({ title: 'No se pudieron exportar las coincidencias', message: 'Ocurrió un error al intentar exportar las coincidencias.', icon: 'error', confirmIcon: 'cancel', confirmVariant: 'danger' });
+          void this.notification.notify({ title: 'No se pudieron exportar las coincidencias', message: mensajeErrorHttpUsuario(err, 'No se pudieron exportar las coincidencias a Excel. Revise los filtros e inténtelo nuevamente.'), icon: 'error', confirmIcon: 'cancel', confirmVariant: 'danger' });
         }
       });
   }
@@ -384,9 +385,9 @@ export class CoincidenciasPatronoComponent implements OnInit {
               void this.notification.notify({ title: 'Registro calificado', message: `El registro ha sido calificado como ${desc}.`, icon: 'success', confirmIcon: 'confirm', confirmVariant: 'success' });
             },
             error: (err) => {
-              console.error('Error al calificar:', err);
+              console.error('Error al calificar:', resumenErrorTecnico(err));
               this.notification.closeLoading();
-              void this.notification.notify({ title: 'No se pudo guardar la calificación', message: 'No se pudo guardar la calificación del registro.', icon: 'error', confirmIcon: 'cancel', confirmVariant: 'danger' });
+              void this.notification.notify({ title: 'No se pudo guardar la calificación', message: mensajeErrorHttpUsuario(err, 'No se pudo guardar la calificación de esta coincidencia. Compruebe que el registro siga disponible e inténtelo nuevamente.'), icon: 'error', confirmIcon: 'cancel', confirmVariant: 'danger' });
             }
           });
     });
@@ -429,7 +430,7 @@ export class CoincidenciasPatronoComponent implements OnInit {
   }
 
   mostrarDetalleRegistro(r: CoincidenciaPatronoDetalle) {
-    void this.notification.showLoading('Obteniendo detalles', 'Consultando la base de datos de listas...');
+    void this.notification.showLoading('Obteniendo detalles', 'Cargando la información de la coincidencia. Espere un momento.');
     this.listasService.getResumenMatchLista(r.dataId, r.nombre).subscribe({
         next: (detalleHtml) => {
           this.notification.closeLoading();
@@ -454,6 +455,7 @@ export class CoincidenciasPatronoComponent implements OnInit {
               .det-field strong { color:#374151; }
               .det-tokens { display:flex; flex-wrap:wrap; gap:3px; margin:6px 0 10px; align-items:center; }
               .det-tokens-label { font-size:10px; color:#6b7280; margin-right:4px; }
+              .det-tokens-label svg { width:12px !important; height:12px !important; vertical-align:-2px; }
               .det-resumen { max-height:220px; overflow-y:auto; text-align:left; font-size:11px;
                              line-height:1.7; background:#f9fafb; border:1px solid #e5e7eb;
                              border-radius:10px; padding:10px 12px; }
@@ -469,9 +471,9 @@ export class CoincidenciasPatronoComponent implements OnInit {
                 <div class="det-field"><strong>Tipo Persona:</strong> ${r.tipoPersona || '—'}</div>
                 <div class="det-field"><strong>Calificación:</strong> ${r.tipoCalificacion || 'Sin calificar'}</div>
               </div>
-              <div class="det-nombre">📋 ${r.nombre || '—'}</div>
+              <div class="det-nombre">${r.nombre || '—'}</div>
               <div class="det-tokens">
-                <span class="det-tokens-label">🔍 Términos buscados:</span>
+                <span class="det-tokens-label">${renderActionIconSvg('search')} Términos buscados:</span>
                 ${tokensBadges || '<span style="font-size:10px;color:#9ca3af">—</span>'}
               </div>
               <p style="text-align:left;font-size:11px;font-weight:600;color:#374151;border-bottom:1px solid #e5e7eb;padding-bottom:4px;margin-bottom:6px">
@@ -492,9 +494,9 @@ export class CoincidenciasPatronoComponent implements OnInit {
           });
         },
         error: (err) => {
-          console.error('Error al obtener detalle dinámico:', err);
+          console.error('Error al obtener detalle dinámico:', resumenErrorTecnico(err));
           this.notification.closeLoading();
-          void this.notification.notify({ title: 'No se pudo consultar el detalle', message: 'Ocurrió un error al intentar consultar el detalle de coincidencias en la base de datos.', icon: 'error', confirmIcon: 'cancel', confirmVariant: 'danger' });
+          void this.notification.notify({ title: 'No se pudo consultar el detalle', message: mensajeErrorHttpUsuario(err, 'No se pudo cargar el detalle de esta coincidencia. Inténtelo nuevamente.'), icon: 'error', confirmIcon: 'cancel', confirmVariant: 'danger' });
         }
       });
   }

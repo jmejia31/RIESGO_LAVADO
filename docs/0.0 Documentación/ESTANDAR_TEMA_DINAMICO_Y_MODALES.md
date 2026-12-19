@@ -91,6 +91,16 @@ Las vistas de Matriz completa, ver y editar evaluación usan el mismo patrón de
 
 `ACTION_ICON_PATHS` en `action-icon.component.ts` es el registro central de iconos. `close` identifica el cierre convencional del header; `exit` identifica cerrar/salir desde el footer; `cancel` usa una marca de cancelación distinta de la X; `back`/`previous`, `next`, `save` y `reject` conservan sus significados propios. Footer close/exit y cancel no deben reutilizar el glifo `close`. Los botones del footer permanecen icon-only, con `aria-label`, `title`/tooltip, foco visible y su handler original. El validador comprueba las acciones por botón y falla ante colisiones entre X, cancelar y salir.
 
+### Canon de iconos, acciones y feedback P11-R8
+
+- Toda acción de comandos usa `app-action-icon` y el registro `ACTION_ICON_PATHS`; enlaces de navegación, controles de selección, indicadores de estado e ilustraciones decorativas conservan su semántica propia y no se convierten en comandos por compartir una geometría SVG.
+- La intención y el nombre accesible (`aria-label`, `title` o texto visible) determinan el significado. Geometrías iguales registradas como alias no hacen equivalentes las acciones: por ejemplo, `close` no equivale a `cancel` ni `exit`; `refresh` y `retry` describen contextos diferentes aunque compartan trayectoria; `view`/`preview` y los controles de contraseña reciben etiquetas del contexto.
+- `reject` es el símbolo del resultado de error. El botón para reconocer/cerrar una notificación usa `exit`; no representa que el usuario haya cancelado la operación. `confirm` se reserva para decisión afirmativa, `cancel` para retirar la confirmación y `close` para cerrar una superficie.
+- Los avisos, confirmaciones y errores se muestran con `InstitutionalNotificationService`, `InstitutionalConfirmationService` y los scopes del interceptor HTTP. Un flujo con feedback inline usa scope HTTP local para evitar duplicar el error con la banda global; los consumidores que no manejan el error local mantienen el aviso global.
+- Los mensajes de cara al usuario pasan por `mensajeUsuarioSeguro`/`mensajeErrorHttpUsuario`: son breves, en español y no exponen SQL, códigos internos, rutas, hashes, excepciones, tokens ni datos técnicos. La trazabilidad técnica queda en diagnósticos protegidos y saneados; no se convierte un fallo en éxito.
+- Cada mutación tiene un único dueño de confirmación. Cuando la interfaz ya recibió confirmación explícita, el servicio marca esa petición para que el interceptor no vuelva a preguntar y elimina la cabecera interna antes de enviar HTTP. No se deshabilita el interceptor ni las etapas distintas de autorización, aprobación, auditoría o publicación.
+- Inventarios reproducibles por archivos, rutas, consumidores y geometrías, así como las excepciones y conciliaciones de P11-R8, están en [`docs/certificaciones/ISSUE-66-P11-R8-2026-12-19/`](../certificaciones/ISSUE-66-P11-R8-2026-12-19/). La matriz es una auditoría estática; no acredita por sí misma contraste renderizado ni aceptación visual.
+
 ## Contrato B01 de navegacion y seleccion
 
 El contrato reutilizable de B01 vive en `frontend/rl-app/src/styles.css` y se consume mediante:

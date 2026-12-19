@@ -40,4 +40,23 @@ describe('GlobalHttpStateService', () => {
 
     expect(service.ultimoError()).toBe('Fallo controlado');
   });
+
+  it('no expone diagnósticos, rutas ni mensajes HTTP técnicos en el aviso global', () => {
+    const service = new GlobalHttpStateService();
+    service.notificarError(new HttpErrorResponse({
+      status: 500,
+      error: { detail: 'ORA-00942 SQL failure at Oracle.Repository.Load(C:\\app\\src\\Repository.cs:22:4)' }
+    }));
+
+    expect(service.ultimoError()).toBe('No fue posible completar la solicitud. Inténtelo nuevamente.');
+    expect(service.ultimoError()).not.toContain('ORA-');
+    expect(service.ultimoError()).not.toContain('C:\\app');
+  });
+
+  it('usa un mensaje humano para una desconexión sin mostrar el texto técnico de Angular', () => {
+    const service = new GlobalHttpStateService();
+    service.notificarError(new HttpErrorResponse({ status: 0, statusText: 'Unknown Error' }));
+
+    expect(service.ultimoError()).toBe('No fue posible conectar con el sistema. Verifique su conexión e inténtelo nuevamente.');
+  });
 });

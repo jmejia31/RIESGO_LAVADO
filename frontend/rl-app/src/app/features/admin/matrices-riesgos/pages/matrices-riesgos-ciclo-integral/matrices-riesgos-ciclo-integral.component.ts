@@ -8,6 +8,7 @@ import { MatricesRiesgosComponent } from '../matrices-riesgos/matrices-riesgos.c
 import { ConfiguracionCalculoComponent } from '../configuracion-calculo/configuracion-calculo.component';
 import { normalizarMojibakeVisibleUtf8 } from '../../utils/text-encoding.util';
 import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
+import { mensajeErrorHttpUsuario } from '../../../../../shared/notification/user-message.util';
 
 type VistaCiclo = 'matriz' | 'riesgos' | 'mitigacion' | 'monitoreo' | 'configuracion';
 
@@ -63,8 +64,7 @@ export class MatricesRiesgosCicloIntegralComponent {
       },
       error: error => {
         this.evaluaciones.set([]);
-        const respuesta = error as { error?: { mensaje?: string }; message?: string };
-        const mensaje = respuesta?.error?.mensaje || respuesta?.message || 'No se pudieron cargar las evaluaciones operativas.';
+        const mensaje = mensajeErrorHttpUsuario(error, 'No se pudieron cargar las evaluaciones operativas.');
         this.error.set(mensaje);
         void this.notification.notify({
           title: 'No se pudieron cargar las evaluaciones',

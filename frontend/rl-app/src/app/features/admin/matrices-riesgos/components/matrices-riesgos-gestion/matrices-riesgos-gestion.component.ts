@@ -13,6 +13,7 @@ import { SortableTableHeaderComponent, SortDirection } from '../../../../../shar
 import { normalizarMojibakeVisibleUtf8 } from '../../utils/text-encoding.util';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
+import { mensajeUsuarioSeguro } from '../../../../../shared/notification/user-message.util';
 
 @Component({
   selector: 'app-matrices-riesgos-gestion',
@@ -307,14 +308,6 @@ export class MatricesRiesgosGestionComponent implements OnInit, OnDestroy {
         this.guardando.set(false);
         const mensaje = this.mensajeError(error, 'No se pudo guardar el riesgo.');
         this.errorFormulario.set(mensaje);
-        void this.notification.notify({
-          title: 'No se pudo guardar el riesgo',
-          message: mensaje,
-          icon: 'error',
-          confirmIcon: 'cancel',
-          confirmLabel: 'Aceptar',
-          confirmVariant: 'danger'
-        });
       }
     });
   }
@@ -335,6 +328,6 @@ export class MatricesRiesgosGestionComponent implements OnInit, OnDestroy {
 
   private mensajeError(error: unknown, mensaje: string): string {
     const respuesta = error as { error?: { mensaje?: string }; message?: string };
-    return respuesta?.error?.mensaje || respuesta?.message || mensaje;
+    return mensajeUsuarioSeguro(respuesta?.error?.mensaje ?? respuesta?.message, mensaje);
   }
 }

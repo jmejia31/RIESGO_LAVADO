@@ -35,6 +35,7 @@ describe('ListasService', () => {
 
     const request = http.expectOne(req => req.url === `${apiUrl}/juridicas/paginado`);
     expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(HTTP_ERROR_SCOPE)).toBe('local');
     request.flush({ success: true, datos: juridicas });
     expect(result).toHaveBeenCalledWith(juridicas);
   });
@@ -46,14 +47,15 @@ describe('ListasService', () => {
     expect(request.request.params.get('noDocumento')).toBeNull();
     expect(request.request.params.get('desde')).toBe('2026-07-01');
     expect(request.request.params.get('hasta')).toBe('2026-07-15');
+    expect(request.request.context.get(HTTP_ERROR_SCOPE)).toBe('local');
     request.flush({ success: true, datos: [] });
   });
 
-  it('preserves global default and local overrides for shared detail queries', () => {
+  it('uses local feedback when detail queries are handled by the monitoring component', () => {
     service.getDetalleNatural('0801').subscribe();
-    const globalDetail = http.expectOne(req => req.url === `${apiUrl}/naturales/0801/detalle`);
-    expect(globalDetail.request.context.get(HTTP_ERROR_SCOPE)).toBe('global');
-    globalDetail.flush({ success: true, datos: [] });
+    const defaultDetail = http.expectOne(req => req.url === `${apiUrl}/naturales/0801/detalle`);
+    expect(defaultDetail.request.context.get(HTTP_ERROR_SCOPE)).toBe('local');
+    defaultDetail.flush({ success: true, datos: [] });
 
     service.getDetalleNatural('0801', 'local').subscribe();
     const localDetail = http.expectOne(req => req.url === `${apiUrl}/naturales/0801/detalle`);
@@ -64,6 +66,23 @@ describe('ListasService', () => {
     const localTypes = http.expectOne(`${apiUrl}/tipos-listas-cautela`);
     expect(localTypes.request.context.get(HTTP_ERROR_SCOPE)).toBe('local');
     localTypes.flush({ success: true, datos: [] });
+  });
+
+  it('keeps monitoring list, employee, positive and follow-up queries in local feedback scope', () => {
+    const requests = [
+      { run: () => service.getNaturalesPaginadas({ pagina: 1, tamanoPagina: 10 }), url: `${apiUrl}/naturales/paginado` },
+      { run: () => service.getEmpleadosPaginadas({ pagina: 1, tamanoPagina: 10 }), url: `${apiUrl}/empleados/paginado` },
+      { run: () => service.getDetalleEmpleado('0801'), url: `${apiUrl}/empleados/0801/detalle` },
+      { run: () => service.getPositivoPorDocumento('0801'), url: `${apiUrl}/positivos/0801` },
+      { run: () => service.getSeguimientos('0801'), url: `${apiUrl}/positivos/0801/seguimientos` }
+    ];
+
+    for (const item of requests) {
+      item.run().subscribe();
+      const request = http.expectOne(item.url);
+      expect(request.request.context.get(HTTP_ERROR_SCOPE)).toBe('local');
+      request.flush({ success: true, datos: [] });
+    }
   });
 
   it('uses local scope for list exports and contextual mutations with local error feedback', () => {
@@ -81,6 +100,9 @@ describe('ListasService', () => {
       const request = http.expectOne(req => req.url === item.url);
       expect(request.request.method).toBe(item.method);
       expect(request.request.context.get(HTTP_ERROR_SCOPE)).toBe('local');
+      if (item.method !== 'GET' && item.url.includes('/tipos-listas-cautela')) {
+        expect(request.request.headers.get(CONFIRMACION_CAMBIOS_HEADER)).toBe('1');
+      }
       request.flush(item.method === 'GET' ? { success: true, datos: [] } : { success: true, mensaje: 'ok' });
     }
   });
@@ -93,6 +115,7 @@ describe('ListasService', () => {
     const formData = request.request.body as FormData;
     expect(request.request.method).toBe('POST');
     expect(request.request.context.get(HTTP_ERROR_SCOPE)).toBe('local');
+    expect(request.request.headers.get(CONFIRMACION_CAMBIOS_HEADER)).toBe('1');
     expect(formData.get('motivoIngreso')).toBe('Revision mensual');
     expect((formData.get('archivos') as File).name).toBe('evidencia.txt');
     expect(request.request.headers.get(CONFIRMACION_TITULO_HEADER)).toBe('Confirmar seguimiento');
@@ -199,6 +222,25 @@ describe('ListasService', () => {
     expect(request.request.body).toEqual({ motivoEliminacion: 'Documento duplicado' });
     expect(request.request.headers.get(CONFIRMACION_CAMBIOS_HEADER)).toBe('1');
     request.flush({ success: true });
+  });
+
+  it('no vuelve a confirmar operaciones que ya presentan confirmación institucional', () => {
+    const requests = [
+      { run: () => service.registrarPositivo({} as never), url: `${apiUrl}/positivos`, method: 'POST' },
+      { run: () => service.registrarSeguimiento('0801', 'Nota', [], 1), url: `${apiUrl}/positivos/0801/seguimientos`, method: 'POST' },
+      { run: () => service.actualizarSeguimiento(4, 'Nota actualizada', []), url: `${apiUrl}/seguimientos/4`, method: 'PUT' },
+      { run: () => service.eliminarTipoListaCautela(8), url: `${apiUrl}/tipos-listas-cautela/8`, method: 'DELETE' },
+      { run: () => service.calificarCoincidencia(10, 1), url: `${apiUrl}/coincidencias-patrono/10/calificar`, method: 'PUT' },
+      { run: () => service.calificarCoincidenciaEmpleado(11, 2), url: `${apiUrl}/coincidencias-empleado/11/calificar`, method: 'PUT' }
+    ];
+
+    for (const item of requests) {
+      item.run().subscribe();
+      const request = http.expectOne(item.url);
+      expect(request.request.method).toBe(item.method);
+      expect(request.request.headers.get(CONFIRMACION_CAMBIOS_HEADER)).toBe('1');
+      request.flush({ success: true, mensaje: 'ok' });
+    }
   });
 
   it('registra la auditoria de exportacion sin una segunda confirmacion', () => {

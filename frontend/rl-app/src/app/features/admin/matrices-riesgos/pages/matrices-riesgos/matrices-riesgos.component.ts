@@ -82,6 +82,7 @@ import { DataPaginationComponent } from '../../../../../shared/components/data-p
 import { PageSizeSelectorComponent } from '../../../../../shared/components/page-size-selector/page-size-selector.component';
 import { SortableTableHeaderComponent, SortDirection } from '../../../../../shared/components/sortable-table-header/sortable-table-header.component';
 import { ReportPreviewService } from '../../../../../shared/report-preview/report-preview.service';
+import { mensajeUsuarioSeguro } from '../../../../../shared/notification/user-message.util';
 import { MatricesRiesgosMitigacionComponent } from '../../components/matrices-riesgos-mitigacion/matrices-riesgos-mitigacion.component';
 import { MatricesRiesgosMonitoreoOperativoComponent } from '../../components/matrices-riesgos-monitoreo-operativo/matrices-riesgos-monitoreo-operativo.component';
 import { EvaluacionDetalleDinamicoComponent } from '../../components/evaluacion-detalle-dinamico/evaluacion-detalle-dinamico.component';
@@ -4535,10 +4536,8 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     const catalogosRetirar = solicitud?.catalogosRetirar ?? [];
     try {
       JSON.parse(jsonEnviado);
-    } catch (error) {
-      const detalle = error instanceof SyntaxError ? error.message : '';
-      const sufijo = detalle ? `: ${detalle}` : '.';
-      this.mostrarError(`La definición JSON no es válida${sufijo}`);
+    } catch {
+      this.mostrarError('La definición del formulario no tiene un formato válido. Revise el contenido e inténtelo nuevamente.');
       return;
     }
 
@@ -4818,7 +4817,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     }
     void this.confirmation.confirm({
       title: 'Publicar versión oficial?',
-      message: `Se validará, guardará y publicará la definición visible de la versión ID #${version.verId}.`,
+      message: `Se validará, guardará y publicará la definición visible de la versión v${version.verVersion}.`,
       icon: 'question',
       confirmLabel: 'Sí, publicar versión',
       cancelLabel: 'Cancelar',
@@ -4897,7 +4896,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     if (!this.esAdministrador()) return;
     void this.confirmation.confirm({
       title: '¿Publicar versión oficial?',
-      message: `Al publicar la versión ID #${version.verId} (${version.verCodigo} v${version.verVersion}) de la familia ${this.familiaSeleccionada()}, se convertirá en la versión vigente, la versión vigente anterior quedará como histórica, esta versión quedará bloqueada en solo lectura y para cambios futuros deberá clonarla a un nuevo borrador.`,
+      message: `Al publicar la versión v${version.verVersion} de la familia ${this.familiaSeleccionada()}, se convertirá en la versión vigente, la versión vigente anterior quedará como histórica, esta versión quedará bloqueada en solo lectura y para cambios futuros deberá clonarla a un nuevo borrador.`,
       icon: 'question',
       confirmLabel: 'Sí, publicar versión',
       cancelLabel: 'Cancelar',
@@ -4955,7 +4954,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     const accion = vigente ? 'activar' : 'desactivar';
     void this.confirmation.confirm({
       title: vigente ? '¿Activar versión?' : '¿Desactivar versión?',
-      message: `¿Está seguro de ${accion} la versión ID #${version.verId} (${version.verCodigo} v${version.verVersion})?`,
+      message: `¿Está seguro de ${accion} la versión v${version.verVersion}?`,
       icon: 'warning',
       confirmLabel: vigente ? 'Sí, activar' : 'Sí, desactivar',
       cancelLabel: 'Cancelar',
@@ -4989,7 +4988,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
     void this.confirmation.confirm({
       title: '¿Eliminar versión?',
-      message: `¿Está seguro de eliminar permanentemente la versión ID #${version.verId} (${version.verCodigo} v${version.verVersion})?`,
+      message: `¿Está seguro de eliminar permanentemente la versión v${version.verVersion}?`,
       icon: 'warning',
       confirmLabel: 'Sí, eliminar',
       cancelLabel: 'Cancelar',
@@ -5005,7 +5004,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
               // El DELETE exitoso es la confirmación autoritativa del backend.
               // Una lectura posterior del recurso eliminado sólo generaba un
               // 404 esperado en la consola del navegador.
-              this.mostrarMensaje(`Formulario ID #${version.verId} eliminado correctamente.`);
+              this.mostrarMensaje(`El borrador v${version.verVersion} se eliminó correctamente.`);
               this.cargarVersiones();
               this.cargarFamilias();
             },
@@ -5079,7 +5078,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       next: verId => {
         this.guardando.set(false);
         this.globalState.limpiarError();
-        this.mostrarMensaje(`Formulario borrador creado exitosamente con ID #${verId}. Sus catálogos institucionales quedaron disponibles en la pestaña Catálogos.`);
+        this.mostrarMensaje('El borrador del formulario se creó correctamente. Sus catálogos institucionales están disponibles en la pestaña Catálogos.');
         this.cargarVersiones();
       },
       error: error => {
@@ -5260,18 +5259,22 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       };
     };
     const errorValidacion = Object.values(respuesta?.error?.errors ?? {}).flat().find(Boolean);
-    return respuesta?.error?.detail
+    const detalle = respuesta?.error?.detail
       || respuesta?.error?.mensaje
       || errorValidacion
       || respuesta?.error?.title
       || mensaje;
+    return mensajeUsuarioSeguro(detalle, mensaje);
   }
 
   private obtenerMensajeErrorPublicacion(error: unknown, mensaje: string): string {
     const respuesta = error as { error?: { detail?: string; mensaje?: string; title?: string; errors?: Record<string, string[]> } };
     const errorValidacion = Object.values(respuesta?.error?.errors ?? {}).flat().find(Boolean);
-    const detalle = respuesta?.error?.detail || respuesta?.error?.mensaje || errorValidacion || respuesta?.error?.title;
-    return detalle && detalle !== mensaje ? `${mensaje} Detalle del servidor: ${detalle}` : mensaje;
+    const detalle = mensajeUsuarioSeguro(
+      respuesta?.error?.detail || respuesta?.error?.mensaje || errorValidacion || respuesta?.error?.title,
+      ''
+    );
+    return detalle && detalle !== mensaje ? `${mensaje} ${detalle}` : mensaje;
   }
   private obtenerMensajeError(error: unknown, mensaje: string): string {
     const respuesta = error as {
@@ -5289,12 +5292,13 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       return 'La evaluación fue modificada por otra sesión o usuario. Recargue los datos antes de continuar; sus cambios actuales siguen en pantalla.';
     }
 
-    return respuesta?.error?.detail
+    const detalle = respuesta?.error?.detail
       || respuesta?.error?.mensaje
       || errorValidacion
       || (respuesta?.error?.title === 'One or more validation errors occurred.'
         ? 'La definición enviada contiene errores de validación.'
         : respuesta?.error?.title)
       || mensaje;
+    return mensajeUsuarioSeguro(detalle, mensaje);
   }
 }

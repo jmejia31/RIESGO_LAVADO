@@ -304,13 +304,20 @@ describe('MatricesRiesgosGestionComponent', () => {
 
     expect(component.errorFormulario()).toBe('No se pudo guardar el riesgo.');
     expect(component.guardando()).toBe(false);
-    expect(notification.notify).toHaveBeenCalledWith(expect.objectContaining({
-      title: 'No se pudo guardar el riesgo',
-      icon: 'error',
-      confirmLabel: 'Aceptar',
-      confirmIcon: 'cancel',
-      confirmVariant: 'danger'
-    }));
+    expect(notification.notify).not.toHaveBeenCalled();
+  });
+
+  it('mantiene un solo error visible en el formulario y no expone diagnósticos técnicos', async () => {
+    service.crearRiesgo.mockReturnValue(throwError(() => ({
+      error: { mensaje: 'ORA-02291 SQL error at Riesgo.Repository.Save(C:\\app\\Repository.cs:9:2)' }
+    })));
+    component.codigo = 'R-010';
+    component.nombre = 'Riesgo 10';
+
+    await component.guardar();
+
+    expect(component.errorFormulario()).toBe('No se pudo guardar el riesgo.');
+    expect(notification.notify).not.toHaveBeenCalled();
   });
 
   it('maneja error con propiedad message en objeto cuando falla la actualización', async () => {

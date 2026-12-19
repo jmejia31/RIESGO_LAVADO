@@ -160,6 +160,7 @@ interface FormulaMetadataTarget {
 
 import { ActionIconComponent, ActionIconName } from '../../../../../shared/components/action-icon/action-icon.component';
 import { InstitutionalTooltipDirective } from '../../../../../shared/components/institutional-tooltip/institutional-tooltip.directive';
+import { mensajeUsuarioSeguro } from '../../../../../shared/notification/user-message.util';
 
 @Component({
   selector: 'app-configuracion-calculo',
@@ -353,11 +354,11 @@ export class ConfiguracionCalculoComponent implements OnInit {
       ? this.catalogosService.bibliotecaAdministracion('local').pipe(
           map(res => Array.isArray(res) ? { flujoGobernadoDisponible: false, catalogos: res } : res),
           catchError(err => {
-            const detalle = typeof err?.error?.mensaje === 'string'
+            const detalleTecnico = typeof err?.error?.mensaje === 'string'
               ? err.error.mensaje
               : typeof err?.error?.detail === 'string' ? err.error.detail : '';
             const esBasePersisted = err?.status === 409
-              && /BasePersisted|esquema base|solo lectura/i.test(detalle);
+              && /BasePersisted|esquema base|solo lectura/i.test(detalleTecnico);
             return !trasEscritura && esBasePersisted
               ? this.catalogosService.matrices(true, 'local').pipe(
                   map(catalogos => ({ flujoGobernadoDisponible: false, catalogos }))
@@ -2860,7 +2861,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
       this.conflictoConcurrencia.set(null);
     }
   }
-  private mensajeError(error: unknown, fallback: string): string { const value = error as { error?: { mensaje?: string }; message?: string }; return value?.error?.mensaje || value?.message || fallback; }
+  private mensajeError(error: unknown, fallback: string): string { const value = error as { error?: { mensaje?: string; detail?: string }; message?: string }; return mensajeUsuarioSeguro(value?.error?.mensaje ?? value?.error?.detail ?? value?.message, fallback); }
   private confirmar(text: string): Promise<boolean> {
     return this.confirmarGuardado('Confirmar cambio', text);
   }

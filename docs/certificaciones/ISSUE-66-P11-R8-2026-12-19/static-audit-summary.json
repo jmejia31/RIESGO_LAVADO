@@ -1,0 +1,113 @@
+{
+  "source_sha": "2f1d24290e8429540bb5dfc6a5e2bdfc1b995237",
+  "template_sources": 39,
+  "external_html": 29,
+  "inline_templates": 10,
+  "button_elements": 439,
+  "command_buttons": 394,
+  "specialized_or_filepicker_buttons": 45,
+  "other_buttons": 0,
+  "action_button_findings": [],
+  "registry_keys": 55,
+  "typed_keys": 55,
+  "geometry_groups": 45,
+  "registry_keys_without_static_consumers": [
+    "pause",
+    "play",
+    "resume"
+  ],
+  "static_icon_references": 430,
+  "inline_svg": 97,
+  "feedback_call_sites": 132,
+  "nonbutton_interactions": 33,
+  "stylesheet_files_with_icon_constructs": 2,
+  "stylesheet_scan_files": 13,
+  "route_entries": 14,
+  "route_coverage": "Todas las declaraciones de frontend/rl-app/src/app/app.routes.ts y resolverRutaInicial; 10 rutas funcionales con guards de módulo, login, acceso denegado, shell, resolver y fallback.",
+  "action_icon_registry_consumers": 52,
+  "action_icon_registry_without_production_consumers": [
+    "pause",
+    "play",
+    "resume"
+  ],
+  "action_control_inventory_dynamic_icon_expressions": 13,
+  "action_control_inventory_command_status": {
+    "PASS": 394,
+    "OUT_OF_SCOPE_CONTROL": 45
+  },
+  "inventory_refresh": "route scopes and dynamic Angular action/icon/ARIA bindings reconciled with source templates; production consumer references include Angular templates and renderActionIconSvg/dialog options.",
+  "baseline_sha": "2f1d24290e8429540bb5dfc6a5e2bdfc1b995237",
+  "analysis_mode": "baseline plus reviewed P11-R8 working-tree changes; final source SHA recorded after commit",
+  "action_control_findings": {
+    "command_pass": 394,
+    "specialized_controls_reviewed": 45,
+    "unresolved": 0,
+    "contextual_or_dynamic_false_positives_manually_reconciled": 14
+  },
+  "correction_results": {
+    "unresolved_static_findings": 0,
+    "duplicate_confirmation_patterns_corrected": 2,
+    "affected_confirmation_mutation_paths": 5,
+    "monitoring_local_error_scope_paths_corrected": 7,
+    "native_alert_confirm_prompt_calls_in_production_source": 0,
+    "icon_registry_changes_centralized": true,
+    "raw_technical_feedback_boundary_centralized": true
+  },
+  "coverage_reconciliation": {
+    "button_total": 439,
+    "command_buttons_plus_specialized_controls": "394+45=439",
+    "action_controls_unresolved": 0,
+    "feedback_call_sites": 132,
+    "live_region_marker_occurrences": 125,
+    "live_regions_unique": 97,
+    "elements_with_both_role_and_aria_live": 28,
+    "live_region_reconciliation": "125 marker occurrences - 28 duplicate element markers = 97 unique elements",
+    "registry_key_total": 55,
+    "registry_consumer_keys_plus_registry_only_keys": "52+3=55",
+    "icon_geometry_groups": 45,
+    "template_sources": "29 external + 10 inline = 39",
+    "stylesheet_scan": "13 total; 2 with icon-like constructs reviewed",
+    "routes": 14,
+    "nonbutton_interactions": 33
+  },
+  "iso_26000": "Used only as responsibility, transparency and user-respect orientation; not a technical iconography standard or certification.",
+  "feedback_call_sites_by_surface": {
+    "confirmation.confirm": 52,
+    "notification.notify": 54,
+    "notification.showLoading": 10,
+    "notification.showHtml": 2,
+    "confirmation.confirmWithInput": 1,
+    "confirmation.confirmThreeActions": 1,
+    "SweetAlert validation message": 6,
+    "central SweetAlert renderer": 1,
+    "login inline error state": 2,
+    "specialized institutional password form": 2,
+    "global HTTP error banner": 1
+  },
+  "live_feedback_regions": 97,
+  "live_feedback_region_status": "All source-declared role=alert/status, aria-live/atomic, output and global feedback regions in the audited template set inventoried; rendered visibility remains runtime/UAT-dependent.",
+  "audit_scope": {
+    "external_html_templates": 29,
+    "inline_templates": 10,
+    "template_sources": 39,
+    "route_declarations_and_resolver": 14,
+    "template_buttons": 439,
+    "command_buttons": 394,
+    "specialized_controls": 45,
+    "action_icon_registry_keys": 55,
+    "typed_keys": 55,
+    "icon_geometry_groups": 45,
+    "production_consumed_registry_keys": 52,
+    "registry_only_keys": [
+      "pause",
+      "play",
+      "resume"
+    ],
+    "inline_svg_visuals": 97,
+    "feedback_call_sites": 132,
+    "live_feedback_regions": 97,
+    "nonbutton_interactions": 33,
+    "stylesheet_files_scanned": 13
+  },
+  "audit_limit": "Source/static audit only. Local builds, tests and visual browser UAT were not run as instructed; GitHub Actions and owner UAT remain independent evidence."
+}

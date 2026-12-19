@@ -22,12 +22,12 @@
   <div class="form-builder-toolbar__workspace px-6 py-2.5 sm:px-7">
     <div class="form-builder-toolbar__workspace-navigation">
       <div class="form-builder-toolbar__workspace-tabs institutional-selection institutional-selection--compact" aria-label="Vistas del constructor" role="tablist">
-        <button type="button" id="tab-vista-secciones" role="tab" (click)="cambiarVista.emit('secciones')" [attr.aria-selected]="vistaActiva === 'secciones' && !mostrarJsonAvanzado" class="institutional-selection__item px-3 py-1.5 text-xs flex items-center gap-1.5">▦ Lienzo de Formulario</button>
-        <button type="button" id="tab-vista-catalogos" role="tab" (click)="cambiarVista.emit('catalogos')" [attr.aria-selected]="vistaActiva === 'catalogos' && !mostrarJsonAvanzado" class="institutional-selection__item px-3 py-1.5 text-xs flex items-center gap-1.5">▱ Catálogos <span class="rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">{{ catalogosCount ?? '—' }}</span></button>
+        <button type="button" id="tab-vista-secciones" role="tab" (click)="cambiarVista.emit('secciones')" [attr.aria-selected]="vistaActiva === 'secciones' && !mostrarJsonAvanzado" class="institutional-selection__item px-3 py-1.5 text-xs flex items-center gap-1.5"><app-action-icon action="view"></app-action-icon><span>Lienzo de Formulario</span></button>
+        <button type="button" id="tab-vista-catalogos" role="tab" (click)="cambiarVista.emit('catalogos')" [attr.aria-selected]="vistaActiva === 'catalogos' && !mostrarJsonAvanzado" class="institutional-selection__item px-3 py-1.5 text-xs flex items-center gap-1.5"><app-action-icon action="versions"></app-action-icon><span>Catálogos</span><span class="rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">{{ catalogosCount ?? '—' }}</span></button>
       </div>
       <nav class="form-builder-toolbar__view-tabs institutional-selection institutional-selection--compact" aria-label="Secciones del constructor" role="tablist">
-        <button type="button" id="tab-editor-visual" role="tab" (click)="cambiarVista.emit('secciones')" [attr.aria-current]="vistaActiva === 'secciones' && !mostrarJsonAvanzado ? 'page' : null" [attr.aria-selected]="vistaActiva === 'secciones' && !mostrarJsonAvanzado" class="institutional-selection__item px-3 py-1.5 text-xs flex items-center gap-1.5">✎ Editor Visual</button>
-        <button type="button" id="tab-vista-preview" role="tab" (click)="cambiarVista.emit('preview')" [attr.aria-current]="vistaActiva === 'preview' && !mostrarJsonAvanzado ? 'page' : null" [attr.aria-selected]="vistaActiva === 'preview' && !mostrarJsonAvanzado" class="institutional-selection__item px-3 py-1.5 text-xs flex items-center gap-1.5">▣ Vista Previa</button>
+        <button type="button" id="tab-editor-visual" role="tab" (click)="cambiarVista.emit('secciones')" [attr.aria-current]="vistaActiva === 'secciones' && !mostrarJsonAvanzado ? 'page' : null" [attr.aria-selected]="vistaActiva === 'secciones' && !mostrarJsonAvanzado" class="institutional-selection__item px-3 py-1.5 text-xs flex items-center gap-1.5"><app-action-icon action="edit"></app-action-icon><span>Editor Visual</span></button>
+        <button type="button" id="tab-vista-preview" role="tab" (click)="cambiarVista.emit('preview')" [attr.aria-current]="vistaActiva === 'preview' && !mostrarJsonAvanzado ? 'page' : null" [attr.aria-selected]="vistaActiva === 'preview' && !mostrarJsonAvanzado" class="institutional-selection__item px-3 py-1.5 text-xs flex items-center gap-1.5"><app-action-icon action="preview"></app-action-icon><span>Vista Previa</span></button>
       </nav>
     </div>
 
@@ -39,7 +39,7 @@
                 [attr.title]="inspectorResponsiveAbierto ? 'Cerrar Inspector de propiedades' : 'Abrir Inspector de propiedades'"
                 data-ui-form-builder-inspector-toggle
                 (click)="toggleInspector.emit()">
-          <app-action-icon action="configure"></app-action-icon>
+          <app-action-icon [action]="inspectorResponsiveAbierto ? 'collapse' : 'expand'"></app-action-icon>
           <span>Inspector</span>
         </button>
       }

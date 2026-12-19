@@ -3,7 +3,7 @@
 @if (erroresValidacion().length > 0) {
   <div class="form-builder-validation-banner bg-red-50 border-b border-red-200 px-6 py-3 text-xs text-red-800 animate-fade-in flex items-start justify-between gap-4" role="alert" aria-live="assertive">
     <div class="flex items-start gap-2">
-      <span class="text-base leading-none">⚠️</span>
+      <app-action-icon action="reject" aria-hidden="true"></app-action-icon>
       <div>
         <p class="font-bold text-red-900">No se pudo publicar o guardar la definición. Corrige los siguientes errores:</p>
         <ul class="list-disc list-inside mt-1 space-y-0.5">
@@ -170,7 +170,7 @@
               @if (cat.local && catalogoAclaracionHomonimo(cat.local); as aclaracion) {
                 <span class="mt-0.5 block text-[11px] text-slate-500">{{ aclaracion }}</span>
               }
-              @if (cat.local && catalogoEstaEnUso(cat.codigo)) { <div class="mt-2 flex items-center gap-1 text-[10px] font-medium text-ihss-700 bg-ihss-50 px-2 py-0.5 rounded-md"><span>🔗 En uso por {{ camposQueUsanCatalogo(cat.codigo).length }} campo(s)</span></div> }
+              @if (cat.local && catalogoEstaEnUso(cat.codigo)) { <div class="mt-2 flex items-center gap-1 text-[10px] font-medium text-ihss-700 bg-ihss-50 px-2 py-0.5 rounded-md"><span>En uso por {{ camposQueUsanCatalogo(cat.codigo).length }} campo(s)</span></div> }
               <div class="mt-1 flex items-center justify-between gap-2 text-[10px] text-slate-500">
                 <span>{{ cat.estado === 'incorporado' ? 'Incorporado' : cat.estado === 'actualizable' ? 'Nueva revisión disponible' : cat.estado === 'pendiente' ? 'Pendiente / no utilizable' : cat.estado === 'local-historico' ? 'Snapshot local histórico' : 'Disponible' }}</span>
                 @if (cat.central && cat.local) { <button type="button" (click)="$event.stopPropagation(); seleccionarCatalogoCentral(cat.central)" class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-ihss-700 hover:bg-ihss-50" [attr.aria-label]="'Consultar revisión central de ' + cat.nombre" [title]="'Consultar revisión central de ' + cat.nombre"><app-action-icon action="view"></app-action-icon></button> }
@@ -194,7 +194,7 @@
       <main class="flex-1 p-6 overflow-y-auto custom-scrollbar space-y-6">
         @if (feedbackCatalogo(); as fb) {
           <div [class.bg-red-50]="fb.tipo === 'error'" [class.border-red-200]="fb.tipo === 'error'" [class.text-red-800]="fb.tipo === 'error'" [class.bg-emerald-50]="fb.tipo === 'exito'" [class.border-emerald-200]="fb.tipo === 'exito'" [class.text-emerald-800]="fb.tipo === 'exito'" [class.bg-blue-50]="fb.tipo === 'info'" [class.border-blue-200]="fb.tipo === 'info'" [class.text-blue-800]="fb.tipo === 'info'" class="p-4 rounded-xl border text-xs font-medium flex items-center justify-between gap-3 animate-fade-in shadow-xs">
-            <div class="flex items-center gap-2"><span class="text-base">{{ fb.tipo === 'error' ? '⚠️' : fb.tipo === 'exito' ? '✅' : 'ℹ️' }}</span><span>{{ fb.mensaje }}</span></div>
+            <div class="flex items-center gap-2"><span class="text-base" aria-hidden="true"><app-action-icon [action]="fb.tipo === 'error' ? 'reject' : fb.tipo === 'exito' ? 'confirm' : 'view'"></app-action-icon></span><span>{{ fb.mensaje }}</span></div>
             <button type="button" (click)="feedbackCatalogo.set(null)" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Cerrar mensaje de catálogo" title="Cerrar mensaje de catálogo">
             <app-action-icon action="close"></app-action-icon>
           </button>
@@ -243,7 +243,7 @@
             <div>
               <div class="flex items-center gap-2 flex-wrap"><h3 class="text-sm font-bold text-slate-950 break-words">{{ cat.nombre }}</h3><span class="text-xs text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full font-medium">{{ cat.elementos.length }} elemento(s)</span>@if (catalogoAclaracionHomonimo(cat); as aclaracion) { <span class="text-xs text-slate-500">{{ aclaracion }}</span> }</div>
               @if (camposQueUsanCatalogo(cat.codigo); as campos) {
-                @if (campos.length > 0) { <p class="text-[11px] text-ihss-700 mt-2 bg-ihss-50/70 p-2 rounded-lg border border-ihss-100">🔗 <strong>Asociado a {{ campos.length }} campo(s):</strong> {{ campos.map(c => c.campoEtiqueta).join(', ') }}</p> }
+                @if (campos.length > 0) { <p class="text-[11px] text-ihss-700 mt-2 bg-ihss-50/70 p-2 rounded-lg border border-ihss-100"><strong>Asociado a {{ campos.length }} campo(s):</strong> {{ campos.map(c => c.campoEtiqueta).join(', ') }}</p> }
                 @else { <p class="text-[11px] text-slate-400 mt-1">Este catálogo no está referenciado por ningún campo actualmente.</p> }
               }
             </div>
@@ -286,7 +286,7 @@
               <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="bg-slate-50/75 text-slate-500 font-semibold border-b border-slate-100"><tr><th class="py-2.5 px-4 w-16 text-center">Orden</th><th class="py-2.5 px-4 w-40">Código</th><th class="py-2.5 px-4">Etiqueta / Valor</th>@if (!bloqueadoParaMutacion) { <th class="py-2.5 px-4 w-32 text-right">Acciones</th> }</tr></thead><tbody class="divide-y divide-slate-100 text-slate-700">
                 @for (elem of cat.elementos; track elem.codigo; let idx = $index) {
                   <tr class="hover:bg-slate-50/50 transition-colors"><td class="py-2.5 px-4 text-center font-semibold text-slate-500"><div class="flex items-center justify-center gap-1">@if (!bloqueadoParaMutacion) { <button type="button" [disabled]="idx === 0" (click)="reordenarElementoCatalogo(idx, 'subir')" class="inline-flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:text-slate-700 disabled:opacity-20" title="Subir orden" aria-label="Subir orden">
-            <app-action-icon action="upload"></app-action-icon>
+            <app-action-icon action="move-up"></app-action-icon>
           </button><button type="button" [disabled]="idx === cat.elementos.length - 1" (click)="reordenarElementoCatalogo(idx, 'bajar')" class="inline-flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:text-slate-700 disabled:opacity-20" title="Bajar orden" aria-label="Bajar orden">
             <app-action-icon action="move-down"></app-action-icon>
           </button> }<span>{{ elem.orden }}</span></div></td><td class="py-2.5 px-4 font-mono font-bold text-slate-900">{{ elem.codigo }}</td><td class="py-2.5 px-4 font-medium text-slate-800">{{ elem.valor }}</td>@if (!bloqueadoParaMutacion) { <td class="py-2.5 px-4 text-right"><div class="flex items-center justify-end gap-1.5"><button type="button" [id]="'btn-editar-elem-' + idx" (click)="iniciarEdicionElemento(elem, idx)" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-ihss-600 hover:bg-ihss-50" title="Editar elemento" aria-label="Editar elemento">

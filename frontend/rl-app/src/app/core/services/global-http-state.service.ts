@@ -1,6 +1,7 @@
 import { Injectable, signal, computed, OnDestroy } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { HttpLoadingIntent } from '../http/http-loading-intent';
+import { mensajeErrorHttpUsuario } from '../../shared/notification/user-message.util';
 
 @Injectable({
   providedIn: 'root'
@@ -38,18 +39,7 @@ export class GlobalHttpStateService implements OnDestroy {
       return;
     }
 
-    const body = error.error;
-    let mensaje = 'Ocurrió un error inesperado al procesar la solicitud.';
-
-    if (typeof body === 'string' && body.trim()) {
-      mensaje = body.trim();
-    } else if (body) {
-      mensaje = body.detail || body.mensaje || body.title || body.message || mensaje;
-    } else if (error.message) {
-      mensaje = error.message;
-    }
-
-    this.ultimoError.set(mensaje);
+    this.ultimoError.set(mensajeErrorHttpUsuario(error, 'No fue posible completar la solicitud. Inténtelo nuevamente.'));
     this.programarAutoDismiss();
   }
 

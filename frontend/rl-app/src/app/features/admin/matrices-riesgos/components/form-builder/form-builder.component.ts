@@ -1165,7 +1165,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
       const confirmado = await this.confirmation.confirm({
         title: 'Retirar catálogo institucional',
         message: `“${catalogo.nombre}” dejará de estar disponible en nuevas versiones y familias. El retiro se aplicará únicamente al guardar este borrador; su historial y snapshots se conservarán.`,
-        confirmLabel: 'Retirar al guardar', cancelLabel: 'Cancelar', confirmIcon: 'delete', confirmVariant: 'danger'
+        confirmLabel: 'Retirar al guardar', cancelLabel: 'Cancelar', confirmIcon: 'deactivate', confirmVariant: 'danger'
       });
       if (!confirmado) return;
       baja = { catalogoId, codigo: catalogo.codigo, revision, hash };

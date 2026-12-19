@@ -48,7 +48,7 @@ export type BoundedSelectPlacement = InstitutionalOverlayPlacement;
         (keydown)="manejarTeclasCombobox($event)">
         <span class="min-w-0 flex-1 truncate" [class.text-slate-500]="esValorVacio()">{{ etiquetaSeleccionada }}</span>
         <span class="inline-flex h-4 w-4 shrink-0 items-center justify-center text-slate-500" aria-hidden="true">
-          <app-action-icon [action]="abierto() ? 'move-up' : 'move-down'" />
+          <app-action-icon [action]="abierto() ? 'collapse' : 'expand'" />
         </span>
       </button>
 

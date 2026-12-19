@@ -1,4 +1,5 @@
 import { Injectable, signal, computed, effect } from '@angular/core';
+import { resumenErrorTecnico } from '../../shared/notification/user-message.util';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Router }      from '@angular/router';
 import { Observable, ReplaySubject, tap, catchError, EMPTY, of, throwError, finalize, shareReplay, switchMap, timer, defer, forkJoin, take, timeout, firstValueFrom, from, map } from 'rxjs';
@@ -7,6 +8,7 @@ import { environment } from '../../../environments/environment';
 import { jwtDecode }   from 'jwt-decode';
 import { ConfiguracionService } from '../configuration/configuracion.service';
 import { createHttpErrorScopeContext } from '../http/http-error-scope';
+import { CONFIRMACION_CAMBIOS_HEADER } from '../interceptors/confirmacion-cambios.interceptor';
 import { SessionCloseState, SessionScopeService } from './session-scope.service';
 
 type RefreshResponse = { success: boolean; datos: LoginResponse };
@@ -126,13 +128,19 @@ export class AuthService {
 
   recuperarPassword(email: string) {
     return this.http.post<{ success: boolean; mensaje: string }>(
-      `${this.API}/recuperar-password`, { email }, { context: createHttpErrorScopeContext('local') }
+      `${this.API}/recuperar-password`, { email }, {
+        headers: { [CONFIRMACION_CAMBIOS_HEADER]: '1' },
+        context: createHttpErrorScopeContext('local')
+      }
     );
   }
 
   cambiarPassword(passwordActual: string, nuevoPassword: string) {
     return this.http.put<{ success: boolean; mensaje: string }>(
-      `${this.API}/password`, { passwordActual, nuevoPassword }, { context: createHttpErrorScopeContext('local') }
+      `${this.API}/password`, { passwordActual, nuevoPassword }, {
+        headers: { [CONFIRMACION_CAMBIOS_HEADER]: '1' },
+        context: createHttpErrorScopeContext('local')
+      }
     );
   }
 
@@ -487,7 +495,7 @@ export class AuthService {
         debeCambiarPassword: get('debe_cambiar_pass') === '1'
       };
     } catch (e) {
-      console.error('Error decodificando token:', e);
+      console.error('Error decodificando token:', resumenErrorTecnico(e));
       return null;
     }
   }

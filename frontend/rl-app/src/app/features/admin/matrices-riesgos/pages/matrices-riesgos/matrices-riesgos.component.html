@@ -875,7 +875,8 @@
                     <h3 id="matrix-block-5-title" class="text-base font-bold text-ihss-900">5. Cálculos Auxiliares y Verificaciones</h3>
                     <p class="mt-1 text-xs text-gray-500">20 campos · Calculados automáticamente</p>
                   </div>
-                  <button type="button" data-ui-control="navigation" class="inline-flex min-h-10 items-center justify-center rounded-lg border border-ihss-700 px-3 py-2 text-sm font-semibold text-ihss-800 hover:bg-ihss-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-controls="matrix-block-5-details" [attr.aria-expanded]="bloque5DetalleExpandido()" (click)="bloque5DetalleExpandido.update(expandido => !expandido)">
+                  <button type="button" class="inline-flex min-h-10 items-center gap-2 justify-center rounded-lg border border-ihss-700 px-3 py-2 text-sm font-semibold text-ihss-800 hover:bg-ihss-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-controls="matrix-block-5-details" [attr.aria-expanded]="bloque5DetalleExpandido()" [attr.aria-label]="bloque5DetalleExpandido() ? 'Ocultar detalle de cálculos' : 'Mostrar detalle de cálculos'" [attr.title]="bloque5DetalleExpandido() ? 'Ocultar detalle' : 'Mostrar detalle'" (click)="bloque5DetalleExpandido.update(expandido => !expandido)">
+                    <app-action-icon [action]="bloque5DetalleExpandido() ? 'collapse' : 'expand'"></app-action-icon>
                     {{ bloque5DetalleExpandido() ? 'Ocultar detalle' : 'Mostrar detalle' }}
                   </button>
                 </div>
@@ -1698,7 +1699,8 @@
           @if (bloqueEvaluacionActual() === 5) {
             <section class="space-y-4" aria-labelledby="titulo-bloque-calculos">
               <h4 id="titulo-bloque-calculos" class="text-base font-bold text-slate-900">{{ tituloBloqueEvaluacion(5) }}</h4>
-              <button type="button" class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold" [attr.aria-expanded]="detalleCalculosExpandido()" [attr.aria-label]="detalleCalculosExpandido() ? 'Ocultar detalle de cálculos' : 'Mostrar detalle de cálculos'" [attr.title]="detalleCalculosExpandido() ? 'Ocultar detalle' : 'Mostrar detalle'" (click)="detalleCalculosExpandido.update(value => !value)">
+              <button type="button" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold" [attr.aria-expanded]="detalleCalculosExpandido()" [attr.aria-label]="detalleCalculosExpandido() ? 'Ocultar detalle de cálculos' : 'Mostrar detalle de cálculos'" [attr.title]="detalleCalculosExpandido() ? 'Ocultar detalle' : 'Mostrar detalle'" (click)="detalleCalculosExpandido.update(value => !value)">
+                <app-action-icon [action]="detalleCalculosExpandido() ? 'collapse' : 'expand'"></app-action-icon>
                 {{ detalleCalculosExpandido() ? 'Ocultar detalle' : 'Mostrar detalle' }}
               </button>
               @if (detalleCalculosExpandido()) {

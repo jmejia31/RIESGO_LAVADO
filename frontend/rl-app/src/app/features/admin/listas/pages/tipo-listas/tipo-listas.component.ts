@@ -5,6 +5,7 @@ import { ListasService } from '../../data-access/listas.service';
 import { TipoListaCautela } from '../../models/listas.models';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
+import { mensajeErrorHttpUsuario, resumenErrorTecnico } from '../../../../../shared/notification/user-message.util';
 
 import { ActionIconComponent } from '../../../../../shared/components/action-icon/action-icon.component';
 import { SortableTableHeaderComponent, SortDirection } from '../../../../../shared/components/sortable-table-header/sortable-table-header.component';
@@ -82,9 +83,9 @@ export class TipoListasComponent implements OnInit {
         this.cargando.set(false);
       },
       error: (err) => {
-        console.error('Error al cargar tipos de listas:', err);
+        console.error('Error al cargar tipos de listas:', resumenErrorTecnico(err));
         this.listas.set([]);
-        const mensaje = err?.error?.mensaje || 'No se pudieron cargar los tipos de listas de cautela.';
+        const mensaje = mensajeErrorHttpUsuario(err, 'No se pudieron cargar los tipos de listas de cautela.');
         this.errorCarga.set(mensaje);
         void this.notification.notify({ title: 'No se pudieron cargar los tipos de listas', message: mensaje, icon: 'error', confirmIcon: 'cancel', confirmVariant: 'danger' });
         this.cargando.set(false);
@@ -172,7 +173,7 @@ export class TipoListasComponent implements OnInit {
       },
       error: (err) => {
         this.guardando.set(false);
-        const msg = err.error?.mensaje || 'Ocurrió un error al guardar.';
+        const msg = mensajeErrorHttpUsuario(err, 'No se pudo guardar el tipo de lista.');
         this.errorGuardar.set(msg);
         void this.notification.notify({ title: 'No se pudo guardar el tipo de lista', message: msg, icon: 'error', confirmIcon: 'cancel', confirmVariant: 'danger' });
       }
@@ -196,7 +197,7 @@ export class TipoListasComponent implements OnInit {
             void this.notification.notify({ title: 'Tipo de lista eliminado', message: res.mensaje || 'El tipo de lista ha sido eliminado.', icon: 'success', confirmIcon: 'confirm', confirmVariant: 'success' });
           },
           error: (err) => {
-            void this.notification.notify({ title: 'No se pudo eliminar el tipo de lista', message: err.error?.mensaje || 'No se pudo eliminar el tipo de lista.', icon: 'error', confirmIcon: 'cancel', confirmVariant: 'danger' });
+            void this.notification.notify({ title: 'No se pudo eliminar el tipo de lista', message: mensajeErrorHttpUsuario(err, 'No se pudo eliminar el tipo de lista.'), icon: 'error', confirmIcon: 'cancel', confirmVariant: 'danger' });
           }
         });
     });

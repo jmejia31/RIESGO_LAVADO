@@ -52,7 +52,7 @@ export class ListasService {
   // seguimientos, exportaciones y auditoría para que los componentes no construyan contratos REST.
 
   getJuridicasPaginadas(consulta: ConsultaMonitoreoPaginada): Observable<MonitoreoPaginado<CoincidenciaJuridica>> {
-    return this.http.get<{ success: boolean; datos: MonitoreoPaginado<CoincidenciaJuridica> }>(`${this.apiUrl}/juridicas/paginado`, { params: this.toMonitoringParams(consulta) })
+    return this.http.get<{ success: boolean; datos: MonitoreoPaginado<CoincidenciaJuridica> }>(`${this.apiUrl}/juridicas/paginado`, { params: this.toMonitoringParams(consulta), context: createHttpErrorScopeContext('local') })
       .pipe(map(res => res.datos));
   }
 
@@ -62,7 +62,7 @@ export class ListasService {
   }
 
   getNaturalesPaginadas(consulta: ConsultaMonitoreoPaginada): Observable<MonitoreoPaginado<CoincidenciaNatural>> {
-    return this.http.get<{ success: boolean; datos: MonitoreoPaginado<CoincidenciaNatural> }>(`${this.apiUrl}/naturales/paginado`, { params: this.toMonitoringParams(consulta) })
+    return this.http.get<{ success: boolean; datos: MonitoreoPaginado<CoincidenciaNatural> }>(`${this.apiUrl}/naturales/paginado`, { params: this.toMonitoringParams(consulta), context: createHttpErrorScopeContext('local') })
       .pipe(map(res => res.datos));
   }
 
@@ -72,7 +72,7 @@ export class ListasService {
   }
 
   getEmpleadosPaginadas(consulta: ConsultaMonitoreoPaginada): Observable<MonitoreoPaginado<CoincidenciaEmpleado>> {
-    return this.http.get<{ success: boolean; datos: MonitoreoPaginado<CoincidenciaEmpleado> }>(`${this.apiUrl}/empleados/paginado`, { params: this.toMonitoringParams(consulta) })
+    return this.http.get<{ success: boolean; datos: MonitoreoPaginado<CoincidenciaEmpleado> }>(`${this.apiUrl}/empleados/paginado`, { params: this.toMonitoringParams(consulta), context: createHttpErrorScopeContext('local') })
       .pipe(map(res => res.datos));
   }
 
@@ -127,7 +127,7 @@ export class ListasService {
   // ambigua sin ID es rechazada por el backend.
   getDetalleNatural(
     numeroIdentificacion: string,
-    errorScope: HttpErrorScope = 'global',
+    errorScope: HttpErrorScope = 'local',
     idRegistroFuente?: number,
     tipoFuente?: TipoFuenteMonitoreo
   ): Observable<DetalleCoincidenciaNatural[]> {
@@ -152,7 +152,7 @@ export class ListasService {
 
   getDetalleEmpleado(
     numeroIdentificacion: string,
-    errorScope: HttpErrorScope = 'global',
+    errorScope: HttpErrorScope = 'local',
     idRegistroFuente?: number,
     tipoFuente?: TipoFuenteMonitoreo,
     periodoPlanilla?: string
@@ -190,6 +190,7 @@ export class ListasService {
   registrarPositivo(dto: RegistrarPositivoDto): Observable<any> {
     return this.http.post<{ success: boolean; mensaje: string }>(`${this.apiUrl}/positivos`, dto, {
       headers: {
+        [CONFIRMACION_CAMBIOS_HEADER]: '1',
         [CONFIRMACION_TITULO_HEADER]: 'Confirmar registro en monitoreo',
         [CONFIRMACION_TEXTO_HEADER]: '¿Desea guardar el motivo de ingreso y registrar el control en lista de positivos?',
         [CONFIRMACION_BOTON_HEADER]: 'Sí, guardar motivo'
@@ -208,7 +209,7 @@ export class ListasService {
       params = params.set('idRegistroFuente', idRegistroFuente.toString());
     }
 
-    return this.http.get<{ success: boolean; datos: ExistingPositivo | null }>(`${this.apiUrl}/positivos/${encodeURIComponent(noDocumento)}`, { params })
+    return this.http.get<{ success: boolean; datos: ExistingPositivo | null }>(`${this.apiUrl}/positivos/${encodeURIComponent(noDocumento)}`, { params, context: createHttpErrorScopeContext('local') })
       .pipe(map(res => res.datos));
   }
 
@@ -230,7 +231,7 @@ export class ListasService {
       params = params.set('idRegistroFuente', idRegistroFuente.toString());
     }
 
-    return this.http.get<{ success: boolean; datos: Seguimiento[] }>(`${this.apiUrl}/positivos/${encodeURIComponent(noDocumento)}/seguimientos`, { params })
+    return this.http.get<{ success: boolean; datos: Seguimiento[] }>(`${this.apiUrl}/positivos/${encodeURIComponent(noDocumento)}/seguimientos`, { params, context: createHttpErrorScopeContext('local') })
       .pipe(map(res => res.datos));
   }
 
@@ -261,6 +262,7 @@ export class ListasService {
     return this.http.post<{ success: boolean; mensaje: string }>(`${this.apiUrl}/positivos/${encodeURIComponent(noDocumento)}/seguimientos`, formData, {
       params,
       headers: {
+        [CONFIRMACION_CAMBIOS_HEADER]: '1',
         [CONFIRMACION_TITULO_HEADER]: 'Confirmar seguimiento',
         [CONFIRMACION_TEXTO_HEADER]: '¿Desea guardar la nota de seguimiento y sus evidencias?',
         [CONFIRMACION_BOTON_HEADER]: 'Sí, guardar seguimiento'
@@ -282,6 +284,7 @@ export class ListasService {
     }
     return this.http.put<{ success: boolean; mensaje: string }>(`${this.apiUrl}/seguimientos/${detalleId}`, formData, {
       headers: {
+        [CONFIRMACION_CAMBIOS_HEADER]: '1',
         [CONFIRMACION_TITULO_HEADER]: 'Confirmar cambios del seguimiento',
         [CONFIRMACION_TEXTO_HEADER]: '¿Desea actualizar la nota de seguimiento y conservar el historial de auditoría?',
         [CONFIRMACION_BOTON_HEADER]: 'Sí, actualizar'
@@ -339,15 +342,15 @@ export class ListasService {
   }
 
   crearTipoListaCautela(descripcion: string, tipoArchivo: string | null, cantidadColumnas: number | null): Observable<any> {
-    return this.http.post<{ success: boolean; mensaje: string; datos: any }>(`${this.apiUrl}/tipos-listas-cautela`, { descripcion, tipoArchivo, cantidadColumnas }, { context: createHttpErrorScopeContext('local') });
+    return this.http.post<{ success: boolean; mensaje: string; datos: any }>(`${this.apiUrl}/tipos-listas-cautela`, { descripcion, tipoArchivo, cantidadColumnas }, { headers: this.sinConfirmacion, context: createHttpErrorScopeContext('local') });
   }
 
   actualizarTipoListaCautela(id: number, descripcion: string, tipoArchivo: string | null, cantidadColumnas: number | null): Observable<any> {
-    return this.http.put<{ success: boolean; mensaje: string }>(`${this.apiUrl}/tipos-listas-cautela/${id}`, { descripcion, tipoArchivo, cantidadColumnas }, { context: createHttpErrorScopeContext('local') });
+    return this.http.put<{ success: boolean; mensaje: string }>(`${this.apiUrl}/tipos-listas-cautela/${id}`, { descripcion, tipoArchivo, cantidadColumnas }, { headers: this.sinConfirmacion, context: createHttpErrorScopeContext('local') });
   }
 
   eliminarTipoListaCautela(id: number): Observable<any> {
-    return this.http.delete<{ success: boolean; mensaje: string }>(`${this.apiUrl}/tipos-listas-cautela/${id}`, { context: createHttpErrorScopeContext('local') });
+    return this.http.delete<{ success: boolean; mensaje: string }>(`${this.apiUrl}/tipos-listas-cautela/${id}`, { headers: this.sinConfirmacion, context: createHttpErrorScopeContext('local') });
   }
 
   getResumenListas(): Observable<ResumenLista[]> {
@@ -366,7 +369,7 @@ export class ListasService {
   }
 
   calificarCoincidencia(id: number, tipoCalificacionId: number): Observable<any> {
-    return this.http.put<any>(`${this.apiUrl}/coincidencias-patrono/${id}/calificar`, { tipoCalificacionId }, { context: createHttpErrorScopeContext('local') });
+    return this.http.put<any>(`${this.apiUrl}/coincidencias-patrono/${id}/calificar`, { tipoCalificacionId }, { headers: this.sinConfirmacion, context: createHttpErrorScopeContext('local') });
   }
 
   getResumenMatchLista(dataId: number, nombre: string): Observable<string> {
@@ -385,7 +388,7 @@ export class ListasService {
   }
 
   calificarCoincidenciaEmpleado(id: number, tipoCalificacionId: number): Observable<any> {
-    return this.http.put<any>(`${this.apiUrl}/coincidencias-empleado/${id}/calificar`, { tipoCalificacionId }, { context: createHttpErrorScopeContext('local') });
+    return this.http.put<any>(`${this.apiUrl}/coincidencias-empleado/${id}/calificar`, { tipoCalificacionId }, { headers: this.sinConfirmacion, context: createHttpErrorScopeContext('local') });
   }
 
   uploadListaCautela(file: File, tipoListaCautelaId: number): Observable<any> {

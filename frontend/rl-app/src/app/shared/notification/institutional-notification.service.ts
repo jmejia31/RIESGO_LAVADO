@@ -5,12 +5,14 @@ import {
   InstitutionalConfirmationDialog
 } from '../confirmation/institutional-confirmation.service';
 import { ActionIconName, renderActionIconSvg } from '../components/action-icon/action-icon.component';
+import { mensajeUsuarioSeguro } from './user-message.util';
 
 export interface InstitutionalNotificationOptions {
   title: string;
   message: string;
   icon: SweetAlertIcon;
   confirmLabel?: string;
+  /** Icono semántico del encabezado; el botón que cierra el aviso usa siempre `exit`. */
   confirmIcon?: ActionIconName;
   confirmVariant?: 'primary' | 'danger' | 'success';
 }
@@ -38,11 +40,15 @@ export class InstitutionalNotificationService {
 
   async notify(options: InstitutionalNotificationOptions): Promise<void> {
     const confirmLabel = options.confirmLabel ?? 'Aceptar';
-    const confirmIcon = options.confirmIcon ?? 'confirm';
+    // El símbolo del encabezado identifica el resultado; nunca reutiliza el
+    // icono `cancel`, que representa la decisión del usuario de cancelar.
+    const confirmIcon = options.icon === 'error' ? 'reject' : options.confirmIcon ?? 'confirm';
     const confirmVariant = options.confirmVariant ?? 'primary';
     const encabezado = options.icon === 'error' ? 'Error institucional' : 'Notificación institucional';
+    const safeTitle = mensajeUsuarioSeguro(options.title, 'Aviso del sistema');
+    const safeMessage = mensajeUsuarioSeguro(options.message, 'No fue posible completar la operación. Inténtelo nuevamente.');
     const dialogOptions: SweetAlertOptions = {
-      title: `<span class="modal-header-icon" aria-hidden="true">${renderActionIconSvg(confirmIcon)}</span><span class="institutional-confirmation__copy"><span data-modal-eyebrow>${encabezado}</span><span class="institutional-confirmation__heading">${escapeHtml(options.title)}</span><span class="institutional-confirmation__message">${escapeHtml(options.message)}</span></span>`,
+      title: `<span class="modal-header-icon" aria-hidden="true">${renderActionIconSvg(confirmIcon)}</span><span class="institutional-confirmation__copy"><span data-modal-eyebrow>${encabezado}</span><span class="institutional-confirmation__heading">${escapeHtml(safeTitle)}</span><span class="institutional-confirmation__message">${escapeHtml(safeMessage)}</span></span>`,
       showConfirmButton: true,
       showCancelButton: false,
       showDenyButton: false,
@@ -51,7 +57,7 @@ export class InstitutionalNotificationService {
       allowOutsideClick: false,
       allowEscapeKey: true,
       returnFocus: true,
-      confirmButtonText: renderActionIconSvg(confirmIcon),
+      confirmButtonText: renderActionIconSvg('exit'),
       confirmButtonAriaLabel: confirmLabel,
       customClass: {
         container: 'modal-backdrop-overlay institutional-confirmation-overlay',
@@ -75,8 +81,10 @@ export class InstitutionalNotificationService {
   }
 
   async showLoading(title: string, message: string): Promise<void> {
+    const safeTitle = mensajeUsuarioSeguro(title, 'Operación en curso');
+    const safeMessage = mensajeUsuarioSeguro(message, 'El sistema está procesando la solicitud.');
     const dialogOptions: SweetAlertOptions = {
-      title: `<span class="modal-header-icon institutional-loading-icon" aria-hidden="true">${renderActionIconSvg('refresh')}</span><span class="institutional-confirmation__copy"><span data-modal-eyebrow>Operación en curso</span><span class="institutional-confirmation__heading">${escapeHtml(title)}</span><span class="institutional-confirmation__message">${escapeHtml(message)}</span></span>`,
+      title: `<span class="modal-header-icon institutional-loading-icon" aria-hidden="true">${renderActionIconSvg('refresh')}</span><span class="institutional-confirmation__copy"><span data-modal-eyebrow>Operación en curso</span><span class="institutional-confirmation__heading">${escapeHtml(safeTitle)}</span><span class="institutional-confirmation__message">${escapeHtml(safeMessage)}</span></span>`,
       showConfirmButton: false,
       showCancelButton: false,
       showDenyButton: false,
@@ -103,8 +111,9 @@ export class InstitutionalNotificationService {
   async showHtml(options: InstitutionalHtmlDialogOptions): Promise<void> {
     const confirmLabel = options.confirmLabel ?? 'Cerrar';
     const size = options.size ?? 'lg';
+    const safeTitle = mensajeUsuarioSeguro(options.title, 'Información institucional');
     await this.dialog.fire({
-      title: `<span class="modal-header-icon" aria-hidden="true">${renderActionIconSvg('view')}</span><span class="institutional-confirmation__copy"><span data-modal-eyebrow>Información institucional</span><span class="institutional-confirmation__heading">${escapeHtml(options.title)}</span></span>`,
+      title: `<span class="modal-header-icon" aria-hidden="true">${renderActionIconSvg('view')}</span><span class="institutional-confirmation__copy"><span data-modal-eyebrow>Información institucional</span><span class="institutional-confirmation__heading">${escapeHtml(safeTitle)}</span></span>`,
       html: options.html,
       showConfirmButton: true,
       showCancelButton: false,
@@ -114,7 +123,7 @@ export class InstitutionalNotificationService {
       allowOutsideClick: false,
       allowEscapeKey: true,
       returnFocus: true,
-      confirmButtonText: renderActionIconSvg('close'),
+      confirmButtonText: renderActionIconSvg('exit'),
       confirmButtonAriaLabel: confirmLabel,
       customClass: {
         container: 'modal-backdrop-overlay institutional-confirmation-overlay',

@@ -9,6 +9,7 @@ import { DataPaginationComponent } from '../../../../../shared/components/data-p
 import { PageSizeSelectorComponent } from '../../../../../shared/components/page-size-selector/page-size-selector.component';
 import { InstitutionalTooltipDirective } from '../../../../../shared/components/institutional-tooltip/institutional-tooltip.directive';
 import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
+import { mensajeErrorHttpUsuario, resumenErrorTecnico } from '../../../../../shared/notification/user-message.util';
 import { SortableTableHeaderComponent, SortDirection } from '../../../../../shared/components/sortable-table-header/sortable-table-header.component';
 
 @Component({
@@ -155,10 +156,10 @@ export class BitacoraComponent implements OnInit {
         this.cargando.set(false);
       },
       error: (err) => {
-        console.error('Error al cargar bitácora:', err);
+        console.error('Error al cargar bitácora:', resumenErrorTecnico(err));
         this.datos.set([]);
         this.totalRegistros.set(0);
-        const mensaje = err?.error?.mensaje || 'No se pudo cargar la bitácora con los filtros indicados.';
+        const mensaje = mensajeErrorHttpUsuario(err, 'No se pudo cargar la bitácora con los filtros indicados.');
         this.errorCarga.set(mensaje);
         void this.notification.notify({
           title: 'No se pudo cargar la bitácora',

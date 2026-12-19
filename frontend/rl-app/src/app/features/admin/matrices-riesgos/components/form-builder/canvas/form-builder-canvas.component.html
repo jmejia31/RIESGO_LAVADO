@@ -78,7 +78,7 @@
             <app-action-icon action="duplicate"></app-action-icon>
           </button>
                      <button type="button" title="Mover sección arriba" aria-label="Mover sección arriba" data-ui-action-menu-item [disabled]="$index === 0" (click)="ejecutarAccionSeccion($event, 'subir', sec.id)" class="form-builder-section__menu-item">
-            <app-action-icon action="upload"></app-action-icon>
+            <app-action-icon action="move-up"></app-action-icon>
           </button>
                      <button type="button" title="Mover sección abajo" aria-label="Mover sección abajo" data-ui-action-menu-item [disabled]="$index === secciones.length - 1" (click)="ejecutarAccionSeccion($event, 'bajar', sec.id)" class="form-builder-section__menu-item">
             <app-action-icon action="move-down"></app-action-icon>
@@ -140,7 +140,7 @@
                     @if (!soloLectura) {
                       <div class="flex shrink-0 items-center gap-0.5 rounded-lg border border-slate-200 bg-slate-50/50 p-0.5 opacity-70 transition-opacity group-hover:opacity-100 shadow-sm">
                         <button type="button" [disabled]="idx === 0" (click)="$event.stopPropagation(); reordenarCampo.emit({ seccionId: sec.id, index: idx, direccion: 'subir' })" class="inline-flex h-6 w-6 items-center justify-center rounded text-slate-500 hover:bg-white hover:text-slate-800 disabled:opacity-25 disabled:hover:bg-transparent" title="Mover campo arriba" aria-label="Mover campo arriba">
-            <app-action-icon action="upload"></app-action-icon>
+            <app-action-icon action="move-up"></app-action-icon>
           </button>
                         <button type="button" [disabled]="idx === sec.campos.length - 1" (click)="$event.stopPropagation(); reordenarCampo.emit({ seccionId: sec.id, index: idx, direccion: 'bajar' })" class="inline-flex h-6 w-6 items-center justify-center rounded text-slate-500 hover:bg-white hover:text-slate-800 disabled:opacity-25 disabled:hover:bg-transparent" title="Mover campo abajo" aria-label="Mover campo abajo">
             <app-action-icon action="move-down"></app-action-icon>

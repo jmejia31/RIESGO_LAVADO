@@ -52,4 +52,40 @@ describe('InstitutionalNotificationService', () => {
   it('expone el token institucional como transporte compartido', () => {
     expect(INSTITUTIONAL_CONFIRMATION_DIALOG).toBeDefined();
   });
+
+  it('reemplaza diagnósticos técnicos por un mensaje seguro para las notificaciones', async () => {
+    await service.notify({
+      title: 'No se pudo guardar',
+      message: 'ORA-00942 SQL failure at Riesgo.Repository.Save(C:\\app\\src\\Repo.cs:12:3)',
+      icon: 'error'
+    });
+
+    const options = dialog.fire.mock.calls[0][0] as { title: string };
+    expect(options.title).toContain('No fue posible completar la operación. Inténtelo nuevamente.');
+    expect(options.title).not.toContain('ORA-');
+    expect(options.title).not.toContain('C:\\app');
+  });
+
+  it('separa el icono de error del icono de cancelar y usa salida al descartar el aviso', async () => {
+    await service.notify({
+      title: 'No se pudo guardar',
+      message: 'Revise la información e inténtelo nuevamente.',
+      icon: 'error',
+      confirmIcon: 'cancel',
+      confirmLabel: 'Aceptar'
+    });
+
+    const options = dialog.fire.mock.calls[0][0] as { title: string; confirmButtonText: string; confirmButtonAriaLabel: string };
+    expect(options.title).toContain('M9 9l6 6m0-6-6 6');
+    expect(options.title).not.toContain('M5.64 5.64l12.72 12.72');
+    expect(options.confirmButtonText).toContain('M17 16l4-4');
+    expect(options.confirmButtonAriaLabel).toBe('Aceptar');
+  });
+
+  it('cierra los diálogos informativos con el icono institucional de salida', async () => {
+    await service.showHtml({ title: 'Detalle', html: '<p>Información</p>' });
+
+    const options = dialog.fire.mock.calls[0][0] as { confirmButtonText: string };
+    expect(options.confirmButtonText).toContain('M17 16l4-4');
+  });
 });
