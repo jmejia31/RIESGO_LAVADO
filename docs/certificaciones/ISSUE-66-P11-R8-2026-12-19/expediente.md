@@ -3,10 +3,10 @@
 **Autor:** COD (CODEX)
 **Rama:** `desarrollo`
 **SHA base comprobado:** `2f1d24290e8429540bb5dfc6a5e2bdfc1b995237`
-**SOURCE_CODE_SHA:** `3bd169ed74a05ed9502ae69fd9c58492d31971b9`.
-**EVIDENCE_COMMIT_SHA:** `3bd169ed74a05ed9502ae69fd9c58492d31971b9` (contiene el inventario estático y las correcciones R8).
-**FINAL_PUBLISHED_SHA:** pendiente del commit documental final y del único push.
-**GITHUB_REMOTE_VERIFIED:** pendiente de verificación posterior al push.
+**SOURCE_CODE_SHA:** `796ae3905b84b694264587f41a8f86ddbb07e74f` (incluye la implementación R8 y la corrección del validador de CI).
+**EVIDENCE_COMMIT_SHA:** `aad3833d98e4cfb7b4a973f0724e77a4ec9c3991` (primera publicación del inventario y su índice).
+**FINAL_PUBLISHED_SHA:** pendiente del commit documental correctivo y segundo push necesario tras el hallazgo CI.
+**GITHUB_REMOTE_VERIFIED:** el SHA `aad3833d98e4cfb7b4a973f0724e77a4ec9c3991` fue verificado; reverificación del SHA correctivo pendiente.
 **Respaldo reutilizado:** `database_custodia_local/Respaldos/Issue-66-Punto-11/issue66-p11-baseline-7cba8bc3.bundle`; SHA-256 `AABEF1890961134FD48C43D290670AC0F08E184C24696368E0E7428761372037`.
 **Control CI heredado:** [Quality Gate R7 50452050802](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50452050802), SUCCESS en el SHA R7 `2e54112017e2be213e7128f0beaeacde4b235d52`; no certifica este delta.
 
@@ -50,6 +50,12 @@ El registro bidireccional está en `action-icon-registry.csv` y `action-icon-sem
 
 Las confirmaciones canceladas siguen terminando antes de invocar la mutación desde su componente; un encabezado interno solo expresa que ya se obtuvo consentimiento y el interceptor lo elimina de la petición saliente. No se desactivó el interceptor global, no se alteraron autorización por módulo, auditoría, controles de publicación ni transiciones de recursos.
 
+### Hallazgo del Quality Gate y remediación
+
+El Gate [50515998645](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50515998645) detectó que `tools/validate_dynamic_system_theme.js` solo reconocía la forma antigua `confirmButtonColor`, aunque las confirmaciones institucionales ahora usan `buttonsStyling: false`, la clase central `modal-action-icon--primary` y colores CSS dinámicos `--ihss-50-rgb`, `--ihss-200-rgb` y `--ihss-on-50-rgb`. Los controles de tema/modal y contraste sí aprobaron; el diagnóstico fue una detección obsoleta del validador, no un color fijo en la interfaz.
+
+La corrección en `796ae3905b84b694264587f41a8f86ddbb07e74f` conserva el cierre estricto: valida el renderer compartido, la clase de variante primaria y sus tokens dinámicos en CSS; mantiene la detección previa de `confirmButtonColor` y de colores HEX prohibidos. No se cambió el diseño, se debilitó el gate ni se ejecutó localmente el validador. El nuevo Gate de GitHub Actions debe confirmar el arreglo en el SHA corregido.
+
 ## Matriz completa y artefactos
 
 - [`action-controls.csv`](action-controls.csv): acción, ruta, archivo/línea, binding/handler, icono y expectativa semántica; incluye controles de comandos y especializados.
@@ -66,11 +72,11 @@ Las confirmaciones canceladas siguen terminando antes de invocar la mutación de
 ## Pruebas, evidencia y límites
 
 - Pruebas nuevas/ajustadas están en las specs listadas en `confirmation-error-flow.csv` y en `institutional-notification.service.spec.ts`, `user-message.util.spec.ts`, `global-http-state.service.spec.ts` y `ux-action-icon-only.regression.spec.ts`.
-- **Pruebas locales/build/lint/Docker/Oracle XE/Playwright: no ejecutadas**, conforme a la orden R8. No se informa PASS local.
-- Se publicará una sola vez a `origin/desarrollo`; GitHub Actions debe validar el SHA publicado. El enlace y resultado se agregan a la bitácora/estado/comentario únicamente después de leer el run real. El stage es selectivo; los artefactos no rastreados ajenos siguen fuera.
+- **Pruebas locales/build/lint/Docker/Oracle XE/Playwright: no ejecutadas**, conforme a la orden R8. No se informa PASS local. `git diff --check` y la verificación de los 15 hashes del manifiesto se ejecutaron y aprobaron.
+- El push inicial `aad3833d98e4cfb7b4a973f0724e77a4ec9c3991` activó el Gate y reveló el falso negativo descrito arriba. Se preparó un delta correctivo único (validador + expediente, bitácora, estado e índice) que se publicará en un segundo push consolidado; no habrá reejecuciones manuales. El resultado del Gate posterior se informará solo después de consultarlo. Los artefactos no rastreados ajenos siguen fuera del stage.
 - **UAT visual: pendiente de Javier.** Revisión independiente de CHAT: pendiente. No se afirma aprobación visual ni certificación integral de P11.
 - No hubo cambios a Oracle institucional, `main`, producción, motor de cálculo, fórmulas, permisos ni fases P01–P10. P12 permanece `NOT_AUTHORIZED`.
 
 ## Dictamen
 
-La inspección estática del conjunto de fuentes inventariado quedó conciliada, con cero hallazgos estáticos abiertos y correcciones puntuales centralizadas. `P11-R8` queda lista para Quality Gate, revisión independiente de CHAT y UAT visual de Javier. **P11 no se declara certificado ni cerrado. P12 no se inicia.**
+La inspección estática del conjunto inventariado quedó conciliada, con cero hallazgos estáticos de producto abiertos. El único fallo CI de la publicación inicial tiene una corrección acotada y aguarda el Gate del SHA corregido. `P11-R8` requiere ese Gate, revisión independiente de CHAT y UAT visual de Javier. **P11 no se declara certificado ni cerrado. P12 no se inicia.**

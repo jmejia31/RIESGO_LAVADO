@@ -1,5 +1,5 @@
 {
-  "source_sha": "3bd169ed74a05ed9502ae69fd9c58492d31971b9",
+  "source_sha": "796ae3905b84b694264587f41a8f86ddbb07e74f",
   "template_sources": 39,
   "external_html": 29,
   "inline_templates": 10,
@@ -110,5 +110,13 @@
     "stylesheet_files_scanned": 13
   },
   "audit_limit": "Source/static audit only. Local builds, tests and visual browser UAT were not run as instructed; GitHub Actions and owner UAT remain independent evidence.",
-  "evidence_commit_sha": "3bd169ed74a05ed9502ae69fd9c58492d31971b9"
+  "evidence_commit_sha": "aad3833d98e4cfb7b4a973f0724e77a4ec9c3991",
+  "quality_gate_history": {
+    "initial_run_id": "50515998645",
+    "initial_result": "FAILURE",
+    "failed_control": "Validate institutional modal standard and dynamic system theme",
+    "root_cause": "Validator recognized only confirmButtonColor; current shared confirmation uses buttonsStyling=false, modal-action-icon--primary, and dynamic IHSS RGB tokens.",
+    "remediation_sha": "796ae3905b84b694264587f41a8f86ddbb07e74f",
+    "corrected_run_status": "PENDING_GITHUB_ACTIONS"
+  }
 }

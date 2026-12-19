@@ -1022,18 +1022,18 @@
       "status": "READY_FOR_INDEPENDENT_REVIEW_AND_OWNER_UAT",
       "author": "COD",
       "base_sha": "2f1d24290e8429540bb5dfc6a5e2bdfc1b995237",
-      "source_code_sha": "3bd169ed74a05ed9502ae69fd9c58492d31971b9",
-      "evidence_commit_sha": "3bd169ed74a05ed9502ae69fd9c58492d31971b9",
-      "evidence_sha256": "ca1756839d1e64b1351f1c70377b251d9b7cff80494f3726168b47befee797a4",
+      "source_code_sha": "796ae3905b84b694264587f41a8f86ddbb07e74f",
+      "evidence_commit_sha": "aad3833d98e4cfb7b4a973f0724e77a4ec9c3991",
+      "evidence_sha256": "7dc3e230c8f5e66786149b7881a74818da494368d218b5c1feb50d0617e09976",
       "evidence_manifest": "ISSUE-66-P11-R8-2026-12-19/SHA256SUMS.txt",
       "issue": "https://github.com/jmejia31/RIESGO_LAVADO/issues/66",
       "github_evidence_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/ISSUE-66-P11-R8-2026-12-19/expediente.md",
       "github_evidence_index_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/INDEX.json",
       "github_signoff_url": "PENDING_CHAT_REVIEW_AND_JAVIER_UAT",
-      "github_remote_verified": "PENDING_SINGLE_PUSH_AND_REMOTE_SHA_CHECK",
-      "quality_gate_status": "PENDING_GITHUB_ACTIONS_FOR_FINAL_PUBLISHED_SHA",
-      "quality_gate_url": "PENDING_GITHUB_ACTIONS",
-      "security_scan": "PENDING_GITHUB_ACTIONS",
+      "github_remote_verified": "YES_FOR_PRELIMINARY_SHA_aad3833d;CORRECTIVE_SHA_PENDING",
+      "quality_gate_status": "PENDING_GITHUB_ACTIONS_RECHECK",
+      "quality_gate_url": "https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50515998645",
+      "security_scan": "NPM_AUDIT_PASS_IN_RUN_50515998645;REMAINING_GATE_RECHECK_PENDING",
       "review_ready": "YES_FOR_INDEPENDENT_REVIEW_AND_OWNER_UAT",
       "owner_visual_acceptance": "PENDING_JAVIER",
       "independent_review": "PENDING_CHAT",
@@ -1042,9 +1042,12 @@
       "oracle_institutional_writes": 0,
       "main_modified": false,
       "production_modified": false,
-      "p12": "NOT_AUTHORIZED"
+      "p12": "NOT_AUTHORIZED",
+      "final_published_sha": "PENDING_CORRECTIVE_PUSH",
+      "preliminary_quality_gate_run_id": "50515998645",
+      "preliminary_quality_gate_status": "FAILURE_DYNAMIC_THEME_VALIDATOR_STALE_DETECTION"
     }
   ],
   "last_updated": "2026-12-19",
-  "last_update_note": "Issue #66 P11 R8: expediente estático transversal publicado como pendiente de CI, revisión CHAT y UAT de Javier."
+  "last_update_note": "Issue #66 P11 R8: remediación acotada de falsa falla del validador de tema; nuevo Gate pendiente."
 }

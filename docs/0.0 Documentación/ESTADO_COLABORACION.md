@@ -8369,3 +8369,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Validación:** `git diff --cached --check` PASS. No se ejecutaron pruebas, compilaciones, lint, instalaciones, Docker, Oracle XE o Playwright localmente por orden expresa. GitHub Actions pendiente del SHA publicado; UAT visual corresponde a Javier.
 - **Respaldo/preservación:** bundle reutilizado con SHA-256 `AABEF1890961134FD48C43D290670AC0F08E184C24696368E0E7428761372037`. Untracked ajenos fuera del stage. Sin escrituras Oracle institucionales, cambios en `main`/producción, permisos, motor matemático o recursos P01–P10.
 - **Cierre:** revisión independiente de CHAT y UAT de Javier pendientes; no declarar P11 certificado. `P12=NOT_AUTHORIZED`.
+
+## ESTADO VIGENTE — 2026-12-19 — COD — Issue #66 P11 R8, remediación CI pendiente
+
+- El primer SHA publicado `aad3833d98e4cfb7b4a973f0724e77a4ec9c3991` quedó remoto verificado. Quality Gate [50515998645](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50515998645) terminó FAILURE únicamente en `Validate institutional modal standard and dynamic system theme`; los controles de iconos, accesibilidad, cobertura de acciones, análisis, ESLint, dependencias y el resto de resultados observados aprobaron/omitieron según scope.
+- Causa: detector CI obsoleto exigía `confirmButtonColor`; el diseño institucional actual usa `buttonsStyling=false` + clase compartida `modal-action-icon--primary` con tokens de tema dinámico. Commit correctivo local `796ae3905b84b694264587f41a8f86ddbb07e74f` actualiza el validador para verificar esa ruta completa y conserva el rechazo de colores fijos.
+- Pruebas locales: ninguna ejecutada. `git diff --check` PASS; manifiesto de evidencia verificado (15/15 SHA-256). Stage/push correctivo selectivo pendiente, seguido del nuevo Gate automático; no relanzar manualmente CI.
+- Expediente: matriz, historial de Gate, índice y hashes actualizados en `docs/certificaciones/ISSUE-66-P11-R8-2026-12-19/`; revisar manifest y diff check antes del push.
+- Estado de P11: no certificado; CHAT review y UAT de Javier pendientes. `P12=NOT_AUTHORIZED`. Sin cambios Oracle, main, producción, permisos o P01–P10.
