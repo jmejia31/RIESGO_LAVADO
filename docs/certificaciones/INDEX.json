@@ -1062,8 +1062,40 @@
       "corrective_source_sha": "15e12ab545d657747fa9aa9b5044dddae5fe0da5",
       "corrective_gate_status": "SUCCESS",
       "corrective_gate_run_id": 50532406519
+    },
+    {
+      "id": "ISSUE-66-P11-R9-INSTITUTIONAL-FEEDBACK-20261219",
+      "path": "ISSUE-66-P11-R9-2026-12-19/expediente.md",
+      "status": "PENDING_GITHUB_QUALITY_GATE_AND_OWNER_UAT",
+      "author": "COD",
+      "base_sha": "3c0769e8a1b771f1592a06862809b3b28ca0feb5",
+      "source_code_sha": "d04be2cd9d4af0fcdf79bfe6b57f80b3e5bf33cb",
+      "evidence_commit_sha": "POST_PUBLICATION_SHA_REPORTED_IN_ISSUE_HANDOFF",
+      "evidence_sha256": "5CC78C16011C1A980CD501342F9EF8321847D0A17A6FF4E2C053868933F814AF",
+      "evidence_manifest": "ISSUE-66-P11-R9-2026-12-19/SHA256SUMS.txt",
+      "issue": "https://github.com/jmejia31/RIESGO_LAVADO/issues/66",
+      "github_evidence_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/ISSUE-66-P11-R9-2026-12-19/expediente.md",
+      "github_evidence_index_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/INDEX.json",
+      "github_signoff_url": "https://github.com/jmejia31/RIESGO_LAVADO/issues/66",
+      "github_remote_verified": "PENDING_POST_PUSH_READBACK",
+      "quality_gate_status": "PENDING_GITHUB_ACTIONS",
+      "quality_gate_run_id": null,
+      "quality_gate_sha": "PENDING_FINAL_PUBLISHED_SHA",
+      "quality_gate_url": "PENDING_GITHUB_ACTIONS",
+      "security_scan": "PENDING_GITHUB_ACTIONS",
+      "review_ready": "PENDING_GATE_AND_REMOTE_READBACK",
+      "owner_visual_acceptance": "PENDING_JAVIER",
+      "independent_review": "PENDING_CHAT",
+      "local_tests": "NOT_EXECUTED_BY_EXPLICIT_ORDER",
+      "local_diff_check": "PASS",
+      "oracle_institutional_writes": 0,
+      "main_modified": false,
+      "production_modified": false,
+      "p11_certified": false,
+      "p12": "NOT_AUTHORIZED",
+      "backup_manifest_sha256": "1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129"
     }
   ],
   "last_updated": "2026-12-19",
-  "last_update_note": "Issue #66 P11 R8: corrección focal de cinco fallos funcionales/14 contratos obsoletos; Gate automático 50532406519 SUCCESS para source 15e12ab y commit publicado b3c46971. UAT Javier y revisión independiente CHAT pendientes."
+  "last_update_note": "Issue #66 P11-R9: centralización de resultados operativos en InstitutionalNotificationService y retirada de banners duplicados; Gate GitHub, UAT de Javier y revisión independiente CHAT pendientes."
 }
