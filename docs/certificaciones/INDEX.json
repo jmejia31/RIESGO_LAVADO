@@ -1022,18 +1022,18 @@
       "status": "READY_FOR_INDEPENDENT_REVIEW_AND_OWNER_UAT",
       "author": "COD",
       "base_sha": "2f1d24290e8429540bb5dfc6a5e2bdfc1b995237",
-      "source_code_sha": "796ae3905b84b694264587f41a8f86ddbb07e74f",
+      "source_code_sha": "611472c74eef04103e7b0905bbbe6847f28aa76b",
       "evidence_commit_sha": "aad3833d98e4cfb7b4a973f0724e77a4ec9c3991",
-      "evidence_sha256": "7dc3e230c8f5e66786149b7881a74818da494368d218b5c1feb50d0617e09976",
+      "evidence_sha256": "e15a401a52c47b35e0dd1259824cb7b1d6545227e98b63cd29aa3c2e49e4e3c0",
       "evidence_manifest": "ISSUE-66-P11-R8-2026-12-19/SHA256SUMS.txt",
       "issue": "https://github.com/jmejia31/RIESGO_LAVADO/issues/66",
       "github_evidence_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/ISSUE-66-P11-R8-2026-12-19/expediente.md",
       "github_evidence_index_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/INDEX.json",
       "github_signoff_url": "PENDING_CHAT_REVIEW_AND_JAVIER_UAT",
-      "github_remote_verified": "YES_FOR_PRELIMINARY_SHA_aad3833d;CORRECTIVE_SHA_PENDING",
-      "quality_gate_status": "PENDING_GITHUB_ACTIONS_RECHECK",
-      "quality_gate_url": "https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50515998645",
-      "security_scan": "NPM_AUDIT_PASS_IN_RUN_50515998645;REMAINING_GATE_RECHECK_PENDING",
+      "github_remote_verified": "YES_FOR_PRELIMINARY_SHA_0fb7c53c;FOLLOWUP_SHA_PENDING_PUSH",
+      "quality_gate_status": "PENDING_FOLLOWUP_GATE_AFTER_TS7006_FIX",
+      "quality_gate_url": "https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50517091796",
+      "security_scan": "NPM_AUDIT_PASS_IN_RUN_50517091796;FOLLOWUP_GATE_PENDING",
       "review_ready": "YES_FOR_INDEPENDENT_REVIEW_AND_OWNER_UAT",
       "owner_visual_acceptance": "PENDING_JAVIER",
       "independent_review": "PENDING_CHAT",
@@ -1045,9 +1045,14 @@
       "p12": "NOT_AUTHORIZED",
       "final_published_sha": "PENDING_CORRECTIVE_PUSH",
       "preliminary_quality_gate_run_id": "50515998645",
-      "preliminary_quality_gate_status": "FAILURE_DYNAMIC_THEME_VALIDATOR_STALE_DETECTION"
+      "preliminary_quality_gate_status": "FAILURE_DYNAMIC_THEME_VALIDATOR_STALE_DETECTION",
+      "dynamic_theme_validator_corrected_run_id": "50517091796",
+      "dynamic_theme_validator_corrected_status": "PASS",
+      "second_gate_failure": "BLOCK7_ANGULAR_TS7006_IN_USUARIOS_COMPONENT",
+      "followup_fix_source_sha": "611472c74eef04103e7b0905bbbe6847f28aa76b",
+      "followup_gate_status": "PENDING_GITHUB_ACTIONS"
     }
   ],
   "last_updated": "2026-12-19",
-  "last_update_note": "Issue #66 P11 R8: remediación acotada de falsa falla del validador de tema; nuevo Gate pendiente."
+  "last_update_note": "Issue #66 P11 R8: el validador de tema pasó en 50517091796; corregido TS7006 de feedback Usuarios y pendiente Gate sobre el SHA actualizado."
 }

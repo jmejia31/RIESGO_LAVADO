@@ -8377,3 +8377,10 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Pruebas locales: ninguna ejecutada. `git diff --check` PASS; manifiesto de evidencia verificado (15/15 SHA-256). Stage/push correctivo selectivo pendiente, seguido del nuevo Gate automático; no relanzar manualmente CI.
 - Expediente: matriz, historial de Gate, índice y hashes actualizados en `docs/certificaciones/ISSUE-66-P11-R8-2026-12-19/`; revisar manifest y diff check antes del push.
 - Estado de P11: no certificado; CHAT review y UAT de Javier pendientes. `P12=NOT_AUTHORIZED`. Sin cambios Oracle, main, producción, permisos o P01–P10.
+
+## ESTADO VIGENTE — 2026-12-19 — COD — Issue #66 P11 R8, corrección compilación pendiente de CI
+
+- El Gate [50517091796](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50517091796) confirmó PASS para el validador de tema dinámico, estándar modal y npm audit, pero terminó FAILURE en el E2E/API Block7 porque la compilación Angular encontró `TS7006` en `usuarios.component.ts:320`.
+- Causa atribuida por `git blame` al saneamiento de feedback añadido en `3bd169ed74a05ed9502ae69fd9c58492d31971b9`; `Array.isArray` expuso el elemento como `any`. Fix mínimo `611472c74eef04103e7b0905bbbe6847f28aa76b` tipa como `unknown` antes de sanitizar.
+- `git diff --check` PASS; pruebas locales no ejecutadas. El inventario y el expediente de Gate están en actualización y se publicarán con el fix. Gate posterior pendiente.
+- `P11=NOT_CERTIFIED`; revisión CHAT y UAT de Javier pendientes; `P12=NOT_AUTHORIZED`. Cambios ajenos sin stage; cero escrituras Oracle institucionales.

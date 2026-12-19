@@ -15880,3 +15880,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Documentación:** expediente, matriz de correcciones, resumen, índice, bitácora/estado y `SHA256SUMS.txt` ampliados con el diagnóstico y el historial real del Gate. El manifiesto volverá a verificarse antes de publicar.
 - **Publicación:** para no dejar un fallo conocido en la entrega, queda preparado un único push correctivo consolidado (código CI y documentación); no se relanza ni cancela el run anterior. La verificación remota y el nuevo Gate se registrarán tras ese push.
 - **Estado:** P11-R8 no certificado hasta Gate corregido, revisión CHAT y UAT visual de Javier. `P12=NOT_AUTHORIZED`; P01–P10 preservados; cero escrituras Oracle institucionales.
+
+## 2026-12-19 11:35 -06:00 — COD — Issue #66 P11 R8: corrección TS7006 detectada por CI
+
+- **Continuidad:** GitHub Actions [50517091796](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50517091796) terminó FAILURE en `Run repository quality gates`. El validador dinámico y el estándar modal aprobaron; el audit npm también aprobó.
+- **Causa y origen:** el build Angular estricto reportó `TS7006` para `mensaje` en `usuarios.component.ts:320`. `git blame` y diff identifican la línea en `3bd169ed74a05ed9502ae69fd9c58492d31971b9`, el cambio R8 al sanitizador de errores de Usuarios. `Array.isArray` deja el callback del `map` como `any`.
+- **Corrección:** commit `611472c74eef04103e7b0905bbbe6847f28aa76b` tipa el valor entrante como `unknown` antes de `textoUsuarioSeguro`, sin cambiar contrato, permisos ni mensaje visible. El siguiente Gate debe confirmar compilación y E2E de Bloque 7.
+- **Verificación:** `git diff --check` PASS. No se ejecutaron pruebas/build/lint locales, Oracle local, Docker ni Playwright. En el run fallido, el fixture del Bloque 7 reportó limpieza verificada, cero dependencias remanentes y cero errores de limpieza.
+- **Documentación/publicación:** matriz R8, expediente, índice y resumen de CI actualizados; hashes del paquete pendientes de recálculo final. Los archivos no rastreados del propietario siguen fuera del stage. Se requiere publicación consolidada de la corrección y el registro; no se relanzó manualmente Actions.
+- **Protecciones/estado:** sin modificaciones Oracle institucional, `main`, producción ni P01–P10. P11-R8 no certificado; CHAT y UAT Javier pendientes; `P12=NOT_AUTHORIZED`.
