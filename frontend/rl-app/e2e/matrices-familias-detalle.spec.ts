@@ -226,7 +226,9 @@ test('UI-FAM.2 carga el detalle por ID dentro de un único modal XL con sus vers
 });
 
 test('P0-H Familia Detalle conserva Cancelar, foco, teclado y ejecuta una sola transición al confirmar', async ({ page }) => {
-  let familiaActual = { ...familiaDetalle };
+  // La regla de integridad permite desactivar una familia activa solo cuando no
+  // tiene versión vigente y no es la predeterminada. Este fixture ejercita esa ruta.
+  let familiaActual = { ...familiaDetalle, tieneVersionVigente: false, famPredeterminada: false };
   const cambiosEstado: string[] = [];
   await page.route('**/api/matrices-riesgos/familias/7', route => route.fulfill({
     status: 200,

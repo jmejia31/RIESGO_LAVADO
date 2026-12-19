@@ -229,11 +229,24 @@ test('ADMINISTRADOR con módulo 10 clona una plantilla sin ir a Acceso Denegado'
   await expect(page).not.toHaveURL(/\/sin-acceso/);
 });
 
-test('alias ADMIN no habilita acciones reservadas a ADMINISTRADOR', async ({ page }) => {
+test('alias ADMIN con módulo 10 puede clonar como operación ordinaria', async ({ page }) => {
+  let clonaciones = 0;
+  await page.route('**/api/matrices-riesgos/formularios/10/clonar', route => {
+    clonaciones++;
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, datos: 11, mensaje: 'Versión clonada como borrador exitosamente.' })
+    });
+  });
+
   await page.goto('/matrices-riesgos');
   await abrirVersionesDeLaFamilia(page);
 
-  await expect(page.getByRole('button', { name: /Clonar/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Clonar versión' })).toBeVisible();
+  await page.getByRole('button', { name: 'Clonar versión' }).click();
+  await expect.poll(() => clonaciones).toBe(1);
+  await expect(page).not.toHaveURL(/\/sin-acceso/);
 });
 
 test('un 403 de operación se muestra dentro del modal sin abandonar el módulo', async ({ page }) => {
