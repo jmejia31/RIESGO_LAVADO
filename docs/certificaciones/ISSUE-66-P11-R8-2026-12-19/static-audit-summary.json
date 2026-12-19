@@ -1,5 +1,5 @@
 {
-  "source_sha": "2f1d24290e8429540bb5dfc6a5e2bdfc1b995237",
+  "source_sha": "3bd169ed74a05ed9502ae69fd9c58492d31971b9",
   "template_sources": 39,
   "external_html": 29,
   "inline_templates": 10,
@@ -37,7 +37,7 @@
   },
   "inventory_refresh": "route scopes and dynamic Angular action/icon/ARIA bindings reconciled with source templates; production consumer references include Angular templates and renderActionIconSvg/dialog options.",
   "baseline_sha": "2f1d24290e8429540bb5dfc6a5e2bdfc1b995237",
-  "analysis_mode": "baseline plus reviewed P11-R8 working-tree changes; final source SHA recorded after commit",
+  "analysis_mode": "Reviewed source at SOURCE_CODE_SHA; inventory generated from this source tree. No runtime UAT or local tests were executed.",
   "action_control_findings": {
     "command_pass": 394,
     "specialized_controls_reviewed": 45,
@@ -109,5 +109,6 @@
     "nonbutton_interactions": 33,
     "stylesheet_files_scanned": 13
   },
-  "audit_limit": "Source/static audit only. Local builds, tests and visual browser UAT were not run as instructed; GitHub Actions and owner UAT remain independent evidence."
+  "audit_limit": "Source/static audit only. Local builds, tests and visual browser UAT were not run as instructed; GitHub Actions and owner UAT remain independent evidence.",
+  "evidence_commit_sha": "3bd169ed74a05ed9502ae69fd9c58492d31971b9"
 }

@@ -3,8 +3,10 @@
 **Autor:** COD (CODEX)
 **Rama:** `desarrollo`
 **SHA base comprobado:** `2f1d24290e8429540bb5dfc6a5e2bdfc1b995237`
-**SOURCE_CODE_SHA:** se registra como el commit de código R8 en la bitácora y en el comentario de Issue tras el commit.
-**EVIDENCE_COMMIT_SHA:** se registra tras publicar el paquete documental.
+**SOURCE_CODE_SHA:** `3bd169ed74a05ed9502ae69fd9c58492d31971b9`.
+**EVIDENCE_COMMIT_SHA:** `3bd169ed74a05ed9502ae69fd9c58492d31971b9` (contiene el inventario estático y las correcciones R8).
+**FINAL_PUBLISHED_SHA:** pendiente del commit documental final y del único push.
+**GITHUB_REMOTE_VERIFIED:** pendiente de verificación posterior al push.
 **Respaldo reutilizado:** `database_custodia_local/Respaldos/Issue-66-Punto-11/issue66-p11-baseline-7cba8bc3.bundle`; SHA-256 `AABEF1890961134FD48C43D290670AC0F08E184C24696368E0E7428761372037`.
 **Control CI heredado:** [Quality Gate R7 50452050802](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50452050802), SUCCESS en el SHA R7 `2e54112017e2be213e7128f0beaeacde4b235d52`; no certifica este delta.
 
@@ -65,7 +67,7 @@ Las confirmaciones canceladas siguen terminando antes de invocar la mutación de
 
 - Pruebas nuevas/ajustadas están en las specs listadas en `confirmation-error-flow.csv` y en `institutional-notification.service.spec.ts`, `user-message.util.spec.ts`, `global-http-state.service.spec.ts` y `ux-action-icon-only.regression.spec.ts`.
 - **Pruebas locales/build/lint/Docker/Oracle XE/Playwright: no ejecutadas**, conforme a la orden R8. No se informa PASS local.
-- Se ejecuta una única publicación a `origin/desarrollo`; GitHub Actions debe validar el SHA publicado. El enlace y resultado se agregan a la bitácora/estado/comentario únicamente después de leer el run real.
+- Se publicará una sola vez a `origin/desarrollo`; GitHub Actions debe validar el SHA publicado. El enlace y resultado se agregan a la bitácora/estado/comentario únicamente después de leer el run real. El stage es selectivo; los artefactos no rastreados ajenos siguen fuera.
 - **UAT visual: pendiente de Javier.** Revisión independiente de CHAT: pendiente. No se afirma aprobación visual ni certificación integral de P11.
 - No hubo cambios a Oracle institucional, `main`, producción, motor de cálculo, fórmulas, permisos ni fases P01–P10. P12 permanece `NOT_AUTHORIZED`.
 
