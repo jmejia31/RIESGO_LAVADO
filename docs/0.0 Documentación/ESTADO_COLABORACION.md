@@ -8335,3 +8335,15 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Delta:** commit de prueba `3d74abc3387edca26b848bb583118972a16fa355`, misma prueba Oracle XE, sin cambios productivos ni de datos. Diff estático revisado y `git diff --check` PASS.
 - **Pruebas:** CI del nuevo SHA pendiente. No se ejecutó ninguna prueba/build local por orden expresa.
 - **Estado de colaboración:** expediente R5 en actualización. Sin cambios a Oracle institucional, datos históricos, funciones/cálculos, `main`, producción o P01–P10; archivos ajenos fuera de stage. P11 no certificado; aceptación de Javier y revisión independiente CHAT pendientes.
+
+## ESTADO VIGENTE — 2026-12-18 — COD — Issue #66 P11 R6
+
+- **Punto activo:** P11 exclusivamente; P01–P10 preservados; `P12=NOT_AUTHORIZED`.
+- **Rama/SHA fuente:** `desarrollo` / `5c089ab0aa40bb37485833e464f0e6b32504054e`, publicado en `origin/desarrollo`.
+- **Quality Gate:** [50443510423](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50443510423), run 2972, SUCCESS. Backend 1690 pass, 19 skip, 0 fail; Angular/Vitest 1323 pass en 114 archivos; `SECURITY_AUDIT=PASS_FULL_TREE`; E2E Block 7/9 en Oracle XE descartable: 1 pass.
+- **Corrección R6:** solo test; activa la vista principal y valida que las filas de familia estén renderizadas antes de comprobar la autorización de acciones. Sin cambios de código productivo o de seguridad.
+- **Respaldo:** bundle P11 conservado y previamente verificado; SHA-256 `AABEF1890961134FD48C43D290670AC0F08E184C24696368E0E7428761372037`.
+- **Verificación local:** no se ejecutaron pruebas, compilación, lint, instalaciones, Docker, XE ni Playwright por orden expresa; revisión estática y `git diff --check` completados. Sin escrituras institucionales.
+- **Preservación:** archivos no rastreados del propietario fuera del stage; sin cambios en `main`, producción, P01–P10, borradores, históricos, recursos de cálculo o exportaciones.
+- **Expediente:** `docs/certificaciones/ISSUE-66-P11-SEGURIDAD-MULTIUSUARIO-2026-12-18.md` y sidecar SHA-256 con Addendum R6. Commit documental y comentario índice GitHub se incorporan al cierre.
+- **Estado:** `P11=READY_FOR_INDEPENDENT_REVIEW_AND_OWNER_UAT`; `P11_CERTIFIED=NO`; CHAT review y UAT funcional/visual de Javier pendientes; `P12=NOT_AUTHORIZED`.

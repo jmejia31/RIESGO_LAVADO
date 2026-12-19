@@ -6,16 +6,16 @@
 
 **Fecha local:** 2026-12-18 (America/Tegucigalpa)
 
-**SOURCE_CODE_SHA:** ca41f6e739aceb9d5adf3fa65ed7c223dceab930
+**SOURCE_CODE_SHA:** 5c089ab0aa40bb37485833e464f0e6b32504054e
 
-**EVIDENCE_COMMIT_SHA:** pendiente de publicación/verificación documental
+**EVIDENCE_COMMIT_SHA:** pendiente de publicación/verificación documental; código fuente `5c089ab0aa40bb37485833e464f0e6b32504054e`
 
 **Orden vigente:** [#7853631460](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7853631460)
 **Política GTIC aprobada:** [#7854938316](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7854938316)
 
 ## Dictamen
 
-P11 queda implementado para revisión técnica independiente y ejecución del Quality Gate. No se declara certificado: por orden del propietario no se ejecutaron pruebas ni builds locales; CI, revisión CHAT y UAT funcional/visual de Javier siguen pendientes. P01–P10 no se reabren. `P12=NOT_AUTHORIZED`.
+P11 queda preparado para revisión independiente y UAT del propietario. Quality Gates `50443510423` sobre el SHA `5c089ab0aa40bb37485833e464f0e6b32504054e` terminó SUCCESS. No se declara certificado: revisión CHAT y UAT funcional/visual de Javier siguen pendientes. No se ejecutaron pruebas ni builds locales por orden expresa. P01–P10 se preservan y no se reabren. `P12=NOT_AUTHORIZED`.
 
 ## Continuidad, respaldo y preservación
 
@@ -246,3 +246,27 @@ scripts/validation/validate_matrices_authorization_contract.ps1
 - **Corrección mínima:** commit de prueba `3d74abc3387edca26b848bb583118972a16fa355`, misma suite Oracle XE. Se afirma `200` para la publicación gobernada por el aprobador y `409` cuando otro administrador intenta reclamarla con actor/motivo distinto, preservando el contrato de reintento idempotente. No se cambió la implementación de publicación, `PublicationGate`, workflow, autorización, recursos, SQL, esquema ni datos.
 - **Revisión estática:** el barrido de expectativas de separación/autopublicación en tests backend no encontró otro caso contradictorio; `git diff --check` PASS. No se ejecutaron tests/build localmente por orden expresa. Integración Oracle XE y Gate del SHA actualizado pendientes de CI.
 - **Estado:** P11 no certificado. P12=NOT_AUTHORIZED; UAT de Javier y revisión independiente de CHAT pendientes.
+
+## Addendum R6 — fixtures de ciclo de vida y contexto de tabla alineados a P11 (2026-12-18)
+
+### Resultado del Gate del SHA final
+
+- **SOURCE_CODE_SHA:** `5c089ab0aa40bb37485833e464f0e6b32504054e`, publicado en `origin/desarrollo`.
+- **Quality Gates:** [run 50443510423](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50443510423), run 2972, conclusión **SUCCESS**; detección de alcance/controles y job integral de validadores, analizadores, build, pruebas, cobertura, E2E y contenedores: SUCCESS.
+- **Resultados registrados:** backend `1690 passed, 19 skipped, 0 failed, 1709 total`; Angular/Vitest `1323 passed, 114 archivos, 0 failed`; `SECURITY_AUDIT=PASS_FULL_TREE`. La prueba de navegador Block 7/9 en Oracle XE desechable pasó (`1 passed`). Los pasos de integración Oracle XE, proyección/paridad física, publicación/cálculo que pertenecen a este workflow concluyeron en el job exitoso. Es evidencia de CI desechable, no de ejecución local ni de Oracle institucional.
+- **Historial correctivo:** el Gate `50436043676` identificó expectativas E2E incompatibles con la autorización ordinaria por módulo. `50439023569` pasó E2E pero detectó cinco fixtures unitarios obsoletos. `50441573909` dejó un fallo de UI porque la prueba buscaba la tabla principal sin haber renderizado esa vista (1322/1323 Angular). Se ajustaron fixtures y contexto de vista sin reducir aserciones de seguridad ni cambiar producto.
+
+### Delta final revisado
+
+- `5169b54ec878f4d79ec72a6eb51b25d4aacca7b2`: fixtures E2E acordes a acceso ordinario por módulo y precondiciones de transición de ciclo de vida.
+- `3ec8e5dff53413ba41e8d15ecc510b76fd180e18`: datos de prueba acordes a las reglas de activación/desactivación de familias y a la autorización modular.
+- `5c089ab0aa40bb37485833e464f0e6b32504054e`: el spec cambia explícitamente a la vista principal antes de consultar sus filas y valida que ambas filas estén renderizadas. La causa era contexto de renderizado incompleto del test, no regresión productiva.
+- Archivos de prueba de los commits correctivos: `frontend/rl-app/e2e/matrices-authorization.spec.ts`, `frontend/rl-app/e2e/matrices-familias-detalle.spec.ts`, `frontend/rl-app/src/app/features/admin/matrices-riesgos/components/familia-detalle-modal/familia-detalle-modal.component.spec.ts`, `frontend/rl-app/src/app/features/admin/matrices-riesgos/components/familia-editar-modal/familia-editar-modal.component.spec.ts` y `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.familias.spec.ts`. No se modificaron controladores, API, JWT, autorización productiva, SQL, tablas, datos, workflows o exportaciones.
+
+### Preservación, pruebas y límites
+
+- El bundle de respaldo P11 sigue preservado y verificado: `database_custodia_local/Respaldos/Issue-66-Punto-11/issue66-p11-baseline-7cba8bc3.bundle`; SHA-256 `AABEF1890961134FD48C43D290670AC0F08E184C24696368E0E7428761372037`.
+- No se ejecutaron tests, compilación, lint, instalaciones, Docker, Playwright ni Oracle XE localmente, conforme a la orden. CI usó entornos desechables; no se realizaron escrituras en Oracle institucional.
+- Los archivos no rastreados del propietario permanecieron fuera del stage. No se modificó `main`, producción, formularios en borrador, históricos, recursos de cálculo ni P01–P10.
+- Evidencia primaria: conclusión y logs del run enlazado. Interpretación y límites quedan identificados en este expediente. El sidecar SHA-256 y el `EVIDENCE_COMMIT_SHA` se completan en el commit documental.
+- `GITHUB_REMOTE_VERIFIED=PENDING_DOCUMENT_COMMIT`; `REVIEW_READY=WAITING_FOR_CHAT_AND_OWNER_UAT`; `P11=READY_FOR_INDEPENDENT_REVIEW_AND_OWNER_UAT`; `P11_CERTIFIED=NO`; `P12=NOT_AUTHORIZED`.
