@@ -195,9 +195,33 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
                 govCatCodes.AsEnumerable());
             _output.WriteLine("ISSUE65_XE_CATALOG_MODES=PASS");
 
-            // 7. Verify non-admin (Analista) gets 403 Forbidden on governance and publish endpoints.
-            var forbiddenDeps = await SendAsync(http, HttpMethod.Get, "/api/matrices-riesgos/configuracion-calculo/recursos/dependencias-publicables", 1005, "Analista");
-            Assert.Equal(HttpStatusCode.Forbidden, forbiddenDeps.StatusCode);
+            // 7. Ordinary dependency reads follow effective module authorization, not role name.
+            // The synthetic authorization store assigns module 10 to users 1001–1005.
+            var analystDepsResp = await SendAsync(http, HttpMethod.Get, "/api/matrices-riesgos/configuracion-calculo/recursos/dependencias-publicables", 1005, "Analista");
+            Assert.Equal(HttpStatusCode.OK, analystDepsResp.StatusCode);
+            var analystDeps = await ReadDataAsync<List<DependenciaRecursoCalculoDto>>(analystDepsResp);
+            var adminDependencyProjection = govDeps
+                .Select(d => (d.Tipo, d.Codigo, d.VersionId, d.Version, d.Hash, d.RevisionCatalogoId, d.RuntimeHash))
+                .OrderBy(d => d.Tipo, StringComparer.Ordinal)
+                .ThenBy(d => d.Codigo, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            var analystDependencyProjection = analystDeps
+                .Select(d => (d.Tipo, d.Codigo, d.VersionId, d.Version, d.Hash, d.RevisionCatalogoId, d.RuntimeHash))
+                .OrderBy(d => d.Tipo, StringComparer.Ordinal)
+                .ThenBy(d => d.Codigo, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            Assert.Equal(adminDependencyProjection, analystDependencyProjection);
+
+            // Publication remains a privileged operation even when the actor has module 10.
+            var forbiddenPublish = await SendJsonAsync(http, HttpMethod.Post, "/api/matrices-riesgos/configuracion-calculo/recursos/FUNCTION/1/publicar",
+                new PublicarRecursoCalculoDto
+                {
+                    HashEsperado = new string('A', 64),
+                    VersionRow = 1,
+                    Motivo = "Intento de publicación directa por usuario no administrador",
+                    Dependencias = []
+                }, 1005, "Analista");
+            Assert.Equal(HttpStatusCode.Forbidden, forbiddenPublish.StatusCode);
 
             // 8. Verify fail-closed precheck BEFORE pins schema 62 is applied (no auto-DDL).
             long ifVersionId = await ScalarLongAsync(schemaConn, "SELECT v.FUV_ID FROM RL_MR_FUNCION_VERSIONES v JOIN RL_MR_FUNCIONES f ON f.FUN_ID=v.FUV_FUNCION_ID WHERE f.FUN_CODIGO='IF' AND v.FUV_VERSION=1");
