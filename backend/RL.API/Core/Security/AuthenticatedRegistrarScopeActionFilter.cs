@@ -14,7 +14,7 @@ namespace RL.API.Core.Security;
 /// enforced by [Authorize] and [ModuloAuthorize].
 /// </summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = false, Inherited = true)]
-public sealed class AuthenticatedRegistrarScopeActionFilter : Attribute, IAsyncActionFilter
+public sealed class AuthenticatedRegistrarScopeAttribute : Attribute, IAsyncActionFilter
 {
     private const string AllInScopeMode = "TODOS_EN_ALCANCE";
     private const string OwnRecordsMode = "PROPIOS";

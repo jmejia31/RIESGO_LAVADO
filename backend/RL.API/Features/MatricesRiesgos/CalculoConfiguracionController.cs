@@ -42,8 +42,9 @@ public sealed class CalculoConfiguracionController : ControllerBase
     [AuditRequired("Cambio de estado de versión de fórmula")]
     public async Task<IActionResult> CambiarEstadoFormulaVersion(long id, [FromBody] CambiarEstadoConfiguracionDto dto)
     {
-        if (RequiereGobernanzaAdministrativa(dto?.Estado)) return Forbid();
-        if (EsTransicionPublicacionDirecta(dto?.Estado)) return PublicacionRequierePublicationGate();
+        if (dto is null) return BadRequest("Se requiere el nuevo estado de la versión.");
+        if (RequiereGobernanzaAdministrativa(dto.Estado)) return Forbid();
+        if (EsTransicionPublicacionDirecta(dto.Estado)) return PublicacionRequierePublicationGate();
         return Responder(await _service.CambiarEstadoFormulaVersionAsync(id, dto, UsuarioId(), Ip()));
     }
 
@@ -127,8 +128,9 @@ public sealed class CalculoConfiguracionController : ControllerBase
     [AuditRequired("Cambio de estado de versión de función")]
     public async Task<IActionResult> CambiarEstadoFuncionVersion(long id, [FromBody] CambiarEstadoConfiguracionDto dto)
     {
-        if (RequiereGobernanzaAdministrativa(dto?.Estado)) return Forbid();
-        if (EsTransicionPublicacionDirecta(dto?.Estado)) return PublicacionRequierePublicationGate();
+        if (dto is null) return BadRequest("Se requiere el nuevo estado de la versión.");
+        if (RequiereGobernanzaAdministrativa(dto.Estado)) return Forbid();
+        if (EsTransicionPublicacionDirecta(dto.Estado)) return PublicacionRequierePublicationGate();
         return Responder(await _service.CambiarEstadoFuncionVersionAsync(id, dto, UsuarioId(), Ip()));
     }
 
@@ -176,8 +178,9 @@ public sealed class CalculoConfiguracionController : ControllerBase
     [AuditRequired("Cambio de estado de versión de parámetro")]
     public async Task<IActionResult> CambiarEstadoParametroVersion(long id, [FromBody] CambiarEstadoConfiguracionDto dto)
     {
-        if (RequiereGobernanzaAdministrativa(dto?.Estado)) return Forbid();
-        if (EsTransicionPublicacionDirecta(dto?.Estado)) return PublicacionRequierePublicationGate();
+        if (dto is null) return BadRequest("Se requiere el nuevo estado de la versión.");
+        if (RequiereGobernanzaAdministrativa(dto.Estado)) return Forbid();
+        if (EsTransicionPublicacionDirecta(dto.Estado)) return PublicacionRequierePublicationGate();
         return Responder(await _service.CambiarEstadoParametroVersionAsync(id, dto, UsuarioId(), Ip()));
     }
 

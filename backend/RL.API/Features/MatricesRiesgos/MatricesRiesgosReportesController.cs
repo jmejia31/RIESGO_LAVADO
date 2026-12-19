@@ -12,7 +12,7 @@ namespace RL.API.Features.MatricesRiesgos;
 [ApiController]
 [Authorize]
 [ModuloAuthorize(10)]
-[AuthenticatedRegistrarScopeActionFilter]
+[AuthenticatedRegistrarScope]
 [Route("api/matrices-riesgos/reportes")]
 public sealed class MatricesRiesgosReportesController : ControllerBase
 {

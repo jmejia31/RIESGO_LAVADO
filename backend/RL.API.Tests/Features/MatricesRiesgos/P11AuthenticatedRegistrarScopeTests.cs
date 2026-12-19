@@ -21,9 +21,9 @@ public sealed class P11AuthenticatedRegistrarScopeTests
     public void RegistrarScopeFilter_IsAppliedToMatrixQueriesAndTheirExports()
     {
         Assert.NotNull(typeof(RL.API.Features.MatricesRiesgos.MatricesRiesgosController)
-            .GetCustomAttribute<AuthenticatedRegistrarScopeActionFilter>());
+            .GetCustomAttribute<AuthenticatedRegistrarScopeAttribute>());
         Assert.NotNull(typeof(RL.API.Features.MatricesRiesgos.MatricesRiesgosReportesController)
-            .GetCustomAttribute<AuthenticatedRegistrarScopeActionFilter>());
+            .GetCustomAttribute<AuthenticatedRegistrarScopeAttribute>());
     }
 
     [Theory]
@@ -75,7 +75,7 @@ public sealed class P11AuthenticatedRegistrarScopeTests
 
         ActionExecutingContext consolidatedContext = CrearContexto(principal, consolidated);
         ActionExecutingContext pagedContext = CrearContexto(principal, paged);
-        var filter = new AuthenticatedRegistrarScopeActionFilter();
+        var filter = new AuthenticatedRegistrarScopeAttribute();
 
         await Ejecutar(filter, consolidatedContext);
         await Ejecutar(filter, pagedContext);
@@ -94,7 +94,7 @@ public sealed class P11AuthenticatedRegistrarScopeTests
         ActionExecutingContext context = CrearContexto(principal, query);
         bool actionInvoked = false;
 
-        await new AuthenticatedRegistrarScopeActionFilter().OnActionExecutionAsync(
+        await new AuthenticatedRegistrarScopeAttribute().OnActionExecutionAsync(
             context,
             () =>
             {
@@ -129,7 +129,7 @@ public sealed class P11AuthenticatedRegistrarScopeTests
         ActionExecutingContext context = CrearContexto(principal, filtro);
         bool actionInvoked = false;
 
-        await new AuthenticatedRegistrarScopeActionFilter().OnActionExecutionAsync(
+        await new AuthenticatedRegistrarScopeAttribute().OnActionExecutionAsync(
             context,
             () =>
             {
@@ -159,7 +159,7 @@ public sealed class P11AuthenticatedRegistrarScopeTests
             : new ConsultaEvaluacionPaginadaDto { ModoRegistrador = modo, RegistradorId = registradorId };
         ActionExecutingContext context = CrearContexto(principal, filtro);
 
-        await Ejecutar(new AuthenticatedRegistrarScopeActionFilter(), context);
+            await Ejecutar(new AuthenticatedRegistrarScopeAttribute(), context);
 
         Assert.Null(context.Result);
         if (consolidada)
