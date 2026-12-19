@@ -1026,6 +1026,7 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
     && new URL(response.url()).pathname === `/api/matrices-riesgos/evaluaciones/${evaluation.id}/transiciones`);
   await followUpModal.getByRole('button', { name: 'Aplicar transición de estado' }).click();
   expect((await draftToReview).status()).toBe(200);
+  await aceptarNotificacionInstitucional(page, 'El estado de la evaluación se actualizó a En revisión.');
   evaluation.state = 'EN_REVISION';
   const reviewState = await request.get(`http://localhost:5043/api/matrices-riesgos/evaluaciones/${evaluation.id}`);
   expect(reviewState.ok()).toBeTruthy();
@@ -1046,6 +1047,7 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
     && new URL(response.url()).pathname === `/api/matrices-riesgos/evaluaciones/${evaluation.id}/transiciones`);
   await followUpModal.getByRole('button', { name: 'Aplicar transición de estado' }).click();
   expect((await reviewToObserved).status()).toBe(200);
+  await aceptarNotificacionInstitucional(page, 'El estado de la evaluación se actualizó a Observada.');
   evaluation.state = 'OBSERVADA';
   const observedState = await request.get(`http://localhost:5043/api/matrices-riesgos/evaluaciones/${evaluation.id}`);
   expect((await observedState.json() as { datos: { evaEstado: string } }).datos.evaEstado).toBe('OBSERVADA');
@@ -1070,6 +1072,7 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   await expect(applyObservedTransition).toBeEnabled();
   await applyObservedTransition.click();
   expect((await observedToApproved).status()).toBe(200);
+  await aceptarNotificacionInstitucional(page, 'El estado de la evaluación se actualizó a Aprobada.');
   evaluation.state = 'APROBADA';
   await expect(followUpModal.locator('.modal-header-institutional p strong')).toHaveText('Aprobada');
   const approvedDetail = await request.get(`http://localhost:5043/api/matrices-riesgos/evaluaciones/${evaluation.id}`);
