@@ -15889,3 +15889,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Verificación:** `git diff --check` PASS. No se ejecutaron pruebas/build/lint locales, Oracle local, Docker ni Playwright. En el run fallido, el fixture del Bloque 7 reportó limpieza verificada, cero dependencias remanentes y cero errores de limpieza.
 - **Documentación/publicación:** matriz R8, expediente, índice y resumen de CI actualizados; hashes del paquete pendientes de recálculo final. Los archivos no rastreados del propietario siguen fuera del stage. Se requiere publicación consolidada de la corrección y el registro; no se relanzó manualmente Actions.
 - **Protecciones/estado:** sin modificaciones Oracle institucional, `main`, producción ni P01–P10. P11-R8 no certificado; CHAT y UAT Javier pendientes; `P12=NOT_AUTHORIZED`.
+
+## 2026-12-19 11:47 -06:00 — COD — Issue #66 P11 R8: tipado completo del flujo de mensajes
+
+- **Continuidad:** Gate [50518371899](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50518371899) terminó FAILURE en el E2E/API Block7; el compilador ubicó `TS7006` en el predicado `.filter` de `usuarios.component.ts:320:93`. El tema dinámico, estándar modal y audit npm continuaron aprobando.
+- **Análisis:** `git blame` atribuye el flujo al cambio R8 `3bd169ed74a05ed9502ae69fd9c58492d31971b9`. El commit `611472c74eef04103e7b0905bbbe6847f28aa76b` tipó el `.map`, pero no el parámetro del `.filter`.
+- **Corrección acotada:** commit local `7c79a7469903855e39de42532d84cc01492f201a` tipa explícitamente entrada `unknown`, salida `string | null` y el predicado `string | null`; el `is string` solo estrecha valores no nulos. No altera contrato, permisos ni mensajes.
+- **Verificación:** `git diff --check` PASS. No se ejecutaron pruebas, build, lint, Docker, XE ni Playwright locales. Gate del fix definitivo pendiente de Actions; no se inició ni canceló ninguna ejecución manual.
+- **Documentación/estado:** expediente, matriz, resumen, índice, manifiesto SHA-256, bitácora y estado se actualizan selectivamente antes de publicar. Untracked del propietario excluidos. P11 sin certificar; CHAT/UAT Javier pendientes; `P12=NOT_AUTHORIZED`.

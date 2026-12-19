@@ -3,7 +3,7 @@
 **Autor:** COD (CODEX)
 **Rama:** `desarrollo`
 **SHA base comprobado:** `2f1d24290e8429540bb5dfc6a5e2bdfc1b995237`
-**SOURCE_CODE_SHA:** `611472c74eef04103e7b0905bbbe6847f28aa76b` (implementación R8, validador dinámico y tipado estricto del feedback de Usuarios).
+**SOURCE_CODE_SHA:** `7c79a7469903855e39de42532d84cc01492f201a` (implementación R8, validador dinámico y tipado explícito del feedback de Usuarios).
 **EVIDENCE_COMMIT_SHA:** `aad3833d98e4cfb7b4a973f0724e77a4ec9c3991` (primera publicación del inventario y su índice).
 **FINAL_PUBLISHED_SHA:** pendiente de publicar el delta correctivo con este addendum y verificar el SHA remoto.
 **GITHUB_REMOTE_VERIFIED:** el SHA `aad3833d98e4cfb7b4a973f0724e77a4ec9c3991` fue verificado; reverificación del SHA correctivo pendiente.
@@ -56,7 +56,7 @@ El Gate [50515998645](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/505
 
 La corrección en `796ae3905b84b694264587f41a8f86ddbb07e74f` conserva el cierre estricto: valida el renderer compartido, la clase de variante primaria y sus tokens dinámicos en CSS; mantiene la detección previa de `confirmButtonColor` y de colores HEX prohibidos. No se cambió el diseño, se debilitó el gate ni se ejecutó localmente el validador. El nuevo Gate de GitHub Actions debe confirmar el arreglo en el SHA corregido.
 
-El Gate posterior [50517091796](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50517091796) confirmó `DYNAMIC_THEME_VALIDATOR=PASS`, `MODAL_STANDARD_VALIDATOR=PASS` y `SECURITY_AUDIT=PASS`, pero terminó FAILURE en la certificación browser/API del Bloque 7: la compilación Angular reportó `TS7006` para `mensaje` en `usuarios.component.ts:320`. El origen está en la sanitización introducida por R8 en el commit `3bd169ed74a05ed9502ae69fd9c58492d31971b9`: `Array.isArray` deja el elemento del arreglo como `any` bajo el compilador estricto. La corrección acotada en `611472c7` declara el elemento como `unknown` antes de llamar al sanitizador; conserva validación/saneamiento y no cambia datos, permisos ni mensajes. Limpieza de fixtures Block7 terminó sin errores. El Gate que confirme la compilación y el E2E tras esta corrección sigue pendiente.
+El Gate [50517091796](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50517091796) confirmó `DYNAMIC_THEME_VALIDATOR=PASS`, `MODAL_STANDARD_VALIDATOR=PASS` y `SECURITY_AUDIT=PASS`, pero terminó FAILURE en Block7: `TS7006` para `mensaje` en el `map` de `usuarios.component.ts:320`. El origen está en la sanitización R8 de `3bd169ed74a05ed9502ae69fd9c58492d31971b9`, porque `Array.isArray` trata elementos como `any` bajo strict. El intento `611472c7` tipó el callback de `map`; el Gate [50518371899](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50518371899) pasó el map pero detectó que el predicado `filter` seguía sin tipo explícito (`usuarios.component.ts:320:93`). El fix definitivo `7c79a7469903855e39de42532d84cc01492f201a` declara el resultado del map como `string | null` y el elemento del predicate como `string | null`, estrechándolo a `string` solo cuando no es null. Se conserva la sanitización; no cambian datos, permisos ni mensajes. El Gate que confirme compilación y Block7 E2E sobre este SHA está pendiente.
 
 ## Matriz completa y artefactos
 
@@ -75,10 +75,10 @@ El Gate posterior [50517091796](https://github.com/jmejia31/RIESGO_LAVADO/action
 
 - Pruebas nuevas/ajustadas están en las specs listadas en `confirmation-error-flow.csv` y en `institutional-notification.service.spec.ts`, `user-message.util.spec.ts`, `global-http-state.service.spec.ts` y `ux-action-icon-only.regression.spec.ts`.
 - **Pruebas locales/build/lint/Docker/Oracle XE/Playwright: no ejecutadas**, conforme a la orden R8. No se informa PASS local. `git diff --check` y la verificación de los 15 hashes del manifiesto se ejecutaron y aprobaron.
-- El push inicial `aad3833d98e4cfb7b4a973f0724e77a4ec9c3991` activó el Gate que reveló el falso negativo del detector. El Gate correctivo `50517091796` confirmó el tema pero descubrió el error de tipos del flujo Usuarios. El arreglo `611472c7` y este addendum documental se publicarán consolidados; no se relanzará manualmente ningún run. El Gate que cubra el arreglo sigue pendiente. Los artefactos no rastreados ajenos siguen fuera del stage.
+- El push inicial `aad3833d98e4cfb7b4a973f0724e77a4ec9c3991` reveló el falso negativo del detector; el Gate `50517091796` confirmó el tema pero detectó tipado estricto de Usuarios. El Gate `50518371899` confirmó el tema y no aceptó el tipado parcial del map porque el predicado `filter` seguía implícitamente `any`. El ajuste completo `7c79a7469903855e39de42532d84cc01492f201a` y este addendum se publicarán selectivamente; no se relanzará manualmente ningún run. La validación final de CI sigue pendiente. Los artefactos no rastreados ajenos siguen fuera del stage.
 - **UAT visual: pendiente de Javier.** Revisión independiente de CHAT: pendiente. No se afirma aprobación visual ni certificación integral de P11.
 - No hubo cambios a Oracle institucional, `main`, producción, motor de cálculo, fórmulas, permisos ni fases P01–P10. P12 permanece `NOT_AUTHORIZED`.
 
 ## Dictamen
 
-La inspección estática del conjunto inventariado quedó conciliada. El Gate confirmó la corrección de tema, pero encontró un error de compilación causado por el tipado del saneamiento del listado de Usuarios; el arreglo está preparado y requiere el siguiente Gate. `P11-R8` requiere Gate verde, revisión independiente de CHAT y UAT visual de Javier. **P11 no se declara certificado ni cerrado. P12 no se inicia.**
+La inspección estática del conjunto inventariado quedó conciliada. El detector de tema pasó; el primer arreglo de tipos fue incompleto y el Gate siguiente localizó el parámetro del predicado. El map y el filter están tipados explícitamente en el SHA actual, pendiente de CI. `P11-R8` requiere Gate verde, revisión independiente de CHAT y UAT visual de Javier. **P11 no se declara certificado ni cerrado. P12 no se inicia.**

@@ -8384,3 +8384,9 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Causa atribuida por `git blame` al saneamiento de feedback añadido en `3bd169ed74a05ed9502ae69fd9c58492d31971b9`; `Array.isArray` expuso el elemento como `any`. Fix mínimo `611472c74eef04103e7b0905bbbe6847f28aa76b` tipa como `unknown` antes de sanitizar.
 - `git diff --check` PASS; pruebas locales no ejecutadas. El inventario y el expediente de Gate están en actualización y se publicarán con el fix. Gate posterior pendiente.
 - `P11=NOT_CERTIFIED`; revisión CHAT y UAT de Javier pendientes; `P12=NOT_AUTHORIZED`. Cambios ajenos sin stage; cero escrituras Oracle institucionales.
+
+## ESTADO VIGENTE — 2026-12-19 — COD — Issue #66 P11 R8, fix completo de tipos pendiente de Gate
+
+- Gate [50518371899](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50518371899) repitió `TS7006`, ahora en el parámetro del predicado `.filter` (`usuarios.component.ts:320:93`); confirma que el tipado inicial del `.map` fue incompleto. El validador de tema y modal y el audit npm aprobaron.
+- Fix final `7c79a7469903855e39de42532d84cc01492f201a`: el callback `map` declara `unknown -> string | null` y el predicado recibe `string | null` antes de narrowing. Sin cambio funcional del saneamiento.
+- `git diff --check` PASS; no se ejecutaron validaciones locales prohibidas. Gate de Actions posterior pendiente. Stage selectivo preserva archivos ajenos; P11 no certificado, CHAT/UAT pendientes y `P12=NOT_AUTHORIZED`.

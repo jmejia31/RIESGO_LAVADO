@@ -1,5 +1,5 @@
 {
-  "source_sha": "611472c74eef04103e7b0905bbbe6847f28aa76b",
+  "source_sha": "7c79a7469903855e39de42532d84cc01492f201a",
   "template_sources": 39,
   "external_html": 29,
   "inline_templates": 10,
@@ -122,7 +122,10 @@
     "corrected_theme_validator": "PASS",
     "corrected_modal_validator": "PASS",
     "corrected_security_audit": "PASS",
-    "compile_fix_commit": "611472c74eef04103e7b0905bbbe6847f28aa76b",
+    "compile_fix_attempt_commit": "611472c74eef04103e7b0905bbbe6847f28aa76b",
+    "followup_run_id": "50518371899",
+    "followup_run_status": "FAILURE_BLOCK7_ANGULAR_TS7006_FILTER_CALLBACK",
+    "final_compile_fix_commit": "7c79a7469903855e39de42532d84cc01492f201a",
     "followup_gate_status": "PENDING_GITHUB_ACTIONS"
   }
 }
