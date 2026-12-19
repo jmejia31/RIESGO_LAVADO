@@ -70,15 +70,15 @@ describe('ListasService', () => {
 
   it('keeps monitoring list, employee, positive and follow-up queries in local feedback scope', () => {
     const requests = [
-      { run: () => service.getNaturalesPaginadas({ pagina: 1, tamanoPagina: 10 }), url: `${apiUrl}/naturales/paginado` },
-      { run: () => service.getEmpleadosPaginadas({ pagina: 1, tamanoPagina: 10 }), url: `${apiUrl}/empleados/paginado` },
-      { run: () => service.getDetalleEmpleado('0801'), url: `${apiUrl}/empleados/0801/detalle` },
-      { run: () => service.getPositivoPorDocumento('0801'), url: `${apiUrl}/positivos/0801` },
-      { run: () => service.getSeguimientos('0801'), url: `${apiUrl}/positivos/0801/seguimientos` }
+      { run: () => { service.getNaturalesPaginadas({ pagina: 1, tamanoPagina: 10 }).subscribe(); }, url: `${apiUrl}/naturales/paginado` },
+      { run: () => { service.getEmpleadosPaginadas({ pagina: 1, tamanoPagina: 10 }).subscribe(); }, url: `${apiUrl}/empleados/paginado` },
+      { run: () => { service.getDetalleEmpleado('0801').subscribe(); }, url: `${apiUrl}/empleados/0801/detalle` },
+      { run: () => { service.getPositivoPorDocumento('0801').subscribe(); }, url: `${apiUrl}/positivos/0801` },
+      { run: () => { service.getSeguimientos('0801').subscribe(); }, url: `${apiUrl}/positivos/0801/seguimientos` }
     ];
 
     for (const item of requests) {
-      item.run().subscribe();
+      item.run();
       const request = http.expectOne(item.url);
       expect(request.request.context.get(HTTP_ERROR_SCOPE)).toBe('local');
       request.flush({ success: true, datos: [] });
@@ -87,16 +87,16 @@ describe('ListasService', () => {
 
   it('uses local scope for list exports and contextual mutations with local error feedback', () => {
     const requests = [
-      { run: () => service.getJuridicasParaExportar({ pagina: 1, tamanoPagina: 10 }), url: `${apiUrl}/juridicas/exportar`, method: 'GET' },
-      { run: () => service.getNaturalesParaExportar({ pagina: 1, tamanoPagina: 10 }), url: `${apiUrl}/naturales/exportar`, method: 'GET' },
-      { run: () => service.getEmpleadosParaExportar({ pagina: 1, tamanoPagina: 10 }), url: `${apiUrl}/empleados/exportar`, method: 'GET' },
-      { run: () => service.actualizarSeguimiento(4, 'Actualización', []), url: `${apiUrl}/seguimientos/4`, method: 'PUT' },
-      { run: () => service.crearTipoListaCautela('Tipo', null, null), url: `${apiUrl}/tipos-listas-cautela`, method: 'POST' },
-      { run: () => service.actualizarTipoListaCautela(4, 'Tipo', null, null), url: `${apiUrl}/tipos-listas-cautela/4`, method: 'PUT' }
+      { run: () => { service.getJuridicasParaExportar({ pagina: 1, tamanoPagina: 10 }).subscribe(); }, url: `${apiUrl}/juridicas/exportar`, method: 'GET' },
+      { run: () => { service.getNaturalesParaExportar({ pagina: 1, tamanoPagina: 10 }).subscribe(); }, url: `${apiUrl}/naturales/exportar`, method: 'GET' },
+      { run: () => { service.getEmpleadosParaExportar({ pagina: 1, tamanoPagina: 10 }).subscribe(); }, url: `${apiUrl}/empleados/exportar`, method: 'GET' },
+      { run: () => { service.actualizarSeguimiento(4, 'Actualización', []).subscribe(); }, url: `${apiUrl}/seguimientos/4`, method: 'PUT' },
+      { run: () => { service.crearTipoListaCautela('Tipo', null, null).subscribe(); }, url: `${apiUrl}/tipos-listas-cautela`, method: 'POST' },
+      { run: () => { service.actualizarTipoListaCautela(4, 'Tipo', null, null).subscribe(); }, url: `${apiUrl}/tipos-listas-cautela/4`, method: 'PUT' }
     ];
 
     for (const item of requests) {
-      item.run().subscribe();
+      item.run();
       const request = http.expectOne(req => req.url === item.url);
       expect(request.request.method).toBe(item.method);
       expect(request.request.context.get(HTTP_ERROR_SCOPE)).toBe('local');

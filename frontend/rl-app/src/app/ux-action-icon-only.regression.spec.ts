@@ -5,6 +5,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 // @ts-ignore: Vitest ejecuta este archivo en Node.js.
 import { cwd } from 'node:process';
+import type { ActionIconName } from './shared/components/action-icon/action-icon.component';
 
 type ButtonBlock = { attrs: string; body: string; offset: number };
 
@@ -72,7 +73,7 @@ function isAction(attrs: string): boolean {
   return /\(click\)|\(ngSubmit\)|type\s*=\s*["']submit["']/i.test(attrs);
 }
 
-type SemanticAction = 'edit' | 'view' | 'delete' | 'create' | 'versions' | 'save' | 'close' | 'exit' | 'cancel' | 'refresh' | 'retry' | 'clear-filters' | 'filter' | 'export-excel' | 'export-pdf' | 'upload' | 'download' | 'print' | 'sync' | 'logout' | 'duplicate' | 'copy' | 'move-up' | 'move-down' | 'next' | 'previous' | 'activate' | 'deactivate' | 'approve' | 'reject' | 'publish' | 'configure' | 'reset-password' | 'unlock' | 'login' | 'search' | 'sort' | 'follow-up' | 'history' | 'preview' | 'validate' | 'mark-positive' | 'mark-false-positive' | 'menu' | 'expand' | 'collapse' | 'back';
+type SemanticAction = ActionIconName;
 
 const SEMANTIC_ACTION_RULES: Array<{ action: SemanticAction; pattern: RegExp }> = [
   { action: 'logout', pattern: /^(?:cerrar sesión|salir del sistema|log ?out)\b/i },
