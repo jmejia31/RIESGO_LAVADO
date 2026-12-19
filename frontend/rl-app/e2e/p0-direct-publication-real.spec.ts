@@ -54,7 +54,8 @@ test('P0 certifica publicacion directa de DRAFT mediante Angular, API y Oracle X
   await expect(publishButton).toBeEnabled();
   await publishButton.click();
   await expect(confirmation).toBeVisible();
-  await expect(confirmation).toContainText(String(fixture.versionId));
+  // The confirmation intentionally exposes the user-facing version label, not the internal Oracle VER_ID.
+  await expect(confirmation).toContainText('versión v1');
   const readback = page.waitForResponse(response => response.request().method() === 'GET'
     && new URL(response.url()).pathname === `/api/matrices-riesgos/formularios/${fixture.versionId}`
     && response.status() === 200);
