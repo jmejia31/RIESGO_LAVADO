@@ -2917,7 +2917,8 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         Assert.Equal("DRAFT", await ScalarTextAsync(schemaConn, "SELECT CAT_ESTADO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", analystCatalogId)));
         Assert.Equal(HttpStatusCode.OK, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{analystCatalogId}/retirar",
             new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Eliminar borrador autorizado por módulo", "DISCARD_DRAFT"), 1005, "Analista")).StatusCode);
-        Assert.Equal(0, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", analystCatalogId)));
+        Assert.Equal("RETIRED", await ScalarTextAsync(schemaConn, "SELECT CAT_ESTADO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", analystCatalogId)));
+        Assert.Equal(0, await ScalarIntAsync(schemaConn, "SELECT CAT_ACTIVO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", analystCatalogId)));
         var only10AdminRead = await SendCatalogoAsync(http, HttpMethod.Get, "/api/catalogos/matrices/biblioteca/administracion", 1001, SystemRoles.Administrador, "10");
         Assert.Equal(HttpStatusCode.OK, only10AdminRead.StatusCode);
         var only10AdminCreate = await SendCatalogoJsonAsync(http, HttpMethod.Post, "/api/catalogos/matrices",
