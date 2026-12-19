@@ -15820,3 +15820,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Commit de la corrección: ca41f6e739aceb9d5adf3fa65ed7c223dceab930, únicamente scripts/validation/validate_matrices_phase13_uat_contract.ps1. Gate nuevo y push pendientes al registrar.
 - Expediente/sidecar: docs/certificaciones/ISSUE-66-P11-SEGURIDAD-MULTIUSUARIO-2026-12-18.md; SHA-256 se verifica antes del commit documental.
 - Estado: CI previo rojo no se declara recuperado; P11 sigue sin certificar; P12 no autorizado.
+
+## 2026-12-18 20:05 -06:00 — COD — P11 R4, contrato de lectura por módulo
+
+- **Base:** rama `desarrollo`, local/remoto `d9df40072f010c2ec96dc0e3351ee5c4c928c1a4`; pull fast-forward completado, sin commits entrantes. Respaldo P11 existente y ya verificado: `database_custodia_local/Respaldos/Issue-66-Punto-11/issue66-p11-baseline-7cba8bc3.bundle`, SHA-256 `AABEF1890961134FD48C43D290670AC0F08E184C24696368E0E7428761372037`.
+- **ANTIG/propietario:** continuidad previa reporta freeze/handoff de ANTIG; los archivos ajenos y no rastreados siguen fuera del stage. Sin intervención concurrente detectada en el HEAD revisado.
+- **Hallazgo CI:** run `50428104371` terminó FAILURE en el test Oracle XE `EndToEndLevel5GovernancePublicationRetryTransitiveAndRollbackOnDisposableXe`, línea 200; esperaba 403 para GET de dependencias y recibió 200. El fixture sintético asigna módulo 10 a usuarios 1001–1005; el usuario 1005 es Analista. El GET aplica autenticación y módulo; el POST de publicación continúa con rol ADMINISTRADOR y auditoría.
+- **Cambio:** `62b7745eaef8254091935c859724e07e329c9dd6`, exclusivamente `backend/RL.API.Tests/Features/MatricesRiesgos/CalculoConfiguracionPublicationOracleIntegrationTests.cs`. El test exige 200 y proyección de dependencias idéntica a la del Administrador para el Analista autorizado, y exige 403 en un POST directo de publicación. No cambia producto, consultas, Oracle, datos ni autorización.
+- **Verificación local:** fixture/ruta/atributos/DTO/diff inspeccionados; `git diff --check` PASS. Por instrucción expresa no se ejecutaron pruebas, compilación, lint, Docker, Oracle XE o Playwright localmente. Prueba de integración y gates del SHA actualizado pendientes de GitHub Actions.
+- **Documentación:** addendum R4 en `docs/certificaciones/ISSUE-66-P11-SEGURIDAD-MULTIUSUARIO-2026-12-18.md`; sidecar hash pendiente de recalcular antes del commit documental.
+- **Publicación y resultado:** commits R4 aún locales al registrar; stage selectivo limitado a test y expediente/bitácora/estado. Push único pendiente, así como CI posterior. No certificar P11 hasta revisar Gate del SHA publicado, CHAT y UAT de Javier. `P12=NOT_AUTHORIZED`.

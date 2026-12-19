@@ -8316,3 +8316,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Fuente: SOURCE_CODE_SHA=ca41f6e739aceb9d5adf3fa65ed7c223dceab930; el expediente P11 y sidecar reflejan el resultado rojo previo y el remedio focal.
 - Pruebas: estática y git diff --check únicamente; no se ejecutan tests/build/lint/Docker/XE/Playwright locales por orden P11.
 - Publicación: corregir metadatos del expediente y hash, luego push selectivo; preservar todos los no rastreados ajenos. CHAT review y aceptación Javier pendientes; P11 no certificado.
+
+## ESTADO VIGENTE — 2026-12-18 — COD — Issue #66 P11 R4
+
+- **Punto activo:** P11 exclusivamente; P01–P10 preservados; P12=NOT_AUTHORIZED.
+- **Continuidad:** rama `desarrollo`; base local/remota `d9df40072f010c2ec96dc0e3351ee5c4c928c1a4`; pull `--ff-only` sin cambios. Backup P11 existente verificado: `database_custodia_local/Respaldos/Issue-66-Punto-11/issue66-p11-baseline-7cba8bc3.bundle`, SHA-256 `AABEF1890961134FD48C43D290670AC0F08E184C24696368E0E7428761372037`.
+- **Hallazgo y delta:** Gate `50428104371` falló en prueba Oracle XE porque el test esperaba 403 para lectura GET de dependencias. La identidad sintética Analista 1005 tiene módulo 10; el GET ordinario está autenticado y protegido por módulo. El POST de publicación conserva la protección ADMINISTRADOR. Commit de prueba `62b7745eaef8254091935c859724e07e329c9dd6`: exige proyección igual para Analista con módulo 10 y 403 en publicación directa. Sin cambios de producto o base de datos.
+- **Verificación:** inspección estática del fixture, controller, DTO, diff; `git diff --check` PASS. Sin pruebas/build/lint/entorno local según instrucción. CI del nuevo SHA pendiente.
+- **Preservación:** no se ejecutaron pruebas ni se modificó Oracle institucional, historial, recursos de cálculo, P01–P10, `main` o producción. Archivos de propietario/no rastreados fuera de stage.
+- **Expediente:** addendum R4 en `docs/certificaciones/ISSUE-66-P11-SEGURIDAD-MULTIUSUARIO-2026-12-18.md`; recalcular sidecar y completar metadatos al finalizar push/CI.
+- **Estado:** P11 no certificado; push consolidado, Quality Gate, revisión independiente CHAT y aceptación UAT de Javier pendientes.
