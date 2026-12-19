@@ -8447,3 +8447,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Docs/evidencia:** expediente P11-R9, matriz, índice y manifiesto SHA-256 actualizados. HEAD documental y Gate nuevo pendientes de push/readback/CI.
 - **Preservación:** archivos ajenos sin rastrear siguen fuera del stage; sin cambios a Oracle institucional, `main`, producción, P01–P10 ni funcionalidades aprobadas. Respaldo comprobado: manifiesto `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`.
 - **Siguiente:** diff documental/JSON/hash, commit selectivo y un push; verificar `origin/desarrollo` y esperar el Gate automático sin cancelarlo ni duplicarlo. UAT visual/funcional Javier y revisión CHAT pendientes.
+
+## ESTADO VIGENTE — 2026-12-19 16:53 -06:00 — COD — Issue #66 P11-R9, corrección final E2E pendiente de CI
+
+- **Punto:** P11-R9 exclusivamente. P11 no cerrado/certificado; P12 `NOT_AUTHORIZED`.
+- **Gate observado:** [50549284289](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50549284289) FAILURE en Block 7: timeout al iniciar transición de seguimiento siguiente. Validación de alcance, compilación, backend 1.691 pass/19 skip/0 fail, pasos XE y otros E2E pasaron.
+- **Causa/corrección:** la spec no aceptaba los avisos institucionales abiertos después de cada transición. Fuente `42ed511777741af35e730223bf8142d1f50d306a` comprueba y acepta los tres avisos dentro del flujo existente; sin cambios al producto. No pruebas locales por orden.
+- **Evidencia:** expediente, matriz, índice y SHA256SUMS R9 actualizados; publicación del nuevo delta y Gate CI siguiente pendientes.
+- **Preservación:** sin escrituras Oracle institucionales, sin `main`, producción ni P01–P10. Archivos ajenos no rastreados intactos y fuera del stage. Respaldo manifiesto `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`.
+- **Siguiente:** validar documentación/hashes/diff, stage selectivo, push/readback y esperar el Gate automático. UAT Javier y revisión independiente CHAT pendientes.

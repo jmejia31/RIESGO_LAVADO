@@ -1069,16 +1069,16 @@
       "status": "PENDING_FINAL_GITHUB_GATE_AND_OWNER_UAT",
       "author": "COD",
       "base_sha": "3c0769e8a1b771f1592a06862809b3b28ca0feb5",
-      "source_code_sha": "02c5df15087a362540c2d5ba884505f189ffaa62",
+      "source_code_sha": "42ed511777741af35e730223bf8142d1f50d306a",
       "evidence_commit_sha": "POST_PUBLICATION_SHA_REPORTED_IN_ISSUE_HANDOFF",
-      "evidence_sha256": "1BEADCDDAEA21086CF4A872128575D0C787AD7CE86C026D23908DD6A05647F38",
+      "evidence_sha256": "026D7537E9F7F640098E7B0A692179B9B01F39EABECDAADB55C097236B336680",
       "evidence_manifest": "ISSUE-66-P11-R9-2026-12-19/SHA256SUMS.txt",
       "issue": "https://github.com/jmejia31/RIESGO_LAVADO/issues/66",
       "github_evidence_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/ISSUE-66-P11-R9-2026-12-19/expediente.md",
       "github_evidence_index_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/INDEX.json",
       "github_signoff_url": "https://github.com/jmejia31/RIESGO_LAVADO/issues/66",
       "github_remote_verified": "PENDING_FINAL_PUSH_READBACK",
-      "quality_gate_status": "GATE_505446_FAILURE_TYPESCRIPT;GATE_505459_FAILURE_E2E;GATE_505480_FAILURE_E2E_COPY;FINAL_GATE_PENDING",
+      "quality_gate_status": "GATE_505446_FAILURE_TYPESCRIPT;GATE_505459_FAILURE_E2E;GATE_505480_FAILURE_E2E_COPY;GATE_505492_FAILURE_BLOCK7_TRANSITION_OVERLAY;FINAL_GATE_PENDING",
       "quality_gate_run_id": null,
       "quality_gate_sha": "PENDING_FINAL_PUBLISHED_SHA",
       "quality_gate_url": "PENDING_FINAL_GITHUB_ACTIONS",
@@ -1095,7 +1095,7 @@
       "owner_visual_acceptance": "PENDING_JAVIER",
       "independent_review": "PENDING_CHAT",
       "local_tests": "NOT_EXECUTED_BY_EXPLICIT_ORDER",
-      "local_diff_check": "PASS_SOURCE_DIFF_AND_DOCUMENTATION",
+      "local_diff_check": "PASS_SOURCE_DIFF;FINAL_DOC_DIFF_PENDING",
       "oracle_institutional_writes": 0,
       "main_modified": false,
       "production_modified": false,
@@ -1105,9 +1105,13 @@
       "third_quality_gate_run_id": 50548069571,
       "third_quality_gate_sha": "ce8228f6e0274a5978fec912a1b9a3cde9b2dfbf",
       "third_quality_gate_status": "FAILURE_BLOCK7_E2E_EXPECTED_COPY_MISMATCH;ANGULAR_COMPILE_PASS;BACKEND_1691_PASS_19_SKIP_0_FAIL;OTHER_TWO_E2E_PASS",
-      "third_remediation_source_sha": "02c5df15087a362540c2d5ba884505f189ffaa62"
+      "third_remediation_source_sha": "02c5df15087a362540c2d5ba884505f189ffaa62",
+      "fourth_quality_gate_run_id": 50549284289,
+      "fourth_quality_gate_sha": "40d274e38b776a96281031c30230ccfbd3528aea",
+      "fourth_quality_gate_status": "FAILURE_BLOCK7_E2E_TRANSITION_NOTICE_NOT_ACKNOWLEDGED;COMPILE_PASS;BACKEND_1691_PASS_19_SKIP_0_FAIL;XE_STEPS_PASS;OTHER_E2E_PASS",
+      "fourth_remediation_source_sha": "42ed511777741af35e730223bf8142d1f50d306a"
     }
   ],
   "last_updated": "2026-12-19",
-  "last_update_note": "Issue #66 P11-R9: Gate 50548069571 pasó compilación y backend (1691 pass, 19 skip) pero falló una expectativa E2E del copy de guardado; corregida solo la spec en 02c5df15. Gate del SHA publicado pendiente; UAT Javier y revisión CHAT pendientes."
+  "last_update_note": "Issue #66 P11-R9: Gate 50549284289 falló porque el E2E no aceptaba los avisos institucionales entre transiciones consecutivas; corregida la secuencia de la spec en 42ed5117, sin cambio productivo. Gate del SHA actualizado pendiente."
 }
