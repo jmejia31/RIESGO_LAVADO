@@ -8345,5 +8345,5 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Respaldo:** bundle P11 conservado y previamente verificado; SHA-256 `AABEF1890961134FD48C43D290670AC0F08E184C24696368E0E7428761372037`.
 - **Verificación local:** no se ejecutaron pruebas, compilación, lint, instalaciones, Docker, XE ni Playwright por orden expresa; revisión estática y `git diff --check` completados. Sin escrituras institucionales.
 - **Preservación:** archivos no rastreados del propietario fuera del stage; sin cambios en `main`, producción, P01–P10, borradores, históricos, recursos de cálculo o exportaciones.
-- **Expediente:** `docs/certificaciones/ISSUE-66-P11-SEGURIDAD-MULTIUSUARIO-2026-12-18.md` y sidecar SHA-256 con Addendum R6. Commit documental y comentario índice GitHub se incorporan al cierre.
+- **Expediente:** `docs/certificaciones/ISSUE-66-P11-SEGURIDAD-MULTIUSUARIO-2026-12-18.md` y sidecar SHA-256 con Addendum R6. `EVIDENCE_COMMIT_SHA=746882b1a296de82e4f589fce2aa469ee0c1a449`, publicado y verificado; Quality Gates del commit de evidencia `50446075093` terminó SUCCESS. El índice permanente y el SHA final del sidecar se enlazarán desde el comentario de Issue #66.
 - **Estado:** `P11=READY_FOR_INDEPENDENT_REVIEW_AND_OWNER_UAT`; `P11_CERTIFIED=NO`; CHAT review y UAT funcional/visual de Javier pendientes; `P12=NOT_AUTHORIZED`.

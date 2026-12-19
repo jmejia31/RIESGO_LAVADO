@@ -8,7 +8,7 @@
 
 **SOURCE_CODE_SHA:** 5c089ab0aa40bb37485833e464f0e6b32504054e
 
-**EVIDENCE_COMMIT_SHA:** pendiente de publicación/verificación documental; código fuente `5c089ab0aa40bb37485833e464f0e6b32504054e`
+**EVIDENCE_COMMIT_SHA:** `746882b1a296de82e4f589fce2aa469ee0c1a449` (commit con el expediente R6 y evidencia del SHA fuente `5c089ab0aa40bb37485833e464f0e6b32504054e`)
 
 **Orden vigente:** [#7853631460](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7853631460)
 **Política GTIC aprobada:** [#7854938316](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7854938316)
@@ -252,8 +252,8 @@ scripts/validation/validate_matrices_authorization_contract.ps1
 ### Resultado del Gate del SHA final
 
 - **SOURCE_CODE_SHA:** `5c089ab0aa40bb37485833e464f0e6b32504054e`, publicado en `origin/desarrollo`.
-- **Quality Gates:** [run 50443510423](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50443510423), run 2972, conclusión **SUCCESS**; detección de alcance/controles y job integral de validadores, analizadores, build, pruebas, cobertura, E2E y contenedores: SUCCESS.
-- **Resultados registrados:** backend `1690 passed, 19 skipped, 0 failed, 1709 total`; Angular/Vitest `1323 passed, 114 archivos, 0 failed`; `SECURITY_AUDIT=PASS_FULL_TREE`. La prueba de navegador Block 7/9 en Oracle XE desechable pasó (`1 passed`). Los pasos de integración Oracle XE, proyección/paridad física, publicación/cálculo que pertenecen a este workflow concluyeron en el job exitoso. Es evidencia de CI desechable, no de ejecución local ni de Oracle institucional.
+- **Quality Gates:** [run 50443510423](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50443510423), run 2972, conclusión **SUCCESS** en el SHA fuente. El push del expediente [run 50446075093](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50446075093), run 2973, también terminó **SUCCESS** en el commit de evidencia `746882b1a296de82e4f589fce2aa469ee0c1a449`; ambos jobs integrales de validadores, analizadores, build, pruebas, cobertura, E2E y contenedores pasaron.
+- **Resultados registrados:** en ambas ejecuciones: backend `1690 passed, 19 skipped, 0 failed, 1709 total`; Angular/Vitest `1323 passed, 114 archivos, 0 failed`; `SECURITY_AUDIT=PASS_FULL_TREE`. En los logs del run 2973, la prueba de navegador Block 7/9 en Oracle XE descartable pasó (1 de 1 y 5 de 5 en el selector, además de la ejecución real de 1 prueba). Los pasos de integración Oracle XE, proyección/paridad física y publicación/cálculo del workflow concluyeron dentro de jobs exitosos. Es evidencia de CI desechable, no de ejecución local ni de Oracle institucional.
 - **Historial correctivo:** el Gate `50436043676` identificó expectativas E2E incompatibles con la autorización ordinaria por módulo. `50439023569` pasó E2E pero detectó cinco fixtures unitarios obsoletos. `50441573909` dejó un fallo de UI porque la prueba buscaba la tabla principal sin haber renderizado esa vista (1322/1323 Angular). Se ajustaron fixtures y contexto de vista sin reducir aserciones de seguridad ni cambiar producto.
 
 ### Delta final revisado
@@ -268,5 +268,5 @@ scripts/validation/validate_matrices_authorization_contract.ps1
 - El bundle de respaldo P11 sigue preservado y verificado: `database_custodia_local/Respaldos/Issue-66-Punto-11/issue66-p11-baseline-7cba8bc3.bundle`; SHA-256 `AABEF1890961134FD48C43D290670AC0F08E184C24696368E0E7428761372037`.
 - No se ejecutaron tests, compilación, lint, instalaciones, Docker, Playwright ni Oracle XE localmente, conforme a la orden. CI usó entornos desechables; no se realizaron escrituras en Oracle institucional.
 - Los archivos no rastreados del propietario permanecieron fuera del stage. No se modificó `main`, producción, formularios en borrador, históricos, recursos de cálculo ni P01–P10.
-- Evidencia primaria: conclusión y logs del run enlazado. Interpretación y límites quedan identificados en este expediente. El sidecar SHA-256 y el `EVIDENCE_COMMIT_SHA` se completan en el commit documental.
-- `GITHUB_REMOTE_VERIFIED=PENDING_DOCUMENT_COMMIT`; `REVIEW_READY=WAITING_FOR_CHAT_AND_OWNER_UAT`; `P11=READY_FOR_INDEPENDENT_REVIEW_AND_OWNER_UAT`; `P11_CERTIFIED=NO`; `P12=NOT_AUTHORIZED`.
+- Evidencia primaria: conclusiones/logs de los runs enlazados; el commit documental `746882b1a296de82e4f589fce2aa469ee0c1a449` fue publicado y `git ls-remote origin refs/heads/desarrollo` coincidió con ese SHA. URL inmutable del expediente: https://github.com/jmejia31/RIESGO_LAVADO/blob/746882b1a296de82e4f589fce2aa469ee0c1a449/docs/certificaciones/ISSUE-66-P11-SEGURIDAD-MULTIUSUARIO-2026-12-18.md. El commit siguiente actualiza este índice y su sidecar.
+- `GITHUB_EVIDENCE_INDEX_URL=https://github.com/jmejia31/RIESGO_LAVADO/blob/746882b1a296de82e4f589fce2aa469ee0c1a449/docs/certificaciones/ISSUE-66-P11-SEGURIDAD-MULTIUSUARIO-2026-12-18.md`; `GITHUB_REMOTE_VERIFIED=YES (git ls-remote coincidió con EVIDENCE_COMMIT_SHA)`; `SECURITY_SCAN=PASS_FULL_TREE (auditoría npm completa reportada por Quality Gates)`; `REVIEW_READY=YES_FOR_CHAT_AND_OWNER_UAT`; `P11=READY_FOR_INDEPENDENT_REVIEW_AND_OWNER_UAT`; `P11_CERTIFIED=NO`; `P12=NOT_AUTHORIZED`.
