@@ -8465,3 +8465,14 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Evidencia:** expediente/matriz/INDEX/manifest SHA-256 R9 actualizados; push/readback y Gate siguiente pendientes.
 - **Preservación:** Oracle institucional, `main`, producción, P01–P10 y archivos no rastreados ajenos preservados. Respaldo manifiesto `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`.
 - **Siguiente:** verificar JSON, hashes y diff; stage solo R9, publicar y esperar CI. UAT Javier y revisión CHAT pendientes.
+
+## ESTADO VIGENTE — 2026-12-19 17:19 -06:00 — COD — Issue #66 P11-R9, P0 E2E actualizado; Gate pendiente
+
+- **Punto/estado:** P11-R9 exclusivamente. P11 no cerrado ni certificado; P12 `NOT_AUTHORIZED`.
+- **Continuidad:** base remota verificada `7247289b7fcbaca0749c0df78ca532097997462e`; fuente E2E local `c220ce0d437d8c6fde6b38968e12d07e3139b2a3`.
+- **Gate anterior:** [50551770388](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50551770388) FAILURE por selector local obsoleto en P0 directo. Backend 1.691 pass/19 omitidas/0 fail; H08 A–E y auditoría npm completa PASS. El flujo P0 alcanzó POST 2xx y GET readback, pero no llegó a snapshot final.
+- **Corrección:** dos specs P0 ahora verifican el diálogo institucional real, copy, una única superposición y aceptación/cierre. El spec hermano se ajustó preventivamente por el mismo selector obsoleto. Sin código productivo.
+- **Archivos fuente:** `frontend/rl-app/e2e/p0-direct-publication-real.spec.ts`; `frontend/rl-app/e2e/p0-publication-with-changes-real.spec.ts`. `git diff --check` PASS; pruebas/build locales no ejecutados por instrucción.
+- **Evidencia:** expediente, matriz, índice y manifiesto SHA-256 R9 recalculados y verificados. Publicación/readback y nuevo Gate pendientes.
+- **Preservación:** sin Oracle institucional, `main`, producción, permisos ni históricos; archivos no rastreados del propietario intactos y fuera del stage. Respaldo previo con manifiesto `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`.
+- **Aceptación:** CHAT/Javier pendientes. STOP P11; no iniciar P12.

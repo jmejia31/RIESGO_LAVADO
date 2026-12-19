@@ -15971,3 +15971,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Documentación/verificación:** expediente, matriz, INDEX y hashes R9 actualizados. Pruebas locales prohibidas/no ejecutadas; log CI y diff revisados, `git diff --check` PASS. Gate del SHA nuevo pendiente.
 - **Publicación:** source/docs selectivos quedan para un push y readback; esperar el Gate automático sin reintentos paralelos.
 - **Preservación:** sin Oracle institucional, `main`, producción, recursos históricos o cambios fuera de la cobertura E2E afectada. Archivos ajenos no rastreados fuera de stage. Respaldo verificado con manifiesto `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`. P11 no certificado/cerrado; CHAT/Javier pendientes; P12 `NOT_AUTHORIZED`.
+
+## 2026-12-19 17:19 -06:00 — COD — Issue #66 P11-R9: corrección E2E P0
+
+- **Continuidad:** rama `desarrollo`; base remota verificada `7247289b7fcbaca0749c0df78ca532097997462e`. Source commit `c220ce0d437d8c6fde6b38968e12d07e3139b2a3` modifica únicamente `p0-direct-publication-real.spec.ts` y `p0-publication-with-changes-real.spec.ts`.
+- **Gate observado:** [50551770388](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50551770388) FAILURE por selector local obsoleto del E2E P0 directo. Backend 1.691 PASS/19 omitidas/0 FAIL; H08 A–E, limpieza de fixtures y auditoría npm PASS. El test P0 alcanzó POST 2xx y GET, pero terminó antes del snapshot final. El E2E hermano tenía la misma expectativa y se corrigió preventivamente; su fallo no se observó en ese run.
+- **Corrección:** ambas pruebas verifican el diálogo institucional real, copy de publicación, unicidad y aceptación/cierre. Producto, permisos, Oracle, datos históricos, contratos y acciones administrativas sin cambios. TX12 conserva su aserción negativa del banner.
+- **Verificación:** revisión del diff, `git diff --check` y JSON del índice PASS. No se ejecutaron pruebas/build locales por instrucción. Expediente, matriz, índice y manifiesto recalculados y verificados; push/readback y Quality Gate del nuevo SHA pendientes.
+- **Preservación:** archivos ajenos no rastreados intactos y fuera del stage. Respaldo previo verificado, manifiesto `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`. No Oracle institucional, `main` ni producción.
+- **Siguiente:** actualizar índice/manifiesto, publicar selectivamente, verificar `origin/desarrollo` y leer el Gate. P11 permanece abierto/no certificado; UAT Javier y revisión CHAT pendientes; P12 `NOT_AUTHORIZED`.
