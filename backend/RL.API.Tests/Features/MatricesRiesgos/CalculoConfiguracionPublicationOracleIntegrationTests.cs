@@ -338,12 +338,25 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             _output.WriteLine("ISSUE65_XE_P29_DRAFT_LIFECYCLE=PASS");
 
             // 11. Phase 1 (P26 + P27 + P31): Publish ALL 10 intact seed 25 functions & ALL 3 weight parameters.
-            // Same actor as approver (1003) cannot publish IF!
-            Assert.Equal(HttpStatusCode.BadRequest, (await SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/recursos/FUNCTION/{ifVersionId}/publicar",
-                new PublicarRecursoCalculoDto { HashEsperado = ifHash, VersionRow = 3, Motivo = "Aprobador intentando auto-publicar IF", Dependencias = [] }, 1003, SystemRoles.Administrador)).StatusCode);
-            // Publisher (1004) publishes IF!
+            // GTIC allows the administrator who approved IF (1003) to publish it; workflow and Publication Gate still apply.
+            var ifPublication = new PublicarRecursoCalculoDto
+            {
+                HashEsperado = ifHash,
+                VersionRow = 3,
+                Motivo = "Publicación gobernada de función nativa IF",
+                Dependencias = []
+            };
             Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/recursos/FUNCTION/{ifVersionId}/publicar",
-                new PublicarRecursoCalculoDto { HashEsperado = ifHash, VersionRow = 3, Motivo = "Publicación gobernada de función nativa IF", Dependencias = [] }, 1004, SystemRoles.Administrador)).StatusCode);
+                ifPublication, 1003, SystemRoles.Administrador)).StatusCode);
+            // An idempotent retry is bound to its original actor and reason; another actor cannot claim it.
+            Assert.Equal(HttpStatusCode.Conflict, (await SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/recursos/FUNCTION/{ifVersionId}/publicar",
+                new PublicarRecursoCalculoDto
+                {
+                    HashEsperado = ifHash,
+                    VersionRow = 3,
+                    Motivo = "Publicación repetida por otro administrador",
+                    Dependencias = []
+                }, 1004, SystemRoles.Administrador)).StatusCode);
 
             var allFunctions = await ReadDataAsync<List<FuncionDto>>(
                 await SendAsync(http, HttpMethod.Get, "/api/matrices-riesgos/configuracion-calculo/funciones", 1004, SystemRoles.Administrador));
