@@ -377,13 +377,15 @@ describe('MatricesRiesgosComponent — F6.5.FAM.2 + UI-FAM.QA Gestor de Familias
     component.familias.set(mockFamilias.map(familia => familia.famId === 3
       ? { ...familia, totalVersiones: 1, tieneVersionVigente: true }
       : familia));
-    fixture.detectChanges();
+    mostrarGestorPrincipal();
 
     const compiled = fixture.nativeElement as HTMLElement;
     const tabla = compiled.querySelector('[data-ui-fam-table="principal"]');
     const filas = Array.from(tabla?.querySelectorAll('tbody tr') ?? []);
     const familiaOrdinaria = filas.find(fila => fila.textContent?.includes('Familia Empleados'));
     const familiaConVigente = filas.find(fila => fila.textContent?.includes('Familia Inactiva'));
+    expect(familiaOrdinaria).toBeDefined();
+    expect(familiaConVigente).toBeDefined();
     expect(familiaOrdinaria?.querySelector('button[aria-label="Editar familia"]')).not.toBeNull();
     expect(familiaConVigente?.querySelector('button[aria-label="Editar familia"]')).not.toBeNull();
     expect(familiaConVigente?.querySelector('button[aria-label="Activar familia"]')).toBeNull();
