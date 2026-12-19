@@ -121,12 +121,12 @@ test('P0 certifica eliminación permanente de DRAFT mediante Angular, API y Orac
   await expect(detail).toBeVisible();
   await expect(detail.locator('table tbody tr').filter({ hasText: 'P0_DELETE_A' })).toHaveCount(0);
   await expect(detail.locator('table tbody tr').filter({ hasText: 'P0_DELETE_B' })).toHaveCount(1);
-  const feedback = detail.locator('[role="status"]').filter({ hasText: 'borrador v1' });
-  await expect(feedback).toBeVisible();
-  await expect(feedback).toContainText('se eliminó correctamente');
-  await expect(feedback.locator('button[aria-label="Cerrar mensaje"] app-action-icon[action="close"]')).toHaveCount(1);
-  await feedback.getByRole('button', { name: 'Cerrar mensaje' }).click();
-  await expect(feedback).toBeHidden();
+  const notification = page.getByRole('dialog', { name: /Notificación institucional/ });
+  await expect(notification).toBeVisible();
+  await expect(notification).toContainText('El borrador v1 se eliminó correctamente.');
+  await expect(page.locator('.institutional-confirmation')).toHaveCount(1);
+  await notification.getByRole('button', { name: 'Aceptar', exact: true }).click();
+  await expect(notification).toHaveCount(0);
 
   // Keep the observer active through UI stabilization and a full navigation.
   // Neither stabilization nor reload is allowed to reintroduce a GET

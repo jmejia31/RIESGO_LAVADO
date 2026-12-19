@@ -2381,9 +2381,13 @@ test('BLOCK 3 campo 39 persiste Respuesta al riesgo después de guardar y reabri
   await botonGuardar.click();
   await confirmarAccionInstitucional(page, 'Sí, guardar borrador');
 
-  const feedbackExito = page.locator('[data-uat="feedback-edicion-exito"]');
-  await expect(feedbackExito).toBeVisible();
-  await expect(feedbackExito).toContainText('Borrador #20 guardado.');
+  const notification = page.getByRole('dialog', { name: /Notificación institucional/ });
+  await expect(notification).toBeVisible();
+  await expect(notification).toContainText('Los cambios de la evaluación se guardaron y verificaron correctamente.');
+  await expect(page.locator('.institutional-confirmation')).toHaveCount(1);
+  await notification.getByRole('button', { name: 'Aceptar', exact: true }).click();
+  await expect(notification).toHaveCount(0);
+  await expect(page.locator('[data-uat="feedback-edicion-exito"]')).toHaveCount(0);
   await expect(page.locator('[aria-label="Bloques funcionales de la evaluación"] [aria-current="step"]'))
     .toHaveAccessibleName('3. Riesgo Residual y Respuesta');
 
