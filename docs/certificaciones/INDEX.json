@@ -1069,16 +1069,16 @@
       "status": "PENDING_FINAL_GITHUB_GATE_AND_OWNER_UAT",
       "author": "COD",
       "base_sha": "3c0769e8a1b771f1592a06862809b3b28ca0feb5",
-      "source_code_sha": "c220ce0d437d8c6fde6b38968e12d07e3139b2a3",
+      "source_code_sha": "b5a4862222e37877818a87e230e635087971ab71",
       "evidence_commit_sha": "PENDING_DOCUMENTATION_COMMIT_READBACK",
-      "evidence_sha256": "E19C0E3AFD8643A1A790238AE8FFA98F50E5B87C7D58D6B335872C2190E295BC",
+      "evidence_sha256": "CBC0190AAB7C2EF4C646486E0CCBB6CFF9C1B7BA35AB92213259FB98885CEF21",
       "evidence_manifest": "ISSUE-66-P11-R9-2026-12-19/SHA256SUMS.txt",
       "issue": "https://github.com/jmejia31/RIESGO_LAVADO/issues/66",
       "github_evidence_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/ISSUE-66-P11-R9-2026-12-19/expediente.md",
       "github_evidence_index_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/INDEX.json",
       "github_signoff_url": "https://github.com/jmejia31/RIESGO_LAVADO/issues/66",
       "github_remote_verified": "PENDING_FINAL_PUSH_READBACK",
-      "quality_gate_status": "GATE_505446_FAILURE_TYPESCRIPT;GATE_505459_FAILURE_E2E;GATE_505480_FAILURE_E2E_COPY;GATE_505492_FAILURE_BLOCK7_TRANSITION_OVERLAY;GATE_505505_FAILURE_H08_LIFECYCLE_NOTICE;GATE_505517_FAILURE_P0_DIRECT_E2E_STALE_LOCAL_BANNER;REMEDIATION_C220CE0D;FINAL_GATE_PENDING",
+      "quality_gate_status": "GATE_505446_FAILURE_TYPESCRIPT;GATE_505459_FAILURE_E2E;GATE_505480_FAILURE_E2E_COPY;GATE_505492_FAILURE_BLOCK7_TRANSITION_OVERLAY;GATE_505505_FAILURE_H08_LIFECYCLE_NOTICE;GATE_505517_FAILURE_P0_DIRECT_E2E_STALE_LOCAL_BANNER;GATE_505535_FAILURE_H08_VERSION_DELETE_STALE_LOCAL_STATUS;REMEDIATION_B5A48622;FINAL_GATE_PENDING",
       "quality_gate_run_id": null,
       "quality_gate_sha": "PENDING_FINAL_PUBLISHED_SHA",
       "quality_gate_url": "PENDING_FINAL_GITHUB_ACTIONS",
@@ -1117,9 +1117,13 @@
       "sixth_quality_gate_run_id": 50551770388,
       "sixth_quality_gate_sha": "7247289b7fcbaca0749c0df78ca532097997462e",
       "sixth_quality_gate_status": "FAILURE_P0_DIRECT_E2E_LOCAL_BANNER_SELECTOR_OBSOLETE;BACKEND_1691_PASS_19_SKIP_0_FAIL;H08_A_TO_E_PASS;FULL_NPM_AUDIT_PASS",
-      "sixth_remediation_source_sha": "c220ce0d437d8c6fde6b38968e12d07e3139b2a3"
+      "sixth_remediation_source_sha": "c220ce0d437d8c6fde6b38968e12d07e3139b2a3",
+      "seventh_quality_gate_run_id": 50553517604,
+      "seventh_quality_gate_sha": "a6e5e3c858b4be6b00ba42d5fce84d0ea7d35227",
+      "seventh_quality_gate_status": "FAILURE_H08_VERSION_DELETE_LOCAL_STATUS_SELECTOR_OBSOLETE;BACKEND_1691_PASS_19_SKIP_0_FAIL;TX12_H08_LIFECYCLE_P0_DIRECT_P0_DIRTY_PASS;FULL_NPM_AUDIT_PASS",
+      "seventh_remediation_source_sha": "b5a4862222e37877818a87e230e635087971ab71"
     }
   ],
   "last_updated": "2026-12-19",
-  "last_update_note": "Issue #66 P11-R9: Gate 50551770388 falló en P0 directo porque el E2E todavía buscaba el banner local de éxito. Dos specs ajustados en c220ce0d para comprobar y aceptar la notificación institucional real; sin cambios productivos. Gate del SHA consolidado pendiente."
+  "last_update_note": "Issue #66 P11-R9: Gate 50553517604 confirmó DELETE 2xx y actualización de la tabla, pero H08 buscaba el selector local retirado. b5a48622 actualiza la spec de eliminación y la UAT integral de edición para verificar el diálogo institucional y su unicidad; producto sin cambios. Gate del SHA consolidado pendiente."
 }

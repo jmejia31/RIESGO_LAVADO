@@ -8476,3 +8476,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Evidencia:** expediente, matriz, índice y manifiesto SHA-256 R9 recalculados y verificados. Publicación/readback y nuevo Gate pendientes.
 - **Preservación:** sin Oracle institucional, `main`, producción, permisos ni históricos; archivos no rastreados del propietario intactos y fuera del stage. Respaldo previo con manifiesto `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`.
 - **Aceptación:** CHAT/Javier pendientes. STOP P11; no iniciar P12.
+
+## ESTADO VIGENTE — 2026-12-19 17:38 -06:00 — COD — Issue #66 P11-R9, notificación H08 delete corregida; Gate pendiente
+
+- **Punto:** P11-R9. P11 no cerrado ni certificado; P12 `NOT_AUTHORIZED`.
+- **Continuidad:** base remota `a6e5e3c858b4be6b00ba42d5fce84d0ea7d35227`; fuente local `b5a4862222e37877818a87e230e635087971ab71`.
+- **Gate previo:** [50553517604](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50553517604) FAILURE por selector local obsoleto en H08 delete. Backend 1.691 pass/19 omitidas/0 fail; TX12, H08 lifecycle, P0 direct, P0 dirty, cleanup y full npm audit pass. DELETE HTTP 2xx y tabla actualizada; snapshot final/históricos no alcanzados.
+- **Corrección:** H08 delete verifica diálogo institucional, copy exacto, unicidad y cierre. UAT integral de edición verifica el mismo componente real y ausencia del selector de banner anterior; ese spec no fue ejecutado por el Gate previo.
+- **Verificación:** revisión de diff y `git diff --check` PASS; pruebas/build locales no ejecutados por orden. Expediente/matriz/índice/manifiesto recalculados y verificados; push/readback y nuevo Gate pendientes.
+- **Preservación:** sin código productivo, Oracle institucional, `main`, producción o históricos; archivos no rastreados del propietario intactos y fuera del stage. Backup previo `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`.
+- **Aceptación:** UAT Javier y revisión CHAT pendientes. STOP P11; no iniciar P12.
