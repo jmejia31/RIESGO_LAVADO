@@ -6,7 +6,7 @@
 
 **Fecha local:** 2026-12-18 (America/Tegucigalpa)
 
-**SOURCE_CODE_SHA:** `6a8fa72432a1f8ce0d255baa753f30e6a5c37a03`
+**SOURCE_CODE_SHA:** ca41f6e739aceb9d5adf3fa65ed7c223dceab930
 
 **EVIDENCE_COMMIT_SHA:** pendiente de publicación/verificación documental
 
@@ -152,12 +152,12 @@ PROJECT=RIESGO_LAVADO
 ISSUE=66
 POINT=P11
 BASE_SHA=6f18f8f9dd600a2769913187a0c41a41bfcca824
-SOURCE_CODE_SHA=6a8fa72432a1f8ce0d255baa753f30e6a5c37a03
-EVIDENCE_COMMIT_SHA=PENDING_DOCUMENT_COMMIT
-EVIDENCE_SHA256=PENDING
+SOURCE_CODE_SHA=ca41f6e739aceb9d5adf3fa65ed7c223dceab930
+EVIDENCE_COMMIT_SHA=PENDING_PUSH
+EVIDENCE_SHA256=SEE_ADJACENT_SIDECAR
 GITHUB_EVIDENCE_INDEX_URL=PENDING_SINGLE_PUSH
-GITHUB_REMOTE_VERIFIED=PENDING_PUSH
-QUALITY_GATE=PENDING_CI_FOR_SOURCE_SHA
+GITHUB_REMOTE_VERIFIED=PENDING_FINAL_PUSH_VERIFICATION
+QUALITY_GATE=PENDING_CI_AFTER_VALIDATOR_REPAIR
 SECURITY_SCAN=PENDING_CI
 LOCAL_TESTS=NOT_RUN_BY_OWNER_ORDER
 DATABASE_CHANGES=NONE
@@ -220,3 +220,12 @@ scripts/validation/validate_matrices_authorization_contract.ps1
 - **No ejecutado:** cualquier test, build, lint, instalación, Docker, Oracle XE, Playwright o solicitud a la API/Oracle institucional, conforme a la orden P11. Tampoco hubo escrituras de base de datos.
 - **Estado remoto previo al push:** `origin/desarrollo=6f18f8f9dd600a2769913187a0c41a41bfcca824`; los commits P11 candidatos aún no estaban publicados al crear esta nota. Gate y escaneo de seguridad del SHA candidato: PENDIENTES.
 - **Límite:** disponibilidad material de la biblioteca de catálogos en UAT, revisión independiente de CHAT y aceptación funcional de Javier continúan pendientes. Este expediente no cierra P11 ni autoriza P12.
+
+## Addendum R3 — referencia de contrato P13 alineada (2026-12-18)
+
+- Gate examinado: [Quality Gates 50427368874](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50427368874), tip 1a8eca436e548922e3a81c09e7b789fcc90359bc, terminó FAILURE. Detect CI scope and validate control files fue SUCCESS; el job integral falló en Validate dynamic matrices, authorization and Phase 13 UAT contract.
+- Causa exacta del único paso fallido: validate_matrices_phase13_uat_contract.ps1 todavía requería el token Plantillas_SiguenRestringidasAlAdministradorInstitucional, que fue sustituido al actualizar correctamente el contrato a Plantillas_OperacionesOrdinariasUsanAutorizacionDelModulo más Plantillas_PublicacionSigueRestringidaAlAdministradorInstitucional. El log de CI identifica literalmente el nombre faltante; ambos nombres nuevos existen en la suite.
+- Corrección mínima: solo se cambió scripts/validation/validate_matrices_phase13_uat_contract.ps1 para validar ambas pruebas, conservando el chequeo de gestión ordinaria por módulo y la protección de publicación por ADMINISTRADOR. No se cambiaron tests, producto, aserciones, seguridad ni workflows.
+- Verificación local permitida: revisión estática de nombres entre validador y pruebas, y git diff --check PASS. No se ejecutó el validador ni pruebas/build localmente por orden expresa.
+- Nuevo SHA candidato: ca41f6e739aceb9d5adf3fa65ed7c223dceab930. Requiere publicación y CI nuevo; no se reintentó el SHA rojo 1a8eca43.
+- Estado: el Gate del candidato corregido sigue pendiente. P11 no certificado; UAT Javier, revisión CHAT y disponibilidad física de la biblioteca en UAT siguen pendientes. P12=NOT_AUTHORIZED.

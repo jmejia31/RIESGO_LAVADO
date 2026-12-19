@@ -15811,3 +15811,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Verificación:** revisión estática del diff de producción, firmas visibles y validador; `git show --check HEAD` PASS. No pruebas, builds, instalaciones, Docker, XE, Playwright, HTTP institucional, Oracle institucional ni writes de DB; prohibidos por orden P11. Por ello las pruebas nuevas están pendientes de CI, no reportadas como ejecutadas.
 - **Brecha externa:** disponibilidad/respuesta física del endpoint de biblioteca de catálogos en UAT sigue **NO VERIFICADA**; la revisión fue de código y pruebas preexistentes con stubs. No se afirmó resolver avisos de infraestructura.
 - **Estado:** `SOURCE_CODE_SHA=6a8fa72432a1f8ce0d255baa753f30e6a5c37a03`; código local committed; expediente P11 y sidecar en actualización. Push/Gate final, revisión CHAT y aceptación funcional de Javier pendientes; `P11_CERTIFIED=NO`; `P12=NOT_AUTHORIZED`.
+
+## 2026-12-18 19:50 -06:00 — COD — P11 R3, corrección puntual del Gate
+
+- Gate verificado: 50427368874 sobre tip 1a8eca436e548922e3a81c09e7b789fcc90359bc terminó FAILURE. Job de alcance/control files SUCCESS; único step fallido Validate dynamic matrices, authorization and Phase 13 UAT contract.
+- Causa exacta del log: el validador validate_matrices_phase13_uat_contract.ps1 conservaba el token de test eliminado Plantillas_SiguenRestringidasAlAdministradorInstitucional; la prueba se dividió conforme a política entre gestión ordinaria por módulo y publicación exclusiva administrativa.
+- Corrección: ajuste de una sola línea de expectativa a los dos nombres contractuales existentes. Diff estático y git diff --check PASS; no se ejecutó ningún validador o test local.
+- Commit de la corrección: ca41f6e739aceb9d5adf3fa65ed7c223dceab930, únicamente scripts/validation/validate_matrices_phase13_uat_contract.ps1. Gate nuevo y push pendientes al registrar.
+- Expediente/sidecar: docs/certificaciones/ISSUE-66-P11-SEGURIDAD-MULTIUSUARIO-2026-12-18.md; SHA-256 se verifica antes del commit documental.
+- Estado: CI previo rojo no se declara recuperado; P11 sigue sin certificar; P12 no autorizado.

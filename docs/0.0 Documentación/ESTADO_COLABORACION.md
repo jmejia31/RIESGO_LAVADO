@@ -8307,3 +8307,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Preservación:** únicamente 15 rutas P11 en commit de código; cambios y artefactos ajenos/no rastreados excluidos del stage. Sin SQL/Oracle institucional, `main`, producción, exportaciones o cambios fuera de alcance.
 - **Expediente P11:** `docs/certificaciones/ISSUE-66-P11-SEGURIDAD-MULTIUSUARIO-2026-12-18.md`; completar checksum/commit remoto al publicar.
 - **Estado:** `P11=READY_FOR_INDEPENDENT_REVIEW`; pendiente push, Gate del SHA, revisión CHAT y aceptación UAT Javier; `P11_CERTIFIED=NO`; `P12=NOT_AUTHORIZED`.
+
+## ESTADO VIGENTE — 2026-12-18 — COD — Issue #66 P11 R3
+
+- Punto: P11 exclusivamente; P01–P10 preservados; P12=NOT_AUTHORIZED.
+- Corrección R3: token estático obsoleto de P13 reemplazado por los dos nombres contractuales vigentes de gestión por módulo y publicación reservada. Commit código ca41f6e739aceb9d5adf3fa65ed7c223dceab930, una sola ruta de validador.
+- Gate anterior: 50427368874 FAILURE en el paso P13 indicado; causa exacta registrada en el log y en el expediente. Gate del candidato nuevo aún pendiente.
+- Fuente: SOURCE_CODE_SHA=ca41f6e739aceb9d5adf3fa65ed7c223dceab930; el expediente P11 y sidecar reflejan el resultado rojo previo y el remedio focal.
+- Pruebas: estática y git diff --check únicamente; no se ejecutan tests/build/lint/Docker/XE/Playwright locales por orden P11.
+- Publicación: corregir metadatos del expediente y hash, luego push selectivo; preservar todos los no rastreados ajenos. CHAT review y aceptación Javier pendientes; P11 no certificado.
