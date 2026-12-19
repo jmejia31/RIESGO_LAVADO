@@ -8283,3 +8283,16 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - EVIDENCE_SHA256=F809760A8BEB6E88A51CD6688B229AB748B514F618EB507105DA2653A39EB821.
 - GITHUB_REMOTE_VERIFIED=PENDING_SINGLE_PUSH; QUALITY_GATE=NOT_YET_RUN_FOR_R4; REVIEW_READY=WAITING_FOR_REMOTE_GATE_AND_CHAT.
 - UAT de iconos: confirmada por Javier; CI del contrato icon-only y test de detalle P07 pendientes del SHA final. P07 abierto; P08 no iniciado.
+
+# ESTADO VIGENTE — 2026-12-18 — COD — Issue #66 P11 Seguridad multiusuario
+
+- **Punto activo:** P11 exclusivamente. P01–P10 se preservan; P12 no autorizado.
+- **Base:** `desarrollo` en `7cba8bc3c4766a31f32c55b2dd76b0476b3fb7d5`, alineada con `origin/desarrollo` antes de los cambios; ANTIG freeze/handoff.
+- **SOURCE_CODE_SHA:** `bfb5252d295d52d53ec03092bbdc855454d9f025` (52 archivos con stage selectivo). El diff ANTIG `MatricesRiesgosReportesController.cs` y artefactos ajenos/no rastreados permanecen sin stage.
+- **Respaldo verificado:** `database_custodia_local/Respaldos/Issue-66-Punto-11/issue66-p11-baseline-7cba8bc3.bundle`; SHA-256 `AABEF1890961134FD48C43D290670AC0F08E184C24696368E0E7428761372037`.
+- **Seguridad P11:** acciones ordinarias disponibles por asignación efectiva de módulo sin rol rígido; approval/publication solo Admin+module, con auditoría, estados y PublicationGate intactos; modo PROPIOS ligado al JWT, ESPECIFICO validado y TODOS_EN_ALCANCE limitado al conjunto leído bajo módulo 10 aprobado en P05; opciones mínimas y EviRuta no serializada; datos/solicitudes frontend invalidados al cambiar sesión o perder acceso.
+- **Revocación:** usuario/módulo validados en servidor en cada petición; role claim continúa siendo snapshot del JWT hasta renovación/expiración según contrato existente. Sin modificación transversal de autenticación.
+- **Verificación:** revisión estática focal y `git diff --check` PASS. Bundle recuperable. No se ejecutaron tests/build/lint/Docker/XE/Playwright por orden del propietario. No hubo operaciones Oracle.
+- **Quality Gate/Ciberseguridad:** pendientes de la ejecución CI disparada por el push consolidado; no declarar PASS antes de revisar evidencia del SHA exacto.
+- **Expediente:** `docs/certificaciones/ISSUE-66-P11-SEGURIDAD-MULTIUSUARIO-2026-12-18.md`; EVIDENCE_COMMIT_SHA/hash/índice remoto/resultados CI se registran tras publicar y verificar.
+- **Siguiente:** finalizar sidecar y metadatos de evidencia, comprobar divergencia remota, hacer un único push de los commits P11, revisar CI y actualizar expediente final. UAT Javier y CHAT independientes pendientes; P11_CERTIFIED=NO.

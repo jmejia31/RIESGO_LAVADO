@@ -1,0 +1,169 @@
+# Issue #66 — P11 Seguridad multiusuario
+
+**Responsable:** COD (Codex)
+
+**Rama:** `desarrollo`
+
+**Fecha local:** 2026-12-18 (America/Tegucigalpa)
+
+**SOURCE_CODE_SHA:** `bfb5252d295d52d53ec03092bbdc855454d9f025`
+
+**EVIDENCE_COMMIT_SHA:** pendiente de la confirmación del commit documental
+
+**Orden vigente:** [#7853631460](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7853631460)
+**Política GTIC aprobada:** [#7854938316](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7854938316)
+
+## Dictamen
+
+P11 queda implementado para revisión técnica independiente y ejecución del Quality Gate. No se declara certificado: por orden del propietario no se ejecutaron pruebas ni builds locales; CI, revisión CHAT y UAT funcional/visual de Javier siguen pendientes. P01–P10 no se reabren. `P12=NOT_AUTHORIZED`.
+
+## Continuidad, respaldo y preservación
+
+- Baseline local y remoto antes del cambio: rama `desarrollo`, `7cba8bc3c4766a31f32c55b2dd76b0476b3fb7d5`; `origin/desarrollo` coincidía en la lectura remota previa al commit.
+- Handoff: P10 aceptado por CHAT; ANTIG en freeze/handoff y sin escritura concurrente.
+- Respaldo previo existente: `database_custodia_local/Respaldos/Issue-66-Punto-11/issue66-p11-baseline-7cba8bc3.bundle`.
+- SHA-256 verificado del respaldo: `AABEF1890961134FD48C43D290670AC0F08E184C24696368E0E7428761372037`.
+- `git bundle verify` confirmó que contiene la historia completa y el ref de baseline. Recuperación: crear un checkout o ref desde el bundle; no aplicar reset/clean sobre el checkout de trabajo.
+- El diff local ajeno `backend/RL.API/Features/MatricesRiesgos/MatricesRiesgosReportesController.cs` se mantuvo fuera del stage. Los artefactos no rastreados del propietario también permanecen sin stage. Sin cambios en ramas `main`, producción, formularios en borrador protegidos ni Oracle institucional.
+
+## Política de autorización implementada
+
+La política vinculante es la decisión GTIC #7854938316, aplicada junto con las decisiones y restricciones P02/P03 y la política de lectura de P05 #7779225353.
+
+| Operación | Control efectivo | Resultado esperado |
+|---|---|---|
+| Acciones funcionales ordinarias del módulo Matrices | JWT autenticado, usuario activo y asignación actual del módulo 10; las operaciones de catálogo aceptan el módulo funcional 2 o 10 conforme a su contrato | El rol por sí solo no limita creación/edición ordinaria, revisión, versión, elementos, devolución, retiro y ciclo permitido por estado/integridad |
+| Usuario sin el módulo requerido, incluso ADMINISTRADOR | `ModuloAuthorize` consulta la asignación actual en el almacenamiento de identidad en cada solicitud protegida | Denegado; un rol no sustituye la asignación de módulo |
+| Aprobar/publicar fórmulas, funciones, parámetros, catálogos y formularios | ADMINISTRADOR más módulo efectivo; endpoints administrativos permanecen gobernados; `PublicationGate`, transiciones, dependencias y auditoría siguen aplicándose | Los demás roles no aprueban ni publican; no hay publicación directa por cambio de estado |
+| Crear, revisar, aprobar o publicar recurso propio | Se conserva el flujo; no se exige que creador, revisor, aprobador y publicador sean actores distintos | Administrador puede completar el flujo sobre su recurso sin saltar estados; quedan auditoría y validaciones técnicas |
+| Activar familia/recurso que expondría una versión publicada | La comprobación ocurre en backend/repository bajo bloqueo transaccional; restaurar una familia la deja inactiva | Un usuario no administrador no puede lograr publicación indirecta; activación solo es ordinaria si no hace disponible una versión publicada |
+| Mis registros | `ModoRegistrador=PROPIOS`; el filtro de servidor reemplaza cualquier `registradorId` del cliente con `ClaimTypes.NameIdentifier` validado | Solo filas cuyo `EVA_USR_REGISTRO` corresponde al actor autenticado |
+| Registrador específico | ID positivo obligatorio en modo `ESPECIFICO`; se aplica como filtro sobre el conjunto autorizado por módulo | El filtro no concede acceso fuera del alcance de lectura aprobado |
+| Todos en alcance | Modo normalizado `TODOS_EN_ALCANCE`, bajo autorización viva del módulo 10 | Conjunto institucionalmente disponible definido en la decisión P05; nunca una ruta sin autenticación o módulo |
+
+No se agregaron tablas ACL, permisos paralelos, módulos ni cambios de esquema. La política P05 aprobada autoriza lectura de todas las evaluaciones institucionalmente disponibles a usuarios activos con el módulo 10, independientemente del rol. Esto no concede administración ni acceso indiscriminado a evidencia sensible. El detalle/descarga de evidencia conserva sus rutas y controles existentes.
+
+## Cambios verificados estáticamente
+
+1. **Autorización viva:** controladores de matrices, familias, cálculo, proyección institucional, gestión, mitigación, monitoreo, reportes y formularios conservan `[Authorize]` y `[ModuloAuthorize(10)]` a nivel de controlador. `CatalogosController` exige autenticación y sus operaciones de catálogo exigen módulo 2 o 10. `ModuloAuthorize` comprueba usuario activo y asignaciones de módulos activos en el almacenamiento vigente por solicitud y falla cerrado ante error de lectura.
+2. **Gobernanza:** se quitaron restricciones rígidas de rol en acciones ordinarias dentro del alcance aprobado. Permanecen los controles de ADMINISTRADOR para aprobación/publicación y recuperación legado protegida. Cambios de estado directos a `APPROVED`/`PUBLISHED` no permiten eludir el Publication Gate. La reactivación que expone recursos publicados se comprueba en transacción. Auditoría, concurrencia, precondiciones, hashes y dependencias existentes se conservaron.
+3. **Identidad del registrador:** se añadió un filtro de acción acotado a los dos DTO de consulta. `PROPIOS` requiere sujeto JWT positivo y sobrescribe el ID presentado por el cliente; `ESPECIFICO` requiere ID positivo; entradas incompatibles o modos desconocidos responden 400; sujeto ausente para `PROPIOS` responde 401. La aplicación copia el modo a la consulta normalizada y la cláusula de repositorio filtra por `EVA_USR_REGISTRO` con bind `:registradorId` para lista/conteo de la consulta.
+4. **Opciones del selector:** la proyección se limita a identificador y nombre; se retiraron correo y conteo de evaluaciones del DTO y de la consulta. No se incorporan atributos de AD ni secretos.
+5. **Evidencias:** `EviRuta` queda excluida de serialización JSON y del tipo compartido de frontend; no se cambiaron los endpoints de descarga ni sus controles.
+6. **Sesiones y respuestas tardías:** el componente de matrices asocia datos/solicitudes al actor y época de sesión, invalida selección, detalle, opciones y resultados cuando cambia la sesión o el servidor responde 401/403, y descarta respuestas tardías. El servicio conserva el contrato existente de sesión y expone la clave de época para escuchar cambios entre pestañas.
+7. **Interfaz:** las acciones ordinarias se ofrecen a usuarios con módulo asignado; aprobación/publicación se muestra solo al administrador. No se reconstruyeron componentes ni se alteraron el diseño/iconos P06, los filtros, las exportaciones o los flujos P07/P08.
+
+### Límites de revocación
+
+La asignación de módulo y el estado activo del usuario se vuelven a consultar en cada petición protegida, por lo que su revocación/desactivación bloquea la siguiente petición con el JWT anterior. El rol se emite como claim del JWT y `[Authorize(Roles=...)]` evalúa esa fotografía hasta la renovación/expiración del token; P11 no cambió el protocolo de tokens ni introdujo una semántica transversal de revocación de rol. Por ello, una revocación del rol ADMINISTRADOR no se afirma como inmediata antes de la renovación/expiración. Este límite preexistente debe ser considerado por CHAT/Javier al revisar el alcance de la certificación; el acceso al módulo sí se valida en vivo.
+
+## Contratos y riesgos de compatibilidad revisados
+
+- Contratos aditivos para `ModoRegistrador` en `ConsultaEvaluacionPaginadaDto` y `ConsultaEvaluacionesConsolidadasDto`; los clientes anteriores se normalizan a los modos heredados sin convertir un ID inválido en una autorización.
+- `ICalculoConfiguracionService`, `ICalculoConfiguracionRepository` y sus implementaciones mantienen firmas alineadas al transportar el indicador administrativo actual hacia las transiciones de estado; `IFamiliasFormularioLifecycleRepository` y sus llamadas mantienen la nueva decisión de activación protegida.
+- Las opciones de registrador eliminan únicamente `email`/`totalEvaluaciones`; búsqueda y elementos del resultado no se reconstruyen. `EviRuta` se retira del contrato serializado para evitar exponer rutas de disco.
+- La consulta Oracle usa binds nombrados no reservados (`registradorId`, `familiaId`, `versionId` y otros nombres existentes). No se introdujo DDL/DML. La lectura estática de cambios/fixtures y el `git diff --check` no reportaron espacios conflictivos; no se verificaron constraints ni ejecución Oracle por la prohibición de probar localmente.
+- P10 y proyección histórica de ancestros EVA/evidencias permanecen como estaban. Las consultas directas de controles, mitigación, actividades y monitoreo conservan el control de módulo del controlador; no se extendió el alcance de exportaciones. El controlador de reportes modificado localmente por ANTIG quedó sin stage y sin commit.
+
+## Matriz de verificación P11
+
+| Escenario | Evidencia automatizada preparada/reutilizada | Criterio | Estado en esta intervención |
+|---|---|---|---|
+| Administrador, Supervisor y Analista con módulo funcional; sin módulo, incluido Administrador | `CatalogosAuthorizationIntegrationTests`, `CalculoConfiguracionAuthorizationIntegrationTests`, `MatricesRiesgosAuthorizationContractTests`, `MatricesRiesgosFamiliasControllerSecurityTests` | Acciones ordinarias con módulo; rechazo sin módulo; aprobación/publicación solo ADMINISTRADOR | Aserciones ajustadas; **CI pendiente**, no ejecutadas localmente |
+| Admin puede completar revisión/aprobación de recursos propios; no admins no aprueban/publican | `CalculoConfiguracionPublicationOracleIntegrationTests`, `CalculoConfiguracionContractTests`, `CalculoConfiguracionAuthorizationIntegrationTests`, prueba de interfaz en `configuracion-calculo.component.spec.ts` | Se conserva flujo, auditoría y Publication Gate; rechazos no mutan estado | Preparadas/reutilizadas; **CI pendiente** |
+| Revocación de módulo, usuario inactivo y módulos desactivados | `ModuloAuthorizeAttribute` y pruebas de autorización de identidad/matrices ya existentes | Petición siguiente falla cerrado (401/403/503 según caso); no se basa en claim obsoleto de módulo | Reutilizadas; **CI pendiente** |
+| PROPIOS, ESPECIFICO, TODOS_EN_ALCANCE, IDs manipulados, sujeto ausente y modo inválido | Nueva `P11AuthenticatedRegistrarScopeTests` y pruebas de normalizador | Sujeto JWT prevalece; modos/IDs inválidos fallan antes de ejecutar acción | Añadidas; **CI pendiente** |
+| Lista, conteo, paginación, opciones y selector sin correo/conteos | Pruebas P05 existentes, `MatricesRiesgosAuthorizationContractTests`, DTO y query revisados | Mismo conjunto autorizado por módulo; no exponer atributos de selector | Revisadas estáticamente; **CI pendiente** |
+| Evidencia/download, identificadores homónimos, detalle/versiones, controles/mitigación/monitoreo | Suites de proyección/integridad P09/P10 y contratos existentes; rutas inspeccionadas | Ancestro y controles existentes; no rutas físicas ni expansión de scope | Sin repetición; **sin ejecución** por instrucción |
+| Cambio de usuario/sesión, pestaña secundaria, respuesta tardía, cache/detalle | Specs de `MatricesRiesgosComponent`, servicio y `SessionScopeService` actualizadas | No retener ni renderizar respuesta de una sesión invalidada | Preparadas; **CI pendiente** |
+| Exportaciones preexistentes | Controlador local de ANTIG preservado fuera del stage; controlador de reportes ya protegido por JWT+módulo 10 | Sin alteraciones de formato, endpoint ni permisos | No modificadas; no se ejecutaron exportaciones |
+| Operaciones de formulario/catálogo/cálculo y estado histórico | Contratos de autorización, lifecycle y pruebas Oracle de publicación actualizadas | No saltar estados; no publicación indirecta; históricos/dependencias protegidos | Revisión de código; **Oracle/CI pendientes** |
+
+**Pruebas/build/lint locales:** ninguno ejecutado por orden expresa de Javier.
+
+**Checks locales permitidos:** `git diff --check`/`git diff --cached --check` sin errores; verificación del bundle.
+
+**Oracle institucional:** sin conexión, DDL o DML.
+**GitHub Actions, seguridad y regresión CI:** deben comprobarse sobre el SHA final tras el único push; todavía no se atribuye resultado.
+
+## Archivos de código del commit fuente
+
+El commit `bfb5252d` contiene los 52 archivos listados a continuación; ningún workflow, script SQL, migración o archivo de exportación se incluyó.
+
+```text
+backend/RL.API.Tests/Features/Catalogos/CatalogosAuthorizationIntegrationTests.cs
+backend/RL.API.Tests/Features/Catalogos/CatalogosModuleTests.cs
+backend/RL.API.Tests/Features/MatricesRiesgos/CalculoConfiguracionAuthorizationIntegrationTests.cs
+backend/RL.API.Tests/Features/MatricesRiesgos/CalculoConfiguracionContractTests.cs
+backend/RL.API.Tests/Features/MatricesRiesgos/CalculoConfiguracionPublicationOracleIntegrationTests.cs
+backend/RL.API.Tests/Features/MatricesRiesgos/FamiliasFormularioLifecycleServiceAdditionalTests.cs
+backend/RL.API.Tests/Features/MatricesRiesgos/MatricesRiesgosAuthorizationContractTests.cs
+backend/RL.API.Tests/Features/MatricesRiesgos/MatricesRiesgosFamiliasControllerSecurityTests.cs
+backend/RL.API.Tests/Features/MatricesRiesgos/MatricesRiesgosFamiliasEndpointAuditTests.cs
+backend/RL.API.Tests/Features/MatricesRiesgos/MatricesRiesgosFamiliasF65Fam1Tests.cs
+backend/RL.API.Tests/Features/MatricesRiesgos/P11AuthenticatedRegistrarScopeTests.cs
+backend/RL.API/Core/Security/AuthenticatedRegistrarScopeActionFilter.cs
+backend/RL.API/Features/Catalogos/CatalogosController.cs
+backend/RL.API/Features/Catalogos/Persistence/CatalogoRepository.cs
+backend/RL.API/Features/MatricesRiesgos/Application/CalculoConfiguracionService.cs
+backend/RL.API/Features/MatricesRiesgos/Application/FamiliasFormularioLifecycleService.cs
+backend/RL.API/Features/MatricesRiesgos/Application/ICalculoConfiguracionService.cs
+backend/RL.API/Features/MatricesRiesgos/Application/MatricesRiesgosAppService.cs
+backend/RL.API/Features/MatricesRiesgos/CalculoConfiguracionController.cs
+backend/RL.API/Features/MatricesRiesgos/Contracts/Configuracion/CalculoConfiguracionDtos.cs
+backend/RL.API/Features/MatricesRiesgos/Contracts/Evaluaciones/ConsultaEvaluacionPaginadaDto.cs
+backend/RL.API/Features/MatricesRiesgos/Contracts/Evaluaciones/ConsultaEvaluacionesConsolidadasDto.cs
+backend/RL.API/Features/MatricesRiesgos/Contracts/Evaluaciones/EvaluacionesConsolidadasPaginadasDto.cs
+backend/RL.API/Features/MatricesRiesgos/Contracts/Evidencias/EvidenciaDtos.cs
+backend/RL.API/Features/MatricesRiesgos/Domain/ConsultaEvaluacionesConsolidadasNormalizer.cs
+backend/RL.API/Features/MatricesRiesgos/FamiliasFormularioLifecycleController.cs
+backend/RL.API/Features/MatricesRiesgos/MatricesRiesgosController.cs
+backend/RL.API/Features/MatricesRiesgos/Persistence/CalculoConfiguracionRepository.cs
+backend/RL.API/Features/MatricesRiesgos/Persistence/FamiliasFormularioLifecycleRepository.cs
+backend/RL.API/Features/MatricesRiesgos/Persistence/ICalculoConfiguracionRepository.cs
+backend/RL.API/Features/MatricesRiesgos/Persistence/IFamiliasFormularioLifecycleRepository.cs
+backend/RL.API/Features/MatricesRiesgos/Persistence/MatricesRiesgosRepository.cs
+backend/RL.API/Program.cs
+frontend/rl-app/src/app/core/auth/session-scope.service.ts
+frontend/rl-app/src/app/features/admin/matrices-riesgos/components/familia-detalle-modal/familia-detalle-modal.component.html
+frontend/rl-app/src/app/features/admin/matrices-riesgos/components/familia-detalle-modal/familia-detalle-modal.component.ts
+frontend/rl-app/src/app/features/admin/matrices-riesgos/components/familia-editar-modal/familia-editar-modal.component.html
+frontend/rl-app/src/app/features/admin/matrices-riesgos/components/familia-editar-modal/familia-editar-modal.component.spec.ts
+frontend/rl-app/src/app/features/admin/matrices-riesgos/components/familia-editar-modal/familia-editar-modal.component.ts
+frontend/rl-app/src/app/features/admin/matrices-riesgos/components/form-builder/form-builder.component.html
+frontend/rl-app/src/app/features/admin/matrices-riesgos/components/form-builder/form-builder.component.ts
+frontend/rl-app/src/app/features/admin/matrices-riesgos/data-access/matrices-riesgos.service.spec.ts
+frontend/rl-app/src/app/features/admin/matrices-riesgos/data-access/matrices-riesgos.service.ts
+frontend/rl-app/src/app/features/admin/matrices-riesgos/models/matrices-riesgos.models.ts
+frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/configuracion-calculo/configuracion-calculo.component.html
+frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/configuracion-calculo/configuracion-calculo.component.spec.ts
+frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/configuracion-calculo/configuracion-calculo.component.ts
+frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.evaluaciones-multifamilia.spec.ts
+frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.html
+frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.p06-consolidado.spec.ts
+frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.ts
+frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.ui-form5-lifecycle.spec.ts
+```
+
+## Registro de evidencia
+
+```text
+PROJECT=RIESGO_LAVADO
+ISSUE=66
+POINT=P11
+BASE_SHA=7cba8bc3c4766a31f32c55b2dd76b0476b3fb7d5
+SOURCE_CODE_SHA=bfb5252d295d52d53ec03092bbdc855454d9f025
+EVIDENCE_COMMIT_SHA=PENDING
+EVIDENCE_SHA256=PENDING
+GITHUB_EVIDENCE_INDEX_URL=PENDING_SINGLE_PUSH
+GITHUB_REMOTE_VERIFIED=NO
+QUALITY_GATE=PENDING_SINGLE_PUSH
+SECURITY_SCAN=PENDING_CI
+LOCAL_TESTS=NOT_RUN_BY_OWNER_ORDER
+DATABASE_CHANGES=NONE
+P11=READY_FOR_INDEPENDENT_REVIEW_AND_CI
+OWNER_UAT=PENDING
+CHAT_REVIEW=PENDING
+P11_CERTIFIED=NO
+P12=NOT_AUTHORIZED
+```
