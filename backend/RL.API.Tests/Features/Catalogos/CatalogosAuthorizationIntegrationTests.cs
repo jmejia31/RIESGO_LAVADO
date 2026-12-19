@@ -192,8 +192,11 @@ public sealed class CatalogosAuthorizationIntegrationTests
                 Assert.Equal(HttpStatusCode.OK, await SendAsync(client, method, path, Token("ADMINISTRADOR", "10"), body));
             }
 
-            Assert.Equal(13, stub.MutationCalls);
-            Assert.Equal(13, stub.ServiceCalls);
+            int llamadasEsperadas = routes.Length * 2 - routes.Count(route =>
+                route.Path.EndsWith("/aprobar", StringComparison.Ordinal)
+                || route.Path.EndsWith("/activar", StringComparison.Ordinal));
+            Assert.Equal(llamadasEsperadas, stub.MutationCalls);
+            Assert.Equal(llamadasEsperadas, stub.ServiceCalls);
         }
     }
 

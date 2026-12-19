@@ -30,10 +30,10 @@ public sealed class P11AuthenticatedRegistrarScopeTests
 
     [Theory]
     [InlineData("TODOS_EN_ALCANCE", null, true)]
-    [InlineData("TODOS_EN_ALCANCE", 42, false)]
-    [InlineData("PROPIOS", 42, true)]
+    [InlineData("TODOS_EN_ALCANCE", 42L, false)]
+    [InlineData("PROPIOS", 42L, true)]
     [InlineData("PROPIOS", null, false)]
-    [InlineData("ESPECIFICO", 77, true)]
+    [InlineData("ESPECIFICO", 77L, true)]
     [InlineData("ESPECIFICO", null, false)]
     [InlineData("OTRO", null, false)]
     public void NormalizerRequiresConsistentRegistrarMode(
@@ -111,13 +111,13 @@ public sealed class P11AuthenticatedRegistrarScopeTests
 
     [Theory]
     [InlineData(true, "DESCONOCIDO", null)]
-    [InlineData(true, "TODOS_EN_ALCANCE", 42)]
+    [InlineData(true, "TODOS_EN_ALCANCE", 42L)]
     [InlineData(true, "ESPECIFICO", null)]
-    [InlineData(true, "ESPECIFICO", 0)]
+    [InlineData(true, "ESPECIFICO", 0L)]
     [InlineData(false, "DESCONOCIDO", null)]
-    [InlineData(false, "TODOS_EN_ALCANCE", 42)]
+    [InlineData(false, "TODOS_EN_ALCANCE", 42L)]
     [InlineData(false, "ESPECIFICO", null)]
-    [InlineData(false, "ESPECIFICO", -1)]
+    [InlineData(false, "ESPECIFICO", -1L)]
     public async Task InvalidRegistrarScopeFailsClosedForBothQueryContracts(
         bool consolidada,
         string modo,
@@ -145,9 +145,9 @@ public sealed class P11AuthenticatedRegistrarScopeTests
 
     [Theory]
     [InlineData(true, null, null, "TODOS_EN_ALCANCE")]
-    [InlineData(true, null, 77, "ESPECIFICO")]
+    [InlineData(true, null, 77L, "ESPECIFICO")]
     [InlineData(false, null, null, "TODOS_EN_ALCANCE")]
-    [InlineData(false, null, 77, "ESPECIFICO")]
+    [InlineData(false, null, 77L, "ESPECIFICO")]
     public async Task LegacyRegistrarFilterIsCanonicalizedWithoutExpandingInvalidIds(
         bool consolidada,
         string? modo,

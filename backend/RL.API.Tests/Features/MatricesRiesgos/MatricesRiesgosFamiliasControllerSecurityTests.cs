@@ -59,7 +59,17 @@ public sealed class MatricesRiesgosFamiliasControllerSecurityTests
         Assert.Null(method.GetCustomAttribute<AuthorizeAttribute>()?.Roles);
     }
 
-    private static string ObtenerFuente(string archivo) => File.ReadAllText(Path.Combine(
-        AppContext.BaseDirectory,
-        "..", "..", "..", "..", "..", "RL.API", "Features", "MatricesRiesgos", archivo));
+    private static string ObtenerFuente(string archivo)
+    {
+        DirectoryInfo? directorio = new(AppContext.BaseDirectory);
+        while (directorio is not null && !File.Exists(Path.Combine(directorio.FullName, "RIESGO_LAVADO.sln")))
+        {
+            directorio = directorio.Parent;
+        }
+
+        Assert.NotNull(directorio);
+        return File.ReadAllText(Path.Combine(
+            directorio!.FullName,
+            "backend", "RL.API", "Features", "MatricesRiesgos", archivo));
+    }
 }
