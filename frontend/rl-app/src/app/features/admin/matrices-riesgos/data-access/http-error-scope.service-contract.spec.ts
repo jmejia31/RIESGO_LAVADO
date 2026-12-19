@@ -65,11 +65,11 @@ describe('HTTP error scope service contracts', () => {
     request.flush({ success: true, datos: [] });
   });
 
-  it('preserves global default and local override for shared list details', () => {
+  it('keeps shared list detail errors local by default to avoid duplicate global feedback', () => {
     listas.getDetalleNatural('0801').subscribe();
-    const globalDetail = http.expectOne(`${root}/listas/naturales/0801/detalle`);
-    expect(globalDetail.request.context.get(HTTP_ERROR_SCOPE)).toBe('global');
-    globalDetail.flush({ success: true, datos: [] });
+    const defaultDetail = http.expectOne(`${root}/listas/naturales/0801/detalle`);
+    expect(defaultDetail.request.context.get(HTTP_ERROR_SCOPE)).toBe('local');
+    defaultDetail.flush({ success: true, datos: [] });
 
     listas.getDetalleNatural('0801', 'local').subscribe();
     const localDetail = http.expectOne(`${root}/listas/naturales/0801/detalle`);

@@ -710,7 +710,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     component.definicionTecnica = '{invalido';
     await component.guardarDefinicion();
     expect(service.actualizarBorradorFormulario).not.toHaveBeenCalled();
-    expect(component.errorFormBuilder()).toContain('JSON');
+    expect(component.errorFormBuilder()).toBe('La definición del formulario no tiene un formato válido. Revise el contenido e inténtelo nuevamente.');
 
     component.definicionTecnica = '{"codigoFormulario":"FORM_A","secciones":[]}';
     service.obtenerVersionFormulario.mockReturnValue(of({ ...version, verJson: component.definicionTecnica }));

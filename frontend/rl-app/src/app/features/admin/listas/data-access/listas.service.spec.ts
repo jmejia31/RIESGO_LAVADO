@@ -79,8 +79,12 @@ describe('ListasService', () => {
 
     for (const item of requests) {
       item.run();
-      const request = http.expectOne(item.url);
+      const request = http.expectOne(req => req.url === item.url);
       expect(request.request.context.get(HTTP_ERROR_SCOPE)).toBe('local');
+      if (item.url.endsWith('/naturales/paginado') || item.url.endsWith('/empleados/paginado')) {
+        expect(request.request.params.get('pagina')).toBe('1');
+        expect(request.request.params.get('tamanoPagina')).toBe('10');
+      }
       request.flush({ success: true, datos: [] });
     }
   });
@@ -236,9 +240,12 @@ describe('ListasService', () => {
 
     for (const item of requests) {
       item.run().subscribe();
-      const request = http.expectOne(item.url);
+      const request = http.expectOne(req => req.url === item.url);
       expect(request.request.method).toBe(item.method);
       expect(request.request.headers.get(CONFIRMACION_CAMBIOS_HEADER)).toBe('1');
+      if (item.url.endsWith('/positivos/0801/seguimientos')) {
+        expect(request.request.params.get('tipoPositivoId')).toBe('1');
+      }
       request.flush({ success: true, mensaje: 'ok' });
     }
   });

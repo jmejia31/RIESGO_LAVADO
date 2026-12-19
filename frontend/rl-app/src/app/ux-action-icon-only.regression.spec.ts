@@ -109,7 +109,7 @@ const SEMANTIC_ACTION_RULES: Array<{ action: SemanticAction; pattern: RegExp }> 
   { action: 'mark-positive', pattern: /^(?:marcar como positivo|mark positive)\b/i },
   { action: 'export-excel', pattern: /^(?:exportar|descargar)\b.*\b(?:excel|xlsx)\b|^descargar coincidencias\b/i },
   { action: 'export-pdf', pattern: /^(?:generar|exportar|descargar) (?:el |un )?(?:reporte )?pdf\b/i },
-  { action: 'upload', pattern: /^(?:subir|cargar|importar) (?:el |la |los |las )?(?:archivo|archivos|lista|listas|documento|documentos|evidencia|evidencias)\b|^upload\b/i },
+  { action: 'upload', pattern: /^(?:subir|cargar|importar) (?:el |la |los |las )?(?:archivo|archivos|lista|listas|documento|documentos|evidencia|evidencias)\b|^upload\b|^arrastra archivos aquí o haz clic\b/i },
   { action: 'download', pattern: /^(?:descargar|download)\b/i },
   { action: 'print', pattern: /^(?:imprimir|print)\b/i },
   { action: 'search', pattern: /^(?:buscar|search)\b/i },
@@ -118,7 +118,7 @@ const SEMANTIC_ACTION_RULES: Array<{ action: SemanticAction; pattern: RegExp }> 
   { action: 'validate', pattern: /^(?:enviar catálogo a revisión|validar|verificar|validate)\b/i },
   { action: 'edit', pattern: /^(?:modo expresión manual|editar|modificar|edit)\b/i },
   { action: 'versions', pattern: /^(?:ver versiones|nueva versión|crear nueva versión|new version)\b/i },
-  { action: 'view', pattern: /^(?:ver|consultar|visualizar|mostrar|view)\b/i },
+  { action: 'view', pattern: /^(?:ver|consultar|visualizar|mostrar|seleccionar una familia|view)\b/i },
   { action: 'delete', pattern: /^(?:eliminar|borrar|remover|desvincular|quitar|delete)\b/i },
   { action: 'create', pattern: /^(?:crear|nuevo|nueva|agregar|añadir|incorporar|registrar(?! seguimiento)|add|new)\b/i },
   { action: 'save', pattern: /^(?:guardar|aplicar cambios|aplicar transición de estado|actualizar(?! matriz consolidada\b)|save)\b/i }
@@ -245,7 +245,6 @@ describe('regla global de acciones con icono', () => {
 
     for (const { path, source } of productionSources(appRoot)) {
       for (const button of extractButtons(source)) {
-        if (path.includes('institutional-file-upload.component.html') && button.body.includes('Arrastra archivos aquí o haz clic')) continue;
         if (!isAction(button.attrs) || isNonActionControl(button.attrs, source, button.offset)) continue;
         const text = visibleButtonText(button.body);
         const hasAriaLabel = /aria-label|attr\.aria-label/i.test(button.attrs);
@@ -310,11 +309,13 @@ describe('regla global de acciones con icono', () => {
     expect(expectedSemanticActions('aria-label="Actualizar plan" title="Actualizar plan"')).toEqual(['save']);
     expect(expectedSemanticActions('aria-label="Actualizar actividad" title="Actualizar actividad"')).toEqual(['save']);
     expect(expectedSemanticActions('aria-label="Actualizar matriz consolidada" title="Actualizar matriz consolidada"')).toEqual(['refresh']);
-    expect(expectedSemanticActions('[attr.aria-expanded]="abierto" [attr.aria-label]="abierto ? \'Cerrar inspector\' : \'Abrir inspector\'"', false, '<app-action-icon [action]="abierto ? \'collapse\' : \'expand\'"></app-action-icon>')).toEqual(['collapse', 'expand']);
+    expect(expectedSemanticActions('[attr.aria-expanded]="abierto" [attr.aria-label]="abierto ? \'Cerrar inspector\' : \'Abrir inspector\'"', false, '<app-action-icon [action]="abierto ? \'collapse\' : \'expand\'"></app-action-icon>').sort()).toEqual(['collapse', 'expand']);
     expect(expectedSemanticActions('aria-label="Actualizar seguimiento" title="Actualizar seguimiento"')).toEqual(['follow-up']);
     expect(expectedSemanticActions('aria-label="Registrar efectividad" title="Registrar efectividad" (click)="guardarEfectividad()"')).toEqual(['save']);
     expect(expectedSemanticActions('aria-label="Crear nueva versión de catálogo" title="Nueva versión"')).toEqual(['versions']);
     expect(expectedSemanticActions('aria-label="Agregar elemento al catálogo" title="Agregar elemento"')).toEqual(['create']);
+    expect(expectedSemanticActions('aria-label="Seleccionar una familia" title="Seleccionar una familia"')).toEqual(['view']);
+    expect(expectedSemanticActions('aria-label="Adjuntar evidencia" title="Adjuntar evidencia"', false, '<span>Arrastra archivos aquí o haz clic</span>')).toEqual(['upload']);
     expect(expectedSemanticActions('aria-label="Nueva versión de parámetro" title="Nueva versión"')).not.toContain('create');
     expect(accessibleActionText('[attr.aria-label]="estado ? \'Activar función\' : \'Desactivar función\'"')).toEqual([
       'estado ? \'Activar función\' : \'Desactivar función\'',

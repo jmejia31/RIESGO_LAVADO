@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
@@ -89,18 +90,21 @@ describe('MatricesRiesgosCicloIntegralComponent', () => {
     expect(component.error()).toBeNull();
   });
 
-  it('limpia datos operativos y conserva error.mensaje al fallar la primera carga', () => {
-    service.listarEvaluaciones.mockReturnValue(throwError(() => ({ error: { mensaje: 'Consulta fallida' } })));
+  it('limpia datos operativos y conserva un mensaje funcional HTTP al fallar la primera carga', () => {
+    service.listarEvaluaciones.mockReturnValue(throwError(() => new HttpErrorResponse({
+      status: 500,
+      error: { mensaje: 'La consulta de evaluaciones operativas no está disponible. Inténtelo nuevamente.' }
+    })));
     component.seleccionarVista('monitoreo');
 
     expect(component.evaluaciones()).toEqual([]);
-    expect(component.error()).toBe('Consulta fallida');
+    expect(component.error()).toBe('La consulta de evaluaciones operativas no está disponible. Inténtelo nuevamente.');
   });
 
-  it('conserva error funcional con propiedad message cuando falla la carga', () => {
-    service.listarEvaluaciones.mockReturnValue(throwError(() => ({ message: 'Fallo de red al listar evaluaciones' })));
+  it('oculta el diagnóstico técnico HTTP y presenta el mensaje institucional de respaldo', () => {
+    service.listarEvaluaciones.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500, error: { mensaje: 'ORA-00942: SELECT * FROM RL_MR_EVALUACIONES' } })));
     component.seleccionarVista('monitoreo');
-    expect(component.error()).toBe('Fallo de red al listar evaluaciones');
+    expect(component.error()).toBe('No se pudieron cargar las evaluaciones operativas.');
   });
 
   it('usa mensaje fallback cuando el objeto de error esta vacio', () => {

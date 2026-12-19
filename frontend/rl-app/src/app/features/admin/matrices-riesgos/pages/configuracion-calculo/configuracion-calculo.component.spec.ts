@@ -386,14 +386,14 @@ describe('ConfiguracionCalculoComponent', () => {
     fixture.detectChanges();
     assertAction('Nueva versión de fórmula', 'versions', 'primary');
     assertAction('Desactivar fórmula', 'deactivate', 'warning');
-    assertAction('Retirar fórmula', 'delete', 'danger');
+    assertAction('Retirar fórmula', 'deactivate', 'danger');
 
     const formulaInactiva: FormulaDto = { ...formulaActiva, estado: 'INACTIVE' };
     component.formulas.set([formulaInactiva]);
     component.seleccionarFormula(formulaInactiva);
     fixture.detectChanges();
     assertAction('Activar fórmula', 'activate', 'success');
-    assertAction('Retirar fórmula', 'delete', 'danger');
+    assertAction('Retirar fórmula', 'deactivate', 'danger');
 
     const formulaRetirada: FormulaDto = { ...formulaActiva, estado: 'RETIRED' };
     component.formulas.set([formulaRetirada]);
@@ -411,14 +411,14 @@ describe('ConfiguracionCalculoComponent', () => {
     fixture.detectChanges();
     assertAction('Nueva versión de función', 'versions', 'primary');
     assertAction('Desactivar función', 'deactivate', 'warning');
-    assertAction('Retirar función', 'delete', 'danger');
+    assertAction('Retirar función', 'deactivate', 'danger');
 
     const funcionInactiva: FuncionDto = { ...funcionActiva, estado: 'INACTIVE' };
     component.funciones.set([funcionInactiva]);
     component.seleccionarFuncion(funcionInactiva);
     fixture.detectChanges();
     assertAction('Activar función', 'activate', 'success');
-    assertAction('Retirar función', 'delete', 'danger');
+    assertAction('Retirar función', 'deactivate', 'danger');
 
     const funcionRetirada: FuncionDto = { ...funcionActiva, estado: 'RETIRED' };
     component.funciones.set([funcionRetirada]);
@@ -436,14 +436,14 @@ describe('ConfiguracionCalculoComponent', () => {
     fixture.detectChanges();
     assertAction('Nueva versión de parámetro', 'versions', 'primary');
     assertAction('Desactivar parámetro', 'deactivate', 'warning');
-    assertAction('Retirar parámetro', 'delete', 'danger');
+    assertAction('Retirar parámetro', 'deactivate', 'danger');
 
     const parametroInactivo: ParametroDto = { ...parametroActivo, estado: 'INACTIVE' };
     component.parametros.set([parametroInactivo]);
     component.seleccionarParametro(parametroInactivo);
     fixture.detectChanges();
     assertAction('Activar parámetro', 'activate', 'success');
-    assertAction('Retirar parámetro', 'delete', 'danger');
+    assertAction('Retirar parámetro', 'deactivate', 'danger');
 
     const parametroRetirado: ParametroDto = { ...parametroActivo, estado: 'RETIRED' };
     component.parametros.set([parametroRetirado]);
@@ -462,7 +462,7 @@ describe('ConfiguracionCalculoComponent', () => {
     fixture.detectChanges();
     assertAction('Agregar elemento al catálogo', 'create', 'primary');
     assertAction('Crear nueva versión de catálogo', 'versions', 'primary');
-    assertAction('Retirar catálogo', 'delete', 'danger');
+    assertAction('Retirar catálogo', 'deactivate', 'danger');
     assertAction('Cerrar detalle del catálogo', 'close', 'muted');
     expect(iconPaths('Retirar catálogo')).not.toEqual(iconPaths('Cerrar detalle del catálogo'));
   });

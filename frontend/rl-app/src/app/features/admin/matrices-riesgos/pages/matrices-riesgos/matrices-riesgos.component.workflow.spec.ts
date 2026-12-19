@@ -342,7 +342,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     component.guardarDefinicion();
 
     expect(service['actualizarBorradorFormulario']).not.toHaveBeenCalled();
-    expect(component.errorFormBuilder()).toContain('La definición JSON no es válida');
+    expect(component.errorFormBuilder()).toBe('La definición del formulario no tiene un formato válido. Revise el contenido e inténtelo nuevamente.');
   });
 
   it('publica una versión no vigente tras la confirmación institucional', async () => {
@@ -385,7 +385,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     await new Promise(resolve => setTimeout(resolve, 50));
     expect(service['eliminarVersionFormulario']).toHaveBeenCalledWith(10);
     expect(service['obtenerVersionFormulario']).not.toHaveBeenCalled();
-    expect(component.mensaje()).toContain('eliminado correctamente');
+    expect(component.mensaje()).toBe('El borrador v2 se eliminó correctamente.');
   });
 
   it('usa la respuesta exitosa del DELETE sin emitir un readback redundante', async () => {
@@ -396,7 +396,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(service['eliminarVersionFormulario']).toHaveBeenCalledWith(10);
     expect(service['obtenerVersionFormulario']).not.toHaveBeenCalled();
     expect(component.error()).toBeNull();
-    expect(component.mensaje()).toContain('eliminado correctamente');
+    expect(component.mensaje()).toBe('El borrador v2 se eliminó correctamente.');
   });
 
   it('bloquea eliminar versión cuando es vigente mostrando error', () => {

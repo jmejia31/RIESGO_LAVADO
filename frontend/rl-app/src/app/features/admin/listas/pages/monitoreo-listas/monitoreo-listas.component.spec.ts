@@ -636,7 +636,7 @@ describe('MonitoreoListasComponent', () => {
 
     component.imprimirReporteNatural(row as never);
 
-    expect(service['getDetalleNatural']).toHaveBeenCalledWith('N/A(3)', 'global', 501, 'DNP_COINCIDENCIA');
+    expect(service['getDetalleNatural']).toHaveBeenCalledWith('N/A(3)', 'local', 501, 'DNP_COINCIDENCIA');
     expect(service['getPositivoPorDocumento']).toHaveBeenCalledWith('SRC:501', 2, 501);
     expect(service['getSeguimientos']).toHaveBeenCalledWith('SRC:501', undefined, undefined, 2, 501);
     expect(service['registrarAuditoriaImpresion']).toHaveBeenCalledOnce();
@@ -654,7 +654,7 @@ describe('MonitoreoListasComponent', () => {
 
     component.imprimirReporteEmpleado(row as never);
 
-    expect(service['getDetalleEmpleado']).toHaveBeenCalledWith('08011999123456', 'global', 502, 'DNP_COINCIDENCIA', undefined);
+    expect(service['getDetalleEmpleado']).toHaveBeenCalledWith('08011999123456', 'local', 502, 'DNP_COINCIDENCIA', undefined);
     expect(service['getPositivoPorDocumento']).toHaveBeenCalledWith('08011999123456', 3, 502);
     expect(service['getSeguimientos']).toHaveBeenCalledWith('08011999123456', undefined, undefined, 3, 502);
     expect(service['registrarAuditoriaImpresion']).toHaveBeenCalledOnce();

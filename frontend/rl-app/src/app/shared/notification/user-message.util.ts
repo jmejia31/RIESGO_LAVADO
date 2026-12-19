@@ -43,7 +43,11 @@ export function mensajeErrorHttpUsuario(error: unknown, fallback: string): strin
 
 /** Safe error metadata for developer diagnostics; deliberately excludes message, stack and payload. */
 export function resumenErrorTecnico(error: unknown): Readonly<{ tipo: string; estadoHttp?: number }> {
-  const name = error instanceof Error ? error.name : 'Error';
+  const name = error instanceof HttpErrorResponse
+    ? 'HttpErrorResponse'
+    : error instanceof Error
+      ? error.name
+      : 'Error';
   const tipo = /^[A-Za-z][A-Za-z0-9_.]{0,63}$/.test(name) ? name : 'Error';
   const candidate = error as { status?: unknown } | null;
   const status = candidate && typeof candidate === 'object' ? candidate.status : undefined;
