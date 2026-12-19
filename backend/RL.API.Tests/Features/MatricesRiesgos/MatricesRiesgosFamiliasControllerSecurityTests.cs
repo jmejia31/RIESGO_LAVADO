@@ -68,8 +68,14 @@ public sealed class MatricesRiesgosFamiliasControllerSecurityTests
         }
 
         Assert.NotNull(directorio);
-        return File.ReadAllText(Path.Combine(
+        string directorioModulo = Path.Combine(
             directorio!.FullName,
-            "backend", "RL.API", "Features", "MatricesRiesgos", archivo));
+            "backend", "RL.API", "Features", "MatricesRiesgos");
+        string[] coincidencias = Directory.GetFiles(
+            directorioModulo,
+            archivo,
+            SearchOption.AllDirectories);
+
+        return File.ReadAllText(Assert.Single(coincidencias));
     }
 }
