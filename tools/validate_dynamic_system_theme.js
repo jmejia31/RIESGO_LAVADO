@@ -8,10 +8,12 @@ const root = path.resolve(__dirname, '..');
 const frontend = path.join(root, 'frontend', 'rl-app');
 const tailwindPath = path.join(frontend, 'tailwind.config.js');
 const servicePath = path.join(frontend, 'src', 'app', 'core', 'configuration', 'configuracion.service.ts');
+const confirmationPath = path.join(frontend, 'src', 'app', 'shared', 'confirmation', 'institutional-confirmation.service.ts');
 const themePath = path.join(frontend, 'src', 'app', 'core', 'configuration', 'system-theme.util.ts');
 const stylesPath = path.join(frontend, 'src', 'styles.css');
 const tailwind = fs.readFileSync(tailwindPath, 'utf8');
 const service = fs.readFileSync(servicePath, 'utf8');
+const confirmation = fs.readFileSync(confirmationPath, 'utf8');
 const theme = fs.readFileSync(themePath, 'utf8');
 const styles = fs.readFileSync(stylesPath, 'utf8');
 const levels = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
@@ -66,7 +68,12 @@ if (!styles.includes('rgb(var(--ihss-modal-primary-start-rgb') || !styles.includ
 if (!styles.includes('rgb(var(--ihss-on-modal-rgb')) failures.push('El shell modal no usa foreground dinámico');
 if (!styles.includes('--modal-close-focus-rgb: var(--ihss-accent-rgb)')) failures.push('El foco del control de cierre no hereda el accent configurado');
 if (!/\.btn-primary[\s\S]*?color:\s*rgb\(var\(--ihss-on-700-rgb/.test(styles)) failures.push('El botón primario no consume foreground de contraste de su superficie dinámica');
-if (!dynamicConfirmationButtonCount) failures.push('No se detectaron confirmaciones SweetAlert con color primario dinámico');
+const primaryModalButtonUsesThemeTokens = /\.modal-footer-institutional \.modal-action-icon--primary\s*\{[^}]*--ihss-50-rgb[^}]*--ihss-200-rgb[^}]*--ihss-on-50-rgb/s.test(styles);
+const sharedConfirmationUsesDynamicPrimaryVariant = confirmation.includes('buttonsStyling: false')
+  && confirmation.includes('confirmButton: `modal-action-icon modal-action-icon--${confirmVariant}`')
+  && primaryModalButtonUsesThemeTokens;
+const auditedDynamicConfirmationButtons = dynamicConfirmationButtonCount + (sharedConfirmationUsesDynamicPrimaryVariant ? 1 : 0);
+if (!auditedDynamicConfirmationButtons) failures.push('No se detectaron confirmaciones SweetAlert con color primario dinámico');
 
 if (failures.length) {
   console.error('DYNAMIC_THEME_VALIDATOR=FAIL');
@@ -79,4 +86,4 @@ if (auditPath) {
   const header = ['FILE', 'LINE', 'COLOR_OR_CLASS', 'CONTEXT', 'CLASSIFICATION', 'BRAND_DYNAMIC', 'ACTION', 'PASS'];
   fs.writeFileSync(auditPath, `${header.join(',')}\n${auditRows.map(row => row.map(value => `"${String(value).replaceAll('"', '""')}"`).join(',')).join('\n')}\n`, 'utf8');
 }
-console.log(`DYNAMIC_THEME_VALIDATOR=PASS IHSS_DYNAMIC_PALETTE_LEVELS=${levels.length}/${levels.length} SYSTEM_THEME_APPLICATIONS=1 DYNAMIC_CONFIRMATION_BUTTONS=${dynamicConfirmationButtonCount} HARDCODED_BRAND_BLUE=0 SEMANTIC_BLUE=${semanticBlueCount}`);
+console.log(`DYNAMIC_THEME_VALIDATOR=PASS IHSS_DYNAMIC_PALETTE_LEVELS=${levels.length}/${levels.length} SYSTEM_THEME_APPLICATIONS=1 DYNAMIC_CONFIRMATION_BUTTONS=${auditedDynamicConfirmationButtons} HARDCODED_BRAND_BLUE=0 SEMANTIC_BLUE=${semanticBlueCount}`);
