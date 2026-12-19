@@ -7,6 +7,8 @@ import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.servi
 import { FormulaDto, FormulaVersionDto } from '../../models/calculo-configuracion.models';
 import { VersionFormularioDto } from '../../models/matrices-riesgos.models';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
+
+import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
 import { MatricesRiesgosComponent } from './matrices-riesgos.component';
 
 describe('MatricesRiesgosComponent — carga controlada de fórmulas centrales', () => {
@@ -59,6 +61,8 @@ describe('MatricesRiesgosComponent — carga controlada de fórmulas centrales',
     const serviceMock = {
       obtenerVersionFormulario: vi.fn().mockReturnValue(of(version))
     };
+
+    TestBed.overrideProvider(InstitutionalNotificationService, { useValue: { notify: vi.fn().mockResolvedValue(undefined) } });
 
     await TestBed.configureTestingModule({
       imports: [MatricesRiesgosComponent],

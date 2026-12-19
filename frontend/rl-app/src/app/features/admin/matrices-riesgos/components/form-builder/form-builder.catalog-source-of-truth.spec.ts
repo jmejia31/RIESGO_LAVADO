@@ -3,6 +3,7 @@ import { FormBuilderComponent } from './form-builder.component';
 import { serializarBuilderModelAJson } from '../../models/form-builder.models';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 import { CatalogoMatrices } from '../../../../../core/configuration/catalogo.models';
+import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
 
 describe('FormBuilderComponent — fuente de verdad de catálogos', () => {
   let fixture: ComponentFixture<FormBuilderComponent>;
@@ -14,7 +15,10 @@ describe('FormBuilderComponent — fuente de verdad de catálogos', () => {
     confirmation.confirm.mockResolvedValue(true);
     await TestBed.configureTestingModule({
       imports: [FormBuilderComponent],
-      providers: [{ provide: InstitutionalConfirmationService, useValue: confirmation }]
+      providers: [
+        { provide: InstitutionalConfirmationService, useValue: confirmation },
+        { provide: InstitutionalNotificationService, useValue: { notify: () => Promise.resolve(undefined) } }
+      ]
     }).compileComponents();
   });
 

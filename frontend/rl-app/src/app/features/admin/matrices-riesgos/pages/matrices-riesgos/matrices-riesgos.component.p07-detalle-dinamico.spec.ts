@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
+
+import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
 import { MatricesRiesgosComponent } from './matrices-riesgos.component';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
 import { GlobalHttpStateService } from '../../../../../core/services/global-http-state.service';
@@ -102,6 +104,8 @@ describe('MatricesRiesgosComponent — P07 Ver detalle dinámico histórico (10/
       obtenerProyeccionInstitucional: vi.fn().mockReturnValue(throwError(() => ({ status: 409 }))),
       obtenerProyeccionDinamicaEvaluacion: vi.fn()
     };
+
+    TestBed.overrideProvider(InstitutionalNotificationService, { useValue: { notify: vi.fn().mockResolvedValue(undefined) } });
 
     await TestBed.configureTestingModule({
       imports: [MatricesRiesgosComponent],

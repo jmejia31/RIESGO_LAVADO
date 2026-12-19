@@ -91,6 +91,8 @@ describe('MatricesRiesgosComponent — integración del renderer dinámico', () 
       obtenerFamiliaFormularioPorId: vi.fn().mockReturnValue(of({ famId: 1 }))
     };
 
+    TestBed.overrideProvider(InstitutionalNotificationService, { useValue: { notify: vi.fn().mockResolvedValue(undefined) } });
+
     await TestBed.configureTestingModule({
       imports: [MatricesRiesgosComponent, HttpClientTestingModule, FormsModule],
       providers: [

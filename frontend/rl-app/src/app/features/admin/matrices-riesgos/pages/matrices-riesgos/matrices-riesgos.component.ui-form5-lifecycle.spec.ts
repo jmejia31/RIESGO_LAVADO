@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
+
+import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
 import { MatricesRiesgosComponent } from './matrices-riesgos.component';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
 import { EstadoFormulario, VersionFormularioDto } from '../../models/matrices-riesgos.models';
@@ -92,6 +94,8 @@ describe('MatricesRiesgosComponent — UI-FORM.5 Estados y Ciclo de Edición', (
       obtenerConsolidado: vi.fn().mockReturnValue(of(null)),
       obtenerConsolidadoPaginado: vi.fn().mockReturnValue(of({ items: [], pagina: 1, tamanoPagina: 10, totalRegistros: 0, totalPaginas: 0, totales: { totalRiesgos: 0, totalConEvaluacionOficial: 0, totalSinEvaluacionOficial: 0, totalAltoCritico: 0 } }))
     };
+
+    TestBed.overrideProvider(InstitutionalNotificationService, { useValue: { notify: vi.fn().mockResolvedValue(undefined) } });
 
     await TestBed.configureTestingModule({
       imports: [MatricesRiesgosComponent],

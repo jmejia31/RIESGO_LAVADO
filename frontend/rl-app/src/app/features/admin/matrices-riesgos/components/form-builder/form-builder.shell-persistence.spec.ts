@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormBuilderComponent } from './form-builder.component';
+import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
 
 describe('FormBuilderComponent - shell permanente UI-FORM.1', () => {
   let component: FormBuilderComponent;
@@ -21,7 +22,8 @@ describe('FormBuilderComponent - shell permanente UI-FORM.1', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [FormBuilderComponent]
+      imports: [FormBuilderComponent],
+      providers: [{ provide: InstitutionalNotificationService, useValue: { notify: () => Promise.resolve(undefined) } }]
     }).compileComponents();
 
     fixture = TestBed.createComponent(FormBuilderComponent);

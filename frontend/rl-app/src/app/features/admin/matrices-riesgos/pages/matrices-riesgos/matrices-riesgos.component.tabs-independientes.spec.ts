@@ -119,6 +119,8 @@ describe('MatricesRiesgosComponent — pestañas y cargas independientes', () =>
     };
     confirmationMock = { confirm: vi.fn().mockResolvedValue(false) };
 
+    TestBed.overrideProvider(InstitutionalNotificationService, { useValue: { notify: vi.fn().mockResolvedValue(undefined) } });
+
     await TestBed.configureTestingModule({
       imports: [MatricesRiesgosComponent],
       providers: [

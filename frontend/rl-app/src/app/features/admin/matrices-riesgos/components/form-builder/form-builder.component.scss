@@ -27,10 +27,6 @@
   grid-template-rows: auto auto minmax(0, 1fr) auto;
 }
 
-.form-builder-shell--has-both-feedback {
-  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
-}
-
 .form-builder-shell__content,
 .form-builder-shell__body {
   min-width: 0;

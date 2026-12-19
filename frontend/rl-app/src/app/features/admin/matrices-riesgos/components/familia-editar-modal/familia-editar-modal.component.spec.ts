@@ -192,7 +192,7 @@ describe('FamiliaEditarModalComponent — UI-FAM.4 + UI-FAM.QA', () => {
     expect(service.activarFamiliaFormulario).toHaveBeenCalledWith(10, 'local');
     expect(service.desactivarFamiliaFormulario).not.toHaveBeenCalled();
     expect(component.detalle()?.famActivo).toBe(true);
-    expect(component.mensaje()).toBe('Familia activada correctamente.');
+    expect(fixture.nativeElement.querySelector('[data-ui-fam-edit-state="success"]')).toBeNull();
     expect(emitSpy).toHaveBeenCalledWith({ familia: activada, accion: 'ACTIVADA' });
   });
 

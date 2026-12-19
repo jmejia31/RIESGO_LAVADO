@@ -58,16 +58,6 @@
           </button>
         </div>
       }
-      @if (mensaje(); as mensajeTexto) {
-        <div class="mb-5 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status" aria-live="polite" data-ui-fam-edit-state="success">
-          <svg aria-hidden="true" class="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-          <span class="flex-1 font-medium">{{ mensajeTexto }}</span>
-          <button type="button" class="rounded-md p-1 text-emerald-500 hover:bg-emerald-100 hover:text-emerald-700" aria-label="Cerrar mensaje" title="Cerrar mensaje" (click)="mensaje.set(null)">
-            <app-action-icon action="close"></app-action-icon>
-          </button>
-        </div>
-      }
-
       @if (cargando() && !detalle()) {
         <div class="flex min-h-[420px] items-center justify-center rounded-2xl border border-gray-200 bg-white" data-ui-fam-edit-state="loading">
           <div class="text-center">

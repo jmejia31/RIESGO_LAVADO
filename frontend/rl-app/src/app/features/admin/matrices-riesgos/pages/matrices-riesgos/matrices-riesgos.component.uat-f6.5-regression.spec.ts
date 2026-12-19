@@ -114,6 +114,8 @@ describe('MatricesRiesgosComponent — regresiones UAT F6.5', () => {
       actualizarEvaluacion: vi.fn().mockReturnValue(of({ success: true }))
     };
 
+    TestBed.overrideProvider(InstitutionalNotificationService, { useValue: { notify: vi.fn().mockResolvedValue(undefined) } });
+
     await TestBed.configureTestingModule({
       imports: [MatricesRiesgosComponent],
       providers: [
@@ -160,9 +162,13 @@ describe('MatricesRiesgosComponent — regresiones UAT F6.5', () => {
     expect(component.evaluacionSeleccionada()?.evaVersionRow).toBe(2);
     expect(component.respuestas()['area_principal']).toBe(valorActualizado);
 
-    const feedback = fixture.nativeElement.querySelector('[data-uat="feedback-edicion-exito"]') as HTMLElement | null;
-    expect(feedback).not.toBeNull();
-    expect(feedback?.textContent).toContain('guardados y verificados correctamente');
+    const notification = TestBed.inject(InstitutionalNotificationService);
+    expect(notification.notify).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'Operación completada',
+      message: 'Los cambios de la evaluación se guardaron y verificaron correctamente.',
+      icon: 'success'
+    }));
+    expect(fixture.nativeElement.querySelector('[data-uat="feedback-edicion-exito"]')).toBeNull();
   });
 
   it('mantiene el modal abierto y muestra error dentro del diálogo si el GET posterior no coincide con el PUT', async () => {

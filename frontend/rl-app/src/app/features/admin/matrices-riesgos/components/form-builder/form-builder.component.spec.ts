@@ -4,6 +4,7 @@ import { normalizarJsonABuilderModel, serializarBuilderModelAJson, FormBuilderMo
 import { validarFormBuilderModel } from '../../utils/form-builder-validator.util';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import Swal from 'sweetalert2';
+import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
 
 describe('FormBuilderComponent y Adaptador Normalizador (Fases 3 y 4)', () => {
   let component: FormBuilderComponent;
@@ -29,7 +30,8 @@ describe('FormBuilderComponent y Adaptador Normalizador (Fases 3 y 4)', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [FormBuilderComponent]
+      imports: [FormBuilderComponent],
+      providers: [{ provide: InstitutionalNotificationService, useValue: { notify: vi.fn().mockResolvedValue(undefined) } }]
     }).compileComponents();
 
     fixture = TestBed.createComponent(FormBuilderComponent);

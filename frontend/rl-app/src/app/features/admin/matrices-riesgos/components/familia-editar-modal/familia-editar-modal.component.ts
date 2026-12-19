@@ -66,7 +66,6 @@ export class FamiliaEditarModalComponent implements OnChanges, AfterViewInit, On
   readonly guardando = signal(false);
   readonly operando = signal(false);
   readonly error = signal<string | null>(null);
-  readonly mensaje = signal<string | null>(null);
   readonly noEncontrada = signal(false);
   readonly esAdministrador = computed(() => this.authService.tieneRol(['ADMINISTRADOR']));
   readonly familiaArchivada = computed(() => this.detalle()?.famArchivada === true);
@@ -190,7 +189,6 @@ export class FamiliaEditarModalComponent implements OnChanges, AfterViewInit, On
     this.nombre = this.nombre.trim();
     this.descripcion = this.descripcion.trim();
     this.error.set(null);
-    this.mensaje.set(null);
 
     if (!this.nombre) {
       this.error.set('El nombre de la familia es obligatorio.');
@@ -350,7 +348,6 @@ export class FamiliaEditarModalComponent implements OnChanges, AfterViewInit, On
 
     this.operando.set(true);
     this.error.set(null);
-    this.mensaje.set(null);
     this.suscripcionOperacion?.unsubscribe();
     const solicitud = accion === 'ACTIVADA'
       ? this.service.activarFamiliaFormulario(familia.famId, 'local')
@@ -365,9 +362,6 @@ export class FamiliaEditarModalComponent implements OnChanges, AfterViewInit, On
             const nombreBorrador = this.nombre;
             const descripcionBorrador = this.descripcion;
             this.aplicarDetalle(actualizada, true, nombreBorrador, descripcionBorrador);
-            this.mensaje.set(accion === 'ACTIVADA'
-              ? 'Familia activada correctamente.'
-              : 'Familia desactivada correctamente.');
             this.estadoCambiado.emit({ familia: actualizada, accion });
           },
           error: error => {
@@ -401,7 +395,6 @@ export class FamiliaEditarModalComponent implements OnChanges, AfterViewInit, On
     const solicitudId = ++this.secuenciaCarga;
     this.suscripcionDetalle?.unsubscribe();
     this.error.set(null);
-    this.mensaje.set(null);
     this.noEncontrada.set(false);
     this.cargando.set(true);
 

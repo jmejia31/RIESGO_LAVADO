@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormBuilderComponent } from './form-builder.component';
+import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
 
 describe('FormBuilderComponent - edición del título de sección', () => {
   let fixture: ComponentFixture<FormBuilderComponent>;
@@ -7,7 +8,8 @@ describe('FormBuilderComponent - edición del título de sección', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [FormBuilderComponent]
+      imports: [FormBuilderComponent],
+      providers: [{ provide: InstitutionalNotificationService, useValue: { notify: () => Promise.resolve(undefined) } }]
     }).compileComponents();
 
     fixture = TestBed.createComponent(FormBuilderComponent);

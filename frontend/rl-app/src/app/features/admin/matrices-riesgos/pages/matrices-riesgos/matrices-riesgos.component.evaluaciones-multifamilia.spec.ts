@@ -12,6 +12,8 @@ import {
   EvaluacionesPaginadasDto,
   VersionFormularioDto
 } from '../../models/matrices-riesgos.models';
+
+import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
 import { MatricesRiesgosComponent } from './matrices-riesgos.component';
 
 describe('MatricesRiesgosComponent — Evaluaciones: filtros multifamilia reutilizando P05/P06', () => {
@@ -146,6 +148,8 @@ describe('MatricesRiesgosComponent — Evaluaciones: filtros multifamilia reutil
         evaFechaEval: '2026-12-17T14:00:00Z', evaUsrEval: 77, evaVersionRow: 1, evaActivo: true
       }))
     };
+
+    TestBed.overrideProvider(InstitutionalNotificationService, { useValue: { notify: vi.fn().mockResolvedValue(undefined) } });
 
     await TestBed.configureTestingModule({
       imports: [MatricesRiesgosComponent],

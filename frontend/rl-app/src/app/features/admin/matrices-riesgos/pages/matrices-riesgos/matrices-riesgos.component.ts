@@ -41,6 +41,7 @@ import { obtenerCampoCanonico, obtenerCampoCanonicoPorClave, obtenerTituloBloque
 import { ControlRiesgoDto, MatrizBloque6Dto, MitigacionBloque4Dto, PlanMitigacionDto, RiesgoDto } from '../../models/matrices-riesgos-fase11.models';
 import { GlobalHttpStateService } from '../../../../../core/services/global-http-state.service';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
+import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
 
 import { FormBuilderComponent, GuardadoDefinicionBuilder, SolicitudRecuperacionCatalogosBuilder } from '../../components/form-builder/form-builder.component';
 import { DynamicFieldRendererComponent } from '../../components/dynamic-field-renderer/dynamic-field-renderer.component';
@@ -111,6 +112,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   @ViewChild(FormBuilderComponent) private formBuilderRef?: FormBuilderComponent;
   private readonly reportPreview = inject(ReportPreviewService);
   private readonly confirmation = inject(InstitutionalConfirmationService);
+  private readonly notification = inject(InstitutionalNotificationService);
   private readonly applicationRef = inject(ApplicationRef);
   private readonly environmentInjector = inject(EnvironmentInjector);
   private detalleFamiliaRef: ComponentRef<FamiliaDetalleModalComponent> | null = null;
@@ -1713,15 +1715,16 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         this.mostrarMensaje(`Familia «${familia.famNombre}» actualizada correctamente.`);
         this.cargarFamilias();
       }),
-      componentRef.instance.estadoCambiado.subscribe(() => {
+      componentRef.instance.estadoCambiado.subscribe(event => {
         this.detalleFamiliaRef?.instance.refrescar();
         this.globalState.limpiarError();
+        this.mostrarMensaje(event.accion === 'ACTIVADA' ? 'La familia se activó correctamente.' : 'La familia se desactivó correctamente.');
         this.cargarFamilias();
       }),
       componentRef.instance.eliminada.subscribe(familia => {
         this.cerrarModalEditarFamilia();
         this.globalState.limpiarError();
-        this.mostrarMensaje(`Familia «${familia.famCodigo}» eliminada correctamente.`);
+        this.mostrarMensaje(`Familia «${familia.famNombre}» eliminada correctamente.`);
         this.cargarFamilias();
       })
     );
@@ -3003,7 +3006,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
           this.proyeccionEvaluacion.set(null);
           this.cargandoProyeccionEvaluacion.set(false);
           this.guardando.set(false);
-          this.mostrarMensaje(`Borrador #${evaluationId} guardado.`);
+          this.mostrarMensaje('El borrador se guardó correctamente.');
           this.cargarEvaluaciones();
           return;
         }
@@ -3012,7 +3015,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         if (!projectionRequest) {
           this.cargandoProyeccionEvaluacion.set(false);
           this.guardando.set(false);
-          this.mostrarMensaje(`Borrador #${evaluationId} guardado.`);
+          this.mostrarMensaje('El borrador se guardó correctamente.');
           this.cargarEvaluaciones();
           return;
         }
@@ -3029,7 +3032,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
             });
             this.cargandoProyeccionEvaluacion.set(false);
             this.guardando.set(false);
-            this.mostrarMensaje(`Borrador #${evaluationId} guardado.`);
+            this.mostrarMensaje('El borrador se guardó correctamente.');
             this.cargarEvaluaciones();
           },
           error: error => {
@@ -4220,7 +4223,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
               this.evaluacionSeleccionada.set(detallePersistido);
               this.respuestas.set(this.parsearRespuestas(detallePersistido.evaDataJson));
-              this.mostrarMensaje(`Cambios de la evaluación #${actual.evaId} guardados y verificados correctamente.`);
+              this.mostrarMensaje('Los cambios de la evaluación se guardaron y verificaron correctamente.');
               this.cargarEvaluaciones();
             },
             error: errorVerificacion => {
@@ -4268,7 +4271,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       next: () => {
         this.guardando.set(false);
         this.globalState.limpiarError();
-        this.mostrarMensaje(`Estado de la evaluación #${resumen.evaId} actualizado a ${this.etiquetaEstadoEvaluacion(this.nuevoEstado)} correctamente.`);
+        this.mostrarMensaje(`El estado de la evaluación se actualizó a ${this.etiquetaEstadoEvaluacion(this.nuevoEstado)}.`);
         this.motivoTransicion = '';
         // Una transición invalida el contexto consolidado ya cacheado.
         // La siguiente selección debe consultar el estado persistido del servidor.
@@ -5149,19 +5152,15 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
   private mostrarMensaje(texto: string): void {
     const scope = this.obtenerScopeAlerta();
-    if (scope !== 'page') {
-      this.establecerMensaje(scope, texto);
-      this.programarAutoDismiss(5000, scope);
-      return;
-    }
-    const detalle = this.detalleFamiliaRef?.instance;
-    if (this.detalleFamiliaDinamicoAbierto() && detalle) {
-      detalle.mostrarFeedbackVersiones('success', texto);
-      this.detalleFamiliaRef?.changeDetectorRef.detectChanges();
-      return;
-    }
+    this.limpiarAutoDismiss(scope);
+    this.establecerError(scope, null);
     this.establecerMensaje(scope, texto);
-    this.programarAutoDismiss(5000, scope);
+    void this.notification.notify({
+      title: 'Operación completada',
+      message: mensajeUsuarioSeguro(texto, 'La operación se completó correctamente.'),
+      icon: 'success',
+      confirmVariant: 'success'
+    });
   }
 
   private mostrarError(texto: string): void {
@@ -5173,7 +5172,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     }
     const detalle = this.detalleFamiliaRef?.instance;
     if (this.detalleFamiliaDinamicoAbierto() && detalle) {
-      detalle.mostrarFeedbackVersiones('error', texto);
+      detalle.mostrarFeedbackVersiones(texto);
       this.detalleFamiliaRef?.changeDetectorRef.detectChanges();
       return;
     }

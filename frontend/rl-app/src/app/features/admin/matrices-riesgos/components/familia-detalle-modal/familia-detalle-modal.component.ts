@@ -32,7 +32,7 @@ interface ActividadFamiliaViewModel {
   tono: 'green' | 'blue' | 'purple' | 'amber';
 }
 
-type FeedbackVersiones = { tipo: 'success' | 'error'; mensaje: string };
+type FeedbackVersiones = { mensaje: string };
 
 import { ActionIconComponent } from '../../../../../shared/components/action-icon/action-icon.component';
 import { InstitutionalTooltipDirective } from '../../../../../shared/components/institutional-tooltip/institutional-tooltip.directive';
@@ -215,8 +215,8 @@ export class FamiliaDetalleModalComponent implements OnChanges, AfterViewInit, O
     });
   }
 
-  mostrarFeedbackVersiones(tipo: FeedbackVersiones['tipo'], mensaje: string): void {
-    this.feedbackVersiones.set({ tipo, mensaje });
+  mostrarFeedbackVersiones(mensaje: string): void {
+    this.feedbackVersiones.set({ mensaje });
   }
 
   cerrarFeedbackVersiones(): void {

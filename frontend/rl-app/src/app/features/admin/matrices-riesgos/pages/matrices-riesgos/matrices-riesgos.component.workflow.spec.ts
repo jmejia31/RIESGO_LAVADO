@@ -118,6 +118,8 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
       eliminarVersionFormulario: vi.fn().mockReturnValue(of({ success: true }))
     };
 
+    TestBed.overrideProvider(InstitutionalNotificationService, { useValue: { notify: vi.fn().mockResolvedValue(undefined) } });
+
     await TestBed.configureTestingModule({
       imports: [MatricesRiesgosComponent],
       providers: [
@@ -232,7 +234,12 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
 
     expect(service['transicionarEvaluacion']).toHaveBeenCalledWith(15, 'EN_REVISION', 'Revisión técnica');
     expect(component.motivoTransicion).toBe('');
-    expect(component.mensaje()).toBe('Estado de la evaluación #15 actualizado a En revisión correctamente.');
+    expect(component.mensaje()).toBe('El estado de la evaluación se actualizó a En revisión.');
+    expect(TestBed.inject(InstitutionalNotificationService).notify).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'Operación completada',
+      message: 'El estado de la evaluación se actualizó a En revisión.',
+      icon: 'success'
+    }));
     expect(component.evaluacionResumenSeleccionada()?.estado).toBe('EN_REVISION');
     expect(component.transicionesPermitidas()).toEqual(['APROBADA', 'BORRADOR', 'CERRADA', 'OBSERVADA', 'RECHAZADA']);
     expect(component.transicionesPermitidas()).not.toContain('EN_REVISION');

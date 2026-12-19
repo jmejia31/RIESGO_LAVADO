@@ -25,6 +25,7 @@ import { FormBuilderInspectorComponent } from './inspector/form-builder-inspecto
 import { FormBuilderStatusbarComponent } from './statusbar/form-builder-statusbar.component';
 import { DynamicFieldRendererComponent, OpcionCampoRenderer } from '../dynamic-field-renderer/dynamic-field-renderer.component';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
+import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
 import { CatalogoService } from '../../../../../core/configuration/catalogo.service';
 import { CatalogoMatrices } from '../../../../../core/configuration/catalogo.models';
 import { canonicalCatalogCode } from '../../utils/matrices-riesgos-catalogos-canonicos';
@@ -46,7 +47,7 @@ export interface ElementoEdicionForm {
 }
 
 export interface FeedbackCatalogo {
-  tipo: 'error' | 'exito' | 'info';
+  tipo: 'error' | 'info';
   mensaje: string;
 }
 
@@ -93,6 +94,7 @@ import { obtenerCampoCanonico } from '../../models/campo-canonico-registry';
 })
 export class FormBuilderComponent implements OnInit, OnChanges {
   private readonly confirmation = inject(InstitutionalConfirmationService);
+  private readonly notification = inject(InstitutionalNotificationService);
   private readonly catalogoService = inject(CatalogoService, { optional: true });
   private readonly catalogosNuevosLocales = new Set<string>();
   @Input() jsonDefinicion: string = '';
@@ -138,7 +140,6 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     return this.catalogosCentralesCargandoSignal();
   }
   @Input() errorFeedback: string | null = null;
-  @Input() mensajeFeedback: string | null = null;
 
   @Output() guardarJson = new EventEmitter<GuardadoDefinicionBuilder>();
   @Output() publicar = new EventEmitter<string>();
@@ -146,7 +147,6 @@ export class FormBuilderComponent implements OnInit, OnChanges {
   @Output() recargarCatalogosCentrales = new EventEmitter<void>();
   @Output() formulaCoincidenciaInvalidada = new EventEmitter<string>();
   @Output() cerrarErrorFeedback = new EventEmitter<void>();
-  @Output() cerrarMensajeFeedback = new EventEmitter<void>();
   @Output() cerrar = new EventEmitter<void>();
 
   readonly model = signal<FormBuilderModel>({
@@ -470,7 +470,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     const snapshot = this.construirSnapshotDesdeCentral(central);
     this.model.set({ ...current, catalogos: [...existentes, snapshot] });
     this.catalogoActivoCodigo.set(snapshot.codigo);
-    this.feedbackCatalogo.set({ tipo: 'exito', mensaje: `Se incorporó «${central.nombre}» al borrador actual. Guarde la definición para persistir el cambio.` });
+    this.notificarResultadoCatalogo('Catálogo incorporado', `«${central.nombre}» se agregó al borrador. Guarde la definición para persistir el cambio.`);
   }
 
   async actualizarRevisionCatalogoDesdeBiblioteca(central: CatalogoMatrices): Promise<void> {
@@ -576,7 +576,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     );
     this.model.set({ ...this.model(), catalogos: actualizados });
     this.catalogoActivoCodigo.set(snapshot.codigo);
-    this.feedbackCatalogo.set({ tipo: 'exito', mensaje: `Se actualizó «${centralVigente.nombre}» a la revisión v${centralVigente.version} en este borrador. Guarde para persistir.` });
+    this.notificarResultadoCatalogo('Revisión actualizada', `«${centralVigente.nombre}» se actualizó a la revisión v${centralVigente.version} en el borrador. Guarde la definición para persistir el cambio.`);
   }
 
   get bloqueadoParaMutacion(): boolean {
@@ -1060,7 +1060,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
       this.catalogosNuevosLocales.add(codigoLower);
       this.catalogoActivoCodigo.set(codigoLimpio);
       this.catalogoEnEdicion.set(null);
-      this.feedbackCatalogo.set({ tipo: 'exito', mensaje: `Catálogo "${nombreLimpio}" (${codigoLimpio}) creado exitosamente.` });
+      this.notificarResultadoCatalogo('Catálogo creado', `«${nombreLimpio}» se agregó al borrador.`);
       return;
     }
 
@@ -1090,7 +1090,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     this.model.set({ ...current, catalogos: catalogosActuales, secciones: seccionesActualizadas });
     this.catalogoActivoCodigo.set(codigoLimpio);
     this.catalogoEnEdicion.set(null);
-    this.feedbackCatalogo.set({ tipo: 'exito', mensaje: `Catálogo "${nombreLimpio}" (${codigoLimpio}) actualizado exitosamente.` });
+    this.notificarResultadoCatalogo('Catálogo actualizado', `Los cambios de «${nombreLimpio}» se aplicaron al borrador.`);
   }
 
   async eliminarCatalogo(codigo: string): Promise<void> {
@@ -1179,11 +1179,13 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     this.elementoEnEdicion.set(null);
     if (baja) this.bajasCatalogoPendientes.set(baja.catalogoId, baja);
     this.catalogosNuevosLocales.delete(canonicalCatalogCode(catalogo.codigo));
-    this.feedbackCatalogo.set({ tipo: 'info', mensaje: baja
-      ? `Retiro de “${codigo}” pendiente. Se aplicará junto con el guardado del borrador.`
+    const mensaje = baja
+      ? `El retiro de «${catalogo.nombre}» quedó pendiente y se aplicará al guardar el borrador.`
       : estadoBiblioteca === 'nuevo-local'
-        ? `“${codigo}” se quitó del borrador local; no se había persistido en esta sesión.`
-        : `“${codigo}” se quitó de este borrador local. No figura activo en la biblioteca; no se solicitó una baja global.` });
+        ? `«${catalogo.nombre}» se quitó del borrador; no se había guardado en la biblioteca.`
+        : `«${catalogo.nombre}» se quitó de este borrador. La biblioteca central no lo tenía activo y no se solicitó una baja global.`;
+    this.feedbackCatalogo.set(null);
+    void this.notification.notify({ title: baja ? 'Retiro pendiente de guardar' : 'Catálogo quitado del borrador', message: mensaje, icon: 'info' });
   }
 
   iniciarNuevoElemento(): void {
@@ -1232,7 +1234,8 @@ export class FormBuilderComponent implements OnInit, OnChanges {
 
     this.actualizarElementosDeCatalogoActivo(elementosActuales);
     this.elementoEnEdicion.set(null);
-    this.feedbackCatalogo.set({ tipo: 'exito', mensaje: `Elemento "${valorLimpio}" (${codigoLimpio}) guardado correctamente.` });
+    const editado = elemEdicion.indice !== null;
+    this.notificarResultadoCatalogo(editado ? 'Elemento actualizado' : 'Elemento agregado', `«${valorLimpio}» se ${editado ? 'actualizó' : 'agregó'} al borrador.`);
   }
 
   eliminarElementoCatalogo(indice: number): void {
@@ -1242,7 +1245,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     const elementosReordenados = cat.elementos.filter((_, idx) => idx !== indice).map((el, idx) => ({ ...el, orden: idx + 1 }));
     this.actualizarElementosDeCatalogoActivo(elementosReordenados);
     this.elementoEnEdicion.set(null);
-    this.feedbackCatalogo.set({ tipo: 'exito', mensaje: 'Elemento eliminado correctamente.' });
+    this.notificarResultadoCatalogo('Elemento eliminado', 'El elemento se quitó del borrador. Guarde la definición para persistir el cambio.');
   }
 
   reordenarElementoCatalogo(indice: number, direccion: 'subir' | 'bajar'): void {
@@ -1262,6 +1265,11 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     const current = this.model();
     const catalogos = (current.catalogos ?? []).map(c => c.codigo.trim().toLowerCase() === codActivo.trim().toLowerCase() ? { ...c, elementos } : c);
     this.model.set({ ...current, catalogos });
+  }
+
+  private notificarResultadoCatalogo(titulo: string, mensaje: string): void {
+    this.feedbackCatalogo.set(null);
+    void this.notification.notify({ title: titulo, message: mensaje, icon: 'success', confirmVariant: 'success' });
   }
 
   toggleModoJson(): void {

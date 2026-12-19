@@ -69,6 +69,7 @@ describe('MatricesRiesgosComponent — UI-FAM.1 Gestor principal de Familias', (
   };
 
   beforeEach(async () => {
+    TestBed.overrideProvider(InstitutionalNotificationService, { useValue: { notify: vi.fn().mockResolvedValue(undefined) } });
     await TestBed.configureTestingModule({
       imports: [MatricesRiesgosComponent, HttpClientTestingModule],
       providers: [

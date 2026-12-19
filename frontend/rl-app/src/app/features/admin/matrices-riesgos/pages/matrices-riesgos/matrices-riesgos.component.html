@@ -71,15 +71,6 @@
           </button>
     </div>
   }
-  @if (!versionEditando() && mensaje(); as mensajeTexto) {
-    <output class="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 shadow-sm animate-fade-in" aria-live="polite">
-      <svg aria-hidden="true" class="h-5 w-5 flex-shrink-0 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-      <span class="flex-1 font-medium">{{ mensajeTexto }}</span>
-      <button type="button" class="rounded-lg p-1 text-emerald-500 hover:bg-emerald-100 hover:text-emerald-800 transition-colors" aria-label="Cerrar notificación" title="Cerrar notificación" (click)="mensaje.set(null)">
-            <app-action-icon action="close"></app-action-icon>
-          </button>
-     </output>
-  }
 
   <!-- Navegación de Categorías Estilo Píldora Flotante Integrada -->
   <div class="institutional-selection institutional-selection--compact matrices-tabs-shell p-1.5 rounded-2xl inline-flex w-full sm:w-auto items-center">
@@ -1192,7 +1183,6 @@
                           [procesando]="guardando()"
                           [operacion]="operacionBuilderEnCurso()"
                           [errorFeedback]="errorFormBuilder()"
-                          [mensajeFeedback]="mensajeFormBuilder()"
                           [formulasDisponibles]="formulasCentralesMetadataDisponible() ? formulasCentralDisponibles() : []"
                           [formulaCoincidencias]="formulaCoincidencias()"
                           [catalogosCentrales]="catalogosCentralDisponibles()"
@@ -1204,7 +1194,6 @@
                           (formulaCoincidenciaInvalidada)="invalidarFormulaCoincidencia($event)"
                           (publicar)="publicarVersionDesdeBuilder(versionActual, $event)"
                           (cerrarErrorFeedback)="errorFormBuilder.set(null)"
-                          (cerrarMensajeFeedback)="mensajeFormBuilder.set(null)"
                           (cerrar)="cerrarDefinicion()">
         </app-form-builder>
        </div>
@@ -1585,15 +1574,6 @@
           </button>
           </div>
         }
-        @if (mensajeEdicionEvaluacion(); as mensajeEdicion) {
-          <output class="mx-5 mt-4 flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" aria-live="polite" data-uat="feedback-edicion-exito">
-            <svg aria-hidden="true" class="h-5 w-5 flex-shrink-0 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-            <span class="flex-1 font-medium">{{ mensajeEdicion }}</span>
-             <button type="button" class="rounded p-0.5 text-emerald-400 hover:text-emerald-700" aria-label="Cerrar confirmación de edición" title="Cerrar confirmación de edición" (click)="mensajeEdicionEvaluacion.set(null)">
-            <app-action-icon action="close"></app-action-icon>
-          </button>
-          </output>
-        }
 
         <div class="modal-body-scrollable space-y-5">
           <div class="bg-gray-50 p-3 rounded-xl border border-gray-200 flex items-center justify-between text-xs">
@@ -1927,12 +1907,6 @@
             <span class="flex-1 font-medium">{{ errorNueva }}</span>
             <button type="button" class="rounded p-1 text-red-500 hover:bg-red-100" aria-label="Cerrar error de nueva evaluación" title="Cerrar error de nueva evaluación" (click)="errorNuevaEvaluacion.set(null)"><app-action-icon action="close"></app-action-icon></button>
           </div>
-        }
-        @if (mensajeNuevaEvaluacion(); as mensajeNueva) {
-          <output class="mx-5 mt-4 flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" aria-live="polite" data-uat="feedback-nueva-exito">
-            <span class="flex-1 font-medium">{{ mensajeNueva }}</span>
-            <button type="button" class="rounded p-1 text-emerald-500 hover:bg-emerald-100" aria-label="Cerrar confirmación de nueva evaluación" title="Cerrar confirmación de nueva evaluación" (click)="mensajeNuevaEvaluacion.set(null)"><app-action-icon action="close"></app-action-icon></button>
-          </output>
         }
 
         <div class="modal-body-scrollable space-y-6">

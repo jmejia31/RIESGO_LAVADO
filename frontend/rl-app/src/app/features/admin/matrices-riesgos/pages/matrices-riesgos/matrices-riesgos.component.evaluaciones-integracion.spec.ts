@@ -87,6 +87,8 @@ describe('MatricesRiesgosComponent — evaluaciones: integración funcional', ()
       navigate: vi.fn()
     };
 
+    TestBed.overrideProvider(InstitutionalNotificationService, { useValue: { notify: vi.fn().mockResolvedValue(undefined) } });
+
     await TestBed.configureTestingModule({
       imports: [MatricesRiesgosComponent, HttpClientTestingModule, FormsModule],
       providers: [

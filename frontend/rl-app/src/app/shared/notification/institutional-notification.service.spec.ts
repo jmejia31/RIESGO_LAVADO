@@ -1,5 +1,6 @@
 import { InstitutionalConfirmationDialog, INSTITUTIONAL_CONFIRMATION_DIALOG } from '../confirmation/institutional-confirmation.service';
 import { InstitutionalNotificationService } from './institutional-notification.service';
+import Swal from 'sweetalert2';
 
 describe('InstitutionalNotificationService', () => {
   let dialog: InstitutionalConfirmationDialog & { fire: ReturnType<typeof vi.fn> };
@@ -34,6 +35,29 @@ describe('InstitutionalNotificationService', () => {
     expect(options.title).toContain('Notificación institucional');
     expect(options).not.toHaveProperty('toast');
     expect(options.title).not.toContain('toast');
+  });
+
+  it('renderiza la operación en el host institucional real y la cierra con su acción', async () => {
+    const renderedService = new InstitutionalNotificationService({
+      fire: options => Swal.fire(options),
+      close: () => Swal.close()
+    });
+    const pending = renderedService.notify({
+      title: 'Fórmula guardada correctamente',
+      message: 'Los cambios se guardaron y verificaron correctamente.',
+      icon: 'success',
+      confirmVariant: 'success'
+    });
+
+    await vi.waitFor(() => expect(document.querySelector('.institutional-confirmation')).not.toBeNull());
+    expect(document.querySelectorAll('.institutional-confirmation')).toHaveLength(1);
+    const host = document.querySelector<HTMLElement>('.institutional-confirmation');
+    expect(host?.querySelector('.institutional-confirmation__heading')?.textContent).toBe('Fórmula guardada correctamente');
+    expect(host?.querySelector('.institutional-confirmation__message')?.textContent).toBe('Los cambios se guardaron y verificaron correctamente.');
+    expect(host?.querySelector('.institutional-confirmation__footer .swal2-confirm')).not.toBeNull();
+    host?.querySelector<HTMLButtonElement>('.swal2-confirm')?.click();
+    await pending;
+    expect(document.querySelector('.institutional-confirmation')).toBeNull();
   });
 
   it('escapa texto dinámico antes de incrustarlo en el encabezado institucional', async () => {

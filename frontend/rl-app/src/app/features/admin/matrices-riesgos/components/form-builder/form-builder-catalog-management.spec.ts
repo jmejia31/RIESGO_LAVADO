@@ -5,11 +5,14 @@ import { FormBuilderComponent } from './form-builder.component';
 import { serializarBuilderModelAJson } from '../../models/form-builder.models';
 import { validarFormBuilderModel } from '../../utils/form-builder-validator.util';
 import { CatalogoService } from '../../../../../core/configuration/catalogo.service';
+import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
+import { vi } from 'vitest';
 import { of, throwError } from 'rxjs';
 
 describe('FormBuilderCatalogManagementSpec — Administración Visual de Catálogos (F6.2)', () => {
   let component: FormBuilderComponent;
   let fixture: ComponentFixture<FormBuilderComponent>;
+  let notification: { notify: ReturnType<typeof vi.fn> };
 
   const jsonPlantillaConCatalogos = JSON.stringify({
     codigoFormulario: 'MATRIZ_LAFT_CATALOGOS',
@@ -70,8 +73,10 @@ describe('FormBuilderCatalogManagementSpec — Administración Visual de Catálo
   });
 
   beforeEach(async () => {
+    notification = { notify: vi.fn().mockResolvedValue(undefined) };
     await TestBed.configureTestingModule({
-      imports: [FormBuilderComponent]
+      imports: [FormBuilderComponent],
+      providers: [{ provide: InstitutionalNotificationService, useValue: notification }]
     }).compileComponents();
 
     fixture = TestBed.createComponent(FormBuilderComponent);
@@ -210,6 +215,7 @@ describe('FormBuilderCatalogManagementSpec — Administración Visual de Catálo
   });
 
   it('2. Permite crear un catálogo nuevo con código y nombre', () => {
+    notification.notify.mockClear();
     component.cambiarVista('catalogos');
     component.iniciarNuevoCatalogo();
     expect(component.catalogoEnEdicion()).toBeTruthy();
@@ -223,6 +229,7 @@ describe('FormBuilderCatalogManagementSpec — Administración Visual de Catálo
     });
 
     component.guardarEdicionCatalogo();
+    fixture.detectChanges();
 
     expect(component.catalogosList()).toHaveLength(3);
     const nuevo = component.catalogosList().find(c => c.codigo === 'CAT_FRECUENCIA');
@@ -230,6 +237,13 @@ describe('FormBuilderCatalogManagementSpec — Administración Visual de Catálo
     expect(nuevo?.nombre).toBe('Frecuencia de Ocurrencia');
     expect(nuevo?.elementos).toEqual([]);
     expect(component.catalogoActivoCodigo()).toBe('CAT_FRECUENCIA');
+    expect(notification.notify).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'Catálogo creado',
+      message: '«Frecuencia de Ocurrencia» se agregó al borrador.',
+      icon: 'success'
+    }));
+    expect(notification.notify).toHaveBeenCalledTimes(1);
+    expect(fixture.nativeElement.querySelector('[data-catalog-feedback]')).toBeNull();
   });
 
   it('3. Impide la creación de catálogo con código duplicado (case-insensitive)', () => {
@@ -270,6 +284,7 @@ describe('FormBuilderCatalogManagementSpec — Administración Visual de Catálo
   });
 
   it('5. Permite agregar elementos a un catálogo y preserva códigos alfanuméricos', () => {
+    notification.notify.mockClear();
     component.seleccionarCatalogo('CAT_TIPO_RIESGO');
     component.iniciarNuevoElemento();
     expect(component.elementoEnEdicion()).toBeTruthy();
@@ -283,6 +298,7 @@ describe('FormBuilderCatalogManagementSpec — Administración Visual de Catálo
     });
 
     component.guardarElementoCatalogo();
+    fixture.detectChanges();
 
     const cat = component.catalogoActivo();
     expect(cat?.elementos).toHaveLength(4);
@@ -290,6 +306,13 @@ describe('FormBuilderCatalogManagementSpec — Administración Visual de Catálo
     expect(elem004).toBeTruthy();
     expect(elem004?.codigo).toBe('004'); // String exacto sin coerción numérica
     expect(elem004?.valor).toBe('Riesgo Operacional Crítico');
+    expect(notification.notify).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'Elemento agregado',
+      message: '«Riesgo Operacional Crítico» se agregó al borrador.',
+      icon: 'success'
+    }));
+    expect(notification.notify).toHaveBeenCalledTimes(1);
+    expect(fixture.nativeElement.querySelector('[data-catalog-feedback]')).toBeNull();
   });
 
   it('6. Permite editar un elemento existente del catálogo', () => {
@@ -358,6 +381,7 @@ describe('FormBuilderCatalogManagementSpec — Administración Visual de Catálo
 
   it('10. Permite eliminar un catálogo que NO está en uso por ningún campo', () => {
     // Primero creamos un catálogo huérfano sin campos asociados
+    notification.notify.mockClear();
     component.iniciarNuevoCatalogo();
     component.catalogoEnEdicion.set({
       codigoOriginal: null,
@@ -369,9 +393,16 @@ describe('FormBuilderCatalogManagementSpec — Administración Visual de Catálo
     expect(component.catalogosList()).toHaveLength(3);
 
     // Procedemos a eliminarlo
+    notification.notify.mockClear();
     component.eliminarCatalogo('CAT_TEMPORAL');
-    expect(component.feedbackCatalogo()?.tipo).toBe('info');
-    expect(component.feedbackCatalogo()?.mensaje).toContain('borrador local');
+    fixture.detectChanges();
+    expect(notification.notify).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'Catálogo quitado del borrador',
+      message: '«Catálogo Temporal» se quitó del borrador; no se había guardado en la biblioteca.',
+      icon: 'info'
+    }));
+    expect(notification.notify).toHaveBeenCalledTimes(1);
+    expect(fixture.nativeElement.querySelector('[data-catalog-feedback]')).toBeNull();
     expect(component.catalogosList()).toHaveLength(2);
     expect(component.catalogosList().some(c => c.codigo === 'CAT_TEMPORAL')).toBe(false);
   });

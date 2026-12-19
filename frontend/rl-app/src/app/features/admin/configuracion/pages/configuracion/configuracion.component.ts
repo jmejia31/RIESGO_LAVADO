@@ -32,8 +32,6 @@ export class ConfiguracionComponent implements OnInit {
   // Estado pestaña Configuración
   form!: FormGroup;
   guardando = signal(false);
-  mensajeExito = signal<string | null>(null);
-  mensajeError = signal<string | null>(null);
 
   // Estado pestaña Slides
   slides = signal<LoginSlide[]>([]);
@@ -125,8 +123,6 @@ export class ConfiguracionComponent implements OnInit {
       return;
     }
 
-    this.mensajeExito.set(null);
-    this.mensajeError.set(null);
     if (this.subiendoLogo() || this.subiendoFavicon()) return;
 
     const confirmado = await this.confirmation.confirm({
@@ -281,8 +277,6 @@ export class ConfiguracionComponent implements OnInit {
   }
 
   private mostrarExito(msg: string) {
-    this.mensajeExito.set(msg);
-    setTimeout(() => this.mensajeExito.set(null), 5000);
     void this.notification.notify({
       title: 'Operación completada',
       message: msg,
@@ -294,8 +288,6 @@ export class ConfiguracionComponent implements OnInit {
 
   private mostrarError(msg: string) {
     const mensaje = mensajeUsuarioSeguro(msg, 'No fue posible completar la operación. Inténtelo nuevamente.');
-    this.mensajeError.set(mensaje);
-    setTimeout(() => this.mensajeError.set(null), 7000);
     void this.notification.notify({
       title: 'No se pudo completar la operación',
       message: mensaje,

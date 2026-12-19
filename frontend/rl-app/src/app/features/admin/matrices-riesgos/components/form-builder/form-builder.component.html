@@ -19,7 +19,7 @@
   </div>
 }
 
-<section class="form-builder-shell" [class.form-builder-shell--has-feedback]="!!errorFeedback || !!mensajeFeedback" [class.form-builder-shell--has-both-feedback]="!!errorFeedback && !!mensajeFeedback" [class.form-builder-shell--inspector-open]="inspectorResponsiveAbierto()" data-form-builder-shell="true" aria-label="Espacio de trabajo del constructor de formularios">
+<section class="form-builder-shell" [class.form-builder-shell--has-feedback]="!!errorFeedback" [class.form-builder-shell--inspector-open]="inspectorResponsiveAbierto()" data-form-builder-shell="true" aria-label="Espacio de trabajo del constructor de formularios">
   <app-form-builder-toolbar
     [title]="'Constructor de Formularios Dinámicos'"
     [versionCodigo]="versionCodigo"
@@ -54,15 +54,6 @@
       </button>
     </div>
   }
-  @if (mensajeFeedback; as feedbackMessage) {
-    <div class="mx-4 mt-4 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 shadow-sm" role="status" aria-live="polite" data-uat="feedback-form-builder-success">
-      <span class="flex-1 font-medium">{{ feedbackMessage }}</span>
-      <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-emerald-700 hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/30" aria-label="Cerrar confirmación del constructor" title="Cerrar confirmación del constructor" (click)="cerrarMensajeFeedback.emit()">
-        <app-action-icon action="close"></app-action-icon>
-      </button>
-    </div>
-  }
-
   @if (mostrarJsonAvanzado()) {
     <div class="form-builder-shell__content flex-1 p-6 bg-slate-50 text-slate-900 flex flex-col gap-4 animate-fade-in overflow-hidden" data-modal-shell-region="body" aria-label="JSON Tecnico del formulario">
       <div class="flex items-center justify-between">
@@ -193,8 +184,8 @@
 
       <main class="flex-1 p-6 overflow-y-auto custom-scrollbar space-y-6">
         @if (feedbackCatalogo(); as fb) {
-          <div [class.bg-red-50]="fb.tipo === 'error'" [class.border-red-200]="fb.tipo === 'error'" [class.text-red-800]="fb.tipo === 'error'" [class.bg-emerald-50]="fb.tipo === 'exito'" [class.border-emerald-200]="fb.tipo === 'exito'" [class.text-emerald-800]="fb.tipo === 'exito'" [class.bg-blue-50]="fb.tipo === 'info'" [class.border-blue-200]="fb.tipo === 'info'" [class.text-blue-800]="fb.tipo === 'info'" class="p-4 rounded-xl border text-xs font-medium flex items-center justify-between gap-3 animate-fade-in shadow-xs">
-            <div class="flex items-center gap-2"><span class="text-base" aria-hidden="true"><app-action-icon [action]="fb.tipo === 'error' ? 'reject' : fb.tipo === 'exito' ? 'confirm' : 'view'"></app-action-icon></span><span>{{ fb.mensaje }}</span></div>
+          <div data-catalog-feedback [class.bg-red-50]="fb.tipo === 'error'" [class.border-red-200]="fb.tipo === 'error'" [class.text-red-800]="fb.tipo === 'error'" [class.bg-blue-50]="fb.tipo === 'info'" [class.border-blue-200]="fb.tipo === 'info'" [class.text-blue-800]="fb.tipo === 'info'" class="p-4 rounded-xl border text-xs font-medium flex items-center justify-between gap-3 animate-fade-in shadow-xs">
+            <div class="flex items-center gap-2"><span class="text-base" aria-hidden="true"><app-action-icon [action]="fb.tipo === 'error' ? 'reject' : 'view'"></app-action-icon></span><span>{{ fb.mensaje }}</span></div>
             <button type="button" (click)="feedbackCatalogo.set(null)" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Cerrar mensaje de catálogo" title="Cerrar mensaje de catálogo">
             <app-action-icon action="close"></app-action-icon>
           </button>

@@ -87,6 +87,8 @@ describe('MatricesRiesgosComponent — evaluaciones: paginación y concurrencia'
       mostrarError: vi.fn()
     };
 
+    TestBed.overrideProvider(InstitutionalNotificationService, { useValue: { notify: vi.fn().mockResolvedValue(undefined) } });
+
     await TestBed.configureTestingModule({
       imports: [MatricesRiesgosComponent],
       providers: [

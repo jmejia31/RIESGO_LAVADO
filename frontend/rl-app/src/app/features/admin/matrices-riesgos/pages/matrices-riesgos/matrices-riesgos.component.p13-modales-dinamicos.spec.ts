@@ -4,6 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { of } from 'rxjs';
 import { describe, beforeEach, it, expect, vi } from 'vitest';
 
+
+import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
 import { MatricesRiesgosComponent } from './matrices-riesgos.component';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
 import { AuthService } from '../../../../../core/auth/auth.service';
@@ -196,6 +198,8 @@ describe('MatricesRiesgosComponent — P13 modales dinámicos Crear/Editar y for
       listarControles: vi.fn().mockReturnValue(of([])),
       obtenerMitigacionBloque4: vi.fn().mockReturnValue(of(null))
     };
+
+    TestBed.overrideProvider(InstitutionalNotificationService, { useValue: { notify: vi.fn().mockResolvedValue(undefined) } });
 
     await TestBed.configureTestingModule({
       imports: [MatricesRiesgosComponent, HttpClientTestingModule, FormsModule],

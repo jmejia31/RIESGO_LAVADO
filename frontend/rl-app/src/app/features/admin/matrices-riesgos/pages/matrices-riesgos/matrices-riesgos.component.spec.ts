@@ -222,6 +222,8 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
       eliminarEvidenciaHuerfana: vi.fn().mockReturnValue(of({ success: true }))
     };
 
+    TestBed.overrideProvider(InstitutionalNotificationService, { useValue: { notify: vi.fn().mockResolvedValue(undefined) } });
+
     await TestBed.configureTestingModule({
       imports: [MatricesRiesgosComponent],
       providers: [

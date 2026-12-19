@@ -87,6 +87,8 @@ describe('MatricesRiesgosComponent — ciclo de vida de versiones', () => {
     };
     confirmationMock = { confirm: vi.fn().mockResolvedValue(true) };
 
+    TestBed.overrideProvider(InstitutionalNotificationService, { useValue: { notify: vi.fn().mockResolvedValue(undefined) } });
+
     await TestBed.configureTestingModule({
       imports: [MatricesRiesgosComponent],
       providers: [

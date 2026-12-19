@@ -464,12 +464,11 @@ describe('FamiliaDetalleModalComponent — UI-FAM.2', () => {
     const actualizada = { ...familia, totalVersiones: 1 };
     vi.mocked(service.obtenerFamiliaFormularioPorId).mockReturnValue(of(actualizada));
 
-    fixture.componentInstance.mostrarFeedbackVersiones('success', 'Eliminada.');
     fixture.componentInstance.refrescarVersionesDespuesDeAccion();
 
     expect(fixture.componentInstance.detalle()?.famId).toBe(familia.famId);
     expect(fixture.componentInstance.detalle()?.totalVersiones).toBe(1);
-    expect(fixture.componentInstance.feedbackVersiones()?.mensaje).toBe('Eliminada.');
+    expect(fixture.componentInstance.feedbackVersiones()).toBeNull();
   });
 
   it('permite al usuario del módulo retirar vigencia publicada y reserva su reactivación al administrador', () => {

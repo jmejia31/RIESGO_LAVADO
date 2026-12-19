@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Observable, catchError, firstValueFrom, forkJoin, map, of, throwError } from 'rxjs';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
+import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { CatalogoMutationConfirmation, CatalogoService } from '../../../../../core/configuration/catalogo.service';
 import {
@@ -176,6 +177,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
   private readonly catalogosService = inject(CatalogoService);
   private readonly authService = inject(AuthService);
   private readonly confirmation = inject(InstitutionalConfirmationService);
+  private readonly notification = inject(InstitutionalNotificationService);
 
   readonly esAdministrador = computed(() => this.authService.tieneRol(['ADMINISTRADOR']));
 
@@ -195,7 +197,6 @@ export class ConfiguracionCalculoComponent implements OnInit {
   private publicacionIntento: PublicacionIntentSnapshot | null = null;
   private solicitudPublicacionSeq = 0;
   readonly error = signal<string | null>(null);
-  readonly mensaje = signal<string | null>(null);
   readonly conflictoConcurrencia = signal<{ tipo: TipoRecursoPublicacion; mensaje: string } | null>(null);
   readonly busqueda = signal('');
   readonly incluirInactivas = signal(true);
@@ -521,7 +522,9 @@ export class ConfiguracionCalculoComponent implements OnInit {
         this.catalogosCargando.set(false);
         if (trasEscritura) {
           this.catalogosEscrituraBloqueada.set(true);
-          this.catalogosError.set(this.mensajeError(error, 'La operación se envió al servidor, pero no se pudo recargar y verificar el catálogo persistido. Se bloqueó la edición hasta recargar correctamente.'));
+          const mensaje = 'El cambio se envió, pero no se pudo verificar la biblioteca. La edición permanece bloqueada hasta recargar correctamente.';
+          this.catalogosError.set('La biblioteca no está verificada y la edición está bloqueada. Use Reintentar para volver a cargarla.');
+          void this.notification.notify({ title: 'No se pudo verificar el catálogo', message: mensaje, icon: 'warning' });
           return;
         }
         this.catalogosBiblioteca.set([]);
@@ -1338,7 +1341,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
       const nuevoId = await firstValueFrom(this.catalogosService.crearMatriz(codigo, nombre, rol, confirmation));
       this.catalogoGuardando.set(false);
       if (!Number.isInteger(nuevoId) || nuevoId <= 0) {
-        this.establecerError('El servidor no confirmó la creación del borrador del catálogo.');
+        this.fallar(null, 'No se pudo crear el borrador del catálogo.', undefined, 'error');
         return false;
       }
       this.modoCatalogo.set('none');
@@ -1346,7 +1349,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
       return await this.recargarCatalogosAutoritativoAsync(nuevoId, 'Borrador de catálogo creado correctamente.');
     } catch (error) {
       this.catalogoGuardando.set(false);
-      this.establecerError(this.mensajeError(error, 'No se pudo crear el borrador del catálogo.'));
+      this.fallar(error, 'No se pudo crear el borrador del catálogo.', undefined, 'error');
       return false;
     }
   }
@@ -1584,13 +1587,13 @@ export class ConfiguracionCalculoComponent implements OnInit {
       const guardado = await firstValueFrom(this.catalogosService.guardarCambiosMatriz(sel.id, payload, confirmation));
       this.catalogoGuardando.set(false);
       if (!guardado || guardado.id !== sel.id) {
-        this.establecerError('El servidor no confirmó la persistencia del catálogo.');
+        this.fallar(null, 'No se pudo confirmar el guardado del catálogo.', undefined, 'error');
         return false;
       }
       return await this.recargarCatalogosAutoritativoAsync(sel.id, 'Cambios del catálogo guardados correctamente.');
     } catch (error) {
       this.catalogoGuardando.set(false);
-      this.establecerError(this.mensajeError(error, 'No se pudieron guardar los cambios del catálogo.'));
+      this.fallar(error, 'No se pudieron guardar los cambios del catálogo.', undefined, 'error');
       return false;
     }
   }
@@ -1612,14 +1615,14 @@ export class ConfiguracionCalculoComponent implements OnInit {
       next: nuevaId => {
         this.catalogoGuardando.set(false);
         if (!Number.isInteger(nuevaId) || nuevaId <= 0) {
-          this.establecerError('El servidor no confirmó la creación de la nueva versión del catálogo.');
+          this.fallar(null, 'No se pudo crear una nueva versión del catálogo.', undefined, 'error');
           return;
         }
         this.cargarCatalogosBiblioteca(nuevaId, 'Nueva versión borrador creada correctamente.', true);
       },
       error: error => {
         this.catalogoGuardando.set(false);
-        this.establecerError(this.mensajeError(error, 'No se pudo crear una nueva versión del catálogo.'));
+        this.fallar(error, 'No se pudo crear una nueva versión del catálogo.', undefined, 'error');
       }
     });
   }
@@ -1645,14 +1648,14 @@ export class ConfiguracionCalculoComponent implements OnInit {
       next: ok => {
         this.catalogoGuardando.set(false);
         if (ok !== true) {
-          this.establecerError('No se pudo enviar el catálogo a revisión.');
+          this.fallar(null, 'No se pudo enviar el catálogo a revisión.', undefined, 'error');
           return;
         }
         this.cargarCatalogosBiblioteca(sel.id, 'Catálogo enviado a revisión correctamente.', true);
       },
       error: error => {
         this.catalogoGuardando.set(false);
-        this.establecerError(this.mensajeError(error, 'No se pudo enviar el catálogo a revisión.'));
+        this.fallar(error, 'No se pudo enviar el catálogo a revisión.', undefined, 'error');
       }
     });
   }
@@ -1673,12 +1676,12 @@ export class ConfiguracionCalculoComponent implements OnInit {
     this.catalogosService.devolverBorradorMatriz(sel.id, 'Devuelto a borrador para correcciones desde Configuración de cálculo', confirmation, sel.version, sel.revisionToken).subscribe({
       next: ok => {
         this.catalogoGuardando.set(false);
-        if (ok !== true) { this.establecerError('No se pudo devolver el catálogo a borrador.'); return; }
+        if (ok !== true) { this.fallar(null, 'No se pudo devolver el catálogo a borrador.', undefined, 'error'); return; }
         this.cargarCatalogosBiblioteca(sel.id, 'Catálogo devuelto a borrador correctamente.', true);
       },
       error: error => {
         this.catalogoGuardando.set(false);
-        this.establecerError(this.mensajeError(error, 'No se pudo devolver el catálogo a borrador.'));
+        this.fallar(error, 'No se pudo devolver el catálogo a borrador.', undefined, 'error');
       }
     });
   }
@@ -1700,14 +1703,14 @@ export class ConfiguracionCalculoComponent implements OnInit {
       next: ok => {
         this.catalogoGuardando.set(false);
         if (ok !== true) {
-          this.establecerError('No se pudo aprobar el catálogo.');
+          this.fallar(null, 'No se pudo aprobar el catálogo.', undefined, 'error');
           return;
         }
         this.cargarCatalogosBiblioteca(sel.id, 'Catálogo aprobado y publicado correctamente.', true);
       },
       error: error => {
         this.catalogoGuardando.set(false);
-        this.establecerError(this.mensajeError(error, 'No se pudo aprobar el catálogo.'));
+        this.fallar(error, 'No se pudo aprobar el catálogo.', undefined, 'error');
       }
     });
   }
@@ -1729,14 +1732,14 @@ export class ConfiguracionCalculoComponent implements OnInit {
       next: ok => {
         this.catalogoGuardando.set(false);
         if (ok !== true) {
-          this.establecerError('No se pudo retirar el catálogo.');
+          this.fallar(null, 'No se pudo retirar el catálogo.', undefined, 'error');
           return;
         }
         this.cargarCatalogosBiblioteca(null, 'Catálogo retirado lógicamente.', true);
       },
       error: error => {
         this.catalogoGuardando.set(false);
-        this.establecerError(this.mensajeError(error, 'No se pudo retirar el catálogo.'));
+        this.fallar(error, 'No se pudo retirar el catálogo.', undefined, 'error');
       }
     });
   }
@@ -1761,10 +1764,10 @@ export class ConfiguracionCalculoComponent implements OnInit {
     this.catalogosService.descartarBorradorMatriz(sel.id, `Descarte del borrador ${codigo} v${version ?? '—'} desde Configuración de cálculo`, confirmation).subscribe({
       next: ok => {
         this.catalogoGuardando.set(false);
-        if (ok !== true) { this.establecerError('No se pudo descartar el borrador del catálogo.'); return; }
+        if (ok !== true) { this.fallar(null, 'No se pudo descartar el borrador del catálogo.', undefined, 'error'); return; }
         this.cargarCatalogosBiblioteca(null, 'Borrador de catálogo descartado; la revisión publicada permanece intacta.', true);
       },
-      error: error => { this.catalogoGuardando.set(false); this.establecerError(this.mensajeError(error, 'No se pudo descartar el borrador del catálogo.')); }
+      error: error => { this.catalogoGuardando.set(false); this.fallar(error, 'No se pudo descartar el borrador del catálogo.', undefined, 'error'); }
     });
   }
 
@@ -1788,7 +1791,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
     this.catalogosService.eliminarBorradorMatriz(sel.id, `Eliminación física del borrador ${codigo} v${version ?? '—'} desde Configuración de cálculo`, confirmation, sel.version, sel.revisionToken).subscribe({
       next: ok => {
         this.catalogoGuardando.set(false);
-        if (ok !== true) { this.establecerError('No se pudo eliminar físicamente el borrador del catálogo.'); return; }
+        if (ok !== true) { this.fallar(null, 'No se pudo eliminar el borrador del catálogo.', undefined, 'error'); return; }
         // The deleted DRAFT is no longer selectable. Prefer the existing
         // approved/legacy active version after an authoritative reload.
         const vigenteId = this.catalogosBiblioteca().find(item =>
@@ -1799,7 +1802,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
         this.aplicarCierreDetalleCatalogo();
         this.cargarCatalogosBiblioteca(vigenteId, 'Borrador de catálogo eliminado; la revisión publicada permanece intacta.', true);
       },
-      error: error => { this.catalogoGuardando.set(false); this.establecerError(this.mensajeError(error, 'No se pudo eliminar físicamente el borrador del catálogo.')); }
+      error: error => { this.catalogoGuardando.set(false); this.fallar(error, 'No se pudo eliminar el borrador del catálogo.', undefined, 'error'); }
     });
   }
 
@@ -1825,8 +1828,8 @@ export class ConfiguracionCalculoComponent implements OnInit {
       ? this.catalogosService.activarMatriz(sel.id, `Activación de ${sel.codigo}`, confirmation, sel.version, sel.revisionToken)
       : this.catalogosService.desactivarMatriz(sel.id, `Desactivación de ${sel.codigo}`, confirmation, sel.version, sel.revisionToken);
     request.subscribe({
-      next: ok => { this.catalogoGuardando.set(false); if (ok !== true) { this.establecerError('El servidor no confirmó el cambio de activación del catálogo.'); return; } this.cargarCatalogosBiblioteca(sel.id, activar ? 'Catálogo activado.' : 'Catálogo desactivado.', true); },
-      error: error => { this.catalogoGuardando.set(false); this.establecerError(this.mensajeError(error, 'No se pudo cambiar la activación del catálogo.')); }
+      next: ok => { this.catalogoGuardando.set(false); if (ok !== true) { this.fallar(null, 'No se pudo cambiar la activación del catálogo.', undefined, 'error'); return; } this.cargarCatalogosBiblioteca(sel.id, activar ? 'Catálogo activado.' : 'Catálogo desactivado.', true); },
+      error: error => { this.catalogoGuardando.set(false); this.fallar(error, 'No se pudo cambiar la activación del catálogo.', undefined, 'error'); }
     });
   }
 
@@ -2057,9 +2060,9 @@ export class ConfiguracionCalculoComponent implements OnInit {
     this.ejecutar(this.config.actualizarFuncionMetadata(expectedId, payload)).subscribe({
       next: () => this.config.obtenerFuncion(expectedId).subscribe({
         next: actualizada => { if (this.funcionSeleccionada()?.id !== expectedId) { this.guardando.set(false); return; } this.funciones.update(items => items.map(value => value.id === expectedId ? actualizada : value)); this.funcionSeleccionada.set(actualizada); this.modoFuncionMetadata.set(false); this.finalizar('Metadatos de función actualizados.'); },
-        error: error => this.fallar(error, 'Los metadatos se guardaron, pero no se pudo refrescar la función.')
+        error: error => this.fallar(error, 'Los metadatos se guardaron, pero no se pudo actualizar la vista.', undefined, 'warning')
       }),
-      error: error => this.fallar(error, 'No se pudieron actualizar los metadatos de la función.', 'FUNCTION')
+      error: error => this.fallar(error, 'No se pudieron actualizar los metadatos de la función.', 'FUNCTION', 'error')
     });
   }
 
@@ -2075,9 +2078,9 @@ export class ConfiguracionCalculoComponent implements OnInit {
     this.ejecutar(this.config.actualizarParametroMetadata(expectedId, payload)).subscribe({
       next: () => this.config.obtenerParametro(expectedId).subscribe({
         next: actualizado => { if (this.parametroSeleccionado()?.id !== expectedId) { this.guardando.set(false); return; } this.parametros.update(items => items.map(value => value.id === expectedId ? actualizado : value)); this.parametroSeleccionado.set(actualizado); this.modoParametroMetadata.set(false); this.finalizar('Metadatos de parámetro actualizados.'); },
-        error: error => this.fallar(error, 'Los metadatos se guardaron, pero no se pudo refrescar el parámetro.')
+        error: error => this.fallar(error, 'Los metadatos se guardaron, pero no se pudo actualizar la vista.', undefined, 'warning')
       }),
-      error: error => this.fallar(error, 'No se pudieron actualizar los metadatos del parámetro.', 'PARAMETER')
+      error: error => this.fallar(error, 'No se pudieron actualizar los metadatos del parámetro.', 'PARAMETER', 'error')
     });
   }
 
@@ -2085,14 +2088,14 @@ export class ConfiguracionCalculoComponent implements OnInit {
     const seq = this.solicitudDetalleSeq;
     if (item.estado === 'RETIRED' || this.operacionEnCurso() || !await this.confirmar(`¿Cambiar el estado de ${item.codigo}?`)) return;
     if (seq !== this.solicitudDetalleSeq || this.funcionSeleccionada()?.id !== item.id) return;
-    this.ejecutar(this.config.cambiarEstadoFuncion(item.id, { estado, versionRow: item.versionRow })).subscribe({ next: () => { this.refrescarTrasGuardado('FUNCTION', item.id, null, 'Estado de función actualizado.', seq); }, error: error => this.fallar(error, 'No se pudo cambiar el estado de la función.', 'FUNCTION') });
+    this.ejecutar(this.config.cambiarEstadoFuncion(item.id, { estado, versionRow: item.versionRow })).subscribe({ next: () => { this.refrescarTrasGuardado('FUNCTION', item.id, null, 'El estado de la función se actualizó correctamente.', seq); }, error: error => this.fallar(error, 'No se pudo cambiar el estado de la función.', 'FUNCTION', 'error') });
   }
 
   async cambiarEstadoParametro(item: ParametroDto, estado: 'INACTIVE' | 'ACTIVE' | 'RETIRED'): Promise<void> {
     const seq = this.solicitudDetalleSeq;
     if (item.estado === 'RETIRED' || this.operacionEnCurso() || !await this.confirmar(`¿Cambiar el estado de ${item.codigo}?`)) return;
     if (seq !== this.solicitudDetalleSeq || this.parametroSeleccionado()?.id !== item.id) return;
-    this.ejecutar(this.config.cambiarEstadoParametro(item.id, { estado, versionRow: item.versionRow })).subscribe({ next: () => { this.refrescarTrasGuardado('PARAMETER', item.id, null, 'Estado de parámetro actualizado.', seq); }, error: error => this.fallar(error, 'No se pudo cambiar el estado del parámetro.', 'PARAMETER') });
+    this.ejecutar(this.config.cambiarEstadoParametro(item.id, { estado, versionRow: item.versionRow })).subscribe({ next: () => { this.refrescarTrasGuardado('PARAMETER', item.id, null, 'El estado del parámetro se actualizó correctamente.', seq); }, error: error => this.fallar(error, 'No se pudo cambiar el estado del parámetro.', 'PARAMETER', 'error') });
   }
 
   formulaFormularioValido(): boolean {
@@ -2183,10 +2186,10 @@ export class ConfiguracionCalculoComponent implements OnInit {
             this.formulaMetadataTarget.set(null);
             this.finalizar('Metadatos descriptivos actualizados correctamente.');
           },
-          error: error => this.fallar(error, 'Los metadatos se guardaron, pero no se pudo refrescar la fórmula.')
+          error: error => this.fallar(error, 'Los metadatos se guardaron, pero no se pudo actualizar la vista.', undefined, 'warning')
         });
       },
-      error: error => this.fallar(error, 'No se pudieron actualizar los metadatos de la fórmula.', 'FORMULA')
+      error: error => this.fallar(error, 'No se pudieron actualizar los metadatos de la fórmula.', 'FORMULA', 'error')
     });
   }
 
@@ -2209,7 +2212,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
     if (!await this.confirmar(`¿Cambiar el estado de ${item.codigo}?`)) return;
     if (seq !== this.solicitudDetalleSeq || this.formulaSeleccionada()?.id !== item.id) return;
     const dto: CambiarEstadoConfiguracionDto = { estado, versionRow: item.versionRow };
-    this.ejecutar(this.config.cambiarEstadoFormula(item.id, dto)).subscribe({ next: () => { this.refrescarTrasGuardado('FORMULA', item.id, null, 'Estado de fórmula actualizado.', seq); }, error: error => this.fallar(error, 'No se pudo cambiar el estado de la fórmula.', 'FORMULA') });
+    this.ejecutar(this.config.cambiarEstadoFormula(item.id, dto)).subscribe({ next: () => { this.refrescarTrasGuardado('FORMULA', item.id, null, 'El estado de la fórmula se actualizó correctamente.', seq); }, error: error => this.fallar(error, 'No se pudo cambiar el estado de la fórmula.', 'FORMULA', 'error') });
   }
 
   async guardarFuncion(): Promise<void> {
@@ -2324,12 +2327,12 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   async cambiarEstadoVersion(kind: 'function' | 'parameter', item: FuncionVersionDto | ParametroVersionDto, estado: EstadoConfiguracion): Promise<void> {
-    if (estado === 'PUBLISHED') { this.establecerError('La publicación requiere la validación del Publication Gate único.'); return; }
+    if (estado === 'PUBLISHED') { this.establecerError('La publicación debe completarse mediante el proceso de revisión administrativa.'); return; }
     if (!await this.confirmar(`¿Cambiar el estado de la versión a ${this.estadoLabel(estado)}?`)) return;
     const dto: CambiarEstadoConfiguracionDto = { estado, versionRow: item.versionRow };
     const request = kind === 'function' ? this.config.cambiarEstadoFuncionVersion(item.id, dto) : this.config.cambiarEstadoParametroVersion(item.id, dto);
     const tipo: TipoRecursoPublicacion = kind === 'function' ? 'FUNCTION' : 'PARAMETER';
-    this.ejecutar(request).subscribe({ next: () => { this.finalizar('Estado actualizado.'); if (kind === 'function' && this.funcionSeleccionada()) this.seleccionarFuncion(this.funcionSeleccionada()!); if (kind === 'parameter' && this.parametroSeleccionado()) this.seleccionarParametro(this.parametroSeleccionado()!); }, error: error => this.fallar(error, 'No se pudo cambiar el estado.', tipo) });
+    this.ejecutar(request).subscribe({ next: () => { this.finalizar(`El estado de ${this.etiquetaRecurso(tipo)} se actualizó correctamente.`); if (kind === 'function' && this.funcionSeleccionada()) this.seleccionarFuncion(this.funcionSeleccionada()!); if (kind === 'parameter' && this.parametroSeleccionado()) this.seleccionarParametro(this.parametroSeleccionado()!); }, error: error => this.fallar(error, 'No se pudo cambiar el estado.', tipo, 'error') });
   }
 
   estadosVersionPermitidos(estado: EstadoConfiguracion): EstadoConfiguracion[] {
@@ -2339,10 +2342,10 @@ export class ConfiguracionCalculoComponent implements OnInit {
     return [];
   }
 
-  async cambiarCicloVersion(kind: TipoRecursoPublicacion, codigo: string, item: VersionRecursoCalculo, estado: EstadoConfiguracion): Promise<void> {
+  async cambiarCicloVersion(kind: TipoRecursoPublicacion, item: VersionRecursoCalculo, estado: EstadoConfiguracion): Promise<void> {
     if (this.operacionEnCurso() || estado === 'PUBLISHED' || !this.estadosVersionPermitidos(item.estado).includes(estado)) return;
     const seq = this.solicitudDetalleSeq;
-    if (!await this.confirmar(`¿${this.etiquetaAccionEstado(estado)} la versión ${codigo} v${item.version}?`)) return;
+    if (!await this.confirmar(`¿${this.etiquetaAccionEstado(estado)} la versión ${item.version} de este recurso?`)) return;
     if (seq !== this.solicitudDetalleSeq || this.guardando()) return;
     const dto: CambiarEstadoConfiguracionDto = { estado, versionRow: item.versionRow };
     const request = kind === 'FORMULA'
@@ -2352,14 +2355,14 @@ export class ConfiguracionCalculoComponent implements OnInit {
         : this.config.cambiarEstadoParametroVersion(item.id, dto);
     this.ejecutar(request).subscribe({
       next: () => {
-        this.finalizar(`Versión ${codigo} v${item.version}: ${this.estadoLabel(estado)}.`);
+        this.finalizar(this.mensajeEstadoVersion(estado));
         this.recargarVersiones(kind);
       },
-      error: error => this.fallar(error, 'No se pudo cambiar el estado de la versión.', kind)
+      error: error => this.fallar(error, 'No se pudo cambiar el estado de la versión.', kind, 'error')
     });
   }
 
-  async descartarBorradorVersion(kind: TipoRecursoPublicacion, codigo: string, item: VersionRecursoCalculo): Promise<void> {
+  async descartarBorradorVersion(kind: TipoRecursoPublicacion, item: VersionRecursoCalculo): Promise<void> {
     if (this.operacionEnCurso() || item.estado !== 'DRAFT') return;
     const current = kind === 'FORMULA'
       ? this.formulaVersiones().find(version => version.id === item.id)
@@ -2383,7 +2386,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
     try {
       confirmado = await this.confirmation.confirm({
         title: 'Descartar borrador',
-        message: `Se descartará el borrador «${codigo}» v${item.version}. La versión publicada, sus dependencias y el historial permanecerán intactos.`,
+        message: `Se descartará el borrador de ${this.etiquetaRecurso(kind)} v${item.version}. Las versiones publicadas, sus dependencias y el historial permanecerán intactos.`,
         icon: 'warning',
         confirmLabel: 'Descartar borrador',
         cancelLabel: 'Cancelar',
@@ -2406,12 +2409,12 @@ export class ConfiguracionCalculoComponent implements OnInit {
         ? this.config.descartarFuncionVersion(item.id, item.versionRow)
         : this.config.descartarParametroVersion(item.id, item.versionRow);
     this.ejecutar(request).subscribe({
-      next: () => { this.finalizar(`Borrador ${codigo} v${item.version} descartado.`); this.recargarVersiones(kind); },
-      error: error => this.fallar(error, 'No se pudo descartar el borrador.', kind)
+      next: () => { this.finalizar(`El borrador de ${this.etiquetaRecurso(kind)} se descartó correctamente.`); this.recargarVersiones(kind); },
+      error: error => this.fallar(error, 'No se pudo descartar el borrador.', kind, 'error')
     });
   }
 
-  async eliminarBorradorVersion(kind: TipoRecursoPublicacion, codigo: string, item: VersionRecursoCalculo): Promise<void> {
+  async eliminarBorradorVersion(kind: TipoRecursoPublicacion, item: VersionRecursoCalculo): Promise<void> {
     if (this.operacionEnCurso() || item.estado !== 'DRAFT') return;
     const selectedId = kind === 'FORMULA' ? this.formulaSeleccionada()?.id : kind === 'FUNCTION' ? this.funcionSeleccionada()?.id : this.parametroSeleccionado()?.id;
     const masterId = kind === 'FORMULA' ? (item as FormulaVersionDto).formulaId : kind === 'FUNCTION' ? (item as FuncionVersionDto).funcionId : (item as ParametroVersionDto).parametroId;
@@ -2421,7 +2424,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
     try {
       confirmado = await this.confirmation.confirm({
         title: 'Eliminar borrador',
-        message: `Se eliminará físicamente el borrador «${codigo}» v${item.version}. Las versiones publicadas, dependencias e historial permanecerán intactos.`,
+        message: `Se eliminará el borrador de ${this.etiquetaRecurso(kind)} v${item.version}. Las versiones publicadas, sus dependencias y el historial permanecerán intactos.`,
         icon: 'warning', confirmLabel: 'Eliminar borrador', cancelLabel: 'Cancelar', confirmIcon: 'delete', confirmVariant: 'danger'
       });
     } finally { this.confirmando.set(false); }
@@ -2432,8 +2435,8 @@ export class ConfiguracionCalculoComponent implements OnInit {
         ? this.config.eliminarFuncionVersion(item.id, item.versionRow)
         : this.config.eliminarParametroVersion(item.id, item.versionRow);
     this.ejecutar(request).subscribe({
-      next: () => { this.finalizar(`Borrador ${codigo} v${item.version} eliminado.`); this.recargarVersiones(kind); },
-      error: error => this.fallar(error, 'No se pudo eliminar físicamente el borrador.', kind)
+      next: () => { this.finalizar(`El borrador de ${this.etiquetaRecurso(kind)} se eliminó correctamente.`); this.recargarVersiones(kind); },
+      error: error => this.fallar(error, 'No se pudo eliminar el borrador.', kind, 'error')
     });
   }
 
@@ -2442,7 +2445,6 @@ export class ConfiguracionCalculoComponent implements OnInit {
     const seq = ++this.solicitudPublicacionSeq;
     this.generacionDependencias = seq;
     this.error.set(null);
-    this.mensaje.set(null);
     this.recursoPublicacion.set({ tipo, codigo, version });
     this.publicacionIntento = null;
     this.dependenciasSeleccionadas.set([]);
@@ -2507,7 +2509,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
       generacionDetalle: this.solicitudDetalleSeq
     };
     this.publicacionIntento = intent;
-    if (!await this.confirmarGuardado('Publicar versión de cálculo', `Publication Gate verificará ${target.codigo} v${target.version.version}, su hash, ${proposedDependencies.length} pins explícitos y sus dependencias. Esta acción no publica el formulario.`)) return;
+    if (!await this.confirmarGuardado('Publicar versión de cálculo', `Se verificará la integridad de la versión y sus ${proposedDependencies.length} dependencias. Esta acción no publica el formulario.`)) return;
     const current = this.recursoPublicacion();
     if (seq !== this.solicitudPublicacionSeq || this.guardando() || !current || this.publicacionIntento !== intent
       || current.tipo !== intent.tipo || current.codigo !== intent.codigo
@@ -2540,14 +2542,14 @@ export class ConfiguracionCalculoComponent implements OnInit {
           return;
         }
         this.limpiarContextoPublicacion();
-        this.refrescarTrasGuardado(intent.tipo, intent.masterId, intent.versionId, `La versión ${intent.codigo} v${intent.version} superó Publication Gate y se publicó con auditoría.`, intent.generacionDetalle);
+        this.refrescarTrasGuardado(intent.tipo, intent.masterId, intent.versionId, 'La versión se publicó correctamente y quedó registrada en el historial.', intent.generacionDetalle);
       },
       error: error => {
         if (this.solicitudPublicacionSeq !== intent.generacionDependencias || this.solicitudDetalleSeq !== intent.generacionDetalle || this.publicacionIntento !== intent) {
           this.guardando.set(false);
           return;
         }
-        this.fallar(error, 'Publication Gate rechazó la versión; no se confirmó la publicación.', intent.tipo);
+        this.fallar(error, 'No se pudo publicar la versión. Revise los requisitos e inténtelo nuevamente.', intent.tipo, 'error');
       }
     });
   }
@@ -2585,19 +2587,19 @@ export class ConfiguracionCalculoComponent implements OnInit {
       const item = this.formulaSeleccionada()!;
       this.config.listarFormulaVersiones(item.id, 'local').subscribe({
         next: values => { if (seq === this.solicitudDetalleSeq) this.formulaVersiones.set(values); },
-        error: error => { if (seq === this.solicitudDetalleSeq) this.fallar(error, 'El estado se guardó, pero no se pudo recargar la fórmula.'); }
+        error: error => { if (seq === this.solicitudDetalleSeq) this.fallar(error, 'El cambio se guardó, pero no se pudo actualizar la vista.', undefined, 'warning'); }
       });
     } else if (tipo === 'FUNCTION' && this.funcionSeleccionada()) {
       const item = this.funcionSeleccionada()!;
       this.config.listarFuncionVersiones(item.id).subscribe({
         next: values => { if (seq === this.solicitudDetalleSeq) this.funcionVersiones.set(values); },
-        error: error => { if (seq === this.solicitudDetalleSeq) this.fallar(error, 'El estado se guardó, pero no se pudo recargar la función.'); }
+        error: error => { if (seq === this.solicitudDetalleSeq) this.fallar(error, 'El cambio se guardó, pero no se pudo actualizar la vista.', undefined, 'warning'); }
       });
     } else if (tipo === 'PARAMETER' && this.parametroSeleccionado()) {
       const item = this.parametroSeleccionado()!;
       this.config.listarParametroVersiones(item.id).subscribe({
         next: values => { if (seq === this.solicitudDetalleSeq) this.parametroVersiones.set(values); },
-        error: error => { if (seq === this.solicitudDetalleSeq) this.fallar(error, 'El estado se guardó, pero no se pudo recargar el parámetro.'); }
+        error: error => { if (seq === this.solicitudDetalleSeq) this.fallar(error, 'El cambio se guardó, pero no se pudo actualizar la vista.', undefined, 'warning'); }
       });
     }
   }
@@ -2688,7 +2690,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
           error: error => {
             if (refreshSeq !== this.solicitudDetalleSeq) return;
             this.cerrarEditorFormulaSinLimpiarMensajes();
-            this.fallar(error, 'Los cambios se guardaron, pero no se pudo recargar el detalle vigente de la fórmula.');
+            this.fallar(error, 'Los cambios se guardaron, pero no se pudo actualizar la vista de la fórmula.', undefined, 'warning');
           }
         });
       } else {
@@ -2703,7 +2705,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
           error: error => {
             if (refreshSeq !== this.solicitudDetalleSeq) return;
             this.cerrarEditorFormulaSinLimpiarMensajes();
-            this.fallar(error, 'Los cambios se guardaron, pero no se pudo recargar el listado de fórmulas.');
+            this.fallar(error, 'Los cambios se guardaron, pero no se pudo actualizar la lista de fórmulas.', undefined, 'warning');
           }
         });
       }
@@ -2737,7 +2739,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
             if (refreshSeq !== this.solicitudDetalleSeq) return;
             this.funcionUsagesCargando.set(false);
             this.cerrarEditorFuncionSinLimpiarMensajes();
-            this.fallar(error, 'Los cambios se guardaron, pero no se pudo recargar el detalle vigente de la función.');
+            this.fallar(error, 'Los cambios se guardaron, pero no se pudo actualizar la vista de la función.', undefined, 'warning');
           }
         });
       } else {
@@ -2752,7 +2754,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
           error: error => {
             if (refreshSeq !== this.solicitudDetalleSeq) return;
             this.cerrarEditorFuncionSinLimpiarMensajes();
-            this.fallar(error, 'Los cambios se guardaron, pero no se pudo recargar el listado de funciones.');
+            this.fallar(error, 'Los cambios se guardaron, pero no se pudo actualizar la lista de funciones.', undefined, 'warning');
           }
         });
       }
@@ -2783,7 +2785,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
           if (refreshSeq !== this.solicitudDetalleSeq) return;
           this.parametroUsagesCargando.set(false);
           this.cerrarEditorParametroSinLimpiarMensajes();
-          this.fallar(error, 'Los cambios se guardaron, pero no se pudo recargar el detalle vigente del parámetro.');
+          this.fallar(error, 'Los cambios se guardaron, pero no se pudo actualizar la vista del parámetro.', undefined, 'warning');
         }
       });
     } else {
@@ -2798,7 +2800,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
         error: error => {
           if (refreshSeq !== this.solicitudDetalleSeq) return;
           this.cerrarEditorParametroSinLimpiarMensajes();
-          this.fallar(error, 'Los cambios se guardaron, pero no se pudo recargar el listado de parámetros.');
+          this.fallar(error, 'Los cambios se guardaron, pero no se pudo actualizar la lista de parámetros.', undefined, 'warning');
         }
       });
     }
@@ -2807,7 +2809,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
   private manejarErrorGuardado(error: unknown, fallback: string, tipo: TipoRecursoPublicacion, seqEsperada: number): void {
     this.guardando.set(false);
     if (seqEsperada !== this.solicitudDetalleSeq) return;
-    this.fallar(error, fallback, tipo);
+    this.fallar(error, fallback, tipo, 'error');
   }
 
   private cerrarEditorFormulaSinLimpiarMensajes(): void {
@@ -2844,22 +2846,50 @@ export class ConfiguracionCalculoComponent implements OnInit {
     action();
     if (pane && scrollTop > 0) setTimeout(() => { if (pane.isConnected) pane.scrollTop = scrollTop; }, 50);
   }
-  private limpiarMensajes(): void { this.error.set(null); this.mensaje.set(null); }
-  private establecerError(texto: string): void { this.mensaje.set(null); this.error.set(texto); }
-  private establecerMensaje(texto: string): void { this.error.set(null); this.conflictoConcurrencia.set(null); this.mensaje.set(texto); }
+  private limpiarMensajes(): void { this.error.set(null); }
+  private establecerError(texto: string): void { this.error.set(texto); }
+  private establecerMensaje(texto: string): void {
+    this.error.set(null);
+    this.conflictoConcurrencia.set(null);
+    void this.notification.notify({ title: 'Operación completada', message: texto, icon: 'success', confirmVariant: 'success' });
+  }
   private esConflictoConcurrencia(error: unknown): boolean { return (error as { status?: number })?.status === 409; }
   private ejecutar<T>(observable: Observable<T>): Observable<T> { this.guardando.set(true); this.limpiarMensajes(); this.conflictoConcurrencia.set(null); return observable; }
   private finalizar(texto: string): void { this.guardando.set(false); this.establecerMensaje(texto); this.cargar(); }
-  private fallar(error: unknown, fallback: string, tipoConflicto?: TipoRecursoPublicacion): void {
+  private fallar(error: unknown, fallback: string, tipoConflicto?: TipoRecursoPublicacion, resultadoOperacion?: 'error' | 'warning'): void {
     this.guardando.set(false);
     this.sincronizando.set(false);
     const texto = this.mensajeError(error, fallback);
-    this.establecerError(texto);
-    if (tipoConflicto && this.esConflictoConcurrencia(error)) {
-      this.conflictoConcurrencia.set({ tipo: tipoConflicto, mensaje: texto });
-    } else {
-      this.conflictoConcurrencia.set(null);
+    const conflicto = Boolean(tipoConflicto && this.esConflictoConcurrencia(error));
+    if (conflicto) {
+      const mensajeConflicto = 'El borrador cambió en el servidor. Revise la versión vigente antes de guardar nuevamente.';
+      this.error.set(null);
+      this.conflictoConcurrencia.set({ tipo: tipoConflicto!, mensaje: mensajeConflicto });
+      void this.notification.notify({ title: 'La versión cambió', message: mensajeConflicto, icon: 'warning' });
+      return;
     }
+    this.conflictoConcurrencia.set(null);
+    if (resultadoOperacion) {
+      this.error.set(null);
+      void this.notification.notify({
+        title: resultadoOperacion === 'warning' ? 'Cambios guardados con una actualización pendiente' : 'No se pudo completar la operación',
+        message: texto,
+        icon: resultadoOperacion,
+        confirmVariant: resultadoOperacion === 'warning' ? 'primary' : 'danger'
+      });
+      return;
+    }
+    this.establecerError(texto);
+  }
+
+  private mensajeEstadoVersion(estado: EstadoConfiguracion): string {
+    if (estado === 'IN_REVIEW') return 'La versión se envió a revisión.';
+    if (estado === 'DRAFT') return 'La versión volvió a borrador.';
+    return `El estado de la versión se actualizó a ${this.estadoLabel(estado).toLowerCase()}.`;
+  }
+
+  private etiquetaRecurso(tipo: TipoRecursoPublicacion): string {
+    return tipo === 'FORMULA' ? 'la fórmula' : tipo === 'FUNCTION' ? 'la función' : 'el parámetro';
   }
   private mensajeError(error: unknown, fallback: string): string { const value = error as { error?: { mensaje?: string; detail?: string }; message?: string }; return mensajeUsuarioSeguro(value?.error?.mensaje ?? value?.error?.detail ?? value?.message, fallback); }
   private confirmar(text: string): Promise<boolean> {

@@ -128,6 +128,8 @@ describe('MatricesRiesgosComponent — Persistencia Bidireccional de Plantilla (
       bibliotecaAdministracion: vi.fn().mockReturnValue(of({ flujoGobernadoDisponible: true, catalogos: [catalogoCentralMock] }))
     };
 
+    TestBed.overrideProvider(InstitutionalNotificationService, { useValue: { notify: vi.fn().mockResolvedValue(undefined) } });
+
     await TestBed.configureTestingModule({
       imports: [MatricesRiesgosComponent],
       providers: [

@@ -20,6 +20,8 @@ import { CatalogoService } from '../../../../../core/configuration/catalogo.serv
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { CatalogoBibliotecaAdministracionDto, CatalogoMatrices as CatalogoBibliotecaDto } from '../../../../../core/configuration/catalogo.models';
 import { ACTION_ICON_PATHS, type ActionIconName } from '../../../../../shared/components/action-icon/action-icon.component';
+import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
+import Swal from 'sweetalert2';
 
 describe('ConfiguracionCalculoComponent', () => {
   let fixture: ComponentFixture<ConfiguracionCalculoComponent>;
@@ -73,6 +75,7 @@ describe('ConfiguracionCalculoComponent', () => {
     confirmThreeActions: vi.fn(() => Promise.resolve<'confirm' | 'deny' | 'cancel'>('deny'))
   };
   const auth = { tieneRol: vi.fn(() => true) };
+  const notification = { notify: vi.fn().mockResolvedValue(undefined) };
 
   const resetSharedMocks = () => {
     config.listarFormulas.mockReset().mockImplementation(() => of<FormulaDto[]>([{ id: 1, codigo: 'F_TOTAL', nombre: 'Total', estado: 'ACTIVE', versionRow: 1 }]));
@@ -146,6 +149,7 @@ describe('ConfiguracionCalculoComponent', () => {
     confirmation.confirm.mockReset().mockImplementation(() => Promise.resolve(true));
     confirmation.confirmThreeActions.mockReset().mockImplementation(() => Promise.resolve<'confirm' | 'deny' | 'cancel'>('deny'));
     auth.tieneRol.mockReset().mockImplementation(() => true);
+    notification.notify.mockReset().mockResolvedValue(undefined);
   };
 
   beforeEach(async () => {
@@ -156,7 +160,8 @@ describe('ConfiguracionCalculoComponent', () => {
       { provide: MatricesRiesgosService, useValue: { metodologiaVigente: vi.fn(() => of({ versionFormularioId: 1, codigo: 'FORM', version: 1, secciones: [], catalogos: [{ codigo: 'CAT_RIESGO', nombre: 'Niveles de riesgo', elementos: [{ codigo: 'ALTO', valor: 'Alto', orden: 1 }] }], reglas: [{ codigo: 'RULE_VRI', version: '1.0', algoritmoId: 'ALG_VRI' }] })) } },
       { provide: CatalogoService, useValue: catalogosService },
       { provide: AuthService, useValue: auth },
-      { provide: InstitutionalConfirmationService, useValue: confirmation }
+      { provide: InstitutionalConfirmationService, useValue: confirmation },
+      { provide: InstitutionalNotificationService, useValue: notification }
     ] }).compileComponents();
     fixture = TestBed.createComponent(ConfiguracionCalculoComponent);
     component = fixture.componentInstance;
@@ -204,7 +209,7 @@ describe('ConfiguracionCalculoComponent', () => {
     const version = { id: 14, formulaId: 1, version: 2, estado: 'APPROVED', hash: 'a'.repeat(64), versionRow: 1 } as FormulaVersionDto;
 
     expect(component.estadosVersionPermitidos('IN_REVIEW')).toEqual(['DRAFT']);
-    await component.cambiarCicloVersion('FORMULA', 'F_TOTAL', { ...version, estado: 'IN_REVIEW' }, 'APPROVED');
+    await component.cambiarCicloVersion('FORMULA', { ...version, estado: 'IN_REVIEW' }, 'APPROVED');
     component.prepararPublicacion('FORMULA', 'F_TOTAL', version);
     await component.publicarVersionAprobada();
 
@@ -216,14 +221,112 @@ describe('ConfiguracionCalculoComponent', () => {
   it('no ofrece publicación directa de versiones', () => {
     component.cambiarEstadoVersion('function', { id: 2, versionRow: 1, estado: 'APPROVED' } as never, 'PUBLISHED');
     expect(config.cambiarEstadoFuncionVersion).not.toHaveBeenCalled();
-    expect(component.error()).toContain('Publication Gate');
+    expect(component.error()).toContain('revisión administrativa');
+    expect(component.error()).not.toContain('Gate');
   });
 
   it('envía una versión de fórmula por revisión y no por una promoción directa', async () => {
     const version = { id: 14, formulaId: 1, version: 2, estado: 'DRAFT', hash: 'a'.repeat(64), versionRow: 1 } as const;
-    await component.cambiarCicloVersion('FORMULA', 'F_TOTAL', version as never, 'IN_REVIEW');
+    notification.notify.mockClear();
+    await component.cambiarCicloVersion('FORMULA', version as never, 'IN_REVIEW');
     expect(config.cambiarEstadoFormulaVersion).toHaveBeenCalledWith(14, { estado: 'IN_REVIEW', versionRow: 1 });
     expect(config.cambiarEstadoFormulaVersion).not.toHaveBeenCalledWith(14, expect.objectContaining({ estado: 'PUBLISHED' }));
+    expect(notification.notify).toHaveBeenCalledTimes(1);
+    expect(notification.notify).toHaveBeenCalledWith(expect.objectContaining({
+      message: 'La versión se envió a revisión.',
+      icon: 'success'
+    }));
+    expect(fixture.nativeElement.querySelector('[role="status"][class*="bg-emerald"]')).toBeNull();
+  });
+
+  it('conecta el resultado de la operación con el host institucional visible', async () => {
+    const institucional = new InstitutionalNotificationService({
+      fire: options => Swal.fire(options),
+      close: () => Swal.close()
+    });
+    let avisoPendiente: Promise<void> | undefined;
+    notification.notify.mockImplementation(options => {
+      avisoPendiente = institucional.notify(options);
+      return avisoPendiente;
+    });
+    const version = { id: 21, formulaId: 1, version: 2, estado: 'DRAFT', hash: 'a'.repeat(64), versionRow: 1 } as const;
+
+    await component.cambiarCicloVersion('FORMULA', version as never, 'IN_REVIEW');
+    await vi.waitFor(() => expect(document.querySelector('.institutional-confirmation')).not.toBeNull());
+
+    expect(document.querySelectorAll('.institutional-confirmation')).toHaveLength(1);
+    expect(document.querySelector('.institutional-confirmation__message')?.textContent).toBe('La versión se envió a revisión.');
+    document.querySelector<HTMLButtonElement>('.institutional-confirmation .swal2-confirm')?.click();
+    await avisoPendiente;
+  });
+
+  it('notifica una única transición de revisión a borrador y no expone códigos internos', async () => {
+    const formula: FormulaDto = { id: 501, codigo: 'UAT_N5_FORMULA_02', nombre: 'Fórmula UAT', estado: 'ACTIVE', versionRow: 1 };
+    const version: FormulaVersionDto = { id: 502, formulaId: 501, version: 5, expresion: '1+1', tipoResultado: 'DECIMAL', estado: 'IN_REVIEW', hash: 'a'.repeat(64), versionRow: 2 };
+    component.formulas.set([formula]);
+    component.formulaVersiones.set([version]);
+    component.seleccionarFormula(formula);
+    component.formulaVersiones.set([version]);
+    notification.notify.mockClear();
+
+    await component.cambiarCicloVersion('FORMULA', version, 'DRAFT');
+    fixture.detectChanges();
+
+    expect(notification.notify).toHaveBeenCalledTimes(1);
+    expect(notification.notify).toHaveBeenCalledWith(expect.objectContaining({
+      message: 'La versión volvió a borrador.',
+      icon: 'success'
+    }));
+    expect(JSON.stringify(notification.notify.mock.calls)).not.toContain('UAT_N5_FORMULA_02');
+    expect(fixture.nativeElement.querySelector('[role="status"][class*="bg-emerald"]')).toBeNull();
+  });
+
+  it('elimina un borrador con una sola confirmación y una sola notificación sin código interno', async () => {
+    const formula: FormulaDto = { id: 601, codigo: 'UAT_N5_FORMULA_03', nombre: 'Fórmula temporal', estado: 'ACTIVE', versionRow: 1 };
+    const draft: FormulaVersionDto = { id: 602, formulaId: 601, version: 2, expresion: '1+1', tipoResultado: 'DECIMAL', estado: 'DRAFT', hash: 'b'.repeat(64), versionRow: 3 };
+    component.formulas.set([formula]);
+    component.seleccionarFormula(formula);
+    component.formulaVersiones.set([draft]);
+    confirmation.confirm.mockResolvedValueOnce(true);
+    notification.notify.mockClear();
+
+    await component.eliminarBorradorVersion('FORMULA', draft);
+    fixture.detectChanges();
+
+    expect(confirmation.confirm).toHaveBeenCalledTimes(1);
+    expect(config.eliminarFormulaVersion).toHaveBeenCalledWith(602, 3);
+    expect(notification.notify).toHaveBeenCalledTimes(1);
+    expect(notification.notify).toHaveBeenCalledWith(expect.objectContaining({
+      message: 'El borrador de la fórmula se eliminó correctamente.',
+      icon: 'success'
+    }));
+    expect(JSON.stringify(notification.notify.mock.calls)).not.toContain('UAT_N5_FORMULA_03');
+    expect(fixture.nativeElement.querySelector('[role="status"][class*="bg-emerald"]')).toBeNull();
+  });
+
+  it('muestra el error de creación de catálogo en el servicio institucional y no en el banner local', async () => {
+    component.flujoCatalogosGobernado.set(true);
+    component.prepararNuevoCatalogo();
+    component.catalogoForm.codigo = 'CAT_UAT_SOLO_FIXTURE';
+    component.catalogoForm.nombre = 'Catálogo temporal de prueba';
+    catalogosService.crearMatriz.mockReturnValueOnce(throwError(() => ({
+      status: 500,
+      error: { detail: 'ORA-01722 SQL SELECT internal database diagnostic' }
+    })));
+    notification.notify.mockClear();
+
+    await component.guardarCatalogo();
+    fixture.detectChanges();
+
+    expect(notification.notify).toHaveBeenCalledTimes(1);
+    expect(notification.notify).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'No se pudo completar la operación',
+      message: 'No se pudo crear el borrador del catálogo.',
+      icon: 'error'
+    }));
+    expect(JSON.stringify(notification.notify.mock.calls)).not.toMatch(/ORA-|SELECT|internal database/i);
+    expect(component.error()).toBeNull();
+    expect(fixture.nativeElement.querySelector('.calculation-workspace > [role="alert"]')).toBeNull();
   });
 
   it('mantiene ambas tarjetas visibles permanentemente y muestra mensaje breve sin selección en las cuatro pestañas', () => {
@@ -797,7 +900,11 @@ describe('ConfiguracionCalculoComponent', () => {
       dependencias: [dep]
     });
     expect(component.recursoPublicacion()).toBeNull();
-    expect(component.mensaje()).toContain('Publication Gate');
+    expect(notification.notify).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'Operación completada',
+      message: 'La versión se publicó correctamente y quedó registrada en el historial.',
+      icon: 'success'
+    }));
   });
 
   it('R01-R02: invalida generaciones de dependencias del mismo contexto y no expone un vacío no verificado', () => {
@@ -859,6 +966,7 @@ describe('ConfiguracionCalculoComponent', () => {
     component.seleccionarFormula(master);
 
     // Crear v2 DRAFT
+    notification.notify.mockClear();
     component.prepararVersionFormula();
     component.formulaForm.expresion = '2+3';
     config.crearFormulaVersion.mockReturnValueOnce(of(411));
@@ -871,7 +979,15 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(component.formulaVersiones()).toEqual([v2Row1, v1Published]);
     expect(component.busqueda()).toBe('UAT_N5');
     expect(component.error()).toBeNull();
-    expect(component.mensaje()).toBe('Fórmula guardada correctamente.');
+    expect(notification.notify).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'Operación completada',
+      message: 'Fórmula guardada correctamente.',
+      icon: 'success'
+    }));
+    expect(notification.notify).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(notification.notify.mock.calls)).not.toContain('UAT_N5_FORMULA_01');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="status"][class*="bg-emerald"]')).toBeNull();
 
     // Primera edición de v2 (versionRow 1 -> 2)
     component.cargarFormulaVersion(component.formulaVersiones()[0]);
@@ -1058,7 +1174,6 @@ describe('ConfiguracionCalculoComponent', () => {
 
     config.listarFuncionArgumentos.mockReturnValueOnce(of([]));
     component.seleccionarFuncionVersion(v2Stale);
-    component.mensaje.set('Función guardada correctamente.');
     component.funcionForm.definicionDsl = 'x+x';
 
     config.actualizarFuncionBorrador.mockReturnValueOnce(throwError(() => ({
@@ -1068,11 +1183,10 @@ describe('ConfiguracionCalculoComponent', () => {
     await component.guardarFuncion();
     fixture.detectChanges();
 
-    expect(component.mensaje()).toBeNull();
-    expect(component.error()).toBe('El recurso no existe, no está en borrador o fue modificado por otra operación.');
+    expect(component.error()).toBeNull();
     expect(component.conflictoConcurrencia()?.tipo).toBe('FUNCTION');
-    expect(fixture.nativeElement.querySelector('[role="status"]')).toBeNull();
-    expect(fixture.nativeElement.querySelector('[role="alert"] button[aria-label="Recargar versión vigente"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[role="status"] button[aria-label="Recargar versión vigente"]')).not.toBeNull();
+    expect(notification.notify).toHaveBeenCalledWith(expect.objectContaining({ title: 'La versión cambió', icon: 'warning' }));
 
     // No debe permitir reenvío obsoleto ni reintento automático mientras exista conflicto
     await component.guardarFuncion();
@@ -1135,7 +1249,7 @@ describe('ConfiguracionCalculoComponent', () => {
 
     expect(component.formulaSeleccionada()?.id).toBe(2);
     expect(component.formulaVersiones()).toEqual([v1F2]);
-    expect(component.mensaje()).toBeNull();
+    expect(notification.notify).not.toHaveBeenCalled();
   });
 
   it('N5-UX-CAT-UNICO: presenta una única biblioteca institucional (15 activos = 130 elementos), nombre como título, desambiguación humana de homónimos y sin apartado Información técnica', () => {
@@ -1588,7 +1702,7 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(catalogosService.guardarCambiosMatriz).not.toHaveBeenCalled();
     expect(component.catalogoTieneCambiosPendientesLocales()).toBe(true);
     expect(component.catalogoNombreVisibleActual(component.catalogoSeleccionado()!)).toBe('Canales editados');
-    expect(component.mensaje()).toBeNull();
+    expect(notification.notify).not.toHaveBeenCalled();
     // Descartar cambios de la cabecera restaura el estado anterior sin solicitudes.
     confirmation.confirmThreeActions.mockResolvedValueOnce('deny');
     await component.cerrarDetalleCatalogo();
@@ -1954,7 +2068,7 @@ describe('ConfiguracionCalculoComponent', () => {
     component.formulaVersiones.set([draft]);
     confirmation.confirm.mockResolvedValueOnce(true);
 
-    await component.descartarBorradorVersion('FORMULA', formula.codigo, draft);
+    await component.descartarBorradorVersion('FORMULA', draft);
 
     expect(confirmation.confirm).toHaveBeenCalledTimes(1);
     expect(confirmation.confirm).toHaveBeenCalledWith(expect.objectContaining({ confirmLabel: 'Descartar borrador', confirmIcon: 'reject' }));
