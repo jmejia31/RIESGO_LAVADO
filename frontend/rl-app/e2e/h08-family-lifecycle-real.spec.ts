@@ -95,10 +95,19 @@ test('H08 certifica secuencialmente Angular real, vigencia, evaluaciones, integr
     await expect(dialog.locator('.swal2-confirm')).toHaveAttribute('aria-label', label);
     await dialog.locator('.swal2-confirm').click();
   };
+  const acceptOperationNotification = async (message: string): Promise<void> => {
+    const notification = page.getByRole('dialog', { name: /Notificación institucional/ });
+    await expect(notification).toBeVisible();
+    await expect(notification).toContainText(message);
+    await expect(page.locator('.institutional-confirmation')).toHaveCount(1);
+    await notification.getByRole('button', { name: 'Aceptar', exact: true }).click();
+    await expect(notification).toHaveCount(0);
+  };
   const deactivateFamily = async (): Promise<void> => {
     await familyRow().getByRole('button', { name: 'Desactivar familia' }).click();
     await confirmDialog(/desactivar/i);
     await expect(familyRow().getByText('INACTIVA').first()).toBeVisible();
+    await acceptOperationNotification('Familia desactivada correctamente.');
   };
   const archiveFamily = async (reason: string): Promise<void> => {
     const archiveButton = familyRow().locator('button[aria-label="Archivar"]');
@@ -117,6 +126,7 @@ test('H08 certifica secuencialmente Angular real, vigencia, evaluaciones, integr
     await page.locator('#motivo-archivado').fill(reason);
     await page.getByRole('button', { name: 'Confirmar archivado' }).click();
     await expect(familyRow()).toHaveCount(0);
+    await acceptOperationNotification('Familia archivada correctamente. El historial se conserva.');
   };
   const restoreFamily = async (reason: string): Promise<void> => {
     await page.locator('#gestor-archivado-familia').selectOption('ARCHIVADAS');
@@ -128,6 +138,7 @@ test('H08 certifica secuencialmente Angular real, vigencia, evaluaciones, integr
       && /\/api\/matrices-riesgos\/familias\/\d+\/restaurar$/.test(new URL(response.url()).pathname));
     await page.getByRole('button', { name: 'Confirmar restauración' }).click();
     expect((await restoreResponse).status()).toBe(200);
+    await acceptOperationNotification('Familia restaurada como inactiva.');
     await page.locator('#gestor-archivado-familia').selectOption('NO_ARCHIVADAS');
     await expect(familyRow()).toHaveCount(1);
     await expect(familyRow().getByText('INACTIVA').first()).toBeVisible();
@@ -136,6 +147,7 @@ test('H08 certifica secuencialmente Angular real, vigencia, evaluaciones, integr
     await familyRow().getByRole('button', { name: 'Activar familia' }).click();
     await confirmDialog(/activar/i);
     await expect(familyRow().getByText('ACTIVA').first()).toBeVisible();
+    await acceptOperationNotification('Familia activada correctamente.');
   };
   const changeVersionVigency = async (vigente: boolean): Promise<void> => {
     await familyRow().getByRole('button', { name: 'Ver versiones' }).click();
@@ -144,6 +156,7 @@ test('H08 certifica secuencialmente Angular real, vigencia, evaluaciones, integr
     await detail.getByRole('button', { name: vigente ? 'Activar versión' : 'Desactivar versión' }).click();
     await confirmDialog(vigente ? /activar/i : /desactivar/i);
     await expect(detail.getByText(vigente ? 'VIGENTE' : 'NO VIGENTE', { exact: true })).toBeVisible();
+    await acceptOperationNotification(vigente ? 'Versión establecida como activa exitosamente.' : 'Versión desactivada.');
     await detail.getByRole('button', { name: /cerrar detalle/i }).click();
   };
   const publishVersionThroughBuilder = async (): Promise<void> => {
@@ -183,6 +196,7 @@ test('H08 certifica secuencialmente Angular real, vigencia, evaluaciones, integr
     expect(saveReadback.status()).toBeLessThan(300);
     await expect(page.locator('#titulo-modal-builder')).toBeVisible();
     await expect(page.locator('#btn-publicar-builder')).toBeEnabled();
+    await acceptOperationNotification('Definición guardada correctamente y verificada.');
     const publishResponse = page.waitForResponse(response => response.request().method() === 'POST'
       && /\/api\/matrices-riesgos\/formularios\/\d+\/publicar$/.test(new URL(response.url()).pathname));
     const finalReadback = page.waitForResponse(response => response.request().method() === 'GET'
@@ -204,6 +218,7 @@ test('H08 certifica secuencialmente Angular real, vigencia, evaluaciones, integr
     expect(publishTrace).toBeDefined();
     expect(syncTrace[0].order).toBeLessThan(publishTrace!.order);
     page.off('response', traceResponse);
+    await acceptOperationNotification('Versión publicada correctamente. La versión quedó publicada y vigente; su definición histórica permanece protegida contra modificaciones.');
     await test.info().attach('h08-publication-http-sequence', {
       body: JSON.stringify(publicationTrace, null, 2),
       contentType: 'application/json'
@@ -240,6 +255,7 @@ test('H08 certifica secuencialmente Angular real, vigencia, evaluaciones, integr
     const created = await createResponse;
     expect(created.status(), await created.text()).toBe(200);
     await expect(newEvaluationDialog).toBeHidden();
+    await acceptOperationNotification('El borrador se guardó correctamente.');
     return;
   };
 
