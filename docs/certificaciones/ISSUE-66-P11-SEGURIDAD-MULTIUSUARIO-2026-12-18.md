@@ -270,3 +270,34 @@ scripts/validation/validate_matrices_authorization_contract.ps1
 - Los archivos no rastreados del propietario permanecieron fuera del stage. No se modificó `main`, producción, formularios en borrador, históricos, recursos de cálculo ni P01–P10.
 - Evidencia primaria: conclusiones/logs de los runs enlazados; el commit documental `746882b1a296de82e4f589fce2aa469ee0c1a449` fue publicado y `git ls-remote origin refs/heads/desarrollo` coincidió con ese SHA. URL inmutable del expediente: https://github.com/jmejia31/RIESGO_LAVADO/blob/746882b1a296de82e4f589fce2aa469ee0c1a449/docs/certificaciones/ISSUE-66-P11-SEGURIDAD-MULTIUSUARIO-2026-12-18.md. El commit siguiente actualiza este índice y su sidecar.
 - `GITHUB_EVIDENCE_INDEX_URL=https://github.com/jmejia31/RIESGO_LAVADO/blob/746882b1a296de82e4f589fce2aa469ee0c1a449/docs/certificaciones/ISSUE-66-P11-SEGURIDAD-MULTIUSUARIO-2026-12-18.md`; `GITHUB_REMOTE_VERIFIED=YES (git ls-remote coincidió con EVIDENCE_COMMIT_SHA)`; `SECURITY_SCAN=PASS_FULL_TREE (auditoría npm completa reportada por Quality Gates)`; `REVIEW_READY=YES_FOR_CHAT_AND_OWNER_UAT`; `P11=READY_FOR_INDEPENDENT_REVIEW_AND_OWNER_UAT`; `P11_CERTIFIED=NO`; `P12=NOT_AUTHORIZED`.
+
+## Addendum R7 — envío de borradores de catálogo por autorización de módulo
+
+**Fecha:** 2026-12-18 23:36 -06:00. **Orden vigente:** [decisión GTIC #7854938316](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7854938316). **Intervención:** P11 exclusivamente.
+
+### Causa raíz y cambios
+
+- `git blame` identifica `46ed9bb4d6cf450f2d778be0c5b2ebb0a2da19c3` (`fix(matrices): restore governed catalog snapshots`, 2026-12-03) como origen del filtro `CAT_CREADOR_ID` en `CatalogoRepository.EnviarARevisionAsync`. Además de la autorización vigente `[ModuloAuthorize(2, 10)]` del endpoint, el repositorio rechazaba el envío a revisión si el actor no era el creador del borrador. Ese veto de propiedad era incoherente con la gestión compartida del catálogo por módulo y no era un control de aprobación/publicación.
+- `6f5c4887200893f4e8b9f7b2119741a84c67a059` elimina únicamente esa condición. El flujo conserva la lectura `FOR UPDATE`, disponibilidad del esquema gobernado, estado `DRAFT`, requisito de opciones activas, transacción y auditoría del actor que envía. El permiso continúa viniendo del controlador autenticado y su lectura actual de módulos; no se agregó una vía directa al repositorio ni un permiso paralelo.
+- Se añadió `ReviewSubmission_UsesLockedStateAndModuleAuthorizationWithoutCreatorOnlyGate` a `CatalogApprovalRevisionContractTests.cs`. Además, `CalculoConfiguracionPublicationOracleIntegrationTests.EndToEndLevel5GovernancePublicationRetryTransitiveAndRollbackOnDisposableXe` ahora envía la v2 de un catálogo creado por el usuario sintético 1001 a revisión con ANALISTA 1005, cuyo snapshot de prueba tiene módulo 10 activo; verifica HTTP 200, estado `IN_REVIEW` y que `CAT_CREADOR_ID` sigue en 1001 antes de aprobarlo como ADMINISTRADOR. El flujo previo de v1 conserva creación, revisión y aprobación por una misma administradora. Es cobertura Oracle XE desechable para GitHub Actions; no se ejecutó localmente.
+
+### Interpretación de los 403 reportados en configuración de cálculo
+
+- `CalculoConfiguracionController` lleva `[Authorize]` y `[ModuloAuthorize(10)]`. Para las tres rutas `*-versiones/{id}/estado`, la regla de rol niega a no administradores solamente los estados `APPROVED` y `PUBLISHED`; el envío a `IN_REVIEW` y la devolución a `DRAFT` pasan al servicio. La publicación directa sigue bloqueada por `PublicationGate`.
+- `ModuloAuthorize` consulta el usuario activo y sus módulos activos actuales en cada solicitud. La denegación por falta de módulo no se sustituye por una excepción de rol.
+- La prueba HTTP `VersionTransitions_UseModuleForOrdinaryStatesAndReserveApprovalAndPublicationForAdmin` cubre los tres endpoints: `IN_REVIEW`/`DRAFT` responden 200 para los tres roles con módulo 10; aprobación/publicación directa responden 403 para ANALISTA/SUPERVISOR y no se publica por ruta directa. Esta cobertura ya estaba incluida en el Gate exitoso de la entrega R6; no se repitió localmente.
+- El reporte UAT no contiene el body del PATCH ni una captura de la asignación efectiva vigente de esos usuarios. Por ello, el branch exacto de los 403 históricos queda **NO VERIFICADO**: con payload de aprobación la denegación es intencional; para `IN_REVIEW` con módulo 10 efectivamente asignado el código no aplica un veto por rol y la denegación sería por la autorización viva de módulo u otra respuesta del entorno. No se cambió la política ni se afirmó reproducir esas solicitudes.
+
+### Catálogos: activación y disponibilidad
+
+- `POST /api/catalogos/matrices/{id}/activar` permanece reservado a ADMINISTRADOR porque el repositorio solo permite reactivar catálogos `APPROVED`/`LEGACY_REVIEW` y el cambio de `CAT_ACTIVO` vuelve disponible un recurso ya aprobado; permitirlo como operación ordinaria sería una ruta indirecta de publicación. Retiro, desactivación, edición de borradores, elementos, versionado, envío y devolución mantienen las reglas por módulo, estado, integridad y dependencias.
+- La disponibilidad física del workflow de biblioteca en el Oracle del entorno UAT sigue **NO VERIFICADA**. El endpoint calcula las capacidades a partir del esquema observado; los cambios de gobernanza fallan cerrados si el esquema requerido no está disponible. No se ejecutó DDL/DML ni se infirió disponibilidad institucional a partir de CI/Oracle XE.
+
+### Validación, evidencia y estado
+
+- **SOURCE_CODE_SHA:** `a311b8cbea3541eb660d081e427bc105d0317a80` (corrección y regresiones).
+- **Cambios de código/pruebas:** `backend/RL.API/Features/Catalogos/Persistence/CatalogoRepository.cs`; `backend/RL.API.Tests/Features/Catalogos/CatalogApprovalRevisionContractTests.cs`; `backend/RL.API.Tests/Features/MatricesRiesgos/CalculoConfiguracionPublicationOracleIntegrationTests.cs`.
+- **Validación de esta intervención:** revisión del diff y `git diff --check`; no se ejecutaron pruebas, builds, Oracle XE local, Docker ni Playwright, conforme a la orden. Las regresiones estática y Oracle XE del envío por un usuario con módulo quedan pendientes de GitHub Actions para el SHA candidato final.
+- El Gate `50448354971` corresponde al commit previo `3e2d25ef5fd7305ea694e209774abe8e7d63666e`, anterior a esta corrección, y no certifica `a311b8cb`. El Gate aplicable a la entrega R7 está pendiente del push consolidado y se registrará con evidencia remota.
+- El bundle de continuidad P11 existente mantiene el SHA-256 `AABEF1890961134FD48C43D290670AC0F08E184C24696368E0E7428761372037`; su verificación de integridad y recuperabilidad fue ejecutada en la intervención inicial P11, no repetida ahora.
+- `P11=READY_FOR_INDEPENDENT_REVIEW_AND_OWNER_UAT`; `P11_CERTIFIED=NO`; aceptación Javier y revisión CHAT pendientes; `P12=NOT_AUTHORIZED`.
