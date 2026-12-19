@@ -99,7 +99,8 @@ test('P0 certifica eliminación permanente de DRAFT mediante Angular, API y Orac
   await targetRow.getByRole('button', { name: 'Eliminar versión' }).click();
   const confirmation = page.locator('.institutional-confirmation');
   await expect(confirmation).toBeVisible();
-  await expect(confirmation).toContainText(String(fixture.versionAId));
+  // The user-facing confirmation identifies the version label, never its internal Oracle VER_ID.
+  await expect(confirmation).toContainText('versión v1');
 
   const deleteResponse = page.waitForResponse(response => response.request().method() === 'DELETE'
     && new URL(response.url()).pathname === `/api/matrices-riesgos/formularios/${fixture.versionAId}`);
@@ -120,7 +121,7 @@ test('P0 certifica eliminación permanente de DRAFT mediante Angular, API y Orac
   await expect(detail).toBeVisible();
   await expect(detail.locator('table tbody tr').filter({ hasText: 'P0_DELETE_A' })).toHaveCount(0);
   await expect(detail.locator('table tbody tr').filter({ hasText: 'P0_DELETE_B' })).toHaveCount(1);
-  const feedback = detail.locator('[role="status"]').filter({ hasText: String(fixture.versionAId) });
+  const feedback = detail.locator('[role="status"]').filter({ hasText: 'borrador v1' });
   await expect(feedback).toBeVisible();
   await expect(feedback).toContainText('eliminado correctamente');
   await expect(feedback.locator('button[aria-label="Cerrar mensaje"] app-action-icon[action="close"]')).toHaveCount(1);
