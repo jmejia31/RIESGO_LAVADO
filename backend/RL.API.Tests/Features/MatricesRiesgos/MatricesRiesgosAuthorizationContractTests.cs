@@ -26,13 +26,13 @@ public sealed class MatricesRiesgosAuthorizationContractTests
         nameof(MatricesRiesgosController.CrearFamiliaFormulario),
         nameof(MatricesRiesgosController.ActualizarFamiliaFormulario),
         nameof(MatricesRiesgosController.DesactivarFamiliaFormulario),
-        nameof(MatricesRiesgosController.EstablecerFamiliaPredeterminada)
+        nameof(MatricesRiesgosController.EstablecerFamiliaPredeterminada),
+        nameof(MatricesRiesgosController.CambiarEstadoVigenciaFormulario)
     };
 
     private static readonly string[] AccionesPublicacionFormulario =
     {
         nameof(MatricesRiesgosController.PublicarVersionFormulario),
-        nameof(MatricesRiesgosController.CambiarEstadoVigenciaFormulario),
         nameof(MatricesRiesgosController.RecuperarCatalogosLegadosMp01V1)
     };
 
@@ -179,6 +179,14 @@ public sealed class MatricesRiesgosAuthorizationContractTests
                 ?? throw new InvalidOperationException($"No existe el método {methodName}.");
             Assert.Empty(method.GetCustomAttributes<AuthorizeAttribute>());
         }
+    }
+
+    [Fact]
+    public void VigenciaFormulario_ConservaAuditoriaYRestringeSoloLaReactivacion()
+    {
+        MethodInfo method = typeof(MatricesRiesgosController).GetMethod(nameof(MatricesRiesgosController.CambiarEstadoVigenciaFormulario))!;
+        Assert.Empty(method.GetCustomAttributes<AuthorizeAttribute>());
+        Assert.NotNull(method.GetCustomAttribute<AuditRequiredAttribute>());
     }
 
     [Fact]

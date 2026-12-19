@@ -143,10 +143,13 @@ public sealed class MatricesRiesgosController : ControllerBase
     }
 
     [HttpPut("formularios/{id:long}/estado")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Cambio de vigencia de versión de formulario")]
     public async Task<IActionResult> CambiarEstadoVigenciaFormulario(long id, [FromQuery] bool vigente)
     {
+        // Activar una versión publicada puede volver a exponerla como versión vigente;
+        // la revocación de vigencia es una operación ordinaria del módulo.
+        if (vigente && !User.IsInRole(SystemRoles.Administrador)) return Forbid();
+
         try
         {
             var result = await _service.CambiarEstadoVigenciaFormularioAsync(id, vigente, ObtenerUsuarioId());

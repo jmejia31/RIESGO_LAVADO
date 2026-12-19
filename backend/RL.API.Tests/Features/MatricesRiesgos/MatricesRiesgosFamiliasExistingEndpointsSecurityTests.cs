@@ -12,13 +12,14 @@ public sealed class MatricesRiesgosFamiliasExistingEndpointsSecurityTests
     [InlineData(nameof(MatricesRiesgosController.CrearFamiliaFormulario))]
     [InlineData(nameof(MatricesRiesgosController.ActualizarFamiliaFormulario))]
     [InlineData(nameof(MatricesRiesgosController.DesactivarFamiliaFormulario))]
-    public void EndpointsFamiliaExistentes_ConservanAdminYAudit(string methodName)
+    public void EndpointsFamiliaOrdinarios_UsanModuloYConservanAuditSinRolFijo(string methodName)
     {
         MethodInfo method = typeof(MatricesRiesgosController).GetMethod(methodName)
             ?? throw new InvalidOperationException($"No existe {methodName}.");
-        AuthorizeAttribute authorize = Assert.Single(method.GetCustomAttributes<AuthorizeAttribute>());
 
-        Assert.Equal(SystemRoles.Administrador, authorize.Roles);
+        Assert.Empty(method.GetCustomAttributes<AuthorizeAttribute>());
         Assert.NotNull(method.GetCustomAttribute<AuditRequiredAttribute>());
+        Assert.NotNull(typeof(MatricesRiesgosController).GetCustomAttribute<AuthorizeAttribute>());
+        Assert.NotNull(typeof(MatricesRiesgosController).GetCustomAttribute<ModuloAuthorizeAttribute>());
     }
 }

@@ -150,7 +150,7 @@ describe('MatricesRiesgosComponent — UI-FORM.5 Estados y Ciclo de Edición', (
       expect(component.soloLecturaDefinicion()).toBe(false);
     });
 
-    it('usuario no-administrador autorizado puede guardar y clonar borradores, pero no publicar ni cambiar vigencia', async () => {
+    it('usuario no-administrador autorizado puede guardar, clonar y retirar vigencia, pero no publicar ni reactivar', async () => {
       authServiceMock.tieneRol.mockReturnValue(false);
       component.versionEditando.set(baseVersion);
       component.soloLecturaDefinicion.set(false);
@@ -172,6 +172,10 @@ describe('MatricesRiesgosComponent — UI-FORM.5 Estados y Ciclo de Edición', (
 
       component.cambiarVigenciaVersion(baseVersion, true);
       expect(service.cambiarVigenciaFormulario).not.toHaveBeenCalled();
+
+      component.cambiarVigenciaVersion({ ...baseVersion, verEstado: 'PUBLISHED', verVigente: true }, false);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(service.cambiarVigenciaFormulario).toHaveBeenCalledWith(baseVersion.verId, false);
     });
 
     it('retira el panel legacy y conserva el panel principal de familias', () => {

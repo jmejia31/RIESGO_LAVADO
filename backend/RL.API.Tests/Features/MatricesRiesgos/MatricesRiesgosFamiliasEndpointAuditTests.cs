@@ -13,7 +13,7 @@ public sealed class MatricesRiesgosFamiliasEndpointAuditTests
     {
         MethodInfo method = typeof(FamiliasFormularioLifecycleController).GetMethod(nameof(FamiliasFormularioLifecycleController.ActivarFamiliaFormulario))!;
         Assert.NotNull(method.GetCustomAttribute<AuditRequiredAttribute>());
-        Assert.Equal(SystemRoles.Administrador, method.GetCustomAttribute<AuthorizeAttribute>()?.Roles);
+        Assert.Null(method.GetCustomAttribute<AuthorizeAttribute>()?.Roles);
     }
 
     [Fact]

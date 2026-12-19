@@ -286,7 +286,8 @@ export class FamiliaDetalleModalComponent implements OnChanges, AfterViewInit, O
   }
 
   solicitarCambioVigencia(version: VersionFormularioDto): void {
-    if (this.esAdministrador() && !this.operando() && this.puedeGestionarFamilia() && version.verEstado === 'PUBLISHED') {
+    const puedeCambiar = version.verVigente || this.esAdministrador();
+    if (puedeCambiar && !this.operando() && this.puedeGestionarFamilia() && version.verEstado === 'PUBLISHED') {
       this.cambiarVigenciaSolicitada.emit({ version, vigente: !version.verVigente });
     }
   }

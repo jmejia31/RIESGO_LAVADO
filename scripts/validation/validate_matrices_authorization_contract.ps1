@@ -61,28 +61,49 @@ foreach ($entry in @(
 $adminAttribute = '[Authorize(Roles = SystemRoles.Administrador)]'
 $adminAttributeCount = ([regex]::Matches($controller, [regex]::Escape($adminAttribute))).Count
 $adminMethods = @(
-    'CrearBorradorFormulario',
-    'ClonarVersionFormulario',
-    'ActualizarBorradorFormulario',
-    'RecuperarCatalogosAprobados',
     'RecuperarCatalogosLegadosMp01V1',
-    'PublicarVersionFormulario',
-    'CambiarEstadoVigenciaFormulario',
-    'EliminarVersionFormulario',
-    'CrearFamiliaFormulario',
-    'ActualizarFamiliaFormulario',
-    'DesactivarFamiliaFormulario',
-    'EstablecerFamiliaPredeterminada'
+    'PublicarVersionFormulario'
 )
-# Validar el rol en cada acción administrativa prevista, incluida la operación
-# explícita de recuperación idempotente de catálogos. El total exacto también
-# detecta protecciones administrativas inesperadas en este controlador.
+# La política institucional P11 reserva aprobación/publicación y recuperación
+# legado protegida al administrador. La autorización del módulo se valida arriba
+# y sigue siendo obligatoria para cada una de estas operaciones.
 foreach ($method in $adminMethods) {
     $adminMethodPattern = "(?s)\[Authorize\(Roles = SystemRoles\.Administrador\)\]\s*\[AuditRequired\([^\]]*\)\]\s*public\s+async\s+Task<IActionResult>\s+$([regex]::Escape($method))\b"
     if ($controller -notmatch $adminMethodPattern) { $errors.Add("La operación $method debe tener autorización de administrador y auditoría asociadas a su método.") }
 }
 if ($adminAttributeCount -ne $adminMethods.Count) {
-    $errors.Add("MatricesRiesgosController debe contener las protecciones administrativas esperadas; actual=$adminAttributeCount, acciones explícitas=$($adminMethods.Count).")
+    $errors.Add("MatricesRiesgosController debe limitar las protecciones por rol a aprobación/publicación y recuperación legado; actual=$adminAttributeCount, acciones privilegiadas=$($adminMethods.Count).")
+}
+
+$ordinaryMethods = @(
+    'CrearBorradorFormulario',
+    'ClonarVersionFormulario',
+    'ActualizarBorradorFormulario',
+    'RecuperarCatalogosAprobados',
+    'EliminarVersionFormulario',
+    'CrearFamiliaFormulario',
+    'ActualizarFamiliaFormulario',
+    'DesactivarFamiliaFormulario',
+    'EstablecerFamiliaPredeterminada',
+    'CambiarEstadoVigenciaFormulario'
+)
+foreach ($method in $ordinaryMethods) {
+    $ordinaryMethodPattern = "(?m)(?<attributes>(?:^[ \t]*\[[^\r\n]*\][ \t]*\r?\n)+)^[ \t]*public\s+async\s+Task<IActionResult>\s+$([regex]::Escape($method))\b"
+    $match = [regex]::Match($controller, $ordinaryMethodPattern)
+    if (-not $match.Success) {
+        $errors.Add("No se pudo verificar el contrato ordinario auditado de $method.")
+        continue
+    }
+    $methodAttributes = $match.Groups['attributes'].Value
+    if ($methodAttributes.Contains($adminAttribute)) {
+        $errors.Add("La operación ordinaria $method no debe imponer ADMINISTRADOR; el acceso depende de autenticación y módulo efectivo.")
+    }
+    if ($methodAttributes -notmatch '\[AuditRequired\(') {
+        $errors.Add("La operación ordinaria $method debe conservar auditoría.")
+    }
+}
+if ($controller -notmatch '(?s)public\s+async\s+Task<IActionResult>\s+CambiarEstadoVigenciaFormulario\b.*?if\s*\(vigente\s*&&\s*!User\.IsInRole\(SystemRoles\.Administrador\)\)\s*return\s+Forbid\(\);') {
+    $errors.Add('CambiarEstadoVigenciaFormulario debe permitir la retirada ordinaria de vigencia y reservar la reactivación al administrador.')
 }
 foreach ($legacy in @('ADMIN, DBA, RIESGOS_ADMIN','RIESGOS_ADMIN')) {
     Forbid $controller $legacy "MatricesRiesgosController conserva rol heredado/inexistente '$legacy'."
@@ -94,7 +115,7 @@ foreach ($token in @(
     'ModuloMatrices_ClaimObsoletoNoConservaModulo10',
     'ModuloMatrices_AdministradorConAsignacionActual10_PasaFiltroDeModulo',
     'ModuloMatrices_LecturaActualNoDependeDelNombreDeRol',
-    'OperacionesAdministrativasFormulario_ExigenAdministradorCanonico',
+    'PublicacionYRecuperacionLegada_ExigenAdministradorCanonico',
     'RolesAliasesHeredados_NoFormanParteDelContratoDePlantillas'
 )) { Require $tests $token "La suite de autorización no contiene '$token'." }
 
@@ -105,4 +126,4 @@ if ($errors.Count -gt 0) {
 }
 
 Write-Host 'VALIDACION AUTORIZACION MATRICES: CORRECTA' -ForegroundColor Green
-Write-Host 'Contrato: no autenticado=401; usuario inactivo=401; sin asignación activa actual=403; la asignación actual habilita el módulo sin confiar en claims obsoletos; ADMINISTRADOR conserva las operaciones administrativas de Plantillas.' -ForegroundColor Green
+Write-Host 'Contrato: no autenticado=401; usuario inactivo=401; sin asignación activa actual=403; la asignación actual habilita acciones ordinarias sin rol; ADMINISTRADOR conserva aprobación/publicación y recuperación legado protegida.' -ForegroundColor Green

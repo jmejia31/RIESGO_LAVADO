@@ -88,15 +88,29 @@ public sealed class MatricesRiesgosPhase13UatContractTests
     }
 
     [Fact]
-    public void Plantillas_SiguenRestringidasAlAdministradorInstitucional()
+    public void Plantillas_OperacionesOrdinariasUsanAutorizacionDelModulo()
     {
         foreach (string methodName in new[]
         {
             nameof(MatricesRiesgosController.CrearBorradorFormulario),
             nameof(MatricesRiesgosController.ClonarVersionFormulario),
-            nameof(MatricesRiesgosController.ActualizarBorradorFormulario),
-            nameof(MatricesRiesgosController.PublicarVersionFormulario),
-            nameof(MatricesRiesgosController.CambiarEstadoVigenciaFormulario)
+            nameof(MatricesRiesgosController.ActualizarBorradorFormulario)
+        })
+        {
+            MethodInfo method = typeof(MatricesRiesgosController).GetMethod(methodName)!;
+            Assert.Empty(method.GetCustomAttributes<AuthorizeAttribute>());
+            Assert.NotNull(method.GetCustomAttribute<AuditRequiredAttribute>());
+            Assert.NotNull(typeof(MatricesRiesgosController).GetCustomAttribute<AuthorizeAttribute>());
+            Assert.NotNull(typeof(MatricesRiesgosController).GetCustomAttribute<ModuloAuthorizeAttribute>());
+        }
+    }
+
+    [Fact]
+    public void Plantillas_PublicacionSigueRestringidaAlAdministradorInstitucional()
+    {
+        foreach (string methodName in new[]
+        {
+            nameof(MatricesRiesgosController.PublicarVersionFormulario)
         })
         {
             MethodInfo method = typeof(MatricesRiesgosController).GetMethod(methodName)!;

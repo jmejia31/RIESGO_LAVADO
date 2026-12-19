@@ -4951,7 +4951,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   }
 
   cambiarVigenciaVersion(version: VersionFormularioDto, vigente: boolean): void {
-    if (!this.esAdministrador()) return;
+    if (vigente && !this.esAdministrador()) return;
     const accion = vigente ? 'activar' : 'desactivar';
     void this.confirmation.confirm({
       title: vigente ? '¿Activar versión?' : '¿Desactivar versión?',

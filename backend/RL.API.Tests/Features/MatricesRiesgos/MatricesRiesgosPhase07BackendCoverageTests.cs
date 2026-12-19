@@ -84,16 +84,11 @@ public sealed class MatricesRiesgosPhase07BackendCoverageTests
     }
 
     [Fact]
-    public void EndpointsSensibles_ExigenRolAdministrador()
+    public void SoloLaPublicacion_ExigeRolAdministrador()
     {
         MethodInfo[] metodosPrivilegiados = new[]
         {
-            typeof(MatricesRiesgosController).GetMethod(nameof(MatricesRiesgosController.CrearBorradorFormulario))!,
-            typeof(MatricesRiesgosController).GetMethod(nameof(MatricesRiesgosController.ClonarVersionFormulario))!,
-            typeof(MatricesRiesgosController).GetMethod(nameof(MatricesRiesgosController.ActualizarBorradorFormulario))!,
-            typeof(MatricesRiesgosController).GetMethod(nameof(MatricesRiesgosController.PublicarVersionFormulario))!,
-            typeof(MatricesRiesgosController).GetMethod(nameof(MatricesRiesgosController.CambiarEstadoVigenciaFormulario))!,
-            typeof(MatricesRiesgosController).GetMethod(nameof(MatricesRiesgosController.EliminarVersionFormulario))!
+            typeof(MatricesRiesgosController).GetMethod(nameof(MatricesRiesgosController.PublicarVersionFormulario))!
         };
 
         foreach (MethodInfo metodo in metodosPrivilegiados)

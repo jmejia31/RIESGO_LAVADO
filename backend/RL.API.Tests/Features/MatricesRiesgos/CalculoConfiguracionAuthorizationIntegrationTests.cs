@@ -187,6 +187,61 @@ public sealed class CalculoConfiguracionAuthorizationIntegrationTests
         }
     }
 
+    [Fact]
+    public async Task VersionTransitions_UseModuleForOrdinaryStatesAndReserveApprovalAndPublicationForAdmin()
+    {
+        (WebApplication app, InterfaceStub stub) = await StartTestApplicationAsync();
+        await using (app)
+        {
+            using var client = new HttpClient { BaseAddress = GetAddress(app) };
+            var versionRoutes = new (string Route, string ServiceMethod, string ActionMethod)[]
+            {
+                ("/api/matrices-riesgos/configuracion-calculo/formula-versiones/61/estado",
+                    nameof(ICalculoConfiguracionService.CambiarEstadoFormulaVersionAsync), nameof(CalculoConfiguracionController.CambiarEstadoFormulaVersion)),
+                ("/api/matrices-riesgos/configuracion-calculo/funcion-versiones/61/estado",
+                    nameof(ICalculoConfiguracionService.CambiarEstadoFuncionVersionAsync), nameof(CalculoConfiguracionController.CambiarEstadoFuncionVersion)),
+                ("/api/matrices-riesgos/configuracion-calculo/parametro-versiones/61/estado",
+                    nameof(ICalculoConfiguracionService.CambiarEstadoParametroVersionAsync), nameof(CalculoConfiguracionController.CambiarEstadoParametroVersion))
+            };
+
+            foreach (var versionRoute in versionRoutes)
+            {
+                MethodInfo action = typeof(CalculoConfiguracionController).GetMethod(versionRoute.ActionMethod)!;
+                Assert.NotNull(action.GetCustomAttribute<AuditRequiredAttribute>());
+                Assert.Null(action.GetCustomAttribute<AuthorizeAttribute>()?.Roles);
+
+                stub.On(versionRoute.ServiceMethod, arguments =>
+                {
+                    Assert.Equal(61L, Assert.IsType<long>(arguments[0]));
+                    CambiarEstadoConfiguracionDto request = Assert.IsType<CambiarEstadoConfiguracionDto>(arguments[1]);
+                    Assert.Contains(request.Estado, new[] { "IN_REVIEW", "DRAFT", "APPROVED" });
+                    Assert.Equal(27L, Assert.IsType<long>(arguments[2]));
+                    return Task.FromResult(ServiceResult.Ok("Transición ordinaria aceptada por el servicio de prueba."));
+                });
+
+                foreach (string role in TestRoles)
+                {
+                    string token = CreateToken(role, "10");
+                    foreach (string state in new[] { "IN_REVIEW", "DRAFT" })
+                        Assert.Equal(HttpStatusCode.OK, await SendStateAsync(client, versionRoute.Route, token, state));
+
+                    if (role == "ADMINISTRADOR")
+                    {
+                        Assert.Equal(HttpStatusCode.OK, await SendStateAsync(client, versionRoute.Route, token, "APPROVED"));
+                        Assert.Equal(HttpStatusCode.BadRequest, await SendStateAsync(client, versionRoute.Route, token, "PUBLISHED"));
+                    }
+                    else
+                    {
+                        Assert.Equal(HttpStatusCode.Forbidden, await SendStateAsync(client, versionRoute.Route, token, "APPROVED"));
+                        Assert.Equal(HttpStatusCode.Forbidden, await SendStateAsync(client, versionRoute.Route, token, "PUBLISHED"));
+                    }
+                }
+
+                Assert.Equal(7, stub.CallsTo(versionRoute.ServiceMethod).Count);
+            }
+        }
+    }
+
     private static async Task<(WebApplication App, InterfaceStub Stub)> StartTestApplicationAsync()
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
@@ -272,6 +327,20 @@ public sealed class CalculoConfiguracionAuthorizationIntegrationTests
         request.Content = new StringContent("{invalid-json", Encoding.UTF8, "application/json");
         if (token is not null)
             request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        using HttpResponseMessage response = await client.SendAsync(request);
+        return response.StatusCode;
+    }
+
+    private static async Task<HttpStatusCode> SendStateAsync(HttpClient client, string route, string token, string state)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Patch, route)
+        {
+            Content = new StringContent(
+                JsonSerializer.Serialize(new CambiarEstadoConfiguracionDto { Estado = state, VersionRow = 1 }),
+                Encoding.UTF8,
+                "application/json")
+        };
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
         using HttpResponseMessage response = await client.SendAsync(request);
         return response.StatusCode;
     }

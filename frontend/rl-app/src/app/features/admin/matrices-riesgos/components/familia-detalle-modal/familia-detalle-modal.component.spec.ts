@@ -459,6 +459,24 @@ describe('FamiliaDetalleModalComponent — UI-FAM.2', () => {
     expect(fixture.componentInstance.feedbackVersiones()?.mensaje).toBe('Eliminada.');
   });
 
+  it('permite al usuario del módulo retirar vigencia publicada y reserva su reactivación al administrador', () => {
+    vi.spyOn(TestBed.inject(AuthService), 'tieneRol').mockReturnValue(false);
+    vi.spyOn(service, 'obtenerFamiliaFormularioPorId').mockReturnValue(of(familia));
+    const fixture = crearComponente();
+    const host = fixture.nativeElement as HTMLElement;
+    const change = vi.fn();
+    fixture.componentInstance.cambiarVigenciaSolicitada.subscribe(change);
+
+    expect(host.querySelector('button[aria-label="Desactivar versión"]')).not.toBeNull();
+    expect(host.querySelector('button[aria-label="Activar versión"]')).toBeNull();
+
+    fixture.componentInstance.solicitarCambioVigencia(versiones[1]);
+    fixture.componentInstance.solicitarCambioVigencia({ ...versiones[1], verVigente: false });
+
+    expect(change).toHaveBeenCalledTimes(1);
+    expect(change).toHaveBeenCalledWith({ version: versiones[1], vigente: false });
+  });
+
   it('bloquea mutaciones y muestra ARCHIVADA para una familia archivada', () => {
     const archivada = { ...familia, famArchivada: true, famActivo: false };
     vi.spyOn(service, 'obtenerFamiliaFormularioPorId').mockReturnValue(of(archivada));

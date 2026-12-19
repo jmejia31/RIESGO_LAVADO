@@ -20,14 +20,14 @@ namespace RL.API.Tests.Features.MatricesRiesgos;
 
 public sealed class MatricesRiesgosControllersContractTests
 {
-    private static void ConfigurarContextoHttp(ControllerBase controller, long usuarioId = 99, string? xForwardedFor = null, string? xRealIp = null, string? remoteIp = "192.168.1.50")
+    private static void ConfigurarContextoHttp(ControllerBase controller, long usuarioId = 99, string? xForwardedFor = null, string? xRealIp = null, string? remoteIp = "192.168.1.50", string role = "ADMINISTRADOR")
     {
         var httpContext = new DefaultHttpContext();
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, usuarioId.ToString()),
             new(ClaimTypes.Email, "usuario.prueba@ihss.hn"),
-            new(ClaimTypes.Role, "ADMINISTRADOR")
+            new(ClaimTypes.Role, role)
         };
         httpContext.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "TestAuth"));
 
@@ -404,14 +404,14 @@ public sealed class MatricesRiesgosControllersContractTests
 
     #region 5. MatricesRiesgosController Additional Branch & Exception Tests
 
-    private static MatricesRiesgosController CrearMatricesController(out InterfaceStub serviceStub)
+    private static MatricesRiesgosController CrearMatricesController(out InterfaceStub serviceStub, string role = "ADMINISTRADOR")
     {
         IMatricesRiesgosAppService service = InterfaceStub.Create<IMatricesRiesgosAppService>(out serviceStub);
         ILogger<MatricesRiesgosController> logger = InterfaceStub.Create<ILogger<MatricesRiesgosController>>(out InterfaceStub loggerStub);
         loggerStub.On("Log", _ => null);
 
         var controller = new MatricesRiesgosController(service, logger);
-        ConfigurarContextoHttp(controller, xForwardedFor: "192.168.10.1, 10.0.0.1");
+        ConfigurarContextoHttp(controller, xForwardedFor: "192.168.10.1, 10.0.0.1", role: role);
         return controller;
     }
 
@@ -470,6 +470,21 @@ public sealed class MatricesRiesgosControllersContractTests
         IActionResult errResult = await controller.CambiarEstadoVigenciaFormulario(5, true);
         ObjectResult res = Assert.IsType<ObjectResult>(errResult);
         Assert.Equal(500, res.StatusCode);
+    }
+
+    [Fact]
+    public async Task MatricesController_AnalistaPuedeRetirarVigenciaPeroNoReactivarVersionPublicada()
+    {
+        var controller = CrearMatricesController(out InterfaceStub stub, "ANALISTA");
+        stub.On(nameof(IMatricesRiesgosAppService.CambiarEstadoVigenciaFormularioAsync), _ => Task.FromResult(ServiceResult.Ok("Estado cambiado")));
+
+        IActionResult deactivate = await controller.CambiarEstadoVigenciaFormulario(5, false);
+        Assert.IsType<OkObjectResult>(deactivate);
+        Assert.Single(stub.CallsTo(nameof(IMatricesRiesgosAppService.CambiarEstadoVigenciaFormularioAsync)));
+
+        IActionResult reactivate = await controller.CambiarEstadoVigenciaFormulario(5, true);
+        Assert.IsType<ForbidResult>(reactivate);
+        Assert.Single(stub.CallsTo(nameof(IMatricesRiesgosAppService.CambiarEstadoVigenciaFormularioAsync)));
     }
 
     [Fact]

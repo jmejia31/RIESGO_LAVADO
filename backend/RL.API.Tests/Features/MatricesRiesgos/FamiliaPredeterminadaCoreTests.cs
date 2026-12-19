@@ -175,11 +175,13 @@ public sealed class FamiliaPredeterminadaCoreTests
     }
 
     [Fact]
-    public void EndpointsMantienenAutorizacionAdministrativaYNoHayDefaultHardcodeado()
+    public void EndpointsMantienenModuloYNoHayDefaultHardcodeado()
     {
         MethodInfo setMethod = typeof(MatricesRiesgosController).GetMethod(nameof(MatricesRiesgosController.EstablecerFamiliaPredeterminada))!;
-        AuthorizeAttribute authorize = Assert.Single(setMethod.GetCustomAttributes<AuthorizeAttribute>());
-        Assert.Equal(SystemRoles.Administrador, authorize.Roles);
+        Assert.Empty(setMethod.GetCustomAttributes<AuthorizeAttribute>());
+        Assert.NotNull(setMethod.GetCustomAttribute<AuditRequiredAttribute>());
+        Assert.NotNull(typeof(MatricesRiesgosController).GetCustomAttribute<AuthorizeAttribute>());
+        Assert.NotNull(typeof(MatricesRiesgosController).GetCustomAttribute<ModuloAuthorizeAttribute>());
 
         MethodInfo vigenteMethod = typeof(MatricesRiesgosController).GetMethod(nameof(MatricesRiesgosController.ObtenerVersionVigenteFormulario))!;
         ParameterInfo parameter = Assert.Single(vigenteMethod.GetParameters());
