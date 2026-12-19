@@ -98,7 +98,8 @@ foreach ($token in @(
     'TodasLasMutaciones_ExigenAuditoria',
     'DescargasDeReportes_ExigenAuditoriaExplicita',
     'SuperficieUat_ConservaOperacionesCriticas',
-    'Plantillas_SiguenRestringidasAlAdministradorInstitucional'
+    'Plantillas_OperacionesOrdinariasUsanAutorizacionDelModulo',
+    'Plantillas_PublicacionSigueRestringidaAlAdministradorInstitucional'
 )) { Require $uatTests $token "Falta prueba de contrato UAT '$token'." }
 
 foreach ($token in @('ADMINISTRADOR','403','clonar')) {
