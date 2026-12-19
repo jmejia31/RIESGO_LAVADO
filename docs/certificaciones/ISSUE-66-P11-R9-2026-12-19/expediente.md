@@ -5,9 +5,9 @@
 **Issue:** [#66](https://github.com/jmejia31/RIESGO_LAVADO/issues/66)
 **Orden:** [P11-R9](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7874591359)
 **SHA base observado:** `3c0769e8a1b771f1592a06862809b3b28ca0feb5`
-**SOURCE_CODE_SHA:** `02c5df15087a362540c2d5ba884505f189ffaa62`
+**SOURCE_CODE_SHA:** `94b8975e1fa7a9c1c23399f9637103e49d497f7e`
 **EVIDENCE_COMMIT_SHA:** se informará en el comentario final de Issue #66
-**Quality Gate del SHA efectivo:** tres Gate fallidos con causas documentadas; corrección E2E puntual publicada y Gate definitivo pendiente
+**Quality Gate del SHA efectivo:** cinco Gate fallidos con causas documentadas; correcciones E2E puntuales publicadas y Gate definitivo pendiente
 **P11 cerrado/certificado:** NO
 **P12:** `NOT_AUTHORIZED`
 
@@ -71,7 +71,7 @@ No se ejecutaron estas pruebas localmente. Los dos Gate previos permanecen regis
 
 ## Estado de publicación
 
-`SOURCE_CODE_SHA=02c5df15087a362540c2d5ba884505f189ffaa62`. La fuente es un ajuste de expectativa E2E, no modifica código productivo. Los Gates 50544619950 (TS2554/TS2345), 50545958146 (contrato E2E y aceptación del diálogo) y 50548069571 (copy de guardado E2E) terminaron FAILURE; las tres causas se documentan con sus resultados originales. El Gate del SHA final publicado queda pendiente. SHA de evidencia, readback remoto y resultado se registrarán en el comentario de Issue #66. `GITHUB_REMOTE_VERIFIED=PENDING`; `SECURITY_SCAN=PENDING_CORRECTIVE_GITHUB_ACTIONS`; revisión CHAT y UAT Javier pendientes. `P11=NOT_CLOSED`; `P12=NOT_AUTHORIZED`.
+`SOURCE_CODE_SHA=94b8975e1fa7a9c1c23399f9637103e49d497f7e`. La fuente contiene solo ajustes E2E para interactuar con resultados institucionales reales; no modifica código productivo. Los Gates 50544619950 (TS2554/TS2345), 50545958146 (contrato E2E y aceptación del diálogo), 50548069571 (copy de guardado), 50549284289 (avisos entre transiciones) y 50550515029 (aviso del ciclo de familia) terminaron FAILURE; sus causas y fixes se registran históricamente. Gate del SHA final publicado pendiente. SHA de evidencia, readback remoto y resultado se registrarán en el comentario de Issue #66. `GITHUB_REMOTE_VERIFIED=PENDING`; `SECURITY_SCAN=PENDING_CORRECTIVE_GITHUB_ACTIONS`; revisión CHAT y UAT Javier pendientes. `P11=NOT_CLOSED`; `P12=NOT_AUTHORIZED`.
 
 ## Tercer Quality Gate y corrección puntual de la expectativa E2E
 
@@ -88,3 +88,9 @@ El Gate [50549284289](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/505
 La causa real fue que el test recorría varias transiciones seguidas en el modal de seguimiento. Tras cada POST correcto, R9 abre una notificación institucional que requiere aceptación y bloquea la interacción con el modal subyacente. La spec reconocía el aviso del guardado, pero no aceptaba los resultados de las transiciones sucesivas antes de pulsar “Aplicar transición de estado”. Por ello el siguiente botón permanecía inaccesible; no se observó una respuesta fallida del endpoint de transición ni un defecto de estado de negocio.
 
 El commit fuente `42ed511777741af35e730223bf8142d1f50d306a` añade a la spec existente la comprobación y aceptación del texto institucional después de EN_REVISION, OBSERVADA y APROBADA. El helper sigue verificando el host visible único y el mensaje exacto. No se cambia el producto ni se omite ninguna transición o aserción HTTP. Pruebas locales no ejecutadas por instrucción. Gate del SHA que incluye esta corrección y el expediente actualizado pendiente.
+
+## Quinto Quality Gate: ciclo de vida de familia en navegador
+
+El Gate [50550515029](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50550515029), sobre el commit documental `3c20312c093155b9c635ad69393391af1cfbb1dc`, concluyó `FAILURE`. El job de alcance pasó; el job integral compiló y completó los controles previos. Backend reportó 1.691 aprobadas, 19 omitidas y 0 fallidas; auditoría npm completa pasó. El E2E H08 llegó al baseline y falló en el clic de “Archivar” después de desactivar la familia: la notificación de éxito de desactivación había quedado abierta. El log confirma que el botón estaba presente, pero el diálogo institucional requería aceptación y mantenía bloqueada la interfaz. No se observó error en la solicitud de archivado ni inconsistencia de persistencia; el test ni siquiera pudo iniciar esa acción.
+
+La migración de resultados de P11-R9 a la notificación institucional también afecta consumidores E2E del ciclo de familia, no solo Block 7. H08 seguía esperando el comportamiento no bloqueante de avisos previos. El commit fuente `94b8975e1fa7a9c1c23399f9637103e49d497f7e` modifica únicamente `frontend/rl-app/e2e/h08-family-lifecycle-real.spec.ts`: añade un helper que comprueba diálogo institucional visible, contenido exacto, una sola instancia y aceptación. Lo aplica a los resultados de desactivar/archivar/restaurar/activar familias, cambiar vigencia de versión, guardar/verificar/publicar el formulario y guardar el borrador de evaluación. Se conservan las confirmaciones previas, llamadas HTTP, estados, comprobaciones de historial y controles de integridad. Ningún código productivo ni fixture institucional fue modificado. Pruebas locales no ejecutadas por orden. Gate del SHA que contiene esta corrección pendiente.

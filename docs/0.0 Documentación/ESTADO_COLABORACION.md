@@ -8456,3 +8456,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Evidencia:** expediente, matriz, índice y SHA256SUMS R9 actualizados; publicación del nuevo delta y Gate CI siguiente pendientes.
 - **Preservación:** sin escrituras Oracle institucionales, sin `main`, producción ni P01–P10. Archivos ajenos no rastreados intactos y fuera del stage. Respaldo manifiesto `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`.
 - **Siguiente:** validar documentación/hashes/diff, stage selectivo, push/readback y esperar el Gate automático. UAT Javier y revisión independiente CHAT pendientes.
+
+## ESTADO VIGENTE — 2026-12-19 17:06 -06:00 — COD — Issue #66 P11-R9, H08 E2E corregido; CI pendiente
+
+- **Punto:** P11-R9 exclusivamente; P11 no cerrado/certificado; P12 `NOT_AUTHORIZED`.
+- **CI:** Gate [50550515029](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50550515029) FAILURE por aviso institucional no aceptado en el E2E H08; el primer control de ciclo de familia pasó y el clic Archivar quedó bloqueado. Backend 1.691 pass/19 skip/0 fail; npm audit completo PASS.
+- **Corrección:** source `94b8975e1fa7a9c1c23399f9637103e49d497f7e`, solo spec H08: valida el diálogo institucional real, copy, unicidad y aceptación tras cada mutación de familia/versión/publicación/borrador. Producto sin cambios. Pruebas locales no ejecutadas por orden.
+- **Evidencia:** expediente/matriz/INDEX/manifest SHA-256 R9 actualizados; push/readback y Gate siguiente pendientes.
+- **Preservación:** Oracle institucional, `main`, producción, P01–P10 y archivos no rastreados ajenos preservados. Respaldo manifiesto `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`.
+- **Siguiente:** verificar JSON, hashes y diff; stage solo R9, publicar y esperar CI. UAT Javier y revisión CHAT pendientes.
