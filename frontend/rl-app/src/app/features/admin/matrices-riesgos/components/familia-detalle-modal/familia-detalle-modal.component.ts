@@ -210,7 +210,7 @@ export class FamiliaDetalleModalComponent implements OnChanges, AfterViewInit, O
       },
       error: error => {
         if (solicitudResumen !== this.secuenciaResumen) return;
-        this.mostrarFeedbackVersiones('error', this.obtenerMensajeError(error, 'No se pudo actualizar el resumen de la familia.'));
+        this.mostrarFeedbackVersiones(this.obtenerMensajeError(error, 'No se pudo actualizar el resumen de la familia.'));
       }
     });
   }

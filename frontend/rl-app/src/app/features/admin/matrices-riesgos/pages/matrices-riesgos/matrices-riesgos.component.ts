@@ -5153,7 +5153,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   private mostrarMensaje(texto: string): void {
     const scope = this.obtenerScopeAlerta();
     this.limpiarAutoDismiss(scope);
-    this.establecerError(scope, null);
+    this.establecerAlerta(scope, null, null);
     this.establecerMensaje(scope, texto);
     void this.notification.notify({
       title: 'Operación completada',
