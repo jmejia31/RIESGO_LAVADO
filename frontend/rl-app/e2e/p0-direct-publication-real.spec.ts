@@ -65,7 +65,12 @@ test('P0 certifica publicacion directa de DRAFT mediante Angular, API y Oracle X
   expect(post.status()).toBeLessThan(300);
 
   await readback;
-  await expect(builder.locator('[data-uat="feedback-form-builder-success"]')).toContainText('publicada correctamente');
+  const notification = page.getByRole('dialog', { name: /Notificación institucional/ });
+  await expect(notification).toBeVisible();
+  await expect(notification).toContainText('Versión publicada correctamente. La versión quedó publicada y vigente; su definición histórica permanece protegida contra modificaciones.');
+  await expect(page.locator('.institutional-confirmation')).toHaveCount(1);
+  await notification.getByRole('button', { name: 'Aceptar', exact: true }).click();
+  await expect(notification).toHaveCount(0);
   const final = await snapshot();
   expect(final).toMatchObject({ familyId: fixture.familyId, familyCode: fixture.familyCode, state: 'PUBLISHED', vigency: 1, auditCount: 1 });
 
