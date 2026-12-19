@@ -8326,3 +8326,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Preservación:** no se ejecutaron pruebas ni se modificó Oracle institucional, historial, recursos de cálculo, P01–P10, `main` o producción. Archivos de propietario/no rastreados fuera de stage.
 - **Expediente:** addendum R4 en `docs/certificaciones/ISSUE-66-P11-SEGURIDAD-MULTIUSUARIO-2026-12-18.md`; recalcular sidecar y completar metadatos al finalizar push/CI.
 - **Estado:** P11 no certificado; push consolidado, Quality Gate, revisión independiente CHAT y aceptación UAT de Javier pendientes.
+
+## ESTADO VIGENTE — 2026-12-18 — COD — Issue #66 P11 R5
+
+- **Punto activo:** P11 exclusivamente; P01–P10 preservados; P12=NOT_AUTHORIZED.
+- **Gate actual:** `50429696799` FAILURE sobre `fd1b1afb417893a4f4d6b522017bd9c0fdd07b61`. Checks R4 de lectura por módulo y denegación de publicación a Analista pasaron; falló la expectativa antigua de 400 cuando el admin aprobador 1003 publicó IF (actual 200).
+- **Política aplicada:** la decisión GTIC no exige separar actores de aprobación y publicación; se mantienen autenticación, módulo efectivo, transición, PublicationGate y auditoría. Otro actor/motivo no puede reclamar el reintento publicado; respuesta esperada 409.
+- **Delta:** commit de prueba `3d74abc3387edca26b848bb583118972a16fa355`, misma prueba Oracle XE, sin cambios productivos ni de datos. Diff estático revisado y `git diff --check` PASS.
+- **Pruebas:** CI del nuevo SHA pendiente. No se ejecutó ninguna prueba/build local por orden expresa.
+- **Estado de colaboración:** expediente R5 en actualización. Sin cambios a Oracle institucional, datos históricos, funciones/cálculos, `main`, producción o P01–P10; archivos ajenos fuera de stage. P11 no certificado; aceptación de Javier y revisión independiente CHAT pendientes.
