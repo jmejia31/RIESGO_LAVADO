@@ -24,7 +24,7 @@ ISO 26000 se usa únicamente como orientación de responsabilidad, transparencia
 |---|---:|---|
 | Plantillas Angular | 39 (29 externas, 10 inline) | Revisadas |
 | Rutas y resolver | 14 declaraciones/entradas | Revisados |
-| Elementos `<button>` | 439 | 394 comandos y 45 controles especializados/file-picker; 0 sin clasificación |
+| Elementos `<button>` | 439 | 395 comandos y 44 controles especializados; 0 sin clasificación |
 | Falsos positivos contextuales | 14 | Conciliados manualmente |
 | Interacciones que no usan `<button>` | 33 | Inventariadas |
 | Claves de iconos / tipo TS | 55 / 55 | Cada geometría y consumer inventariado |
@@ -36,7 +36,7 @@ ISO 26000 se usa únicamente como orientación de responsabilidad, transparencia
 | Hojas CSS con construcciones tipo icono | 2 de 13 | Revisadas; no se encontraron consumidores de una biblioteca de iconos paralela |
 | Hallazgos estáticos sin resolver | 0 | Revisión independiente y UAT visual siguen pendientes |
 
-El registro bidireccional está en `action-icon-registry.csv` y `action-icon-semantic-standards.csv`; las acciones sin icono también están en `action-controls.csv` y `nonbutton-interactions.csv`. Los tres iconos registrados sin uso actual no se eliminaron ni se declararon defectuosos. Un alias de geometría no sustituye el nombre accesible ni transforma dos intenciones en una acción.
+El registro bidireccional está en `action-icon-registry.csv` y `action-icon-semantic-standards.csv`; las acciones sin icono también están en `action-controls.csv` y `nonbutton-interactions.csv`. El selector/arrastre compartido de archivos se clasifica como comando `upload`, porque es un botón accionable con icono y nombre accesible, no como excepción fuera de la semántica de acciones. Los tres iconos registrados sin uso actual no se eliminaron ni se declararon defectuosos. Un alias de geometría no sustituye el nombre accesible ni transforma dos intenciones en una acción.
 
 ## Causa y correcciones
 
@@ -58,9 +58,15 @@ La corrección en `796ae3905b84b694264587f41a8f86ddbb07e74f` conserva el cierre 
 
 El Gate [50517091796](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50517091796) confirmó `DYNAMIC_THEME_VALIDATOR=PASS`, `MODAL_STANDARD_VALIDATOR=PASS` y `SECURITY_AUDIT=PASS`, pero terminó FAILURE en Block7: `TS7006` para `mensaje` en el `map` de `usuarios.component.ts:320`. El origen está en la sanitización R8 de `3bd169ed74a05ed9502ae69fd9c58492d31971b9`, porque `Array.isArray` trata elementos como `any` bajo strict. El intento `611472c7` tipó el callback de `map`; el Gate [50518371899](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50518371899) pasó el map pero detectó que el predicado `filter` seguía sin tipo explícito (`usuarios.component.ts:320:93`). El fix definitivo `7c79a7469903855e39de42532d84cc01492f201a` declara el resultado del map como `string | null` y el elemento del predicate como `string | null`, estrechándolo a `string` solo cuando no es null. Se conserva la sanitización; no cambian datos, permisos ni mensajes. El Gate que confirme compilación y Block7 E2E sobre este SHA está pendiente.
 
+### Quality Gate 50527945352 y corrección focal
+
+El Gate [50527945352](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50527945352) validó los controles previos, compilación, auditoría de dependencias y los jobs backend/Oracle XE; solo falló `Run repository quality gates`, donde Angular registró 1.331 aprobadas y 15 fallidas de 1.346. El log directo del job `155907815595` atribuye las fallas: (a) la regresión semántica no reconocía los dos controles accesibles de selección de familia y el selector/arrastre de archivos, y comparaba el orden expand/collapse como lista; (b) dos expectativas HTTP comparaban URL sin query params; (c) tres expectativas de scope esperaban `global` donde la consulta maneja localmente sus errores; (d) una prueba esperaba icono `delete` para `Retirar`, aunque el contrato del control y el registro central corresponden a `deactivate`; (e) cuatro expectativas de mensajes conservaban textos técnicos/genéricos anteriores frente al mensaje institucional seguro; (f) dos expectativas de eliminación usaban una cadena distinta a la respuesta vigente. Estas eran expectativas/cobertura desactualizadas: se alinearon al comportamiento y estándar ya implementados, sin desactivar assertions.
+
+Una falla sí identificó un defecto real de metadatos: la prueba de diagnóstico esperaba el tipo `HttpErrorResponse`, pero el utilitario devolvía `Error`. En el commit correctivo `15e12ab545d657747fa9aa9b5044dddae5fe0da5`, `resumenErrorTecnico` identifica explícitamente `HttpErrorResponse`, conserva solo tipo y estado HTTP, y nunca conserva payload, mensaje o stack. La regresión global ahora exige la semántica de selección de familia y de `upload`; el inventario pasa a 395 comandos y 44 controles especializados, 439 en total. Los iconos aprobados y las superficies de exportación no se modificaron.
+
 ## Matriz completa y artefactos
 
-- [`action-controls.csv`](action-controls.csv): acción, ruta, archivo/línea, binding/handler, icono y expectativa semántica; incluye controles de comandos y especializados.
+- [`action-controls.csv`](action-controls.csv): acción, ruta, archivo/línea, binding/handler, icono y expectativa semántica; el selector accesible de archivos se clasifica como comando `upload`, junto con los controles especializados restantes.
 - [`action-icon-registry.csv`](action-icon-registry.csv): cada clave tipada, hash de geometría, aliases exactos y ubicaciones consumidoras.
 - [`action-icon-semantic-standards.csv`](action-icon-semantic-standards.csv): canon semántico para las claves registradas.
 - [`dynamic-icon-renderer-consumers.csv`](dynamic-icon-renderer-consumers.csv): consumidores que construyen iconos dinámicamente.
@@ -74,11 +80,11 @@ El Gate [50517091796](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/505
 ## Pruebas, evidencia y límites
 
 - Pruebas nuevas/ajustadas están en las specs listadas en `confirmation-error-flow.csv` y en `institutional-notification.service.spec.ts`, `user-message.util.spec.ts`, `global-http-state.service.spec.ts` y `ux-action-icon-only.regression.spec.ts`.
-- **Pruebas locales/build/lint/Docker/Oracle XE/Playwright: no ejecutadas**, conforme a la orden R8. No se informa PASS local. `git diff --check` y la verificación de los 15 hashes del manifiesto se ejecutaron y aprobaron.
-- El push inicial `aad3833d98e4cfb7b4a973f0724e77a4ec9c3991` reveló el falso negativo del detector; el Gate `50517091796` confirmó el tema pero detectó tipado estricto de Usuarios. El Gate `50518371899` confirmó el tema y no aceptó el tipado parcial del map porque el predicado `filter` seguía implícitamente `any`. El ajuste completo `7c79a7469903855e39de42532d84cc01492f201a` y este addendum se publicarán selectivamente; no se relanzará manualmente ningún run. La validación final de CI sigue pendiente. Los artefactos no rastreados ajenos siguen fuera del stage.
+- **Pruebas locales/build/lint/Docker/Oracle XE/Playwright: no ejecutadas**, conforme a la orden R8. No se informa PASS local. `git -c core.whitespace=cr-at-eol diff --check` se usa para respetar los finales CRLF del repositorio. Los hashes se recalculan después de consolidar este expediente.
+- Los Gates `50517091796` y `50518371899` llevaron a completar el tipado estricto de Usuarios. El Gate `50527945352` expuso los contratos Angular y el defecto real de metadatos HTTP descritos arriba. La corrección fuente `15e12ab545d657747fa9aa9b5044dddae5fe0da5` y este expediente se publicarán selectivamente en un único push; no se iniciará ni cancelará manualmente Actions. El Gate automático del SHA publicado queda pendiente. Los archivos no rastreados ajenos permanecen fuera del stage.
 - **UAT visual: pendiente de Javier.** Revisión independiente de CHAT: pendiente. No se afirma aprobación visual ni certificación integral de P11.
 - No hubo cambios a Oracle institucional, `main`, producción, motor de cálculo, fórmulas, permisos ni fases P01–P10. P12 permanece `NOT_AUTHORIZED`.
 
 ## Dictamen
 
-La inspección estática del conjunto inventariado quedó conciliada. El detector de tema pasó; el primer arreglo de tipos fue incompleto y el Gate siguiente localizó el parámetro del predicado. El map y el filter están tipados explícitamente en el SHA actual, pendiente de CI. `P11-R8` requiere Gate verde, revisión independiente de CHAT y UAT visual de Javier. **P11 no se declara certificado ni cerrado. P12 no se inicia.**
+La inspección estática del conjunto inventariado quedó conciliada, con 439 botones clasificados y cobertura semántica ampliada. El Gate 50527945352 distinguió las expectativas desactualizadas de pruebas de una brecha real de metadatos; se corrigieron esos puntos sin debilitar assertions. No se ejecutaron pruebas locales. El Gate automático del SHA publicado queda pendiente; también se requieren revisión independiente de CHAT y UAT visual de Javier. **P11 no se declara certificado ni cerrado. P12 no se inicia.**

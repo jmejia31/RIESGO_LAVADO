@@ -1,11 +1,11 @@
 {
-  "source_sha": "7c79a7469903855e39de42532d84cc01492f201a",
+  "source_sha": "15e12ab545d657747fa9aa9b5044dddae5fe0da5",
   "template_sources": 39,
   "external_html": 29,
   "inline_templates": 10,
   "button_elements": 439,
-  "command_buttons": 394,
-  "specialized_or_filepicker_buttons": 45,
+  "command_buttons": 395,
+  "specialized_or_filepicker_buttons": 44,
   "other_buttons": 0,
   "action_button_findings": [],
   "registry_keys": 55,
@@ -32,15 +32,15 @@
   ],
   "action_control_inventory_dynamic_icon_expressions": 13,
   "action_control_inventory_command_status": {
-    "PASS": 394,
-    "OUT_OF_SCOPE_CONTROL": 45
+    "PASS": 395,
+    "OUT_OF_SCOPE_CONTROL": 44
   },
   "inventory_refresh": "route scopes and dynamic Angular action/icon/ARIA bindings reconciled with source templates; production consumer references include Angular templates and renderActionIconSvg/dialog options.",
   "baseline_sha": "2f1d24290e8429540bb5dfc6a5e2bdfc1b995237",
   "analysis_mode": "Reviewed source at SOURCE_CODE_SHA; inventory generated from this source tree. No runtime UAT or local tests were executed.",
   "action_control_findings": {
-    "command_pass": 394,
-    "specialized_controls_reviewed": 45,
+    "command_pass": 395,
+    "specialized_controls_reviewed": 44,
     "unresolved": 0,
     "contextual_or_dynamic_false_positives_manually_reconciled": 14
   },
@@ -55,7 +55,7 @@
   },
   "coverage_reconciliation": {
     "button_total": 439,
-    "command_buttons_plus_specialized_controls": "394+45=439",
+    "command_buttons_plus_specialized_controls": "395+44=439",
     "action_controls_unresolved": 0,
     "feedback_call_sites": 132,
     "live_region_marker_occurrences": 125,
@@ -92,8 +92,8 @@
     "template_sources": 39,
     "route_declarations_and_resolver": 14,
     "template_buttons": 439,
-    "command_buttons": 394,
-    "specialized_controls": 45,
+    "command_buttons": 395,
+    "specialized_controls": 44,
     "action_icon_registry_keys": 55,
     "typed_keys": 55,
     "icon_geometry_groups": 45,
@@ -110,7 +110,7 @@
     "stylesheet_files_scanned": 13
   },
   "audit_limit": "Source/static audit only. Local builds, tests and visual browser UAT were not run as instructed; GitHub Actions and owner UAT remain independent evidence.",
-  "evidence_commit_sha": "aad3833d98e4cfb7b4a973f0724e77a4ec9c3991",
+  "evidence_commit_sha": "POST_PUBLICATION_SHA_REPORTED_IN_ISSUE_HANDOFF",
   "quality_gate_history": {
     "initial_run_id": "50515998645",
     "initial_result": "FAILURE",
@@ -126,6 +126,16 @@
     "followup_run_id": "50518371899",
     "followup_run_status": "FAILURE_BLOCK7_ANGULAR_TS7006_FILTER_CALLBACK",
     "final_compile_fix_commit": "7c79a7469903855e39de42532d84cc01492f201a",
-    "followup_gate_status": "PENDING_GITHUB_ACTIONS"
+    "followup_gate_status": "FAILURE_ANGULAR_STALE_EXPECTATIONS_AND_HTTP_METADATA",
+    "failure_run_id": "50527945352",
+    "failure_run_sha": "7c1a2726e02964f25f9c50eb683be410a833f2f4",
+    "failure_job_id": "155907815595",
+    "angular_tests_passed": 1331,
+    "angular_tests_failed": 15,
+    "angular_tests_total": 1346,
+    "failure_classification": "14_STALE_TEST_CONTRACTS_OR_SEMANTIC_COVERAGE;1_REAL_HTTP_ERROR_METADATA_DEFECT",
+    "corrective_source_sha": "15e12ab545d657747fa9aa9b5044dddae5fe0da5",
+    "corrective_changes": "Align affected Angular contracts; cover family/file-picker action semantics; report HttpErrorResponse type without payload; inventory 395 commands and 44 specialized controls.",
+    "corrective_gate_status": "PENDING_AUTOMATIC_GITHUB_ACTIONS"
   }
 }

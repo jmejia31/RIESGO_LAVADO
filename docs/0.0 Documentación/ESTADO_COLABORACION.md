@@ -8390,3 +8390,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Gate [50518371899](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50518371899) repitió `TS7006`, ahora en el parámetro del predicado `.filter` (`usuarios.component.ts:320:93`); confirma que el tipado inicial del `.map` fue incompleto. El validador de tema y modal y el audit npm aprobaron.
 - Fix final `7c79a7469903855e39de42532d84cc01492f201a`: el callback `map` declara `unknown -> string | null` y el predicado recibe `string | null` antes de narrowing. Sin cambio funcional del saneamiento.
 - `git diff --check` PASS; no se ejecutaron validaciones locales prohibidas. Gate de Actions posterior pendiente. Stage selectivo preserva archivos ajenos; P11 no certificado, CHAT/UAT pendientes y `P12=NOT_AUTHORIZED`.
+
+## ESTADO VIGENTE — 2026-12-19 — COD — Issue #66 P11 R8, Gate Angular correctivo pendiente
+
+- **Punto activo:** P11-R8; conservar íntegros P01–P10. `P12=NOT_AUTHORIZED`.
+- **Base:** `desarrollo` estaba sincronizada en `7c1a2726e02964f25f9c50eb683be410a833f2f4`; último Gate `50527945352` FAILURE en pruebas Angular (1.331 pass / 15 fail / 1.346). El job de compilación, backend/Oracle XE y auditorías requeridas terminó correctamente.
+- **Hallazgos/fix:** catorce fallos correspondían a contratos/cobertura de pruebas desactualizados; uno reveló que metadatos `HttpErrorResponse` salían como `Error`. Corrección fuente y pruebas en `15e12ab545d657747fa9aa9b5044dddae5fe0da5`. Se mantienen UX, seguridad, iconos exportados y scopes funcionales; inventario 439 controles actualizado a 395 comandos + 44 especializados.
+- **Archivos del delta:** 9 fuentes/specs Angular; expediente P11-R8, inventario CSV/JSON, índice, manifiesto SHA-256, esta bitácora y estado colaborativo. Ver commit de evidencia reportado en la entrega de Issue #66.
+- **Verificación:** análisis de logs del run indicado y revisión estática; `git -c core.whitespace=cr-at-eol diff --check` PASS. No pruebas/build/lint/instalaciones/Docker/Oracle XE/Playwright locales por orden expresa. Push selectivo único y CI automático del SHA definitivo pendientes hasta cerrar esta intervención.
+- **Límites:** sin datos Oracle institucionales, `main`, producción ni cambios P01–P10. Archivos no rastreados del propietario fuera del stage. Sin UAT visual local.
+- **Cierre:** pendiente Quality Gate automático del SHA publicado, revisión independiente de CHAT y UAT de Javier; P11 no certificado. Detenerse en P11-R8; no iniciar P12.
