@@ -2,8 +2,8 @@ using System;
 using System.Globalization;
 using System.Security.Claims;
 using System.Threading.Tasks;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Mvc;
 using RL.API.Features.MatricesRiesgos.Contracts;
 
 namespace RL.API.Core.Security;
@@ -13,7 +13,8 @@ namespace RL.API.Core.Security;
 /// filter only; endpoint authentication and live module authorization remain
 /// enforced by [Authorize] and [ModuloAuthorize].
 /// </summary>
-public sealed class AuthenticatedRegistrarScopeActionFilter : IAsyncActionFilter
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = false, Inherited = true)]
+public sealed class AuthenticatedRegistrarScopeActionFilter : Attribute, IAsyncActionFilter
 {
     private const string AllInScopeMode = "TODOS_EN_ALCANCE";
     private const string OwnRecordsMode = "PROPIOS";

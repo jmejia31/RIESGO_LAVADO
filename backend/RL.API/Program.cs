@@ -12,7 +12,6 @@ using RL.API.Infrastructure.Health;
 using RL.API.Infrastructure.Http;
 using RL.API.Infrastructure.RateLimiting;
 using RL.API.Infrastructure.Reporting;
-using RL.API.Core.Security;
 using RL.API.Middleware;
 using RL.API.Features.Auditoria.Application;
 using RL.API.Features.Auditoria.Persistence;
@@ -63,7 +62,6 @@ builder.Host.UseSerilog();
 
 // Proceso HTTP: habilita controladores y serialización JSON para exponer contratos REST limpios.
 builder.Services.AddControllersWithViews()
-    .AddMvcOptions(options => options.Filters.Add(new AuthenticatedRegistrarScopeActionFilter()))
     .AddNewtonsoftJson(opts =>
     {
         opts.SerializerSettings.ReferenceLoopHandling = Newtonsoft.Json.ReferenceLoopHandling.Ignore;

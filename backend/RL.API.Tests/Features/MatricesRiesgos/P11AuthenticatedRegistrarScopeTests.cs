@@ -17,6 +17,15 @@ namespace RL.API.Tests.Features.MatricesRiesgos;
 
 public sealed class P11AuthenticatedRegistrarScopeTests
 {
+    [Fact]
+    public void RegistrarScopeFilter_IsAppliedToMatrixQueriesAndTheirExports()
+    {
+        Assert.NotNull(typeof(RL.API.Features.MatricesRiesgos.MatricesRiesgosController)
+            .GetCustomAttribute<AuthenticatedRegistrarScopeActionFilter>());
+        Assert.NotNull(typeof(RL.API.Features.MatricesRiesgos.MatricesRiesgosReportesController)
+            .GetCustomAttribute<AuthenticatedRegistrarScopeActionFilter>());
+    }
+
     [Theory]
     [InlineData("TODOS_EN_ALCANCE", null, true)]
     [InlineData("TODOS_EN_ALCANCE", 42, false)]

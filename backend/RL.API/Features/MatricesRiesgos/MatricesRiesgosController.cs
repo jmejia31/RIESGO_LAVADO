@@ -20,6 +20,7 @@ namespace RL.API.Features.MatricesRiesgos;
 [ApiController]
 [Authorize]
 [ModuloAuthorize(10)]
+[AuthenticatedRegistrarScopeActionFilter]
 [Route("api/matrices-riesgos")]
 [Produces("application/json")]
 public sealed class MatricesRiesgosController : ControllerBase
