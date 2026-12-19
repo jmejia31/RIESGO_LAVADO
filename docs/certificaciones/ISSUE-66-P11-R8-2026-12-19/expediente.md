@@ -3,10 +3,10 @@
 **Autor:** COD (CODEX)
 **Rama:** `desarrollo`
 **SHA base comprobado:** `2f1d24290e8429540bb5dfc6a5e2bdfc1b995237`
-**SOURCE_CODE_SHA:** `7c79a7469903855e39de42532d84cc01492f201a` (implementación R8, validador dinámico y tipado explícito del feedback de Usuarios).
-**EVIDENCE_COMMIT_SHA:** `aad3833d98e4cfb7b4a973f0724e77a4ec9c3991` (primera publicación del inventario y su índice).
-**FINAL_PUBLISHED_SHA:** pendiente de publicar el delta correctivo con este addendum y verificar el SHA remoto.
-**GITHUB_REMOTE_VERIFIED:** el SHA `aad3833d98e4cfb7b4a973f0724e77a4ec9c3991` fue verificado; reverificación del SHA correctivo pendiente.
+**SOURCE_CODE_SHA:** `15e12ab545d657747fa9aa9b5044dddae5fe0da5` (corrección focal de CI, contratos y metadatos HTTP; cambios fuente R8 previos preservados).
+**EVIDENCE_COMMIT_SHA:** `POST_PUBLICATION_SHA_REPORTED_IN_ISSUE_HANDOFF` (el commit documental posterior al Gate se informará en el comentario final).
+**FINAL_PUBLISHED_SHA:** `POST_PUBLICATION_SHA_REPORTED_IN_ISSUE_HANDOFF`.
+**GITHUB_REMOTE_VERIFIED:** `b3c469716225c23081a736994ddc785e83b2b602` fue leído en `origin/desarrollo`; el commit del addendum final se verificará tras publicarlo.
 **Respaldo reutilizado:** `database_custodia_local/Respaldos/Issue-66-Punto-11/issue66-p11-baseline-7cba8bc3.bundle`; SHA-256 `AABEF1890961134FD48C43D290670AC0F08E184C24696368E0E7428761372037`.
 **Control CI heredado:** [Quality Gate R7 50452050802](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50452050802), SUCCESS en el SHA R7 `2e54112017e2be213e7128f0beaeacde4b235d52`; no certifica este delta.
 
@@ -80,11 +80,19 @@ Una falla sí identificó un defecto real de metadatos: la prueba de diagnóstic
 ## Pruebas, evidencia y límites
 
 - Pruebas nuevas/ajustadas están en las specs listadas en `confirmation-error-flow.csv` y en `institutional-notification.service.spec.ts`, `user-message.util.spec.ts`, `global-http-state.service.spec.ts` y `ux-action-icon-only.regression.spec.ts`.
-- **Pruebas locales/build/lint/Docker/Oracle XE/Playwright: no ejecutadas**, conforme a la orden R8. No se informa PASS local. `git -c core.whitespace=cr-at-eol diff --check` se usa para respetar los finales CRLF del repositorio. Los hashes se recalculan después de consolidar este expediente.
-- Los Gates `50517091796` y `50518371899` llevaron a completar el tipado estricto de Usuarios. El Gate `50527945352` expuso los contratos Angular y el defecto real de metadatos HTTP descritos arriba. La corrección fuente `15e12ab545d657747fa9aa9b5044dddae5fe0da5` y este expediente se publicarán selectivamente en un único push; no se iniciará ni cancelará manualmente Actions. El Gate automático del SHA publicado queda pendiente. Los archivos no rastreados ajenos permanecen fuera del stage.
+- **Pruebas locales/build/lint/Docker/Oracle XE/Playwright: no ejecutadas**, conforme a la orden R8. No se informa PASS local. `git -c core.whitespace=cr-at-eol diff --check` se usó para respetar los finales CRLF del repositorio. El Quality Gate automático del SHA publicado `b3c469716225c23081a736994ddc785e83b2b602` terminó `SUCCESS`: [run 50532406519](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50532406519), ambos jobs SUCCESS; el job principal `155921734701` completó build Release, ESLint, controles institucionales, Oracle XE, pruebas de repositorio, contenedores y controles de dependencias.
+- Los Gates `50517091796` y `50518371899` llevaron a completar el tipado estricto de Usuarios. El Gate `50527945352` expuso los contratos Angular y el defecto real de metadatos HTTP descritos arriba. La corrección fuente `15e12ab545d657747fa9aa9b5044dddae5fe0da5` y el expediente se publicaron en `desarrollo`; el run automático `50532406519` finalizó SUCCESS para el commit de punta `b3c469716225c23081a736994ddc785e83b2b602`. No se inició ni canceló manualmente Actions. Los archivos no rastreados ajenos permanecieron fuera del stage.
 - **UAT visual: pendiente de Javier.** Revisión independiente de CHAT: pendiente. No se afirma aprobación visual ni certificación integral de P11.
 - No hubo cambios a Oracle institucional, `main`, producción, motor de cálculo, fórmulas, permisos ni fases P01–P10. P12 permanece `NOT_AUTHORIZED`.
 
 ## Dictamen
 
-La inspección estática del conjunto inventariado quedó conciliada, con 439 botones clasificados y cobertura semántica ampliada. El Gate 50527945352 distinguió las expectativas desactualizadas de pruebas de una brecha real de metadatos; se corrigieron esos puntos sin debilitar assertions. No se ejecutaron pruebas locales. El Gate automático del SHA publicado queda pendiente; también se requieren revisión independiente de CHAT y UAT visual de Javier. **P11 no se declara certificado ni cerrado. P12 no se inicia.**
+La inspección estática del conjunto inventariado quedó conciliada, con 439 botones clasificados y cobertura semántica ampliada. El Gate 50527945352 distinguió las expectativas desactualizadas de pruebas de una brecha real de metadatos; se corrigieron esos puntos sin debilitar assertions. No se ejecutaron pruebas locales. El Gate automático 50532406519 terminó SUCCESS sobre `b3c469716225c23081a736994ddc785e83b2b602`. Se requieren revisión independiente de CHAT y UAT visual de Javier; la evidencia está lista para ambas revisiones. **P11 no se declara certificado ni cerrado. P12 no se inicia.**
+
+### Resultado final del Quality Gate y estado de la entrega
+
+- **Run automático:** [Quality Gates 50532406519](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50532406519), asociado al SHA publicado `b3c469716225c23081a736994ddc785e83b2b602`; job de control de alcance y job integral concluyeron `SUCCESS`, sin pasos fallidos.
+- **Controles observados:** el job integral finalizó con éxito incluyendo .NET analyzers, ESLint, build Release, pruebas del repositorio, controles estáticos de UI, suites Oracle XE desechables, validación de contenedores y npm audit. No se reprodujeron estos controles localmente.
+- **Fuente correctiva:** `15e12ab545d657747fa9aa9b5044dddae5fe0da5`. **Commit de evidencia previo al addendum final:** `b3c469716225c23081a736994ddc785e83b2b602`; `origin/desarrollo` fue leído y coincidía con ese SHA. El commit que actualiza este resultado posterior al Gate se reportará en el comentario final de la Issue.
+- **Resultado del control de cambios:** el follow-up actual solo consolida metadatos de Gate, bitácora y estado; no altera código ni artefactos de inventario. El hash del expediente se registra en `SHA256SUMS.txt`; el manifiesto excluye su propio hash.
+- **Pendientes externos:** revisión independiente de CHAT y aceptación visual/funcional de Javier. La aprobación del Gate no sustituye esas revisiones; `P11_CERTIFIED=NO`, `P12=NOT_AUTHORIZED`.

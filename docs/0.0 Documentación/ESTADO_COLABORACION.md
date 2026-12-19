@@ -8400,3 +8400,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Verificación:** análisis de logs del run indicado y revisión estática; `git -c core.whitespace=cr-at-eol diff --check` PASS. No pruebas/build/lint/instalaciones/Docker/Oracle XE/Playwright locales por orden expresa. Push selectivo único y CI automático del SHA definitivo pendientes hasta cerrar esta intervención.
 - **Límites:** sin datos Oracle institucionales, `main`, producción ni cambios P01–P10. Archivos no rastreados del propietario fuera del stage. Sin UAT visual local.
 - **Cierre:** pendiente Quality Gate automático del SHA publicado, revisión independiente de CHAT y UAT de Javier; P11 no certificado. Detenerse en P11-R8; no iniciar P12.
+
+## ESTADO VIGENTE — 2026-12-19 — COD — Issue #66 P11 R8, Gate SUCCESS; revisión y UAT pendientes
+
+- **Fuente corregida:** `15e12ab545d657747fa9aa9b5044dddae5fe0da5`; inventario/expediente publicado en `b3c469716225c23081a736994ddc785e83b2b602`, readback de `origin/desarrollo` verificado antes del addendum documental.
+- **Quality Gate:** [50532406519](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50532406519) finalizó `SUCCESS`; los jobs `155921658814` y `155921734701` terminaron exitosamente y no reportaron pasos fallidos. Gate incluyó build Release, pruebas, XE desechable, lint/analyzers, contenedores y npm audit. No se ejecutaron pruebas locales.
+- **Evidencias:** inventario estático exhaustivo, matriz de corrección, manifiesto SHA-256 y expediente en `docs/certificaciones/ISSUE-66-P11-R8-2026-12-19/`; índice actualizado con el resultado. El follow-up actual es solo documental y registra el Gate final.
+- **Estado:** `P11-R8=READY_FOR_INDEPENDENT_REVIEW_AND_OWNER_UAT`; `P11_CERTIFIED=NO`. La revisión de CHAT y UAT visual/funcional de Javier siguen pendientes; no se afirma aceptación final. `P12=NOT_AUTHORIZED`.
+- **Protecciones:** sin escrituras Oracle institucionales, sin modificaciones a `main`, producción, motor matemático, permisos o P01–P10. Archivos ajenos no rastreados se mantienen fuera del stage. Publicar addendum documental selectivamente y verificar el SHA remoto.

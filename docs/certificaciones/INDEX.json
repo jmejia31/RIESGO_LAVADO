@@ -1025,16 +1025,18 @@
       "corrective_base_sha": "7c1a2726e02964f25f9c50eb683be410a833f2f4",
       "source_code_sha": "15e12ab545d657747fa9aa9b5044dddae5fe0da5",
       "evidence_commit_sha": "POST_PUBLICATION_SHA_REPORTED_IN_ISSUE_HANDOFF",
-      "evidence_sha256": "de5183c20e3de0da593d50a383fdfccaac4e374eb7a60e7414b2c5b23780cd16",
+      "evidence_sha256": "6934a02de715319a21ea96d250594ddfa728f325a36921cc33c6498a12feb0b8",
       "evidence_manifest": "ISSUE-66-P11-R8-2026-12-19/SHA256SUMS.txt",
       "issue": "https://github.com/jmejia31/RIESGO_LAVADO/issues/66",
       "github_evidence_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/ISSUE-66-P11-R8-2026-12-19/expediente.md",
       "github_evidence_index_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/INDEX.json",
       "github_signoff_url": "https://github.com/jmejia31/RIESGO_LAVADO/issues/66",
-      "github_remote_verified": "POST_PUSH_REMOTE_READBACK_REQUIRED",
-      "quality_gate_status": "PENDING_AUTOMATIC_GATE_FOR_CORRECTIVE_SOURCE_SHA",
-      "quality_gate_url": "https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50527945352",
-      "security_scan": "NPM_AUDIT_PASS_RUN_50527945352;CORRECTIVE_GATE_PENDING",
+      "github_remote_verified": "YES_B3C469716225C23081A736994DDC785E83B2B602;FINAL_EVIDENCE_COMMIT_REPORTED_IN_ISSUE_HANDOFF",
+      "quality_gate_status": "SUCCESS",
+      "quality_gate_run_id": 50532406519,
+      "quality_gate_sha": "b3c469716225c23081a736994ddc785e83b2b602",
+      "quality_gate_url": "https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50532406519",
+      "security_scan": "NPM_AUDIT_PASS_RUN_50532406519",
       "review_ready": "YES_FOR_INDEPENDENT_REVIEW_AND_OWNER_UAT",
       "owner_visual_acceptance": "PENDING_JAVIER",
       "independent_review": "PENDING_CHAT",
@@ -1058,9 +1060,10 @@
       "failed_angular_gate_sha": "7c1a2726e02964f25f9c50eb683be410a833f2f4",
       "failed_angular_tests": "15/1346; 1331 passed",
       "corrective_source_sha": "15e12ab545d657747fa9aa9b5044dddae5fe0da5",
-      "corrective_gate_status": "PENDING_AUTOMATIC_GITHUB_ACTIONS"
+      "corrective_gate_status": "SUCCESS",
+      "corrective_gate_run_id": 50532406519
     }
   ],
   "last_updated": "2026-12-19",
-  "last_update_note": "Issue #66 P11 R8: se registran los 15 fallos Angular de 50527945352, su clasificación y el fix focal; Gate automático del SHA correctivo pendiente."
+  "last_update_note": "Issue #66 P11 R8: corrección focal de cinco fallos funcionales/14 contratos obsoletos; Gate automático 50532406519 SUCCESS para source 15e12ab y commit publicado b3c46971. UAT Javier y revisión independiente CHAT pendientes."
 }
