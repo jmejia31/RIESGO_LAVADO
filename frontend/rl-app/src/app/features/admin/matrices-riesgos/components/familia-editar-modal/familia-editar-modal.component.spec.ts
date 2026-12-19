@@ -391,6 +391,14 @@ describe('FamiliaEditarModalComponent — UI-FAM.4 + UI-FAM.QA', () => {
   });
 
   it('recarga y reporta el error cuando falla una operación de ciclo de vida', async () => {
+    service.obtenerFamiliaFormularioPorId.mockReturnValue(of({
+      ...familiaBase,
+      famActivo: false,
+      tieneVersionVigente: false,
+      famPredeterminada: false
+    }));
+    component.detalle.set({ ...familiaBase, famActivo: false, famPredeterminada: false });
+
     service.activarFamiliaFormulario.mockReturnValue(throwError(() => ({ error: { detail: 'No autorizado.' } })));
     component['cambiarEstado']('ACTIVADA');
     await estabilizarVista();

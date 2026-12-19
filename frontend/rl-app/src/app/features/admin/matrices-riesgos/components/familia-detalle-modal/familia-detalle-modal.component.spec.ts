@@ -34,6 +34,11 @@ describe('FamiliaDetalleModalComponent — UI-FAM.2', () => {
     totalVersiones: 3,
     tieneVersionVigente: true
   };
+  const familiaSinVigente: FamiliaFormularioDto = {
+    ...familia,
+    tieneVersionVigente: false,
+    famPredeterminada: false
+  };
 
   const versiones: VersionFormularioDto[] = [
     {
@@ -79,6 +84,9 @@ describe('FamiliaDetalleModalComponent — UI-FAM.2', () => {
       verUsrCreacion: 9
     }
   ];
+  const versionesSinVigente = versiones.map(version => version.verEstado === 'PUBLISHED'
+    ? { ...version, verEstado: 'RETIRED' as const, verVigente: false, verFechaFin: '2026-08-20T18:00:00' }
+    : version);
 
   beforeEach(async () => {
     const confirmation = { confirm: vi.fn().mockResolvedValue(true) };
@@ -344,7 +352,8 @@ describe('FamiliaDetalleModalComponent — UI-FAM.2', () => {
   });
 
   it('12. activa o desactiva mediante la operación explícita de ciclo de vida', () => {
-    vi.spyOn(service, 'obtenerFamiliaFormularioPorId').mockReturnValue(of(familia));
+    vi.spyOn(service, 'obtenerFamiliaFormularioPorId').mockReturnValue(of(familiaSinVigente));
+    vi.mocked(service.listarHistorialVersionesFormulario).mockReturnValue(of(versionesSinVigente));
     const spyDesactivar = vi.spyOn(service, 'desactivarFamiliaFormulario').mockReturnValue(of(true));
     const fixture = crearComponente();
     return fixture.componentInstance.cambiarEstadoFamilia().then(() => {
@@ -353,7 +362,8 @@ describe('FamiliaDetalleModalComponent — UI-FAM.2', () => {
   });
 
   it('12b. cancelar la confirmacion institucional no ejecuta la operacion ni cambia el estado', async () => {
-    vi.spyOn(service, 'obtenerFamiliaFormularioPorId').mockReturnValue(of(familia));
+    vi.spyOn(service, 'obtenerFamiliaFormularioPorId').mockReturnValue(of(familiaSinVigente));
+    vi.mocked(service.listarHistorialVersionesFormulario).mockReturnValue(of(versionesSinVigente));
     const spyDesactivar = vi.spyOn(service, 'desactivarFamiliaFormulario').mockReturnValue(of(true));
     const confirmation = TestBed.inject(InstitutionalConfirmationService);
     const confirmar = vi.spyOn(confirmation, 'confirm').mockResolvedValue(false);
@@ -408,6 +418,9 @@ describe('FamiliaDetalleModalComponent — UI-FAM.2', () => {
     fixture.componentInstance.clonarVersion(versiones[1]);
     expect(fixture.componentInstance.errorVersiones()).toBe('No se puede clonar.');
 
+    vi.mocked(service.obtenerFamiliaFormularioPorId).mockReturnValue(of(familiaSinVigente));
+    vi.mocked(service.listarHistorialVersionesFormulario).mockReturnValue(of(versionesSinVigente));
+    fixture.componentInstance.detalle.set(familiaSinVigente);
     vi.spyOn(service, 'desactivarFamiliaFormulario').mockReturnValue(throwError(() => ({ error: { detail: 'No se puede desactivar.' } })));
     return fixture.componentInstance.cambiarEstadoFamilia().then(() => {
       expect(fixture.componentInstance.error()).toBe('No se puede desactivar.');

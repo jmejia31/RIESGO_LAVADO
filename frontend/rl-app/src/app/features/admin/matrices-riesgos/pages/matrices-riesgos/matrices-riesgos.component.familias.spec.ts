@@ -364,7 +364,7 @@ describe('MatricesRiesgosComponent — F6.5.FAM.2 + UI-FAM.QA Gestor de Familias
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('No hay familias que coincidan con los filtros.');
   });
 
-  it('18. UI-FAM.QA oculta acciones administrativas cuando el usuario no está autorizado', () => {
+  it('18. UI-FAM.QA conserva la gestión ordinaria sin rol administrativo y bloquea activación con publicación vigente', () => {
     authMock.tieneRol.mockReturnValue(false);
     const componenteSinPermiso = TestBed.runInInjectionContext(() => new MatricesRiesgosComponent());
     expect(componenteSinPermiso.esAdministrador()).toBe(false);
@@ -374,12 +374,19 @@ describe('MatricesRiesgosComponent — F6.5.FAM.2 + UI-FAM.QA Gestor de Familias
       configurable: true,
       value: () => false
     });
+    component.familias.set(mockFamilias.map(familia => familia.famId === 3
+      ? { ...familia, totalVersiones: 1, tieneVersionVigente: true }
+      : familia));
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('button[aria-label="Editar"]')).toBeNull();
-    expect(compiled.querySelector('button[aria-label="Eliminar"]')).toBeNull();
-    expect(compiled.textContent).not.toContain('Nueva familia');
+    const tabla = compiled.querySelector('[data-ui-fam-table="principal"]');
+    const filas = Array.from(tabla?.querySelectorAll('tbody tr') ?? []);
+    const familiaOrdinaria = filas.find(fila => fila.textContent?.includes('Familia Empleados'));
+    const familiaConVigente = filas.find(fila => fila.textContent?.includes('Familia Inactiva'));
+    expect(familiaOrdinaria?.querySelector('button[aria-label="Editar familia"]')).not.toBeNull();
+    expect(familiaConVigente?.querySelector('button[aria-label="Editar familia"]')).not.toBeNull();
+    expect(familiaConVigente?.querySelector('button[aria-label="Activar familia"]')).toBeNull();
   });
 
   it('19. UI-FAM.QA conserva contrato responsive para desktop y resolución reducida', () => {
