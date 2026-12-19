@@ -20,7 +20,7 @@ public interface ICalculoConfiguracionService
     Task<ServiceResult> CrearFormulaUsoAsync(CrearFormulaUsoDto dto, long usuarioId, string? ip);
     Task<ServiceResult> ReemplazarFormulaUsosAsync(long versionFormularioId, ReemplazarFormulaUsosDto dto, long usuarioId, string? ip);
     Task<ServiceResult<IReadOnlyList<FormulaManualRegistroDto>>> RegistrarFormulasManualesAsync(RegistrarFormulasManualesDto dto, long usuarioId, string? ip);
-    Task<ServiceResult> CambiarEstadoFormulaAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip);
+    Task<ServiceResult> CambiarEstadoFormulaAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip, bool esAdministrador);
 
     Task<ServiceResult<IReadOnlyList<FuncionDto>>> ListarFuncionesAsync(bool incluirInactivas);
     Task<ServiceResult<FuncionDto>> ObtenerFuncionAsync(long id);
@@ -28,7 +28,7 @@ public interface ICalculoConfiguracionService
     Task<ServiceResult<long>> CrearFuncionVersionAsync(long id, CrearFuncionVersionDto dto, long usuarioId, string? ip);
     Task<ServiceResult> ActualizarFuncionBorradorAsync(long id, ActualizarFuncionBorradorDto dto, long usuarioId, string? ip);
     Task<ServiceResult> ActualizarFuncionMetadataAsync(long id, ActualizarFuncionMetadataDto dto, long usuarioId, string? ip);
-    Task<ServiceResult> CambiarEstadoFuncionAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip);
+    Task<ServiceResult> CambiarEstadoFuncionAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip, bool esAdministrador);
     Task<ServiceResult> CambiarEstadoFuncionVersionAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip);
     Task<ServiceResult> DescartarFuncionVersionAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip);
     Task<ServiceResult> EliminarFuncionVersionAsync(long id, EliminarBorradorConfiguracionDto dto, long usuarioId, string? ip);
@@ -41,7 +41,7 @@ public interface ICalculoConfiguracionService
     Task<ServiceResult<long>> CrearParametroVersionAsync(long id, CrearParametroVersionDto dto, long usuarioId, string? ip);
     Task<ServiceResult> ActualizarParametroBorradorAsync(long id, ActualizarParametroBorradorDto dto, long usuarioId, string? ip);
     Task<ServiceResult> ActualizarParametroMetadataAsync(long id, ActualizarParametroMetadataDto dto, long usuarioId, string? ip);
-    Task<ServiceResult> CambiarEstadoParametroAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip);
+    Task<ServiceResult> CambiarEstadoParametroAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip, bool esAdministrador);
     Task<ServiceResult> CambiarEstadoParametroVersionAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip);
     Task<ServiceResult> DescartarParametroVersionAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip);
     Task<ServiceResult> EliminarParametroVersionAsync(long id, EliminarBorradorConfiguracionDto dto, long usuarioId, string? ip);

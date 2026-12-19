@@ -17,6 +17,7 @@ public sealed record ConsultaEvaluacionesConsolidadasNormalizada(
     DateTime? FechaRegistroHastaExclusiva,
     string? Estado,
     string? Buscar,
+    string ModoRegistrador,
     string OrdenarPor,
     string Orden,
     bool IncluirOpciones);
@@ -26,6 +27,9 @@ public static class ConsultaEvaluacionesConsolidadasNormalizer
     public const string ModoPredeterminada = "PREDETERMINADA";
     public const string ModoFamilia = "FAMILIA";
     public const string ModoTodasAutorizadas = "TODAS_AUTORIZADAS";
+    public const string ModoRegistradorTodosEnAlcance = "TODOS_EN_ALCANCE";
+    public const string ModoRegistradorPropios = "PROPIOS";
+    public const string ModoRegistradorEspecifico = "ESPECIFICO";
     public const int MaxRegistrosPorPagina = 200;
     public const int MaxBuscarLength = 200;
 
@@ -111,6 +115,32 @@ public static class ConsultaEvaluacionesConsolidadasNormalizer
         if (input.RegistradorId.HasValue && input.RegistradorId.Value <= 0)
         {
             error = "El identificador de registrador debe ser un número positivo.";
+            return false;
+        }
+
+        string modoRegistrador = string.IsNullOrWhiteSpace(input.ModoRegistrador)
+            ? (input.RegistradorId.HasValue ? ModoRegistradorEspecifico : ModoRegistradorTodosEnAlcance)
+            : input.ModoRegistrador.Trim().ToUpperInvariant();
+
+        if (modoRegistrador != ModoRegistradorTodosEnAlcance
+            && modoRegistrador != ModoRegistradorPropios
+            && modoRegistrador != ModoRegistradorEspecifico)
+        {
+            error = "El modo de registrador no es válido. Valores permitidos: TODOS_EN_ALCANCE, PROPIOS, ESPECIFICO.";
+            return false;
+        }
+
+        if (modoRegistrador == ModoRegistradorTodosEnAlcance && input.RegistradorId.HasValue)
+        {
+            error = "No especifique registradorId cuando el modo de registrador es TODOS_EN_ALCANCE.";
+            return false;
+        }
+
+        if (modoRegistrador != ModoRegistradorTodosEnAlcance && !input.RegistradorId.HasValue)
+        {
+            error = modoRegistrador == ModoRegistradorPropios
+                ? "La identidad autenticada debe resolver el registrador del modo PROPIOS."
+                : "Debe especificar registradorId cuando el modo de registrador es ESPECIFICO.";
             return false;
         }
 
@@ -220,6 +250,7 @@ public static class ConsultaEvaluacionesConsolidadasNormalizer
             fechaHastaExclusiva,
             estado,
             buscar,
+            modoRegistrador,
             ordenarPor,
             ordenRaw,
             input.IncluirOpciones);

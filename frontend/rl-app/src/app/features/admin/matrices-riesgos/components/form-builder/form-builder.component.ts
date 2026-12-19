@@ -98,6 +98,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
   @Input() jsonDefinicion: string = '';
   @Input() soloLectura: boolean = false;
   @Input() esAdministrador: boolean = false;
+  @Input() puedeGestionarBorrador: boolean = false;
   @Input() versionCodigo: string = 'V1.0';
   @Input() versionNumero: number = 1;
   @Input() hashVersionPersistido = '';
@@ -108,6 +109,10 @@ export class FormBuilderComponent implements OnInit, OnChanges {
   @Input() operacion: 'guardar' | 'publicar' | null = null;
   @Input() formulasDisponibles: FormulaVersionSelectorOption[] = [];
   @Input() formulaCoincidencias: Readonly<Record<string, import('../../models/form-builder.models').FormulaCoincidenciaEstado>> = {};
+
+  get puedeEditarBorrador(): boolean {
+    return this.puedeGestionarBorrador || this.esAdministrador;
+  }
   private readonly catalogosCentralesSignal = signal<CatalogoMatrices[]>([]);
   @Input()
   set catalogosCentrales(value: CatalogoMatrices[]) {
@@ -442,7 +447,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
   }
 
   incorporarCatalogoCentralAlBorrador(central: CatalogoMatrices): void {
-    if (this.bloqueadoParaMutacion || !this.esAdministrador) return;
+    if (this.bloqueadoParaMutacion || !this.puedeEditarBorrador) return;
     if (this.catalogosCentralesCargando) {
       this.feedbackCatalogo.set({ tipo: 'info', mensaje: 'La biblioteca central se está actualizando; espere a que finalice la verificación antes de incorporar un catálogo.' });
       return;
@@ -469,7 +474,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
   }
 
   async actualizarRevisionCatalogoDesdeBiblioteca(central: CatalogoMatrices): Promise<void> {
-    if (this.bloqueadoParaMutacion || !this.esAdministrador || this.confirmandoActualizacionCatalogo) return;
+    if (this.bloqueadoParaMutacion || !this.puedeEditarBorrador || this.confirmandoActualizacionCatalogo) return;
     if (this.catalogosCentralesCargando) {
       this.feedbackCatalogo.set({ tipo: 'info', mensaje: 'La biblioteca central se está actualizando; espere a que finalice la verificación antes de sincronizar una revisión.' });
       return;
@@ -523,7 +528,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
       this.confirmandoActualizacionCatalogo = false;
     }
 
-    if (!confirmado || this.bloqueadoParaMutacion || !this.esAdministrador) return;
+    if (!confirmado || this.bloqueadoParaMutacion || !this.puedeEditarBorrador) return;
     if (this.catalogosCentralesCargando) {
       this.feedbackCatalogo.set({ tipo: 'error', mensaje: 'La biblioteca central se está recargando; se conservó el snapshot previo.' });
       return;
@@ -618,7 +623,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
   }
 
   solicitarRecuperarCatalogosBiblioteca(): void {
-    if (this.bloqueadoParaMutacion || !this.esAdministrador || !this.puedeRecuperarCatalogos) return;
+    if (this.bloqueadoParaMutacion || !this.puedeEditarBorrador || !this.puedeRecuperarCatalogos) return;
     if (this.tieneCambiosLocalesSinGuardar()) {
       this.feedbackCatalogo.set({
         tipo: 'error',
@@ -1341,7 +1346,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
   }
 
   aplicarJsonAvanzado(): void {
-    if (this.bloqueadoParaMutacion || !this.esAdministrador) return;
+    if (this.bloqueadoParaMutacion || !this.puedeEditarBorrador) return;
     try {
       const parsed = normalizarJsonABuilderModel(this.jsonAvanzadoStr(), this.versionCodigo, 'Formulario Dinámico');
       if (!parsed.catalogos) parsed.catalogos = [];

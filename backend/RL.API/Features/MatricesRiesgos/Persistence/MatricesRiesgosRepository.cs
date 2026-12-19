@@ -2622,10 +2622,32 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
 
         try
         {
+            const string sqlLockFamilia = @"
+                SELECT FAM_ACTIVO, FAM_PREDETERMINADA, FAM_ARCHIVADA
+                  FROM RL_MR_FAMILIAS_FORMULARIO
+                 WHERE FAM_ID = :famId
+                 FOR UPDATE";
+            await using (var cmdLock = conn.CreateCommand())
+            {
+                cmdLock.Transaction = (OracleTransaction)tx;
+                cmdLock.CommandText = sqlLockFamilia;
+                cmdLock.Parameters.Add(new OracleParameter("famId", famId));
+                await using var readerFamilia = await cmdLock.ExecuteReaderAsync();
+                if (!await readerFamilia.ReadAsync()
+                    || readerFamilia.GetInt32(0) != 1
+                    || readerFamilia.GetInt32(1) == 1
+                    || readerFamilia.GetInt32(2) == 1)
+                {
+                    await tx.RollbackAsync();
+                    return false;
+                }
+            }
+
             const string sqlCheckVigente = @"
                 SELECT COUNT(*)
                   FROM RL_MR_VERSIONES_FORMULARIO
                  WHERE VER_FAMILIA_ID = :famId
+                   AND VER_ESTADO = 'PUBLISHED'
                    AND VER_VIGENTE = 1";
 
             await using (var cmdCheck = conn.CreateCommand())
@@ -2646,6 +2668,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 UPDATE RL_MR_FAMILIAS_FORMULARIO
                    SET FAM_ACTIVO = 0
                  WHERE FAM_ID = :famId
+                   AND FAM_ACTIVO = 1
+                   AND FAM_ARCHIVADA = 0
                    AND FAM_PREDETERMINADA = 0";
 
             int rows;
@@ -3327,9 +3351,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         string sqlRegistradores = familiaResueltaId.HasValue
             ? @"
                 SELECT e.EVA_USR_REGISTRO,
-                       TRIM(NVL(u.USR_NOMBRE, '') || ' ' || NVL(u.USR_APELLIDO, '')) AS REGISTRADOR_NOMBRE,
-                       u.USR_EMAIL,
-                       COUNT(e.EVA_ID) AS TOTAL_EVALUACIONES
+                       TRIM(NVL(u.USR_NOMBRE, '') || ' ' || NVL(u.USR_APELLIDO, '')) AS REGISTRADOR_NOMBRE
                   FROM RL_MR_EVALUACIONES_RIESGO e
                   JOIN RL_MR_VERSIONES_FORMULARIO v
                     ON v.VER_ID = e.EVA_VERSION_ID
@@ -3337,19 +3359,17 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                     ON u.USR_ID = e.EVA_USR_REGISTRO
                  WHERE e.EVA_ACTIVO = 1
                    AND v.VER_FAMILIA_ID = :familiaId
-                 GROUP BY e.EVA_USR_REGISTRO, TRIM(NVL(u.USR_NOMBRE, '') || ' ' || NVL(u.USR_APELLIDO, '')), u.USR_EMAIL
-                 ORDER BY NVL(TRIM(NVL(u.USR_NOMBRE, '') || ' ' || NVL(u.USR_APELLIDO, '')), NVL(u.USR_EMAIL, '')) ASC, e.EVA_USR_REGISTRO ASC"
+                 GROUP BY e.EVA_USR_REGISTRO, TRIM(NVL(u.USR_NOMBRE, '') || ' ' || NVL(u.USR_APELLIDO, ''))
+                 ORDER BY NVL(TRIM(NVL(u.USR_NOMBRE, '') || ' ' || NVL(u.USR_APELLIDO, '')), 'Usuario #' || TO_CHAR(e.EVA_USR_REGISTRO)) ASC, e.EVA_USR_REGISTRO ASC"
             : @"
                 SELECT e.EVA_USR_REGISTRO,
-                       TRIM(NVL(u.USR_NOMBRE, '') || ' ' || NVL(u.USR_APELLIDO, '')) AS REGISTRADOR_NOMBRE,
-                       u.USR_EMAIL,
-                       COUNT(e.EVA_ID) AS TOTAL_EVALUACIONES
+                       TRIM(NVL(u.USR_NOMBRE, '') || ' ' || NVL(u.USR_APELLIDO, '')) AS REGISTRADOR_NOMBRE
                   FROM RL_MR_EVALUACIONES_RIESGO e
                   LEFT JOIN RL_USUARIOS u
                     ON u.USR_ID = e.EVA_USR_REGISTRO
                  WHERE e.EVA_ACTIVO = 1
-                 GROUP BY e.EVA_USR_REGISTRO, TRIM(NVL(u.USR_NOMBRE, '') || ' ' || NVL(u.USR_APELLIDO, '')), u.USR_EMAIL
-                 ORDER BY NVL(TRIM(NVL(u.USR_NOMBRE, '') || ' ' || NVL(u.USR_APELLIDO, '')), NVL(u.USR_EMAIL, '')) ASC, e.EVA_USR_REGISTRO ASC";
+                 GROUP BY e.EVA_USR_REGISTRO, TRIM(NVL(u.USR_NOMBRE, '') || ' ' || NVL(u.USR_APELLIDO, ''))
+                 ORDER BY NVL(TRIM(NVL(u.USR_NOMBRE, '') || ' ' || NVL(u.USR_APELLIDO, '')), 'Usuario #' || TO_CHAR(e.EVA_USR_REGISTRO)) ASC, e.EVA_USR_REGISTRO ASC";
 
         await using (var cmdReg = CrearComando(sqlRegistradores, conn))
         {
@@ -3363,19 +3383,14 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             {
                 long regId = rReg.GetInt64(0);
                 string? nombreRaw = rReg.IsDBNull(1) ? null : rReg.GetString(1);
-                string? emailRaw = rReg.IsDBNull(2) ? null : rReg.GetString(2);
                 string nombre = !string.IsNullOrWhiteSpace(nombreRaw)
                     ? TextoVisibleUtf8Normalizer.Normalizar(nombreRaw.Trim())
-                    : (!string.IsNullOrWhiteSpace(emailRaw)
-                        ? emailRaw.Trim()
-                        : $"Usuario #{regId}");
+                    : $"Usuario #{regId}";
 
                 opciones.Registradores.Add(new RegistradorOpcionConsolidadaDto
                 {
                     RegistradorId = regId,
-                    Nombre = nombre,
-                    Email = string.IsNullOrWhiteSpace(emailRaw) ? null : emailRaw.Trim(),
-                    TotalEvaluaciones = Convert.ToInt32(rReg.GetValue(3))
+                    Nombre = nombre
                 });
             }
         }

@@ -135,13 +135,12 @@ public sealed class MatricesRiesgosFamiliasF65Fam1Tests
     [Theory]
     [InlineData(nameof(FamiliasFormularioLifecycleController.ActivarFamiliaFormulario))]
     [InlineData(nameof(FamiliasFormularioLifecycleController.EliminarFamiliaFormulario))]
-    public void LifecycleMutations_ExigenAdministradorCanonico(string methodName)
+    public void LifecycleMutations_UsanAutorizacionDeModuloSinRolRígido(string methodName)
     {
         MethodInfo method = typeof(FamiliasFormularioLifecycleController).GetMethod(methodName)
             ?? throw new InvalidOperationException($"No existe {methodName}.");
-        AuthorizeAttribute authorize = Assert.Single(method.GetCustomAttributes<AuthorizeAttribute>());
-
-        Assert.Equal(SystemRoles.Administrador, authorize.Roles);
+        Assert.Null(method.GetCustomAttribute<AuthorizeAttribute>()?.Roles);
+        Assert.NotNull(typeof(FamiliasFormularioLifecycleController).GetCustomAttribute<ModuloAuthorizeAttribute>());
     }
 
     [Theory]
@@ -179,13 +178,12 @@ public sealed class MatricesRiesgosFamiliasF65Fam1Tests
     [InlineData(nameof(MatricesRiesgosController.CrearFamiliaFormulario))]
     [InlineData(nameof(MatricesRiesgosController.ActualizarFamiliaFormulario))]
     [InlineData(nameof(MatricesRiesgosController.DesactivarFamiliaFormulario))]
-    public void MutacionesFamiliaExistentes_ExigenAdministradorYAuditoria(string methodName)
+    public void MutacionesFamiliaExistentes_ExigenAutenticacionDeModuloYAuditoria(string methodName)
     {
         MethodInfo method = typeof(MatricesRiesgosController).GetMethod(methodName)
             ?? throw new InvalidOperationException($"No existe {methodName}.");
-        AuthorizeAttribute authorize = Assert.Single(method.GetCustomAttributes<AuthorizeAttribute>());
-
-        Assert.Equal(SystemRoles.Administrador, authorize.Roles);
+        Assert.Null(method.GetCustomAttribute<AuthorizeAttribute>()?.Roles);
+        Assert.NotNull(typeof(MatricesRiesgosController).GetCustomAttribute<ModuloAuthorizeAttribute>());
         Assert.NotNull(method.GetCustomAttribute<AuditRequiredAttribute>());
     }
 
@@ -211,6 +209,22 @@ public sealed class MatricesRiesgosFamiliasF65Fam1Tests
         Assert.Contains("VER_ESTADO = 'PUBLISHED'", source, StringComparison.Ordinal);
         Assert.Contains("VER_VIGENTE = 1", source, StringComparison.Ordinal);
         Assert.Contains("TieneVersionVigente", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DesactivarFamiliaLegada_BloqueaLaFilaPadreAntesDeValidarVigencia()
+    {
+        string source = ObtenerMetodoFuente(
+            LeerArchivo("backend", "RL.API", "Features", "MatricesRiesgos", "Persistence", "MatricesRiesgosRepository.cs"),
+            "DesactivarFamiliaFormularioAtomicoAsync",
+            "ObtenerEvaluacionAsync");
+
+        int familyLock = source.IndexOf("FOR UPDATE", StringComparison.Ordinal);
+        int versionCheck = source.IndexOf("VER_ESTADO = 'PUBLISHED'", StringComparison.Ordinal);
+        int familyUpdate = source.IndexOf("UPDATE RL_MR_FAMILIAS_FORMULARIO", StringComparison.Ordinal);
+        Assert.True(familyLock >= 0 && versionCheck > familyLock && familyUpdate > versionCheck,
+            "La desactivación debe bloquear la familia, validar la versión vigente y solo entonces cambiar estado.");
+        Assert.Contains("FAM_ARCHIVADA = 0", source, StringComparison.Ordinal);
     }
 
     [Fact]

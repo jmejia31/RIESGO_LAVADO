@@ -29,26 +29,26 @@ public sealed class CatalogosAuthorizationIntegrationTests
     private const string SigningSecret = "catalogos-auth-signing-key-32-bytes-minimum";
 
     [Fact]
-    public void CatalogosMatrices_DeclaraElContratoExactoDeModuloYRol()
+    public void CatalogosMatrices_DeclaraElContratoDeModuloYGobernanzaDePublicacion()
     {
         var controller = typeof(CatalogosController);
         var expected = new Dictionary<string, bool>(StringComparer.Ordinal)
         {
             [nameof(CatalogosController.Matrices)] = false,
             [nameof(CatalogosController.BibliotecaAprobada)] = false,
-            [nameof(CatalogosController.BibliotecaAdministracion)] = true,
-            [nameof(CatalogosController.CrearMatriz)] = true,
-            [nameof(CatalogosController.CrearVersion)] = true,
-            [nameof(CatalogosController.EnviarARevision)] = true,
+            [nameof(CatalogosController.BibliotecaAdministracion)] = false,
+            [nameof(CatalogosController.CrearMatriz)] = false,
+            [nameof(CatalogosController.CrearVersion)] = false,
+            [nameof(CatalogosController.EnviarARevision)] = false,
             [nameof(CatalogosController.Aprobar)] = true,
-            [nameof(CatalogosController.Retirar)] = true,
-            [nameof(CatalogosController.EliminarBorrador)] = true,
+            [nameof(CatalogosController.Retirar)] = false,
+            [nameof(CatalogosController.EliminarBorrador)] = false,
             [nameof(CatalogosController.Activar)] = true,
-            [nameof(CatalogosController.Desactivar)] = true,
-            [nameof(CatalogosController.ActualizarMatriz)] = true,
-            [nameof(CatalogosController.CrearElemento)] = true,
-            [nameof(CatalogosController.ActualizarElemento)] = true,
-            [nameof(CatalogosController.ReordenarElementos)] = true
+            [nameof(CatalogosController.Desactivar)] = false,
+            [nameof(CatalogosController.ActualizarMatriz)] = false,
+            [nameof(CatalogosController.CrearElemento)] = false,
+            [nameof(CatalogosController.ActualizarElemento)] = false,
+            [nameof(CatalogosController.ReordenarElementos)] = false
         };
 
         foreach ((string name, bool adminOnly) in expected)
@@ -61,7 +61,7 @@ public sealed class CatalogosAuthorizationIntegrationTests
     }
 
     [Fact]
-    public async Task CatalogosMatrices_AutorizaModulo2OModulo10YSeparaAdministracion()
+    public async Task CatalogosMatrices_AutorizaModulo2OModulo10SinRestriccionesPorRolEnLecturaOrdinaria()
     {
         (WebApplication app, CatalogoAuthorizationStub stub) = await StartApplicationAsync();
         await using (app)
@@ -73,11 +73,11 @@ public sealed class CatalogosAuthorizationIntegrationTests
             Assert.Equal(HttpStatusCode.OK, await SendAsync(client, HttpMethod.Get, "/api/catalogos/matrices", Token("ANALISTA", "2")));
             Assert.Equal(HttpStatusCode.OK, await SendAsync(client, HttpMethod.Get, "/api/catalogos/matrices", Token("ANALISTA", "10")));
 
-            Assert.Equal(HttpStatusCode.Forbidden, await SendAsync(client, HttpMethod.Get, "/api/catalogos/matrices?incluirInactivos=true", Token("ANALISTA", "10")));
+            Assert.Equal(HttpStatusCode.OK, await SendAsync(client, HttpMethod.Get, "/api/catalogos/matrices?incluirInactivos=true", Token("ANALISTA", "10")));
             Assert.Equal(HttpStatusCode.OK, await SendAsync(client, HttpMethod.Get, "/api/catalogos/matrices?incluirInactivos=true", Token("ADMINISTRADOR", "10")));
-            Assert.Equal(HttpStatusCode.Forbidden, await SendAsync(client, HttpMethod.Get, "/api/catalogos/matrices/biblioteca/administracion", Token("ANALISTA", "2")));
+            Assert.Equal(HttpStatusCode.OK, await SendAsync(client, HttpMethod.Get, "/api/catalogos/matrices/biblioteca/administracion", Token("ANALISTA", "2")));
             Assert.Equal(HttpStatusCode.OK, await SendAsync(client, HttpMethod.Get, "/api/catalogos/matrices/biblioteca/administracion", Token("ADMINISTRADOR", "10")));
-            Assert.Equal(3, stub.MatricesCalls);
+            Assert.Equal(4, stub.MatricesCalls);
         }
     }
 
@@ -107,20 +107,15 @@ public sealed class CatalogosAuthorizationIntegrationTests
                 }
             }
 
-            foreach (string role in new[] { "ANALISTA", "SUPERVISOR" })
-            {
-                await AssertDeniedWithoutServiceCall(client, stub, HttpMethod.Get, "/api/catalogos/matrices?incluirInactivos=true", Token(role, "2,10"));
-            }
+            foreach (string role in new[] { "ANALISTA", "SUPERVISOR", "ADMINISTRADOR" })
+                Assert.Equal(HttpStatusCode.OK, await SendAsync(client, HttpMethod.Get, "/api/catalogos/matrices?incluirInactivos=true", Token(role, "2,10")));
             Assert.Equal(HttpStatusCode.OK, await SendAsync(client, HttpMethod.Get, "/api/catalogos/matrices?incluirInactivos=true", Token("ADMINISTRADOR", "2")));
             Assert.Equal(HttpStatusCode.OK, await SendAsync(client, HttpMethod.Get, "/api/catalogos/matrices?incluirInactivos=true", Token("ADMINISTRADOR", "10")));
             await AssertDeniedWithoutServiceCall(client, stub, HttpMethod.Get, "/api/catalogos/matrices?incluirInactivos=true", Token("ADMINISTRADOR", "9"));
 
-            foreach (string role in new[] { "ANALISTA", "SUPERVISOR" })
-            {
-                await AssertDeniedWithoutServiceCall(client, stub, HttpMethod.Get, "/api/catalogos/matrices/biblioteca/administracion", Token(role, "2,10"));
-            }
-            foreach (string modules in new[] { "2", "10", "2,10" })
-                Assert.Equal(HttpStatusCode.OK, await SendAsync(client, HttpMethod.Get, "/api/catalogos/matrices/biblioteca/administracion", Token("ADMINISTRADOR", modules)));
+            foreach (string role in new[] { "ANALISTA", "SUPERVISOR", "ADMINISTRADOR" })
+                foreach (string modules in new[] { "2", "10", "2,10" })
+                    Assert.Equal(HttpStatusCode.OK, await SendAsync(client, HttpMethod.Get, "/api/catalogos/matrices/biblioteca/administracion", Token(role, modules)));
 
             var mutations = new (HttpMethod Method, string Path, string Body)[]
             {
@@ -140,8 +135,15 @@ public sealed class CatalogosAuthorizationIntegrationTests
             };
             foreach ((HttpMethod method, string path, string body) in mutations)
             {
+                bool reserved = path.EndsWith("/aprobar", StringComparison.Ordinal)
+                    || path.EndsWith("/activar", StringComparison.Ordinal);
                 foreach (string role in new[] { "ANALISTA", "SUPERVISOR" })
-                    await AssertDeniedWithoutServiceCall(client, stub, method, path, Token(role, "2,10"), body);
+                {
+                    if (reserved)
+                        await AssertDeniedWithoutServiceCall(client, stub, method, path, Token(role, "2,10"), body);
+                    else
+                        Assert.Equal(HttpStatusCode.OK, await SendAsync(client, method, path, Token(role, "2,10"), body));
+                }
                 foreach (string modules in new[] { "2", "10", "2,10" })
                     Assert.Equal(HttpStatusCode.OK, await SendAsync(client, method, path, Token("ADMINISTRADOR", modules), body));
                 await AssertDeniedWithoutServiceCall(client, stub, method, path, Token("ADMINISTRADOR", "9"), body);
@@ -156,7 +158,7 @@ public sealed class CatalogosAuthorizationIntegrationTests
     }
 
     [Fact]
-    public async Task CatalogosMatrices_AdministradorSolo10PuedeEjecutarLasTreceMutaciones()
+    public async Task CatalogosMatrices_RolesConModuloPuedenGestionarBorradoresYSoloAdminApruebaOActiva()
     {
         (WebApplication app, CatalogoAuthorizationStub stub) = await StartApplicationAsync();
         await using (app)
@@ -181,7 +183,12 @@ public sealed class CatalogosAuthorizationIntegrationTests
 
             foreach ((HttpMethod method, string path, string body) in routes)
             {
-                await AssertDeniedWithoutServiceCall(client, stub, method, path, Token("ANALISTA", "10"), body);
+                bool reserved = path.EndsWith("/aprobar", StringComparison.Ordinal)
+                    || path.EndsWith("/activar", StringComparison.Ordinal);
+                if (reserved)
+                    await AssertDeniedWithoutServiceCall(client, stub, method, path, Token("ANALISTA", "10"), body);
+                else
+                    Assert.Equal(HttpStatusCode.OK, await SendAsync(client, method, path, Token("ANALISTA", "10"), body));
                 Assert.Equal(HttpStatusCode.OK, await SendAsync(client, method, path, Token("ADMINISTRADOR", "10"), body));
             }
 

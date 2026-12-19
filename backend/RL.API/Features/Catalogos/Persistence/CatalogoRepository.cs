@@ -632,10 +632,10 @@ public class CatalogoRepository : ICatalogoRepository
             await CatalogWorkflowSchema.LockCatalogIdentityWritesAsync(conn, trans);
             CatalogLibrarySchemaState catalogSchema = await CatalogWorkflowSchema.InspectAsync(conn, trans);
             CatalogWorkflowSchema.EnsureGovernedWorkflowAvailable(catalogSchema);
-            string codigo; long creador; string estado; int version;
+            string codigo; string estado; int version;
             await using (var read = conn.CreateCommand())
             {
-                read.Transaction = trans; read.CommandText = "SELECT CAT_CODIGO,CAT_CREADOR_ID,CAT_ESTADO,CAT_VERSION FROM RL_MR_CATALOGOS WHERE CAT_ID=:id FOR UPDATE";
+                read.Transaction = trans; read.CommandText = "SELECT CAT_CODIGO,CAT_ESTADO,CAT_VERSION FROM RL_MR_CATALOGOS WHERE CAT_ID=:id FOR UPDATE";
                 read.Parameters.Add(new OracleParameter("id", catalogoId)); await using var reader = await read.ExecuteReaderAsync();
                 if (!await reader.ReadAsync())
                 {
@@ -643,9 +643,9 @@ public class CatalogoRepository : ICatalogoRepository
                     await trans.RollbackAsync();
                     return false;
                 }
-                codigo = reader.GetString(0); creador = reader.GetInt64(1); estado = reader.GetString(2); version = Convert.ToInt32(reader[3], System.Globalization.CultureInfo.InvariantCulture);
+                codigo = reader.GetString(0); estado = reader.GetString(1); version = Convert.ToInt32(reader[2], System.Globalization.CultureInfo.InvariantCulture);
             }
-            if (estado != "IN_REVIEW" || creador == usuarioId) throw new InvalidOperationException("La aprobación requiere un catálogo en revisión y un aprobador distinto de su creador.");
+            if (estado != "IN_REVIEW") throw new InvalidOperationException("La aprobación requiere un catálogo en revisión.");
             await CatalogWorkflowSchema.EnsureCatalogIdentityConsistencyAsync(conn, trans, codigo, catalogSchema);
             var canonicalRows = new List<(long Id, string Code, bool Active, string State, int Version)>();
             await using (var identity = conn.CreateCommand())

@@ -81,7 +81,7 @@
           <button type="button" (click)="validarJsonTecnico()" title="Validar JSON técnico" aria-label="Validar JSON técnico" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100">
             <app-action-icon action="validate"></app-action-icon>
           </button>
-          @if (!bloqueadoParaMutacion && esAdministrador) {
+          @if (!bloqueadoParaMutacion && puedeEditarBorrador) {
             <button type="button" (click)="aplicarJsonAvanzado()" title="Sincronizar JSON hacia el lienzo visual" aria-label="Sincronizar JSON hacia el lienzo visual" [disabled]="bloqueadoParaMutacion" class="inline-flex h-8 w-8 items-center justify-center bg-ihss-600 hover:bg-ihss-500 rounded-lg text-white disabled:opacity-50">
             <app-action-icon action="sync"></app-action-icon>
           </button>
@@ -134,7 +134,7 @@
           </div>
           @if (!bloqueadoParaMutacion) {
             <div class="flex items-center gap-1.5">
-              @if (esAdministrador && puedeRecuperarCatalogos) {
+              @if (puedeEditarBorrador && puedeRecuperarCatalogos) {
                 <button type="button" id="btn-recuperar-catalogos-biblioteca" (click)="solicitarRecuperarCatalogosBiblioteca()" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-ihss-200 bg-white text-ihss-700 hover:bg-ihss-50 transition-colors" title="Sincronizar catálogos institucionales faltantes" aria-label="Sincronizar catálogos institucionales faltantes">
                   <app-action-icon action="sync"></app-action-icon>
                 </button>
@@ -175,8 +175,8 @@
                 <span>{{ cat.estado === 'incorporado' ? 'Incorporado' : cat.estado === 'actualizable' ? 'Nueva revisión disponible' : cat.estado === 'pendiente' ? 'Pendiente / no utilizable' : cat.estado === 'local-historico' ? 'Snapshot local histórico' : 'Disponible' }}</span>
                 @if (cat.central && cat.local) { <button type="button" (click)="$event.stopPropagation(); seleccionarCatalogoCentral(cat.central)" class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-ihss-700 hover:bg-ihss-50" [attr.aria-label]="'Consultar revisión central de ' + cat.nombre" [title]="'Consultar revisión central de ' + cat.nombre"><app-action-icon action="view"></app-action-icon></button> }
               </div>
-              @if (cat.central && !cat.local && !catalogosCentralesCargando && !bloqueadoParaMutacion && esAdministrador && cat.estado === 'disponible') { <button type="button" (click)="$event.stopPropagation(); incorporarCatalogoCentralAlBorrador(cat.central)" class="mt-2 inline-flex h-7 w-7 items-center justify-center rounded-lg bg-ihss-50 text-ihss-700 hover:bg-ihss-100" [title]="'Incorporar catálogo ' + cat.nombre" [attr.aria-label]="'Incorporar catálogo ' + cat.nombre"><app-action-icon action="create"></app-action-icon></button> }
-              @if (cat.central && cat.local && !bloqueadoParaMutacion && esAdministrador && cat.estado === 'actualizable') { <button type="button" (click)="$event.stopPropagation(); actualizarRevisionCatalogoDesdeBiblioteca(cat.central)" class="mt-2 inline-flex h-7 w-7 items-center justify-center rounded-lg border border-ihss-200 bg-white text-ihss-700 hover:bg-ihss-50" [title]="'Sincronizar revisión de ' + cat.nombre" [attr.aria-label]="'Sincronizar revisión de ' + cat.nombre"><app-action-icon action="sync"></app-action-icon></button> }
+              @if (cat.central && !cat.local && !catalogosCentralesCargando && !bloqueadoParaMutacion && puedeEditarBorrador && cat.estado === 'disponible') { <button type="button" (click)="$event.stopPropagation(); incorporarCatalogoCentralAlBorrador(cat.central)" class="mt-2 inline-flex h-7 w-7 items-center justify-center rounded-lg bg-ihss-50 text-ihss-700 hover:bg-ihss-100" [title]="'Incorporar catálogo ' + cat.nombre" [attr.aria-label]="'Incorporar catálogo ' + cat.nombre"><app-action-icon action="create"></app-action-icon></button> }
+              @if (cat.central && cat.local && !bloqueadoParaMutacion && puedeEditarBorrador && cat.estado === 'actualizable') { <button type="button" (click)="$event.stopPropagation(); actualizarRevisionCatalogoDesdeBiblioteca(cat.central)" class="mt-2 inline-flex h-7 w-7 items-center justify-center rounded-lg border border-ihss-200 bg-white text-ihss-700 hover:bg-ihss-50" [title]="'Sincronizar revisión de ' + cat.nombre" [attr.aria-label]="'Sincronizar revisión de ' + cat.nombre"><app-action-icon action="sync"></app-action-icon></button> }
             </div>
           }
           @if (catalogosCentralesError) {

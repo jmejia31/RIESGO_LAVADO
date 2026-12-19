@@ -207,9 +207,9 @@ public sealed class CalculoConfiguracionContractTests
         Assert.Contains("DescartarFormulaVersionAsync", controller, StringComparison.Ordinal);
         Assert.Contains("[Authorize(Roles = SystemRoles.Administrador)]", controller, StringComparison.Ordinal);
         string repository = Read("backend/RL.API/Features/MatricesRiesgos/Persistence/CalculoConfiguracionRepository.cs");
-        Assert.Contains("VersionResource.Formula => (\"RL_MR_FORMULA_VERSIONES\", \"FOV_ID\", \"FOV_ESTADO\", \"FOV_VERSION_ROW\", \"FOV_USR_CREACION\")", repository, StringComparison.Ordinal);
-        Assert.Contains("EnsureDifferentGovernanceActorAsync(c, tx, table, id, userId, \"IN_REVIEW\")", repository, StringComparison.Ordinal);
-        Assert.Contains("EnsureDifferentGovernanceActorAsync(connection, transaction, table, versionId, usuarioId, \"APPROVED\")", repository, StringComparison.Ordinal);
+        Assert.Contains("VersionResource.Formula => (\"RL_MR_FORMULA_VERSIONES\", \"FOV_ID\", \"FOV_ESTADO\", \"FOV_VERSION_ROW\")", repository, StringComparison.Ordinal);
+        Assert.DoesNotContain("EnsureDifferentGovernanceActorAsync", repository, StringComparison.Ordinal);
+        Assert.Contains("CalculoConfiguracionValidation.ValidateVersionTransition(currentState,requestedState)", repository, StringComparison.Ordinal);
         Assert.Contains("SEQ_RL_MR_CALC_PUBLICACIONES.NEXTVAL", repository);
         Assert.Contains("SEQ_RL_MR_CALC_PUB_DEPS.NEXTVAL", Read("backend/RL.API/Features/MatricesRiesgos/Persistence/CalculoConfiguracionRepository.cs"));
     }

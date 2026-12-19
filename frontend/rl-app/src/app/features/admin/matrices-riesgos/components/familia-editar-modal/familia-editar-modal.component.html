@@ -247,8 +247,6 @@
 
               @if (familia.famArchivada) {
                 <p class="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">Esta familia se encuentra archivada. Puede consultar su historial y versiones, pero deber&aacute; restaurarla y activarla antes de realizar nuevas operaciones administrativas permitidas.</p>
-              } @else if (!esAdministrador()) {
-                <p class="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">Solo un Administrador puede ejecutar acciones de ciclo de vida.</p>
               }
               @if (familia.famActivo && familia.tieneVersionVigente) {
                 <p class="mt-3 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-[11px] leading-4 text-amber-700">

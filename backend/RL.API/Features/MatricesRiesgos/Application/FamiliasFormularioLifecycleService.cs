@@ -18,7 +18,7 @@ public sealed class FamiliasFormularioLifecycleService
         _cache = cache ?? throw new ArgumentNullException(nameof(cache));
     }
 
-    public async Task<ServiceResult> ActivarFamiliaFormularioAsync(long famId)
+    public async Task<ServiceResult> ActivarFamiliaFormularioAsync(long famId, bool esAdministrador = false)
     {
         if (famId <= 0)
         {
@@ -26,7 +26,7 @@ public sealed class FamiliasFormularioLifecycleService
         }
 
         ResultadoCambioEstadoFamiliaFormulario resultado =
-            await _repository.ActivarFamiliaFormularioAtomicoAsync(famId);
+            await _repository.ActivarFamiliaFormularioAtomicoAsync(famId, esAdministrador);
 
         return resultado switch
         {
@@ -38,6 +38,8 @@ public sealed class FamiliasFormularioLifecycleService
                 ServiceResult.NotFound($"No se encontró la familia de formulario con ID {famId}."),
             ResultadoCambioEstadoFamiliaFormulario.EstaArchivada =>
                 ServiceResult.Conflict("La familia archivada debe restaurarse antes de activarla."),
+            ResultadoCambioEstadoFamiliaFormulario.TieneVersionVigente =>
+                ServiceResult.Conflict("La familia contiene una versión publicada vigente; su activación requiere autorización administrativa."),
             _ => ServiceResult.BadRequest("No se pudo activar la familia de formulario.")
         };
     }

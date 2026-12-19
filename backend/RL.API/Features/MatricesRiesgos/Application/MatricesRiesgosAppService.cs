@@ -557,6 +557,7 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
                 FamiliaId = filtro.FamiliaId,
                 VersionId = filtro.VersionId,
                 RiesgoId = filtro.RiesgoId,
+                ModoRegistrador = filtro.ModoRegistrador,
                 RegistradorId = filtro.RegistradorId,
                 FechaRegistroDesde = filtro.FechaRegistroDesde,
                 FechaRegistroHasta = filtro.FechaRegistroHasta,
@@ -631,6 +632,7 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
             || filtro.FamiliaId.HasValue
             || filtro.VersionId.HasValue
             || filtro.RegistradorId.HasValue
+            || !string.IsNullOrWhiteSpace(filtro.ModoRegistrador)
             || !string.IsNullOrWhiteSpace(filtro.FechaRegistroDesde)
             || !string.IsNullOrWhiteSpace(filtro.FechaRegistroHasta)
             || filtro.IncluirOpciones == true);

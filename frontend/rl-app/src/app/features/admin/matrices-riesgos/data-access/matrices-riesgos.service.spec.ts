@@ -241,6 +241,32 @@ describe('MatricesRiesgosService', () => {
     expect(catalogo).toHaveBeenCalledWith([{ codigo: 'BORRADOR', etiqueta: 'Borrador' }]);
   });
 
+  it('no transmite un registradorId del cliente cuando el modo es PROPIOS', () => {
+    service.listarEvaluacionesConsolidadas({
+      modo: 'PREDETERMINADA', modoRegistrador: 'PROPIOS', registradorId: 999, incluirOpciones: false
+    }).subscribe();
+    const consolidada = http.expectOne(request => request.url === `${apiUrl}/evaluaciones/consolidadas`);
+    expect(consolidada.request.params.get('modoRegistrador')).toBe('PROPIOS');
+    expect(consolidada.request.params.has('registradorId')).toBe(false);
+    consolidada.flush({ success: true, datos: {} });
+
+    service.listarEvaluaciones({
+      modo: 'PREDETERMINADA', modoRegistrador: 'PROPIOS', registradorId: 888, pagina: 1, registrosPorPagina: 10
+    }).subscribe();
+    const paginada = http.expectOne(request => request.url === `${apiUrl}/evaluaciones`);
+    expect(paginada.request.params.get('modoRegistrador')).toBe('PROPIOS');
+    expect(paginada.request.params.has('registradorId')).toBe(false);
+    paginada.flush({ success: true, datos: {} });
+
+    service.descargarEvaluacionesConsolidadasExcel({
+      modo: 'PREDETERMINADA', modoRegistrador: 'PROPIOS', registradorId: 777
+    }).subscribe();
+    const exportacion = http.expectOne(request => request.url === `${apiUrl}/reportes/evaluaciones-consolidadas.xlsx`);
+    expect(exportacion.request.params.get('modoRegistrador')).toBe('PROPIOS');
+    expect(exportacion.request.params.has('registradorId')).toBe(false);
+    exportacion.flush(new Blob(['xlsx']));
+  });
+
   it('crea control y plan mediante contratos reducidos de 17 tablas', () => {
     service.crearControl({
       conEvaluacionId: 15,

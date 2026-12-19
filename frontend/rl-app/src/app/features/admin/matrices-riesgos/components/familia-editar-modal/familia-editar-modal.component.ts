@@ -69,7 +69,7 @@ export class FamiliaEditarModalComponent implements OnChanges, AfterViewInit, On
   readonly noEncontrada = signal(false);
   readonly esAdministrador = computed(() => this.authService.tieneRol(['ADMINISTRADOR']));
   readonly familiaArchivada = computed(() => this.detalle()?.famArchivada === true);
-  readonly puedeGestionarFamilia = computed(() => this.esAdministrador() && !this.familiaArchivada());
+  readonly puedeGestionarFamilia = computed(() => !this.familiaArchivada());
 
   nombre = '';
   descripcion = '';
@@ -85,7 +85,7 @@ export class FamiliaEditarModalComponent implements OnChanges, AfterViewInit, On
       familia
       && this.puedeGestionarFamilia()
       && familia.famActivo
-      && !familia.tieneVersionVigente
+      && familia.tieneVersionVigente === false
       && !familia.famPredeterminada
       && !this.operando()
       && !this.guardando()
@@ -98,6 +98,7 @@ export class FamiliaEditarModalComponent implements OnChanges, AfterViewInit, On
       familia
       && this.puedeGestionarFamilia()
       && !familia.famActivo
+      && (familia.tieneVersionVigente === false || this.esAdministrador())
       && !this.operando()
       && !this.guardando()
     );
@@ -343,7 +344,8 @@ export class FamiliaEditarModalComponent implements OnChanges, AfterViewInit, On
 
   private cambiarEstado(accion: 'ACTIVADA' | 'DESACTIVADA'): void {
     const familia = this.detalle();
-    if (!familia || this.operando() || this.guardando() || !this.puedeGestionarFamilia()) return;
+    const puedeAplicarAccion = accion === 'ACTIVADA' ? this.puedeActivar() : this.puedeDesactivar();
+    if (!familia || !puedeAplicarAccion || this.operando() || this.guardando()) return;
 
     this.operando.set(true);
     this.error.set(null);

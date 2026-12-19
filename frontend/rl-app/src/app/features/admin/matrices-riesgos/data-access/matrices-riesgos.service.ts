@@ -111,6 +111,8 @@ export class MatricesRiesgosService {
       .set('modo', filtro.modo ?? 'PREDETERMINADA')
       .set('incluirOpciones', String(incluirPaginacion ? (filtro.incluirOpciones ?? true) : false));
 
+    if (filtro.modoRegistrador) params = params.set('modoRegistrador', filtro.modoRegistrador);
+
     if (incluirPaginacion) {
       params = params
         .set('pagina', String(filtro.pagina ?? 1))
@@ -120,7 +122,9 @@ export class MatricesRiesgosService {
     if (filtro.familiaId && filtro.familiaId > 0) params = params.set('familiaId', String(filtro.familiaId));
     if (filtro.versionId && filtro.versionId > 0) params = params.set('versionId', String(filtro.versionId));
     if (filtro.riesgoId && filtro.riesgoId > 0) params = params.set('riesgoId', String(filtro.riesgoId));
-    if (filtro.registradorId && filtro.registradorId > 0) params = params.set('registradorId', String(filtro.registradorId));
+    if (filtro.modoRegistrador !== 'PROPIOS' && filtro.registradorId && filtro.registradorId > 0) {
+      params = params.set('registradorId', String(filtro.registradorId));
+    }
     if (filtro.fechaRegistroDesde?.trim()) params = params.set('fechaRegistroDesde', filtro.fechaRegistroDesde.trim());
     if (filtro.fechaRegistroHasta?.trim()) params = params.set('fechaRegistroHasta', filtro.fechaRegistroHasta.trim());
     if (filtro.estado?.trim() && filtro.estado.trim().toUpperCase() !== 'TODOS') {
@@ -688,7 +692,10 @@ export class MatricesRiesgosService {
 
   private construirParams(filtro: object): HttpParams {
     let params = new HttpParams();
+    const filtroTipado = filtro as Record<string, unknown>;
+    const modoRegistrador = String(filtroTipado['modoRegistrador'] ?? '').trim().toUpperCase();
     for (const [clave, valor] of Object.entries(filtro)) {
+      if (clave === 'registradorId' && modoRegistrador === 'PROPIOS') continue;
       if (valor !== undefined && valor !== null && `${valor}`.trim() !== '') {
         params = params.set(clave, `${valor}`);
       }

@@ -38,7 +38,6 @@ public sealed class MatricesRiesgosController : ControllerBase
     // ============================================================
 
     [HttpPost("formularios/borrador")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Creación de borrador de formulario")]
     public async Task<IActionResult> CrearBorradorFormulario(
         [FromQuery] long familiaId,
@@ -62,7 +61,6 @@ public sealed class MatricesRiesgosController : ControllerBase
     }
 
     [HttpPost("formularios/{id:long}/clonar")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Clonación de versión de formulario")]
     public async Task<IActionResult> ClonarVersionFormulario(long id)
     {
@@ -81,7 +79,6 @@ public sealed class MatricesRiesgosController : ControllerBase
     // Contrato versionado: un cliente nuevo contra una API antigua recibe 404,
     // sin permitir que el cuerpo DTO se persista como si fuera la definición.
     [HttpPut("formularios/{id:long}/definicion-v2")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Actualización de borrador de formulario")]
     public async Task<IActionResult> ActualizarBorradorFormulario(
         long id,
@@ -111,7 +108,6 @@ public sealed class MatricesRiesgosController : ControllerBase
     }
 
     [HttpPost("formularios/{id:long}/recuperar-catalogos")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Recuperación explícita de catálogos aprobados en borrador")]
     public async Task<IActionResult> RecuperarCatalogosAprobados(long id, [FromBody] RecuperarCatalogosAprobadosDto dto)
     {
@@ -163,7 +159,6 @@ public sealed class MatricesRiesgosController : ControllerBase
     }
 
     [HttpDelete("formularios/{id:long}")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Eliminación de versión de formulario")]
     public async Task<IActionResult> EliminarVersionFormulario(long id)
     {
@@ -225,7 +220,6 @@ public sealed class MatricesRiesgosController : ControllerBase
     }
 
     [HttpPost("familias")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Creación de familia de formulario")]
     public async Task<IActionResult> CrearFamiliaFormulario([FromBody] CrearFamiliaFormularioDto dto)
     {
@@ -242,7 +236,6 @@ public sealed class MatricesRiesgosController : ControllerBase
     }
 
     [HttpPut("familias/{id:long}")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Actualización de familia de formulario")]
     public async Task<IActionResult> ActualizarFamiliaFormulario(long id, [FromBody] ActualizarFamiliaFormularioDto dto)
     {
@@ -259,7 +252,6 @@ public sealed class MatricesRiesgosController : ControllerBase
     }
 
     [HttpPut("familias/{id:long}/desactivar")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Desactivación atómica de familia de formulario")]
     public async Task<IActionResult> DesactivarFamiliaFormulario(long id)
     {
@@ -532,7 +524,6 @@ public sealed class MatricesRiesgosController : ControllerBase
     }
 
     [HttpPut("familias/{id:long}/predeterminada")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Establecimiento de familia de formulario predeterminada")]
     public async Task<IActionResult> EstablecerFamiliaPredeterminada(long id)
     {

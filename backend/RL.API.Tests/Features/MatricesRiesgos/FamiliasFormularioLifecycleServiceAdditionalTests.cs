@@ -74,7 +74,7 @@ public sealed class FamiliasFormularioLifecycleServiceAdditionalTests
 
     [Theory]
     [InlineData(ResultadoCambioEstadoFamiliaFormulario.TieneVersionVigente)]
-    public async Task Activar_ResultadoNoEsperado_FallaCerrado(ResultadoCambioEstadoFamiliaFormulario backendResult)
+    public async Task Activar_VersionVigenteSinPermisoAdministrativo_Conflicta(ResultadoCambioEstadoFamiliaFormulario backendResult)
     {
         FamiliasFormularioLifecycleService service = Crear(out InterfaceStub repo);
         repo.On(nameof(IFamiliasFormularioLifecycleRepository.ActivarFamiliaFormularioAtomicoAsync), _ => Task.FromResult(backendResult));
@@ -82,7 +82,25 @@ public sealed class FamiliasFormularioLifecycleServiceAdditionalTests
         ServiceResult result = await service.ActivarFamiliaFormularioAsync(9);
 
         Assert.False(result.Success);
-        Assert.Equal(400, result.StatusCode);
+        Assert.Equal(409, result.StatusCode);
+        Assert.Contains("autorización administrativa", result.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Activar_PasaCapacidadDerivadaAlRepositorio(bool esAdministrador)
+    {
+        FamiliasFormularioLifecycleService service = Crear(out InterfaceStub repo);
+        repo.On(nameof(IFamiliasFormularioLifecycleRepository.ActivarFamiliaFormularioAtomicoAsync), _ =>
+            Task.FromResult(ResultadoCambioEstadoFamiliaFormulario.Exito));
+
+        ServiceResult result = await service.ActivarFamiliaFormularioAsync(9, esAdministrador);
+
+        Assert.True(result.Success);
+        StubInvocation llamada = Assert.Single(repo.CallsTo(nameof(IFamiliasFormularioLifecycleRepository.ActivarFamiliaFormularioAtomicoAsync)));
+        Assert.Equal(9L, llamada.Arguments[0]);
+        Assert.Equal(esAdministrador, llamada.Arguments[1]);
     }
 
     private static FamiliasFormularioLifecycleService Crear(out InterfaceStub repoStub)

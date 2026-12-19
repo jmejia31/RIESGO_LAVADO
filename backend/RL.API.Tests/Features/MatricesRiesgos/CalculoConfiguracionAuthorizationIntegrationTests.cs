@@ -32,28 +32,11 @@ public sealed class CalculoConfiguracionAuthorizationIntegrationTests
     private static readonly string[] TestRoles = ["ANALISTA", "SUPERVISOR", "ADMINISTRADOR"];
     private static readonly (string HttpMethod, string Template)[] ExpectedAdminOnlyRoutes =
     [
-        ("GET", "recursos/dependencias-publicables"),
-        ("GET", "recursos/{tipo}/{id:long}/usos"),
-        ("PATCH", "formula-versiones/{id:long}/estado"),
-        ("POST", "formula-versiones/{id:long}/descartar"),
-        ("POST", "formula-versiones/{id:long}/eliminar-borrador"),
-        ("PATCH", "funcion-versiones/{id:long}/estado"),
-        ("POST", "funcion-versiones/{id:long}/descartar"),
-        ("POST", "funcion-versiones/{id:long}/eliminar-borrador"),
-        ("PATCH", "parametro-versiones/{id:long}/estado"),
-        ("POST", "parametro-versiones/{id:long}/descartar"),
-        ("POST", "parametro-versiones/{id:long}/eliminar-borrador"),
-        ("PATCH", "formulas/{id:long}/estado"),
         ("POST", "recursos/{tipo}/{versionId:long}/publicar"),
-        ("PUT", "formulas/{id:long}/metadatos"),
-        ("PUT", "funciones/{id:long}/metadatos"),
-        ("PATCH", "funciones/{id:long}/estado"),
-        ("PUT", "parametros/{id:long}/metadatos"),
-        ("PATCH", "parametros/{id:long}/estado"),
     ];
 
     [Fact]
-    public async Task EveryMutationAndAdminEndpoint_EnforcesAuthenticationModule10AndAdministratorRole()
+    public async Task EveryMutation_RequiresAuthenticationAndModule10WithPublicationGovernanceForAdmin()
     {
         var controller = typeof(CalculoConfiguracionController);
         Assert.NotNull(controller.GetCustomAttribute<AuthorizeAttribute>());
@@ -149,16 +132,17 @@ public sealed class CalculoConfiguracionAuthorizationIntegrationTests
             (HttpStatusCode missingModuleGetStatus, _) = await SendGetAsync(client, adminGetRoute, CreateToken("ANALISTA", modules: null));
             Assert.Equal(HttpStatusCode.Forbidden, missingModuleGetStatus);
 
-            (HttpStatusCode analystGetStatus, _) = await SendGetAsync(client, adminGetRoute, CreateToken("ANALISTA", "10"));
-            Assert.Equal(HttpStatusCode.Forbidden, analystGetStatus);
+            (HttpStatusCode analystGetStatus, string analystGetBody) = await SendGetAsync(client, adminGetRoute, CreateToken("ANALISTA", "10"));
+            Assert.Equal(HttpStatusCode.OK, analystGetStatus);
+            Assert.Contains("FN_AUTH_TEST", analystGetBody, StringComparison.Ordinal);
 
             (HttpStatusCode supervisorGetStatus, _) = await SendGetAsync(client, adminGetRoute, CreateToken("SUPERVISOR", "10"));
-            Assert.Equal(HttpStatusCode.Forbidden, supervisorGetStatus);
+            Assert.Equal(HttpStatusCode.OK, supervisorGetStatus);
 
             (HttpStatusCode invalidModuleGetStatus, _) = await SendGetAsync(client, adminGetRoute, CreateToken("ADMINISTRADOR", "inválido"));
             Assert.Equal(HttpStatusCode.Forbidden, invalidModuleGetStatus);
 
-            Assert.Empty(stub.CallsTo(nameof(ICalculoConfiguracionService.ListarDependenciasPublicablesAsync)));
+            Assert.Equal(2, stub.CallsTo(nameof(ICalculoConfiguracionService.ListarDependenciasPublicablesAsync)).Count);
 
             (HttpStatusCode adminGetStatus, string adminGetBody) = await SendGetAsync(client, adminGetRoute, CreateToken("ADMINISTRADOR", "10"));
             Assert.Equal(HttpStatusCode.OK, adminGetStatus);
@@ -168,7 +152,7 @@ public sealed class CalculoConfiguracionAuthorizationIntegrationTests
             Assert.Equal("FUNCTION", item.GetProperty("tipo").GetString());
             Assert.Equal("FN_AUTH_TEST", item.GetProperty("codigo").GetString());
             Assert.Equal(101L, item.GetProperty("versionId").GetInt64());
-            Assert.Single(stub.CallsTo(nameof(ICalculoConfiguracionService.ListarDependenciasPublicablesAsync)));
+            Assert.Equal(3, stub.CallsTo(nameof(ICalculoConfiguracionService.ListarDependenciasPublicablesAsync)).Count);
 
             foreach (string kind in new[] { "FUNCTION", "PARAMETER", "CATALOG" })
             {
@@ -176,7 +160,7 @@ public sealed class CalculoConfiguracionAuthorizationIntegrationTests
                 (HttpStatusCode usageUnauthenticated, _) = await SendGetAsync(client, usageRoute, token: null);
                 Assert.Equal(HttpStatusCode.Unauthorized, usageUnauthenticated);
                 (HttpStatusCode usageAnalyst, _) = await SendGetAsync(client, usageRoute, CreateToken("ANALISTA", "10"));
-                Assert.Equal(HttpStatusCode.Forbidden, usageAnalyst);
+                Assert.Equal(HttpStatusCode.OK, usageAnalyst);
                 (HttpStatusCode usageWrongModule, _) = await SendGetAsync(client, usageRoute, CreateToken("ADMINISTRADOR", "9"));
                 Assert.Equal(HttpStatusCode.Forbidden, usageWrongModule);
                 (HttpStatusCode usageStatus, string usageBody) = await SendGetAsync(client, usageRoute, CreateToken("ADMINISTRADOR", "10"));
@@ -197,9 +181,9 @@ public sealed class CalculoConfiguracionAuthorizationIntegrationTests
                 Assert.Equal(HttpStatusCode.BadRequest, invalidIdStatus);
             }
 
-            // Only the three authenticated, valid resource requests reach the service;
-            // invalid type and identifiers are rejected by the contract-aware test stub.
-            Assert.Equal(6, stub.CallsTo(nameof(ICalculoConfiguracionService.ListarRecursoUsagesAsync)).Count);
+            // Analyst and administrator reads are both allowed inside module 10;
+            // invalid type and identifiers still reach service contract validation.
+            Assert.Equal(9, stub.CallsTo(nameof(ICalculoConfiguracionService.ListarRecursoUsagesAsync)).Count);
         }
     }
 

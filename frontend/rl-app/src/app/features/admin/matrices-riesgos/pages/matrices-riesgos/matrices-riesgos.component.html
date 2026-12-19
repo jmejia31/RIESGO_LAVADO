@@ -28,13 +28,9 @@
       <div class="min-w-0 flex-1">
         <h2 class="text-sm font-bold">Familia predeterminada pendiente de configuración</h2>
         <p class="mt-1 text-xs leading-5 text-sky-800">Aún no se ha definido qué familia debe cargarse inicialmente en el módulo.</p>
-        @if (usuarioEsAdministrador()) {
-          <button type="button" class="mt-3 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-sky-300 bg-white text-sky-900 shadow-sm transition-colors hover:bg-sky-100 focus:outline-none focus:ring-2 focus:ring-sky-500/40" aria-label="Configurar familia predeterminada" title="Configurar familia predeterminada" (click)="seleccionarTab('plantillas')">
-            <app-action-icon action="configure"></app-action-icon>
-          </button>
-        } @else {
-          <p class="mt-3 text-xs font-semibold text-sky-800">Un administrador debe definir la familia predeterminada.</p>
-        }
+        <button type="button" class="mt-3 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-sky-300 bg-white text-sky-900 shadow-sm transition-colors hover:bg-sky-100 focus:outline-none focus:ring-2 focus:ring-sky-500/40" aria-label="Configurar familia predeterminada" title="Configurar familia predeterminada" (click)="seleccionarTab('plantillas')">
+          <app-action-icon action="configure"></app-action-icon>
+        </button>
       </div>
     </section>
   }
@@ -172,13 +168,11 @@
           </div>
           <div>
             <label for="evaluaciones-registrador" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">Registrador</label>
-            <select id="evaluaciones-registrador" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600" [ngModel]="registradorEvaluacionesId() ?? ''" (ngModelChange)="cambiarRegistradorEvaluaciones($event)">
-              <option value="">Todos los registradores</option>
-              @if (usuarioActualId(); as uidActual) {
-                <option [value]="uidActual">Mis evaluaciones</option>
-              }
+            <select id="evaluaciones-registrador" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600" [ngModel]="seleccionRegistradorEvaluaciones()" (ngModelChange)="cambiarRegistradorEvaluaciones($event)">
+              <option [ngValue]="'TODOS_EN_ALCANCE'">Todos los registradores</option>
+              <option [ngValue]="'PROPIOS'">Mis evaluaciones</option>
               @for (reg of registradoresEvaluacionesDisponibles(); track reg.registradorId) {
-                <option [value]="reg.registradorId">{{ reg.nombre }}</option>
+                <option [ngValue]="'ESPECIFICO:' + reg.registradorId">{{ reg.nombre }}</option>
               }
               @if (estadoOpcionesEvaluaciones() === 'loaded' && opcionesEvaluaciones().registradores.length === 0 && !usuarioActualId()) {
                 <option value="" disabled>No hay registradores asociados</option>
@@ -451,10 +445,11 @@
           </div>
           <div>
             <label for="consolidado-registrador" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">Registrador</label>
-            <select id="consolidado-registrador" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600" [ngModel]="registradorConsolidadoId() ?? ''" (ngModelChange)="cambiarRegistradorConsolidado($event)">
-              <option value="">Todos los registradores</option>
-              @for (reg of opcionesConsolidado().registradores; track reg.registradorId) {
-                <option [value]="reg.registradorId">{{ reg.nombre }}</option>
+            <select id="consolidado-registrador" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600" [ngModel]="seleccionRegistradorConsolidado()" (ngModelChange)="cambiarRegistradorConsolidado($event)">
+              <option [ngValue]="'TODOS_EN_ALCANCE'">Todos los registradores</option>
+              <option [ngValue]="'PROPIOS'">Mis evaluaciones</option>
+              @for (reg of registradoresConsolidadoDisponibles(); track reg.registradorId) {
+                <option [ngValue]="'ESPECIFICO:' + reg.registradorId">{{ reg.nombre }}</option>
               }
               @if (estadoOpcionesConsolidado() === 'loaded' && opcionesConsolidado().registradores.length === 0) {
                 <option value="" disabled>No hay registradores asociados</option>
@@ -978,11 +973,9 @@
                 <p class="mt-1 text-sm text-gray-500">Gestione las familias institucionales de formularios, su estado y acceso a versiones.</p>
               </div>
             </div>
-            @if (esAdministrador()) {
-              <button type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-ihss-600 text-white shadow-sm transition-all hover:bg-ihss-700 focus:outline-none focus:ring-2 focus:ring-ihss-500/30" title="Crear una nueva familia" aria-label="Crear una nueva familia" (click)="abrirModalCrearFamilia()" data-ui-fam-action="nueva-familia">
+            <button type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-ihss-600 text-white shadow-sm transition-all hover:bg-ihss-700 focus:outline-none focus:ring-2 focus:ring-ihss-500/30" title="Crear una nueva familia" aria-label="Crear una nueva familia" (click)="abrirModalCrearFamilia()" data-ui-fam-action="nueva-familia">
             <app-action-icon action="create"></app-action-icon>
           </button>
-            }
           </div>
         </div>
 
@@ -1091,7 +1084,7 @@
                       <td class="px-5 py-4 text-center text-xs text-gray-500">{{ fam.famFechaCreacion | date:'dd/MM/yyyy' }}</td>
                       <td class="px-5 py-4 text-right">
                           <div class="inline-flex items-center justify-end gap-1.5" aria-label="Acciones de la familia">
-                            @if (esAdministrador() && !fam.famPredeterminada) {
+                            @if (!fam.famPredeterminada) {
                               <div class="group relative">
                                 <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-amber-200 bg-amber-50 text-amber-700 shadow-sm transition-colors hover:bg-amber-100 hover:text-amber-900 focus:outline-none focus:ring-2 focus:ring-amber-500/30 disabled:cursor-not-allowed disabled:opacity-40" [disabled]="!familiaEsElegible(fam) || operacionPredeterminadaEnCurso()" aria-label="Establecer como familia predeterminada" [title]="familiaEsElegible(fam) ? 'Establecer como familia predeterminada' : motivoFamiliaNoElegible(fam)" (click)="abrirConfirmacionFamiliaPredeterminada(fam, $event)">
             <app-action-icon action="configure"></app-action-icon>
@@ -1105,7 +1098,6 @@
           </button>
                             <span class="pointer-events-none absolute bottom-full right-0 z-40 mb-2 whitespace-nowrap rounded-lg bg-gray-950 px-2.5 py-1.5 text-[11px] font-bold text-white opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" role="tooltip">Ver detalle</span>
                           </div>
-                          @if (esAdministrador()) {
                             <div class="group relative">
                               <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-ihss-200 bg-ihss-50/50 text-ihss-700 shadow-sm transition-colors hover:bg-ihss-100 hover:text-ihss-900 focus:outline-none focus:ring-2 focus:ring-ihss-500/30" aria-label="Editar familia" title="Editar familia" (click)="abrirModalEditarFamilia(fam)">
             <app-action-icon action="edit"></app-action-icon>
@@ -1126,7 +1118,7 @@
           </button>
                                 <span class="pointer-events-none absolute bottom-full right-0 z-40 mb-2 whitespace-nowrap rounded-lg bg-gray-950 px-2.5 py-1.5 text-[11px] font-bold text-white opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" role="tooltip">Desactivar familia</span>
                               </div>
-                            } @else {
+                            } @else if (fam.tieneVersionVigente === false || esAdministrador()) {
                               <div class="group relative">
                                 <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 shadow-sm transition-colors hover:bg-emerald-100 hover:text-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/30" aria-label="Activar familia" title="Activar familia" (click)="confirmarActivarFamilia(fam)">
             <app-action-icon action="activate"></app-action-icon>
@@ -1157,7 +1149,6 @@
                                 <span class="pointer-events-none absolute bottom-full right-0 z-40 mb-2 whitespace-nowrap rounded-lg bg-gray-950 px-2.5 py-1.5 text-[11px] font-bold text-white opacity-0 shadow-xl transition-opacity group-hover:opacity-100" role="tooltip">Eliminar bloqueado: contiene versiones</span>
                               </div>
                             }
-                          }
                           <div class="group relative">
                               <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-300 bg-white text-ihss-900 shadow-sm transition-colors hover:bg-ihss-900 hover:text-white focus:outline-none focus:ring-2 focus:ring-ihss-600/30" aria-label="Ver versiones" title="Ver versiones" (click)="abrirModalVerFamilia(fam)">
             <app-action-icon action="versions"></app-action-icon>
@@ -1191,11 +1182,12 @@
                         [hashVersionPersistido]="versionEditando()?.verHash ?? ''"
                           [soloLectura]="soloLecturaDefinicion()"
                           [esAdministrador]="esAdministrador()"
+                          [puedeGestionarBorrador]="!soloLecturaDefinicion()"
                           [versionCodigo]="versionActual.verCodigo"
                           [versionNumero]="versionActual.verVersion"
                           [estadoVersion]="versionActual.verEstado"
                           [puedePublicar]="!soloLecturaDefinicion() && versionActual.verEstado === 'DRAFT' && !versionActual.verVigente && esAdministrador()"
-                          [puedeRecuperarCatalogos]="!soloLecturaDefinicion() && versionActual.verEstado === 'DRAFT' && !versionActual.verVigente && esAdministrador() && !!versionActual.verHash"
+                          [puedeRecuperarCatalogos]="!soloLecturaDefinicion() && versionActual.verEstado === 'DRAFT' && !versionActual.verVigente && !!versionActual.verHash"
                           [procesando]="guardando()"
                           [operacion]="operacionBuilderEnCurso()"
                           [errorFeedback]="errorFormBuilder()"
@@ -1232,11 +1224,9 @@
             </div>
           </div>
           <div class="flex items-center gap-3">
-            @if (esAdministrador()) {
-              <button type="button" class="inline-flex h-9 w-9 items-center justify-center bg-ihss-600 hover:bg-ihss-700 text-white font-bold rounded-xl transition-all shadow-sm" title="Crear nueva familia" aria-label="Crear nueva familia" (click)="abrirModalCrearFamilia()">
+            <button type="button" class="inline-flex h-9 w-9 items-center justify-center bg-ihss-600 hover:bg-ihss-700 text-white font-bold rounded-xl transition-all shadow-sm" title="Crear nueva familia" aria-label="Crear nueva familia" (click)="abrirModalCrearFamilia()">
             <app-action-icon action="create"></app-action-icon>
           </button>
-            }
              <button type="button" class="rounded-xl p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors" aria-label="Cerrar gestor de familias" title="Cerrar gestor de familias" (click)="cerrarModalGestorFamilias()">
             <app-action-icon action="close"></app-action-icon>
           </button>
@@ -1333,7 +1323,6 @@
                                 (click)="abrirModalVerFamilia(fam)">
             <app-action-icon action="view"></app-action-icon>
           </button>
-                        @if (esAdministrador()) {
                           <button type="button"
                                   class="p-1.5 text-ihss-600 hover:text-ihss-800 hover:bg-ihss-50 rounded-lg transition-colors border border-ihss-200 bg-ihss-50/50 shadow-2xs"
                                   aria-label="Editar"
@@ -1353,7 +1342,7 @@
                                     (click)="confirmarDesactivarFamilia(fam)">
             <app-action-icon action="deactivate"></app-action-icon>
           </button>
-                          } @else {
+                          } @else if (fam.tieneVersionVigente === false || esAdministrador()) {
                             <button type="button"
                                     class="p-1.5 text-emerald-700 hover:text-emerald-900 hover:bg-emerald-100 rounded-lg transition-colors border border-emerald-200 bg-emerald-50 shadow-2xs"
                                     aria-label="Activar"
@@ -1376,7 +1365,6 @@
             <app-action-icon action="delete"></app-action-icon>
           </button>
                           }
-                        }
                         <button type="button"
                                 class="p-1.5 text-ihss-900 hover:text-white hover:bg-ihss-900 rounded-lg transition-colors border border-gray-300 bg-white shadow-2xs"
                                 aria-label="Ver versiones"

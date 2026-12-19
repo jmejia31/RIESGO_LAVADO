@@ -64,6 +64,8 @@ public sealed class RecursoCalculoUsoDto
 
 public sealed class CalculoConfiguracionConflictException(string message) : InvalidOperationException(message);
 
+public sealed class CalculoConfiguracionAuthorizationException(string message) : Exception(message);
+
 public sealed class FormulaBindingDto
 {
     public long VersionFormularioId { get; set; }

@@ -139,36 +139,39 @@ describe('MatricesRiesgosComponent — UI-FORM.5 Estados y Ciclo de Edición', (
     });
   });
 
-  describe('2. Permisos y No-Admin (Defensa en Profundidad)', () => {
-    it('usuario no-admin abre DRAFT en modo solo lectura obligatoria', () => {
+  describe('2. Permisos por módulo y gobernanza de publicación', () => {
+    it('usuario no-administrador autorizado puede editar un DRAFT', () => {
       authServiceMock.tieneRol.mockReturnValue(false);
       service.obtenerVersionFormulario.mockReturnValue(of(baseVersion));
 
       component.abrirDefinicion(baseVersion, false);
 
       expect(component.esAdministrador()).toBe(false);
-      expect(component.soloLecturaDefinicion()).toBe(true);
+      expect(component.soloLecturaDefinicion()).toBe(false);
     });
 
-    it('usuario no-admin no puede ejecutar mutaciones administrativas (guardas defensivas)', async () => {
+    it('usuario no-administrador autorizado puede guardar y clonar borradores, pero no publicar ni cambiar vigencia', async () => {
       authServiceMock.tieneRol.mockReturnValue(false);
       component.versionEditando.set(baseVersion);
       component.soloLecturaDefinicion.set(false);
+      component.definicionTecnica = baseVersion.verJson;
 
       await component.guardarDefinicion();
-      expect(service.actualizarBorradorFormulario).not.toHaveBeenCalled();
+      expect(service.actualizarBorradorFormulario).toHaveBeenCalledWith(
+        baseVersion.verId,
+        baseVersion.verJson,
+        baseVersion.verHash,
+        []
+      );
 
       component.publicarVersion(baseVersion);
       expect(service.publicarVersionFormulario).not.toHaveBeenCalled();
 
       component.clonarVersion(baseVersion);
-      expect(service.clonarVersionFormulario).not.toHaveBeenCalled();
+      expect(service.clonarVersionFormulario).toHaveBeenCalledWith(baseVersion.verId);
 
       component.cambiarVigenciaVersion(baseVersion, true);
       expect(service.cambiarVigenciaFormulario).not.toHaveBeenCalled();
-
-      component.eliminarVersionFormulario(baseVersion);
-      expect(service.eliminarVersionFormulario).not.toHaveBeenCalled();
     });
 
     it('retira el panel legacy y conserva el panel principal de familias', () => {

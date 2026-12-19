@@ -226,6 +226,7 @@ export interface EvaluacionesPaginadasDto {
 
 export interface ConsultaEvaluacionPaginadaDto {
   modo?: ModoConsultaEvaluacionesConsolidadas;
+  modoRegistrador?: ModoRegistradorConsulta;
   familiaId?: number | null;
   versionId?: number | null;
   riesgoId?: number;
@@ -258,7 +259,6 @@ export interface EvidenciaDto {
   eviExtension: string;
   eviTamano: number;
   eviHash: string;
-  eviRuta: string;
   eviUsrCreacion: number;
   eviFechaCreacion: string;
 }
@@ -368,11 +368,13 @@ export interface DefinicionFormularioEditable {
 
 
 export type ModoConsultaEvaluacionesConsolidadas = 'PREDETERMINADA' | 'FAMILIA' | 'TODAS_AUTORIZADAS';
+export type ModoRegistradorConsulta = 'TODOS_EN_ALCANCE' | 'PROPIOS' | 'ESPECIFICO';
 
 export interface ConsultaEvaluacionesConsolidadas {
   pagina?: number;
   registrosPorPagina?: number;
   modo?: ModoConsultaEvaluacionesConsolidadas;
+  modoRegistrador?: ModoRegistradorConsulta;
   familiaId?: number | null;
   versionId?: number | null;
   riesgoId?: number | null;
@@ -438,8 +440,6 @@ export interface VersionOpcionConsolidada {
 export interface RegistradorOpcionConsolidada {
   registradorId: number;
   nombre: string;
-  email?: string | null;
-  totalEvaluaciones: number;
 }
 
 export interface EvaluacionesConsolidadasOpciones {

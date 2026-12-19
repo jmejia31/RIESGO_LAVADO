@@ -34,16 +34,32 @@ public sealed class MatricesRiesgosFamiliasControllerSecurityTests
         Assert.Equal(template, attribute.Template);
     }
 
+    [Fact]
+    public void ActivarFamilia_UsaComprobacionTransaccionalParaEvitarPublicacionIndirecta()
+    {
+        MethodInfo method = typeof(FamiliasFormularioLifecycleController).GetMethod(nameof(FamiliasFormularioLifecycleController.ActivarFamiliaFormulario))!;
+        Assert.Null(method.GetCustomAttribute<AuthorizeAttribute>()?.Roles);
+        Assert.NotNull(method.GetCustomAttribute<AuditRequiredAttribute>());
+        Assert.Contains("User.IsInRole(SystemRoles.Administrador)", ObtenerFuente("FamiliasFormularioLifecycleController.cs"), StringComparison.Ordinal);
+
+        string repository = ObtenerFuente("FamiliasFormularioLifecycleRepository.cs");
+        Assert.Contains("if (!esAdministrador)", repository, StringComparison.Ordinal);
+        Assert.Contains("VER_ESTADO = 'PUBLISHED'", repository, StringComparison.Ordinal);
+        Assert.Contains("VER_VIGENTE = 1", repository, StringComparison.Ordinal);
+    }
+
     [Theory]
-    [InlineData(nameof(FamiliasFormularioLifecycleController.ActivarFamiliaFormulario))]
     [InlineData(nameof(FamiliasFormularioLifecycleController.EliminarFamiliaFormulario))]
-    public void Lifecycle_NoUsaAliasesDeRolesHeredados(string methodName)
+    [InlineData(nameof(FamiliasFormularioLifecycleController.ArchivarFamiliaFormulario))]
+    [InlineData(nameof(FamiliasFormularioLifecycleController.RestaurarFamiliaFormulario))]
+    [InlineData(nameof(FamiliasFormularioLifecycleController.ObtenerPurgaPrecheck))]
+    public void Lifecycle_OperacionesSinPublicacionIndirecta_NoDependendeNombreDeRol(string methodName)
     {
         MethodInfo method = typeof(FamiliasFormularioLifecycleController).GetMethod(methodName)!;
-        string roles = method.GetCustomAttribute<AuthorizeAttribute>()?.Roles ?? string.Empty;
-
-        Assert.Equal(SystemRoles.Administrador, roles);
-        Assert.DoesNotContain("DBA", roles, StringComparison.Ordinal);
-        Assert.DoesNotContain("RIESGOS_ADMIN", roles, StringComparison.Ordinal);
+        Assert.Null(method.GetCustomAttribute<AuthorizeAttribute>()?.Roles);
     }
+
+    private static string ObtenerFuente(string archivo) => File.ReadAllText(Path.Combine(
+        AppContext.BaseDirectory,
+        "..", "..", "..", "..", "..", "RL.API", "Features", "MatricesRiesgos", archivo));
 }

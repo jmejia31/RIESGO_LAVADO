@@ -61,6 +61,4 @@ public sealed class RegistradorOpcionConsolidadaDto
 {
     public long RegistradorId { get; set; }
     public string Nombre { get; set; } = string.Empty;
-    public string? Email { get; set; }
-    public int TotalEvaluaciones { get; set; }
 }

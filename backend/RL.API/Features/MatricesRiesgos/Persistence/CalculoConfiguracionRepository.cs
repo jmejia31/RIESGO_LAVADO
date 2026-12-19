@@ -483,9 +483,9 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
         return new CalculationConfigurationSnapshotDto { Funciones=functions, VersionesFuncion=functionVersions, ArgumentosFuncion=functionArguments, Parametros=parameters, VersionesParametro=parameterVersions };
     }
 
-    public async Task<bool> CambiarEstadoFormulaAsync(long formulaId, string estado, int versionRow, long usuarioId, string? ip)
+    public async Task<bool> CambiarEstadoFormulaAsync(long formulaId, string estado, int versionRow, long usuarioId, string? ip, bool esAdministrador)
     {
-        return await CambiarEstadoMaestroAsync("RL_MR_FORMULAS", "FOR_ID", "FOR_ESTADO", "FOR_VERSION_ROW", formulaId, estado, versionRow, usuarioId, ip);
+        return await CambiarEstadoMaestroAsync("RL_MR_FORMULAS", "FOR_ID", "FOR_ESTADO", "FOR_VERSION_ROW", "RL_MR_FORMULA_VERSIONES", "FOV_FORMULA_ID", "FOV_ESTADO", formulaId, estado, versionRow, usuarioId, ip, esAdministrador);
     }
 
     public async Task<IReadOnlyList<FuncionDto>> ListarFuncionesAsync(bool incluirInactivas)
@@ -556,9 +556,9 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
         catch { await tx.RollbackAsync(); throw; }
     }
 
-    public async Task<bool> CambiarEstadoFuncionAsync(long functionId, string estado, int versionRow, long usuarioId, string? ip)
+    public async Task<bool> CambiarEstadoFuncionAsync(long functionId, string estado, int versionRow, long usuarioId, string? ip, bool esAdministrador)
     {
-        return await CambiarEstadoMaestroAsync("RL_MR_FUNCIONES", "FUN_ID", "FUN_ESTADO", "FUN_VERSION_ROW", functionId, estado, versionRow, usuarioId, ip);
+        return await CambiarEstadoMaestroAsync("RL_MR_FUNCIONES", "FUN_ID", "FUN_ESTADO", "FUN_VERSION_ROW", "RL_MR_FUNCION_VERSIONES", "FUV_FUNCION_ID", "FUV_ESTADO", functionId, estado, versionRow, usuarioId, ip, esAdministrador);
     }
 
     public async Task<bool> CambiarEstadoFormulaVersionAsync(long versionId,CambiarEstadoConfiguracionDto dto,long usuarioId,string? ip)=>await ChangeVersionState(VersionResource.Formula,versionId,dto,usuarioId,ip);
@@ -638,16 +638,16 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
         catch { await tx.RollbackAsync(); throw; }
     }
 
-    public async Task<bool> CambiarEstadoParametroAsync(long parameterId, string estado, int versionRow, long usuarioId, string? ip)
+    public async Task<bool> CambiarEstadoParametroAsync(long parameterId, string estado, int versionRow, long usuarioId, string? ip, bool esAdministrador)
     {
-        return await CambiarEstadoMaestroAsync("RL_MR_PARAMETROS_CALCULO", "PAC_ID", "PAC_ESTADO", "PAC_VERSION_ROW", parameterId, estado, versionRow, usuarioId, ip);
+        return await CambiarEstadoMaestroAsync("RL_MR_PARAMETROS_CALCULO", "PAC_ID", "PAC_ESTADO", "PAC_VERSION_ROW", "RL_MR_PARAMETRO_VERSIONES", "PAV_PARAMETRO_ID", "PAV_ESTADO", parameterId, estado, versionRow, usuarioId, ip, esAdministrador);
     }
 
     private async Task<bool> CambiarEstadoMaestroAsync(string table, string idColumn, string stateColumn, string rowColumn,
-        long id, string state, int versionRow, long usuarioId, string? ip)
+        string versionTable, string versionMasterColumn, string versionStateColumn,
+        long id, string state, int versionRow, long usuarioId, string? ip, bool esAdministrador)
     {
         string dependencyType = table == "RL_MR_FUNCIONES" ? "FUNCTION" : "PARAMETER";
-        string versionTable = table == "RL_MR_FUNCIONES" ? "RL_MR_FUNCION_VERSIONES" : table == "RL_MR_PARAMETROS_CALCULO" ? "RL_MR_PARAMETRO_VERSIONES" : "RL_MR_FORMULA_VERSIONES";
         string versionIdColumn = table == "RL_MR_FUNCIONES" ? "FUV_ID" : table == "RL_MR_PARAMETROS_CALCULO" ? "PAV_ID" : "FOV_ID";
         string masterForeignKey = table == "RL_MR_FUNCIONES" ? "FUV_FUNCION_ID" : table == "RL_MR_PARAMETROS_CALCULO" ? "PAV_PARAMETRO_ID" : "FOV_FORMULA_ID";
         await using var c = _db.CreateConnection(); await c.OpenAsync(); await using var tx = c.BeginTransaction();
@@ -672,6 +672,14 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
                     _ => false
                 };
             if (!validTransition || previousState == state) { await tx.RollbackAsync(); return false; }
+            if (state == "ACTIVE" && previousState == "INACTIVE" && !esAdministrador)
+            {
+                string publishedSql = $"SELECT COUNT(*) FROM {versionTable} WHERE {versionMasterColumn}=:id AND {versionStateColumn}='PUBLISHED'";
+                await using var published = Command(publishedSql, c, tx);
+                published.Parameters.Add(P("id", id));
+                if (Convert.ToInt64(await published.ExecuteScalarAsync(), CultureInfo.InvariantCulture) > 0)
+                    throw new CalculoConfiguracionAuthorizationException("La reactivación expondría versiones publicadas y requiere rol ADMINISTRADOR.");
+            }
             if (!state.Equals("ACTIVE", StringComparison.OrdinalIgnoreCase))
             {
                 string usageSql = table == "RL_MR_FORMULAS"
@@ -810,8 +818,6 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
             if (!state.Equals("APPROVED", StringComparison.OrdinalIgnoreCase) || row != dto.VersionRow
                 || !hash.Equals(dto.HashEsperado, StringComparison.OrdinalIgnoreCase))
             { await transaction.RollbackAsync(); return false; }
-
-            await EnsureDifferentGovernanceActorAsync(connection, transaction, table, versionId, usuarioId, "APPROVED");
 
             var requestByKey = canonicalDependencies.ToDictionary(
                 item => $"{item.Tipo}|{item.Codigo}", StringComparer.Ordinal);
@@ -1549,36 +1555,29 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
         string requestedState = dto.Estado ?? throw new ArgumentException("El estado de transición es obligatorio.", nameof(dto));
         if (requestedState.Trim().Equals("PUBLISHED", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("La publicación requiere validación del Publication Gate único.");
-        (string table,string idColumn,string stateColumn,string rowColumn,string creatorColumn) = resource switch
+        (string table,string idColumn,string stateColumn,string rowColumn) = resource switch
         {
-            VersionResource.Formula => ("RL_MR_FORMULA_VERSIONES", "FOV_ID", "FOV_ESTADO", "FOV_VERSION_ROW", "FOV_USR_CREACION"),
-            VersionResource.Function => ("RL_MR_FUNCION_VERSIONES", "FUV_ID", "FUV_ESTADO", "FUV_VERSION_ROW", "FUV_USR_CREACION"),
-            VersionResource.Parameter => ("RL_MR_PARAMETRO_VERSIONES", "PAV_ID", "PAV_ESTADO", "PAV_VERSION_ROW", "PAV_USR_CREACION"),
+            VersionResource.Formula => ("RL_MR_FORMULA_VERSIONES", "FOV_ID", "FOV_ESTADO", "FOV_VERSION_ROW"),
+            VersionResource.Function => ("RL_MR_FUNCION_VERSIONES", "FUV_ID", "FUV_ESTADO", "FUV_VERSION_ROW"),
+            VersionResource.Parameter => ("RL_MR_PARAMETRO_VERSIONES", "PAV_ID", "PAV_ESTADO", "PAV_VERSION_ROW"),
             _ => throw new ArgumentOutOfRangeException(nameof(resource))
         };
 
         await using var c=_db.CreateConnection();await c.OpenAsync();await using var tx=c.BeginTransaction();
         try
         {
-            string select = $"SELECT {stateColumn},{rowColumn},{creatorColumn} FROM {table} WHERE {idColumn}=:id FOR UPDATE";
+            string select = $"SELECT {stateColumn},{rowColumn} FROM {table} WHERE {idColumn}=:id FOR UPDATE";
             await using var read=Command(select,c,tx);read.Parameters.Add(P("id",id));
             string currentState;
             int currentRow;
-            long creatorId;
             await using (var reader=await read.ExecuteReaderAsync())
             {
                 if (!await reader.ReadAsync()) { await tx.RollbackAsync(); return false; }
                 currentState=reader.GetString(0);
                 currentRow=reader.GetInt32(1);
-                creatorId=reader.GetInt64(2);
             }
             if (currentRow != dto.VersionRow) { await tx.RollbackAsync(); return false; }
             CalculoConfiguracionValidation.ValidateVersionTransition(currentState,requestedState);
-            if (requestedState.Trim().Equals("APPROVED", StringComparison.OrdinalIgnoreCase) && creatorId == userId)
-                throw new InvalidOperationException("La aprobación debe realizarla un administrador distinto del creador de la versión.");
-            if (requestedState.Trim().Equals("APPROVED", StringComparison.OrdinalIgnoreCase))
-                await EnsureDifferentGovernanceActorAsync(c, tx, table, id, userId, "IN_REVIEW");
-
             string targetState=requestedState.Trim().ToUpperInvariant();
             string update=$"UPDATE {table} SET {stateColumn}=:state,{rowColumn}={rowColumn}+1 WHERE {idColumn}=:id AND {rowColumn}=:p_version_row AND {stateColumn}=:currentState";
             int n=await Execute(c,tx,update,P("state",targetState),P("id",id),P("p_version_row",dto.VersionRow),P("currentState",currentState));
@@ -1595,25 +1594,6 @@ public sealed class CalculoConfiguracionRepository : ICalculoConfiguracionReposi
     private static OracleCommand Command(string sql,OracleConnection c,OracleTransaction? tx=null){var cmd=c.CreateCommand();cmd.BindByName=true;cmd.CommandText=sql;cmd.Transaction=tx;return cmd;}
     private static OracleParameter P(string name,object value)=>new(name,value);
     private static OracleParameter PClob(string name,object value)=>new(name,OracleDbType.Clob){Value=value};
-    private static async Task EnsureDifferentGovernanceActorAsync(OracleConnection c, OracleTransaction tx, string table, long versionId, long actorId, string priorState)
-    {
-        await using var audit = Command(@"SELECT AUD_USR_ID,AUD_DATOS_NVO FROM (
-                SELECT AUD_USR_ID,AUD_DATOS_NVO FROM RL_AUDITORIA
-                WHERE AUD_TABLA=:tableName AND AUD_REGISTRO_ID=:recordId AND AUD_ACCION='UPDATE'
-                ORDER BY AUD_ID DESC) WHERE ROWNUM=1", c, tx);
-        audit.Parameters.Add(P("tableName", table));
-        audit.Parameters.Add(P("recordId", versionId.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-        await using var reader = await audit.ExecuteReaderAsync();
-        if (!await reader.ReadAsync() || reader.IsDBNull(0) || reader.IsDBNull(1))
-            throw new InvalidOperationException("La transición no tiene una auditoría previa verificable; la gobernanza se detuvo.");
-        long priorActor = reader.GetInt64(0);
-        using JsonDocument document = JsonDocument.Parse(reader.GetString(1));
-        if (!document.RootElement.TryGetProperty("state", out JsonElement state)
-            || !string.Equals(state.GetString(), priorState, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException($"No se encontró una transición auditada a {priorState}; la gobernanza exige revisión verificable.");
-        if (priorActor == actorId)
-            throw new InvalidOperationException("Revisión, aprobación y publicación requieren actores administrativos distintos.");
-    }
     private static async Task<int> Execute(OracleConnection c,OracleTransaction tx,string sql,params OracleParameter[] ps){await using var cmd=Command(sql,c,tx);cmd.Parameters.AddRange(ps);return await cmd.ExecuteNonQueryAsync();}
     private static async Task Lock(OracleConnection c,OracleTransaction tx,string sql,long id){await using var cmd=Command(sql,c,tx);cmd.Parameters.Add(P("id",id));await using var r=await cmd.ExecuteReaderAsync();if(!await r.ReadAsync())throw new KeyNotFoundException("Recurso no encontrado o inactivo.");}
     private static async Task LockAnyActiveFormula(OracleConnection c, OracleTransaction tx)

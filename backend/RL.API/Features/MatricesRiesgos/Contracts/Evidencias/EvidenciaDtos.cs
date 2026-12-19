@@ -11,6 +11,7 @@ public sealed class EvidenciaDto
     public string EviExtension { get; set; } = string.Empty;
     public long EviTamano { get; set; }
     public string EviHash { get; set; } = string.Empty;
+    [Newtonsoft.Json.JsonIgnore]
     public string EviRuta { get; set; } = string.Empty;
     public long EviUsrCreacion { get; set; }
     public DateTime EviFechaCreacion { get; set; }

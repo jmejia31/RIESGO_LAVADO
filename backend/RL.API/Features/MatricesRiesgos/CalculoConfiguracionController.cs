@@ -39,22 +39,23 @@ public sealed class CalculoConfiguracionController : ControllerBase
     public async Task<IActionResult> ActualizarFormulaBorrador(long id, [FromBody] ActualizarFormulaBorradorDto dto) => Responder(await _service.ActualizarFormulaBorradorAsync(id, dto, UsuarioId(), Ip()));
 
     [HttpPatch("formula-versiones/{id:long}/estado")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Cambio de estado de versión de fórmula")]
-    public async Task<IActionResult> CambiarEstadoFormulaVersion(long id, [FromBody] CambiarEstadoConfiguracionDto dto) => Responder(await _service.CambiarEstadoFormulaVersionAsync(id, dto, UsuarioId(), Ip()));
+    public async Task<IActionResult> CambiarEstadoFormulaVersion(long id, [FromBody] CambiarEstadoConfiguracionDto dto)
+    {
+        if (RequiereGobernanzaAdministrativa(dto?.Estado)) return Forbid();
+        if (EsTransicionPublicacionDirecta(dto?.Estado)) return PublicacionRequierePublicationGate();
+        return Responder(await _service.CambiarEstadoFormulaVersionAsync(id, dto, UsuarioId(), Ip()));
+    }
 
     [HttpPost("formula-versiones/{id:long}/descartar")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Descarte de borrador de versión de fórmula")]
     public async Task<IActionResult> DescartarFormulaVersion(long id, [FromBody] CambiarEstadoConfiguracionDto dto) => Responder(await _service.DescartarFormulaVersionAsync(id, dto, UsuarioId(), Ip()));
 
     [HttpPost("formula-versiones/{id:long}/eliminar-borrador")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Eliminación física de borrador de versión de fórmula")]
     public async Task<IActionResult> EliminarFormulaVersion(long id, [FromBody] EliminarBorradorConfiguracionDto dto) => Responder(await _service.EliminarFormulaVersionAsync(id, dto, UsuarioId(), Ip()));
 
     [HttpPut("formulas/{id:long}/metadatos")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Actualización de metadatos descriptivos de fórmula")]
     public async Task<IActionResult> ActualizarFormulaMetadata(long id, [FromBody] ActualizarFormulaMetadataDto dto) => Responder(await _service.ActualizarFormulaMetadataAsync(id, dto, UsuarioId(), Ip()));
 
@@ -65,7 +66,6 @@ public sealed class CalculoConfiguracionController : ControllerBase
     public async Task<IActionResult> ListarFormulaUsages(long id) => Responder(await _service.ListarFormulaUsagesAsync(id));
 
     [HttpGet("recursos/{tipo}/{id:long}/usos")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     public async Task<IActionResult> ListarRecursoUsages(string tipo, long id) => Responder(await _service.ListarRecursoUsagesAsync(tipo, id));
 
     [HttpPost("formula-usos")]
@@ -82,9 +82,11 @@ public sealed class CalculoConfiguracionController : ControllerBase
         Responder(await _service.RegistrarFormulasManualesAsync(dto, UsuarioId(), Ip()));
 
     [HttpPatch("formulas/{id:long}/estado")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Cambio de estado de fórmula")]
-    public async Task<IActionResult> CambiarEstadoFormula(long id, [FromBody] CambiarEstadoConfiguracionDto dto) => Responder(await _service.CambiarEstadoFormulaAsync(id, dto, UsuarioId(), Ip()));
+    public async Task<IActionResult> CambiarEstadoFormula(long id, [FromBody] CambiarEstadoConfiguracionDto dto)
+    {
+        return Responder(await _service.CambiarEstadoFormulaAsync(id, dto, UsuarioId(), Ip(), User.IsInRole(SystemRoles.Administrador)));
+    }
 
     [HttpGet("funciones")]
     public async Task<IActionResult> ListarFunciones([FromQuery] bool incluirInactivas = false) => Responder(await _service.ListarFuncionesAsync(incluirInactivas));
@@ -105,14 +107,15 @@ public sealed class CalculoConfiguracionController : ControllerBase
     public async Task<IActionResult> ActualizarFuncionBorrador(long id, [FromBody] ActualizarFuncionBorradorDto dto) => Responder(await _service.ActualizarFuncionBorradorAsync(id, dto, UsuarioId(), Ip()));
 
     [HttpPut("funciones/{id:long}/metadatos")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Actualización de metadatos descriptivos de función")]
     public async Task<IActionResult> ActualizarFuncionMetadata(long id, [FromBody] ActualizarFuncionMetadataDto dto) => Responder(await _service.ActualizarFuncionMetadataAsync(id, dto, UsuarioId(), Ip()));
 
     [HttpPatch("funciones/{id:long}/estado")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Cambio de estado de función")]
-    public async Task<IActionResult> CambiarEstadoFuncion(long id, [FromBody] CambiarEstadoConfiguracionDto dto) => Responder(await _service.CambiarEstadoFuncionAsync(id, dto, UsuarioId(), Ip()));
+    public async Task<IActionResult> CambiarEstadoFuncion(long id, [FromBody] CambiarEstadoConfiguracionDto dto)
+    {
+        return Responder(await _service.CambiarEstadoFuncionAsync(id, dto, UsuarioId(), Ip(), User.IsInRole(SystemRoles.Administrador)));
+    }
 
     [HttpGet("funciones/{id:long}/versiones")]
     public async Task<IActionResult> ListarFuncionVersiones(long id) => Responder(await _service.ListarFuncionVersionesAsync(id));
@@ -121,17 +124,19 @@ public sealed class CalculoConfiguracionController : ControllerBase
     public async Task<IActionResult> ListarFuncionArgumentos(long id) => Responder(await _service.ListarFuncionArgumentosAsync(id));
 
     [HttpPatch("funcion-versiones/{id:long}/estado")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Cambio de estado de versión de función")]
-    public async Task<IActionResult> CambiarEstadoFuncionVersion(long id, [FromBody] CambiarEstadoConfiguracionDto dto) => Responder(await _service.CambiarEstadoFuncionVersionAsync(id, dto, UsuarioId(), Ip()));
+    public async Task<IActionResult> CambiarEstadoFuncionVersion(long id, [FromBody] CambiarEstadoConfiguracionDto dto)
+    {
+        if (RequiereGobernanzaAdministrativa(dto?.Estado)) return Forbid();
+        if (EsTransicionPublicacionDirecta(dto?.Estado)) return PublicacionRequierePublicationGate();
+        return Responder(await _service.CambiarEstadoFuncionVersionAsync(id, dto, UsuarioId(), Ip()));
+    }
 
     [HttpPost("funcion-versiones/{id:long}/descartar")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Descarte de borrador de versión de función")]
     public async Task<IActionResult> DescartarFuncionVersion(long id, [FromBody] CambiarEstadoConfiguracionDto dto) => Responder(await _service.DescartarFuncionVersionAsync(id, dto, UsuarioId(), Ip()));
 
     [HttpPost("funcion-versiones/{id:long}/eliminar-borrador")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Eliminación física de borrador de versión de función")]
     public async Task<IActionResult> EliminarFuncionVersion(long id, [FromBody] EliminarBorradorConfiguracionDto dto) => Responder(await _service.EliminarFuncionVersionAsync(id, dto, UsuarioId(), Ip()));
 
@@ -154,30 +159,33 @@ public sealed class CalculoConfiguracionController : ControllerBase
     public async Task<IActionResult> ActualizarParametroBorrador(long id, [FromBody] ActualizarParametroBorradorDto dto) => Responder(await _service.ActualizarParametroBorradorAsync(id, dto, UsuarioId(), Ip()));
 
     [HttpPut("parametros/{id:long}/metadatos")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Actualización de metadatos descriptivos de parámetro")]
     public async Task<IActionResult> ActualizarParametroMetadata(long id, [FromBody] ActualizarParametroMetadataDto dto) => Responder(await _service.ActualizarParametroMetadataAsync(id, dto, UsuarioId(), Ip()));
 
     [HttpPatch("parametros/{id:long}/estado")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Cambio de estado de parámetro")]
-    public async Task<IActionResult> CambiarEstadoParametro(long id, [FromBody] CambiarEstadoConfiguracionDto dto) => Responder(await _service.CambiarEstadoParametroAsync(id, dto, UsuarioId(), Ip()));
+    public async Task<IActionResult> CambiarEstadoParametro(long id, [FromBody] CambiarEstadoConfiguracionDto dto)
+    {
+        return Responder(await _service.CambiarEstadoParametroAsync(id, dto, UsuarioId(), Ip(), User.IsInRole(SystemRoles.Administrador)));
+    }
 
     [HttpGet("parametros/{id:long}/versiones")]
     public async Task<IActionResult> ListarParametroVersiones(long id) => Responder(await _service.ListarParametroVersionesAsync(id));
 
     [HttpPatch("parametro-versiones/{id:long}/estado")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Cambio de estado de versión de parámetro")]
-    public async Task<IActionResult> CambiarEstadoParametroVersion(long id, [FromBody] CambiarEstadoConfiguracionDto dto) => Responder(await _service.CambiarEstadoParametroVersionAsync(id, dto, UsuarioId(), Ip()));
+    public async Task<IActionResult> CambiarEstadoParametroVersion(long id, [FromBody] CambiarEstadoConfiguracionDto dto)
+    {
+        if (RequiereGobernanzaAdministrativa(dto?.Estado)) return Forbid();
+        if (EsTransicionPublicacionDirecta(dto?.Estado)) return PublicacionRequierePublicationGate();
+        return Responder(await _service.CambiarEstadoParametroVersionAsync(id, dto, UsuarioId(), Ip()));
+    }
 
     [HttpPost("parametro-versiones/{id:long}/descartar")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Descarte de borrador de versión de parámetro")]
     public async Task<IActionResult> DescartarParametroVersion(long id, [FromBody] CambiarEstadoConfiguracionDto dto) => Responder(await _service.DescartarParametroVersionAsync(id, dto, UsuarioId(), Ip()));
 
     [HttpPost("parametro-versiones/{id:long}/eliminar-borrador")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Eliminación física de borrador de versión de parámetro")]
     public async Task<IActionResult> EliminarParametroVersion(long id, [FromBody] EliminarBorradorConfiguracionDto dto) => Responder(await _service.EliminarParametroVersionAsync(id, dto, UsuarioId(), Ip()));
 
@@ -188,8 +196,21 @@ public sealed class CalculoConfiguracionController : ControllerBase
         Responder(await _service.PublicarVersionRecursoAsync(tipo, versionId, dto, UsuarioId(), Ip()));
 
     [HttpGet("recursos/dependencias-publicables")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     public async Task<IActionResult> ListarDependenciasPublicables() => Responder(await _service.ListarDependenciasPublicablesAsync());
+
+    private bool RequiereGobernanzaAdministrativa(string? estado) =>
+        !User.IsInRole(SystemRoles.Administrador)
+        && (string.Equals(estado?.Trim(), "APPROVED", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(estado?.Trim(), "PUBLISHED", StringComparison.OrdinalIgnoreCase));
+
+    private static bool EsTransicionPublicacionDirecta(string? estado) =>
+        string.Equals(estado?.Trim(), "PUBLISHED", StringComparison.OrdinalIgnoreCase);
+
+    private BadRequestObjectResult PublicacionRequierePublicationGate() => BadRequest(new
+    {
+        success = false,
+        mensaje = "La publicación requiere validación del Publication Gate único."
+    });
 
     private long UsuarioId() => Convert.ToInt64(User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "0");
     private string? Ip() => HttpContext.GetClientIp();

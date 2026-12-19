@@ -199,6 +199,20 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(versions.map(version => version.id)).toEqual([11, 14, 12, 13]);
   });
 
+  it('reserva aprobación y publicación de recursos de cálculo al administrador en la interfaz', async () => {
+    Object.defineProperty(component, 'esAdministrador', { value: () => false });
+    const version = { id: 14, formulaId: 1, version: 2, estado: 'APPROVED', hash: 'a'.repeat(64), versionRow: 1 } as FormulaVersionDto;
+
+    expect(component.estadosVersionPermitidos('IN_REVIEW')).toEqual(['DRAFT']);
+    await component.cambiarCicloVersion('FORMULA', 'F_TOTAL', { ...version, estado: 'IN_REVIEW' }, 'APPROVED');
+    component.prepararPublicacion('FORMULA', 'F_TOTAL', version);
+    await component.publicarVersionAprobada();
+
+    expect(config.cambiarEstadoFormulaVersion).not.toHaveBeenCalled();
+    expect(component.recursoPublicacion()).toBeNull();
+    expect(config.publicarRecurso).not.toHaveBeenCalled();
+  });
+
   it('no ofrece publicación directa de versiones', () => {
     component.cambiarEstadoVersion('function', { id: 2, versionRow: 1, estado: 'APPROVED' } as never, 'PUBLISHED');
     expect(config.cambiarEstadoFuncionVersion).not.toHaveBeenCalled();
@@ -1864,7 +1878,7 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(component.catalogoPosicion()).toBe('2 de 2');
   });
 
-  it('no consulta inventario administrativo ni inactivos para consumidor de módulo 10 sin ADMINISTRADOR', () => {
+  it('permite consultar y gestionar la biblioteca asignada sin rol administrativo, reservando aprobación y publicación', () => {
     fixture.destroy();
     vi.clearAllMocks();
     auth.tieneRol.mockReturnValue(false);
@@ -1877,11 +1891,45 @@ describe('ConfiguracionCalculoComponent', () => {
 
     component.cargarCatalogosBiblioteca();
 
-    expect(catalogosService.bibliotecaAdministracion).not.toHaveBeenCalled();
+    expect(catalogosService.bibliotecaAdministracion).toHaveBeenCalledTimes(1);
     expect(catalogosService.matrices).not.toHaveBeenCalledWith(true, 'local');
-    expect(config.listarDependenciasPublicables).not.toHaveBeenCalled();
+    expect(config.listarDependenciasPublicables).toHaveBeenCalledTimes(1);
     expect(component.catalogosBiblioteca().map(catalogo => catalogo.codigo)).toEqual(['CAT_RIESGO']);
     expect(component.flujoCatalogosGobernado()).toBe(false);
+    expect(component.esAdministrador()).toBe(false);
+  });
+
+  it('permite solicitar activación ordinaria de recursos sin rol y conserva la gobernanza de publicación', async () => {
+    auth.tieneRol.mockReturnValue(false);
+    const formula: FormulaDto = { id: 31, codigo: 'F_INACTIVA', nombre: 'Fórmula', estado: 'INACTIVE', versionRow: 2 };
+    const funcion: FuncionDto = { id: 32, codigo: 'FN_INACTIVA', nombre: 'Función', categoria: 'CALCULO', estado: 'INACTIVE', versionRow: 2 };
+    const parametro: ParametroDto = { id: 33, codigo: 'P_INACTIVO', nombre: 'Parámetro', tipo: 'DECIMAL', estado: 'INACTIVE', versionRow: 2 };
+
+    component.formulas.set([formula]);
+    component.seleccionarTab('formulas');
+    component.seleccionarFormula(formula);
+    fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('button[aria-label="Activar fórmula"]') as HTMLButtonElement).disabled).toBe(false);
+    await component.cambiarEstadoFormula(formula, 'ACTIVE');
+    expect(config.cambiarEstadoFormula).toHaveBeenCalledWith(formula.id, { estado: 'ACTIVE', versionRow: formula.versionRow });
+
+    component.funciones.set([funcion]);
+    component.seleccionarTab('funciones');
+    component.seleccionarFuncion(funcion);
+    fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('button[aria-label="Activar función"]') as HTMLButtonElement).disabled).toBe(false);
+    await component.cambiarEstadoFuncion(funcion, 'ACTIVE');
+    expect(config.cambiarEstadoFuncion).toHaveBeenCalledWith(funcion.id, { estado: 'ACTIVE', versionRow: funcion.versionRow });
+
+    component.parametros.set([parametro]);
+    component.seleccionarTab('parametros');
+    component.seleccionarParametro(parametro);
+    fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('button[aria-label="Activar parámetro"]') as HTMLButtonElement).disabled).toBe(false);
+    await component.cambiarEstadoParametro(parametro, 'ACTIVE');
+    expect(config.cambiarEstadoParametro).toHaveBeenCalledWith(parametro.id, { estado: 'ACTIVE', versionRow: parametro.versionRow });
+
+    expect(component.esAdministrador()).toBe(false);
   });
 
   it('no degrada un 403 administrativo a inventario de inactivos', () => {

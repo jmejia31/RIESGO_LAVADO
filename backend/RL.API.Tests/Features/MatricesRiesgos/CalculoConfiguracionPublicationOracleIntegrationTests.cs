@@ -202,18 +202,12 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             // 8. Verify fail-closed precheck BEFORE pins schema 62 is applied (no auto-DDL).
             long ifVersionId = await ScalarLongAsync(schemaConn, "SELECT v.FUV_ID FROM RL_MR_FUNCION_VERSIONES v JOIN RL_MR_FUNCIONES f ON f.FUN_ID=v.FUV_FUNCION_ID WHERE f.FUN_CODIGO='IF' AND v.FUV_VERSION=1");
             string ifHash = await ScalarTextAsync(schemaConn, "SELECT FUV_HASH FROM RL_MR_FUNCION_VERSIONES WHERE FUV_ID=:id", ("id", ifVersionId));
-            // Promote IF to APPROVED (1001 created -> 1002 reviews -> 1003 approves).
+            // GTIC permits an administrator to create, review, and approve their own resource.
             Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/funcion-versiones/{ifVersionId}/estado",
-                new CambiarEstadoConfiguracionDto { Estado = "IN_REVIEW", VersionRow = 1 }, 1002, SystemRoles.Administrador)).StatusCode);
-            // Same actor (1002) cannot approve!
-            Assert.Equal(HttpStatusCode.BadRequest, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/funcion-versiones/{ifVersionId}/estado",
-                new CambiarEstadoConfiguracionDto { Estado = "APPROVED", VersionRow = 2 }, 1002, SystemRoles.Administrador)).StatusCode);
-            // Creator (1001) cannot approve!
-            Assert.Equal(HttpStatusCode.BadRequest, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/funcion-versiones/{ifVersionId}/estado",
+                new CambiarEstadoConfiguracionDto { Estado = "IN_REVIEW", VersionRow = 1 }, 1001, SystemRoles.Administrador)).StatusCode);
+            // Approval is still an administrator capability and remains guarded by the workflow transition.
+            Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/funcion-versiones/{ifVersionId}/estado",
                 new CambiarEstadoConfiguracionDto { Estado = "APPROVED", VersionRow = 2 }, 1001, SystemRoles.Administrador)).StatusCode);
-            // Distinct approver (1003) succeeds.
-            Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/funcion-versiones/{ifVersionId}/estado",
-                new CambiarEstadoConfiguracionDto { Estado = "APPROVED", VersionRow = 2 }, 1003, SystemRoles.Administrador)).StatusCode);
             // Direct PATCH to PUBLISHED is rejected (HTTP 400).
             Assert.Equal(HttpStatusCode.BadRequest, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/funcion-versiones/{ifVersionId}/estado",
                 new CambiarEstadoConfiguracionDto { Estado = "PUBLISHED", VersionRow = 3 }, 1004, SystemRoles.Administrador)).StatusCode);
@@ -2988,7 +2982,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             1001, SystemRoles.Administrador);
         Assert.Equal(HttpStatusCode.Conflict, dupAResp.StatusCode);
 
-        // Submit to review (creator 1001), reject self-approval (1001 -> 409), approve by distinct actor (1003 -> 200).
+        // The administrator who created the catalog may also approve it after its review transition.
         var revAResp = await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catAId}/revision",
             new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Revisión A v1"), 1001, SystemRoles.Administrador);
         Assert.Equal(HttpStatusCode.OK, revAResp.StatusCode);
@@ -2996,13 +2990,10 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
 
         var selfApprove = await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catAId}/aprobar",
             new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Autoaprobación"), 1001, SystemRoles.Administrador);
-        Assert.Equal(HttpStatusCode.Conflict, selfApprove.StatusCode);
-
-        var approveA = await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catAId}/aprobar",
-            new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Aprobado A v1"), 1003, SystemRoles.Administrador);
-        Assert.Equal(HttpStatusCode.OK, approveA.StatusCode);
-        Assert.True(JsonSerializer.Deserialize<bool>(await approveA.Content.ReadAsStringAsync(), WebJson));
+        Assert.Equal(HttpStatusCode.OK, selfApprove.StatusCode);
+        Assert.True(JsonSerializer.Deserialize<bool>(await selfApprove.Content.ReadAsStringAsync(), WebJson));
         Assert.Equal("APPROVED", await ScalarTextAsync(verifyConn, "SELECT CAT_ESTADO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catAId)));
+        Assert.Equal(1001, await ScalarLongAsync(verifyConn, "SELECT CAT_APROBADOR_ID FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catAId)));
         Assert.Equal(1, await ScalarIntAsync(verifyConn, "SELECT COUNT(*) FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_CATALOGO_ID=:id AND CREV_VERSION=1", ("id", catAId)));
 
         // Create v2 draft from v1 -> v1 stays immutable & active; approve v2 -> v1 retired with historical snapshot intact.

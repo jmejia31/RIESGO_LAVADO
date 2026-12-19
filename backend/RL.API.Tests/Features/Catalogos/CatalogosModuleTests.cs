@@ -246,12 +246,13 @@ public sealed class CatalogosModuleTests
     }
 
     [Fact]
-    public void CatalogosController_GuardarCambios_ExigeRolAdministradorModulosYAuditoria()
+    public void CatalogosController_GuardarCambios_ExigeModuloYAuditoriaSinRolFijo()
     {
         var method = typeof(CatalogosController).GetMethod(nameof(CatalogosController.GuardarCambios));
         Assert.NotNull(method);
-        var authorize = Assert.Single(method!.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), true));
-        Assert.Equal(RL.API.Core.Security.SystemRoles.Administrador, ((Microsoft.AspNetCore.Authorization.AuthorizeAttribute)authorize).Roles);
+        Assert.Null(method!.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), true)
+            .Cast<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>()
+            .SingleOrDefault()?.Roles);
         var modulo = Assert.Single(method.GetCustomAttributes(typeof(RL.API.Core.Security.ModuloAuthorizeAttribute), true));
         Assert.NotNull(modulo);
         var audit = Assert.Single(method.GetCustomAttributes(typeof(RL.API.Core.Security.AuditRequiredAttribute), true));

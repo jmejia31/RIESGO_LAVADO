@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { AuthService } from '../../../../../core/auth/auth.service';
+import { SessionScopeService } from '../../../../../core/auth/session-scope.service';
 import { GlobalHttpStateService } from '../../../../../core/services/global-http-state.service';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
 import {
@@ -29,8 +30,8 @@ describe('MatricesRiesgosComponent — Evaluaciones: filtros multifamilia reutil
       { verId: 202, familiaId: 22, codigo: 'PRUEBA_V2_TECH', versionNumero: 2, versionEtiqueta: 'v2', estado: 'PUBLISHED', vigente: true, totalEvaluaciones: 2 }
     ],
     registradores: [
-      { registradorId: 77, nombre: 'Javier Mejía', email: 'jmejia@ihss.local', totalEvaluaciones: 2 },
-      { registradorId: 88, nombre: 'Analista Dos', email: 'analista2@ihss.local', totalEvaluaciones: 59 }
+      { registradorId: 77, nombre: 'Javier Mejía' },
+      { registradorId: 88, nombre: 'Analista Dos' }
     ]
   };
 
@@ -223,6 +224,7 @@ describe('MatricesRiesgosComponent — Evaluaciones: filtros multifamilia reutil
     const ultimaLlamada = serviceMock['listarEvaluaciones'].mock.calls.at(-1)?.[0] as ConsultaEvaluacionPaginadaDto;
     expect(ultimaLlamada).toEqual(expect.objectContaining({
       modo: 'FAMILIA',
+      modoRegistrador: 'ESPECIFICO',
       familiaId: 22,
       versionId: 202,
       registradorId: 77,
@@ -318,5 +320,33 @@ describe('MatricesRiesgosComponent — Evaluaciones: filtros multifamilia reutil
     component.editarEvaluacion(evalPruebaV2);
     expect(serviceMock['obtenerEvaluacion']).toHaveBeenCalledWith(114);
     expect(serviceMock['obtenerVersionFormulario']).toHaveBeenCalledWith(202);
+  });
+
+  it('rechaza un registrador específico inválido sin ampliar la consulta a todos en alcance', () => {
+    const llamadasAntes = serviceMock['listarEvaluaciones'].mock.calls.length;
+
+    component.cambiarRegistradorEvaluaciones('ESPECIFICO:0');
+
+    expect(component.errorValidacionEvaluaciones()).toContain('registrador válido');
+    expect(component.modoRegistradorEvaluaciones()).toBe('TODOS_EN_ALCANCE');
+    expect(serviceMock['listarEvaluaciones'].mock.calls).toHaveLength(llamadasAntes);
+  });
+
+  it('limpia datos de consulta y descarta una respuesta pendiente al cambiar el ámbito de sesión', () => {
+    const pendiente = new Subject<EvaluacionesPaginadasDto>();
+    serviceMock['listarEvaluaciones'].mockReturnValueOnce(pendiente);
+    expect(component.evaluaciones().length).toBeGreaterThan(0);
+    component.cargarEvaluaciones();
+
+    window.dispatchEvent(new StorageEvent('storage', {
+      key: SessionScopeService.EPOCH_STORAGE_KEY,
+      newValue: String(Number(localStorage.getItem(SessionScopeService.EPOCH_STORAGE_KEY) ?? '0') + 1)
+    }));
+    pendiente.next(crearRespuesta({ items: [evalPruebaV2], totalRegistros: 1, totalPaginas: 1 }));
+    pendiente.complete();
+
+    expect(component.evaluaciones()).toEqual([]);
+    expect(component.opcionesEvaluaciones()).toEqual({ familias: [], versiones: [], registradores: [] });
+    expect(component.evaluacionesInicializadas()).toBe(false);
   });
 });

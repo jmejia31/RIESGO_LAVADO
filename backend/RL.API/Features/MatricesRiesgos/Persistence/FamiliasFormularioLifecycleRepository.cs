@@ -28,7 +28,7 @@ public sealed class FamiliasFormularioLifecycleRepository : IFamiliasFormularioL
         _httpContextAccessor = httpContextAccessor ?? throw new ArgumentNullException(nameof(httpContextAccessor));
     }
 
-    public async Task<ResultadoCambioEstadoFamiliaFormulario> ActivarFamiliaFormularioAtomicoAsync(long famId)
+    public async Task<ResultadoCambioEstadoFamiliaFormulario> ActivarFamiliaFormularioAtomicoAsync(long famId, bool esAdministrador)
     {
         await using OracleConnection conn = _db.CreateConnection();
         await conn.OpenAsync();
@@ -54,6 +54,26 @@ public sealed class FamiliasFormularioLifecycleRepository : IFamiliasFormularioL
             {
                 await transaction.RollbackAsync();
                 return ResultadoCambioEstadoFamiliaFormulario.YaEstabaEnEstado;
+            }
+
+            // Activar una familia que ya tiene versión publicada vigente la hace
+            // disponible para nuevas evaluaciones. La fila de familia permanece
+            // bloqueada y la publicación/vigencia también serializa por ese padre.
+            if (!esAdministrador)
+            {
+                const string sqlVersionVigente = @"
+                    SELECT COUNT(*)
+                      FROM RL_MR_VERSIONES_FORMULARIO
+                     WHERE VER_FAMILIA_ID = :familyId
+                       AND VER_ESTADO = 'PUBLISHED'
+                       AND VER_VIGENTE = 1";
+                await using var cmdVersionVigente = CrearComando(sqlVersionVigente, conn, transaction);
+                cmdVersionVigente.Parameters.Add(new OracleParameter("familyId", famId));
+                if (Convert.ToInt32(await cmdVersionVigente.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture) > 0)
+                {
+                    await transaction.RollbackAsync();
+                    return ResultadoCambioEstadoFamiliaFormulario.TieneVersionVigente;
+                }
             }
 
             const string sql = @"

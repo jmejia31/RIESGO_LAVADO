@@ -1,4 +1,4 @@
-import { ApplicationRef, ChangeDetectionStrategy, Component, ComponentRef, EnvironmentInjector, HostListener, OnInit, OnDestroy, ViewChild, computed, createComponent, inject, signal } from '@angular/core';
+import { ApplicationRef, ChangeDetectionStrategy, Component, ComponentRef, EnvironmentInjector, HostListener, OnInit, OnDestroy, ViewChild, computed, createComponent, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Observable, Subscription, catchError, forkJoin, from, map, mergeMap, of, switchMap, timer, toArray } from 'rxjs';
@@ -24,6 +24,7 @@ import {
   FlujoEvaluacionDto,
   EstadoEvaluacionCatalogoDto,
   ModoConsultaEvaluacionesConsolidadas,
+  ModoRegistradorConsulta,
   TransicionesEvaluacionDto,
   MetodologiaFormulario,
   RespuestasFormulario,
@@ -47,6 +48,7 @@ import { FamiliaDetalleModalComponent } from '../../components/familia-detalle-m
 import { FamiliaCrearModalComponent } from '../../components/familia-crear-modal/familia-crear-modal.component';
 import { FamiliaEditarModalComponent } from '../../components/familia-editar-modal/familia-editar-modal.component';
 import { AuthService } from '../../../../../core/auth/auth.service';
+import { SessionScopeService } from '../../../../../core/auth/session-scope.service';
 import {
   construirRespuestasFormularioPersistibles,
   normalizarDefinicionFormulario,
@@ -71,6 +73,7 @@ type EstadoConsultaConsolidada =
   | 'query-error'
   | 'unauthorized';
 type EstadoOpcionesConsolidado = 'initial' | 'options-loading' | 'loaded' | 'options-error';
+type ContextoSesionMatrices = { epoch: number; actor: string };
 
 import { ActionIconComponent } from '../../../../../shared/components/action-icon/action-icon.component';
 import { InstitutionalTooltipDirective } from '../../../../../shared/components/institutional-tooltip/institutional-tooltip.directive';
@@ -101,6 +104,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   private readonly service = inject(MatricesRiesgosService);
   private readonly globalState = inject(GlobalHttpStateService);
   private readonly authService = inject(AuthService);
+  private readonly sessionScope = inject(SessionScopeService);
   private readonly calculoConfig = inject(CalculoConfiguracionService, { optional: true });
   private readonly catalogosService = inject(CatalogoService, { optional: true });
   @ViewChild(FormBuilderComponent) private formBuilderRef?: FormBuilderComponent;
@@ -123,6 +127,15 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   private calculoPreviewSubscription: Subscription | null = null;
   private secuenciaContextoPredeterminado = 0;
   private secuenciaCargaMatrizCompleta = 0;
+  private secuenciaCargaDetalleEvaluacion = 0;
+  private secuenciaExportacionConsolidado = 0;
+  private contextoSesionAnterior = '';
+  private contextoSesionInicializado = false;
+  private readonly onSessionScopeStorageChange = (event: StorageEvent): void => {
+    if (event.key === SessionScopeService.EPOCH_STORAGE_KEY) {
+      this.invalidarConsultasPorCambioSesion();
+    }
+  };
 
   readonly opcionesRegistrosPorPagina = [10, 20, 50] as const;
   private suscripcionEvaluaciones: Subscription | null = null;
@@ -275,6 +288,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   readonly familiaEvaluacionesId = signal<number | null>(null);
   readonly versionEvaluacionesId = signal<number | null>(null);
   readonly registradorEvaluacionesId = signal<number | null>(null);
+  readonly modoRegistradorEvaluaciones = signal<ModoRegistradorConsulta>('TODOS_EN_ALCANCE');
   readonly fechaDesdeEvaluaciones = signal('');
   readonly fechaHastaEvaluaciones = signal('');
   readonly errorValidacionEvaluaciones = signal<string | null>(null);
@@ -298,6 +312,9 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     const id = typeof auth.usuario === 'function' ? Number(auth.usuario()?.id ?? 0) : 0;
     return Number.isInteger(id) && id > 0 ? id : null;
   });
+  readonly seleccionRegistradorEvaluaciones = computed(() => this.seleccionRegistrador(
+    this.modoRegistradorEvaluaciones(), this.registradorEvaluacionesId()
+  ));
   readonly versionesEvaluacionesDisponibles = computed(() =>
     this.filtrarVersionesPorContexto(
       this.modoEvaluaciones(),
@@ -354,6 +371,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.modoEvaluaciones() !== 'PREDETERMINADA'
     || this.familiaEvaluacionesId() !== null
     || this.versionEvaluacionesId() !== null
+    || this.modoRegistradorEvaluaciones() === 'PROPIOS'
     || this.registradorEvaluacionesId() !== null
     || this.fechaDesdeEvaluaciones().trim().length > 0
     || this.fechaHastaEvaluaciones().trim().length > 0
@@ -409,6 +427,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   readonly familiaConsolidadoId = signal<number | null>(null);
   readonly versionConsolidadoId = signal<number | null>(null);
   readonly registradorConsolidadoId = signal<number | null>(null);
+  readonly modoRegistradorConsolidado = signal<ModoRegistradorConsulta>('TODOS_EN_ALCANCE');
   readonly fechaDesdeConsolidado = signal('');
   readonly fechaHastaConsolidado = signal('');
   readonly errorValidacionConsolidado = signal<string | null>(null);
@@ -474,11 +493,19 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       this.opcionesConsolidado().versiones
     )
   );
+  readonly seleccionRegistradorConsolidado = computed(() => this.seleccionRegistrador(
+    this.modoRegistradorConsolidado(), this.registradorConsolidadoId()
+  ));
+  readonly registradoresConsolidadoDisponibles = computed(() => {
+    const actualId = this.usuarioActualId();
+    return this.opcionesConsolidado().registradores.filter(r => actualId === null || r.registradorId !== actualId);
+  });
 
   readonly consolidadoTieneFiltrosActivos = computed(() =>
     this.modoConsolidado() !== 'PREDETERMINADA'
     || this.familiaConsolidadoId() !== null
     || this.versionConsolidadoId() !== null
+    || this.modoRegistradorConsolidado() === 'PROPIOS'
     || this.registradorConsolidadoId() !== null
     || this.fechaDesdeConsolidado().trim().length > 0
     || this.fechaHastaConsolidado().trim().length > 0
@@ -857,6 +884,17 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       .every(campo => this.tieneValor(this.valorRespuesta(campo)));
   });
 
+  constructor() {
+    effect(() => {
+      const contexto = this.contextoSesionActual();
+      if (this.contextoSesionInicializado && contexto !== this.contextoSesionAnterior) {
+        this.invalidarConsultasPorCambioSesion();
+      }
+      this.contextoSesionAnterior = contexto;
+      this.contextoSesionInicializado = true;
+    });
+  }
+
   @HostListener('document:keydown.escape', ['$event'])
   manejarTeclaEscape(event: Event): void {
     if (this.modalConfirmarPredeterminadaAbierto()) {
@@ -890,6 +928,9 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', this.onSessionScopeStorageChange);
+    }
     this.cargarCatalogoEstadosEvaluacion();
     this.cargarFamilias();
     this.cargarRiesgos();
@@ -926,7 +967,13 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('storage', this.onSessionScopeStorageChange);
+    }
     this.secuenciaCargaEvaluaciones++;
+    this.secuenciaCargaConsolidado++;
+    this.secuenciaCargaDetalleEvaluacion++;
+    this.secuenciaExportacionConsolidado++;
     this.calculoPreviewSubscription?.unsubscribe();
     this.calculoPreviewSubscription = null;
     this.suscripcionEvaluaciones?.unsubscribe();
@@ -938,6 +985,137 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.modalMatrizCompletaAbierto.set(false);
     this.limpiarAutoDismiss();
     this.cancelarDebounceBuscarPendiente();
+  }
+
+  private contextoSesionActual(): string {
+    return `${this.sessionScope.current()}|${this.actorAutenticadoActual()}`;
+  }
+
+  private actorAutenticadoActual(): string {
+    const auth = this.authService as AuthService & {
+      estaLogueado?: () => boolean;
+      usuario?: () => { id?: number; rolId?: number; modulosIds?: number[] } | null;
+    };
+    const usuario = typeof auth.usuario === 'function' ? auth.usuario() : null;
+    const autenticado = typeof auth.estaLogueado === 'function'
+      ? auth.estaLogueado()
+      : usuario !== null;
+    if (!autenticado || !usuario) return 'ANONIMO';
+
+    const modulos = Array.isArray(usuario.modulosIds)
+      ? usuario.modulosIds.filter(Number.isInteger).slice().sort((a, b) => a - b).join(',')
+      : '';
+    return `${usuario.id ?? 'INVALIDO'}:${usuario.rolId ?? 0}:${modulos}`;
+  }
+
+  private capturarContextoSesion(): ContextoSesionMatrices {
+    return { epoch: this.sessionScope.current(), actor: this.actorAutenticadoActual() };
+  }
+
+  private contextoSesionVigente(contexto: ContextoSesionMatrices): boolean {
+    return this.sessionScope.isCurrent(contexto.epoch)
+      && this.actorAutenticadoActual() === contexto.actor;
+  }
+
+  private invalidarConsultasPorCambioSesion(): void {
+    this.secuenciaCargaEvaluaciones++;
+    this.secuenciaCargaConsolidado++;
+    this.secuenciaCargaFamilias++;
+    this.secuenciaCargaMatrizCompleta++;
+    this.secuenciaCargaDetalleEvaluacion++;
+    this.secuenciaExportacionConsolidado++;
+    this.suscripcionEvaluaciones?.unsubscribe();
+    this.suscripcionEvaluaciones = null;
+    this.calculoPreviewSubscription?.unsubscribe();
+    this.calculoPreviewSubscription = null;
+
+    this.familiasContextoCargado = null;
+    this.familiasContextoEnCarga = null;
+    this.consolidadoContextoCargado = null;
+    this.consolidadoContextoEnCarga = null;
+    this.evaluaciones.set([]);
+    this.evaluacionesInicializadas.set(false);
+    this.totalRegistros.set(0);
+    this.totalPaginas.set(0);
+    this.totalesEstadoEvaluacionesServidor.set(null);
+    this.opcionesEvaluaciones.set({ familias: [], versiones: [], registradores: [] });
+    this.estadoOpcionesEvaluaciones.set('initial');
+    this.errorOpcionesEvaluaciones.set(null);
+    this.errorEvaluaciones.set(null);
+    this.cargandoEvaluaciones.set(false);
+    this.sinAutorizacionEvaluaciones.set(false);
+    this.sinFamiliaPredeterminadaEvaluaciones.set(false);
+    this.modoEvaluaciones.set('PREDETERMINADA');
+    this.familiaEvaluacionesId.set(null);
+    this.versionEvaluacionesId.set(null);
+    this.registradorEvaluacionesId.set(null);
+    this.modoRegistradorEvaluaciones.set('TODOS_EN_ALCANCE');
+    this.fechaDesdeEvaluaciones.set('');
+    this.fechaHastaEvaluaciones.set('');
+    this.filtroBuscar.set('');
+    this.filtroEstado.set('');
+    this.pagina.set(1);
+
+    this.consolidadoEvaluaciones.set([]);
+    this.consolidadoInicializado.set(false);
+    this.totalRegistrosConsolidado.set(0);
+    this.totalRiesgosConsolidado.set(0);
+    this.totalPaginasServidorConsolidado.set(0);
+    this.opcionesConsolidado.set({ familias: [], versiones: [], registradores: [] });
+    this.estadoOpcionesConsolidado.set('initial');
+    this.errorOpcionesConsolidado.set(null);
+    this.errorConsolidado.set(null);
+    this.cargandoConsolidado.set(false);
+    this.sinAutorizacionConsolidado.set(false);
+    this.sinFamiliaPredeterminadaConsolidado.set(false);
+    this.familiaResueltaConsolidado.set(null);
+    this.consultaConsolidadoAplicada.set(null);
+    this.modoConsolidado.set('PREDETERMINADA');
+    this.modoAplicadoConsolidado.set('PREDETERMINADA');
+    this.familiaConsolidadoId.set(null);
+    this.versionConsolidadoId.set(null);
+    this.registradorConsolidadoId.set(null);
+    this.modoRegistradorConsolidado.set('TODOS_EN_ALCANCE');
+    this.fechaDesdeConsolidado.set('');
+    this.fechaHastaConsolidado.set('');
+    this.filtroBuscarConsolidado.set('');
+    this.filtroEstadoConsolidado.set('TODOS');
+    this.errorValidacionConsolidado.set(null);
+    this.paginaConsolidado.set(1);
+
+    this.evaluacionSeleccionada.set(null);
+    this.evaluacionResumenSeleccionada.set(null);
+    this.respuestas.set({});
+    this.riesgoId.set(0);
+    this.proyeccionEvaluacion.set(null);
+    this.calculoPreview.set(null);
+    this.metodologiaHistorica.set(null);
+    this.versionHistorica.set(null);
+    this.proyeccionMatrizCompleta.set(null);
+    this.proyeccionDinamicaMatriz.set(null);
+    this.metodologiaMatrizCompleta.set(null);
+    this.riesgoMaestroMatriz.set(null);
+    this.controlesMatrizCompleta.set([]);
+    this.bloque4Matriz.set(null);
+    this.bloque6Matriz.set(null);
+    this.flujos.set([]);
+    this.modalVerAbierto.set(false);
+    this.modalEditarAbierto.set(false);
+    this.modalSeguimientoAbierto.set(false);
+    this.modalNuevaEvaluacionAbierto.set(false);
+    this.modalMatrizCompletaAbierto.set(false);
+    this.cambiosSinGuardar.set(false);
+    this.cargando.set(false);
+    this.cargandoProyeccionEvaluacion.set(false);
+    this.proyeccionMatrizCompletaEnCarga.set(false);
+    this.proyeccionDinamicaEnCarga.set(false);
+    this.metodologiaMatrizCompletaEnCarga.set(false);
+    this.matrizCompletaEnCarga.set(false);
+    this.controlesMatrizEnCarga.set(false);
+    this.bloque4MatrizEnCarga.set(false);
+    this.exportandoConsolidado.set(false);
+    this.limpiarAlertas();
+    this.globalState.limpiarError();
   }
 
   seleccionarTab(tab: TabMatrices): void {
@@ -1230,6 +1408,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.errorValidacionConsolidado.set(null);
     this.versionConsolidadoId.set(null);
     this.registradorConsolidadoId.set(null);
+    this.modoRegistradorConsolidado.set('TODOS_EN_ALCANCE');
     this.paginaConsolidado.set(1);
 
     if (modo === 'FAMILIA') {
@@ -1255,6 +1434,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.familiaConsolidadoId.set(id);
     this.versionConsolidadoId.set(null);
     this.registradorConsolidadoId.set(null);
+    this.modoRegistradorConsolidado.set('TODOS_EN_ALCANCE');
     this.errorValidacionConsolidado.set(null);
     this.paginaConsolidado.set(1);
     if (this.modoConsolidado() === 'FAMILIA' && id !== null) {
@@ -1272,9 +1452,13 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   }
 
   cambiarRegistradorConsolidado(valor: string | number | null): void {
-    const parsed = valor === null || valor === '' ? null : Number(valor);
-    const id = parsed !== null && Number.isInteger(parsed) && parsed > 0 ? parsed : null;
-    this.registradorConsolidadoId.set(id);
+    const seleccion = this.parsearSeleccionRegistrador(valor);
+    if (!seleccion) {
+      this.errorValidacionConsolidado.set('Seleccione un registrador válido o «Todos en alcance».');
+      return;
+    }
+    this.modoRegistradorConsolidado.set(seleccion.modo);
+    this.registradorConsolidadoId.set(seleccion.id);
     this.errorValidacionConsolidado.set(null);
     this.paginaConsolidado.set(1);
     this.cargarConsolidado(true);
@@ -1313,6 +1497,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.familiaConsolidadoId.set(null);
     this.versionConsolidadoId.set(null);
     this.registradorConsolidadoId.set(null);
+    this.modoRegistradorConsolidado.set('TODOS_EN_ALCANCE');
     this.fechaDesdeConsolidado.set('');
     this.fechaHastaConsolidado.set('');
     this.filtroBuscarConsolidado.set('');
@@ -1504,7 +1689,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   }
 
   abrirModalEditarFamilia(fam: FamiliaFormularioDto): void {
-    if (!fam || fam.famId <= 0 || !this.esAdministrador()) return;
+    if (!fam || fam.famId <= 0) return;
 
     this.cerrarModalEditarFamilia();
     this.cerrarModalFamilia();
@@ -1690,6 +1875,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   }
 
   confirmarActivarFamilia(fam: FamiliaFormularioDto): void {
+    if (fam.tieneVersionVigente !== false && !this.esAdministrador()) return;
     void this.confirmation.confirm({
       title: `¿Activar nuevamente la familia ${fam.famNombre}?`,
       message: 'La familia volverá a estar disponible para nuevas operaciones.',
@@ -1704,6 +1890,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   }
 
   activarFamilia(fam: FamiliaFormularioDto): void {
+    if (fam.tieneVersionVigente !== false && !this.esAdministrador()) return;
     this.guardando.set(true);
     this.limpiarAlertas();
     this.service.activarFamiliaFormulario(fam.famId, 'local').subscribe({
@@ -1970,6 +2157,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.errorValidacionEvaluaciones.set(null);
     this.versionEvaluacionesId.set(null);
     this.registradorEvaluacionesId.set(null);
+    this.modoRegistradorEvaluaciones.set('TODOS_EN_ALCANCE');
     this.pagina.set(1);
 
     if (modo === 'FAMILIA') {
@@ -1995,6 +2183,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.familiaEvaluacionesId.set(id);
     this.versionEvaluacionesId.set(null);
     this.registradorEvaluacionesId.set(null);
+    this.modoRegistradorEvaluaciones.set('TODOS_EN_ALCANCE');
     this.errorValidacionEvaluaciones.set(null);
     this.pagina.set(1);
     if (this.modoEvaluaciones() === 'FAMILIA' && id !== null) {
@@ -2013,8 +2202,13 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
   cambiarRegistradorEvaluaciones(valor: string | number | null): void {
     this.cancelarDebounceBuscarPendiente();
-    const id = this.parsearIdFiltroPositivo(valor);
-    this.registradorEvaluacionesId.set(id);
+    const seleccion = this.parsearSeleccionRegistrador(valor);
+    if (!seleccion) {
+      this.errorValidacionEvaluaciones.set('Seleccione un registrador válido o «Todos en alcance».');
+      return;
+    }
+    this.modoRegistradorEvaluaciones.set(seleccion.modo);
+    this.registradorEvaluacionesId.set(seleccion.id);
     this.errorValidacionEvaluaciones.set(null);
     this.pagina.set(1);
     this.cargarEvaluaciones();
@@ -2060,6 +2254,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       || this.modoEvaluaciones() !== 'PREDETERMINADA'
       || this.familiaEvaluacionesId() !== null
       || this.versionEvaluacionesId() !== null
+      || this.modoRegistradorEvaluaciones() === 'PROPIOS'
       || this.registradorEvaluacionesId() !== null
       || this.fechaDesdeEvaluaciones().trim().length > 0
       || this.fechaHastaEvaluaciones().trim().length > 0;
@@ -2071,6 +2266,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.familiaEvaluacionesId.set(null);
     this.versionEvaluacionesId.set(null);
     this.registradorEvaluacionesId.set(null);
+    this.modoRegistradorEvaluaciones.set('TODOS_EN_ALCANCE');
     this.fechaDesdeEvaluaciones.set('');
     this.fechaHastaEvaluaciones.set('');
     this.filtroBuscar.set('');
@@ -2118,6 +2314,9 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
     if (usaMultifamilia) {
       filtrosSnapshot.modo = modo;
+      filtrosSnapshot.modoRegistrador = this.modoEfectivoRegistrador(
+        this.modoRegistradorEvaluaciones(), this.registradorEvaluacionesId()
+      );
       filtrosSnapshot.incluirOpciones = true;
       if (modo === 'FAMILIA') {
         filtrosSnapshot.familiaId = this.familiaEvaluacionesId();
@@ -2125,7 +2324,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       } else if (modo === 'PREDETERMINADA' && this.versionEvaluacionesId()) {
         filtrosSnapshot.versionId = this.versionEvaluacionesId();
       }
-      if (this.registradorEvaluacionesId()) {
+      if (filtrosSnapshot.modoRegistrador === 'ESPECIFICO' && this.registradorEvaluacionesId()) {
         filtrosSnapshot.registradorId = this.registradorEvaluacionesId();
       }
       if (this.fechaDesdeEvaluaciones().trim()) {
@@ -2137,6 +2336,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     }
 
     const solicitudId = ++this.secuenciaCargaEvaluaciones;
+    const contextoSesion = this.capturarContextoSesion();
 
     this.suscripcionEvaluaciones?.unsubscribe();
     this.suscripcionEvaluaciones = null;
@@ -2157,7 +2357,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
     this.suscripcionEvaluaciones = this.service.listarEvaluaciones(filtrosSnapshot).subscribe({
       next: paginado => {
-        if (solicitudId !== this.secuenciaCargaEvaluaciones) {
+        if (solicitudId !== this.secuenciaCargaEvaluaciones || !this.contextoSesionVigente(contextoSesion)) {
           return;
         }
 
@@ -2233,7 +2433,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         this.cargandoEvaluaciones.set(false);
       },
       error: error => {
-        if (solicitudId !== this.secuenciaCargaEvaluaciones) {
+        if (solicitudId !== this.secuenciaCargaEvaluaciones || !this.contextoSesionVigente(contextoSesion)) {
           return;
         }
 
@@ -2274,6 +2474,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     const contextoCargadoAntesDeLaSolicitud = this.consolidadoContextoCargado;
     if (!forzar && this.consolidadoContextoEnCarga === contexto) return;
     const solicitudId = ++this.secuenciaCargaConsolidado;
+    const contextoSesion = this.capturarContextoSesion();
     this.consolidadoContextoEnCarga = contexto;
     this.cargandoConsolidado.set(true);
     this.errorConsolidado.set(null);
@@ -2284,7 +2485,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.errorOpcionesConsolidado.set(null);
     this.service.listarEvaluacionesConsolidadas(consulta).subscribe({
       next: (resultado: EvaluacionesConsolidadasPaginadas) => {
-        if (solicitudId !== this.secuenciaCargaConsolidado) return;
+        if (solicitudId !== this.secuenciaCargaConsolidado || !this.contextoSesionVigente(contextoSesion)) return;
         const items = Array.isArray(resultado?.items)
           ? resultado.items.map(item => this.normalizarItemConsolidado(item))
           : [];
@@ -2327,7 +2528,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         this.consultaConsolidadoAplicada.set({ ...consulta });
       },
       error: error => {
-        if (solicitudId !== this.secuenciaCargaConsolidado) return;
+        if (solicitudId !== this.secuenciaCargaConsolidado || !this.contextoSesionVigente(contextoSesion)) return;
         const status = Number((error as { status?: number })?.status ?? 0);
         if (status === 401 || status === 403) {
           this.sinAutorizacionConsolidado.set(true);
@@ -2492,6 +2693,8 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       incluirOpciones: false
     };
 
+    const solicitudId = ++this.secuenciaExportacionConsolidado;
+    const contextoSesion = this.capturarContextoSesion();
     this.exportandoConsolidado.set(true);
     const solicitud = formato === 'excel'
       ? this.service.descargarEvaluacionesConsolidadasExcel(consultaExportacion)
@@ -2499,6 +2702,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
     solicitud.subscribe({
       next: blob => {
+        if (solicitudId !== this.secuenciaExportacionConsolidado || !this.contextoSesionVigente(contextoSesion)) return;
         this.exportandoConsolidado.set(false);
         const esExcel = formato === 'excel';
         if (esExcel) {
@@ -2518,8 +2722,11 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         }
       },
       error: error => {
+        if (solicitudId !== this.secuenciaExportacionConsolidado || !this.contextoSesionVigente(contextoSesion)) return;
         this.exportandoConsolidado.set(false);
-        this.mostrarError(this.obtenerMensajeError(error, `No se pudo generar el reporte ${formato.toUpperCase()}.`));
+        const status = Number((error as { status?: number })?.status ?? 0);
+        if (status === 401 || status === 403) this.invalidarConsultasPorCambioSesion();
+        else this.mostrarError(this.obtenerMensajeError(error, `No se pudo generar el reporte ${formato.toUpperCase()}.`));
       }
     });
   }
@@ -2969,13 +3176,41 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     }
   }
 
+  private seleccionRegistrador(modo: ModoRegistradorConsulta, id: number | null): string {
+    const modoEfectivo = this.modoEfectivoRegistrador(modo, id);
+    if (modoEfectivo === 'PROPIOS') return 'PROPIOS';
+    return modoEfectivo === 'ESPECIFICO' && id !== null
+      ? `ESPECIFICO:${id}`
+      : 'TODOS_EN_ALCANCE';
+  }
+
+  private parsearSeleccionRegistrador(valor: string | number | null): {
+    modo: ModoRegistradorConsulta;
+    id: number | null;
+  } | null {
+    const texto = String(valor ?? '').trim().toUpperCase();
+    if (texto === 'PROPIOS') return { modo: 'PROPIOS', id: null };
+    if (!texto || texto === 'TODOS_EN_ALCANCE') return { modo: 'TODOS_EN_ALCANCE', id: null };
+
+    const idTexto = texto.startsWith('ESPECIFICO:') ? texto.slice('ESPECIFICO:'.length) : texto;
+    const id = this.parsearIdFiltroPositivo(idTexto);
+    return id === null ? null : { modo: 'ESPECIFICO', id };
+  }
+
+  private modoEfectivoRegistrador(modo: ModoRegistradorConsulta, id: number | null): ModoRegistradorConsulta {
+    if (modo === 'PROPIOS') return 'PROPIOS';
+    return id !== null ? 'ESPECIFICO' : 'TODOS_EN_ALCANCE';
+  }
+
   private consultaEvaluacionesConsolidadasActual(): ConsultaEvaluacionesConsolidadas {
     const modo = this.modoConsolidado();
     const filtro: ConsultaEvaluacionesConsolidadas = {
       pagina: this.paginaConsolidado(),
       registrosPorPagina: this.registrosPorPaginaConsolidado(),
       modo,
-      registradorId: this.registradorConsolidadoId(),
+      modoRegistrador: this.modoEfectivoRegistrador(
+        this.modoRegistradorConsolidado(), this.registradorConsolidadoId()
+      ),
       fechaRegistroDesde: this.fechaDesdeConsolidado().trim() || undefined,
       fechaRegistroHasta: this.fechaHastaConsolidado().trim() || undefined,
       estado: this.filtroEstadoConsolidado() === 'TODOS' ? undefined : this.filtroEstadoConsolidado(),
@@ -2984,6 +3219,9 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       orden: this.direccionConsolidado(),
       incluirOpciones: true
     };
+    if (filtro.modoRegistrador === 'ESPECIFICO') {
+      filtro.registradorId = this.registradorConsolidadoId();
+    }
     if (modo === 'FAMILIA') {
       filtro.familiaId = this.familiaConsolidadoId();
       filtro.versionId = this.versionConsolidadoId();
@@ -3055,17 +3293,13 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   }
 
   abrirConfirmacionFamiliaPredeterminada(familia: FamiliaFormularioDto, event?: Event): void {
-    if (!this.usuarioEsAdministrador() || familia.famPredeterminada || !this.familiaEsElegible(familia)) return;
+    if (familia.famPredeterminada || !this.familiaEsElegible(familia)) return;
     this.familiaObjetivoPredeterminada.set(familia);
     this.focoRetornoPredeterminada = event?.currentTarget instanceof HTMLElement
       ? event.currentTarget
       : document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.modalConfirmarPredeterminadaAbierto.set(true);
     setTimeout(() => document.getElementById('confirmar-familia-predeterminada')?.focus(), 0);
-  }
-
-  usuarioEsAdministrador(): boolean {
-    return this.authService.tieneRol(['ADMINISTRADOR']);
   }
 
   cancelarConfirmacionFamiliaPredeterminada(): void {
@@ -3113,30 +3347,46 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   }
 
   abrirModalVer(resumen: EvaluacionRiesgoResumenDto): void {
+    const solicitudId = ++this.secuenciaCargaDetalleEvaluacion;
+    const contextoSesion = this.capturarContextoSesion();
     this.limpiarAlertas();
     this.cargando.set(true);
     this.evaluacionResumenSeleccionada.set(resumen);
 
     this.service.obtenerEvaluacion(resumen.evaId).subscribe({
       next: detalle => {
+        if (solicitudId !== this.secuenciaCargaDetalleEvaluacion || !this.contextoSesionVigente(contextoSesion)) return;
         this.evaluacionSeleccionada.set(detalle);
         this.riesgoId.set(detalle.evaRiesgoId);
         this.respuestas.set(this.parsearRespuestas(detalle.evaDataJson));
 
         this.service.metodologiaPorVersion(detalle.evaVersionId).subscribe({
           next: met => {
+            if (solicitudId !== this.secuenciaCargaDetalleEvaluacion || !this.contextoSesionVigente(contextoSesion)) return;
             this.metodologiaHistorica.set(met);
             this.cargando.set(false);
             this.modalVerAbierto.set(true);
           },
           error: error => {
+            if (solicitudId !== this.secuenciaCargaDetalleEvaluacion || !this.contextoSesionVigente(contextoSesion)) return;
             this.cargando.set(false);
+            const status = Number((error as { status?: number })?.status ?? 0);
+            if (status === 401 || status === 403) {
+              this.invalidarConsultasPorCambioSesion();
+              return;
+            }
             this.mostrarError(this.obtenerMensajeError(error, `No se pudo recuperar la metodología histórica para la versión ID ${detalle.evaVersionId}.`));
           }
         });
       },
       error: error => {
+        if (solicitudId !== this.secuenciaCargaDetalleEvaluacion || !this.contextoSesionVigente(contextoSesion)) return;
         this.cargando.set(false);
+        const status = Number((error as { status?: number })?.status ?? 0);
+        if (status === 401 || status === 403) {
+          this.invalidarConsultasPorCambioSesion();
+          return;
+        }
         this.mostrarError(this.obtenerMensajeError(error, 'No se pudo obtener el detalle de la evaluación.'));
       }
     });
@@ -4099,7 +4349,6 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   }
 
   clonarVersion(version: VersionFormularioDto): void {
-    if (!this.esAdministrador()) return;
     this.guardando.set(true);
     this.service.clonarVersionFormulario(version.verId).subscribe({
       next: () => {
@@ -4124,7 +4373,6 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         this.ocultarDetalleComoContexto();
         this.soloLecturaDefinicion.set(
           soloLectura ||
-          !this.esAdministrador() ||
           versionAutoritativa.verVigente ||
           versionAutoritativa.verEstado !== 'DRAFT'
         );
@@ -4216,7 +4464,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     }
 
     const biblioteca$ = this.catalogosService.bibliotecaMatrices();
-    const adminPendientes$ = this.esAdministrador() && typeof this.catalogosService.bibliotecaAdministracion === 'function'
+    const adminPendientes$ = typeof this.catalogosService.bibliotecaAdministracion === 'function'
       ? this.catalogosService.bibliotecaAdministracion('local').pipe(
           map(res => (Array.isArray(res) ? res : (res.catalogos ?? [])).filter(item => {
             const estado = (item.estado ?? '').trim().toUpperCase();
@@ -4278,7 +4526,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   }
 
   async guardarDefinicion(solicitud?: GuardadoDefinicionBuilder): Promise<void> {
-    if (!this.esAdministrador() || this.soloLecturaDefinicion()) return;
+    if (this.soloLecturaDefinicion()) return;
     const version = this.versionEditando();
     if (!version) return;
     if (this.guardando()) return;
@@ -4363,7 +4611,6 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         this.versionEditando.set(versionPersistida);
         this.definicionTecnica = versionPersistida.verJson;
         this.soloLecturaDefinicion.set(
-          !this.esAdministrador() ||
           versionPersistida.verVigente ||
           versionPersistida.verEstado !== 'DRAFT'
         );
@@ -4386,7 +4633,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   private confirmandoRecuperacionCatalogos = false;
 
   async recuperarCatalogosDesdeBuilder(version?: VersionFormularioDto, solicitud?: SolicitudRecuperacionCatalogosBuilder): Promise<void> {
-    if (!this.esAdministrador() || this.soloLecturaDefinicion() || this.guardando() || this.operacionBuilderEnCurso() !== null || this.confirmandoRecuperacionCatalogos) return;
+    if (this.soloLecturaDefinicion() || this.guardando() || this.operacionBuilderEnCurso() !== null || this.confirmandoRecuperacionCatalogos) return;
     if (solicitud?.tieneCambiosLocales || this.formBuilderRef?.tieneCambiosLocalesSinGuardar()) {
       this.mostrarError('Existen cambios locales sin guardar en el borrador. Guarde o descarte sus cambios antes de sincronizar catálogos desde la biblioteca institucional.');
       return;
@@ -4417,7 +4664,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       this.confirmandoRecuperacionCatalogos = false;
     }
 
-    if (!confirmado || !this.esAdministrador() || this.soloLecturaDefinicion() || this.guardando() || this.operacionBuilderEnCurso() !== null) return;
+    if (!confirmado || this.soloLecturaDefinicion() || this.guardando() || this.operacionBuilderEnCurso() !== null) return;
     if (this.formBuilderRef?.tieneCambiosLocalesSinGuardar()) {
       this.mostrarError('Existen cambios locales sin guardar en el borrador. La sincronización fue cancelada sin sobrescribir sus modificaciones.');
       return;
@@ -4465,7 +4712,6 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
             this.versionEditando.set(versionPersistida);
             this.definicionTecnica = this.formatearDefinicion(versionPersistida.verJson);
             this.soloLecturaDefinicion.set(
-              !this.esAdministrador() ||
               versionPersistida.verVigente ||
               versionPersistida.verEstado !== 'DRAFT'
             );
@@ -4675,7 +4921,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
                     this.operacionBuilderEnCurso.set(null);
                     this.versionEditando.set(versionFresca);
                     this.soloLecturaDefinicion.set(
-                      !this.esAdministrador() || versionFresca.verVigente || versionFresca.verEstado !== 'DRAFT'
+                      versionFresca.verVigente || versionFresca.verEstado !== 'DRAFT'
                     );
                     this.definicionTecnica = this.formatearDefinicion(versionFresca.verJson);
                   },
@@ -4736,7 +4982,6 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   }
 
   eliminarVersionFormulario(version: VersionFormularioDto): void {
-    if (!this.esAdministrador()) return;
     if (version.verEstado !== 'DRAFT' || version.verVigente) {
       this.mostrarError('Las versiones publicadas forman parte del historial y no pueden eliminarse. Para modificar, clone la versión a un nuevo borrador.');
       return;
@@ -4786,7 +5031,6 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   }
 
   crearNuevaVersionDesdeDetalle(familia: FamiliaFormularioDto): void {
-    if (!this.esAdministrador()) return;
     if (!familia || familia.famId <= 0) {
       this.mostrarError('No se encontró la familia para crear la nueva versión.');
       return;

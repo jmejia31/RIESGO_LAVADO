@@ -224,7 +224,7 @@ describe('FamiliaEditarModalComponent — UI-FAM.4 + UI-FAM.QA', () => {
     expect(emitSpy).not.toHaveBeenCalled();
   });
 
-  it('impide mutaciones cuando el usuario no es Administrador', async () => {
+  it('permite operaciones ordinarias sin rol Administrador y mantiene la protección de publicación vigente', async () => {
     auth.tieneRol.mockReturnValue(false);
     fixture.destroy();
     fixture = TestBed.createComponent(FamiliaEditarModalComponent);
@@ -233,11 +233,28 @@ describe('FamiliaEditarModalComponent — UI-FAM.4 + UI-FAM.QA', () => {
 
     component.nombre = 'Intento';
     component.guardarCambios();
+    await estabilizarVista();
 
-    expect(service.actualizarFamiliaFormulario).not.toHaveBeenCalled();
+    expect(service.actualizarFamiliaFormulario).toHaveBeenCalledWith(7, {
+      famNombre: 'Intento',
+      famDescripcion: familiaBase.famDescripcion,
+      famActivo: true
+    });
+    expect(component.puedeGestionarFamilia()).toBe(true);
     expect(component.puedeActivar()).toBe(false);
-    expect(component.puedeDesactivar()).toBe(false);
+    expect(component.puedeDesactivar()).toBe(true);
     expect(component.puedeEliminar()).toBe(false);
+
+    const inactivaConVersionVigente = {
+      ...familiaBase,
+      famActivo: false,
+      tieneVersionVigente: true
+    };
+    service.obtenerFamiliaFormularioPorId.mockReturnValue(of(inactivaConVersionVigente));
+    await cambiarFamilia(7);
+    expect(component.puedeActivar()).toBe(false);
+    component['cambiarEstado']('ACTIVADA');
+    expect(service.activarFamiliaFormulario).not.toHaveBeenCalled();
   });
 
   it('expone el mensaje del backend cuando falla el guardado', async () => {

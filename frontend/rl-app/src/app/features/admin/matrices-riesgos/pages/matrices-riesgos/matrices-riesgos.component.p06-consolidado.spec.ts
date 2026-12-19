@@ -84,8 +84,8 @@ describe('MatricesRiesgosComponent — P06 Evaluaciones Consolidadas', () => {
         { verId: 102, familiaId: 1, codigo: 'FAM_A_V2', versionNumero: 2, versionEtiqueta: 'v2', estado: 'PUBLISHED', vigente: true, totalEvaluaciones: 15 }
       ],
       registradores: [
-        { registradorId: 7, nombre: 'Ana Registradora', email: 'ana@ihss.local', totalEvaluaciones: 120 },
-        { registradorId: 8, nombre: 'Bruno Analista', email: 'bruno@ihss.local', totalEvaluaciones: 85 }
+        { registradorId: 7, nombre: 'Ana Registradora' },
+        { registradorId: 8, nombre: 'Bruno Analista' }
       ]
     },
     ...overrides
@@ -394,6 +394,21 @@ describe('MatricesRiesgosComponent — P06 Evaluaciones Consolidadas', () => {
       buscar: 'ROP-CUMP-55',
       incluirOpciones: false
     }));
+  });
+
+  it('envía Mis evaluaciones como modo propio y el backend conserva el actor para consulta y exportación', () => {
+    component.seleccionarTab('consolidado');
+    serviceMock['listarEvaluacionesConsolidadas'].mockClear();
+
+    component.cambiarRegistradorConsolidado('PROPIOS');
+    const consulta = serviceMock['listarEvaluacionesConsolidadas'].mock.calls.at(-1)?.[0] as Record<string, unknown>;
+    expect(consulta['modoRegistrador']).toBe('PROPIOS');
+    expect(consulta).not.toHaveProperty('registradorId');
+
+    component.descargarConsolidado('excel');
+    const exportacion = serviceMock['descargarEvaluacionesConsolidadasExcel'].mock.calls.at(-1)?.[0] as Record<string, unknown>;
+    expect(exportacion['modoRegistrador']).toBe('PROPIOS');
+    expect(exportacion).not.toHaveProperty('registradorId');
   });
 
   it('impide exportar cuando la consulta aplicada devuelve cero evaluaciones', () => {

@@ -26,13 +26,12 @@ public sealed class FamiliasFormularioLifecycleController : ControllerBase
     }
 
     [HttpPut("{id:long}/activar")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Activación de familia de formulario")]
     public async Task<IActionResult> ActivarFamiliaFormulario(long id)
     {
         try
         {
-            return Responder(await _service.ActivarFamiliaFormularioAsync(id));
+            return Responder(await _service.ActivarFamiliaFormularioAsync(id, User.IsInRole(SystemRoles.Administrador)));
         }
         catch (Exception ex)
         {
@@ -42,7 +41,6 @@ public sealed class FamiliasFormularioLifecycleController : ControllerBase
     }
 
     [HttpDelete("{id:long}")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Eliminación segura de familia de formulario vacía")]
     public async Task<IActionResult> EliminarFamiliaFormulario(long id)
     {
@@ -58,7 +56,6 @@ public sealed class FamiliasFormularioLifecycleController : ControllerBase
     }
 
     [HttpPut("{id:long}/archivar")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Archivado administrativo de familia de formulario")]
     public async Task<IActionResult> ArchivarFamiliaFormulario(long id, [FromBody] JustificacionFamiliaDto dto)
     {
@@ -67,7 +64,6 @@ public sealed class FamiliasFormularioLifecycleController : ControllerBase
     }
 
     [HttpPut("{id:long}/restaurar")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     [AuditRequired("Restauración administrativa de familia de formulario")]
     public async Task<IActionResult> RestaurarFamiliaFormulario(long id, [FromBody] JustificacionFamiliaDto dto)
     {
@@ -76,7 +72,6 @@ public sealed class FamiliasFormularioLifecycleController : ControllerBase
     }
 
     [HttpGet("{id:long}/purga-precheck")]
-    [Authorize(Roles = SystemRoles.Administrador)]
     public async Task<IActionResult> ObtenerPurgaPrecheck(long id)
     {
         try

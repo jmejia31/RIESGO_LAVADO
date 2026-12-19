@@ -16,14 +16,24 @@ namespace RL.API.Tests.Features.MatricesRiesgos;
 
 public sealed class MatricesRiesgosAuthorizationContractTests
 {
-    private static readonly string[] AccionesAdministrativasFormulario =
+    private static readonly string[] AccionesOrdinariasFormulario =
     {
         nameof(MatricesRiesgosController.CrearBorradorFormulario),
         nameof(MatricesRiesgosController.ClonarVersionFormulario),
         nameof(MatricesRiesgosController.ActualizarBorradorFormulario),
         nameof(MatricesRiesgosController.RecuperarCatalogosAprobados),
+        nameof(MatricesRiesgosController.EliminarVersionFormulario),
+        nameof(MatricesRiesgosController.CrearFamiliaFormulario),
+        nameof(MatricesRiesgosController.ActualizarFamiliaFormulario),
+        nameof(MatricesRiesgosController.DesactivarFamiliaFormulario),
+        nameof(MatricesRiesgosController.EstablecerFamiliaPredeterminada)
+    };
+
+    private static readonly string[] AccionesPublicacionFormulario =
+    {
         nameof(MatricesRiesgosController.PublicarVersionFormulario),
-        nameof(MatricesRiesgosController.CambiarEstadoVigenciaFormulario)
+        nameof(MatricesRiesgosController.CambiarEstadoVigenciaFormulario),
+        nameof(MatricesRiesgosController.RecuperarCatalogosLegadosMp01V1)
     };
 
     [Fact]
@@ -149,14 +159,25 @@ public sealed class MatricesRiesgosAuthorizationContractTests
     }
 
     [Fact]
-    public void OperacionesAdministrativasFormulario_ExigenAdministradorCanonico()
+    public void PublicacionYRecuperacionLegada_ExigenAdministradorCanonico()
     {
-        foreach (string methodName in AccionesAdministrativasFormulario)
+        foreach (string methodName in AccionesPublicacionFormulario)
         {
             MethodInfo method = typeof(MatricesRiesgosController).GetMethod(methodName)
                 ?? throw new InvalidOperationException($"No existe el método {methodName}.");
             AuthorizeAttribute authorize = Assert.Single(method.GetCustomAttributes<AuthorizeAttribute>());
             Assert.Equal(SystemRoles.Administrador, authorize.Roles);
+        }
+    }
+
+    [Fact]
+    public void GestionOrdinariaDeFamiliasYBorradores_NoImponeRestriccionPorNombreDeRol()
+    {
+        foreach (string methodName in AccionesOrdinariasFormulario)
+        {
+            MethodInfo method = typeof(MatricesRiesgosController).GetMethod(methodName)
+                ?? throw new InvalidOperationException($"No existe el método {methodName}.");
+            Assert.Empty(method.GetCustomAttributes<AuthorizeAttribute>());
         }
     }
 
@@ -173,7 +194,7 @@ public sealed class MatricesRiesgosAuthorizationContractTests
     [Fact]
     public void RolesAliasesHeredados_NoFormanParteDelContratoDePlantillas()
     {
-        foreach (string methodName in AccionesAdministrativasFormulario)
+        foreach (string methodName in AccionesPublicacionFormulario)
         {
             MethodInfo method = typeof(MatricesRiesgosController).GetMethod(methodName)!;
             string roles = method.GetCustomAttribute<AuthorizeAttribute>()?.Roles ?? string.Empty;

@@ -5,6 +5,7 @@ public sealed class ConsultaEvaluacionesConsolidadasDto
     public int Pagina { get; set; } = 1;
     public int RegistrosPorPagina { get; set; } = 10;
     public string? Modo { get; set; }
+    public string? ModoRegistrador { get; set; }
     public long? FamiliaId { get; set; }
     public long? VersionId { get; set; }
     public long? RiesgoId { get; set; }

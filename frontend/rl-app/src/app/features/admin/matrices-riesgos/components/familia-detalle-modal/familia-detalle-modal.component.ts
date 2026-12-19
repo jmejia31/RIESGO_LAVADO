@@ -91,7 +91,13 @@ export class FamiliaDetalleModalComponent implements OnChanges, AfterViewInit, O
   readonly noEncontrada = signal(false);
   readonly esAdministrador = computed(() => this.authService.tieneRol(['ADMINISTRADOR']));
   readonly familiaArchivada = computed(() => this.detalle()?.famArchivada === true);
-  readonly puedeGestionarFamilia = computed(() => this.esAdministrador() && !this.familiaArchivada());
+  readonly puedeGestionarFamilia = computed(() => !this.familiaArchivada());
+  readonly puedeCambiarEstadoFamilia = computed(() => {
+    const familia = this.detalle();
+    if (!familia || this.familiaArchivada()) return false;
+    if (familia.famActivo) return familia.tieneVersionVigente === false && !familia.famPredeterminada;
+    return familia.tieneVersionVigente === false || this.esAdministrador();
+  });
   readonly etiquetaRegresar = computed(() => this.origen === 'nueva-evaluacion' ? 'Regresar a Nueva Evaluación' : 'Regresar a Familias de Formularios');
 
   readonly versionesOrdenadas = computed(() =>
@@ -274,13 +280,13 @@ export class FamiliaDetalleModalComponent implements OnChanges, AfterViewInit, O
   }
 
   solicitarPublicacion(version: VersionFormularioDto): void {
-    if (!this.operando() && this.puedeGestionarFamilia() && version.verEstado === 'DRAFT' && !version.verVigente) {
+    if (this.esAdministrador() && !this.operando() && this.puedeGestionarFamilia() && version.verEstado === 'DRAFT' && !version.verVigente) {
       this.publicarVersionSolicitada.emit(version);
     }
   }
 
   solicitarCambioVigencia(version: VersionFormularioDto): void {
-    if (!this.operando() && this.puedeGestionarFamilia() && version.verEstado === 'PUBLISHED') {
+    if (this.esAdministrador() && !this.operando() && this.puedeGestionarFamilia() && version.verEstado === 'PUBLISHED') {
       this.cambiarVigenciaSolicitada.emit({ version, vigente: !version.verVigente });
     }
   }
@@ -311,7 +317,7 @@ export class FamiliaDetalleModalComponent implements OnChanges, AfterViewInit, O
 
   async cambiarEstadoFamilia(): Promise<void> {
     const familia = this.detalle();
-    if (!familia || !this.puedeGestionarFamilia() || this.operando()) return;
+    if (!familia || !this.puedeCambiarEstadoFamilia() || this.operando()) return;
 
     const accion = familia.famActivo ? 'desactivar' : 'activar';
     const confirmed = await this.confirmation.confirm({
@@ -470,11 +476,6 @@ export class FamiliaDetalleModalComponent implements OnChanges, AfterViewInit, O
       this.paginaActividad = 0;
     }
     this.errorActividad.set(null);
-
-    if (!this.esAdministrador()) {
-      this.cargandoActividad.set(false);
-      return;
-    }
 
     this.cargandoActividad.set(true);
     this.suscripcionActividad = this.auditoriaService.getHistorialFamilia({

@@ -171,10 +171,10 @@ public sealed class CalculoConfiguracionService : ICalculoConfiguracionService
         catch (Exception ex) { return Failure<IReadOnlyList<FormulaManualRegistroDto>>(ex); }
     }
 
-    public async Task<ServiceResult> CambiarEstadoFormulaAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip)
+    public async Task<ServiceResult> CambiarEstadoFormulaAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip, bool esAdministrador)
     {
         if (id <= 0 || dto is null || !IsMasterState(dto.Estado)) return ServiceResult.BadRequest("Estado de fórmula inválido.");
-        try { return await Changed(await _repository.CambiarEstadoFormulaAsync(id, dto.Estado.Trim().ToUpperInvariant(), dto.VersionRow, usuarioId, ip)); }
+        try { return await Changed(await _repository.CambiarEstadoFormulaAsync(id, dto.Estado.Trim().ToUpperInvariant(), dto.VersionRow, usuarioId, ip, esAdministrador)); }
         catch (Exception ex) { return Failure(ex); }
     }
 
@@ -216,10 +216,10 @@ public sealed class CalculoConfiguracionService : ICalculoConfiguracionService
         catch (Exception ex) { return Failure(ex); }
     }
 
-    public async Task<ServiceResult> CambiarEstadoFuncionAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip)
+    public async Task<ServiceResult> CambiarEstadoFuncionAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip, bool esAdministrador)
     {
         if (id <= 0 || dto is null || !IsMasterState(dto.Estado)) return ServiceResult.BadRequest("Estado de función inválido.");
-        try { return await Changed(await _repository.CambiarEstadoFuncionAsync(id, dto.Estado.Trim().ToUpperInvariant(), dto.VersionRow, usuarioId, ip)); }
+        try { return await Changed(await _repository.CambiarEstadoFuncionAsync(id, dto.Estado.Trim().ToUpperInvariant(), dto.VersionRow, usuarioId, ip, esAdministrador)); }
         catch (Exception ex) { return Failure(ex); }
     }
 
@@ -278,10 +278,10 @@ public sealed class CalculoConfiguracionService : ICalculoConfiguracionService
         catch (Exception ex) { return Failure(ex); }
     }
 
-    public async Task<ServiceResult> CambiarEstadoParametroAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip)
+    public async Task<ServiceResult> CambiarEstadoParametroAsync(long id, CambiarEstadoConfiguracionDto dto, long usuarioId, string? ip, bool esAdministrador)
     {
         if (id <= 0 || dto is null || !IsMasterState(dto.Estado)) return ServiceResult.BadRequest("Estado de parámetro inválido.");
-        try { return await Changed(await _repository.CambiarEstadoParametroAsync(id, dto.Estado.Trim().ToUpperInvariant(), dto.VersionRow, usuarioId, ip)); }
+        try { return await Changed(await _repository.CambiarEstadoParametroAsync(id, dto.Estado.Trim().ToUpperInvariant(), dto.VersionRow, usuarioId, ip, esAdministrador)); }
         catch (Exception ex) { return Failure(ex); }
     }
 
@@ -748,6 +748,7 @@ public sealed class CalculoConfiguracionService : ICalculoConfiguracionService
     private static Task<ServiceResult> Changed(bool changed) => Task.FromResult(changed ? ServiceResult.Ok() : ServiceResult.Conflict("El recurso no existe, no está en borrador o fue modificado por otra operación."));
     private static ServiceResult Failure(Exception ex) => ex switch
     {
+        CalculoConfiguracionAuthorizationException => ServiceResult.Forbidden(ex.Message),
         CalculoConfiguracionConflictException => ServiceResult.Conflict(ex.Message),
         InvalidOperationException or FormulaRuntimeException or ArgumentException => ServiceResult.BadRequest(ex.Message),
         KeyNotFoundException => ServiceResult.NotFound(ex.Message),

@@ -23,8 +23,8 @@ export interface SessionCloseTicket {
 @Injectable({ providedIn: 'root' })
 export class SessionScopeService implements OnDestroy {
   static readonly CLOSE_LEASE_MS = 10_000;
+  static readonly EPOCH_STORAGE_KEY = 'rl_session_scope_epoch';
 
-  private readonly epochKey = 'rl_session_scope_epoch';
   private readonly closeKey = 'rl_session_close_state';
   private readonly instanceId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   private epoch = this.readEpoch();
@@ -55,7 +55,7 @@ export class SessionScopeService implements OnDestroy {
 
   advance(): number {
     this.epoch = this.current() + 1;
-    localStorage.setItem(this.epochKey, String(this.epoch));
+    localStorage.setItem(SessionScopeService.EPOCH_STORAGE_KEY, String(this.epoch));
     return this.epoch;
   }
 
@@ -167,7 +167,7 @@ export class SessionScopeService implements OnDestroy {
   };
 
   private readonly onStorage = (event: StorageEvent): void => {
-    if (event.key === this.epochKey && event.newValue) {
+    if (event.key === SessionScopeService.EPOCH_STORAGE_KEY && event.newValue) {
       const incoming = Number(event.newValue);
       if (Number.isFinite(incoming) && incoming > this.epoch) this.epoch = incoming;
     }
@@ -222,7 +222,7 @@ export class SessionScopeService implements OnDestroy {
   }
 
   private readEpoch(): number {
-    const value = Number(localStorage.getItem(this.epochKey));
+    const value = Number(localStorage.getItem(SessionScopeService.EPOCH_STORAGE_KEY));
     return Number.isFinite(value) && value >= 0 ? value : 0;
   }
 

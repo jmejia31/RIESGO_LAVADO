@@ -36,7 +36,7 @@
 
       <div class="flex shrink-0 items-center gap-2">
         @if (detalle(); as fam) {
-          @if (esAdministrador()) {
+          @if (puedeGestionarFamilia()) {
             <div class="group relative hidden sm:block">
               <button type="button"
                       class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-ihss-200 bg-white text-ihss-700 shadow-sm transition-colors hover:bg-ihss-50 focus:outline-none focus:ring-2 focus:ring-ihss-500/30"
@@ -62,7 +62,7 @@
                       [class.focus:ring-emerald-500/30]="!fam.famActivo"
                       [attr.aria-label]="fam.famActivo ? 'Desactivar familia' : 'Activar familia'"
                       [attr.title]="fam.famActivo ? 'Desactivar familia' : 'Activar familia'"
-                      [disabled]="!puedeGestionarFamilia() || operando()"
+                      [disabled]="!puedeCambiarEstadoFamilia() || operando()"
                       data-ui-fam-detail-action="estado"
                       (click)="cambiarEstadoFamilia()">
                 @if (fam.famActivo) {
@@ -181,7 +181,7 @@
                 </ol>
               } @else {
                 <div class="mt-5 rounded-xl bg-slate-50 px-4 py-5 text-center text-xs text-gray-500">
-                  {{ errorActividad() || (esAdministrador() ? 'No hay actividad reciente disponible para esta familia.' : 'La actividad de auditoría requiere autorización administrativa.') }}
+                  {{ errorActividad() || 'No hay actividad reciente disponible para esta familia.' }}
                 </div>
               }
             </section>
@@ -264,7 +264,7 @@
                                 <span class="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-gray-950 px-2.5 py-1.5 text-[11px] font-bold text-white opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" role="tooltip">Editar definición</span>
                               </div>
                             }
-                            @if (version.verEstado === 'PUBLISHED' && puedeGestionarFamilia()) {
+                            @if (version.verEstado === 'PUBLISHED' && puedeGestionarFamilia() && esAdministrador()) {
                               <div class="group relative">
                                 <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-amber-200 bg-amber-50/50 text-amber-700 shadow-sm transition-colors hover:bg-amber-100 focus:outline-none focus:ring-2 focus:ring-amber-500/30 disabled:cursor-not-allowed disabled:opacity-50" [attr.aria-label]="version.verVigente ? 'Desactivar versión' : 'Activar versión'" [attr.title]="version.verVigente ? 'Desactivar versión' : 'Activar versión'" [disabled]="operando()" (click)="solicitarCambioVigencia(version)">
                                   @if (version.verVigente) {  } @else {  }
@@ -279,7 +279,7 @@
                                 <span class="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-gray-950 px-2.5 py-1.5 text-[11px] font-bold text-white opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" role="tooltip">Clonar versión</span>
                               </div>
                             }
-                            @if (version.verEstado === 'DRAFT' && puedeGestionarFamilia() && !version.verVigente) {
+                            @if (version.verEstado === 'DRAFT' && puedeGestionarFamilia() && esAdministrador() && !version.verVigente) {
                               <div class="group relative">
                                 <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50/50 text-emerald-700 shadow-sm transition-colors hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 disabled:cursor-not-allowed disabled:opacity-50" aria-label="Publicar versión" title="Publicar versión" [disabled]="operando()" (click)="solicitarPublicacion(version)">
             <app-action-icon action="publish"></app-action-icon>
@@ -308,7 +308,7 @@
               <button type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-ihss-200 bg-white text-ihss-700" aria-label="Editar familia" title="Editar familia" (click)="solicitarEdicion()">
             <app-action-icon action="edit"></app-action-icon>
           </button>
-              <button type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-xl border bg-white" [class.border-amber-200]="fam.famActivo" [class.text-amber-700]="fam.famActivo" [class.border-emerald-200]="!fam.famActivo" [class.text-emerald-700]="!fam.famActivo" [disabled]="operando()" [attr.aria-label]="fam.famActivo ? 'Desactivar familia' : 'Activar familia'" [attr.title]="fam.famActivo ? 'Desactivar familia' : 'Activar familia'" (click)="cambiarEstadoFamilia()">
+            <button type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-xl border bg-white" [class.border-amber-200]="fam.famActivo" [class.text-amber-700]="fam.famActivo" [class.border-emerald-200]="!fam.famActivo" [class.text-emerald-700]="!fam.famActivo" [disabled]="!puedeCambiarEstadoFamilia() || operando()" [attr.aria-label]="fam.famActivo ? 'Desactivar familia' : 'Activar familia'" [attr.title]="fam.famActivo ? 'Desactivar familia' : 'Activar familia'" (click)="cambiarEstadoFamilia()">
                 @if (fam.famActivo) {  } @else {  }
             <app-action-icon action="deactivate"></app-action-icon>
           </button>
