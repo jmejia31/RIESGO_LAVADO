@@ -3041,8 +3041,11 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         Assert.Equal(HttpStatusCode.OK, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catAV2Id}/elementos",
             new RL.API.Features.Catalogos.Contracts.CrearElementoCatalogoMatricesDto("E3", "Corresponsal", 3),
             1001, SystemRoles.Administrador)).StatusCode);
+        Assert.Equal(1001, await ScalarLongAsync(verifyConn, "SELECT CAT_CREADOR_ID FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catAV2Id)));
         Assert.Equal(HttpStatusCode.OK, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catAV2Id}/revision",
-            new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Revisión A v2"), 1001, SystemRoles.Administrador)).StatusCode);
+            new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Envío por ANALISTA con módulo efectivo"), 1005, "Analista")).StatusCode);
+        Assert.Equal("IN_REVIEW", await ScalarTextAsync(verifyConn, "SELECT CAT_ESTADO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catAV2Id)));
+        Assert.Equal(1001, await ScalarLongAsync(verifyConn, "SELECT CAT_CREADOR_ID FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catAV2Id)));
         Assert.Equal(HttpStatusCode.OK, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catAV2Id}/aprobar",
             new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Aprobado A v2"), 1003, SystemRoles.Administrador)).StatusCode);
         Assert.Equal("RETIRED", await ScalarTextAsync(verifyConn, "SELECT CAT_ESTADO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catAId)));
