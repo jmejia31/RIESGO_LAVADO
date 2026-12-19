@@ -1609,11 +1609,10 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         Assert.Equal("Catálogo A05 multiversión", await ScalarTextAsync(connection, "SELECT CAT_NOMBRE FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catalogV1Id)));
         Assert.Equal("CALCULO", await ScalarTextAsync(connection, "SELECT CAT_ROL_SEMANTICO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catalogV1Id)));
         Assert.Equal(originalCatalogHash, await ScalarTextAsync(connection, "SELECT CAT_HASH FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catalogV1Id)));
-        Assert.Equal(HttpStatusCode.Forbidden, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogV2Id}/eliminar-borrador", new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("No autorizado"), 1005, "Analista")).StatusCode);
         Assert.NotEqual(confirmedBeforeEdit, catalogV2.RevisionToken);
         Assert.Equal(HttpStatusCode.Conflict, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogV2Id}/eliminar-borrador", new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Token obsoleto", null, catalogV2.Version, confirmedBeforeEdit), 1001, SystemRoles.Administrador)).StatusCode);
         Assert.Equal(1, await ScalarIntAsync(connection, "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_ID=:id AND CAT_ESTADO='DRAFT'", ("id", catalogV2Id)));
-        Assert.Equal(HttpStatusCode.OK, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogV2Id}/eliminar-borrador", new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Eliminar borrador A05", null, catalogV2.Version, catalogV2.RevisionToken), 1001, SystemRoles.Administrador)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogV2Id}/eliminar-borrador", new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Eliminar borrador A05", null, catalogV2.Version, catalogV2.RevisionToken), 1005, "Analista")).StatusCode);
         Assert.Equal("APPROVED", await ScalarTextAsync(connection, "SELECT CAT_ESTADO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catalogV1Id)));
         Assert.Equal(2, await ScalarIntAsync(connection, "SELECT COUNT(*) FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_CATALOGO_ID=:id", ("id", catalogV1Id)));
         Assert.Equal(0, await ScalarIntAsync(connection, "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catalogV2Id)));
@@ -1663,7 +1662,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         output.WriteLine("ISSUE65_XE_A05_E06=PASS");
 
         // A05-E07: published/retired resources and incompatible states cannot be physically deleted.
-        Assert.Equal(HttpStatusCode.Forbidden, (await SendJsonAsync(http, HttpMethod.Post,
+        Assert.Equal(HttpStatusCode.Conflict, (await SendJsonAsync(http, HttpMethod.Post,
             $"/api/matrices-riesgos/configuracion-calculo/formula-versiones/{formulaV1.Id}/eliminar-borrador",
             new EliminarBorradorConfiguracionDto { VersionRow = formulaV1.VersionRow }, 1005, "Analista")).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await SendJsonAsync(http, HttpMethod.Post,
@@ -2083,7 +2082,8 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
 
     private static async Task VerifyDraftDiscardPhysicalAsync(HttpClient http, OracleConnection connection, AuditFailureToggle auditToggle)
     {
-        // Formula: RBAC, DRAFT -> ARCHIVED, immutable hash and institutional audit action.
+        // Module authorization permits ordinary draft lifecycle; state, dependencies,
+        // immutable hash and institutional audit remain enforced.
         HttpResponseMessage formulaCreate = await SendJsonAsync(http, HttpMethod.Post, "/api/matrices-riesgos/configuracion-calculo/formulas",
             new CrearFormulaDto
             {
@@ -2096,12 +2096,9 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         FormulaVersionDto formulaVersion = Assert.Single(await ReadDataAsync<List<FormulaVersionDto>>(
             await SendAsync(http, HttpMethod.Get, $"/api/matrices-riesgos/configuracion-calculo/formulas/{formulaId}/versiones", 1001, SystemRoles.Administrador)));
         string formulaHash = await ScalarTextAsync(connection, "SELECT FOV_HASH FROM RL_MR_FORMULA_VERSIONES WHERE FOV_ID=:id", ("id", formulaVersion.Id));
-        Assert.Equal(HttpStatusCode.Forbidden, (await SendJsonAsync(http, HttpMethod.Post,
-            $"/api/matrices-riesgos/configuracion-calculo/formula-versiones/{formulaVersion.Id}/descartar",
-            new CambiarEstadoConfiguracionDto { Estado = "ARCHIVED", VersionRow = formulaVersion.VersionRow }, 1005, "Analista")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Post,
             $"/api/matrices-riesgos/configuracion-calculo/formula-versiones/{formulaVersion.Id}/descartar",
-            new CambiarEstadoConfiguracionDto { Estado = "ARCHIVED", VersionRow = formulaVersion.VersionRow }, 1001, SystemRoles.Administrador)).StatusCode);
+            new CambiarEstadoConfiguracionDto { Estado = "ARCHIVED", VersionRow = formulaVersion.VersionRow }, 1005, "Analista")).StatusCode);
         Assert.Equal("ARCHIVED", await ScalarTextAsync(connection, "SELECT FOV_ESTADO FROM RL_MR_FORMULA_VERSIONES WHERE FOV_ID=:id", ("id", formulaVersion.Id)));
         Assert.Equal(formulaVersion.VersionRow + 1, await ScalarIntAsync(connection, "SELECT FOV_VERSION_ROW FROM RL_MR_FORMULA_VERSIONES WHERE FOV_ID=:id", ("id", formulaVersion.Id)));
         Assert.Equal(formulaHash, await ScalarTextAsync(connection, "SELECT FOV_HASH FROM RL_MR_FORMULA_VERSIONES WHERE FOV_ID=:id", ("id", formulaVersion.Id)));
@@ -2129,12 +2126,9 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         FuncionVersionDto functionVersion = Assert.Single(await ReadDataAsync<List<FuncionVersionDto>>(
             await SendAsync(http, HttpMethod.Get, $"/api/matrices-riesgos/configuracion-calculo/funciones/{functionId}/versiones", 1001, SystemRoles.Administrador)));
         string functionHash = await ScalarTextAsync(connection, "SELECT FUV_HASH FROM RL_MR_FUNCION_VERSIONES WHERE FUV_ID=:id", ("id", functionVersion.Id));
-        Assert.Equal(HttpStatusCode.Forbidden, (await SendJsonAsync(http, HttpMethod.Post,
-            $"/api/matrices-riesgos/configuracion-calculo/funcion-versiones/{functionVersion.Id}/descartar",
-            new CambiarEstadoConfiguracionDto { Estado = "ARCHIVED", VersionRow = functionVersion.VersionRow }, 1005, "Analista")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Post,
             $"/api/matrices-riesgos/configuracion-calculo/funcion-versiones/{functionVersion.Id}/descartar",
-            new CambiarEstadoConfiguracionDto { Estado = "ARCHIVED", VersionRow = functionVersion.VersionRow }, 1001, SystemRoles.Administrador)).StatusCode);
+            new CambiarEstadoConfiguracionDto { Estado = "ARCHIVED", VersionRow = functionVersion.VersionRow }, 1005, "Analista")).StatusCode);
         Assert.Equal("ARCHIVED", await ScalarTextAsync(connection, "SELECT FUV_ESTADO FROM RL_MR_FUNCION_VERSIONES WHERE FUV_ID=:id", ("id", functionVersion.Id)));
         Assert.Equal(functionHash, await ScalarTextAsync(connection, "SELECT FUV_HASH FROM RL_MR_FUNCION_VERSIONES WHERE FUV_ID=:id", ("id", functionVersion.Id)));
         await AssertDiscardAuditAsync(connection, "RL_MR_FUNCION_VERSIONES", functionVersion.Id);
@@ -2152,12 +2146,9 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         ParametroVersionDto parameterVersion = Assert.Single(await ReadDataAsync<List<ParametroVersionDto>>(
             await SendAsync(http, HttpMethod.Get, $"/api/matrices-riesgos/configuracion-calculo/parametros/{parameterId}/versiones", 1001, SystemRoles.Administrador)));
         string parameterHash = await ScalarTextAsync(connection, "SELECT PAV_HASH FROM RL_MR_PARAMETRO_VERSIONES WHERE PAV_ID=:id", ("id", parameterVersion.Id));
-        Assert.Equal(HttpStatusCode.Forbidden, (await SendJsonAsync(http, HttpMethod.Post,
-            $"/api/matrices-riesgos/configuracion-calculo/parametro-versiones/{parameterVersion.Id}/descartar",
-            new CambiarEstadoConfiguracionDto { Estado = "ARCHIVED", VersionRow = parameterVersion.VersionRow }, 1005, "Analista")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Post,
             $"/api/matrices-riesgos/configuracion-calculo/parametro-versiones/{parameterVersion.Id}/descartar",
-            new CambiarEstadoConfiguracionDto { Estado = "ARCHIVED", VersionRow = parameterVersion.VersionRow }, 1001, SystemRoles.Administrador)).StatusCode);
+            new CambiarEstadoConfiguracionDto { Estado = "ARCHIVED", VersionRow = parameterVersion.VersionRow }, 1005, "Analista")).StatusCode);
         Assert.Equal("ARCHIVED", await ScalarTextAsync(connection, "SELECT PAV_ESTADO FROM RL_MR_PARAMETRO_VERSIONES WHERE PAV_ID=:id", ("id", parameterVersion.Id)));
         Assert.Equal(parameterHash, await ScalarTextAsync(connection, "SELECT PAV_HASH FROM RL_MR_PARAMETRO_VERSIONES WHERE PAV_ID=:id", ("id", parameterVersion.Id)));
         Assert.Equal("0.75", await ScalarTextAsync(connection, "SELECT TO_CHAR(PAV_VALOR_DECIMAL,'FM9999999990D00','NLS_NUMERIC_CHARACTERS=''.,''') FROM RL_MR_PARAMETRO_VERSIONES WHERE PAV_ID=:id", ("id", parameterVersion.Id)));
@@ -2175,10 +2166,8 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             1001, SystemRoles.Administrador);
         Assert.Equal(HttpStatusCode.OK, elementCreate.StatusCode);
         long elementId = JsonSerializer.Deserialize<long>(await elementCreate.Content.ReadAsStringAsync(), WebJson);
-        Assert.Equal(HttpStatusCode.Forbidden, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogId}/retirar",
-            new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("No autorizado", "DISCARD_DRAFT"), 1005, "Analista")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogId}/retirar",
-            new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Descartar borrador físico", "DISCARD_DRAFT"), 1001, SystemRoles.Administrador)).StatusCode);
+            new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Descartar borrador con módulo asignado", "DISCARD_DRAFT"), 1005, "Analista")).StatusCode);
         Assert.Equal("RETIRED", await ScalarTextAsync(connection, "SELECT CAT_ESTADO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catalogId)));
         Assert.Equal(0, await ScalarIntAsync(connection, "SELECT CAT_ACTIVO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catalogId)));
         Assert.Equal(1, await ScalarIntAsync(connection, "SELECT COUNT(*) FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_ID=:id", ("id", elementId)));
@@ -2911,16 +2900,24 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         Assert.Equal(originalNivelName, coherentNivel.Nombre);
         Assert.DoesNotContain(coherentCatalogs, c => c.Codigo == "CAT_DRAFT_CALC");
 
-        // Non-admin (Analista) blocked with 403 Forbidden.
-        var forbiddenCreate = await SendCatalogoJsonAsync(http, HttpMethod.Post, "/api/catalogos/matrices",
-            new RL.API.Features.Catalogos.Contracts.CrearCatalogoMatricesDto("CAT_N5_UNAUTH", "No autorizado", "CAPTURA"),
+        // Ordinary catalog creation and inspection follow the effective module assignment.
+        var analystCreate = await SendCatalogoJsonAsync(http, HttpMethod.Post, "/api/catalogos/matrices",
+            new RL.API.Features.Catalogos.Contracts.CrearCatalogoMatricesDto("CAT_N5_ANALYST_MODULE10", "Borrador de Analista", "CAPTURA"),
             1005, "Analista");
-        Assert.Equal(HttpStatusCode.Forbidden, forbiddenCreate.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, analystCreate.StatusCode);
+        long analystCatalogId = JsonSerializer.Deserialize<long>(await analystCreate.Content.ReadAsStringAsync(), WebJson);
+        Assert.Equal("DRAFT", await ScalarTextAsync(schemaConn, "SELECT CAT_ESTADO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", analystCatalogId)));
 
         var only10AnalystRead = await SendCatalogoAsync(http, HttpMethod.Get, "/api/catalogos/matrices/biblioteca", 1005, "Analista", "10");
         Assert.Equal(HttpStatusCode.OK, only10AnalystRead.StatusCode);
         var only10AnalystAdminRead = await SendCatalogoAsync(http, HttpMethod.Get, "/api/catalogos/matrices/biblioteca/administracion", 1005, "Analista", "10");
-        Assert.Equal(HttpStatusCode.Forbidden, only10AnalystAdminRead.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, only10AnalystAdminRead.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{analystCatalogId}/aprobar",
+            new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Aprobación directa de Analista"), 1005, "Analista")).StatusCode);
+        Assert.Equal("DRAFT", await ScalarTextAsync(schemaConn, "SELECT CAT_ESTADO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", analystCatalogId)));
+        Assert.Equal(HttpStatusCode.OK, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{analystCatalogId}/retirar",
+            new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Eliminar borrador autorizado por módulo", "DISCARD_DRAFT"), 1005, "Analista")).StatusCode);
+        Assert.Equal(0, await ScalarIntAsync(schemaConn, "SELECT COUNT(*) FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", analystCatalogId)));
         var only10AdminRead = await SendCatalogoAsync(http, HttpMethod.Get, "/api/catalogos/matrices/biblioteca/administracion", 1001, SystemRoles.Administrador, "10");
         Assert.Equal(HttpStatusCode.OK, only10AdminRead.StatusCode);
         var only10AdminCreate = await SendCatalogoJsonAsync(http, HttpMethod.Post, "/api/catalogos/matrices",
