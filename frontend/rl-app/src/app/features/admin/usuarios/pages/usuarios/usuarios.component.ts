@@ -317,7 +317,9 @@ export class UsuariosComponent implements OnInit, OnDestroy {
         this.guardando.set(false);
         const errorData = err?.error;
         const erroresValidacion = Array.isArray(errorData?.errores)
-          ? errorData.errores.map((mensaje: unknown) => textoUsuarioSeguro(mensaje)).filter((mensaje): mensaje is string => Boolean(mensaje))
+          ? errorData.errores
+              .map((mensaje: unknown): string | null => textoUsuarioSeguro(mensaje))
+              .filter((mensaje: string | null): mensaje is string => mensaje !== null)
           : [];
         const detalle = erroresValidacion.length > 0 ? erroresValidacion.join(', ') : errorData?.mensaje;
         const msg = mensajeUsuarioSeguro(detalle, 'No se pudo guardar el usuario.');
