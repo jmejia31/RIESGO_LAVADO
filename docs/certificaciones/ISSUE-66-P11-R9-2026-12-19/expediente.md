@@ -5,9 +5,9 @@
 **Issue:** [#66](https://github.com/jmejia31/RIESGO_LAVADO/issues/66)
 **Orden:** [P11-R9](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7874591359)
 **SHA base observado:** `3c0769e8a1b771f1592a06862809b3b28ca0feb5`
-**SOURCE_CODE_SHA:** `d04be2cd9d4af0fcdf79bfe6b57f80b3e5bf33cb`
+**SOURCE_CODE_SHA:** `5e5c776de481e5177930e5eeac8f65126864b31a`
 **EVIDENCE_COMMIT_SHA:** se informará en el comentario final de Issue #66
-**Quality Gate del SHA efectivo:** pendiente de GitHub Actions al publicar
+**Quality Gate del SHA efectivo:** primer Gate fallido; Gate correctivo pendiente
 **P11 cerrado/certificado:** NO
 **P12:** `NOT_AUTHORIZED`
 
@@ -46,6 +46,15 @@ La cobertura verifica el contrato del servicio y su presentación, no solo el co
 
 Estas pruebas fueron incorporadas o ajustadas en las 41 rutas del commit fuente (incluyendo stubs de los consumidores y regresiones relacionadas). **No se ejecutaron pruebas, builds, lint, Docker, Oracle XE ni Playwright localmente**, por instrucción expresa. Su resultado real queda pendiente de los jobs automáticos de GitHub Actions para el SHA publicado; no se informa PASS anticipado ni aceptación visual.
 
+## Corrección posterior al primer Quality Gate
+
+El primer Quality Gate [50544619950](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50544619950), ejecutado para el SHA documental `5d876f48724f898166cc826e610126c9631e34ed`, terminó `FAILURE` en `Run repository quality gates`. El job backend terminó con 1.691 pruebas aprobadas, 19 omitidas y 0 fallidas; la certificación browser/API de Block 7 se detuvo porque la compilación Angular encontró dos errores de tipos, por lo que el Gate completo no aprobó.
+
+- `familia-detalle-modal.component.ts:213`: llamada a `mostrarFeedbackVersiones` con dos argumentos aunque el método recibe uno. Se corrigió para pasar el mensaje sanitizado como único argumento.
+- `matrices-riesgos.component.ts:5156`: se intentaba usar `null` con el helper `establecerError`, cuyo contrato requiere `string`. La limpieza se cambió a `establecerAlerta(scope, null, null)`, que sí expresa el borrado de ambos estados.
+
+La corrección mínima quedó en el commit fuente `5e5c776de481e5177930e5eeac8f65126864b31a`. No se ejecutaron pruebas ni compilaciones locales; el diff se revisó y `git diff --check` pasó. La comprobación automatizada definitiva y el readback remoto del commit que incluya esta corrección y su expediente siguen pendientes de GitHub Actions. La evidencia del primer Gate se conserva como fallo real, no se declara PASS ni se modifica el resultado histórico.
+
 ## Alcance preservado y límites
 
 - Respaldo anterior reutilizado; la verificación de los 39 archivos contra el manifiesto concluyó íntegra. SHA-256 del manifiesto: `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`. La copia se mantiene en custodia local autorizada y no se publica.
@@ -56,4 +65,4 @@ Estas pruebas fueron incorporadas o ajustadas en las 41 rutas del commit fuente 
 
 ## Estado de publicación
 
-`SOURCE_CODE_SHA=d04be2cd9d4af0fcdf79bfe6b57f80b3e5bf33cb`. El expediente, matriz, índice y handoff se incluyen en la publicación selectiva a `origin/desarrollo`. El SHA de evidencia, readback remoto y estado del Quality Gate se registran en el comentario final de Issue #66 después de observar resultados reales. `GITHUB_REMOTE_VERIFIED=PENDING`; `SECURITY_SCAN=PENDING_GITHUB_ACTIONS`; revisión CHAT y UAT Javier pendientes. `P11=NOT_CLOSED`; `P12=NOT_AUTHORIZED`.
+`SOURCE_CODE_SHA=5e5c776de481e5177930e5eeac8f65126864b31a`. El expediente, matriz, índice y handoff se publicarán selectivamente a `origin/desarrollo`. El primer Gate (SHA `5d876f48724f898166cc826e610126c9631e34ed`) fue FAILURE por los dos errores TypeScript descritos; el Gate del SHA efectivo que contiene este arreglo y el expediente queda pendiente. El SHA de evidencia, readback remoto y resultado final se registrarán en el comentario de Issue #66 después de observarlos. `GITHUB_REMOTE_VERIFIED=PENDING`; `SECURITY_SCAN=PENDING_CORRECTIVE_GITHUB_ACTIONS`; revisión CHAT y UAT Javier pendientes. `P11=NOT_CLOSED`; `P12=NOT_AUTHORIZED`.

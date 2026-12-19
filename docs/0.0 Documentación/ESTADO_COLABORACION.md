@@ -8418,3 +8418,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Pruebas:** `git -c core.whitespace=cr-at-eol diff --check` PASS; revisión estática de templates y consumidores realizada. Ningún test/build/lint/Docker/Oracle XE/Playwright local ejecutado por instrucción expresa. Specs afectadas agregadas/ajustadas; pendientes del CI automático sobre el SHA final.
 - **Respaldo/preservación:** respaldo existente verificado con hash de manifiesto `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`; ruta custodiada localmente, no publicada. Modificaciones ajenas no rastreadas permanecen intactas y fuera del stage.
 - **Pendientes:** publicar selectivamente a `origin/desarrollo`, comprobar SHA remoto, esperar el resultado del Quality Gate del tip efectivo, reportarlo en Issue #66. Javier realiza UAT visual/funcional; CHAT hace revisión independiente. Sin escrituras Oracle institucionales, sin cambios a `main`, producción, backend, P01–P10 o recursos históricos.
+
+## ESTADO VIGENTE — 2026-12-19 16:05 -06:00 — COD — Issue #66 P11-R9, Gate correctivo pendiente
+
+- **Punto:** P11-R9 exclusivamente. No cerrar/certificar P11 ni iniciar P12 (NOT_AUTHORIZED).
+- **SHA:** base 3c0769e8a1b771f1592a06862809b3b28ca0feb5; primera fuente d04be2cd9d4af0fcdf79bfe6b57f80b3e5bf33cb; primer SHA publicado 5d876f48724f898166cc826e610126c9631e34ed; corrección fuente local 5e5c776de481e5177930e5eeac8f65126864b31a.
+- **Gate observado:** https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50544619950 FAILURE por TS2554 en firma de feedback del modal de familia y TS2345 al limpiar un estado con el helper incorrecto. Backend: 1.691 pass, 19 skip, 0 fail. Gate correctivo aún no ejecutado.
+- **Corrección:** dos llamadas TypeScript alineadas con contratos existentes. El expediente R9 y matriz registran las causas exactas. No se ejecutaron pruebas/build/lint/Docker/XE/Playwright locales; diff check PASS.
+- **Publicación:** falta un push selectivo consolidado que incluya corrección, evidencia, INDEX.json, bitácora y este estado. Después verificar SHA remoto y Gate real antes de reportar.
+- **Límites:** trabajo sin Oracle institucional, main, producción ni cambios P01–P10. Archivos no rastreados del propietario siguen fuera del stage. Respaldo previamente verificado con manifiesto SHA-256 1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129.
+- **Aceptación:** UAT de Javier y revisión independiente de CHAT pendientes. P11 no certificado/cerrado; STOP P11, P12 no autorizado.

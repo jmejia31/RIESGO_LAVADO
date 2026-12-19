@@ -15926,3 +15926,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Publicación/evidencia:** expediente y matriz R9, INDEX, esta bitácora y estado colaborativo se publican selectivamente con el código; manifiesto SHA-256 de evidencia incluido. Readback remoto y Gate del SHA publicado se informarán con el resultado real de GitHub Actions.
 - **Preservación:** archivos ajenos no rastreados permanecen intactos y fuera del stage. Sin Oracle institucional, `main`, producción, backend, P01–P10 ni recursos históricos modificados. UAT visual/funcional Javier y revisión independiente CHAT pendientes.
 - **Estado/continuación:** P11-R9 no equivale a cierre/certificación de P11; `P12=NOT_AUTHORIZED`. STOP en P11.
+
+## 2026-12-19 16:05 -06:00 — COD — Issue #66 P11-R9: corrección del primer Gate
+
+- **Continuidad:** rama desarrollo; la publicación anterior 5d876f48724f898166cc826e610126c9631e34ed disparó el Quality Gate https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50544619950, que terminó FAILURE en Run repository quality gates.
+- **Diagnóstico CI:** el job backend informó 1.691 aprobadas, 19 omitidas y 0 fallidas. La etapa Angular/Block 7 no pudo completar su compilación: TS2554 en familia-detalle-modal.component.ts:213 (aridad incorrecta de mostrarFeedbackVersiones) y TS2345 en matrices-riesgos.component.ts:5156 (null enviado a un helper que acepta string). No se atribuyeron fallos a las pruebas de comportamiento porque el compilador impidió ejecutarlas en esa etapa.
+- **Corrección fuente:** commit 5e5c776de481e5177930e5eeac8f65126864b31a, limitado a esos dos puntos: el mensaje se pasa al método de feedback con su firma real y la limpieza de estados usa establecerAlerta(scope, null, null). No cambia el contrato REST ni la semántica de operación.
+- **Verificación:** inspección del diff y git diff --check PASS. No se ejecutaron pruebas, compilación, lint, Docker, Oracle XE ni Playwright localmente, conforme a la orden.
+- **Expediente:** se incorporó el fallo observado y su corrección a P11-R9, matriz CSV, INDEX, bitácora y estado vivo. Manifiesto SHA-256 recalculado y verificado para el expediente y la matriz.
+- **Preservación:** sin Oracle institucional, main, producción, P01–P10 ni datos de formularios. Archivos ajenos no rastreados permanecen sin stage ni modificación.
+- **Continuación:** publicar en un único push el delta fuente/documentación, comprobar origin/desarrollo, y verificar el Gate automático del SHA efectivo. P11 no está cerrado/certificado; revisión CHAT y UAT de Javier pendientes; P12=NOT_AUTHORIZED.
