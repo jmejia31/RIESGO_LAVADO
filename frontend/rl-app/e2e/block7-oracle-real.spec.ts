@@ -712,7 +712,7 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   const savedProjection = await projectionAfterSave.json() as { datos: { evaluationId: number; fields: MatrixProjectionField[] } };
   expect(savedProjection.datos.evaluationId).toBe(evaluation.id);
   expect(savedProjection.datos.fields).toHaveLength(82);
-  await aceptarNotificacionInstitucional(page, 'Los cambios de la evaluación se guardaron y verificaron correctamente.');
+  await aceptarNotificacionInstitucional(page, 'El borrador se guardó correctamente.');
   const savedEditModal = page.locator('dialog[aria-labelledby="titulo-modal-editar"]');
   await expect(savedEditModal).toBeVisible();
   await savedEditModal.locator('button[aria-label="Cerrar edición"]').click();
