@@ -8296,3 +8296,14 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Quality Gate/Ciberseguridad:** pendientes de la ejecución CI disparada por el push consolidado; no declarar PASS antes de revisar evidencia del SHA exacto.
 - **Expediente:** `docs/certificaciones/ISSUE-66-P11-SEGURIDAD-MULTIUSUARIO-2026-12-18.md`; EVIDENCE_COMMIT_SHA/hash/índice remoto/resultados CI se registran tras publicar y verificar.
 - **Siguiente:** finalizar sidecar y metadatos de evidencia, comprobar divergencia remota, hacer un único push de los commits P11, revisar CI y actualizar expediente final. UAT Javier y CHAT independientes pendientes; P11_CERTIFIED=NO.
+
+## ESTADO VIGENTE — 2026-12-18 — COD — Issue #66 P11 R2
+
+- **Punto activo:** P11 exclusivamente. P01–P10 preservados; P12 no autorizado.
+- **Base de continuación verificada:** `desarrollo`, local y `origin/desarrollo` `6f18f8f9dd600a2769913187a0c41a41bfcca824`; ANTIG en freeze/handoff.
+- **Respaldo:** `database_custodia_local/Respaldos/Issue-66-Punto-11/issue66-p11-baseline-7cba8bc3.bundle`; SHA-256 `AABEF1890961134FD48C43D290670AC0F08E184C24696368E0E7428761372037`.
+- **Corrección P11:** validador de autorización actualizado tras Gate `50422090980` rojo por expectativa estática obsoleta; retirada de vigencia de versión publicada queda disponible por módulo efectivo con autenticación/auditoría, reactivación permanece ADMINISTRADOR para impedir publicación indirecta. UI y regresiones preparadas. `SOURCE_CODE_SHA=6a8fa72432a1f8ce0d255baa753f30e6a5c37a03`.
+- **Revisión:** `git show --check HEAD` PASS; cambios examinados de forma estática. Pruebas/builds locales omitidos por orden expresa; CI pendiente. Biblioteca de catálogos en entorno UAT no verificada físicamente.
+- **Preservación:** únicamente 15 rutas P11 en commit de código; cambios y artefactos ajenos/no rastreados excluidos del stage. Sin SQL/Oracle institucional, `main`, producción, exportaciones o cambios fuera de alcance.
+- **Expediente P11:** `docs/certificaciones/ISSUE-66-P11-SEGURIDAD-MULTIUSUARIO-2026-12-18.md`; completar checksum/commit remoto al publicar.
+- **Estado:** `P11=READY_FOR_INDEPENDENT_REVIEW`; pendiente push, Gate del SHA, revisión CHAT y aceptación UAT Javier; `P11_CERTIFIED=NO`; `P12=NOT_AUTHORIZED`.

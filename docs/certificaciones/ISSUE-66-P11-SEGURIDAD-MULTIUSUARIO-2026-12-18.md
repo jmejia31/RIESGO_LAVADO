@@ -6,9 +6,9 @@
 
 **Fecha local:** 2026-12-18 (America/Tegucigalpa)
 
-**SOURCE_CODE_SHA:** `bfb5252d295d52d53ec03092bbdc855454d9f025`
+**SOURCE_CODE_SHA:** `6a8fa72432a1f8ce0d255baa753f30e6a5c37a03`
 
-**EVIDENCE_COMMIT_SHA:** pendiente de la confirmación del commit documental
+**EVIDENCE_COMMIT_SHA:** pendiente de publicación/verificación documental
 
 **Orden vigente:** [#7853631460](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7853631460)
 **Política GTIC aprobada:** [#7854938316](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7854938316)
@@ -151,13 +151,13 @@ frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/m
 PROJECT=RIESGO_LAVADO
 ISSUE=66
 POINT=P11
-BASE_SHA=7cba8bc3c4766a31f32c55b2dd76b0476b3fb7d5
-SOURCE_CODE_SHA=bfb5252d295d52d53ec03092bbdc855454d9f025
-EVIDENCE_COMMIT_SHA=PENDING
+BASE_SHA=6f18f8f9dd600a2769913187a0c41a41bfcca824
+SOURCE_CODE_SHA=6a8fa72432a1f8ce0d255baa753f30e6a5c37a03
+EVIDENCE_COMMIT_SHA=PENDING_DOCUMENT_COMMIT
 EVIDENCE_SHA256=PENDING
 GITHUB_EVIDENCE_INDEX_URL=PENDING_SINGLE_PUSH
-GITHUB_REMOTE_VERIFIED=NO
-QUALITY_GATE=PENDING_SINGLE_PUSH
+GITHUB_REMOTE_VERIFIED=PENDING_PUSH
+QUALITY_GATE=PENDING_CI_FOR_SOURCE_SHA
 SECURITY_SCAN=PENDING_CI
 LOCAL_TESTS=NOT_RUN_BY_OWNER_ORDER
 DATABASE_CHANGES=NONE
@@ -167,3 +167,56 @@ CHAT_REVIEW=PENDING
 P11_CERTIFIED=NO
 P12=NOT_AUTHORIZED
 ```
+
+## Addendum R2 — corrección del validador y ciclo de vigencia (2026-12-18)
+
+### Continuidad y respaldo
+
+- Rama `desarrollo`; HEAD local/remoto al iniciar esta continuación: `6f18f8f9dd600a2769913187a0c41a41bfcca824`. El código P11 anterior `bfb5252d295d52d53ec03092bbdc855454d9f025` es ancestro del SHA fuente actual.
+- ANTIG permanece en freeze/handoff; no se observó actividad concurrente. El diff ajeno y los artefactos no rastreados permanecieron fuera del stage.
+- El bundle completo de la línea base P11 se volvió a identificar por contenido: SHA-256 `AABEF1890961134FD48C43D290670AC0F08E184C24696368E0E7428761372037`; el archivo original ya había pasado `git bundle verify`. No se modificó ni sustituyó.
+
+### Causa y corrección
+
+- El Gate previo [50422090980](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50422090980) falló únicamente en `Validate dynamic matrices, authorization and Phase 13 UAT contract`; el job de alcance terminó SUCCESS. El validador esperaba el conteo anterior de 12 atributos administrativos, aunque el código tenía tres. La expectativa estática era obsoleta respecto a la política aprobada #7854938316.
+- El cambio actual actualiza la matriz de autorización y el validador para exigir rol administrativo solo en la recuperación legacy protegida y en publicación de formularios, y para conservar autorización/auditoría de las acciones ordinarias. La suite de transición cubre Analista, Supervisor y Administrador con módulo 10 para estados ordinarios y deniega a no administradores aprobación/publicación directa.
+- Durante la revisión se confirmó una brecha funcional real distinta del fallo del Gate: el atributo ADMINISTRADOR envolvía tanto la desactivación como la reactivación de una versión publicada. Ahora la ruta permite retirar vigencia al usuario autorizado por módulo, pero deniega `vigente=true` a no administradores. Se mantienen `[Authorize]`, `[ModuloAuthorize(10)]`, `[AuditRequired]`, validación `PUBLISHED`, hash, dependencias, restricciones de familia predeterminada y bloqueo transaccional. No se añadió una ruta de publicación alternativa.
+- La interfaz muestra y permite al usuario del módulo retirar vigencia. Reactivar una versión histórica queda disponible solo al administrador. La prueba de interfaz cubre ambos sentidos.
+
+### Archivos del delta R2
+
+```text
+backend/RL.API/Features/MatricesRiesgos/MatricesRiesgosController.cs
+backend/RL.API.Tests/Features/MatricesRiesgos/CalculoConfiguracionAuthorizationIntegrationTests.cs
+backend/RL.API.Tests/Features/MatricesRiesgos/FamiliaPredeterminadaCoreTests.cs
+backend/RL.API.Tests/Features/MatricesRiesgos/MatricesRiesgosAuthorizationContractTests.cs
+backend/RL.API.Tests/Features/MatricesRiesgos/MatricesRiesgosControllersContractTests.cs
+backend/RL.API.Tests/Features/MatricesRiesgos/MatricesRiesgosFamiliasEndpointAuditTests.cs
+backend/RL.API.Tests/Features/MatricesRiesgos/MatricesRiesgosFamiliasExistingEndpointsSecurityTests.cs
+backend/RL.API.Tests/Features/MatricesRiesgos/MatricesRiesgosPhase07BackendCoverageTests.cs
+backend/RL.API.Tests/Features/MatricesRiesgos/MatricesRiesgosPhase13UatContractTests.cs
+frontend/rl-app/src/app/features/admin/matrices-riesgos/components/familia-detalle-modal/familia-detalle-modal.component.html
+frontend/rl-app/src/app/features/admin/matrices-riesgos/components/familia-detalle-modal/familia-detalle-modal.component.spec.ts
+frontend/rl-app/src/app/features/admin/matrices-riesgos/components/familia-detalle-modal/familia-detalle-modal.component.ts
+frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.ts
+frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.ui-form5-lifecycle.spec.ts
+scripts/validation/validate_matrices_authorization_contract.ps1
+```
+
+### Verificación y límites
+
+- `git diff --check` y `git diff --cached --check`: PASS. Revisión estática focal de ruta, atributos, identidad, contratos de prueba y diff: completada.
+- **No ejecutado localmente:** pruebas, compilación, lint, Docker, Oracle XE, Playwright, solicitudes HTTP institucionales o modificaciones de base de datos, por orden expresa.
+- Las pruebas añadidas son cobertura preparada para CI, no resultados ejecutados. Los datos de `CatalogosAuthorizationIntegrationTests` son stubs. El endpoint `GET /api/catalogos/matrices/biblioteca/administracion` se verificó en código con `[Authorize]` y `[ModuloAuthorize(2,10)]`; el frontend trata 403/errores de disponibilidad como fallo y solo hace fallback de lectura para el conflicto explícito `BasePersisted`. **La disponibilidad y respuesta física de la biblioteca en el entorno UAT quedan NO VERIFICADAS** sin una ejecución autorizada contra ese entorno; no se afirma que su aviso desapareció ni se propuso DDL.
+- La revocación efectiva de usuario/módulo continúa comprobándose en cada solicitud protegida. No se cambió el protocolo JWT ni se amplió la revocación de roles de una sesión ya emitida.
+- SHA de código: `6a8fa72432a1f8ce0d255baa753f30e6a5c37a03`. Gate del SHA corregido, resultado del escaneo y revisión independiente CHAT pendientes de verificación remota; pruebas visuales/funcionales y aceptación de Javier pendientes.
+- `P11=READY_FOR_INDEPENDENT_REVIEW`; `P11_CERTIFIED=NO`; `P12=NOT_AUTHORIZED`.
+
+## Cierre técnico R2 — antes de CI (2026-12-18, America/Tegucigalpa)
+
+- **Fuente candidata:** `6a8fa72432a1f8ce0d255baa753f30e6a5c37a03`; delta limitado a 15 rutas P11 sobre base remota `6f18f8f9dd600a2769913187a0c41a41bfcca824`.
+- **Inspección estática completada:** cambio del controller y guardas UI; atributos de autenticación/módulo/auditoría; métodos/DTO usados por tests; diferencias de contratos y de validador; diff completo del commit. `git show --check HEAD` PASS. Ningún DDL, SQL, workflow, migración ni archivo de exportación forma parte del commit.
+- **Tests afectados añadidos/ajustados:** transición de estado de fórmula/función/parámetro con actores de módulo, retiro/reactivación de vigencia, contratos de autorización/auditoría y visibilidad UI. Los tests están pendientes de ejecución por GitHub Actions. No se cambió la infraestructura de CI ni se eliminaron aserciones funcionales.
+- **No ejecutado:** cualquier test, build, lint, instalación, Docker, Oracle XE, Playwright o solicitud a la API/Oracle institucional, conforme a la orden P11. Tampoco hubo escrituras de base de datos.
+- **Estado remoto previo al push:** `origin/desarrollo=6f18f8f9dd600a2769913187a0c41a41bfcca824`; los commits P11 candidatos aún no estaban publicados al crear esta nota. Gate y escaneo de seguridad del SHA candidato: PENDIENTES.
+- **Límite:** disponibilidad material de la biblioteca de catálogos en UAT, revisión independiente de CHAT y aceptación funcional de Javier continúan pendientes. Este expediente no cierra P11 ni autoriza P12.
