@@ -15946,3 +15946,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Verificación:** inspección del diff y git diff --check PASS. Ninguna prueba, build, lint, Docker, Oracle XE ni Playwright ejecutado localmente, según la orden. Gate final pendiente.
 - **Publicación/continuidad:** el delta de test y evidencia se publicará selectivamente en un único push; confirmar remoto y esperar Quality Gate del SHA efectivo. Los artefactos no rastreados del propietario quedan intactos y fuera del stage.
 - **Límites:** sin cambios a Oracle institucional, main, producción, backend, permisos, motor de cálculo o datos históricos. P11 no cerrado/certificado; CHAT y UAT Javier pendientes; P12 NOT_AUTHORIZED.
+
+## 2026-12-19 16:40 -06:00 — COD — Issue #66 P11-R9: ajuste final de copy E2E
+
+- **Continuidad:** Gate 50548069571 del SHA documental `ce8228f6e0274a5978fec912a1b9a3cde9b2dfbf` terminó FAILURE. Compilación Angular correcta; backend 1.691 aprobadas, 19 omitidas, 0 fallidas; dos pruebas E2E adicionales pasaron. Block 7 falló únicamente porque esperaba un copy distinto al mostrado por el diálogo institucional.
+- **Causa/corrección:** el diálogo real reportó “El borrador se guardó correctamente.”. La spec usaba el texto de otra variante de guardado. Commit fuente `02c5df15087a362540c2d5ba884505f189ffaa62` modifica solamente esa expectativa. Conserva la comprobación del host institucional único y la aceptación del aviso. No hay cambio productivo.
+- **Evidencia/documentación:** expediente, matriz, INDEX, manifiesto SHA-256 y este handoff registran el Gate observado y la corrección. Pruebas locales no ejecutadas por orden. Diff check del cambio fuente PASS; diff documental final pendiente de revisión.
+- **Publicación:** se publicará selectivamente el commit fuente y los documentos R9 en un push; confirmar lectura remota y evaluar el Gate automático del tip publicado. No cancelar ni duplicar ejecuciones.
+- **Preservación/estado:** cambios ajenos sin rastrear quedan intactos y fuera del stage; no se modificó Oracle institucional, `main`, producción ni P01–P10. Respaldo verificado, manifiesto `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`. P11 abierto/no certificado; UAT de Javier y revisión CHAT pendientes; `P12=NOT_AUTHORIZED`.

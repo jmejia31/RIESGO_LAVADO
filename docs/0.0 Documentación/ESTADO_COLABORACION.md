@@ -8438,3 +8438,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Publicación:** el test y expediente corregido se publicarán en un solo push; luego verificar el SHA en origin/desarrollo y esperar resultado final de Actions.
 - **Límites/preservación:** sin Oracle institucional, main, producción ni cambios fuera de P11-R9. Archivos no rastreados del propietario permanecen intactos y fuera del stage. Respaldo previo verificado, manifiesto SHA-256 1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129.
 - **Aceptación:** UAT visual/funcional de Javier y revisión CHAT pendientes. STOP P11, no iniciar P12.
+
+## ESTADO VIGENTE — 2026-12-19 16:40 -06:00 — COD — Issue #66 P11-R9, corrección CI publicada pendiente
+
+- **Punto:** P11-R9 exclusivamente. P11 no cerrado/certificado; P12 `NOT_AUTHORIZED`.
+- **CI observado:** Gate [50548069571](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50548069571) FAILURE en una expectativa de copy de Block 7. Compilación Angular PASS, backend 1.691 pass/19 skip/0 fail, otros dos E2E PASS. La notificación institucional real mostró “El borrador se guardó correctamente.”.
+- **Corrección focal:** source commit `02c5df15087a362540c2d5ba884505f189ffaa62`, solo cambia la expectativa de `frontend/rl-app/e2e/block7-oracle-real.spec.ts`; el producto y la comprobación del host institucional permanecen intactos. No se ejecutaron pruebas locales por orden.
+- **Docs/evidencia:** expediente P11-R9, matriz, índice y manifiesto SHA-256 actualizados. HEAD documental y Gate nuevo pendientes de push/readback/CI.
+- **Preservación:** archivos ajenos sin rastrear siguen fuera del stage; sin cambios a Oracle institucional, `main`, producción, P01–P10 ni funcionalidades aprobadas. Respaldo comprobado: manifiesto `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`.
+- **Siguiente:** diff documental/JSON/hash, commit selectivo y un push; verificar `origin/desarrollo` y esperar el Gate automático sin cancelarlo ni duplicarlo. UAT visual/funcional Javier y revisión CHAT pendientes.

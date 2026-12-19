@@ -5,9 +5,9 @@
 **Issue:** [#66](https://github.com/jmejia31/RIESGO_LAVADO/issues/66)
 **Orden:** [P11-R9](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7874591359)
 **SHA base observado:** `3c0769e8a1b771f1592a06862809b3b28ca0feb5`
-**SOURCE_CODE_SHA:** `fafba59a1a1e48287d95e25401fdfed60ba2321d`
+**SOURCE_CODE_SHA:** `02c5df15087a362540c2d5ba884505f189ffaa62`
 **EVIDENCE_COMMIT_SHA:** se informará en el comentario final de Issue #66
-**Quality Gate del SHA efectivo:** dos Gate fallidos; corrección E2E publicada y Gate definitivo pendiente
+**Quality Gate del SHA efectivo:** tres Gate fallidos con causas documentadas; corrección E2E puntual publicada y Gate definitivo pendiente
 **P11 cerrado/certificado:** NO
 **P12:** `NOT_AUTHORIZED`
 
@@ -71,4 +71,12 @@ No se ejecutaron estas pruebas localmente. Los dos Gate previos permanecen regis
 
 ## Estado de publicación
 
-`SOURCE_CODE_SHA=fafba59a1a1e48287d95e25401fdfed60ba2321d`. El expediente, matriz, índice y handoff se publicarán selectivamente a `origin/desarrollo`. Gate 50544619950 detectó los dos errores de compilación TS2554/TS2345 y Gate 50545958146, con compilación corregida, detectó expectativas E2E antiguas y la necesidad de aceptar el diálogo institucional antes de interactuar con el seguimiento. Ambos fallos están descritos y sus causas corregidas en la spec de Block 7. El Gate del SHA efectivo que contenga este delta de prueba y expediente queda pendiente. SHA de evidencia, readback remoto y resultado final se registrarán en el comentario de Issue #66. `GITHUB_REMOTE_VERIFIED=PENDING`; `SECURITY_SCAN=PENDING_CORRECTIVE_GITHUB_ACTIONS`; revisión CHAT y UAT Javier pendientes. `P11=NOT_CLOSED`; `P12=NOT_AUTHORIZED`.
+`SOURCE_CODE_SHA=02c5df15087a362540c2d5ba884505f189ffaa62`. La fuente es un ajuste de expectativa E2E, no modifica código productivo. Los Gates 50544619950 (TS2554/TS2345), 50545958146 (contrato E2E y aceptación del diálogo) y 50548069571 (copy de guardado E2E) terminaron FAILURE; las tres causas se documentan con sus resultados originales. El Gate del SHA final publicado queda pendiente. SHA de evidencia, readback remoto y resultado se registrarán en el comentario de Issue #66. `GITHUB_REMOTE_VERIFIED=PENDING`; `SECURITY_SCAN=PENDING_CORRECTIVE_GITHUB_ACTIONS`; revisión CHAT y UAT Javier pendientes. `P11=NOT_CLOSED`; `P12=NOT_AUTHORIZED`.
+
+## Tercer Quality Gate y corrección puntual de la expectativa E2E
+
+El Gate [50548069571](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50548069571), sobre el commit de evidencia `ce8228f6e0274a5978fec912a1b9a3cde9b2dfbf`, terminó `FAILURE`. La compilación Angular pasó; el job backend reportó 1.691 pruebas aprobadas, 19 omitidas y 0 fallidas. Las otras dos pruebas E2E del job pasaron. El único fallo restante en Block 7 fue una expectativa de texto: el diálogo institucional real mostró “El borrador se guardó correctamente.”, mientras la spec esperaba el mensaje de otra variante de guardado. El host DOM institucional y la transición interactiva ya eran comprobados correctamente.
+
+La causa fue una expectativa desactualizada en `frontend/rl-app/e2e/block7-oracle-real.spec.ts`, no un defecto en el texto del producto ni en el servicio institucional. El commit fuente `02c5df15087a362540c2d5ba884505f189ffaa62` alinea únicamente esa expectativa con el texto observado en CI. No cambia código productivo ni elimina comprobaciones: la spec sigue exigiendo una única notificación institucional visible y su aceptación antes de continuar. No se ejecutaron pruebas locales, según la orden. Gate de este nuevo SHA pendiente de GitHub Actions.
+
+El historial de los tres Gates fallidos se conserva. La compilación y backend permanecen documentados conforme a sus logs; esta corrección no se considera aprobada hasta que el Gate automático del SHA publicado termine. UAT de Javier y revisión independiente de CHAT pendientes.
