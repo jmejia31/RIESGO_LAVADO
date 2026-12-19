@@ -17,8 +17,10 @@ namespace RL.API.Tests.Features.MatricesRiesgos;
 
 public sealed class P11AuthenticatedRegistrarScopeTests
 {
+    private static readonly string[] ExpectedRegistrarSelectorProperties = ["Nombre", "RegistradorId"];
+
     [Fact]
-    public void RegistrarScopeFilter_IsAppliedToMatrixQueriesAndTheirExports()
+    public void RegistrarScopeFilterIsAppliedToMatrixQueriesAndTheirExports()
     {
         Assert.NotNull(typeof(RL.API.Features.MatricesRiesgos.MatricesRiesgosController)
             .GetCustomAttribute<AuthenticatedRegistrarScopeAttribute>());
@@ -34,7 +36,7 @@ public sealed class P11AuthenticatedRegistrarScopeTests
     [InlineData("ESPECIFICO", 77, true)]
     [InlineData("ESPECIFICO", null, false)]
     [InlineData("OTRO", null, false)]
-    public void Normalizer_RequiresConsistentRegistrarMode(
+    public void NormalizerRequiresConsistentRegistrarMode(
         string modoRegistrador,
         long? registradorId,
         bool esperado)
@@ -58,7 +60,7 @@ public sealed class P11AuthenticatedRegistrarScopeTests
     }
 
     [Fact]
-    public async Task OwnMode_OverwritesClientRegistrarWithAuthenticatedSubject_ForConsolidatedAndPagedQueries()
+    public async Task OwnModeOverwritesClientRegistrarWithAuthenticatedSubjectForConsolidatedAndPagedQueries()
     {
         var principal = new ClaimsPrincipal(new ClaimsIdentity(
             [new Claim(ClaimTypes.NameIdentifier, "42")], "test-jwt"));
@@ -87,7 +89,7 @@ public sealed class P11AuthenticatedRegistrarScopeTests
     }
 
     [Fact]
-    public async Task OwnMode_WithoutValidJwtSubject_FailsClosedBeforeAction()
+    public async Task OwnModeWithoutValidJwtSubjectFailsClosedBeforeAction()
     {
         var principal = new ClaimsPrincipal(new ClaimsIdentity());
         var query = new ConsultaEvaluacionesConsolidadasDto { ModoRegistrador = "PROPIOS" };
@@ -116,7 +118,7 @@ public sealed class P11AuthenticatedRegistrarScopeTests
     [InlineData(false, "TODOS_EN_ALCANCE", 42)]
     [InlineData(false, "ESPECIFICO", null)]
     [InlineData(false, "ESPECIFICO", -1)]
-    public async Task InvalidRegistrarScope_FailsClosedForBothQueryContracts(
+    public async Task InvalidRegistrarScopeFailsClosedForBothQueryContracts(
         bool consolidada,
         string modo,
         long? registradorId)
@@ -146,7 +148,7 @@ public sealed class P11AuthenticatedRegistrarScopeTests
     [InlineData(true, null, 77, "ESPECIFICO")]
     [InlineData(false, null, null, "TODOS_EN_ALCANCE")]
     [InlineData(false, null, 77, "ESPECIFICO")]
-    public async Task LegacyRegistrarFilter_IsCanonicalizedWithoutExpandingInvalidIds(
+    public async Task LegacyRegistrarFilterIsCanonicalizedWithoutExpandingInvalidIds(
         bool consolidada,
         string? modo,
         long? registradorId,
@@ -159,7 +161,7 @@ public sealed class P11AuthenticatedRegistrarScopeTests
             : new ConsultaEvaluacionPaginadaDto { ModoRegistrador = modo, RegistradorId = registradorId };
         ActionExecutingContext context = CrearContexto(principal, filtro);
 
-            await Ejecutar(new AuthenticatedRegistrarScopeAttribute(), context);
+        await Ejecutar(new AuthenticatedRegistrarScopeAttribute(), context);
 
         Assert.Null(context.Result);
         if (consolidada)
@@ -177,7 +179,7 @@ public sealed class P11AuthenticatedRegistrarScopeTests
     }
 
     [Fact]
-    public void RegistrarSelectorContract_ContainsOnlyIdentifierAndDisplayName()
+    public void RegistrarSelectorContractContainsOnlyIdentifierAndDisplayName()
     {
         string[] properties = typeof(RegistradorOpcionConsolidadaDto)
             .GetProperties(BindingFlags.Instance | BindingFlags.Public)
@@ -185,11 +187,11 @@ public sealed class P11AuthenticatedRegistrarScopeTests
             .OrderBy(name => name, System.StringComparer.Ordinal)
             .ToArray();
 
-        Assert.Equal(new[] { "Nombre", "RegistradorId" }, properties);
+        Assert.Equal(ExpectedRegistrarSelectorProperties, properties);
     }
 
     [Fact]
-    public void EvidenciaDto_NoExponeLaRutaFisicaEnElContratoJsonMvc()
+    public void EvidenceDtoDoesNotExposePhysicalPathInMvcJsonContract()
     {
         const string rutaInterna = "evidencias/privado/200000004.pdf";
         var dto = new EvidenciaDto { EviRuta = rutaInterna };
@@ -209,8 +211,8 @@ public sealed class P11AuthenticatedRegistrarScopeTests
         return new ActionExecutingContext(actionContext, filters, arguments, null!);
     }
 
-    private static Task<ActionExecutedContext> Ejecutar(
-        IAsyncActionFilter filter,
+    private static Task Ejecutar(
+        AuthenticatedRegistrarScopeAttribute filter,
         ActionExecutingContext context) => filter.OnActionExecutionAsync(
             context,
             () => Task.FromResult(new ActionExecutedContext(context, [], null!)));
