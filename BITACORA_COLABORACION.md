@@ -1,3 +1,10 @@
+# 2026-12-20 15:10 -06:00 — COD — Issue #66 P11-R10 — aserción de auditoría alineada al contrato existente
+
+- **Gate leído:** Quality Gate [50679669609](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50679669609), SHA `ae6306c441a758c32ffcf39ce74074e4a8bea80f`, terminó FAILURE en `VerifyDraftDeletionAndCatalogLifecycleAsync`, aserción de auditoría: esperaba 1 y obtuvo 0. El mismo log confirma que reactivar un catálogo `RETIRED` devolvió HTTP 409; los marcadores previos de guardas de recursos retirados y publicación XE pasaron.
+- **Causa/corrección:** `AuditarAsync` ya registra el tipo de evento `CATALOG_RETIRED` en `AUD_DATOS_NVO`, usando `AUD_ACCION='UPDATE'` como acción canónica. La aserción buscaba el evento en `AUD_ACCION`, una forma incompatible con el helper institucional. Se ajustó el fixture para verificar `UPDATE` y el evento dentro del CLOB `AUD_DATOS_NVO` mediante `DBMS_LOB.INSTR`; auditoría de producción sin cambios.
+- **Alcance:** se modifican la aserción XE y documentación R10; se mantiene el cambio productivo de 409. Sin pruebas locales, DDL/DML, Oracle institucional, cambios de permisos ni modificaciones a datos históricos. Stage selectivo, commit/push y Gate siguiente pendientes.
+- **Estado:** P11-R10 pendiente de Gate; P11 integral no certificado/cerrado; revisión de CHAT y UAT de Javier pendientes; `P12=NOT_AUTHORIZED`.
+
 # 2026-12-20 15:01 -06:00 — COD — Issue #66 P11-R10 — conflicto HTTP al intentar reactivar catálogo retirado
 
 - **Continuidad:** rama `desarrollo`; último commit confirmado en remoto antes de esta corrección `a5679e8d12ed1addf2f40d68737c6fdbb6e5f023`; el respaldo previo y bundle recuperable documentados arriba siguen siendo el punto de reversión. Archivos no rastreados ajenos permanecen intactos y fuera del stage.

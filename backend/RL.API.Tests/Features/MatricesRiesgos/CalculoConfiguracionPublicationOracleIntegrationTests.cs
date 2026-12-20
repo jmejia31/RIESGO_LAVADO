@@ -1816,7 +1816,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         Assert.Equal(HttpStatusCode.Conflict, (await SendCatalogoJsonAsync(http, HttpMethod.Post,
             $"/api/catalogos/matrices/{catalogV1Id}/activar", new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Reactivación no permitida A05"), 1001, SystemRoles.Administrador)).StatusCode);
         Assert.Equal(1, await ScalarIntAsync(connection,
-            "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='CATALOG_RETIRED'",
+            "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='UPDATE' AND DBMS_LOB.INSTR(AUD_DATOS_NVO,'CATALOG_RETIRED')>0",
             ("id", catalogV1Id.ToString(CultureInfo.InvariantCulture))));
         // E09 still requires a real v2 DRAFT to exercise audit-failure rollback.
         // Retiring v1 must leave that DRAFT and the earlier deletion audit intact.

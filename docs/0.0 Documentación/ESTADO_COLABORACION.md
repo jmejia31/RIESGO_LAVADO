@@ -1,4 +1,11 @@
-# ESTADO VIGENTE — COD — Issue #66 P11-R10 — corrección de conflicto al reactivar recurso retirado (2026-12-20 15:01 -06:00)
+# ESTADO VIGENTE — COD — Issue #66 P11-R10 — contrato de auditoría en fixture XE (2026-12-20 15:10 -06:00)
+
+- **Continuidad:** rama `desarrollo`; SHA remoto actual del cambio productivo `ae6306c441a758c32ffcf39ce74074e4a8bea80f`. El bundle baseline sigue recuperable con SHA-256 `2EFDE3D9D4273AE141627932DFB1794E72716E03D953B1B499D7545250F451E2`; no rastreados ajenos preservados.
+- **Gate:** [50679669609](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50679669609) verificó que reactivar `RETIRED` responde 409, pero el fixture esperaba un valor de auditoría no persistido (`AUD_ACCION='CATALOG_RETIRED'`). La auditoría existe bajo el contrato vigente `AUD_ACCION='UPDATE'` con evento en `AUD_DATOS_NVO`.
+- **Cambio focal:** aserción XE actualizada para comprobar ambas partes del evento persistido con `DBMS_LOB.INSTR`; sin cambios al mecanismo productivo de auditoría. Se conserva el 409 productivo y toda la protección anterior.
+- **Verificación/estado:** no tests/build locales. No se tocó Oracle institucional ni datos. Diff check, stage selectivo, publicación y Gate del siguiente SHA pendientes. P11-R10 no certificado; P11 integral permanece abierto; CHAT/Javier pendientes; `P12=NOT_AUTHORIZED`.
+
+# ANTERIOR — COD — Issue #66 P11-R10 — corrección de conflicto al reactivar recurso retirado (2026-12-20 15:01 -06:00)
 
 - **Continuidad/respaldo:** rama `desarrollo`; el commit remoto previo a este delta es `a5679e8d12ed1addf2f40d68737c6fdbb6e5f023`. Continúa vigente el baseline recuperable `bae24aff5132ffccd94e2f9f9a250df7d986547c`, referencia remota de respaldo coincidente y bundle verificado (SHA-256 `2EFDE3D9D4273AE141627932DFB1794E72716E03D953B1B499D7545250F451E2`). Archivos no rastreados del propietario/ANTIG siguen sin cambios y fuera del stage.
 - **Fallo y causa real:** Gate [50678650377](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50678650377), para `a5679e8d12ed1addf2f40d68737c6fdbb6e5f023`, falló en XE: el intento de activar un catálogo `RETIRED` devolvía HTTP 200 con valor `false`. El repositorio no cambiaba el dato, pero el status ocultaba que la operación terminal estaba prohibida.
