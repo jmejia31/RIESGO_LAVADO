@@ -114,9 +114,16 @@ describe('FormBuilderCatalogManagementSpec — Administración Visual de Catálo
     const emitted = vi.fn();
     component.guardarJson.subscribe(emitted);
 
+    notification.notify.mockClear();
     await component.eliminarCatalogo(catalog.codigo);
-    expect(component.feedbackCatalogo()?.tipo).toBe('info');
-    expect(component.feedbackCatalogo()?.mensaje).toContain('pendiente');
+    expect(component.feedbackCatalogo()).toBeNull();
+    expect(notification.notify).toHaveBeenCalledTimes(1);
+    expect(notification.notify).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'Retiro pendiente de guardar',
+      message: expect.stringContaining('pendiente'),
+      icon: 'info'
+    }));
+    expect(notification.notify).not.toHaveBeenCalledWith(expect.objectContaining({ icon: 'success' }));
     component.emitirGuardado();
     expect(emitted).toHaveBeenLastCalledWith(expect.objectContaining({
       catalogosRetirar: [{ catalogoId: 901, codigo: catalog.codigo, revision: 3, hash: 'a'.repeat(64) }]

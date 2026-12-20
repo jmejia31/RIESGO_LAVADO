@@ -348,7 +348,7 @@ describe('regla global de acciones con icono', () => {
     expect(builder).not.toMatch(/[⚠✅ℹ]/);
     expect(builder).not.toContain('🔗');
     expect(builder).toContain('<app-action-icon action="reject" aria-hidden="true"></app-action-icon>');
-    expect(builder).toContain("fb.tipo === 'error' ? 'reject' : fb.tipo === 'exito' ? 'confirm' : 'view'");
+    expect(builder).toContain("<app-action-icon [action]=\"fb.tipo === 'error' ? 'reject' : 'view'\"></app-action-icon>");
     expect(employerMatch).not.toMatch(/[📋🔍]/);
     expect(employeeMatch).not.toMatch(/[📋🔍]/);
     expect(employerMatch).toContain("renderActionIconSvg('search')");

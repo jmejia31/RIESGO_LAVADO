@@ -885,7 +885,13 @@ describe('ConfiguracionCalculoComponent', () => {
     await component.publicarVersionAprobada();
 
     expect(config.publicarRecurso).toHaveBeenCalledTimes(1);
-    expect(component.error()).toContain('Falla de auditoría simulada');
+    expect(notification.notify).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'No se pudo completar la operación',
+      message: 'Falla de auditoría simulada',
+      icon: 'error',
+      confirmVariant: 'danger'
+    }));
+    expect(component.error()).toBeNull();
     expect(component.recursoPublicacion()?.version.estado).toBe('APPROVED');
 
     // Now test persisted success sends exact payload
@@ -1691,9 +1697,15 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(component.incluirCatalogosInactivos()).toBe(false);
     expect(component.catalogosFiltrados().some(c => c.id === 200 && c.estadoCodigo === 'DRAFT')).toBe(true);
     expect(component.catalogoSeleccionado()?.id).toBe(200);
+    expect(notification.notify).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'Operación completada',
+      message: 'Borrador de catálogo creado correctamente.',
+      icon: 'success'
+    }));
 
     // A05-R5: editar cabecera no debe escribir en el endpoint legado ni crear una versión.
     // Guardar la cabecera en el editor solo deja cambios pendientes para el batch transaccional.
+    notification.notify.mockClear();
     component.editarCatalogoBorrador();
     component.catalogoForm.nombre = 'Canales editados';
     await component.guardarCatalogo();

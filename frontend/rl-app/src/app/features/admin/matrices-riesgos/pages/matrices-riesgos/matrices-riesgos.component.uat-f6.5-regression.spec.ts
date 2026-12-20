@@ -159,7 +159,7 @@ describe('MatricesRiesgosComponent — regresiones UAT F6.5', () => {
     );
     expect(service['obtenerEvaluacion']).toHaveBeenCalledTimes(2);
     expect(component.modalEditarAbierto()).toBe(true);
-    expect(component.mensajeEdicionEvaluacion()).toContain('guardados y verificados correctamente');
+    expect(component.mensajeEdicionEvaluacion()).toContain('guardaron y verificaron correctamente');
     expect(component.evaluacionSeleccionada()?.evaVersionRow).toBe(2);
     expect(component.respuestas()['area_principal']).toBe(valorActualizado);
 
