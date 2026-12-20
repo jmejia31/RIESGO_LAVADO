@@ -8586,3 +8586,9 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Gate previo [50680436303](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50680436303) FAILURE: único bloqueo visible fue el inventario B04 por <details>/<summary> en la página de configuración. Los pasos automatizados mostrados como SUCCESS no cambian la conclusión global del Gate.
 - Corrección local focal: disclosures técnicos convertidos a botones con pp-action-icon, nombre/tooltip accesible, ria-expanded, ria-controls, IDs estables y detalle oculto al iniciar. Diff check y revisión estática realizados; cero tests/build locales por orden.
 - Pendiente: stage selectivo, commit/push, readback de SHA remoto y revisar el Gate de ese SHA. No afirmar PASS antes. P11-R10 no certificado ni cerrado; UAT de Javier y revisión independiente CHAT pendientes; P12 NOT_AUTHORIZED.
+# ESTADO VIGENTE — COD — Issue #66 P11-R10 — contratos de CI alineados (2026-12-20 15:32 -06:00)
+
+- Gate [50682033233](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50682033233): B04 PASS (cero componentes sin revisar), build/analyzers y las verificaciones de integración listadas PASS; suite backend FAILURE, 1693 PASS/19 SKIP/2 FAIL.
+- Causas corregidas en pruebas: método de servicio verificado en archivo equivocado; inventario de rutas sin el GET de detalle exacto. Contrato final: 42 endpoints, 14 GET, 28 mutaciones; el detalle sigue bajo autenticación y módulo 10, y solo publicar sigue siendo ruta ADMINISTRADOR.
+- Cambios solo de test en los dos contratos de cálculo; sin cambios productivos en esta iteración. No pruebas/build locales por orden. git diff --check, commit/push y Gate del nuevo SHA pendientes.
+- P11-R10 sin certificación integral aún; Javier y CHAT pendientes; P12 NOT_AUTHORIZED.

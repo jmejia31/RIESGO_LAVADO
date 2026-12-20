@@ -132,7 +132,7 @@ public sealed class CalculoConfiguracionContractTests
         Assert.Contains("[Authorize]", controller, StringComparison.Ordinal);
         Assert.Contains("[ModuloAuthorize(10)]", controller, StringComparison.Ordinal);
         Assert.Contains("[HttpGet(\"recursos/{tipo}/{versionId:long}/detalle-publicacion\")]", controller, StringComparison.Ordinal);
-        Assert.Contains("ObtenerDetallePublicacionAsync(string tipo, long versionId)", controller, StringComparison.Ordinal);
+        Assert.Contains("ObtenerDetallePublicacionAsync(string tipo, long versionId)", service, StringComparison.Ordinal);
         Assert.Contains("ListarDependenciasPublicacionAsync(publication.PublicationId)", service, StringComparison.Ordinal);
     }
 

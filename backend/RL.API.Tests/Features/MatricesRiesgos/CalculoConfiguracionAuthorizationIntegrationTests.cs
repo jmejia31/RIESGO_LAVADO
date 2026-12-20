@@ -48,10 +48,12 @@ public sealed class CalculoConfiguracionAuthorizationIntegrationTests
             .Select(method => (Method: method, Http: method.GetCustomAttribute<HttpMethodAttribute>()))
             .Where(item => item.Http is not null)
             .ToArray();
-        Assert.Equal(41, endpoints.Length);
+        Assert.Equal(42, endpoints.Length);
+        Assert.Contains(endpoints, item => item.Http!.HttpMethods.Contains("GET")
+            && item.Http.Template == "recursos/{tipo}/{versionId:long}/detalle-publicacion");
         var mutationEndpoints = endpoints.Where(item => item.Http!.HttpMethods.Any(method => method != "GET")).ToArray();
         Assert.Equal(28, mutationEndpoints.Length);
-        Assert.Equal(13, endpoints.Count(item => item.Http!.HttpMethods.All(method => method == "GET")));
+        Assert.Equal(14, endpoints.Count(item => item.Http!.HttpMethods.All(method => method == "GET")));
         Assert.Equal(11, mutationEndpoints.Count(item => item.Http!.Template!.StartsWith("formulas", StringComparison.Ordinal)
             || item.Http.Template.StartsWith("formula-", StringComparison.Ordinal)));
         Assert.Equal(8, mutationEndpoints.Count(item => item.Http!.Template!.StartsWith("funciones", StringComparison.Ordinal)
