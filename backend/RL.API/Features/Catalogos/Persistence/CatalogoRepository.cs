@@ -1250,6 +1250,10 @@ public class CatalogoRepository : ICatalogoRepository
                 codigo = reader.GetString(0); nombre = reader.GetString(1); estado = reader.GetString(2); activo = Convert.ToInt32(reader[3], System.Globalization.CultureInfo.InvariantCulture) == 1;
                 version = Convert.ToInt32(reader[4], System.Globalization.CultureInfo.InvariantCulture); hash = reader.IsDBNull(5) ? null : reader.GetString(5); rolSemantico = reader.IsDBNull(6) ? null : reader.GetString(6);
             }
+            if (estado == "RETIRED" && activar)
+            {
+                throw new InvalidOperationException("El catálogo retirado no se puede reactivar.");
+            }
             if (estado is not ("APPROVED" or "LEGACY_REVIEW") || activo == activar)
             { await trans.RollbackAsync(); return false; }
             IReadOnlyList<ElementoCatalogoMatricesDto> elementosSnapshot = await ElementosEnTransaccionAsync(conn, trans, catalogoId);

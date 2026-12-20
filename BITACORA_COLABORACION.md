@@ -1,3 +1,12 @@
+# 2026-12-20 15:01 -06:00 — COD — Issue #66 P11-R10 — conflicto HTTP al intentar reactivar catálogo retirado
+
+- **Continuidad:** rama `desarrollo`; último commit confirmado en remoto antes de esta corrección `a5679e8d12ed1addf2f40d68737c6fdbb6e5f023`; el respaldo previo y bundle recuperable documentados arriba siguen siendo el punto de reversión. Archivos no rastreados ajenos permanecen intactos y fuera del stage.
+- **Fallo observado en CI:** Gate [50678650377](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50678650377), sobre `a5679e8d12ed1addf2f40d68737c6fdbb6e5f023`, falló en la prueba XE existente `VerifyDraftDeletionAndCatalogLifecycleAsync`, línea 1816: esperaba `Conflict` y obtuvo `OK` al intentar reactivar un catálogo `RETIRED`.
+- **Causa/corrección:** el repositorio ya evitaba la mutación porque el estado no era activable, pero devolvía `false`; el controlador serializaba ese rechazo como HTTP 200. Se añadió una excepción de conflicto explícita únicamente para `estado == RETIRED && activar`. El controlador existente la traduce a HTTP 409; no se cambia estado/datos, el contrato `INACTIVE`, autorizaciones ni el resto de operaciones.
+- **Pruebas y alcance:** no se ejecutaron pruebas/builds locales. El fallo y la prueba del estado terminal se observaron en GitHub Actions. `git diff --check` terminó sin errores de whitespace (solo avisos CRLF configurados por el repositorio). No se tocó Oracle institucional, `main`, producción, exportaciones ni datos históricos.
+- **Documentación/publicación:** expediente R10 rectificado para registrar ambos Gate fallidos y distinguir el defecto funcional del anterior error de fixture. Stage, commit y push selectivos de código y documentación pendientes; después se debe verificar el nuevo Gate exacto antes de informar resultado final.
+- **Estado:** no declarar P11 certificado/cerrado; aceptación UAT de Javier y revisión independiente de CHAT pendientes; `P12=NOT_AUTHORIZED`.
+
 # 2026-12-20 14:53 -06:00 — COD — Issue #66 P11-R10 — corrección de consulta CLOB del fixture XE
 
 - **Gate leído:** Quality Gate [50678002882](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50678002882) terminó FAILURE en la prueba XE `EndToEndLevel5GovernancePublicationRetryTransitiveAndRollbackOnDisposableXe`. El log ubica `ORA-00932 expected - got CLOB` en una aserción de unicidad que usaba `FOV_EXPRESION=:expression`; los marcadores de publicación de 47 recursos y mutaciones retiradas aparecieron antes del error.

@@ -1,4 +1,12 @@
-# ESTADO VIGENTE — COD — Issue #66 P11-R10 — revisión final previa a publicación (2026-12-20 14:45 -06:00)
+# ESTADO VIGENTE — COD — Issue #66 P11-R10 — corrección de conflicto al reactivar recurso retirado (2026-12-20 15:01 -06:00)
+
+- **Continuidad/respaldo:** rama `desarrollo`; el commit remoto previo a este delta es `a5679e8d12ed1addf2f40d68737c6fdbb6e5f023`. Continúa vigente el baseline recuperable `bae24aff5132ffccd94e2f9f9a250df7d986547c`, referencia remota de respaldo coincidente y bundle verificado (SHA-256 `2EFDE3D9D4273AE141627932DFB1794E72716E03D953B1B499D7545250F451E2`). Archivos no rastreados del propietario/ANTIG siguen sin cambios y fuera del stage.
+- **Fallo y causa real:** Gate [50678650377](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50678650377), para `a5679e8d12ed1addf2f40d68737c6fdbb6e5f023`, falló en XE: el intento de activar un catálogo `RETIRED` devolvía HTTP 200 con valor `false`. El repositorio no cambiaba el dato, pero el status ocultaba que la operación terminal estaba prohibida.
+- **Corrección focal:** `CatalogoRepository.CambiarActivacionCatalogoConPrecondicionAsync` ahora produce `InvalidOperationException` cuando se intenta activar un recurso `RETIRED`; el controlador existente responde HTTP 409. No se alteran datos, estado `INACTIVE`, auth, contratos de publicación, histórico ni permisos.
+- **Verificación:** sin pruebas/build/lint/Docker/Oracle XE/Playwright local por la orden. El fallo y aserción existente fueron observados en CI. `git diff --check` pasó sin errores (warnings solo por conversión LF/CRLF); commit, push y Gate de esta corrección siguen pendientes.
+- **Punto/estado:** P11-R10 únicamente, corrección lista para Gate remoto. P11 integral no certificado/cerrado; UAT Javier y revisión independiente CHAT pendientes; `P12=NOT_AUTHORIZED`.
+
+# ANTERIOR — COD — Issue #66 P11-R10 — revisión final previa a publicación (2026-12-20 14:45 -06:00)
 
 - **Revisión de carrera:** al bloquear un equivalente manual originalmente activo, se vuelve a tomar en cuenta si el estado actual ya es `RETIRED`; si no queda otro maestro reutilizable, la operación responde conflicto y no intenta insertar una identidad duplicada. Contrato agregado; prueba local omitida por orden.
 - **Punto/estado:** exclusivamente P11-R10. P11 integral no certificado/cerrado; P12 `NOT_AUTHORIZED`. Aceptación de Javier para R9 se conserva en su alcance.
