@@ -6,7 +6,7 @@
 **Orden:** [P11-R9](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7874591359)
 **SHA base observado:** `3c0769e8a1b771f1592a06862809b3b28ca0feb5`
 **SOURCE_CODE_SHA:** `949ced1183a04afbd353fa7138efbf3f7f51b2f3`
-**EVIDENCE_COMMIT_SHA:** se registrará en el comentario final de Issue #66 y el índice remoto después del push
+**EVIDENCE_COMMIT_SHA:** `89223c4c560d385666c402b4c8141385f9a237a9`
 **Quality Gate del SHA efectivo:** los Gate fallidos 50544619950–50560108575 tienen causa y alcance documentados; el décimo fue corregido con un delta de una línea y el Gate del SHA consolidado está pendiente
 **P11 cerrado/certificado:** NO
 **P12:** `NOT_AUTHORIZED`
