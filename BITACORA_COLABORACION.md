@@ -1,3 +1,10 @@
+# 2026-12-20 14:53 -06:00 — COD — Issue #66 P11-R10 — corrección de consulta CLOB del fixture XE
+
+- **Gate leído:** Quality Gate [50678002882](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50678002882) terminó FAILURE en la prueba XE `EndToEndLevel5GovernancePublicationRetryTransitiveAndRollbackOnDisposableXe`. El log ubica `ORA-00932 expected - got CLOB` en una aserción de unicidad que usaba `FOV_EXPRESION=:expression`; los marcadores de publicación de 47 recursos y mutaciones retiradas aparecieron antes del error.
+- **Corrección acotada:** la aserción ahora usa `DBMS_LOB.COMPARE(FOV_EXPRESION, TO_CLOB(:expression))=0`, respetando el tipo Oracle CLOB. No se modificó código productivo para atender este fallo de fixture. Sin reejecuciones locales.
+- **Continuidad/publicación:** commit `a8311a5fe0f8a33d19f334e5c64f9d57def36847` está en `origin/desarrollo`; la corrección requiere un commit/push adicional y lectura del nuevo Gate. Expediente y sidecar se recalcularán sobre el estado final.
+- **Estado:** Gate correctivo pendiente; P11 integral no certificado/cerrado; aceptación funcional R10 de Javier, revisión independiente CHAT y UAT residual pendientes; P12=`NOT_AUTHORIZED`.
+
 # 2026-12-20 14:45 -06:00 — COD — Issue #66 P11-R10 — protección del último estado observado en reuso concurrente
 
 - **Continuidad/alcance:** rama `desarrollo`, baseline `bae24aff5132ffccd94e2f9f9a250df7d986547c`; respaldo remoto, bundle local verificable y archivos ajenos/no rastreados preservados. Solo se amplía la corrección P11-R10 ya preparada.

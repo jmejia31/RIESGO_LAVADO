@@ -4,7 +4,7 @@
 **Rama:** `desarrollo`
 **Baseline:** `bae24aff5132ffccd94e2f9f9a250df7d986547c`
 **SOURCE_CODE_SHA / EVIDENCE_COMMIT_SHA:** se registran en el comentario final de evidencia de la Issue #66, tras verificar el push.
-**Quality Gate:** baseline `50566263330` SUCCESS; el Gate del candidato R10 se verificará en GitHub Actions y su URL/SHA exactos se publicarán en el comentario final de evidencia.
+**Quality Gate:** baseline `50566263330` SUCCESS; primer candidato R10 `a8311a5fe0f8a33d19f334e5c64f9d57def36847` FALLÓ en una aserción XE que comparaba CLOB con VARCHAR2 (`ORA-00932`). La aserción del fixture fue corregida con `DBMS_LOB.COMPARE(..., TO_CLOB(:expression))`; el Gate del SHA corregido está pendiente.
 **Estado:** `READY_FOR_REMOTE_GATE_AND_OWNER_UAT`; P11 integral no certificado ni cerrado; P12 no autorizado.
 
 ## Respaldo y continuidad
@@ -43,7 +43,7 @@ El stage se hará por lista explícita. Archivos del propietario/no rastreados, 
 
 - Pruebas, build, lint, Docker, Oracle XE local y Playwright local: **no ejecutados**, por la orden P11-R10; no se sustituyen por mocks ni se declaran PASS.
 - Pruebas añadidas/ajustadas para GitHub Actions: contrato de reuso de fórmulas retiradas, del indicador de retiro observado al bloquear cada candidato y traducción segura de `ORA-08177`; fixture Oracle XE para intentos de cambio de fórmula/función/parámetro retirados, carreras retiro/edición y retiro/reuso, reuso solo cuando haya equivalente activo, y validación del estado persistido/auditoría; Angular de modal de lectura exacta, categoría capturada al abrir y estabilidad frente a nueva selección, acciones; regresión del icono institucional. **No ejecutadas localmente.**
-- Las pruebas modificadas y controles obligatorios quedan **requeridos en GitHub Actions** para el SHA final. El Gate se leerá por SHA exacto; si falla, solo se corregirá una causa demostrada.
+- Primera ejecución remota del candidato `a8311a5fe0f8a33d19f334e5c64f9d57def36847`: [Quality Gate 50678002882](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50678002882) terminó **FAILURE** en `EndToEndLevel5GovernancePublicationRetryTransitiveAndRollbackOnDisposableXe`. El log acredita `ISSUE65_XE_47_PUBLISHED=47/47` y `P11_R10_XE_RETIRED_FORMULA_MUTATIONS=PASS`; el fallo siguiente fue `ORA-00932` en una aserción nueva que comparaba directamente un CLOB de fórmula con un bind VARCHAR2. Se corrigió únicamente el fixture con `DBMS_LOB.COMPARE(FOV_EXPRESION, TO_CLOB(:expression))=0`. Este cambio requiere un nuevo Gate remoto; no se declara resuelto hasta que el Gate del SHA corregido termine.
 - Oracle institucional, DDL/DML real, `main`, producción, exportaciones y datos históricos: sin intervención.
 - Revisiones realizadas en este checkout: continuidad Git y rama de respaldo, verificación del bundle y SHA-256, inspección estática del diff y referencias de rutas/contratos. Esto no certifica ejecución de pruebas.
 - La verificación final de `origin/desarrollo`, `SOURCE_CODE_SHA`, `EVIDENCE_COMMIT_SHA`, `GITHUB_EVIDENCE_INDEX_URL`, `SECURITY_SCAN` y Gate aplicable se consigna en el comentario final vinculado desde esta evidencia.

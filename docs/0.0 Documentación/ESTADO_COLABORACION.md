@@ -8557,3 +8557,10 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Verificación:** diff focal revisado y `git diff --check` PASS. No se ejecutaron pruebas, build o lint local por orden. Gate posterior pendiente.
 - **Documentación y seguridad:** expediente, matriz, índice y `SHA256SUMS.txt` en actualización. Cambios no rastreados del propietario preservados fuera del stage. Sin Oracle institucional, `main`, producción o funcionalidades administrativas modificados. Respaldo P11-R8: manifiesto `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`.
 - **Siguiente:** revisar diff, validar manifest, stage selectivo, commit documental y push; confirmar SHA remoto y esperar el Gate generado. UAT Javier y revisión CHAT pendientes.
+# ESTADO VIGENTE — COD — Issue #66 P11-R10 — corrección del fixture Oracle CLOB (2026-12-20 14:53 -06:00)
+
+- **Gate/causa:** [50678002882](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50678002882) terminó FAILURE en una aserción del fixture XE, ORA-00932 por comparar `FOV_EXPRESION` CLOB directamente con VARCHAR2. `ISSUE65_XE_47_PUBLISHED=47/47` y `P11_R10_XE_RETIRED_FORMULA_MUTATIONS=PASS` están en el log antes del error; la prueba XE completa no aprobó.
+- **Ajuste:** solo la aserción XE cambió a `DBMS_LOB.COMPARE(..., TO_CLOB(:expression))`; no se tocó código productivo por este fallo. No se ejecutaron pruebas localmente. El expediente/sidecar debe incorporar el resultado del Gate correctivo.
+- **Continuidad:** commit `a8311a5fe0f8a33d19f334e5c64f9d57def36847` confirmado remoto; commit/push correctivo y Quality Gate nuevo pendientes. P11 integral no certificado/cerrado; P12 `NOT_AUTHORIZED`.
+
+# ESTADO ANTERIOR — COD — Issue #66 P11-R10 — revisión final previa a publicación (2026-12-20 14:45 -06:00)

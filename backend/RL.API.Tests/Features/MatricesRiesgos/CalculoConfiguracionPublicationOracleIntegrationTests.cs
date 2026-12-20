@@ -1491,7 +1491,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         Assert.Equal("RETIRED", await ScalarTextAsync(connection,
             "SELECT FOR_ESTADO FROM RL_MR_FORMULAS WHERE FOR_ID=:id", ("id", retireReuseRaceId)));
         Assert.Equal(1, await ScalarIntAsync(connection,
-            "SELECT COUNT(*) FROM RL_MR_FORMULA_VERSIONES WHERE FOV_EXPRESION=:expression", ("expression", retireReuseRaceExpression)));
+            "SELECT COUNT(*) FROM RL_MR_FORMULA_VERSIONES WHERE DBMS_LOB.COMPARE(FOV_EXPRESION, TO_CLOB(:expression))=0", ("expression", retireReuseRaceExpression)));
 
         // When both equivalent identities exist, a retired candidate must not hide the active reusable master.
         HttpResponseMessage retiredEquivalentCreate = await SendJsonAsync(http, HttpMethod.Post, "/api/matrices-riesgos/configuracion-calculo/formulas",
