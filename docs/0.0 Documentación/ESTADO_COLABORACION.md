@@ -8592,3 +8592,10 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Causas corregidas en pruebas: método de servicio verificado en archivo equivocado; inventario de rutas sin el GET de detalle exacto. Contrato final: 42 endpoints, 14 GET, 28 mutaciones; el detalle sigue bajo autenticación y módulo 10, y solo publicar sigue siendo ruta ADMINISTRADOR.
 - Cambios solo de test en los dos contratos de cálculo; sin cambios productivos en esta iteración. No pruebas/build locales por orden. git diff --check, commit/push y Gate del nuevo SHA pendientes.
 - P11-R10 sin certificación integral aún; Javier y CHAT pendientes; P12 NOT_AUTHORIZED.
+# ESTADO VIGENTE — COD — Issue #66 P11-R10 — corrección residual del detalle de catálogo (2026-12-20 15:53 -06:00)
+
+- Gate [50682847832](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50682847832) FAILURE en una E2E Chromium `N5-UX-CAT-UNICO` (línea 2696); el job backend tuvo 1695 PASS, 19 SKIP, 0 FAIL. El contrato espera ausencia de códigos técnicos en el detalle del catálogo.
+- Causa confirmada en la plantilla: código, CAT_ID y hash seguían insertados en un disclosure oculto. Corrección local puntual: retirar ese disclosure de la vista de detalle; el nombre funcional, estado, versión, elementos y datos internos permanecen. No hay cambios de API/backend.
+- Source candidato anterior `6a1d6a7c0e62fee85437430f3c11655aba94eaed`; el diff actual afecta solo la plantilla, más este handoff/expediente. No local tests/build. Falta diff check, commit/push selectivos, readback y Gate del SHA nuevo.
+- Backup remoto/bundle se revalidó; SHA-256 `2EFDE3D9D4273AE141627932DFB1794E72716E03D953B1B499D7545250F451E2`. Archivos no rastreados ajenos preservados y fuera del stage.
+- P11-R10 continúa abierto, no certificado; UAT Javier y revisión CHAT pendientes. P12 `NOT_AUTHORIZED`.

@@ -402,7 +402,6 @@
                     · {{ elementosVisibles.length }} {{ elementosVisibles.length === 1 ? 'elemento' : 'elementos' }}
                   </p>
                   <p class="mt-1 text-[11px] text-slate-500">El nombre y los elementos corresponden a la versión exacta seleccionada en la biblioteca.</p>
-                  <button type="button" class="config-icon-button config-icon-button--muted mt-1 h-6 w-6" aria-controls="catalogo-identidad-tecnica" [attr.aria-expanded]="detalleTecnicoAbierto('catalogo-identidad')" [attr.aria-label]="detalleTecnicoAbierto('catalogo-identidad') ? 'Ocultar identidad técnica del catálogo' : 'Mostrar identidad técnica del catálogo'" [attr.title]="detalleTecnicoAbierto('catalogo-identidad') ? 'Ocultar identidad técnica del catálogo' : 'Mostrar identidad técnica del catálogo'" (click)="alternarDetalleTecnico('catalogo-identidad')"><app-action-icon [action]="detalleTecnicoAbierto('catalogo-identidad') ? 'collapse' : 'expand'"></app-action-icon></button><span id="catalogo-identidad-tecnica" [hidden]="!detalleTecnicoAbierto('catalogo-identidad')" class="mt-1 text-[10px] text-slate-500">{{ catalogo.codigo }} · CAT_ID {{ catalogo.id }} · hash {{ catalogo.hash || 'No disponible' }}</span>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                    @if (puedeEditar) {
