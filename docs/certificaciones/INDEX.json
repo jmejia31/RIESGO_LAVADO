@@ -1066,12 +1066,12 @@
     {
       "id": "ISSUE-66-P11-R9-INSTITUTIONAL-FEEDBACK-20261219",
       "path": "ISSUE-66-P11-R9-2026-12-19/expediente.md",
-      "status": "PENDING_FINAL_GITHUB_GATE_AND_OWNER_UAT",
+      "status": "PENDING_POST_FIX_GATE_AND_OWNER_UAT",
       "author": "COD",
       "base_sha": "3c0769e8a1b771f1592a06862809b3b28ca0feb5",
-      "source_code_sha": "33c35592ea76283cb1cd4e7857ef80bedef744ee",
+      "source_code_sha": "12c5c0df8f43d09aa2d3a705c0f7e844ee5d3e94",
       "evidence_commit_sha": "d76b3a65779f74c99e914e1db26884f9319e6ec5",
-      "evidence_sha256": "7d788f34ec287d747e5a71fce570d28a66bc24486db034052b870c821e4d8fdd",
+      "evidence_sha256": "8ccbe3abdf99970f4684e07e9f1e09514ed61b0336e671483fe967f0f66fd674",
       "evidence_manifest": "ISSUE-66-P11-R9-2026-12-19/SHA256SUMS.txt",
       "issue": "https://github.com/jmejia31/RIESGO_LAVADO/issues/66",
       "github_evidence_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/ISSUE-66-P11-R9-2026-12-19/expediente.md",
@@ -1079,9 +1079,9 @@
       "github_signoff_url": "https://github.com/jmejia31/RIESGO_LAVADO/issues/66",
       "github_remote_verified": "PENDING_FINAL_PUSH_READBACK",
       "quality_gate_status": "GATE_505446_FAILURE_TYPESCRIPT;GATE_505459_FAILURE_E2E;GATE_505480_FAILURE_E2E_COPY;GATE_505492_FAILURE_BLOCK7_TRANSITION_OVERLAY;GATE_505505_FAILURE_H08_LIFECYCLE_NOTICE;GATE_505517_FAILURE_P0_DIRECT_E2E_STALE_LOCAL_BANNER;GATE_505535_FAILURE_H08_VERSION_DELETE_STALE_LOCAL_STATUS;GATE_505550_FAILURE_LOGIN_ROUTING_NOTICE;BLOCK3_COPY_MISMATCH;N5_CATALOG_NOTICE;BACKEND_1691_PASS_19_SKIP;E2E_108_PASS_7_SKIP_3_FAIL;REMEDIATION_1D4C041C;GATE_505579_FAILURE_ANGULAR_UNIT_SPECS_MISSING_IMPORTS;BACKEND_1691_PASS_19_SKIP;TARGET_E2E_3_PASS;NPM_AUDIT_PASS;REMEDIATION_DC3BAAD7;GATE_505601_FAILURE_ESLINT_PARSE_LINE7;NPM_AUDITS_GOV_ANALYZERS_SUCCESS;REMEDIATION_949CED11;GATE_505610_FAILURE_ANGULAR_5_STALE_EXPECTATIONS;BACKEND_1691_PASS_19_SKIP;CHROMIUM_111_PASS_7_SKIP;REMEDIATION_33C35592;FINAL_GATE_PENDING",
-      "quality_gate_run_id": null,
-      "quality_gate_sha": "PENDING_FINAL_PUBLISHED_SHA",
-      "quality_gate_url": "PENDING_FINAL_GITHUB_ACTIONS",
+      "quality_gate_run_id": 50563714728,
+      "quality_gate_sha": "a272d369f55bbca2dde7f7601977ba793a2458ba",
+      "quality_gate_url": "https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50563714728",
       "first_quality_gate_run_id": 50544619950,
       "first_quality_gate_sha": "5d876f48724f898166cc826e610126c9631e34ed",
       "first_quality_gate_status": "FAILURE_ANGULAR_TS2554_TS2345_BLOCKED_BROWSER_API_E2E",
@@ -1138,10 +1138,14 @@
       "eleventh_quality_gate_sha": "34c0b4901038ec5e6f826828ad054a95cb865ae0",
       "eleventh_quality_gate_status": "FAILURE_ANGULAR_5_EXPECTATION_FAILURES;ESLINT_PASS;BACKEND_1691_PASS_19_SKIP_0_FAIL;CHROMIUM_111_PASS_7_SKIP",
       "eleventh_remediation_source_sha": "33c35592ea76283cb1cd4e7857ef80bedef744ee",
+      "twelfth_quality_gate_run_id": 50563714728,
+      "twelfth_quality_gate_sha": "a272d369f55bbca2dde7f7601977ba793a2458ba",
+      "twelfth_quality_gate_status": "FAILURE_ANGULAR_EXPECTS_TECHNICAL_ORACLE_ERROR;ESLINT_PASS;BACKEND_1691_PASS_19_SKIP_0_FAIL;CHROMIUM_111_PASS_7_SKIP;ANGULAR_1350_PASS_1_FAIL",
+      "twelfth_remediation_source_sha": "12c5c0df8f43d09aa2d3a705c0f7e844ee5d3e94",
       "final_quality_gate_run_id": null,
       "final_quality_gate_sha": "PENDING_FINAL_PUBLISHED_SHA"
     }
   ],
   "last_updated": "2026-12-19",
-  "last_update_note": "Issue #66 P11-R9: Gate 50561078981 pasó ESLint, backend 1691/19 y E2E 111/7, pero encontró cinco expectativas Angular desfasadas. Los cuatro specs fueron alineados al icono, notificaciones institucionales, aislamiento del spy y copy actuales en source 33c35592; nuevo Gate pendiente."
+  "last_update_note": "Issue #66 P11-R9: Gate 50563714728 pasó ESLint, backend (1691/19) y Chromium (111/7), y encontró una expectativa Angular que esperaba exponer Timeout Oracle aunque el componente lo sanitiza y bloquea fail-closed. Source 12c5c0df exige el mensaje institucional y rechaza el detalle técnico; Gate posterior pendiente."
 }

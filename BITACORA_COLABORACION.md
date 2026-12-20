@@ -16025,3 +16025,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Verificación:** lectura de logs remotos, revisión de diff focal y `git diff --check` PASS; no pruebas/build locales por instrucción. Expediente/matriz/índice/manifiesto recalculados y verificados; push/readback y Gate del nuevo SHA pendientes.
 - **Preservación:** cambios ajenos no rastreados intactos/fuera del stage; respaldo existente con manifiesto `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`. Sin Oracle institucional, `main`, producción, permisos o históricos.
 - **Continuación:** actualizar índice/hashes, publicar selectivamente, verificar remoto y revisar Quality Gate. P11 permanece abierto/no certificado; CHAT/Javier pendientes; P12 `NOT_AUTHORIZED`.
+
+## 2026-12-19 19:38 -06:00 — COD — Issue #66 P11-R9: mensaje técnico sanitizado en test
+
+- **Continuidad:** rama `desarrollo`; HEAD anterior publicado `a272d369f55bbca2dde7f7601977ba793a2458ba`; fuente local `12c5c0df8f43d09aa2d3a705c0f7e844ee5d3e94`.
+- **Gate observado:** [50563714728](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50563714728) terminó FAILURE en una spec Angular. ESLint PASS; backend 1.691 PASS/19 SKIP/0 FAIL; Chromium 111 PASS/7 SKIP; Angular 1.350 PASS/1 FAIL.
+- **Causa/corrección:** `configuracion-calculo.component.spec.ts` esperaba exponer `Timeout Oracle` aunque el componente sustituye detalles técnicos con el mensaje institucional de biblioteca no verificada y mantiene escritura bloqueada. Se cambió solo la expectativa para exigir copy sanitizado exacto y ausencia del texto técnico, conservando fail-closed.
+- **Archivos:** fuente: `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/configuracion-calculo/configuracion-calculo.component.spec.ts`; expediente/matriz/índice/manifiesto y este handoff documentan causa y resultado. Sin cambios productivos o administrativos.
+- **Pruebas:** no se ejecutaron localmente por orden. El log CI identifica exactamente un fallo residual. `git diff --check` para el cambio focal PASS; Gate nuevo aún no disponible.
+- **Custodia/publicación:** el expediente y SHA-256 se actualizan; stage selectivo únicamente. Elementos ajenos no rastreados preservados fuera del stage; respaldo P11-R8 verificado con manifiesto `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`. Push/readback y siguiente Quality Gate pendientes.
+- **Límites:** sin Oracle institucional, `main`, producción, roles, flujos o funciones administrativas modificados. P11 abierto/no certificado; UAT Javier y revisión CHAT pendientes; P12 `NOT_AUTHORIZED`.

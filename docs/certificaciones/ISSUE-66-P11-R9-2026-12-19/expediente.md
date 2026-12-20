@@ -171,3 +171,13 @@ El commit `33c35592ea76283cb1cd4e7857ef80bedef744ee` cambia exclusivamente esos 
 La ejecución local de pruebas, lint y build no se realizó por instrucción. La revisión de los logs CI y `git diff --check` del delta de tests fueron satisfactorios. La actualización del expediente y el manifest hash se verifican antes de publicarse. El Quality Gate automático del SHA consolidado sigue pendiente; no se considera que los cinco casos hayan pasado aún.
 
 `SOURCE_CODE_SHA=33c35592ea76283cb1cd4e7857ef80bedef744ee`. P11 sigue abierto/no certificado; UAT Javier y revisión independiente CHAT pendientes; `P12=NOT_AUTHORIZED`. No hubo cambios Oracle institucional, `main`, producción o funciones administrativas.
+
+## Duodécimo Quality Gate: el test esperaba exponer un error técnico de Oracle
+
+El Gate [50563714728](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50563714728), ejecutado sobre `a272d369f55bbca2dde7f7601977ba793a2458ba`, terminó `FAILURE` únicamente en la spec Angular `configuracion-calculo.component.spec.ts`, caso `N5-CAT-GESTOR`. ESLint pasó; backend reportó 1.691 aprobadas, 19 omitidas y 0 fallidas; Chromium reportó 111 aprobadas y 7 omitidas; Angular reportó 1.350 aprobadas y una fallida de 1.351.
+
+La prueba inyectó un fallo de recarga cuyo detalle interno era `Timeout Oracle`, pero esperaba encontrar ese texto técnico en `catalogosError`. El componente lo sustituye por el copy institucional “La biblioteca no está verificada y la edición está bloqueada. Use Reintentar para volver a cargarla.” y mantiene `catalogosEscrituraBloqueada() === true`. La aserción anterior estaba desactualizada y habría premiado la exposición de información interna; no se encontró una regresión del producto.
+
+El commit fuente `12c5c0df8f43d09aa2d3a705c0f7e844ee5d3e94` cambia únicamente esa expectativa: exige el mensaje sanitizado exacto y que no incluya `Timeout Oracle`. Conserva la comprobación de que una recarga no verificada bloquea la escritura. No modifica código productivo, flujos administrativos, notificaciones, contratos, datos, Oracle ni fixtures compartidos.
+
+La corrección no se ejecutó localmente conforme a la orden. El nuevo Gate sobre el SHA consolidado queda pendiente de GitHub Actions. P11 permanece abierto y no certificado; la UAT visual/funcional de Javier y la revisión independiente de CHAT siguen pendientes; P12 no está autorizado.

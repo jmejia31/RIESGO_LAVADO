@@ -8526,3 +8526,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Documentación/custodia:** expediente, matriz, índice, hashes, bitácora y estado actualizados; `EVIDENCE_COMMIT_SHA=d76b3a65779f74c99e914e1db26884f9319e6ec5`; manifiesto P11-R8 previamente verificado `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`.
 - **Límites:** conservar no rastreados del propietario fuera del stage; sin cambios Oracle institucional, `main`, producción o funciones administrativas. UAT Javier y revisión independiente CHAT pendientes.
 - **Siguiente:** verificar JSON/manifest, stage selectivo, commit documental y push único del delta; confirmar SHA remoto y esperar sin cancelar ni duplicar el Gate que genera el push. No cerrar P11 ni iniciar P12.
+
+## ESTADO VIGENTE — 2026-12-19 19:38 -06:00 — COD — Issue #66 P11-R9, expectativa técnica corregida; Gate posterior pendiente
+
+- **Punto:** P11-R9 exclusivamente. P11 sigue abierto/no certificado; P12 `NOT_AUTHORIZED`.
+- **Continuidad:** `desarrollo`; HEAD previamente publicado `a272d369f55bbca2dde7f7601977ba793a2458ba`; corrección de prueba `12c5c0df8f43d09aa2d3a705c0f7e844ee5d3e94`.
+- **Gate observado:** [50563714728](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50563714728) FAILURE por una expectativa Angular desfasada. ESLint PASS; backend 1.691 pass/19 skip/0 fail; Chromium 111 pass/7 skip; Angular 1.350 pass/1 fail.
+- **Causa/corrección:** la spec N5-CAT-GESTOR esperaba que el error interno `Timeout Oracle` se divulgara en `catalogosError`. El componente presenta copy institucional genérico y mantiene bloqueada la escritura si la biblioteca no se verifica. La única corrección exige el copy sanitizado exacto y verifica que el detalle técnico no aparezca; no cambia producto.
+- **Verificación:** diff focal revisado y `git diff --check` PASS. No se ejecutaron pruebas, build o lint local por orden. Gate posterior pendiente.
+- **Documentación y seguridad:** expediente, matriz, índice y `SHA256SUMS.txt` en actualización. Cambios no rastreados del propietario preservados fuera del stage. Sin Oracle institucional, `main`, producción o funcionalidades administrativas modificados. Respaldo P11-R8: manifiesto `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`.
+- **Siguiente:** revisar diff, validar manifest, stage selectivo, commit documental y push; confirmar SHA remoto y esperar el Gate generado. UAT Javier y revisión CHAT pendientes.
