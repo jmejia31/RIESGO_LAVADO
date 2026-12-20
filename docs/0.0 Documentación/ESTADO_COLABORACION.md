@@ -8599,3 +8599,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Source candidato anterior `6a1d6a7c0e62fee85437430f3c11655aba94eaed`; el diff actual afecta solo la plantilla, más este handoff/expediente. No local tests/build. Falta diff check, commit/push selectivos, readback y Gate del SHA nuevo.
 - Backup remoto/bundle se revalidó; SHA-256 `2EFDE3D9D4273AE141627932DFB1794E72716E03D953B1B499D7545250F451E2`. Archivos no rastreados ajenos preservados y fuera del stage.
 - P11-R10 continúa abierto, no certificado; UAT Javier y revisión CHAT pendientes. P12 `NOT_AUTHORIZED`.
+## 2026-12-20 16:22 -06:00 — COD — Issue #66 P11-R10: iconos de expansión en Configuración de cálculo
+
+- Continuidad: `desarrollo`, HEAD remoto/local previo `57e32ac8877ca2d6eb29cd7759c8ca482ba24bbc`. `respaldo/pre-ajustes-recursos-2026-12-20` permanece en `bae24aff5132ffccd94e2f9f9a250df7d986547c`; el bundle se verificó completo y recuperable, SHA-256 `2EFDE3D9D4273AE141627932DFB1794E72716E03D953B1B499D7545250F451E2`.
+- Gate [50685165567](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50685165567) FAILURE: backend 1695 PASS/19 SKIP/0 FAIL; E2E `N5-UX-CAT-UNICO` pasó; suite Angular 1350 PASS/2 FAIL, en dos casos de `ux-action-icon-only.regression.spec.ts`.
+- Causa real: el binding de icono incluía dentro de la expresión semántica la clave interna de cada detalle desplegable; el analizador institucional detectó 12 claves dinámicas junto a `collapse/expand`. No se debilitaron ni modificaron las pruebas.
+- Corrección focal en `configuracion-calculo.component.html`: crear variables locales `@let` para claves de estado y usarlas en los bindings de accesibilidad, click, ocultamiento e icono. Conserva los toggles, contenido, estados, permisos y acciones; solo las acciones de icono permanecen `collapse/expand`.
+- Archivos previstos para el delta: la plantilla indicada; expediente R10, su `SHA256SUMS.txt`, esta bitácora y `docs/0.0 Documentación/ESTADO_COLABORACION.md`. No rastreados ajenos preservados fuera del stage.
+- Verificación: `git diff --check` no reportó errores y se revisó el diff estático. No se ejecutaron pruebas/build/lint/Playwright/Docker/Oracle local por orden. CI del SHA correctivo aún pendiente.
+- Sin cambios a backend, Oracle institucional, `main`, producción, exportaciones o recursos/datos. P11-R10 no certificado/cerrado; UAT de Javier y revisión independiente de CHAT pendientes. P12 `NOT_AUTHORIZED`.
