@@ -45,6 +45,14 @@ public sealed class FormulaUsageDto
     public long FormulaVersionId { get; set; }
     public int FormulaVersion { get; set; }
     public string FormulaCodigo { get; set; } = string.Empty;
+    public string? FormulaNombre { get; set; }
+    public string? FormulaNombreFuente { get; set; }
+    public string? FormularioCodigo { get; set; }
+    public int? FormularioVersion { get; set; }
+    public string? FormularioEstado { get; set; }
+    public string? FamiliaNombre { get; set; }
+    public string? FamiliaNombreFuente { get; set; }
+    public string? CampoNombre { get; set; }
 }
 
 public sealed class RecursoCalculoUsoDto
@@ -53,13 +61,47 @@ public sealed class RecursoCalculoUsoDto
     public string ConsumidorTipo { get; init; } = string.Empty;
     public long ConsumidorVersionId { get; init; }
     public string ConsumidorCodigo { get; init; } = string.Empty;
+    public string? ConsumidorNombre { get; init; }
+    public string? ConsumidorNombreFuente { get; init; }
     public int ConsumidorVersion { get; init; }
     public string ConsumidorHash { get; init; } = string.Empty;
     public string TipoRelacion { get; init; } = "PIN_DURABLE";
+    public long? RecursoVersionId { get; init; }
     public long? VersionFormularioId { get; init; }
+    public int? FormularioVersion { get; init; }
+    public string? FormularioCodigo { get; init; }
+    public string? FormularioEstado { get; init; }
+    public string? FamiliaNombre { get; init; }
+    public string? FamiliaNombreFuente { get; init; }
     public string? CampoClave { get; init; }
+    public string? CampoNombre { get; init; }
     public long? RevisionCatalogoId { get; init; }
     public string? RuntimeHash { get; init; }
+}
+
+public sealed class DependenciaPublicadaDetalleDto
+{
+    public string Tipo { get; init; } = string.Empty;
+    public string Codigo { get; init; } = string.Empty;
+    public long VersionId { get; init; }
+    public int Version { get; init; }
+    public string Hash { get; init; } = string.Empty;
+    public long? RevisionCatalogoId { get; init; }
+    public string? RuntimeHash { get; init; }
+    public string? NombreFuncional { get; init; }
+    public string? NombreFuente { get; init; }
+}
+
+public sealed class PublicacionRecursoDetalleDto
+{
+    public string Tipo { get; init; } = string.Empty;
+    public long VersionId { get; init; }
+    public long? PublicacionId { get; init; }
+    public string? Codigo { get; init; }
+    public int? Version { get; init; }
+    public string? Hash { get; init; }
+    public string? HashDependencias { get; init; }
+    public IReadOnlyList<DependenciaPublicadaDetalleDto> Dependencias { get; init; } = Array.Empty<DependenciaPublicadaDetalleDto>();
 }
 
 public sealed class CalculoConfiguracionConflictException(string message) : InvalidOperationException(message);

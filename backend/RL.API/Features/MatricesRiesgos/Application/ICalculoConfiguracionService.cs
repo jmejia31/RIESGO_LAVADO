@@ -17,6 +17,7 @@ public interface ICalculoConfiguracionService
     Task<ServiceResult> EliminarFormulaVersionAsync(long id, EliminarBorradorConfiguracionDto dto, long usuarioId, string? ip);
     Task<ServiceResult<IReadOnlyList<FormulaUsageDto>>> ListarFormulaUsagesAsync(long id);
     Task<ServiceResult<IReadOnlyList<RecursoCalculoUsoDto>>> ListarRecursoUsagesAsync(string tipo, long id);
+    Task<ServiceResult<PublicacionRecursoDetalleDto>> ObtenerDetallePublicacionAsync(string tipo, long versionId);
     Task<ServiceResult> CrearFormulaUsoAsync(CrearFormulaUsoDto dto, long usuarioId, string? ip);
     Task<ServiceResult> ReemplazarFormulaUsosAsync(long versionFormularioId, ReemplazarFormulaUsosDto dto, long usuarioId, string? ip);
     Task<ServiceResult<IReadOnlyList<FormulaManualRegistroDto>>> RegistrarFormulasManualesAsync(RegistrarFormulasManualesDto dto, long usuarioId, string? ip);

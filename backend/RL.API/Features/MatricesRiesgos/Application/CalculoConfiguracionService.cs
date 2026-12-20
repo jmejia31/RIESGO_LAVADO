@@ -98,6 +98,33 @@ public sealed class CalculoConfiguracionService : ICalculoConfiguracionService
         catch (Exception ex) { return Failure<IReadOnlyList<RecursoCalculoUsoDto>>(ex); }
     }
 
+    public async Task<ServiceResult<PublicacionRecursoDetalleDto>> ObtenerDetallePublicacionAsync(string tipo, long versionId)
+    {
+        string kind = (tipo ?? string.Empty).Trim().ToUpperInvariant();
+        if (versionId <= 0 || kind is not ("FORMULA" or "FUNCTION" or "PARAMETER"))
+            return ServiceResult<PublicacionRecursoDetalleDto>.BadRequest("El tipo o la versión del recurso no son válidos.");
+        try
+        {
+            PersistedResourcePublication? publication = await _repository.ObtenerPublicacionRecursoAsync(kind, versionId);
+            if (publication is null)
+                return ServiceResult<PublicacionRecursoDetalleDto>.Ok(new PublicacionRecursoDetalleDto { Tipo = kind, VersionId = versionId });
+            IReadOnlyList<DependenciaPublicadaDetalleDto> dependencies =
+                await _repository.ListarDependenciasPublicacionAsync(publication.PublicationId);
+            return ServiceResult<PublicacionRecursoDetalleDto>.Ok(new PublicacionRecursoDetalleDto
+            {
+                Tipo = publication.ResourceType,
+                VersionId = publication.VersionId,
+                PublicacionId = publication.PublicationId,
+                Codigo = publication.Code,
+                Version = publication.Version,
+                Hash = publication.Hash,
+                HashDependencias = publication.DependenciesHash,
+                Dependencias = dependencies
+            });
+        }
+        catch (Exception ex) { return Failure<PublicacionRecursoDetalleDto>(ex); }
+    }
+
     public async Task<ServiceResult> CrearFormulaUsoAsync(CrearFormulaUsoDto dto, long usuarioId, string? ip)
     {
         if (dto.VersionFormularioId <= 0 || dto.FormulaVersionId <= 0 || string.IsNullOrWhiteSpace(dto.CampoClave))

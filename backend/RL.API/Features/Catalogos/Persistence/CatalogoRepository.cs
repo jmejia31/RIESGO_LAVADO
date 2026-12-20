@@ -1313,8 +1313,7 @@ public class CatalogoRepository : ICatalogoRepository
 
             if (!descartarBorrador && estado == "RETIRED" && !activo)
             {
-                await trans.CommitAsync();
-                return true;
+                throw new InvalidOperationException("El catálogo ya está retirado y la operación no se puede repetir.");
             }
 
             if (!descartarBorrador && (activo || estado is "APPROVED" or "LEGACY_REVIEW"))

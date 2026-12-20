@@ -103,7 +103,7 @@ const SEMANTIC_ACTION_RULES: Array<{ action: SemanticAction; pattern: RegExp }> 
   { action: 'approve', pattern: /^(?:aprobar|approve)\b/i },
   { action: 'publish', pattern: /^(?:revisar y publicar|publicar|validar y publicar|publish)\b/i },
   { action: 'reject', pattern: /^(?:rechazar|devolver|descartar|reject)\b/i },
-  { action: 'configure', pattern: /^(?:configurar|administrar|gestionar|establecer como familia predeterminada|confirmar familia predeterminada|usar fórmula institucional|manage|configurar catálogo)\b/i },
+  { action: 'configure', pattern: /^(?:configurar|administrar|gestionar|establecer como familia predeterminada|usar fórmula institucional|manage|configurar catálogo)\b/i },
   { action: 'history', pattern: /^(?:historial|ver historial|history)\b/i },
   { action: 'mark-false-positive', pattern: /^(?:marcar como falso positivo|mark false positive)\b/i },
   { action: 'mark-positive', pattern: /^(?:marcar como positivo|mark positive)\b/i },
@@ -121,7 +121,7 @@ const SEMANTIC_ACTION_RULES: Array<{ action: SemanticAction; pattern: RegExp }> 
   { action: 'view', pattern: /^(?:ver|consultar|visualizar|mostrar|seleccionar una familia|view)\b/i },
   { action: 'delete', pattern: /^(?:eliminar|borrar|remover|desvincular|quitar|delete)\b/i },
   { action: 'create', pattern: /^(?:crear|nuevo|nueva|agregar|añadir|incorporar|registrar(?! seguimiento)|add|new)\b/i },
-  { action: 'save', pattern: /^(?:guardar|aplicar cambios|aplicar transición de estado|actualizar(?! matriz consolidada\b)|save)\b/i }
+  { action: 'save', pattern: /^(?:guardar|confirmar familia predeterminada|aplicar cambios|aplicar transición de estado|actualizar(?! matriz consolidada\b)|save)\b/i }
 ];
 
 const DECLARED_ICON_ALIASES: readonly (readonly SemanticAction[])[] = [

@@ -22,6 +22,7 @@ import {
   FormulaManualRegistroDto,
   FormulaUsageDto,
   FormulaVersionDto,
+  PublicacionRecursoDetalleDto,
   RegistrarFormulasManualesDto,
   FuncionArgumentoDto,
   FuncionDto,
@@ -89,6 +90,10 @@ export class CalculoConfiguracionService {
 
   listarRecursoUsages(tipo: 'FUNCTION' | 'PARAMETER' | 'CATALOG', id: number): Observable<RecursoCalculoUsoDto[]> {
     return this.http.get<ApiResponse<RecursoCalculoUsoDto[]>>(`${this.apiUrl}/recursos/${tipo}/${id}/usos`, { context: createHttpErrorScopeContext('local') }).pipe(map(response => response.datos ?? []));
+  }
+
+  obtenerDetallePublicacion(tipo: 'FORMULA' | 'FUNCTION' | 'PARAMETER', versionId: number): Observable<PublicacionRecursoDetalleDto> {
+    return this.http.get<ApiResponse<PublicacionRecursoDetalleDto>>(`${this.apiUrl}/recursos/${tipo}/${versionId}/detalle-publicacion`, { context: createHttpErrorScopeContext('local') }).pipe(map(response => response.datos));
   }
 
   crearFormulaUso(dto: CrearFormulaUsoDto): Observable<ApiMessage> {

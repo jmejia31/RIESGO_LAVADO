@@ -12,7 +12,8 @@ import {
   FuncionDto,
   FuncionVersionDto,
   ParametroDto,
-  ParametroVersionDto
+  ParametroVersionDto,
+  PublicacionRecursoDetalleDto
 } from '../../models/calculo-configuracion.models';
 import { ConfiguracionCalculoComponent } from './configuracion-calculo.component';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
@@ -34,6 +35,7 @@ describe('ConfiguracionCalculoComponent', () => {
     listarFuncionVersiones: vi.fn(() => of<FuncionVersionDto[]>([])), listarFuncionArgumentos: vi.fn(() => of<FuncionArgumentoDto[]>([])), listarRecursoUsages: vi.fn(() => of<RecursoCalculoUsoDto[]>([])),
     listarParametroVersiones: vi.fn(() => of<ParametroVersionDto[]>([])),
     listarDependenciasPublicables: vi.fn(() => of<DependenciaRecursoCalculoDto[]>([])), publicarRecurso: vi.fn(() => of({ success: true })),
+    obtenerDetallePublicacion: vi.fn((tipo: 'FORMULA' | 'FUNCTION' | 'PARAMETER', versionId: number) => of<PublicacionRecursoDetalleDto>({ tipo, versionId, dependencias: [] })),
     crearFormula: vi.fn(() => of(10)), crearFormulaVersion: vi.fn(() => of(11)), actualizarFormulaBorrador: vi.fn(() => of({ success: true })), cambiarEstadoFormula: vi.fn(() => of({ success: true })), actualizarFormulaMetadata: vi.fn(() => of(true)), obtenerFormula: vi.fn(() => of({ id: 1, codigo: 'F_TOTAL', nombre: 'Total', estado: 'ACTIVE', versionRow: 2 })),
     cambiarEstadoFormulaVersion: vi.fn(() => of({ success: true })), descartarFormulaVersion: vi.fn(() => of({ success: true })), eliminarFormulaVersion: vi.fn(() => of({ success: true })),
     crearFuncion: vi.fn(() => of(12)), crearFuncionVersion: vi.fn(() => of(13)), actualizarFuncionBorrador: vi.fn(() => of({ success: true })), cambiarEstadoFuncion: vi.fn(() => of({ success: true })), cambiarEstadoFuncionVersion: vi.fn(() => of({ success: true })), descartarFuncionVersion: vi.fn(() => of({ success: true })), eliminarFuncionVersion: vi.fn(() => of({ success: true })), actualizarFuncionMetadata: vi.fn(() => of(true)), obtenerFuncion: vi.fn(() => of({ id: 2, codigo: 'IF', nombre: 'Condicional', categoria: 'CALCULO', estado: 'ACTIVE', versionRow: 2 })),
@@ -89,6 +91,7 @@ describe('ConfiguracionCalculoComponent', () => {
     config.listarParametroVersiones.mockReset().mockImplementation(() => of<ParametroVersionDto[]>([]));
     config.listarDependenciasPublicables.mockReset().mockImplementation(() => of<DependenciaRecursoCalculoDto[]>([]));
     config.publicarRecurso.mockReset().mockImplementation(() => of({ success: true }));
+    config.obtenerDetallePublicacion.mockReset().mockImplementation((tipo: 'FORMULA' | 'FUNCTION' | 'PARAMETER', versionId: number) => of<PublicacionRecursoDetalleDto>({ tipo, versionId, dependencias: [] }));
     config.crearFormula.mockReset().mockImplementation(() => of(10));
     config.crearFormulaVersion.mockReset().mockImplementation(() => of(11));
     config.actualizarFormulaBorrador.mockReset().mockImplementation(() => of({ success: true }));
@@ -173,6 +176,65 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(component.funciones()).toHaveLength(1);
     expect(component.parametros()).toHaveLength(1);
     expect(fixture.nativeElement.textContent).toContain('Configuración de cálculo');
+  });
+
+  it('consulta en solo lectura cada versión exacta y expone su contenido persistido', () => {
+    const formulaVersion: FormulaVersionDto = {
+      id: 41, formulaId: 1, version: 3, expresion: 'CALCULO_COMPLETO(VALOR, UMBRAL)', tipoResultado: 'DECIMAL',
+      estado: 'PUBLISHED', hash: 'a'.repeat(64), fechaInicio: '2026-01-01', fechaFin: null, versionRow: 4
+    };
+    component.formulaSeleccionada.set({ id: 1, codigo: 'F_TOTAL', nombre: 'Total funcional', descripcion: 'Descripción persistida', estado: 'ACTIVE', versionRow: 1 });
+    component.formulaVersiones.set([formulaVersion]);
+    component.abrirDetalleFormula(formulaVersion);
+    fixture.detectChanges();
+
+    let dialog = fixture.nativeElement.querySelector('dialog[aria-modal="true"]') as HTMLDialogElement;
+    expect(dialog.textContent).toContain('CALCULO_COMPLETO(VALOR, UMBRAL)');
+    expect(dialog.textContent).toContain('Total funcional');
+    expect(dialog.querySelector('input, textarea, select')).toBeNull();
+    expect(config.obtenerDetallePublicacion).toHaveBeenLastCalledWith('FORMULA', 41);
+
+    component.cerrarDetalleVersion();
+    const functionVersion: FuncionVersionDto = {
+      id: 52, funcionId: 2, version: 4, tipo: 'COMPOSITE', tipoResultado: 'DECIMAL', signatureJson: null,
+      definicionDsl: 'ARGUMENTO * 2', handlerKey: null, minArity: 1, maxArity: 1, estado: 'PUBLISHED',
+      hash: 'b'.repeat(64), versionRow: 5
+    };
+    component.funcionSeleccionada.set({ id: 2, codigo: 'FN_ESCALA', nombre: 'Escalar', categoria: 'Cálculo', estado: 'ACTIVE', versionRow: 1 });
+    component.funcionVersiones.set([functionVersion]);
+    config.listarFuncionArgumentos.mockReturnValue(of<FuncionArgumentoDto[]>([{
+      id: 520, funcionVersionId: 52, posicion: 1, codigo: 'ARGUMENTO', nombre: 'Valor de entrada', tipo: 'DECIMAL',
+      requerido: true, variadic: false, valorDefaultJson: null, descripcion: 'Valor que se multiplica'
+    }]));
+    component.abrirDetalleFuncion(functionVersion);
+    fixture.detectChanges();
+    dialog = fixture.nativeElement.querySelector('dialog[aria-modal="true"]') as HTMLDialogElement;
+    expect(dialog.textContent).toContain('ARGUMENTO * 2');
+    expect(dialog.textContent).toContain('Valor de entrada');
+    expect(dialog.textContent).toContain('Categoría');
+    expect(dialog.textContent).toContain('Cálculo');
+    expect(dialog.textContent).toContain('Requerido');
+    expect(config.obtenerDetallePublicacion).toHaveBeenLastCalledWith('FUNCTION', 52);
+    expect(config.listarFuncionArgumentos).toHaveBeenLastCalledWith(52);
+    component.funcionSeleccionada.set({ id: 99, codigo: 'FN_OTRA', nombre: 'Otra', categoria: 'Otra categoría', estado: 'ACTIVE', versionRow: 1 });
+    fixture.detectChanges();
+    dialog = fixture.nativeElement.querySelector('dialog[aria-modal="true"]') as HTMLDialogElement;
+    expect(dialog.textContent).toContain('Cálculo');
+    expect(dialog.textContent).not.toContain('Otra categoría');
+
+    component.cerrarDetalleVersion();
+    const parameterVersion: ParametroVersionDto = {
+      id: 63, parametroId: 3, version: 5, tipo: 'DECIMAL', valorEntero: null, valorDecimal: 0.875,
+      valorBooleano: null, valorTexto: null, valorFecha: null, estado: 'PUBLISHED', hash: 'c'.repeat(64), versionRow: 6
+    };
+    component.parametroSeleccionado.set({ id: 3, codigo: 'LIMITE', nombre: 'Límite institucional', tipo: 'DECIMAL', estado: 'ACTIVE', versionRow: 1 });
+    component.parametroVersiones.set([parameterVersion]);
+    component.abrirDetalleParametro(parameterVersion);
+    fixture.detectChanges();
+    dialog = fixture.nativeElement.querySelector('dialog[aria-modal="true"]') as HTMLDialogElement;
+    expect(dialog.textContent).toContain('0.875');
+    expect(dialog.textContent).toContain('Límite institucional');
+    expect(config.obtenerDetallePublicacion).toHaveBeenLastCalledWith('PARAMETER', 63);
   });
 
   it('mantiene el contrato NATIVE/COMPOSITE fail-closed en la UX', async () => {
@@ -501,11 +563,15 @@ describe('ConfiguracionCalculoComponent', () => {
     const formulaRetirada: FormulaDto = { ...formulaActiva, estado: 'RETIRED' };
     component.formulas.set([formulaRetirada]);
     component.seleccionarFormula(formulaRetirada);
+    component.formulaVersiones.set([{ id: 101, formulaId: formulaRetirada.id, version: 1, expresion: '1+1', tipoResultado: 'DECIMAL', estado: 'DRAFT', hash: 'a'.repeat(64), fechaInicio: null, fechaFin: null, versionRow: 1 }]);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('button[aria-label="Editar nombre y descripción de fórmula"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('button[aria-label="Activar fórmula"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('button[aria-label="Desactivar fórmula"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('button[aria-label="Retirar fórmula"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Consultar versión exacta de fórmula"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Editar borrador de fórmula"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Eliminar borrador de fórmula"]')).toBeNull();
 
     const funcionActiva: FuncionDto = { id: 20, codigo: 'AND', nombre: 'Conjunción', categoria: 'CALCULO', estado: 'ACTIVE', versionRow: 1 };
     component.funciones.set([funcionActiva]);
@@ -526,11 +592,14 @@ describe('ConfiguracionCalculoComponent', () => {
     const funcionRetirada: FuncionDto = { ...funcionActiva, estado: 'RETIRED' };
     component.funciones.set([funcionRetirada]);
     component.seleccionarFuncion(funcionRetirada);
+    component.funcionVersiones.set([{ id: 201, funcionId: funcionRetirada.id, version: 1, tipo: 'COMPOSITE', tipoResultado: 'DECIMAL', signatureJson: null, definicionDsl: 'x + 1', handlerKey: null, minArity: 1, maxArity: 1, estado: 'DRAFT', hash: 'b'.repeat(64), versionRow: 1 }]);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('button[aria-label="Editar metadatos de función"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('button[aria-label="Activar función"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('button[aria-label="Desactivar función"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('button[aria-label="Retirar función"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Consultar versión exacta de función"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Eliminar borrador de función"]')).toBeNull();
 
     const parametroActivo: ParametroDto = { id: 30, codigo: 'PESO', nombre: 'Peso', tipo: 'DECIMAL', estado: 'ACTIVE', versionRow: 1 };
     component.parametros.set([parametroActivo]);
@@ -551,11 +620,15 @@ describe('ConfiguracionCalculoComponent', () => {
     const parametroRetirado: ParametroDto = { ...parametroActivo, estado: 'RETIRED' };
     component.parametros.set([parametroRetirado]);
     component.seleccionarParametro(parametroRetirado);
+    component.parametroVersiones.set([{ id: 301, parametroId: parametroRetirado.id, version: 1, tipo: 'DECIMAL', valorEntero: null, valorDecimal: 0.5, valorBooleano: null, valorTexto: null, valorFecha: null, estado: 'DRAFT', hash: 'c'.repeat(64), versionRow: 1 }]);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('button[aria-label="Editar metadatos de parámetro"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('button[aria-label="Activar parámetro"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('button[aria-label="Desactivar parámetro"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('button[aria-label="Retirar parámetro"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Consultar versión exacta de parámetro"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Editar borrador de parámetro"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Eliminar borrador de parámetro"]')).toBeNull();
 
     component.seleccionarTab('catalogos');
     component.flujoCatalogosGobernado.set(true);

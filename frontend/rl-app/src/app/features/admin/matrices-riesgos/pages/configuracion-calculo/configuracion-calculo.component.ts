@@ -38,6 +38,7 @@ import {
   FuncionVersionDto,
   ParametroDto,
   ParametroVersionDto,
+  PublicacionRecursoDetalleDto,
   PublicarRecursoCalculoDto
 } from '../../models/calculo-configuracion.models';
 import { MetodologiaFormulario } from '../../models/matrices-riesgos.models';
@@ -159,6 +160,29 @@ interface FormulaMetadataTarget {
   versionRow: number;
 }
 
+interface VersionDetailView {
+  tipo: TipoRecursoPublicacion;
+  versionId: number;
+  codigo: string;
+  nombre: string;
+  descripcion: string | null;
+  categoria: string | null;
+  version: number;
+  estado: string;
+  vigencia: string;
+  formula: FormulaVersionDto | null;
+  funcion: FuncionVersionDto | null;
+  parametro: ParametroVersionDto | null;
+  argumentos: FuncionArgumentoDto[];
+  argumentosError: string | null;
+  publicacion: PublicacionRecursoDetalleDto | null;
+  publicacionError: string | null;
+  usosFormula: FormulaUsageDto[];
+  usosRecurso: RecursoCalculoUsoDto[];
+  cargando: boolean;
+  error: string | null;
+}
+
 import { ActionIconComponent, ActionIconName } from '../../../../../shared/components/action-icon/action-icon.component';
 import { InstitutionalTooltipDirective } from '../../../../../shared/components/institutional-tooltip/institutional-tooltip.directive';
 import { mensajeUsuarioSeguro } from '../../../../../shared/notification/user-message.util';
@@ -193,6 +217,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
   private solicitudCargaSeq = 0;
   private solicitudCatalogosSeq = 0;
   private solicitudDetalleSeq = 0;
+  private solicitudVersionDetalleSeq = 0;
   private generacionDependencias = 0;
   private publicacionIntento: PublicacionIntentSnapshot | null = null;
   private solicitudPublicacionSeq = 0;
@@ -224,6 +249,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
   readonly dependenciasPublicables = signal<DependenciaRecursoCalculoDto[]>([]);
   readonly dependenciasSeleccionadas = signal<string[]>([]);
   readonly recursoPublicacion = signal<RecursoAprobadoSeleccionado | null>(null);
+  readonly detalleVersion = signal<VersionDetailView | null>(null);
   motivoPublicacion = '';
   readonly catalogosBiblioteca = signal<CatalogoBibliotecaCentralItem[]>([]);
   readonly flujoCatalogosGobernado = signal(false);
@@ -941,7 +967,98 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   etiquetaCampoUso(campoClave: string): string {
-    return MATRIX_FIELDS.find(field => field.key === campoClave)?.label ?? 'Campo configurado';
+    return MATRIX_FIELDS.find(field => field.key === campoClave)?.label ?? 'Nombre no disponible en la definición persistida';
+  }
+
+  abrirDetalleFormula(version: FormulaVersionDto): void {
+    const master = this.formulaSeleccionada();
+    if (!master) return;
+    const target: VersionDetailView = {
+      tipo: 'FORMULA', versionId: version.id, codigo: master.codigo, nombre: master.nombre, descripcion: master.descripcion ?? null,
+      categoria: null,
+      version: version.version, estado: version.estado,
+      vigencia: this.etiquetaVigenciaVersion(version, this.formulaVersiones(), master.estado === 'ACTIVE'),
+      formula: version, funcion: null, parametro: null, argumentos: [], argumentosError: null, publicacion: null, publicacionError: null,
+      usosFormula: this.formulaUsages().filter(usage => usage.formulaVersionId === version.id), usosRecurso: [],
+      cargando: true, error: null
+    };
+    this.cargarDetalleVersion(target, this.config.obtenerDetallePublicacion('FORMULA', version.id));
+  }
+
+  abrirDetalleFuncion(version: FuncionVersionDto): void {
+    const master = this.funcionSeleccionada();
+    if (!master) return;
+    const target: VersionDetailView = {
+      tipo: 'FUNCTION', versionId: version.id, codigo: master.codigo, nombre: master.nombre, descripcion: master.descripcion ?? null,
+      categoria: master.categoria ?? null,
+      version: version.version, estado: version.estado,
+      vigencia: this.etiquetaVigenciaVersion(version, this.funcionVersiones(), master.estado === 'ACTIVE'),
+      formula: null, funcion: version, parametro: null, argumentos: [], argumentosError: null, publicacion: null, publicacionError: null,
+      usosFormula: [], usosRecurso: this.funcionUsages().filter(usage => usage.recursoVersionId === version.id),
+      cargando: true, error: null
+    };
+    const seq = ++this.solicitudVersionDetalleSeq;
+    let publicacionError: string | null = null;
+    let argumentosError: string | null = null;
+    this.detalleVersion.set(target);
+    forkJoin({
+      publicacion: this.config.obtenerDetallePublicacion('FUNCTION', version.id).pipe(catchError(error => {
+        publicacionError = this.mensajeError(error, 'No se pudieron verificar las dependencias de esta versión.');
+        return of(null);
+      })),
+      argumentos: this.config.listarFuncionArgumentos(version.id).pipe(catchError(error => {
+        argumentosError = this.mensajeError(error, 'No se pudieron consultar los argumentos de esta versión.');
+        return of([] as FuncionArgumentoDto[]);
+      }))
+    }).subscribe({
+      next: data => { if (seq === this.solicitudVersionDetalleSeq) this.detalleVersion.set({ ...target, publicacion: data.publicacion, publicacionError, argumentos: data.argumentos, argumentosError, cargando: false }); },
+      error: error => { if (seq === this.solicitudVersionDetalleSeq) this.detalleVersion.set({ ...target, cargando: false, error: this.mensajeError(error, 'No se pudo consultar la versión exacta de la función.') }); }
+    });
+  }
+
+  abrirDetalleParametro(version: ParametroVersionDto): void {
+    const master = this.parametroSeleccionado();
+    if (!master) return;
+    const target: VersionDetailView = {
+      tipo: 'PARAMETER', versionId: version.id, codigo: master.codigo, nombre: master.nombre, descripcion: master.descripcion ?? null,
+      categoria: null,
+      version: version.version, estado: version.estado,
+      vigencia: this.etiquetaVigenciaVersion(version, this.parametroVersiones(), master.estado === 'ACTIVE'),
+      formula: null, funcion: null, parametro: version, argumentos: [], argumentosError: null, publicacion: null, publicacionError: null,
+      usosFormula: [], usosRecurso: this.parametroUsages().filter(usage => usage.recursoVersionId === version.id),
+      cargando: true, error: null
+    };
+    this.cargarDetalleVersion(target, this.config.obtenerDetallePublicacion('PARAMETER', version.id));
+  }
+
+  private cargarDetalleVersion(target: VersionDetailView, request: Observable<PublicacionRecursoDetalleDto>): void {
+    const seq = ++this.solicitudVersionDetalleSeq;
+    this.detalleVersion.set(target);
+    request.subscribe({
+      next: publicacion => { if (seq === this.solicitudVersionDetalleSeq) this.detalleVersion.set({ ...target, publicacion, cargando: false }); },
+      error: error => { if (seq === this.solicitudVersionDetalleSeq) this.detalleVersion.set({ ...target, publicacionError: this.mensajeError(error, 'No se pudieron verificar las dependencias de esta versión.'), cargando: false }); }
+    });
+  }
+
+  cerrarDetalleVersion(): void {
+    this.solicitudVersionDetalleSeq++;
+    this.detalleVersion.set(null);
+  }
+
+  procedenciaNombre(fuente: string | null | undefined): string {
+    return fuente === 'MAESTRO_ACTUAL' ? 'nombre actual del maestro' : 'nombre ausente en la fuente persistida';
+  }
+
+  nombreDependencia(dependencia: { nombreFuncional?: string | null }): string {
+    return dependencia.nombreFuncional?.trim() || 'Nombre no disponible en la fuente persistida';
+  }
+
+  nombreUsoRecurso(uso: RecursoCalculoUsoDto): string {
+    if (uso.consumidorTipo === 'FORMULARIO') {
+      const code = uso.formularioCodigo?.trim() || uso.consumidorCodigo?.trim();
+      return code ? `Formulario ${code}` : 'Formulario no disponible en la fuente persistida';
+    }
+    return uso.consumidorNombre?.trim() || 'Nombre no disponible en la fuente persistida';
   }
 
   funcionNombreVisible(item: FuncionDto): string {
@@ -1119,6 +1236,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
   seleccionarFuncionVersion(item: FuncionVersionDto): void {
     if (this.operacionEnCurso()) return;
     const actual = this.funcionVersiones().find(version => version.id === item.id) ?? item;
+    const maestroRetirado = this.funcionSeleccionada()?.estado === 'RETIRED';
     const seq = ++this.solicitudDetalleSeq;
     this.conflictoConcurrencia.set(null);
     this.limpiarMensajes();
@@ -1129,8 +1247,8 @@ export class ConfiguracionCalculoComponent implements OnInit {
         this.sincronizando.set(false);
         this.funcionArgumentos.set(argumentos);
         const vigente = this.funcionVersiones().find(version => version.id === actual.id) ?? actual;
-        this.funcionVersionEditando.set(vigente.estado === 'DRAFT' ? vigente : null);
-        if (vigente.estado === 'DRAFT') {
+        this.funcionVersionEditando.set(!maestroRetirado && vigente.estado === 'DRAFT' ? vigente : null);
+        if (!maestroRetirado && vigente.estado === 'DRAFT') {
           this.funcionForm = {
             codigo: this.funcionSeleccionada()?.codigo ?? '',
             nombre: this.funcionSeleccionada()?.nombre ?? '',
@@ -1868,7 +1986,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   cargarParametroVersion(version: ParametroVersionDto): void {
-    if (this.operacionEnCurso()) return;
+    if (this.operacionEnCurso() || this.parametroSeleccionado()?.estado === 'RETIRED') return;
     const vigente = this.parametroVersiones().find(item => item.id === version.id) ?? version;
     if (vigente.estado !== 'DRAFT') return;
     this.conflictoConcurrencia.set(null);
@@ -1889,7 +2007,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   cargarFormulaVersion(version: FormulaVersionDto): void {
-    if (this.operacionEnCurso()) return;
+    if (this.operacionEnCurso() || this.formulaSeleccionada()?.estado === 'RETIRED') return;
     const vigente = this.formulaVersiones().find(item => item.id === version.id) ?? version;
     if (vigente.estado !== 'DRAFT') return;
     this.conflictoConcurrencia.set(null);
@@ -2129,6 +2247,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
     const modo = this.modoFormula();
     const formulaActual = this.formulaSeleccionada();
     const versionActual = this.formulaVersionEditando();
+    if (formulaActual?.estado === 'RETIRED' && modo !== 'create') return;
     if (modo === 'edit' && (!formulaActual || !versionActual)) return;
     if (modo === 'version' && !formulaActual) return;
     const seq = this.solicitudDetalleSeq;
@@ -2221,6 +2340,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
     const modo = this.modoFuncion();
     const funcionActual = this.funcionSeleccionada();
     const versionActual = this.funcionVersionEditando();
+    if (funcionActual?.estado === 'RETIRED' && modo !== 'create') return;
     if (modo === 'edit' && (!funcionActual || !versionActual)) return;
     if (modo === 'version' && !funcionActual) return;
     const seq = this.solicitudDetalleSeq;
@@ -2264,6 +2384,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
     const modo = this.modoParametro();
     const parametroActual = this.parametroSeleccionado();
     const versionActual = this.parametroVersionEditando();
+    if (parametroActual?.estado === 'RETIRED' && modo !== 'create') return;
     if (modo === 'edit' && (!parametroActual || !versionActual)) return;
     if (modo === 'version' && !parametroActual) return;
     const seq = this.solicitudDetalleSeq;
@@ -2327,6 +2448,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   async cambiarEstadoVersion(kind: 'function' | 'parameter', item: FuncionVersionDto | ParametroVersionDto, estado: EstadoConfiguracion): Promise<void> {
+    if ((kind === 'function' ? this.funcionSeleccionada()?.estado : this.parametroSeleccionado()?.estado) === 'RETIRED') return;
     if (estado === 'PUBLISHED') { this.establecerError('La publicación debe completarse mediante el proceso de revisión administrativa.'); return; }
     if (!await this.confirmar(`¿Cambiar el estado de la versión a ${this.estadoLabel(estado)}?`)) return;
     const dto: CambiarEstadoConfiguracionDto = { estado, versionRow: item.versionRow };
@@ -2343,6 +2465,12 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   async cambiarCicloVersion(kind: TipoRecursoPublicacion, item: VersionRecursoCalculo, estado: EstadoConfiguracion): Promise<void> {
+    const masterRetirado = kind === 'FORMULA'
+      ? this.formulaSeleccionada()?.estado === 'RETIRED'
+      : kind === 'FUNCTION'
+        ? this.funcionSeleccionada()?.estado === 'RETIRED'
+        : this.parametroSeleccionado()?.estado === 'RETIRED';
+    if (masterRetirado) return;
     if (this.operacionEnCurso() || estado === 'PUBLISHED' || !this.estadosVersionPermitidos(item.estado).includes(estado)) return;
     const seq = this.solicitudDetalleSeq;
     if (!await this.confirmar(`¿${this.etiquetaAccionEstado(estado)} la versión ${item.version} de este recurso?`)) return;
@@ -2364,6 +2492,12 @@ export class ConfiguracionCalculoComponent implements OnInit {
 
   async descartarBorradorVersion(kind: TipoRecursoPublicacion, item: VersionRecursoCalculo): Promise<void> {
     if (this.operacionEnCurso() || item.estado !== 'DRAFT') return;
+    const masterRetirado = kind === 'FORMULA'
+      ? this.formulaSeleccionada()?.estado === 'RETIRED'
+      : kind === 'FUNCTION'
+        ? this.funcionSeleccionada()?.estado === 'RETIRED'
+        : this.parametroSeleccionado()?.estado === 'RETIRED';
+    if (masterRetirado) return;
     const current = kind === 'FORMULA'
       ? this.formulaVersiones().find(version => version.id === item.id)
       : kind === 'FUNCTION'
@@ -2416,6 +2550,12 @@ export class ConfiguracionCalculoComponent implements OnInit {
 
   async eliminarBorradorVersion(kind: TipoRecursoPublicacion, item: VersionRecursoCalculo): Promise<void> {
     if (this.operacionEnCurso() || item.estado !== 'DRAFT') return;
+    const masterRetirado = kind === 'FORMULA'
+      ? this.formulaSeleccionada()?.estado === 'RETIRED'
+      : kind === 'FUNCTION'
+        ? this.funcionSeleccionada()?.estado === 'RETIRED'
+        : this.parametroSeleccionado()?.estado === 'RETIRED';
+    if (masterRetirado) return;
     const selectedId = kind === 'FORMULA' ? this.formulaSeleccionada()?.id : kind === 'FUNCTION' ? this.funcionSeleccionada()?.id : this.parametroSeleccionado()?.id;
     const masterId = kind === 'FORMULA' ? (item as FormulaVersionDto).formulaId : kind === 'FUNCTION' ? (item as FuncionVersionDto).funcionId : (item as ParametroVersionDto).parametroId;
     if (selectedId !== masterId || this.confirmando()) return;
@@ -2441,6 +2581,12 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   prepararPublicacion(tipo: TipoRecursoPublicacion, codigo: string, version: VersionRecursoCalculo): void {
+    const masterRetirado = tipo === 'FORMULA'
+      ? this.formulaSeleccionada()?.estado === 'RETIRED'
+      : tipo === 'FUNCTION'
+        ? this.funcionSeleccionada()?.estado === 'RETIRED'
+        : this.parametroSeleccionado()?.estado === 'RETIRED';
+    if (masterRetirado) return;
     if (!this.esAdministrador() || version.estado !== 'APPROVED' || this.operacionEnCurso()) return;
     const seq = ++this.solicitudPublicacionSeq;
     this.generacionDependencias = seq;

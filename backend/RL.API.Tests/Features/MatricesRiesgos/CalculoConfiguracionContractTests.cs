@@ -113,6 +113,30 @@ public sealed class CalculoConfiguracionContractTests
     }
 
     [Fact]
+    public void FormulaUsage_LocksPublishedFormulaMasterAgainstConcurrentRetirement()
+    {
+        string source = Read("backend/RL.API/Features/MatricesRiesgos/Persistence/CalculoConfiguracionRepository.cs");
+
+        Assert.Contains("AND v.FOV_ESTADO='PUBLISHED' AND f.FOR_ESTADO='ACTIVE' FOR UPDATE OF f.FOR_ID", source, StringComparison.Ordinal);
+        Assert.Contains("await EnsurePublishedFormulaVersion(c, tx, dto.FormulaVersionId);", source, StringComparison.Ordinal);
+        Assert.Contains("await EnsurePublishedFormulaVersion(c, tx, uso.FormulaVersionId);", source, StringComparison.Ordinal);
+        Assert.Contains("VersionResource.Formula => (\"RL_MR_FORMULA_VERSIONES\", \"FOV_ID\", \"FOV_FORMULA_ID\", \"RL_MR_FORMULAS\", \"FOR_ID\", \"FOR_ESTADO\", \"FOR_CODIGO\")", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ExactPublicationDetail_RemainsBehindExistingModuleAuthorization()
+    {
+        string controller = Read("backend/RL.API/Features/MatricesRiesgos/CalculoConfiguracionController.cs");
+        string service = Read("backend/RL.API/Features/MatricesRiesgos/Application/CalculoConfiguracionService.cs");
+
+        Assert.Contains("[Authorize]", controller, StringComparison.Ordinal);
+        Assert.Contains("[ModuloAuthorize(10)]", controller, StringComparison.Ordinal);
+        Assert.Contains("[HttpGet(\"recursos/{tipo}/{versionId:long}/detalle-publicacion\")]", controller, StringComparison.Ordinal);
+        Assert.Contains("ObtenerDetallePublicacionAsync(string tipo, long versionId)", controller, StringComparison.Ordinal);
+        Assert.Contains("ListarDependenciasPublicacionAsync(publication.PublicationId)", service, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void EncodingPostcheck_UsesOnlyReadOnlyOracle11gCompatibleChecks()
     {
         string sql = Read("database/19_matrices_riesgos/transicion/23_postcheck_codificacion_comentarios_312_solo_lectura.sql");
@@ -310,6 +334,59 @@ public sealed class CalculoConfiguracionContractTests
         Assert.True(registrationStart >= 0 && registrationEnd > registrationStart);
         string registrationBody = repository[registrationStart..registrationEnd];
         Assert.DoesNotContain("INSERT INTO RL_MR_FORMULA_USOS", registrationBody, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void ManualFormulaRegistration_DoesNotReuseARetiredMaster()
+    {
+        string repository = Read("backend/RL.API/Features/MatricesRiesgos/Persistence/CalculoConfiguracionRepository.cs");
+        int start = repository.IndexOf("public async Task<IReadOnlyList<FormulaManualRegistroDto>> RegistrarFormulasManualesAsync", StringComparison.Ordinal);
+        int end = repository.IndexOf("    public async Task<IReadOnlyList<FormulaVersionDto>>", start, StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start);
+        string body = repository[start..end];
+
+        Assert.Contains("existingReader.GetString(3).Trim().ToUpperInvariant()", body, StringComparison.Ordinal);
+        Assert.Contains("if (candidate.MasterState.Equals(\"RETIRED\"", body, StringComparison.Ordinal);
+        Assert.Contains("await LockFormulaMasterStateAsync(c, tx, candidate.FormulaId)", body, StringComparison.Ordinal);
+        Assert.Contains("retiredEquivalentFound = true", body, StringComparison.Ordinal);
+        Assert.Contains("if (retiredEquivalentFound)", body, StringComparison.Ordinal);
+        Assert.Contains("catch (OracleException ex) when (ex.Number == 8177)", body, StringComparison.Ordinal);
+        Assert.Contains("CalculoConfiguracionConflictException", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RetiredMasterGuard_CoversSharedVersionMutationAndPublicationPaths()
+    {
+        string repository = Read("backend/RL.API/Features/MatricesRiesgos/Persistence/CalculoConfiguracionRepository.cs");
+        foreach (string method in new[] { "ActualizarFormulaBorradorAsync", "ActualizarFuncionBorradorAsync", "ActualizarParametroBorradorAsync" })
+        {
+            int start = repository.IndexOf($"public async Task<bool> {method}", StringComparison.Ordinal);
+            int end = repository.IndexOf("\n    public ", start + 1, StringComparison.Ordinal);
+            Assert.True(start >= 0 && end > start, $"Method body not found: {method}");
+            string body = repository[start..end];
+            Assert.Contains("LockVersionMasterAsync", body, StringComparison.Ordinal);
+            Assert.Contains("master.State == \"RETIRED\"", body, StringComparison.Ordinal);
+        }
+
+        foreach (string method in new[] { "DeleteDraftVersionState", "DiscardVersionState", "ChangeVersionState" })
+        {
+            int start = repository.IndexOf($"private async Task<bool> {method}", StringComparison.Ordinal);
+            int end = repository.IndexOf("\n    private ", start + 1, StringComparison.Ordinal);
+            Assert.True(start >= 0 && end > start, $"Method body not found: {method}");
+            string body = repository[start..end];
+            Assert.Contains("LockVersionMasterAsync", body, StringComparison.Ordinal);
+            if (method == "DiscardVersionState")
+                Assert.Contains("lockedMaster.State != \"ACTIVE\"", body, StringComparison.Ordinal);
+            else
+                Assert.Contains("master.State == \"RETIRED\"", body, StringComparison.Ordinal);
+        }
+
+        int publishStart = repository.IndexOf("public async Task<bool> PublicarRecursoCalculoAsync", StringComparison.Ordinal);
+        int publishEnd = repository.IndexOf("public async Task<IReadOnlyList<CatalogRevisionSnapshot>>", publishStart, StringComparison.Ordinal);
+        Assert.True(publishStart >= 0 && publishEnd > publishStart);
+        string publicationBody = repository[publishStart..publishEnd];
+        Assert.Contains("LockVersionMasterAsync", publicationBody, StringComparison.Ordinal);
+        Assert.Contains("master.State == \"RETIRED\"", publicationBody, StringComparison.Ordinal);
     }
 
     [Fact]

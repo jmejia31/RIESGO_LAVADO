@@ -40,6 +40,14 @@ export interface FormulaUsageDto {
   formulaVersionId: number;
   formulaVersion: number;
   formulaCodigo: string;
+  formulaNombre?: string | null;
+  formulaNombreFuente?: string | null;
+  formularioCodigo?: string | null;
+  formularioVersion?: number | null;
+  formularioEstado?: string | null;
+  familiaNombre?: string | null;
+  familiaNombreFuente?: string | null;
+  campoNombre?: string | null;
 }
 
 export interface RecursoCalculoUsoDto {
@@ -47,13 +55,45 @@ export interface RecursoCalculoUsoDto {
   consumidorTipo: string;
   consumidorVersionId: number;
   consumidorCodigo: string;
+  consumidorNombre?: string | null;
+  consumidorNombreFuente?: string | null;
   consumidorVersion: number;
   consumidorHash: string;
   tipoRelacion: string;
+  recursoVersionId?: number | null;
   versionFormularioId?: number | null;
+  formularioVersion?: number | null;
+  formularioCodigo?: string | null;
+  formularioEstado?: string | null;
+  familiaNombre?: string | null;
+  familiaNombreFuente?: string | null;
   campoClave?: string | null;
+  campoNombre?: string | null;
   revisionCatalogoId?: number | null;
   runtimeHash?: string | null;
+}
+
+export interface DependenciaPublicadaDetalleDto {
+  tipo: 'FUNCTION' | 'PARAMETER' | 'CATALOG';
+  codigo: string;
+  versionId: number;
+  version: number;
+  hash: string;
+  revisionCatalogoId?: number | null;
+  runtimeHash?: string | null;
+  nombreFuncional?: string | null;
+  nombreFuente?: string | null;
+}
+
+export interface PublicacionRecursoDetalleDto {
+  tipo: 'FORMULA' | 'FUNCTION' | 'PARAMETER';
+  versionId: number;
+  publicacionId?: number | null;
+  codigo?: string | null;
+  version?: number | null;
+  hash?: string | null;
+  hashDependencias?: string | null;
+  dependencias: DependenciaPublicadaDetalleDto[];
 }
 
 export interface CrearFormulaVersionDto {

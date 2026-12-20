@@ -1390,7 +1390,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         Assert.Equal("INACTIVE", await ScalarTextAsync(connection, "SELECT PAC_ESTADO FROM RL_MR_PARAMETROS_CALCULO WHERE PAC_ID=:id", ("id", inactiveParameter.Id)));
 
         HttpResponseMessage retiredCreate = await SendJsonAsync(http, HttpMethod.Post, "/api/matrices-riesgos/configuracion-calculo/formulas",
-            new CrearFormulaDto { Codigo = "F_I65_A05_RETIRED", Nombre = "Fórmula A05 retirada", VersionInicial = new CrearFormulaVersionDto { Expresion = "6+6", TipoResultado = "DECIMAL" } },
+            new CrearFormulaDto { Codigo = "F_I65_A05_RETIRED", Nombre = "Fórmula A05 retirada", VersionInicial = new CrearFormulaVersionDto { Expresion = "821*821+19", TipoResultado = "DECIMAL" } },
             1001, SystemRoles.Administrador);
         long retiredId = await ReadDataAsync<long>(retiredCreate);
         FormulaDto retiredMaster = await ReadDataAsync<FormulaDto>(await SendAsync(http, HttpMethod.Get,
@@ -1402,8 +1402,172 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         Assert.Equal(HttpStatusCode.Conflict, (await SendJsonAsync(http, HttpMethod.Post,
             $"/api/matrices-riesgos/configuracion-calculo/formula-versiones/{retiredVersion.Id}/eliminar-borrador",
             new EliminarBorradorConfiguracionDto { VersionRow = retiredVersion.VersionRow }, 1001, SystemRoles.Administrador)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendJsonAsync(http, HttpMethod.Put,
+            $"/api/matrices-riesgos/configuracion-calculo/formula-versiones/{retiredVersion.Id}",
+            new ActualizarFormulaBorradorDto { Expresion = "99+99", TipoResultado = "DECIMAL", VersionRow = retiredVersion.VersionRow }, 1001, SystemRoles.Administrador)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendJsonAsync(http, HttpMethod.Patch,
+            $"/api/matrices-riesgos/configuracion-calculo/formula-versiones/{retiredVersion.Id}/estado",
+            new CambiarEstadoConfiguracionDto { Estado = "IN_REVIEW", VersionRow = retiredVersion.VersionRow }, 1001, SystemRoles.Administrador)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendJsonAsync(http, HttpMethod.Put,
+            $"/api/matrices-riesgos/configuracion-calculo/formulas/{retiredId}/metadatos",
+            new ActualizarFormulaMetadataDto { Nombre = "Alteración no permitida", VersionRow = retiredMaster.VersionRow }, 1001, SystemRoles.Administrador)).StatusCode);
         Assert.Equal(1, await ScalarIntAsync(connection, "SELECT COUNT(*) FROM RL_MR_FORMULA_VERSIONES WHERE FOV_ID=:id AND FOV_ESTADO='DRAFT'", ("id", retiredVersion.Id)));
-        output.WriteLine("ISSUE65_XE_A05_E02=PASS");
+        Assert.Equal("821*821+19", await ScalarTextAsync(connection, "SELECT FOV_EXPRESION FROM RL_MR_FORMULA_VERSIONES WHERE FOV_ID=:id", ("id", retiredVersion.Id)));
+        Assert.Equal(1, await ScalarIntAsync(connection, "SELECT COUNT(*) FROM RL_MR_FORMULAS WHERE FOR_ID=:id AND FOR_NOMBRE='Fórmula A05 retirada' AND FOR_ESTADO='RETIRED'", ("id", retiredId)));
+        output.WriteLine("P11_R10_XE_RETIRED_FORMULA_MUTATIONS=PASS");
+
+        // A formula retired after the original page load must serialize with an in-flight draft write.
+        HttpResponseMessage raceCreate = await SendJsonAsync(http, HttpMethod.Post, "/api/matrices-riesgos/configuracion-calculo/formulas",
+            new CrearFormulaDto { Codigo = "F_P11_R10_RETIRE_RACE", Nombre = "Fórmula carrera retiro", VersionInicial = new CrearFormulaVersionDto { Expresion = "7+7", TipoResultado = "DECIMAL" } },
+            1001, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.OK, raceCreate.StatusCode);
+        long raceFormulaId = await ReadDataAsync<long>(raceCreate);
+        FormulaDto raceMaster = await ReadDataAsync<FormulaDto>(await SendAsync(http, HttpMethod.Get,
+            $"/api/matrices-riesgos/configuracion-calculo/formulas/{raceFormulaId}", 1001, SystemRoles.Administrador));
+        FormulaVersionDto raceVersion = Assert.Single(await ReadDataAsync<List<FormulaVersionDto>>(
+            await SendAsync(http, HttpMethod.Get, $"/api/matrices-riesgos/configuracion-calculo/formulas/{raceFormulaId}/versiones", 1001, SystemRoles.Administrador)));
+        HttpResponseMessage[] raceResults = await Task.WhenAll(
+            SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/formulas/{raceFormulaId}/estado",
+                new CambiarEstadoConfiguracionDto { Estado = "RETIRED", VersionRow = raceMaster.VersionRow }, 1001, SystemRoles.Administrador),
+            SendJsonAsync(http, HttpMethod.Put, $"/api/matrices-riesgos/configuracion-calculo/formula-versiones/{raceVersion.Id}",
+                new ActualizarFormulaBorradorDto { Expresion = "8+8", TipoResultado = "DECIMAL", VersionRow = raceVersion.VersionRow }, 1001, SystemRoles.Administrador));
+        Assert.Equal(HttpStatusCode.OK, raceResults[0].StatusCode);
+        Assert.Contains(raceResults[1].StatusCode, new[] { HttpStatusCode.OK, HttpStatusCode.Conflict });
+        bool writeWon = raceResults[1].StatusCode == HttpStatusCode.OK;
+        Assert.Equal("RETIRED", await ScalarTextAsync(connection, "SELECT FOR_ESTADO FROM RL_MR_FORMULAS WHERE FOR_ID=:id", ("id", raceFormulaId)));
+        Assert.Equal(writeWon ? "8+8" : "7+7", await ScalarTextAsync(connection, "SELECT FOV_EXPRESION FROM RL_MR_FORMULA_VERSIONES WHERE FOV_ID=:id", ("id", raceVersion.Id)));
+        Assert.Equal(raceVersion.VersionRow + (writeWon ? 1 : 0), await ScalarIntAsync(connection,
+            "SELECT FOV_VERSION_ROW FROM RL_MR_FORMULA_VERSIONES WHERE FOV_ID=:id", ("id", raceVersion.Id)));
+        Assert.Equal(writeWon ? 1 : 0, await ScalarIntAsync(connection,
+            "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_FORMULA_VERSIONES' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='UPDATE'",
+            ("id", raceVersion.Id.ToString(CultureInfo.InvariantCulture))));
+        foreach (HttpResponseMessage response in raceResults) response.Dispose();
+
+        // The equivalent-expression manual-registration route cannot surface a retired master as reusable.
+        using (HttpResponseMessage retiredManualReuse = await SendJsonAsync(http, HttpMethod.Post,
+            "/api/matrices-riesgos/configuracion-calculo/formulas/manuales/borrador",
+            new RegistrarFormulasManualesDto
+            {
+                DefinicionFormularioJson = """{"secciones":[{"clave":"S","campos":[{"clave":"RESULT","tipo":"formula"}]}]}""",
+                Formulas = [new RegistrarFormulaManualDto { CampoClave = "RESULT", Expresion = "821*821+19", Nombre = "Reuso fórmula retirada", TipoResultado = "DECIMAL" }]
+            }, 1001, SystemRoles.Administrador))
+            Assert.Equal(HttpStatusCode.Conflict, retiredManualReuse.StatusCode);
+
+        // A manual registration racing retirement either commits before retirement
+        // and reuses the exact active identity, or conflicts after retirement.
+        const string retireReuseRaceExpression = "859*859+29";
+        HttpResponseMessage retireReuseRaceCreate = await SendJsonAsync(http, HttpMethod.Post,
+            "/api/matrices-riesgos/configuracion-calculo/formulas",
+            new CrearFormulaDto { Codigo = "F_P11_R10_REUSE_RACE", Nombre = "Fórmula carrera de reuso", VersionInicial = new CrearFormulaVersionDto { Expresion = retireReuseRaceExpression, TipoResultado = "DECIMAL" } },
+            1001, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.OK, retireReuseRaceCreate.StatusCode);
+        long retireReuseRaceId = await ReadDataAsync<long>(retireReuseRaceCreate);
+        FormulaDto retireReuseRaceMaster = await ReadDataAsync<FormulaDto>(await SendAsync(http, HttpMethod.Get,
+            $"/api/matrices-riesgos/configuracion-calculo/formulas/{retireReuseRaceId}", 1001, SystemRoles.Administrador));
+        Task<HttpResponseMessage> retireReuseRaceRetire = SendJsonAsync(http, HttpMethod.Patch,
+            $"/api/matrices-riesgos/configuracion-calculo/formulas/{retireReuseRaceId}/estado",
+            new CambiarEstadoConfiguracionDto { Estado = "RETIRED", VersionRow = retireReuseRaceMaster.VersionRow }, 1001, SystemRoles.Administrador);
+        Task<HttpResponseMessage> retireReuseRaceRegister = SendJsonAsync(http, HttpMethod.Post,
+            "/api/matrices-riesgos/configuracion-calculo/formulas/manuales/borrador",
+            new RegistrarFormulasManualesDto
+            {
+                DefinicionFormularioJson = """{"secciones":[{"clave":"S","campos":[{"clave":"RESULT","tipo":"formula"}]}]}""",
+                Formulas = [new RegistrarFormulaManualDto { CampoClave = "RESULT", Expresion = retireReuseRaceExpression, Nombre = "Reuso concurrente", TipoResultado = "DECIMAL" }]
+            }, 1001, SystemRoles.Administrador);
+        HttpResponseMessage[] retireReuseRaceResults = await Task.WhenAll(retireReuseRaceRetire, retireReuseRaceRegister);
+        using (retireReuseRaceResults[0])
+        using (retireReuseRaceResults[1])
+        {
+            Assert.Equal(HttpStatusCode.OK, retireReuseRaceResults[0].StatusCode);
+            Assert.Contains(retireReuseRaceResults[1].StatusCode, new[] { HttpStatusCode.OK, HttpStatusCode.Conflict });
+            if (retireReuseRaceResults[1].StatusCode == HttpStatusCode.OK)
+            {
+                FormulaManualRegistroDto reused = Assert.Single(await ReadDataAsync<List<FormulaManualRegistroDto>>(retireReuseRaceResults[1]));
+                Assert.Equal(retireReuseRaceId, reused.FormulaId);
+                Assert.True(reused.Reutilizada);
+                Assert.False(reused.Creada);
+            }
+        }
+        Assert.Equal("RETIRED", await ScalarTextAsync(connection,
+            "SELECT FOR_ESTADO FROM RL_MR_FORMULAS WHERE FOR_ID=:id", ("id", retireReuseRaceId)));
+        Assert.Equal(1, await ScalarIntAsync(connection,
+            "SELECT COUNT(*) FROM RL_MR_FORMULA_VERSIONES WHERE FOV_EXPRESION=:expression", ("expression", retireReuseRaceExpression)));
+
+        // When both equivalent identities exist, a retired candidate must not hide the active reusable master.
+        HttpResponseMessage retiredEquivalentCreate = await SendJsonAsync(http, HttpMethod.Post, "/api/matrices-riesgos/configuracion-calculo/formulas",
+            new CrearFormulaDto { Codigo = "F_P11_R10_RETIRED_EQUIV", Nombre = "Equivalente retirada", VersionInicial = new CrearFormulaVersionDto { Expresion = "823*823+23", TipoResultado = "DECIMAL" } },
+            1001, SystemRoles.Administrador);
+        long retiredEquivalentId = await ReadDataAsync<long>(retiredEquivalentCreate);
+        FormulaDto retiredEquivalentMaster = await ReadDataAsync<FormulaDto>(await SendAsync(http, HttpMethod.Get,
+            $"/api/matrices-riesgos/configuracion-calculo/formulas/{retiredEquivalentId}", 1001, SystemRoles.Administrador));
+        Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch,
+            $"/api/matrices-riesgos/configuracion-calculo/formulas/{retiredEquivalentId}/estado",
+            new CambiarEstadoConfiguracionDto { Estado = "RETIRED", VersionRow = retiredEquivalentMaster.VersionRow }, 1001, SystemRoles.Administrador)).StatusCode);
+        HttpResponseMessage activeEquivalentCreate = await SendJsonAsync(http, HttpMethod.Post, "/api/matrices-riesgos/configuracion-calculo/formulas",
+            new CrearFormulaDto { Codigo = "F_P11_R10_ACTIVE_EQUIV", Nombre = "Equivalente activa", VersionInicial = new CrearFormulaVersionDto { Expresion = "823*823+23", TipoResultado = "DECIMAL" } },
+            1001, SystemRoles.Administrador);
+        long activeEquivalentId = await ReadDataAsync<long>(activeEquivalentCreate);
+        using (HttpResponseMessage activeManualReuse = await SendJsonAsync(http, HttpMethod.Post,
+            "/api/matrices-riesgos/configuracion-calculo/formulas/manuales/borrador",
+            new RegistrarFormulasManualesDto
+            {
+                DefinicionFormularioJson = """{"secciones":[{"clave":"S","campos":[{"clave":"RESULT","tipo":"formula"}]}]}""",
+                Formulas = [new RegistrarFormulaManualDto { CampoClave = "RESULT", Expresion = "823*823+23", Nombre = "Reuso fórmula activa", TipoResultado = "DECIMAL" }]
+            }, 1001, SystemRoles.Administrador))
+        {
+            Assert.Equal(HttpStatusCode.OK, activeManualReuse.StatusCode);
+            FormulaManualRegistroDto reused = Assert.Single(await ReadDataAsync<List<FormulaManualRegistroDto>>(activeManualReuse));
+            Assert.Equal(activeEquivalentId, reused.FormulaId);
+            Assert.True(reused.Reutilizada);
+            Assert.False(reused.Creada);
+        }
+
+        // Function and parameter mutation routes apply the same terminal master rule.
+        HttpResponseMessage retiredFunctionCreate = await SendJsonAsync(http, HttpMethod.Post, "/api/matrices-riesgos/configuracion-calculo/funciones",
+            new CrearFuncionDto { Codigo = "FN_P11_R10_RETIRED", Nombre = "Función retirada", Categoria = "CONTROL", VersionInicial = functionV1ToCreateDto() },
+            1001, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.OK, retiredFunctionCreate.StatusCode);
+        long retiredFunctionId = await ReadDataAsync<long>(retiredFunctionCreate);
+        FuncionDto retiredFunction = await ReadDataAsync<FuncionDto>(await SendAsync(http, HttpMethod.Get,
+            $"/api/matrices-riesgos/configuracion-calculo/funciones/{retiredFunctionId}", 1001, SystemRoles.Administrador));
+        FuncionVersionDto retiredFunctionVersion = Assert.Single(await ReadDataAsync<List<FuncionVersionDto>>(
+            await SendAsync(http, HttpMethod.Get, $"/api/matrices-riesgos/configuracion-calculo/funciones/{retiredFunctionId}/versiones", 1001, SystemRoles.Administrador)));
+        List<FuncionArgumentoDto> retiredFunctionArguments = await ReadDataAsync<List<FuncionArgumentoDto>>(
+            await SendAsync(http, HttpMethod.Get, $"/api/matrices-riesgos/configuracion-calculo/funcion-versiones/{retiredFunctionVersion.Id}/argumentos", 1001, SystemRoles.Administrador));
+        Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/funciones/{retiredFunctionId}/estado",
+            new CambiarEstadoConfiguracionDto { Estado = "RETIRED", VersionRow = retiredFunction.VersionRow }, 1001, SystemRoles.Administrador)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendJsonAsync(http, HttpMethod.Put, $"/api/matrices-riesgos/configuracion-calculo/funcion-versiones/{retiredFunctionVersion.Id}",
+            new ActualizarFuncionBorradorDto { Tipo = retiredFunctionVersion.Tipo, TipoResultado = retiredFunctionVersion.TipoResultado, SignatureJson = retiredFunctionVersion.SignatureJson,
+                DefinicionDsl = retiredFunctionVersion.DefinicionDsl, HandlerKey = retiredFunctionVersion.HandlerKey, MinArity = retiredFunctionVersion.MinArity,
+                MaxArity = retiredFunctionVersion.MaxArity, VersionRow = retiredFunctionVersion.VersionRow,
+                Argumentos = retiredFunctionArguments.Select(argumento => new FuncionArgumentoGuardarDto { Posicion = argumento.Posicion, Codigo = argumento.Codigo,
+                    Nombre = argumento.Nombre, Tipo = argumento.Tipo, Requerido = argumento.Requerido, Variadic = argumento.Variadic,
+                    ValorDefaultJson = argumento.ValorDefaultJson, Descripcion = argumento.Descripcion }).ToList() }, 1001, SystemRoles.Administrador)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendJsonAsync(http, HttpMethod.Put, $"/api/matrices-riesgos/configuracion-calculo/funciones/{retiredFunctionId}/metadatos",
+            new ActualizarFuncionMetadataDto { Nombre = "Alteración no permitida", VersionRow = retiredFunction.VersionRow }, 1001, SystemRoles.Administrador)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/funciones/{retiredFunctionId}/versiones",
+            functionV1ToCreateDto(), 1001, SystemRoles.Administrador)).StatusCode);
+        Assert.Equal("DRAFT", await ScalarTextAsync(connection, "SELECT FUV_ESTADO FROM RL_MR_FUNCION_VERSIONES WHERE FUV_ID=:id", ("id", retiredFunctionVersion.Id)));
+
+        HttpResponseMessage retiredParameterCreate = await SendJsonAsync(http, HttpMethod.Post, "/api/matrices-riesgos/configuracion-calculo/parametros",
+            new CrearParametroDto { Codigo = "P_P11_R10_RETIRED", Nombre = "Parámetro retirado", VersionInicial = new CrearParametroVersionDto { Tipo = "DECIMAL", ValorDecimal = 0.75m } },
+            1001, SystemRoles.Administrador);
+        Assert.Equal(HttpStatusCode.OK, retiredParameterCreate.StatusCode);
+        long retiredParameterId = await ReadDataAsync<long>(retiredParameterCreate);
+        ParametroDto retiredParameter = await ReadDataAsync<ParametroDto>(await SendAsync(http, HttpMethod.Get,
+            $"/api/matrices-riesgos/configuracion-calculo/parametros/{retiredParameterId}", 1001, SystemRoles.Administrador));
+        ParametroVersionDto retiredParameterVersion = Assert.Single(await ReadDataAsync<List<ParametroVersionDto>>(
+            await SendAsync(http, HttpMethod.Get, $"/api/matrices-riesgos/configuracion-calculo/parametros/{retiredParameterId}/versiones", 1001, SystemRoles.Administrador)));
+        Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch, $"/api/matrices-riesgos/configuracion-calculo/parametros/{retiredParameterId}/estado",
+            new CambiarEstadoConfiguracionDto { Estado = "RETIRED", VersionRow = retiredParameter.VersionRow }, 1001, SystemRoles.Administrador)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendJsonAsync(http, HttpMethod.Put, $"/api/matrices-riesgos/configuracion-calculo/parametro-versiones/{retiredParameterVersion.Id}",
+            new ActualizarParametroBorradorDto { Tipo = "DECIMAL", ValorDecimal = 0.99m, VersionRow = retiredParameterVersion.VersionRow }, 1001, SystemRoles.Administrador)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendJsonAsync(http, HttpMethod.Put, $"/api/matrices-riesgos/configuracion-calculo/parametros/{retiredParameterId}/metadatos",
+            new ActualizarParametroMetadataDto { Nombre = "Alteración no permitida", VersionRow = retiredParameter.VersionRow }, 1001, SystemRoles.Administrador)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await SendJsonAsync(http, HttpMethod.Post, $"/api/matrices-riesgos/configuracion-calculo/parametros/{retiredParameterId}/versiones",
+            new CrearParametroVersionDto { Tipo = "DECIMAL", ValorDecimal = 1.10m }, 1001, SystemRoles.Administrador)).StatusCode);
+        Assert.Equal("0.75", await ScalarTextAsync(connection, "SELECT TO_CHAR(PAV_VALOR_DECIMAL,'FM9999999990D00','NLS_NUMERIC_CHARACTERS=''.,''') FROM RL_MR_PARAMETRO_VERSIONES WHERE PAV_ID=:id", ("id", retiredParameterVersion.Id)));
+        output.WriteLine("P11_R10_XE_FUNCTION_PARAMETER_RETIRED_GUARDS=PASS");
 
         // A05-E03: function arguments and parameter values of published v1/v2 survive v3 deletion.
         HttpResponseMessage functionCreate = await SendJsonAsync(http, HttpMethod.Post, "/api/matrices-riesgos/configuracion-calculo/funciones",
@@ -1647,6 +1811,13 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         Assert.Equal(catalogHash, await ScalarTextAsync(connection, "SELECT CAT_HASH FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catalogV1Id)));
         Assert.Equal(HttpStatusCode.OK, (await SendCatalogoJsonAsync(http, HttpMethod.Post, $"/api/catalogos/matrices/{catalogV1Id}/retirar", new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Retiro terminal A05"), 1001, SystemRoles.Administrador)).StatusCode);
         Assert.Equal("RETIRED", await ScalarTextAsync(connection, "SELECT CAT_ESTADO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", catalogV1Id)));
+        Assert.Equal(HttpStatusCode.Conflict, (await SendCatalogoJsonAsync(http, HttpMethod.Post,
+            $"/api/catalogos/matrices/{catalogV1Id}/retirar", new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Retiro repetido A05"), 1001, SystemRoles.Administrador)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendCatalogoJsonAsync(http, HttpMethod.Post,
+            $"/api/catalogos/matrices/{catalogV1Id}/activar", new RL.API.Features.Catalogos.Contracts.CatalogoAprobacionDto("Reactivación no permitida A05"), 1001, SystemRoles.Administrador)).StatusCode);
+        Assert.Equal(1, await ScalarIntAsync(connection,
+            "SELECT COUNT(*) FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_CATALOGOS' AND AUD_REGISTRO_ID=:id AND AUD_ACCION='CATALOG_RETIRED'",
+            ("id", catalogV1Id.ToString(CultureInfo.InvariantCulture))));
         // E09 still requires a real v2 DRAFT to exercise audit-failure rollback.
         // Retiring v1 must leave that DRAFT and the earlier deletion audit intact.
         Assert.Equal(1, await ScalarIntAsync(connection,

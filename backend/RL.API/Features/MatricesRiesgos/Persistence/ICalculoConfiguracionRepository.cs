@@ -51,5 +51,6 @@ public interface ICalculoConfiguracionRepository
     Task<IReadOnlyList<CatalogRevisionSnapshot>> ListarRevisionesCatalogoPersistidasAsync();
     Task<CatalogRevisionSnapshot?> ObtenerRevisionCatalogoPorIdAsync(long catalogId, long revisionId);
     Task<PersistedResourcePublication?> ObtenerPublicacionRecursoAsync(string tipo, long versionId);
+    Task<IReadOnlyList<DependenciaPublicadaDetalleDto>> ListarDependenciasPublicacionAsync(long publicationId);
     Task<bool> PublicarRecursoCalculoAsync(string tipo, long versionId, PublicarRecursoCalculoDto dto, long usuarioId, string? ip);
 }

@@ -1,0 +1,62 @@
+# Issue #66 — P11-R10 — configuración de cálculo y recursos retirados
+
+**Autor:** COD (CODEX)
+**Rama:** `desarrollo`
+**Baseline:** `bae24aff5132ffccd94e2f9f9a250df7d986547c`
+**SOURCE_CODE_SHA / EVIDENCE_COMMIT_SHA:** se registran en el comentario final de evidencia de la Issue #66, tras verificar el push.
+**Quality Gate:** baseline `50566263330` SUCCESS; el Gate del candidato R10 se verificará en GitHub Actions y su URL/SHA exactos se publicarán en el comentario final de evidencia.
+**Estado:** `READY_FOR_REMOTE_GATE_AND_OWNER_UAT`; P11 integral no certificado ni cerrado; P12 no autorizado.
+
+## Respaldo y continuidad
+
+- Rama remota inicial `origin/desarrollo`: `bae24aff5132ffccd94e2f9f9a250df7d986547c`.
+- Referencia remota `respaldo/pre-ajustes-recursos-2026-12-20`: mismo SHA. Se comprobó con `git ls-remote`; la referencia no fue modificada.
+- Bundle local verificable: `database_custodia_local/Respaldos/Issue-66-Punto-11/issue66-p11-r10-baseline-bae24aff5132ffccd94e2f9f9a250df7d986547c.bundle`.
+- `git bundle verify`: completo y recuperable, con historial completo.
+- SHA-256 del bundle: `2EFDE3D9D4273AE141627932DFB1794E72716E03D953B1B499D7545250F451E2`.
+- El bundle conserva el punto de recuperación Git; no incluye archivos de trabajo sin commit ni sustituye respaldos institucionales.
+- `origin/desarrollo` tenía una ejecución Quality Gates SUCCESS para el baseline: [50566263330](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50566263330). No se presenta como resultado del candidato R10.
+
+## Matriz de cumplimiento
+
+| Criterio R10 | Cambio/contrato comprobable | Evidencia automatizada prevista | Estado de esta entrega |
+|---|---|---|---|
+| 1. Confirmación de familia predeterminada | El botón de confirmación usa la acción institucional `save`; mantiene cancelar, nombre accesible y confirmación única. | Regresión icon-only y suite de matrices en GitHub Actions. | Cambio aplicado; CI pendiente. |
+| 2. Maestros `RETIRED` inmutables | UI conserva consulta exacta y quita operaciones. Backend bloquea mutaciones/versiones/transiciones de fórmula, función y parámetro; el catálogo conserva guards DRAFT/estado, reserva identidad y rechaza retiro repetido. No se borran versiones, borradores ni pins. `INACTIVE` conserva su contrato existente. | Angular de configuración; contratos de backend; fixture Oracle XE de edición/meta/estado, creación de versiones, retiro y estados del catálogo; suites existentes de gobernanza/publicación. | Código revisado; CI requerido. |
+| 3. Concurrencia y rechazo seguro | Orden maestro→versión en operaciones por versión. Vincular fórmula verifica y bloquea el maestro activo mientras valida la versión publicada. El reuso manual registra también si el estado cambia a `RETIRED` mientras adquiere el bloqueo; en tal caso devuelve conflicto en vez de insertar otra identidad equivalente. `ORA-08177` se convierte en conflicto de dominio y revierte la transacción. Fixtures sintéticos cubren retiro/edición y retiro/reuso concurrentes, comparando identidad, contenido, versión de fila y auditoría. | Contratos del lock y manejo `ORA-08177`; Oracle XE para ambas carreras; CI requerido. | Implementado en código/prueba; carreras no ejecutadas localmente. |
+| 4. Usos, dependencias y nombres | Consultas devuelven nombres funcionales y familia/formulario/versión/campo desde relaciones persistidas. Para campos se lee el JSON guardado. La procedencia de nombres actuales se etiqueta `MAESTRO_ACTUAL`; sin dato persistido se informa como no disponible. Lectura por lote; IDs y hashes quedan en sección técnica secundaria. | Contrato de backend, Angular y XE dentro del Quality Gate. | Cambio aplicado; CI pendiente. |
+| 5. Ver detalle de versión exacta | Fórmula, función y parámetro se abren desde DTO/versiones exactas; endpoint exige autenticación y módulo 10 y añade publicación/pins persistidos. Los argumentos se consultan por ID exacto. La categoría funcional se captura junto con el maestro al abrir una versión exacta y no cambia si luego cambia la selección. El detalle existente de catálogo conserva revisión/versión, orden, elementos y estado. Todas las superficies son de consulta. | Prueba focal Angular de versiones exactas, categoría y estabilidad frente a cambio de selección; contrato de ruta/autorización; controles del Gate. | Cambio aplicado; CI pendiente. |
+| 6. Vigencia frente a histórico | La etiqueta se calcula con estado del maestro, conjunto de versiones publicadas e identidad exacta de la versión elegida; no por el estado aislado. Versión más reciente publicada del maestro activo se presenta vigente; versiones anteriores o maestro retirado, históricas. | Suite Angular y controles del Gate; revisión UAT de Javier pendiente. | Reutilizado y preservado; CI/UAT pendientes. |
+| 7. Estándares R9 | No se sustituyeron `InstitutionalNotificationService`, los iconos/acciones aprobados ni la política de una confirmación. Los avisos previos de P11-R9 permanecen en sus superficies; esta intervención solo ajusta el icono de confirmar predeterminada. | Suite Angular y regresiones del Gate. | Preservado; CI pendiente. La aceptación R9 de Javier se registra solo dentro de ese alcance. |
+| 8. Autorización GTIC | Se conserva `[Authorize]` y `[ModuloAuthorize(10)]` en el controlador. No se cambiaron roles, política de publicación, permisos de aprobación ni el Publication Gate. Bloqueo `RETIRED` aplica incluso al administrador. | Contrato HTTP/autorización y suites institucionales de seguridad del Gate. | Preservado; CI pendiente. |
+
+## Archivos del delta
+
+- Backend: `CatalogoRepository.cs`, `CalculoConfiguracionRepository.cs`, servicios/interfaces, DTOs y ruta de detalle de versión exacta del controlador.
+- Pruebas: `CalculoConfiguracionContractTests.cs`, `CalculoConfiguracionPublicationOracleIntegrationTests.cs` y `configuracion-calculo.component.spec.ts`.
+- Frontend: servicio/modelos/página de configuración de cálculo, la lista de versiones en HTML, metadatos de usos en matrices y la regresión institucional de iconos.
+- Documentación: este expediente, bitácora y estado colaborativo.
+
+El stage se hará por lista explícita. Archivos del propietario/no rastreados, SQL de transición, artefactos de performance y cambios ajenos permanecen sin tocar y fuera del stage.
+
+## Verificación y límites
+
+- Pruebas, build, lint, Docker, Oracle XE local y Playwright local: **no ejecutados**, por la orden P11-R10; no se sustituyen por mocks ni se declaran PASS.
+- Pruebas añadidas/ajustadas para GitHub Actions: contrato de reuso de fórmulas retiradas, del indicador de retiro observado al bloquear cada candidato y traducción segura de `ORA-08177`; fixture Oracle XE para intentos de cambio de fórmula/función/parámetro retirados, carreras retiro/edición y retiro/reuso, reuso solo cuando haya equivalente activo, y validación del estado persistido/auditoría; Angular de modal de lectura exacta, categoría capturada al abrir y estabilidad frente a nueva selección, acciones; regresión del icono institucional. **No ejecutadas localmente.**
+- Las pruebas modificadas y controles obligatorios quedan **requeridos en GitHub Actions** para el SHA final. El Gate se leerá por SHA exacto; si falla, solo se corregirá una causa demostrada.
+- Oracle institucional, DDL/DML real, `main`, producción, exportaciones y datos históricos: sin intervención.
+- Revisiones realizadas en este checkout: continuidad Git y rama de respaldo, verificación del bundle y SHA-256, inspección estática del diff y referencias de rutas/contratos. Esto no certifica ejecución de pruebas.
+- La verificación final de `origin/desarrollo`, `SOURCE_CODE_SHA`, `EVIDENCE_COMMIT_SHA`, `GITHUB_EVIDENCE_INDEX_URL`, `SECURITY_SCAN` y Gate aplicable se consigna en el comentario final vinculado desde esta evidencia.
+
+## Guion mínimo de aceptación manual de Javier
+
+1. En configuración de matrices, confirmar y cancelar “Establecer como familia predeterminada”; comprobar el icono institucional, la acción única, el estado final y la notificación aprobada.
+2. Consultar fórmula, función, parámetro y catálogo con historial. Para cada uno abrir versiones exactas en estado borrador, publicada e histórica; validar contenido, argumentos/elementos, dependencias y etiqueta vigente/histórica. La vista no debe ofrecer edición.
+3. Abrir usos de fórmula, función, parámetro y catálogo: cotejar familia, formulario, campo y versiones contra los registros visibles; comprobar que códigos/hash estén bajo la sección de identidad técnica y que valores ausentes se anuncien como no disponibles, sin inferencias.
+4. Consultar un maestro retirado con versiones en estados distintos. Confirmar que el historial sigue visible, todas las acciones mutantes están ausentes o deshabilitadas y no se pierden borradores, versiones, dependencias ni referencias. Confirmar desde API solo si Javier dispone de una sesión y entorno autorizados; la protección del servidor se valida además con CI.
+5. Confirmar que un recurso inactivo mantiene el comportamiento previo (no se extrapolan las restricciones de retirado) y que aprobación/publicación continúan limitadas por la autorización ya aprobada.
+
+**Aceptación funcional/visual final:** pendiente de Javier.
+**Revisión independiente:** pendiente de CHAT.
+**P11 integral:** abierta por los remanentes multiusuario previamente identificados.
+**P12:** `NOT_AUTHORIZED`.
