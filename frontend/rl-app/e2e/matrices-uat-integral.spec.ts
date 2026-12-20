@@ -2383,7 +2383,7 @@ test('BLOCK 3 campo 39 persiste Respuesta al riesgo después de guardar y reabri
 
   const notification = page.getByRole('dialog', { name: /Notificación institucional/ });
   await expect(notification).toBeVisible();
-  await expect(notification).toContainText('Los cambios de la evaluación se guardaron y verificaron correctamente.');
+  await expect(notification).toContainText('El borrador se guardó correctamente.');
   await expect(page.locator('.institutional-confirmation')).toHaveCount(1);
   await notification.getByRole('button', { name: 'Aceptar', exact: true }).click();
   await expect(notification).toHaveCount(0);
@@ -3176,6 +3176,9 @@ test('N5-DOBLE-PANEL y N5-CAT-GESTOR: mantiene geometría fija de dos tarjetas e
   await page.locator('#btn-guardar-catalogo-central').click();
   await confirmarAccionInstitucional(page, 'Guardar cambios');
   await createCatalogResponse;
+  const createCatalogNotification = page.locator('.swal2-popup.institutional-confirmation');
+  await expect(createCatalogNotification).toContainText('Borrador de catálogo creado correctamente.');
+  await aceptarNotificacionInstitucional(page, 'Operación completada');
   await expect(page.locator('#catalogo-seleccionado-titulo')).toHaveText('Canales de atención UAT');
   await expect(page.locator('.catalog-master')).toContainText('Canales de atención UAT');
   expect(createdCatalogPosts).toBe(1);
@@ -3193,6 +3196,9 @@ test('N5-DOBLE-PANEL y N5-CAT-GESTOR: mantiene geometría fija de dos tarjetas e
   await page.locator('#btn-guardar-cambios-catalogo').click();
   await confirmarAccionInstitucional(page, 'Guardar cambios');
   await saveDraftBatchResponse;
+  const saveDraftNotification = page.locator('.swal2-popup.institutional-confirmation');
+  await expect(saveDraftNotification).toContainText('Cambios del catálogo guardados correctamente.');
+  await aceptarNotificacionInstitucional(page, 'Operación completada');
   await expect(page.locator('.catalog-detail__body')).toContainText('Portal web');
 
   // A05-R5: edición directa de catálogo vigente (id=101, v1) sin POST /versiones; error 500 conserva cambios pendientes y reintento guarda
@@ -3214,6 +3220,7 @@ test('N5-DOBLE-PANEL y N5-CAT-GESTOR: mantiene geometría fija de dos tarjetas e
   });
   await page.locator('#btn-guardar-cambios-catalogo').click();
   await confirmarAccionInstitucional(page, 'Guardar cambios');
+  await aceptarNotificacionInstitucional(page, 'No se pudo completar la operación');
   await expect(page.locator('[data-catalog-pending-banner]')).toBeVisible();
   await expect(page.locator('#catalogo-seleccionado-titulo')).toHaveText('Área principal editada');
 
@@ -3223,6 +3230,9 @@ test('N5-DOBLE-PANEL y N5-CAT-GESTOR: mantiene geometría fija de dos tarjetas e
   await page.locator('#btn-guardar-cambios-catalogo').click();
   await confirmarAccionInstitucional(page, 'Guardar cambios');
   await retryDirectResponse;
+  const retryNotification = page.locator('.swal2-popup.institutional-confirmation');
+  await expect(retryNotification).toContainText('Cambios del catálogo guardados correctamente.');
+  await aceptarNotificacionInstitucional(page, 'Operación completada');
   expect(catalogEditRequests.filter(m => m === 'POST')).toHaveLength(0);
   expect(catalogosState.find(c => c.id === 101)?.nombre).toBe('Área principal editada');
   expect(catalogosState.find(c => c.id === 101)?.version).toBe(1);
@@ -3242,6 +3252,9 @@ test('N5-DOBLE-PANEL y N5-CAT-GESTOR: mantiene geometría fija de dos tarjetas e
   await page.locator('#btn-guardar-cambios-catalogo').click();
   await confirmarAccionInstitucional(page, 'Guardar cambios');
   await saveReorderBatch;
+  const reorderNotification = page.locator('.swal2-popup.institutional-confirmation');
+  await expect(reorderNotification).toContainText('Cambios del catálogo guardados correctamente.');
+  await aceptarNotificacionInstitucional(page, 'Operación completada');
   expect(catalogosState.filter(c => c.codigo === 'MR_TIPO_RIESGO' && c.estado === 'DRAFT')).toHaveLength(0);
 
   // A05-R5: diálogo de 3 acciones al salir con cambios pendientes (Continuar editando / Descartar cambios)

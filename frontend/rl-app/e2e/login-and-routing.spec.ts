@@ -593,6 +593,12 @@ test('navega entre bloques sin guardar y solo persiste con Guardar borrador', as
   });
   expect(payload.evaDataCalcJson).toBe('{}');
 
+  const notification = page.locator('.swal2-popup.institutional-confirmation');
+  await expect(notification).toBeVisible();
+  await expect(notification).toContainText('El borrador se guardó correctamente.');
+  await expect(page.locator('.institutional-confirmation')).toHaveCount(1);
+  await notification.getByRole('button', { name: 'Aceptar', exact: true }).click();
+  await expect(notification).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Editar Evaluación #301' })).toBeVisible();
   await expect(page.locator('[aria-label="Bloques funcionales de la evaluación"] [aria-current="step"]'))
     .toHaveAccessibleName('1. Identificación del riesgo');
