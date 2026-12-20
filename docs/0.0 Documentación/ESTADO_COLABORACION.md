@@ -8486,3 +8486,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Verificación:** revisión de diff y `git diff --check` PASS; pruebas/build locales no ejecutados por orden. Expediente/matriz/índice/manifiesto recalculados y verificados; push/readback y nuevo Gate pendientes.
 - **Preservación:** sin código productivo, Oracle institucional, `main`, producción o históricos; archivos no rastreados del propietario intactos y fuera del stage. Backup previo `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`.
 - **Aceptación:** UAT Javier y revisión CHAT pendientes. STOP P11; no iniciar P12.
+
+## ESTADO VIGENTE — 2026-12-19 18:10 -06:00 — COD — Issue #66 P11-R9, corrección E2E y Gate nuevo pendiente
+
+- **Punto y límites:** P11-R9 exclusivamente; P11 no está cerrado ni certificado; P12 `NOT_AUTHORIZED`.
+- **HEAD:** remoto/base `1c4c9fc68d9b7422f3e01187150c5dfadecddb7d`; corrección de specs `1d4c041c5e4f1bb0ee1603f4257c46de5d5552e4`. Solo se cambiaron `frontend/rl-app/e2e/login-and-routing.spec.ts` y `frontend/rl-app/e2e/matrices-uat-integral.spec.ts`.
+- **Hallazgos del Gate:** [50555045436](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50555045436) terminó FAILURE: backend 1.691 pass/19 skip/0 fail; Chromium 108 pass/7 skip/3 fail. Los tres fallos fueron diálogo institucional no aceptado en continuidad del borrador, copy esperado obsoleto en campo 39 y diálogo de operaciones de catálogo no aceptado. No se atribuyeron errores de persistencia/HTTP sin evidencia.
+- **Corrección/evidencia:** specs comprueban la notificación institucional renderizada, el copy observado y el host único; aceptan cada resultado modal antes de continuar. Se conservan operaciones y aserciones existentes. Expediente, matriz y hashes están bajo `docs/certificaciones/ISSUE-66-P11-R9-2026-12-19/`; índice y readback remoto pendientes.
+- **Pruebas:** ninguna ejecución local de pruebas/build/lint/Docker/XE/Playwright por instrucción. Revisión de diff y `git diff --check` PASS. El Gate del SHA consolidado debe ejecutarse en GitHub Actions y su resultado verificarse antes del reporte.
+- **Protecciones:** respaldo P11-R8 previamente verificado (manifiesto SHA-256 `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`); cambios no rastreados del propietario preservados fuera del stage. Oracle institucional, `main`, producción y funcionalidades administrativas aprobadas sin cambios.
+- **Siguiente:** stage selectivo, commit documental y único push consolidado; comprobar SHA remoto, observar el Gate sin cancelarlo ni duplicarlo y publicar evidencias en Issue #66. UAT visual/funcional Javier y revisión independiente CHAT pendientes.
