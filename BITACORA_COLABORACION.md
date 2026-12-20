@@ -1,3 +1,12 @@
+# 2026-12-19 19:10 -06:00 — COD — Issue #66 P11-R9: cinco expectativas Angular alineadas con el resultado institucional vigente
+
+- **Continuidad:** rama `desarrollo`; HEAD remoto del Gate `34c0b4901038ec5e6f826828ad054a95cb865ae0`; el Gate [50561078981](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50561078981) terminó `FAILURE` en frontend Angular. Source correctivo `33c35592ea76283cb1cd4e7857ef80bedef744ee`.
+- **Evidencia observada:** ESLint pasó; backend `1691 passed, 19 skipped, 0 failed`; Chromium E2E `111 passed, 7 skipped`; Angular `1346 passed, 5 failed` en cuatro specs. Los logs ubican fallos en expectativa anterior del icono/binding, signal de feedback desplazado por el servicio institucional, error de publicación ahora comunicado por `notify`, spy con llamada previa no aislada y copy desfasado.
+- **Corrección:** cuatro specs ahora comprueban el binding/icono actual, la respuesta del servicio institucional (incluido tipo informativo/error), una llamada nueva aislada para la edición local sin escritura, y el texto actual del borrador. Se conservan estados, contratos, operaciones y aserciones de persistencia. Cero cambios de producción.
+- **Pruebas locales:** no se ejecutaron tests, builds ni lint por orden. `git diff --check` focal PASS. El Gate que valide el delta nuevo aún no se ha ejecutado.
+- **Expediente:** undécimo Gate añadido a expediente/matriz; `SOURCE_CODE_SHA=33c35592ea76283cb1cd4e7857ef80bedef744ee`; índice, hashes, bitácora y estado en actualización. Bundle P11-R8 previamente verificado, SHA-256 `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`.
+- **Preservación/continuidad:** no se tocó Oracle institucional, `main`, producción ni las funciones administrativas; archivos no rastreados ajenos siguen fuera del stage. Publicar solo cambios focales y evidencia, comprobar readback y esperar el próximo Gate automático sin cancelarlo ni duplicarlo. P11 no certificado/cerrado; UAT de Javier y revisión CHAT pendientes; `P12=NOT_AUTHORIZED`.
+
 # 2026-12-19 18:41 -06:00 — COD — Issue #66 P11-R9: corrección del parsing ESLint tras Gate 50560108575
 
 - **Continuidad:** `desarrollo`; HEAD remoto inicial `b476005d97f7b66649ad64493a054b9a3eefd243`; Gate [50560108575](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50560108575) concluyó `FAILURE` en ESLint. El parser señaló la línea 7 de `matrices-riesgos.component.evaluaciones-tabla.spec.ts`: import anidado dentro del import multilinea de modelos.

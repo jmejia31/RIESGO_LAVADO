@@ -8516,3 +8516,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Documentación y custodia:** expediente, matriz, `INDEX.json`, `SHA256SUMS.txt`, bitácora y este estado actualizados; `EVIDENCE_COMMIT_SHA=89223c4c560d385666c402b4c8141385f9a237a9`; bundle P11-R8 previamente verificado, manifiesto `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`.
 - **Protecciones:** preservar artefactos no rastreados ajenos fuera del stage. Oracle institucional, producción, `main` y operaciones administrativas aprobadas sin cambios. UAT Javier y revisión independiente CHAT pendientes.
 - **Continuación:** verificar expediente/hash/index; commit selectivo y único push, confirmar SHA remoto y observar el Gate generado sin cancelarlo ni repetirlo. No cerrar P11 ni iniciar P12.
+
+## ESTADO VIGENTE — 2026-12-19 19:10 -06:00 — COD — Issue #66 P11-R9, expectativas de CI corregidas; Gate pendiente
+
+- **Punto:** P11-R9 exclusivamente; P11 no cerrado/no certificado; P12 `NOT_AUTHORIZED`.
+- **Continuidad:** Gate [50561078981](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50561078981) sobre `34c0b4901038ec5e6f826828ad054a95cb865ae0` terminó `FAILURE`. ESLint pasó; backend 1.691 pass/19 skip/0 fail; E2E Chromium 111 pass/7 skip; suite Angular 1.346 pass/5 fail.
+- **Causa y fix:** cinco aserciones desfasadas o mezcladas, clasificadas en `docs/certificaciones/ISSUE-66-P11-R9-2026-12-19/expediente.md`. Commit `33c35592ea76283cb1cd4e7857ef80bedef744ee` modifica cuatro specs solamente; comprueba el icono real, uso de `InstitutionalNotificationService` e información/error emitidos, aislamiento de la edición local, y copy vigente. Producto sin cambios.
+- **Verificación local:** sin pruebas/build/lint por instrucción. `git diff --check` PASS para el delta focal. El Gate posterior al fix sigue pendiente.
+- **Documentación/custodia:** expediente, matriz, índice, hashes, bitácora y estado se actualizan; manifiesto P11-R8 previamente verificado `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`.
+- **Límites:** conservar no rastreados del propietario fuera del stage; sin cambios Oracle institucional, `main`, producción o funciones administrativas. UAT Javier y revisión independiente CHAT pendientes.
+- **Siguiente:** verificar JSON/manifest, stage selectivo, commit documental y push único del delta; confirmar SHA remoto y esperar sin cancelar ni duplicar el Gate que genera el push. No cerrar P11 ni iniciar P12.

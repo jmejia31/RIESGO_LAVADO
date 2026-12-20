@@ -1069,16 +1069,16 @@
       "status": "PENDING_FINAL_GITHUB_GATE_AND_OWNER_UAT",
       "author": "COD",
       "base_sha": "3c0769e8a1b771f1592a06862809b3b28ca0feb5",
-      "source_code_sha": "949ced1183a04afbd353fa7138efbf3f7f51b2f3",
-      "evidence_commit_sha": "89223c4c560d385666c402b4c8141385f9a237a9",
-      "evidence_sha256": "18930ab5691c5ddccf28c6437870a492c8d1d8b34f8007096e523a96fba3e8ff",
+      "source_code_sha": "33c35592ea76283cb1cd4e7857ef80bedef744ee",
+      "evidence_commit_sha": "PENDING_CURRENT_EVIDENCE_COMMIT",
+      "evidence_sha256": "25df4e2653cf034a59256ac6b32fcb0f931211ba36d1e03747b684e6d21c0b91",
       "evidence_manifest": "ISSUE-66-P11-R9-2026-12-19/SHA256SUMS.txt",
       "issue": "https://github.com/jmejia31/RIESGO_LAVADO/issues/66",
       "github_evidence_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/ISSUE-66-P11-R9-2026-12-19/expediente.md",
       "github_evidence_index_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/INDEX.json",
       "github_signoff_url": "https://github.com/jmejia31/RIESGO_LAVADO/issues/66",
       "github_remote_verified": "PENDING_FINAL_PUSH_READBACK",
-      "quality_gate_status": "GATE_505446_FAILURE_TYPESCRIPT;GATE_505459_FAILURE_E2E;GATE_505480_FAILURE_E2E_COPY;GATE_505492_FAILURE_BLOCK7_TRANSITION_OVERLAY;GATE_505505_FAILURE_H08_LIFECYCLE_NOTICE;GATE_505517_FAILURE_P0_DIRECT_E2E_STALE_LOCAL_BANNER;GATE_505535_FAILURE_H08_VERSION_DELETE_STALE_LOCAL_STATUS;GATE_505550_FAILURE_LOGIN_ROUTING_NOTICE;BLOCK3_COPY_MISMATCH;N5_CATALOG_NOTICE;BACKEND_1691_PASS_19_SKIP;E2E_108_PASS_7_SKIP_3_FAIL;REMEDIATION_1D4C041C;GATE_505579_FAILURE_ANGULAR_UNIT_SPECS_MISSING_IMPORTS;BACKEND_1691_PASS_19_SKIP;TARGET_E2E_3_PASS;NPM_AUDIT_PASS;REMEDIATION_DC3BAAD7;GATE_505601_FAILURE_ESLINT_PARSE_LINE7;NPM_AUDITS_GOV_ANALYZERS_SUCCESS;REMEDIATION_949CED11;FINAL_GATE_PENDING",
+      "quality_gate_status": "GATE_505446_FAILURE_TYPESCRIPT;GATE_505459_FAILURE_E2E;GATE_505480_FAILURE_E2E_COPY;GATE_505492_FAILURE_BLOCK7_TRANSITION_OVERLAY;GATE_505505_FAILURE_H08_LIFECYCLE_NOTICE;GATE_505517_FAILURE_P0_DIRECT_E2E_STALE_LOCAL_BANNER;GATE_505535_FAILURE_H08_VERSION_DELETE_STALE_LOCAL_STATUS;GATE_505550_FAILURE_LOGIN_ROUTING_NOTICE;BLOCK3_COPY_MISMATCH;N5_CATALOG_NOTICE;BACKEND_1691_PASS_19_SKIP;E2E_108_PASS_7_SKIP_3_FAIL;REMEDIATION_1D4C041C;GATE_505579_FAILURE_ANGULAR_UNIT_SPECS_MISSING_IMPORTS;BACKEND_1691_PASS_19_SKIP;TARGET_E2E_3_PASS;NPM_AUDIT_PASS;REMEDIATION_DC3BAAD7;GATE_505601_FAILURE_ESLINT_PARSE_LINE7;NPM_AUDITS_GOV_ANALYZERS_SUCCESS;REMEDIATION_949CED11;GATE_505610_FAILURE_ANGULAR_5_STALE_EXPECTATIONS;BACKEND_1691_PASS_19_SKIP;CHROMIUM_111_PASS_7_SKIP;REMEDIATION_33C35592;FINAL_GATE_PENDING",
       "quality_gate_run_id": null,
       "quality_gate_sha": "PENDING_FINAL_PUBLISHED_SHA",
       "quality_gate_url": "PENDING_FINAL_GITHUB_ACTIONS",
@@ -1134,10 +1134,14 @@
       "tenth_quality_gate_sha": "b476005d97f7b66649ad64493a054b9a3eefd243",
       "tenth_quality_gate_status": "FAILURE_FRONTEND_ESLINT_PARSER_IDENTIFIER_EXPECTED_LINE7;POST_ESLINT_VALIDATIONS_SKIPPED;NPM_AUDITS_AND_PRIOR_CONTROLS_SUCCESS",
       "tenth_remediation_source_sha": "949ced1183a04afbd353fa7138efbf3f7f51b2f3",
+      "eleventh_quality_gate_run_id": 50561078981,
+      "eleventh_quality_gate_sha": "34c0b4901038ec5e6f826828ad054a95cb865ae0",
+      "eleventh_quality_gate_status": "FAILURE_ANGULAR_5_EXPECTATION_FAILURES;ESLINT_PASS;BACKEND_1691_PASS_19_SKIP_0_FAIL;CHROMIUM_111_PASS_7_SKIP",
+      "eleventh_remediation_source_sha": "33c35592ea76283cb1cd4e7857ef80bedef744ee",
       "final_quality_gate_run_id": null,
       "final_quality_gate_sha": "PENDING_FINAL_PUBLISHED_SHA"
     }
   ],
   "last_updated": "2026-12-19",
-  "last_update_note": "Issue #66 P11-R9: Gate 50560108575 falló en ESLint por un import anidado incorrectamente en matrices-riesgos.component.evaluaciones-tabla.spec.ts línea 7. El source 949ced11 lo mueve a una declaración de nivel superior; Gate del SHA consolidado pendiente."
+  "last_update_note": "Issue #66 P11-R9: Gate 50561078981 pasó ESLint, backend 1691/19 y E2E 111/7, pero encontró cinco expectativas Angular desfasadas. Los cuatro specs fueron alineados al icono, notificaciones institucionales, aislamiento del spy y copy actuales en source 33c35592; nuevo Gate pendiente."
 }

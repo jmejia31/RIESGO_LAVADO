@@ -5,9 +5,9 @@
 **Issue:** [#66](https://github.com/jmejia31/RIESGO_LAVADO/issues/66)
 **Orden:** [P11-R9](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7874591359)
 **SHA base observado:** `3c0769e8a1b771f1592a06862809b3b28ca0feb5`
-**SOURCE_CODE_SHA:** `949ced1183a04afbd353fa7138efbf3f7f51b2f3`
-**EVIDENCE_COMMIT_SHA:** `89223c4c560d385666c402b4c8141385f9a237a9`
-**Quality Gate del SHA efectivo:** los Gate fallidos 50544619950–50560108575 tienen causa y alcance documentados; el décimo fue corregido con un delta de una línea y el Gate del SHA consolidado está pendiente
+**SOURCE_CODE_SHA:** `33c35592ea76283cb1cd4e7857ef80bedef744ee`
+**EVIDENCE_COMMIT_SHA:** se registrará junto con el readback de este suplemento
+**Quality Gate del SHA efectivo:** los Gate fallidos 50544619950–50561078981 tienen causa y alcance documentados; el undécimo detectó cinco expectativas Angular desfasadas y el delta de pruebas está publicado; Gate siguiente pendiente
 **P11 cerrado/certificado:** NO
 **P12:** `NOT_AUTHORIZED`
 
@@ -155,3 +155,19 @@ El gate confirma como exitosos instalación reproducible, controles de paquetes/
 El commit fuente `949ced1183a04afbd353fa7138efbf3f7f51b2f3` mueve ese import existente fuera del bloque de tipos, en un único spec. No cambia aplicación, servicios, providers, aserciones ni datos de prueba. El cambio pasó `git diff --cached --check`; no se ejecutaron pruebas, build ni lint local por la orden vigente. El Gate automático del SHA consolidado sigue pendiente.
 
 `SOURCE_CODE_SHA=949ced1183a04afbd353fa7138efbf3f7f51b2f3`. P11 continúa abierto y sin certificación; la UAT de Javier y la revisión independiente de CHAT siguen pendientes. No se modificaron las funcionalidades administrativas aprobadas, Oracle institucional, `main` ni producción. `P12=NOT_AUTHORIZED`.
+
+## Undécimo Quality Gate: cinco expectativas de tests Angular desfasadas
+
+El Gate [50561078981](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50561078981), sobre `34c0b4901038ec5e6f826828ad054a95cb865ae0`, pasó ESLint y terminó `FAILURE` en la suite frontend. Backend reportó 1.691 aprobadas, 19 omitidas y 0 fallidas; los E2E Chromium reportaron 111 aprobadas y 7 omitidas. Angular reportó 1.346 aprobadas y 5 fallidas en cuatro archivos (115 archivos/specs; 1.351 pruebas). No se encontró un fallo productivo en las trazas: las fallas fueron contratos de test que no correspondían al componente/copy actual o un spy no aislado.
+
+1. `ux-action-icon-only.regression.spec.ts`: aún esperaba la expresión anterior que contemplaba un estado `exito` en el feedback del constructor. El HTML actual asigna `reject` a error y `view` a información; la corrección afirma el `<app-action-icon>` y su binding reales.
+2. `form-builder-catalog-management.spec.ts`: la baja diferida limpia `feedbackCatalogo` y notifica por `InstitutionalNotificationService` con tipo informativo, sin declarar éxito persistido. La spec buscaba el signal anterior; ahora comprueba la llamada, título, copy, icono `info`, estado local vacío y ausencia de notificación `success`, preservando la aserción de payload y persistencia diferida.
+3. `configuracion-calculo.component.spec.ts` (publicación): el rechazo de auditoría usa `fallar(..., 'error')`, que comunica mediante el servicio institucional y mantiene `error()` vacío. El test ahora exige el aviso institucional de error, mensaje, variante `danger` y que el recurso permanezca `APPROVED`.
+4. La misma spec (N5-CAT-GESTOR): el test esperaba cero notificaciones durante una edición local, pero conservaba en el spy el resultado de la creación exitosa del borrador ocurrida antes. La prueba ahora acredita esa notificación y limpia el spy justo antes de editar, manteniendo la expectativa de que la edición local no genera resultado ni escritura.
+5. `matrices-riesgos.component.uat-f6.5-regression.spec.ts`: el texto vigente es “Los cambios de la evaluación se guardaron y verificaron correctamente.”; el test afirmaba una frase antigua con participio “guardados”. Solo se alinea el fragmento esperado; la comprobación del diálogo institucional y la relectura del detalle permanecen.
+
+El commit `33c35592ea76283cb1cd4e7857ef80bedef744ee` cambia exclusivamente esos cuatro specs. No modifica código productivo, notificaciones, servicios, contratos, roles, operaciones administrativas ni datos. Conserva o fortalece aserciones: comprueba la notificación institucional en errores y resultados, valida el icono real, evita falsos positivos por llamadas anteriores y mantiene el estado de publicación.
+
+La ejecución local de pruebas, lint y build no se realizó por instrucción. La revisión de los logs CI y `git diff --check` del delta de tests fueron satisfactorios. La actualización del expediente y el manifest hash se verifican antes de publicarse. El Quality Gate automático del SHA consolidado sigue pendiente; no se considera que los cinco casos hayan pasado aún.
+
+`SOURCE_CODE_SHA=33c35592ea76283cb1cd4e7857ef80bedef744ee`. P11 sigue abierto/no certificado; UAT Javier y revisión independiente CHAT pendientes; `P12=NOT_AUTHORIZED`. No hubo cambios Oracle institucional, `main`, producción o funciones administrativas.
