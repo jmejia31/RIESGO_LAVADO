@@ -5,9 +5,9 @@
 **Issue:** [#66](https://github.com/jmejia31/RIESGO_LAVADO/issues/66)
 **Orden:** [P11-R9](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7874591359)
 **SHA base observado:** `3c0769e8a1b771f1592a06862809b3b28ca0feb5`
-**SOURCE_CODE_SHA:** `94b8975e1fa7a9c1c23399f9637103e49d497f7e`
-**EVIDENCE_COMMIT_SHA:** se informará en el comentario final de Issue #66
-**Quality Gate del SHA efectivo:** cinco Gate fallidos con causas documentadas; correcciones E2E puntuales publicadas y Gate definitivo pendiente
+**SOURCE_CODE_SHA:** `949ced1183a04afbd353fa7138efbf3f7f51b2f3`
+**EVIDENCE_COMMIT_SHA:** se registrará en el comentario final de Issue #66 y el índice remoto después del push
+**Quality Gate del SHA efectivo:** los Gate fallidos 50544619950–50560108575 tienen causa y alcance documentados; el décimo fue corregido con un delta de una línea y el Gate del SHA consolidado está pendiente
 **P11 cerrado/certificado:** NO
 **P12:** `NOT_AUTHORIZED`
 
@@ -145,3 +145,13 @@ El commit fuente correctivo `dc3baad7c83b2829df54d97f1ebd12b2cc479f19` añade so
 No se ejecutaron tests, builds, lint, Docker, XE ni Playwright local por instrucción. `git -c core.whitespace=cr-at-eol diff --check` pasó para el delta de imports. El Gate del nuevo SHA publicado queda pendiente; su resultado será la única fuente para afirmar si la compilación y suites ahora pasan. Se preservan los resultados históricos y el Gate 505579 como rojo.
 
 `SOURCE_CODE_SHA=dc3baad7c83b2829df54d97f1ebd12b2cc479f19`. P11 no se declara cerrado ni certificado; UAT Javier y revisión CHAT pendientes; P12 no autorizado.
+
+## Décimo Quality Gate: sintaxis de import en una spec Angular
+
+El Gate [50560108575](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50560108575), sobre el commit documental `b476005d97f7b66649ad64493a054b9a3eefd243`, terminó `FAILURE` en el paso bloqueante `Run frontend ESLint as blocking gate`. ESLint reportó únicamente `Parsing error: Identifier expected` en la línea 7 de `matrices-riesgos.component.evaluaciones-tabla.spec.ts`: el import del servicio institucional había quedado dentro del import multilinea de modelos. No es una regresión de producto ni un problema de las aserciones.
+
+El gate confirma como exitosos instalación reproducible, controles de paquetes/picomatch, auditorías npm de producción y árbol completo, GOV-02/GOV-03, integridad UTF-8/workbook y analizadores .NET. Por fallar ESLint, omitió las validaciones posteriores (database/API, compilación y pruebas frontend, XE, E2E y contenedores); no se atribuye resultado a esas etapas. La limpieza de contenedores completó y el control final de la auditoría npm reportó éxito.
+
+El commit fuente `949ced1183a04afbd353fa7138efbf3f7f51b2f3` mueve ese import existente fuera del bloque de tipos, en un único spec. No cambia aplicación, servicios, providers, aserciones ni datos de prueba. El cambio pasó `git diff --cached --check`; no se ejecutaron pruebas, build ni lint local por la orden vigente. El Gate automático del SHA consolidado sigue pendiente.
+
+`SOURCE_CODE_SHA=949ced1183a04afbd353fa7138efbf3f7f51b2f3`. P11 continúa abierto y sin certificación; la UAT de Javier y la revisión independiente de CHAT siguen pendientes. No se modificaron las funcionalidades administrativas aprobadas, Oracle institucional, `main` ni producción. `P12=NOT_AUTHORIZED`.

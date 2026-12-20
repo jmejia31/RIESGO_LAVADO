@@ -1,3 +1,12 @@
+# 2026-12-19 18:41 -06:00 — COD — Issue #66 P11-R9: corrección del parsing ESLint tras Gate 50560108575
+
+- **Continuidad:** `desarrollo`; HEAD remoto inicial `b476005d97f7b66649ad64493a054b9a3eefd243`; Gate [50560108575](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50560108575) concluyó `FAILURE` en ESLint. El parser señaló la línea 7 de `matrices-riesgos.component.evaluaciones-tabla.spec.ts`: import anidado dentro del import multilinea de modelos.
+- **Causa y cambio:** commit fuente `949ced1183a04afbd353fa7138efbf3f7f51b2f3` mueve el import existente de `InstitutionalNotificationService` a nivel superior en ese único spec. Sin cambio productivo, de aserciones, API, permisos, Oracle, `main` o producción.
+- **Evidencia CI:** instalación reproducible, verificaciones de dependencias, auditorías npm, GOV-02/GOV-03, integridad de texto/workbook y analizadores .NET completaron en éxito. ESLint falló por parsing. Validaciones de DB/API, build, pruebas Angular/XE/E2E y contenedores posteriores fueron omitidas; no se acreditan. Control final de auditoría y limpieza de contenedores reportaron éxito.
+- **Pruebas locales:** no ejecutadas, según orden. `git diff --cached --check` PASS para la corrección source; revisión focal confirma el import separado. Gate del SHA consolidado pendiente.
+- **Expediente:** actualizados el décimo hallazgo en expediente/matriz, índice, manifiesto y estado colaborativo; hashes se verificarán antes del commit. Respaldo P11-R8 previamente verificado: `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`.
+- **Estado/publicación:** `SOURCE_CODE_SHA=949ced1183a04afbd353fa7138efbf3f7f51b2f3`. Archivos no rastreados ajenos permanecen intactos/fuera del stage. Documentación y un solo push/readback aún pendientes; esperar el único Gate que genere el SHA consolidado, sin cancelarlo ni duplicarlo. `P11_CLOSED=NO`; `P11_CERTIFIED=NO`; UAT Javier y revisión CHAT pendientes; `P12=NOT_AUTHORIZED`.
+
 # 2026-12-19 18:34 -06:00 — COD — Issue #66 P11-R9: reparación de imports TypeScript señalados por Gate 50557905919
 
 - **Continuidad:** rama `desarrollo`; baseline publicado/readback `f158f8377c1006356266e99d19917548a9d6b0c9`; `SOURCE_CODE_SHA=dc3baad7c83b2829df54d97f1ebd12b2cc479f19` (14 specs, 14 líneas de import).

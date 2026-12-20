@@ -8506,3 +8506,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Evidencias:** expediente R9, matriz, sidecar SHA-256, INDEX, bitácora y estado se actualizan para registrar Gate 505579 y su delta correctivo. Respaldo P11-R8 verificado (manifiesto `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`).
 - **Límites:** preservar archivos ajenos sin rastrear; sin cambios de producción, API, Oracle institucional, `main`, permisos ni funcionalidades aprobadas. UAT Javier y revisión independiente CHAT pendientes.
 - **Siguiente:** consolidar docs con el fix, publicar un push, verificar remote SHA y esperar resultado de CI; no cerrar P11 ni iniciar P12.
+
+## ESTADO VIGENTE — 2026-12-19 18:41 -06:00 — COD — Issue #66 P11-R9, parsing ESLint corregido; Gate pendiente
+
+- **Punto:** P11-R9 exclusivamente; P11 abierto/no certificado; P12 `NOT_AUTHORIZED`.
+- **HEAD/fix:** baseline remoto `b476005d97f7b66649ad64493a054b9a3eefd243`; `SOURCE_CODE_SHA=949ced1183a04afbd353fa7138efbf3f7f51b2f3`. Cambio de una línea de import en `matrices-riesgos.component.evaluaciones-tabla.spec.ts`; sin código productivo ni aserciones.
+- **Gate previo:** [50560108575](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50560108575) `FAILURE` únicamente en parser ESLint (`Identifier expected`, línea 7). Controles npm, integridad, GOV-02/GOV-03 y analyzers .NET pasaron; build/tests posteriores se omitieron. Detalle exacto en `docs/certificaciones/ISSUE-66-P11-R9-2026-12-19/expediente.md`.
+- **Validación:** no se ejecutaron tests, build ni lint local. `git diff --cached --check` PASS para el cambio fuente. El Gate automático del SHA que se publique sigue pendiente.
+- **Documentación y custodia:** expediente, matriz, `INDEX.json`, `SHA256SUMS.txt`, bitácora y este estado en actualización; bundle P11-R8 previamente verificado, manifiesto `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`.
+- **Protecciones:** preservar artefactos no rastreados ajenos fuera del stage. Oracle institucional, producción, `main` y operaciones administrativas aprobadas sin cambios. UAT Javier y revisión independiente CHAT pendientes.
+- **Continuación:** verificar expediente/hash/index; commit selectivo y único push, confirmar SHA remoto y observar el Gate generado sin cancelarlo ni repetirlo. No cerrar P11 ni iniciar P12.
