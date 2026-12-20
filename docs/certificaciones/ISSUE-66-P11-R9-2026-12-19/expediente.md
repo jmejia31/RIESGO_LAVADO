@@ -132,3 +132,16 @@ No se ejecutaron pruebas, builds, lint, Docker, Oracle XE ni Playwright locales 
 ## Estado de publicación actualizado
 
 `SOURCE_CODE_SHA=1d4c041c5e4f1bb0ee1603f4257c46de5d5552e4`. La corrección residual es solo de tests E2E; la implementación de notificaciones institucionales ya publicada se conserva. El Gate `50555045436` se registra como fallo real y sus tres fallos están clasificados arriba. El Gate del SHA consolidado y el readback remoto de este expediente quedan pendientes de la publicación única. `P11_CLOSED=NO`; `P11_CERTIFIED=NO`; `OWNER_UAT=PENDING`; `CHAT_REVIEW=PENDING`; `P12=NOT_AUTHORIZED`.
+
+
+## Noveno Quality Gate: imports ausentes del servicio institucional en specs Angular
+
+El Gate [50557905919](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50557905919), sobre `f158f8377c1006356266e99d19917548a9d6b0c9`, terminó `FAILURE` en `Run repository quality gates`. La verificación de alcance/control-files pasó. Backend: 1.691 aprobadas, 19 omitidas, 0 fallidas; auditoría npm completa: `found 0 vulnerabilities` y `SECURITY_AUDIT=PASS_FULL_TREE`.
+
+Los tres casos E2E que fallaron en el Gate anterior sí pasaron en este run: navegación y guardado de borrador (`login-and-routing`, caso 34); persistencia/copy del campo 39 (`matrices-uat-integral`, caso 84); gestión del catálogo y aceptación de sus avisos (`matrices-uat-integral`, caso 88). El bloqueo restante ocurrió después, al compilar las pruebas unitarias Angular: 14 specs de `MatricesRiesgosComponent` usaban `InstitutionalNotificationService` en `TestBed.overrideProvider`/`TestBed.inject` sin importarlo. TypeScript informó TS2304/TS2552; dos usos adicionales recibieron `unknown` (TS18046/TS2571) por el mismo tipo no resuelto. La recolección de pruebas/cobertura frontend terminó con error en `tools/run_quality_gates.ps1:193`; no se llegó a ejecutar la suite Angular completa.
+
+El commit fuente correctivo `dc3baad7c83b2829df54d97f1ebd12b2cc479f19` añade solo el import real del servicio a las 14 specs que aparecen en los diagnósticos CI: ciclo de vida, filtros, integración, paginación, tabla, familias, persistencia, operaciones, renderer dinámico, componente principal, pestañas independientes, UAT F6.5, UI-FAM1 y workflow. No cambia producción, providers, asserts, comportamiento funcional ni el servicio institucional. La importación tipa también las inyecciones que originaban los errores `unknown`.
+
+No se ejecutaron tests, builds, lint, Docker, XE ni Playwright local por instrucción. `git -c core.whitespace=cr-at-eol diff --check` pasó para el delta de imports. El Gate del nuevo SHA publicado queda pendiente; su resultado será la única fuente para afirmar si la compilación y suites ahora pasan. Se preservan los resultados históricos y el Gate 505579 como rojo.
+
+`SOURCE_CODE_SHA=dc3baad7c83b2829df54d97f1ebd12b2cc479f19`. P11 no se declara cerrado ni certificado; UAT Javier y revisión CHAT pendientes; P12 no autorizado.

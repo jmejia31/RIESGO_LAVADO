@@ -8496,3 +8496,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Pruebas:** ninguna ejecución local de pruebas/build/lint/Docker/XE/Playwright por instrucción. Revisión de diff y `git diff --check` PASS. El Gate del SHA consolidado debe ejecutarse en GitHub Actions y su resultado verificarse antes del reporte.
 - **Protecciones:** respaldo P11-R8 previamente verificado (manifiesto SHA-256 `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`); cambios no rastreados del propietario preservados fuera del stage. Oracle institucional, `main`, producción y funcionalidades administrativas aprobadas sin cambios.
 - **Siguiente:** stage selectivo, commit documental y único push consolidado; comprobar SHA remoto, observar el Gate sin cancelarlo ni duplicarlo y publicar evidencias en Issue #66. UAT visual/funcional Javier y revisión independiente CHAT pendientes.
+
+## ESTADO VIGENTE — 2026-12-19 18:34 -06:00 — COD — Issue #66 P11-R9, imports de specs corregidos; Gate siguiente pendiente
+
+- **Punto:** P11-R9 exclusivamente; P11 abierto/no certificado; P12 `NOT_AUTHORIZED`.
+- **Fuente:** Gate fallido `50557905919` sobre `f158f8377c1006356266e99d19917548a9d6b0c9`; fix local `dc3baad7c83b2829df54d97f1ebd12b2cc479f19` (14 specs Angular, solo imports de `InstitutionalNotificationService`).
+- **Causa comprobada:** los tres E2E anteriormente fallidos pasaron en ese Gate. Luego Angular no pudo compilar 14 specs que referenciaban el servicio sin import; 2 errores `unknown` son consecuencias del tipo no resuelto. Backend 1.691 PASS/19 SKIP/0 FAIL, npm audit full tree PASS. Suite Angular completa no ejecutada por esos errores.
+- **Verificación:** `git -c core.whitespace=cr-at-eol diff --check` PASS. No tests/build/lint/Docker/XE/Playwright locales por instrucción. Gate nuevo pendiente en GitHub Actions.
+- **Evidencias:** expediente R9, matriz, sidecar SHA-256, INDEX, bitácora y estado se actualizan para registrar Gate 505579 y su delta correctivo. Respaldo P11-R8 verificado (manifiesto `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`).
+- **Límites:** preservar archivos ajenos sin rastrear; sin cambios de producción, API, Oracle institucional, `main`, permisos ni funcionalidades aprobadas. UAT Javier y revisión independiente CHAT pendientes.
+- **Siguiente:** consolidar docs con el fix, publicar un push, verificar remote SHA y esperar resultado de CI; no cerrar P11 ni iniciar P12.

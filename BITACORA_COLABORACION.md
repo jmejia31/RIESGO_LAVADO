@@ -1,3 +1,12 @@
+# 2026-12-19 18:34 -06:00 — COD — Issue #66 P11-R9: reparación de imports TypeScript señalados por Gate 50557905919
+
+- **Continuidad:** rama `desarrollo`; baseline publicado/readback `f158f8377c1006356266e99d19917548a9d6b0c9`; `SOURCE_CODE_SHA=dc3baad7c83b2829df54d97f1ebd12b2cc479f19` (14 specs, 14 líneas de import).
+- **Gate observado:** [50557905919](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50557905919) FAILURE. Backend 1.691 pass/19 skip/0 fail y auditoría npm completa PASS. Los tres E2E corregidos en el cambio previo pasaron (login y borrador; campo 39; gestor de catálogo). La compilación de tests Angular falló con TS2304/TS2552 en 14 specs por omitir el import de `InstitutionalNotificationService`, más TS18046/TS2571 derivados en dos specs; la suite Angular no alcanzó ejecución completa.
+- **Corrección:** únicamente se incorporó el import institucional ya existente en 14 `matrices-riesgos.component.*.spec.ts`. No se alteraron producto, providers, contratos ni assertions.
+- **Verificación:** `git -c core.whitespace=cr-at-eol diff --check` PASS; no se ejecutaron pruebas/build/lint/Docker/XE/Playwright locales por orden. Expediente, matriz e hashes incorporan el noveno Gate; la siguiente ejecución automática sobre el SHA efectivo está pendiente.
+- **Preservación:** cambios no rastreados del propietario permanecen intactos y fuera de stage; Oracle institucional, `main`, producción, funciones aprobadas y permisos sin cambios. Bundle P11-R8 y manifiesto previamente verificados (`1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`).
+- **Continuación:** stage selectivo de los 14 specs y documentos de evidencia, commit documental, único push del delta correctivo, readback y observación del Gate sin duplicarlo/cancelarlo. `P11_CLOSED=NO`; `P11_CERTIFIED=NO`; `P12=NOT_AUTHORIZED`; UAT Javier y revisión CHAT pendientes.
+
 # 2026-12-19 18:10 -06:00 — COD — Issue #66 P11-R9: corrección de tres consumidores E2E tras Gate 50555045436
 
 - **Continuidad y estado Git:** rama `desarrollo`; baseline remoto confirmado después de `git fetch origin desarrollo`: `1c4c9fc68d9b7422f3e01187150c5dfadecddb7d`; corrección E2E ya registrada en `1d4c041c5e4f1bb0ee1603f4257c46de5d5552e4` (dos specs). Se conservan sin stage los archivos no rastreados ajenos del propietario.
