@@ -16093,3 +16093,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Pruebas:** no se ejecutaron localmente por orden. El log CI identifica exactamente un fallo residual. `git diff --check` para el cambio focal PASS; Gate nuevo aún no disponible.
 - **Custodia/publicación:** el expediente y SHA-256 se actualizan; stage selectivo únicamente. Elementos ajenos no rastreados preservados fuera del stage; respaldo P11-R8 verificado con manifiesto `1AC7FB9CAFF02FE1CDEF84AA23B296F64C8068A4AEAB5CD5EF01BACBB7BA9129`. Push/readback y siguiente Quality Gate pendientes.
 - **Límites:** sin Oracle institucional, `main`, producción, roles, flujos o funciones administrativas modificados. P11 abierto/no certificado; UAT Javier y revisión CHAT pendientes; P12 `NOT_AUTHORIZED`.
+
+## 2026-12-20 15:24 -06:00 — COD — Issue #66 P11-R10: disclosure institucional del detalle técnico
+
+- Continuidad verificada: desarrollo en 6fb9c2bdfa68ef300951b68dc41eddc6fbe5e82a, igual a origin/desarrollo; backup remoto baseline ae24aff5132ffccd94e2f9f9a250df7d986547c intacto. El bundle conserva historia completa y su SHA-256 es 2EFDE3D9D4273AE141627932DFB1794E72716E03D953B1B499D7545250F451E2.
+- Gate observado: [50680436303](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50680436303) FAILURE únicamente en inventario B04 de la plantilla de Configuración de cálculo. Los pasos de build/analyzers/ESLint y suites XE/Excel señaladas en el run terminaron SUCCESS; se registran como evidencia del run, no como Gate PASS.
+- Corrección: se sustituyeron disclosures nativas de la plantilla por botones de expansión con iconos institucionales, ARIA, IDs únicos y detalle técnico oculto hasta su apertura. No se modifican consultas ni reglas o datos funcionales. Revisión de fuente y git diff --check realizados; no se ejecutaron tests/build localmente.
+- Archivos de esta corrección: rontend/rl-app/src/app/features/admin/matrices-riesgos/pages/configuracion-calculo/configuracion-calculo.component.html y .ts; expediente y sidecar en docs/certificaciones/ISSUE-66-P11-R10-2026-12-20/.
+- Publicación selectiva y Gate nuevo pendientes. No rastreados ajenos preservados. Sin Oracle institucional, main, producción ni cambios de históricos. P11 no certificado/cerrado; Javier/CHAT pendientes; P12 NOT_AUTHORIZED.

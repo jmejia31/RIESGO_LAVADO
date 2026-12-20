@@ -265,6 +265,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
   readonly catalogoUsagesCargando = signal(false);
   readonly catalogoUsagesVerificadas = signal(false);
   readonly catalogoUsagesError = signal<string | null>(null);
+  readonly detallesTecnicosAbiertos = signal<ReadonlySet<string>>(new Set());
   readonly modoCatalogo = signal<'none' | 'create' | 'edit'>('none');
   readonly modoElementoCatalogo = signal<'none' | 'create' | 'edit'>('none');
   readonly elementoCatalogoEditando = signal<ElementoCatalogoMatrices | null>(null);
@@ -2621,6 +2622,19 @@ export class ConfiguracionCalculoComponent implements OnInit {
 
   usoClave(usage: RecursoCalculoUsoDto): string {
     return `${usage.publicacionId ?? ''}|${usage.versionFormularioId ?? ''}|${usage.consumidorVersionId}|${usage.campoClave ?? ''}|${usage.revisionCatalogoId ?? ''}`;
+  }
+
+  detalleTecnicoAbierto(clave: string): boolean {
+    return this.detallesTecnicosAbiertos().has(clave);
+  }
+
+  alternarDetalleTecnico(clave: string): void {
+    this.detallesTecnicosAbiertos.update(actuales => {
+      const siguientes = new Set(actuales);
+      if (siguientes.has(clave)) siguientes.delete(clave);
+      else siguientes.add(clave);
+      return siguientes;
+    });
   }
 
   seleccionarDependencia(item: DependenciaRecursoCalculoDto, checked: boolean): void {

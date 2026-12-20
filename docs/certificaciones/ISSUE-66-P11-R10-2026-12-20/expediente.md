@@ -62,3 +62,14 @@ El stage se hará por lista explícita. Archivos del propietario/no rastreados, 
 **Revisión independiente:** pendiente de CHAT.
 **P11 integral:** abierta por los remanentes multiusuario previamente identificados.
 **P12:** `NOT_AUTHORIZED`.
+
+## Addendum CI — remanente B04 de Configuración de cálculo (2026-12-20 15:24 -06:00)
+
+- **HEAD de continuidad:** 6fb9c2bdfa68ef300951b68dc41eddc6fbe5e82a; origin/desarrollo y HEAD coinciden. La referencia remota de respaldo sigue en ae24aff5132ffccd94e2f9f9a250df7d986547c; el bundle local vuelve a verificarse como historia completa/recuperable, SHA-256 2EFDE3D9D4273AE141627932DFB1794E72716E03D953B1B499D7545250F451E2.
+- **Quality Gate observado:** [50680436303](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50680436303) terminó FAILURE en Run repository quality gates. Las comprobaciones de build/analyzers, ESLint, controles de base y preparación, suites XE de matrices, P05, Issue 62, P05 governance/47 recursos, informes PDF/Excel y auditoría npm que aparecen como pasos satisfactorios se preservan como evidencia del run; la certificación integral del SHA no pasó.
+- **Causa exacta:** el inventario B04 encontró <details>/<summary> sin estandarizar en configuracion-calculo.component.html; la misma plantilla mantenía la identidad técnica exacta como disclosure nativa. No era un fallo de datos, autorización, catálogo o backend.
+- **Corrección focal:** las expansiones de identidad y valores técnicos ahora usan botones de icono pp-action-icon con ria-expanded, ria-controls, nombre accesible y estado de expansión; los valores técnicos siguen disponibles solo al expandir. Las claves por elemento generan IDs de control únicos. No se cambian consultas, contratos, cálculos, permisos, acciones administrativas, estados de recursos ni datos institucionales.
+- **Validación de esta preparación:** revisión del diff y git diff --check sin errores; búsqueda de etiquetas nativas <details>/<summary> en la plantilla sin resultados. Esto no sustituye Angular, B04 ni el Quality Gate remoto.
+- **Pruebas/build locales:** no ejecutados por la orden. Las pruebas afectadas y los controles obligatorios deben ejecutarse en Actions para el nuevo SHA. Estado de gate del nuevo commit: pendiente de lectura remota; no declarar PASS antes de esa lectura.
+- **Publicación:** stage selectivo de la plantilla, componente y documentos de handoff; artefactos y archivos no rastreados ajenos quedan fuera. No se usó Oracle institucional, no se tocaron main, producción, exportaciones ni formularios históricos.
+- **Estado:** P11-R10 continúa sin certificación integral hasta que el Gate del SHA efectivo termine satisfactoriamente. UAT manual final de Javier y revisión independiente de CHAT siguen pendientes; P12=NOT_AUTHORIZED.

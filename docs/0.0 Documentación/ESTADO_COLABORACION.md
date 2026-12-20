@@ -8579,3 +8579,10 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Continuidad:** commit `a8311a5fe0f8a33d19f334e5c64f9d57def36847` confirmado remoto; commit/push correctivo y Quality Gate nuevo pendientes. P11 integral no certificado/cerrado; P12 `NOT_AUTHORIZED`.
 
 # ESTADO ANTERIOR — COD — Issue #66 P11-R10 — revisión final previa a publicación (2026-12-20 14:45 -06:00)
+
+# ESTADO VIGENTE — COD — Issue #66 P11-R10 — corrección B04 pendiente de CI (2026-12-20 15:24 -06:00)
+
+- Continuidad desarrollo: 6fb9c2bdfa68ef300951b68dc41eddc6fbe5e82a, confirmado remoto. Backup espaldo/pre-ajustes-recursos-2026-12-20=ae24aff5132ffccd94e2f9f9a250df7d986547c; bundle verificable, SHA-256 2EFDE3D9D4273AE141627932DFB1794E72716E03D953B1B499D7545250F451E2.
+- Gate previo [50680436303](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50680436303) FAILURE: único bloqueo visible fue el inventario B04 por <details>/<summary> en la página de configuración. Los pasos automatizados mostrados como SUCCESS no cambian la conclusión global del Gate.
+- Corrección local focal: disclosures técnicos convertidos a botones con pp-action-icon, nombre/tooltip accesible, ria-expanded, ria-controls, IDs estables y detalle oculto al iniciar. Diff check y revisión estática realizados; cero tests/build locales por orden.
+- Pendiente: stage selectivo, commit/push, readback de SHA remoto y revisar el Gate de ese SHA. No afirmar PASS antes. P11-R10 no certificado ni cerrado; UAT de Javier y revisión independiente CHAT pendientes; P12 NOT_AUTHORIZED.
