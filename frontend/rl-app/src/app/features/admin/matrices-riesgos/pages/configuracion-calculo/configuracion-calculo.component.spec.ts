@@ -1804,7 +1804,8 @@ describe('ConfiguracionCalculoComponent', () => {
     await component.retirarCatalogo();
     expect(catalogosService.retirarMatriz).toHaveBeenCalledWith(200, expect.any(String), expect.any(Object));
     expect(component.catalogosEscrituraBloqueada()).toBe(true);
-    expect(component.catalogosError()).toContain('Timeout Oracle');
+    expect(component.catalogosError()).toBe('La biblioteca no está verificada y la edición está bloqueada. Use Reintentar para volver a cargarla.');
+    expect(component.catalogosError()).not.toContain('Timeout Oracle');
   });
 
   it('A05-R5: edita catálogo vigente en memoria sin auto-versionar, reordena sin confirmaciones, guarda en bloque y protege cambios pendientes con 3 acciones', async () => {
