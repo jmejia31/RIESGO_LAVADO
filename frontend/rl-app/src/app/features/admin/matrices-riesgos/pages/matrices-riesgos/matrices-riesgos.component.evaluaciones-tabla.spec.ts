@@ -4,6 +4,7 @@ import { AuthService } from '../../../../../core/auth/auth.service';
 import { GlobalHttpStateService } from '../../../../../core/services/global-http-state.service';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
 import {
+import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
   EvaluacionRiesgoResumenDto,
   EvaluacionesPaginadasDto,
   VersionFormularioDto

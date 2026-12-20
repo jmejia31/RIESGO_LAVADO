@@ -3,6 +3,7 @@ import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { FormsModule } from '@angular/forms';
 import { of } from 'rxjs';
 import { describe, beforeEach, it, expect, vi } from 'vitest';
+import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
 
 import { MatricesRiesgosComponent } from './matrices-riesgos.component';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';

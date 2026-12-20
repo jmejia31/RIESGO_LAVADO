@@ -6,6 +6,7 @@ import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.servi
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { GlobalHttpStateService } from '../../../../../core/services/global-http-state.service';
 import { FamiliaFormularioDto, VersionFormularioDto } from '../../models/matrices-riesgos.models';
+import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
 
 describe('MatricesRiesgosComponent — UI-FAM.1 Gestor principal de Familias', () => {
   let component: MatricesRiesgosComponent;

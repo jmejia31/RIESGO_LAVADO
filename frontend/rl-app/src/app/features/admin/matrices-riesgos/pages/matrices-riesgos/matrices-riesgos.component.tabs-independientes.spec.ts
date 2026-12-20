@@ -10,6 +10,7 @@ import {
   FamiliaFormularioDto,
   VersionFormularioDto
 } from '../../models/matrices-riesgos.models';
+import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
 
 describe('MatricesRiesgosComponent — pestañas y cargas independientes', () => {
   let fixture: ComponentFixture<MatricesRiesgosComponent>;

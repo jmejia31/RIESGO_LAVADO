@@ -7,6 +7,7 @@ import { AuthService } from '../../../../../core/auth/auth.service';
 import { CalculoConfiguracionService } from '../../data-access/calculo-configuracion.service';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 import { CatalogoService } from '../../../../../core/configuration/catalogo.service';
+import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
 
 describe('MatricesRiesgosComponent — Persistencia Bidireccional de Plantilla (F6.3)', () => {
   let fixture: ComponentFixture<MatricesRiesgosComponent>;

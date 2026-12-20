@@ -6,6 +6,7 @@ import { GlobalHttpStateService } from '../../../../../core/services/global-http
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
 import { EvaluacionRiesgoResumenDto, EvaluacionesPaginadasDto, VersionFormularioDto } from '../../models/matrices-riesgos.models';
 import { MatricesRiesgosComponent } from './matrices-riesgos.component';
+import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
 
 describe('MatricesRiesgosComponent — evaluaciones: paginación y concurrencia', () => {
   let fixture: ComponentFixture<MatricesRiesgosComponent>;

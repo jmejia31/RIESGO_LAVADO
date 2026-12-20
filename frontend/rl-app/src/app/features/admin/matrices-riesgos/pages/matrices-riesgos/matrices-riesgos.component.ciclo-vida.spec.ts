@@ -6,6 +6,7 @@ import { VersionFormularioDto } from '../../models/matrices-riesgos.models';
 import { GlobalHttpStateService } from '../../../../../core/services/global-http-state.service';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
+import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
 
 describe('MatricesRiesgosComponent — ciclo de vida de versiones', () => {
   let component: MatricesRiesgosComponent;
