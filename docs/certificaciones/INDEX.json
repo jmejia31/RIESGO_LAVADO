@@ -1144,8 +1144,40 @@
       "twelfth_remediation_source_sha": "12c5c0df8f43d09aa2d3a705c0f7e844ee5d3e94",
       "final_quality_gate_run_id": null,
       "final_quality_gate_sha": "PENDING_FINAL_PUBLISHED_SHA"
+    },
+    {
+      "id": "ISSUE-66-P11-R11-EXACT-RESOURCE-VIEWS-20261221",
+      "path": "ISSUE-66-P11-R11-2026-12-21/expediente.md",
+      "status": "AWAITING_REMOTE_QUALITY_GATE_AND_OWNER_UAT",
+      "author": "COD",
+      "base_sha": "b00084954db1e3087988b558a626affd8823ac8e",
+      "source_code_sha": "POST_PUBLICATION_SHA_REPORTED_IN_ISSUE_HANDOFF",
+      "evidence_commit_sha": "POST_PUBLICATION_SHA_REPORTED_IN_ISSUE_HANDOFF",
+      "evidence_sha256": "86AA3CE14D84895657650EA6E1F8369CC501AB71E9B32249A470C3C7CDB48082",
+      "evidence_manifest": "ISSUE-66-P11-R11-2026-12-21/SHA256SUMS.txt",
+      "issue": "https://github.com/jmejia31/RIESGO_LAVADO/issues/66",
+      "github_evidence_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/ISSUE-66-P11-R11-2026-12-21/expediente.md",
+      "github_evidence_index_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/INDEX.json",
+      "github_signoff_url": "https://github.com/jmejia31/RIESGO_LAVADO/issues/66",
+      "github_remote_verified": "PENDING_FINAL_PUSH_READBACK",
+      "quality_gate_status": "PENDING_AUTOMATIC_GATE_FOR_PUBLISHED_SHA",
+      "quality_gate_run_id": null,
+      "quality_gate_sha": "PENDING_FINAL_PUBLISHED_SHA",
+      "security_scan": "PENDING_GITHUB_ACTIONS",
+      "review_ready": "PENDING_GATE_AND_OWNER_UAT",
+      "owner_visual_acceptance": "PENDING_JAVIER",
+      "independent_review": "PENDING_CHAT",
+      "local_tests": "NOT_EXECUTED_BY_EXPLICIT_ORDER",
+      "local_diff_check": "PASS_STATIC_DIFF_CHECK_ONLY",
+      "oracle_institutional_writes": 0,
+      "main_modified": false,
+      "production_modified": false,
+      "p11_certified": false,
+      "p12": "NOT_AUTHORIZED",
+      "backup_bundle_sha256": "4184C887357698F833D122E8426F3F28AFB806E2DFC567C04B62DCA1E4115C4B",
+      "remote_backup_sha": "bae24aff5132ffccd94e2f9f9a250df7d986547c"
     }
   ],
-  "last_updated": "2026-12-19",
-  "last_update_note": "Issue #66 P11-R9: Gate 50563714728 pasó ESLint, backend (1691/19) y Chromium (111/7), y encontró una expectativa Angular que esperaba exponer Timeout Oracle aunque el componente lo sanitiza y bloquea fail-closed. Source 12c5c0df exige el mensaje institucional y rechaza el detalle técnico; Gate posterior pendiente."
+  "last_updated": "2026-12-21",
+  "last_update_note": "Issue #66 P11-R11: vistas de versión exacta alineadas con formularios, relaciones con nombres funcionales y versiones de catálogo. Expediente y manifiesto publicados en el delta; Gate remoto del SHA publicado y UAT pendientes."
 }

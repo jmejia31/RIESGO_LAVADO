@@ -134,6 +134,7 @@ interface CatalogElementDraftForm {
 }
 
 type TipoRecursoPublicacion = 'FORMULA' | 'FUNCTION' | 'PARAMETER';
+type TipoDetalleVersion = TipoRecursoPublicacion | 'CATALOG';
 type VersionRecursoCalculo = FormulaVersionDto | FuncionVersionDto | ParametroVersionDto;
 interface RecursoAprobadoSeleccionado {
   tipo: TipoRecursoPublicacion;
@@ -161,18 +162,19 @@ interface FormulaMetadataTarget {
 }
 
 interface VersionDetailView {
-  tipo: TipoRecursoPublicacion;
+  tipo: TipoDetalleVersion;
   versionId: number;
   codigo: string;
   nombre: string;
   descripcion: string | null;
   categoria: string | null;
-  version: number;
+  version: number | null;
   estado: string;
   vigencia: string;
   formula: FormulaVersionDto | null;
   funcion: FuncionVersionDto | null;
   parametro: ParametroVersionDto | null;
+  catalogo: CatalogoBibliotecaCentralItem | null;
   argumentos: FuncionArgumentoDto[];
   argumentosError: string | null;
   publicacion: PublicacionRecursoDetalleDto | null;
@@ -265,7 +267,6 @@ export class ConfiguracionCalculoComponent implements OnInit {
   readonly catalogoUsagesCargando = signal(false);
   readonly catalogoUsagesVerificadas = signal(false);
   readonly catalogoUsagesError = signal<string | null>(null);
-  readonly detallesTecnicosAbiertos = signal<ReadonlySet<string>>(new Set());
   readonly modoCatalogo = signal<'none' | 'create' | 'edit'>('none');
   readonly modoElementoCatalogo = signal<'none' | 'create' | 'edit'>('none');
   readonly elementoCatalogoEditando = signal<ElementoCatalogoMatrices | null>(null);
@@ -650,6 +651,17 @@ export class ConfiguracionCalculoComponent implements OnInit {
       .sort((a, b) => (b.version ?? 0) - (a.version ?? 0) || b.id - a.id);
   }
 
+  versionesCatalogoParaConsulta(catalogo: CatalogoBibliotecaCentralItem): CatalogoBibliotecaCentralItem[] {
+    const versiones = this.versionesCatalogoSeleccionado();
+    return versiones.length > 0 ? versiones : [catalogo];
+  }
+
+  catalogoElementosVersion(catalogo: CatalogoBibliotecaCentralItem): ElementoCatalogoMatrices[] {
+    return (catalogo.elementosRevision ?? catalogo.elementosMaestro)
+      .slice()
+      .sort((a, b) => a.orden - b.orden || a.codigo.localeCompare(b.codigo, 'es', { sensitivity: 'base' }));
+  }
+
   catalogoPosicion(): string {
     const items = this.catalogosFiltrados();
     const sel = this.catalogoSeleccionado();
@@ -684,6 +696,13 @@ export class ConfiguracionCalculoComponent implements OnInit {
       case 'REJECTED': return 'Rechazado';
       default: return item.activo ? 'Activo' : 'Inactivo';
     }
+  }
+
+  catalogoEstadoDetalleEtiqueta(item: CatalogoBibliotecaCentralItem): string {
+    const estado = (item.estadoRevision ?? item.estadoCodigo).trim().toUpperCase();
+    if (estado === 'ARCHIVED') return 'Archivada';
+    if (estado === 'PUBLISHED' || estado === 'APPROVED') return `Publicada · ${item.activo ? 'Vigente' : 'Histórica'}`;
+    return this.catalogoEstadoEtiqueta(item);
   }
 
   catalogoEsBorradorEditable(item: CatalogoBibliotecaCentralItem | null): boolean {
@@ -968,7 +987,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   etiquetaCampoUso(campoClave: string): string {
-    return MATRIX_FIELDS.find(field => field.key === campoClave)?.label ?? 'Nombre no disponible en la definición persistida';
+    return MATRIX_FIELDS.find(field => field.key === campoClave)?.label ?? '';
   }
 
   abrirDetalleFormula(version: FormulaVersionDto): void {
@@ -979,7 +998,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
       categoria: null,
       version: version.version, estado: version.estado,
       vigencia: this.etiquetaVigenciaVersion(version, this.formulaVersiones(), master.estado === 'ACTIVE'),
-      formula: version, funcion: null, parametro: null, argumentos: [], argumentosError: null, publicacion: null, publicacionError: null,
+      formula: version, funcion: null, parametro: null, catalogo: null, argumentos: [], argumentosError: null, publicacion: null, publicacionError: null,
       usosFormula: this.formulaUsages().filter(usage => usage.formulaVersionId === version.id), usosRecurso: [],
       cargando: true, error: null
     };
@@ -994,7 +1013,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
       categoria: master.categoria ?? null,
       version: version.version, estado: version.estado,
       vigencia: this.etiquetaVigenciaVersion(version, this.funcionVersiones(), master.estado === 'ACTIVE'),
-      formula: null, funcion: version, parametro: null, argumentos: [], argumentosError: null, publicacion: null, publicacionError: null,
+      formula: null, funcion: version, parametro: null, catalogo: null, argumentos: [], argumentosError: null, publicacion: null, publicacionError: null,
       usosFormula: [], usosRecurso: this.funcionUsages().filter(usage => usage.recursoVersionId === version.id),
       cargando: true, error: null
     };
@@ -1012,7 +1031,11 @@ export class ConfiguracionCalculoComponent implements OnInit {
         return of([] as FuncionArgumentoDto[]);
       }))
     }).subscribe({
-      next: data => { if (seq === this.solicitudVersionDetalleSeq) this.detalleVersion.set({ ...target, publicacion: data.publicacion, publicacionError, argumentos: data.argumentos, argumentosError, cargando: false }); },
+      next: data => {
+        if (seq !== this.solicitudVersionDetalleSeq) return;
+        this.detalleVersion.set({ ...target, publicacion: data.publicacion, publicacionError, argumentos: data.argumentos, argumentosError, cargando: false });
+        if (publicacionError || argumentosError) this.notificarErrorDetalleVersion();
+      },
       error: error => { if (seq === this.solicitudVersionDetalleSeq) this.detalleVersion.set({ ...target, cargando: false, error: this.mensajeError(error, 'No se pudo consultar la versión exacta de la función.') }); }
     });
   }
@@ -1025,7 +1048,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
       categoria: null,
       version: version.version, estado: version.estado,
       vigencia: this.etiquetaVigenciaVersion(version, this.parametroVersiones(), master.estado === 'ACTIVE'),
-      formula: null, funcion: null, parametro: version, argumentos: [], argumentosError: null, publicacion: null, publicacionError: null,
+      formula: null, funcion: null, parametro: version, catalogo: null, argumentos: [], argumentosError: null, publicacion: null, publicacionError: null,
       usosFormula: [], usosRecurso: this.parametroUsages().filter(usage => usage.recursoVersionId === version.id),
       cargando: true, error: null
     };
@@ -1037,7 +1060,35 @@ export class ConfiguracionCalculoComponent implements OnInit {
     this.detalleVersion.set(target);
     request.subscribe({
       next: publicacion => { if (seq === this.solicitudVersionDetalleSeq) this.detalleVersion.set({ ...target, publicacion, cargando: false }); },
-      error: error => { if (seq === this.solicitudVersionDetalleSeq) this.detalleVersion.set({ ...target, publicacionError: this.mensajeError(error, 'No se pudieron verificar las dependencias de esta versión.'), cargando: false }); }
+      error: error => {
+        if (seq !== this.solicitudVersionDetalleSeq) return;
+        this.detalleVersion.set({ ...target, publicacionError: this.mensajeError(error, 'No se pudieron verificar las dependencias de esta versión.'), cargando: false });
+        this.notificarErrorDetalleVersion();
+      }
+    });
+  }
+
+  abrirDetalleCatalogo(catalogo: CatalogoBibliotecaCentralItem): void {
+    this.cerrarDetalleVersion();
+    this.detalleVersion.set({
+      tipo: 'CATALOG', versionId: catalogo.id, codigo: catalogo.codigo,
+      nombre: catalogo.nombreValido ? catalogo.nombre : '', descripcion: null,
+      categoria: catalogo.etiquetaFinalidad, version: catalogo.version,
+      estado: this.catalogoEstadoEtiqueta(catalogo), vigencia: '',
+      formula: null, funcion: null, parametro: null, catalogo,
+      argumentos: [], argumentosError: null, publicacion: null, publicacionError: null,
+      usosFormula: [],
+      usosRecurso: this.catalogoUsages().filter(usage => usage.recursoVersionId === catalogo.id
+        && (usage.revisionCatalogoId ?? null) === (catalogo.revisionCatalogoId ?? null)),
+      cargando: false, error: null
+    });
+  }
+
+  private notificarErrorDetalleVersion(): void {
+    void this.notification.notify({
+      title: 'No se pudo cargar toda la información',
+      message: 'Intente consultar la versión nuevamente. La información no verificada se mantiene fuera del detalle.',
+      icon: 'error'
     });
   }
 
@@ -1046,20 +1097,50 @@ export class ConfiguracionCalculoComponent implements OnInit {
     this.detalleVersion.set(null);
   }
 
-  procedenciaNombre(fuente: string | null | undefined): string {
-    return fuente === 'MAESTRO_ACTUAL' ? 'nombre actual del maestro' : 'nombre ausente en la fuente persistida';
-  }
-
-  nombreDependencia(dependencia: { nombreFuncional?: string | null }): string {
-    return dependencia.nombreFuncional?.trim() || 'Nombre no disponible en la fuente persistida';
+  nombreDependencia(dependencia: { tipo?: string; codigo?: string; nombreFuncional?: string | null }): string {
+    return dependencia.nombreFuncional?.trim()
+      || this.nombreMaestroCalculo(dependencia.tipo, dependencia.codigo)
+      || '';
   }
 
   nombreUsoRecurso(uso: RecursoCalculoUsoDto): string {
     if (uso.consumidorTipo === 'FORMULARIO') {
-      const code = uso.formularioCodigo?.trim() || uso.consumidorCodigo?.trim();
-      return code ? `Formulario ${code}` : 'Formulario no disponible en la fuente persistida';
+      return uso.familiaNombre?.trim() || '';
     }
-    return uso.consumidorNombre?.trim() || 'Nombre no disponible en la fuente persistida';
+    return uso.consumidorNombre?.trim() || this.nombreMaestroCalculo(uso.consumidorTipo, uso.consumidorCodigo) || '';
+  }
+
+  nombreFormulaUso(uso: FormulaUsageDto): string {
+    return uso.formulaNombre?.trim()
+      || this.formulas().find(item => item.codigo.trim().toUpperCase() === uso.formulaCodigo.trim().toUpperCase())?.nombre?.trim()
+      || '';
+  }
+
+  nombreCampoUso(uso: FormulaUsageDto): string {
+    return uso.campoNombre?.trim()
+      || MATRIX_FIELDS.find(field => field.key === uso.campoClave)?.label
+      || '';
+  }
+
+  private nombreMaestroCalculo(tipo: string | null | undefined, codigo: string | null | undefined): string | null {
+    const key = codigo?.trim().toUpperCase();
+    if (!key) return null;
+    switch ((tipo ?? '').trim().toUpperCase()) {
+      case 'FORMULA': {
+        const item = this.formulas().find(formula => formula.codigo.trim().toUpperCase() === key);
+        return item ? this.formulaNombreVisible(item) : null;
+      }
+      case 'FUNCTION': {
+        const item = this.funciones().find(funcion => funcion.codigo.trim().toUpperCase() === key);
+        return item ? this.funcionNombreVisible(item) : null;
+      }
+      case 'PARAMETER': return this.parametros().find(item => item.codigo.trim().toUpperCase() === key)?.nombre?.trim() || null;
+      case 'CATALOG': {
+        const item = this.catalogosBiblioteca().find(catalogo => catalogo.codigo.trim().toUpperCase() === key);
+        return item ? this.catalogoNombreVisibleActual(item) : null;
+      }
+      default: return null;
+    }
   }
 
   funcionNombreVisible(item: FuncionDto): string {
@@ -2622,19 +2703,6 @@ export class ConfiguracionCalculoComponent implements OnInit {
 
   usoClave(usage: RecursoCalculoUsoDto): string {
     return `${usage.publicacionId ?? ''}|${usage.versionFormularioId ?? ''}|${usage.consumidorVersionId}|${usage.campoClave ?? ''}|${usage.revisionCatalogoId ?? ''}`;
-  }
-
-  detalleTecnicoAbierto(clave: string): boolean {
-    return this.detallesTecnicosAbiertos().has(clave);
-  }
-
-  alternarDetalleTecnico(clave: string): void {
-    this.detallesTecnicosAbiertos.update(actuales => {
-      const siguientes = new Set(actuales);
-      if (siguientes.has(clave)) siguientes.delete(clave);
-      else siguientes.add(clave);
-      return siguientes;
-    });
   }
 
   seleccionarDependencia(item: DependenciaRecursoCalculoDto, checked: boolean): void {

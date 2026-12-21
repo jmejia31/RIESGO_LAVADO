@@ -8608,3 +8608,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Archivos previstos para el delta: la plantilla indicada; expediente R10, su `SHA256SUMS.txt`, esta bitácora y `docs/0.0 Documentación/ESTADO_COLABORACION.md`. No rastreados ajenos preservados fuera del stage.
 - Verificación: `git diff --check` no reportó errores y se revisó el diff estático. No se ejecutaron pruebas/build/lint/Playwright/Docker/Oracle local por orden. CI del SHA correctivo aún pendiente.
 - Sin cambios a backend, Oracle institucional, `main`, producción, exportaciones o recursos/datos. P11-R10 no certificado/cerrado; UAT de Javier y revisión independiente de CHAT pendientes. P12 `NOT_AUTHORIZED`.
+
+# ESTADO VIGENTE — COD — Issue #66 P11-R11 — detalle exacto de recursos de cálculo (2026-12-21 06:41 -06:00)
+
+- **Baseline:** `desarrollo` local y remoto verificados en `b00084954db1e3087988b558a626affd8823ac8e`. La referencia remota `respaldo/pre-ajustes-recursos-2026-12-20` permanece en `bae24aff5132ffccd94e2f9f9a250df7d986547c`.
+- **Respaldo:** bundle R11 completo y recuperable, `database_custodia_local/Respaldos/Issue-66-Punto-11/issue66-p11-r11-baseline-b00084954db1e3087988b558a626affd8823ac8e.bundle`; SHA-256 `4184C887357698F833D122E8426F3F28AFB806E2DFC567C04B62DCA1E4115C4B`.
+- **Delta focal:** `configuracion-calculo.component.html`, `.scss`, `.ts`, `.spec.ts`; consulta modal alineada con formularios de creación, solo lectura, datos de argumento completos, nombres funcionales, relaciones sin códigos de formulario, estado histórico/archivado de catálogo, acción Ver única y scroll de versiones.
+- **Pruebas locales:** no ejecutadas por instrucción. No declarar PASS antes del Quality Gate de GitHub Actions para el SHA publicado. `git diff --check` estático sin errores.
+- **Otros cambios:** backend/API/SQL/Oracle, permisos, fórmulas, versiones, exportaciones, `main` y producción no modificados. Archivos ajenos no rastreados preservados fuera del stage.
+- **Continuación:** comprobar diff, actualizar checksum e índice, stage selectivo, un push a `origin/desarrollo`, verificar readback y leer la única ejecución automática del SHA final. Publicar expediente final en la Issue #66 con resultado real de CI.
+- **Estado:** P11-R11 pendiente de Gate, UAT Javier y revisión CHAT; P11 no certificado/cerrado; P12 `NOT_AUTHORIZED`.

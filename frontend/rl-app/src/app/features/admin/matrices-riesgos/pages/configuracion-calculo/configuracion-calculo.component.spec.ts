@@ -178,20 +178,35 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Configuración de cálculo');
   });
 
-  it('consulta en solo lectura cada versión exacta y expone su contenido persistido', () => {
+  it('consulta la versión exacta con la estructura de creación y todos sus controles bloqueados', () => {
     const formulaVersion: FormulaVersionDto = {
       id: 41, formulaId: 1, version: 3, expresion: 'CALCULO_COMPLETO(VALOR, UMBRAL)', tipoResultado: 'DECIMAL',
       estado: 'PUBLISHED', hash: 'a'.repeat(64), fechaInicio: '2026-01-01', fechaFin: null, versionRow: 4
     };
     component.formulaSeleccionada.set({ id: 1, codigo: 'F_TOTAL', nombre: 'Total funcional', descripcion: 'Descripción persistida', estado: 'ACTIVE', versionRow: 1 });
     component.formulaVersiones.set([formulaVersion]);
+    component.formulaUsages.set([{
+      id: 700, versionFormularioId: 701, campoClave: 'riesgo_residual', formulaVersionId: 41,
+      formulaVersion: 3, formulaCodigo: 'F_TOTAL', formulaNombre: 'Total funcional',
+      formularioCodigo: 'FORMULARIO_TECNICO', formularioVersion: 2, formularioEstado: 'PUBLISHED',
+      familiaNombre: 'Familia Personas', campoNombre: 'Riesgo residual'
+    }]);
     component.abrirDetalleFormula(formulaVersion);
     fixture.detectChanges();
 
     let dialog = fixture.nativeElement.querySelector('dialog[aria-modal="true"]') as HTMLDialogElement;
     expect(dialog.textContent).toContain('CALCULO_COMPLETO(VALOR, UMBRAL)');
     expect(dialog.textContent).toContain('Total funcional');
-    expect(dialog.querySelector('input, textarea, select')).toBeNull();
+    const formulaControls = Array.from(dialog.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input, textarea, select'));
+    expect(formulaControls.length).toBeGreaterThan(0);
+    expect(formulaControls.every(control => control.disabled || ('readOnly' in control && control.readOnly))).toBe(true);
+    expect(dialog.querySelector('.modal-footer-institutional .modal-action-icon')).not.toBeNull();
+    expect(dialog.textContent).not.toContain('Solo lectura');
+    expect(dialog.textContent).not.toContain('hash');
+    expect(dialog.textContent).not.toContain('versión ID');
+    expect(dialog.textContent).not.toContain('Dependencias');
+    expect(dialog.textContent).toContain('Familia Personas');
+    expect(dialog.textContent).not.toContain('FORMULARIO_TECNICO');
     expect(config.obtenerDetallePublicacion).toHaveBeenLastCalledWith('FORMULA', 41);
 
     component.cerrarDetalleVersion();
@@ -200,11 +215,11 @@ describe('ConfiguracionCalculoComponent', () => {
       definicionDsl: 'ARGUMENTO * 2', handlerKey: null, minArity: 1, maxArity: 1, estado: 'PUBLISHED',
       hash: 'b'.repeat(64), versionRow: 5
     };
-    component.funcionSeleccionada.set({ id: 2, codigo: 'FN_ESCALA', nombre: 'Escalar', categoria: 'Cálculo', estado: 'ACTIVE', versionRow: 1 });
+    component.funcionSeleccionada.set({ id: 2, codigo: 'FN_ESCALA', nombre: 'Escalar', descripcion: 'Descripción vigente de la función', categoria: 'Cálculo', estado: 'ACTIVE', versionRow: 1 });
     component.funcionVersiones.set([functionVersion]);
     config.listarFuncionArgumentos.mockReturnValue(of<FuncionArgumentoDto[]>([{
       id: 520, funcionVersionId: 52, posicion: 1, codigo: 'ARGUMENTO', nombre: 'Valor de entrada', tipo: 'DECIMAL',
-      requerido: true, variadic: false, valorDefaultJson: null, descripcion: 'Valor que se multiplica'
+      requerido: true, variadic: false, valorDefaultJson: '7', descripcion: 'Valor que se multiplica'
     }]));
     component.abrirDetalleFuncion(functionVersion);
     fixture.detectChanges();
@@ -213,7 +228,11 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(dialog.textContent).toContain('Valor de entrada');
     expect(dialog.textContent).toContain('Categoría');
     expect(dialog.textContent).toContain('Cálculo');
-    expect(dialog.textContent).toContain('Requerido');
+    expect(dialog.textContent).toContain('Descripción vigente de la función');
+    expect(dialog.textContent).toContain('Obligatorio');
+    expect(dialog.textContent).toContain('Valor predeterminado');
+    expect(dialog.textContent).toContain('Valor que se multiplica');
+    expect(Array.from(dialog.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input, textarea, select')).every(control => control.disabled || ('readOnly' in control && control.readOnly))).toBe(true);
     expect(config.obtenerDetallePublicacion).toHaveBeenLastCalledWith('FUNCTION', 52);
     expect(config.listarFuncionArgumentos).toHaveBeenLastCalledWith(52);
     component.funcionSeleccionada.set({ id: 99, codigo: 'FN_OTRA', nombre: 'Otra', categoria: 'Otra categoría', estado: 'ACTIVE', versionRow: 1 });
@@ -227,14 +246,75 @@ describe('ConfiguracionCalculoComponent', () => {
       id: 63, parametroId: 3, version: 5, tipo: 'DECIMAL', valorEntero: null, valorDecimal: 0.875,
       valorBooleano: null, valorTexto: null, valorFecha: null, estado: 'PUBLISHED', hash: 'c'.repeat(64), versionRow: 6
     };
-    component.parametroSeleccionado.set({ id: 3, codigo: 'LIMITE', nombre: 'Límite institucional', tipo: 'DECIMAL', estado: 'ACTIVE', versionRow: 1 });
+    component.parametroSeleccionado.set({ id: 3, codigo: 'LIMITE', nombre: 'Límite institucional', descripcion: 'Descripción vigente del parámetro', tipo: 'DECIMAL', estado: 'ACTIVE', versionRow: 1 });
     component.parametroVersiones.set([parameterVersion]);
     component.abrirDetalleParametro(parameterVersion);
     fixture.detectChanges();
     dialog = fixture.nativeElement.querySelector('dialog[aria-modal="true"]') as HTMLDialogElement;
     expect(dialog.textContent).toContain('0.875');
     expect(dialog.textContent).toContain('Límite institucional');
+    expect(dialog.textContent).toContain('Descripción vigente del parámetro');
     expect(config.obtenerDetallePublicacion).toHaveBeenLastCalledWith('PARAMETER', 63);
+  });
+
+  it('resuelve nombres desde maestros cargados y muestra la revisión exacta de un catálogo', () => {
+    expect(component.nombreDependencia({ tipo: 'FORMULA', codigo: 'F_TOTAL' })).toBe('Total');
+    expect(component.nombreDependencia({ tipo: 'FUNCTION', codigo: 'IF' })).toBe('Condicional');
+    expect(component.nombreDependencia({ tipo: 'PARAMETER', codigo: 'LIMITE' })).toBe('Límite');
+    expect(component.nombreUsoRecurso({
+      publicacionId: 1, consumidorTipo: 'FUNCTION', consumidorVersionId: 2, consumidorCodigo: 'IF',
+      consumidorVersion: 1, consumidorHash: 'd'.repeat(64), tipoRelacion: 'DEPENDENCY', recursoVersionId: 2
+    })).toBe('Condicional');
+    expect(component.nombreUsoRecurso({
+      publicacionId: 1, consumidorTipo: 'FORMULARIO', consumidorVersionId: 2, consumidorCodigo: 'FORMULARIO_INTERNO',
+      consumidorVersion: 2, consumidorHash: 'f'.repeat(64), tipoRelacion: 'DEPENDENCY', recursoVersionId: 2,
+      formularioCodigo: 'FORMULARIO_INTERNO', familiaNombre: 'Familia Personas'
+    })).toBe('Familia Personas');
+
+    const catalogo = component.catalogosBiblioteca()[0];
+    const catalogoHistorico = {
+      ...catalogo,
+      id: 101,
+      version: 2,
+      estadoCodigo: 'APPROVED',
+      estadoRevision: 'APPROVED',
+      activo: false,
+      revisionCatalogoId: 501,
+      elementosMaestro: [{ id: 1, codigo: 'ACTUAL', valor: 'Valor actual', orden: 1, activo: true }],
+      elementosRevision: [{ id: 2, codigo: 'HISTORICO', valor: 'Valor de versión', orden: 1, activo: true }]
+    };
+    component.catalogosBiblioteca.set([catalogo, catalogoHistorico]);
+    expect(component.nombreDependencia({ tipo: 'CATALOG', codigo: 'CAT_RIESGO' })).toBe('Niveles de riesgo');
+    component.catalogoSeleccionado.set(catalogo);
+    component.flujoCatalogosGobernado.set(true);
+    component.tab.set('catalogos');
+    component.abrirDetalleCatalogo(catalogoHistorico);
+    fixture.detectChanges();
+
+    const dialog = fixture.nativeElement.querySelector('dialog[aria-modal="true"]') as HTMLDialogElement;
+    expect(dialog.textContent).toContain('Valor de versión');
+    expect(dialog.textContent).toContain('Histórica');
+    expect(component.catalogoEstadoDetalleEtiqueta(catalogoHistorico)).toBe('Publicada · Histórica');
+    expect(dialog.textContent).not.toContain('Valor actual');
+    expect(Array.from(dialog.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input, textarea, select')).every(control => control.disabled || ('readOnly' in control && control.readOnly))).toBe(true);
+  });
+
+  it('mantiene los errores de relaciones fuera del estado vacío y los notifica institucionalmente', () => {
+    config.obtenerDetallePublicacion.mockReturnValueOnce(throwError(() => new Error('ORA-technical-detail')));
+    const version: FormulaVersionDto = {
+      id: 88, formulaId: 1, version: 1, expresion: 'VALOR', tipoResultado: 'DECIMAL',
+      estado: 'PUBLISHED', hash: 'e'.repeat(64), versionRow: 1
+    };
+    component.formulaSeleccionada.set({ id: 1, codigo: 'F_TOTAL', nombre: 'Total funcional', estado: 'ACTIVE', versionRow: 1 });
+    component.formulaVersiones.set([version]);
+    component.abrirDetalleFormula(version);
+    fixture.detectChanges();
+
+    const dialog = fixture.nativeElement.querySelector('dialog[aria-modal="true"]') as HTMLDialogElement;
+    expect(dialog.textContent).not.toContain('ORA-technical-detail');
+    expect(dialog.textContent).not.toContain('Dependencias');
+    expect(dialog.textContent).toContain('VALOR');
+    expect(notification.notify).toHaveBeenCalledWith(expect.objectContaining({ icon: 'error' }));
   });
 
   it('mantiene el contrato NATIVE/COMPOSITE fail-closed en la UX', async () => {

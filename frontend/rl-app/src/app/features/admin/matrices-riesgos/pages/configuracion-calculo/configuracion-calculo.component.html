@@ -86,7 +86,7 @@
                   @if (item.estado !== 'RETIRED') {<button type="button" (click)="cambiarEstadoFormula(item, 'RETIRED')" class="config-icon-button config-icon-button--danger" aria-label="Retirar fórmula" title="Retirar"><app-action-icon action="deactivate"></app-action-icon></button>}
                 </div>
               </div>
-              <div class="mt-4 overflow-x-auto">
+              <div class="mt-4 config-version-list-scroll">
                 <table class="w-full text-left text-xs">
                   <thead class="border-b border-slate-200 text-slate-500"><tr><th class="px-2 py-2">Versión</th><th class="px-2 py-2">Estado</th><th class="px-2 py-2">Resultado</th><th class="px-2 py-2">Acciones</th></tr></thead>
                   <tbody class="divide-y divide-slate-100">
@@ -95,7 +95,7 @@
                         <td class="px-2 py-3 font-bold">v{{ version.version }}</td>
                         <td class="px-2 py-3"><span class="rounded-full bg-slate-100 px-2 py-1 font-semibold">{{ estadoLabel(version.estado) }}</span>@if (version.estado === 'PUBLISHED') { <small class="ml-1 text-slate-600">{{ etiquetaVigenciaVersion(version, formulaVersiones(), formulaSeleccionada()?.estado === 'ACTIVE') }}</small> }</td>
                         <td class="px-2 py-3">{{ tipoDatoLegible(version.tipoResultado) }}</td>
-                        <td class="px-2 py-3"><div class="flex flex-wrap gap-1"><button type="button" class="config-icon-button config-icon-button--muted" aria-label="Consultar versión exacta de fórmula" title="Consultar versión" (click)="abrirDetalleFormula(version)"><app-action-icon action="view"></app-action-icon></button>@if (formulaSeleccionada()?.estado !== 'RETIRED') {@if (version.estado === 'DRAFT') { <button type="button" [disabled]="operacionEnCurso()" (click)="cargarFormulaVersion(version)" class="config-icon-button config-icon-button--muted" aria-label="Editar borrador de fórmula" title="Editar borrador"><app-action-icon action="edit"></app-action-icon></button><button type="button" [disabled]="operacionEnCurso()" (click)="eliminarBorradorVersion('FORMULA', version)" class="config-icon-button config-icon-button--danger" aria-label="Eliminar borrador de fórmula" title="Eliminar borrador de fórmula"><app-action-icon action="delete"></app-action-icon></button> } @for (estado of estadosVersionPermitidos(version.estado); track estado) {<button type="button" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 font-semibold hover:bg-slate-50" [disabled]="operacionEnCurso()" [attr.aria-label]="etiquetaAccionEstado(estado)" [attr.title]="etiquetaAccionEstado(estado)" (click)="cambiarCicloVersion('FORMULA', version, estado)"><app-action-icon [action]="iconoAccionEstado(estado)"></app-action-icon><span>{{ etiquetaAccionEstado(estado) }}</span></button>} @if (version.estado === 'APPROVED' && esAdministrador()) {<button type="button" class="inline-flex items-center gap-1 rounded-lg bg-ihss-700 px-2 py-1 font-semibold text-white hover:bg-ihss-800" [disabled]="operacionEnCurso()" aria-label="Revisar y publicar versión" title="Revisar y publicar versión" (click)="prepararPublicacion('FORMULA', formulaSeleccionada()!.codigo, version)"><app-action-icon action="publish"></app-action-icon><span>Revisar y publicar</span></button>}} @if (formulaSeleccionada()?.estado === 'RETIRED' || version.estado === 'PUBLISHED' || version.estado === 'RETIRED' || version.estado === 'ARCHIVED') {<span class="text-slate-400">Solo lectura</span>}</div></td>
+                        <td class="px-2 py-3"><div class="flex flex-wrap gap-1"><button type="button" class="config-icon-button config-icon-button--muted" aria-label="Consultar versión exacta de fórmula" title="Consultar versión" (click)="abrirDetalleFormula(version)"><app-action-icon action="view"></app-action-icon></button>@if (formulaSeleccionada()?.estado !== 'RETIRED') {@if (version.estado === 'DRAFT') { <button type="button" [disabled]="operacionEnCurso()" (click)="cargarFormulaVersion(version)" class="config-icon-button config-icon-button--muted" aria-label="Editar borrador de fórmula" title="Editar borrador"><app-action-icon action="edit"></app-action-icon></button><button type="button" [disabled]="operacionEnCurso()" (click)="eliminarBorradorVersion('FORMULA', version)" class="config-icon-button config-icon-button--danger" aria-label="Eliminar borrador de fórmula" title="Eliminar borrador de fórmula"><app-action-icon action="delete"></app-action-icon></button> } @for (estado of estadosVersionPermitidos(version.estado); track estado) {<button type="button" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 font-semibold hover:bg-slate-50" [disabled]="operacionEnCurso()" [attr.aria-label]="etiquetaAccionEstado(estado)" [attr.title]="etiquetaAccionEstado(estado)" (click)="cambiarCicloVersion('FORMULA', version, estado)"><app-action-icon [action]="iconoAccionEstado(estado)"></app-action-icon><span>{{ etiquetaAccionEstado(estado) }}</span></button>} @if (version.estado === 'APPROVED' && esAdministrador()) {<button type="button" class="inline-flex items-center gap-1 rounded-lg bg-ihss-700 px-2 py-1 font-semibold text-white hover:bg-ihss-800" [disabled]="operacionEnCurso()" aria-label="Revisar y publicar versión" title="Revisar y publicar versión" (click)="prepararPublicacion('FORMULA', formulaSeleccionada()!.codigo, version)"><app-action-icon action="publish"></app-action-icon><span>Revisar y publicar</span></button>}} </div></td>
                       </tr>
                     } @empty { <tr><td colspan="4" class="px-2 py-6 text-center text-slate-500">Sin versiones registradas.</td></tr> }
                   </tbody>
@@ -105,7 +105,15 @@
                 <div class="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3">
                   <h4 class="text-xs font-bold text-slate-800">Usos en formularios ({{ formulaUsages().length }})</h4>
                   <ul class="mt-2 space-y-1 text-xs text-slate-600">
-                    @for (usage of formulaUsages(); track usage.id; let usageIndex = $index) { @let formulaUsageDetailKey = 'formula-uso-' + usageIndex; <li><strong>{{ usage.campoNombre || 'Nombre no disponible en la definición persistida' }}</strong> · Formulario {{ usage.formularioCodigo || 'no disponible en la fuente persistida' }} v{{ usage.formularioVersion ?? '—' }} · {{ estadoLabel(usage.formularioEstado || '') }} · {{ usage.formulaNombre || 'Nombre de fórmula no disponible' }} v{{ usage.formulaVersion }}<small class="ml-1 text-slate-500">(nombre del maestro actual) · Familia: {{ usage.familiaNombre || 'nombre no disponible' }} ({{ procedenciaNombre(usage.familiaNombreFuente) }})</small><button type="button" class="config-icon-button config-icon-button--muted h-6 w-6" [attr.aria-controls]="'formula-uso-identidad-' + usageIndex" [attr.aria-expanded]="detalleTecnicoAbierto(formulaUsageDetailKey)" [attr.aria-label]="detalleTecnicoAbierto(formulaUsageDetailKey) ? 'Ocultar identidad técnica exacta' : 'Mostrar identidad técnica exacta'" [attr.title]="detalleTecnicoAbierto(formulaUsageDetailKey) ? 'Ocultar identidad técnica exacta' : 'Mostrar identidad técnica exacta'" (click)="alternarDetalleTecnico(formulaUsageDetailKey)"><app-action-icon [action]="detalleTecnicoAbierto(formulaUsageDetailKey) ? 'collapse' : 'expand'"></app-action-icon></button><span [id]="'formula-uso-identidad-' + usageIndex" [hidden]="!detalleTecnicoAbierto(formulaUsageDetailKey)" class="text-[10px] text-slate-500">Formulario ID {{ usage.versionFormularioId }} · campo {{ usage.campoClave }} · fórmula {{ usage.formulaCodigo }} · versión de fórmula ID {{ usage.formulaVersionId }}</span></li>}
+                    @for (usage of formulaUsages(); track usage.id) {
+                      <li>
+                        @if (nombreCampoUso(usage); as campo) { <strong>{{ campo }}</strong> }
+                        @if (usage.formularioVersion !== null && usage.formularioVersion !== undefined) { · v{{ usage.formularioVersion }} }
+                        @if (usage.formularioEstado) { · {{ estadoLabel(usage.formularioEstado) }} }
+                        @if (nombreFormulaUso(usage); as nombreFormula) { · {{ nombreFormula }} v{{ usage.formulaVersion }} }
+                        @if (usage.familiaNombre) { · Familia {{ usage.familiaNombre }} }
+                      </li>
+                    }
                   </ul>
                 </div>
               }
@@ -160,7 +168,7 @@
                  <div class="flex items-center gap-1">@if (item.estado !== 'RETIRED') {<button type="button" [disabled]="operacionEnCurso()" (click)="prepararEdicionFuncionMetadata(item)" class="config-icon-button config-icon-button--muted" aria-label="Editar metadatos de función" title="Editar metadatos de función"><app-action-icon action="edit"></app-action-icon></button>}@if (item.estado === 'ACTIVE') {<button type="button" [disabled]="operacionEnCurso()" (click)="prepararVersionFuncion()" class="config-icon-button config-icon-button--primary" aria-label="Nueva versión de función" title="Nueva versión"><app-action-icon action="versions"></app-action-icon></button>}@if (item.estado === 'ACTIVE' || item.estado === 'INACTIVE') {<button type="button" [disabled]="operacionEnCurso()" (click)="cambiarEstadoFuncion(item, item.estado === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE')" class="config-icon-button config-icon-button--{{ item.estado === 'ACTIVE' ? 'warning' : 'success' }}" [attr.aria-label]="item.estado === 'ACTIVE' ? 'Desactivar función' : 'Activar función'" [attr.title]="item.estado === 'ACTIVE' ? 'Desactivar función' : 'Activar función'"><app-action-icon [action]="item.estado === 'ACTIVE' ? 'deactivate' : 'activate'"></app-action-icon></button>}@if (item.estado !== 'RETIRED') {<button type="button" [disabled]="operacionEnCurso()" (click)="cambiarEstadoFuncion(item, 'RETIRED')" class="config-icon-button config-icon-button--danger" aria-label="Retirar función" title="Retirar función"><app-action-icon action="deactivate"></app-action-icon></button>}</div>
               </div>
                @if (modoFuncionMetadata()) { <div class="mt-4 grid gap-3 rounded-xl border border-ihss-200 bg-ihss-50/30 p-3 sm:grid-cols-2"><label class="text-xs font-semibold">Nombre<input [(ngModel)]="funcionMetadataForm.nombre" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label><label class="text-xs font-semibold">Descripción<textarea [(ngModel)]="funcionMetadataForm.descripcion" rows="2" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"></textarea></label><div class="flex items-center gap-2 sm:col-span-2"><button type="button" [disabled]="operacionEnCurso() || !metadataFormularioValido(funcionMetadataForm)" (click)="guardarFuncionMetadata()" class="config-icon-button config-icon-button--primary" aria-label="Guardar metadatos de función" title="Guardar metadatos de función"><app-action-icon action="save"></app-action-icon></button><button type="button" [disabled]="operacionEnCurso()" (click)="modoFuncionMetadata.set(false)" class="config-icon-button config-icon-button--muted" aria-label="Cancelar metadatos de función" title="Cancelar"><app-action-icon action="cancel"></app-action-icon></button></div></div> }
-              <div class="mt-4 overflow-x-auto">
+              <div class="mt-4 config-version-list-scroll">
                 <table class="w-full text-left text-xs">
                   <thead class="border-b border-slate-200 text-slate-500"><tr><th class="px-2 py-2">Versión</th><th class="px-2 py-2">Tipo</th><th class="px-2 py-2">Estado</th><th class="px-2 py-2">Acciones</th></tr></thead>
                   <tbody class="divide-y divide-slate-100">
@@ -169,7 +177,7 @@
                         <td class="px-2 py-3 font-bold">v{{ version.version }}</td>
                         <td class="px-2 py-3">{{ funcionTipoLegible(version.tipo) }}</td>
                         <td class="px-2 py-3"><span>{{ estadoLabel(version.estado) }}</span>@if (version.estado === 'PUBLISHED') { <small class="ml-1 text-slate-600">{{ etiquetaVigenciaVersion(version, funcionVersiones(), funcionSeleccionada()?.estado === 'ACTIVE') }}</small> }</td>
-                    <td class="px-2 py-3"><div class="flex flex-wrap gap-1"><button type="button" [disabled]="operacionEnCurso()" (click)="seleccionarFuncionVersion(version)" class="config-icon-button config-icon-button--muted" [attr.aria-label]="version.estado === 'DRAFT' && funcionSeleccionada()?.estado !== 'RETIRED' ? 'Editar borrador de función' : 'Consultar argumentos de función'" [attr.title]="version.estado === 'DRAFT' && funcionSeleccionada()?.estado !== 'RETIRED' ? 'Editar borrador' : 'Consultar argumentos'"><app-action-icon [action]="version.estado === 'DRAFT' && funcionSeleccionada()?.estado !== 'RETIRED' ? 'edit' : 'view'"></app-action-icon></button><button type="button" class="config-icon-button config-icon-button--muted" aria-label="Consultar versión exacta de función" title="Consultar versión" (click)="abrirDetalleFuncion(version)"><app-action-icon action="view"></app-action-icon></button>@if (funcionSeleccionada()?.estado !== 'RETIRED') {@if (version.estado === 'DRAFT') {<button type="button" [disabled]="operacionEnCurso()" (click)="eliminarBorradorVersion('FUNCTION', version)" class="config-icon-button config-icon-button--danger" aria-label="Eliminar borrador de función" title="Eliminar borrador de función"><app-action-icon action="delete"></app-action-icon></button>}@for (estado of estadosVersionPermitidos(version.estado); track estado) {<button type="button" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 font-semibold hover:bg-slate-50" [disabled]="operacionEnCurso()" [attr.aria-label]="etiquetaAccionEstado(estado)" [attr.title]="etiquetaAccionEstado(estado)" (click)="cambiarCicloVersion('FUNCTION', version, estado)"><app-action-icon [action]="iconoAccionEstado(estado)"></app-action-icon><span>{{ etiquetaAccionEstado(estado) }}</span></button>} @if (version.estado === 'APPROVED' && esAdministrador()) {<button type="button" class="inline-flex items-center gap-1 rounded-lg bg-ihss-700 px-2 py-1 font-semibold text-white hover:bg-ihss-800" [disabled]="operacionEnCurso()" aria-label="Revisar y publicar versión" title="Revisar y publicar versión" (click)="prepararPublicacion('FUNCTION', funcionSeleccionada()!.codigo, version)"><app-action-icon action="publish"></app-action-icon><span>Revisar y publicar</span></button>}}</div></td>
+                    <td class="px-2 py-3"><div class="flex flex-wrap gap-1">@if (version.estado === 'DRAFT' && funcionSeleccionada()?.estado !== 'RETIRED') { <button type="button" [disabled]="operacionEnCurso()" (click)="seleccionarFuncionVersion(version)" class="config-icon-button config-icon-button--muted" aria-label="Editar borrador de función" title="Editar borrador"><app-action-icon action="edit"></app-action-icon></button> }<button type="button" class="config-icon-button config-icon-button--muted" aria-label="Consultar versión exacta de función" title="Consultar versión" (click)="abrirDetalleFuncion(version)"><app-action-icon action="view"></app-action-icon></button>@if (funcionSeleccionada()?.estado !== 'RETIRED') {@if (version.estado === 'DRAFT') {<button type="button" [disabled]="operacionEnCurso()" (click)="eliminarBorradorVersion('FUNCTION', version)" class="config-icon-button config-icon-button--danger" aria-label="Eliminar borrador de función" title="Eliminar borrador de función"><app-action-icon action="delete"></app-action-icon></button>}@for (estado of estadosVersionPermitidos(version.estado); track estado) {<button type="button" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 font-semibold hover:bg-slate-50" [disabled]="operacionEnCurso()" [attr.aria-label]="etiquetaAccionEstado(estado)" [attr.title]="etiquetaAccionEstado(estado)" (click)="cambiarCicloVersion('FUNCTION', version, estado)"><app-action-icon [action]="iconoAccionEstado(estado)"></app-action-icon><span>{{ etiquetaAccionEstado(estado) }}</span></button>} @if (version.estado === 'APPROVED' && esAdministrador()) {<button type="button" class="inline-flex items-center gap-1 rounded-lg bg-ihss-700 px-2 py-1 font-semibold text-white hover:bg-ihss-800" [disabled]="operacionEnCurso()" aria-label="Revisar y publicar versión" title="Revisar y publicar versión" (click)="prepararPublicacion('FUNCTION', funcionSeleccionada()!.codigo, version)"><app-action-icon action="publish"></app-action-icon><span>Revisar y publicar</span></button>}}</div></td>
                       </tr>
                     } @empty { <tr><td colspan="4" class="px-2 py-6 text-center text-slate-500">Sin versiones registradas.</td></tr> }
                   </tbody>
@@ -188,8 +196,21 @@
               @if (funcionUsagesCargando()) { <p class="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs text-slate-500">Consultando dependencias publicadas verificadas…</p> }
               @if (funcionUsagesError()) { <p class="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800" role="alert">{{ funcionUsagesError() }}</p> }
               @if (funcionUsagesVerificadas() && funcionUsages().length > 0) {
-                <div class="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3"><h4 class="text-xs font-bold text-slate-800">Usos y dependencias ({{ funcionUsages().length }})</h4><ul class="mt-2 space-y-1 text-xs text-slate-600">@for (usage of funcionUsages(); track usoClave(usage); let usageIndex = $index) { @let functionFieldDetailKey = 'funcion-campo-' + usageIndex; @let functionUsageDetailKey = 'funcion-uso-' + usageIndex; <li><strong>{{ nombreUsoRecurso(usage) }}</strong> · v{{ usage.formularioVersion ?? usage.consumidorVersion }} · {{ estadoLabel(usage.formularioEstado || '') }}<small class="ml-1">({{ procedenciaNombre(usage.consumidorNombreFuente || usage.familiaNombreFuente) }})</small>@if (usage.familiaNombre) { · Familia {{ usage.familiaNombre }}}@if (usage.campoNombre) { · Campo {{ usage.campoNombre }}<button type="button" class="config-icon-button config-icon-button--muted h-6 w-6" [attr.aria-controls]="'funcion-campo-identidad-' + usageIndex" [attr.aria-expanded]="detalleTecnicoAbierto(functionFieldDetailKey)" [attr.aria-label]="detalleTecnicoAbierto(functionFieldDetailKey) ? 'Ocultar identidad técnica exacta' : 'Mostrar identidad técnica exacta'" [attr.title]="detalleTecnicoAbierto(functionFieldDetailKey) ? 'Ocultar identidad técnica exacta' : 'Mostrar identidad técnica exacta'" (click)="alternarDetalleTecnico(functionFieldDetailKey)"><app-action-icon [action]="detalleTecnicoAbierto(functionFieldDetailKey) ? 'collapse' : 'expand'"></app-action-icon></button><span [id]="'funcion-campo-identidad-' + usageIndex" [hidden]="!detalleTecnicoAbierto(functionFieldDetailKey)" class="text-[10px] text-slate-500">{{ usage.campoClave }}</span>}<button type="button" class="config-icon-button config-icon-button--muted h-6 w-6" [attr.aria-controls]="'funcion-uso-identidad-' + usageIndex" [attr.aria-expanded]="detalleTecnicoAbierto(functionUsageDetailKey)" [attr.aria-label]="detalleTecnicoAbierto(functionUsageDetailKey) ? 'Ocultar identidad técnica exacta' : 'Mostrar identidad técnica exacta'" [attr.title]="detalleTecnicoAbierto(functionUsageDetailKey) ? 'Ocultar identidad técnica exacta' : 'Mostrar identidad técnica exacta'" (click)="alternarDetalleTecnico(functionUsageDetailKey)"><app-action-icon [action]="detalleTecnicoAbierto(functionUsageDetailKey) ? 'collapse' : 'expand'"></app-action-icon></button><span [id]="'funcion-uso-identidad-' + usageIndex" [hidden]="!detalleTecnicoAbierto(functionUsageDetailKey)" class="text-[10px] text-slate-500">{{ usage.consumidorCodigo }} · versión ID {{ usage.consumidorVersionId }} · {{ usage.consumidorHash }}</span></li>}</ul></div>
-              } @else if (funcionUsagesVerificadas() && funcionSeleccionada() && !funcionUsagesError()) { <p class="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs text-slate-500">No hay dependencias publicadas verificadas para esta función.</p> }
+                <div class="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3">
+                  <h4 class="text-xs font-bold text-slate-800">Usos y dependencias ({{ funcionUsages().length }})</h4>
+                  <ul class="mt-2 space-y-1 text-xs text-slate-600">
+                    @for (usage of funcionUsages(); track usoClave(usage)) {
+                      <li>
+                        @if (nombreUsoRecurso(usage); as nombre) { <strong>{{ nombre }}</strong> · }
+                        v{{ usage.formularioVersion ?? usage.consumidorVersion }}
+                        @if (usage.formularioEstado) { · {{ estadoLabel(usage.formularioEstado) }} }
+                        @if (usage.familiaNombre && usage.consumidorTipo !== 'FORMULARIO') { · Familia {{ usage.familiaNombre }} }
+                        @if (usage.campoNombre) { · Campo {{ usage.campoNombre }} }
+                      </li>
+                    }
+                  </ul>
+                </div>
+              }
             } @else { <div class="flex h-full min-h-64 items-center justify-center text-center text-sm text-slate-500">Seleccione una función para consultar su información.</div> }
           </section>
         </div>
@@ -238,9 +259,22 @@
               @if (parametroUsagesCargando()) { <p class="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs text-slate-500">Consultando dependencias publicadas verificadas…</p> }
               @if (parametroUsagesError()) { <p class="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800" role="alert">{{ parametroUsagesError() }}</p> }
               @if (parametroUsagesVerificadas() && parametroUsages().length > 0) {
-                <div class="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3"><h4 class="text-xs font-bold text-slate-800">Usos y dependencias ({{ parametroUsages().length }})</h4><ul class="mt-2 space-y-1 text-xs text-slate-600">@for (usage of parametroUsages(); track usoClave(usage); let usageIndex = $index) { @let parameterFieldDetailKey = 'parametro-campo-' + usageIndex; @let parameterUsageDetailKey = 'parametro-uso-' + usageIndex; <li><strong>{{ nombreUsoRecurso(usage) }}</strong> · v{{ usage.formularioVersion ?? usage.consumidorVersion }} · {{ estadoLabel(usage.formularioEstado || '') }}<small class="ml-1">({{ procedenciaNombre(usage.consumidorNombreFuente || usage.familiaNombreFuente) }})</small>@if (usage.familiaNombre) { · Familia {{ usage.familiaNombre }}}@if (usage.campoNombre) { · Campo {{ usage.campoNombre }}<button type="button" class="config-icon-button config-icon-button--muted h-6 w-6" [attr.aria-controls]="'parametro-campo-identidad-' + usageIndex" [attr.aria-expanded]="detalleTecnicoAbierto(parameterFieldDetailKey)" [attr.aria-label]="detalleTecnicoAbierto(parameterFieldDetailKey) ? 'Ocultar identidad técnica exacta' : 'Mostrar identidad técnica exacta'" [attr.title]="detalleTecnicoAbierto(parameterFieldDetailKey) ? 'Ocultar identidad técnica exacta' : 'Mostrar identidad técnica exacta'" (click)="alternarDetalleTecnico(parameterFieldDetailKey)"><app-action-icon [action]="detalleTecnicoAbierto(parameterFieldDetailKey) ? 'collapse' : 'expand'"></app-action-icon></button><span [id]="'parametro-campo-identidad-' + usageIndex" [hidden]="!detalleTecnicoAbierto(parameterFieldDetailKey)" class="text-[10px] text-slate-500">{{ usage.campoClave }}</span>}<button type="button" class="config-icon-button config-icon-button--muted h-6 w-6" [attr.aria-controls]="'parametro-uso-identidad-' + usageIndex" [attr.aria-expanded]="detalleTecnicoAbierto(parameterUsageDetailKey)" [attr.aria-label]="detalleTecnicoAbierto(parameterUsageDetailKey) ? 'Ocultar identidad técnica exacta' : 'Mostrar identidad técnica exacta'" [attr.title]="detalleTecnicoAbierto(parameterUsageDetailKey) ? 'Ocultar identidad técnica exacta' : 'Mostrar identidad técnica exacta'" (click)="alternarDetalleTecnico(parameterUsageDetailKey)"><app-action-icon [action]="detalleTecnicoAbierto(parameterUsageDetailKey) ? 'collapse' : 'expand'"></app-action-icon></button><span [id]="'parametro-uso-identidad-' + usageIndex" [hidden]="!detalleTecnicoAbierto(parameterUsageDetailKey)" class="text-[10px] text-slate-500">{{ usage.consumidorCodigo }} · versión ID {{ usage.consumidorVersionId }} · {{ usage.consumidorHash }}</span></li>}</ul></div>
-              } @else if (parametroUsagesVerificadas() && parametroSeleccionado() && !parametroUsagesError()) { <p class="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs text-slate-500">No hay dependencias publicadas verificadas para este parámetro.</p> }
-              <div class="mt-4 overflow-x-auto">
+                <div class="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3">
+                  <h4 class="text-xs font-bold text-slate-800">Usos y dependencias ({{ parametroUsages().length }})</h4>
+                  <ul class="mt-2 space-y-1 text-xs text-slate-600">
+                    @for (usage of parametroUsages(); track usoClave(usage)) {
+                      <li>
+                        @if (nombreUsoRecurso(usage); as nombre) { <strong>{{ nombre }}</strong> · }
+                        v{{ usage.formularioVersion ?? usage.consumidorVersion }}
+                        @if (usage.formularioEstado) { · {{ estadoLabel(usage.formularioEstado) }} }
+                        @if (usage.familiaNombre && usage.consumidorTipo !== 'FORMULARIO') { · Familia {{ usage.familiaNombre }} }
+                        @if (usage.campoNombre) { · Campo {{ usage.campoNombre }} }
+                      </li>
+                    }
+                  </ul>
+                </div>
+              }
+              <div class="mt-4 config-version-list-scroll">
                 <table class="w-full text-left text-xs">
                   <thead class="border-b border-slate-200 text-slate-500"><tr><th class="px-2 py-2">Versión</th><th class="px-2 py-2">Tipo</th><th class="px-2 py-2">Valor</th><th class="px-2 py-2">Estado</th><th class="px-2 py-2">Acciones</th></tr></thead>
                   <tbody class="divide-y divide-slate-100">
@@ -391,7 +425,7 @@
               @let puedeEditar = catalogoPuedeAbrirEditor(catalogo);
               @let elementosVisibles = catalogoElementosVisibles(catalogo);
               @let cambiosPendientes = catalogoTieneCambiosPendientesLocales();
-              @let versiones = versionesCatalogoSeleccionado();
+              @let versiones = versionesCatalogoParaConsulta(catalogo);
               <header class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3 mb-3">
                 <div class="min-w-0 flex-1">
                   <h4 id="catalogo-seleccionado-titulo" class="text-lg font-bold text-slate-950 break-words">{{ catalogoNombreVisibleActual(catalogo) }}</h4>
@@ -401,7 +435,6 @@
                     @if (catalogo.version !== null) { · v{{ catalogo.version }} }
                     · {{ elementosVisibles.length }} {{ elementosVisibles.length === 1 ? 'elemento' : 'elementos' }}
                   </p>
-                  <p class="mt-1 text-[11px] text-slate-500">El nombre y los elementos corresponden a la versión exacta seleccionada en la biblioteca.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                    @if (puedeEditar) {
@@ -431,11 +464,11 @@
                   <button type="button" class="config-icon-button config-icon-button--muted" (click)="cerrarDetalleCatalogo()" aria-label="Cerrar detalle del catálogo" title="Cerrar detalle"><app-action-icon action="close"></app-action-icon></button>
                 </div>
               </header>
-              @if (versiones.length > 1) {
+              @if (versiones.length > 0) {
                 <div class="mb-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs" aria-label="Versiones del catálogo">
                   <span class="font-semibold text-slate-600 mr-1">Versiones:</span>
                   @for (ver of versiones; track ver.id) {
-                    <button type="button" data-ui-control="selection" [attr.aria-pressed]="catalogo.id === ver.id" (click)="seleccionarCatalogo(ver)" class="rounded-lg border px-2 py-0.5 font-semibold" [class.border-ihss-500]="catalogo.id === ver.id" [class.bg-ihss-50]="catalogo.id === ver.id" [class.text-ihss-800]="catalogo.id === ver.id" [class.border-slate-200]="catalogo.id !== ver.id" [class.text-slate-600]="catalogo.id !== ver.id">v{{ ver.version ?? 1 }} · {{ catalogoEstadoEtiqueta(ver) }}</button>
+                    <span class="inline-flex items-center gap-1"><button type="button" data-ui-control="selection" [attr.aria-pressed]="catalogo.id === ver.id" (click)="seleccionarCatalogo(ver)" class="rounded-lg border px-2 py-0.5 font-semibold" [class.border-ihss-500]="catalogo.id === ver.id" [class.bg-ihss-50]="catalogo.id === ver.id" [class.text-ihss-800]="catalogo.id === ver.id" [class.border-slate-200]="catalogo.id !== ver.id" [class.text-slate-600]="catalogo.id !== ver.id">v{{ ver.version ?? 1 }} · {{ catalogoEstadoEtiqueta(ver) }}</button><button type="button" class="config-icon-button config-icon-button--muted h-7 w-7" [attr.aria-label]="'Consultar versión ' + (ver.version ?? 1) + ' del catálogo'" [attr.title]="'Consultar versión ' + (ver.version ?? 1)" (click)="abrirDetalleCatalogo(ver); $event.stopPropagation()"><app-action-icon action="view"></app-action-icon></button></span>
                   }
                 </div>
               }
@@ -540,7 +573,20 @@
                 @if (catalogoUsagesCargando()) { <p class="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs text-slate-500">Consultando dependencias publicadas verificadas…</p> }
                 @if (catalogoUsagesError()) { <p class="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800" role="alert">{{ catalogoUsagesError() }}</p> }
                 @if (catalogoUsagesVerificadas() && catalogoUsages().length > 0) {
-                  <div class="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3"><h4 class="text-xs font-bold text-slate-800">Dependencias publicadas ({{ catalogoUsages().length }})</h4><ul class="mt-2 space-y-1 text-xs text-slate-600">@for (usage of catalogoUsages(); track usoClave(usage); let usageIndex = $index) { @let catalogUsageDetailKey = 'catalogo-uso-' + usageIndex; <li><strong>{{ usage.consumidorNombre || 'Nombre no disponible en la fuente persistida' }}</strong> · v{{ usage.consumidorVersion }}@if (usage.formularioCodigo) { · formulario {{ usage.formularioCodigo }} v{{ usage.formularioVersion ?? '—' }} · {{ usage.campoNombre || 'Nombre de campo no disponible en la definición persistida' }} (familia {{ usage.familiaNombre || 'nombre no disponible' }}, {{ procedenciaNombre(usage.familiaNombreFuente) }})}<button type="button" class="config-icon-button config-icon-button--muted h-6 w-6" [attr.aria-controls]="'catalogo-uso-identidad-' + usageIndex" [attr.aria-expanded]="detalleTecnicoAbierto(catalogUsageDetailKey)" [attr.aria-label]="detalleTecnicoAbierto(catalogUsageDetailKey) ? 'Ocultar identidad técnica exacta' : 'Mostrar identidad técnica exacta'" [attr.title]="detalleTecnicoAbierto(catalogUsageDetailKey) ? 'Ocultar identidad técnica exacta' : 'Mostrar identidad técnica exacta'" (click)="alternarDetalleTecnico(catalogUsageDetailKey)"><app-action-icon [action]="detalleTecnicoAbierto(catalogUsageDetailKey) ? 'collapse' : 'expand'"></app-action-icon></button><span [id]="'catalogo-uso-identidad-' + usageIndex" [hidden]="!detalleTecnicoAbierto(catalogUsageDetailKey)" class="text-[10px] text-slate-500">{{ usage.consumidorCodigo }} · versión ID {{ usage.consumidorVersionId }} · {{ usage.consumidorHash }}@if (usage.campoClave) { · campo {{ usage.campoClave }}}@if (usage.revisionCatalogoId) { · revisión {{ usage.revisionCatalogoId }} · runtime {{ usage.runtimeHash }}}</span></li>}</ul></div>
+                  <div class="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3">
+                    <h4 class="text-xs font-bold text-slate-800">Dependencias publicadas ({{ catalogoUsages().length }})</h4>
+                    <ul class="mt-2 space-y-1 text-xs text-slate-600">
+                      @for (usage of catalogoUsages(); track usoClave(usage)) {
+                        <li>
+                          @if (nombreUsoRecurso(usage); as nombre) { <strong>{{ nombre }}</strong> · }
+                          v{{ usage.consumidorVersion }}
+                          @if (usage.formularioVersion !== null && usage.formularioVersion !== undefined) { · v{{ usage.formularioVersion }} }
+                          @if (usage.familiaNombre && usage.consumidorTipo !== 'FORMULARIO') { · Familia {{ usage.familiaNombre }} }
+                          @if (usage.campoNombre) { · Campo {{ usage.campoNombre }} }
+                        </li>
+                      }
+                    </ul>
+                  </div>
                 } @else if (catalogoUsagesVerificadas() && !catalogoUsagesError()) { <p class="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs text-slate-500">No hay dependencias publicadas verificadas para este catálogo.</p> }
               </div>
             } @else {
@@ -551,76 +597,151 @@
       }
     }
     @if (detalleVersion(); as detalle) {
-      <dialog open class="modal-backdrop-overlay" role="dialog" aria-modal="true" aria-labelledby="detalle-version-calculo-titulo" aria-describedby="detalle-version-calculo-origen" (keydown.escape)="$event.preventDefault(); cerrarDetalleVersion()">
+      <dialog open class="modal-backdrop-overlay" role="dialog" aria-modal="true" aria-labelledby="detalle-version-calculo-titulo" (keydown.escape)="$event.preventDefault(); cerrarDetalleVersion()">
         <div class="modal-container-card modal-size-lg">
           <div class="modal-header-institutional">
             <div class="min-w-0">
-              <p class="text-[11px] font-bold uppercase tracking-wide text-ihss-100">Consulta de solo lectura</p>
-              <h2 id="detalle-version-calculo-titulo" class="text-base font-bold">{{ detalle.tipo === 'FORMULA' ? 'Fórmula' : detalle.tipo === 'FUNCTION' ? 'Función' : 'Parámetro' }} · {{ detalle.nombre }}</h2>
-              <p class="text-xs text-ihss-100">Versión {{ detalle.version }} · {{ estadoLabel(detalle.estado) }}</p>
+              <h2 id="detalle-version-calculo-titulo" class="text-base font-bold">{{ detalle.tipo === 'FORMULA' ? 'Fórmula' : detalle.tipo === 'FUNCTION' ? 'Función' : detalle.tipo === 'PARAMETER' ? 'Parámetro' : 'Catálogo' }} · {{ detalle.nombre }}</h2>
+              <p class="text-xs text-ihss-100">@if (detalle.version !== null) { Versión {{ detalle.version }} · }{{ detalle.tipo === 'CATALOG' ? catalogoEstadoDetalleEtiqueta(detalle.catalogo!) : estadoLabel(detalle.estado) }}@if (detalle.tipo !== 'CATALOG' && detalle.vigencia) { · {{ detalle.vigencia }} }</p>
             </div>
             <button type="button" class="modal-close-button" title="Cerrar detalle de versión" aria-label="Cerrar detalle de versión" autofocus (click)="cerrarDetalleVersion()"><app-action-icon action="close"></app-action-icon></button>
           </div>
           <div class="modal-body-scrollable space-y-4">
-            <p id="detalle-version-calculo-origen" class="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900">El código, nombre y descripción corresponden al maestro actual. La definición, estado, argumentos, valor y hash pertenecen al identificador exacto de versión consultado.</p>
-            @if (detalle.cargando) {
-              <p role="status" aria-live="polite" class="rounded-lg bg-slate-50 px-3 py-3 text-sm text-slate-600">Consultando dependencias persistidas…</p>
-            } @else if (detalle.error) {
-              <p role="alert" class="rounded-lg border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-800">{{ detalle.error }}</p>
-            } @else {
-              <section aria-label="Identidad de la versión" class="grid gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-2">
-                <div><span class="block text-xs font-semibold text-slate-500">Nombre actual</span><strong class="text-sm text-slate-900">{{ detalle.nombre }}</strong></div>
-                <div><span class="block text-xs font-semibold text-slate-500">Descripción actual</span><span class="text-sm text-slate-700">{{ detalle.descripcion || 'Sin descripción registrada en el maestro actual.' }}</span></div>
-                <div><span class="block text-xs font-semibold text-slate-500">Estado exacto</span><span class="text-sm text-slate-700">{{ estadoLabel(detalle.estado) }}</span></div>
-                <div><span class="block text-xs font-semibold text-slate-500">Vigencia</span><span class="text-sm text-slate-700">{{ detalle.vigencia || 'Sin publicación vigente' }}</span></div>
-                @if (detalle.formula; as formula) {
-                  <div class="sm:col-span-2"><span class="block text-xs font-semibold text-slate-500">Expresión de la versión</span><pre class="mt-1 overflow-x-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 font-mono text-sm text-slate-900">{{ formula.expresion }}</pre></div>
-                  <div><span class="block text-xs font-semibold text-slate-500">Tipo de resultado</span><span class="text-sm text-slate-700">{{ tipoDatoLegible(formula.tipoResultado) }}</span></div>
-                  @if (formula.fechaInicio || formula.fechaFin) { <div><span class="block text-xs font-semibold text-slate-500">Intervalo de vigencia persistido</span><span class="text-sm text-slate-700">{{ formula.fechaInicio || 'Sin inicio' }} – {{ formula.fechaFin || 'Sin fin' }}</span></div> }
-                }
-                @if (detalle.funcion; as funcion) {
-                  <div><span class="block text-xs font-semibold text-slate-500">Tipo de función</span><span class="text-sm text-slate-700">{{ funcion.tipo === 'NATIVE' ? 'Nativa' : 'Compuesta' }}</span></div>
-                  <div><span class="block text-xs font-semibold text-slate-500">Categoría</span><span class="text-sm text-slate-700">{{ detalle.categoria || 'Categoría no disponible en el maestro persistido' }}</span></div>
-                  <div><span class="block text-xs font-semibold text-slate-500">Tipo de resultado</span><span class="text-sm text-slate-700">{{ tipoDatoLegible(funcion.tipoResultado) }}</span></div>
-                  <div><span class="block text-xs font-semibold text-slate-500">Aridad</span><span class="text-sm text-slate-700">{{ funcion.minArity }} – {{ funcion.maxArity ?? 'Sin máximo' }}</span></div>
-                  <div class="sm:col-span-2"><span class="block text-xs font-semibold text-slate-500">Implementación de la versión</span><pre class="mt-1 overflow-x-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 font-mono text-xs text-slate-900">{{ funcion.tipo === 'NATIVE' ? (funcion.handlerKey || 'Implementación no disponible en la fuente persistida') : (funcion.definicionDsl || 'Definición no disponible en la fuente persistida') }}</pre></div>
-                  <div class="sm:col-span-2"><h3 class="text-xs font-bold text-slate-800">Argumentos de la versión ({{ detalle.argumentos.length }})</h3>
-                    @if (detalle.argumentosError) { <p role="status" class="mt-2 text-xs text-amber-800">{{ detalle.argumentosError }}</p> } @else if (detalle.argumentos.length > 0) { <ol class="mt-2 space-y-2">@for (argumento of detalle.argumentos; track argumento.id; let argumentoIndex = $index) { @let argumentValueDetailKey = 'argumento-valor-' + argumentoIndex; @let argumentIdDetailKey = 'argumento-id-' + argumentoIndex; <li class="rounded-lg border border-slate-100 px-3 py-2 text-xs"><strong>{{ argumento.posicion }}. {{ argumento.nombre }}</strong> · {{ tipoDatoLegible(argumento.tipo) }} · {{ argumento.requerido ? 'Requerido' : 'Opcional' }}@if (argumento.variadic) { · Repetible }<p class="mt-1 text-slate-600">{{ argumento.descripcion || 'Sin descripción' }}</p>@if (argumento.valorDefaultJson) { <button type="button" class="config-icon-button config-icon-button--muted mt-1 h-6 w-6" [attr.aria-controls]="'argumento-default-' + argumentoIndex" [attr.aria-expanded]="detalleTecnicoAbierto(argumentValueDetailKey)" [attr.aria-label]="detalleTecnicoAbierto(argumentValueDetailKey) ? 'Ocultar valor predeterminado' : 'Mostrar valor predeterminado'" [attr.title]="detalleTecnicoAbierto(argumentValueDetailKey) ? 'Ocultar valor predeterminado' : 'Mostrar valor predeterminado'" (click)="alternarDetalleTecnico(argumentValueDetailKey)"><app-action-icon [action]="detalleTecnicoAbierto(argumentValueDetailKey) ? 'collapse' : 'expand'"></app-action-icon></button><pre [id]="'argumento-default-' + argumentoIndex" [hidden]="!detalleTecnicoAbierto(argumentValueDetailKey)" class="mt-1 whitespace-pre-wrap break-words text-slate-500">{{ argumento.valorDefaultJson }}</pre> }<button type="button" class="config-icon-button config-icon-button--muted mt-1 h-6 w-6" [attr.aria-controls]="'argumento-identidad-' + argumentoIndex" [attr.aria-expanded]="detalleTecnicoAbierto(argumentIdDetailKey)" [attr.aria-label]="detalleTecnicoAbierto(argumentIdDetailKey) ? 'Ocultar identidad técnica del argumento' : 'Mostrar identidad técnica del argumento'" [attr.title]="detalleTecnicoAbierto(argumentIdDetailKey) ? 'Ocultar identidad técnica del argumento' : 'Mostrar identidad técnica del argumento'" (click)="alternarDetalleTecnico(argumentIdDetailKey)"><app-action-icon [action]="detalleTecnicoAbierto(argumentIdDetailKey) ? 'collapse' : 'expand'"></app-action-icon></button><span [id]="'argumento-identidad-' + argumentoIndex" [hidden]="!detalleTecnicoAbierto(argumentIdDetailKey)" class="text-slate-500">{{ argumento.codigo }} · posición {{ argumento.posicion }}</span></li> } </ol> } @else { <p class="mt-2 text-xs text-slate-500">No hay argumentos persistidos para esta versión.</p> }
-                  </div>
-                }
-                @if (detalle.parametro; as parametro) {
-                  <div><span class="block text-xs font-semibold text-slate-500">Tipo del parámetro</span><span class="text-sm text-slate-700">{{ tipoDatoLegible(parametro.tipo) }}</span></div>
-                  <div><span class="block text-xs font-semibold text-slate-500">Valor persistido</span><span class="text-sm text-slate-700">{{ valorParametro(parametro) }}</span></div>
-                }
-              </section>
-              @if (detalle.publicacionError) { <p role="status" class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">{{ detalle.publicacionError }}</p> } @else if (detalle.publicacion?.publicacionId) {
-                <section class="rounded-xl border border-slate-200 p-3" aria-labelledby="detalle-version-dependencias-titulo">
-                  <h3 id="detalle-version-dependencias-titulo" class="text-xs font-bold text-slate-800">Dependencias fijadas a esta publicación</h3>
-                @if (detalle.publicacion?.dependencias; as dependencias) { @if (dependencias.length > 0) { <ul class="mt-2 space-y-2">@for (dependencia of dependencias; track dependencia.tipo + ':' + dependencia.versionId; let dependencyIndex = $index) { @let dependencyDetailKey = 'dependencia-' + dependencyIndex; <li class="rounded-lg bg-slate-50 px-3 py-2 text-xs"><strong>{{ nombreDependencia(dependencia) }}</strong> · v{{ dependencia.version }} <small>({{ procedenciaNombre(dependencia.nombreFuente) }})</small><button type="button" class="config-icon-button config-icon-button--muted mt-1 h-6 w-6" [attr.aria-controls]="'dependencia-pin-' + dependencyIndex" [attr.aria-expanded]="detalleTecnicoAbierto(dependencyDetailKey)" [attr.aria-label]="detalleTecnicoAbierto(dependencyDetailKey) ? 'Ocultar pin técnico exacto' : 'Mostrar pin técnico exacto'" [attr.title]="detalleTecnicoAbierto(dependencyDetailKey) ? 'Ocultar pin técnico exacto' : 'Mostrar pin técnico exacto'" (click)="alternarDetalleTecnico(dependencyDetailKey)"><app-action-icon [action]="detalleTecnicoAbierto(dependencyDetailKey) ? 'collapse' : 'expand'"></app-action-icon></button><span [id]="'dependencia-pin-' + dependencyIndex" [hidden]="!detalleTecnicoAbierto(dependencyDetailKey)" class="text-slate-500">{{ dependencia.tipo }} · {{ dependencia.codigo }} · versión ID {{ dependencia.versionId }} · {{ dependencia.hash }}@if (dependencia.revisionCatalogoId) { · revisión {{ dependencia.revisionCatalogoId }} · runtime {{ dependencia.runtimeHash }}}</span></li> } </ul> } @else { <p class="mt-2 text-xs text-slate-500">La publicación persistida no declara dependencias.</p> } }
-                </section>
-              } @else { <p class="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">No existe una publicación persistida asociada a esta versión.</p> }
-              @if (detalle.usosFormula.length > 0) {
-                <section class="rounded-xl border border-slate-200 p-3"><h3 class="text-xs font-bold text-slate-800">Usos persistidos ({{ detalle.usosFormula.length }})</h3><ul class="mt-2 space-y-2">@for (uso of detalle.usosFormula; track uso.id; let usageIndex = $index) { @let formulaDetailUsageKey = 'detalle-formula-uso-' + usageIndex; <li class="rounded-lg bg-slate-50 px-3 py-2 text-xs"><strong>{{ uso.campoNombre || 'Nombre de campo no disponible en la definición persistida' }}</strong> · {{ uso.formularioCodigo || 'Formulario no disponible' }} v{{ uso.formularioVersion ?? '—' }} · familia {{ uso.familiaNombre || 'nombre no disponible' }} <small>({{ procedenciaNombre(uso.familiaNombreFuente) }})</small><button type="button" class="config-icon-button config-icon-button--muted mt-1 h-6 w-6" [attr.aria-controls]="'detalle-formula-uso-' + usageIndex" [attr.aria-expanded]="detalleTecnicoAbierto(formulaDetailUsageKey)" [attr.aria-label]="detalleTecnicoAbierto(formulaDetailUsageKey) ? 'Ocultar identidad de uso exacta' : 'Mostrar identidad de uso exacta'" [attr.title]="detalleTecnicoAbierto(formulaDetailUsageKey) ? 'Ocultar identidad de uso exacta' : 'Mostrar identidad de uso exacta'" (click)="alternarDetalleTecnico(formulaDetailUsageKey)"><app-action-icon [action]="detalleTecnicoAbierto(formulaDetailUsageKey) ? 'collapse' : 'expand'"></app-action-icon></button><span [id]="'detalle-formula-uso-' + usageIndex" [hidden]="!detalleTecnicoAbierto(formulaDetailUsageKey)" class="text-slate-500">{{ uso.campoClave }} · formulario ID {{ uso.versionFormularioId }} · fórmula versión ID {{ uso.formulaVersionId }}</span></li> }</ul></section>
-              }
-              @if (detalle.usosRecurso.length > 0) {
-                <section class="rounded-xl border border-slate-200 p-3"><h3 class="text-xs font-bold text-slate-800">Usos persistidos ({{ detalle.usosRecurso.length }})</h3><ul class="mt-2 space-y-2">@for (uso of detalle.usosRecurso; track usoClave(uso); let usageIndex = $index) { @let resourceDetailUsageKey = 'detalle-recurso-uso-' + usageIndex; <li class="rounded-lg bg-slate-50 px-3 py-2 text-xs"><strong>{{ uso.consumidorNombre || 'Nombre no disponible en la fuente persistida' }}</strong> · v{{ uso.consumidorVersion }} <small>({{ procedenciaNombre(uso.consumidorNombreFuente) }})</small><button type="button" class="config-icon-button config-icon-button--muted mt-1 h-6 w-6" [attr.aria-controls]="'detalle-recurso-uso-' + usageIndex" [attr.aria-expanded]="detalleTecnicoAbierto(resourceDetailUsageKey)" [attr.aria-label]="detalleTecnicoAbierto(resourceDetailUsageKey) ? 'Ocultar identidad de uso exacta' : 'Mostrar identidad de uso exacta'" [attr.title]="detalleTecnicoAbierto(resourceDetailUsageKey) ? 'Ocultar identidad de uso exacta' : 'Mostrar identidad de uso exacta'" (click)="alternarDetalleTecnico(resourceDetailUsageKey)"><app-action-icon [action]="detalleTecnicoAbierto(resourceDetailUsageKey) ? 'collapse' : 'expand'"></app-action-icon></button><span [id]="'detalle-recurso-uso-' + usageIndex" [hidden]="!detalleTecnicoAbierto(resourceDetailUsageKey)" class="text-slate-500">{{ uso.consumidorCodigo }} · versión ID {{ uso.consumidorVersionId }} · {{ uso.consumidorHash }}</span></li> }</ul></section>
-              }
-              @let versionIdentityDetailKey = 'version-identidad';
-              <button type="button" class="config-icon-button config-icon-button--muted h-7 w-7" aria-controls="detalle-version-identidad-tecnica" [attr.aria-expanded]="detalleTecnicoAbierto(versionIdentityDetailKey)" [attr.aria-label]="detalleTecnicoAbierto(versionIdentityDetailKey) ? 'Ocultar identidad técnica exacta de la versión' : 'Mostrar identidad técnica exacta de la versión'" [attr.title]="detalleTecnicoAbierto(versionIdentityDetailKey) ? 'Ocultar identidad técnica exacta de la versión' : 'Mostrar identidad técnica exacta de la versión'" (click)="alternarDetalleTecnico(versionIdentityDetailKey)"><app-action-icon [action]="detalleTecnicoAbierto(versionIdentityDetailKey) ? 'collapse' : 'expand'"></app-action-icon></button>
-              <div id="detalle-version-identidad-tecnica" [hidden]="!detalleTecnicoAbierto('version-identidad')" class="rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-600">
-                <p class="mt-2 break-all">
-                  {{ detalle.codigo }} · versión ID {{ detalle.versionId }} · hash {{ detalle.formula?.hash || detalle.funcion?.hash || detalle.parametro?.hash || 'No disponible' }}
-                  @if (detalle.publicacion?.publicacionId) {
-                    · publicación {{ detalle.publicacion.publicacionId }}
-                    @if (detalle.publicacion.hashDependencias) { · hash de dependencias {{ detalle.publicacion.hashDependencias }} }
-                  }
-                </p>
+            @if (detalle.formula; as formula) {
+              <div class="grid gap-3 sm:grid-cols-2">
+                <label class="text-xs font-semibold text-slate-700">Código<input [value]="detalle.codigo" readonly class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm" /></label>
+                <label class="text-xs font-semibold text-slate-700">Nombre<input [value]="detalle.nombre" readonly class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>
+              </div>
+              <label class="block text-xs font-semibold text-slate-700">Descripción<textarea [value]="detalle.descripcion || ''" readonly rows="2" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"></textarea></label>
+              <div class="grid gap-3 sm:grid-cols-[1fr_10rem]">
+                <label class="text-xs font-semibold text-slate-700">Expresión<textarea [value]="formula.expresion" readonly rows="3" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm"></textarea></label>
+                <label class="text-xs font-semibold text-slate-700">Tipo de resultado<select [value]="formula.tipoResultado" disabled class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="DECIMAL">Decimal</option><option value="INTEGER">Entero</option><option value="BOOLEAN">Sí o no</option><option value="TEXT">Texto</option></select></label>
               </div>
             }
+            @if (detalle.funcion; as funcion) {
+              <div class="grid gap-3 sm:grid-cols-2">
+                <label class="text-xs font-semibold text-slate-700">Código<input [value]="detalle.codigo" readonly class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm" /></label>
+                <label class="text-xs font-semibold text-slate-700">Nombre<input [value]="detalle.nombre" readonly class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>
+              </div>
+              @if (detalle.descripcion?.trim()) { <label class="block text-xs font-semibold text-slate-700">Descripción<textarea [value]="detalle.descripcion || ''" readonly rows="2" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"></textarea></label> }
+              <div class="grid gap-3 sm:grid-cols-3">
+                <label class="text-xs font-semibold text-slate-700">Tipo<select [value]="funcion.tipo" disabled class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="NATIVE">Nativa</option><option value="COMPOSITE">Compuesta</option></select></label>
+                <label class="text-xs font-semibold text-slate-700">Resultado<select [value]="funcion.tipoResultado" disabled class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="DECIMAL">Decimal</option><option value="INTEGER">Entero</option><option value="BOOLEAN">Sí o no</option><option value="TEXT">Texto</option></select></label>
+                <label class="text-xs font-semibold text-slate-700">Categoría<input [value]="detalle.categoria || ''" readonly class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>
+              </div>
+              @if (funcion.tipo === 'NATIVE') {
+                <label class="block text-xs font-semibold text-slate-700">Implementación nativa<select [value]="funcion.handlerKey || ''" disabled class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm"><option [value]="funcion.handlerKey || ''">{{ funcion.handlerKey }}</option></select></label>
+              } @else {
+                <label class="block text-xs font-semibold text-slate-700">Expresión de la función<textarea [value]="funcion.definicionDsl || ''" readonly rows="3" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm"></textarea></label>
+              }
+              <div class="grid gap-3 sm:grid-cols-2">
+                <label class="text-xs font-semibold text-slate-700">Mínimo de argumentos<input type="number" [value]="funcion.minArity" readonly class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>
+                <label class="text-xs font-semibold text-slate-700">Máximo de argumentos<input type="number" [value]="funcion.maxArity ?? ''" readonly class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>
+              </div>
+              @if (!detalle.argumentosError && detalle.argumentos.length > 0) {
+                <fieldset class="rounded-xl border border-slate-200 p-3">
+                  <legend class="px-1 text-xs font-bold text-slate-700">Argumentos</legend>
+                  <div class="space-y-2">
+                    @for (argumento of detalle.argumentos; track argumento.id) {
+                      <div class="grid gap-2 rounded-lg bg-slate-50 p-2 md:grid-cols-[4rem_minmax(0,1fr)_minmax(0,1fr)_8rem_auto_auto]">
+                        <label class="text-[11px] font-semibold">Pos.<input type="number" [value]="argumento.posicion" readonly class="mt-1 w-full rounded border border-slate-200 px-2 py-1 text-xs" /></label>
+                        <label class="text-[11px] font-semibold">Código<input [value]="argumento.codigo" readonly class="mt-1 w-full rounded border border-slate-200 px-2 py-1 font-mono text-xs" /></label>
+                        <label class="text-[11px] font-semibold">Nombre<input [value]="argumento.nombre" readonly class="mt-1 w-full rounded border border-slate-200 px-2 py-1 text-xs" /></label>
+                        <label class="text-[11px] font-semibold">Tipo<select [value]="argumento.tipo" disabled class="mt-1 w-full rounded border border-slate-200 px-2 py-1 text-xs"><option value="DECIMAL">Decimal</option><option value="INTEGER">Entero</option><option value="BOOLEAN">Sí o no</option><option value="TEXT">Texto</option><option value="DATE">Fecha</option></select></label>
+                        <label class="inline-flex items-center gap-1 self-end text-[11px] font-semibold"><input type="checkbox" [checked]="argumento.requerido" disabled class="h-3 w-3" /> Obligatorio</label>
+                        <label class="inline-flex items-center gap-1 self-end text-[11px] font-semibold"><input type="checkbox" [checked]="argumento.variadic" disabled class="h-3 w-3" /> Múltiple</label>
+                      </div>
+                      @if (argumento.valorDefaultJson?.trim()) { <label class="block text-[11px] font-semibold text-slate-700">Valor predeterminado<input [value]="argumento.valorDefaultJson" readonly class="mt-1 w-full rounded border border-slate-200 px-2 py-1 text-xs" /></label> }
+                      @if (argumento.descripcion?.trim()) { <label class="block text-[11px] font-semibold text-slate-700">Descripción<textarea [value]="argumento.descripcion || ''" readonly rows="2" class="mt-1 w-full rounded border border-slate-200 px-2 py-1 text-xs"></textarea></label> }
+                    }
+                  </div>
+                </fieldset>
+              }
+            }
+            @if (detalle.parametro; as parametro) {
+              <div class="grid gap-3 sm:grid-cols-2">
+                <label class="text-xs font-semibold text-slate-700">Código<input [value]="detalle.codigo" readonly class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm" /></label>
+                <label class="text-xs font-semibold text-slate-700">Nombre<input [value]="detalle.nombre" readonly class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>
+              </div>
+              @if (detalle.descripcion?.trim()) { <label class="block text-xs font-semibold text-slate-700">Descripción<textarea [value]="detalle.descripcion || ''" readonly rows="2" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"></textarea></label> }
+              <label class="block text-xs font-semibold text-slate-700">Tipo<select [value]="parametro.tipo" disabled class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="INTEGER">Entero</option><option value="DECIMAL">Decimal</option><option value="BOOLEAN">Sí o no</option><option value="TEXT">Texto</option><option value="DATE">Fecha</option></select></label>
+              @switch (parametro.tipo) {
+                @case ('INTEGER') { <label class="block text-xs font-semibold text-slate-700">Valor entero<input type="number" [value]="parametro.valorEntero ?? ''" readonly class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label> }
+                @case ('DECIMAL') { <label class="block text-xs font-semibold text-slate-700">Valor decimal<input type="number" [value]="parametro.valorDecimal ?? ''" readonly class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label> }
+                @case ('BOOLEAN') { <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" [checked]="parametro.valorBooleano === true" disabled class="h-4 w-4 rounded border-slate-300 text-ihss-600" /> Valor booleano</label> }
+                @case ('TEXT') { <label class="block text-xs font-semibold text-slate-700">Valor de texto<textarea [value]="parametro.valorTexto || ''" readonly rows="2" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"></textarea></label> }
+                @case ('DATE') { <label class="block text-xs font-semibold text-slate-700">Fecha<input type="date" [value]="parametro.valorFecha || ''" readonly class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label> }
+              }
+            }
+            @if (detalle.catalogo; as catalogo) {
+              <div class="grid gap-3 sm:grid-cols-2">
+                <label class="text-xs font-semibold text-slate-700">Código único<input [value]="catalogo.codigo" readonly class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm" /></label>
+                <label class="text-xs font-semibold text-slate-700">Nombre visible<input [value]="detalle.nombre" readonly class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>
+                <label class="text-xs font-semibold text-slate-700">Finalidad<select [value]="catalogo.rolSemantico || ''" disabled class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="">No declarada</option><option value="CAPTURA">Opciones de formulario</option><option value="MONITOREO">Opciones de monitoreo</option><option value="CALCULO">Referencia de cálculo</option></select></label>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="config-detail-table">
+                  <thead>@if (catalogoMuestraClaveFuncional(catalogo)) { <tr><th>Referencia</th><th>Valor</th><th class="w-24">Estado</th></tr> } @else { <tr><th class="w-14">#</th><th>Valor</th><th class="w-24">Estado</th></tr> }</thead>
+                  <tbody>
+                    @for (elemento of catalogoElementosVersion(catalogo); track elemento.id) {
+                      <tr>@if (catalogoMuestraClaveFuncional(catalogo)) { <td class="font-medium text-slate-700">{{ elemento.codigo }}</td> } @else { <td class="text-slate-500">{{ elemento.orden }}</td> }<td class="font-semibold text-slate-900">{{ elemento.valor }}</td><td>{{ elemento.activo ? 'Activo' : 'Inactivo' }}</td></tr>
+                    } @empty { <tr><td colspan="3" class="text-center text-slate-500">Sin elementos registrados.</td></tr> }
+                  </tbody>
+                </table>
+              </div>
+            }
+            @if (!detalle.publicacionError && detalle.publicacion?.dependencias; as dependencias) {
+              @if (dependencias.length > 0) {
+                <section class="rounded-xl border border-slate-200 p-3" aria-labelledby="detalle-version-dependencias-titulo">
+                  <h3 id="detalle-version-dependencias-titulo" class="text-xs font-bold text-slate-800">Dependencias</h3>
+                  <ul class="mt-2 space-y-2">
+                    @for (dependencia of dependencias; track dependencia.tipo + ':' + dependencia.versionId) {
+                      <li class="rounded-lg bg-slate-50 px-3 py-2 text-xs">
+                        @if (nombreDependencia(dependencia); as nombre) { <strong>{{ nombre }}</strong> · versión {{ dependencia.version }} } @else { Versión {{ dependencia.version }} }
+                      </li>
+                    }
+                  </ul>
+                </section>
+              }
+            }
+            @if (detalle.usosFormula.length > 0) {
+              <section class="rounded-xl border border-slate-200 p-3">
+                <h3 class="text-xs font-bold text-slate-800">Usos</h3>
+                <ul class="mt-2 space-y-2">
+                  @for (uso of detalle.usosFormula; track uso.id) {
+                    <li class="rounded-lg bg-slate-50 px-3 py-2 text-xs">
+                      @if (nombreCampoUso(uso); as campo) { <strong>{{ campo }}</strong> }
+                      @if (uso.formularioVersion !== null && uso.formularioVersion !== undefined) { · v{{ uso.formularioVersion }} }
+                      @if (uso.familiaNombre) { · {{ uso.familiaNombre }} }
+                      @if (nombreFormulaUso(uso); as nombreFormula) { · {{ nombreFormula }} v{{ uso.formulaVersion }} }
+                    </li>
+                  }
+                </ul>
+              </section>
+            }
+            @if (detalle.usosRecurso.length > 0) {
+              <section class="rounded-xl border border-slate-200 p-3">
+                <h3 class="text-xs font-bold text-slate-800">Usos</h3>
+                <ul class="mt-2 space-y-2">
+                  @for (uso of detalle.usosRecurso; track usoClave(uso)) {
+                    <li class="rounded-lg bg-slate-50 px-3 py-2 text-xs">
+                      @if (nombreUsoRecurso(uso); as nombre) { <strong>{{ nombre }}</strong> · }
+                      v{{ uso.formularioVersion ?? uso.consumidorVersion }}
+                      @if (uso.familiaNombre && uso.consumidorTipo !== 'FORMULARIO') { · Familia {{ uso.familiaNombre }} }
+                      @if (uso.campoNombre) { · Campo {{ uso.campoNombre }} }
+                    </li>
+                  }
+                </ul>
+              </section>
+            }
+          </div>
+          <div class="modal-footer-institutional">
+            <button type="button" class="modal-action-icon modal-action-icon--neutral" title="Cerrar detalle de versión" aria-label="Cerrar detalle de versión" (click)="cerrarDetalleVersion()"><app-action-icon action="close"></app-action-icon></button>
           </div>
         </div>
       </dialog>
     }
+
     @if (recursoPublicacion(); as recurso) {
       <section class="publication-gate-panel flex min-w-0 min-h-0 flex-col overflow-x-hidden rounded-2xl border border-ihss-200 bg-white p-3 shadow-sm xl:px-4 xl:py-3" aria-labelledby="publicacion-recurso-titulo">
         <div class="publication-gate-panel__header flex shrink-0 min-w-0 flex-wrap items-start justify-between gap-2">
