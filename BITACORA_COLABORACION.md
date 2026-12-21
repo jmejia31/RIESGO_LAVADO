@@ -16145,3 +16145,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Documentación:** expediente P11-R11, índice de evidencias, estado vivo y esta bitácora registran el fallo y la causa; manifiesto SHA-256 del expediente se recalculará antes del commit. Cambios pendientes de stage selectivo.
 - **Verificación:** no se ejecutan pruebas/build/lint/Docker/XE/Playwright local por orden. Diff revisado; `git diff --check` PASS como higiene (avisos LF/CRLF). Commit/push selectivo, readback y tercer Quality Gate pendientes.
 - **Estado:** el tercer Gate definirá el estado técnico de esta corrección. P11 no certificado/cerrado; UAT de Javier y revisión independiente de CHAT pendientes; P12 `NOT_AUTHORIZED`.
+
+## 2026-12-21 07:43 -06:00 — COD — Issue #66 P11-R11: segunda corrección de aserciones DOM
+
+- **Continuidad:** `desarrollo`; HEAD local/remoto antes de este delta `ce490a52199b902d27acc92e670da882e47dac62`. Respaldo R11 permanece íntegro, previamente verificado y recuperable con SHA-256 `4184C887357698F833D122E8426F3F28AFB806E2DFC567C04B62DCA1E4115C4B`.
+- **Gate:** [50809937243](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50809937243) `FAILURE`, Angular `1353 PASS / 1 FAIL`. El error restante esperaba ver `ARGUMENTO * 2` en `textContent`. El log confirmó que los controles de expresión, descripción, nombre, categoría y valores tienen su contenido en `value`.
+- **Corrección:** el spec usa una función de lectura de valores DOM para todos los campos ligados a input/textarea/select; conserva verificaciones de etiquetas visibles por `textContent`. La prueba de catálogo y las dos verificaciones de expresión previas pasan en el mismo run; ahora su escenario completo verifica todos los valores sin alterar producción.
+- **Alcance:** solo se modifica `configuracion-calculo.component.spec.ts`, más expediente, índice, sidecar, estado y bitácora. Sin cambios productivos, backend, API, permisos, recursos, Oracle, historial, formularios, exportaciones, `main` o producción.
+- **Verificación:** no pruebas/build/lint/Docker/XE/Playwright locales por orden. Diff check, stage, push, readback y cuarto Gate pendientes.
+- **Estado:** P11 permanece abierto/no certificado, UAT Javier y revisión independiente CHAT pendientes; P12 `NOT_AUTHORIZED`.

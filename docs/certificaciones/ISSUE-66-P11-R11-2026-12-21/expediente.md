@@ -6,7 +6,7 @@
 **Fecha local:** 2026-12-21 06:39 -06:00
 **Baseline local/remoto comprobado:** `b00084954db1e3087988b558a626affd8823ac8e`
 **SOURCE_CODE_SHA / EVIDENCE_COMMIT_SHA:** se informarán en el comentario final después de verificar el push.
-**Estado de la corrección:** `THIRD_QUALITY_GATE_PENDING`; P11 no se cierra y P12 no se inicia.
+**Estado de la corrección:** `FOURTH_QUALITY_GATE_PENDING`; P11 no se cierra y P12 no se inicia.
 
 ## Respaldo y continuidad
 
@@ -73,6 +73,14 @@ Se conserva un solo ojo por fila de versión consultable (incluida función); se
 - Corrección local focal: las dos aserciones consultan la propiedad `value` del textarea correspondiente y el escenario de catálogo navega por `seleccionarTab('catalogos')` antes de leer la biblioteca. No se cambia código productivo, carga diferida, controles, datos ni contratos.
 - No se ejecutaron pruebas locales por la orden. La higiene del diff se revisó; el delta corregido queda sujeto a un nuevo Quality Gate de GitHub Actions. Los dos Gates fallidos permanecen registrados como historial y no se declaran PASS.
 - El expediente y su sidecar reflejan el historial hasta el SHA remoto `5815eb9c4f8ddcf33805f7ccfd07721b665b0c1c`; el SHA del delta de prueba y el Gate final se informarán cuando el push y CI concluyan.
+
+## Hallazgo del tercer Quality Gate y corrección final de las aserciones DOM
+
+- El delta anterior `ce490a52199b902d27acc92e670da882e47dac62` está en `origin/desarrollo`. El Quality Gate [50809937243](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50809937243) terminó `FAILURE` en las pruebas Angular: `1353 passed / 1 failed`.
+- Los registros verifican que las dos aserciones de expresión de fórmula, la carga diferida del catálogo y los casos restantes incluidos en el test corrigieron sus fallos. Persistió una expectativa del DSL de función (`ARGUMENTO * 2`) consultada mediante `dialog.textContent`, aunque el valor está ligado a un textarea. En el mismo test se identificaron comprobaciones análogas para valores de argumentos, categoría/descripción de función y campos de parámetro.
+- Corrección local focal: el spec lee valores de `input`, `textarea` y `select` desde sus propiedades DOM `value`; las etiquetas visibles permanecen comprobadas por texto. Se conservan los valores exactos y la estructura de la cobertura. No se cambia código productivo.
+- No se ejecutaron pruebas locales. El delta y el expediente quedan sujetos al cuarto Gate de GitHub Actions; los Gate [50804302355](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50804302355), [50805122539](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50805122539) y [50809937243](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50809937243) permanecen como fallos históricos, no PASS.
+- El detalle exacto del delta y el nuevo resultado CI se informarán después de la publicación y lectura remota; no se declara P11 cerrado ni certificado.
 
 ## Guion UAT breve para Javier
 

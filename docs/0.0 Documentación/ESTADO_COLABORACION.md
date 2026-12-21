@@ -1,3 +1,12 @@
+# ESTADO VIGENTE — COD — Issue #66 P11-R11: aserciones del formulario de consulta (2026-12-21 07:43 -06:00)
+
+- **Continuidad:** `desarrollo`, HEAD local/remoto antes del delta `ce490a52199b902d27acc92e670da882e47dac62`; respaldo R11 recuperable (SHA-256 `4184C887357698F833D122E8426F3F28AFB806E2DFC567C04B62DCA1E4115C4B`).
+- **Gate observado:** [50809937243](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50809937243) terminó `FAILURE`: Angular 1353 PASS / 1 FAIL en `configuracion-calculo.component.spec.ts`. La suite focal completa se ejecutó en CI; no se ejecutaron pruebas locales.
+- **Causa:** una expectativa restante leía el DSL compuesto de una función mediante `textContent`; además había aserciones equivalentes de valores de controles del mismo escenario. Los bindings productivos asignan esos datos a las propiedades de los controles y no al texto hijo.
+- **Cambio en curso:** únicamente el spec: las aserciones para valores ligados a controles consultan `value` de input/textarea/select, y las etiquetas siguen verificándose mediante texto. Sin cambios al componente/producto.
+- **Verificación:** cambios y expediente pendientes de diff check, stage selectivo y cuarto Gate remoto. No alterar archivos ajenos.
+- **Estado:** P11-R11 sin certificar hasta Gate verde y UAT/revisión. P11 permanece abierto; P12 `NOT_AUTHORIZED`.
+
 # ESTADO VIGENTE — COD — Issue #66 P11-R11: regresiones del segundo Gate (2026-12-21 07:18 -06:00)
 
 - **Continuidad/respaldo:** `desarrollo`, HEAD local/remoto previo `5815eb9c4f8ddcf33805f7ccfd07721b665b0c1c`; bundle R11 previamente verificado y recuperable con SHA-256 `4184C887357698F833D122E8426F3F28AFB806E2DFC567C04B62DCA1E4115C4B`. Archivos ajenos/no rastreados continúan preservados fuera del stage.

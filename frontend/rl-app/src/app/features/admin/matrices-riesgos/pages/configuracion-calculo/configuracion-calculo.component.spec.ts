@@ -195,6 +195,9 @@ describe('ConfiguracionCalculoComponent', () => {
     fixture.detectChanges();
 
     let dialog = fixture.nativeElement.querySelector('dialog[aria-modal="true"]') as HTMLDialogElement;
+    const valoresControles = (target: HTMLDialogElement): string[] =>
+      Array.from(target.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input, textarea, select'))
+        .map(control => control.value);
     expect(Array.from(dialog.querySelectorAll<HTMLTextAreaElement>('textarea'))
       .some(control => control.value === formulaVersion.expresion)).toBe(true);
     expect(dialog.textContent).toContain('Total funcional');
@@ -225,22 +228,20 @@ describe('ConfiguracionCalculoComponent', () => {
     component.abrirDetalleFuncion(functionVersion);
     fixture.detectChanges();
     dialog = fixture.nativeElement.querySelector('dialog[aria-modal="true"]') as HTMLDialogElement;
-    expect(dialog.textContent).toContain('ARGUMENTO * 2');
-    expect(dialog.textContent).toContain('Valor de entrada');
+    expect(valoresControles(dialog)).toEqual(expect.arrayContaining([
+      functionVersion.definicionDsl!, 'Cálculo', 'Descripción vigente de la función', 'Valor de entrada', '7', 'Valor que se multiplica'
+    ]));
     expect(dialog.textContent).toContain('Categoría');
-    expect(dialog.textContent).toContain('Cálculo');
-    expect(dialog.textContent).toContain('Descripción vigente de la función');
     expect(dialog.textContent).toContain('Obligatorio');
     expect(dialog.textContent).toContain('Valor predeterminado');
-    expect(dialog.textContent).toContain('Valor que se multiplica');
     expect(Array.from(dialog.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input, textarea, select')).every(control => control.disabled || ('readOnly' in control && control.readOnly))).toBe(true);
     expect(config.obtenerDetallePublicacion).toHaveBeenLastCalledWith('FUNCTION', 52);
     expect(config.listarFuncionArgumentos).toHaveBeenLastCalledWith(52);
     component.funcionSeleccionada.set({ id: 99, codigo: 'FN_OTRA', nombre: 'Otra', categoria: 'Otra categoría', estado: 'ACTIVE', versionRow: 1 });
     fixture.detectChanges();
     dialog = fixture.nativeElement.querySelector('dialog[aria-modal="true"]') as HTMLDialogElement;
-    expect(dialog.textContent).toContain('Cálculo');
-    expect(dialog.textContent).not.toContain('Otra categoría');
+    expect(valoresControles(dialog)).toContain('Cálculo');
+    expect(valoresControles(dialog)).not.toContain('Otra categoría');
 
     component.cerrarDetalleVersion();
     const parameterVersion: ParametroVersionDto = {
@@ -252,9 +253,9 @@ describe('ConfiguracionCalculoComponent', () => {
     component.abrirDetalleParametro(parameterVersion);
     fixture.detectChanges();
     dialog = fixture.nativeElement.querySelector('dialog[aria-modal="true"]') as HTMLDialogElement;
-    expect(dialog.textContent).toContain('0.875');
-    expect(dialog.textContent).toContain('Límite institucional');
-    expect(dialog.textContent).toContain('Descripción vigente del parámetro');
+    expect(valoresControles(dialog)).toEqual(expect.arrayContaining([
+      '0.875', 'Límite institucional', 'Descripción vigente del parámetro'
+    ]));
     expect(config.obtenerDetallePublicacion).toHaveBeenLastCalledWith('PARAMETER', 63);
   });
 
