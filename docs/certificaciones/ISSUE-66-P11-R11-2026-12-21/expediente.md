@@ -5,8 +5,9 @@
 **Orden:** [P11-R11](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7911471823)
 **Fecha local:** 2026-12-21 06:39 -06:00
 **Baseline local/remoto comprobado:** `b00084954db1e3087988b558a626affd8823ac8e`
-**SOURCE_CODE_SHA / EVIDENCE_COMMIT_SHA:** se informarán en el comentario final después de verificar el push.
-**Estado de la corrección:** `FOURTH_QUALITY_GATE_PENDING`; P11 no se cierra y P12 no se inicia.
+**SOURCE_CODE_SHA:** `7441d858d9c4da0d8e424bb3adb5cec6c346c41e`.
+**EVIDENCE_COMMIT_SHA:** se identifica en el comentario final de la Issue después de la verificación remota.
+**Estado de la corrección:** `QUALITY_GATE_SUCCESS; OWNER_UAT_AND_INDEPENDENT_REVIEW_PENDING`; P11 no se cierra y P12 no se inicia.
 
 ## Respaldo y continuidad
 
@@ -31,14 +32,14 @@ Se conserva un solo ojo por fila de versión consultable (incluida función); se
 
 | Criterio | Cambio comprobable | Verificación | Estado |
 |---|---|---|---|
-| Formas de creación en Ver | Controles/orden de formulario por fórmula, función, parámetro y catálogo; readonly/disabled | Inspección estática y regresiones Angular añadidas/actualizadas | Código revisado; CI pendiente |
-| Contenido exacto | Expresión/resultado, implementación/argumentos completos, valor de parámetro y elementos del catálogo | Contrato de DTO y binding a versión/revisión seleccionada | Código revisado; no se usó Oracle |
-| Un único icono de Ver | Funciones con un ojo por versión; tabla de catálogos conserva una acción de Ver por versión | Inspección de plantilla | Revisado; CI pendiente |
-| Usos y nombres funcionales | Preferencia por nombre contractual; fallback de lectura a listas maestras cargadas; no se imprime código de formulario | Pruebas Angular de fallback; inspección de los bloques de uso | No se consultaron datos institucionales |
-| Dependencias vacías y error | Lista vacía no crea sección; error evita presentarla como vacía y emite aviso institucional sanitizado | Prueba Angular añadida para error y ausencia de sección | No ejecutada localmente por orden |
-| Histórico y estado de catálogo | Estado histórico/archivado visible al provenir de la fuente de estado; elementos exactos priorizan revisión | Prueba Angular añadida con revisión histórica sintética | No ejecutada localmente por orden |
-| Cierre institucional | X superior y acción institucional inferior de cierre | Inspección de markup y regresión Angular existente ampliada | No ejecutada localmente por orden |
-| Espacio de versiones | Alto máximo y scroll independiente para tablas de versiones; encabezado sticky | Inspección de estilos | CI/UAT pendiente |
+| Formas de creación en Ver | Controles/orden de formulario por fórmula, función, parámetro y catálogo; readonly/disabled | Inspección estática y regresiones Angular añadidas/actualizadas | CI del SHA fuente PASS; UAT pendiente |
+| Contenido exacto | Expresión/resultado, implementación/argumentos completos, valor de parámetro y elementos del catálogo | Contrato de DTO y binding a versión/revisión seleccionada | CI del SHA fuente PASS; UAT pendiente |
+| Un único icono de Ver | Funciones con un ojo por versión; tabla de catálogos conserva una acción de Ver por versión | Inspección de plantilla y validadores CI | CI del SHA fuente PASS; UAT pendiente |
+| Usos y nombres funcionales | Preferencia por nombre contractual; fallback de lectura a listas maestras cargadas; no se imprime código de formulario | Pruebas Angular de fallback; inspección de los bloques de uso | CI PASS; nombres runtime aún requieren UAT autorizada |
+| Dependencias vacías y error | Lista vacía no crea sección; error evita presentarla como vacía y emite aviso institucional sanitizado | Prueba Angular de error y ausencia de sección | CI del SHA fuente PASS; sin verificación en Oracle institucional |
+| Histórico y estado de catálogo | Estado histórico/archivado visible al provenir de la fuente de estado; elementos exactos priorizan revisión | Prueba Angular con revisión histórica sintética | CI del SHA fuente PASS; UAT pendiente |
+| Cierre institucional | X superior y acción institucional inferior de cierre | Inspección de markup y regresión Angular existente ampliada | CI del SHA fuente PASS; UAT pendiente |
+| Espacio de versiones | Alto máximo y scroll independiente para tablas de versiones; encabezado sticky | Inspección de estilos y validadores CI | CI del SHA fuente PASS; UAT pendiente |
 | No mutación / permisos | Solo cambió la presentación de consulta; backend, API, repositorios y permisos no cambiaron | Diff limitado a HTML, TS de la página, SCSS y spec | Revisado estáticamente |
 
 ## Archivos del delta
@@ -51,9 +52,9 @@ Se conserva un solo ojo por fila de versión consultable (incluida función); se
 
 ## Pruebas, alcance y límites
 
-- **Pruebas y builds locales:** no ejecutados, por prohibición explícita de P11-R11. No se afirma PASS para la nueva spec ni para Angular.
+- **Pruebas y builds locales:** no ejecutados, por prohibición explícita de P11-R11. Las pruebas descritas abajo corresponden exclusivamente a GitHub Actions.
 - **Verificación realizada:** lectura de la orden, comprobación de HEAD/ref remoto, bundle verificable y su hash, inspección estática focal del diff, búsqueda de referencias técnicas en las vistas y `git diff --check` (sin errores; Git avisa que normalizará LF a CRLF en el SCSS).
-- **GitHub Actions del SHA final:** pendiente al momento de registrar este expediente. Tras el único push se leerá la ejecución automática del SHA publicado; el ID, URL y resultado real se consignarán en el comentario final de la Issue #66. El Gate verde del baseline no sustituye esa evidencia.
+- **GitHub Actions:** el run [50813981005](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50813981005), asociado al SHA fuente `7441d858d9c4da0d8e424bb3adb5cec6c346c41e`, terminó `SUCCESS` en el segundo intento del job fallido. Ambos jobs quedaron en verde.
 - No se modificaron backend, contratos API, consultas SQL, datos Oracle, fórmulas matemáticas, recursos/versiones persistidas, permisos, exportaciones, `main` ni producción. No se publicaron recursos de prueba.
 - La comprobación de nombres es estática sobre los DTO y listas existentes. No se ejecutaron solicitudes HTTP ni se verificó una instancia de datos; cualquier nombre ausente en runtime queda pendiente de UAT y no se inventa.
 - No se declara P11 certificado/cerrado. Aceptación visual y funcional de Javier y revisión independiente de CHAT siguen pendientes. P12: `NOT_AUTHORIZED`.
@@ -80,7 +81,16 @@ Se conserva un solo ojo por fila de versión consultable (incluida función); se
 - Los registros verifican que las dos aserciones de expresión de fórmula, la carga diferida del catálogo y los casos restantes incluidos en el test corrigieron sus fallos. Persistió una expectativa del DSL de función (`ARGUMENTO * 2`) consultada mediante `dialog.textContent`, aunque el valor está ligado a un textarea. En el mismo test se identificaron comprobaciones análogas para valores de argumentos, categoría/descripción de función y campos de parámetro.
 - Corrección local focal: el spec lee valores de `input`, `textarea` y `select` desde sus propiedades DOM `value`; las etiquetas visibles permanecen comprobadas por texto. Se conservan los valores exactos y la estructura de la cobertura. No se cambia código productivo.
 - No se ejecutaron pruebas locales. El delta y el expediente quedan sujetos al cuarto Gate de GitHub Actions; los Gate [50804302355](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50804302355), [50805122539](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50805122539) y [50809937243](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50809937243) permanecen como fallos históricos, no PASS.
-- El detalle exacto del delta y el nuevo resultado CI se informarán después de la publicación y lectura remota; no se declara P11 cerrado ni certificado.
+- El commit `7441d858d9c4da0d8e424bb3adb5cec6c346c41e` está publicado y es el HEAD remoto de `desarrollo`. El run [50813981005](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50813981005) aprobó en su segundo intento. Los tres gates anteriores continúan documentados como fallidos históricos.
+
+## Resultado del cuarto Quality Gate: primera ejecución fallida y reintento verde
+
+- El SHA fuente del cuarto delta es `7441d858d9c4da0d8e424bb3adb5cec6c346c41e`. El run [50813981005](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50813981005) tuvo un primer intento fallido por timeout en `e2e/h08-family-lifecycle-real.spec.ts`: el contexto de petición se cerró al vencer el tiempo de espera. La spec Angular focal y sus controles previos habían pasado.
+- Se solicitó exclusivamente el reintento del job fallido existente; no se despachó otro workflow ni se canceló una ejecución. El intento 2 terminó `SUCCESS`, con ambos jobs del run exitosos.
+- Evidencia del intento 2: la suite Angular registró 115 archivos y 1.354 pruebas aprobadas; `configuracion-calculo.component.spec.ts`, afectada por P11-R11, registró sus 53 pruebas aprobadas. E2E registró 111 aprobadas, incluida H08, que aprobó en 25,9 s. Backend: 1.695 aprobadas, 19 omitidas y 0 fallidas. Quality Gates del repositorio y los pasos obligatorios del workflow concluyeron correctamente.
+- El único delta de código del SHA final frente a `ce490a52199b902d27acc92e670da882e47dac62` está en `configuracion-calculo.component.spec.ts`: las expectativas de valores de campos leen `value` para input/textarea/select. No cambió código productivo en ese delta.
+- Pruebas locales: ninguna, conforme a la orden. No se repitieron de forma local Oracle XE, builds, Angular, E2E ni validaciones; todo el resultado anterior procede de GitHub Actions.
+- No se alteraron Oracle institucional, recursos, historial, datos, permisos, API, exportaciones, `main` ni producción. No se declara P11 cerrado/certificado. La UAT de Javier y la revisión independiente de CHAT permanecen pendientes; P12=`NOT_AUTHORIZED`.
 
 ## Guion UAT breve para Javier
 

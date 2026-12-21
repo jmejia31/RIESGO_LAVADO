@@ -1,4 +1,13 @@
-# ESTADO VIGENTE — COD — Issue #66 P11-R11: aserciones del formulario de consulta (2026-12-21 07:43 -06:00)
+# ESTADO VIGENTE — COD — Issue #66 P11-R11: CI del SHA publicado (2026-12-21 08:30 -06:00)
+
+- **Rama y SHA:** `desarrollo`; `HEAD` local y `origin/desarrollo` verificados en `7441d858d9c4da0d8e424bb3adb5cec6c346c41e`. El respaldo de continuidad R11 sigue recuperable; SHA-256 `4184C887357698F833D122E8426F3F28AFB806E2DFC567C04B62DCA1E4115C4B`, ref remota `bae24aff5132ffccd94e2f9f9a250df7d986547c`.
+- **Quality Gate:** [50813981005](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50813981005), sobre el SHA anterior, completó `SUCCESS` en el segundo intento del job fallido. El primer intento falló por timeout de `e2e/h08-family-lifecycle-real.spec.ts`; el reintento del mismo job pasó H08 y los demás controles. Ambos jobs finalizaron exitosamente.
+- **Evidencia CI:** Angular 115 archivos/1.354 pruebas aprobadas; `configuracion-calculo.component.spec.ts` (afectada por P11-R11): 53 aprobadas; E2E: 111 aprobadas; backend: 1.695 aprobadas, 19 omitidas, 0 fallidas. CI reportó “Puertas de calidad correctas”. No se ejecutaron pruebas, builds, lint, Docker, Oracle XE ni Playwright localmente.
+- **Cambio de código final:** solo `configuracion-calculo.component.spec.ts` respecto de `ce490a52199b902d27acc92e670da882e47dac62`; los valores de inputs, textareas y selects se leen por `.value`. Sin cambios productivos en ese delta. El expediente e índice registran los tres fallos históricos y el reintento final.
+- **Entrega documental en curso:** actualización del expediente, `INDEX.json`, sidecar, bitácora y estado para incluir el resultado final. Mantener stage selectivo y preservar archivos no rastreados ajenos.
+- **Estado:** resultado técnico de P11-R11 aprobado por CI; UAT de Javier y revisión independiente de CHAT pendientes. P11 no se cierra ni certifica integralmente; P12=`NOT_AUTHORIZED`.
+
+# ESTADO HISTÓRICO — COD — Issue #66 P11-R11: aserciones del formulario de consulta (2026-12-21 07:43 -06:00)
 
 - **Continuidad:** `desarrollo`, HEAD local/remoto antes del delta `ce490a52199b902d27acc92e670da882e47dac62`; respaldo R11 recuperable (SHA-256 `4184C887357698F833D122E8426F3F28AFB806E2DFC567C04B62DCA1E4115C4B`).
 - **Gate observado:** [50809937243](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50809937243) terminó `FAILURE`: Angular 1353 PASS / 1 FAIL en `configuracion-calculo.component.spec.ts`. La suite focal completa se ejecutó en CI; no se ejecutaron pruebas locales.

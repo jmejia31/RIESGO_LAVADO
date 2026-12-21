@@ -16154,3 +16154,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Alcance:** solo se modifica `configuracion-calculo.component.spec.ts`, más expediente, índice, sidecar, estado y bitácora. Sin cambios productivos, backend, API, permisos, recursos, Oracle, historial, formularios, exportaciones, `main` o producción.
 - **Verificación:** no pruebas/build/lint/Docker/XE/Playwright locales por orden. Diff check, stage, push, readback y cuarto Gate pendientes.
 - **Estado:** P11 permanece abierto/no certificado, UAT Javier y revisión independiente CHAT pendientes; P12 `NOT_AUTHORIZED`.
+
+## 2026-12-21 08:30 -06:00 — COD — Issue #66 P11-R11: resultado del cuarto Quality Gate
+
+- **Continuidad:** rama `desarrollo`; el código fuente del Gate está publicado y verificado en `7441d858d9c4da0d8e424bb3adb5cec6c346c41e`. El respaldo R11 continúa íntegro y recuperable, SHA-256 `4184C887357698F833D122E8426F3F28AFB806E2DFC567C04B62DCA1E4115C4B`; la ref remota de respaldo permanece en `bae24aff5132ffccd94e2f9f9a250df7d986547c`.
+- **Resultado remoto:** [Quality Gate 50813981005](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50813981005) aprobó en el segundo intento. El intento inicial tuvo un timeout en `h08-family-lifecycle-real.spec.ts`; se reintentó únicamente el job fallido, sin crear otro workflow. El reintento aprobó ambos jobs y el total E2E.
+- **Conteos CI observados:** Angular 115 archivos/1.354 pruebas PASS; spec P11-R11 `configuracion-calculo.component.spec.ts` 53 PASS; E2E 111 PASS (incluida H08); backend 1.695 PASS/19 SKIP/0 FAIL. No se ejecutaron pruebas ni builds locales.
+- **Causa corregida en el último delta fuente:** aserciones de los valores de inputs/textareas/selects usan `.value`; no se modificó código productivo en el commit final `7441d858d9c4da0d8e424bb3adb5cec6c346c41e`. Los tres Quality Gates fallidos anteriores permanecen como historial y están explicados en el expediente.
+- **Archivos de esta actualización documental:** expediente R11, `docs/certificaciones/INDEX.json`, `SHA256SUMS.txt`, bitácora y `docs/0.0 Documentación/ESTADO_COLABORACION.md`. Sin cambios a backend, Oracle, recursos, versiones, permisos, exportaciones, `main` o producción.
+- **Verificación y publicación:** pruebas locales no ejecutadas por orden. A continuación se validan diff/formato y manifiesto, luego se publican únicamente los cinco archivos documentales y se verifica readback. El run de código ya tiene resultado SUCCESS; no se volverá a despachar ni reintentar.
+- **Estado/continuidad:** P11-R11 con Gate técnico PASS; UAT Javier y revisión independiente CHAT pendientes. P11 no certificado ni cerrado; P12 `NOT_AUTHORIZED`. Preservar no rastreados ajenos y detenerse después de la entrega consolidada.
