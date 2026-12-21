@@ -195,7 +195,8 @@ describe('ConfiguracionCalculoComponent', () => {
     fixture.detectChanges();
 
     let dialog = fixture.nativeElement.querySelector('dialog[aria-modal="true"]') as HTMLDialogElement;
-    expect(dialog.textContent).toContain('CALCULO_COMPLETO(VALOR, UMBRAL)');
+    expect(Array.from(dialog.querySelectorAll<HTMLTextAreaElement>('textarea'))
+      .some(control => control.value === formulaVersion.expresion)).toBe(true);
     expect(dialog.textContent).toContain('Total funcional');
     const formulaControls = Array.from(dialog.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input, textarea, select'));
     expect(formulaControls.length).toBeGreaterThan(0);
@@ -257,7 +258,7 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(config.obtenerDetallePublicacion).toHaveBeenLastCalledWith('PARAMETER', 63);
   });
 
-  it('resuelve nombres desde maestros cargados y muestra la revisión exacta de un catálogo', () => {
+  it('resuelve nombres desde maestros cargados y muestra la revisión exacta de un catálogo', async () => {
     expect(component.nombreDependencia({ tipo: 'FORMULA', codigo: 'F_TOTAL' })).toBe('Total');
     expect(component.nombreDependencia({ tipo: 'FUNCTION', codigo: 'IF' })).toBe('Condicional');
     expect(component.nombreDependencia({ tipo: 'PARAMETER', codigo: 'LIMITE' })).toBe('Límite');
@@ -271,6 +272,7 @@ describe('ConfiguracionCalculoComponent', () => {
       formularioCodigo: 'FORMULARIO_INTERNO', familiaNombre: 'Familia Personas'
     })).toBe('Familia Personas');
 
+    await component.seleccionarTab('catalogos');
     const catalogo = component.catalogosBiblioteca()[0];
     const catalogoHistorico = {
       ...catalogo,
@@ -287,7 +289,6 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(component.nombreDependencia({ tipo: 'CATALOG', codigo: 'CAT_RIESGO' })).toBe('Niveles de riesgo');
     component.catalogoSeleccionado.set(catalogo);
     component.flujoCatalogosGobernado.set(true);
-    component.tab.set('catalogos');
     component.abrirDetalleCatalogo(catalogoHistorico);
     fixture.detectChanges();
 
@@ -313,7 +314,8 @@ describe('ConfiguracionCalculoComponent', () => {
     const dialog = fixture.nativeElement.querySelector('dialog[aria-modal="true"]') as HTMLDialogElement;
     expect(dialog.textContent).not.toContain('ORA-technical-detail');
     expect(dialog.textContent).not.toContain('Dependencias');
-    expect(dialog.textContent).toContain('VALOR');
+    expect(Array.from(dialog.querySelectorAll<HTMLTextAreaElement>('textarea'))
+      .some(control => control.value === version.expresion)).toBe(true);
     expect(notification.notify).toHaveBeenCalledWith(expect.objectContaining({ icon: 'error' }));
   });
 

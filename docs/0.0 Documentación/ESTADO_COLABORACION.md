@@ -1,3 +1,12 @@
+# ESTADO VIGENTE — COD — Issue #66 P11-R11: regresiones del segundo Gate (2026-12-21 07:18 -06:00)
+
+- **Continuidad/respaldo:** `desarrollo`, HEAD local/remoto previo `5815eb9c4f8ddcf33805f7ccfd07721b665b0c1c`; bundle R11 previamente verificado y recuperable con SHA-256 `4184C887357698F833D122E8426F3F28AFB806E2DFC567C04B62DCA1E4115C4B`. Archivos ajenos/no rastreados continúan preservados fuera del stage.
+- **Gate observado:** [50805122539](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50805122539), SHA `5815eb9c4f8ddcf33805f7ccfd07721b665b0c1c`, `FAILURE` en pruebas Angular: 1351 PASS, 3 FAIL. El resto de los pasos enumerados y validador institucional de modal reportaron éxito.
+- **Causa raíz:** dos specs leían `textContent` en vez de `.value` de `<textarea>`; otro fixture consultaba la señal de catálogos antes de pasar por `seleccionarTab('catalogos')`, omitiendo la carga diferida. Fallos de pruebas/fixture obsoletos, sin evidencia de defecto productivo.
+- **Cambio en curso:** únicamente `configuracion-calculo.component.spec.ts`: aserciones de valor exacto sobre la propiedad DOM y navegación por el método público real antes de leer catálogos. Sin cambio productivo ni a permisos, API, recursos, históricos u Oracle.
+- **Verificación:** pruebas/build locales omitidos por la orden. `git diff --check` PASS (solo higiene, avisos LF/CRLF); publicación selectiva y Gate del nuevo SHA pendientes.
+- **Estado:** P11-R11 espera el Gate correctivo y UAT/CHAT; P11 permanece abierto/no certificado. P12 `NOT_AUTHORIZED`.
+
 # ESTADO VIGENTE — COD — Issue #66 P11-R10 — contrato de auditoría en fixture XE (2026-12-20 15:10 -06:00)
 
 - **Continuidad:** rama `desarrollo`; SHA remoto actual del cambio productivo `ae6306c441a758c32ffcf39ce74074e4a8bea80f`. El bundle baseline sigue recuperable con SHA-256 `2EFDE3D9D4273AE141627932DFB1794E72716E03D953B1B499D7545250F451E2`; no rastreados ajenos preservados.

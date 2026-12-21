@@ -6,7 +6,7 @@
 **Fecha local:** 2026-12-21 06:39 -06:00
 **Baseline local/remoto comprobado:** `b00084954db1e3087988b558a626affd8823ac8e`
 **SOURCE_CODE_SHA / EVIDENCE_COMMIT_SHA:** se informarán en el comentario final después de verificar el push.
-**Estado al preparar este expediente:** `AWAITING_REMOTE_QUALITY_GATE`; P11 no se cierra y P12 no se inicia.
+**Estado de la corrección:** `THIRD_QUALITY_GATE_PENDING`; P11 no se cierra y P12 no se inicia.
 
 ## Respaldo y continuidad
 
@@ -64,6 +64,15 @@ Se conserva un solo ojo por fila de versión consultable (incluida función); se
 - La causa fue localizada en el botón inferior nuevo: el validador institucional requiere `exit`/`logout` para cerrar desde el pie y reserva `close` para la X del encabezado. La vista tenía ambas acciones con `close`.
 - La corrección conserva la X superior y cambia solo el icono inferior a `exit`; la prueba Angular focal ahora verifica esa semántica exacta. No se modificaron la capa de seguridad, backend, consulta, datos ni estado de los recursos.
 - No se ejecutan pruebas locales. El Gate del commit correctivo publicado se consultará aparte; el primer Gate permanece rojo en el historial y no se presenta como aprobado.
+
+## Hallazgo del segundo Quality Gate y corrección de regresiones Angular
+
+- El delta correctivo anterior `5815eb9c4f8ddcf33805f7ccfd07721b665b0c1c` está en `origin/desarrollo`. El Quality Gate [50805122539](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50805122539) terminó `FAILURE` dentro de `Run repository quality gates`; los validadores institucionales, build Release, ESLint, controles Oracle XE previos y restantes pasos visibles terminaron correctamente.
+- CI informó `1351 passed / 3 failed` en `configuracion-calculo.component.spec.ts`. Dos fallos comparaban `textContent` del diálogo con valores ligados a `<textarea>`; esos valores viven en la propiedad DOM `value`, no en el texto hijo. Son aserciones de prueba desactualizadas respecto al binding verificado, no un defecto de presentación.
+- El tercer fallo tomaba el primer catálogo antes de activar la pestaña `Catálogos`. La carga de la biblioteca es deliberadamente diferida y el fixture evitaba `seleccionarTab`, por lo que construía el detalle desde una lista aún vacía. Se clasificó como fixture desactualizado, no como regresión productiva.
+- Corrección local focal: las dos aserciones consultan la propiedad `value` del textarea correspondiente y el escenario de catálogo navega por `seleccionarTab('catalogos')` antes de leer la biblioteca. No se cambia código productivo, carga diferida, controles, datos ni contratos.
+- No se ejecutaron pruebas locales por la orden. La higiene del diff se revisó; el delta corregido queda sujeto a un nuevo Quality Gate de GitHub Actions. Los dos Gates fallidos permanecen registrados como historial y no se declaran PASS.
+- El expediente y su sidecar reflejan el historial hasta el SHA remoto `5815eb9c4f8ddcf33805f7ccfd07721b665b0c1c`; el SHA del delta de prueba y el Gate final se informarán cuando el push y CI concluyan.
 
 ## Guion UAT breve para Javier
 
