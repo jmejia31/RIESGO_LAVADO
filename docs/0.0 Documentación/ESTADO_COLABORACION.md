@@ -8616,5 +8616,6 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Delta focal:** `configuracion-calculo.component.html`, `.scss`, `.ts`, `.spec.ts`; consulta modal alineada con formularios de creación, solo lectura, datos de argumento completos, nombres funcionales, relaciones sin códigos de formulario, estado histórico/archivado de catálogo, acción Ver única y scroll de versiones.
 - **Pruebas locales:** no ejecutadas por instrucción. No declarar PASS antes del Quality Gate de GitHub Actions para el SHA publicado. `git diff --check` estático sin errores.
 - **Otros cambios:** backend/API/SQL/Oracle, permisos, fórmulas, versiones, exportaciones, `main` y producción no modificados. Archivos ajenos no rastreados preservados fuera del stage.
-- **Continuación:** comprobar diff, actualizar checksum e índice, stage selectivo, un push a `origin/desarrollo`, verificar readback y leer la única ejecución automática del SHA final. Publicar expediente final en la Issue #66 con resultado real de CI.
-- **Estado:** P11-R11 pendiente de Gate, UAT Javier y revisión CHAT; P11 no certificado/cerrado; P12 `NOT_AUTHORIZED`.
+- **Gate remoto inicial:** [50804302355](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50804302355) terminó `FAILURE` porque el pie del modal usaba `close`; el estándar exige `exit/logout` para no duplicar la X superior.
+- **Corrección focal:** icono inferior cambiado a `exit`; la prueba Angular exige `app-action-icon[action="exit"]`. No pruebas locales. El delta correctivo y su Gate están pendientes; no presentar el Gate inicial como PASS.
+- **Estado:** P11-R11 pendiente de Gate correctivo, UAT Javier y revisión CHAT; P11 no certificado/cerrado; P12 `NOT_AUTHORIZED`.

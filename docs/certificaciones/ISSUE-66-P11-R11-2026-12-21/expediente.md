@@ -58,6 +58,13 @@ Se conserva un solo ojo por fila de versión consultable (incluida función); se
 - La comprobación de nombres es estática sobre los DTO y listas existentes. No se ejecutaron solicitudes HTTP ni se verificó una instancia de datos; cualquier nombre ausente en runtime queda pendiente de UAT y no se inventa.
 - No se declara P11 certificado/cerrado. Aceptación visual y funcional de Javier y revisión independiente de CHAT siguen pendientes. P12: `NOT_AUTHORIZED`.
 
+## Hallazgo del primer Quality Gate y corrección
+
+- El push inicial `1ca62ace49530210072ca28f18ac1a9592f3833a` disparó el Quality Gate [50804302355](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50804302355), que terminó `FAILURE` en `Validate institutional modal standard and dynamic system theme`.
+- La causa fue localizada en el botón inferior nuevo: el validador institucional requiere `exit`/`logout` para cerrar desde el pie y reserva `close` para la X del encabezado. La vista tenía ambas acciones con `close`.
+- La corrección conserva la X superior y cambia solo el icono inferior a `exit`; la prueba Angular focal ahora verifica esa semántica exacta. No se modificaron la capa de seguridad, backend, consulta, datos ni estado de los recursos.
+- No se ejecutan pruebas locales. El Gate del commit correctivo publicado se consultará aparte; el primer Gate permanece rojo en el historial y no se presenta como aprobado.
+
 ## Guion UAT breve para Javier
 
 1. Abrir Ver en una versión vigente e histórica de fórmula, función, parámetro y catálogo; cotejar campos, orden, valores y estado contra la fila seleccionada.

@@ -200,7 +200,7 @@ describe('ConfiguracionCalculoComponent', () => {
     const formulaControls = Array.from(dialog.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input, textarea, select'));
     expect(formulaControls.length).toBeGreaterThan(0);
     expect(formulaControls.every(control => control.disabled || ('readOnly' in control && control.readOnly))).toBe(true);
-    expect(dialog.querySelector('.modal-footer-institutional .modal-action-icon')).not.toBeNull();
+    expect(dialog.querySelector('.modal-footer-institutional .modal-action-icon app-action-icon[action="exit"]')).not.toBeNull();
     expect(dialog.textContent).not.toContain('Solo lectura');
     expect(dialog.textContent).not.toContain('hash');
     expect(dialog.textContent).not.toContain('versión ID');
