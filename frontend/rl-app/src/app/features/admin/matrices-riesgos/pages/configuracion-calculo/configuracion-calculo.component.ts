@@ -1167,7 +1167,15 @@ export class ConfiguracionCalculoComponent implements OnInit {
   }
 
   usosRecursoVersion(detalle: VersionDetailView): RecursoCalculoUsoDto[] {
-    return detalle.usosRecurso.filter(uso => uso.consumidorTipo !== 'FORMULARIO');
+    const versionesFormulaEnFormularios = detalle.usosFormularioVerificados && !detalle.usosFormularioError
+      ? new Set(detalle.usosFormula.map(uso => uso.formulaVersionId))
+      : null;
+
+    return detalle.usosRecurso.filter(uso => {
+      if (uso.consumidorTipo.trim().toUpperCase() === 'FORMULARIO') return false;
+      if (uso.consumidorTipo.trim().toUpperCase() !== 'FORMULA' || !versionesFormulaEnFormularios) return true;
+      return !versionesFormulaEnFormularios.has(uso.consumidorVersionId);
+    });
   }
 
   private cargarRelacionesRecursoVersion(
