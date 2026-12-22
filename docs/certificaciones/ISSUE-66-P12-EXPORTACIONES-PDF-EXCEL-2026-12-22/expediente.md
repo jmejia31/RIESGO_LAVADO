@@ -1,12 +1,29 @@
 # Issue #66 — P12 Exportaciones PDF y Excel
 
-**Autor:** COD
+**Autor:** COD (implementación P12) / ANTIG (resolución correctiva Gate `51108453860` → Gate VERDE `51115818562`, `#7959483088`)
 **Fecha local:** 2026-12-22 (America/Tegucigalpa; UTC-06:00)
 **Rama:** `desarrollo`
-**Estado de este expediente:** `SOURCE_CORRECTION_PUBLISHED; FOCUSED_XE_VERIFICATION_BLOCKED; P12_NOT_CERTIFIED`
+**Estado de este expediente:** `READY_FOR_INDEPENDENT_REVIEW; READY_FOR_OWNER_UAT; P12_CLOSED=NO`
 **P13:** `NOT_AUTHORIZED`
 
-## Resultado vigente — corrección de nombres de hojas
+## Resultado vigente — resolución correctiva P12 y Quality Gate VERDE `51115818562` (ANTIG)
+
+- **Orden atendida:** [Issue #66, comentario #7959483088](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7959483088).
+- **HEAD base recibido / SHA efectivo:** recibido `05d0890ab7e7bc0dfbf3031a18209f33f516d035` (`Gate 51108453860 FAILURE`); **`SOURCE_CODE_SHA=2f81ac1a14a0547b551d4d83441941f97a48b000`** (único archivo: `backend/RL.API.Tests/Features/MatricesRiesgos/InstitutionalProjectionOracleIntegrationTests.cs`).
+- **Diagnóstico demostrado (sin defecto productivo en PDF):**
+  - En `MatricesRiesgosReportExportService.CrearPdfEvaluacionesConsolidadasCore` (líneas 509–511), la tabla de relaciones vinculadas (`AUTOMONITOREO`, etc.) renderiza `"Entidad ID"` en una columna de peso `1.1 / 10.9` en horizontal a `7.5 pt` (~13–14 caracteres por línea).
+  - `InstitutionalPdfDocument.AddTable` (líneas 206–214) envuelve valores largos mediante `Wrap(...)` y emite cada línea en operadores `(...) Tj` consecutivos con `/Encoding /WinAnsiEncoding`, **sin truncar ni omitir ningún dígito** del ID de 15 dígitos (`monitorA`, p. ej. `883406877252287`).
+  - La línea 1815 del test leía bytes crudos con `Encoding.Latin1.GetString(...)` buscando subcadenas literales sin extraer ni reensamblar operadores `Tj`, por lo que `monitorA` (15 dígitos envueltos en dos líneas `Tj`) fallaba en línea 1828 aunque los datos físicos estuvieran íntegros en el PDF.
+- **Corrección mínima aplicada (`2f81ac1a`, cero cambios productivos):**
+  - Se reutilizaron los helpers aprobados del mismo archivo (`WinAnsiEncoding`, `ReadPdfTextItems`, `CompactPdfText`, empleados también en la paridad física de 2,006 fórmulas) conservando la validación de cabecera `%PDF-1.4` y pie `%%EOF`, extrayendo todos los ítems `Tj` físicos y verificando íntegramente `Estado V1`, `Estados nuevos`, `Activo V1`, `En revisión V2, Cerrado V2`, `evaluationA`, `evaluationB`, `Control A`, `Plan A`, `Actividad A1`, `ALERTA_A`, `p10-a1.pdf`, `monitorA`, `monitorB`, `Orden de exportación` y la ausencia de `EVI_RUTA`, `EVI_HASH` y `BLOCK12-FIXTURE`.
+- **Quality Gate integral certificado:** [51115818562](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51115818562) sobre `2f81ac1a14a0547b551d4d83441941f97a48b000` — **`completed / success`**:
+  - `Detect CI scope and validate control files`: `completed / success` (`6/6 PASS, 2 SKIP`).
+  - `Validator, analyzers, build, tests, coverage, E2E and containers`: `completed / success` (**`58/58 PASS, 0 FAIL, 0 SKIP`**).
+  - `Run Block 6 canonical projection against disposable Oracle XE`: **`Total tests: 10, Passed: 9, Failed: 0, Skipped: 1`** (1 skip esperado de `WorkflowAllowsAndAuditsAllThirtyDirectedStateChangesOnLocalXe`, ejecutado en su propio paso Block 12); `Passed P10_HistoricalVersionAndLinkedRowsRemainBoundToTheirEvaluationAndTypedAncestor [969 ms]`, `P10_XE_HISTORY_EXACT_VERSION_AND_CATALOG_PINS=PASS`, `P10_XE_RELATIONS_EVALUATION_CONTROL_PLAN_ACTIVITY_MONITOR_EVIDENCE=PASS`, `P10_XE_READS_PRESERVE_JSON_HASH_AND_RELATION_COUNTS=PASS`, `P10_XE_SYNTHETIC_ORPHAN_FIXTURE_CONSTRAINTS_RESTORED=PASS`.
+  - `BLOCK12_ORACLE_59_IDENTITY_DB_API_CONSOLIDATED=59/59`, paridad física de 5 pares PDF/Excel, pruebas backend/Angular, Playwright E2E, `SECURITY_SCAN=PASS` y contenedores no-root PASS.
+- **Límite del workflow CI y no repetición local:** `quality-gates.yml` ejecuta el job obligatorio completo ante cada push a `desarrollo`; no se ejecutaron builds, lint, tests, Docker, Oracle XE ni Playwright locales.
+
+## Resultado previo — corrección de nombres de hojas (COD)
 
 Esta sección reemplaza los estados de prueba anteriores de este expediente.
 
@@ -92,11 +109,11 @@ El commit de código `655747358e9884158d88bbaf544b338eb91d4bf2` incorpora la pro
 
 ## Continuidad
 
-`SOURCE_CODE_SHA=c998c3b2008afc02650936d874314b7b14ef216e`
+`SOURCE_CODE_SHA=2f81ac1a14a0547b551d4d83441941f97a48b000`
 `EVIDENCE_COMMIT_SHA=RECORDED_IN_FINAL_ISSUE_HANDOFF`
-`GITHUB_REMOTE_VERIFIED=SOURCE_C998C3B2_PRESENT_ON_DESARROLLO;GATE_51104356831_READ`
-`QUALITY_GATE=51084112577_FAILURE_P06_HASH;51085456711_FAILURE_CS1061;51087579215_FAILURE_P12_ASSERTIONS;51089777719_FAILURE_ORACLE_FIXTURE_AND_PDF_EXPECTATION;51092702368_FAILURE_ORACLE_P12_FIXTURE;51098635266_FAILURE_RELATION_SHEET_NAME;51104356831_FAILURE_H08_TIMEOUT;BLOCK6_XE_SKIPPED`
-`SECURITY_SCAN=FULL_NPM_AUDIT_SUCCESS_ON_51104356831`
-`REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW_WITH_XE_VERIFICATION_BLOCKER`
-`P12=NOT_CERTIFIED; FOCUSED_XE_VERIFICATION_PENDING; OWNER_UAT_PENDING; CHAT_REVIEW_PENDING`
+`GITHUB_REMOTE_VERIFIED=TRUE`
+`QUALITY_GATE=51115818562_SUCCESS_58_OF_58_PASS (previos historicos: 51084112577, 51085456711, 51087579215, 51089777719, 51092702368, 51098635266, 51104356831, 51108453860)`
+`SECURITY_SCAN=PASS_ON_51115818562`
+`REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW; READY_FOR_OWNER_UAT`
+`P12=READY_FOR_INDEPENDENT_REVIEW; P12_CLOSED=NO; OWNER_UAT_PENDING; CHAT_REVIEW_PENDING`
 `P13=NOT_AUTHORIZED`

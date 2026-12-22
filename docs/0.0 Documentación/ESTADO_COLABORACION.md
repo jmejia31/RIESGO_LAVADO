@@ -1,4 +1,13 @@
-# ESTADO VIGENTE — COD — Issue #66 P12: corrección publicada, verificación XE bloqueada (2026-12-22 10:19 -06:00)
+# ESTADO VIGENTE — ANTIG — Issue #66 Punto P12 (Exportaciones PDF y Excel) + Gate VERDE `51115818562` (2026-12-22 11:20 -06:00)
+
+- **Continuidad y Quality Gate integral aprobado:** asumido desde `05d0890ab7e7bc0dfbf3031a18209f33f516d035` (Gate [51108453860](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51108453860) `failure` en línea 1828 de `InstitutionalProjectionOracleIntegrationTests.cs`). Nuevo `SOURCE_CODE_SHA=2f81ac1a14a0547b551d4d83441941f97a48b000` certificado por **Quality Gate [51115818562](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51115818562)** — **`completed / success`** (**`58/58 pasos PASS, 0 FAIL, 0 SKIP`**; `Detect CI scope`: `6/6 PASS, 2 SKIP`).
+- **Diagnóstico y corrección quirúrgica (`#7959483088`):** demostrado que el PDF productivo no omite datos (`InstitutionalPdfDocument.AddTable` envuelve el ID de 15 dígitos `monitorA` en operadores `(...) Tj` consecutivos bajo `/Encoding /WinAnsiEncoding` sin truncar); el fallo provenía de buscar texto literal en bytes crudos `Encoding.Latin1`. Corregido exclusivamente en `InstitutionalProjectionOracleIntegrationTests.cs` reutilizando `WinAnsiEncoding`, `ReadPdfTextItems` y `CompactPdfText`, conservando todas las verificaciones físicas PDF/XLSX (Block 6 XE: `9 PASS / 0 FAIL / 1 SKIP` esperado, `Passed P10_HistoricalVersionAndLinkedRowsRemainBoundToTheirEvaluationAndTypedAncestor [969 ms]`).
+- **Verificación y salvaguardas:** cero pruebas/builds/lint/Docker/XE/Playwright locales; cero cambios productivos, de permisos, de `DNP_IHSS`, de Oracle institucional, de `main` ni `PROD`. Expediente y `SHA256SUMS.txt` actualizados en [`expediente.md`](../certificaciones/ISSUE-66-P12-EXPORTACIONES-PDF-EXCEL-2026-12-22/expediente.md).
+- **Punto de control:** **`P12=READY_FOR_INDEPENDENT_REVIEW / READY_FOR_OWNER_UAT`** (`P12_CLOSED=NO` hasta revisión independiente de `CHAT` y UAT visual/funcional de Javier); **`P01–P11=PRESERVED`**, **`P13+=NOT_STARTED / NOT_AUTHORIZED`**.
+
+---
+
+# ANTERIOR — COD — Issue #66 P12: corrección publicada, verificación XE bloqueada (2026-12-22 10:19 -06:00)
 
 - **Continuidad:** `desarrollo`; source HEAD local/remoto `c998c3b2008afc02650936d874314b7b14ef216e`. Corrección puntual en `MatricesRiesgosReportExportService.cs`: las hojas de relaciones conservan el tipo de entidad completo dentro del límite físico de Excel; test original no alterado.
 - **Respaldo:** bundle local anterior a la corrección, SHA-256 `75284492504EFA218208C49DA6B2C908B4B2AFE100DCE0A09008F72499841E00`, historial/ref verificados. Respaldo remoto de base P12 permanece vigente.
