@@ -83,9 +83,9 @@ export class ReportPreviewService {
     let logoEmbedded = false;
     let extractedLogoUrl: string | undefined;
     try {
-      if (typeof blob.arrayBuffer !== 'function') throw new Error('El archivo Excel no expone un buffer legible.');
+      const bytes = await this.readBlobBytes(blob);
       const workbook = new ExcelJS.Workbook();
-      await workbook.xlsx.load(await blob.arrayBuffer());
+      await workbook.xlsx.load(bytes as unknown as ArrayBuffer);
       for (const worksheet of workbook.worksheets) {
         const images = worksheet.getImages();
         if (images.length > 0) {
@@ -143,6 +143,27 @@ export class ReportPreviewService {
         logoErrorMessage: branding.logoErrorMessage
       });
     }
+  }
+
+  private async readBlobBytes(blob: Blob): Promise<Uint8Array> {
+    if (typeof blob.arrayBuffer === 'function') {
+      return new Uint8Array(await blob.arrayBuffer());
+    }
+    if (typeof FileReader !== 'undefined') {
+      return await new Promise<Uint8Array>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (reader.result instanceof ArrayBuffer) {
+            resolve(new Uint8Array(reader.result));
+          } else {
+            reject(new Error('El archivo Excel no expone un buffer legible.'));
+          }
+        };
+        reader.onerror = () => reject(reader.error ?? new Error('Error al leer el archivo Excel.'));
+        reader.readAsArrayBuffer(blob);
+      });
+    }
+    throw new Error('El archivo Excel no expone un buffer legible.');
   }
 
   async download(): Promise<boolean> {
