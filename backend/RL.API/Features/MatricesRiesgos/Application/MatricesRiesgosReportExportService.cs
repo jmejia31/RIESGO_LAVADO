@@ -478,7 +478,7 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
                         AgregarFilasPdfCampo(fields, item.EvaId, field.Etiqueta,
                             values.DisplayValue ?? string.Empty, values.StateLabel);
                     }
-                    if (fields.Length > 0)
+                    if (fields.Count > 0)
                         document.AddTable(["EVA_ID", "Campo", "Valor", "Estado"], fields, [1.2m, 2.2m, 3.6m, 1.2m], 8.5m);
                 }
             }
