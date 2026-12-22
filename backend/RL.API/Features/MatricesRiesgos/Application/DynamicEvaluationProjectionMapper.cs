@@ -53,13 +53,18 @@ public sealed class DynamicEvaluationProjectionMapper
             ? new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase)
             : ExtractRootProperties(calcDoc.RootElement);
         JsonElement definitionRoot = versionDoc.RootElement;
+        bool hasNestedDefinition = false;
         if (TryGetPropertyCI(versionDoc.RootElement, "definicionFormulario", out JsonElement nestedDef)
             && nestedDef.ValueKind == JsonValueKind.Object)
         {
             definitionRoot = nestedDef;
+            hasNestedDefinition = true;
         }
 
-        Dictionary<string, HistoricalCatalog> catalogsByCode = ExtractHistoricalCatalogs(definitionRoot);
+        Dictionary<string, HistoricalCatalog> catalogsByCode = ExtractHistoricalCatalogs(
+            versionDoc.RootElement,
+            definitionRoot,
+            hasNestedDefinition);
 
         if (!TryGetPropertyCI(definitionRoot, "secciones", out JsonElement seccionesEl)
             || seccionesEl.ValueKind != JsonValueKind.Array)
@@ -266,7 +271,9 @@ public sealed class DynamicEvaluationProjectionMapper
         bool soloLectura = true;
         string cardinalidad = ResolveCardinality(campoEl, tipo);
 
-        string? catalogoCodigo = ReadString(campoEl, "catalogoCodigo") ?? ReadString(campoEl, "catalogo");
+        string? catalogoCodigo = ReadString(campoEl, "codigoCatalogo")
+            ?? ReadString(campoEl, "catalogoCodigo")
+            ?? ReadString(campoEl, "catalogo");
         HistoricalCatalog? catalog = null;
         if (!string.IsNullOrWhiteSpace(catalogoCodigo))
         {
@@ -334,7 +341,12 @@ public sealed class DynamicEvaluationProjectionMapper
                 CatalogoNombre: catalog?.Nombre);
         }
 
-        (object? typedValue, string? displayValue, string state) = ResolveValueAndState(rawElement, tipo, catalog, campoEl);
+        (object? typedValue, string? displayValue, string state) = ResolveValueAndState(
+            rawElement,
+            tipo,
+            catalog,
+            catalogoCodigo,
+            campoEl);
 
         return new DynamicEvaluationFieldDto(
             CampoId: campoId,
@@ -356,12 +368,17 @@ public sealed class DynamicEvaluationProjectionMapper
             CatalogoNombre: catalog?.Nombre);
     }
 
+    private const string UnknownCatalogCodeSuffix = " (código sin etiqueta en definición histórica)";
+
     private static (object? TypedValue, string? DisplayValue, string State) ResolveValueAndState(
         JsonElement raw,
         string tipo,
         HistoricalCatalog? catalog,
+        string? catalogoCodigo,
         JsonElement campoEl)
     {
+        bool isSelectionField = IsSelectionField(tipo, catalog, catalogoCodigo, campoEl);
+
         switch (raw.ValueKind)
         {
             case JsonValueKind.Null:
@@ -381,7 +398,8 @@ public sealed class DynamicEvaluationProjectionMapper
                     : raw.TryGetDecimal(out decimal d) ? d : raw.GetDouble();
                 string rawText = Convert.ToString(numeric, CultureInfo.InvariantCulture) ?? "0";
                 string? label = ResolveCatalogLabel(rawText, catalog, campoEl);
-                return (numeric, label ?? rawText, "VALUE");
+                string display = label ?? (isSelectionField ? $"{rawText}{UnknownCatalogCodeSuffix}" : rawText);
+                return (numeric, display, "VALUE");
             }
 
             case JsonValueKind.String:
@@ -393,21 +411,28 @@ public sealed class DynamicEvaluationProjectionMapper
                 }
 
                 string normalized = TextoVisibleUtf8Normalizer.Normalizar(text);
+                string trimmed = normalized.Trim();
                 if (tipo == "booleano" || tipo == "boolean" || tipo == "checkbox")
                 {
-                    if (string.Equals(normalized.Trim(), "true", StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(trimmed, "true", StringComparison.OrdinalIgnoreCase))
                     {
                         return (true, "Sí", "VALUE");
                     }
 
-                    if (string.Equals(normalized.Trim(), "false", StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(trimmed, "false", StringComparison.OrdinalIgnoreCase))
                     {
                         return (false, "No", "VALUE");
                     }
                 }
 
-                string? label = ResolveCatalogLabel(normalized.Trim(), catalog, campoEl);
-                return (normalized, label ?? normalized, "VALUE");
+                if (IsCaptureDateField(tipo) && TryFormatCaptureDate(trimmed, out string formattedDate))
+                {
+                    return (normalized, formattedDate, "VALUE");
+                }
+
+                string? label = ResolveCatalogLabel(trimmed, catalog, campoEl);
+                string display = label ?? (isSelectionField ? $"{trimmed}{UnknownCatalogCodeSuffix}" : normalized);
+                return (normalized, display, "VALUE");
             }
 
             case JsonValueKind.Array:
@@ -420,12 +445,15 @@ public sealed class DynamicEvaluationProjectionMapper
                     items.Add(converted);
                     if (converted is string s && !string.IsNullOrWhiteSpace(s))
                     {
-                        labels.Add(ResolveCatalogLabel(s.Trim(), catalog, campoEl) ?? TextoVisibleUtf8Normalizer.Normalizar(s));
+                        string trimmedItem = TextoVisibleUtf8Normalizer.Normalizar(s).Trim();
+                        string? itemLabel = ResolveCatalogLabel(trimmedItem, catalog, campoEl);
+                        labels.Add(itemLabel ?? (isSelectionField ? $"{trimmedItem}{UnknownCatalogCodeSuffix}" : trimmedItem));
                     }
                     else if (converted is not null)
                     {
                         string str = Convert.ToString(converted, CultureInfo.InvariantCulture) ?? string.Empty;
-                        labels.Add(ResolveCatalogLabel(str, catalog, campoEl) ?? str);
+                        string? itemLabel = ResolveCatalogLabel(str, catalog, campoEl);
+                        labels.Add(itemLabel ?? (isSelectionField ? $"{str}{UnknownCatalogCodeSuffix}" : str));
                     }
                 }
 
@@ -449,6 +477,82 @@ public sealed class DynamicEvaluationProjectionMapper
         }
     }
 
+    private static bool IsCaptureDateField(string tipo) => tipo is "fecha" or "date";
+
+    internal static bool TryParseCaptureDateOnly(string rawText, out DateOnly dateOnly)
+    {
+        dateOnly = default;
+        if (string.IsNullOrWhiteSpace(rawText))
+        {
+            return false;
+        }
+
+        string trimmed = rawText.Trim();
+        if (DateOnly.TryParseExact(
+            trimmed,
+            ["yyyy-MM-dd", "dd/MM/yyyy"],
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.None,
+            out dateOnly))
+        {
+            return true;
+        }
+
+        if (trimmed.Length >= 10
+            && trimmed[4] == '-'
+            && trimmed[7] == '-'
+            && (trimmed.Length == 10 || trimmed[10] is 'T' or ' ')
+            && DateOnly.TryParseExact(
+                trimmed[..10],
+                "yyyy-MM-dd",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out dateOnly))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool TryFormatCaptureDate(string rawText, out string formattedDate)
+    {
+        if (TryParseCaptureDateOnly(rawText, out DateOnly dateOnly))
+        {
+            formattedDate = dateOnly.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+            return true;
+        }
+
+        formattedDate = string.Empty;
+        return false;
+    }
+
+    private static bool IsSelectionField(
+        string tipo,
+        HistoricalCatalog? catalog,
+        string? catalogoCodigo,
+        JsonElement campoEl)
+    {
+        if (catalog is not null || !string.IsNullOrWhiteSpace(catalogoCodigo))
+        {
+            return true;
+        }
+
+        if ((TryGetPropertyCI(campoEl, "opciones", out JsonElement opcionesEl)
+                && opcionesEl.ValueKind == JsonValueKind.Array
+                && opcionesEl.GetArrayLength() > 0)
+            || (TryGetPropertyCI(campoEl, "elementos", out JsonElement elementosEl)
+                && elementosEl.ValueKind == JsonValueKind.Array
+                && elementosEl.GetArrayLength() > 0))
+        {
+            return true;
+        }
+
+        return tipo is "select" or "selector-catalogo" or "catalogo" or "catálogo" or "dropdown"
+            or "radio" or "opciones" or "multiselect" or "catalogo-multiple" or "catálogo-multiple"
+            or "multi-select" or "seleccion_multiple" or "checkbox_group";
+    }
+
     private static string? ResolveCatalogLabel(string code, HistoricalCatalog? catalog, JsonElement campoEl)
     {
         if (catalog is not null && catalog.LabelsByCode.TryGetValue(code, out string? catLabel))
@@ -456,24 +560,68 @@ public sealed class DynamicEvaluationProjectionMapper
             return catLabel;
         }
 
-        if (TryGetPropertyCI(campoEl, "opciones", out JsonElement opcionesEl) && opcionesEl.ValueKind == JsonValueKind.Array)
+        foreach (string arrayProp in new[] { "opciones", "elementos" })
         {
+            if (!TryGetPropertyCI(campoEl, arrayProp, out JsonElement opcionesEl) || opcionesEl.ValueKind != JsonValueKind.Array)
+            {
+                continue;
+            }
+
             foreach (JsonElement opt in opcionesEl.EnumerateArray())
             {
-                if (opt.ValueKind != JsonValueKind.Object) continue;
-                string? val = ReadString(opt, "valor") ?? ReadString(opt, "codigo") ?? ReadString(opt, "value");
-                if (!string.IsNullOrWhiteSpace(val) && string.Equals(val.Trim(), code, StringComparison.OrdinalIgnoreCase))
+                if (opt.ValueKind == JsonValueKind.String)
                 {
-                    string? lbl = ReadString(opt, "etiqueta") ?? ReadString(opt, "nombre") ?? ReadString(opt, "label");
-                    if (!string.IsNullOrWhiteSpace(lbl))
+                    string? rawOption = opt.GetString();
+                    if (!string.IsNullOrWhiteSpace(rawOption))
                     {
-                        return TextoVisibleUtf8Normalizer.Normalizar(lbl);
+                        string normalizedOption = TextoVisibleUtf8Normalizer.Normalizar(rawOption.Trim());
+                        if (string.Equals(normalizedOption, code, StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(rawOption.Trim(), code, StringComparison.OrdinalIgnoreCase))
+                        {
+                            return normalizedOption;
+                        }
                     }
+
+                    continue;
+                }
+
+                if (opt.ValueKind != JsonValueKind.Object) continue;
+                (string? itemCode, string? itemLabel) = ExtractOptionCodeAndLabel(opt);
+                if (!string.IsNullOrWhiteSpace(itemCode)
+                    && string.Equals(itemCode.Trim(), code, StringComparison.OrdinalIgnoreCase)
+                    && !string.IsNullOrWhiteSpace(itemLabel))
+                {
+                    return TextoVisibleUtf8Normalizer.Normalizar(itemLabel);
                 }
             }
         }
 
         return null;
+    }
+
+    private static (string? Code, string? Label) ExtractOptionCodeAndLabel(JsonElement item)
+    {
+        string? explicitCode = ReadString(item, "codigo") ?? ReadString(item, "clave");
+        if (!string.IsNullOrWhiteSpace(explicitCode))
+        {
+            string? labelFromCode = ReadString(item, "etiqueta")
+                ?? ReadString(item, "nombre")
+                ?? ReadString(item, "valor")
+                ?? ReadString(item, "label")
+                ?? ReadString(item, "texto")
+                ?? ReadString(item, "descripcion");
+            return (explicitCode, labelFromCode);
+        }
+
+        string? fallbackCode = ReadString(item, "valor")
+            ?? ReadString(item, "value")
+            ?? ReadLong(item, "id")?.ToString(CultureInfo.InvariantCulture);
+        string? fallbackLabel = ReadString(item, "etiqueta")
+            ?? ReadString(item, "nombre")
+            ?? ReadString(item, "label")
+            ?? ReadString(item, "texto")
+            ?? ReadString(item, "descripcion");
+        return (fallbackCode, fallbackLabel);
     }
 
     private static bool EvaluateVisibility(
@@ -575,7 +723,8 @@ public sealed class DynamicEvaluationProjectionMapper
     private static string ResolveCardinality(JsonElement campoEl, string tipo)
     {
         if (ReadBool(campoEl, "multiple") == true
-            || tipo is "multiselect" or "seleccion_multiple" or "checkbox_group" or "lista")
+            || tipo is "multiselect" or "catalogo-multiple" or "catálogo-multiple" or "multi-select"
+                or "seleccion_multiple" or "checkbox_group" or "lista")
         {
             return "MULTIPLE";
         }
@@ -588,55 +737,94 @@ public sealed class DynamicEvaluationProjectionMapper
         return "SCALAR";
     }
 
-    private static Dictionary<string, HistoricalCatalog> ExtractHistoricalCatalogs(JsonElement root)
+    private static Dictionary<string, HistoricalCatalog> ExtractHistoricalCatalogs(
+        JsonElement versionRoot,
+        JsonElement definitionRoot,
+        bool hasNestedDefinition)
     {
         var result = new Dictionary<string, HistoricalCatalog>(StringComparer.OrdinalIgnoreCase);
-        if (!TryGetPropertyCI(root, "catalogos", out JsonElement catalogsEl) || catalogsEl.ValueKind != JsonValueKind.Array)
+        ExtractHistoricalCatalogsFromContainer(versionRoot, result);
+        if (hasNestedDefinition)
         {
-            return result;
-        }
-
-        foreach (JsonElement catEl in catalogsEl.EnumerateArray())
-        {
-            if (catEl.ValueKind != JsonValueKind.Object) continue;
-            string? codigo = ReadString(catEl, "codigo") ?? ReadString(catEl, "clave");
-            if (string.IsNullOrWhiteSpace(codigo)) continue;
-
-            string? nombre = ReadString(catEl, "nombre");
-            if (nombre is not null)
-            {
-                nombre = TextoVisibleUtf8Normalizer.Normalizar(nombre);
-            }
-
-            long? revId = ReadLong(catEl, "revisionId") ?? ReadLong(catEl, "catRevisionId");
-            var labels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
-            JsonElement itemsEl = default;
-            bool hasItems = (TryGetPropertyCI(catEl, "elementos", out itemsEl) && itemsEl.ValueKind == JsonValueKind.Array)
-                || (TryGetPropertyCI(catEl, "opciones", out itemsEl) && itemsEl.ValueKind == JsonValueKind.Array);
-
-            if (hasItems)
-            {
-                foreach (JsonElement item in itemsEl.EnumerateArray())
-                {
-                    if (item.ValueKind != JsonValueKind.Object) continue;
-                    string? itemCode = ReadString(item, "codigo")
-                        ?? ReadString(item, "valor")
-                        ?? ReadLong(item, "id")?.ToString(CultureInfo.InvariantCulture);
-                    string? itemLabel = ReadString(item, "etiqueta")
-                        ?? ReadString(item, "nombre")
-                        ?? ReadString(item, "descripcion");
-                    if (!string.IsNullOrWhiteSpace(itemCode) && !string.IsNullOrWhiteSpace(itemLabel))
-                    {
-                        labels[itemCode.Trim()] = TextoVisibleUtf8Normalizer.Normalizar(itemLabel);
-                    }
-                }
-            }
-
-            result[codigo.Trim()] = new HistoricalCatalog(codigo.Trim(), nombre, revId, labels);
+            ExtractHistoricalCatalogsFromContainer(definitionRoot, result);
         }
 
         return result;
+    }
+
+    private static void ExtractHistoricalCatalogsFromContainer(
+        JsonElement container,
+        Dictionary<string, HistoricalCatalog> target)
+    {
+        if (!TryGetPropertyCI(container, "catalogos", out JsonElement catalogsEl))
+        {
+            return;
+        }
+
+        if (catalogsEl.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement catEl in catalogsEl.EnumerateArray())
+            {
+                if (catEl.ValueKind != JsonValueKind.Object) continue;
+                string? codigo = ReadString(catEl, "codigo") ?? ReadString(catEl, "clave");
+                if (string.IsNullOrWhiteSpace(codigo)) continue;
+                target[codigo.Trim()] = ParseHistoricalCatalog(codigo.Trim(), catEl);
+            }
+        }
+        else if (catalogsEl.ValueKind == JsonValueKind.Object)
+        {
+            foreach (JsonProperty prop in catalogsEl.EnumerateObject())
+            {
+                if (prop.Value.ValueKind != JsonValueKind.Object) continue;
+                string? codigo = ReadString(prop.Value, "codigo") ?? ReadString(prop.Value, "clave") ?? prop.Name;
+                if (string.IsNullOrWhiteSpace(codigo)) continue;
+                target[codigo.Trim()] = ParseHistoricalCatalog(codigo.Trim(), prop.Value);
+            }
+        }
+    }
+
+    private static HistoricalCatalog ParseHistoricalCatalog(string codigo, JsonElement catEl)
+    {
+        string? nombre = ReadString(catEl, "nombre");
+        if (nombre is not null)
+        {
+            nombre = TextoVisibleUtf8Normalizer.Normalizar(nombre);
+        }
+
+        long? revId = ReadLong(catEl, "revisionId") ?? ReadLong(catEl, "catRevisionId");
+        var labels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        JsonElement itemsEl = default;
+        bool hasItems = (TryGetPropertyCI(catEl, "elementos", out itemsEl) && itemsEl.ValueKind == JsonValueKind.Array)
+            || (TryGetPropertyCI(catEl, "opciones", out itemsEl) && itemsEl.ValueKind == JsonValueKind.Array);
+
+        if (hasItems)
+        {
+            foreach (JsonElement item in itemsEl.EnumerateArray())
+            {
+                if (item.ValueKind == JsonValueKind.String)
+                {
+                    string? rawItem = item.GetString();
+                    if (!string.IsNullOrWhiteSpace(rawItem))
+                    {
+                        string normalizedItem = TextoVisibleUtf8Normalizer.Normalizar(rawItem.Trim());
+                        labels[rawItem.Trim()] = normalizedItem;
+                        labels[normalizedItem] = normalizedItem;
+                    }
+
+                    continue;
+                }
+
+                if (item.ValueKind != JsonValueKind.Object) continue;
+                (string? itemCode, string? itemLabel) = ExtractOptionCodeAndLabel(item);
+                if (!string.IsNullOrWhiteSpace(itemCode) && !string.IsNullOrWhiteSpace(itemLabel))
+                {
+                    labels[itemCode.Trim()] = TextoVisibleUtf8Normalizer.Normalizar(itemLabel);
+                }
+            }
+        }
+
+        return new HistoricalCatalog(codigo, nombre, revId, labels);
     }
 
     private static Dictionary<string, JsonElement> ExtractRootProperties(JsonElement root)

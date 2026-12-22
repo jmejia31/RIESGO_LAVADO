@@ -2202,6 +2202,9 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             Assert.Equal("0", zeroField.ValorVisible);
             DynamicEvaluationFieldDto catalogField = proj.Secciones.SelectMany(s => s.Campos).Single(f => f.Clave == "sede_institucional");
             Assert.Equal("San Pedro Sula", catalogField.ValorVisible);
+            DynamicEvaluationFieldDto dateField = proj.Secciones.SelectMany(s => s.Campos).Single(f => f.Clave == "fecha_seguimiento");
+            Assert.Equal("2026-12-22", dateField.Valor);
+            Assert.Equal("22/12/2026", dateField.ValorVisible);
 
             IReadOnlyDictionary<long, InstitutionalProjectionSnapshot> rels =
                 await relationsRepo.ReadManyAsync([evaId], userId, CancellationToken.None);
@@ -2222,6 +2225,7 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                 string dataSheet = ReadZipEntryText(archive, "xl/worksheets/sheet2.xml");
                 Assert.Contains("Cumplimiento P13 Actualizado", dataSheet, StringComparison.Ordinal);
                 Assert.Contains("San Pedro Sula", dataSheet, StringComparison.Ordinal);
+                Assert.Contains("22/12/2026", dataSheet, StringComparison.Ordinal);
                 Assert.Contains("Incidentes reportados", dataSheet, StringComparison.Ordinal);
                 Assert.Contains(evaId.ToString(System.Globalization.CultureInfo.InvariantCulture), dataSheet, StringComparison.Ordinal);
             }
@@ -2236,6 +2240,7 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             Assert.Contains(CompactPdfText("Observaciones P13"), compactPdf, StringComparison.OrdinalIgnoreCase);
             Assert.Contains(CompactPdfText("Cumplimiento P13 Actualizado"), compactPdf, StringComparison.Ordinal);
             Assert.Contains(CompactPdfText("San Pedro Sula"), compactPdf, StringComparison.Ordinal);
+            Assert.Contains(CompactPdfText("22/12/2026"), compactPdf, StringComparison.Ordinal);
             Assert.Contains(evaId.ToString(System.Globalization.CultureInfo.InvariantCulture), compactPdf, StringComparison.Ordinal);
 
             // 8. Negativos fail-closed en Oracle XE: versión DRAFT no vigente, declaración rota e inline inválido (0 filas creadas)

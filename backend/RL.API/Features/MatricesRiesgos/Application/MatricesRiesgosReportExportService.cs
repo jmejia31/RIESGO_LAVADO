@@ -792,12 +792,22 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
             return new DynamicFieldValues("No aplica", "No aplica", stateLabel);
 
         object? typed = ConvertJsonValue(field.Valor);
-        if (typed is string dateText && EsCampoFecha(field.Tipo)
-            && DateTime.TryParseExact(dateText,
-                ["yyyy-MM-dd", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF",
-                    "yyyy-MM-dd'T'HH:mm:ssK", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK", "dd/MM/yyyy"],
-                CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime parsedDate))
-            typed = parsedDate;
+        if (typed is string dateText)
+        {
+            if (EsCampoSoloFecha(field.Tipo)
+                && DynamicEvaluationProjectionMapper.TryParseCaptureDateOnly(dateText, out DateOnly parsedDateOnly))
+            {
+                typed = parsedDateOnly;
+            }
+            else if (EsCampoFecha(field.Tipo)
+                && DateTime.TryParseExact(dateText,
+                    ["yyyy-MM-dd", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF",
+                        "yyyy-MM-dd'T'HH:mm:ssK", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK", "dd/MM/yyyy"],
+                    CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime parsedDate))
+            {
+                typed = parsedDate;
+            }
+        }
 
         string? display = field.ValorVisible;
         if (display is null)
@@ -844,6 +854,8 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
     {
         object? converted = ConvertJsonValue(value);
         if (converted is null) return "Nulo";
+        if (converted is DateOnly dateOnly)
+            return dateOnly.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
         if (converted is DateTime dateTime)
             return dateTime.ToString(InstitutionalReportStandard.DateTimeFormat, CultureInfo.InvariantCulture);
         return TextoVisibleUtf8Normalizer.Normalizar(Convert.ToString(converted, CultureInfo.InvariantCulture) ?? string.Empty);
@@ -896,6 +908,8 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
         "PENDING" => "Pendiente",
         _ => throw new ConsolidatedReportExportException("La proyección contiene un estado de campo no reconocido.")
     };
+
+    private static bool EsCampoSoloFecha(string tipo) => tipo.Trim().ToLowerInvariant() is "fecha" or "date";
 
     private static bool EsCampoFecha(string tipo) => tipo.Trim().ToLowerInvariant() is "fecha" or "date" or "datetime" or "fecha-hora";
 

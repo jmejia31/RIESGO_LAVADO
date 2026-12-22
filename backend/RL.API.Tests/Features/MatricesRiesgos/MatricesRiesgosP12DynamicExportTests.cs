@@ -165,6 +165,138 @@ public sealed class MatricesRiesgosP12DynamicExportTests
     }
 
     [Fact]
+    public async Task P13PresentationParity_PhysicalXlsxAndPdfPreserveLabelsDatesWithoutShiftAndPersistedValues()
+    {
+        const string verJson = """
+        {
+          "catalogos": [
+            {
+              "codigo": "CAT_CERT_OPC",
+              "nombre": "Opciones de Certificación",
+              "elementos": [
+                { "codigo": "OPCION_A", "valor": "Opción A", "orden": 1 },
+                { "codigo": "OPCION_B", "valor": "Opción B", "orden": 2 }
+              ]
+            }
+          ],
+          "secciones": [
+            {
+              "id": "sec_1",
+              "orden": 1,
+              "titulo": "Certificación P13",
+              "campos": [
+                { "id": "f_opt", "clave": "selector_local", "etiqueta": "Selector local", "tipo": "selector-catalogo", "codigoCatalogo": "CAT_CERT_OPC", "orden": 1 },
+                { "id": "f_unk", "clave": "selector_desconocido", "etiqueta": "Selector desconocido", "tipo": "selector-catalogo", "codigoCatalogo": "CAT_CERT_OPC", "orden": 2 },
+                { "id": "f_date", "clave": "fecha_registro_campo", "etiqueta": "Fecha de captura", "tipo": "fecha", "orden": 3 },
+                { "id": "f_date_null", "clave": "fecha_opcional", "etiqueta": "Fecha opcional", "tipo": "fecha", "orden": 4 },
+                { "id": "f_zero", "clave": "conteo_cero", "etiqueta": "Conteo cero", "tipo": "numero", "orden": 5 },
+                { "id": "f_obs", "clave": "observacion", "etiqueta": "Observación", "tipo": "texto", "orden": 6 }
+              ]
+            }
+          ]
+        }
+        """;
+        const string dataJson = """
+        {
+          "selector_local": "OPCION_B",
+          "selector_desconocido": "COD_FUERA_CATALOGO",
+          "fecha_registro_campo": "2026-12-22",
+          "fecha_opcional": null,
+          "conteo_cero": 0,
+          "observacion": "Formulario sin cálculos"
+        }
+        """;
+
+        EvaluacionConsolidadaItemDto item = CreateItem(116, 416, 49, 173, "CERTIFICACION", 1, "CERT_V1");
+        var snapshot = new DynamicEvaluationSnapshot(
+            EvaluationId: item.EvaId,
+            RiskId: item.EvaRiesgoId,
+            RiskCode: item.RiesgoCodigo,
+            RiskName: item.RiesgoNombre,
+            RiskDescription: "Evaluación sintética sin cálculos",
+            FamilyId: item.FamiliaId,
+            FamilyCode: item.FamiliaCodigo,
+            FamilyName: item.FamiliaNombre,
+            FamilyActive: item.FamiliaActiva,
+            FamilyArchived: item.FamiliaArchivada,
+            VersionId: item.EvaVersionId,
+            VersionCode: item.VersionCodigo,
+            VersionNumber: item.VersionNumero,
+            VersionState: item.VersionEstado,
+            VersionHash: DynamicEvaluationProjectionMapper.ComputeCanonicalSha256(verJson),
+            VersionCurrent: item.VersionVigente,
+            VersionJson: verJson,
+            RegistradorId: item.RegistradorId,
+            RegistradorNombre: item.RegistradorNombre,
+            RegistradorEmail: null,
+            Estado: item.Estado,
+            FechaRegistro: item.FechaRegistro,
+            VersionRow: 1,
+            EvaluationDataJson: dataJson,
+            EvaluationCalcJson: "{}",
+            ControlesCount: 0,
+            PlanesCount: 0,
+            TieneProyeccionInstitucional: false,
+            QueryCount: 3);
+
+        DynamicEvaluationProjectionDto projection = new DynamicEvaluationProjectionMapper().Map(snapshot);
+        ArchivoReporteDto excel = await _exporter.CrearExcelEvaluacionesConsolidadasAsync(
+            [item],
+            new Dictionary<long, DynamicEvaluationProjectionDto> { [item.EvaId] = projection },
+            new Dictionary<long, InstitutionalEvaluationProjectionDto>(),
+            CreateEmptyRelatedSnapshots([item]),
+            "Familia=49 | Versión=173",
+            "Javier QA");
+        ArchivoReporteDto pdf = await _exporter.CrearPdfEvaluacionesConsolidadasAsync(
+            [item],
+            new Dictionary<long, DynamicEvaluationProjectionDto> { [item.EvaId] = projection },
+            new Dictionary<long, InstitutionalEvaluationProjectionDto>(),
+            CreateEmptyRelatedSnapshots([item]),
+            "Familia=49 | Versión=173",
+            "Javier QA");
+
+        using (var excelStream = new MemoryStream(excel.Contenido))
+        using (ZipArchive zip = new(excelStream, ZipArchiveMode.Read))
+        {
+            string stylesXml = ReadEntry(zip, "xl/styles.xml");
+            Assert.Contains("formatCode=\"dd/mm/yyyy\"", stylesXml, StringComparison.Ordinal);
+
+            string detailSheetXml = ReadEntry(zip, "xl/worksheets/sheet2.xml");
+            string expectedOaDate = new DateOnly(2026, 12, 22).ToDateTime(TimeOnly.MinValue).ToOADate()
+                .ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+            // Persisted code preserved in Valor column and resolved label shown in Presentación column
+            Assert.Contains("OPCION_B", detailSheetXml, StringComparison.Ordinal);
+            Assert.Contains("Opción B", detailSheetXml, StringComparison.Ordinal);
+            Assert.Contains("COD_FUERA_CATALOGO (código sin etiqueta en definición histórica)", detailSheetXml, StringComparison.Ordinal);
+
+            // Capture date keeps Excel DateOnly cell type/style (s="14") + dd/MM/yyyy visible text without day shift
+            Assert.Contains($"s=\"14\"><v>{expectedOaDate}</v>", detailSheetXml, StringComparison.Ordinal);
+            Assert.Contains("22/12/2026", detailSheetXml, StringComparison.Ordinal);
+            Assert.DoesNotContain("2026-12-22", detailSheetXml, StringComparison.Ordinal);
+
+            // Numeric zero, null state, no-calc text, and zero 82-field fallback
+            Assert.Contains("<v>0</v>", detailSheetXml, StringComparison.Ordinal);
+            Assert.Contains("Nulo", detailSheetXml, StringComparison.Ordinal);
+            Assert.Contains("Formulario sin cálculos", detailSheetXml, StringComparison.Ordinal);
+            Assert.DoesNotContain("<f", detailSheetXml, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("Matriz Consolidada", ReadEntry(zip, "xl/workbook.xml"), StringComparison.Ordinal);
+        }
+
+        string pdfRaw = Encoding.Latin1.GetString(pdf.Contenido);
+        string pdfText = System.Text.RegularExpressions.Regex.Replace(
+            string.Join(" ", ReadPdfTextItems(pdfRaw)), @"\s+", " ");
+        Assert.StartsWith("%PDF-1.4", pdfRaw, StringComparison.Ordinal);
+        Assert.EndsWith("%%EOF", pdfRaw, StringComparison.Ordinal);
+        Assert.Contains("Opción B", pdfText, StringComparison.Ordinal);
+        Assert.Contains("22/12/2026", pdfText, StringComparison.Ordinal);
+        Assert.DoesNotContain("2026-12-22", pdfRaw, StringComparison.Ordinal);
+        Assert.Contains("COD_FUERA_CATALOGO (código sin etiqueta en definición histórica)", pdfText, StringComparison.Ordinal);
+        Assert.Contains("Formulario sin cálculos", pdfText, StringComparison.Ordinal);
+        Assert.DoesNotContain("Matriz completa 82 campos", pdfText, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task InstitutionalContract_UsesOnlyTheAccreditedOrdered82FieldProjection()
     {
         EvaluacionConsolidadaItemDto item = CreateItem(982, 83, 84, 85, "Institucional", 1, "VIHSS");

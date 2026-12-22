@@ -222,6 +222,136 @@ public sealed class DynamicEvaluationProjectionTests
     }
 
     [Fact]
+    public void Map_P13Presentation_ResolvesLocalOptionsHistoricalCatalogsUnknownCodesDatesZeroAndNoCalc()
+    {
+        const string verV1Json = """
+        {
+          "catalogos": {
+            "CAT_LOCAL_CERT": {
+              "codigo": "CAT_LOCAL_CERT",
+              "nombre": "Opciones Locales Certificación",
+              "elementos": [
+                { "codigo": "OPCION_A", "valor": "Opción A", "orden": 1 },
+                { "codigo": "OPCION_B", "valor": "Opción B", "orden": 2 }
+              ]
+            },
+            "CAT_CENTRAL_HIST": {
+              "codigo": "CAT_CENTRAL_HIST",
+              "nombre": "Catálogo Central Histórico",
+              "revisionId": 101,
+              "elementos": [
+                { "codigo": "ESTADO_1", "valor": "Etiqueta Histórica V1", "orden": 1 }
+              ]
+            }
+          },
+          "definicionFormulario": {
+            "secciones": [{
+              "id": "sec_cert",
+              "orden": 1,
+              "titulo": "Certificación sin cálculo",
+              "campos": [
+                { "id": "c_local_cat", "clave": "opcion_local_cat", "etiqueta": "Opción local catálogo", "tipo": "selector-catalogo", "codigoCatalogo": "CAT_LOCAL_CERT", "orden": 1 },
+                { "id": "c_local_inline", "clave": "opcion_inline", "etiqueta": "Opción inline", "tipo": "select", "opciones": [
+                  { "codigo": "OPCION_A", "valor": "Opción A" },
+                  { "codigo": "OPCION_B", "valor": "Opción B" }
+                ], "orden": 2 },
+                { "id": "c_central", "clave": "estado_central", "etiqueta": "Estado central", "tipo": "selector-catalogo", "codigoCatalogo": "CAT_CENTRAL_HIST", "orden": 3 },
+                { "id": "c_unknown", "clave": "codigo_desconocido", "etiqueta": "Código desconocido", "tipo": "selector-catalogo", "codigoCatalogo": "CAT_LOCAL_CERT", "orden": 4 },
+                { "id": "c_fecha", "clave": "fecha_captura", "etiqueta": "Fecha de captura", "tipo": "fecha", "orden": 5 },
+                { "id": "c_fecha_iso", "clave": "fecha_iso_utc", "etiqueta": "Fecha ISO sin desfase", "tipo": "date", "orden": 6 },
+                { "id": "c_fecha_null", "clave": "fecha_nula", "etiqueta": "Fecha nula", "tipo": "fecha", "orden": 7 },
+                { "id": "c_cero", "clave": "monto_cero", "etiqueta": "Monto cero", "tipo": "numero", "orden": 8 }
+              ]
+            }]
+          }
+        }
+        """;
+
+        const string verV2Json = """
+        {
+          "catalogos": [
+            {
+              "codigo": "CAT_CENTRAL_HIST",
+              "nombre": "Catálogo Central Vigente",
+              "revisionId": 102,
+              "elementos": [
+                { "codigo": "ESTADO_1", "valor": "Etiqueta Modificada V2", "orden": 1 }
+              ]
+            }
+          ],
+          "secciones": [{
+            "id": "sec_cert",
+            "orden": 1,
+            "titulo": "Certificación v2",
+            "campos": [
+              { "id": "c_central", "clave": "estado_central", "etiqueta": "Estado central", "tipo": "selector-catalogo", "codigoCatalogo": "CAT_CENTRAL_HIST", "orden": 1 }
+            ]
+          }]
+        }
+        """;
+
+        const string dataV1Json = """
+        {
+          "opcion_local_cat": "OPCION_B",
+          "opcion_inline": "OPCION_B",
+          "estado_central": "ESTADO_1",
+          "codigo_desconocido": "COD_INEXISTENTE",
+          "fecha_captura": "2026-12-22",
+          "fecha_iso_utc": "2026-12-22T00:00:00Z",
+          "fecha_nula": null,
+          "monto_cero": 0
+        }
+        """;
+
+        DynamicEvaluationProjectionDto projV1 = _mapper.Map(CreateSnapshot(
+            evaluationId: 916, familyId: 49, familyCode: "CERTIFICACION", versionId: 173, versionNumber: 1,
+            versionJson: verV1Json, dataJson: dataV1Json, calcJson: "{}"));
+
+        DynamicEvaluationProjectionDto projV2 = _mapper.Map(CreateSnapshot(
+            evaluationId: 917, familyId: 49, familyCode: "CERTIFICACION", versionId: 174, versionNumber: 2,
+            versionJson: verV2Json, dataJson: "{\"estado_central\":\"ESTADO_1\"}", calcJson: "{}"));
+
+        Dictionary<string, DynamicEvaluationFieldDto> byKeyV1 = projV1.Secciones[0].Campos.ToDictionary(c => c.Clave);
+        DynamicEvaluationFieldDto centralV2 = Assert.Single(projV2.Secciones[0].Campos);
+
+        Assert.False(projV1.EsContratoInstitucional82);
+        Assert.Empty(projV1.ResumenCalculosPersistidos);
+
+        // Local catalog option & inline option resolve code -> label while preserving persisted code
+        Assert.Equal("OPCION_B", byKeyV1["opcion_local_cat"].Valor);
+        Assert.Equal("Opción B", byKeyV1["opcion_local_cat"].ValorVisible);
+        Assert.Equal("OPCION_B", byKeyV1["opcion_inline"].Valor);
+        Assert.Equal("Opción B", byKeyV1["opcion_inline"].ValorVisible);
+
+        // Historical central catalog in v1 is NOT overwritten by label modified in v2
+        Assert.Equal("ESTADO_1", byKeyV1["estado_central"].Valor);
+        Assert.Equal("Etiqueta Histórica V1", byKeyV1["estado_central"].ValorVisible);
+        Assert.Equal(101L, byKeyV1["estado_central"].CatalogoRevisionId);
+        Assert.Equal("Etiqueta Modificada V2", centralV2.ValorVisible);
+        Assert.Equal(102L, centralV2.CatalogoRevisionId);
+
+        // Unknown code is preserved with controlled indication (never fabricated or substituted)
+        Assert.Equal("COD_INEXISTENTE", byKeyV1["codigo_desconocido"].Valor);
+        Assert.Equal("COD_INEXISTENTE (código sin etiqueta en definición histórica)", byKeyV1["codigo_desconocido"].ValorVisible);
+
+        // Capture dates format as dd/MM/yyyy without timezone/day shift; persisted ISO value remains intact
+        Assert.Equal("2026-12-22", byKeyV1["fecha_captura"].Valor);
+        Assert.Equal("22/12/2026", byKeyV1["fecha_captura"].ValorVisible);
+        Assert.Equal("2026-12-22T00:00:00Z", byKeyV1["fecha_iso_utc"].Valor);
+        Assert.Equal("22/12/2026", byKeyV1["fecha_iso_utc"].ValorVisible);
+
+        // Null date stays NULL
+        Assert.Equal("NULL", byKeyV1["fecha_nula"].Estado);
+        Assert.Null(byKeyV1["fecha_nula"].Valor);
+        Assert.Null(byKeyV1["fecha_nula"].ValorVisible);
+
+        // Numeric zero stays 0 with VALUE state
+        Assert.Equal("VALUE", byKeyV1["monto_cero"].Estado);
+        Assert.Equal(0L, byKeyV1["monto_cero"].Valor);
+        Assert.Equal("0", byKeyV1["monto_cero"].ValorVisible);
+    }
+
+    [Fact]
     public void Map_Institutional82FieldsWithProjection_FlagsEsContratoInstitucional82True()
     {
         string verJson = BuildAccreditedInstitutionalFormJson();

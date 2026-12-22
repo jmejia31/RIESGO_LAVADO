@@ -176,7 +176,7 @@ public sealed class InstitutionalXlsxWorkbook
     private string StylesXml() =>
         "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
         "<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">" +
-        "<numFmts count=\"1\"><numFmt numFmtId=\"165\" formatCode=\"dd/mm/yyyy hh:mm\"/></numFmts>" +
+        "<numFmts count=\"2\"><numFmt numFmtId=\"165\" formatCode=\"dd/mm/yyyy hh:mm\"/><numFmt numFmtId=\"166\" formatCode=\"dd/mm/yyyy\"/></numFmts>" +
         "<fonts count=\"8\">" +
         "<font><sz val=\"10\"/><name val=\"Arial\"/><color rgb=\"FF000000\"/></font>" +
         $"<font><b/><sz val=\"14\"/><name val=\"Arial\"/><color rgb=\"{Argb(_branding.Palette.HeaderText)}\"/></font>" +
@@ -196,7 +196,7 @@ public sealed class InstitutionalXlsxWorkbook
         "<bottom style=\"thin\"><color rgb=\"FFD5DEE7\"/></bottom></border>" +
         "<border><bottom style=\"thin\"><color rgb=\"FFD5DEE7\"/></bottom></border></borders>" +
         "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>" +
-        "<cellXfs count=\"14\">" +
+        "<cellXfs count=\"15\">" +
         "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyAlignment=\"1\"><alignment vertical=\"top\" wrapText=\"1\"/></xf>" +
         "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"2\" borderId=\"0\" xfId=\"0\" applyAlignment=\"1\"><alignment vertical=\"center\" wrapText=\"1\"/></xf>" +
         "<xf numFmtId=\"0\" fontId=\"2\" fillId=\"2\" borderId=\"1\" xfId=\"0\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf>" +
@@ -211,6 +211,7 @@ public sealed class InstitutionalXlsxWorkbook
         "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"3\" borderId=\"1\" xfId=\"0\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf>" +
         "<xf numFmtId=\"0\" fontId=\"7\" fillId=\"2\" borderId=\"0\" xfId=\"0\" applyAlignment=\"1\"><alignment vertical=\"center\" wrapText=\"1\"/></xf>" +
         "<xf numFmtId=\"165\" fontId=\"0\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyNumberFormat=\"1\" applyAlignment=\"1\"><alignment vertical=\"center\" wrapText=\"1\"/></xf>" +
+        "<xf numFmtId=\"166\" fontId=\"0\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyNumberFormat=\"1\" applyAlignment=\"1\"><alignment vertical=\"center\" wrapText=\"1\"/></xf>" +
         "</cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>";
 
     private string WorksheetXml(InstitutionalXlsxSheet sheet, int sheetNumber) =>
@@ -340,6 +341,9 @@ public sealed class InstitutionalXlsxWorkbook
         var reference = $"{ColumnName(columnNumber)}{rowNumber}";
         if (value is null)
             return $"<c r=\"{reference}\" s=\"{style}\" t=\"inlineStr\"><is><t></t></is></c>";
+
+        if (value is DateOnly dateOnly)
+            return $"<c r=\"{reference}\" s=\"{(int)InstitutionalXlsxCellStyle.DateOnly}\"><v>{dateOnly.ToDateTime(TimeOnly.MinValue).ToOADate().ToString(CultureInfo.InvariantCulture)}</v></c>";
 
         if (value is DateTime dateTime)
             return $"<c r=\"{reference}\" s=\"{(int)InstitutionalXlsxCellStyle.Date}\"><v>{dateTime.ToOADate().ToString(CultureInfo.InvariantCulture)}</v></c>";
@@ -524,7 +528,8 @@ public enum InstitutionalXlsxCellStyle
     CenteredBody = 10,
     AlternateCenteredBody = 11,
     Institution = 12,
-    Date = 13
+    Date = 13,
+    DateOnly = 14
 }
 
 public sealed record InstitutionalXlsxDocumentCell(
