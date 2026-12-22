@@ -1812,23 +1812,29 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                     Assert.DoesNotContain("BLOCK12-FIXTURE", relationXml, StringComparison.Ordinal);
                 }
 
-                string pdfText = Encoding.Latin1.GetString(await File.ReadAllBytesAsync(physicalPdfPath));
-                Assert.StartsWith("%PDF-1.4", pdfText, StringComparison.Ordinal);
-                Assert.Contains("Estado V1", pdfText, StringComparison.Ordinal);
-                Assert.Contains("Estados nuevos", pdfText, StringComparison.Ordinal);
-                Assert.Contains("Activo V1", pdfText, StringComparison.Ordinal);
-                Assert.Contains("En revisión V2, Cerrado V2", pdfText, StringComparison.Ordinal);
-                Assert.Contains(evaluationA.ToString(System.Globalization.CultureInfo.InvariantCulture), pdfText, StringComparison.Ordinal);
-                Assert.Contains(evaluationB.ToString(System.Globalization.CultureInfo.InvariantCulture), pdfText, StringComparison.Ordinal);
-                Assert.Contains("Control A", pdfText, StringComparison.Ordinal);
-                Assert.Contains("Plan A", pdfText, StringComparison.Ordinal);
-                Assert.Contains("Actividad A1", pdfText, StringComparison.Ordinal);
-                Assert.Contains("ALERTA_A", pdfText, StringComparison.Ordinal);
-                Assert.Contains("p10-a1.pdf", pdfText, StringComparison.Ordinal);
-                Assert.Contains(monitorA.ToString(System.Globalization.CultureInfo.InvariantCulture), pdfText, StringComparison.Ordinal);
-                Assert.Contains("Orden de exportación", pdfText, StringComparison.Ordinal);
-                Assert.DoesNotContain("EVI_RUTA", pdfText, StringComparison.Ordinal);
-                Assert.EndsWith("%%EOF", pdfText, StringComparison.Ordinal);
+                string rawPdfContent = WinAnsiEncoding.GetString(await File.ReadAllBytesAsync(physicalPdfPath));
+                Assert.StartsWith("%PDF-1.4", rawPdfContent, StringComparison.Ordinal);
+                Assert.EndsWith("%%EOF", rawPdfContent, StringComparison.Ordinal);
+                string[] pdfTextItems = ReadPdfTextItems(rawPdfContent);
+                Assert.NotEmpty(pdfTextItems);
+                string compactedPdfText = CompactPdfText(string.Concat(pdfTextItems));
+                Assert.Contains(CompactPdfText("Estado V1"), compactedPdfText, StringComparison.Ordinal);
+                Assert.Contains(CompactPdfText("Estados nuevos"), compactedPdfText, StringComparison.Ordinal);
+                Assert.Contains(CompactPdfText("Activo V1"), compactedPdfText, StringComparison.Ordinal);
+                Assert.Contains(CompactPdfText("En revisión V2, Cerrado V2"), compactedPdfText, StringComparison.Ordinal);
+                Assert.Contains(evaluationA.ToString(System.Globalization.CultureInfo.InvariantCulture), compactedPdfText, StringComparison.Ordinal);
+                Assert.Contains(evaluationB.ToString(System.Globalization.CultureInfo.InvariantCulture), compactedPdfText, StringComparison.Ordinal);
+                Assert.Contains(CompactPdfText("Control A"), compactedPdfText, StringComparison.Ordinal);
+                Assert.Contains(CompactPdfText("Plan A"), compactedPdfText, StringComparison.Ordinal);
+                Assert.Contains(CompactPdfText("Actividad A1"), compactedPdfText, StringComparison.Ordinal);
+                Assert.Contains(CompactPdfText("ALERTA_A"), compactedPdfText, StringComparison.Ordinal);
+                Assert.Contains(CompactPdfText("p10-a1.pdf"), compactedPdfText, StringComparison.Ordinal);
+                Assert.Contains(monitorA.ToString(System.Globalization.CultureInfo.InvariantCulture), compactedPdfText, StringComparison.Ordinal);
+                Assert.Contains(monitorB.ToString(System.Globalization.CultureInfo.InvariantCulture), compactedPdfText, StringComparison.Ordinal);
+                Assert.Contains(CompactPdfText("Orden de exportación"), compactedPdfText, StringComparison.Ordinal);
+                Assert.DoesNotContain("EVI_RUTA", compactedPdfText, StringComparison.Ordinal);
+                Assert.DoesNotContain("EVI_HASH", compactedPdfText, StringComparison.Ordinal);
+                Assert.DoesNotContain("BLOCK12-FIXTURE", compactedPdfText, StringComparison.Ordinal);
             }
             finally
             {
