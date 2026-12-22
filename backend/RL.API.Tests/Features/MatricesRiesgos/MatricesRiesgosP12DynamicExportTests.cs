@@ -65,7 +65,6 @@ public sealed class MatricesRiesgosP12DynamicExportTests
             Assert.Equal(3, sheetNames.Length);
             Assert.Equal(sheetNames.Length, sheetNames.Distinct(StringComparer.OrdinalIgnoreCase).Count());
             Assert.Equal("Resumen", sheetNames[0]);
-            Assert.Contains("Gestión ágil, Ñandú", ReadEntry(zip, "xl/worksheets/sheet1.xml"));
             string summaryXml = ReadEntry(zip, "xl/worksheets/sheet1.xml");
             Assert.Contains("701", summaryXml, StringComparison.Ordinal);
             Assert.Contains("702", summaryXml, StringComparison.Ordinal);
@@ -87,6 +86,7 @@ public sealed class MatricesRiesgosP12DynamicExportTests
             Assert.Contains("Con valor", firstSheetXml, StringComparison.Ordinal);
             Assert.Contains("22/12/2026", firstSheetXml, StringComparison.Ordinal);
             Assert.Contains("Gestión ágil, Ñandú", firstSheetXml, StringComparison.Ordinal);
+            Assert.DoesNotContain("Gestión ágil, Ñandú", summaryXml, StringComparison.Ordinal);
             Assert.DoesNotContain("<f", firstSheetXml, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("<v>0</v>", firstSheetXml, StringComparison.Ordinal);
             Assert.Contains("t=\"b\"", firstSheetXml, StringComparison.Ordinal);
@@ -256,7 +256,8 @@ public sealed class MatricesRiesgosP12DynamicExportTests
             CreateEmptyRelatedSnapshots([item]), "Todos", "Usuario");
         string text = Encoding.Latin1.GetString(pdf.Contenido);
         Assert.StartsWith("%PDF-1.4", text, StringComparison.Ordinal);
-        Assert.Contains(ending, text, StringComparison.Ordinal);
+        string extractedText = string.Concat(ReadPdfTextItems(text));
+        Assert.Contains(ending, extractedText, StringComparison.Ordinal);
         Assert.True(text.Split("EVA_ID", StringSplitOptions.None).Length - 1 > 1,
             "Long PDF values must paginate with a repeated identity header.");
     }
@@ -401,4 +402,10 @@ public sealed class MatricesRiesgosP12DynamicExportTests
         using var reader = new StreamReader(stream, Encoding.UTF8);
         return reader.ReadToEnd();
     }
+
+    private static string[] ReadPdfTextItems(string pdfContent) =>
+        System.Text.RegularExpressions.Regex.Matches(pdfContent, @"\(((?:\\.|[^\\)])*)\)\s*Tj", System.Text.RegularExpressions.RegexOptions.Singleline)
+            .Cast<System.Text.RegularExpressions.Match>()
+            .Select(match => System.Text.RegularExpressions.Regex.Replace(match.Groups[1].Value, @"\\([\\()])", "$1"))
+            .ToArray();
 }
