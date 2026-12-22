@@ -16239,3 +16239,10 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Corrección de causa raíz:** commit local `56ef7edc15eae895bfc4601ad3e66d960984facb` restaura `Program.cs` al contenido hash protegido por el paquete P06 y resuelve `IDynamicEvaluationProjectionService` en `MatricesRiesgosReportesController` vía `OracleDbContext`, mapper y logger, siguiendo el fallback que ya existe en `InstitutionalProjectionController`. No se cambia el manifiesto P06 ni se debilita el control.
 - **Archivos del delta:** `backend/RL.API/Program.cs` y `backend/RL.API/Features/MatricesRiesgos/MatricesRiesgosReportesController.cs`. Verificación estática: los hashes calculados de todos los archivos enumerados por el manifiesto P06 volvieron a coincidir; `git diff --check` PASS. No se ejecutaron tests/builds locales.
 - **Estado:** el correctivo requiere publicación y nuevo Quality Gate, incluyendo pruebas físicas de PDF/XLSX y Oracle XE sintético. P12 sigue no certificado, Javier UAT/CHAT review pendientes, P13 no autorizado.
+
+## 2026-12-22 08:45 -06:00 — COD — Issue #66 P12: error de compilación en paginación PDF corregido
+
+- **Gate observado:** [51085456711](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51085456711), SHA `c0aa5c208a6f163a52fff7cd8865c32df22d4127`, `FAILURE`. Los hashes del paquete P06, auditoría npm de producción y auditoría npm del árbol completo pasaron. La compilación produjo `CS1061` en `MatricesRiesgosReportExportService.cs(481,32)`: `List<IReadOnlyList<string>>` no tiene `Length`. Las suites y Oracle XE sintético no se ejecutaron después del fallo de compilación.
+- **Corrección mínima:** commit `b62c4024687fa22df66520462140bf46125d79fb`; cambia `fields.Length > 0` por `fields.Count > 0`. No altera el esquema ni el contenido de exportación.
+- **Documentación:** expediente P12 e índice registran ambos Gate previos y hash de evidencia recalculado; falta stage selectivo, publicación y Gate sobre el SHA que contenga esta línea.
+- **Límites/estado:** no pruebas/builds locales; no Oracle institucional, cambios de P06 QA, P13 o datos institucionales. P12 no certificado; UAT Javier y revisión CHAT pendientes.

@@ -3,7 +3,7 @@
 **Autor:** COD
 **Fecha local:** 2026-12-22 (America/Tegucigalpa; UTC-06:00)
 **Rama:** `desarrollo`
-**Estado de este expediente:** `CORRECTIVE_GATE_PENDING_AFTER_FIRST_GATE_FAILURE`
+**Estado de este expediente:** `CORRECTIVE_GATE_PENDING_AFTER_TWO_GATE_FAILURES`
 **P13:** `NOT_AUTHORIZED`
 
 ## Identidad, respaldo y límites
@@ -32,7 +32,7 @@ El commit de código `655747358e9884158d88bbaf544b338eb91d4bf2` incorpora la pro
 | Preparación por evaluación | `ExportarEvaluacionesConsolidadasAsync` (`.../MatricesRiesgosReportesController.cs:106-254`) | Usa la identidad de sesión, `IDynamicEvaluationProjectionService.GetManyAsync` y `IInstitutionalProjectionReadRepository.ReadManyAsync`; verifica el conjunto exacto de IDs y que riesgo/ancestro coincidan. La resolución dinámica usa el `OracleDbContext` y logger existentes en el controlador, siguiendo el patrón de `InstitutionalProjectionController`; no cambia el registro P06 protegido en `Program.cs`. Solo envía al lector P08 los IDs que acreditan el contrato institucional 82. |
 | Exportador existente | `CrearExcelEvaluacionesConsolidadasAsync`, `CrearPdfEvaluacionesConsolidadasAsync`, `CrearGrupos`, `CrearRegistrosRelacionados`, `EnsureExcelLimits`, `EnsureExcelSheetText` (`backend/RL.API/Features/MatricesRiesgos/Application/MatricesRiesgosReportExportService.cs:145-190, 191-519, 521-721, 922-986`) | Mantiene el exportador institucional y añade el formato dinámico consolidado, agrupamiento, validaciones físicas, protección de XML e integridad de relaciones. Las rutas legacy `consolidado.xlsx/.pdf` permanecen intactas. |
 | P08/P10 en lote | `InstitutionalProjectionReadRepository.ReadManyAsync` y `ReadMonitoringBatchAsync` (`backend/RL.API/Features/MatricesRiesgos/Persistence/InstitutionalProjectionReadRepository.cs:37-94, 218-302`) | Conserva la lectura acotada por lote/IDs y expone el historial de automonitoreo en la proyección interna. No consulta ni modifica datos fuera de los IDs de exportación. |
-| DI | `Program.cs:219-224` | Registra la proyección dinámica P07 y mantiene el repositorio/servicio institucional P08 existente. |
+| Resolución de proyección | `InstitutionalProjectionController` y `MatricesRiesgosReportesController` | Reutiliza el `OracleDbContext` registrado y el fallback dinámico que ya emplea P07; `Program.cs` se conserva con el hash protegido del paquete QA P06. |
 
 ## Matriz de requisitos y estado de evidencia
 
@@ -56,7 +56,9 @@ El commit de código `655747358e9884158d88bbaf544b338eb91d4bf2` incorpora la pro
 
 **Resultado del primer Quality Gate:** [51084112577](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51084112577), SHA `1c5aa663bac9126fcac763100dd7e216c3010591`, terminó `FAILURE` antes de ejecutar las suites. `tools/p06-qa-runner.ps1 -Mode PREFLIGHT` encontró `PACKAGE_HASH_MISMATCH` en el hash protegido de `backend/RL.API/Program.cs`, porque el primer delta había añadido allí tres registros de DI. El paso de auditoría npm completa quedó `skipped` como consecuencia del preflight fallido; este Gate no reporta una vulnerabilidad npm ni un resultado de auditoría completa. El baseline anterior `50974603597` sí había aprobado su propio SHA.
 
-**Corrección del bloqueo:** commit `56ef7edc15eae895bfc4601ad3e66d960984facb` elimina los cambios de DI en `Program.cs` y resuelve la proyección desde `MatricesRiesgosReportesController` usando el mismo mecanismo de fallback ya presente en `InstitutionalProjectionController`. El manifiesto protegido P06 no se modificó. El nuevo Gate sobre el SHA que incluya esta corrección queda pendiente; no se atribuyen pruebas de integración ni aprobación al primer run.
+**Resultado del segundo Quality Gate:** [51085456711](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51085456711), SHA `c0aa5c208a6f163a52fff7cd8865c32df22d4127`, terminó `FAILURE` por `CS1061` en `MatricesRiesgosReportExportService.cs`: `fields` es `List<IReadOnlyList<string>>` y el código consultaba `.Length`. El paso de hash P06 y las auditorías npm de producción y árbol completo aprobaron en esta corrida. La compilación se detuvo antes de las pruebas y Oracle XE sintético; no se informan conteos de tests ni extracción física aprobada.
+
+**Correcciones de causa raíz:** commit `56ef7edc15eae895bfc4601ad3e66d960984facb` elimina los cambios de DI en `Program.cs` y resuelve la proyección desde `MatricesRiesgosReportesController` usando el mismo mecanismo de fallback ya presente en `InstitutionalProjectionController`. El manifiesto protegido P06 no se modificó. El segundo fallo real se corrigió en `b62c4024687fa22df66520462140bf46125d79fb`, cambiando `fields.Length` por `fields.Count`. El nuevo Gate de ambos correctivos está pendiente; no se atribuyen pruebas de integración ni aprobación a las dos corridas previas.
 
 **Suites requeridas en el Gate correctivo:** `MatricesRiesgosPhase11ReportExportTests`, `MatricesRiesgosBatchExportTests`, `MatricesReportParityPhysicalExtractionTests`, `InstitutionalProjectionBatchServiceTests`, nuevas pruebas P12 e `InstitutionalProjectionOracleIntegrationTests` contra Oracle XE sintético aislado. Conteos, resultado de seguridad, extracción física de artefactos y URL exacta se consignarán en el comentario final de Issue #66.
 
@@ -70,11 +72,11 @@ El commit de código `655747358e9884158d88bbaf544b338eb91d4bf2` incorpora la pro
 
 ## Continuidad
 
-`SOURCE_CODE_SHA=56ef7edc15eae895bfc4601ad3e66d960984facb`
+`SOURCE_CODE_SHA=b62c4024687fa22df66520462140bf46125d79fb`
 `EVIDENCE_COMMIT_SHA=RECORDED_IN_FINAL_ISSUE_HANDOFF`
-`GITHUB_REMOTE_VERIFIED=FIRST_PUSH_SHA_1C5AA663_READBACK;CORRECTIVE_PUSH_PENDING`
-`QUALITY_GATE=51084112577_FAILURE_P06_PACKAGE_HASH_MISMATCH;CORRECTIVE_GATE_PENDING`
-`SECURITY_SCAN=FULL_NPM_AUDIT_SKIPPED_AFTER_P06_PREFLIGHT_FAILURE`
+`GITHUB_REMOTE_VERIFIED=PUSHED_THROUGH_C0AA5C20;FINAL_CORRECTIVE_PUSH_PENDING`
+`QUALITY_GATE=51084112577_FAILURE_P06_HASH;51085456711_FAILURE_CS1061;FINAL_CORRECTIVE_GATE_PENDING`
+`SECURITY_SCAN=P06_HASH_RESTORED;FULL_NPM_AUDIT_SUCCESS_ON_51085456711`
 `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW_AFTER_GATE`
 `P12=NOT_CERTIFIED; OWNER_UAT_PENDING; CHAT_REVIEW_PENDING`
 `P13=NOT_AUTHORIZED`
