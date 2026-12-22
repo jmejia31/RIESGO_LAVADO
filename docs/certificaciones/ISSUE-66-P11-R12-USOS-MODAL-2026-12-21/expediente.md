@@ -4,7 +4,7 @@
 - **Fecha local:** 2026-12-21 19:07 -06:00
 - **Rama:** `desarrollo`
 - **SHA base:** `a67de3dca4db54afb59a95a648b4217164fa1fa4`
-- **SOURCE_CODE_SHA:** `9716a799b03d862e0ead0cbcd3d96b9407196dd3`
+- **SOURCE_CODE_SHA:** `707e061e953412b1a1d7941e0d50a52029276054`
 - **EVIDENCE_COMMIT_SHA:** registrado en el comentario de cierre de la Issue #66 tras el push.
 - **Issue y orden:** [Issue #66, orden 7932015616](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7932015616).
 - **Estado de revisión:** listo para verificación de CI y UAT de Javier. P11 no está cerrado ni certificado; P12 no está autorizado.
@@ -23,6 +23,7 @@ No se modificaron endpoints, DTO/API, servicios backend, persistencia, motor de 
 
 - Ref remota preintervención `respaldo/issue-66-usos-modal-20261221` verificada en `a67de3dca4db54afb59a95a648b4217164fa1fa4`; `HEAD` local y remoto coincidían con ese SHA.
 - Bundle íntegro: `database_custodia_local/Respaldos/Issue-66-Punto-11/issue66-p11-r12-baseline-a67de3dca4db54afb59a95a648b4217164fa1fa4.bundle`; `git bundle verify` informó historial completo. SHA-256: `872538D66EF0F5AC78DD4CD8F5B0CE51CEFB117BC5DCB7FEF9EE8E6DE2F33181`.
+- Bundle de continuidad tras la corrección de pruebas: `database_custodia_local/Respaldos/Issue-66-Punto-11/issue66-p11-r12-ci-correction-707e061e953412b1a1d7941e0d50a52029276054.bundle`; `git bundle verify` confirmó historial completo y HEAD recuperable `707e061e953412b1a1d7941e0d50a52029276054`. SHA-256: `4CE484C79A30353C7AF28E8EBD74BF030A643D8F3C97664F38CC8E3FA46DF4A6`.
 - El diff local de código se custodió antes de modificar documentación en `database_custodia_local/Respaldos/Issue-66-Punto-11/issue66-p11-r12-local-delta-pre-docs.patch`. `git apply --check --reverse` verificó que puede revertirse sobre el estado de trabajo. SHA-256 al cerrar el delta de código: `731E7E157B9552A74801486047A6467CDF6A0270340A5D83575ECAF4628DF301`.
 - Se preservaron fuera del stage todos los archivos locales ajenos/no rastreados. `git pull --ff-only origin desarrollo` terminó `Already up to date`.
 
@@ -49,4 +50,13 @@ No se modificaron endpoints, DTO/API, servicios backend, persistencia, motor de 
 
 ## Estado de publicación
 
-El código fuente está comprometido localmente en `9716a799b03d862e0ead0cbcd3d96b9407196dd3`. Se publicarán código y expediente mediante un único push selectivo a `origin/desarrollo`; después se verificará el SHA remoto y se registrará el resultado real del Gate en el comentario de cierre. `GITHUB_REMOTE_VERIFIED=PENDING`; `QUALITY_GATE=PENDING`; `SECURITY_SCAN=PENDING_GATE`; `REVIEW_READY=YES_FOR_CHAT_AND_OWNER_UAT_AFTER_GATE`.
+El commit fuente inicial `9716a799b03d862e0ead0cbcd3d96b9407196dd3` se publicó, pero su Quality Gate asociado quedó rojo. La corrección de expectativas de CI está en `707e061e953412b1a1d7941e0d50a52029276054`; el resultado de su Gate se debe leer antes de atribuir PASS.
+
+## Seguimiento del Quality Gate y corrección de pruebas
+
+- **Ejecución primaria:** [Quality Gate 50942139676](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50942139676), SHA `687dce11531f40310a609169af17bc4021938ead`, terminó `FAILURE` en `Run repository quality gates`. La suite Angular informó 1.354 PASS y 2 FAIL (1.356 total) en `configuracion-calculo.component.spec.ts`; backend informó 1.695 PASS, 19 SKIP y 0 FAIL. El build Release, ESLint y los controles anteriores a la suite Angular pasaron. Los controles posteriores quedaron omitidos por el fallo.
+- **Fallo 1, recorrido asíncrono:** el caso que abre la versión de función comprobaba los campos inmediatamente, aunque la carga de usos en formularios recorre relaciones asíncronas. El spec ahora espera `fixture.whenStable()` antes de inspeccionar función y parámetro. Se conserva la aserción completa de argumentos, datos y contador.
+- **Fallo 2, fixture técnico irreal:** `ORA-technical-detail` no coincide con el patrón Oracle real que cubre el sanitizador compartido. El fixture se cambió a `ORA-00942: table or view does not exist`; la prueba mantiene y fortalece la aserción de que el detalle técnico no se renderiza y exige el mensaje seguro. No se debilitó la política ni se cambió el producto.
+- **Alcance de la reparación:** solo `configuracion-calculo.component.spec.ts`; no cambia plantilla, componente, servicios, API, backend, base de datos, recursos ni datos institucionales. Catálogos y demás casos permanecen intactos.
+- **Verificación local:** no se ejecutaron tests ni builds por instrucción. Se revisó el diff y `git diff --check` pasó. El Gate nuevo para el SHA de corrección está pendiente al momento de este expediente.
+- **Estado:** `QUALITY_GATE=PENDING_CORRECTIVE_SHA`; `GITHUB_REMOTE_VERIFIED=PENDING_CORRECTIVE_PUSH_READBACK`; `SECURITY_SCAN=PENDING_GITHUB_ACTIONS`. P11 permanece abierto/no certificado; UAT Javier y revisión CHAT pendientes; P12 `NOT_AUTHORIZED`.

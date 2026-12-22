@@ -8655,3 +8655,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Gate remoto inicial:** [50804302355](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50804302355) terminó `FAILURE` porque el pie del modal usaba `close`; el estándar exige `exit/logout` para no duplicar la X superior.
 - **Corrección focal:** icono inferior cambiado a `exit`; la prueba Angular exige `app-action-icon[action="exit"]`. No pruebas locales. El delta correctivo y su Gate están pendientes; no presentar el Gate inicial como PASS.
 - **Estado:** P11-R11 pendiente de Gate correctivo, UAT Javier y revisión CHAT; P11 no certificado/cerrado; P12 `NOT_AUTHORIZED`.
+
+# ESTADO VIGENTE — COD — Issue #66 P11-R12 — corrección focal de CI (2026-12-21 19:31 -06:00)
+
+- **Rama y continuidad:** `desarrollo`; remoto/local confirmado en `687dce11531f40310a609169af17bc4021938ead` antes del delta. El commit de prueba local `707e061e953412b1a1d7941e0d50a52029276054` modifica solo `configuracion-calculo.component.spec.ts`.
+- **Respaldo:** bundle local de continuidad `database_custodia_local/Respaldos/Issue-66-Punto-11/issue66-p11-r12-ci-correction-707e061e953412b1a1d7941e0d50a52029276054.bundle`, verificado como historial completo/recuperable; SHA-256 `4CE484C79A30353C7AF28E8EBD74BF030A643D8F3C97664F38CC8E3FA46DF4A6`.
+- **Gate previo:** [50942139676](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50942139676), SHA `687dce11531f40310a609169af17bc4021938ead`, FAILURE: Angular 1.354 PASS/2 FAIL; backend 1.695 PASS/19 SKIP/0 FAIL. Los dos defectos quedaron clasificados y se corrigieron en expectativas/fixture sin tocar producto.
+- **Corrección:** espera de estabilidad para las consultas asíncronas de usos de versiones de función/parámetro; mock de error Oracle real `ORA-00942`, con aserción conservada de mensaje seguro. Sin debilitamiento de assertions ni cambios al componente, template, API, catálogo o datos.
+- **Pruebas locales:** ninguna ejecutada por orden. `git diff --check` del delta focal PASS. Gate del SHA correctivo pendiente de publicación y lectura.
+- **Respaldo y preservación:** ref y bundle P11-R12 del baseline se confirmaron previamente; se mantienen todos los archivos ajenos fuera del stage. No se modificaron backend, motor de cálculo, formularios, Oracle institucional, `main` ni producción.
+- **Continuación:** actualizar manifiesto y expediente, validar integridad documental, commit/push selectivo único, confirmar readback y observar el nuevo Quality Gate. P11 no certificado/cerrado; UAT Javier y revisión CHAT pendientes; P12 `NOT_AUTHORIZED`.
