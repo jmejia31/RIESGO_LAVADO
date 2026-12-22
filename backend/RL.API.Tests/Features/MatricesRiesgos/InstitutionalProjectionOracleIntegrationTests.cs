@@ -1950,6 +1950,7 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
         string familyCode = $"P13_SIN_CALC_{tag}";
         string versionCode = $"P13V1_{tag}";
         string riskCode = $"P13-R-{tag}";
+        string catalogCode = $"CAT_P13_SEDE_{tag}";
 
         int auditCalls = 0;
         IAuditoriaRepository audit = InterfaceStub.Create<IAuditoriaRepository>(out InterfaceStub auditStub);
@@ -1977,9 +1978,40 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
         var createdVerIds = new List<long>();
         long? createdFamId = null;
         long? createdRieId = null;
+        long? createdCatId = null;
 
         try
         {
+            // 0. Registrar catálogo de captura activo y con revisión verificada en biblioteca central (rol CAPTURA, 0 cálculo)
+            string catalogSnapshotJson = $$"""{"codigo":"{{catalogCode}}","nombre":"Sedes P13","rolSemantico":"CAPTURA","elementos":[{"codigo":"TGU","etiqueta":"Tegucigalpa"},{"codigo":"SPS","etiqueta":"San Pedro Sula"}]}""";
+            var catalogSnapshotNode = (System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse(catalogSnapshotJson)!;
+            string catalogHash = CatalogoSnapshotBiblioteca.CalcularHash(catalogSnapshotNode);
+            long catId = await ScalarLongAsync(connection, "SELECT SEQ_RL_MR_CATALOGOS.NEXTVAL FROM DUAL");
+            await ExecuteAsync(connection,
+                "INSERT INTO RL_MR_CATALOGOS (CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ACTIVO) VALUES (:id,:code,'Sedes P13',1)",
+                ("id", catId), ("code", catalogCode));
+            createdCatId = catId;
+            long hasCatEstado = await ScalarLongAsync(connection,
+                "SELECT COUNT(*) FROM USER_TAB_COLUMNS WHERE TABLE_NAME='RL_MR_CATALOGOS' AND COLUMN_NAME='CAT_ESTADO'");
+            if (hasCatEstado > 0)
+            {
+                await ExecuteAsync(connection,
+                    "UPDATE RL_MR_CATALOGOS SET CAT_ESTADO='APPROVED', CAT_ROL_SEMANTICO='CAPTURA' WHERE CAT_ID=:id",
+                    ("id", catId));
+            }
+            long ele1 = await ScalarLongAsync(connection, "SELECT SEQ_RL_MR_ELEMENTOS.NEXTVAL FROM DUAL");
+            long ele2 = await ScalarLongAsync(connection, "SELECT SEQ_RL_MR_ELEMENTOS.NEXTVAL FROM DUAL");
+            await ExecuteAsync(connection,
+                "INSERT INTO RL_MR_ELEMENTOS_CATALOGO (ELE_ID,ELE_CATALOGO_ID,ELE_CODIGO,ELE_VALOR,ELE_ORDEN,ELE_ACTIVO) VALUES (:id,:cat,'TGU','Tegucigalpa',1,1)",
+                ("id", ele1), ("cat", catId));
+            await ExecuteAsync(connection,
+                "INSERT INTO RL_MR_ELEMENTOS_CATALOGO (ELE_ID,ELE_CATALOGO_ID,ELE_CODIGO,ELE_VALOR,ELE_ORDEN,ELE_ACTIVO) VALUES (:id,:cat,'SPS','San Pedro Sula',2,1)",
+                ("id", ele2), ("cat", catId));
+            long crevId = await ScalarLongAsync(connection, "SELECT SEQ_RL_MR_CAT_REVISIONES.NEXTVAL FROM DUAL");
+            await ExecuteAsync(connection,
+                "INSERT INTO RL_MR_CATALOGOS_REVISIONES (CREV_ID,CREV_CATALOGO_ID,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON,CREV_USR_ID,CREV_FECHA) VALUES (:id,:cat,1,:hash,:snapshot,:usr,SYSDATE)",
+                ("id", crevId), ("cat", catId), ("hash", catalogHash), ("snapshot", catalogSnapshotJson), ("usr", userId));
+
             // 1. Crear familia genérica por flujo real (sin recursos de cálculo)
             ServiceResult<long> famResult = await appService.CrearFamiliaFormularioAsync(new CrearFamiliaFormularioDto
             {
@@ -1996,15 +2028,7 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
               "codigoFormulario": "{{versionCode}}",
               "nombreFormulario": "Formulario P13 Sin Cálculo",
               "catalogos": [
-                {
-                  "codigo": "CAT_P13_SEDE",
-                  "revisionId": 41,
-                  "nombre": "Sedes P13",
-                  "elementos": [
-                    { "codigo": "TGU", "etiqueta": "Tegucigalpa" },
-                    { "codigo": "SPS", "etiqueta": "San Pedro Sula" }
-                  ]
-                }
+                {{catalogSnapshotJson}}
               ],
               "secciones": [
                 {
@@ -2024,7 +2048,7 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                   "titulo": "Ubicación y Registro P13",
                   "orden": 2,
                   "campos": [
-                    { "id": "f4", "clave": "sede_institucional", "etiqueta": "Ubicación", "tipo": "select", "catalogoCodigo": "CAT_P13_SEDE", "obligatorio": true, "soloLectura": false, "orden": 1 },
+                    { "id": "f4", "clave": "sede_institucional", "etiqueta": "Ubicación", "tipo": "select", "catalogoCodigo": "{{catalogCode}}", "obligatorio": true, "soloLectura": false, "orden": 1 },
                     { "id": "f5", "clave": "telefono_contacto", "etiqueta": "Teléfono", "tipo": "texto", "obligatorio": false, "soloLectura": false, "orden": 2 },
                     { "id": "f6", "clave": "cantidad_incidentes", "etiqueta": "Incidentes reportados", "tipo": "numero", "obligatorio": true, "soloLectura": false, "orden": 3 }
                   ]
@@ -2286,6 +2310,12 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                 await ExecuteAsync(connection, "DELETE FROM RL_MR_FAMILIAS_FORMULARIO WHERE FAM_ID=:id", ("id", createdFamId.Value));
             if (createdRieId.HasValue)
                 await ExecuteAsync(connection, "DELETE FROM RL_MR_RIESGOS WHERE RIE_ID=:id", ("id", createdRieId.Value));
+            if (createdCatId.HasValue)
+            {
+                await ExecuteAsync(connection, "DELETE FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_CATALOGO_ID=:id", ("id", createdCatId.Value));
+                await ExecuteAsync(connection, "DELETE FROM RL_MR_ELEMENTOS_CATALOGO WHERE ELE_CATALOGO_ID=:id", ("id", createdCatId.Value));
+                await ExecuteAsync(connection, "DELETE FROM RL_MR_CATALOGOS WHERE CAT_ID=:id", ("id", createdCatId.Value));
+            }
         }
     }
 
