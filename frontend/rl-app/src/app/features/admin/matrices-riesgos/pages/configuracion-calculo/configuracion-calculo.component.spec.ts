@@ -308,7 +308,7 @@ describe('ConfiguracionCalculoComponent', () => {
       definicionDsl: 'VALOR * 2', handlerKey: null, minArity: 1, maxArity: 1, estado: 'PUBLISHED',
       hash: 'p'.repeat(64), versionRow: 9
     };
-    component.funcionSeleccionada.set({ id: 2, codigo: 'FN_ESCALA', nombre: 'Escalar', estado: 'ACTIVE', versionRow: 1 });
+    component.funcionSeleccionada.set({ id: 2, codigo: 'FN_ESCALA', nombre: 'Escalar', categoria: 'CALCULO', estado: 'ACTIVE', versionRow: 1 });
     component.funcionVersiones.set([version]);
     component.funcionUsagesVerificadas.set(true);
     component.funcionUsages.set([{
@@ -357,7 +357,7 @@ describe('ConfiguracionCalculoComponent', () => {
       definicionDsl: 'VALOR * 2', handlerKey: null, minArity: 1, maxArity: 1, estado: 'PUBLISHED',
       hash: 'm'.repeat(64), versionRow: 8
     };
-    component.funcionSeleccionada.set({ id: 2, codigo: 'FN_ESCALA', nombre: 'Escalar', estado: 'ACTIVE', versionRow: 1 });
+    component.funcionSeleccionada.set({ id: 2, codigo: 'FN_ESCALA', nombre: 'Escalar', categoria: 'CALCULO', estado: 'ACTIVE', versionRow: 1 });
     component.funcionVersiones.set([version]);
     component.funcionUsagesVerificadas.set(true);
     component.funcionUsages.set([{
