@@ -1726,27 +1726,29 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             IReadOnlyDictionary<long, InstitutionalProjectionSnapshot> linked =
                 await institutionalRepository.ReadManyAsync([evaluationA, evaluationB], userId, CancellationToken.None);
 
-            EvaluacionConsolidadaItemDto[] exportItems =
-            [
-                new()
-                {
-                    EvaId = evaluationA, EvaRiesgoId = riskId, RiesgoCodigo = $"P10-R-{stamp}",
-                    RiesgoNombre = "P10 shared risk", FamiliaId = familyId, FamiliaCodigo = $"P10-{stamp}",
-                    FamiliaNombre = "P10 histórica", FamiliaActiva = true, FamiliaArchivada = true,
-                    EvaVersionId = versionV1Id, VersionCodigo = $"P10V1-{stamp}", VersionNumero = 1,
-                    VersionEstado = "PUBLISHED", VersionVigente = false, RegistradorId = userId,
-                    RegistradorNombre = "P12 XE synthetic", Estado = "APROBADA", FechaRegistro = eventDate
-                },
-                new()
-                {
-                    EvaId = evaluationB, EvaRiesgoId = riskId, RiesgoCodigo = $"P10-R-{stamp}",
-                    RiesgoNombre = "P10 shared risk", FamiliaId = familyId, FamiliaCodigo = $"P10-{stamp}",
-                    FamiliaNombre = "P10 histórica", FamiliaActiva = true, FamiliaArchivada = true,
-                    EvaVersionId = versionV2Id, VersionCodigo = $"P10V2-{stamp}", VersionNumero = 2,
-                    VersionEstado = "PUBLISHED", VersionVigente = true, RegistradorId = userId,
-                    RegistradorNombre = "P12 XE synthetic", Estado = "APROBADA", FechaRegistro = eventDate
-                }
-            ];
+            static EvaluacionConsolidadaItemDto ToExportItem(DynamicEvaluationProjectionDto projection) => new()
+            {
+                EvaId = projection.EvaluationId,
+                EvaRiesgoId = projection.RiskId,
+                RiesgoCodigo = projection.RiskCode,
+                RiesgoNombre = projection.RiskName,
+                FamiliaId = projection.FamilyId,
+                FamiliaCodigo = projection.FamilyCode,
+                FamiliaNombre = projection.FamilyName,
+                FamiliaActiva = projection.FamilyActive,
+                FamiliaArchivada = projection.FamilyArchived,
+                EvaVersionId = projection.VersionId,
+                VersionCodigo = projection.VersionCode,
+                VersionNumero = projection.VersionNumber,
+                VersionEstado = projection.VersionState,
+                VersionVigente = projection.VersionCurrent,
+                RegistradorId = projection.RegistradorId,
+                RegistradorNombre = projection.RegistradorNombre,
+                RegistradorEmail = projection.RegistradorEmail,
+                Estado = projection.Estado,
+                FechaRegistro = projection.FechaRegistro
+            };
+            EvaluacionConsolidadaItemDto[] exportItems = [ToExportItem(mappedV1), ToExportItem(mappedV2)];
             IReadOnlyDictionary<long, DynamicEvaluationProjectionDto> exportProjections =
                 new Dictionary<long, DynamicEvaluationProjectionDto>
                 {
