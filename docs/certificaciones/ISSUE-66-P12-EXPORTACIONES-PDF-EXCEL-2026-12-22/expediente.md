@@ -6,6 +6,20 @@
 **Estado de este expediente:** `READY_FOR_INDEPENDENT_REVIEW; READY_FOR_OWNER_UAT; P12_CLOSED=NO`
 **P13:** `NOT_AUTHORIZED`
 
+## Diagnóstico forense UAT `EVA-115` (`#7961238743`, 22/12/2026 11:45 — ANTIG · `NO_CHANGE`)
+
+- **Orden atendida:** [Issue #66, comentario #7961238743](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7961238743).
+- **Respaldo reversible previo:** `database_custodia_local/Respaldos/Issue-66-Punto-12/issue66-p12-uat-fix-20261222.bundle` (`git bundle verify` PASS, ref `892b1ad969acd4e8c196811633d232fd468ffc69`, SHA-256 `E936576B73554ED44792FFCEADABB63C2DCC57D5B3E97A5F3E029C512B864CD8`).
+- **Causa raíz demostrada (despliegue local obsoleto — `CODE_CHANGE=NO_CHANGE`):**
+  1. **Proceso API activo en `localhost:5043`:** `PID 59440` (`dotnet run`, iniciado `21/12/2026 21:36:02`) → `PID 27472` (`dotnet exec C:\RIESGO_LAVADO\backend\RL.API\bin\Debug\net10.0\RL.API.dll`, iniciado `21/12/2026 21:36:25`).
+  2. **Binario cargado en memoria:** `C:\RIESGO_LAVADO\backend\RL.API\bin\Debug\net10.0\RL.API.dll` con fecha de compilación **`21/12/2026 21:36:22`** (`4,017,664` bytes) — **11 horas ANTES** del primer commit de P12 (`65574735`, `22/12/2026 08:31:38`).
+  3. **Comportamiento del código compilado el `21/12/2026` (`89c22a42`):** en esa revisión previa a P12, `MatricesRiesgosReportesController.ExportarEvaluacionesConsolidadasAsync` aún llamaba al exportador heredado de 82 campos (`CrearExcelMatrizCompletaAsync` / `CrearPdfMatrizCompletaAsync`), produciendo exactamente la hoja `"Matriz Consolidada"` de 82 columnas y el PDF institucional de 3 páginas observados por Javier a las `11:39`. Mientras tanto, el modal **Ver** ya mostraba las 3 secciones y 9 campos de `EVA-115` porque P07/P08 sí estaba compilado en el binario del `21/12/2026`.
+  4. **Proceso frontend en `localhost:4200`:** `PID 58856` (`ng serve -o`, iniciado `21/12/2026 21:36:08`).
+- **Auditoría de trazabilidad del código vigente en `desarrollo` (`2f81ac1a` / Gate [51115818562](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51115818562) `58/58 PASS`):**
+  - Botones `descargarConsolidado('excel'|'pdf')` (`matrices-riesgos.component.html:385–390`, `matrices-riesgos.component.ts:2677–2726`) invocan `GET /api/matrices-riesgos/reportes/evaluaciones-consolidadas.xlsx/.pdf` con el snapshot exacto de filtros aplicados (`consultaConsolidadoAplicada`, `incluirOpciones: false`).
+  - `MatricesRiesgosReportesController.ExportarEvaluacionesConsolidadasAsync` (L118–270) usa `ListarEvaluacionesConsolidadasParaExportacionAsync`, `_proyeccionesDinamicas.GetManyAsync` (misma proyección P07 que **Ver**) y `_relaciones.ReadManyAsync`; `DynamicEvaluationProjectionMapper.EsContratoInstitucional82Acreditado` exige anclajes canónicos `10` + `11` y `>= 4` campos canónicos, devolviendo `false` para un formulario genérico de 3 secciones / 9 campos, por lo que `MatricesRiesgosReportExportService.CrearExcelEvaluacionesConsolidadasAsync` / `CrearPdfEvaluacionesConsolidadasAsync` exportan exclusivamente sus 3 secciones y 9 campos sin fallback a 82.
+- **Acción tomada conforme a `#7961238743`:** cero cambios innecesarios de código, cero relanzamientos innecesarios de CI y cero reinicios forzados sobre la instancia local activa del propietario. Javier debe detener y reiniciar `dotnet run` (recompilando `RL.API.dll` desde `desarrollo` vigente) y recargar/reiniciar `ng serve`, y repetir UAT sobre `EVA-115`. `P12_CLOSED=NO` hasta nueva UAT expresa de Javier; `P13=NOT_AUTHORIZED`.
+
 ## Resultado vigente — resolución correctiva P12 y Quality Gate VERDE `51115818562` (ANTIG)
 
 - **Orden atendida:** [Issue #66, comentario #7959483088](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7959483088).
