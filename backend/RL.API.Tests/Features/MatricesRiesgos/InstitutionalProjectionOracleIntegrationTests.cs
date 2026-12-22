@@ -1926,6 +1926,369 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
         Console.WriteLine("P10_XE_SYNTHETIC_ORPHAN_FIXTURE_CONSTRAINTS_RESTORED=PASS");
     }
 
+    [Fact]
+    [Trait("Category", "Block6OracleIntegration")]
+    public async Task P13_ManualFormWithoutCalculationFullLifecycleAndPhysicalExportsOnLocalXe()
+    {
+        if (!string.Equals(Environment.GetEnvironmentVariable("RL_BLOCK6_ORACLE_INTEGRATION_REQUIRED"), "true", StringComparison.OrdinalIgnoreCase)) return;
+        string connectionString = OracleTestDatabaseProfile.RequireLocalXeConnection(
+            Environment.GetEnvironmentVariable("BLOCK6_ORACLE_CONNECTION_STRING"));
+        await using var connection = CreateConnection(connectionString);
+        await OpenWithRetryAsync(connection);
+        await MatricesOracleBootstrap.EnsureSchemaAsync(connection);
+
+        const long userId = 987654;
+        long existingUser = await ScalarLongAsync(connection, "SELECT COUNT(*) FROM RL_USUARIOS WHERE USR_ID=:id", ("id", userId));
+        if (existingUser == 0)
+        {
+            await ExecuteAsync(connection,
+                "INSERT INTO RL_USUARIOS (USR_ID,USR_NOMBRE,USR_APELLIDO,USR_EMAIL,USR_ACTIVO) VALUES (:id,'P13','Tester','p13.tester@xe.local',1)",
+                ("id", userId));
+        }
+
+        string tag = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        string familyCode = $"P13_SIN_CALC_{tag}";
+        string versionCode = $"P13V1_{tag}";
+        string riskCode = $"P13-R-{tag}";
+
+        int auditCalls = 0;
+        IAuditoriaRepository audit = InterfaceStub.Create<IAuditoriaRepository>(out InterfaceStub auditStub);
+        auditStub.On("RegistrarAsync", _ =>
+        {
+            System.Threading.Interlocked.Increment(ref auditCalls);
+            return Task.CompletedTask;
+        });
+
+        var database = new OracleDbContext(WithoutPooling(connectionString));
+        var repo = new MatricesRiesgosRepository(database, audit);
+        var calcRepo = new CalculoConfiguracionRepository(database, audit);
+        var runtime = new VersionedCalculationRuntimeService(calcRepo, new DbDrivenCalculationRuntimeFactory(calcRepo));
+        var mitigationRepo = new MatricesRiesgosMitigacionRepository(database, audit);
+        var appService = new MatricesRiesgosAppService(repo, new FormularioValidador(), new MatricesRiesgoService(), audit, runtime, mitigationRepo);
+        var gestionService = new MatricesRiesgosGestionService(new MatricesRiesgosGestionRepository(database, audit));
+        var dynamicService = new DynamicEvaluationProjectionService(
+            new DynamicEvaluationProjectionReadRepository(database),
+            new DynamicEvaluationProjectionMapper(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<DynamicEvaluationProjectionService>.Instance);
+        var relationsRepo = new InstitutionalProjectionReadRepository(database);
+        var exportService = new MatricesRiesgosReportExportService();
+
+        var createdEvaIds = new List<long>();
+        var createdVerIds = new List<long>();
+        long? createdFamId = null;
+        long? createdRieId = null;
+
+        try
+        {
+            // 1. Crear familia genérica por flujo real (sin recursos de cálculo)
+            ServiceResult<long> famResult = await appService.CrearFamiliaFormularioAsync(new CrearFamiliaFormularioDto
+            {
+                FamCodigo = familyCode,
+                FamNombre = $"Familia P13 Sin Cálculo {tag}",
+                FamDescripcion = "Formulario manual sin cálculos con catálogo de captura"
+            });
+            Assert.True(famResult.Success, famResult.Message);
+            createdFamId = famResult.Data;
+
+            // 2. Crear y publicar versión manual de 3 secciones, 9 campos y catálogo de captura (0 fórmulas/reglas/pins)
+            string manualFormJson = $$"""
+            {
+              "codigoFormulario": "{{versionCode}}",
+              "nombreFormulario": "Formulario P13 Sin Cálculo",
+              "catalogos": [
+                {
+                  "codigo": "CAT_P13_SEDE",
+                  "revisionId": 41,
+                  "nombre": "Sedes P13",
+                  "elementos": [
+                    { "codigo": "TGU", "etiqueta": "Tegucigalpa" },
+                    { "codigo": "SPS", "etiqueta": "San Pedro Sula" }
+                  ]
+                }
+              ],
+              "secciones": [
+                {
+                  "id": "sec_p13_1",
+                  "clave": "sec_p13_1",
+                  "titulo": "Identificación P13",
+                  "orden": 1,
+                  "campos": [
+                    { "id": "f1", "clave": "area_responsable", "etiqueta": "Área y Responsable", "tipo": "texto", "obligatorio": true, "soloLectura": false, "orden": 1 },
+                    { "id": "f2", "clave": "nombre_apellido", "etiqueta": "Nombre y Apellido", "tipo": "texto", "obligatorio": true, "soloLectura": false, "orden": 2 },
+                    { "id": "f3", "clave": "fecha_seguimiento", "etiqueta": "Fecha", "tipo": "fecha", "obligatorio": true, "soloLectura": false, "orden": 3 }
+                  ]
+                },
+                {
+                  "id": "sec_p13_2",
+                  "clave": "sec_p13_2",
+                  "titulo": "Ubicación y Registro P13",
+                  "orden": 2,
+                  "campos": [
+                    { "id": "f4", "clave": "sede_institucional", "etiqueta": "Ubicación", "tipo": "select", "catalogoCodigo": "CAT_P13_SEDE", "obligatorio": true, "soloLectura": false, "orden": 1 },
+                    { "id": "f5", "clave": "telefono_contacto", "etiqueta": "Teléfono", "tipo": "texto", "obligatorio": false, "soloLectura": false, "orden": 2 },
+                    { "id": "f6", "clave": "cantidad_incidentes", "etiqueta": "Incidentes reportados", "tipo": "numero", "obligatorio": true, "soloLectura": false, "orden": 3 }
+                  ]
+                },
+                {
+                  "id": "sec_p13_3",
+                  "clave": "sec_p13_3",
+                  "titulo": "Observaciones P13",
+                  "orden": 3,
+                  "campos": [
+                    { "id": "f7", "clave": "informacion_adicional", "etiqueta": "Información", "tipo": "texto-largo", "obligatorio": false, "soloLectura": false, "orden": 1 },
+                    { "id": "f8", "clave": "descripcion_seguimiento", "etiqueta": "Descripción", "tipo": "texto-largo", "obligatorio": true, "soloLectura": false, "orden": 2 },
+                    { "id": "f9", "clave": "referencia_expediente", "etiqueta": "Referencia", "tipo": "texto", "obligatorio": false, "soloLectura": false, "orden": 3 }
+                  ]
+                }
+              ]
+            }
+            """;
+
+            ServiceResult<long> draftVerResult = await appService.CrearBorradorFormularioAsync(createdFamId.Value, versionCode, manualFormJson, userId);
+            Assert.True(draftVerResult.Success, draftVerResult.Message);
+            long publishedVerId = draftVerResult.Data;
+            createdVerIds.Add(publishedVerId);
+
+            ServiceResult publishResult = await appService.PublicarVersionFormularioAsync(publishedVerId, userId);
+            Assert.True(publishResult.Success, publishResult.Message);
+            Assert.Equal("PUBLISHED", await ScalarTextAsync(connection, "SELECT VER_ESTADO FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id", ("id", publishedVerId)));
+            Assert.Equal(1L, await ScalarLongAsync(connection, "SELECT VER_VIGENTE FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id", ("id", publishedVerId)));
+            Assert.Equal(0L, await ScalarLongAsync(connection, "SELECT COUNT(*) FROM RL_MR_FORMULA_USOS WHERE FUS_VERSION_FORMULARIO_ID=:id", ("id", publishedVerId)));
+
+            // 3. Crear riesgo real autorizado
+            ServiceResult<long> riskResult = await gestionService.CrearRiesgoAsync(new RiesgoGuardarDto
+            {
+                RieCodigo = riskCode,
+                RieNombre = $"Riesgo P13 {tag}",
+                RieDescripcion = "Riesgo sintético para ciclo completo P13 sin cálculo"
+            }, userId, "127.0.0.1");
+            Assert.True(riskResult.Success, riskResult.Message);
+            createdRieId = riskResult.Data;
+
+            // 4. Guardar borrador con 0 numérico explícito y catálogo de captura (sin cálculo, sin PROY)
+            string initialAnswers = JsonSerializer.Serialize(new
+            {
+                area_responsable = "Cumplimiento P13",
+                nombre_apellido = "Analista Sintético",
+                fecha_seguimiento = "2026-12-22",
+                sede_institucional = "TGU",
+                telefono_contacto = "22001122",
+                cantidad_incidentes = 0,
+                informacion_adicional = "Seguimiento inicial P13",
+                descripcion_seguimiento = "Detalle inicial sin fórmulas",
+                referencia_expediente = "EXP-P13-001"
+            });
+            var draftEval = new EvaluacionRiesgoDto
+            {
+                EvaRiesgoId = createdRieId.Value,
+                EvaVersionId = publishedVerId,
+                EvaEstado = "BORRADOR",
+                EvaDataJson = initialAnswers,
+                EvaDataCalcJson = "{}",
+                EvaVersionRow = 1,
+                EvaActivo = true
+            };
+            ServiceResult<long> saveDraftResult = await appService.GuardarBorradorEvaluacionAsync(draftEval, userId, "127.0.0.1");
+            Assert.True(saveDraftResult.Success, saveDraftResult.Message);
+            long evaId = saveDraftResult.Data;
+            createdEvaIds.Add(evaId);
+
+            Assert.Equal("{}", await ScalarTextAsync(connection, "SELECT EVA_CALCULOS_JSON FROM RL_MR_EVALUACIONES_RIESGO WHERE EVA_ID=:id", ("id", evaId)));
+            Assert.Equal(1L, await ScalarLongAsync(connection, "SELECT EVA_VERSION_ROW FROM RL_MR_EVALUACIONES_RIESGO WHERE EVA_ID=:id", ("id", evaId)));
+            Assert.Equal(0L, await ScalarLongAsync(connection, "SELECT COUNT(*) FROM RL_MR_PROYECCIONES_EVALUACION WHERE PROY_EVALUACION_ID=:id", ("id", evaId)));
+
+            // 5. Concurrencia optimista (EVA_VERSION_ROW obsoleto rechazado 409) y actualización válida (row 1 -> 2)
+            string updatedAnswers = JsonSerializer.Serialize(new
+            {
+                area_responsable = "Cumplimiento P13 Actualizado",
+                nombre_apellido = "Analista Sintético",
+                fecha_seguimiento = "2026-12-22",
+                sede_institucional = "SPS",
+                telefono_contacto = "22001199",
+                cantidad_incidentes = 0,
+                informacion_adicional = "Seguimiento actualizado P13",
+                descripcion_seguimiento = "Detalle final sin cálculos",
+                referencia_expediente = "EXP-P13-002"
+            });
+            var staleUpdate = new EvaluacionRiesgoDto
+            {
+                EvaId = evaId,
+                EvaRiesgoId = createdRieId.Value,
+                EvaVersionId = publishedVerId,
+                EvaEstado = "BORRADOR",
+                EvaDataJson = updatedAnswers,
+                EvaDataCalcJson = "{}",
+                EvaVersionRow = 99,
+                EvaActivo = true
+            };
+            ServiceResult staleResult = await appService.ActualizarBorradorEvaluacionAsync(staleUpdate, userId, "127.0.0.1");
+            Assert.False(staleResult.Success);
+            Assert.Equal(409, staleResult.StatusCode);
+
+            var validUpdate = new EvaluacionRiesgoDto
+            {
+                EvaId = evaId,
+                EvaRiesgoId = createdRieId.Value,
+                EvaVersionId = publishedVerId,
+                EvaEstado = "BORRADOR",
+                EvaDataJson = updatedAnswers,
+                EvaDataCalcJson = "{}",
+                EvaVersionRow = 1,
+                EvaActivo = true
+            };
+            ServiceResult updateResult = await appService.ActualizarBorradorEvaluacionAsync(validUpdate, userId, "127.0.0.1");
+            Assert.True(updateResult.Success, updateResult.Message);
+            Assert.Equal(2L, await ScalarLongAsync(connection, "SELECT EVA_VERSION_ROW FROM RL_MR_EVALUACIONES_RIESGO WHERE EVA_ID=:id", ("id", evaId)));
+            Assert.Equal(0L, await ScalarLongAsync(connection, "SELECT COUNT(*) FROM RL_MR_PROYECCIONES_EVALUACION WHERE PROY_EVALUACION_ID=:id", ("id", evaId)));
+
+            // 6. Preview y transiciones de flujo sin exigir PROY/VRI/VRR
+            ServiceResult<CalculoPreviewEvaluacionDto> previewResult = await appService.PrevisualizarCalculoEvaluacionAsync(validUpdate);
+            Assert.True(previewResult.Success, previewResult.Message);
+            Assert.True(previewResult.Data!.Listo);
+            Assert.Equal("{}", previewResult.Data.EvaDataCalcJson);
+            Assert.Null(previewResult.Data.EvaVri);
+            Assert.Null(previewResult.Data.EvaVrr);
+
+            ServiceResult toReview = await appService.TransicionarEstadoEvaluacionAsync(evaId, "EN_REVISION", "Revisión P13", userId, "127.0.0.1");
+            Assert.True(toReview.Success, toReview.Message);
+            ServiceResult toApproved = await appService.TransicionarEstadoEvaluacionAsync(evaId, "APROBADA", "Aprobación P13", userId, "127.0.0.1");
+            Assert.True(toApproved.Success, toApproved.Message);
+            Assert.True(await ScalarLongAsync(connection, "SELECT COUNT(*) FROM RL_MR_FLUJOS_EVALUACION WHERE FLU_EVALUACION_ID=:id", ("id", evaId)) >= 2);
+            Assert.Equal(0L, await ScalarLongAsync(connection, "SELECT COUNT(*) FROM RL_MR_PROYECCIONES_EVALUACION WHERE PROY_EVALUACION_ID=:id", ("id", evaId)));
+            Assert.True(auditCalls > 0);
+
+            // 7. Consulta consolidada, proyección dinámica y exportación física XLSX/PDF exacta (9 campos, 0 columnas 82)
+            ServiceResult<EvaluacionesConsolidadasPaginadasDto> consolidated = await appService.ListarEvaluacionesConsolidadasAsync(
+                new ConsultaEvaluacionesConsolidadasDto { Modo = "FAMILIA", FamiliaId = createdFamId.Value, Estado = "APROBADA", Pagina = 1, RegistrosPorPagina = 25 });
+            Assert.True(consolidated.Success, consolidated.Message);
+            EvaluacionConsolidadaItemDto listed = Assert.Single(consolidated.Data!.Items);
+            Assert.Equal(evaId, listed.EvaId);
+            Assert.False(listed.TieneProyeccion);
+            Assert.Null(listed.Vri);
+            Assert.Null(listed.Vrr);
+
+            ServiceResult<DynamicEvaluationProjectionDto> dynamicProjection = await dynamicService.GetAsync(evaId, userId, CancellationToken.None);
+            Assert.True(dynamicProjection.Success, dynamicProjection.Message);
+            DynamicEvaluationProjectionDto proj = dynamicProjection.Data!;
+            Assert.False(proj.EsContratoInstitucional82);
+            Assert.Equal(3, proj.TotalSecciones);
+            Assert.Equal(9, proj.TotalCampos);
+            Assert.Empty(proj.ResumenCalculosPersistidos);
+            DynamicEvaluationFieldDto zeroField = proj.Secciones.SelectMany(s => s.Campos).Single(f => f.Clave == "cantidad_incidentes");
+            Assert.Equal("0", zeroField.ValorVisible);
+            DynamicEvaluationFieldDto catalogField = proj.Secciones.SelectMany(s => s.Campos).Single(f => f.Clave == "sede_institucional");
+            Assert.Equal("San Pedro Sula", catalogField.ValorVisible);
+
+            IReadOnlyDictionary<long, InstitutionalProjectionSnapshot> rels =
+                await relationsRepo.ReadManyAsync([evaId], userId, CancellationToken.None);
+            ArchivoReporteDto xlsx = await exportService.CrearExcelEvaluacionesConsolidadasAsync(
+                [listed], new Dictionary<long, DynamicEvaluationProjectionDto> { [evaId] = proj },
+                new Dictionary<long, InstitutionalEvaluationProjectionDto>(), rels,
+                $"Familia={familyCode} | Estado=APROBADA", "P13 XE", CancellationToken.None);
+            ArchivoReporteDto pdf = await exportService.CrearPdfEvaluacionesConsolidadasAsync(
+                [listed], new Dictionary<long, DynamicEvaluationProjectionDto> { [evaId] = proj },
+                new Dictionary<long, InstitutionalEvaluationProjectionDto>(), rels,
+                $"Familia={familyCode} | Estado=APROBADA", "P13 XE", CancellationToken.None);
+
+            using (var ms = new MemoryStream(xlsx.Contenido))
+            using (var archive = new ZipArchive(ms, ZipArchiveMode.Read))
+            {
+                string workbookXml = ReadZipEntryText(archive, "xl/workbook.xml");
+                Assert.DoesNotContain("Matriz Consolidada", workbookXml, StringComparison.Ordinal);
+                string dataSheet = ReadZipEntryText(archive, "xl/worksheets/sheet2.xml");
+                Assert.Contains("Cumplimiento P13 Actualizado", dataSheet, StringComparison.Ordinal);
+                Assert.Contains("San Pedro Sula", dataSheet, StringComparison.Ordinal);
+                Assert.Contains("Incidentes reportados", dataSheet, StringComparison.Ordinal);
+                Assert.Contains(evaId.ToString(System.Globalization.CultureInfo.InvariantCulture), dataSheet, StringComparison.Ordinal);
+            }
+
+            string rawPdf = WinAnsiEncoding.GetString(pdf.Contenido);
+            Assert.StartsWith("%PDF-1.4", rawPdf, StringComparison.Ordinal);
+            Assert.EndsWith("%%EOF", rawPdf, StringComparison.Ordinal);
+            string compactPdf = CompactPdfText(string.Concat(ReadPdfTextItems(rawPdf)));
+            Assert.DoesNotContain(CompactPdfText("Matriz completa 82 campos"), compactPdf, StringComparison.Ordinal);
+            Assert.Contains(CompactPdfText("Identificación P13"), compactPdf, StringComparison.Ordinal);
+            Assert.Contains(CompactPdfText("Ubicación y Registro P13"), compactPdf, StringComparison.Ordinal);
+            Assert.Contains(CompactPdfText("Observaciones P13"), compactPdf, StringComparison.Ordinal);
+            Assert.Contains(CompactPdfText("Cumplimiento P13 Actualizado"), compactPdf, StringComparison.Ordinal);
+            Assert.Contains(CompactPdfText("San Pedro Sula"), compactPdf, StringComparison.Ordinal);
+            Assert.Contains(evaId.ToString(System.Globalization.CultureInfo.InvariantCulture), compactPdf, StringComparison.Ordinal);
+
+            // 8. Negativos fail-closed en Oracle XE: versión DRAFT no vigente, declaración rota e inline inválido (0 filas creadas)
+            string draftV2Code = $"P13V2_{tag}";
+            string brokenFormJson = $$"""
+            {
+              "codigoFormulario": "{{draftV2Code}}",
+              "secciones": [
+                {
+                  "id": "s1",
+                  "clave": "s1",
+                  "titulo": "Rota",
+                  "orden": 1,
+                  "campos": [
+                    { "id": "c1", "clave": "campo_txt", "etiqueta": "Texto", "tipo": "texto", "obligatorio": true, "orden": 1 },
+                    { "id": "c2", "clave": "campo_calc", "etiqueta": "Roto", "tipo": "formula", "obligatorio": false, "soloLectura": true, "orden": 2 }
+                  ]
+                }
+              ]
+            }
+            """;
+            ServiceResult<long> brokenVerRes = await appService.CrearBorradorFormularioAsync(createdFamId.Value, draftV2Code, brokenFormJson, userId);
+            Assert.True(brokenVerRes.Success, brokenVerRes.Message);
+            long brokenVerId = brokenVerRes.Data;
+            createdVerIds.Add(brokenVerId);
+
+            ServiceResult<long> nonCurrentAttempt = await appService.CrearEvaluacionAsync(new EvaluacionRiesgoDto
+            {
+                EvaRiesgoId = createdRieId.Value,
+                EvaVersionId = brokenVerId,
+                EvaEstado = "BORRADOR",
+                EvaDataJson = "{\"campo_txt\":\"ok\"}",
+                EvaDataCalcJson = "{}",
+                EvaVersionRow = 1,
+                EvaActivo = true
+            }, userId, "127.0.0.1");
+            Assert.False(nonCurrentAttempt.Success);
+            Assert.Equal(400, nonCurrentAttempt.StatusCode);
+
+            ServiceResult<long> brokenDraftAttempt = await appService.GuardarBorradorEvaluacionAsync(new EvaluacionRiesgoDto
+            {
+                EvaRiesgoId = createdRieId.Value,
+                EvaVersionId = brokenVerId,
+                EvaEstado = "BORRADOR",
+                EvaDataJson = "{\"campo_txt\":\"ok\"}",
+                EvaDataCalcJson = "{}",
+                EvaVersionRow = 1,
+                EvaActivo = true
+            }, userId, "127.0.0.1");
+            Assert.False(brokenDraftAttempt.Success);
+            Assert.Equal(400, brokenDraftAttempt.StatusCode);
+            Assert.Equal(0L, await ScalarLongAsync(connection, "SELECT COUNT(*) FROM RL_MR_EVALUACIONES_RIESGO WHERE EVA_VERSION_ID=:id", ("id", brokenVerId)));
+
+            Console.WriteLine("P13_XE_MANUAL_FORM_PUBLISH_LIFECYCLE_EXPORT_NO_PROY=PASS");
+            Console.WriteLine("P13_XE_NEGATIVE_FAIL_CLOSED_CONCURRENCY_ROLLBACK=PASS");
+        }
+        finally
+        {
+            if (connection.State != System.Data.ConnectionState.Open) await connection.OpenAsync();
+            foreach (long id in createdEvaIds)
+            {
+                await ExecuteAsync(connection, "DELETE FROM RL_MR_FLUJOS_EVALUACION WHERE FLU_EVALUACION_ID=:id", ("id", id));
+                await ExecuteAsync(connection, "DELETE FROM RL_MR_PROYECCIONES_EVALUACION WHERE PROY_EVALUACION_ID=:id", ("id", id));
+                await ExecuteAsync(connection, "DELETE FROM RL_MR_EVALUACIONES_RIESGO WHERE EVA_ID=:id", ("id", id));
+            }
+            foreach (long id in createdVerIds)
+            {
+                await ExecuteAsync(connection, "DELETE FROM RL_MR_FORMULA_USOS WHERE FUS_VERSION_FORMULARIO_ID=:id", ("id", id));
+                await ExecuteAsync(connection, "DELETE FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id", ("id", id));
+            }
+            if (createdFamId.HasValue)
+                await ExecuteAsync(connection, "DELETE FROM RL_MR_FAMILIAS_FORMULARIO WHERE FAM_ID=:id", ("id", createdFamId.Value));
+            if (createdRieId.HasValue)
+                await ExecuteAsync(connection, "DELETE FROM RL_MR_RIESGOS WHERE RIE_ID=:id", ("id", createdRieId.Value));
+        }
+    }
+
     private static async Task InsertEvidenceAsync(OracleConnection connection,long id,string name,DateTime date,long controlId,long userId)
     {
         await ExecuteAsync(connection,"INSERT INTO RL_MR_EVIDENCIAS (EVI_ID,EVI_NOMBRE_ARCHIVO,EVI_EXTENSION,EVI_TAMANO,EVI_HASH,EVI_RUTA,EVI_USR_CREACION,EVI_FECHA_CREACION) VALUES (:id,:name,'.pdf',1,'BLOCK6-FIXTURE','/block6-fixture',:usr,:fixtureDate)",("id",id),("name",name),("usr",userId),("fixtureDate",date));
