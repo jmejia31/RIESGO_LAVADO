@@ -1,4 +1,17 @@
-# ESTADO VIGENTE — ANTIG — Issue #66 Punto P13-R1 (Presentación opciones locales/históricas y fechas dd/MM/yyyy) + Gate VERDE `51158949575` (2026-12-22 14:40 -06:00)
+# ESTADO VIGENTE — ANTIG — Issue #66 Punto P13-R2 (Estándar institucional transversal Excel y vista previa) + Gate VERDE `51180274962` (2026-12-22 16:25 -06:00)
+
+- **Baseline, respaldos y Quality Gate integral aprobado:** baseline `fe8abe122706d50b375bd0371eb20da428118b7b` (`0/0` con `origin/desarrollo`); respaldo remoto verificado `respaldo/issue-66-p13-r2-excel-institucional-20261222`; bundle local verificado `issue66-p13-r2-excel-institucional-20261222.bundle` (SHA-256 `33A076AA343581890F34BF6B68CCC40FA97CA5F98856A79F3B0E9CD52BDA8740`). Nuevo `SOURCE_CODE_SHA=bbd1d3af3742bf25742523713942d216b9f30442` (`6eda4e09` → `bbd1d3af`, `DDL=NO`) certificado por **Quality Gate [51180274962](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51180274962)** — **`completed / success`** (**`58/58 pasos PASS, 0 FAIL, 0 SKIP`**; `Detect CI scope`: `6/6 PASS, 2 SKIP`).
+- **Corrección transversal en el estándar compartido Excel (`#7967430161`):**
+  1. `report-preview.service.ts`: `openExcelBlob` respeta rangos combinados reales (`cell.isMerged && cell.master.address !== cell.address`, eliminando la repetición de título/institución/filtros por columna y corrigiendo el conteo real de filas de datos), lee bytes con `Uint8Array` + fallback `FileReader` y formatea fechas desde seriales ExcelJS en UTC respetando `numFmt` (`dd/MM/yyyy` / `dd/MM/yyyy HH:mm`, sin desfase `-06:00`).
+  2. `excel-export.util.ts`: añade `formatInstitutionalExcelDate` y `formatExcelCellForPreview` compartidos entre `openExcel` y `openExcelBlob`, normaliza fechas wall-clock UTC con `numFmt` institucional en `construirLibroInstitucional`, expone `displayName` amigable familia/versión sin romper `name` físico y cuenta únicamente filas de datos reales (excluyendo spacers finales).
+  3. `report-preview.component.ts` y `.html`: muestra pestañas amigables con tooltip del nombre físico, evita duplicar celdas vacías en el banner de contexto y agrupa encabezados dinámicos (`Sección · Campo`) en `<thead>` fijo sin ocultar columnas (`Valor`/`Presentación`/`Estado`) ni afectar reportes estándar.
+  4. Inventario y matriz de cobertura completos (100 % de productores/consumidores: Matrices, Cargar Listas, Coincidencias Empleado/Patrono, Monitoreo de Listas; 0 excepciones sin estándar) documentados en [`ISSUE-66-P13-FORMULARIOS-SIN-CALCULO-2026-12-22.md`](../certificaciones/ISSUE-66-P13-FORMULARIOS-SIN-CALCULO-2026-12-22.md).
+- **Verificación y salvaguardas:** cero pruebas/builds/lint/Docker/XE/Playwright locales; `DNP_IHSS/ORACLE_INSTITUCIONAL/MAIN/PROD/EVA-116=UNTOUCHED`.
+- **Punto de control:** **`P13=READY_FOR_INDEPENDENT_REVIEW / READY_FOR_OWNER_UAT`** (`P13_CLOSED=NO` hasta UAT visual de Javier y revisión independiente de `CHAT`); **`P01–P12=CLOSED/ACCEPTED`**, **`P14+=NOT_STARTED / NOT_AUTHORIZED`**.
+
+---
+
+# ANTERIOR — ANTIG — Issue #66 Punto P13-R1 (Presentación opciones locales/históricas y fechas dd/MM/yyyy) + Gate VERDE `51158949575` (2026-12-22 14:40 -06:00)
 
 - **Baseline y Quality Gate integral aprobado:** baseline `cddffa082478968dc07f133c53adcfc2582c9944` (P13 certificado en Gate [51144898004](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51144898004) y 15/15 UAT aprobadas por Javier); nuevo `SOURCE_CODE_SHA=196a2ec2b87133c48e29f02889fa963035c132af` certificado al primer intento por **Quality Gate [51158949575](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51158949575)** — **`completed / success`** (**`58/58 pasos PASS, 0 FAIL, 0 SKIP`**; `Detect CI scope`: `6/6 PASS, 2 SKIP`).
 - **Corrección quirúrgica de presentación (`#7965819722`, `DDL=NO`):**

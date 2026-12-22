@@ -83,4 +83,49 @@ Tras aprobar Javier las 15 pruebas funcionales manuales de P13 y reportar dos ob
    - [`MatricesRiesgosP12DynamicExportTests.cs`](../../backend/RL.API.Tests/Features/MatricesRiesgos/MatricesRiesgosP12DynamicExportTests.cs): `P13PresentationParity_PhysicalXlsxAndPdfPreserveLabelsDatesWithoutShiftAndPersistedValues` (inspección física de `.xlsx` y `.pdf` generados desde el mapper real: `Opción B`, código preservado `OPCION_B`, `formatCode="dd/mm/yyyy"`, celda fecha `s="14"`, `22/12/2026`, ausencia de `2026-12-22`, código desconocido controlado, `0` numérico y cero fallback a 82 campos).
    - [`InstitutionalProjectionOracleIntegrationTests.cs`](../../backend/RL.API.Tests/Features/MatricesRiesgos/InstitutionalProjectionOracleIntegrationTests.cs): verificada la proyección `fecha_seguimiento` (`Valor="2026-12-22"`, `ValorVisible="22/12/2026"`) y su presencia física en XLSX y PDF dentro del ciclo completo P13 sobre Oracle XE CI.
 
-**STOP P13; `P13_CLOSED=NO` hasta UAT residual de Javier y revisión independiente de `CHAT`; `P14=NOT_AUTHORIZED`.**
+---
+
+## 6. Estándar institucional transversal Excel — P13-R2 (`#7967430161`, 2026-12-22)
+
+Atendiendo la evidencia UAT de Javier sobre el visor compartido de Excel (`EVA-116`, familia `CERTIFICACION v1`: repetición de título/institución/filtros por columna, conteo de 4 filas frente a 1 evaluación y desfase de zona horaria `-06:00` en fechas) y la directriz de corregir el estándar institucional transversal para **todas** las exportaciones Excel de `RIESGO_LAVADO`:
+
+| Campo | Valor |
+|---|---|
+| **Orden atendida** | [Issue #66 · comentario #7967430161](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7967430161) |
+| **Baseline previo** | `fe8abe122706d50b375bd0371eb20da428118b7b` (`0/0` con `origin/desarrollo`) |
+| **Respaldo remoto verificado** | `respaldo/issue-66-p13-r2-excel-institucional-20261222` → `fe8abe122706d50b375bd0371eb20da428118b7b` |
+| **Respaldo reversible local (custodia)** | `database_custodia_local/Respaldos/Issue-66-Punto-13/issue66-p13-r2-excel-institucional-20261222.bundle` (`git bundle verify` PASS, SHA-256 `33A076AA343581890F34BF6B68CCC40FA97CA5F98856A79F3B0E9CD52BDA8740`) |
+| **SOURCE_CODE_SHA (P13-R2)** | `bbd1d3af3742bf25742523713942d216b9f30442` (secuencia `6eda4e09` → `bbd1d3af`, 6 archivos compartidos de frontend; `DDL=NO`) |
+| **Quality Gate intermedio** | [51169205215](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51169205215) (`6eda4e09`, `failure`: `jsdom` en Vitest no implementa `Blob.prototype.arrayBuffer()`, provocando fallback vacío en los 2 tests nuevos de `openExcelBlob`; resuelto en `bbd1d3af` mediante `readBlobBytes` con `Uint8Array` + fallback `FileReader`) |
+| **Quality Gate final certificado** | [51180274962](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51180274962) (`bbd1d3af`) — **`completed / success`** (`Detect CI scope`: `6/6 PASS, 2 SKIP`; `Validator, analyzers, build, tests, coverage, E2E and containers`: **`58/58 PASS, 0 FAIL, 0 SKIP`**) |
+| **SECURITY_SCAN** | `PASS` (GitHub Actions `51180274962`) |
+| **Estado** | **`READY_FOR_INDEPENDENT_REVIEW` / `READY_FOR_OWNER_UAT`** (`P13_CLOSED=NO` hasta revisión independiente de `CHAT` y UAT visual de Javier; `P14=NOT_AUTHORIZED`) |
+
+### 6.1 Causas raíz verificadas (sin suposiciones)
+
+1. **Repetición de título, institución y filtros + conteo de 4 filas en lugar de 1:** en [`report-preview.service.ts`](../../frontend/rl-app/src/app/shared/report-preview/report-preview.service.ts), `openExcelBlob` leía `row.getCell(column).value` para todas las columnas de una fila sin comprobar `cell.isMerged && cell.master.address !== cell.address`. En ExcelJS, cada celda combinada dentro de `A1:Y1`, `A2:Y2` y `A3:Y3` devuelve el valor de su celda maestra, replicando el encabezado 25 veces; esto hacía que `detectarFilasEncabezado` confundiera la fila 1 con la cabecera tabular y contara las filas 2, 3, 4 y 5 como 4 filas de datos.
+2. **Desfase horario (`07:56:52 GMT-0600` vs `13:56`, `21/12 18:00` vs `22/12/2026`):** ExcelJS decodifica los seriales de fecha de OpenXML (`ToOADate`) como objetos `Date` en **UTC**, sin zona horaria. El preview entregaba ese `Date` crudo a la plantilla Angular (`Date.prototype.toString()`), aplicando el offset local del navegador (`UTC-6` en Honduras) e ignorando el `numFmt` (`dd/mm/yyyy` vs `dd/mm/yyyy hh:mm`). Asimismo, `construirLibroInstitucional` no convertía fechas locales JS a wall-clock UTC ni asignaba `numFmt` institucional.
+
+### 6.2 Inventario completo y matriz de cobertura transversal Excel (productores y consumidores)
+
+| Tipo | Módulo / Ruta | Componente / Servicio | Estándar compartido usado | Cobertura P13-R2 |
+|---|---|---|---|---|
+| **Productor Backend XLSX (único)** | Infraestructura compartida | [`InstitutionalXlsxWorkbook.cs`](../../backend/RL.API/Infrastructure/Reporting/InstitutionalXlsxWorkbook.cs) | OpenXML nativo (`A1:N1..A3:N3` combinados, `ySplit=4`, `autoFilter`, `numFmt 165` `dd/mm/yyyy hh:mm`, `numFmt 166` `dd/mm/yyyy`, logo) | Cubierto (P13-R1 + P13-R2) |
+| **Consumidor Backend XLSX** | Matrices de Riesgos (`GET /api/matrices-riesgos/reportes/consolidado.xlsx`) | [`MatricesRiesgosReportExportService.cs`](../../backend/RL.API/Features/MatricesRiesgos/Application/MatricesRiesgosReportExportService.cs) | `InstitutionalXlsxWorkbook` → `ReportPreviewService.openExcelBlob` | Cubierto (82 campos institucionales) |
+| **Consumidor Backend XLSX** | Matrices de Riesgos (`GET /api/matrices-riesgos/reportes/evaluaciones-consolidadas.xlsx`) | [`MatricesRiesgosReportExportService.cs`](../../backend/RL.API/Features/MatricesRiesgos/Application/MatricesRiesgosReportExportService.cs) | `InstitutionalXlsxWorkbook` → `ReportPreviewService.openExcelBlob` | Cubierto (Resumen, hojas dinámicas 6/10/25/82/150+, Relaciones, Cálculos) |
+| **Productor Frontend XLSX (único)** | Infraestructura compartida | [`excel-export.util.ts`](../../frontend/rl-app/src/app/core/utils/excel-export.util.ts) | `construirLibroInstitucional`, `formatInstitutionalExcelDate`, `formatExcelCellForPreview`, `createExcelPreview` | Cubierto (fechas wall-clock UTC, `numFmt`, preview unificado) |
+| **Visor Preview Compartido (único)** | Infraestructura compartida | [`report-preview.service.ts`](../../frontend/rl-app/src/app/shared/report-preview/report-preview.service.ts), [`report-preview.component.ts`](../../frontend/rl-app/src/app/shared/report-preview/report-preview.component.ts), [`report-preview.component.html`](../../frontend/rl-app/src/app/shared/report-preview/report-preview.component.html) | Merges reales, conteo de filas reales, fechas institucionales sin desfase, pestañas amigables familia/versión, agrupación por sección en encabezados dinámicos, scroll horizontal y encabezados fijos | Cubierto (100 % de las vistas previas Excel) |
+| **Consumidor Frontend** | Listas — Cargar listas | `cargar-listas.component.ts` | `excel-export.util` + `ReportPreviewService.openExcel` | Cubierto automáticamente |
+| **Consumidor Frontend** | Listas — Coincidencias empleado | `coincidencias-empleado.component.ts` | `excel-export.util` + `ReportPreviewService.openExcel` | Cubierto automáticamente |
+| **Consumidor Frontend** | Listas — Coincidencias patrono | `coincidencias-patrono.component.ts` | `excel-export.util` + `ReportPreviewService.openExcel` | Cubierto automáticamente |
+| **Consumidor Frontend** | Listas — Monitoreo (5 reportes: listado, fichas natural/patrono, coincidencias, seguimientos) | `monitoreo-listas.component.ts`, `monitoreo-listas.component.impl.ts` | `excel-export.util` + `ReportPreviewService.openExcel` | Cubierto automáticamente |
+| **Consumidor Frontend** | Matrices de Riesgos — Consolidado y Evaluaciones Consolidadas | `matrices-riesgos.component.ts` | `ReportPreviewService.openExcelBlob` | Cubierto automáticamente |
+| **No productores verificados** | Auditoría / Listas (importación) / Evidencias | `AuditoriaService.cs`, `ListasService.cs`, `EvidenciasService.cs` | Solo auditoría (`EXPORTACION_EXCEL`), carga de archivos entrantes `.xls`/`.xlsx` y validación MIME | Sin excepciones pendientes (`0` productores fuera del estándar) |
+
+### 6.3 Evidencia de pruebas automatizadas en CI (`51180274962`, `58/58 PASS`)
+
+- [`report-preview.service.spec.ts`](../../frontend/rl-app/src/app/shared/report-preview/report-preview.service.spec.ts): carga real de libros `.xlsx` físicos con celdas combinadas (`A1:G1..A3:G3`, `A1:J1..A3:J3`), verificando encabezados únicos sin repetición, `totalRows = 1` en `Resumen` y hoja dinámica, nombre amigable `CERTIFICACION — CERT_V1` preservando el nombre físico `CERTIFICACION_v173_A1B2C3D4`, fechas `dd/MM/yyyy` (`22/12/2026`), `dd/MM/yyyy HH:mm` (`22/12/2026 13:56`), medianoche (`22/12/2026 00:00`), ceros iniciales (`"00123"`), `0` numérico, `OPCION_B`/`Opción B`, texto seguro `=HYPERLINK(...)`, hojas vacías y libros multi-hoja no matriciales (`Coincidencias`).
+- [`excel-export.util.spec.ts`](../../frontend/rl-app/src/app/core/utils/excel-export.util.spec.ts): validación de `formatInstitutionalExcelDate` (date-only, datetime, medianoche, redondeo sub-segundo de serial ExcelJS y `Date` local) y paridad física `construirLibroInstitucional` ↔ `createExcelPreview` (`numFmt` `dd/mm/yyyy` / `dd/mm/yyyy hh:mm`, ceros iniciales, `0`, texto seguro).
+- Regresión integral (`51180274962`): `export-preview.regression.spec.ts`, `institutional-report-physical-parity.spec.ts`, suites Angular, backend, Oracle XE (Block 6 / P13 / 59 riesgos / 2,006 cálculos / 5 pares PDF-Excel), Playwright E2E, seguridad npm y contenedores no-root — **`58/58 PASS`**.
+
+**STOP P13-R2; `P13_CLOSED=NO` hasta UAT visual de Javier y revisión independiente de `CHAT`; `P14=NOT_AUTHORIZED`.**
