@@ -3,7 +3,7 @@
 **Autor:** COD
 **Fecha local:** 2026-12-22 (America/Tegucigalpa; UTC-06:00)
 **Rama:** `desarrollo`
-**Estado de este expediente:** `GITHUB_ACTIONS_PENDING_AT_COMMIT`
+**Estado de este expediente:** `CORRECTIVE_GATE_PENDING_AFTER_FIRST_GATE_FAILURE`
 **P13:** `NOT_AUTHORIZED`
 
 ## Identidad, respaldo y límites
@@ -29,7 +29,7 @@ El commit de código `655747358e9884158d88bbaf544b338eb91d4bf2` incorpora la pro
 | Frontend existente, sin cambios | `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.ts:2701-2705`; `data-access/matrices-riesgos.service.ts:627-640` | Descarga PDF/XLSX desde el snapshot aplicado de la pestaña consolidada; serializa los filtros sin opciones accesorias. |
 | Consulta de exportación | `MatricesRiesgosAppService.ListarEvaluacionesConsolidadasParaExportacionAsync` (`backend/RL.API/Features/MatricesRiesgos/Application/MatricesRiesgosAppService.cs:644-646`); `MatricesRiesgosRepository.ListarEvaluacionesConsolidadasParaExportacionAsync` (`.../Persistence/MatricesRiesgosRepository.cs:2912-2924`) | Mantiene criterios y orden del filtro y omite la paginación visual. El controlador exige `Items.Count == TotalEvaluaciones`. |
 | Protección HTTP | `MatricesRiesgosReportesController` (`backend/RL.API/Features/MatricesRiesgos/MatricesRiesgosReportesController.cs:12-17, 89-108`) | Conserva autenticación, módulo 10, alcance de registrador y auditoría en rutas PDF/XLSX. |
-| Preparación por evaluación | `ExportarEvaluacionesConsolidadasAsync` (`.../MatricesRiesgosReportesController.cs:106-254`) | Usa la identidad de sesión, `IDynamicEvaluationProjectionService.GetManyAsync` y `IInstitutionalProjectionReadRepository.ReadManyAsync`; verifica el conjunto exacto de IDs y que riesgo/ancestro coincidan. Solo envía al lector P08 los IDs que acreditan el contrato institucional 82. |
+| Preparación por evaluación | `ExportarEvaluacionesConsolidadasAsync` (`.../MatricesRiesgosReportesController.cs:106-254`) | Usa la identidad de sesión, `IDynamicEvaluationProjectionService.GetManyAsync` y `IInstitutionalProjectionReadRepository.ReadManyAsync`; verifica el conjunto exacto de IDs y que riesgo/ancestro coincidan. La resolución dinámica usa el `OracleDbContext` y logger existentes en el controlador, siguiendo el patrón de `InstitutionalProjectionController`; no cambia el registro P06 protegido en `Program.cs`. Solo envía al lector P08 los IDs que acreditan el contrato institucional 82. |
 | Exportador existente | `CrearExcelEvaluacionesConsolidadasAsync`, `CrearPdfEvaluacionesConsolidadasAsync`, `CrearGrupos`, `CrearRegistrosRelacionados`, `EnsureExcelLimits`, `EnsureExcelSheetText` (`backend/RL.API/Features/MatricesRiesgos/Application/MatricesRiesgosReportExportService.cs:145-190, 191-519, 521-721, 922-986`) | Mantiene el exportador institucional y añade el formato dinámico consolidado, agrupamiento, validaciones físicas, protección de XML e integridad de relaciones. Las rutas legacy `consolidado.xlsx/.pdf` permanecen intactas. |
 | P08/P10 en lote | `InstitutionalProjectionReadRepository.ReadManyAsync` y `ReadMonitoringBatchAsync` (`backend/RL.API/Features/MatricesRiesgos/Persistence/InstitutionalProjectionReadRepository.cs:37-94, 218-302`) | Conserva la lectura acotada por lote/IDs y expone el historial de automonitoreo en la proyección interna. No consulta ni modifica datos fuera de los IDs de exportación. |
 | DI | `Program.cs:219-224` | Registra la proyección dinámica P07 y mantiene el repositorio/servicio institucional P08 existente. |
@@ -54,7 +54,11 @@ El commit de código `655747358e9884158d88bbaf544b338eb91d4bf2` incorpora la pro
 
 **No ejecutado localmente por orden:** pruebas, compilaciones, restore, lint, Docker, Oracle XE, Playwright y llamadas HTTP. No se afirma integración o aprobación local.
 
-**Delegado al Quality Gate de GitHub Actions del SHA final:** `MatricesRiesgosPhase11ReportExportTests`, `MatricesRiesgosBatchExportTests`, `MatricesReportParityPhysicalExtractionTests`, `InstitutionalProjectionBatchServiceTests`, nuevas pruebas P12 y `InstitutionalProjectionOracleIntegrationTests` contra Oracle XE sintético aislado. Resultado, conteos, seguridad, hashes del artefacto CI y URL exacta se registrarán en el comentario final de la Issue después de observar el run. En este commit documental el Gate está pendiente.
+**Resultado del primer Quality Gate:** [51084112577](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51084112577), SHA `1c5aa663bac9126fcac763100dd7e216c3010591`, terminó `FAILURE` antes de ejecutar las suites. `tools/p06-qa-runner.ps1 -Mode PREFLIGHT` encontró `PACKAGE_HASH_MISMATCH` en el hash protegido de `backend/RL.API/Program.cs`, porque el primer delta había añadido allí tres registros de DI. El paso de auditoría npm completa quedó `skipped` como consecuencia del preflight fallido; este Gate no reporta una vulnerabilidad npm ni un resultado de auditoría completa. El baseline anterior `50974603597` sí había aprobado su propio SHA.
+
+**Corrección del bloqueo:** commit `56ef7edc15eae895bfc4601ad3e66d960984facb` elimina los cambios de DI en `Program.cs` y resuelve la proyección desde `MatricesRiesgosReportesController` usando el mismo mecanismo de fallback ya presente en `InstitutionalProjectionController`. El manifiesto protegido P06 no se modificó. El nuevo Gate sobre el SHA que incluya esta corrección queda pendiente; no se atribuyen pruebas de integración ni aprobación al primer run.
+
+**Suites requeridas en el Gate correctivo:** `MatricesRiesgosPhase11ReportExportTests`, `MatricesRiesgosBatchExportTests`, `MatricesReportParityPhysicalExtractionTests`, `InstitutionalProjectionBatchServiceTests`, nuevas pruebas P12 e `InstitutionalProjectionOracleIntegrationTests` contra Oracle XE sintético aislado. Conteos, resultado de seguridad, extracción física de artefactos y URL exacta se consignarán en el comentario final de Issue #66.
 
 ## Límites, riesgos y UAT
 
@@ -66,11 +70,11 @@ El commit de código `655747358e9884158d88bbaf544b338eb91d4bf2` incorpora la pro
 
 ## Continuidad
 
-`SOURCE_CODE_SHA=655747358e9884158d88bbaf544b338eb91d4bf2`
+`SOURCE_CODE_SHA=56ef7edc15eae895bfc4601ad3e66d960984facb`
 `EVIDENCE_COMMIT_SHA=RECORDED_IN_FINAL_ISSUE_HANDOFF`
-`GITHUB_REMOTE_VERIFIED=PENDING_SINGLE_PUSH_AND_READBACK`
-`QUALITY_GATE=PENDING_FOR_FINAL_SHA`
-`SECURITY_SCAN=PENDING_QUALITY_GATE`
+`GITHUB_REMOTE_VERIFIED=FIRST_PUSH_SHA_1C5AA663_READBACK;CORRECTIVE_PUSH_PENDING`
+`QUALITY_GATE=51084112577_FAILURE_P06_PACKAGE_HASH_MISMATCH;CORRECTIVE_GATE_PENDING`
+`SECURITY_SCAN=FULL_NPM_AUDIT_SKIPPED_AFTER_P06_PREFLIGHT_FAILURE`
 `REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW_AFTER_GATE`
 `P12=NOT_CERTIFIED; OWNER_UAT_PENDING; CHAT_REVIEW_PENDING`
 `P13=NOT_AUTHORIZED`
