@@ -53,4 +53,34 @@ La auditoría integral del código vigente confirmó que el contrato completo de
 2. Guardar borrador, editarlo, transicionarlo (`EN_REVISION` / `APROBADA`), consultarlo en **Evaluaciones Consolidadas** y en **Ver**, y exportar **Excel** y **PDF**: confirmar ausencia de métricas institucionales ficticias (`VRI`/`VRR`) y presencia exacta de las secciones, campos y valor `0`.
 3. Confirmar que un formulario institucional de 82 campos y sus exportaciones permanecen intactos.
 
-**STOP P13; P14 no iniciado.**
+---
+
+## 5. Cierre residual de presentación UAT (`#7965819722`, 2026-12-22)
+
+Tras aprobar Javier las 15 pruebas funcionales manuales de P13 y reportar dos observaciones residuales de presentación en `EVA-116` (`CERTIFICACION v1`, `FAM_ID 49`, `VER_ID 173`, 6 campos, `APROBADA`), se ejecutó la intervención correctiva quirúrgica exclusivamente sobre la capa compartida de proyección y presentación:
+
+| Campo | Valor |
+|---|---|
+| **Orden atendida** | [Issue #66 · comentario #7965819722](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7965819722) |
+| **Baseline previo** | `cddffa082478968dc07f133c53adcfc2582c9944` (`0/0` con `origin/desarrollo`) |
+| **Respaldo reversible local (custodia)** | `database_custodia_local/Respaldos/Issue-66-Punto-13/issue66-p13-r1-closing-20261222.bundle` (`git bundle verify` PASS, SHA-256 `51A70CCCA0E9C7480638D2BB5025954D61387188201B5477843FD7D8907D1449`) |
+| **SOURCE_CODE_SHA (P13-R1)** | `196a2ec2b87133c48e29f02889fa963035c132af` |
+| **Quality Gate certificado** | [51158949575](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51158949575) — **`completed / success`** (`Detect CI scope`: `6/6 PASS, 2 SKIP`; `Validator, analyzers, build, tests, coverage, E2E and containers`: **`58/58 PASS, 0 FAIL, 0 SKIP`**) |
+| **SECURITY_SCAN** | `PASS` (GitHub Actions `51158949575`) |
+| **Estado** | **`READY_FOR_INDEPENDENT_REVIEW` / `READY_FOR_OWNER_UAT`** (`P13_CLOSED=NO` hasta UAT residual de Javier y revisión de `CHAT`; `P14=NOT_AUTHORIZED`) |
+
+### 5.1 Causas raíz demostradas y corrección quirúrgica
+
+1. **Resolución de etiquetas de opciones locales y catálogos históricos (`OPCION_B` → `Opción B`) en [`DynamicEvaluationProjectionMapper.cs`](../../backend/RL.API/Features/MatricesRiesgos/Application/DynamicEvaluationProjectionMapper.cs):**
+   - El Constructor de Formularios serializa el enlace del campo como `codigoCatalogo` (además de `catalogoCodigo`/`catalogo`), los catálogos como arreglo o mapa (`catalogos` en raíz o en `definicionFormulario`) y cada elemento con `{ codigo: "OPCION_B", valor: "Opción B" }`.
+   - Anteriormente `DynamicEvaluationProjectionMapper` solo leía `catalogoCodigo`/`catalogo`, rechazaba `catalogos` en formato mapa o en raíz y no aceptaba `valor` como etiqueta cuando `codigo` estaba presente; por eso los códigos locales caían sin resolver.
+   - Se corrigió la lectura exclusivamente desde la definición histórica exacta (`VER_JSON`), soportando `codigoCatalogo`, `catalogos` (arreglo/mapa, raíz/definición) y opciones inline `opciones`/`elementos`. Nunca se consulta el catálogo vivo actual ni se fabrican etiquetas: ante un código sin correspondencia verificable en la definición histórica, se conserva el código en `Valor` y se indica de forma controlada en `ValorVisible` (`"<código> (código sin etiqueta en definición histórica)"`).
+2. **Formato de fechas de captura (`2026-12-22` → `22/12/2026`) y paridad XLSX/PDF/Ver:**
+   - [`DynamicEvaluationProjectionMapper.cs`](../../backend/RL.API/Features/MatricesRiesgos/Application/DynamicEvaluationProjectionMapper.cs): para campos de captura `fecha`/`date`, parsea la fecha pura mediante `DateOnly` (`TryParseCaptureDateOnly`, sin conversión de zona horaria ni desfase de día) y proyecta `ValorVisible = "dd/MM/yyyy"` preservando intacto el valor persistido en `Valor`.
+   - [`InstitutionalXlsxWorkbook.cs`](../../backend/RL.API/Infrastructure/Reporting/InstitutionalXlsxWorkbook.cs) y [`MatricesRiesgosReportExportService.cs`](../../backend/RL.API/Features/MatricesRiesgos/Application/MatricesRiesgosReportExportService.cs): añadido `numFmtId="166"` (`formatCode="dd/mm/yyyy"`) y estilo `InstitutionalXlsxCellStyle.DateOnly` (`s="14"`) para preservar tipo de fecha nativo en XLSX con formato visible `dd/mm/yyyy` sin sufijo `00:00` ni desfase, manteniendo `Presentación` y PDF en `22/12/2026` y el contrato de `DateTime` (`dd/mm/yyyy hh:mm`) para marcas de tiempo como `FechaRegistro`.
+3. **Pruebas focales añadidas y verificadas en CI (`51158949575`, `58/58 PASS`):**
+   - [`DynamicEvaluationProjectionTests.cs`](../../backend/RL.API.Tests/Features/MatricesRiesgos/DynamicEvaluationProjectionTests.cs): `Map_P13Presentation_ResolvesLocalOptionsHistoricalCatalogsUnknownCodesDatesZeroAndNoCalc` (opción local `OPCION_B -> Opción B`, catálogo central histórico v1 vs etiqueta modificada en v2, código desconocido controlado, fecha válida ISO/UTC sin desfase, fecha nula, `0` numérico y formulario sin cálculos).
+   - [`MatricesRiesgosP12DynamicExportTests.cs`](../../backend/RL.API.Tests/Features/MatricesRiesgos/MatricesRiesgosP12DynamicExportTests.cs): `P13PresentationParity_PhysicalXlsxAndPdfPreserveLabelsDatesWithoutShiftAndPersistedValues` (inspección física de `.xlsx` y `.pdf` generados desde el mapper real: `Opción B`, código preservado `OPCION_B`, `formatCode="dd/mm/yyyy"`, celda fecha `s="14"`, `22/12/2026`, ausencia de `2026-12-22`, código desconocido controlado, `0` numérico y cero fallback a 82 campos).
+   - [`InstitutionalProjectionOracleIntegrationTests.cs`](../../backend/RL.API.Tests/Features/MatricesRiesgos/InstitutionalProjectionOracleIntegrationTests.cs): verificada la proyección `fecha_seguimiento` (`Valor="2026-12-22"`, `ValorVisible="22/12/2026"`) y su presencia física en XLSX y PDF dentro del ciclo completo P13 sobre Oracle XE CI.
+
+**STOP P13; `P13_CLOSED=NO` hasta UAT residual de Javier y revisión independiente de `CHAT`; `P14=NOT_AUTHORIZED`.**
