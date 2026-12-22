@@ -3,6 +3,7 @@ using System.Data;
 using System.IO.Compression;
 using System.Reflection;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Xml.Linq;
@@ -1721,6 +1722,10 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             Assert.Equal("En revisión V2, Cerrado V2", fieldV2.ValorVisible);
             Assert.Equal(32L, fieldV2.CatalogoRevisionId);
 
+            var institutionalRepository = new InstitutionalProjectionReadRepository(database);
+            IReadOnlyDictionary<long, InstitutionalProjectionSnapshot> linked =
+                await institutionalRepository.ReadManyAsync([evaluationA, evaluationB], userId, CancellationToken.None);
+
             EvaluacionConsolidadaItemDto[] exportItems =
             [
                 new()
@@ -1837,9 +1842,6 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             await Assert.ThrowsAsync<DynamicEvaluationProjectionIntegrityException>(
                 () => dynamicRepository.ReadAsync(evaluationMissingFamily, userId, CancellationToken.None));
 
-            var institutionalRepository = new InstitutionalProjectionReadRepository(database);
-            IReadOnlyDictionary<long, InstitutionalProjectionSnapshot> linked =
-                await institutionalRepository.ReadManyAsync([evaluationA, evaluationB], userId, CancellationToken.None);
             Assert.Equal(2, linked.Count);
             Assert.Equal(new[] { controlA }, linked[evaluationA].Controls.Select(control => control.ConId));
             Assert.Equal(new[] { controlB }, linked[evaluationB].Controls.Select(control => control.ConId));
