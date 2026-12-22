@@ -3,8 +3,28 @@
 **Autor:** COD
 **Fecha local:** 2026-12-22 (America/Tegucigalpa; UTC-06:00)
 **Rama:** `desarrollo`
-**Estado de este expediente:** `CORRECTIVE_GATE_PENDING_AFTER_TWO_GATE_FAILURES`
+**Estado de este expediente:** `SOURCE_CORRECTION_PUBLISHED; FOCUSED_XE_VERIFICATION_BLOCKED; P12_NOT_CERTIFIED`
 **P13:** `NOT_AUTHORIZED`
+
+## Resultado vigente — corrección de nombres de hojas
+
+Esta sección reemplaza los estados de prueba anteriores de este expediente.
+
+- **HEAD de código publicado:** `c998c3b2008afc02650936d874314b7b14ef216e`; rama local y remota `desarrollo` coinciden.
+- **Causa raíz demostrada:** el nombre de hoja de cada colección P10 pasaba por `CrearNombreHoja`, que lo trataba como una familia versionada y reservaba caracteres para un sufijo que no correspondía. Para `ACTIVIDAD`, el límite de 31 caracteres de Excel recortaba la última letra; la aserción del fixture detectó una pérdida real de identidad legible.
+- **Corrección mínima:** `MatricesRiesgosReportExportService` usa ahora `CrearNombreHojaRelacion`, que conserva completo el tipo de entidad para los tipos P10 existentes, limita el nombre a 31 caracteres y agrega un índice determinista con resolución de colisión. La aserción `Relaciones_ACTIVIDAD_` sigue intacta. Commit: `c998c3b2008afc02650936d874314b7b14ef216e`.
+- **Respaldo previo al delta:** bundle local recuperable del HEAD `7f18067dad35c2f073c470a382661858a478c74b`; `git bundle verify` confirmó historial completo y ref recuperable. SHA-256 `75284492504EFA218208C49DA6B2C908B4B2AFE100DCE0A09008F72499841E00`. El respaldo remoto inicial se conserva en `respaldo/issue-66-p12-20261222` (`89c22a42957429a08e6374bd99d4282d0d60383e`).
+
+| Ejecución | SHA | Resultado verificable |
+|---|---|---|
+| [51098635266](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51098635266) | `7f18067dad35c2f073c470a382661858a478c74b` | `FAILURE`: suite general backend 1706 PASS/19 SKIP/0 FAIL; el control Oracle XE Block 6 falló en `InstitutionalProjectionOracleIntegrationTests.cs:1783` porque el nombre de hoja de ACTIVIDAD se truncó. |
+| [51104356831](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51104356831) | `c998c3b2008afc02650936d874314b7b14ef216e` | `FAILURE` ajeno a P12: suite general backend 1706 PASS/19 SKIP/0 FAIL; E2E H08 excedió 30 s y terminó con `apiRequestContext.get: Target page, context or browser has been closed`. Por ello, el paso posterior del control Oracle XE Block 6 quedó **SKIPPED**. Auditoría npm completa aprobó. |
+
+- El Gate 51104356831 **no verifica** la corrección de nombre en Oracle XE porque omitió ese paso tras el timeout H08. No se declara P12 aprobado ni se atribuye PASS a la exportación física corregida en ese escenario.
+- No se inició otra ejecución ni se reintentó el job: `quality-gates.yml` no expone un modo focalizado para ese control y su job único volvería a ejecutar suites aprobadas. Por la instrucción de no repetir trabajo ya aprobado, la verificación focal queda pendiente hasta que exista una ejecución focal autorizada que no repita esas suites.
+- No se ejecutaron pruebas, build, lint, Oracle XE, Docker, HTTP ni Playwright localmente. La publicación de código sí activó los dos Gate automáticos consignados arriba; no hubo ejecuciones manuales adicionales.
+- Solo cambió `backend/RL.API/Features/MatricesRiesgos/Application/MatricesRiesgosReportExportService.cs` en el delta correctivo. `git diff --check` pasó. Sin cambios en Oracle institucional, API, permisos, motor, datos, frontend, `main` o producción.
+- **Cierre:** corrección de código publicada; `P12=NOT_CERTIFIED`, verificación XE focal pendiente, UAT Javier y revisión independiente CHAT pendientes, `P13=NOT_AUTHORIZED`.
 
 ## Identidad, respaldo y límites
 
@@ -16,7 +36,7 @@
 - El checkout siguió en `desarrollo`, sin divergencia con `origin/desarrollo` al comenzar. Los archivos locales no relacionados permanecieron fuera del stage.
 - **Cambios prohibidos realizados:** ninguno en Oracle institucional, DDL/DML, `main`, producción, formularios, recursos de cálculo, permisos o motor matemático.
 
-## Causa raíz y corrección
+## Diseño e implementación original P12 (registro de la fase inicial)
 
 Las descargas de Evaluaciones Consolidadas ya tenían una consulta de exportación sin paginación, con los filtros de la consulta aplicada. Sin embargo, los endpoints del controlador enviaban todas las filas al contrato institucional fijo de 82 campos. Ese contrato no describe formularios dinámicos como Prueba v2 ni conserva sus definiciones históricas exactas. P07 ya disponía de la proyección dinámica versionada, pero P06 no la consumía al exportar.
 
@@ -72,11 +92,11 @@ El commit de código `655747358e9884158d88bbaf544b338eb91d4bf2` incorpora la pro
 
 ## Continuidad
 
-`SOURCE_CODE_SHA=b62c4024687fa22df66520462140bf46125d79fb`
+`SOURCE_CODE_SHA=c998c3b2008afc02650936d874314b7b14ef216e`
 `EVIDENCE_COMMIT_SHA=RECORDED_IN_FINAL_ISSUE_HANDOFF`
-`GITHUB_REMOTE_VERIFIED=PUSHED_THROUGH_C0AA5C20;FINAL_CORRECTIVE_PUSH_PENDING`
-`QUALITY_GATE=51084112577_FAILURE_P06_HASH;51085456711_FAILURE_CS1061;FINAL_CORRECTIVE_GATE_PENDING`
-`SECURITY_SCAN=P06_HASH_RESTORED;FULL_NPM_AUDIT_SUCCESS_ON_51085456711`
-`REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW_AFTER_GATE`
-`P12=NOT_CERTIFIED; OWNER_UAT_PENDING; CHAT_REVIEW_PENDING`
+`GITHUB_REMOTE_VERIFIED=SOURCE_C998C3B2_PRESENT_ON_DESARROLLO;GATE_51104356831_READ`
+`QUALITY_GATE=51084112577_FAILURE_P06_HASH;51085456711_FAILURE_CS1061;51087579215_FAILURE_P12_ASSERTIONS;51089777719_FAILURE_ORACLE_FIXTURE_AND_PDF_EXPECTATION;51092702368_FAILURE_ORACLE_P12_FIXTURE;51098635266_FAILURE_RELATION_SHEET_NAME;51104356831_FAILURE_H08_TIMEOUT;BLOCK6_XE_SKIPPED`
+`SECURITY_SCAN=FULL_NPM_AUDIT_SUCCESS_ON_51104356831`
+`REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW_WITH_XE_VERIFICATION_BLOCKER`
+`P12=NOT_CERTIFIED; FOCUSED_XE_VERIFICATION_PENDING; OWNER_UAT_PENDING; CHAT_REVIEW_PENDING`
 `P13=NOT_AUTHORIZED`

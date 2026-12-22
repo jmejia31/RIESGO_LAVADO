@@ -1,3 +1,13 @@
+# ESTADO VIGENTE — COD — Issue #66 P12: corrección publicada, verificación XE bloqueada (2026-12-22 10:19 -06:00)
+
+- **Continuidad:** `desarrollo`; source HEAD local/remoto `c998c3b2008afc02650936d874314b7b14ef216e`. Corrección puntual en `MatricesRiesgosReportExportService.cs`: las hojas de relaciones conservan el tipo de entidad completo dentro del límite físico de Excel; test original no alterado.
+- **Respaldo:** bundle local anterior a la corrección, SHA-256 `75284492504EFA218208C49DA6B2C908B4B2AFE100DCE0A09008F72499841E00`, historial/ref verificados. Respaldo remoto de base P12 permanece vigente.
+- **CI:** Gate [51104356831](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51104356831) `FAILURE` únicamente por timeout H08; backend 1706 PASS/19 SKIP/0 FAIL y auditoría npm completa PASS. Por ese timeout, Oracle XE Block 6 quedó `SKIPPED`. Gate anterior [51098635266](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51098635266) detectó la hoja ACTIVIDAD truncada en la aserción del fixture; el código corregido aún carece de verificación XE enfocada.
+- **No repetición:** no se ejecutaron validaciones locales ni reintentos. `quality-gates.yml` no tiene modo focalizado para el control XE y su job único repetiría suites aprobadas; no iniciar otra corrida completa bajo la instrucción vigente.
+- **Documentación:** expediente, índice y manifiesto SHA, bitácora y este estado vivo se actualizan para dejar explícito el bloqueo. Sin datos/secretos ni cambios institucionales.
+- **Estado:** `P12=NOT_CERTIFIED`; corrección de código publicada, control físico XE focal pendiente; Javier UAT y CHAT revisión pendientes; `P13=NOT_AUTHORIZED`.
+
+---
 # ESTADO VIGENTE — COD — Issue #66 P12: corrección CS1061 y Gate pendiente (2026-12-22 08:45 -06:00)
 
 - **Rama/base/respaldo:** `desarrollo`; HEAD inicial local/remoto `89c22a42957429a08e6374bd99d4282d0d60383e`. Ref remota de respaldo `respaldo/issue-66-p12-20261222` verificada al SHA base. Bundle local completo verificado; SHA-256 `056511ED2750C9BAFE331DDA618EC0E6DD69D96CA689F6AF792970CBFD968B87`. Se preservan todos los no rastreados ajenos fuera del stage.
