@@ -822,6 +822,13 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
         return Convert.ToString(field.Value, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
     }
 
+    private static string ReadZipEntryText(ZipArchive archive, string entryName)
+    {
+        using Stream stream = archive.GetEntry(entryName)!.Open();
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        return reader.ReadToEnd();
+    }
+
     private static IReadOnlyDictionary<int, string> ReadCalculationKeysByField()
     {
         string manifestPath = Path.Combine(FindRepositoryRoot(), "backend", "RL.API", "Features", "MatricesRiesgos", "Contracts", "matriz_riesgos_82_campos_manifest.json");
@@ -1713,6 +1720,116 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             Assert.Equal(31L, fieldV1.CatalogoRevisionId);
             Assert.Equal("En revisión V2, Cerrado V2", fieldV2.ValorVisible);
             Assert.Equal(32L, fieldV2.CatalogoRevisionId);
+
+            EvaluacionConsolidadaItemDto[] exportItems =
+            [
+                new()
+                {
+                    EvaId = evaluationA, EvaRiesgoId = riskId, RiesgoCodigo = $"P10-R-{stamp}",
+                    RiesgoNombre = "P10 shared risk", FamiliaId = familyId, FamiliaCodigo = $"P10-{stamp}",
+                    FamiliaNombre = "P10 histórica", FamiliaActiva = true, FamiliaArchivada = true,
+                    EvaVersionId = versionV1Id, VersionCodigo = $"P10V1-{stamp}", VersionNumero = 1,
+                    VersionEstado = "PUBLISHED", VersionVigente = false, RegistradorId = userId,
+                    RegistradorNombre = "P12 XE synthetic", Estado = "APROBADA", FechaRegistro = eventDate
+                },
+                new()
+                {
+                    EvaId = evaluationB, EvaRiesgoId = riskId, RiesgoCodigo = $"P10-R-{stamp}",
+                    RiesgoNombre = "P10 shared risk", FamiliaId = familyId, FamiliaCodigo = $"P10-{stamp}",
+                    FamiliaNombre = "P10 histórica", FamiliaActiva = true, FamiliaArchivada = true,
+                    EvaVersionId = versionV2Id, VersionCodigo = $"P10V2-{stamp}", VersionNumero = 2,
+                    VersionEstado = "PUBLISHED", VersionVigente = true, RegistradorId = userId,
+                    RegistradorNombre = "P12 XE synthetic", Estado = "APROBADA", FechaRegistro = eventDate
+                }
+            ];
+            IReadOnlyDictionary<long, DynamicEvaluationProjectionDto> exportProjections =
+                new Dictionary<long, DynamicEvaluationProjectionDto>
+                {
+                    [evaluationA] = mappedV1,
+                    [evaluationB] = mappedV2
+                };
+            var exportService = new MatricesRiesgosReportExportService();
+            const string exportFilters = "Modo=FAMILIA | Históricas=V1,V2 | Evaluaciones=2";
+            ArchivoReporteDto dynamicExcel = await exportService.CrearExcelEvaluacionesConsolidadasAsync(
+                exportItems, exportProjections, new Dictionary<long, InstitutionalEvaluationProjectionDto>(),
+                linked, exportFilters, "P12 XE synthetic", CancellationToken.None);
+            ArchivoReporteDto dynamicPdf = await exportService.CrearPdfEvaluacionesConsolidadasAsync(
+                exportItems, exportProjections, new Dictionary<long, InstitutionalEvaluationProjectionDto>(),
+                linked, exportFilters, "P12 XE synthetic", CancellationToken.None);
+
+            string temporaryDirectory = Path.Combine(Path.GetTempPath(), $"rl-p12-oracle-{stamp}");
+            Directory.CreateDirectory(temporaryDirectory);
+            try
+            {
+                string physicalExcelPath = Path.Combine(temporaryDirectory, "evaluaciones.xlsx");
+                string physicalPdfPath = Path.Combine(temporaryDirectory, "evaluaciones.pdf");
+                await File.WriteAllBytesAsync(physicalExcelPath, dynamicExcel.Contenido);
+                await File.WriteAllBytesAsync(physicalPdfPath, dynamicPdf.Contenido);
+                using (var archive = ZipFile.OpenRead(physicalExcelPath))
+                {
+                    XNamespace spreadsheet = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+                    XDocument workbook = XDocument.Load(archive.GetEntry("xl/workbook.xml")!.Open());
+                    string[] sheetNames = workbook.Descendants(spreadsheet + "sheet")
+                        .Select(sheet => (string?)sheet.Attribute("name") ?? string.Empty).ToArray();
+                    Assert.Contains(sheetNames, name => name.StartsWith("Relaciones_CONTROL_", StringComparison.Ordinal));
+                    Assert.Contains(sheetNames, name => name.StartsWith("Relaciones_PLAN_", StringComparison.Ordinal));
+                    Assert.Contains(sheetNames, name => name.StartsWith("Relaciones_ACTIVIDAD_", StringComparison.Ordinal));
+                    Assert.Contains(sheetNames, name => name.StartsWith("Relaciones_AUTOMONITOREO_", StringComparison.Ordinal));
+                    Assert.Contains(sheetNames, name => name.StartsWith("Relaciones_ALERTA_", StringComparison.Ordinal));
+                    Assert.Contains(sheetNames, name => name.StartsWith("Relaciones_CONTROL_MONITOREO_", StringComparison.Ordinal));
+                    Assert.Contains(sheetNames, name => name.StartsWith("Relaciones_EVIDENCIA_CONTROL_", StringComparison.Ordinal));
+                    string v1Sheet = ReadZipEntryText(archive, "xl/worksheets/sheet2.xml");
+                    string v2Sheet = ReadZipEntryText(archive, "xl/worksheets/sheet3.xml");
+                    Assert.Contains("Estado V1", v1Sheet, StringComparison.Ordinal);
+                    Assert.DoesNotContain("Estados nuevos", v1Sheet, StringComparison.Ordinal);
+                    Assert.Contains("Estados nuevos", v2Sheet, StringComparison.Ordinal);
+                    Assert.DoesNotContain("Estado V1", v2Sheet, StringComparison.Ordinal);
+                    Assert.Contains("Activo V1", v1Sheet, StringComparison.Ordinal);
+                    Assert.Contains("En revisión V2, Cerrado V2", v2Sheet, StringComparison.Ordinal);
+                    Assert.Contains(evaluationA.ToString(System.Globalization.CultureInfo.InvariantCulture), v1Sheet, StringComparison.Ordinal);
+                    Assert.Contains(evaluationB.ToString(System.Globalization.CultureInfo.InvariantCulture), v2Sheet, StringComparison.Ordinal);
+                    string relationXml = string.Join("\n", archive.Entries
+                        .Where(entry => entry.FullName.StartsWith("xl/worksheets/sheet", StringComparison.Ordinal)
+                            && entry.FullName.EndsWith(".xml", StringComparison.Ordinal))
+                        .Select(entry => ReadZipEntryText(archive, entry.FullName)));
+                    Assert.Contains("Control A", relationXml, StringComparison.Ordinal);
+                    Assert.Contains("Plan A", relationXml, StringComparison.Ordinal);
+                    Assert.Contains("Actividad A1", relationXml, StringComparison.Ordinal);
+                    Assert.Contains("ALERTA_A", relationXml, StringComparison.Ordinal);
+                    Assert.Contains("p10-a1.pdf", relationXml, StringComparison.Ordinal);
+                    Assert.Contains(monitorA.ToString(System.Globalization.CultureInfo.InvariantCulture), relationXml, StringComparison.Ordinal);
+                    Assert.Contains("Orden de exportación", relationXml, StringComparison.Ordinal);
+                    Assert.Contains("Entidad padre ID", relationXml, StringComparison.Ordinal);
+                    Assert.DoesNotContain("EVI_RUTA", relationXml, StringComparison.Ordinal);
+                    Assert.DoesNotContain("EVI_HASH", relationXml, StringComparison.Ordinal);
+                    Assert.DoesNotContain("BLOCK12-FIXTURE", relationXml, StringComparison.Ordinal);
+                }
+
+                string pdfText = Encoding.Latin1.GetString(await File.ReadAllBytesAsync(physicalPdfPath));
+                Assert.StartsWith("%PDF-1.4", pdfText, StringComparison.Ordinal);
+                Assert.Contains("Estado V1", pdfText, StringComparison.Ordinal);
+                Assert.Contains("Estados nuevos", pdfText, StringComparison.Ordinal);
+                Assert.Contains("Activo V1", pdfText, StringComparison.Ordinal);
+                Assert.Contains("En revisión V2, Cerrado V2", pdfText, StringComparison.Ordinal);
+                Assert.Contains(evaluationA.ToString(System.Globalization.CultureInfo.InvariantCulture), pdfText, StringComparison.Ordinal);
+                Assert.Contains(evaluationB.ToString(System.Globalization.CultureInfo.InvariantCulture), pdfText, StringComparison.Ordinal);
+                Assert.Contains("Control A", pdfText, StringComparison.Ordinal);
+                Assert.Contains("Plan A", pdfText, StringComparison.Ordinal);
+                Assert.Contains("Actividad A1", pdfText, StringComparison.Ordinal);
+                Assert.Contains("ALERTA_A", pdfText, StringComparison.Ordinal);
+                Assert.Contains("p10-a1.pdf", pdfText, StringComparison.Ordinal);
+                Assert.Contains(monitorA.ToString(System.Globalization.CultureInfo.InvariantCulture), pdfText, StringComparison.Ordinal);
+                Assert.Contains("Orden de exportación", pdfText, StringComparison.Ordinal);
+                Assert.DoesNotContain("EVI_RUTA", pdfText, StringComparison.Ordinal);
+                Assert.EndsWith("%%EOF", pdfText, StringComparison.Ordinal);
+            }
+            finally
+            {
+                Directory.Delete(temporaryDirectory, recursive: true);
+            }
+            _output.WriteLine("P12_ORACLE_XE_DYNAMIC_HISTORICAL_XLSX_PDF_PHYSICAL_CONTENT=PASS");
+            _output.WriteLine("P12_ORACLE_XE_RELATED_COLLECTIONS_LINKED_BY_EVALUATION_ENTITY_AND_ORDINAL=PASS");
+
             await Assert.ThrowsAsync<DynamicEvaluationProjectionIntegrityException>(
                 () => dynamicRepository.ReadAsync(evaluationMissingVersion, userId, CancellationToken.None));
             await Assert.ThrowsAsync<DynamicEvaluationProjectionIntegrityException>(
@@ -1735,6 +1852,8 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             Assert.Equal(activityB, Assert.Single(onlyPlanB.Actividades).ActId);
             Assert.Equal(new[] { "ALERTA_A" }, linked[evaluationA].Monitoring.SenalesAlerta.Select(alert => alert.AleCodigo));
             Assert.Equal(new[] { "ALERTA_B" }, linked[evaluationB].Monitoring.SenalesAlerta.Select(alert => alert.AleCodigo));
+            Assert.Equal(new[] { monitorA }, linked[evaluationA].Automonitoreos.Select(monitoring => monitoring.MonId));
+            Assert.Equal(new[] { monitorB }, linked[evaluationB].Automonitoreos.Select(monitoring => monitoring.MonId));
             Assert.Equal("ALTO", linked[evaluationA].Monitoring.EstadoRiesgo);
             Assert.Equal("BAJO", linked[evaluationB].Monitoring.EstadoRiesgo);
             var controlEvidenceA = Assert.Single(linked[evaluationA].Monitoring.Controles).Evidencias;

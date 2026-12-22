@@ -9,6 +9,7 @@ using RL.API.Features.MatricesRiesgos;
 using RL.API.Features.MatricesRiesgos.Application;
 using RL.API.Features.MatricesRiesgos.Contracts;
 using RL.API.Features.MatricesRiesgos.Domain;
+using RL.API.Features.MatricesRiesgos.Persistence;
 using RL.API.Shared.Results;
 using Xunit;
 
@@ -144,8 +145,10 @@ public sealed class MatricesRiesgosPhase11ReportExportTests
             Assert.Equal(new[] { 555L }, ids.ToArray());
             return ServiceResult<IReadOnlyDictionary<long, InstitutionalEvaluationProjectionDto>>.Ok(projections);
         });
+        var dynamicService = CreateDynamicProjectionService([item]);
+        var relatedRepository = CreateRelatedRepository([item]);
 
-        MatricesRiesgosReportesController controller = CrearControllerAutenticado(matrices, projService, 9001);
+        MatricesRiesgosReportesController controller = CrearControllerAutenticado(matrices, projService, 9001, dynamicService, relatedRepository);
         var filtro = new ConsultaEvaluacionesConsolidadasDto { Modo = "FAMILIA", FamiliaId = 3, Buscar = "ROP-CUMP-55" };
 
         FileContentResult excelRes = Assert.IsType<FileContentResult>(await controller.DescargarEvaluacionesConsolidadasExcel(filtro));
@@ -249,8 +252,10 @@ public sealed class MatricesRiesgosPhase11ReportExportTests
             Assert.Equal(15, ids.Count);
             return ServiceResult<IReadOnlyDictionary<long, InstitutionalEvaluationProjectionDto>>.Ok(projections);
         });
+        var dynamicService = CreateDynamicProjectionService(items);
+        var relatedRepository = CreateRelatedRepository(items);
 
-        MatricesRiesgosReportesController controller = CrearControllerAutenticado(matrices, projService, 9001);
+        MatricesRiesgosReportesController controller = CrearControllerAutenticado(matrices, projService, 9001, dynamicService, relatedRepository);
         var filtro = new ConsultaEvaluacionesConsolidadasDto { Modo = "FAMILIA", FamiliaId = 3, Pagina = 1, RegistrosPorPagina = 10 };
 
         FileContentResult excelRes = Assert.IsType<FileContentResult>(await controller.DescargarEvaluacionesConsolidadasExcel(filtro));
@@ -265,9 +270,11 @@ public sealed class MatricesRiesgosPhase11ReportExportTests
     private MatricesRiesgosReportesController CrearControllerAutenticado(
         IMatricesRiesgosAppService matrices,
         IInstitutionalProjectionService projections,
-        long userId)
+        long userId,
+        IDynamicEvaluationProjectionService? dynamicProjections = null,
+        IInstitutionalProjectionReadRepository? relatedRepository = null)
     {
-        var controller = new MatricesRiesgosReportesController(matrices, _service, projections);
+        var controller = new MatricesRiesgosReportesController(matrices, _service, projections, dynamicProjections, relatedRepository);
         controller.ControllerContext = new ControllerContext
         {
             HttpContext = new DefaultHttpContext
@@ -278,6 +285,44 @@ public sealed class MatricesRiesgosPhase11ReportExportTests
             }
         };
         return controller;
+    }
+
+    private static IInstitutionalProjectionReadRepository CreateRelatedRepository(
+        IReadOnlyList<EvaluacionConsolidadaItemDto> items)
+    {
+        var snapshots = items.ToDictionary(item => item.EvaId, item => new InstitutionalProjectionSnapshot(
+            new EvaluacionRiesgoDto { EvaId = item.EvaId, EvaRiesgoId = item.EvaRiesgoId },
+            new RiesgoDto { RieId = item.EvaRiesgoId, RieCodigo = item.RiesgoCodigo, RieNombre = item.RiesgoNombre },
+            Array.Empty<RiesgoDto>(), Array.Empty<ControlRiesgoDto>(), new MitigacionBloque4Dto(), new MatrizBloque6Dto(), 1));
+        return new ExportRelatedRepositoryStub(snapshots);
+    }
+
+    private static IDynamicEvaluationProjectionService CreateDynamicProjectionService(
+        IReadOnlyList<EvaluacionConsolidadaItemDto> items)
+    {
+        var projections = items.ToDictionary(item => item.EvaId, item =>
+        {
+            var sections = new[]
+            {
+                new DynamicEvaluationSectionDto("institutional", 1, "Datos institucionales", null,
+                [new DynamicEvaluationFieldDto("codigo", "CODIGO", "Código", "texto", 1, false, false, true, true,
+                    "ONE", "CAPTURED", item.RiesgoCodigo, item.RiesgoCodigo, "VALUE", null, null, null)])
+            };
+            return new DynamicEvaluationProjectionDto(
+                item.EvaId, item.EvaRiesgoId, item.RiesgoCodigo, item.RiesgoNombre, null,
+                item.FamiliaId, item.FamiliaCodigo, item.FamiliaNombre, item.FamiliaActiva, item.FamiliaArchivada,
+                item.EvaVersionId, item.VersionCodigo, item.VersionNumero, item.VersionEstado, new string('a', 64),
+                item.VersionVigente, item.RegistradorId, item.RegistradorNombre, item.RegistradorEmail, item.Estado,
+                item.FechaRegistro, 1, sections.Length, 1, 1, true, sections,
+                new Dictionary<string, object?>(), new DynamicEvaluationComplementaryDto(0, 0, true));
+        });
+
+        return new ExportDynamicProjectionServiceStub((ids, userId, _) =>
+        {
+            Assert.Equal(9001, userId);
+            Assert.Equal(items.Select(item => item.EvaId).Order(), ids.Order());
+            return Task.FromResult(ServiceResult<IReadOnlyDictionary<long, DynamicEvaluationProjectionDto>>.Ok(projections));
+        });
     }
 
     private static IReadOnlyList<RiesgoReporteFilaDto> CreateRows(int count) => Enumerable.Range(1, count)
@@ -323,6 +368,36 @@ public sealed class MatricesRiesgosPhase11ReportExportTests
         {
             GetManyCalls++;
             return Task.FromResult(handler(evaluationIds, userId));
+        }
+    }
+
+    private sealed class ExportDynamicProjectionServiceStub(
+        Func<IReadOnlyCollection<long>, long, CancellationToken,
+            Task<ServiceResult<IReadOnlyDictionary<long, DynamicEvaluationProjectionDto>>>> handler)
+        : IDynamicEvaluationProjectionService
+    {
+        public Task<ServiceResult<DynamicEvaluationProjectionDto>> GetAsync(
+            long evaluationId, long userId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<ServiceResult<IReadOnlyDictionary<long, DynamicEvaluationProjectionDto>>> GetManyAsync(
+            IReadOnlyCollection<long> evaluationIds, long userId, CancellationToken cancellationToken) =>
+            handler(evaluationIds, userId, cancellationToken);
+    }
+
+    private sealed class ExportRelatedRepositoryStub(
+        IReadOnlyDictionary<long, InstitutionalProjectionSnapshot> snapshots) : IInstitutionalProjectionReadRepository
+    {
+        public Task<InstitutionalProjectionSnapshot?> ReadAsync(long evaluationId, long userId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyDictionary<long, InstitutionalProjectionSnapshot>> ReadManyAsync(
+            IReadOnlyCollection<long> evaluationIds, long userId, CancellationToken cancellationToken)
+        {
+            Assert.Equal(9001, userId);
+            IReadOnlyDictionary<long, InstitutionalProjectionSnapshot> selected = snapshots
+                .Where(entry => evaluationIds.Contains(entry.Key))
+                .ToDictionary(entry => entry.Key, entry => entry.Value);
+            return Task.FromResult(selected);
         }
     }
 

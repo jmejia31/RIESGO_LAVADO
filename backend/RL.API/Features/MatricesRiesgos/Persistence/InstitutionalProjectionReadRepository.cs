@@ -12,7 +12,10 @@ public sealed record InstitutionalProjectionSnapshot(
     IReadOnlyList<ControlRiesgoDto> Controls,
     MitigacionBloque4Dto Mitigation,
     MatrizBloque6Dto Monitoring,
-    int QueryCount);
+    int QueryCount)
+{
+    public IReadOnlyList<AutomonitoreoDto> Automonitoreos { get; init; } = Array.Empty<AutomonitoreoDto>();
+}
 
 public interface IInstitutionalProjectionReadRepository
 {
@@ -63,7 +66,7 @@ public sealed class InstitutionalProjectionReadRepository(OracleDbContext databa
                 var risks = await ReadRisksBatchAsync(connection, transaction, riskIds, cancellationToken);
                 var controls = await ReadControlsBatchAsync(connection, transaction, evaluationIn, cancellationToken);
                 var mitigation = await ReadPlansBatchAsync(connection, transaction, evaluationIn, cancellationToken);
-                var monitoring = await ReadMonitoringBatchAsync(connection, transaction, evaluationIn, capabilities, cancellationToken);
+                MonitoringBatchResult monitoring = await ReadMonitoringBatchAsync(connection, transaction, evaluationIn, capabilities, cancellationToken);
 
                 foreach ((long evaluationId, EvaluacionRiesgoDto evaluation) in evaluations)
                 {
@@ -74,8 +77,11 @@ public sealed class InstitutionalProjectionReadRepository(OracleDbContext databa
                         allRisks,
                         controls.GetValueOrDefault(evaluationId) ?? Array.Empty<ControlRiesgoDto>(),
                         mitigation.GetValueOrDefault(evaluationId) ?? new MitigacionBloque4Dto(),
-                        monitoring.GetValueOrDefault(evaluationId) ?? EmptyMonitoring(capabilities),
-                        totalQueryCount);
+                        monitoring.Projections.GetValueOrDefault(evaluationId) ?? EmptyMonitoring(capabilities),
+                        totalQueryCount)
+                    {
+                        Automonitoreos = monitoring.Automonitoreos.GetValueOrDefault(evaluationId) ?? Array.Empty<AutomonitoreoDto>()
+                    };
                 }
             }
 
@@ -205,7 +211,11 @@ WHERE p.PLA_EVALUACION_ID IN ({ids.Sql}) ORDER BY p.PLA_EVALUACION_ID,p.PLA_ID,a
         PuedeEditarObservacionesUgr=capabilities.Contains("MATRICES_RIESGO_OBSERVACIONES_UGR_EDITAR")
     };
 
-    private static async Task<Dictionary<long, MatrizBloque6Dto>> ReadMonitoringBatchAsync(
+    private sealed record MonitoringBatchResult(
+        IReadOnlyDictionary<long, MatrizBloque6Dto> Projections,
+        IReadOnlyDictionary<long, IReadOnlyList<AutomonitoreoDto>> Automonitoreos);
+
+    private static async Task<MonitoringBatchResult> ReadMonitoringBatchAsync(
         OracleConnection connection, OracleTransaction transaction, InClause ids, HashSet<string> capabilities, CancellationToken token)
     {
         var alerts = new Dictionary<long, List<SenalAlertaDto>>();
@@ -221,13 +231,35 @@ WHERE p.PLA_EVALUACION_ID IN ({ids.Sql}) ORDER BY p.PLA_EVALUACION_ID,p.PLA_ID,a
             }
 
         var monitoringState = new Dictionary<long, (string? State, string? Area, string? Ugr)>();
-        string stateSql = $@"SELECT MON_EVALUACION_ID,MON_ESTADO_RIESGO,MON_OBSERVACIONES_AREA,MON_OBSERVACIONES_UGR FROM (
-SELECT MON_EVALUACION_ID,MON_ESTADO_RIESGO,MON_OBSERVACIONES_AREA,MON_OBSERVACIONES_UGR,
-ROW_NUMBER() OVER(PARTITION BY MON_EVALUACION_ID ORDER BY MON_FECHA DESC,MON_ID DESC) RN
-FROM RL_MR_AUTOMONITOREO WHERE MON_EVALUACION_ID IN ({ids.Sql})) WHERE RN=1";
+        var automonitoreos = new Dictionary<long, List<AutomonitoreoDto>>();
+        string stateSql = $@"SELECT MON_ID,MON_EVALUACION_ID,MON_ESTADO_RIESGO,MON_ESTADO_CONTR,MON_RESULTADO,
+MON_USR_ID,MON_FECHA,MON_OBSERVACIONES_AREA,MON_OBSERVACIONES_UGR
+FROM RL_MR_AUTOMONITOREO WHERE MON_EVALUACION_ID IN ({ids.Sql})
+ORDER BY MON_EVALUACION_ID,MON_FECHA,MON_ID";
         await using (OracleCommand command = CreateCommand(connection, transaction, stateSql, ids.Parameters))
         await using (OracleDataReader reader = await command.ExecuteReaderAsync(token))
-            while (await reader.ReadAsync(token)) monitoringState[reader.GetInt64(0)] = (NullableText(reader,1), NullableText(reader,2), NullableText(reader,3));
+            while (await reader.ReadAsync(token))
+            {
+                long evaluationId = reader.GetInt64(1);
+                string? area = NullableText(reader, 7);
+                string? ugr = NullableText(reader, 8);
+                monitoringState[evaluationId] = (NullableText(reader, 2), area, ugr);
+                var record = new AutomonitoreoDto
+                {
+                    MonId = reader.GetInt64(0),
+                    MonEvaluacionId = evaluationId,
+                    MonEstadoRiesgo = NullableText(reader, 2) ?? string.Empty,
+                    MonEstadoContr = NullableText(reader, 3) ?? string.Empty,
+                    MonResultado = NullableText(reader, 4) ?? string.Empty,
+                    MonUsrId = reader.GetInt64(5),
+                    MonFecha = reader.GetDateTime(6),
+                    MonObservacionesArea = area,
+                    MonObservacionesUgr = ugr
+                };
+                if (!automonitoreos.TryGetValue(evaluationId, out List<AutomonitoreoDto>? history))
+                    automonitoreos[evaluationId] = history = new List<AutomonitoreoDto>();
+                history.Add(record);
+            }
 
         var controlsByEvaluation = new Dictionary<long, Dictionary<long, ControlMonitoreoMatrizDto>>();
         string controlsSql = $@"SELECT c.CON_EVALUACION_ID,c.CON_ID,c.CON_TIPO,c.CON_DESCRIPCION,c.CON_ESTADO_MONITOREO,c.CON_EFECTIVIDAD_MONITOREO,e.EVI_ID,e.EVI_NOMBRE_ARCHIVO,e.EVI_FECHA_CREACION
@@ -265,7 +297,11 @@ ORDER BY c.CON_EVALUACION_ID,c.CON_ID,e.EVI_FECHA_CREACION,e.EVI_ID";
                     ? controls.Values.OrderBy(control => control.ControlId).ToArray() : Array.Empty<ControlMonitoreoMatrizDto>()
             };
         }
-        return result;
+        return new MonitoringBatchResult(
+            result,
+            automonitoreos.ToDictionary(
+                entry => entry.Key,
+                entry => (IReadOnlyList<AutomonitoreoDto>)entry.Value));
     }
 
     private static InClause BuildInClause(IReadOnlyList<long> values, string prefix)
