@@ -1,0 +1,76 @@
+# Issue #66 — P12 Exportaciones PDF y Excel
+
+**Autor:** COD
+**Fecha local:** 2026-12-22 (America/Tegucigalpa; UTC-06:00)
+**Rama:** `desarrollo`
+**Estado de este expediente:** `GITHUB_ACTIONS_PENDING_AT_COMMIT`
+**P13:** `NOT_AUTHORIZED`
+
+## Identidad, respaldo y límites
+
+- Orden ejecutada: [Issue #66, comentario 7953060901](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7953060901).
+- SHA base local y remoto confirmado: `89c22a42957429a08e6374bd99d4282d0d60383e`.
+- Quality Gate base: [50974603597](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50974603597), `SUCCESS` para la base anterior. No se atribuye ese resultado al código P12.
+- Ref de respaldo remoto verificada por `git ls-remote`: `respaldo/issue-66-p12-20261222` → `89c22a42957429a08e6374bd99d4282d0d60383e`.
+- Bundle local completo: `git bundle verify` confirmó que contiene `refs/heads/desarrollo` en el SHA base y el historial completo. SHA-256: `056511ED2750C9BAFE331DDA618EC0E6DD69D96CA689F6AF792970CBFD968B87`. Para recuperación, verificar el bundle y clonar su ref `desarrollo` en un directorio vacío; conservar el checkout actual y no usar `reset --hard`.
+- El checkout siguió en `desarrollo`, sin divergencia con `origin/desarrollo` al comenzar. Los archivos locales no relacionados permanecieron fuera del stage.
+- **Cambios prohibidos realizados:** ninguno en Oracle institucional, DDL/DML, `main`, producción, formularios, recursos de cálculo, permisos o motor matemático.
+
+## Causa raíz y corrección
+
+Las descargas de Evaluaciones Consolidadas ya tenían una consulta de exportación sin paginación, con los filtros de la consulta aplicada. Sin embargo, los endpoints del controlador enviaban todas las filas al contrato institucional fijo de 82 campos. Ese contrato no describe formularios dinámicos como Prueba v2 ni conserva sus definiciones históricas exactas. P07 ya disponía de la proyección dinámica versionada, pero P06 no la consumía al exportar.
+
+El commit de código `655747358e9884158d88bbaf544b338eb91d4bf2` incorpora la proyección P07 exacta para cada `EVA_ID`; conserva P08 de 82 campos únicamente cuando la definición acredita ese contrato y carga las relaciones P10 por lote para esas mismas evaluaciones. Los archivos se agrupan por `(FAM_ID, VER_ID)`, cada grupo usa solo su esquema y la generación falla cerrada ante una identidad, versión, esquema o relación incompleta o inconsistente. Los datos matemáticos se leen de los cálculos persistidos; no se recalculan.
+
+## Mapa técnico y evidencias de código
+
+| Componente | Símbolos/rutas | Papel en P12 |
+|---|---|---|
+| Frontend existente, sin cambios | `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.ts:2701-2705`; `data-access/matrices-riesgos.service.ts:627-640` | Descarga PDF/XLSX desde el snapshot aplicado de la pestaña consolidada; serializa los filtros sin opciones accesorias. |
+| Consulta de exportación | `MatricesRiesgosAppService.ListarEvaluacionesConsolidadasParaExportacionAsync` (`backend/RL.API/Features/MatricesRiesgos/Application/MatricesRiesgosAppService.cs:644-646`); `MatricesRiesgosRepository.ListarEvaluacionesConsolidadasParaExportacionAsync` (`.../Persistence/MatricesRiesgosRepository.cs:2912-2924`) | Mantiene criterios y orden del filtro y omite la paginación visual. El controlador exige `Items.Count == TotalEvaluaciones`. |
+| Protección HTTP | `MatricesRiesgosReportesController` (`backend/RL.API/Features/MatricesRiesgos/MatricesRiesgosReportesController.cs:12-17, 89-108`) | Conserva autenticación, módulo 10, alcance de registrador y auditoría en rutas PDF/XLSX. |
+| Preparación por evaluación | `ExportarEvaluacionesConsolidadasAsync` (`.../MatricesRiesgosReportesController.cs:106-254`) | Usa la identidad de sesión, `IDynamicEvaluationProjectionService.GetManyAsync` y `IInstitutionalProjectionReadRepository.ReadManyAsync`; verifica el conjunto exacto de IDs y que riesgo/ancestro coincidan. Solo envía al lector P08 los IDs que acreditan el contrato institucional 82. |
+| Exportador existente | `CrearExcelEvaluacionesConsolidadasAsync`, `CrearPdfEvaluacionesConsolidadasAsync`, `CrearGrupos`, `CrearRegistrosRelacionados`, `EnsureExcelLimits`, `EnsureExcelSheetText` (`backend/RL.API/Features/MatricesRiesgos/Application/MatricesRiesgosReportExportService.cs:145-190, 191-519, 521-721, 922-986`) | Mantiene el exportador institucional y añade el formato dinámico consolidado, agrupamiento, validaciones físicas, protección de XML e integridad de relaciones. Las rutas legacy `consolidado.xlsx/.pdf` permanecen intactas. |
+| P08/P10 en lote | `InstitutionalProjectionReadRepository.ReadManyAsync` y `ReadMonitoringBatchAsync` (`backend/RL.API/Features/MatricesRiesgos/Persistence/InstitutionalProjectionReadRepository.cs:37-94, 218-302`) | Conserva la lectura acotada por lote/IDs y expone el historial de automonitoreo en la proyección interna. No consulta ni modifica datos fuera de los IDs de exportación. |
+| DI | `Program.cs:219-224` | Registra la proyección dinámica P07 y mantiene el repositorio/servicio institucional P08 existente. |
+
+## Matriz de requisitos y estado de evidencia
+
+| Requisito | Implementación y prueba prevista | Evidencia al preparar el push |
+|---|---|---|
+| Exportar todas las filas autorizadas, mismo orden e IDs | Consulta sin paginar, control total/filas y resumen con referencia de hoja/fila. | Código revisado; pruebas nuevas `FifteenFilteredEvaluations_ArePresentInTheExportNotOnlyTheVisiblePage` y escenarios Excel/PDF pendientes de CI. |
+| Aislar familia y versión, incluida versión histórica | Hojas/secciones por FAM_ID+VER_ID; verificación exacta de metadatos, firma del esquema e IDs. | Pruebas físicas mixed-family/historical y el fixture Oracle XE sintético P10 están agregados; **no ejecutados localmente**. |
+| Mantener contrato institucional de 82 campos | Solo se usa P08 cuando P07 marca `EsContratoInstitucional82`; orden validado contra el catálogo acreditado. | Prueba `InstitutionalContract_UsesOnlyTheAccreditedOrdered82FieldProjection` y extracción Oracle XE sintética pendientes de CI. |
+| Formularios genéricos con distintos tamaños | Los campos se extraen por sección/orden; los estados de campo se presentan aparte del valor tipado. | Teoría física para 10, 15, 25 y 150 campos pendiente de CI. |
+| Colecciones P10 completas y vinculadas | Controles, planes, actividades, automonitoreos, alertas, controles de monitoreo y evidencias se exportan con EVA_ID, entidad, padre/ordinal, campos, estado y procedencia. Las evidencias incluyen nombre y fecha, no contenido binario, ruta física ni hash. | El test Oracle XE sintético crea relaciones para dos evaluaciones, genera PDF/XLSX físicos y coteja asociaciones y contenido; pendiente de CI. |
+| Tipos, Unicode, null/vacío/cero/false/no aplica e injection | Valor tipado + presentación + estado; texto de usuario en celdas inline string; se valida límite/Unicode XML y se falla sin truncar. | Pruebas físicas, fórmula como literal, caracteres XML inválidos y límite Excel pendientes de CI. |
+| PDF legible y paginado | Usa el documento institucional, separa versiones, conserva EVA_ID en tablas y divide valores largos en filas continuadas. | Extracción de PDF multipágina con 150 campos y fixture Oracle XE, pendientes de CI. Aceptación visual manual de Javier, pendiente. |
+| Multiusuario/BOLA/privacidad | Las autorizaciones y el alcance P11 permanecen en el controlador/consulta; las proyecciones y relaciones reciben el user ID efectivo y los IDs de resultados autorizados. No se incluyen rutas, hashes ni archivos privados. | Suites de regresión P11 y batch existentes más los tests de exportación se delegan a GHA; aún no ejecutados para este SHA. |
+| Paridad institucional previa | Los cinco pares institucionales, exportadores legacy y pruebas de paridad existente no se alteran. | Control `Certify 5 institutional PDF/Excel report pairs physical parity` del workflow aplicable; pendiente de GHA. |
+
+## Pruebas y controles
+
+**Ejecutado en esta intervención:** inspección del código y diffs; `git diff --check` aprobó sin errores (Git informó solo conversión LF/CRLF); verificación del HEAD local/remoto, respaldo remoto, `git bundle verify` y SHA-256.
+
+**No ejecutado localmente por orden:** pruebas, compilaciones, restore, lint, Docker, Oracle XE, Playwright y llamadas HTTP. No se afirma integración o aprobación local.
+
+**Delegado al Quality Gate de GitHub Actions del SHA final:** `MatricesRiesgosPhase11ReportExportTests`, `MatricesRiesgosBatchExportTests`, `MatricesReportParityPhysicalExtractionTests`, `InstitutionalProjectionBatchServiceTests`, nuevas pruebas P12 y `InstitutionalProjectionOracleIntegrationTests` contra Oracle XE sintético aislado. Resultado, conteos, seguridad, hashes del artefacto CI y URL exacta se registrarán en el comentario final de la Issue después de observar el run. En este commit documental el Gate está pendiente.
+
+## Límites, riesgos y UAT
+
+- No se verificó aquí un formulario institucional de 82 campos contra Oracle institucional; el Gate usa únicamente fixtures sintéticos de XE y preserva el contrato previamente acreditado.
+- Los historiales se consumen por ID de versión persistido. No se reconstruyen evaluaciones, campos ni cálculos históricos ausentes.
+- Las hojas Excel respetan límites físicos y no truncan textos: una entrada que exceda un límite produce fallo cerrado, nunca un archivo anunciado como completo.
+- Pendiente de Javier: descargar PDF y Excel desde la pestaña Consolidada con una evaluación Prueba v2 y una versión LA/FT histórica autorizadas; comparar filtros, EVA_ID, orden, columnas/campos y valores, totales, legibilidad/paginación y ausencia de datos técnicos privados. No crear ni publicar datos institucionales.
+- Pendiente de CHAT: revisión independiente de CI y expediente. No se declara aceptación ni cierre de P12.
+
+## Continuidad
+
+`SOURCE_CODE_SHA=655747358e9884158d88bbaf544b338eb91d4bf2`
+`EVIDENCE_COMMIT_SHA=RECORDED_IN_FINAL_ISSUE_HANDOFF`
+`GITHUB_REMOTE_VERIFIED=PENDING_SINGLE_PUSH_AND_READBACK`
+`QUALITY_GATE=PENDING_FOR_FINAL_SHA`
+`SECURITY_SCAN=PENDING_QUALITY_GATE`
+`REVIEW_READY=READY_FOR_INDEPENDENT_REVIEW_AFTER_GATE`
+`P12=NOT_CERTIFIED; OWNER_UAT_PENDING; CHAT_REVIEW_PENDING`
+`P13=NOT_AUTHORIZED`
