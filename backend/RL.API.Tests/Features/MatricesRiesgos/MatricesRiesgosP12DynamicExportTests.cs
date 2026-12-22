@@ -98,7 +98,7 @@ public sealed class MatricesRiesgosP12DynamicExportTests
             Assert.StartsWith("%PDF-1.4", pdfBytes, StringComparison.Ordinal);
             Assert.Contains("701", pdfBytes, StringComparison.Ordinal);
             Assert.Contains("702", pdfBytes, StringComparison.Ordinal);
-            Assert.Contains("Familia / Riesgo", pdfBytes, StringComparison.Ordinal);
+            Assert.Contains("FAMILIA / RIESGO", pdfBytes, StringComparison.Ordinal);
             Assert.Contains("Campo nuevo V2", pdfBytes, StringComparison.Ordinal);
             Assert.Contains("No aplica", pdfBytes, StringComparison.Ordinal);
             Assert.Contains("Modo=TODAS", pdfBytes, StringComparison.Ordinal);
