@@ -1,0 +1,52 @@
+# Issue #66 — P11-R12: usos de recursos en consulta de versión exacta
+
+- **Autor:** COD
+- **Fecha local:** 2026-12-21 19:07 -06:00
+- **Rama:** `desarrollo`
+- **SHA base:** `a67de3dca4db54afb59a95a648b4217164fa1fa4`
+- **SOURCE_CODE_SHA:** `9716a799b03d862e0ead0cbcd3d96b9407196dd3`
+- **EVIDENCE_COMMIT_SHA:** registrado en el comentario de cierre de la Issue #66 tras el push.
+- **Issue y orden:** [Issue #66, orden 7932015616](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7932015616).
+- **Estado de revisión:** listo para verificación de CI y UAT de Javier. P11 no está cerrado ni certificado; P12 no está autorizado.
+
+## Alcance y cambios
+
+Se retiraron los listados duplicados de usos del panel principal para fórmulas, funciones y parámetros. Las listas de versiones, acciones, estados y demás controles permanecen. La vista existente de consulta de versión exacta presenta al final del cuerpo desplazable los usos/dependencias y los usos en formularios, con contadores por categoría.
+
+Las relaciones se restringen a la versión persistida que abrió el modal: `formulaVersionId` para usos en formularios y `recursoVersionId` para referencias a funciones o parámetros. Las dependencias directas provienen de la publicación de esa versión. Para llegar desde funciones/parámetros hasta formularios, se recorren los pins de recursos consumidores y se consultan los usos de las versiones exactas de fórmula. Los resultados se deduplican por el identificador existente de uso.
+
+Los contadores cero y los mensajes de ausencia solo aparecen después de verificar las respuestas. Los fallos de consulta conservan sus estados de error y no se presentan como cero. Se conserva la protección contra respuestas tardías al cambiar la selección o cerrar el modal.
+
+No se modificaron endpoints, DTO/API, servicios backend, persistencia, motor de cálculo, permisos ni formularios de creación. Catálogos no se cambiaron: su panel no presentaba una duplicación equivalente en el alcance examinado. Oracle institucional, `main` y producción no fueron modificados.
+
+## Evidencia y respaldo
+
+- Ref remota preintervención `respaldo/issue-66-usos-modal-20261221` verificada en `a67de3dca4db54afb59a95a648b4217164fa1fa4`; `HEAD` local y remoto coincidían con ese SHA.
+- Bundle íntegro: `database_custodia_local/Respaldos/Issue-66-Punto-11/issue66-p11-r12-baseline-a67de3dca4db54afb59a95a648b4217164fa1fa4.bundle`; `git bundle verify` informó historial completo. SHA-256: `872538D66EF0F5AC78DD4CD8F5B0CE51CEFB117BC5DCB7FEF9EE8E6DE2F33181`.
+- El diff local de código se custodió antes de modificar documentación en `database_custodia_local/Respaldos/Issue-66-Punto-11/issue66-p11-r12-local-delta-pre-docs.patch`. `git apply --check --reverse` verificó que puede revertirse sobre el estado de trabajo. SHA-256 al cerrar el delta de código: `731E7E157B9552A74801486047A6467CDF6A0270340A5D83575ECAF4628DF301`.
+- Se preservaron fuera del stage todos los archivos locales ajenos/no rastreados. `git pull --ff-only origin desarrollo` terminó `Already up to date`.
+
+## Archivos fuente del delta
+
+1. `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/configuracion-calculo/configuracion-calculo.component.html`
+2. `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/configuracion-calculo/configuracion-calculo.component.ts`
+3. `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/configuracion-calculo/configuracion-calculo.component.spec.ts`
+
+## Verificación y límites
+
+- **Inspección estática:** revisión del diff y de las rutas/contratos existentes; `git diff --check` y `git diff --cached --check` sin errores.
+- **Regresiones añadidas/actualizadas para CI:** ausencia de duplicados en el panel principal; relación exacta histórica; contadores de dependencias/usos/formularios; estado de cero únicamente tras verificación; respuesta tardía tras cambio rápido de versión y tras cerrar el modal; campos de consulta de solo lectura.
+- **Pruebas locales:** no ejecutadas conforme a la orden vigente. No se ejecutaron build, lint, Docker, Playwright ni Oracle local.
+- **Quality Gate:** pendiente de lectura para el SHA publicado. Este expediente no anticipa PASS.
+- **Datos reales:** el comentario de la Issue reporta 23 usos para IFERROR v1. No se consultó Oracle ni se ejecutó una petición contra datos institucionales; por ello el total actual de 23 queda reportado, no reproducido. El filtro conserva todas las filas que el endpoint existente devuelve para el `recursoVersionId` exacto; no hay cifra codificada.
+- **UAT:** Javier debe verificar visualmente las vistas y el dato observado de IFERROR v1. CHAT debe realizar su revisión independiente.
+
+## Procedencia
+
+- **Primaria:** orden publicada por el propietario en la Issue #66; commit fuente y diff versionados en este repositorio.
+- **Interpretación técnica:** los criterios de filtrado y las condiciones de presentación se derivan de los DTO y servicios existentes, sin introducir contratos nuevos.
+- **No incluidos:** datos personales, secretos, credenciales, dumps, trazas operativas o conexiones.
+
+## Estado de publicación
+
+El código fuente está comprometido localmente en `9716a799b03d862e0ead0cbcd3d96b9407196dd3`. Se publicarán código y expediente mediante un único push selectivo a `origin/desarrollo`; después se verificará el SHA remoto y se registrará el resultado real del Gate en el comentario de cierre. `GITHUB_REMOTE_VERIFIED=PENDING`; `QUALITY_GATE=PENDING`; `SECURITY_SCAN=PENDING_GATE`; `REVIEW_READY=YES_FOR_CHAT_AND_OWNER_UAT_AFTER_GATE`.

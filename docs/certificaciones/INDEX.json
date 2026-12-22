@@ -5,6 +5,41 @@
   "issue": 23,
   "entries": [
     {
+      "id": "ISSUE-66-P11-R12-USOS-MODAL-20261221",
+      "path": "ISSUE-66-P11-R12-USOS-MODAL-2026-12-21/expediente.md",
+      "status": "PUBLISHED_WAITING_QUALITY_GATE",
+      "author": "COD",
+      "base_sha": "a67de3dca4db54afb59a95a648b4217164fa1fa4",
+      "source_code_sha": "9716a799b03d862e0ead0cbcd3d96b9407196dd3",
+      "evidence_commit_sha": "POST_PUBLICATION_SHA_REPORTED_IN_ISSUE_HANDOFF",
+      "evidence_sha256": "E51C91CE31C86370624015292732A5E1B1EDD1ACFF7B1D4725DCBF06163C688D",
+      "evidence_manifest": "ISSUE-66-P11-R12-USOS-MODAL-2026-12-21/SHA256SUMS.txt",
+      "issue": "https://github.com/jmejia31/RIESGO_LAVADO/issues/66",
+      "order_url": "https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7932015616",
+      "github_evidence_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/ISSUE-66-P11-R12-USOS-MODAL-2026-12-21/expediente.md",
+      "github_evidence_index_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/INDEX.json",
+      "github_signoff_url": "https://github.com/jmejia31/RIESGO_LAVADO/issues/66",
+      "github_remote_verified": "PENDING_PUSH_READBACK",
+      "quality_gate_status": "PENDING_SOURCE_SHA_9716A799B03D862E0EAD0CBCD3D96B9407196DD3",
+      "quality_gate_run_id": null,
+      "quality_gate_sha": "9716a799b03d862e0ead0cbcd3d96b9407196dd3",
+      "quality_gate_url": null,
+      "security_scan": "PENDING_GITHUB_ACTIONS",
+      "review_ready": "PENDING_GATE_THEN_CHAT_REVIEW_AND_OWNER_UAT",
+      "local_tests": "NOT_EXECUTED_BY_EXPLICIT_ORDER",
+      "local_diff_check": "PASS",
+      "oracle_institutional_writes": 0,
+      "main_modified": false,
+      "production_modified": false,
+      "p11_closed": false,
+      "p11_certified": false,
+      "p12": "NOT_AUTHORIZED",
+      "remote_backup_ref": "respaldo/issue-66-usos-modal-20261221",
+      "remote_backup_sha": "a67de3dca4db54afb59a95a648b4217164fa1fa4",
+      "backup_bundle_sha256": "872538D66EF0F5AC78DD4CD8F5B0CE51CEFB117BC5DCB7FEF9EE8E6DE2F33181",
+      "local_delta_patch_sha256": "731E7E157B9552A74801486047A6467CDF6A0270340A5D83575ECAF4628DF301"
+    },
+    {
       "id": "B03-GLOBAL-AUDIT-20261124",
       "path": "B03_ACTA_AUDITORIA_GLOBAL_FINAL.docx",
       "status": "TECHNICALLY_RECONCILED_WITH_LIMITATIONS",
@@ -1185,5 +1220,5 @@
     }
   ],
   "last_updated": "2026-12-21",
-  "last_update_note": "Issue #66 P11-R11: Quality Gate 50813981005, reintento del job, aprobó sobre SOURCE_CODE_SHA 7441d858d9c4da0d8e424bb3adb5cec6c346c41e. UAT de Javier y revisión CHAT siguen pendientes; P11 no se cierra y P12 no se inicia."
+  "last_update_note": "Issue #66 P11-R12: se retiraron listas duplicadas del panel principal y se preservan las relaciones exactas en los modales de versión. SOURCE_CODE_SHA 9716a799b03d862e0ead0cbcd3d96b9407196dd3; Gate pendiente de CI."
 }

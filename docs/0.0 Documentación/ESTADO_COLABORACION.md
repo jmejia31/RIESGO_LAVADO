@@ -1,3 +1,12 @@
+# ESTADO VIGENTE — COD — Issue #66 P11-R12: usos y dependencias por versión exacta (2026-12-21 19:07 -06:00)
+
+- **Rama y base:** `desarrollo`; HEAD inicial local y remoto `a67de3dca4db54afb59a95a648b4217164fa1fa4`; `git pull --ff-only` confirmó sin divergencia. Respaldo remoto y bundle local verificados. Diff local reversible custodiado antes de continuar.
+- **Código fuente:** `SOURCE_CODE_SHA=9716a799b03d862e0ead0cbcd3d96b9407196dd3`, commit local. Panel principal deja de repetir usos de fórmulas, funciones y parámetros. Modal de versión exacta muestra dependencias/usos y usos en formularios con contadores. Respuestas no verificadas siguen en error y no se convierten en cero; filtro por ID persistido protege históricos. Catálogos y demás funcionalidades aprobadas preservados.
+- **Archivos:** plantilla, componente y spec de `configuracion-calculo`; expediente/sidecar, índice de certificaciones, bitácora y este estado. No se stagearon no rastreados ajenos.
+- **Verificación:** inspección estática y `git diff --check` PASS. Pruebas locales, builds, lint, Docker, Playwright y Oracle local no ejecutados por prohibición de la orden. GitHub Actions del SHA publicado aún pendiente; no se declara PASS.
+- **Integridad:** sin cambios en API/backend/Oracle institucional, permisos, motor, datos, formularios de creación, `main` o producción. El total de 23 usos de IFERROR v1 fue reportado en la Issue y no se volvió a consultar; no se afirma reproducción.
+- **Continuación exacta:** revisar staging documental, efectuar el push selectivo único de commits fuente/documentación, verificar `origin/desarrollo`, esperar/leer el Gate automático del SHA efectivo y publicar el resultado en Issue #66. Javier: UAT visual pendiente; CHAT: revisión independiente pendiente. `P11_CLOSED=NO`; `P11_CERTIFIED=NO`; `P12=NOT_AUTHORIZED`.
+
 # ESTADO VIGENTE — COD — Issue #66 P11-R11: CI del SHA publicado (2026-12-21 08:30 -06:00)
 
 - **Rama y SHA:** `desarrollo`; `HEAD` local y `origin/desarrollo` verificados en `7441d858d9c4da0d8e424bb3adb5cec6c346c41e`. El respaldo de continuidad R11 sigue recuperable; SHA-256 `4184C887357698F833D122E8426F3F28AFB806E2DFC567C04B62DCA1E4115C4B`, ref remota `bae24aff5132ffccd94e2f9f9a250df7d986547c`.
