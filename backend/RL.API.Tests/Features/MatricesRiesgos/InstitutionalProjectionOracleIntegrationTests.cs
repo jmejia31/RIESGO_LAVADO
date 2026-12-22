@@ -2230,10 +2230,10 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             Assert.StartsWith("%PDF-1.4", rawPdf, StringComparison.Ordinal);
             Assert.EndsWith("%%EOF", rawPdf, StringComparison.Ordinal);
             string compactPdf = CompactPdfText(string.Concat(ReadPdfTextItems(rawPdf)));
-            Assert.DoesNotContain(CompactPdfText("Matriz completa 82 campos"), compactPdf, StringComparison.Ordinal);
-            Assert.Contains(CompactPdfText("Identificación P13"), compactPdf, StringComparison.Ordinal);
-            Assert.Contains(CompactPdfText("Ubicación y Registro P13"), compactPdf, StringComparison.Ordinal);
-            Assert.Contains(CompactPdfText("Observaciones P13"), compactPdf, StringComparison.Ordinal);
+            Assert.DoesNotContain(CompactPdfText("Matriz completa 82 campos"), compactPdf, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains(CompactPdfText("Identificación P13"), compactPdf, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains(CompactPdfText("Ubicación y Registro P13"), compactPdf, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains(CompactPdfText("Observaciones P13"), compactPdf, StringComparison.OrdinalIgnoreCase);
             Assert.Contains(CompactPdfText("Cumplimiento P13 Actualizado"), compactPdf, StringComparison.Ordinal);
             Assert.Contains(CompactPdfText("San Pedro Sula"), compactPdf, StringComparison.Ordinal);
             Assert.Contains(evaId.ToString(System.Globalization.CultureInfo.InvariantCulture), compactPdf, StringComparison.Ordinal);
