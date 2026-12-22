@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Observable, catchError, firstValueFrom, forkJoin, map, of, throwError } from 'rxjs';
+import { Observable, catchError, firstValueFrom, forkJoin, from, map, of, switchMap, throwError } from 'rxjs';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
 import { AuthService } from '../../../../../core/auth/auth.service';
@@ -181,8 +181,19 @@ interface VersionDetailView {
   publicacionError: string | null;
   usosFormula: FormulaUsageDto[];
   usosRecurso: RecursoCalculoUsoDto[];
+  usosRecursoVerificados: boolean;
+  usosRecursoError: string | null;
+  usosFormularioVerificados: boolean;
+  usosFormularioError: string | null;
   cargando: boolean;
   error: string | null;
+}
+
+interface VersionRelationsView {
+  usosRecurso: RecursoCalculoUsoDto[];
+  usosFormulario: FormulaUsageDto[];
+  usosRecursoError: string | null;
+  usosFormularioError: string | null;
 }
 
 import { ActionIconComponent, ActionIconName } from '../../../../../shared/components/action-icon/action-icon.component';
@@ -235,6 +246,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
   readonly formulaSeleccionada = signal<FormulaDto | null>(null);
   readonly formulaVersiones = signal<FormulaVersionDto[]>([]);
   readonly formulaUsages = signal<FormulaUsageDto[]>([]);
+  readonly formulaUsagesVerificadas = signal(false);
   readonly funcionUsages = signal<RecursoCalculoUsoDto[]>([]);
   readonly funcionUsagesCargando = signal(false);
   readonly funcionUsagesVerificadas = signal(false);
@@ -1000,21 +1012,29 @@ export class ConfiguracionCalculoComponent implements OnInit {
       vigencia: this.etiquetaVigenciaVersion(version, this.formulaVersiones(), master.estado === 'ACTIVE'),
       formula: version, funcion: null, parametro: null, catalogo: null, argumentos: [], argumentosError: null, publicacion: null, publicacionError: null,
       usosFormula: this.formulaUsages().filter(usage => usage.formulaVersionId === version.id), usosRecurso: [],
+      usosRecursoVerificados: true, usosRecursoError: null,
+      usosFormularioVerificados: false, usosFormularioError: null,
       cargando: true, error: null
     };
-    this.cargarDetalleVersion(target, this.config.obtenerDetallePublicacion('FORMULA', version.id));
+    this.cargarDetalleVersion(target, this.config.obtenerDetallePublicacion('FORMULA', version.id),
+      this.cargarRelacionesFormulaVersion(master.id, version.id));
   }
 
   abrirDetalleFuncion(version: FuncionVersionDto): void {
     const master = this.funcionSeleccionada();
     if (!master) return;
+    const usosRecursoVerificados = this.funcionUsagesVerificadas();
+    const usosRecurso = this.funcionUsages().filter(usage => usage.recursoVersionId === version.id);
+    const relaciones = this.cargarRelacionesRecursoVersion('FUNCTION', master.id, version.id, this.funcionUsages(), usosRecursoVerificados);
     const target: VersionDetailView = {
       tipo: 'FUNCTION', versionId: version.id, codigo: master.codigo, nombre: master.nombre, descripcion: master.descripcion ?? null,
       categoria: master.categoria ?? null,
       version: version.version, estado: version.estado,
       vigencia: this.etiquetaVigenciaVersion(version, this.funcionVersiones(), master.estado === 'ACTIVE'),
       formula: null, funcion: version, parametro: null, catalogo: null, argumentos: [], argumentosError: null, publicacion: null, publicacionError: null,
-      usosFormula: [], usosRecurso: this.funcionUsages().filter(usage => usage.recursoVersionId === version.id),
+      usosFormula: [], usosRecurso,
+      usosRecursoVerificados, usosRecursoError: this.funcionUsagesError(),
+      usosFormularioVerificados: false, usosFormularioError: null,
       cargando: true, error: null
     };
     const seq = ++this.solicitudVersionDetalleSeq;
@@ -1029,12 +1049,19 @@ export class ConfiguracionCalculoComponent implements OnInit {
       argumentos: this.config.listarFuncionArgumentos(version.id).pipe(catchError(error => {
         argumentosError = this.mensajeError(error, 'No se pudieron consultar los argumentos de esta versión.');
         return of([] as FuncionArgumentoDto[]);
-      }))
+      })),
+      relaciones
     }).subscribe({
       next: data => {
         if (seq !== this.solicitudVersionDetalleSeq) return;
-        this.detalleVersion.set({ ...target, publicacion: data.publicacion, publicacionError, argumentos: data.argumentos, argumentosError, cargando: false });
-        if (publicacionError || argumentosError) this.notificarErrorDetalleVersion();
+        this.detalleVersion.set({ ...target, publicacion: data.publicacion, publicacionError, argumentos: data.argumentos, argumentosError,
+          usosRecurso: data.relaciones.usosRecurso,
+          usosRecursoVerificados: !data.relaciones.usosRecursoError,
+          usosRecursoError: data.relaciones.usosRecursoError,
+          usosFormula: data.relaciones.usosFormulario,
+          usosFormularioVerificados: !data.relaciones.usosRecursoError && !data.relaciones.usosFormularioError,
+          usosFormularioError: data.relaciones.usosFormularioError, cargando: false });
+        if (publicacionError || argumentosError || data.relaciones.usosRecursoError || data.relaciones.usosFormularioError) this.notificarErrorDetalleVersion();
       },
       error: error => { if (seq === this.solicitudVersionDetalleSeq) this.detalleVersion.set({ ...target, cargando: false, error: this.mensajeError(error, 'No se pudo consultar la versión exacta de la función.') }); }
     });
@@ -1043,23 +1070,50 @@ export class ConfiguracionCalculoComponent implements OnInit {
   abrirDetalleParametro(version: ParametroVersionDto): void {
     const master = this.parametroSeleccionado();
     if (!master) return;
+    const usosRecursoVerificados = this.parametroUsagesVerificadas();
+    const usosRecurso = this.parametroUsages().filter(usage => usage.recursoVersionId === version.id);
+    const relaciones = this.cargarRelacionesRecursoVersion('PARAMETER', master.id, version.id, this.parametroUsages(), usosRecursoVerificados);
     const target: VersionDetailView = {
       tipo: 'PARAMETER', versionId: version.id, codigo: master.codigo, nombre: master.nombre, descripcion: master.descripcion ?? null,
       categoria: null,
       version: version.version, estado: version.estado,
       vigencia: this.etiquetaVigenciaVersion(version, this.parametroVersiones(), master.estado === 'ACTIVE'),
       formula: null, funcion: null, parametro: version, catalogo: null, argumentos: [], argumentosError: null, publicacion: null, publicacionError: null,
-      usosFormula: [], usosRecurso: this.parametroUsages().filter(usage => usage.recursoVersionId === version.id),
+      usosFormula: [], usosRecurso,
+      usosRecursoVerificados, usosRecursoError: this.parametroUsagesError(),
+      usosFormularioVerificados: false, usosFormularioError: null,
       cargando: true, error: null
     };
-    this.cargarDetalleVersion(target, this.config.obtenerDetallePublicacion('PARAMETER', version.id));
+    this.cargarDetalleVersion(target, this.config.obtenerDetallePublicacion('PARAMETER', version.id), relaciones);
   }
 
-  private cargarDetalleVersion(target: VersionDetailView, request: Observable<PublicacionRecursoDetalleDto>): void {
+  private cargarDetalleVersion(target: VersionDetailView, request: Observable<PublicacionRecursoDetalleDto>,
+    relaciones: Observable<VersionRelationsView> = of({
+      usosRecurso: target.usosRecurso, usosFormulario: target.usosFormula,
+      usosRecursoError: target.usosRecursoError, usosFormularioError: target.usosFormularioError
+    })): void {
     const seq = ++this.solicitudVersionDetalleSeq;
+    let publicacionError: string | null = null;
     this.detalleVersion.set(target);
-    request.subscribe({
-      next: publicacion => { if (seq === this.solicitudVersionDetalleSeq) this.detalleVersion.set({ ...target, publicacion, cargando: false }); },
+    forkJoin({
+      publicacion: request.pipe(catchError(error => {
+        publicacionError = this.mensajeError(error, 'No se pudieron verificar las dependencias de esta versión.');
+        return of(null);
+      })),
+      relaciones
+    }).subscribe({
+      next: data => {
+        if (seq !== this.solicitudVersionDetalleSeq) return;
+        this.detalleVersion.set({ ...target, publicacion: data.publicacion, publicacionError,
+          usosRecurso: data.relaciones.usosRecurso,
+          usosRecursoVerificados: !data.relaciones.usosRecursoError,
+          usosRecursoError: data.relaciones.usosRecursoError,
+          usosFormula: data.relaciones.usosFormulario,
+          usosFormularioVerificados: !data.relaciones.usosRecursoError
+            && (target.usosFormularioVerificados || !data.relaciones.usosFormularioError),
+          usosFormularioError: data.relaciones.usosFormularioError, cargando: false });
+        if (publicacionError || data.relaciones.usosRecursoError || data.relaciones.usosFormularioError) this.notificarErrorDetalleVersion();
+      },
       error: error => {
         if (seq !== this.solicitudVersionDetalleSeq) return;
         this.detalleVersion.set({ ...target, publicacionError: this.mensajeError(error, 'No se pudieron verificar las dependencias de esta versión.'), cargando: false });
@@ -1080,6 +1134,8 @@ export class ConfiguracionCalculoComponent implements OnInit {
       usosFormula: [],
       usosRecurso: this.catalogoUsages().filter(usage => usage.recursoVersionId === catalogo.id
         && (usage.revisionCatalogoId ?? null) === (catalogo.revisionCatalogoId ?? null)),
+      usosRecursoVerificados: this.catalogoUsagesVerificadas(), usosRecursoError: this.catalogoUsagesError(),
+      usosFormularioVerificados: false, usosFormularioError: null,
       cargando: false, error: null
     });
   }
@@ -1108,6 +1164,108 @@ export class ConfiguracionCalculoComponent implements OnInit {
       return uso.familiaNombre?.trim() || '';
     }
     return uso.consumidorNombre?.trim() || this.nombreMaestroCalculo(uso.consumidorTipo, uso.consumidorCodigo) || '';
+  }
+
+  usosRecursoVersion(detalle: VersionDetailView): RecursoCalculoUsoDto[] {
+    return detalle.usosRecurso.filter(uso => uso.consumidorTipo !== 'FORMULARIO');
+  }
+
+  private cargarRelacionesRecursoVersion(
+    tipo: 'FUNCTION' | 'PARAMETER',
+    masterId: number,
+    versionId: number,
+    usosCache: RecursoCalculoUsoDto[],
+    cacheVerificada: boolean
+  ): Observable<VersionRelationsView> {
+    const fuente = cacheVerificada ? of(usosCache) : this.config.listarRecursoUsages(tipo, masterId);
+    return fuente.pipe(
+      map(usos => usos.filter(uso => uso.recursoVersionId === versionId)),
+      switchMap(usosRecurso => this.usosFormularioPorDependencias(usosRecurso).pipe(
+        map(usosFormulario => ({ usosRecurso, usosFormulario, usosRecursoError: null, usosFormularioError: null })),
+        catchError(error => of({
+          usosRecurso,
+          usosFormulario: [],
+          usosRecursoError: null,
+          usosFormularioError: this.mensajeError(error, 'No se pudieron verificar los usos en formularios de esta versión.')
+        }))
+      )),
+      catchError(error => of({
+        usosRecurso: [],
+        usosFormulario: [],
+        usosRecursoError: this.mensajeError(error, 'No se pudieron verificar los usos de esta versión.'),
+        usosFormularioError: null
+      }))
+    );
+  }
+
+  private cargarRelacionesFormulaVersion(formulaId: number, versionId: number): Observable<VersionRelationsView> {
+    const fuente = this.formulaUsagesVerificadas() ? of(this.formulaUsages()) : this.config.listarFormulaUsages(formulaId);
+    return fuente.pipe(
+      map(usos => ({
+        usosRecurso: [],
+        usosFormulario: usos.filter(uso => uso.formulaVersionId === versionId),
+        usosRecursoError: null,
+        usosFormularioError: null
+      })),
+      catchError(error => of({
+        usosRecurso: [],
+        usosFormulario: [],
+        usosRecursoError: null,
+        usosFormularioError: this.mensajeError(error, 'No se pudieron verificar los usos en formularios de esta versión.')
+      }))
+    );
+  }
+
+  private usosFormularioPorDependencias(usos: RecursoCalculoUsoDto[]): Observable<FormulaUsageDto[]> {
+    return from(this.recolectarUsosFormulario(usos));
+  }
+
+  private async recolectarUsosFormulario(usos: RecursoCalculoUsoDto[]): Promise<FormulaUsageDto[]> {
+    const versionesFormulaPorId = new Map<number, Set<number>>();
+    const usosRecursoPorMaestro = new Map<string, Promise<RecursoCalculoUsoDto[]>>();
+    const versionesRecursoVisitadas = new Set<string>();
+    let pendientes = [...usos];
+
+    while (pendientes.length > 0) {
+      const siguientes: RecursoCalculoUsoDto[] = [];
+      for (const uso of pendientes) {
+        const tipo = uso.consumidorTipo.trim().toUpperCase();
+        const codigo = uso.consumidorCodigo.trim().toUpperCase();
+        if (tipo === 'FORMULA') {
+          const formula = this.formulas().find(item => item.codigo.trim().toUpperCase() === codigo);
+          if (!formula) throw new Error('No se pudo resolver una fórmula relacionada con esta versión.');
+          const versiones = versionesFormulaPorId.get(formula.id) ?? new Set<number>();
+          versiones.add(uso.consumidorVersionId);
+          versionesFormulaPorId.set(formula.id, versiones);
+          continue;
+        }
+        if (tipo !== 'FUNCTION' && tipo !== 'PARAMETER') continue;
+
+        const versionKey = `${tipo}:${uso.consumidorVersionId}`;
+        if (versionesRecursoVisitadas.has(versionKey)) continue;
+        versionesRecursoVisitadas.add(versionKey);
+        const maestro = tipo === 'FUNCTION'
+          ? this.funciones().find(item => item.codigo.trim().toUpperCase() === codigo)
+          : this.parametros().find(item => item.codigo.trim().toUpperCase() === codigo);
+        if (!maestro) throw new Error('No se pudo resolver un recurso relacionado con esta versión.');
+
+        const masterKey = `${tipo}:${maestro.id}`;
+        let consulta = usosRecursoPorMaestro.get(masterKey);
+        if (!consulta) {
+          consulta = firstValueFrom(this.config.listarRecursoUsages(tipo, maestro.id));
+          usosRecursoPorMaestro.set(masterKey, consulta);
+        }
+        const relaciones = await consulta;
+        siguientes.push(...relaciones.filter(relacion => relacion.recursoVersionId === uso.consumidorVersionId));
+      }
+      pendientes = siguientes;
+    }
+
+    const grupos = await Promise.all([...versionesFormulaPorId].map(async ([formulaId, versionIds]) => {
+      const relaciones = await firstValueFrom(this.config.listarFormulaUsages(formulaId));
+      return relaciones.filter(relacion => versionIds.has(relacion.formulaVersionId));
+    }));
+    return [...new Map(grupos.flat().map(uso => [uso.id, uso])).values()];
   }
 
   nombreFormulaUso(uso: FormulaUsageDto): string {
@@ -1266,6 +1424,8 @@ export class ConfiguracionCalculoComponent implements OnInit {
     this.conflictoConcurrencia.set(null);
     this.limpiarMensajes();
     this.limpiarContextoPublicacion();
+    this.formulaUsages.set([]);
+    this.formulaUsagesVerificadas.set(false);
     this.preservarScrollMaster(() => {
       this.formulaSeleccionada.set(item);
       this.cerrarEditorFormulaSinLimpiarMensajes();
@@ -1277,10 +1437,12 @@ export class ConfiguracionCalculoComponent implements OnInit {
         if (seq !== this.solicitudDetalleSeq) return;
         this.formulaVersiones.set(data.versiones);
         this.formulaUsages.set(data.usos);
+        this.formulaUsagesVerificadas.set(true);
       },
       error: error => {
         if (seq !== this.solicitudDetalleSeq) return;
-        this.establecerError(this.mensajeError(error, 'No se pudo cargar el detalle de la fórmula.'));
+        const message = this.mensajeError(error, 'No se pudo cargar el detalle de la fórmula.');
+        this.establecerError(message);
       }
     });
   }
@@ -2911,12 +3073,14 @@ export class ConfiguracionCalculoComponent implements OnInit {
             if (master) this.formulaSeleccionada.set(master);
             this.formulaVersiones.set(data.versiones);
             this.formulaUsages.set(data.usos);
+            this.formulaUsagesVerificadas.set(true);
             this.cerrarEditorFormulaSinLimpiarMensajes();
             this.sincronizando.set(false);
             this.establecerMensaje(textoExito);
           },
           error: error => {
             if (refreshSeq !== this.solicitudDetalleSeq) return;
+            this.formulaUsagesVerificadas.set(false);
             this.cerrarEditorFormulaSinLimpiarMensajes();
             this.fallar(error, 'Los cambios se guardaron, pero no se pudo actualizar la vista de la fórmula.', undefined, 'warning');
           }

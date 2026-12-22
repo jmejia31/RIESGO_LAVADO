@@ -101,22 +101,6 @@
                   </tbody>
                 </table>
               </div>
-              @if (formulaUsages().length > 0) {
-                <div class="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3">
-                  <h4 class="text-xs font-bold text-slate-800">Usos en formularios ({{ formulaUsages().length }})</h4>
-                  <ul class="mt-2 space-y-1 text-xs text-slate-600">
-                    @for (usage of formulaUsages(); track usage.id) {
-                      <li>
-                        @if (nombreCampoUso(usage); as campo) { <strong>{{ campo }}</strong> }
-                        @if (usage.formularioVersion !== null && usage.formularioVersion !== undefined) { · v{{ usage.formularioVersion }} }
-                        @if (usage.formularioEstado) { · {{ estadoLabel(usage.formularioEstado) }} }
-                        @if (nombreFormulaUso(usage); as nombreFormula) { · {{ nombreFormula }} v{{ usage.formulaVersion }} }
-                        @if (usage.familiaNombre) { · Familia {{ usage.familiaNombre }} }
-                      </li>
-                    }
-                  </ul>
-                </div>
-              }
             } @else { <div class="flex h-full min-h-64 items-center justify-center text-center text-sm text-slate-500">Seleccione una fórmula para consultar su información.</div> }
           </section>
         </div>
@@ -195,22 +179,6 @@
               }
               @if (funcionUsagesCargando()) { <p class="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs text-slate-500">Consultando dependencias publicadas verificadas…</p> }
               @if (funcionUsagesError()) { <p class="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800" role="alert">{{ funcionUsagesError() }}</p> }
-              @if (funcionUsagesVerificadas() && funcionUsages().length > 0) {
-                <div class="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3">
-                  <h4 class="text-xs font-bold text-slate-800">Usos y dependencias ({{ funcionUsages().length }})</h4>
-                  <ul class="mt-2 space-y-1 text-xs text-slate-600">
-                    @for (usage of funcionUsages(); track usoClave(usage)) {
-                      <li>
-                        @if (nombreUsoRecurso(usage); as nombre) { <strong>{{ nombre }}</strong> · }
-                        v{{ usage.formularioVersion ?? usage.consumidorVersion }}
-                        @if (usage.formularioEstado) { · {{ estadoLabel(usage.formularioEstado) }} }
-                        @if (usage.familiaNombre && usage.consumidorTipo !== 'FORMULARIO') { · Familia {{ usage.familiaNombre }} }
-                        @if (usage.campoNombre) { · Campo {{ usage.campoNombre }} }
-                      </li>
-                    }
-                  </ul>
-                </div>
-              }
             } @else { <div class="flex h-full min-h-64 items-center justify-center text-center text-sm text-slate-500">Seleccione una función para consultar su información.</div> }
           </section>
         </div>
@@ -258,22 +226,6 @@
                @if (modoParametroMetadata()) { <div class="mt-4 grid gap-3 rounded-xl border border-ihss-200 bg-ihss-50/30 p-3 sm:grid-cols-2"><label class="text-xs font-semibold">Nombre<input [(ngModel)]="parametroMetadataForm.nombre" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label><label class="text-xs font-semibold">Descripción<textarea [(ngModel)]="parametroMetadataForm.descripcion" rows="2" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"></textarea></label><div class="flex items-center gap-2 sm:col-span-2"><button type="button" [disabled]="operacionEnCurso() || !metadataFormularioValido(parametroMetadataForm)" (click)="guardarParametroMetadata()" class="config-icon-button config-icon-button--primary" aria-label="Guardar metadatos de parámetro" title="Guardar metadatos de parámetro"><app-action-icon action="save"></app-action-icon></button><button type="button" [disabled]="operacionEnCurso()" (click)="modoParametroMetadata.set(false)" class="config-icon-button config-icon-button--muted" aria-label="Cancelar metadatos de parámetro" title="Cancelar"><app-action-icon action="cancel"></app-action-icon></button></div></div> }
               @if (parametroUsagesCargando()) { <p class="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs text-slate-500">Consultando dependencias publicadas verificadas…</p> }
               @if (parametroUsagesError()) { <p class="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800" role="alert">{{ parametroUsagesError() }}</p> }
-              @if (parametroUsagesVerificadas() && parametroUsages().length > 0) {
-                <div class="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3">
-                  <h4 class="text-xs font-bold text-slate-800">Usos y dependencias ({{ parametroUsages().length }})</h4>
-                  <ul class="mt-2 space-y-1 text-xs text-slate-600">
-                    @for (usage of parametroUsages(); track usoClave(usage)) {
-                      <li>
-                        @if (nombreUsoRecurso(usage); as nombre) { <strong>{{ nombre }}</strong> · }
-                        v{{ usage.formularioVersion ?? usage.consumidorVersion }}
-                        @if (usage.formularioEstado) { · {{ estadoLabel(usage.formularioEstado) }} }
-                        @if (usage.familiaNombre && usage.consumidorTipo !== 'FORMULARIO') { · Familia {{ usage.familiaNombre }} }
-                        @if (usage.campoNombre) { · Campo {{ usage.campoNombre }} }
-                      </li>
-                    }
-                  </ul>
-                </div>
-              }
               <div class="mt-4 config-version-list-scroll">
                 <table class="w-full text-left text-xs">
                   <thead class="border-b border-slate-200 text-slate-500"><tr><th class="px-2 py-2">Versión</th><th class="px-2 py-2">Tipo</th><th class="px-2 py-2">Valor</th><th class="px-2 py-2">Estado</th><th class="px-2 py-2">Acciones</th></tr></thead>
@@ -690,36 +642,69 @@
                 </table>
               </div>
             }
-            @if (!detalle.publicacionError && detalle.publicacion?.dependencias; as dependencias) {
-              @if (dependencias.length > 0) {
-                <section class="rounded-xl border border-slate-200 p-3" aria-labelledby="detalle-version-dependencias-titulo">
-                  <h3 id="detalle-version-dependencias-titulo" class="text-xs font-bold text-slate-800">Dependencias</h3>
-                  <ul class="mt-2 space-y-2">
-                    @for (dependencia of dependencias; track dependencia.tipo + ':' + dependencia.versionId) {
-                      <li class="rounded-lg bg-slate-50 px-3 py-2 text-xs">
-                        @if (nombreDependencia(dependencia); as nombre) { <strong>{{ nombre }}</strong> · versión {{ dependencia.version }} } @else { Versión {{ dependencia.version }} }
-                      </li>
-                    }
-                  </ul>
+            @if (detalle.tipo !== 'CATALOG') {
+              @if (detalle.publicacionError) {
+                <p class="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800" role="alert">{{ detalle.publicacionError }}</p>
+              } @else if (!detalle.cargando && detalle.usosRecursoVerificados) {
+                @let dependencias = detalle.publicacion?.dependencias ?? [];
+                @let usosRecursos = usosRecursoVersion(detalle);
+                <section class="rounded-xl border border-slate-200 p-3" aria-label="Usos y dependencias de la versión">
+                  <h3 class="text-xs font-bold text-slate-800">Usos y dependencias ({{ dependencias.length + usosRecursos.length }})</h3>
+                  @if (dependencias.length > 0) {
+                    <div class="mt-3">
+                      <h4 class="text-xs font-semibold text-slate-700">Dependencias ({{ dependencias.length }})</h4>
+                      <ul class="mt-2 space-y-2">
+                        @for (dependencia of dependencias; track dependencia.tipo + ':' + dependencia.versionId) {
+                          <li class="rounded-lg bg-slate-50 px-3 py-2 text-xs">
+                            @if (nombreDependencia(dependencia); as nombre) { <strong>{{ nombre }}</strong> · versión {{ dependencia.version }} } @else { Versión {{ dependencia.version }} }
+                          </li>
+                        }
+                      </ul>
+                    </div>
+                  }
+                  @if (usosRecursos.length > 0) {
+                    <div class="mt-3">
+                      <h4 class="text-xs font-semibold text-slate-700">Usos ({{ usosRecursos.length }})</h4>
+                      <ul class="mt-2 space-y-2">
+                        @for (uso of usosRecursos; track usoClave(uso)) {
+                          <li class="rounded-lg bg-slate-50 px-3 py-2 text-xs">
+                            @if (nombreUsoRecurso(uso); as nombre) { <strong>{{ nombre }}</strong> · }
+                            v{{ uso.consumidorVersion }}
+                            @if (uso.familiaNombre) { · Familia {{ uso.familiaNombre }} }
+                            @if (uso.campoNombre) { · Campo {{ uso.campoNombre }} }
+                          </li>
+                        }
+                      </ul>
+                    </div>
+                  }
+                  @if (dependencias.length === 0 && usosRecursos.length === 0) {
+                    <p class="mt-2 text-xs text-slate-500">Sin usos ni dependencias registrados para esta versión.</p>
+                  }
+                </section>
+              } @else if (detalle.usosRecursoError) {
+                <p class="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800" role="alert">{{ detalle.usosRecursoError }}</p>
+              }
+              @if (detalle.usosFormularioError) {
+                <p class="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800" role="alert">{{ detalle.usosFormularioError }}</p>
+              } @else if (!detalle.cargando && detalle.usosFormularioVerificados) {
+                <section class="rounded-xl border border-slate-200 p-3" aria-label="Usos en formularios de la versión">
+                  <h3 class="text-xs font-bold text-slate-800">Usos en formularios ({{ detalle.usosFormula.length }})</h3>
+                  @if (detalle.usosFormula.length > 0) {
+                    <ul class="mt-2 space-y-2">
+                      @for (uso of detalle.usosFormula; track uso.id) {
+                        <li class="rounded-lg bg-slate-50 px-3 py-2 text-xs">
+                          @if (nombreCampoUso(uso); as campo) { <strong>{{ campo }}</strong> }
+                          @if (uso.formularioVersion !== null && uso.formularioVersion !== undefined) { · v{{ uso.formularioVersion }} }
+                          @if (uso.familiaNombre) { · {{ uso.familiaNombre }} }
+                          @if (nombreFormulaUso(uso); as nombreFormula) { · {{ nombreFormula }} v{{ uso.formulaVersion }} }
+                        </li>
+                      }
+                    </ul>
+                  } @else { <p class="mt-2 text-xs text-slate-500">Sin usos en formularios registrados para esta versión.</p> }
                 </section>
               }
             }
-            @if (detalle.usosFormula.length > 0) {
-              <section class="rounded-xl border border-slate-200 p-3">
-                <h3 class="text-xs font-bold text-slate-800">Usos</h3>
-                <ul class="mt-2 space-y-2">
-                  @for (uso of detalle.usosFormula; track uso.id) {
-                    <li class="rounded-lg bg-slate-50 px-3 py-2 text-xs">
-                      @if (nombreCampoUso(uso); as campo) { <strong>{{ campo }}</strong> }
-                      @if (uso.formularioVersion !== null && uso.formularioVersion !== undefined) { · v{{ uso.formularioVersion }} }
-                      @if (uso.familiaNombre) { · {{ uso.familiaNombre }} }
-                      @if (nombreFormulaUso(uso); as nombreFormula) { · {{ nombreFormula }} v{{ uso.formulaVersion }} }
-                    </li>
-                  }
-                </ul>
-              </section>
-            }
-            @if (detalle.usosRecurso.length > 0) {
+            @if (detalle.tipo === 'CATALOG' && detalle.usosRecurso.length > 0) {
               <section class="rounded-xl border border-slate-200 p-3">
                 <h3 class="text-xs font-bold text-slate-800">Usos</h3>
                 <ul class="mt-2 space-y-2">
