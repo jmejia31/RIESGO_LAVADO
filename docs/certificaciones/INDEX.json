@@ -7,10 +7,10 @@
     {
       "id": "ISSUE-66-P11-R12-DEDUP-USOS-20261221",
       "path": "ISSUE-66-P11-R12-DEDUP-USOS-2026-12-21/expediente.md",
-      "status": "PREPARED_FOR_CI_AND_OWNER_UAT",
+      "status": "CORRECTED_FIXTURE_GATE_PENDING_OWNER_UAT",
       "author": "COD",
       "base_sha": "ea179211af73f097f54abe6b0e0a55ac72e2a8e2",
-      "source_code_sha": "3d41a5af10164edc2a380db52f0de8b28d0a3c84",
+      "source_code_sha": "0976a7e6199569ffa507ac6c061109311aeecb25",
       "evidence_commit_sha": "RECORDED_IN_FINAL_ISSUE_HANDOFF",
       "evidence_sha256": "EFCDCCABB8D0D5BCEF37FBDA4F8FE59E1FF2D44A6BDAF01945306BA4E3E0A725",
       "evidence_manifest": "ISSUE-66-P11-R12-DEDUP-USOS-2026-12-21/SHA256SUMS.txt",
@@ -19,13 +19,17 @@
       "github_evidence_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/ISSUE-66-P11-R12-DEDUP-USOS-2026-12-21/expediente.md",
       "github_evidence_index_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/INDEX.json",
       "github_signoff_url": "https://github.com/jmejia31/RIESGO_LAVADO/issues/66",
-      "github_remote_verified": "PENDING_PUSH_READBACK",
-      "quality_gate_status": "PENDING_FINAL_PUBLISHED_SHA",
-      "quality_gate_run_id": null,
-      "quality_gate_sha": "PENDING",
-      "quality_gate_url": "PENDING",
-      "security_scan": "PENDING_FINAL_SHA_GATE",
-      "review_ready": "PENDING_QUALITY_GATE_AND_OWNER_UAT",
+      "github_remote_verified": "PRIOR_SOURCE_3D41A5AF_REMOTE_READBACK;CORRECTIVE_SOURCE_PUSH_PENDING",
+      "quality_gate_status": "RUN_50966711947_FAILURE_FRONTEND_FIXTURE_TYPE;CORRECTED_SOURCE_GATE_PENDING",
+      "quality_gate_run_id": 50966711947,
+      "quality_gate_sha": "795cf20b857e579ce410bacb332bf947b0c1c24f",
+      "quality_gate_url": "https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50966711947",
+      "final_quality_gate_run_id": null,
+      "final_quality_gate_status": "PENDING_CORRECTED_SOURCE_GATE",
+      "final_quality_gate_sha": "0976a7e6199569ffa507ac6c061109311aeecb25",
+      "final_quality_gate_url": "PENDING_CORRECTED_SOURCE_PUSH",
+      "security_scan": "RUN_50966711947_FAILED_FRONTEND_FIXTURE_TYPE;CORRECTED_SOURCE_SCAN_PENDING",
+      "review_ready": "PENDING_CORRECTED_SOURCE_GATE_AND_OWNER_UAT",
       "local_tests": "NOT_EXECUTED_BY_EXPLICIT_ORDER",
       "local_diff_check": "PASS",
       "oracle_institutional_writes": 0,
@@ -35,7 +39,9 @@
       "p11_closed": false,
       "p11_certified": false,
       "p12": "NOT_AUTHORIZED",
-      "backup_bundle_sha256": "18D622CFC88C7874B1B55C0DCB69161ADE96A79C431FE198F4E7AC7FF0C12C19"
+      "backup_bundle_sha256": "D12839B8E37B361879209DFCE53BA438ACF85D9852AFBAE3AE85241918F3DEE1",
+      "backup_bundle_path": "database_custodia_local/Respaldos/Issue-66-Punto-11/issue66-p11-r12-ci-fix-before-795cf20b857e579ce410bacb332bf947b0c1c24f.bundle",
+      "recovery_patch_sha256": "D68C3DBABF7711FE010F29F622D004D36DE71991749C7E6A3A6C1B70942B1A61"
     },
     {
       "id": "ISSUE-66-P11-R12-USOS-MODAL-20261221",
@@ -1260,5 +1266,5 @@
     }
   ],
   "last_updated": "2026-12-21",
-  "last_update_note": "Issue #66 P11-R12: deduplicación de uso directo frente al formulario basada en el mismo formulaVersionId exacto; Gate del SHA correctivo pendiente. SOURCE_CODE_SHA 3d41a5af10164edc2a380db52f0de8b28d0a3c84."
+  "last_update_note": "Issue #66 P11-R12: el Gate 50966711947 detectó dos fixtures FuncionDto sin categoria; delta test-only 0976a7e6199569ffa507ac6c061109311aeecb25 añade categoria=CALCULO. Gate de fuente corregida pendiente."
 }

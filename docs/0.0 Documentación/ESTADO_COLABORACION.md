@@ -8681,3 +8681,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Verificación:** `git diff --check` PASS. Ninguna prueba/build/lint/Docker/Playwright/Oracle local ejecutada por prohibición explícita. Los escenarios de coincidencia total/parcial, distinta versión, cero y consulta fallida se ejecutarán en GitHub Actions después del push; Gate final todavía pendiente.
 - **Límites:** sin cambios de API/backend/Oracle institucional, cálculo, permisos, históricos, creación, `main` o producción. La vista de catálogos no se modificó.
 - **Continuación:** publicar los commits fuente y evidencia mediante push selectivo, verificar `origin/desarrollo` y revisar Gate exacto. Registrar enlace y resultados reales en el comentario final de Issue #66. Javier UAT y revisión independiente CHAT pendientes; P11 no certificado/cerrado; P12 `NOT_AUTHORIZED`.
+
+# ESTADO VIGENTE — COD — Issue #66 P11-R12 — corrección de fixture, Gate pendiente (2026-12-21 22:10 -06:00)
+
+- **HEAD base:** `795cf20b857e579ce410bacb332bf947b0c1c24f`; el Gate 50966711947 falló al compilar dos fixtures Angular por falta de `FuncionDto.categoria`, no por regresión de UI.
+- **Corrección fuente:** commit `0976a7e6199569ffa507ac6c061109311aeecb25`, solamente agrega `categoria: 'CALCULO'` en esos dos fixtures del spec de Configuración de cálculo.
+- **Respaldo:** bundle del HEAD base verificado como completo/recuperable, SHA-256 `D12839B8E37B361879209DFCE53BA438ACF85D9852AFBAE3AE85241918F3DEE1`; parche local SHA-256 `D68C3DBABF7711FE010F29F622D004D36DE71991749C7E6A3A6C1B70942B1A61`. El bundle del baseline inicial también permanece verificado, SHA-256 `18D622CFC88C7874B1B55C0DCB69161ADE96A79C431FE198F4E7AC7FF0C12C19`.
+- **Validación:** `git diff --check` PASS; no se ejecutaron pruebas ni builds locales por orden. Gate de fuente corregida pendiente de push/CI. El Gate anterior tuvo backend 1.695 PASS/19 SKIP/0 FAIL; Angular no ejecutó las pruebas porque falló la compilación de los fixtures.
+- **Límites:** no se modificaron archivos productivos, backend/API, catálogo, motor, fórmulas, permisos, Oracle institucional, `main` o producción. Se preservan no rastreados ajenos. UAT Javier y revisión CHAT pendientes; P11 no certificado/cerrado; P12 `NOT_AUTHORIZED`.
+- **Siguiente paso:** finalizar expediente/índice, stage selectivo, publicar `desarrollo`, verificar readback y leer el Gate exacto del SHA fuente corregido.
