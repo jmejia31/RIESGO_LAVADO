@@ -1,11 +1,14 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using RL.API.Core.Security;
 using RL.API.Features.MatricesRiesgos.Application;
 using RL.API.Features.MatricesRiesgos.Contracts;
 using RL.API.Features.MatricesRiesgos.Persistence;
 using RL.API.Shared.Results;
+using RL.API.Infrastructure.Database;
 using RL.API.Infrastructure.Reporting;
 
 namespace RL.API.Features.MatricesRiesgos;
@@ -17,6 +20,7 @@ namespace RL.API.Features.MatricesRiesgos;
 [Route("api/matrices-riesgos/reportes")]
 public sealed class MatricesRiesgosReportesController : ControllerBase
 {
+    private static readonly DynamicEvaluationProjectionMapper SharedDynamicMapper = new();
     private readonly IMatricesRiesgosAppService _matrices;
     private readonly IMatricesRiesgosReportExportService _exportador;
     private readonly IInstitutionalProjectionService _proyecciones;
@@ -28,12 +32,20 @@ public sealed class MatricesRiesgosReportesController : ControllerBase
         IMatricesRiesgosReportExportService exportador,
         IInstitutionalProjectionService proyecciones,
         IDynamicEvaluationProjectionService? proyeccionesDinamicas = null,
-        IInstitutionalProjectionReadRepository? relaciones = null)
+        IInstitutionalProjectionReadRepository? relaciones = null,
+        OracleDbContext? database = null,
+        ILogger<DynamicEvaluationProjectionService>? dynamicLogger = null)
     {
         _matrices = matrices;
         _exportador = exportador;
         _proyecciones = proyecciones;
-        _proyeccionesDinamicas = proyeccionesDinamicas;
+        _proyeccionesDinamicas = proyeccionesDinamicas
+            ?? (database is not null
+                ? new DynamicEvaluationProjectionService(
+                    new DynamicEvaluationProjectionReadRepository(database),
+                    SharedDynamicMapper,
+                    dynamicLogger ?? NullLogger<DynamicEvaluationProjectionService>.Instance)
+                : null);
         _relaciones = relaciones;
     }
 
