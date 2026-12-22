@@ -8665,3 +8665,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Pruebas locales:** ninguna ejecutada por orden. `git diff --check` del delta focal PASS. Gate del SHA correctivo pendiente de publicación y lectura.
 - **Respaldo y preservación:** ref y bundle P11-R12 del baseline se confirmaron previamente; se mantienen todos los archivos ajenos fuera del stage. No se modificaron backend, motor de cálculo, formularios, Oracle institucional, `main` ni producción.
 - **Continuación:** actualizar manifiesto y expediente, validar integridad documental, commit/push selectivo único, confirmar readback y observar el nuevo Quality Gate. P11 no certificado/cerrado; UAT Javier y revisión CHAT pendientes; P12 `NOT_AUTHORIZED`.
+
+# ESTADO VIGENTE — COD — Issue #66 P11-R12 — Gate correctivo PASS (2026-12-21 20:00 -06:00)
+
+- **HEAD fuente con Gate:** `707e061e953412b1a1d7941e0d50a52029276054`; el workflow aprobó en el SHA publicado `acbc4fc64e5973b9db8cf2621424f1ba2b39cc74`.
+- **Quality Gate:** [50946234924](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50946234924) SUCCESS: Angular 115 archivos/1.356 PASS/0 FAIL; spec focal 55 PASS; backend 1.695 PASS/19 SKIP/0 FAIL; E2E 111 PASS. Build Release, ESLint, controles XE aislados, contenedores y npm audit del workflow PASS.
+- **Cambio de código del delta correctivo:** solo `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/configuracion-calculo/configuracion-calculo.component.spec.ts`; ninguna modificación productiva adicional. Pruebas locales no ejecutadas por instrucción.
+- **Expediente:** actualizar el índice y SHA-256, publicar solo expediente, índice, manifiesto, bitácora y estado, luego verificar el SHA remoto. Los cambios ajenos no rastreados siguen preservados fuera del stage.
+- **Límites:** sin modificaciones a API/backend, catálogos, fórmulas, permisos, Oracle institucional, `main` o producción. P11 permanece abierto y no certificado hasta UAT Javier y revisión CHAT. P12 `NOT_AUTHORIZED`.

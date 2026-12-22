@@ -7,7 +7,7 @@
 - **SOURCE_CODE_SHA:** `707e061e953412b1a1d7941e0d50a52029276054`
 - **EVIDENCE_COMMIT_SHA:** registrado en el comentario de cierre de la Issue #66 tras el push.
 - **Issue y orden:** [Issue #66, orden 7932015616](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7932015616).
-- **Estado de revisión:** listo para verificación de CI y UAT de Javier. P11 no está cerrado ni certificado; P12 no está autorizado.
+- **Estado de revisión:** Quality Gate correctivo PASS; pendiente UAT de Javier y revisión independiente de CHAT. P11 no está cerrado ni certificado; P12 no está autorizado.
 
 ## Alcance y cambios
 
@@ -59,4 +59,11 @@ El commit fuente inicial `9716a799b03d862e0ead0cbcd3d96b9407196dd3` se publicó,
 - **Fallo 2, fixture técnico irreal:** `ORA-technical-detail` no coincide con el patrón Oracle real que cubre el sanitizador compartido. El fixture se cambió a `ORA-00942: table or view does not exist`; la prueba mantiene y fortalece la aserción de que el detalle técnico no se renderiza y exige el mensaje seguro. No se debilitó la política ni se cambió el producto.
 - **Alcance de la reparación:** solo `configuracion-calculo.component.spec.ts`; no cambia plantilla, componente, servicios, API, backend, base de datos, recursos ni datos institucionales. Catálogos y demás casos permanecen intactos.
 - **Verificación local:** no se ejecutaron tests ni builds por instrucción. Se revisó el diff y `git diff --check` pasó. El Gate nuevo para el SHA de corrección está pendiente al momento de este expediente.
-- **Estado:** `QUALITY_GATE=PENDING_CORRECTIVE_SHA`; `GITHUB_REMOTE_VERIFIED=PENDING_CORRECTIVE_PUSH_READBACK`; `SECURITY_SCAN=PENDING_GITHUB_ACTIONS`. P11 permanece abierto/no certificado; UAT Javier y revisión CHAT pendientes; P12 `NOT_AUTHORIZED`.
+- **Estado registrado antes de consultar el Gate correctivo:** pendiente de ejecución y lectura remota; ese estado queda supersedido por el resultado que se documenta abajo.
+
+### Resultado remoto de la corrección
+
+- **Quality Gate:** [50946234924](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50946234924) terminó `SUCCESS` en el commit publicado `acbc4fc64e5973b9db8cf2621424f1ba2b39cc74`, que contiene el delta fuente `707e061e953412b1a1d7941e0d50a52029276054`.
+- **Pruebas del gate:** Angular 115 archivos / 1.356 PASS / 0 FAIL; `configuracion-calculo.component.spec.ts` 55 PASS. Backend: 1.695 PASS / 19 SKIP / 0 FAIL. E2E: 111 PASS. Los pasos bloqueantes del workflow, incluyendo build Release, ESLint, controles Oracle XE aislados, contenedores y auditoría npm, terminaron satisfactoriamente.
+- **Alcance de evidencia:** conteos y resultado obtenidos de los logs de GitHub Actions; no son pruebas locales. No se ejecutaron tests/build/lint/Docker/Playwright/Oracle local conforme a la orden.
+- **Estado actualizado:** `QUALITY_GATE=SUCCESS`; `GITHUB_REMOTE_VERIFIED=YES_FOR_SOURCE_AND_EVIDENCE_COMMIT`; `SECURITY_SCAN=PASS_BY_QUALITY_GATE`. UAT de Javier y revisión independiente CHAT siguen pendientes. P11 no está certificado/cerrado y P12 continúa `NOT_AUTHORIZED`.
