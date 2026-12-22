@@ -338,7 +338,7 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
         foreach (IGrouping<string, ExportRelatedValue> relationGroup in relatedValues.GroupBy(row => row.EntityType, StringComparer.Ordinal))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            string relationSheetName = CrearNombreHoja($"Relaciones_{relationGroup.Key}", 0, ++relationSheetIndex, usedSheetNames);
+            string relationSheetName = CrearNombreHojaRelacion(relationGroup.Key, ++relationSheetIndex, usedSheetNames);
             List<IReadOnlyList<object?>> relationRows = relationGroup.Select(row => (IReadOnlyList<object?>)[
                 row.EvaluationId.ToString(CultureInfo.InvariantCulture),
                 row.EntityId.ToString(CultureInfo.InvariantCulture),
@@ -915,6 +915,26 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
             string prefix = versioned.Length > prefixLength ? versioned[..prefixLength] : versioned;
             string candidate = $"{prefix}_{identity}{(suffixNumber == 0 ? string.Empty : $"_{suffixNumber}")}";
             candidate = candidate.Length > 31 ? candidate[..31] : candidate;
+            if (usedNames.Add(candidate)) return candidate;
+        }
+    }
+
+    private static string CrearNombreHojaRelacion(string entityType, int index, ISet<string> usedNames)
+    {
+        string safeEntityType = new string((entityType ?? string.Empty)
+            .Where(character => !char.IsControl(character) && character is not ('\\' or '/' or '?' or '*' or '[' or ']' or ':'))
+            .ToArray()).Trim().Trim('\'');
+        if (string.IsNullOrWhiteSpace(safeEntityType)) safeEntityType = "Relacion";
+
+        string namePrefix = $"Relaciones_{safeEntityType}";
+        for (int collisionNumber = 0; ; collisionNumber++)
+        {
+            string suffix = collisionNumber == 0
+                ? $"_{index:D2}"
+                : $"_{index:D2}_{collisionNumber}";
+            int prefixLength = Math.Max(1, 31 - suffix.Length);
+            string prefix = namePrefix.Length > prefixLength ? namePrefix[..prefixLength] : namePrefix;
+            string candidate = $"{prefix}{suffix}";
             if (usedNames.Add(candidate)) return candidate;
         }
     }
