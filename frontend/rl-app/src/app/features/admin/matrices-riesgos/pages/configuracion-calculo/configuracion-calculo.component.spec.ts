@@ -178,7 +178,7 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Configuración de cálculo');
   });
 
-  it('consulta la versión exacta con la estructura de creación y todos sus controles bloqueados', () => {
+  it('consulta la versión exacta con la estructura de creación y todos sus controles bloqueados', async () => {
     const formulaVersion: FormulaVersionDto = {
       id: 41, formulaId: 1, version: 2, expresion: 'CALCULO_COMPLETO(VALOR, UMBRAL)', tipoResultado: 'DECIMAL',
       estado: 'PUBLISHED', hash: 'a'.repeat(64), fechaInicio: '2026-01-01', fechaFin: null, versionRow: 4
@@ -244,6 +244,7 @@ describe('ConfiguracionCalculoComponent', () => {
       requerido: true, variadic: false, valorDefaultJson: '7', descripcion: 'Valor que se multiplica'
     }]));
     component.abrirDetalleFuncion(functionVersion);
+    await fixture.whenStable();
     fixture.detectChanges();
     dialog = fixture.nativeElement.querySelector('dialog[aria-modal="true"]') as HTMLDialogElement;
     expect(valoresControles(dialog)).toEqual(expect.arrayContaining([
@@ -286,6 +287,7 @@ describe('ConfiguracionCalculoComponent', () => {
       { id: 901, versionFormularioId: 902, campoClave: 'riesgo_residual', formulaVersionId: 95, formulaVersion: 3, formulaCodigo: 'F_TOTAL', formularioVersion: 4, formularioEstado: 'PUBLISHED', familiaNombre: 'Familia del parámetro', campoNombre: 'Riesgo residual' }
     ]));
     component.abrirDetalleParametro(parameterVersion);
+    await fixture.whenStable();
     fixture.detectChanges();
     dialog = fixture.nativeElement.querySelector('dialog[aria-modal="true"]') as HTMLDialogElement;
     expect(valoresControles(dialog)).toEqual(expect.arrayContaining([
@@ -400,7 +402,7 @@ describe('ConfiguracionCalculoComponent', () => {
   });
 
   it('mantiene los errores de relaciones fuera del estado vacío y los notifica institucionalmente', () => {
-    config.obtenerDetallePublicacion.mockReturnValueOnce(throwError(() => new Error('ORA-technical-detail')));
+    config.obtenerDetallePublicacion.mockReturnValueOnce(throwError(() => new Error('ORA-00942: table or view does not exist')));
     const version: FormulaVersionDto = {
       id: 88, formulaId: 1, version: 1, expresion: 'VALOR', tipoResultado: 'DECIMAL',
       estado: 'PUBLISHED', hash: 'e'.repeat(64), versionRow: 1
@@ -411,7 +413,8 @@ describe('ConfiguracionCalculoComponent', () => {
     fixture.detectChanges();
 
     const dialog = fixture.nativeElement.querySelector('dialog[aria-modal="true"]') as HTMLDialogElement;
-    expect(dialog.textContent).not.toContain('ORA-technical-detail');
+    expect(dialog.textContent).not.toContain('ORA-00942');
+    expect(dialog.textContent).toContain('No se pudieron verificar las dependencias de esta versión.');
     expect(dialog.textContent).not.toContain('Dependencias');
     expect(Array.from(dialog.querySelectorAll<HTMLTextAreaElement>('textarea'))
       .some(control => control.value === version.expresion)).toBe(true);
