@@ -28,6 +28,7 @@ export type ExcelRowRole = 'TITLE' | 'HEADER' | 'SECTION' | 'KEY_VALUE' | 'PARAG
 
 export interface ExcelPreviewSheet {
   name: string;
+  displayName: string;
   rows: unknown[][];
   rowRoles: ExcelRowRole[];
   headerRow: unknown[] | null;
@@ -37,6 +38,104 @@ export interface ExcelPreviewSheet {
   dataRowRoles: ExcelRowRole[];
   totalRows: number;
   sourceRows: number;
+}
+
+const EXCEL_DATE_ONLY_FORMAT = 'dd/mm/yyyy';
+const EXCEL_DATE_TIME_FORMAT = 'dd/mm/yyyy hh:mm';
+
+function pad2(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+function excelFormatIncludesTime(numFmt?: string): boolean {
+  if (!numFmt) return false;
+  const cleaned = numFmt
+    .replace(/"[^"]*"/g, '')
+    .replace(/\[[^\]]*\]/g, '')
+    .replace(/\\./g, '');
+  return /(?:h|s|am\/pm|a\/p|:\s*m|m\s*:)/i.test(cleaned);
+}
+
+/**
+ * Formatea fechas Excel al estándar institucional (dd/MM/yyyy o dd/MM/yyyy HH:mm)
+ * sin conversiones de zona horaria del navegador.
+ * - useUtcComponents=true para fechas decodificadas por ExcelJS desde seriales XLSX.
+ * - useUtcComponents=false para objetos Date en memoria construidos en hora local.
+ */
+export function formatInstitutionalExcelDate(
+  value: Date,
+  numFmt?: string,
+  useUtcComponents = false
+): string {
+  if (Number.isNaN(value.getTime())) return '';
+  const rounded = new Date(Math.round(value.getTime() / 1000) * 1000);
+  const year = useUtcComponents ? rounded.getUTCFullYear() : rounded.getFullYear();
+  const month = (useUtcComponents ? rounded.getUTCMonth() : rounded.getMonth()) + 1;
+  const day = useUtcComponents ? rounded.getUTCDate() : rounded.getDate();
+  const hours = useUtcComponents ? rounded.getUTCHours() : rounded.getHours();
+  const minutes = useUtcComponents ? rounded.getUTCMinutes() : rounded.getMinutes();
+  const seconds = useUtcComponents ? rounded.getUTCSeconds() : rounded.getSeconds();
+
+  const datePart = `${pad2(day)}/${pad2(month)}/${String(year).padStart(4, '0')}`;
+  const includeTime = numFmt !== undefined && numFmt !== ''
+    ? excelFormatIncludesTime(numFmt)
+    : (hours !== 0 || minutes !== 0 || seconds !== 0);
+
+  return includeTime ? `${datePart} ${pad2(hours)}:${pad2(minutes)}` : datePart;
+}
+
+/** Normaliza cualquier celda ExcelJS o valor de hoja para vista previa coherente con el archivo físico. */
+export function formatExcelCellForPreview(
+  value: unknown,
+  numFmt?: string,
+  useUtcComponents = false
+): unknown {
+  if (value === null || value === undefined) return '';
+  if (value instanceof Date) {
+    return formatInstitutionalExcelDate(value, numFmt, useUtcComponents);
+  }
+  if (typeof value === 'object') {
+    if ('richText' in value && Array.isArray((value as { richText: Array<{ text?: string }> }).richText)) {
+      return (value as { richText: Array<{ text?: string }> }).richText.map(part => part.text ?? '').join('');
+    }
+    if ('result' in value) {
+      return formatExcelCellForPreview((value as { result: unknown }).result, numFmt, useUtcComponents);
+    }
+    if ('text' in value) {
+      return String((value as { text: unknown }).text ?? '');
+    }
+    if ('error' in value) {
+      return String((value as { error: unknown }).error ?? '');
+    }
+  }
+  return value;
+}
+
+function toExcelWallClockUtcDate(value: Date): { date: Date; numFmt: string } {
+  const year = value.getFullYear();
+  const month = value.getMonth();
+  const day = value.getDate();
+  const hours = value.getHours();
+  const minutes = value.getMinutes();
+  const seconds = value.getSeconds();
+  const hasTime = hours !== 0 || minutes !== 0 || seconds !== 0;
+  return {
+    date: new Date(Date.UTC(year, month, day, hours, minutes, seconds)),
+    numFmt: hasTime ? EXCEL_DATE_TIME_FORMAT : EXCEL_DATE_ONLY_FORMAT
+  };
+}
+
+function resolveFriendlySheetDisplayName(physicalName: string, rows: unknown[][]): string {
+  const trimmedName = (physicalName || 'Reporte').trim();
+  if (!/_[0-9A-F]{8}(?:_\d+)?$/i.test(trimmedName)) {
+    return trimmedName;
+  }
+  const titleText = String(rows[0]?.[0] ?? '').trim();
+  const match = titleText.match(/^(.+?)\s+[—-]\s+(.+?)\s+[—-]\s+(?:campos del formulario|contrato institucional 82)$/i);
+  if (match) {
+    return `${match[1].trim()} — ${match[2].trim()}`;
+  }
+  return trimmedName;
 }
 
 function hexRgbToArgb(value: string, fallback: string): string {
@@ -164,7 +263,21 @@ function crearHojaInstitucional(workbook: ExcelJS.Workbook, name: string, source
     }
   });
 
-  data.forEach(row => worksheet.addRow(row.map(normalizarValor)));
+  data.forEach(row => {
+    const dateFormats = new Map<number, string>();
+    const normalizedRow = row.map((value, columnIndex) => {
+      if (value instanceof Date && !Number.isNaN(value.getTime())) {
+        const wallClock = toExcelWallClockUtcDate(value);
+        dateFormats.set(columnIndex + 1, wallClock.numFmt);
+        return wallClock.date;
+      }
+      return normalizarValor(value);
+    });
+    const addedRow = worksheet.addRow(normalizedRow);
+    dateFormats.forEach((numFmt, columnNumber) => {
+      addedRow.getCell(columnNumber).numFmt = numFmt;
+    });
+  });
   if (worksheet.rowCount === 0) worksheet.addRow(['Sin información']);
 
   const explicitKeyValueRows = normalizarFilas(source['!keyValueRows'] ?? [], worksheet.rowCount);
@@ -407,18 +520,28 @@ export function detectarRolesFilasExcel(data: unknown[][], source: WorkSheet = {
 }
 
 function createExcelPreviewSheet(name: string, source: WorkSheet): ExcelPreviewSheet {
-  const rows = (source.data ?? []).map(row => [...row]);
+  const rows = (source.data ?? []).map(row =>
+    row.map(cell => (cell instanceof Date ? formatExcelCellForPreview(cell, undefined, false) : cell))
+  );
   const rowRoles = detectarRolesFilasExcel(rows, source);
   const headerIndex = rowRoles.findIndex(role => role === 'HEADER');
   const headerRow = headerIndex >= 0 ? rows[headerIndex] : null;
-  const contextRows = headerIndex > 0 ? rows.slice(0, headerIndex) : [];
+  const contextRows = headerIndex > 0 ? rows.slice(0, headerIndex).map(recortarFilaVaciaFinal) : [];
   const contextRowRoles = headerIndex > 0 ? rowRoles.slice(0, headerIndex) : [];
   const dataStart = headerIndex >= 0 ? headerIndex + 1 : 0;
-  const dataRows = rows.slice(dataStart);
-  const dataRowRoles = rowRoles.slice(dataStart);
+  const rawDataRows = rows.slice(dataStart);
+  const rawDataRowRoles = rowRoles.slice(dataStart);
+  let lastNonSpacer = rawDataRows.length;
+  while (lastNonSpacer > 0 && rawDataRowRoles[lastNonSpacer - 1] === 'SPACER') {
+    lastNonSpacer--;
+  }
+  const dataRows = rawDataRows.slice(0, lastNonSpacer);
+  const dataRowRoles = rawDataRowRoles.slice(0, lastNonSpacer);
+  const totalRows = dataRows.filter((_, index) => dataRowRoles[index] !== 'SPACER').length;
 
   return {
     name,
+    displayName: resolveFriendlySheetDisplayName(name, rows),
     rows,
     rowRoles,
     headerRow,
@@ -426,7 +549,7 @@ function createExcelPreviewSheet(name: string, source: WorkSheet): ExcelPreviewS
     contextRowRoles,
     dataRows,
     dataRowRoles,
-    totalRows: dataRows.length,
+    totalRows,
     sourceRows: rows.length
   };
 }

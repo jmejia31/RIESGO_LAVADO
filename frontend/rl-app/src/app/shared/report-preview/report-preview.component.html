@@ -32,7 +32,7 @@
               }
               <nav class="institutional-selection institutional-selection--compact flex max-w-full flex-wrap" aria-label="Hojas del libro Excel" role="tablist">
                 @for (sheet of sheets; track sheet.name; let i = $index) {
-                  <button type="button" class="institutional-selection__item px-3 py-1.5 text-xs" role="tab" [attr.aria-selected]="selectedSheet() === i" (click)="selectSheet(i)">{{ sheet.name }}</button>
+                  <button type="button" class="institutional-selection__item px-3 py-1.5 text-xs" role="tab" [attr.aria-selected]="selectedSheet() === i" [attr.data-excel-sheet-name]="sheet.name" [title]="sheet.displayName !== sheet.name ? sheet.displayName + ' (hoja Excel: ' + sheet.name + ')' : sheet.name" (click)="selectSheet(i)">{{ sheet.displayName }}</button>
                 }
               </nav>
             </div>
@@ -43,12 +43,12 @@
                   @switch (contextRowRoles()[contextIndex]) {
                     @case ('TITLE') {
                       <h3 class="border-b border-slate-100 py-2 text-sm font-bold text-slate-900" [attr.data-excel-context-role]="contextRowRoles()[contextIndex]">
-                        @for (cell of row; track $index) { <span class="block break-words">{{ cell }}</span> }
+                        @for (cell of nonEmptyCells(row); track $index) { <span class="block break-words">{{ cell }}</span> }
                       </h3>
                     }
                     @case ('SECTION') {
                       <h4 class="border-b border-slate-100 py-2 font-bold text-slate-900" [attr.data-excel-context-role]="contextRowRoles()[contextIndex]">
-                        @for (cell of row; track $index) { <span class="block break-words">{{ cell }}</span> }
+                        @for (cell of nonEmptyCells(row); track $index) { <span class="block break-words">{{ cell }}</span> }
                       </h4>
                     }
                     @case ('KEY_VALUE') {
@@ -61,9 +61,11 @@
                       </dl>
                     }
                     @default {
-                      <p class="border-b border-slate-100 py-1 last:border-b-0" [attr.data-excel-context-role]="contextRowRoles()[contextIndex]">
-                        @for (cell of row; track $index) { <span class="mr-3 inline-block break-words">{{ cell }}</span> }
-                      </p>
+                      @if (nonEmptyCells(row).length > 0) {
+                        <p class="border-b border-slate-100 py-1 last:border-b-0" [attr.data-excel-context-role]="contextRowRoles()[contextIndex]">
+                          @for (cell of nonEmptyCells(row); track $index) { <span class="mr-3 inline-block break-words">{{ cell }}</span> }
+                        </p>
+                      }
                     }
                   }
                 }
@@ -75,10 +77,17 @@
             </div>
             <div #excelTableScroll class="report-preview-table-scroll overflow-x-auto rounded-xl border border-slate-200" data-excel-preview-table (scroll)="onTableScroll($event)">
               <table class="report-preview-table min-w-full border-collapse text-left text-xs">
-                @if (headerRow(); as header) {
+                @if (headerRow()?.length) {
                   <thead class="sticky top-0 z-10 bg-slate-900 text-white">
+                    @if (groupedHeaderSections(); as groups) {
+                      <tr class="bg-slate-800 text-[11px] uppercase tracking-wide text-slate-100" data-excel-section-header-row>
+                        @for (group of groups; track $index) {
+                          <th [attr.colspan]="group.span" class="border-b border-r border-slate-700 px-3 py-1.5 text-left font-bold last:border-r-0">{{ group.label }}</th>
+                        }
+                      </tr>
+                    }
                     <tr>
-                      @for (cell of header; track $index) { <th class="whitespace-normal break-words px-3 py-2 font-semibold">{{ cell }}</th> }
+                      @for (cell of displayHeaderCells(); track $index) { <th class="whitespace-normal break-words px-3 py-2 font-semibold" [title]="cell.full">{{ cell.short }}</th> }
                     </tr>
                   </thead>
                 }

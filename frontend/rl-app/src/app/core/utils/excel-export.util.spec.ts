@@ -6,9 +6,11 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   construirLibroInstitucional,
+  createExcelPreview,
   createExcelPreviewFromRows,
   detectarRolesFilasExcel,
   downloadBlob,
+  formatInstitutionalExcelDate,
   normalizarNombreArchivoExcel,
   normalizarNombreArchivoGeneral,
   utils,
@@ -313,5 +315,52 @@ describe('generador Excel institucional', () => {
     utils.book_append_sheet(bookSinLogo, utils.aoa_to_sheet([['Reporte'], ['Datos']]), 'Hoja1');
     const workbookSinLogo = construirLibroInstitucional(bookSinLogo);
     expect(workbookSinLogo.worksheets[0].getImages().length).toBe(0);
+  });
+
+  it('formatea fechas institucionales Excel (date-only, datetime, medianoche y redondeo serial) sin desfase', () => {
+    expect(formatInstitutionalExcelDate(new Date(Date.UTC(2026, 11, 22, 0, 0, 0)), 'dd/mm/yyyy', true))
+      .toBe('22/12/2026');
+    expect(formatInstitutionalExcelDate(new Date(Date.UTC(2026, 11, 22, 13, 56, 52)), 'dd/mm/yyyy hh:mm', true))
+      .toBe('22/12/2026 13:56');
+    expect(formatInstitutionalExcelDate(new Date(Date.UTC(2026, 11, 22, 0, 0, 0)), 'dd/mm/yyyy hh:mm', true))
+      .toBe('22/12/2026 00:00');
+    expect(formatInstitutionalExcelDate(new Date(Date.UTC(2026, 11, 21, 23, 59, 59, 999)), 'dd/mm/yyyy', true))
+      .toBe('22/12/2026');
+    expect(formatInstitutionalExcelDate(new Date(2026, 11, 22, 0, 0, 0), undefined, false))
+      .toBe('22/12/2026');
+    expect(formatInstitutionalExcelDate(new Date(2026, 11, 22, 13, 56, 0), undefined, false))
+      .toBe('22/12/2026 13:56');
+  });
+
+  it('preserva fechas nativas, formatos dd/mm/yyyy y dd/mm/yyyy hh:mm, ceros iniciales y texto seguro en construirLibroInstitucional y preview', () => {
+    const fechaCaptura = new Date(2026, 11, 22, 0, 0, 0);
+    const fechaRegistro = new Date(2026, 11, 22, 13, 56, 0);
+    const sheet = utils.aoa_to_sheet([
+      ['Reporte Transversal de Prueba'],
+      ['Instituto Hondureño de Seguridad Social'],
+      ['Filtros aplicados: Todos'],
+      ['Código', 'Fecha Captura', 'Fecha Registro', 'Conteo', 'Texto Seguro'],
+      ['00123', fechaCaptura, fechaRegistro, 0, '=HYPERLINK("https://invalid.example")']
+    ]);
+    const book = utils.book_new();
+    utils.book_append_sheet(book, sheet, 'Reporte');
+
+    const excel = construirLibroInstitucional(book);
+    const ws = excel.worksheets[0];
+    expect(ws.getCell('A5').value).toBe('00123');
+    expect(ws.getCell('B5').numFmt).toBe('dd/mm/yyyy');
+    expect(ws.getCell('C5').numFmt).toBe('dd/mm/yyyy hh:mm');
+    expect(ws.getCell('D5').value).toBe(0);
+    expect(ws.getCell('E5').value).toBe('=HYPERLINK("https://invalid.example")');
+
+    const preview = createExcelPreview(book)[0];
+    expect(preview.totalRows).toBe(1);
+    expect(preview.dataRows[0]).toEqual([
+      '00123',
+      '22/12/2026',
+      '22/12/2026 13:56',
+      0,
+      '=HYPERLINK("https://invalid.example")'
+    ]);
   });
 });

@@ -41,6 +41,39 @@ export class ReportPreviewComponent implements AfterViewInit, OnDestroy {
     return Math.max(1, Math.ceil(total / this.pageSize()));
   });
   readonly headerRow = computed(() => this.currentSheet()?.headerRow ?? null);
+  readonly groupedHeaderSections = computed(() => {
+    const header = this.headerRow();
+    if (!header || header.length === 0) return null;
+    const labels = header.map(cell => String(cell ?? '').trim());
+    if (!labels.some(label => label.includes(' · '))) return null;
+
+    const groups: Array<{ label: string; span: number }> = [];
+    for (const label of labels) {
+      const separatorIndex = label.indexOf(' · ');
+      const section = separatorIndex > 0 ? label.slice(0, separatorIndex).trim() : 'Identificación';
+      const last = groups[groups.length - 1];
+      if (last && last.label === section) {
+        last.span += 1;
+      } else {
+        groups.push({ label: section, span: 1 });
+      }
+    }
+    return groups;
+  });
+  readonly displayHeaderCells = computed(() => {
+    const header = this.headerRow();
+    if (!header) return [];
+    const hasGroups = this.groupedHeaderSections() !== null;
+    return header.map(cell => {
+      const full = String(cell ?? '').trim();
+      if (!hasGroups) return { full, short: full };
+      const separatorIndex = full.indexOf(' · ');
+      return {
+        full,
+        short: separatorIndex > 0 ? full.slice(separatorIndex + 3).trim() : full
+      };
+    });
+  });
   readonly contextRows = computed(() => this.currentSheet()?.contextRows ?? []);
   readonly contextRowRoles = computed(() => this.currentSheet()?.contextRowRoles ?? []);
   readonly currentRows = computed(() => {
@@ -75,6 +108,10 @@ export class ReportPreviewComponent implements AfterViewInit, OnDestroy {
 
   ngAfterViewInit(): void {
     this.scheduleHorizontalScrollSync();
+  }
+
+  nonEmptyCells(row: unknown[]): string[] {
+    return row.map(cell => String(cell ?? '').trim()).filter(Boolean);
   }
 
   close(): void {

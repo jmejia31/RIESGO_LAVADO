@@ -6,6 +6,7 @@ import {
   createExcelPreviewFromRows,
   downloadBlob,
   ExcelPreviewSheet,
+  formatExcelCellForPreview,
   WorkBook,
   workbookToBlob
 } from '../../core/utils/excel-export.util';
@@ -108,9 +109,18 @@ export class ReportPreviewService {
         worksheet.eachRow({ includeEmpty: true }, row => {
           const values: unknown[] = [];
           for (let column = 1; column <= row.cellCount; column++) {
-            values.push(this.normalizeCell(row.getCell(column).value));
+            const cell = row.getCell(column);
+            if (cell.isMerged && cell.master && cell.master.address !== cell.address) {
+              values.push('');
+              continue;
+            }
+            values.push(formatExcelCellForPreview(cell.value, cell.numFmt, true));
           }
-          rows.push(values);
+          let lastUsed = values.length;
+          while (lastUsed > 0 && String(values[lastUsed - 1] ?? '').trim() === '') {
+            lastUsed--;
+          }
+          rows.push(values.slice(0, lastUsed));
         });
         sheets.push(createExcelPreviewFromRows(worksheet.name, rows));
       }
@@ -133,12 +143,6 @@ export class ReportPreviewService {
         logoErrorMessage: branding.logoErrorMessage
       });
     }
-  }
-
-  private normalizeCell(value: unknown): unknown {
-    if (value && typeof value === 'object' && 'text' in value) return (value as { text: string }).text;
-    if (value && typeof value === 'object' && 'result' in value) return (value as { result: unknown }).result;
-    return value;
   }
 
   async download(): Promise<boolean> {
