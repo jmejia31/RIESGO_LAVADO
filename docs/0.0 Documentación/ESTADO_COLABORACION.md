@@ -8690,3 +8690,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Validación:** `git diff --check` PASS; no se ejecutaron pruebas ni builds locales por orden. Gate de fuente corregida pendiente de push/CI. El Gate anterior tuvo backend 1.695 PASS/19 SKIP/0 FAIL; Angular no ejecutó las pruebas porque falló la compilación de los fixtures.
 - **Límites:** no se modificaron archivos productivos, backend/API, catálogo, motor, fórmulas, permisos, Oracle institucional, `main` o producción. Se preservan no rastreados ajenos. UAT Javier y revisión CHAT pendientes; P11 no certificado/cerrado; P12 `NOT_AUTHORIZED`.
 - **Siguiente paso:** finalizar expediente/índice, stage selectivo, publicar `desarrollo`, verificar readback y leer el Gate exacto del SHA fuente corregido.
+
+# ESTADO VIGENTE — COD — Issue #66 P11-R12 — Quality Gate PASS (2026-12-21 22:42 -06:00)
+
+- **Rama/código:** `desarrollo`; arreglo test-only `0976a7e6199569ffa507ac6c061109311aeecb25`, dos fixtures completados con `categoria: 'CALCULO'`.
+- **Quality Gate remoto:** [50970184067](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50970184067), SHA del workflow `c95c7281c5a5ed0a3e62be4c57299850754778e0`, `SUCCESS`. Angular 115 archivos/1.358 PASS; backend 1.695 PASS/19 SKIP/0 FAIL; E2E 111 PASS; auditoría npm PASS.
+- **Causa:** el Gate 50966711947 falló al compilar dos fixtures `FuncionDto` sin la propiedad obligatoria `categoria`; no fue una regresión de producción. La corrección se validó por el Gate íntegro remoto.
+- **Pruebas locales:** ninguna por la orden. Se actualizaron bitácora, estado e índice de certificación para reflejar los resultados CI reales. Expediente y hash se publican con este delta documental.
+- **Alcance/pendientes:** no se modificó código productivo, backend, API, catálogo, motor, fórmulas, permisos, Oracle institucional, `main` ni producción. UAT visual/funcional Javier y revisión CHAT pendientes. P11 no certificado ni cerrado; P12 `NOT_AUTHORIZED`.

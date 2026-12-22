@@ -16213,3 +16213,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Pruebas:** no se ejecutaron pruebas, build, lint, Oracle ni navegador local por la orden. `git diff --check` PASS. En el Gate fallido el backend reportó 1.695 PASS, 19 SKIP y 0 FAIL; la compilación Angular se detuvo antes de ejecutar la suite frontend. Gate para el SHA corregido pendiente.
 - **Publicación/estado:** stage selectivo; push de los commits fuente/documentación pendiente de esta actualización. Archivos ajenos no rastreados y worktrees se mantienen fuera del stage. No se modificaron backend/API, catálogo, motor, datos institucionales, Oracle, `main` ni producción.
 - **Continuidad:** publicar el delta selectivo, verificar lectura remota y obtener el Gate del SHA corregido. P11 permanece abierto/no certificado; Javier UAT y revisión independiente CHAT pendientes; P12 `NOT_AUTHORIZED`.
+
+## 2026-12-21 22:42 -06:00 — COD — Issue #66 P11-R12: Quality Gate correctivo PASS
+
+- **HEAD fuente probado:** commit con el delta de test `0976a7e6199569ffa507ac6c061109311aeecb25`; workflow disparado tras la publicación de su evidencia en `c95c7281c5a5ed0a3e62be4c57299850754778e0`.
+- **Quality Gate:** [run 50970184067](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50970184067), Quality Gates #3017, `SUCCESS`; ambos jobs aprobaron. Generación Angular completada; 115 archivos/1.358 pruebas PASS. Backend 1.695 PASS/19 SKIP/0 FAIL. E2E 111 PASS. Auditoría npm full tree PASS.
+- **Causa resuelta:** el Gate anterior 50966711947 se detuvo al compilar dos fixtures sin `FuncionDto.categoria`; el delta añade `categoria: 'CALCULO'` en ambos. El build y las pruebas Angular del Gate nuevo completaron; no reapareció TS2345.
+- **Pruebas locales:** ninguna, por orden. Los resultados son del log CI remoto. `git diff --check`, parseo de `INDEX.json` e integridad SHA-256 del expediente se verifican antes de esta actualización documental.
+- **Publicación:** código y evidencia del delta ya están en `origin/desarrollo`; readback de código/índice/expediente verificado. Esta entrada actualiza el expediente e índice con el resultado final. Se conserva fuera del stage todo no rastreado ajeno.
+- **Alcance:** solo dos fixtures de prueba y documentación de expediente. Sin cambios productivos, backend/API, catálogo, recursos de cálculo, Oracle institucional, `main` o producción. P11 no queda certificado/cerrado por este Gate; UAT Javier y revisión CHAT pendientes; P12 `NOT_AUTHORIZED`.

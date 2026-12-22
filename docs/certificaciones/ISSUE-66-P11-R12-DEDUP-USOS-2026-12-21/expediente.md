@@ -5,9 +5,9 @@
 - **Rama:** `desarrollo`
 - **SHA base local/remoto:** `ea179211af73f097f54abe6b0e0a55ac72e2a8e2`
 - **SOURCE_CODE_SHA:** `0976a7e6199569ffa507ac6c061109311aeecb25` (incluye corrección de fixtures; la funcionalidad visual original está en `3d41a5af10164edc2a380db52f0de8b28d0a3c84`).
-- **EVIDENCE_COMMIT_SHA:** se registra en el comentario final de la Issue después del push selectivo.
+- **EVIDENCE_COMMIT_SHA:** se registra en el comentario final de la Issue después del push selectivo del expediente final.
 - **Orden:** [Issue #66, comentario 7933436096](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7933436096).
-- **Estado:** cambio preparado; Gate para el SHA publicado pendiente. UAT visual de Javier pendiente. P11 no se cierra ni certifica aquí; P12 no autorizado.
+- **Estado:** corrección fuente con Quality Gate PASS; UAT visual de Javier y revisión CHAT pendientes. P11 no se cierra ni certifica aquí; P12 no autorizado.
 
 ## Causa y criterio aplicado
 
@@ -48,12 +48,22 @@ El delta no modifica endpoints/DTO, servicios de datos, backend, base de datos, 
 
 ## Evidencia de publicación
 
-El código y el expediente se publican selectivamente en `origin/desarrollo`. El SHA remoto, el SHA del commit de evidencia y el resultado/enlace del Quality Gate de ese SHA se consignan en el handoff final de la Issue #66. La aceptación visual y funcional corresponde a Javier; la revisión independiente corresponde a CHAT.
+El código y el expediente se publicaron selectivamente en `origin/desarrollo`. El SHA del commit de evidencia se consigna en el handoff final de la Issue #66. La aceptación visual y funcional corresponde a Javier; la revisión independiente corresponde a CHAT.
 
 ## Corrección del fixture detectado por el primer Gate
 
 - **Gate observado:** [50966711947](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50966711947), ejecutado sobre `795cf20b857e579ce410bacb332bf947b0c1c24f`, terminó `FAILURE` en la compilación Angular. El error fue `TS2345`: dos fixtures de `FuncionDto` en `configuracion-calculo.component.spec.ts` omitían la propiedad obligatoria `categoria` (líneas 311 y 360 del SHA ejecutado). No fue un fallo de comportamiento productivo ni una aserción fallida.
 - **Corrección acotada:** el commit `0976a7e6199569ffa507ac6c061109311aeecb25` agrega `categoria: 'CALCULO'` a esos dos objetos de prueba. No cambia implementación, contratos, consultas, plantilla ni datos.
-- **Estado de validación:** ninguna prueba o build local fue ejecutado. `git diff --check` pasó. El Gate del SHA corregido queda pendiente hasta su publicación y lectura; no se afirma PASS antes de esa evidencia.
+- **Estado de validación:** ninguna prueba o build local fue ejecutado. `git diff --check` pasó. En el momento de ese primer push el Gate estaba pendiente; el resultado final SUCCESS se documenta en “Resultado del Quality Gate de la corrección” más abajo.
 - **Respaldo de continuidad:** el bundle del HEAD `795cf20b857e579ce410bacb332bf947b0c1c24f` fue verificado con `git bundle verify`; SHA-256 `D12839B8E37B361879209DFCE53BA438ACF85D9852AFBAE3AE85241918F3DEE1`. El parche del delta local se guardó aparte para recuperación; SHA-256 `D68C3DBABF7711FE010F29F622D004D36DE71991749C7E6A3A6C1B70942B1A61`. El bundle previo de base también conserva SHA-256 `18D622CFC88C7874B1B55C0DCB69161ADE96A79C431FE198F4E7AC7FF0C12C19`.
 - **Continuidad y alcance:** se preservaron archivos no rastreados ajenos; sin cambios a backend/API, catálogo, motor, fórmulas, permisos, Oracle, `main`, producción ni funcionalidades P11 previamente aprobadas. P11 continúa abierto/no certificado; UAT Javier y revisión independiente CHAT pendientes; P12 `NOT_AUTHORIZED`.
+
+## Resultado del Quality Gate de la corrección
+
+- **Workflow:** [Quality Gates #3017 / run 50970184067](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/50970184067), `SUCCESS`, para `c95c7281c5a5ed0a3e62be4c57299850754778e0` (incluye el source fix `0976a7e6199569ffa507ac6c061109311aeecb25`). Ambos jobs del workflow terminaron `SUCCESS`.
+- **Frontend:** generación Angular completa; 115 archivos y 1.358 pruebas PASS.
+- **Backend:** 1.695 PASS, 19 SKIP, 0 FAIL.
+- **E2E:** 111 PASS; las verificaciones del Gate y su auditoría completa de dependencias terminaron PASS.
+- **Causa original cerrada:** los dos fixtures ahora satisfacen `FuncionDto.categoria`; el error TS2345 del run 50966711947 no reapareció. No se modificó ni se silenció la funcionalidad.
+- **Pruebas locales:** ninguna; todos los conteos anteriores provienen exclusivamente del log remoto de GitHub Actions. No se repitieron manualmente.
+- **Límite de aprobación:** Quality Gate técnico PASS no equivale a UAT ni aceptación de interfaz. Javier mantiene la validación funcional/visual y CHAT la revisión independiente; P11 no está certificado ni cerrado y P12 sigue `NOT_AUTHORIZED`.
