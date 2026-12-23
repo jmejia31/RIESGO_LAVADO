@@ -8843,3 +8843,15 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Siguiente:** revisión independiente de CHAT de P14. `P15/P16/P17=NOT_AUTHORIZED_FOR_NEW_EXECUTION`; `NEXT_POINT=NOT_AUTHORIZED`.
 
 # ESTADO HISTÓRICO — ANTIG — Issue #66 Punto P13-R2 (Estándar institucional transversal Excel y vista previa) + Gate VERDE `51180274962` (2026-12-22 16:25 -06:00)
+
+# ESTADO VIGENTE — COD — Issue #66: detalle dinámico por versión exacta (2026-12-23 16:01 -06:00)
+
+- **Rama/base:** `desarrollo`; HEAD local/remoto inicial `37badc1411531f0d09861b9ab79a7b760ba5c737`.
+- **Respaldo recuperable:** bundle local completo `issue66-p14-r2-dynamic-detail-baseline-37badc1411531f0d.bundle`; SHA-256 `BC7F12531D478DAAE4788E2AD43AEE398770F3872704ECF5339FC9B93D1A5505`.
+- **SOURCE_CODE_SHA:** `f39103752781af61f537da58013dc61e1082acfb` (commit local; publicación pendiente al redactar este estado).
+- **Diagnóstico:** la apertura de detalle desde ambas pestañas compartía `abrirMatrizCompleta`; la bandera heurística `esContratoInstitucional82` hacía que el renderer ignorara la estructura exacta de `VER_JSON` de MR_RH01 v2 y mostrara la plantilla canónica de 82 campos/seis secciones.
+- **Corrección:** renderer de solo lectura basado en la proyección dinámica de la versión seleccionada; removido el fallback de 82 campos y añadido estado de error sin fallback cuando la proyección no se verifica. Pruebas de regresión enfocadas cubren la misma señal canónica con una sección/19 campos, un formulario genérico de un campo y errores de lectura. Se corrigió el límite de alcance del test B01 previo.
+- **Archivos fuente:** template y componente de matrices, specs focales `matrices-riesgos.component.spec.ts`, `matrices-riesgos.component.p07-detalle-dinamico.spec.ts`, `matrices-riesgos.component.tabs-independientes.spec.ts`; `tools/validate_b01_global_selection.test.js`.
+- **Pruebas:** ninguna ejecutada localmente por instrucción; `git diff --check` PASS. Las suites afectadas y controles del Quality Gate quedan pendientes de GitHub Actions para el SHA publicado. Gate base [51444500287](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51444500287) fue FAILURE por el selector B01 fuera del `<nav>` objetivo; no se repitió ningún run previo.
+- **Estado remoto/Gate:** pendiente de un único push selectivo y ejecución/lectura de GitHub Actions. No certificar hasta leer el run del SHA efectivo. No se inicia P15, P16 ni P17. P14 sigue abierta.
+- **Restricciones:** se mantienen intactos backend, API, familias/versiones, evaluaciones históricas, motor, Oracle institucional, `main`, producción y archivos ajenos sin rastrear. UAT del propietario y revisión independiente CHAT pendientes.
