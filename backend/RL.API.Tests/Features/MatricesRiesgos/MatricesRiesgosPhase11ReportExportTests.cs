@@ -416,8 +416,13 @@ public sealed class MatricesRiesgosPhase11ReportExportTests
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
             if (targetMethod?.Name == nameof(IMatricesRiesgosAppService.ListarEvaluacionesConsolidadasParaExportacionAsync)
-                && args is [ConsultaEvaluacionesConsolidadasDto filtro])
+                && args is [ConsultaEvaluacionesConsolidadasDto filtro, ..])
             {
+                if (args.Length > 1 && args[1] is CancellationToken ct)
+                {
+                    ct.ThrowIfCancellationRequested();
+                }
+
                 return Task.FromResult(_handler(filtro));
             }
             throw new NotSupportedException($"Método no esperado en prueba: {targetMethod?.Name}");

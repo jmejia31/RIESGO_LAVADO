@@ -439,7 +439,10 @@ public sealed class MatricesRiesgosP05EvaluacionesConsolidadasTests
 
         IApplicationCache cache = InterfaceStub.Create<IApplicationCache>(out _);
         var cached = new CachedMatricesRiesgosAppService(CrearAppService(repo), cache, new ApplicationCacheSettings());
-        var controller = new MatricesRiesgosController(cached, NullLogger<MatricesRiesgosController>.Instance);
+        var controller = new MatricesRiesgosController(cached, NullLogger<MatricesRiesgosController>.Instance)
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+        };
 
         using var activeCts = new CancellationTokenSource();
         var filtro = new ConsultaEvaluacionesConsolidadasDto { Modo = "FAMILIA", FamiliaId = 10, VersionId = 20 };
