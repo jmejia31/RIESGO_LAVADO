@@ -52,7 +52,7 @@ test('B01 migrates the three Matrices navigation groups without changing handler
 
   const evaluationBlocks = secondaryTemplate.match(/institutional-selection institutional-selection--card/g) ?? [];
   assert.equal(evaluationBlocks.length, 2);
-  assert.equal((secondaryTemplate.match(/\[attr\.aria-pressed\]="bloqueEvaluacionActual\(\) === bloque"/g) ?? []).length, 2);
+  assert.equal((secondaryTemplate.match(/\[attr\.aria-pressed\]="indiceSeccionEvaluacionActual\(\) === tab\.indice"/g) ?? []).length, 2);
 
   assert.match(calculationTemplate, /institutional-selection institutional-selection--regular/);
   assert.equal((calculationTemplate.match(/institutional-selection__item/g) ?? []).length, 1);
