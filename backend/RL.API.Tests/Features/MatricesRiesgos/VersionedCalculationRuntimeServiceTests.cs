@@ -928,17 +928,8 @@ public sealed class VersionedCalculationRuntimeServiceTests
             }
             """;
 
-        var nivelRiesgoSnapshot = new CatalogSnapshot("CAT_NIVEL_RIESGO", true, [
-            new(1, "1", "Riesgo no significativo", 1, true),
-            new(2, "2", "Riesgo muy bajo", 2, true),
-            new(3, "3", "Riesgo bajo", 3, true),
-            new(4, "4", "Riesgo medio bajo", 4, true),
-            new(5, "5", "Riesgo medio", 5, true),
-            new(6, "6", "Riesgo medio alto", 6, true),
-            new(7, "7", "Riesgo alto", 7, true),
-            new(8, "8", "Riesgo muy alto", 8, true),
-            new(9, "9", "Riesgo crítico", 9, true)
-        ]);
+        CatalogSnapshot nivelRiesgoSnapshot = MatrizRiesgosCatalogoCanonico.CrearSnapshotNivelRiesgo();
+        string expectedLevel7 = nivelRiesgoSnapshot.Elements.Single(e => e.Codigo == "7").Valor;
         string nivelHash = CatalogSnapshotHasher.Compute(nivelRiesgoSnapshot);
 
         CalculationConfigurationSnapshotDto snapshot = SnapshotWithLookup();
@@ -1005,7 +996,7 @@ public sealed class VersionedCalculationRuntimeServiceTests
         Assert.True(evalResult.IsGoverned);
         Assert.True(evalResult.Evaluation!.Success, string.Join("; ", evalResult.Evaluation.Errors.Select(e => e.Message)));
         Assert.Equal(7d, Convert.ToDouble(evalResult.Evaluation.Values["valor_riesgo_inherente"], CultureInfo.InvariantCulture), 10);
-        Assert.Equal("Riesgo alto", evalResult.Evaluation.Values["nivel_riesgo_inherente"]?.ToString());
+        Assert.Equal(expectedLevel7, evalResult.Evaluation.Values["nivel_riesgo_inherente"]?.ToString());
 
         // No-calculation form must NOT receive runtimeCalculo
         const string noCalcDefinition = """{"secciones":[{"clave":"s1","titulo":"S1","campos":[{"clave":"campo_libre","tipo":"texto"}]}],"catalogos":[]}""";
