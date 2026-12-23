@@ -63,3 +63,32 @@ Se preserva la corrección ya publicada en `ce34d5f82ae1de3caafd8b01f9c374325b90
 | `GITHUB_REMOTE_VERIFIED` | Pendiente de push/readback del commit de esta intervención. |
 | `P14_CLOSED` / `NEXT_POINT` | `NO` / `NOT_AUTHORIZED`. |
 | `P15–P17` | No iniciados. |
+
+## Hallazgo residual H01 — resolución del pin durable de catálogo
+
+**Observación UAT (2026-12-23):** el mensaje pasó a identificar explícitamente que no encontraba `CAT_NIVEL_RIESGO`. El código de publicación lee los pins durables de la fórmula (`RCD_VERSION_ID`, `RCD_REVISION_ID`, `RCD_HASH`, `RCD_RUNTIME_HASH`), pero antes de esta corrección descartaba `RCD_REVISION_ID` y buscaba el catálogo solo mediante `ListarRevisionesCatalogoPersistidasAsync`, que devuelve candidatos activos/publicados vigentes. Un pin histórico exacto válido podía quedar fuera de esa lista aunque su revisión siguiera persistida y autorizada por la política de históricos. El mismo backend ya usa `ObtenerRevisionCatalogoPorIdAsync` al validar pins congelados de publicaciones.
+
+**Corrección COD:** `VersionedCalculationRuntimeService` ahora resuelve una dependencia durable de catálogo por `VersionId + RevisionCatalogoId`, y compara código, versión, hash de revisión y runtime hash antes de fijar el snapshot. No sustituye el pin por la última revisión. Para referencias sin un pin durable se conserva la búsqueda vigente existente; una revisión ausente, divergente o explícitamente retirada continúa fallando de forma segura. No cambian contratos API, datos, Oracle, fórmulas ni reglas de cálculo.
+
+**Regresión añadida:** `EnsureRuntimeCalculoForPublication_Block1OnlyFormWithInherentFormulas_MaterializesOrRepairsPinsPassesValidationAndEvaluates` ahora proporciona el pin exacto de `CAT_NIVEL_RIESGO` y deja vacía la lista de revisiones activas. Verifica que se consulta la revisión exacta y que la materialización no usa una revisión activa/latest como reemplazo. **No ejecutada localmente** por orden; la validación automatizada corresponde al Gate del SHA publicado.
+
+**Límite de la evidencia:** no se consultó Oracle ni el estado actual de la revisión en el entorno de Javier. La captura demuestra el mensaje de validación, pero no distingue entre una revisión congelada accesible, una revisión ausente o una retirada explícita. Por tanto, esta corrección elimina el defecto de resolución cuando existe un pin durable elegible; si el error persiste con la API recompilada desde el SHA que apruebe CI, el estado de la revisión exacta requiere una consulta de solo lectura autorizada por Javier/DBA. No ejecutar el script de materialización P28 sin sus aprobaciones institucionales.
+
+**API local observada:** al revisar la captura, `5043` estaba atendido por PID `62704`, `C:\Program Files\dotnet\dotnet.exe`, con `backend/RL.API/bin/Debug/net10.0/RL.API.dll` cargada, `LastWriteTime=2026-12-23 12:48:52 -06:00`, SHA-256 `B85C4F6760ABF0BB31A8494DD823A5FE827C4B73DAB1357FF01E35F8411BCF96`. PID `63144` había sido detenido previamente por petición de Javier. COD no envió solicitudes HTTP ni reconstruyó/reinició el servicio; la DLL observada precede este nuevo delta y debe reemplazarse después de que el SHA pase CI.
+
+**Respaldo previo a este delta:** `%TEMP%/issue66-p14-r2-before-exact-catalog-02f7a22.bundle`, historial completo, ref `desarrollo` recuperable en `02f7a22e65690e5699d542182e1d633ef8c12d7f`; `git bundle verify` PASS; SHA-256 `BDCB07171C5FD781AD2218E62EEF70F5BEAD41D07B12F6E23C951CD7BA04490B`. Restauración: `git fetch <ruta-del-bundle> refs/heads/desarrollo` y recuperar la ref verificada `02f7a22e65690e5699d542182e1d633ef8c12d7f` en un checkout de recuperación separado.
+
+**Continuidad de CI:** el Gate previo [51410232024](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51410232024) terminó `SUCCESS` en el SHA `02f7a22e65690e5699d542182e1d633ef8c12d7f`; ese run no contiene esta corrección de pin exacto. La regresión focal de este residual queda pendiente del nuevo Gate. No se inició otra ejecución mientras el Gate anterior estaba activo.
+
+### Estado de esta continuación
+
+| Campo | Resultado |
+|---|---|
+| `SOURCE_CODE_SHA` | `41abf73221421cd562401b821c3e6ea6cdb181f6` (corrección de pin exacto; pendiente de incluir en la publicación consolidada de evidencia) |
+| `EVIDENCE_COMMIT_SHA` | Pendiente del commit documental consolidado. |
+| Gate del SHA `02f7a22e65690e5699d542182e1d633ef8c12d7f` | [51410232024](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51410232024), `SUCCESS`; no cubre el residual posterior. |
+| Gate del delta exacto | Pendiente de la ejecución automática al publicar el SHA final. |
+| Pruebas locales | Ninguna; prohibidas por la orden. La prueba focal añadida espera CI. |
+| Oracle / datos | Sin conexiones, lecturas, DDL o DML durante este residual. |
+| `P14_CLOSED` / `NEXT_POINT` | `NO` / `NOT_AUTHORIZED`. |
+| `P15–P17` | No iniciados. |
