@@ -64,6 +64,75 @@ Se preserva la corrección ya publicada en `ce34d5f82ae1de3caafd8b01f9c374325b90
 | `P14_CLOSED` / `NEXT_POINT` | `NO` / `NOT_AUTHORIZED`. |
 | `P15–P17` | No iniciados. |
 
+## Continuación — H09 JSON exacto y Código de Riesgo (2026-12-23 15:38 -06:00)
+
+### Formulario sin estructuras estáticas
+
+La causa de la regresión reportada fue el fallback histórico `esContratoInstitucional6Bloques`, añadido en `c1e27cc71f82c8bff0aa7740188439b0c179309e`. El flujo de evaluación podía seleccionar esa plantilla por reconocimiento institucional, aunque la familia/version elegida tuviera una definición JSON más pequeña. El cambio en `4682630dac5094fa2d463e1ecc5e351f9ce3081b` retiró ese selector y la ruta fija del flujo de crear/editar. `seccionesModal` toma `secciones` únicamente del JSON exacto de la versión seleccionada (y para una evaluación histórica, de la metodología/version ID coincidente); la plantilla recorre cada sección y campo declarados en ese JSON. Navegación, validación, conteo y respuestas persistibles usan ese mismo conjunto. Si el JSON tiene un bloque se renderiza ese bloque; si tiene seis se renderizan seis; otras cantidades se recorren sin completar ni insertar bloques.
+
+El registro canónico de 82 campos permanece como metadatos para identificar campos institucionales. **No se usa como definición del formulario, fallback ni conjunto de obligatoriedad. No se exige el contrato completo de 82 campos ni seis bloques.** Si un campo no está en el JSON de la versión, no se añade por el registro canónico. Se agregaron casos de regresión para 19 campos/una sección, seis secciones declaradas, cantidad personalizada y aislamiento de versión histórica; son cobertura destinada al Gate, no pruebas que COD haya ejecutado localmente.
+
+### Código de Riesgo
+
+El campo canónico ID 2 tiene la clave `rieCodigo`, fuente institucional `RL_MR_RIESGOS.RIE_CODIGO` y modo `READ_ONLY`. El renderer reconocía los campos maestros IDs 8 y 9, pero no ID 2, por lo que presentaba el control vacío como campo ordinario. Ahora ID 2 se reconoce como maestro de riesgo de solo lectura y recibe el `rieCodigo` del riesgo cuyo ID está seleccionado. En una edición, el resumen previo solo sirve si su `evaRiesgoId` coincide con la selección. El valor no se duplica en las respuestas editables persistidas: la relación de evaluación al riesgo sigue siendo el identificador existente `evaRiesgoId`. Se añadieron regresiones del utilitario y del componente para campo sin selección, valor tras seleccionar y clasificación read-only.
+
+### Gate de la base y resultado pendiente
+
+No había ejecuciones activas de Quality Gates en `desarrollo` durante la lectura previa a publicación. El último Gate disponible del BASE_SHA, [51432790457](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51432790457), había fallado antes de este delta en `VerifyCentralCatalogManagerAndVoluntaryReuseOnXeAsync`: el PUT de un borrador con una referencia de catálogo central devolvió `409 Conflict` donde el escenario esperaba `200 OK` (aserción en `CalculoConfiguracionPublicationOracleIntegrationTests.cs:3502`). El caso es parte del alcance de asociación sin mutar el catálogo; en este delta se corrigió la resolución del snapshot envolvente y se agregó su regresión. Las auditorías `npm audit` completa y de producción terminaron con cero vulnerabilidades. Este resultado del BASE_SHA no se atribuye al SHA de esta continuación. Pruebas, compilaciones y verificaciones automatizadas del `SOURCE_CODE_SHA=4682630dac5094fa2d463e1ecc5e351f9ce3081b` permanecen pendientes de GitHub Actions.
+
+### Estado y límites
+
+`SOURCE_CODE_SHA=4682630dac5094fa2d463e1ecc5e351f9ce3081b`. Bundle de recuperación `%TEMP%/issue66-p14-r2-baseline-eb71ebdb9adbe0d2376b4904.bundle` verificado, SHA-256 `7540C13C8F69002CADB509EA15BD8407CDFFF69B02D5BF2CF70E5B39FFCA9399`. Patch de recuperación del checkout anterior al commit verificado con `git apply --reverse --check`, SHA-256 `3A45F5F43774E5CB01DF1CBD17987C4AC391563384EFD0E1E8E2B77006C3B720`. No se hicieron pruebas locales ni operaciones HTTP/Oracle; no se cambiaron datos institucionales, DNP_IHSS, formularios históricos, `main` o producción. `P14_CLOSED=NO`; UAT Javier y revisión CHAT pendientes; P15–P17 no iniciados; `NEXT_POINT=NOT_AUTHORIZED`.
+
+## Continuación final COD — H08/H09 y Código de Riesgo automático (2026-12-23 15:30 -06:00)
+
+Esta actualización complementa las órdenes acumulativas [P14-R2 principal](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8003568787), [H04–H06](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8005636861), [H07](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8006410545) y [H08/H09](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8008048037). No reabre decisiones previamente aprobadas ni declara UAT/Gate certificados.
+
+### Base y recuperación
+
+- `BASE_SHA=eb71ebdb9adbe0d2376b490419e753151a7cf6f9`, rama local `desarrollo`; `git ls-remote origin refs/heads/desarrollo` devolvió el mismo SHA antes de editar. ANTIG no tenía cambios remotos posteriores en el punto de inicio.
+- Bundle completo del HEAD en `%TEMP%/issue66-p14-r2-baseline-eb71ebdb9adbe0d2376b4904.bundle`: `git bundle verify=PASS`, incluye historia completa y ref `desarrollo`; SHA-256 `7540C13C8F69002CADB509EA15BD8407CDFFF69B02D5BF2CF70E5B39FFCA9399`.
+- Respaldo adicional del checkout con cambios locales previos al commit en `%TEMP%/issue66-p14-r2-worktree-eb71ebdb-before-commit.patch`: `git apply --reverse --check=PASS`; SHA-256 `3A45F5F43774E5CB01DF1CBD17987C4AC391563384EFD0E1E8E2B77006C3B720`. Los elementos no rastreados ajenos permanecieron intactos y fuera del stage.
+
+### H08 — código y versión de regla legacy
+
+`ResolverReglaVersionFormularioAsync` consulta la definición exacta y sus usos de fórmula persistidos. Si hay vinculaciones gobernadas, la clasificación es `Gobernado` y no exige además `reglaCalculo.codigo/version` legacy. Una definición clasificada como `SinCalculo` tampoco requiere esa referencia. La ruta legacy conserva su resolución y las declaraciones incompletas/inconsistentes continúan fallando de forma cerrada. Esto evita exigir dos contratos de cálculo incompatibles al mismo formulario y no fabrica metadatos ni altera versiones publicadas.
+
+La regresión de `DynamicEvaluationWithoutCalculationTests` afirma que una fórmula central con bindings queda `Gobernado`, mientras la misma definición sin bindings no se acepta como gobernada. Es prueba añadida para CI; no ejecutada localmente. La vinculación y publicación del formulario real MR_RH01 v2 no se inspeccionó en Oracle institucional.
+
+### H09 — secciones dinámicas y eliminación del requisito 82/seis bloques
+
+**Causa raíz:** el commit `c1e27cc71f82c8bff0aa7740188439b0c179309e` añadió `esContratoInstitucional6Bloques` y un fallback que elegía el flujo de seis bloques según el código/campos del contrato institucional. Ese predicado tenía precedencia sobre las secciones JSON y explicaba que un formulario MR_RH01 v2 configurado con B1 presentara B1–B6. No fue causado por el conteo de campos almacenados ni se demuestra una modificación a los datos de MR_RH01.
+
+**Corrección:** se retiraron la detección por familia/campos, el agrupamiento por bloques canónicos y sus rutas de navegación del formulario activo. Crear y editar usan `seccionesModal()` derivada de `verJson` de la familia/versión exacta; la pestaña actual, campos, validación y acciones anterior/siguiente usan esa misma colección. La proyección de controles/mitigación aparece solo cuando la sección JSON declara esos tipos. Una sección definida muestra una sección; seis aparecen únicamente si el JSON de esa versión define seis; un número personalizado se trata de igual forma. El registro canónico sigue describiendo metadatos de campos disponibles y **no es una plantilla ni una exigencia de 82 campos**.
+
+Las pruebas frontend actualizadas cubren 19 campos en una sección, seis secciones personalizadas definidas por JSON, cantidad variable, datos históricos y aislamiento de familia/versión. Las aserciones no consideran que estas pruebas estén ejecutadas hasta que GitHub Actions publique resultados para el SHA fuente.
+
+### Campo «Código de Riesgo»
+
+El registro canónico ya define ID 2 como `READ_ONLY`, clave actual `rieCodigo` y fuente `RL_MR_RIESGOS.RIE_CODIGO`. El renderer dinámico reconocía como valores maestros solo ID 8 (nombre) e ID 9 (descripción); el ID 2 pasaba como campo normal y no tenía respuesta proyectada. Se añadió el ID 2 a la resolución de campos maestros, se normaliza como texto de solo lectura y `valorRespuesta` obtiene el `rieCodigo` del `RIE_ID` seleccionado. Para evaluaciones existentes, el resumen sirve de respaldo solo cuando su `evaRiesgoId` coincide con el riesgo seleccionado. El serializador de respuestas reutilizado excluye los campos maestros, por lo que el identificador relacional sigue siendo `evaRiesgoId` y no se duplica un código manipulable dentro de `evaDataJson`.
+
+La regresión del componente comprueba ausencia de código antes de elegir riesgo, carga de `R-005` tras seleccionar el registro sintético y validez del campo requerido para guardado. El test del renderer verifica ID 2, modo de solo lectura y exclusión de la serialización. Son pruebas pendientes de CI.
+
+### H04–H07 — protección de referencia central preservada
+
+El unwrap de snapshot ahora requiere coincidencia de código, nombre y elementos entre envelope y contenido fuente. Un nombre de envelope alterado no se reconoce como referencia intacta al catálogo central. La prueba sintética verifica la identidad exacta y rechaza equivalencia cuando cambia ese nombre; no se accedió ni modificó Oracle institucional. Las demás correcciones de runtime, dependencias, pins, estados y el manejo de catálogo descritas en las secciones anteriores permanecen en el cambio consolidado.
+
+### Archivos funcionales del commit fuente
+
+- Backend: `CatalogLibraryMerger.cs`, `CatalogoSnapshotBiblioteca.cs`, `MatricesRiesgosRepository.cs`.
+- Pruebas backend para CI: `CatalogoSnapshotBibliotecaTests.cs`, `DynamicEvaluationWithoutCalculationTests.cs`.
+- Frontend: `matrices-riesgos.component.ts`, `matrices-riesgos.component.html`, `dynamic-form-renderer.util.ts`.
+- Pruebas frontend para CI: `matrices-riesgos.component.spec.ts`, `matrices-riesgos.component.p13-modales-dinamicos.spec.ts`, `dynamic-form-renderer.util.spec.ts`.
+- `SOURCE_CODE_SHA=4682630dac5094fa2d463e1ecc5e351f9ce3081b` (commit local creado; push pendiente al momento de redactar esta sección).
+
+### Validación y estado
+
+- No se ejecutaron pruebas, build, instalación, lint, Docker, Oracle XE, HTTP o Playwright localmente, según la restricción vigente. Las regresiones afectadas y controles obligatorios esperan GitHub Actions.
+- `git -c core.whitespace=cr-at-eol diff --check` pasó; Git mostró avisos de normalización LF/CRLF. El escaneo estático de `esContratoInstitucional6Bloques`, `bloqueEvaluacionActual`, `bloquesEvaluacion`, `camposDeBloqueActual`, `seccionesDelBloqueActual` y métodos de navegación por bloque no encontró coincidencias en el componente/plantilla de evaluaciones.
+- `main`, producción, DNP_IHSS y Oracle institucional no fueron modificados. No se crearon ni publicaron datos o recursos institucionales.
+- `EVIDENCE_COMMIT_SHA`, verificación remota de la documentación y resultado del Gate se completarán con la publicación/readback. `JAVIER_UAT=PENDING`; `CHAT_INDEPENDENT_REVIEW=PENDING`; `P14_CLOSED=NO`; `P15–P17=NOT_STARTED`; `NEXT_POINT=NOT_AUTHORIZED`.
+
 ## Continuación acumulativa COD — H04–H07 (2026-12-23 14:04 -06:00)
 
 Esta sección complementa las órdenes [P14-R2 principal](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8003568787), [H04–H06](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8005636861) y [H07](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8006410545). No reemplaza ni reinterpreta los antecedentes anteriores.
