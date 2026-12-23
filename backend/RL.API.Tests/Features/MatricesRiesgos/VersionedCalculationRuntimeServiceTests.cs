@@ -907,8 +907,11 @@ public sealed class VersionedCalculationRuntimeServiceTests
         Assert.Equal(8.50d, Convert.ToDouble(result.Evaluation.Values["resultado_historico"], CultureInfo.InvariantCulture), 10);
     }
 
-    [Fact]
-    public async Task EnsureRuntimeCalculoForPublication_Block1OnlyFormWithInherentFormulas_MaterializesPinsPassesValidationAndEvaluates()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EnsureRuntimeCalculoForPublication_Block1OnlyFormWithInherentFormulas_MaterializesOrRepairsPinsPassesValidationAndEvaluates(
+        bool includesIncompleteRuntime)
     {
         const string block1OnlyWithoutRuntime = """
             {
@@ -927,6 +930,16 @@ public sealed class VersionedCalculationRuntimeServiceTests
               "catalogos": []
             }
             """;
+
+        string definitionToPublish = includesIncompleteRuntime
+            ? block1OnlyWithoutRuntime.Replace(
+                "\"catalogos\": []",
+                "\"runtimeCalculo\": {\"funciones\":{},\"parametros\":{},\"catalogos\":{}},\n              \"catalogos\": []",
+                StringComparison.Ordinal)
+            : block1OnlyWithoutRuntime;
+        Assert.Equal(
+            includesIncompleteRuntime,
+            definitionToPublish.Contains("\"runtimeCalculo\"", StringComparison.Ordinal));
 
         CatalogSnapshot nivelRiesgoSnapshot = MatrizRiesgosCatalogoCanonico.CrearSnapshotNivelRiesgo();
         string expectedLevel7 = nivelRiesgoSnapshot.Elements.Single(e => e.Codigo == "7").Valor;
@@ -979,7 +992,7 @@ public sealed class VersionedCalculationRuntimeServiceTests
         var service = new VersionedCalculationRuntimeService(repository, new DbDrivenCalculationRuntimeFactory(repository));
 
         (string materializedJson, IReadOnlyList<FormulaDiagnostic> matErrors) =
-            await service.EnsureRuntimeCalculoForPublicationAsync(179, block1OnlyWithoutRuntime);
+            await service.EnsureRuntimeCalculoForPublicationAsync(179, definitionToPublish);
 
         Assert.Empty(matErrors);
         Assert.Contains("\"runtimeCalculo\"", materializedJson, StringComparison.Ordinal);

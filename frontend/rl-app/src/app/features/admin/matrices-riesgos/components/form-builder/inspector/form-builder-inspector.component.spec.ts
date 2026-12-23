@@ -691,7 +691,7 @@ describe('FormBuilderInspectorComponent — UI-FORM.4 Inspector Profesional', ()
       for (const campoCanonicoId of [17, 18, 19]) {
         component.campoActivo = { ...crearCampoMock('texto-largo'), campoCanonicoId, obligatorio: false };
         fixture.detectChanges();
-        abrirSeccion('reglas');
+        if (!component.seccionesAbiertas.reglas) abrirSeccion('reglas');
 
         expect(component.esCampoCanonico).toBe(true);
         expect(component.campoCanonicoProtegido).toBe(false);

@@ -102,10 +102,11 @@ public sealed class VersionedCalculationRuntimeService
 
     /// <summary>
     /// Materializes the deterministic pinned <c>runtimeCalculo</c> block into a draft's
-    /// <c>VER_JSON</c> when central formula bindings exist and the builder did not author
-    /// <c>runtimeCalculo</c> manually. Resolves only published transitive dependencies of
-    /// the formulas actually declared in this version; never auto-publishes drafts and never
-    /// requires blocks or catalogs outside the declared formula graph.
+    /// <c>VER_JSON</c> when executable formula bindings exist. Existing runtime data is
+    /// rebuilt from the persisted formula bindings and their published dependencies so an
+    /// incomplete or stale draft block cannot bypass publication materialization. Resolves
+    /// only published transitive dependencies of the formulas declared in this version;
+    /// never auto-publishes drafts and never requires undeclared blocks or catalogs.
     /// </summary>
     public async Task<(string EffectiveDefinitionJson, IReadOnlyList<FormulaDiagnostic> Errors)> EnsureRuntimeCalculoForPublicationAsync(
         long versionFormularioId,
@@ -123,11 +124,6 @@ public sealed class VersionedCalculationRuntimeService
             if (parsed is not JsonObject rootObj)
             {
                 return (definitionJson, [new(FormulaErrorCode.FORMULA_ARGUMENT_INVALID, "runtimeCalculo", "La definición del formulario debe ser un objeto JSON.")]);
-            }
-
-            if (rootObj["runtimeCalculo"] is JsonObject)
-            {
-                return (definitionJson, []);
             }
 
             CalculationConfigurationSnapshotDto snapshot = await _configuration.ObtenerSnapshotRuntimeAsync();

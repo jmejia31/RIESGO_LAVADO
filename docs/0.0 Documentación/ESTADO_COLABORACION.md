@@ -1,3 +1,12 @@
+# ESTADO VIGENTE — COD — Issue #66 P14-R2, H01/H02/H03 (2026-12-23 12:43 -06:00)
+
+- **Orden/estado:** orden definitiva #8003568787 asignada exclusivamente a COD. `desarrollo`; baseline local/remoto `ce34d5f82ae1de3caafd8b01f9c374325b907ba8`; bundle previo verificado, SHA-256 `869B7C118CDBF90BBB7335E55A72712C4A7C932039774BF12BD18760867F1326`.
+- **Delta pendiente de publicar:** backend regenera `runtimeCalculo` a partir de bindings cuando el borrador ya incluye un objeto vacío/incompleto; regresión backend para runtime ausente/presente. El test frontend GTIC ahora prepara de forma idempotente el acordeón, preservando componente y aserciones. La corrección estricta TS18048 permanece en HEAD.
+- **UAT local reportada:** sigue mostrando error; PID 63144 en puerto 5043 cargó DLL de `backend/RL.API/bin/Debug/net10.0/RL.API.dll`, escrita 11:55:13 -06:00 (antes del HEAD base/delta), SHA-256 `12D42E7A585FC62F2525AA1747933E47B951E00288431BC22829A03B1898FA11`. No se recompiló/reinició el proceso ni se hicieron solicitudes. La UAT actual no valida este código nuevo.
+- **Gate base:** [51403573936](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51403573936) rojo en el test GTIC (`1366/1367`; Angular 114 archivos pass/1 fail); backend `1714/1714`, 19 omitidas, E2E `111/111`, auditoría npm completa `0` vulnerabilidades. Fallo por el acordeón toggled cerrado en setup de test, no por checkbox productivo. Gate del delta todavía pendiente.
+- **Verificación local:** sin pruebas, build, instalaciones, Docker, Oracle XE, Playwright ni HTTP. `git diff --check` PASS. Se preservan los 658+ archivos no rastreados ajenos y P14-R1.
+- **Pendiente exacto:** stage selectivo de solo tres archivos funcionales, expediente/índice/sidecar y ambos documentos de colaboración; commit/push y lectura de `origin/desarrollo`; validar el Gate del SHA efectivo y reportarlo en Issue #66. No declarar UAT aprobada ni P14 cerrado. `P14_CLOSED=NO`; `NEXT_POINT=NOT_AUTHORIZED`; P15–P17 no iniciados.
+
 # ESTADO VIGENTE — COD — frontend compila tras corregir TS18048 en registro canónico (2026-12-23 12:10 -06:00)
 
 - **Rama y base:** `desarrollo`; HEAD inicial local/remoto `6c6692fc1b5194735a935384c3e685deb65acff8`, sincronizado con `git pull --ff-only`. 658 archivos no rastreados previos preservados y excluidos del stage.
