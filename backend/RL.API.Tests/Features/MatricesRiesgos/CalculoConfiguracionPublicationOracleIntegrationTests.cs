@@ -3196,6 +3196,9 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         CatalogLibraryDto coherentNivel = Assert.Single(coherentCatalogs, c => c.Codigo == "CAT_EFECTIVIDAD_NIVEL");
         Assert.Equal(2, coherentNivel.Version);
         Assert.Equal(originalNivelName, coherentNivel.Nombre);
+        JsonObject verifiedSnapshot = Assert.IsType<JsonObject>(coherentNivel.Snapshot);
+        Assert.Equal("CAT_EFECTIVIDAD_NIVEL", verifiedSnapshot["codigo"]?.GetValue<string>());
+        Assert.True(verifiedSnapshot["elementos"] is JsonArray snapshotElements && snapshotElements.Count > 0);
         Assert.DoesNotContain(coherentCatalogs, c => c.Codigo == "CAT_DRAFT_CALC");
 
         // Ordinary catalog creation and inspection follow the effective module assignment.

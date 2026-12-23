@@ -23,7 +23,41 @@ public sealed record CatalogoMatricesDto(
     // Present only on the approved-library read so form drafts can retain the
     // complete verified source snapshot of a referenced central revision.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [Newtonsoft.Json.JsonProperty(NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+    [Newtonsoft.Json.JsonConverter(typeof(SystemTextJsonObjectNewtonsoftConverter))]
     public JsonObject? Snapshot { get; init; }
+}
+
+/// <summary>
+/// Writes a System.Text.Json node as its JSON value when the API's Newtonsoft
+/// formatter serializes catalog-library responses. The node's Parent reference
+/// is not part of the contract and must not be traversed as an object graph.
+/// </summary>
+public sealed class SystemTextJsonObjectNewtonsoftConverter : Newtonsoft.Json.JsonConverter<JsonObject>
+{
+    public override bool CanRead => false;
+
+    public override JsonObject? ReadJson(
+        Newtonsoft.Json.JsonReader reader,
+        Type objectType,
+        JsonObject? existingValue,
+        bool hasExistingValue,
+        Newtonsoft.Json.JsonSerializer serializer) =>
+        throw new NotSupportedException("Catalog JSON snapshots are emitted as API response values.");
+
+    public override void WriteJson(
+        Newtonsoft.Json.JsonWriter writer,
+        JsonObject? value,
+        Newtonsoft.Json.JsonSerializer serializer)
+    {
+        if (value is null)
+        {
+            writer.WriteNull();
+            return;
+        }
+
+        writer.WriteRawValue(value.ToJsonString());
+    }
 }
 
 public sealed record CrearCatalogoMatricesDto(string Codigo, string Nombre, string? RolSemantico = null);
