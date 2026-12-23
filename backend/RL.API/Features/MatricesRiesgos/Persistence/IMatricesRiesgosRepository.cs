@@ -39,7 +39,7 @@ public interface IMatricesRiesgosRepository
         CancellationToken cancellationToken = default);
     Task<ResultadoRecuperacionCatalogosDto?> RecuperarCatalogosAprobadosAsync(long versionId, string hashEsperado, long usuarioId);
     Task<RecuperacionFuenteCatalogosDto> RecuperarCatalogosLegadosMp01V1Async(long usuarioId);
-    Task<bool> PublicarVersionFormularioAsync(long versionId, string hash, long usuarioId);
+    Task<bool> PublicarVersionFormularioAsync(long versionId, string hash, long usuarioId, string? updatedVerJson = null);
     Task<bool> CambiarEstadoVigenciaFormularioAsync(long versionId, bool vigente, long usuarioId);
     Task<bool> EliminarVersionFormularioAsync(long versionId);
     Task<List<VersionFormularioDto>> ListarHistorialVersionesFormularioAsync(string familiaCodigo);

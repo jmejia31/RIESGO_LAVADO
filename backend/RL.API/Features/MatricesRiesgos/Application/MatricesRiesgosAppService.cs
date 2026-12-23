@@ -290,17 +290,28 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
             return ServiceResult.BadRequest("La versión no puede publicarse: " +
                 string.Join("; ", bindingErrors.Select(error => $"{error.Field}: {error.Message}")));
 
+        (string effectiveVerJson, IReadOnlyList<FormulaDiagnostic> runtimeBuildErrors) =
+            await _versionedRuntime.EnsureRuntimeCalculoForPublicationAsync(versionId, version.VerJson);
+        if (runtimeBuildErrors.Count > 0)
+            return ServiceResult.BadRequest("La versión no puede publicarse porque el runtime gobernado está incompleto: " +
+                string.Join("; ", runtimeBuildErrors.Select(error => $"{error.Field}: {error.Code} — {error.Message}")));
+
         {
-            IReadOnlyList<FormulaDiagnostic> runtimeErrors = await _versionedRuntime.ValidateForPublicationAsync(versionId, version.VerJson);
+            IReadOnlyList<FormulaDiagnostic> runtimeErrors = await _versionedRuntime.ValidateForPublicationAsync(versionId, effectiveVerJson);
             if (runtimeErrors.Count > 0)
                 return ServiceResult.BadRequest("La versión no puede publicarse porque el runtime gobernado está incompleto: " +
                     string.Join("; ", runtimeErrors.Select(error => $"{error.Field}: {error.Code} — {error.Message}")));
         }
 
+        string? updatedVerJson = string.Equals(effectiveVerJson, version.VerJson, StringComparison.Ordinal)
+            ? null
+            : effectiveVerJson;
+
         bool publicado = await _repo.PublicarVersionFormularioAsync(
             versionId,
-            CalcularHashSha256(version.VerJson),
-            usuarioId);
+            CalcularHashSha256(effectiveVerJson),
+            usuarioId,
+            updatedVerJson);
 
         return publicado
             ? ServiceResult.Ok("Versión publicada y activada como vigente.")

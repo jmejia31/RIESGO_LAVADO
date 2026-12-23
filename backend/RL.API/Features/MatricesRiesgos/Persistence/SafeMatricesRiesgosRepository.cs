@@ -67,8 +67,8 @@ public sealed class SafeMatricesRiesgosRepository : IMatricesRiesgosRepository
     public Task<RecuperacionFuenteCatalogosDto> RecuperarCatalogosLegadosMp01V1Async(long usuarioId) =>
         _inner.RecuperarCatalogosLegadosMp01V1Async(usuarioId);
 
-    public Task<bool> PublicarVersionFormularioAsync(long versionId, string hash, long usuarioId) =>
-        _inner.PublicarVersionFormularioAsync(versionId, hash, usuarioId);
+    public Task<bool> PublicarVersionFormularioAsync(long versionId, string hash, long usuarioId, string? updatedVerJson = null) =>
+        _inner.PublicarVersionFormularioAsync(versionId, hash, usuarioId, updatedVerJson);
 
     public Task<bool> CambiarEstadoVigenciaFormularioAsync(long versionId, bool vigente, long usuarioId) =>
         _inner.CambiarEstadoVigenciaFormularioAsync(versionId, vigente, usuarioId);

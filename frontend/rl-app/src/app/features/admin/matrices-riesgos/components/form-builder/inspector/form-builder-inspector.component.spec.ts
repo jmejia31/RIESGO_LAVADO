@@ -685,4 +685,28 @@ describe('FormBuilderInspectorComponent — UI-FORM.4 Inspector Profesional', ()
       expect(component.catalogoActualIncompatible?.codigo).toBe('CAT_NIVEL_RIESGO');
     });
   });
+
+  describe('12. P14-R2: Campos GTIC 17, 18 y 19 opcionales configurables', () => {
+    it('habilita el checkbox Campo obligatorio para 17, 18 y 19 mientras mantiene protegidos los campos canónicos obligatorios', () => {
+      for (const campoCanonicoId of [17, 18, 19]) {
+        component.campoActivo = { ...crearCampoMock('texto-largo'), campoCanonicoId, obligatorio: false };
+        fixture.detectChanges();
+        abrirSeccion('reglas');
+
+        expect(component.esCampoCanonico).toBe(true);
+        expect(component.campoCanonicoProtegido).toBe(false);
+        expect(component.obligatoriedadProtegida).toBe(false);
+
+        const el = fixture.nativeElement as HTMLElement;
+        const checkbox = el.querySelector('#prop-obligatorio-cmp_test_1') as HTMLInputElement;
+        expect(checkbox).toBeTruthy();
+        expect(checkbox.disabled).toBe(false);
+        expect(checkbox.checked).toBe(false);
+      }
+
+      component.campoActivo = { ...crearCampoMock('texto'), campoCanonicoId: 3, obligatorio: true };
+      fixture.detectChanges();
+      expect(component.obligatoriedadProtegida).toBe(true);
+    });
+  });
 });

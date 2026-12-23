@@ -889,6 +889,41 @@ public sealed class FormularioValidadorTests
         Assert.Contains(result.Errores, error => error.Mensaje.Contains("secciones vacías"));
     }
 
+    [Fact]
+    public async Task ValidarDefinicionYRespuestas_CamposGtic17a19_OpcionalesPorDefectoYConfigurables()
+    {
+        const string gticOpcionales = """
+        {
+          "secciones":[{
+            "clave":"identificacion",
+            "titulo":"1. Identificación y Riesgo Inherente",
+            "campos":[
+              {"clave":"amenazas_gtic","etiqueta":"Amenazas (Solo para riesgos de GTIC)","tipo":"texto-largo","campoCanonicoId":17,"claveCanonica":"amenazasGtic","fuenteInstitucional":"EVALUATION","atributoInstitucional":"RL_MR_EVALUACIONES.EVA_DATA_JSON -> amenazas_gtic","cardinalidad":"1:1","modoInstitucional":"CONDITIONAL","tipoDatoInstitucional":"TEXT","condicionalidad":"ONLY_FOR_GTIC","obligatorio":false,"soloLectura":false,"persistirRespuesta":true},
+              {"clave":"vulnerabilidades_gtic","etiqueta":"Vulnerabilidades (Solo para riesgos de GTIC)","tipo":"texto-largo","campoCanonicoId":18,"claveCanonica":"vulnerabilidadesGtic","fuenteInstitucional":"EVALUATION","atributoInstitucional":"RL_MR_EVALUACIONES.EVA_DATA_JSON -> vulnerabilidades_gtic","cardinalidad":"1:1","modoInstitucional":"CONDITIONAL","tipoDatoInstitucional":"TEXT","condicionalidad":"ONLY_FOR_GTIC","obligatorio":false,"soloLectura":false,"persistirRespuesta":true},
+              {"clave":"activos_informacion_gtic","etiqueta":"Activos de Información (Solo para riesgos de GTIC)","tipo":"texto-largo","campoCanonicoId":19,"claveCanonica":"activosInformacionGtic","fuenteInstitucional":"EVALUATION","atributoInstitucional":"RL_MR_EVALUACIONES.EVA_DATA_JSON -> activos_informacion_gtic","cardinalidad":"1:1","modoInstitucional":"CONDITIONAL","tipoDatoInstitucional":"TEXT","condicionalidad":"ONLY_FOR_GTIC","obligatorio":false,"soloLectura":false,"persistirRespuesta":true}
+            ]
+          }],
+          "catalogos":[]
+        }
+        """;
+
+        var defOpc = await _validador.ValidarDefinicionPublicableAsync(gticOpcionales);
+        Assert.True(defOpc.Valido, string.Join("; ", defOpc.Errores.Select(e => e.Mensaje)));
+
+        var respVaciasOpc = await _validador.ValidarRespuestasAsync("{}", gticOpcionales);
+        Assert.True(respVaciasOpc.Valido, string.Join("; ", respVaciasOpc.Errores.Select(e => e.Mensaje)));
+
+        string gticObligatorios = gticOpcionales.Replace("\"obligatorio\":false", "\"obligatorio\":true", StringComparison.Ordinal);
+        var defOblig = await _validador.ValidarDefinicionPublicableAsync(gticObligatorios);
+        Assert.True(defOblig.Valido, string.Join("; ", defOblig.Errores.Select(e => e.Mensaje)));
+
+        var respVaciasOblig = await _validador.ValidarRespuestasAsync("{}", gticObligatorios);
+        Assert.False(respVaciasOblig.Valido);
+        Assert.Contains(respVaciasOblig.Errores, e => e.Campo == "amenazas_gtic");
+        Assert.Contains(respVaciasOblig.Errores, e => e.Campo == "vulnerabilidades_gtic");
+        Assert.Contains(respVaciasOblig.Errores, e => e.Campo == "activos_informacion_gtic");
+    }
+
     private static string CampoMitigacionJson(int id) => id switch
     {
         40 => "{\"clave\":\"plan_mitigacion_descripcion\",\"etiqueta\":\"Plan de Mitigación/Acciones Correctivas\",\"tipo\":\"mitigacion-vinculada\",\"campoCanonicoId\":40,\"fuenteVinculada\":\"RL_MR_PLANES.PLA_DESCRIPCION\",\"cardinalidad\":\"1:N\",\"obligatorio\":false,\"soloLectura\":true,\"persistirRespuesta\":false}",

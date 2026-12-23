@@ -9,6 +9,7 @@ import {
   obtenerCampoCanonico,
   obtenerCampoCanonicoPorClave,
   esCapturaManualCanonica,
+  esObligatoriedadConfigurableCanonica,
   requiereCapturaManualCanonica
 } from './campo-canonico-registry';
 
@@ -669,7 +670,9 @@ export function normalizarJsonABuilderModel(jsonStr: string, defaultCodigo: stri
           obligatorio: descriptor
             ? esControlesVinculados || esMitigacionVinculada
               ? false
-              : requiereCapturaManualCanonica(descriptor)
+              : esObligatoriedadConfigurableCanonica(descriptor)
+                ? cmp['obligatorio'] === true
+                : requiereCapturaManualCanonica(descriptor)
             : esControlesVinculados || esMitigacionVinculada ? false : !!cmp['obligatorio'],
           soloLectura: descriptor ? esProtegido || !!cmp['soloLectura'] || tipoResuelto.tipo === 'formula' : esControlesVinculados || esMitigacionVinculada || !!cmp['soloLectura'] || tipoResuelto.tipo === 'formula',
           placeholder: textoVisible(cmp['placeholder']),
@@ -758,9 +761,9 @@ function serializarCampo(campo: CampoBuilderModel, index: number): JsonObject {
   const campoProtegido = !!descriptor && !esCapturaManualCanonica(descriptor);
   raw['obligatorio'] = esControlesVinculados || esMitigacionVinculada || campoProtegido
     ? false
-    : descriptor && descriptor.requiredness !== 'OPTIONAL' && descriptor.requiredness !== 'SYSTEM'
+    : descriptor && requiereCapturaManualCanonica(descriptor)
       ? true
-      : campo.obligatorio;
+      : !!campo.obligatorio;
   raw['soloLectura'] = esControlesVinculados || esMitigacionVinculada || campoProtegido || campo.soloLectura;
 
   if (descriptor) {

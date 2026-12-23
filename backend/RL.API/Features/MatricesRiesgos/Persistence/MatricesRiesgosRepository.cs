@@ -1752,7 +1752,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         await cmd.ExecuteNonQueryAsync();
     }
 
-    public async Task<bool> PublicarVersionFormularioAsync(long versionId, string hash, long usuarioId)
+    public async Task<bool> PublicarVersionFormularioAsync(long versionId, string hash, long usuarioId, string? updatedVerJson = null)
     {
         await using var conn = _db.CreateConnection();
         await conn.OpenAsync();
@@ -1846,16 +1846,30 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 cmdApagar.Parameters.Add(new OracleParameter("versionId", versionId));
                 await cmdApagar.ExecuteNonQueryAsync();
 
-                const string sqlPublicar = @"
+                string sqlPublicar = updatedVerJson is null
+                    ? @"
                     UPDATE RL_MR_VERSIONES_FORMULARIO
                        SET VER_ESTADO = 'PUBLISHED',
                            VER_VIGENTE = 1,
                            VER_HASH = :hash,
                            VER_FECHA_INICIO = SYSDATE,
                            VER_FECHA_FIN = NULL
+                     WHERE VER_ID = :versionId"
+                    : @"
+                    UPDATE RL_MR_VERSIONES_FORMULARIO
+                       SET VER_ESTADO = 'PUBLISHED',
+                           VER_VIGENTE = 1,
+                           VER_JSON = :verJson,
+                           VER_HASH = :hash,
+                           VER_FECHA_INICIO = SYSDATE,
+                           VER_FECHA_FIN = NULL
                      WHERE VER_ID = :versionId";
 
                 await using var cmdPublicar = CrearComando(sqlPublicar, conn, trans);
+                if (updatedVerJson is not null)
+                {
+                    cmdPublicar.Parameters.Add(new OracleParameter("verJson", OracleDbType.Clob) { Value = updatedVerJson });
+                }
                 cmdPublicar.Parameters.Add(new OracleParameter("hash", hash));
                 cmdPublicar.Parameters.Add(new OracleParameter("versionId", versionId));
                 if (await cmdPublicar.ExecuteNonQueryAsync() != 1)

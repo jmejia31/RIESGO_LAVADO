@@ -907,6 +907,181 @@ public sealed class VersionedCalculationRuntimeServiceTests
         Assert.Equal(8.50d, Convert.ToDouble(result.Evaluation.Values["resultado_historico"], CultureInfo.InvariantCulture), 10);
     }
 
+    [Fact]
+    public async Task EnsureRuntimeCalculoForPublication_Block1OnlyFormWithInherentFormulas_MaterializesPinsPassesValidationAndEvaluates()
+    {
+        const string block1OnlyWithoutRuntime = """
+            {
+              "codigoFormulario": "MR_RH01",
+              "nombreFormulario": "Formulario Bloque 1",
+              "secciones": [{
+                "clave": "bloque_1",
+                "titulo": "1. Identificación y Riesgo Inherente",
+                "campos": [
+                  {"clave":"frecuencia_inherente","etiqueta":"Frecuencia inherente","tipo":"numero","obligatorio":true},
+                  {"clave":"impacto_inherente","etiqueta":"Impacto inherente","tipo":"numero","obligatorio":true},
+                  {"clave":"valor_riesgo_inherente","etiqueta":"Valor Riesgo Inherente","tipo":"formula","formulaModo":"central","formulaVersionId":101,"formulaCodigo":"F01_VRI","formulaVersion":1},
+                  {"clave":"nivel_riesgo_inherente","etiqueta":"Nivel Riesgo Inherente","tipo":"formula","formulaModo":"central","formulaVersionId":102,"formulaCodigo":"F02_NIVEL_RI","formulaVersion":1}
+                ]
+              }],
+              "catalogos": []
+            }
+            """;
+
+        var nivelRiesgoSnapshot = new CatalogSnapshot("CAT_NIVEL_RIESGO", true, [
+            new(1, "2", "Riesgo Bajo", 1, true),
+            new(2, "7", "Riesgo Alto", 2, true),
+            new(3, "10", "Riesgo Muy Alto", 3, true)
+        ]);
+        string nivelHash = CatalogSnapshotHasher.Compute(nivelRiesgoSnapshot);
+
+        CalculationConfigurationSnapshotDto snapshot = SnapshotWithLookup();
+        IReadOnlyList<FormulaBindingDto> bindings =
+        [
+            new()
+            {
+                VersionFormularioId = 179, CampoClave = "valor_riesgo_inherente", FormulaVersionId = 101,
+                FormulaCodigo = "F01_VRI", FormulaVersion = 1, Expresion = "frecuencia_inherente+impacto_inherente",
+                TipoResultado = "INTEGER", EstadoVersion = "PUBLISHED", EstadoFormula = "ACTIVE", Hash = Hash()
+            },
+            new()
+            {
+                VersionFormularioId = 179, CampoClave = "nivel_riesgo_inherente", FormulaVersionId = 102,
+                FormulaCodigo = "F02_NIVEL_RI", FormulaVersion = 1, Expresion = "LOOKUP(\"CAT_NIVEL_RIESGO\",valor_riesgo_inherente)",
+                TipoResultado = "TEXT", EstadoVersion = "PUBLISHED", EstadoFormula = "ACTIVE", Hash = Hash()
+            }
+        ];
+
+        ICalculoConfiguracionRepository repository = InterfaceStub.Create<ICalculoConfiguracionRepository>(out InterfaceStub stub);
+        stub.On(nameof(ICalculoConfiguracionRepository.ListarFormulaBindingsPorVersionFormularioAsync), args =>
+            Task.FromResult<IReadOnlyList<FormulaBindingDto>>((long)args[0]! == 179L ? bindings : []));
+        stub.On(nameof(ICalculoConfiguracionRepository.ObtenerSnapshotRuntimeAsync), _ => Task.FromResult(snapshot));
+        stub.On(nameof(ICalculoConfiguracionRepository.ObtenerPublicacionRecursoAsync), args =>
+        {
+            long versionId = (long)args[1]!;
+            PersistedResourcePublication? pub = versionId == 102L
+                ? new PersistedResourcePublication(202, "FORMULA", 102, "F02_NIVEL_RI", 1, Hash(), Hash(), [])
+                : null;
+            return Task.FromResult(pub);
+        });
+        stub.On(nameof(ICalculoConfiguracionRepository.ListarDependenciasPublicacionAsync), args =>
+        {
+            IReadOnlyList<DependenciaPublicadaDetalleDto> deps = (long)args[0]! == 202L
+                ? [
+                    new() { Tipo = "FUNCTION", Codigo = "LOOKUP", VersionId = 11, Version = 1, Hash = Hash() },
+                    new() { Tipo = "CATALOG", Codigo = "CAT_NIVEL_RIESGO", VersionId = 0, Version = 1, Hash = nivelHash, RuntimeHash = nivelHash }
+                  ]
+                : [];
+            return Task.FromResult(deps);
+        });
+        stub.On(nameof(ICalculoConfiguracionRepository.ListarRevisionesCatalogoPersistidasAsync), _ =>
+            Task.FromResult<IReadOnlyList<CatalogRevisionSnapshot>>([
+                new CatalogRevisionSnapshot(50, 501, 1, "CAT_NIVEL_RIESGO", nivelHash, nivelHash, nivelRiesgoSnapshot)
+            ]));
+
+        var service = new VersionedCalculationRuntimeService(repository, new DbDrivenCalculationRuntimeFactory(repository));
+
+        (string materializedJson, IReadOnlyList<FormulaDiagnostic> matErrors) =
+            await service.EnsureRuntimeCalculoForPublicationAsync(179, block1OnlyWithoutRuntime);
+
+        Assert.Empty(matErrors);
+        Assert.Contains("\"runtimeCalculo\"", materializedJson, StringComparison.Ordinal);
+        Assert.Contains("\"LOOKUP\":1", materializedJson, StringComparison.Ordinal);
+        Assert.Contains("\"CAT_NIVEL_RIESGO\"", materializedJson, StringComparison.Ordinal);
+
+        IReadOnlyList<FormulaDiagnostic> pubErrors = await service.ValidateForPublicationAsync(179, materializedJson);
+        Assert.Empty(pubErrors);
+
+        GovernedCalculationResult evalResult = await service.CalculateAsync(
+            179,
+            materializedJson,
+            """{"frecuencia_inherente":3,"impacto_inherente":4}""");
+        Assert.True(evalResult.IsGoverned);
+        Assert.True(evalResult.Evaluation!.Success, string.Join("; ", evalResult.Evaluation.Errors.Select(e => e.Message)));
+        Assert.Equal(7d, Convert.ToDouble(evalResult.Evaluation.Values["valor_riesgo_inherente"], CultureInfo.InvariantCulture), 10);
+        Assert.Equal("Riesgo Alto", evalResult.Evaluation.Values["nivel_riesgo_inherente"]?.ToString());
+
+        // No-calculation form must NOT receive runtimeCalculo
+        const string noCalcDefinition = """{"secciones":[{"clave":"s1","titulo":"S1","campos":[{"clave":"campo_libre","tipo":"texto"}]}],"catalogos":[]}""";
+        (string unchangedJson, IReadOnlyList<FormulaDiagnostic> noCalcErrors) =
+            await service.EnsureRuntimeCalculoForPublicationAsync(999, noCalcDefinition);
+        Assert.Empty(noCalcErrors);
+        Assert.Equal(noCalcDefinition, unchangedJson);
+    }
+
+    [Fact]
+    public async Task EnsureRuntimeCalculoForPublication_RejectsMissingFieldDependencyAndUnpublishedFunction()
+    {
+        const string missingFieldDef = """
+            {
+              "secciones":[{"clave":"bloque_1","titulo":"Bloque 1","campos":[
+                {"clave":"impacto_inherente","tipo":"numero"},
+                {"clave":"valor_riesgo_inherente","tipo":"formula","formulaModo":"central","formulaVersionId":101,"formulaCodigo":"F01_VRI","formulaVersion":1}
+              ]}],
+              "catalogos":[]
+            }
+            """;
+        const string unpublishedFnDef = """
+            {
+              "secciones":[{"clave":"bloque_1","titulo":"Bloque 1","campos":[
+                {"clave":"entrada","tipo":"numero"},
+                {"clave":"salida","tipo":"formula","formulaModo":"central","formulaVersionId":103,"formulaCodigo":"F_CUSTOM","formulaVersion":1}
+              ]}],
+              "catalogos":[]
+            }
+            """;
+
+        var snapshotWithDraftFn = new CalculationConfigurationSnapshotDto
+        {
+            Funciones = [new FuncionDto { Id = 88, Codigo = "FN_DRAFT", Estado = "ACTIVE" }],
+            VersionesFuncion = [new FuncionVersionDto
+            {
+                Id = 881, FuncionId = 88, Version = 1, Tipo = "COMPOSITE", TipoResultado = "DECIMAL",
+                DefinicionDsl = "x*2", MinArity = 1, MaxArity = 1, Estado = "DRAFT", Hash = Hash()
+            }],
+            ArgumentosFuncion = [new FuncionArgumentoDto
+            {
+                Id = 8811, FuncionVersionId = 881, Posicion = 1, Codigo = "X", Nombre = "X", Tipo = "DECIMAL", Requerido = true
+            }]
+        };
+
+        ICalculoConfiguracionRepository repository = InterfaceStub.Create<ICalculoConfiguracionRepository>(out InterfaceStub stub);
+        stub.On(nameof(ICalculoConfiguracionRepository.ListarFormulaBindingsPorVersionFormularioAsync), args =>
+        {
+            long id = (long)args[0]!;
+            IReadOnlyList<FormulaBindingDto> result = id == 180L
+                ? [new()
+                {
+                    VersionFormularioId = 180, CampoClave = "valor_riesgo_inherente", FormulaVersionId = 101,
+                    FormulaCodigo = "F01_VRI", FormulaVersion = 1, Expresion = "frecuencia_inherente+impacto_inherente",
+                    TipoResultado = "INTEGER", EstadoVersion = "PUBLISHED", EstadoFormula = "ACTIVE", Hash = Hash()
+                }]
+                : [new()
+                {
+                    VersionFormularioId = 181, CampoClave = "salida", FormulaVersionId = 103,
+                    FormulaCodigo = "F_CUSTOM", FormulaVersion = 1, Expresion = "FN_DRAFT(entrada)",
+                    TipoResultado = "DECIMAL", EstadoVersion = "PUBLISHED", EstadoFormula = "ACTIVE", Hash = Hash()
+                }];
+            return Task.FromResult(result);
+        });
+        stub.On(nameof(ICalculoConfiguracionRepository.ObtenerSnapshotRuntimeAsync), _ => Task.FromResult(snapshotWithDraftFn));
+        stub.On(nameof(ICalculoConfiguracionRepository.ObtenerPublicacionRecursoAsync), _ => Task.FromResult<PersistedResourcePublication?>(null));
+
+        var service = new VersionedCalculationRuntimeService(repository, new DbDrivenCalculationRuntimeFactory(repository));
+
+        (string mat180, IReadOnlyList<FormulaDiagnostic> mat180Errors) =
+            await service.EnsureRuntimeCalculoForPublicationAsync(180, missingFieldDef);
+        Assert.Empty(mat180Errors);
+        IReadOnlyList<FormulaDiagnostic> pub180Errors = await service.ValidateForPublicationAsync(180, mat180);
+        Assert.NotEmpty(pub180Errors);
+        Assert.Contains(pub180Errors, e => e.Message.Contains("frecuencia_inherente", StringComparison.OrdinalIgnoreCase));
+
+        (_, IReadOnlyList<FormulaDiagnostic> mat181Errors) =
+            await service.EnsureRuntimeCalculoForPublicationAsync(181, unpublishedFnDef);
+        Assert.NotEmpty(mat181Errors);
+        Assert.Contains(mat181Errors, e => e.Message.Contains("FN_DRAFT", StringComparison.OrdinalIgnoreCase));
+    }
+
     private static CalculationConfigurationSnapshotDto SnapshotWithLookup()
     {
         FunctionVersionDefinition lookup = NativeFunctionCatalog.CreateDefaultDefinitions().Single(function => function.Code == "LOOKUP");

@@ -1,4 +1,5 @@
-import { CAMPO_CONTROLES_VINCULADOS, CAMPOS_MITIGACION_BLOQUE_4, duplicarSeccionBuilderModel, normalizarJsonABuilderModel, serializarBuilderModelAJson, FormBuilderModel } from './form-builder.models';
+import { CAMPO_CONTROLES_VINCULADOS, CAMPOS_MITIGACION_BLOQUE_4, construirCampoCanonicoBuilderModel, duplicarSeccionBuilderModel, normalizarJsonABuilderModel, serializarBuilderModelAJson, FormBuilderModel } from './form-builder.models';
+import { obtenerCampoCanonico } from './campo-canonico-registry';
 import { validarFormBuilderModel } from '../utils/form-builder-validator.util';
 
 describe('Contrato bidireccional del Form Builder', () => {
@@ -429,5 +430,47 @@ describe('Contrato bidireccional del Form Builder', () => {
     expect(validarFormBuilderModel(model)).toEqual([]);
     const serializado = JSON.parse(serializarBuilderModelAJson(model));
     expect(serializado.catalogos[0].elementos.map((item: { codigo: string }) => item.codigo)).toEqual(['G-IVM', 'GTIC']);
+  });
+
+  it('inicializa los campos GTIC 17, 18 y 19 como opcionales y preserva explícitamente true/false en roundtrip', () => {
+    const ids = [17, 18, 19];
+    const campos = ids.map((id, idx) => {
+      const descriptor = obtenerCampoCanonico(id);
+      expect(descriptor).toBeTruthy();
+      return construirCampoCanonicoBuilderModel(descriptor!, { id: `gtic_${id}`, orden: idx + 1 });
+    });
+
+    expect(campos.map(c => c.obligatorio)).toEqual([false, false, false]);
+
+    const model: FormBuilderModel = {
+      codigoFormulario: 'FORM_GTIC',
+      nombreFormulario: 'Formulario GTIC',
+      catalogos: [],
+      secciones: [{
+        id: 'sec_1',
+        clave: 'identificacion',
+        titulo: '1. Identificación y Riesgo Inherente',
+        orden: 1,
+        columnasPorFila: 2,
+        campos
+      }]
+    };
+
+    const jsonInicial = serializarBuilderModelAJson(model);
+    const reabiertoOpcional = normalizarJsonABuilderModel(jsonInicial);
+    expect(reabiertoOpcional.secciones[0].campos.map(c => c.obligatorio)).toEqual([false, false, false]);
+
+    // Configurar 17 y 19 como obligatorios, mantener 18 opcional
+    reabiertoOpcional.secciones[0].campos[0].obligatorio = true;
+    reabiertoOpcional.secciones[0].campos[2].obligatorio = true;
+    const jsonEditado = serializarBuilderModelAJson(reabiertoOpcional);
+    const reabiertoEditado = normalizarJsonABuilderModel(jsonEditado);
+    expect(reabiertoEditado.secciones[0].campos.map(c => c.obligatorio)).toEqual([true, false, true]);
+
+    // Volver 17 a opcional
+    reabiertoEditado.secciones[0].campos[0].obligatorio = false;
+    const jsonFinal = serializarBuilderModelAJson(reabiertoEditado);
+    const reabiertoFinal = normalizarJsonABuilderModel(jsonFinal);
+    expect(reabiertoFinal.secciones[0].campos.map(c => c.obligatorio)).toEqual([false, false, true]);
   });
 });

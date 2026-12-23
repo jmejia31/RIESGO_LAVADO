@@ -1394,14 +1394,22 @@ export const CAMPOS_CANONICOS_82: readonly CampoCanonicoDescriptor[] = Object.fr
  * de solo lectura, calculados, de sistema y operativos son derivados o
  * vinculados y no deben presentar obligatoriedad editable en el constructor.
  */
+const CAMPOS_GTIC_OPCIONALES_CONFIGURABLES = new Set([17, 18, 19]);
+
 export function esCapturaManualCanonica(campo: CampoCanonicoDescriptor | undefined): boolean {
   return campo?.modo === 'INPUT' || campo?.modo === 'CONDITIONAL';
+}
+
+export function esObligatoriedadConfigurableCanonica(campo: CampoCanonicoDescriptor | undefined): boolean {
+  if (!campo || !esCapturaManualCanonica(campo)) return false;
+  return campo.requiredness === 'OPTIONAL' || CAMPOS_GTIC_OPCIONALES_CONFIGURABLES.has(campo.campoCanonicoId);
 }
 
 export function requiereCapturaManualCanonica(campo: CampoCanonicoDescriptor | undefined): boolean {
   return esCapturaManualCanonica(campo)
     && campo?.requiredness !== 'OPTIONAL'
-    && campo?.requiredness !== 'SYSTEM';
+    && campo?.requiredness !== 'SYSTEM'
+    && !CAMPOS_GTIC_OPCIONALES_CONFIGURABLES.has(campo.campoCanonicoId);
 }
 
 const CAMPOS_POR_ID = new Map(CAMPOS_CANONICOS_82.map(campo => [campo.campoCanonicoId, campo]));

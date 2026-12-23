@@ -2849,7 +2849,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       return [{
         ...field,
         soloLectura: field.soloLectura || (contractField !== undefined && !contractField.editable),
-        obligatorio: this.esGTICCondicional(field.clave) ? false : field.obligatorio
+        obligatorio: field.obligatorio
       }];
     });
   }
@@ -2930,11 +2930,6 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   private idCampoEditor(clave: string, prefix: 'campo-new' | 'campo-edit'): string {
     const safe = clave.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'sin-clave';
     return `${prefix}-${safe}`;
-  }
-
-  private esGTICCondicional(clave: string): boolean {
-    return ['amenazasgtic', 'vulnerabilidadesgtic', 'activosinformaciongtic']
-      .includes(this.normalizarClaveContrato(clave));
   }
 
   async guardarBorradorEvaluacion(): Promise<void> {

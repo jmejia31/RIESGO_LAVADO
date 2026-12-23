@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Globalization;
 using RL.API.Features.Catalogos.Contracts;
@@ -97,6 +98,315 @@ public sealed class VersionedCalculationRuntimeService
 
         FormulaEvaluationResult result = _engine.EvaluateGoverned(definitionJson, answersJson, formulas, runtime, context);
         return new(true, result);
+    }
+
+    /// <summary>
+    /// Materializes the deterministic pinned <c>runtimeCalculo</c> block into a draft's
+    /// <c>VER_JSON</c> when central formula bindings exist and the builder did not author
+    /// <c>runtimeCalculo</c> manually. Resolves only published transitive dependencies of
+    /// the formulas actually declared in this version; never auto-publishes drafts and never
+    /// requires blocks or catalogs outside the declared formula graph.
+    /// </summary>
+    public async Task<(string EffectiveDefinitionJson, IReadOnlyList<FormulaDiagnostic> Errors)> EnsureRuntimeCalculoForPublicationAsync(
+        long versionFormularioId,
+        string definitionJson)
+    {
+        IReadOnlyList<FormulaBindingDto> bindings = await _configuration.ListarFormulaBindingsPorVersionFormularioAsync(versionFormularioId);
+        if (bindings.Count == 0)
+        {
+            return (definitionJson, []);
+        }
+
+        try
+        {
+            JsonNode? parsed = JsonNode.Parse(definitionJson);
+            if (parsed is not JsonObject rootObj)
+            {
+                return (definitionJson, [new(FormulaErrorCode.FORMULA_ARGUMENT_INVALID, "runtimeCalculo", "La definición del formulario debe ser un objeto JSON.")]);
+            }
+
+            if (rootObj["runtimeCalculo"] is JsonObject)
+            {
+                return (definitionJson, []);
+            }
+
+            CalculationConfigurationSnapshotDto snapshot = await _configuration.ObtenerSnapshotRuntimeAsync();
+            var publishedRegistry = new DbDrivenFunctionRegistry(
+                snapshot.Funciones,
+                snapshot.VersionesFuncion,
+                snapshot.ArgumentosFuncion);
+
+            var functionPins = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var parameterPins = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var catalogPins = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var catalogSnapshotsByCode = ReadCatalogsOptional(rootObj)
+                .ToDictionary(catalog => catalog.Code, StringComparer.OrdinalIgnoreCase);
+            IReadOnlyList<CatalogRevisionSnapshot>? persistedCatalogRevisions = null;
+
+            foreach (FormulaBindingDto binding in bindings)
+            {
+                if (!binding.EstadoFormula.Equals("ACTIVE", StringComparison.OrdinalIgnoreCase)
+                    || !binding.EstadoVersion.Equals("PUBLISHED", StringComparison.OrdinalIgnoreCase)
+                    || !Sha256.IsMatch(binding.Hash))
+                {
+                    return (definitionJson, [new(
+                        FormulaErrorCode.FORMULA_ARGUMENT_INVALID,
+                        binding.CampoClave,
+                        $"La fórmula '{binding.FormulaCodigo}@v{binding.FormulaVersion}' debe estar ACTIVE/PUBLISHED con hash válido antes de publicar el formulario.")]);
+                }
+
+                PersistedResourcePublication? publication = await _configuration.ObtenerPublicacionRecursoAsync("FORMULA", binding.FormulaVersionId);
+                if (publication is not null)
+                {
+                    IReadOnlyList<DependenciaPublicadaDetalleDto> dependencies =
+                        await _configuration.ListarDependenciasPublicacionAsync(publication.PublicationId);
+                    foreach (DependenciaPublicadaDetalleDto dependency in dependencies)
+                    {
+                        string depType = (dependency.Tipo ?? string.Empty).Trim().ToUpperInvariant();
+                        string depCode = (dependency.Codigo ?? string.Empty).Trim();
+                        if (string.IsNullOrWhiteSpace(depCode)) continue;
+
+                        if (depType == "FUNCTION")
+                        {
+                            PinVersion(functionPins, depCode, dependency.Version, "función");
+                        }
+                        else if (depType == "PARAMETER")
+                        {
+                            PinVersion(parameterPins, depCode, dependency.Version, "parámetro");
+                        }
+                        else if (depType == "CATALOG")
+                        {
+                            persistedCatalogRevisions ??= await _configuration.ListarRevisionesCatalogoPersistidasAsync();
+                            PinCatalogSnapshot(
+                                depCode,
+                                string.IsNullOrWhiteSpace(dependency.RuntimeHash) ? dependency.Hash : dependency.RuntimeHash,
+                                catalogSnapshotsByCode,
+                                catalogPins,
+                                persistedCatalogRevisions);
+                        }
+                    }
+                }
+
+                FormulaExpressionAnalysis analysis = _engine.AnalyzeExpression(binding.Expresion, publishedRegistry);
+                foreach (string fnCode in analysis.ReferencedFunctions)
+                {
+                    if (functionPins.ContainsKey(fnCode)) continue;
+                    FuncionDto? fn = snapshot.Funciones.FirstOrDefault(item =>
+                        item.Codigo.Equals(fnCode, StringComparison.OrdinalIgnoreCase)
+                        && item.Estado.Equals("ACTIVE", StringComparison.OrdinalIgnoreCase));
+                    FuncionVersionDto? fnVer = fn is null
+                        ? null
+                        : snapshot.VersionesFuncion
+                            .Where(version => version.FuncionId == fn.Id
+                                && version.Estado.Equals("PUBLISHED", StringComparison.OrdinalIgnoreCase))
+                            .OrderByDescending(version => version.Version)
+                            .FirstOrDefault();
+                    if (fn is null || fnVer is null)
+                    {
+                        return (definitionJson, [new(
+                            FormulaErrorCode.FORMULA_ARGUMENT_INVALID,
+                            binding.CampoClave,
+                            $"La función '{fnCode}' requerida por '{binding.FormulaCodigo}' no tiene una versión ACTIVE/PUBLISHED disponible.")]);
+                    }
+                    PinVersion(functionPins, fn.Codigo, fnVer.Version, "función");
+                }
+
+                foreach (string refName in analysis.ReferencedNames)
+                {
+                    if (parameterPins.ContainsKey(refName)) continue;
+                    ParametroDto? param = snapshot.Parametros.FirstOrDefault(item =>
+                        item.Codigo.Equals(refName, StringComparison.OrdinalIgnoreCase)
+                        && item.Estado.Equals("ACTIVE", StringComparison.OrdinalIgnoreCase));
+                    if (param is null) continue;
+                    ParametroVersionDto? paramVer = snapshot.VersionesParametro
+                        .Where(version => version.ParametroId == param.Id
+                            && version.Estado.Equals("PUBLISHED", StringComparison.OrdinalIgnoreCase))
+                        .OrderByDescending(version => version.Version)
+                        .FirstOrDefault();
+                    if (paramVer is null)
+                    {
+                        return (definitionJson, [new(
+                            FormulaErrorCode.FORMULA_ARGUMENT_INVALID,
+                            binding.CampoClave,
+                            $"El parámetro '{param.Codigo}' requerido por '{binding.FormulaCodigo}' no tiene una versión PUBLISHED disponible.")]);
+                    }
+                    PinVersion(parameterPins, param.Codigo, paramVer.Version, "parámetro");
+                }
+
+                if (analysis.ReferencedCatalogs is not null)
+                {
+                    foreach (string catCode in analysis.ReferencedCatalogs)
+                    {
+                        if (catalogPins.ContainsKey(catCode)) continue;
+                        persistedCatalogRevisions ??= await _configuration.ListarRevisionesCatalogoPersistidasAsync();
+                        PinCatalogSnapshot(
+                            catCode,
+                            expectedHash: null,
+                            catalogSnapshotsByCode,
+                            catalogPins,
+                            persistedCatalogRevisions);
+                    }
+                }
+            }
+
+            string[] effectivenessCodes = ["CAT_EFECTIVIDAD_ESCALA", "CAT_EFECTIVIDAD_NIVEL", "CAT_EFECTIVIDAD_PORCENTAJE"];
+            if (effectivenessCodes.Any(code => catalogPins.ContainsKey(code)))
+            {
+                persistedCatalogRevisions ??= await _configuration.ListarRevisionesCatalogoPersistidasAsync();
+                foreach (string code in effectivenessCodes)
+                {
+                    if (!catalogPins.ContainsKey(code))
+                    {
+                        PinCatalogSnapshot(
+                            code,
+                            expectedHash: null,
+                            catalogSnapshotsByCode,
+                            catalogPins,
+                            persistedCatalogRevisions);
+                    }
+                }
+            }
+
+            // Ensure root catalogos array contains every pinned catalog snapshot so ReadRuntimePins
+            // and CalculateAsync can verify SHA-256 against the immutable VER_JSON snapshot.
+            if (rootObj["catalogos"] is not JsonArray rootCatalogs)
+            {
+                rootCatalogs = new JsonArray();
+                if (rootObj["definicionFormulario"] is JsonObject nestedObj && nestedObj["catalogos"] is JsonArray nestedCatalogs)
+                {
+                    foreach (JsonNode? entry in nestedCatalogs)
+                    {
+                        if (entry is not null) rootCatalogs.Add(entry.DeepClone());
+                    }
+                }
+                rootObj["catalogos"] = rootCatalogs;
+            }
+
+            var existingCatalogCodes = new HashSet<string>(
+                rootCatalogs.OfType<JsonObject>()
+                    .Select(obj => obj["codigo"]?.GetValue<string>()?.Trim())
+                    .Where(code => !string.IsNullOrWhiteSpace(code))!,
+                StringComparer.OrdinalIgnoreCase);
+
+            foreach (string pinnedCode in catalogPins.Keys.OrderBy(code => code, StringComparer.OrdinalIgnoreCase))
+            {
+                if (existingCatalogCodes.Contains(pinnedCode)) continue;
+                CatalogSnapshot catSnapshot = catalogSnapshotsByCode[pinnedCode];
+                var elementsArray = new JsonArray();
+                foreach (CatalogElement element in catSnapshot.Elements.OrderBy(item => item.Orden).ThenBy(item => item.Codigo, StringComparer.Ordinal))
+                {
+                    elementsArray.Add(new JsonObject
+                    {
+                        ["codigo"] = element.Codigo,
+                        ["valor"] = element.Valor,
+                        ["orden"] = element.Orden,
+                        ["activo"] = element.Activo
+                    });
+                }
+
+                rootCatalogs.Add(new JsonObject
+                {
+                    ["codigo"] = catSnapshot.Code,
+                    ["activo"] = catSnapshot.Active,
+                    ["elementos"] = elementsArray
+                });
+                existingCatalogCodes.Add(pinnedCode);
+            }
+
+            var functionsJson = new JsonObject();
+            foreach ((string code, int ver) in functionPins.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
+                functionsJson[code] = ver;
+
+            var parametersJson = new JsonObject();
+            foreach ((string code, int ver) in parameterPins.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
+                parametersJson[code] = ver;
+
+            var catalogsJson = new JsonObject();
+            foreach ((string code, string digest) in catalogPins.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
+                catalogsJson[code] = digest;
+
+            rootObj["runtimeCalculo"] = new JsonObject
+            {
+                ["funciones"] = functionsJson,
+                ["parametros"] = parametersJson,
+                ["catalogos"] = catalogsJson
+            };
+
+            return (rootObj.ToJsonString(), []);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or FormulaRuntimeException or JsonException or KeyNotFoundException)
+        {
+            return (definitionJson, [new(FormulaErrorCode.FORMULA_ARGUMENT_INVALID, "runtimeCalculo", exception.Message)]);
+        }
+    }
+
+    private static void PinVersion(Dictionary<string, int> pins, string code, int version, string kind)
+    {
+        if (version < 1)
+            throw new InvalidOperationException($"La versión fijada de {kind} '{code}' es inválida ({version}).");
+        if (pins.TryGetValue(code, out int existing) && existing != version)
+            throw new InvalidOperationException($"Conflicto de versiones fijadas para {kind} '{code}' (v{existing} vs v{version}).");
+        pins[code] = version;
+    }
+
+    private static void PinCatalogSnapshot(
+        string catalogCode,
+        string? expectedHash,
+        Dictionary<string, CatalogSnapshot> formCatalogsByCode,
+        Dictionary<string, string> catalogPins,
+        IReadOnlyList<CatalogRevisionSnapshot> persistedRevisions)
+    {
+        if (!formCatalogsByCode.TryGetValue(catalogCode, out CatalogSnapshot? catalog))
+        {
+            CatalogRevisionSnapshot? persisted = persistedRevisions
+                .Where(rev => rev.Code.Equals(catalogCode, StringComparison.OrdinalIgnoreCase) && rev.Snapshot.Active)
+                .OrderByDescending(rev => rev.Version)
+                .FirstOrDefault();
+            if (persisted is null)
+                throw new InvalidOperationException($"Falta el catálogo institucional publicado '{catalogCode}' requerido por las fórmulas del formulario.");
+
+            catalog = persisted.Snapshot;
+            formCatalogsByCode[catalog.Code] = catalog;
+        }
+
+        string computedHash = CatalogSnapshotHasher.Compute(catalog);
+        if (!string.IsNullOrWhiteSpace(expectedHash)
+            && Sha256.IsMatch(expectedHash)
+            && !computedHash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
+        {
+            CatalogRevisionSnapshot? matchingPersisted = persistedRevisions.FirstOrDefault(rev =>
+                rev.Code.Equals(catalogCode, StringComparison.OrdinalIgnoreCase)
+                && (rev.RuntimeHash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase)
+                    || rev.Hash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase)));
+            if (matchingPersisted is not null)
+            {
+                catalog = matchingPersisted.Snapshot;
+                formCatalogsByCode[catalog.Code] = catalog;
+                computedHash = CatalogSnapshotHasher.Compute(catalog);
+            }
+        }
+
+        if (catalogPins.TryGetValue(catalog.Code, out string? existingHash)
+            && !existingHash.Equals(computedHash, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException($"Conflicto de hashes fijados para el catálogo '{catalog.Code}'.");
+        }
+
+        catalogPins[catalog.Code] = computedHash;
+    }
+
+    private static IReadOnlyList<CatalogSnapshot> ReadCatalogsOptional(JsonObject rootObj)
+    {
+        using JsonDocument doc = JsonDocument.Parse(rootObj.ToJsonString());
+        JsonElement root = doc.RootElement;
+        if (root.TryGetProperty("catalogos", out JsonElement values) && values.ValueKind == JsonValueKind.Array)
+            return ReadCatalogs(root);
+        if (root.TryGetProperty("definicionFormulario", out JsonElement nested)
+            && nested.ValueKind == JsonValueKind.Object
+            && nested.TryGetProperty("catalogos", out JsonElement nestedValues)
+            && nestedValues.ValueKind == JsonValueKind.Array)
+            return ReadCatalogs(nested);
+        return [];
     }
 
     public async Task<IReadOnlyList<FormulaDiagnostic>> ValidateForPublicationAsync(long versionFormularioId, string definitionJson)
@@ -401,8 +711,17 @@ public sealed class VersionedCalculationRuntimeService
     private static IReadOnlyList<CatalogSnapshot> ReadCatalogs(JsonElement root)
     {
         var catalogs = new List<CatalogSnapshot>();
-        if (!root.TryGetProperty("catalogos", out JsonElement values) || values.ValueKind != JsonValueKind.Array)
-            throw new InvalidOperationException("La versión gobernada debe declarar sus catálogos en VER_JSON.");
+        JsonElement values;
+        if (!root.TryGetProperty("catalogos", out values) || values.ValueKind != JsonValueKind.Array)
+        {
+            if (!root.TryGetProperty("definicionFormulario", out JsonElement nested)
+                || nested.ValueKind != JsonValueKind.Object
+                || !nested.TryGetProperty("catalogos", out values)
+                || values.ValueKind != JsonValueKind.Array)
+            {
+                throw new InvalidOperationException("La versión gobernada debe declarar sus catálogos en VER_JSON.");
+            }
+        }
         foreach (JsonElement catalog in values.EnumerateArray())
         {
             string code = GetText(catalog, "codigo") ?? string.Empty;

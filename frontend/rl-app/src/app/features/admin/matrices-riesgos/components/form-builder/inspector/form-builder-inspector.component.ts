@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, In
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CAMPO_CONTROLES_VINCULADOS, CampoBuilderModel, FormulaCoincidenciaEstado, TipoControlBuilder, TipoControlDefinicion, obtenerCampoMitigacionVinculada, claveFormularioCanonica } from '../../../models/form-builder.models';
-import { CampoCanonicoDescriptor, obtenerCampoCanonico, requiereCapturaManualCanonica } from '../../../models/campo-canonico-registry';
+import { CampoCanonicoDescriptor, esObligatoriedadConfigurableCanonica, obtenerCampoCanonico, requiereCapturaManualCanonica } from '../../../models/campo-canonico-registry';
 import { CampoFormulario, RespuestasFormulario } from '../../../models/matrices-riesgos.models';
 import { FormulaVersionSelectorOption } from '../../../models/calculo-configuracion.models';
 import { evaluarFormulaCampo, FormulaErrorCode, ResultadoEvaluacionFormula } from '../../../utils/dynamic-formula-evaluator.util';
@@ -111,8 +111,9 @@ export class FormBuilderInspectorComponent {
   }
 
   get obligatoriedadProtegida(): boolean {
-    const requiredness = this.campoCanonicoActual?.requiredness;
-    return this.campoCanonicoProtegido || (requiredness !== undefined && requiredness !== 'OPTIONAL' && requiredness !== 'SYSTEM');
+    const descriptor = this.campoCanonicoActual;
+    if (!descriptor) return false;
+    return this.campoCanonicoProtegido || !esObligatoriedadConfigurableCanonica(descriptor);
   }
 
   get propiedadesProtegidasTexto(): string {
