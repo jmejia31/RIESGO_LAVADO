@@ -400,12 +400,16 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                     elementos = new[] { new { codigo = "INDEPENDIENTE", valor = "Disponible", orden = 1, activo = true } }
                 });
 
+                string retiredHash = HashSha256(JsonNode.Parse(retiredSnapshot)!.ToJsonString());
+                string activeHash = HashSha256(JsonNode.Parse(activeSnapshot)!.ToJsonString());
+                string independentHash = HashSha256(JsonNode.Parse(independentSnapshot)!.ToJsonString());
+
                 await EjecutarAsync(seed, transaction,
-                    "INSERT INTO RL_MR_CATALOGOS (CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ACTIVO,CAT_VERSION,CAT_ESTADO) VALUES (:id,:code,:name,0,1,'RETIRED')",
-                    new OracleParameter("id", retiredId), new OracleParameter("code", retiredCode), new OracleParameter("name", name));
+                    "INSERT INTO RL_MR_CATALOGOS (CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ACTIVO,CAT_VERSION,CAT_ESTADO,CAT_HASH) VALUES (:id,:code,:name,0,1,'RETIRED',:hash)",
+                    new OracleParameter("id", retiredId), new OracleParameter("code", retiredCode), new OracleParameter("name", name), new OracleParameter("hash", retiredHash));
                 await EjecutarAsync(seed, transaction,
-                    "INSERT INTO RL_MR_CATALOGOS (CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ACTIVO,CAT_VERSION,CAT_ESTADO) VALUES (:id,:code,:name,1,2,'APPROVED')",
-                    new OracleParameter("id", activeId), new OracleParameter("code", activeCode), new OracleParameter("name", name));
+                    "INSERT INTO RL_MR_CATALOGOS (CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ACTIVO,CAT_VERSION,CAT_ESTADO,CAT_HASH) VALUES (:id,:code,:name,1,2,'APPROVED',:hash)",
+                    new OracleParameter("id", activeId), new OracleParameter("code", activeCode), new OracleParameter("name", name), new OracleParameter("hash", activeHash));
                 await EjecutarAsync(seed, transaction,
                     "INSERT INTO RL_MR_ELEMENTOS_CATALOGO (ELE_ID,ELE_CATALOGO_ID,ELE_CODIGO,ELE_VALOR,ELE_ORDEN,ELE_ACTIVO) VALUES (:id,:catalogId,'VALOR','Histórico',1,0)",
                     new OracleParameter("id", retiredElementId), new OracleParameter("catalogId", retiredId));
@@ -414,19 +418,19 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                     new OracleParameter("id", activeElementId), new OracleParameter("catalogId", activeId));
                 await EjecutarAsync(seed, transaction,
                     "INSERT INTO RL_MR_CATALOGOS_REVISIONES (CREV_ID,CREV_CATALOGO_ID,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON,CREV_USR_ID) VALUES (:id,:catalogId,1,:hash,:snapshot,:userId)",
-                    new OracleParameter("id", retiredRevisionId), new OracleParameter("catalogId", retiredId), new OracleParameter("hash", HashSha256(JsonNode.Parse(retiredSnapshot)!.ToJsonString())), CrearClob("snapshot", retiredSnapshot), new OracleParameter("userId", userId));
+                    new OracleParameter("id", retiredRevisionId), new OracleParameter("catalogId", retiredId), new OracleParameter("hash", retiredHash), CrearClob("snapshot", retiredSnapshot), new OracleParameter("userId", userId));
                 await EjecutarAsync(seed, transaction,
                     "INSERT INTO RL_MR_CATALOGOS_REVISIONES (CREV_ID,CREV_CATALOGO_ID,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON,CREV_USR_ID) VALUES (:id,:catalogId,2,:hash,:snapshot,:userId)",
-                    new OracleParameter("id", activeRevisionId), new OracleParameter("catalogId", activeId), new OracleParameter("hash", HashSha256(JsonNode.Parse(activeSnapshot)!.ToJsonString())), CrearClob("snapshot", activeSnapshot), new OracleParameter("userId", userId));
+                    new OracleParameter("id", activeRevisionId), new OracleParameter("catalogId", activeId), new OracleParameter("hash", activeHash), CrearClob("snapshot", activeSnapshot), new OracleParameter("userId", userId));
                 await EjecutarAsync(seed, transaction,
-                    "INSERT INTO RL_MR_CATALOGOS (CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ACTIVO,CAT_VERSION,CAT_ESTADO) VALUES (:id,:code,:name,1,1,'APPROVED')",
-                    new OracleParameter("id", independentId), new OracleParameter("code", independentCode), new OracleParameter("name", independentName));
+                    "INSERT INTO RL_MR_CATALOGOS (CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ACTIVO,CAT_VERSION,CAT_ESTADO,CAT_HASH) VALUES (:id,:code,:name,1,1,'APPROVED',:hash)",
+                    new OracleParameter("id", independentId), new OracleParameter("code", independentCode), new OracleParameter("name", independentName), new OracleParameter("hash", independentHash));
                 await EjecutarAsync(seed, transaction,
                     "INSERT INTO RL_MR_ELEMENTOS_CATALOGO (ELE_ID,ELE_CATALOGO_ID,ELE_CODIGO,ELE_VALOR,ELE_ORDEN,ELE_ACTIVO) VALUES (:id,:catalogId,'INDEPENDIENTE','Disponible',1,1)",
                     new OracleParameter("id", independentElementId), new OracleParameter("catalogId", independentId));
                 await EjecutarAsync(seed, transaction,
                     "INSERT INTO RL_MR_CATALOGOS_REVISIONES (CREV_ID,CREV_CATALOGO_ID,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON,CREV_USR_ID) VALUES (:id,:catalogId,1,:hash,:snapshot,:userId)",
-                    new OracleParameter("id", independentRevisionId), new OracleParameter("catalogId", independentId), new OracleParameter("hash", HashSha256(JsonNode.Parse(independentSnapshot)!.ToJsonString())), CrearClob("snapshot", independentSnapshot), new OracleParameter("userId", userId));
+                    new OracleParameter("id", independentRevisionId), new OracleParameter("catalogId", independentId), new OracleParameter("hash", independentHash), CrearClob("snapshot", independentSnapshot), new OracleParameter("userId", userId));
                 await transaction.CommitAsync();
             }
 
