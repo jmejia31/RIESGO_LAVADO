@@ -1636,8 +1636,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         await using (var cmd = CrearComando(sqlLectura, conn, trans))
         {
             cmd.Parameters.Add(new OracleParameter("id", catalogoId));
-            await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
-            while (await reader.ReadAsync(cancellationToken)) existentes[reader.GetString(1)] = reader.GetInt64(0);
+            await using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync()) existentes[reader.GetString(1)] = reader.GetInt64(0);
         }
         var recibidos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (JsonObject elemento in elementos.OfType<JsonObject>())
