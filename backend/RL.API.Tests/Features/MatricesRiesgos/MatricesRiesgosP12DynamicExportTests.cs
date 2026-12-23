@@ -291,7 +291,7 @@ public sealed class MatricesRiesgosP12DynamicExportTests
         Assert.Contains("Opción B", pdfText, StringComparison.Ordinal);
         Assert.Contains("22/12/2026", pdfText, StringComparison.Ordinal);
         Assert.DoesNotContain("2026-12-22", pdfRaw, StringComparison.Ordinal);
-        Assert.Contains("COD_FUERA_CATALOGO (código sin etiqueta en definición histórica)", pdfText, StringComparison.Ordinal);
+        Assert.Contains("Etiqueta no disponible", pdfText, StringComparison.Ordinal);
         Assert.Contains("Formulario sin cálculos", pdfText, StringComparison.Ordinal);
         Assert.DoesNotContain("Matriz completa 82 campos", pdfText, StringComparison.OrdinalIgnoreCase);
     }
