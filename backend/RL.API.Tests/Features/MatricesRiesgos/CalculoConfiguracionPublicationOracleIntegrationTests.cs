@@ -1377,11 +1377,12 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             Assert.True(exactPinnedUseCount > 0);
             Assert.Equal(exactPinnedUseCount, uses.Count(use => use.PublicacionId.HasValue
                 && use.RevisionCatalogoId == legacyDependency.RevisionCatalogoId));
+            List<DependenciaRecursoCalculoDto> available;
             using (HttpResponseMessage availableResponse = await SendAsync(http, HttpMethod.Get,
                        "/api/matrices-riesgos/configuracion-calculo/recursos/dependencias-publicables", 1004, SystemRoles.Administrador))
             {
                 Assert.Equal(HttpStatusCode.OK, availableResponse.StatusCode);
-                List<DependenciaRecursoCalculoDto> available = await ReadDataAsync<List<DependenciaRecursoCalculoDto>>(availableResponse);
+                available = await ReadDataAsync<List<DependenciaRecursoCalculoDto>>(availableResponse);
                 Assert.DoesNotContain(available, dependency => dependency.Tipo == "CATALOG" && dependency.Codigo == legacyDependency.Codigo);
             }
 
@@ -1395,7 +1396,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
             Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch,
                 $"/api/matrices-riesgos/configuracion-calculo/formula-versiones/{newFormula.Id}/estado",
                 new CambiarEstadoConfiguracionDto { Estado = "APPROVED", VersionRow = newFormula.VersionRow + 1 }, 1003, SystemRoles.Administrador)).StatusCode);
-            DependenciaRecursoCalculoDto lookup = Assert.Single(publishedCatalogDependencies,
+            DependenciaRecursoCalculoDto lookup = Assert.Single(available,
                 dependency => dependency.Tipo == "FUNCTION" && dependency.Codigo == "LOOKUP");
             using HttpResponseMessage rejected = await SendJsonAsync(http, HttpMethod.Post,
                 $"/api/matrices-riesgos/configuracion-calculo/recursos/FORMULA/{newFormula.Id}/publicar",
