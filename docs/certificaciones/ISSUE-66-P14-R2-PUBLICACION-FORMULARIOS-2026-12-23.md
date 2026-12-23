@@ -120,7 +120,7 @@ La regresión sintética XE cambia temporalmente una fila del fixture de `APPROV
 - H01–H07: implementación/cobertura incorporadas a la rama de trabajo; `CI= PENDING`. No afirmar PASS de una prueba que aún no corrió. El estado institucional de cada ID/revisión referido por el propietario y su correspondencia con publicaciones de fórmula permanecen `NO VERIFICADOS` por COD.
 - No se tocaron datos Oracle institucionales, DNP_IHSS, formularios históricos, `main` ni producción. No se cambiaron estados, hashes o revisiones de recursos centrales.
 - `P14_CLOSED=NO`; `P15/P16/P17=NOT_STARTED`; `NEXT_POINT=NOT_AUTHORIZED`. La aceptación funcional y visual corresponde a Javier; la revisión independiente, a CHAT. Si la UAT requiere crear nuevas dependencias de cálculo sobre una fila `LEGACY_REVIEW`, se necesita aprobación expresa para el flujo gobernado de una nueva versión, antes de cualquier operación institucional.
-- Trazabilidad de esta continuación: `BASE_SHA=bd0cebb1bda6c81a2b925e84691fb63c76c29e95`; `SOURCE_CODE_SHA=980bb5908c2f54ddf0202c180cdfd828d6e5c6ce`; `EVIDENCE_COMMIT_SHA=PENDING_DOCUMENT_COMMIT_READBACK` (commit que incorpora el expediente sustantivo); `GITHUB_REMOTE_VERIFIED=PENDING_PUSH_READBACK`; Gate del SHA final `PENDING`.
+- Trazabilidad de esta continuación: `BASE_SHA=bd0cebb1bda6c81a2b925e84691fb63c76c29e95`; `SOURCE_CODE_SHA=980bb5908c2f54ddf0202c180cdfd828d6e5c6ce`; `EVIDENCE_COMMIT_SHA=8e88b06904fdad6320655c729e3198b3c728965d` (commit que incorpora el expediente sustantivo); `GITHUB_REMOTE_VERIFIED=PENDING_PUSH_READBACK`; Gate del SHA final `PENDING`.
 
 ## Hallazgo residual H01 — resolución del pin durable de catálogo
 
