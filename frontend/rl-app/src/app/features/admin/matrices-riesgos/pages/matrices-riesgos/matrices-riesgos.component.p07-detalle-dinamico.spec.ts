@@ -168,6 +168,84 @@ describe('MatricesRiesgosComponent — P07 Ver detalle dinámico histórico (10/
     });
   }
 
+  it('mantiene la estructura publicada de una sección y 19 campos aunque la proyección marque el contrato canónico', () => {
+    const evaId = 106;
+    const verId = 42;
+    serviceMock['obtenerEvaluacion'].mockReturnValue(of({
+      evaId,
+      evaRiesgoId: 206,
+      evaVersionId: verId,
+      evaEstado: 'BORRADOR',
+      evaDataJson: '{}',
+      evaDataCalcJson: '{}',
+      evaFechaEval: '2026-12-23T15:43:00',
+      evaUsrEval: 9001,
+      evaVersionRow: 1,
+      evaActivo: true
+    }));
+    serviceMock['obtenerVersionFormulario'].mockReturnValue(of({
+      verId,
+      verFamiliaId: 10,
+      verCodigo: 'MR_RH01',
+      verVersion: 2,
+      verJson: JSON.stringify({
+        secciones: [{
+          id: 'sec_1',
+          orden: 1,
+          titulo: 'Sección Matriz de Riesgos Recursos Humanos v2',
+          campos: Array.from({ length: 19 }, (_, index) => ({
+            clave: `clave_${index + 1}`,
+            etiqueta: `Campo ${index + 1}`,
+            tipo: 'texto',
+            obligatorio: false,
+            soloLectura: true
+          }))
+        }]
+      }),
+      verHash: 'hash-42',
+      verEstado: 'PUBLISHED',
+      verVigente: true,
+      verFechaCreacion: '2026-12-23',
+      verUsrCreacion: 1
+    }));
+    serviceMock['obtenerProyeccionDinamicaEvaluacion'].mockReturnValue(
+      of(buildDynamicProjection(evaId, verId, 2, 'Matriz de Riesgos Recursos Humanos', 19, true))
+    );
+
+    component.abrirMatrizCompletaDesdeConsolidado({
+      evaId,
+      evaRiesgoId: 206,
+      riesgoCodigo: 'ROTR-AFIL-1',
+      riesgoNombre: 'Riesgo institucional',
+      familiaId: 10,
+      familiaCodigo: 'MR_RH01',
+      familiaNombre: 'Matriz de Riesgos Recursos Humanos',
+      familiaActiva: true,
+      familiaArchivada: false,
+      evaVersionId: verId,
+      versionCodigo: 'MR_RH01',
+      versionNumero: 2,
+      versionEtiqueta: 'v2',
+      versionEstado: 'PUBLISHED',
+      versionVigente: true,
+      registradorId: 9001,
+      registradorNombre: 'Analista Histórico',
+      registradorEmail: null,
+      estado: 'BORRADOR',
+      fechaRegistro: '2026-12-23T15:43:00',
+      tieneProyeccion: false
+    });
+    fixture.detectChanges();
+
+    expect(component.proyeccionDinamicaMatriz()?.esContratoInstitucional82).toBe(true);
+    expect(component.usarVistaDinamicaMatrizCompleta()).toBe(true);
+    expect(fixture.nativeElement.querySelectorAll('[data-dynamic-section]')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelectorAll('[data-dynamic-field]')).toHaveLength(19);
+    expect(fixture.nativeElement.querySelectorAll('[data-matrix-block]')).toHaveLength(0);
+    expect(fixture.nativeElement.querySelectorAll('[data-matrix-field]')).toHaveLength(0);
+    expect(fixture.nativeElement.textContent).not.toContain('6. Monitoreo, Efectividad y Observaciones');
+  });
+
   it('abre el detalle dinámico histórico desde Ver en Evaluaciones con la identidad exacta', () => {
     const evaId = 105;
     const verId = 41;

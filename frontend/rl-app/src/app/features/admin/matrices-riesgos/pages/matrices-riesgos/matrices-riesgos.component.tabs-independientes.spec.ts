@@ -10,6 +10,7 @@ import {
   FamiliaFormularioDto,
   VersionFormularioDto
 } from '../../models/matrices-riesgos.models';
+import { DynamicEvaluationProjectionDto } from '../../models/dynamic-evaluation-projection.models';
 import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
 
 describe('MatricesRiesgosComponent — pestañas y cargas independientes', () => {
@@ -321,7 +322,7 @@ describe('MatricesRiesgosComponent — pestañas y cargas independientes', () =>
     expect(tabs[0].classList.contains('institutional-selection__item')).toBe(true);
   });
 
-  it('16. renderiza campos 01–19 en orden, conserva los GTIC y no inventa valores históricos V1', () => {
+  it('16. renderiza solo los 19 campos de la versión en orden, conserva GTIC y no usa bloques estáticos', () => {
     component.evaluacionResumenSeleccionada.set(mockPaginado.items[0]);
     component.evaluacionSeleccionada.set({
       evaId: 101,
@@ -338,42 +339,82 @@ describe('MatricesRiesgosComponent — pestañas y cargas independientes', () =>
     });
     component.respuestas.set({ area_principal: 'Área de Cumplimiento', frecuencia_inherente: '3', impacto_inherente: '3', dueno_riesgo: 'Responsable' });
     component.riesgoMaestroMatriz.set({ rieId: 5, rieCodigo: 'RIE-005', rieNombre: 'Riesgo maestro', rieDescripcion: 'Descripción maestra', rieActivo: true, rieUsrCreacion: 1, rieFechaCreacion: '2026-08-01' });
+    const configuredFields = component.camposMatrizCompleta.slice(0, 19);
+    const projection: DynamicEvaluationProjectionDto = {
+      evaluationId: 101,
+      riskId: 5,
+      riskCode: 'RIE-005',
+      riskName: 'Riesgo maestro',
+      riskDescription: 'Descripción maestra',
+      familyId: 1,
+      familyCode: 'MATRIZ_RIESGOS_LAFT',
+      familyName: 'Matriz de Riesgos LAFT',
+      familyActive: true,
+      familyArchived: false,
+      versionId: 10,
+      versionCode: 'V1.0',
+      versionNumber: 1,
+      versionState: 'PUBLISHED',
+      versionHash: 'hash123',
+      versionCurrent: true,
+      registradorId: 1,
+      registradorNombre: 'Analista',
+      registradorEmail: null,
+      estado: 'BORRADOR',
+      fechaRegistro: '2026-08-17T00:00:00',
+      versionRow: 1,
+      totalSecciones: 1,
+      totalCampos: configuredFields.length,
+      totalCamposVisibles: configuredFields.length,
+      esContratoInstitucional82: true,
+      secciones: [{
+        seccionId: 'riesgo-inherente',
+        orden: 1,
+        titulo: '1. Identificación y evaluación del riesgo inherente',
+        descripcion: null,
+        campos: configuredFields.map(field => ({
+          campoId: `campo-${field.ordinal}`,
+          clave: field.key,
+          etiqueta: field.label,
+          tipo: 'texto',
+          orden: field.ordinal,
+          requerido: false,
+          esCalculado: field.mode === 'COMPUTED',
+          soloLectura: true,
+          visible: true,
+          cardinalidad: 'SCALAR',
+          origen: field.mode === 'COMPUTED' ? 'CALCULATED' : 'CAPTURED',
+          valor: field.ordinal === 3 ? 'Área de Cumplimiento' : null,
+          valorVisible: field.ordinal === 3 ? 'Área de Cumplimiento' : null,
+          estado: field.ordinal === 3 ? 'VALUE' : 'EMPTY',
+          catalogoCodigo: null,
+          catalogoRevisionId: null,
+          catalogoNombre: null
+        }))
+      }],
+      resumenCalculosPersistidos: {},
+      datosComplementarios: { controlesCount: 0, planesCount: 0, tieneProyeccionInstitucional: false }
+    };
+    component.proyeccionDinamicaMatriz.set(projection);
     component.modalMatrizCompletaAbierto.set(true);
-    component.bloque4Matriz.set({ cantidadAcciones: 0, planes: [] });
-    component.bloque6Matriz.set({ senalesAlerta: [], estadoRiesgo: null, controles: [], observacionesArea: null, observacionesUgr: null, puedeEditarObservacionesArea: false, puedeEditarObservacionesUgr: false });
     expect(component.valorCampoMatriz(component.camposMatrizCompleta[2])).toBe('Área de Cumplimiento');
     fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;
-    const fields = Array.from(root.querySelectorAll('[data-matrix-view="complete"] [data-matrix-field]'));
-    expect(fields).toHaveLength(82);
-    expect(fields.slice(0, 19).map(field => field.getAttribute('data-matrix-field'))).toEqual(Array.from({ length: 19 }, (_, index) => String(index + 1).padStart(2, '0')));
-    expect(fields.slice(19, 33).map(field => field.getAttribute('data-matrix-field'))).toEqual(Array.from({ length: 14 }, (_, index) => String(index + 20).padStart(2, '0')));
-    expect(fields.slice(33, 49).map(field => field.getAttribute('data-matrix-field'))).toEqual(Array.from({ length: 16 }, (_, index) => String(index + 34).padStart(2, '0')));
-    expect(fields.slice(49, 69).map(field => field.getAttribute('data-matrix-field'))).toEqual(Array.from({ length: 20 }, (_, index) => String(index + 50)));
-    expect(fields.slice(69).map(field => field.getAttribute('data-matrix-field'))).toEqual(Array.from({ length: 13 }, (_, index) => String(index + 70)));
-    expect(fields.slice(16, 19).map(field => field.getAttribute('data-matrix-field'))).toEqual(['17', '18', '19']);
-    const visibleLabels = fields.slice(0, 19).map(field => field.querySelector('dt span:nth-child(2)')?.textContent?.trim());
-    expect(visibleLabels).toEqual([
-      'No.', 'Código de Riesgo', 'Área', 'Área Consolidada', 'Tipo de Riesgo', 'Procedimiento',
-      'Objetivo(s) Estratégico(s)', 'Riesgo Inherente', 'Evaluación', 'Frecuencia', 'Impacto',
-      'Valor del Riesgo Inherente', 'Nivel de Riesgo Inherente', 'Responsable o dueño del riesgo',
-      'Régimen afectado', 'Transversalidad o Interrelación con otros Riesgos',
-      'Amenazas (Solo para riesgos de GTIC)', 'Vulnerabilidades (Solo para riesgos de GTIC)',
-      'Activos de Información (Solo para riesgos de GTIC)'
-    ]);
-    expect(fields[0].getAttribute('data-matrix-field')).toBe('01');
+    const fields = Array.from(root.querySelectorAll('[data-matrix-view="complete"] [data-dynamic-field]'));
+    expect(fields).toHaveLength(19);
+    expect(fields.map(field => field.getAttribute('data-dynamic-field'))).toEqual(configuredFields.map(field => field.key));
+    const visibleLabels = fields.map(field => field.querySelector('dt span')?.textContent?.trim());
+    expect(visibleLabels).toEqual(configuredFields.map(field => field.label));
     expect(fields[0].textContent).not.toContain('101');
-    expect(fields[3].textContent).toContain('Sin dato');
-    expect(fields[11].textContent).toContain('Calculado automáticamente');
-    expect(fields[12].textContent).toContain('Calculado automáticamente');
+    expect(fields[2].textContent).toContain('Área de Cumplimiento');
+    expect(fields[3].textContent).toContain('Vacío');
+    expect(fields[11].textContent).toContain('Calculado persistido');
+    expect(fields[12].textContent).toContain('Calculado persistido');
     expect(fields[11].querySelector('[aria-readonly="true"]')).not.toBeNull();
     expect(fields[12].querySelector('[aria-readonly="true"]')).not.toBeNull();
-    expect(root.querySelector('[data-matrix-block="3"] h3')?.textContent).toContain('3. Riesgo Residual y Respuesta');
-    expect(root.querySelectorAll('[data-matrix-block="3"] [data-matrix-field]')).toHaveLength(6);
-    expect(root.querySelectorAll('[data-matrix-block="4"] .text-amber-800')).toHaveLength(0);
-    expect(root.querySelectorAll('[data-matrix-block="5"] .text-amber-800')).toHaveLength(0);
-    expect(root.querySelectorAll('[data-matrix-block="6"] .text-amber-800')).toHaveLength(0);
+    expect(root.querySelectorAll('[data-matrix-block], [data-matrix-field]')).toHaveLength(0);
+    expect(root.querySelectorAll('[data-dynamic-section]')).toHaveLength(1);
     expect(root.querySelector('[data-matrix-modal="complete"] .modal-size-workspace')).not.toBeNull();
   });
 

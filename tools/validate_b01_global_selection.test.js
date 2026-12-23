@@ -41,7 +41,11 @@ test('B01 migrates the three Matrices navigation groups without changing handler
   assert.match(cycleTemplate, /seleccionarVista\('configuracion'\)/);
 
   assert.match(secondaryTemplate, /institutional-selection institutional-selection--compact/);
-  const secondaryNavigation = secondaryTemplate.slice(0, secondaryTemplate.indexOf('aria-label="Bloques funcionales'));
+  const secondaryNavigationStart = secondaryTemplate.indexOf('aria-label="Secciones de Matrices de Riesgos"');
+  const secondaryNavigationEnd = secondaryTemplate.indexOf('</nav>', secondaryNavigationStart);
+  assert.notEqual(secondaryNavigationStart, -1);
+  assert.ok(secondaryNavigationEnd > secondaryNavigationStart);
+  const secondaryNavigation = secondaryTemplate.slice(secondaryNavigationStart, secondaryNavigationEnd);
   assert.equal((secondaryNavigation.match(/institutional-selection__item/g) ?? []).length, 1);
   assert.match(secondaryNavigation, /role="tablist"/);
   assert.match(secondaryNavigation, /seleccionarTab\(/);

@@ -391,8 +391,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   readonly proyeccionDinamicaError = signal<string | null>(null);
   readonly proyeccionDinamicaErrorBloqueante = signal(false);
   readonly usarVistaDinamicaMatrizCompleta = computed(() => {
-    const dinamica = this.proyeccionDinamicaMatriz();
-    return dinamica !== null && !dinamica.esContratoInstitucional82;
+    return this.proyeccionDinamicaMatriz() !== null;
   });
   readonly metodologiaMatrizCompleta = signal<MetodologiaFormulario | null>(null);
   readonly metodologiaMatrizCompletaEnCarga = signal(false);
@@ -3234,7 +3233,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.evaluacionResumenSeleccionada.set(resumen);
     this.evaluacionSeleccionada.set(null);
     this.proyeccionMatrizCompleta.set(null);
-    this.proyeccionMatrizCompletaEnCarga.set(true);
+    this.proyeccionMatrizCompletaEnCarga.set(false);
     this.proyeccionDinamicaMatriz.set(null);
     this.proyeccionDinamicaError.set(null);
     this.proyeccionDinamicaErrorBloqueante.set(false);
@@ -3268,7 +3267,8 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
               || Array.isArray(dinamica)
               || typeof dinamica.evaluationId !== 'number'
             ) {
-              this.proyeccionDinamicaErrorBloqueante.set(false);
+              this.proyeccionDinamicaError.set('La respuesta no contiene la definición dinámica de la versión consultada.');
+              this.proyeccionDinamicaErrorBloqueante.set(true);
               this.proyeccionDinamicaMatriz.set(null);
             } else if (
               dinamica.evaluationId !== resumen.evaId
@@ -3280,9 +3280,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
             } else {
               this.proyeccionDinamicaErrorBloqueante.set(false);
               this.proyeccionDinamicaMatriz.set(dinamica);
-              if (!dinamica.esContratoInstitucional82) {
-                this.matrizCompletaError.set(null);
-              }
+              this.matrizCompletaError.set(null);
             }
             this.proyeccionDinamicaEnCarga.set(false);
           },
@@ -3294,32 +3292,11 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
             this.proyeccionDinamicaEnCarga.set(false);
           }
         });
+      } else {
+        this.proyeccionDinamicaError.set('No se pudo iniciar la consulta de la definición dinámica de la versión.');
       }
-    }
-
-    const projectionRequest = this.solicitarProyeccion(resumen.evaId);
-    if (!projectionRequest) {
-      this.proyeccionMatrizCompletaEnCarga.set(false);
-      this.matrizCompletaError.set('La proyección institucional canónica no está disponible.');
     } else {
-      projectionRequest.subscribe({
-        next: projection => {
-          if (solicitudId !== this.secuenciaCargaMatrizCompleta) return;
-          const fieldNumbers = projection.fields.map(field => field.fieldNumber);
-          const expected = Array.from({ length: 82 }, (_, index) => index + 1);
-          if (projection.evaluationId !== resumen.evaId || fieldNumbers.length !== 82 || fieldNumbers.some((number, index) => number !== expected[index])) {
-            this.matrizCompletaError.set('La proyección institucional no corresponde a la evaluación seleccionada o no contiene los 82 campos.');
-          } else {
-            this.proyeccionMatrizCompleta.set(projection);
-          }
-          this.proyeccionMatrizCompletaEnCarga.set(false);
-        },
-        error: error => {
-          if (solicitudId !== this.secuenciaCargaMatrizCompleta) return;
-          this.matrizCompletaError.set(this.obtenerMensajeErrorLectura(error, 'No se pudo cargar la proyección institucional canónica.'));
-          this.proyeccionMatrizCompletaEnCarga.set(false);
-        }
-      });
+      this.proyeccionDinamicaError.set('La consulta dinámica de la versión no está disponible.');
     }
 
     this.service.obtenerEvaluacion(resumen.evaId).subscribe({

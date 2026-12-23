@@ -20,6 +20,7 @@ describe('MatricesRiesgosComponent', () => {
     metodologiaPorVersion: ReturnType<typeof vi.fn>;
     obtenerEvaluacion: ReturnType<typeof vi.fn>;
     obtenerProyeccionInstitucional: ReturnType<typeof vi.fn>;
+    obtenerProyeccionDinamicaEvaluacion: ReturnType<typeof vi.fn>;
     obtenerRiesgo: ReturnType<typeof vi.fn>;
     listarControles: ReturnType<typeof vi.fn>;
     listarPlanes: ReturnType<typeof vi.fn>;
@@ -153,6 +154,7 @@ describe('MatricesRiesgosComponent', () => {
           source: 'fixture',
         })),
       })),
+      obtenerProyeccionDinamicaEvaluacion: vi.fn(),
       obtenerRiesgo: vi.fn().mockReturnValue(of({ rieId: 5, rieCodigo: 'R-005', rieNombre: 'Riesgo institucional', rieDescripcion: 'Evaluación', rieActivo: true, rieUsrCreacion: 1, rieFechaCreacion: '2026-08-07T08:00:00' })),
       listarControles: vi.fn().mockReturnValue(of([])),
       listarPlanes: vi.fn().mockReturnValue(of([])),
@@ -333,7 +335,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.valorCampoControl(MATRIX_BLOCK_2_FIELDS.find(field => field.ordinal === 27)!)).toBe('No aplica');
   });
 
-  it('refreshes workflow state from canonical detail and renders the 82-field projection', () => {
+  it('renders the exact dynamic version definition without requesting the canonical 82-field projection', () => {
     service.obtenerEvaluacion.mockReturnValue(of({
       evaId: 20,
       evaRiesgoId: 5,
@@ -345,6 +347,61 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
       evaUsrEval: 1,
       evaVersionRow: 2,
       evaActivo: true,
+    }));
+    service.obtenerProyeccionDinamicaEvaluacion.mockReturnValue(of({
+      evaluationId: 20,
+      riskId: 5,
+      riskCode: 'R-005',
+      riskName: 'Riesgo institucional',
+      riskDescription: 'Evaluación',
+      familyId: 1,
+      familyCode: 'FORM_A',
+      familyName: 'Formulario A',
+      familyActive: true,
+      familyArchived: false,
+      versionId: 10,
+      versionCode: 'FORM_A',
+      versionNumber: 2,
+      versionState: 'PUBLISHED',
+      versionHash: 'hash',
+      versionCurrent: true,
+      registradorId: 1,
+      registradorNombre: 'Analista',
+      registradorEmail: null,
+      estado: 'APROBADA',
+      fechaRegistro: '2026-10-20T10:47:00',
+      versionRow: 2,
+      totalSecciones: 1,
+      totalCampos: 1,
+      totalCamposVisibles: 1,
+      esContratoInstitucional82: true,
+      secciones: [{
+        seccionId: 'identificacion',
+        orden: 1,
+        titulo: 'Identificación',
+        descripcion: null,
+        campos: [{
+          campoId: 'area_principal',
+          clave: 'area_principal',
+          etiqueta: 'Área principal',
+          tipo: 'texto',
+          orden: 1,
+          requerido: true,
+          esCalculado: false,
+          soloLectura: true,
+          visible: true,
+          cardinalidad: 'SCALAR',
+          origen: 'CAPTURED',
+          valor: 'Cumplimiento',
+          valorVisible: 'Cumplimiento',
+          estado: 'VALUE',
+          catalogoCodigo: null,
+          catalogoRevisionId: null,
+          catalogoNombre: null
+        }]
+      }],
+      resumenCalculosPersistidos: {},
+      datosComplementarios: { controlesCount: 0, planesCount: 0, tieneProyeccionInstitucional: false }
     }));
     component.abrirMatrizCompleta({
       evaId: 20,
@@ -361,15 +418,18 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     fixture.detectChanges();
 
     expect(component.evaluacionResumenSeleccionada()?.estado).toBe('APROBADA');
-    expect(component.proyeccionMatrizCompleta()?.fields).toHaveLength(82);
-    const renderedFields = [...fixture.nativeElement.querySelectorAll('[data-matrix-field]')]
-      .map((element: Element) => Number(element.getAttribute('data-matrix-field')));
-    expect(new Set(renderedFields).size).toBe(82);
+    expect(service.obtenerProyeccionDinamicaEvaluacion).toHaveBeenCalledWith(20);
+    expect(service.obtenerProyeccionInstitucional).not.toHaveBeenCalled();
+    expect(component.usarVistaDinamicaMatrizCompleta()).toBe(true);
+    expect(fixture.nativeElement.querySelectorAll('[data-dynamic-section]')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelectorAll('[data-dynamic-field]')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelector('[data-dynamic-field="area_principal"]')?.textContent).toContain('Cumplimiento');
+    expect(fixture.nativeElement.querySelector('[data-matrix-field]')).toBeNull();
     expect(component.matrizCompletaError()).toBeNull();
   });
 
-  it('shows the actual read error for HTTP 409 without reporting an edit conflict', () => {
-    service.obtenerProyeccionInstitucional.mockReturnValue(throwError(() => ({
+  it('shows the actual dynamic detail read error for HTTP 409 without falling back to a static matrix', () => {
+    service.obtenerProyeccionDinamicaEvaluacion.mockReturnValue(throwError(() => ({
       status: 409,
       error: { success: false, mensaje: 'Read projection data is incompatible with its contract.' },
     })));
@@ -387,10 +447,11 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     });
     fixture.detectChanges();
 
-    expect(component.matrizCompletaError()).toBe('Read projection data is incompatible with its contract.');
-    expect(fixture.nativeElement.querySelector('[data-matrix-view="complete"] [role="alert"]')?.textContent)
+    expect(component.proyeccionDinamicaError()).toBe('Read projection data is incompatible with its contract.');
+    expect(fixture.nativeElement.querySelector('[data-matrix-view="complete"] [data-matrix-contract-error]')?.textContent)
       .toContain('incompatible');
-    expect(component.matrizCompletaError()).not.toContain('modified by another session');
+    expect(fixture.nativeElement.querySelector('[data-matrix-field]')).toBeNull();
+    expect(service.obtenerProyeccionInstitucional).not.toHaveBeenCalled();
   });
   it('normaliza mojibake del catálogo maestro de riesgos antes de renderizarlo', () => {
     const bad = '\u00EF\u00BF\u00BD';
