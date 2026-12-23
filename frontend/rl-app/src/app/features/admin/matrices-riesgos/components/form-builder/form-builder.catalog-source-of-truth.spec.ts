@@ -119,6 +119,69 @@ describe('FormBuilderComponent — fuente de verdad de catálogos', () => {
     ]);
   });
 
+  it('conserva el snapshot íntegro de una revisión central y lo desvincula sin mutar la biblioteca', async () => {
+    crearComponente(JSON.stringify({
+      codigoFormulario: 'FORM_REFERENCIA_CENTRAL',
+      nombreFormulario: 'Formulario de referencia central',
+      secciones: [],
+      catalogos: []
+    }));
+    const central: CatalogoMatrices = {
+      id: 901,
+      codigo: 'CAT_CENTRAL_COMPLETO',
+      nombre: 'Catálogo central completo',
+      activo: true,
+      version: 3,
+      estado: 'APPROVED',
+      hash: 'a'.repeat(64),
+      rolSemantico: 'CAPTURA',
+      elementos: [
+        { id: 11, codigo: 'A', valor: 'Activo', orden: 1, activo: true },
+        { id: 12, codigo: 'B', valor: 'Inactivo', orden: 2, activo: false }
+      ],
+      snapshot: {
+        codigo: 'CAT_CENTRAL_COMPLETO',
+        nombre: 'Catálogo central completo',
+        propiedadFuente: { mantener: true },
+        metadatosOriginales: { propietarioOriginal: 'biblioteca' },
+        elementos: [
+          { id: 11, codigo: 'A', valor: 'Activo', orden: 1, activo: true, atributoFuente: 'primero' },
+          { id: 12, codigo: 'B', valor: 'Inactivo', orden: 2, activo: false, atributoFuente: 'segundo' }
+        ]
+      }
+    };
+    component.catalogosCentrales = [central];
+
+    component.incorporarCatalogoCentralAlBorrador(central);
+
+    const vinculado = JSON.parse(serializarBuilderModelAJson(component.model())) as {
+      catalogos: Array<Record<string, unknown>>;
+    };
+    expect(component.esReferenciaCatalogoCentral(catalogosDelModelo()[0])).toBe(true);
+    expect(vinculado.catalogos[0]['propiedadFuente']).toEqual({ mantener: true });
+    expect(vinculado.catalogos[0]['metadatosOriginales']).toEqual(expect.objectContaining({
+      propietarioOriginal: 'biblioteca',
+      catalogoId: 901,
+      catalogoVersion: 3,
+      catalogoHash: 'a'.repeat(64)
+    }));
+    expect(vinculado.catalogos[0]['elementos']).toEqual(central.snapshot?.['elementos']);
+
+    component.iniciarEdicionCatalogo(catalogosDelModelo()[0]);
+    expect(component.catalogoEnEdicion()).toBeNull();
+    component.iniciarNuevoElemento();
+    expect(component.elementoEnEdicion()).toBeNull();
+
+    const emitted = vi.fn();
+    component.guardarJson.subscribe(emitted);
+    await component.eliminarCatalogo(central.codigo);
+    component.emitirGuardado();
+
+    expect(component.model().catalogos).toEqual([]);
+    expect(emitted).toHaveBeenCalledWith(expect.objectContaining({ catalogosRetirar: [] }));
+    expect(confirmation.confirm).not.toHaveBeenCalled();
+  });
+
   it('prioriza CAT_NOMBRE como título en la pestaña Catálogos del constructor y expone sincronización solo para borradores editables', () => {
     crearComponente(JSON.stringify({
       codigoFormulario: 'FORM_V1_EDITABLE',

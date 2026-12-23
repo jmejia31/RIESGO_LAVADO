@@ -155,14 +155,12 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     secciones: [],
     catalogos: []
   });
-  private readonly bajasCatalogoPendientes = new Map<number, { catalogoId: number; codigo: string; revision: number; hash: string }>();
   private readonly definicionCargadaValida = signal(true);
   private baselineSerializadoPersistido = '';
 
   ngOnChanges(changes: SimpleChanges): void {
     const hashChange = changes['hashVersionPersistido'];
     if (hashChange && !hashChange.firstChange) {
-      this.bajasCatalogoPendientes.clear();
       this.catalogosNuevosLocales.clear();
       if (!changes['jsonDefinicion']) {
         this.baselineSerializadoPersistido = serializarBuilderModelAJson(this.model());
@@ -420,30 +418,59 @@ export class FormBuilderComponent implements OnInit, OnChanges {
   }
 
   private construirSnapshotDesdeCentral(central: CatalogoMatrices): CatalogoBuilderModel {
-    const metadataProyeccion: Record<string, unknown> = {
+    const snapshotFuente: Record<string, unknown> = central.snapshot && typeof central.snapshot === 'object' && !Array.isArray(central.snapshot)
+      ? structuredClone(central.snapshot)
+      : {
+          codigo: central.codigo,
+          nombre: central.nombre,
+          elementos: central.elementos.map(elemento => ({
+            codigo: elemento.codigo,
+            valor: elemento.valor,
+            orden: elemento.orden,
+            activo: elemento.activo
+          }))
+        };
+    const metadataOriginal = snapshotFuente['metadatosOriginales'];
+    const metadataProyeccion: Record<string, unknown> = metadataOriginal && typeof metadataOriginal === 'object' && !Array.isArray(metadataOriginal)
+      ? structuredClone(metadataOriginal as Record<string, unknown>)
+      : {};
+    Object.assign(metadataProyeccion, {
       catalogoId: central.id,
       catalogoVersion: central.version!,
       catalogoHash: central.hash!.trim(),
       estadoAprobacion: central.estado!
-    };
+    });
     if (central.rolSemantico) metadataProyeccion['rolSemantico'] = central.rolSemantico;
+    snapshotFuente['codigo'] = central.codigo;
+    snapshotFuente['nombre'] = central.nombre;
+    snapshotFuente['metadatosOriginales'] = metadataProyeccion;
+    const elementosFuente = Array.isArray(snapshotFuente['elementos'])
+      ? snapshotFuente['elementos'] as unknown[]
+      : central.elementos.map(elemento => ({ codigo: elemento.codigo, valor: elemento.valor, orden: elemento.orden, activo: elemento.activo }));
+    const elementos = elementosFuente
+      .filter((elemento): elemento is Record<string, unknown> => !!elemento && typeof elemento === 'object' && !Array.isArray(elemento))
+      .map((elemento, index) => ({
+        codigo: String(elemento['codigo'] ?? elemento['code'] ?? elemento['clave'] ?? ''),
+        valor: String(elemento['valor'] ?? elemento['value'] ?? elemento['etiqueta'] ?? elemento['label'] ?? elemento['codigo'] ?? ''),
+        orden: Number.isInteger(Number(elemento['orden'])) && Number(elemento['orden']) > 0 ? Number(elemento['orden']) : index + 1,
+        metadatosOriginales: structuredClone(elemento)
+      }));
     return {
       codigo: central.codigo,
       nombre: central.nombre,
-      elementos: central.elementos
-        .filter(e => e.activo)
-        .map(e => ({
-          codigo: e.codigo,
-          valor: e.valor,
-          orden: e.orden,
-          metadatosOriginales: { codigo: e.codigo, valor: e.valor, orden: e.orden, activo: true }
-        })),
-      metadatosOriginales: {
-        codigo: central.codigo,
-        nombre: central.nombre,
-        metadatosOriginales: metadataProyeccion
-      }
+      elementos,
+      elementosFuente: 'elementos',
+      metadatosOriginales: snapshotFuente
     };
+  }
+
+  esReferenciaCatalogoCentral(catalogo?: CatalogoBuilderModel | null): boolean {
+    if (!catalogo || this.catalogosNuevosLocales.has(canonicalCatalogCode(catalogo.codigo))) return false;
+    const metadata = this.obtenerMetadatosProyeccion(catalogo);
+    const id = Number(metadata?.['catalogoId']);
+    const version = Number(metadata?.['catalogoVersion']);
+    const hash = typeof metadata?.['catalogoHash'] === 'string' ? metadata['catalogoHash'].trim() : '';
+    return Number.isInteger(id) && id > 0 && Number.isInteger(version) && version > 0 && /^[a-f\d]{64}$/i.test(hash);
   }
 
   incorporarCatalogoCentralAlBorrador(central: CatalogoMatrices): void {
@@ -615,7 +642,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
   }
 
   tieneCambiosLocalesSinGuardar(): boolean {
-    if (this.bajasCatalogoPendientes.size > 0 || this.catalogosNuevosLocales.size > 0) return true;
+    if (this.catalogosNuevosLocales.size > 0) return true;
     if (this.catalogoEnEdicion() !== null || this.elementoEnEdicion() !== null) return true;
     const actualSerializado = serializarBuilderModelAJson(this.model());
     if (this.mostrarJsonAvanzado() && this.jsonAvanzadoStr().trim() !== actualSerializado.trim()) return true;
@@ -1020,7 +1047,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
   }
 
   iniciarEdicionCatalogo(cat: CatalogoBuilderModel): void {
-    if (this.bloqueadoParaMutacion) return;
+    if (this.bloqueadoParaMutacion || this.esReferenciaCatalogoCentral(cat)) return;
     this.feedbackCatalogo.set(null);
     this.elementoEnEdicion.set(null);
     this.catalogoEnEdicion.set({ codigoOriginal: cat.codigo, codigo: cat.codigo, nombre: cat.nombre, esNuevo: false });
@@ -1065,6 +1092,11 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     }
 
     const codOriginal = edicion.codigoOriginal || edicion.codigo;
+    const catalogoOriginal = catalogosActuales.find(c => canonicalCatalogCode(c.codigo) === canonicalCatalogCode(codOriginal));
+    if (this.esReferenciaCatalogoCentral(catalogoOriginal)) {
+      this.feedbackCatalogo.set({ tipo: 'error', mensaje: 'La revisión central publicada es de solo lectura. Desvincule la referencia del borrador o administre una nueva revisión en la biblioteca central.' });
+      return;
+    }
     const codOriginalLower = canonicalCatalogCode(codOriginal);
     if (codOriginalLower !== codigoLower) {
       const existeOtro = catalogosActuales.some(c => canonicalCatalogCode(c.codigo) === codigoLower && canonicalCatalogCode(c.codigo) !== codOriginalLower);
@@ -1104,72 +1136,8 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     const current = this.model();
     const catalogo = (current.catalogos ?? []).find(c => canonicalCatalogCode(c.codigo) === canonicalCatalogCode(codigo));
     if (!catalogo) return;
-    const metadataOriginal = catalogo.metadatosOriginales ?? {};
-    // Persisted library snapshots nest server-owned identity under this
-    // envelope. Keep the full original metadata on the catalog, while reading
-    // identity from the authoritative nested projection when present.
-    const metadataAnidado = metadataOriginal['metadatosOriginales'];
-    const metadata = metadataAnidado && typeof metadataAnidado === 'object' && !Array.isArray(metadataAnidado)
-      ? metadataAnidado as Record<string, unknown>
-      : metadataOriginal;
-    let catalogoId = Number(metadata['catalogoId']);
-    let revision = Number(metadata['catalogoVersion']);
-    let hash = typeof metadata['catalogoHash'] === 'string' ? metadata['catalogoHash'] : '';
-    let estadoBiblioteca: 'activo' | 'no-activo' | 'nuevo-local' = 'activo';
-    if (!this.catalogosNuevosLocales.has(canonicalCatalogCode(catalogo.codigo))) {
-      if (!this.catalogoService) {
-        this.feedbackCatalogo.set({ tipo: 'error', mensaje: `No se pudo verificar la identidad institucional de “${codigo}”. No se quitó del borrador ni se solicitó una baja global.` });
-        return;
-      }
-      try {
-        const biblioteca: CatalogoMatrices[] = await firstValueFrom(this.catalogoService.bibliotecaMatrices());
-        const coincidencias = biblioteca.filter(item => canonicalCatalogCode(item.codigo) === canonicalCatalogCode(catalogo.codigo));
-        if (coincidencias.length > 1) {
-          this.feedbackCatalogo.set({ tipo: 'error', mensaje: `La identidad institucional de “${codigo}” es ambigua. No se quitó del borrador; solicite reconciliación controlada.` });
-          return;
-        }
-        const persistido = coincidencias[0];
-        if (persistido) {
-          const identidadAnterior = Number.isFinite(catalogoId) && catalogoId > 0 ? catalogoId : null;
-          if (identidadAnterior !== null && identidadAnterior !== Number(persistido.id)) {
-            this.feedbackCatalogo.set({ tipo: 'error', mensaje: `La identidad de “${codigo}” cambió desde que se abrió el formulario. Recargue la versión; no se quitó ni se solicitó una baja global.` });
-            return;
-          }
-          catalogoId = Number(persistido.id);
-          revision = Number(persistido.version);
-          hash = typeof persistido.hash === 'string' ? persistido.hash : '';
-          if (!persistido.activo || !Number.isFinite(catalogoId) || catalogoId <= 0
-              || !Number.isInteger(revision) || revision < 1 || !/^[a-f\d]{64}$/i.test(hash)) {
-            this.feedbackCatalogo.set({ tipo: 'error', mensaje: `No se pudo verificar una revisión activa e íntegra para “${codigo}”. No se quitó del borrador ni se solicitó una baja global.` });
-            return;
-          }
-        } else {
-          estadoBiblioteca = 'no-activo';
-          catalogoId = Number.NaN;
-          revision = Number.NaN;
-          hash = '';
-        }
-      } catch {
-        this.feedbackCatalogo.set({ tipo: 'error', mensaje: `No se pudo consultar la biblioteca institucional para “${codigo}”. No se quitó del borrador ni se solicitó una baja global.` });
-        return;
-      }
-    } else if (this.catalogosNuevosLocales.has(canonicalCatalogCode(catalogo.codigo))) {
-      estadoBiblioteca = 'nuevo-local';
-    }
-    let baja: { catalogoId: number; codigo: string; revision: number; hash: string } | null = null;
-    if (Number.isFinite(catalogoId) && catalogoId > 0) {
-      if (!Number.isInteger(revision) || revision < 1 || !/^[a-f\d]{64}$/i.test(hash)) {
-        this.feedbackCatalogo.set({ tipo: 'error', mensaje: `No se puede retirar ${codigo}: faltan identidad, revisión o hash verificables. Recargue la versión.` });
-        return;
-      }
-      const confirmado = await this.confirmation.confirm({
-        title: 'Retirar catálogo institucional',
-        message: `“${catalogo.nombre}” dejará de estar disponible en nuevas versiones y familias. El retiro se aplicará únicamente al guardar este borrador; su historial y snapshots se conservarán.`,
-        confirmLabel: 'Retirar al guardar', cancelLabel: 'Cancelar', confirmIcon: 'deactivate', confirmVariant: 'danger'
-      });
-      if (!confirmado) return;
-      baja = { catalogoId, codigo: catalogo.codigo, revision, hash };
-    }
+    const esNuevoLocal = this.catalogosNuevosLocales.has(canonicalCatalogCode(catalogo.codigo));
+    const esReferenciaCentral = this.esReferenciaCatalogoCentral(catalogo);
     const catalogosFiltrados = (current.catalogos ?? []).filter(c => canonicalCatalogCode(c.codigo) !== canonicalCatalogCode(codigo));
     this.model.set({ ...current, catalogos: catalogosFiltrados });
     if (canonicalCatalogCode(this.catalogoActivoCodigo()) === canonicalCatalogCode(codigo)) {
@@ -1177,26 +1145,28 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     }
     this.catalogoEnEdicion.set(null);
     this.elementoEnEdicion.set(null);
-    if (baja) this.bajasCatalogoPendientes.set(baja.catalogoId, baja);
     this.catalogosNuevosLocales.delete(canonicalCatalogCode(catalogo.codigo));
-    const mensaje = baja
-      ? `El retiro de «${catalogo.nombre}» quedó pendiente y se aplicará al guardar el borrador.`
-      : estadoBiblioteca === 'nuevo-local'
-        ? `«${catalogo.nombre}» se quitó del borrador; no se había guardado en la biblioteca.`
-        : `«${catalogo.nombre}» se quitó de este borrador. La biblioteca central no lo tenía activo y no se solicitó una baja global.`;
     this.feedbackCatalogo.set(null);
-    void this.notification.notify({ title: baja ? 'Retiro pendiente de guardar' : 'Catálogo quitado del borrador', message: mensaje, icon: 'info' });
+    void this.notification.notify({
+      title: esReferenciaCentral ? 'Catálogo desvinculado del formulario' : 'Catálogo quitado del borrador',
+      message: esNuevoLocal
+        ? `«${catalogo.nombre}» se quitó del borrador; no se había guardado en la biblioteca.`
+        : esReferenciaCentral
+          ? `«${catalogo.nombre}» se desvinculó de este formulario. La revisión publicada de la biblioteca central permanece intacta.`
+          : `«${catalogo.nombre}» se quitó de este borrador. La biblioteca central permanece intacta.`,
+      icon: 'info'
+    });
   }
 
   iniciarNuevoElemento(): void {
-    if (this.bloqueadoParaMutacion || !this.catalogoActivo()) return;
-    const cat = this.catalogoActivo()!;
+    const cat = this.catalogoActivo();
+    if (this.bloqueadoParaMutacion || !cat || this.esReferenciaCatalogoCentral(cat)) return;
     this.feedbackCatalogo.set(null);
     this.elementoEnEdicion.set({ codigoOriginal: null, codigo: '', valor: '', orden: (cat.elementos?.length ?? 0) + 1, indice: null });
   }
 
   iniciarEdicionElemento(elem: ElementoCatalogoBuilderModel, indice: number): void {
-    if (this.bloqueadoParaMutacion) return;
+    if (this.bloqueadoParaMutacion || this.esReferenciaCatalogoCentral(this.catalogoActivo())) return;
     this.feedbackCatalogo.set(null);
     this.elementoEnEdicion.set({ codigoOriginal: elem.codigo, codigo: elem.codigo, valor: elem.valor, orden: elem.orden, indice });
   }
@@ -1206,7 +1176,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
   }
 
   guardarElementoCatalogo(): void {
-    if (this.bloqueadoParaMutacion) return;
+    if (this.bloqueadoParaMutacion || this.esReferenciaCatalogoCentral(this.catalogoActivo())) return;
     const cat = this.catalogoActivo();
     const elemEdicion = this.elementoEnEdicion();
     if (!cat || !elemEdicion) return;
@@ -1239,7 +1209,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
   }
 
   eliminarElementoCatalogo(indice: number): void {
-    if (this.bloqueadoParaMutacion) return;
+    if (this.bloqueadoParaMutacion || this.esReferenciaCatalogoCentral(this.catalogoActivo())) return;
     const cat = this.catalogoActivo();
     if (!cat || !cat.elementos) return;
     const elementosReordenados = cat.elementos.filter((_, idx) => idx !== indice).map((el, idx) => ({ ...el, orden: idx + 1 }));
@@ -1249,7 +1219,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
   }
 
   reordenarElementoCatalogo(indice: number, direccion: 'subir' | 'bajar'): void {
-    if (this.bloqueadoParaMutacion) return;
+    if (this.bloqueadoParaMutacion || this.esReferenciaCatalogoCentral(this.catalogoActivo())) return;
     const cat = this.catalogoActivo();
     if (!cat || !cat.elementos) return;
     const targetIdx = direccion === 'subir' ? indice - 1 : indice + 1;
@@ -1263,6 +1233,8 @@ export class FormBuilderComponent implements OnInit, OnChanges {
     const codActivo = this.catalogoActivoCodigo();
     if (!codActivo) return;
     const current = this.model();
+    const activo = (current.catalogos ?? []).find(c => canonicalCatalogCode(c.codigo) === canonicalCatalogCode(codActivo));
+    if (this.esReferenciaCatalogoCentral(activo)) return;
     const catalogos = (current.catalogos ?? []).map(c => c.codigo.trim().toLowerCase() === codActivo.trim().toLowerCase() ? { ...c, elementos } : c);
     this.model.set({ ...current, catalogos });
   }
@@ -1376,7 +1348,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
   emitirGuardado(): void {
     if (this.bloqueadoParaMutacion) return;
     if (!this.validarYObtenerErrores(true, true)) return;
-    this.guardarJson.emit({ json: serializarBuilderModelAJson(this.model()), catalogosRetirar: [...this.bajasCatalogoPendientes.values()] });
+    this.guardarJson.emit({ json: serializarBuilderModelAJson(this.model()), catalogosRetirar: [] });
   }
 
   emitirPublicar(): void {

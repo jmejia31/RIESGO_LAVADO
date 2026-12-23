@@ -464,8 +464,9 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
 
             // 12b. N5-CHAIN physical end-to-end on REAL Oracle XE: bind published F03-F09 via RL_MR_FORMULA_USOS
             // to synthetic form version 9902 and execute VersionedCalculationRuntimeService against REAL XE.
-            await VerifyPhysicalFormBindingsAndRuntimeOnXeAsync(app.Services, verifyConn, govDeps);
+            await VerifyLegacyReviewCatalogRuntimeAndEligibilityOnXeAsync(http, app.Services, verifyConn, govDeps);
             _output.WriteLine("ISSUE65_XE_N5_CHAIN_PHYSICAL=PASS");
+            _output.WriteLine("ISSUE66_P14_R2_H07_LEGACY_REVIEW_AND_EXACT_PIN=PASS");
 
             // 13. Verify immutability triggers physically block UPDATE/DELETE on RL_MR_CALC_PUBLICACIONES and DEPS.
             OracleException pubMut = await Assert.ThrowsAsync<OracleException>(() =>
@@ -1066,6 +1067,12 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         {
             CatalogLibraryDto calc = Assert.Single(library, c => c.Codigo.Equals(calcCode, StringComparison.OrdinalIgnoreCase));
             Assert.Equal("CALCULO", calc.RolSemantico);
+            Assert.NotNull(calc.Snapshot);
+            string persistedSnapshot = await ScalarTextAsync(schemaConn,
+                "SELECT r.CREV_SNAPSHOT_JSON FROM RL_MR_CATALOGOS_REVISIONES r JOIN RL_MR_CATALOGOS c ON c.CAT_ID=r.CREV_CATALOGO_ID WHERE c.CAT_CODIGO=:code AND r.CREV_VERSION=:version",
+                ("code", calc.Codigo), ("version", calc.Version));
+            Assert.True(JsonNode.DeepEquals(JsonNode.Parse(persistedSnapshot), calc.Snapshot),
+                $"La biblioteca aprobada debe exponer el snapshot exacto persistido de {calc.Codigo} v{calc.Version}.");
         }
         Assert.Equal("CAPTURA", Assert.Single(library, c => c.Codigo == "MR_AREA_RESPONSABLE").RolSemantico);
         Assert.Null(Assert.Single(library, c => c.Codigo == "CAT_DRAFT_CALC").RolSemantico);
@@ -1262,6 +1269,39 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         var realFactory = scope.ServiceProvider.GetRequiredService<DbDrivenCalculationRuntimeFactory>();
         var runtimeService = new VersionedCalculationRuntimeService(realCalcRepo, realFactory);
 
+        // Rebuild the form runtime from the durable publication pins, rather than trusting
+        // the hand-authored JSON fixture above. This is exercised while one pinned catalog
+        // is LEGACY_REVIEW by the H07 wrapper, so historical reuse and current eligibility
+        // remain separate contracts.
+        (string rebuiltDefinition, IReadOnlyList<FormulaDiagnostic> rebuildErrors) =
+            await runtimeService.EnsureRuntimeCalculoForPublicationAsync(publishedFormVersionId, persistedFormJson);
+        Assert.Empty(rebuildErrors);
+        JsonObject rebuiltRuntime = Assert.IsType<JsonObject>(JsonNode.Parse(rebuiltDefinition)?["runtimeCalculo"]);
+        JsonObject rebuiltCatalogPins = Assert.IsType<JsonObject>(rebuiltRuntime["catalogos"]);
+        foreach ((string code, string expectedHash) in catalogRuntimeHashes)
+            Assert.Equal(expectedHash, rebuiltCatalogPins[code]?.GetValue<string>(), ignoreCase: true);
+
+        // Correlate the synthetic publication by its durable resource identity, never by
+        // assuming the physical RCP_ID values supplied in institutional evidence.
+        foreach (InstitutionalFormulaDefinition spec in effectivenessSpecs)
+        {
+            long fovId = publishedFormulaIds[spec.Code];
+            Assert.Equal(1, await ScalarIntAsync(verifyConn,
+                "SELECT COUNT(*) FROM RL_MR_CALC_PUBLICACIONES p WHERE p.RCP_RECURSO_TIPO='FORMULA' AND p.RCP_VERSION_ID=:versionId AND p.RCP_CODIGO=:code AND p.RCP_VERSION=1",
+                ("versionId", fovId), ("code", spec.Code)));
+            string? expectedCatalogCode = spec.Number is 3 or 5 or 7
+                ? "CAT_EFECTIVIDAD_NIVEL"
+                : spec.Number is 4 or 6 or 8
+                    ? "CAT_EFECTIVIDAD_PORCENTAJE"
+                    : null;
+            if (expectedCatalogCode is not null)
+            {
+                Assert.True(await ScalarLongAsync(verifyConn,
+                    "SELECT d.RCD_REVISION_ID FROM RL_MR_CALC_PUBLICACION_DEPS d JOIN RL_MR_CALC_PUBLICACIONES p ON p.RCP_ID=d.RCD_PUBLICACION_ID WHERE p.RCP_VERSION_ID=:versionId AND p.RCP_RECURSO_TIPO='FORMULA' AND d.RCD_TIPO='CATALOG' AND d.RCD_CODIGO=:code",
+                    ("versionId", fovId), ("code", expectedCatalogCode)) > 0);
+            }
+        }
+
         IReadOnlyDictionary<string, bool> allPresent = new Dictionary<string, bool>
         {
             [InstitutionalCalculationContextKeys.PreventiveControl] = true,
@@ -1295,6 +1335,92 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
 
         // Verify persisted VER_JSON and VER_HASH in Oracle XE remained untouched.
         Assert.Equal(expectedFormHash, await ScalarTextAsync(verifyConn, "SELECT VER_HASH FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID = :id", ("id", publishedFormVersionId)));
+    }
+
+    private static async Task VerifyLegacyReviewCatalogRuntimeAndEligibilityOnXeAsync(
+        HttpClient http,
+        IServiceProvider services,
+        OracleConnection connection,
+        IReadOnlyList<DependenciaRecursoCalculoDto> publishedCatalogDependencies)
+    {
+        DependenciaRecursoCalculoDto legacyDependency = Assert.Single(publishedCatalogDependencies,
+            dependency => dependency.Tipo == "CATALOG" && dependency.Codigo == "CAT_EFECTIVIDAD_NIVEL");
+        Assert.True(legacyDependency.RevisionCatalogoId > 0);
+        Assert.False(string.IsNullOrWhiteSpace(legacyDependency.RuntimeHash));
+
+        await ExecuteAsync(connection, "UPDATE RL_MR_CATALOGOS SET CAT_ESTADO='LEGACY_REVIEW' WHERE CAT_ID=:id AND CAT_ESTADO='APPROVED'", ("id", legacyDependency.VersionId));
+        await ExecuteAsync(connection, "COMMIT");
+        try
+        {
+            using IServiceScope scope = services.CreateScope();
+            OracleDbContext db = scope.ServiceProvider.GetRequiredService<OracleDbContext>();
+            IAuditoriaRepository audit = scope.ServiceProvider.GetRequiredService<IAuditoriaRepository>();
+            var catalogRepository = new CatalogoRepository(db, audit);
+            CatalogLibraryDto catalog = Assert.Single(await catalogRepository.ListarBibliotecaAprobadaAsync(),
+                item => item.Id == legacyDependency.VersionId);
+            Assert.Equal("LEGACY_REVIEW", catalog.Estado);
+            Assert.NotNull(catalog.Snapshot);
+
+            ICalculoConfiguracionRepository calculationRepository = scope.ServiceProvider.GetRequiredService<ICalculoConfiguracionRepository>();
+            CatalogRevisionSnapshot exactRevision = Assert.IsType<CatalogRevisionSnapshot>(
+                await calculationRepository.ObtenerRevisionCatalogoPorIdAsync(legacyDependency.VersionId, legacyDependency.RevisionCatalogoId!.Value));
+            Assert.Equal(legacyDependency.Codigo, exactRevision.Code);
+            Assert.Equal(legacyDependency.Version, exactRevision.Version);
+            Assert.Equal(legacyDependency.Hash, exactRevision.Hash, ignoreCase: true);
+            Assert.Equal(legacyDependency.RuntimeHash, exactRevision.RuntimeHash, ignoreCase: true);
+            Assert.DoesNotContain(await calculationRepository.ListarRevisionesCatalogoPersistidasAsync(),
+                revision => revision.CatalogId == legacyDependency.VersionId);
+            IReadOnlyList<RecursoCalculoUsoDto> uses = await calculationRepository.ListarRecursoUsagesAsync("CATALOG", legacyDependency.VersionId);
+            int exactPinnedUseCount = await ScalarIntAsync(connection,
+                "SELECT COUNT(*) FROM RL_MR_CALC_PUBLICACION_DEPS WHERE RCD_TIPO='CATALOG' AND RCD_VERSION_ID=:catalogId AND RCD_REVISION_ID=:revisionId",
+                ("catalogId", legacyDependency.VersionId), ("revisionId", legacyDependency.RevisionCatalogoId!.Value));
+            Assert.True(exactPinnedUseCount > 0);
+            Assert.Equal(exactPinnedUseCount, uses.Count(use => use.PublicacionId.HasValue
+                && use.RevisionCatalogoId == legacyDependency.RevisionCatalogoId));
+            using (HttpResponseMessage availableResponse = await SendAsync(http, HttpMethod.Get,
+                       "/api/matrices-riesgos/configuracion-calculo/recursos/dependencias-publicables", 1004, SystemRoles.Administrador))
+            {
+                Assert.Equal(HttpStatusCode.OK, availableResponse.StatusCode);
+                List<DependenciaRecursoCalculoDto> available = await ReadDataAsync<List<DependenciaRecursoCalculoDto>>(availableResponse);
+                Assert.DoesNotContain(available, dependency => dependency.Tipo == "CATALOG" && dependency.Codigo == legacyDependency.Codigo);
+            }
+
+            // A new dependency cannot be created from LEGACY_REVIEW, even though an
+            // already-published formula can keep its immutable exact revision pin.
+            var newFormula = await CreateFormulaDraftAsync(http, "F_I66_LEGACY_REVIEW_NEW_PIN",
+                "LOOKUP(\"CAT_EFECTIVIDAD_NIVEL\", escala_preventivo, \"NUMBER\")");
+            Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch,
+                $"/api/matrices-riesgos/configuracion-calculo/formula-versiones/{newFormula.Id}/estado",
+                new CambiarEstadoConfiguracionDto { Estado = "IN_REVIEW", VersionRow = newFormula.VersionRow }, 1002, SystemRoles.Administrador)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await SendJsonAsync(http, HttpMethod.Patch,
+                $"/api/matrices-riesgos/configuracion-calculo/formula-versiones/{newFormula.Id}/estado",
+                new CambiarEstadoConfiguracionDto { Estado = "APPROVED", VersionRow = newFormula.VersionRow + 1 }, 1003, SystemRoles.Administrador)).StatusCode);
+            DependenciaRecursoCalculoDto lookup = Assert.Single(publishedCatalogDependencies,
+                dependency => dependency.Tipo == "FUNCTION" && dependency.Codigo == "LOOKUP");
+            using HttpResponseMessage rejected = await SendJsonAsync(http, HttpMethod.Post,
+                $"/api/matrices-riesgos/configuracion-calculo/recursos/FORMULA/{newFormula.Id}/publicar",
+                new PublicarRecursoCalculoDto
+                {
+                    HashEsperado = newFormula.Hash,
+                    VersionRow = newFormula.VersionRow + 2,
+                    Motivo = "La referencia LEGACY_REVIEW no autoriza una dependencia nueva",
+                    Dependencias = [lookup, legacyDependency]
+                }, 1004, SystemRoles.Administrador);
+            Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+            Assert.Contains("APPROVED", await rejected.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(0, await ScalarIntAsync(connection,
+                "SELECT COUNT(*) FROM RL_MR_CALC_PUBLICACIONES WHERE RCP_RECURSO_TIPO='FORMULA' AND RCP_VERSION_ID=:versionId",
+                ("versionId", newFormula.Id)));
+
+            await VerifyPhysicalFormBindingsAndRuntimeOnXeAsync(services, connection, publishedCatalogDependencies);
+        }
+        finally
+        {
+            await ExecuteAsync(connection,
+                "UPDATE RL_MR_CATALOGOS SET CAT_ESTADO='APPROVED' WHERE CAT_ID=:id AND CAT_ESTADO='LEGACY_REVIEW'",
+                ("id", legacyDependency.VersionId));
+            await ExecuteAsync(connection, "COMMIT");
+        }
     }
 
     private static string ComputeRawSha256(string text) =>
@@ -3318,13 +3444,35 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         Assert.Equal(HttpStatusCode.OK, libResp.StatusCode);
         var libCatalogs = JsonSerializer.Deserialize<List<CatalogLibraryDto>>(await libResp.Content.ReadAsStringAsync(), WebJson)!;
         CatalogLibraryDto catALib = Assert.Single(libCatalogs, c => c.Codigo == "CAT_N5_CENTRAL_A");
+        Assert.NotNull(catALib.Snapshot);
         Assert.Equal(2, catALib.Version);
         Assert.Equal(3, catALib.Elementos.Count);
+        string centralSnapshotJsonBefore = await ScalarTextAsync(verifyConn,
+            "SELECT r.CREV_SNAPSHOT_JSON FROM RL_MR_CATALOGOS_REVISIONES r WHERE r.CREV_CATALOGO_ID=:catalogId AND r.CREV_VERSION=:version",
+            ("catalogId", catALib.Id), ("version", catALib.Version));
+        int centralRevisionCountBefore = await ScalarIntAsync(verifyConn,
+            "SELECT COUNT(*) FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_CATALOGO_ID=:catalogId", ("catalogId", catALib.Id));
         Assert.Equal(form1DtoBefore.VerHash, await ScalarTextAsync(verifyConn, "SELECT VER_HASH FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id", ("id", form1Id)));
         Assert.Equal(form2DtoBefore.VerHash, await ScalarTextAsync(verifyConn, "SELECT VER_HASH FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id", ("id", form2Id)));
 
         // Associate CAT_N5_CENTRAL_A ONLY in Family 1 draft via REAL PUT /api/matrices-riesgos/formularios/{id}/definicion-v2,
         // matching the exact canonical snapshot serialized by FormBuilderComponent + serializarCatalogo.
+        JsonObject sourceSnapshotForForm = Assert.IsType<JsonObject>(catALib.Snapshot!.DeepClone());
+        JsonObject sourceMetadata = sourceSnapshotForForm["metadatosOriginales"] as JsonObject ?? new JsonObject();
+        sourceMetadata["catalogoId"] = catALib.Id;
+        sourceMetadata["catalogoVersion"] = catALib.Version;
+        sourceMetadata["catalogoHash"] = catALib.Hash;
+        sourceMetadata["estadoAprobacion"] = catALib.Estado;
+        if (!string.IsNullOrWhiteSpace(catALib.RolSemantico)) sourceMetadata["rolSemantico"] = catALib.RolSemantico;
+        sourceSnapshotForForm["metadatosOriginales"] = sourceMetadata;
+        JsonObject centralReferenceForForm = new()
+        {
+            ["codigo"] = catALib.Codigo,
+            ["nombre"] = catALib.Nombre,
+            ["elementosFuente"] = "elementos",
+            ["elementos"] = sourceSnapshotForForm["elementos"]?.DeepClone(),
+            ["metadatosOriginales"] = sourceSnapshotForForm
+        };
         string form1WithA = JsonSerializer.Serialize(new
         {
             codigoFormulario = "GEN_OPT_1",
@@ -3342,23 +3490,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
                     }
                 }
             },
-            catalogos = new[]
-            {
-                new
-                {
-                    codigo = catALib.Codigo,
-                    nombre = catALib.Nombre,
-                    elementos = catALib.Elementos.Select(e => new { codigo = e.Codigo, valor = e.Valor, orden = e.Orden, activo = true }).ToArray(),
-                    metadatosOriginales = new
-                    {
-                        catalogoId = catALib.Id,
-                        catalogoVersion = catALib.Version,
-                        catalogoHash = catALib.Hash,
-                        estadoAprobacion = catALib.Estado,
-                        rolSemantico = "CAPTURA"
-                    }
-                }
-            }
+            catalogos = new[] { centralReferenceForForm }
         });
         var saveForm1Resp = await SendJsonAsync(http, HttpMethod.Put, $"/api/matrices-riesgos/formularios/{form1Id}/definicion-v2",
             new ActualizarBorradorFormularioDto { JsonConfig = form1WithA, HashEsperado = form1DtoBefore.VerHash, CatalogosRetirar = [] },
@@ -3372,6 +3504,17 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
         JsonArray form1CatsAfter = JsonNode.Parse(form1DtoAfter.VerJson)!["catalogos"]!.AsArray();
         Assert.Single(form1CatsAfter);
         Assert.Equal("CAT_N5_CENTRAL_A", form1CatsAfter[0]!["codigo"]!.GetValue<string>());
+        Assert.True(JsonNode.DeepEquals(sourceSnapshotForForm["elementos"], form1CatsAfter[0]!["elementos"]),
+            "La referencia guardada debe conservar el snapshot completo de elementos recibido desde la biblioteca central.");
+        Assert.Equal(catALib.Version, await ScalarIntAsync(verifyConn,
+            "SELECT CAT_VERSION FROM RL_MR_CATALOGOS WHERE CAT_ID=:catalogId", ("catalogId", catALib.Id)));
+        Assert.Equal(catALib.Hash, await ScalarTextAsync(verifyConn,
+            "SELECT CAT_HASH FROM RL_MR_CATALOGOS WHERE CAT_ID=:catalogId", ("catalogId", catALib.Id)));
+        Assert.Equal(centralRevisionCountBefore, await ScalarIntAsync(verifyConn,
+            "SELECT COUNT(*) FROM RL_MR_CATALOGOS_REVISIONES WHERE CREV_CATALOGO_ID=:catalogId", ("catalogId", catALib.Id)));
+        Assert.Equal(centralSnapshotJsonBefore, await ScalarTextAsync(verifyConn,
+            "SELECT r.CREV_SNAPSHOT_JSON FROM RL_MR_CATALOGOS_REVISIONES r WHERE r.CREV_CATALOGO_ID=:catalogId AND r.CREV_VERSION=:version",
+            ("catalogId", catALib.Id), ("version", catALib.Version)));
 
         // Publish the opted-in draft and query the durable catalog usage endpoint.
         // The assertion is against the persisted form identity, revision and field;

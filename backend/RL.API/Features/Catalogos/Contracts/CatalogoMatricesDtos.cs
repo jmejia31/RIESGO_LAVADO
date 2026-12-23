@@ -1,3 +1,6 @@
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+
 namespace RL.API.Features.Catalogos.Contracts;
 
 public sealed record ElementoCatalogoMatricesDto(long Id, string Codigo, string Valor, int Orden, bool Activo);
@@ -15,7 +18,13 @@ public sealed record CatalogoMatricesDto(
     bool EsSnapshotLegado = false,
     long? FuenteVersionId = null,
     string? FuenteVersionHash = null,
-    string? RevisionToken = null);
+    string? RevisionToken = null)
+{
+    // Present only on the approved-library read so form drafts can retain the
+    // complete verified source snapshot of a referenced central revision.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JsonObject? Snapshot { get; init; }
+}
 
 public sealed record CrearCatalogoMatricesDto(string Codigo, string Nombre, string? RolSemantico = null);
 public sealed record ActualizarCatalogoMatricesDto(string Nombre, bool Activo, string? RolSemantico = null);

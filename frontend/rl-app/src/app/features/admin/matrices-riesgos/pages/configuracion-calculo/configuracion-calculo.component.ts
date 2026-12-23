@@ -704,6 +704,7 @@ export class ConfiguracionCalculoComponent implements OnInit {
       case 'DRAFT': return 'Borrador';
       case 'IN_REVIEW': return 'En revisión';
       case 'APPROVED': return 'Aprobado';
+      case 'LEGACY_REVIEW': return 'Revisión heredada';
       case 'RETIRED': return 'Retirado';
       case 'REJECTED': return 'Rechazado';
       default: return item.activo ? 'Activo' : 'Inactivo';

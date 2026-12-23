@@ -41,6 +41,7 @@ export interface CatalogoMatrices {
   fuenteVersionId?: number | null;
   fuenteVersionHash?: string | null;
   revisionToken?: string | null;
+  snapshot?: Record<string, unknown> | null;
 }
 
 export interface CatalogoBibliotecaAdministracionDto {

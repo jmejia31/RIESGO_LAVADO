@@ -1078,6 +1078,14 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Alto');
   });
 
+  it('distingue el estado legado del estado persistido de esquemas sin gobernanza', () => {
+    const legacyCatalog = { ...component.catalogosBiblioteca()[0], estadoCodigo: 'LEGACY_REVIEW' };
+    const persistedCatalog = { ...component.catalogosBiblioteca()[0], estadoCodigo: 'PERSISTED' };
+
+    expect(component.catalogoEstadoEtiqueta(legacyCatalog)).toBe('Revisión heredada');
+    expect(component.catalogoEstadoEtiqueta(persistedCatalog)).toBe('Activo');
+  });
+
   it('navega dentro del resultado filtrado sin perder la selección lógica', () => {
     component.formulas.set([
       { id: 10, codigo: 'F_RIESGO_01', nombre: 'Riesgo uno', estado: 'ACTIVE', versionRow: 1 },

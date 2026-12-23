@@ -7,7 +7,7 @@ import { validarFormBuilderModel } from '../../utils/form-builder-validator.util
 import { CatalogoService } from '../../../../../core/configuration/catalogo.service';
 import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
 import { vi } from 'vitest';
-import { of, throwError } from 'rxjs';
+import { throwError } from 'rxjs';
 
 describe('FormBuilderCatalogManagementSpec — Administración Visual de Catálogos (F6.2)', () => {
   let component: FormBuilderComponent;
@@ -93,7 +93,7 @@ describe('FormBuilderCatalogManagementSpec — Administración Visual de Catálo
     expect(component.catalogosList()[1].codigo).toBe('CAT_CONTROLES');
   });
 
-  it('solicita la baja global explícita y no presenta éxito hasta guardar el borrador', async () => {
+  it('desvincula una revisión central solo del borrador y nunca solicita su baja global', async () => {
     const current = component.model();
     const catalog = current.catalogos![0];
     component.model.set({
@@ -106,28 +106,25 @@ describe('FormBuilderCatalogManagementSpec — Administración Visual de Catálo
         ? { ...item, metadatosOriginales: { catalogoId: 901, catalogoVersion: 3, catalogoHash: 'a'.repeat(64) } }
         : item)
     });
-    vi.spyOn(TestBed.inject(CatalogoService), 'bibliotecaMatrices').mockReturnValue(of([{
-      id: 901, codigo: catalog.codigo, nombre: catalog.nombre, activo: true, version: 3,
-      hash: 'a'.repeat(64), elementos: []
-    }]));
-    vi.spyOn(Swal, 'fire').mockResolvedValue({ isConfirmed: true } as Awaited<ReturnType<typeof Swal.fire>>);
+    const biblioteca = vi.spyOn(TestBed.inject(CatalogoService), 'bibliotecaMatrices');
+    const confirmation = vi.spyOn(Swal, 'fire');
     const emitted = vi.fn();
     component.guardarJson.subscribe(emitted);
 
     notification.notify.mockClear();
     await component.eliminarCatalogo(catalog.codigo);
     expect(component.feedbackCatalogo()).toBeNull();
+    expect(component.model().catalogos?.some(item => item.codigo === catalog.codigo)).toBe(false);
     expect(notification.notify).toHaveBeenCalledTimes(1);
     expect(notification.notify).toHaveBeenCalledWith(expect.objectContaining({
-      title: 'Retiro pendiente de guardar',
-      message: expect.stringContaining('pendiente'),
+      title: 'Catálogo desvinculado del formulario',
+      message: expect.stringContaining('biblioteca central permanece intacta'),
       icon: 'info'
     }));
-    expect(notification.notify).not.toHaveBeenCalledWith(expect.objectContaining({ icon: 'success' }));
+    expect(biblioteca).not.toHaveBeenCalled();
+    expect(confirmation).not.toHaveBeenCalled();
     component.emitirGuardado();
-    expect(emitted).toHaveBeenLastCalledWith(expect.objectContaining({
-      catalogosRetirar: [{ catalogoId: 901, codigo: catalog.codigo, revision: 3, hash: 'a'.repeat(64) }]
-    }));
+    expect(emitted).toHaveBeenLastCalledWith(expect.objectContaining({ catalogosRetirar: [] }));
 
     component.ngOnChanges({ hashVersionPersistido: new SimpleChange('hash-anterior', 'hash-confirmado', false) });
     component.emitirGuardado();
@@ -149,22 +146,19 @@ describe('FormBuilderCatalogManagementSpec — Administración Visual de Catálo
     fixture.detectChanges();
     component.ngOnChanges({ jsonDefinicion: new SimpleChange(jsonPlantillaConCatalogos, persistedJson, false) });
 
-    vi.spyOn(TestBed.inject(CatalogoService), 'bibliotecaMatrices').mockReturnValue(of([{
-      id: 901, codigo: 'CAT_TIPO_RIESGO', nombre: 'Tipos de Riesgo LA/FT', activo: true, version: 3,
-      hash: 'a'.repeat(64), elementos: []
-    }]));
-    vi.spyOn(Swal, 'fire').mockResolvedValue({ isConfirmed: true } as Awaited<ReturnType<typeof Swal.fire>>);
+    const biblioteca = vi.spyOn(TestBed.inject(CatalogoService), 'bibliotecaMatrices');
+    const confirmationSpy = vi.spyOn(Swal, 'fire');
     await component.eliminarCatalogo('CAT_TIPO_RIESGO');
     const emitted = vi.fn();
     component.guardarJson.subscribe(emitted);
     component.emitirGuardado();
 
-    expect(emitted).toHaveBeenLastCalledWith(expect.objectContaining({
-      catalogosRetirar: [{ catalogoId: 901, codigo: 'CAT_TIPO_RIESGO', revision: 3, hash: 'a'.repeat(64) }]
-    }));
+    expect(emitted).toHaveBeenLastCalledWith(expect.objectContaining({ catalogosRetirar: [] }));
+    expect(biblioteca).not.toHaveBeenCalled();
+    expect(confirmationSpy).not.toHaveBeenCalled();
   });
 
-  it('resuelve metadatos faltantes desde la biblioteca antes de solicitar una baja global', async () => {
+  it('no consulta ni muta la biblioteca global al quitar un catálogo local del formulario', async () => {
     const current = component.model();
     const target = current.catalogos![0];
     component.model.set({
@@ -178,26 +172,21 @@ describe('FormBuilderCatalogManagementSpec — Administración Visual de Catálo
         : item)
     });
     const service = TestBed.inject(CatalogoService);
-    vi.spyOn(service, 'bibliotecaMatrices').mockReturnValue(of([{
-      id: 901, codigo: 'cat_tipo_riesgo', nombre: target.nombre, activo: true, version: 3,
-      hash: 'b'.repeat(64), elementos: target.elementos.map((item, index) => ({
-        id: index + 1, codigo: item.codigo, valor: item.valor, orden: item.orden, activo: true
-      }))
-    }]));
-    vi.spyOn(Swal, 'fire').mockResolvedValue({ isConfirmed: true } as Awaited<ReturnType<typeof Swal.fire>>);
+    const biblioteca = vi.spyOn(service, 'bibliotecaMatrices');
+    const confirmationSpy = vi.spyOn(Swal, 'fire');
     const emitted = vi.fn();
     component.guardarJson.subscribe(emitted);
 
     await component.eliminarCatalogo(target.codigo);
     component.emitirGuardado();
 
-    expect(service.bibliotecaMatrices).toHaveBeenCalledOnce();
-    expect(emitted).toHaveBeenLastCalledWith(expect.objectContaining({
-      catalogosRetirar: [{ catalogoId: 901, codigo: target.codigo, revision: 3, hash: 'b'.repeat(64) }]
-    }));
+    expect(component.model().catalogos?.some(item => item.codigo === target.codigo)).toBe(false);
+    expect(biblioteca).not.toHaveBeenCalled();
+    expect(confirmationSpy).not.toHaveBeenCalled();
+    expect(emitted).toHaveBeenLastCalledWith(expect.objectContaining({ catalogosRetirar: [] }));
   });
 
-  it('conserva el catálogo local si falla la consulta de identidad institucional', async () => {
+  it('permite desvincular el snapshot del borrador sin depender de la disponibilidad de la biblioteca', async () => {
     const current = component.model();
     const target = current.catalogos![0];
     component.model.set({
@@ -210,15 +199,16 @@ describe('FormBuilderCatalogManagementSpec — Administración Visual de Catálo
         ? { ...item, metadatosOriginales: {} }
         : item)
     });
-    vi.spyOn(TestBed.inject(CatalogoService), 'bibliotecaMatrices').mockReturnValue(
+    const service = TestBed.inject(CatalogoService);
+    const biblioteca = vi.spyOn(service, 'bibliotecaMatrices').mockReturnValue(
       throwError(() => new Error('biblioteca no disponible'))
     );
 
     await component.eliminarCatalogo(target.codigo);
 
-    expect(component.model().catalogos?.some(item => item.codigo === target.codigo)).toBe(true);
-    expect(component.feedbackCatalogo()?.tipo).toBe('error');
-    expect(component.feedbackCatalogo()?.mensaje).toContain('No se quitó del borrador');
+    expect(component.model().catalogos?.some(item => item.codigo === target.codigo)).toBe(false);
+    expect(component.feedbackCatalogo()).toBeNull();
+    expect(biblioteca).not.toHaveBeenCalled();
   });
 
   it('2. Permite crear un catálogo nuevo con código y nombre', () => {

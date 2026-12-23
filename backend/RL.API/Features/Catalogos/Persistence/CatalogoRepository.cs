@@ -181,7 +181,11 @@ public class CatalogoRepository : ICatalogoRepository
                 if (!string.Equals(snapshot.Codigo, code, StringComparison.OrdinalIgnoreCase)
                     || !string.Equals(snapshot.Nombre, name, StringComparison.Ordinal))
                     throw new InvalidOperationException($"La revisión persistida del catálogo {code} no coincide con su identidad física.");
-                string eligibleState = state == "APPROVED" ? "APPROVED" : "PERSISTED";
+                // Governed catalogs keep their lifecycle state in the public projection.
+                // LEGACY_REVIEW may be consulted through an exact historical publication pin,
+                // but is not a candidate for a new calculation dependency. PERSISTED is only
+                // the compatibility label for schemas without catalog governance columns.
+                string eligibleState = state;
                 var items = snapshot.Elementos.OfType<JsonObject>().Select((item, index) => new ElementoCatalogoMatricesDto(
                     0, ReadJsonText(item, "codigo", "code", "clave", "id")!,
                     ReadJsonText(item, "valor", "value", "etiqueta", "label", "nombre")!,
@@ -191,7 +195,10 @@ public class CatalogoRepository : ICatalogoRepository
                     reader.IsDBNull(5) ? null : reader[5].ToString(),
                     snapshot.Snapshot,
                     code);
-                result.Add(new CatalogoMatricesDto(id, code, name, true, items, version, eligibleState, hash, rolSemantico));
+                result.Add(new CatalogoMatricesDto(id, code, name, true, items, version, eligibleState, hash, rolSemantico)
+                {
+                    Snapshot = (JsonObject)snapshot.Snapshot.DeepClone()
+                });
             }
         }
         return result;
