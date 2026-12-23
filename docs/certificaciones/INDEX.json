@@ -7,12 +7,12 @@
                     {
                         "id":  "ISSUE-66-P14-R2-PUBLICACION-FORMULARIOS-2026-12-23",
                         "path":  "ISSUE-66-P14-R2-PUBLICACION-FORMULARIOS-2026-12-23.md",
-                        "status":  "AWAITING_FINAL_DELTA_QUALITY_GATE_AND_INDEPENDENT_REVIEW",
+                        "status":  "SOURCE_COMMITTED_GATE_PENDING_OWNER_UAT_AND_INDEPENDENT_REVIEW",
                         "author":  "COD",
-                        "base_sha":  "bd0cebb1bda6c81a2b925e84691fb63c76c29e95",
-                        "source_code_sha":  "980bb5908c2f54ddf0202c180cdfd828d6e5c6ce",
-                        "evidence_commit_sha":  "8e88b06904fdad6320655c729e3198b3c728965d",
-                        "evidence_sha256":  "425C85529D511584F6C522C48D1B383CEAE1D09FD2D58183BCBC15EF4F75EBCE",
+                        "base_sha":  "eb71ebdb9adbe0d2376b490419e753151a7cf6f9",
+                        "source_code_sha":  "4682630dac5094fa2d463e1ecc5e351f9ce3081b",
+                        "evidence_commit_sha":  "946e399e6c0f017d10dd5462b204ac898d79a3b3",
+                        "evidence_sha256":  "547D09EAA98461675EE6A91630874BA05C51D77D331FC0E9CF5A1F88ED535B19",
                         "evidence_manifest":  "ISSUE-66-P14-R2-PUBLICACION-FORMULARIOS-2026-12-23.md.sha256",
                         "issue":  "https://github.com/jmejia31/RIESGO_LAVADO/issues/66",
                         "order_url":  "https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8003568787",
@@ -20,13 +20,13 @@
                         "github_evidence_index_url":  "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/INDEX.json",
                         "github_signoff_url":  "https://github.com/jmejia31/RIESGO_LAVADO/issues/66",
                         "github_remote_verified":  "PUSH_PENDING",
-                        "quality_gate_status":  "BASE_SHA_51416532654_SUCCESS;FINAL_DELTA_PENDING",
+                        "quality_gate_status":  "FINAL_SOURCE_SHA_4682630D_PENDING;BASE_GATE_51432790457_FAILED_CATALOG_REFERENCE_PUT_409;NPM_AUDIT_PASS",
                         "quality_gate_run_id":  null,
                         "quality_gate_sha":  null,
                         "quality_gate_url":  null,
-                        "security_scan":  "BASE_SHA_ONLY;FINAL_DELTA_PENDING",
-                        "review_ready":  "AWAITING_FINAL_DELTA_GATE_AND_INDEPENDENT_REVIEW;P14_NOT_CLOSED",
-                        "tests_executed_p14_r2":  "NONE_LOCALLY;FOCAL_FRONTEND_AND_XE_REGRESSIONS_ADDED_FOR_GITHUB_ACTIONS",
+                        "security_scan":  "FINAL_SOURCE_SHA_PENDING_GITHUB_ACTIONS",
+                        "review_ready":  "AWAITING_FINAL_GATE_OWNER_UAT_AND_CHAT_REVIEW;P14_NOT_CLOSED",
+                        "tests_executed_p14_r2":  "NONE_LOCALLY;FOCAL_FRONTEND_AND_BACKEND_REGRESSIONS_ADDED_FOR_GITHUB_ACTIONS",
                         "tests_not_executed_reason":  "ORDER_PROHIBITS_LOCAL_TESTS_BUILDS_AND_INSTALLS;GITHUB_ACTIONS_REQUIRED",
                         "oracle_institutional_writes":  0,
                         "ddl_dml":  false,
@@ -34,9 +34,11 @@
                         "production_modified":  false,
                         "p14_closed":  false,
                         "next_point":  "NOT_AUTHORIZED",
-                        "risks_blockers":  "OWNER_REPORTED_INSTITUTIONAL_ROWS_NOT_READ_BY_COD;RCP_ID_TO_FORMULA_MAPPING_NOT_VERIFIED;NEW_CALC_DEPENDENCY_REQUIRES_APPROVED_CATALOG_VERSION",
-                        "backup_bundle_path":  "%TEMP%/issue66-p14-r2-before-h04-h06-bd0cebb1.bundle",
-                        "backup_bundle_sha256":  "4F64F92722D22E9923DC8292E97294755DFE385280612D3C6BFDE7DEEE063EF6"
+                        "risks_blockers":  "FINAL_GATE_PENDING;BASE_GATE_CATALOG_REFERENCE_CONFLICT_409_ADDRESSED_IN_SOURCE_DELTA;JAVIER_UAT_PENDING;CHAT_INDEPENDENT_REVIEW_PENDING;INSTITUTIONAL_ORACLE_ROWS_NOT_READ_BY_COD",
+                        "backup_bundle_path":  "%TEMP%/issue66-p14-r2-baseline-eb71ebdb9adbe0d2376b4904.bundle",
+                        "backup_bundle_sha256":  "7540C13C8F69002CADB509EA15BD8407CDFFF69B02D5BF2CF70E5B39FFCA9399",
+                        "backup_worktree_patch_path":  "%TEMP%/issue66-p14-r2-worktree-eb71ebdb-before-commit.patch",
+                        "backup_worktree_patch_sha256":  "3A45F5F43774E5CB01DF1CBD17987C4AC391563384EFD0E1E8E2B77006C3B720"
                     },
                     {
                         "id":  "ISSUE-66-P14-INTEGRACION-COMPONENTES-2026-12-22",
@@ -1394,6 +1396,6 @@
                         "ci_attempt_2_tests":  "ANGULAR_115_FILES_1354_PASS;CONFIGURACION_CALCULO_SPEC_53_PASS;E2E_111_PASS;BACKEND_1695_PASS_19_SKIP_0_FAIL;ALL_JOBS_SUCCESS"
                     }
                 ],
-    "last_updated":  "2026-12-23T14:12:00-06:00",
-    "last_update_note":  "P14-R2 H04-H07; evidencia consolidada, Gate final pendiente"
+    "last_updated":  "2026-12-23T15:38:05-06:00",
+    "last_update_note":  "P14-R2 H08-H09; secciones JSON y Código de Riesgo dinámicos; Gate del SHA final pendiente"
 }
