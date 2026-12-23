@@ -1408,7 +1408,7 @@ public sealed class CalculoConfiguracionPublicationOracleIntegrationTests
                     Dependencias = [lookup, legacyDependency]
                 }, 1004, SystemRoles.Administrador);
             Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
-            Assert.Contains("APPROVED", await rejected.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("La revisión persistida del catálogo", await rejected.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
             Assert.Equal(0, await ScalarIntAsync(connection,
                 "SELECT COUNT(*) FROM RL_MR_CALC_PUBLICACIONES WHERE RCP_RECURSO_TIPO='FORMULA' AND RCP_VERSION_ID=:versionId",
                 ("versionId", newFormula.Id)));
