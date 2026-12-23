@@ -268,7 +268,7 @@ public sealed class MatricesRiesgosP12DynamicExportTests
             // Persisted code preserved in Valor column and resolved label shown in Presentación column
             Assert.Contains("OPCION_B", detailSheetXml, StringComparison.Ordinal);
             Assert.Contains("Opción B", detailSheetXml, StringComparison.Ordinal);
-            Assert.Contains("COD_FUERA_CATALOGO (código sin etiqueta en definición histórica)", detailSheetXml, StringComparison.Ordinal);
+            Assert.Contains("Etiqueta no disponible", detailSheetXml, StringComparison.Ordinal);
 
             // Capture date keeps Excel DateOnly cell type/style (s="14") + dd/MM/yyyy visible text without day shift
             Assert.Contains($"s=\"14\"><v>{expectedOaDate}</v>", detailSheetXml, StringComparison.Ordinal);
