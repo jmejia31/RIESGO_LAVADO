@@ -450,13 +450,13 @@ describe('MatricesRiesgosComponent — P06 Evaluaciones Consolidadas', () => {
   it('cancela suscripción anterior de consulta consolidada al cambiar filtros rápido o destruir vista sin alterar loading actual', () => {
     let primeraCancelada = false;
     let segundaCancelada = false;
-    let segundaNext: ((value: EvaluacionesConsolidadasPaginadas) => void) | null = null;
+    const segundaRef: { emit?: (value: EvaluacionesConsolidadasPaginadas) => void } = {};
 
     const primera$ = new Observable<EvaluacionesConsolidadasPaginadas>(() => () => {
       primeraCancelada = true;
     });
     const segunda$ = new Observable<EvaluacionesConsolidadasPaginadas>(subscriber => {
-      segundaNext = value => subscriber.next(value);
+      segundaRef.emit = value => subscriber.next(value);
       return () => {
         segundaCancelada = true;
       };
@@ -475,7 +475,7 @@ describe('MatricesRiesgosComponent — P06 Evaluaciones Consolidadas', () => {
     expect(segundaCancelada).toBe(false);
     expect(component.cargandoConsolidado()).toBe(true);
 
-    segundaNext?.(baseResponse({
+    segundaRef.emit?.(baseResponse({
       modoAplicado: 'TODAS_AUTORIZADAS',
       totalEvaluaciones: 44,
       totalRegistros: 44
@@ -500,9 +500,9 @@ describe('MatricesRiesgosComponent — P06 Evaluaciones Consolidadas', () => {
     fixture.detectChanges();
 
     let exportCancelada = false;
-    let exportSubscriberEmit: ((blob: Blob) => void) | null = null;
+    const exportRef: { emit?: (blob: Blob) => void } = {};
     const export$ = new Observable<Blob>(subscriber => {
-      exportSubscriberEmit = blob => subscriber.next(blob);
+      exportRef.emit = blob => subscriber.next(blob);
       return () => {
         exportCancelada = true;
       };
@@ -519,7 +519,7 @@ describe('MatricesRiesgosComponent — P06 Evaluaciones Consolidadas', () => {
     expect(component.exportandoConsolidado()).toBe(false);
 
     // Emisión tardía no debe reactivar ni entregar archivo parcial
-    exportSubscriberEmit?.(new Blob(['parcial']));
+    exportRef.emit?.(new Blob(['parcial']));
     expect(component.exportandoConsolidado()).toBe(false);
   });
 });
