@@ -4,7 +4,8 @@ import {
   ETIQUETAS_VISIBLES_BLOQUE_5,
   obtenerCampoCanonico,
   obtenerCampoCanonicoPorClave,
-  obtenerTituloBloqueInstitucional
+  obtenerTituloBloqueInstitucional,
+  requiereCapturaManualCanonica
 } from './campo-canonico-registry';
 import {
   FormBuilderModel,
@@ -26,6 +27,10 @@ describe('Registro institucional de campos canónicos — Issue #58', () => {
   it('mantiene la representación institucional fija y protegida contra edición', () => {
     expect(CAMPOS_CANONICOS_82.every(campo => campo.configurabilidad.representacion === false)).toBe(true);
     expect(CAMPOS_CANONICOS_82.every(campo => campo.propiedadesProtegidas.includes('representacion'))).toBe(true);
+  });
+
+  it('trata un descriptor canónico ausente como no requerido sin romper el tipado estricto', () => {
+    expect(requiereCapturaManualCanonica(undefined)).toBe(false);
   });
 
   it('expone toda la biblioteca reutilizable sin prefijos ordinales en sus nombres visibles', () => {

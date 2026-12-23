@@ -1,3 +1,12 @@
+# ESTADO VIGENTE — COD — frontend compila tras corregir TS18048 en registro canónico (2026-12-23 12:10 -06:00)
+
+- **Rama y base:** `desarrollo`; HEAD inicial local/remoto `6c6692fc1b5194735a935384c3e685deb65acff8`, sincronizado con `git pull --ff-only`. 658 archivos no rastreados previos preservados y excluidos del stage.
+- **Causa corregida:** `requiereCapturaManualCanonica` consultaba `campo.campoCanonicoId` tras un predicado booleano que no estrecha el tipo. Se añadió una guarda explícita para descriptor ausente; se conservó el resultado para campos válidos y se agregó regresión `undefined => false`.
+- **Archivos:** `frontend/rl-app/src/app/features/admin/matrices-riesgos/models/campo-canonico-registry.ts`, su `campo-canonico-registry.spec.ts`, `BITACORA_COLABORACION.md` y este estado.
+- **Pruebas frescas:** el build previo reprodujo `TS18048`; `npm run build` posterior **PASS**. La prueba focal `npm test -- --include=src/app/features/admin/matrices-riesgos/models/campo-canonico-registry.spec.ts` **PASS, 1 archivo/10 pruebas**. `git diff --check` **PASS**. Se observaron avisos SCSS/CommonJS no bloqueantes, sin errores de compilación.
+- **Omitido:** lint, Angular completo, E2E, backend y Oracle; fuera de impacto del fix de tipado. No se modificaron API, backend, Oracle institucional, `main` ni producción.
+- **Siguiente paso:** revisar diff selectivo, confirmar commit/push a `origin/desarrollo` y verificar el Quality Gate automático del SHA final. Mantener el alcance en este error de compilación.
+
 # ESTADO VIGENTE — ANTIG — Issue #66 Punto P14-R1 (Fixture Oracle XE + Cancelación integral Angular→API→Oracle) + Gate VERDE `51376427152` (2026-12-23 10:30 -06:00)
 
 - **Baseline, respaldo y Quality Gate integral aprobado:** baseline `d2037e90ccb8b0b685b66930ca317b3ac97edc05` (`0/0` con `origin/desarrollo`; Gate rojo `51254944958`); bundle local verificado `database_custodia_local/Respaldos/Issue-66-Punto-14/issue66-p14-r1-20261223.bundle` (SHA-256 `8091007BCE6B46FFE8B3570DE7520F53ADA9E8FD1A72A605B165A1289A038E4A`). Nuevo `SOURCE_CODE_SHA=5d34afbf8d6c5bd1f5559e05c8b95b1b60840bfd` (`DDL=NO`) certificado por **Quality Gate [51376427152](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51376427152)** — **`completed / success`** (**`58/58 pasos PASS, 0 FAIL, 0 SKIP`**; `Detect CI scope`: `6/6 PASS, 2 SKIP`; `SECURITY_SCAN=PASS`).

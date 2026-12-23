@@ -1406,9 +1406,9 @@ export function esObligatoriedadConfigurableCanonica(campo: CampoCanonicoDescrip
 }
 
 export function requiereCapturaManualCanonica(campo: CampoCanonicoDescriptor | undefined): boolean {
-  return esCapturaManualCanonica(campo)
-    && campo?.requiredness !== 'OPTIONAL'
-    && campo?.requiredness !== 'SYSTEM'
+  if (!campo || !esCapturaManualCanonica(campo)) return false;
+  return campo.requiredness !== 'OPTIONAL'
+    && campo.requiredness !== 'SYSTEM'
     && !CAMPOS_GTIC_OPCIONALES_CONFIGURABLES.has(campo.campoCanonicoId);
 }
 
