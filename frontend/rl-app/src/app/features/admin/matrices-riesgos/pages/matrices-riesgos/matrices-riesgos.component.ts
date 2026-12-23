@@ -142,6 +142,8 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
   readonly opcionesRegistrosPorPagina = [10, 20, 50] as const;
   private suscripcionEvaluaciones: Subscription | null = null;
+  private suscripcionConsolidado: Subscription | null = null;
+  private suscripcionExportacionConsolidado: Subscription | null = null;
   private secuenciaCargaEvaluaciones = 0;
   private secuenciaCargaFamilias = 0;
   private secuenciaCargaConsolidado = 0;
@@ -981,6 +983,11 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.calculoPreviewSubscription = null;
     this.suscripcionEvaluaciones?.unsubscribe();
     this.suscripcionEvaluaciones = null;
+    this.suscripcionConsolidado?.unsubscribe();
+    this.suscripcionConsolidado = null;
+    this.suscripcionExportacionConsolidado?.unsubscribe();
+    this.suscripcionExportacionConsolidado = null;
+    this.consolidadoContextoEnCarga = null;
     this.cerrarModalCrearFamilia();
     this.cerrarModalEditarFamilia();
     this.cerrarModalVerFamilia();
@@ -1029,8 +1036,14 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.secuenciaExportacionConsolidado++;
     this.suscripcionEvaluaciones?.unsubscribe();
     this.suscripcionEvaluaciones = null;
+    this.suscripcionConsolidado?.unsubscribe();
+    this.suscripcionConsolidado = null;
+    this.suscripcionExportacionConsolidado?.unsubscribe();
+    this.suscripcionExportacionConsolidado = null;
     this.calculoPreviewSubscription?.unsubscribe();
     this.calculoPreviewSubscription = null;
+    this.cargandoConsolidado.set(false);
+    this.exportandoConsolidado.set(false);
 
     this.familiasContextoCargado = null;
     this.familiasContextoEnCarga = null;
@@ -2479,6 +2492,14 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     if (!forzar && this.consolidadoContextoEnCarga === contexto) return;
     const solicitudId = ++this.secuenciaCargaConsolidado;
     const contextoSesion = this.capturarContextoSesion();
+    this.suscripcionConsolidado?.unsubscribe();
+    this.suscripcionConsolidado = null;
+    if (this.suscripcionExportacionConsolidado) {
+      this.secuenciaExportacionConsolidado++;
+      this.suscripcionExportacionConsolidado.unsubscribe();
+      this.suscripcionExportacionConsolidado = null;
+      this.exportandoConsolidado.set(false);
+    }
     this.consolidadoContextoEnCarga = contexto;
     this.cargandoConsolidado.set(true);
     this.errorConsolidado.set(null);
@@ -2487,9 +2508,10 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       this.estadoOpcionesConsolidado.set('options-loading');
     }
     this.errorOpcionesConsolidado.set(null);
-    this.service.listarEvaluacionesConsolidadas(consulta).subscribe({
+    this.suscripcionConsolidado = this.service.listarEvaluacionesConsolidadas(consulta).subscribe({
       next: (resultado: EvaluacionesConsolidadasPaginadas) => {
         if (solicitudId !== this.secuenciaCargaConsolidado || !this.contextoSesionVigente(contextoSesion)) return;
+        this.suscripcionConsolidado = null;
         const items = Array.isArray(resultado?.items)
           ? resultado.items.map(item => this.normalizarItemConsolidado(item))
           : [];
@@ -2533,6 +2555,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       },
       error: error => {
         if (solicitudId !== this.secuenciaCargaConsolidado || !this.contextoSesionVigente(contextoSesion)) return;
+        this.suscripcionConsolidado = null;
         const status = Number((error as { status?: number })?.status ?? 0);
         if (status === 401 || status === 403) {
           this.sinAutorizacionConsolidado.set(true);
@@ -2699,14 +2722,17 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
     const solicitudId = ++this.secuenciaExportacionConsolidado;
     const contextoSesion = this.capturarContextoSesion();
+    this.suscripcionExportacionConsolidado?.unsubscribe();
+    this.suscripcionExportacionConsolidado = null;
     this.exportandoConsolidado.set(true);
     const solicitud = formato === 'excel'
       ? this.service.descargarEvaluacionesConsolidadasExcel(consultaExportacion)
       : this.service.descargarEvaluacionesConsolidadasPdf(consultaExportacion);
 
-    solicitud.subscribe({
+    this.suscripcionExportacionConsolidado = solicitud.subscribe({
       next: blob => {
         if (solicitudId !== this.secuenciaExportacionConsolidado || !this.contextoSesionVigente(contextoSesion)) return;
+        this.suscripcionExportacionConsolidado = null;
         this.exportandoConsolidado.set(false);
         const esExcel = formato === 'excel';
         if (esExcel) {
@@ -2727,6 +2753,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       },
       error: error => {
         if (solicitudId !== this.secuenciaExportacionConsolidado || !this.contextoSesionVigente(contextoSesion)) return;
+        this.suscripcionExportacionConsolidado = null;
         this.exportandoConsolidado.set(false);
         const status = Number((error as { status?: number })?.status ?? 0);
         if (status === 401 || status === 403) this.invalidarConsultasPorCambioSesion();

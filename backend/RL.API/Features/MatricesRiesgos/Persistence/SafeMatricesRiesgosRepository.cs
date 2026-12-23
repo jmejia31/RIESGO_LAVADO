@@ -42,8 +42,8 @@ public sealed class SafeMatricesRiesgosRepository : IMatricesRiesgosRepository
     public Task<VersionFormularioDto?> ObtenerVersionVigenteFormularioAsync(string familiaCodigo) =>
         _inner.ObtenerVersionVigenteFormularioAsync(familiaCodigo);
 
-    public Task<VersionFormularioDto?> ObtenerVersionFormularioAsync(long versionId) =>
-        _inner.ObtenerVersionFormularioAsync(versionId);
+    public Task<VersionFormularioDto?> ObtenerVersionFormularioAsync(long versionId, CancellationToken cancellationToken = default) =>
+        _inner.ObtenerVersionFormularioAsync(versionId, cancellationToken);
 
     public Task<long> CrearBorradorFormularioAsync(long familiaId, string codigoFormulario, string jsonConfig, long usuarioId) =>
         _inner.CrearBorradorFormularioAsync(familiaId, codigoFormulario, jsonConfig, usuarioId);
@@ -79,14 +79,14 @@ public sealed class SafeMatricesRiesgosRepository : IMatricesRiesgosRepository
     public Task<List<VersionFormularioDto>> ListarHistorialVersionesFormularioAsync(string familiaCodigo) =>
         _inner.ListarHistorialVersionesFormularioAsync(familiaCodigo);
 
-    public Task<FamiliaFormularioDto?> ObtenerFamiliaFormularioPorIdAsync(long famId) =>
-        _inner.ObtenerFamiliaFormularioPorIdAsync(famId);
+    public Task<FamiliaFormularioDto?> ObtenerFamiliaFormularioPorIdAsync(long famId, CancellationToken cancellationToken = default) =>
+        _inner.ObtenerFamiliaFormularioPorIdAsync(famId, cancellationToken);
 
     public Task<FamiliaFormularioDto?> ObtenerFamiliaFormularioPorCodigoAsync(string famCodigo) =>
         _inner.ObtenerFamiliaFormularioPorCodigoAsync(famCodigo);
 
-    public Task<FamiliaPredeterminadaDto?> ObtenerFamiliaPredeterminadaAsync() =>
-        _inner.ObtenerFamiliaPredeterminadaAsync();
+    public Task<FamiliaPredeterminadaDto?> ObtenerFamiliaPredeterminadaAsync(CancellationToken cancellationToken = default) =>
+        _inner.ObtenerFamiliaPredeterminadaAsync(cancellationToken);
 
     public Task<ResultadoFamiliaPredeterminada> EstablecerFamiliaPredeterminadaAsync(
         long famId,
@@ -299,26 +299,30 @@ public sealed class SafeMatricesRiesgosRepository : IMatricesRiesgosRepository
         long? familiaResueltaId,
         string? familiaResueltaCodigo,
         string? familiaResueltaNombre,
-        bool sinFamiliaPredeterminada) =>
+        bool sinFamiliaPredeterminada,
+        CancellationToken cancellationToken = default) =>
         _inner.ListarEvaluacionesConsolidadasAsync(
             filtro,
             familiaResueltaId,
             familiaResueltaCodigo,
             familiaResueltaNombre,
-            sinFamiliaPredeterminada);
+            sinFamiliaPredeterminada,
+            cancellationToken);
 
     public Task<EvaluacionesConsolidadasPaginadasDto> ListarEvaluacionesConsolidadasParaExportacionAsync(
         Domain.ConsultaEvaluacionesConsolidadasNormalizada filtro,
         long? familiaResueltaId,
         string? familiaResueltaCodigo,
         string? familiaResueltaNombre,
-        bool sinFamiliaPredeterminada) =>
+        bool sinFamiliaPredeterminada,
+        CancellationToken cancellationToken = default) =>
         _inner.ListarEvaluacionesConsolidadasParaExportacionAsync(
             filtro,
             familiaResueltaId,
             familiaResueltaCodigo,
             familiaResueltaNombre,
-            sinFamiliaPredeterminada);
+            sinFamiliaPredeterminada,
+            cancellationToken);
 
     public Task<long> CrearEvaluacionAsync(EvaluacionRiesgoDto dto, long usuarioId, string? ip) =>
         _inner.CrearEvaluacionAsync(dto, usuarioId, ip);

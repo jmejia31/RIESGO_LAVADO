@@ -26,7 +26,7 @@ public enum ResultadoFamiliaPredeterminada
 public interface IMatricesRiesgosRepository
 {
     Task<VersionFormularioDto?> ObtenerVersionVigenteFormularioAsync(string familiaCodigo);
-    Task<VersionFormularioDto?> ObtenerVersionFormularioAsync(long versionId);
+    Task<VersionFormularioDto?> ObtenerVersionFormularioAsync(long versionId, CancellationToken cancellationToken = default);
     Task<long> CrearBorradorFormularioAsync(long familiaId, string codigoFormulario, string jsonConfig, long usuarioId);
     Task<long> ClonarVersionFormularioAsync(long versionOrigenId, long usuarioId);
     Task<bool> ActualizarBorradorFormularioAsync(
@@ -45,9 +45,9 @@ public interface IMatricesRiesgosRepository
     Task<List<VersionFormularioDto>> ListarHistorialVersionesFormularioAsync(string familiaCodigo);
 
     Task<FamiliasFormularioPaginadasDto> ListarFamiliasFormularioPaginadasAsync(ConsultaFamiliasFormularioPaginadaDto filtro);
-    Task<FamiliaFormularioDto?> ObtenerFamiliaFormularioPorIdAsync(long famId);
+    Task<FamiliaFormularioDto?> ObtenerFamiliaFormularioPorIdAsync(long famId, CancellationToken cancellationToken = default);
     Task<FamiliaFormularioDto?> ObtenerFamiliaFormularioPorCodigoAsync(string famCodigo);
-    Task<FamiliaPredeterminadaDto?> ObtenerFamiliaPredeterminadaAsync();
+    Task<FamiliaPredeterminadaDto?> ObtenerFamiliaPredeterminadaAsync(CancellationToken cancellationToken = default);
     Task<ResultadoFamiliaPredeterminada> EstablecerFamiliaPredeterminadaAsync(long famId, long usuarioId, string? ip);
     Task<long> CrearFamiliaFormularioAsync(string famCodigo, string famNombre, string? famDescripcion, bool famActivo);
     Task<bool> ActualizarFamiliaFormularioAsync(long famId, string famNombre, string? famDescripcion, bool famActivo);
@@ -60,19 +60,22 @@ public interface IMatricesRiesgosRepository
         long? familiaResueltaId,
         string? familiaResueltaCodigo,
         string? familiaResueltaNombre,
-        bool sinFamiliaPredeterminada);
+        bool sinFamiliaPredeterminada,
+        CancellationToken cancellationToken = default);
     Task<EvaluacionesConsolidadasPaginadasDto> ListarEvaluacionesConsolidadasParaExportacionAsync(
         Domain.ConsultaEvaluacionesConsolidadasNormalizada filtro,
         long? familiaResueltaId,
         string? familiaResueltaCodigo,
         string? familiaResueltaNombre,
-        bool sinFamiliaPredeterminada) =>
+        bool sinFamiliaPredeterminada,
+        CancellationToken cancellationToken = default) =>
         ListarEvaluacionesConsolidadasAsync(
             filtro,
             familiaResueltaId,
             familiaResueltaCodigo,
             familiaResueltaNombre,
-            sinFamiliaPredeterminada);
+            sinFamiliaPredeterminada,
+            cancellationToken);
     Task<long> CrearEvaluacionAsync(EvaluacionRiesgoDto dto, long usuarioId, string? ip);
     Task<bool> ActualizarEvaluacionAsync(EvaluacionRiesgoDto dto, long usuarioId, string? ip);
     Task<bool> TransicionarEstadoEvaluacionAsync(long evaId, string nuevoEstado, string? motivo, long usuarioId, string? ip);

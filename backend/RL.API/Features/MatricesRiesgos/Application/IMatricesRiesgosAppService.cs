@@ -36,9 +36,13 @@ public interface IMatricesRiesgosAppService
 
     Task<ServiceResult<EvaluacionRiesgoDto>> ObtenerEvaluacionAsync(long evaId);
     Task<ServiceResult<EvaluacionesPaginadasDto>> ListarEvaluacionesPaginadasAsync(ConsultaEvaluacionPaginadaDto filtro);
-    Task<ServiceResult<EvaluacionesConsolidadasPaginadasDto>> ListarEvaluacionesConsolidadasAsync(ConsultaEvaluacionesConsolidadasDto filtro);
-    Task<ServiceResult<EvaluacionesConsolidadasPaginadasDto>> ListarEvaluacionesConsolidadasParaExportacionAsync(ConsultaEvaluacionesConsolidadasDto filtro) =>
-        ListarEvaluacionesConsolidadasAsync(filtro);
+    Task<ServiceResult<EvaluacionesConsolidadasPaginadasDto>> ListarEvaluacionesConsolidadasAsync(
+        ConsultaEvaluacionesConsolidadasDto filtro,
+        CancellationToken cancellationToken = default);
+    Task<ServiceResult<EvaluacionesConsolidadasPaginadasDto>> ListarEvaluacionesConsolidadasParaExportacionAsync(
+        ConsultaEvaluacionesConsolidadasDto filtro,
+        CancellationToken cancellationToken = default) =>
+        ListarEvaluacionesConsolidadasAsync(filtro, cancellationToken);
     Task<ServiceResult<long>> CrearEvaluacionAsync(EvaluacionRiesgoDto dto, long usuarioId, string? ip);
     Task<ServiceResult> ActualizarEvaluacionAsync(EvaluacionRiesgoDto dto, long usuarioId, string? ip);
     Task<ServiceResult<long>> GuardarBorradorEvaluacionAsync(EvaluacionRiesgoDto dto, long usuarioId, string? ip);

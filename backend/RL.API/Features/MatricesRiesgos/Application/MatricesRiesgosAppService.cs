@@ -638,17 +638,22 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
             || filtro.IncluirOpciones == true);
 
     public Task<ServiceResult<EvaluacionesConsolidadasPaginadasDto>> ListarEvaluacionesConsolidadasAsync(
-        ConsultaEvaluacionesConsolidadasDto filtro) =>
-        EjecutarConsultaEvaluacionesConsolidadasAsync(filtro, paraExportacion: false);
+        ConsultaEvaluacionesConsolidadasDto filtro,
+        CancellationToken cancellationToken = default) =>
+        EjecutarConsultaEvaluacionesConsolidadasAsync(filtro, paraExportacion: false, cancellationToken);
 
     public Task<ServiceResult<EvaluacionesConsolidadasPaginadasDto>> ListarEvaluacionesConsolidadasParaExportacionAsync(
-        ConsultaEvaluacionesConsolidadasDto filtro) =>
-        EjecutarConsultaEvaluacionesConsolidadasAsync(filtro, paraExportacion: true);
+        ConsultaEvaluacionesConsolidadasDto filtro,
+        CancellationToken cancellationToken = default) =>
+        EjecutarConsultaEvaluacionesConsolidadasAsync(filtro, paraExportacion: true, cancellationToken);
 
     private async Task<ServiceResult<EvaluacionesConsolidadasPaginadasDto>> EjecutarConsultaEvaluacionesConsolidadasAsync(
         ConsultaEvaluacionesConsolidadasDto filtro,
-        bool paraExportacion)
+        bool paraExportacion,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         if (!ConsultaEvaluacionesConsolidadasNormalizer.TryNormalizar(
                 filtro,
                 out ConsultaEvaluacionesConsolidadasNormalizada? normalizada,
@@ -666,7 +671,7 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
 
         if (normalizada.Modo == ConsultaEvaluacionesConsolidadasNormalizer.ModoPredeterminada)
         {
-            FamiliaPredeterminadaDto? predeterminada = await _repo.ObtenerFamiliaPredeterminadaAsync();
+            FamiliaPredeterminadaDto? predeterminada = await _repo.ObtenerFamiliaPredeterminadaAsync(cancellationToken);
             if (predeterminada is null || !predeterminada.Configurada || !predeterminada.FamiliaId.HasValue)
             {
                 if (normalizada.VersionId.HasValue)
@@ -686,7 +691,7 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
         }
         else if (normalizada.Modo == ConsultaEvaluacionesConsolidadasNormalizer.ModoFamilia)
         {
-            FamiliaFormularioDto? familia = await _repo.ObtenerFamiliaFormularioPorIdAsync(normalizada.FamiliaId!.Value);
+            FamiliaFormularioDto? familia = await _repo.ObtenerFamiliaFormularioPorIdAsync(normalizada.FamiliaId!.Value, cancellationToken);
             if (familia is null)
             {
                 return ServiceResult<EvaluacionesConsolidadasPaginadasDto>.BadRequest(
@@ -700,7 +705,7 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
 
         if (normalizada.VersionId.HasValue)
         {
-            VersionFormularioDto? version = await _repo.ObtenerVersionFormularioAsync(normalizada.VersionId.Value);
+            VersionFormularioDto? version = await _repo.ObtenerVersionFormularioAsync(normalizada.VersionId.Value, cancellationToken);
             if (version is null || !familiaResueltaId.HasValue || version.VerFamiliaId != familiaResueltaId.Value)
             {
                 return ServiceResult<EvaluacionesConsolidadasPaginadasDto>.BadRequest(
@@ -714,13 +719,15 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
                 familiaResueltaId,
                 familiaResueltaCodigo,
                 familiaResueltaNombre,
-                sinFamiliaPredeterminada)
+                sinFamiliaPredeterminada,
+                cancellationToken)
             : await _repo.ListarEvaluacionesConsolidadasAsync(
                 normalizada,
                 familiaResueltaId,
                 familiaResueltaCodigo,
                 familiaResueltaNombre,
-                sinFamiliaPredeterminada);
+                sinFamiliaPredeterminada,
+                cancellationToken);
 
         return ServiceResult<EvaluacionesConsolidadasPaginadasDto>.Ok(resultado);
     }

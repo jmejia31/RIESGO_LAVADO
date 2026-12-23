@@ -121,7 +121,7 @@ public sealed class MatricesRiesgosReportesController : ControllerBase
         CancellationToken cancellationToken)
     {
         filtro ??= new ConsultaEvaluacionesConsolidadasDto();
-        var resultado = await _matrices.ListarEvaluacionesConsolidadasParaExportacionAsync(filtro);
+        var resultado = await _matrices.ListarEvaluacionesConsolidadasParaExportacionAsync(filtro, cancellationToken);
         if (!resultado.Success || resultado.Data is null)
             return StatusCode(resultado.StatusCode, new { success = false, mensaje = resultado.Message });
 
@@ -193,6 +193,11 @@ public sealed class MatricesRiesgosReportesController : ControllerBase
             try
             {
                 relacionesData = await _relaciones.ReadManyAsync(expectedProjectionIds, userId, cancellationToken);
+            }
+            catch (Oracle.ManagedDataAccess.Client.OracleException) when (cancellationToken.IsCancellationRequested)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                throw;
             }
             catch (Oracle.ManagedDataAccess.Client.OracleException)
             {

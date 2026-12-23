@@ -306,12 +306,18 @@ public sealed class MatricesRiesgosController : ControllerBase
     }
 
     [HttpGet("evaluaciones/consolidadas")]
-    public async Task<IActionResult> ListarEvaluacionesConsolidadas([FromQuery] ConsultaEvaluacionesConsolidadasDto filtro)
+    public async Task<IActionResult> ListarEvaluacionesConsolidadas(
+        [FromQuery] ConsultaEvaluacionesConsolidadasDto filtro,
+        CancellationToken cancellationToken = default)
     {
         try
         {
-            var result = await _service.ListarEvaluacionesConsolidadasAsync(filtro);
+            var result = await _service.ListarEvaluacionesConsolidadasAsync(filtro, cancellationToken);
             return Responder(result);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {

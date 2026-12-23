@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Security.Claims;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -411,6 +412,117 @@ public sealed class MatricesRiesgosP05EvaluacionesConsolidadasTests
         MethodInfo legacyConsolidado = typeof(MatricesRiesgosController)
             .GetMethod(nameof(MatricesRiesgosController.ObtenerConsolidadoPaginado))!;
         Assert.Equal("consolidado/paginado", Assert.IsType<HttpGetAttribute>(legacyConsolidado.GetCustomAttribute<HttpGetAttribute>()).Template);
+    }
+
+    [Fact]
+    public async Task Cancelacion_PropagaMismoCancellationTokenPorControllerCacheAppServiceYRepositorio_YPreservaErroresReales()
+    {
+        var observedTokens = new List<CancellationToken>();
+        IMatricesRiesgosRepository repo = InterfaceStub.Create<IMatricesRiesgosRepository>(out InterfaceStub repoStub);
+        repoStub.On(nameof(IMatricesRiesgosRepository.ObtenerFamiliaFormularioPorIdAsync), args =>
+        {
+            observedTokens.Add((CancellationToken)args[1]!);
+            return Task.FromResult<FamiliaFormularioDto?>(new FamiliaFormularioDto { FamId = 10, FamCodigo = "FAM10", FamNombre = "Familia 10" });
+        });
+        repoStub.On(nameof(IMatricesRiesgosRepository.ObtenerVersionFormularioAsync), args =>
+        {
+            observedTokens.Add((CancellationToken)args[1]!);
+            return Task.FromResult<VersionFormularioDto?>(new VersionFormularioDto { VerId = 20, VerFamiliaId = 10, VerVersion = 1 });
+        });
+        repoStub.On(nameof(IMatricesRiesgosRepository.ListarEvaluacionesConsolidadasAsync), args =>
+        {
+            var token = (CancellationToken)args[5]!;
+            observedTokens.Add(token);
+            token.ThrowIfCancellationRequested();
+            return Task.FromResult(new EvaluacionesConsolidadasPaginadasDto { TotalEvaluaciones = 1, TotalRiesgos = 1 });
+        });
+
+        IApplicationCache cache = InterfaceStub.Create<IApplicationCache>(out _);
+        var cached = new CachedMatricesRiesgosAppService(CrearAppService(repo), cache, new ApplicationCacheSettings());
+        var controller = new MatricesRiesgosController(cached, NullLogger<MatricesRiesgosController>.Instance);
+
+        using var activeCts = new CancellationTokenSource();
+        var filtro = new ConsultaEvaluacionesConsolidadasDto { Modo = "FAMILIA", FamiliaId = 10, VersionId = 20 };
+        OkObjectResult ok = Assert.IsType<OkObjectResult>(
+            await controller.ListarEvaluacionesConsolidadas(filtro, activeCts.Token));
+        Assert.Equal(StatusCodes.Status200OK, ok.StatusCode);
+        Assert.Equal(3, observedTokens.Count);
+        Assert.All(observedTokens, token => Assert.Equal(activeCts.Token, token));
+
+        // Cancelación previa: propaga OperationCanceledException sin convertir en HTTP 500 ni consultar repositorio
+        observedTokens.Clear();
+        using var cancelledCts = new CancellationTokenSource();
+        cancelledCts.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            controller.ListarEvaluacionesConsolidadas(filtro, cancelledCts.Token));
+        Assert.Empty(observedTokens);
+
+        // Cancelación en curso durante ejecución de repositorio
+        using var inFlightCts = new CancellationTokenSource();
+        repoStub.On(nameof(IMatricesRiesgosRepository.ListarEvaluacionesConsolidadasAsync), args =>
+        {
+            var token = (CancellationToken)args[5]!;
+            inFlightCts.Cancel();
+            token.ThrowIfCancellationRequested();
+            return Task.FromResult(new EvaluacionesConsolidadasPaginadasDto());
+        });
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            controller.ListarEvaluacionesConsolidadas(filtro, inFlightCts.Token));
+
+        // Error real inesperado (sin cancelación de cliente): mantiene respuesta segura HTTP 500
+        repoStub.On(nameof(IMatricesRiesgosRepository.ListarEvaluacionesConsolidadasAsync), _ =>
+            Task.FromException<EvaluacionesConsolidadasPaginadasDto>(new InvalidOperationException("Fallo real Oracle")));
+        using var errorCts = new CancellationTokenSource();
+        ObjectResult error500 = Assert.IsType<ObjectResult>(
+            await controller.ListarEvaluacionesConsolidadas(filtro, errorCts.Token));
+        Assert.Equal(StatusCodes.Status500InternalServerError, error500.StatusCode);
+    }
+
+    [Fact]
+    public async Task CancelacionExportacion_PropagaMismoCancellationTokenDesdeReportesControllerHastaConsultaInicial_SinEntregarArchivoParcial()
+    {
+        var observedExportTokens = new List<CancellationToken>();
+        IMatricesRiesgosAppService appStubInstance = InterfaceStub.Create<IMatricesRiesgosAppService>(out InterfaceStub appStub);
+        appStub.On(nameof(IMatricesRiesgosAppService.ListarEvaluacionesConsolidadasParaExportacionAsync), args =>
+        {
+            var token = (CancellationToken)args[1]!;
+            observedExportTokens.Add(token);
+            token.ThrowIfCancellationRequested();
+            return Task.FromResult(ServiceResult<EvaluacionesConsolidadasPaginadasDto>.Ok(
+                new EvaluacionesConsolidadasPaginadasDto { TotalEvaluaciones = 0, TotalRiesgos = 0 }));
+        });
+        IMatricesRiesgosReportExportService exportInstance = InterfaceStub.Create<IMatricesRiesgosReportExportService>(out InterfaceStub exportStub);
+        int exportCalls = 0;
+        exportStub.On(nameof(IMatricesRiesgosReportExportService.CrearExcelEvaluacionesConsolidadasAsync), _ =>
+        {
+            exportCalls++;
+            return Task.FromResult(new ArchivoReporteDto(Array.Empty<byte>(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "vacio.xlsx"));
+        });
+        exportStub.On(nameof(IMatricesRiesgosReportExportService.CrearPdfEvaluacionesConsolidadasAsync), _ =>
+        {
+            exportCalls++;
+            return Task.FromResult(new ArchivoReporteDto(Array.Empty<byte>(), "application/pdf", "vacio.pdf"));
+        });
+        IInstitutionalProjectionService projInstance = InterfaceStub.Create<IInstitutionalProjectionService>(out _);
+
+        var reportesController = new MatricesRiesgosReportesController(appStubInstance, exportInstance, projInstance)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext { User = CrearUsuario(SystemRoles.Analista, "10") }
+            }
+        };
+
+        using var cancelledCts = new CancellationTokenSource();
+        cancelledCts.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            reportesController.DescargarEvaluacionesConsolidadasExcel(new ConsultaEvaluacionesConsolidadasDto(), cancelledCts.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            reportesController.DescargarEvaluacionesConsolidadasPdf(new ConsultaEvaluacionesConsolidadasDto(), cancelledCts.Token));
+
+        Assert.Equal(2, observedExportTokens.Count);
+        Assert.All(observedExportTokens, token => Assert.Equal(cancelledCts.Token, token));
+        Assert.Equal(0, exportCalls);
     }
 
     private static MatricesRiesgosAppService CrearAppService(IMatricesRiesgosRepository repo)

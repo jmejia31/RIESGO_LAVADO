@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Subject, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 
 import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
 import { MatricesRiesgosComponent } from './matrices-riesgos.component';
@@ -445,5 +445,81 @@ describe('MatricesRiesgosComponent — P06 Evaluaciones Consolidadas', () => {
     component.descargarConsolidado('pdf');
     expect(serviceMock['descargarEvaluacionesConsolidadasPdf']).not.toHaveBeenCalled();
     expect(component.error()).toContain('Consultar');
+  });
+
+  it('cancela suscripción anterior de consulta consolidada al cambiar filtros rápido o destruir vista sin alterar loading actual', () => {
+    let primeraCancelada = false;
+    let segundaCancelada = false;
+    let segundaNext: ((value: EvaluacionesConsolidadasPaginadas) => void) | null = null;
+
+    const primera$ = new Observable<EvaluacionesConsolidadasPaginadas>(() => () => {
+      primeraCancelada = true;
+    });
+    const segunda$ = new Observable<EvaluacionesConsolidadasPaginadas>(subscriber => {
+      segundaNext = value => subscriber.next(value);
+      return () => {
+        segundaCancelada = true;
+      };
+    });
+
+    serviceMock['listarEvaluacionesConsolidadas']
+      .mockReturnValueOnce(primera$)
+      .mockReturnValueOnce(segunda$);
+
+    component.seleccionarTab('consolidado');
+    expect(component.cargandoConsolidado()).toBe(true);
+    expect(primeraCancelada).toBe(false);
+
+    component.cambiarModoConsolidado('TODAS_AUTORIZADAS');
+    expect(primeraCancelada).toBe(true);
+    expect(segundaCancelada).toBe(false);
+    expect(component.cargandoConsolidado()).toBe(true);
+
+    segundaNext?.(baseResponse({
+      modoAplicado: 'TODAS_AUTORIZADAS',
+      totalEvaluaciones: 44,
+      totalRegistros: 44
+    }));
+    expect(component.cargandoConsolidado()).toBe(false);
+    expect(component.totalRegistrosConsolidado()).toBe(44);
+
+    // Nueva solicitud en vuelo cancelada al destruir la vista
+    let terceraCancelada = false;
+    const tercera$ = new Observable<EvaluacionesConsolidadasPaginadas>(() => () => {
+      terceraCancelada = true;
+    });
+    serviceMock['listarEvaluacionesConsolidadas'].mockReturnValueOnce(tercera$);
+    component.cargarConsolidado(true);
+    expect(terceraCancelada).toBe(false);
+    component.ngOnDestroy();
+    expect(terceraCancelada).toBe(true);
+  });
+
+  it('cancela exportación consolidada en curso al cambiar filtros o destruir vista sin entregar archivo parcial', () => {
+    component.seleccionarTab('consolidado');
+    fixture.detectChanges();
+
+    let exportCancelada = false;
+    let exportSubscriberEmit: ((blob: Blob) => void) | null = null;
+    const export$ = new Observable<Blob>(subscriber => {
+      exportSubscriberEmit = blob => subscriber.next(blob);
+      return () => {
+        exportCancelada = true;
+      };
+    });
+    serviceMock['descargarEvaluacionesConsolidadasExcel'].mockReturnValueOnce(export$);
+
+    component.descargarConsolidado('excel');
+    expect(component.exportandoConsolidado()).toBe(true);
+    expect(exportCancelada).toBe(false);
+
+    // Cambio de filtros cancela exportación en curso y limpia estado
+    component.cambiarModoConsolidado('TODAS_AUTORIZADAS');
+    expect(exportCancelada).toBe(true);
+    expect(component.exportandoConsolidado()).toBe(false);
+
+    // Emisión tardía no debe reactivar ni entregar archivo parcial
+    exportSubscriberEmit?.(new Blob(['parcial']));
+    expect(component.exportandoConsolidado()).toBe(false);
   });
 });

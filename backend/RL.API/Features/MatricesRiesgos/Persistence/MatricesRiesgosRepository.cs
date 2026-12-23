@@ -64,10 +64,11 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         return await reader.ReadAsync() ? MapearVersionFormulario(reader) : null;
     }
 
-    public async Task<VersionFormularioDto?> ObtenerVersionFormularioAsync(long versionId)
+    public async Task<VersionFormularioDto?> ObtenerVersionFormularioAsync(long versionId, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         await using var conn = _db.CreateConnection();
-        await conn.OpenAsync();
+        await conn.OpenAsync(cancellationToken);
 
         const string sql = @"
             SELECT VER_ID,
@@ -87,8 +88,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
 
         await using var cmd = CrearComando(sql, conn);
         cmd.Parameters.Add(new OracleParameter("versionId", versionId));
-        await using var reader = await cmd.ExecuteReaderAsync();
-        return await reader.ReadAsync() ? MapearVersionFormulario(reader) : null;
+        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+        return await reader.ReadAsync(cancellationToken) ? MapearVersionFormulario(reader) : null;
     }
 
     public Task<long> CrearBorradorFormularioAsync(
@@ -1635,8 +1636,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         await using (var cmd = CrearComando(sqlLectura, conn, trans))
         {
             cmd.Parameters.Add(new OracleParameter("id", catalogoId));
-            await using var reader = await cmd.ExecuteReaderAsync();
-            while (await reader.ReadAsync()) existentes[reader.GetString(1)] = reader.GetInt64(0);
+            await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken)) existentes[reader.GetString(1)] = reader.GetInt64(0);
         }
         var recibidos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (JsonObject elemento in elementos.OfType<JsonObject>())
@@ -2287,10 +2288,11 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         return lista;
     }
 
-    public async Task<FamiliaFormularioDto?> ObtenerFamiliaFormularioPorIdAsync(long famId)
+    public async Task<FamiliaFormularioDto?> ObtenerFamiliaFormularioPorIdAsync(long famId, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         await using var conn = _db.CreateConnection();
-        await conn.OpenAsync();
+        await conn.OpenAsync(cancellationToken);
 
         const string sql = @"
             SELECT f.FAM_ID,
@@ -2310,8 +2312,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         cmd.CommandText = sql;
         cmd.Parameters.Add(new OracleParameter("famId", famId));
 
-        await using var reader = await cmd.ExecuteReaderAsync();
-        if (await reader.ReadAsync())
+        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+        if (await reader.ReadAsync(cancellationToken))
         {
             return new FamiliaFormularioDto
             {
@@ -2375,10 +2377,11 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         return null;
     }
 
-    public async Task<FamiliaPredeterminadaDto?> ObtenerFamiliaPredeterminadaAsync()
+    public async Task<FamiliaPredeterminadaDto?> ObtenerFamiliaPredeterminadaAsync(CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         await using var conn = _db.CreateConnection();
-        await conn.OpenAsync();
+        await conn.OpenAsync(cancellationToken);
 
         const string sql = @"
             SELECT f.FAM_ID,
@@ -2410,8 +2413,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                AND f.FAM_ARCHIVADA = 0";
 
         await using var cmd = CrearComando(sql, conn);
-        await using var reader = await cmd.ExecuteReaderAsync();
-        if (!await reader.ReadAsync())
+        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken))
         {
             return null;
         }
@@ -2900,28 +2903,32 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         long? familiaResueltaId,
         string? familiaResueltaCodigo,
         string? familiaResueltaNombre,
-        bool sinFamiliaPredeterminada) =>
+        bool sinFamiliaPredeterminada,
+        CancellationToken cancellationToken = default) =>
         EjecutarConsultaEvaluacionesConsolidadasAsync(
             filtro,
             familiaResueltaId,
             familiaResueltaCodigo,
             familiaResueltaNombre,
             sinFamiliaPredeterminada,
-            aplicarPaginacion: true);
+            aplicarPaginacion: true,
+            cancellationToken);
 
     public Task<EvaluacionesConsolidadasPaginadasDto> ListarEvaluacionesConsolidadasParaExportacionAsync(
         ConsultaEvaluacionesConsolidadasNormalizada filtro,
         long? familiaResueltaId,
         string? familiaResueltaCodigo,
         string? familiaResueltaNombre,
-        bool sinFamiliaPredeterminada) =>
+        bool sinFamiliaPredeterminada,
+        CancellationToken cancellationToken = default) =>
         EjecutarConsultaEvaluacionesConsolidadasAsync(
             filtro,
             familiaResueltaId,
             familiaResueltaCodigo,
             familiaResueltaNombre,
             sinFamiliaPredeterminada,
-            aplicarPaginacion: false);
+            aplicarPaginacion: false,
+            cancellationToken);
 
     private async Task<EvaluacionesConsolidadasPaginadasDto> EjecutarConsultaEvaluacionesConsolidadasAsync(
         ConsultaEvaluacionesConsolidadasNormalizada filtro,
@@ -2929,15 +2936,17 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         string? familiaResueltaCodigo,
         string? familiaResueltaNombre,
         bool sinFamiliaPredeterminada,
-        bool aplicarPaginacion)
+        bool aplicarPaginacion,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         await using var conn = _db.CreateConnection();
-        await conn.OpenAsync();
+        await conn.OpenAsync(cancellationToken);
 
         if (sinFamiliaPredeterminada)
         {
             EvaluacionesConsolidadasOpcionesDto? opcionesSinDefault = aplicarPaginacion && filtro.IncluirOpciones
-                ? await CargarOpcionesEvaluacionesConsolidadasAsync(conn, null, sinFamiliaPredeterminada: true)
+                ? await CargarOpcionesEvaluacionesConsolidadasAsync(conn, null, sinFamiliaPredeterminada: true, cancellationToken)
                 : null;
 
             return new EvaluacionesConsolidadasPaginadasDto
@@ -3069,8 +3078,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         await using (var cmdCount = CrearComando(countQuery, conn))
         {
             ClonarParametros(parameters, cmdCount);
-            await using var countReader = await cmdCount.ExecuteReaderAsync();
-            if (await countReader.ReadAsync())
+            await using var countReader = await cmdCount.ExecuteReaderAsync(cancellationToken);
+            if (await countReader.ReadAsync(cancellationToken))
             {
                 totalEvaluaciones = Convert.ToInt32(countReader.GetValue(0));
                 totalRiesgos = Convert.ToInt32(countReader.GetValue(1));
@@ -3140,8 +3149,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 cmd.Parameters.Add(new OracleParameter("filaInicial", offset));
             }
 
-            await using var reader = await cmd.ExecuteReaderAsync();
-            while (await reader.ReadAsync())
+            await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
             {
                 long registradorId = reader.GetInt64(14);
                 string? nombreRaw = reader.IsDBNull(15) ? null : reader.GetString(15);
@@ -3182,7 +3191,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         }
 
         EvaluacionesConsolidadasOpcionesDto? opciones = aplicarPaginacion && filtro.IncluirOpciones
-            ? await CargarOpcionesEvaluacionesConsolidadasAsync(conn, familiaResueltaId, sinFamiliaPredeterminada: false)
+            ? await CargarOpcionesEvaluacionesConsolidadasAsync(conn, familiaResueltaId, sinFamiliaPredeterminada: false, cancellationToken)
             : null;
 
         return new EvaluacionesConsolidadasPaginadasDto
@@ -3222,8 +3231,10 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
     private async Task<EvaluacionesConsolidadasOpcionesDto> CargarOpcionesEvaluacionesConsolidadasAsync(
         OracleConnection conn,
         long? familiaResueltaId,
-        bool sinFamiliaPredeterminada)
+        bool sinFamiliaPredeterminada,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var opciones = new EvaluacionesConsolidadasOpcionesDto();
 
         const string sqlFamilias = @"
@@ -3244,9 +3255,9 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
              ORDER BY NVL(fam.FAM_PREDETERMINADA, 0) DESC, fam.FAM_ACTIVO DESC, fam.FAM_CODIGO ASC";
 
         await using (var cmdFam = CrearComando(sqlFamilias, conn))
-        await using (var rFam = await cmdFam.ExecuteReaderAsync())
+        await using (var rFam = await cmdFam.ExecuteReaderAsync(cancellationToken))
         {
-            while (await rFam.ReadAsync())
+            while (await rFam.ReadAsync(cancellationToken))
             {
                 opciones.Familias.Add(new FamiliaOpcionConsolidadaDto
                 {
@@ -3322,8 +3333,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 cmdVer.Parameters.Add(new OracleParameter("familiaId", familiaResueltaId.Value));
             }
 
-            await using var rVer = await cmdVer.ExecuteReaderAsync();
-            while (await rVer.ReadAsync())
+            await using var rVer = await cmdVer.ExecuteReaderAsync(cancellationToken);
+            while (await rVer.ReadAsync(cancellationToken))
             {
                 object definitionValue = rVer.IsDBNull(7) ? string.Empty : rVer.GetValue(7);
                 string definitionJson = definitionValue is Oracle.ManagedDataAccess.Types.OracleClob clob
@@ -3378,8 +3389,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 cmdReg.Parameters.Add(new OracleParameter("familiaId", familiaResueltaId.Value));
             }
 
-            await using var rReg = await cmdReg.ExecuteReaderAsync();
-            while (await rReg.ReadAsync())
+            await using var rReg = await cmdReg.ExecuteReaderAsync(cancellationToken);
+            while (await rReg.ReadAsync(cancellationToken))
             {
                 long regId = rReg.GetInt64(0);
                 string? nombreRaw = rReg.IsDBNull(1) ? null : rReg.GetString(1);
