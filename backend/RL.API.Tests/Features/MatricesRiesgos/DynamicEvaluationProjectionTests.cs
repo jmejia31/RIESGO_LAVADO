@@ -332,7 +332,8 @@ public sealed class DynamicEvaluationProjectionTests
 
         // Unknown code is preserved with controlled indication (never fabricated or substituted)
         Assert.Equal("COD_INEXISTENTE", byKeyV1["codigo_desconocido"].Valor);
-        Assert.Equal("COD_INEXISTENTE (código sin etiqueta en definición histórica)", byKeyV1["codigo_desconocido"].ValorVisible);
+        Assert.Equal("Etiqueta no disponible", byKeyV1["codigo_desconocido"].ValorVisible);
+        Assert.DoesNotContain("COD_INEXISTENTE", byKeyV1["codigo_desconocido"].ValorVisible ?? string.Empty, StringComparison.Ordinal);
 
         // Capture dates format as dd/MM/yyyy without timezone/day shift; persisted ISO value remains intact
         Assert.Equal("2026-12-22", byKeyV1["fecha_captura"].Valor);
@@ -349,6 +350,64 @@ public sealed class DynamicEvaluationProjectionTests
         Assert.Equal("VALUE", byKeyV1["monto_cero"].Estado);
         Assert.Equal(0L, byKeyV1["monto_cero"].Valor);
         Assert.Equal("0", byKeyV1["monto_cero"].ValorVisible);
+    }
+
+    [Fact]
+    public void Map_CanonicalCatalogFields_ResolvesHistoricalVisibleLabelsWithoutReplacingStoredKeys()
+    {
+        const string versionJson = """
+        {
+          "catalogos": [
+            { "codigo": "MR_AREA_PRINCIPAL", "nombre": "Áreas institucionales", "revisionId": 51,
+              "elementos": [{ "codigo": "SGRH", "etiquetaVisible": "Sub Gerencia de Recursos Humanos" }] },
+            { "codigo": "MR_AREA_CONSOLIDADA", "nombre": "Áreas consolidadas", "revisionId": 52,
+              "elementos": [{ "codigo": "CUMP", "valor": "Sección de Cumplimiento" }] },
+            { "codigo": "MR_TIPO_RIESGO", "nombre": "Tipos de riesgo", "revisionId": 53,
+              "elementos": [{ "codigo": "CUMP", "valor": "Cumplimiento" }] },
+            { "codigo": "MR_AREA_RESPONSABLE", "nombre": "Áreas responsables", "revisionId": 54,
+              "elementos": [{ "codigo": "SGRH", "valor": "Subgerencia de Recursos Humanos" }] },
+            { "codigo": "MR_REGIMEN_AFECTADO", "nombre": "Regímenes afectados", "revisionId": 55,
+              "elementos": [{ "codigo": "RP", "valor": "Régimen de Riesgos Profesionales" }] }
+          ],
+          "secciones": [{ "id": "identificacion", "orden": 1, "titulo": "Identificación",
+            "campos": [
+              { "campoCanonicoId": 3, "clave": "area_principal", "etiqueta": "Área", "tipo": "texto", "orden": 1 },
+              { "campoCanonicoId": 4, "clave": "area_consolidada", "etiqueta": "Área Consolidada", "tipo": "selector-catalogo", "orden": 2 },
+              { "campoCanonicoId": 5, "clave": "tipo_riesgo", "etiqueta": "Tipo de Riesgo", "tipo": "selector-catalogo", "orden": 3 },
+              { "campoCanonicoId": 14, "clave": "responsable_riesgo", "etiqueta": "Responsable", "tipo": "texto", "orden": 4 },
+              { "clave": "regimen_afectado", "etiqueta": "Régimen afectado", "tipo": "selector-catalogo", "orden": 5 }
+            ]
+          }]
+        }
+        """;
+
+        DynamicEvaluationProjectionDto projection = _mapper.Map(CreateSnapshot(
+            evaluationId: 918,
+            familyId: 49,
+            familyCode: "MATRIZ_RRHH",
+            versionId: 175,
+            versionNumber: 2,
+            versionJson: versionJson,
+            dataJson: """{"area_principal":"SGRH","area_consolidada":"CUMP","tipo_riesgo":"CUMP","responsable_riesgo":"SGRH","regimen_afectado":"RP"}""",
+            calcJson: "{}"));
+
+        Dictionary<string, DynamicEvaluationFieldDto> fields = projection.Secciones[0].Campos.ToDictionary(campo => campo.Clave);
+
+        Assert.Equal("SGRH", fields["area_principal"].Valor);
+        Assert.Equal("Sub Gerencia de Recursos Humanos", fields["area_principal"].ValorVisible);
+        Assert.Equal("MR_AREA_PRINCIPAL", fields["area_principal"].CatalogoCodigo);
+        Assert.Equal(51L, fields["area_principal"].CatalogoRevisionId);
+
+        Assert.Equal("CUMP", fields["area_consolidada"].Valor);
+        Assert.Equal("Sección de Cumplimiento", fields["area_consolidada"].ValorVisible);
+        Assert.Equal("CUMP", fields["tipo_riesgo"].Valor);
+        Assert.Equal("Cumplimiento", fields["tipo_riesgo"].ValorVisible);
+
+        Assert.Equal("SGRH", fields["responsable_riesgo"].Valor);
+        Assert.Equal("Subgerencia de Recursos Humanos", fields["responsable_riesgo"].ValorVisible);
+        Assert.Equal("RP", fields["regimen_afectado"].Valor);
+        Assert.Equal("Régimen de Riesgos Profesionales", fields["regimen_afectado"].ValorVisible);
+        Assert.All(fields.Values, field => Assert.DoesNotContain(field.Valor?.ToString() ?? string.Empty, field.ValorVisible ?? string.Empty, StringComparison.Ordinal));
     }
 
     [Fact]

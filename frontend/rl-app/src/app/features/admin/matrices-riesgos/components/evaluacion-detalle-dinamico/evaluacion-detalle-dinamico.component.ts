@@ -83,9 +83,9 @@ import {
                       </span>
                     }
                   </dd>
-                  @if (campo.catalogoNombre || campo.catalogoCodigo) {
+                  @if (campo.catalogoNombre) {
                     <span class="mt-1 block text-[11px] text-gray-500">
-                      Catálogo histórico: {{ campo.catalogoNombre || campo.catalogoCodigo }}
+                      Catálogo histórico: {{ campo.catalogoNombre }}
                     </span>
                   }
                 </div>

@@ -270,15 +270,13 @@ public sealed class DynamicEvaluationProjectionMapper
             || !string.IsNullOrWhiteSpace(ReadString(campoEl, "formulaCodigo"));
         bool soloLectura = true;
         string cardinalidad = ResolveCardinality(campoEl, tipo);
-
-        string? catalogoCodigo = ReadString(campoEl, "codigoCatalogo")
+        long? campoCanonicoId = ResolveCanonicalFieldId(campoEl, clave, campoId);
+        bool esCampoCatalogoCanonico = campoCanonicoId.HasValue
+            && CampoCanonicoRegistry.TryGet(campoCanonicoId.Value, out CampoCanonicoRegistro? campoCanonico)
+            && string.Equals(campoCanonico?.TipoDato, "CATALOG", StringComparison.OrdinalIgnoreCase);
+        string? catalogoCodigoDeclarado = ReadString(campoEl, "codigoCatalogo")
             ?? ReadString(campoEl, "catalogoCodigo")
             ?? ReadString(campoEl, "catalogo");
-        HistoricalCatalog? catalog = null;
-        if (!string.IsNullOrWhiteSpace(catalogoCodigo))
-        {
-            catalogsByCode.TryGetValue(catalogoCodigo.Trim(), out catalog);
-        }
 
         bool visible = EvaluateVisibility(campoEl, capturedByKey, calculatedByKey);
 
@@ -295,6 +293,20 @@ public sealed class DynamicEvaluationProjectionMapper
         {
             hasRawValue = TryLookupByStableKey(capturedByKey, clave, campoId, out rawElement);
         }
+
+        (string? catalogoCodigo, HistoricalCatalog? catalog) = ResolveHistoricalCatalog(
+            campoEl,
+            tipo,
+            campoCanonicoId,
+            catalogoCodigoDeclarado,
+            hasRawValue,
+            rawElement,
+            catalogsByCode);
+        bool esEntradaTextoCanonica = esCampoCatalogoCanonico
+            && (campoCanonicoId is 3 or 14)
+            && tipo == "texto"
+            && string.IsNullOrWhiteSpace(catalogoCodigo);
+        bool esSeleccionCanonica = esCampoCatalogoCanonico && !esEntradaTextoCanonica;
 
         if (!visible)
         {
@@ -346,7 +358,8 @@ public sealed class DynamicEvaluationProjectionMapper
             tipo,
             catalog,
             catalogoCodigo,
-            campoEl);
+            campoEl,
+            esSeleccionCanonica);
 
         return new DynamicEvaluationFieldDto(
             CampoId: campoId,
@@ -368,16 +381,17 @@ public sealed class DynamicEvaluationProjectionMapper
             CatalogoNombre: catalog?.Nombre);
     }
 
-    private const string UnknownCatalogCodeSuffix = " (código sin etiqueta en definición histórica)";
+    private const string UnknownCatalogLabel = "Etiqueta no disponible";
 
     private static (object? TypedValue, string? DisplayValue, string State) ResolveValueAndState(
         JsonElement raw,
         string tipo,
         HistoricalCatalog? catalog,
         string? catalogoCodigo,
-        JsonElement campoEl)
+        JsonElement campoEl,
+        bool esSeleccionCanonica)
     {
-        bool isSelectionField = IsSelectionField(tipo, catalog, catalogoCodigo, campoEl);
+        bool isSelectionField = esSeleccionCanonica || IsSelectionField(tipo, catalog, catalogoCodigo, campoEl);
 
         switch (raw.ValueKind)
         {
@@ -398,7 +412,7 @@ public sealed class DynamicEvaluationProjectionMapper
                     : raw.TryGetDecimal(out decimal d) ? d : raw.GetDouble();
                 string rawText = Convert.ToString(numeric, CultureInfo.InvariantCulture) ?? "0";
                 string? label = ResolveCatalogLabel(rawText, catalog, campoEl);
-                string display = label ?? (isSelectionField ? $"{rawText}{UnknownCatalogCodeSuffix}" : rawText);
+                string display = label ?? (isSelectionField ? UnknownCatalogLabel : rawText);
                 return (numeric, display, "VALUE");
             }
 
@@ -431,7 +445,7 @@ public sealed class DynamicEvaluationProjectionMapper
                 }
 
                 string? label = ResolveCatalogLabel(trimmed, catalog, campoEl);
-                string display = label ?? (isSelectionField ? $"{trimmed}{UnknownCatalogCodeSuffix}" : normalized);
+                string display = label ?? (isSelectionField ? UnknownCatalogLabel : normalized);
                 return (normalized, display, "VALUE");
             }
 
@@ -447,13 +461,13 @@ public sealed class DynamicEvaluationProjectionMapper
                     {
                         string trimmedItem = TextoVisibleUtf8Normalizer.Normalizar(s).Trim();
                         string? itemLabel = ResolveCatalogLabel(trimmedItem, catalog, campoEl);
-                        labels.Add(itemLabel ?? (isSelectionField ? $"{trimmedItem}{UnknownCatalogCodeSuffix}" : trimmedItem));
+                        labels.Add(itemLabel ?? (isSelectionField ? UnknownCatalogLabel : trimmedItem));
                     }
                     else if (converted is not null)
                     {
                         string str = Convert.ToString(converted, CultureInfo.InvariantCulture) ?? string.Empty;
                         string? itemLabel = ResolveCatalogLabel(str, catalog, campoEl);
-                        labels.Add(itemLabel ?? (isSelectionField ? $"{str}{UnknownCatalogCodeSuffix}" : str));
+                        labels.Add(itemLabel ?? (isSelectionField ? UnknownCatalogLabel : str));
                     }
                 }
 
@@ -559,6 +573,15 @@ public sealed class DynamicEvaluationProjectionMapper
         {
             return catLabel;
         }
+        if (catalog is not null)
+        {
+            string? alreadyVisibleLabel = catalog.LabelsByCode.Values.FirstOrDefault(label =>
+                string.Equals(label, code, StringComparison.OrdinalIgnoreCase));
+            if (alreadyVisibleLabel is not null)
+            {
+                return alreadyVisibleLabel;
+            }
+        }
 
         foreach (string arrayProp in new[] { "opciones", "elementos" })
         {
@@ -604,7 +627,9 @@ public sealed class DynamicEvaluationProjectionMapper
         string? explicitCode = ReadString(item, "codigo") ?? ReadString(item, "clave");
         if (!string.IsNullOrWhiteSpace(explicitCode))
         {
-            string? labelFromCode = ReadString(item, "etiqueta")
+            string? labelFromCode = ReadString(item, "etiquetaVisible")
+                ?? ReadString(item, "valorVisible")
+                ?? ReadString(item, "etiqueta")
                 ?? ReadString(item, "nombre")
                 ?? ReadString(item, "valor")
                 ?? ReadString(item, "label")
@@ -616,12 +641,93 @@ public sealed class DynamicEvaluationProjectionMapper
         string? fallbackCode = ReadString(item, "valor")
             ?? ReadString(item, "value")
             ?? ReadLong(item, "id")?.ToString(CultureInfo.InvariantCulture);
-        string? fallbackLabel = ReadString(item, "etiqueta")
+        string? fallbackLabel = ReadString(item, "etiquetaVisible")
+            ?? ReadString(item, "valorVisible")
+            ?? ReadString(item, "etiqueta")
             ?? ReadString(item, "nombre")
             ?? ReadString(item, "label")
             ?? ReadString(item, "texto")
             ?? ReadString(item, "descripcion");
         return (fallbackCode, fallbackLabel);
+    }
+
+    private static long? ResolveCanonicalFieldId(JsonElement campoEl, string clave, string campoId)
+    {
+        long? declaredId = ReadLong(campoEl, "campoCanonicoId");
+        if (declaredId.HasValue && CampoCanonicoRegistry.TryGet(declaredId.Value, out _))
+        {
+            return declaredId;
+        }
+
+        string[] keys = [clave, campoId];
+        long[] matches = CampoCanonicoRegistry.Todos
+            .Where(campo => keys.Any(key =>
+                key.Equals(campo.ClaveActual, StringComparison.OrdinalIgnoreCase)
+                || key.Equals(campo.ClaveCanonica, StringComparison.OrdinalIgnoreCase)
+                || key.Equals(campo.ClaveBuilder, StringComparison.OrdinalIgnoreCase)))
+            .Select(campo => campo.Id)
+            .Distinct()
+            .ToArray();
+        return matches.Length == 1 ? matches[0] : null;
+    }
+
+    private static (string? Codigo, HistoricalCatalog? Catalogo) ResolveHistoricalCatalog(
+        JsonElement campoEl,
+        string tipo,
+        long? campoCanonicoId,
+        string? catalogoCodigoDeclarado,
+        bool hasRawValue,
+        JsonElement rawValue,
+        Dictionary<string, HistoricalCatalog> catalogsByCode)
+    {
+        if (!string.IsNullOrWhiteSpace(catalogoCodigoDeclarado))
+        {
+            string codigoDeclarado = catalogoCodigoDeclarado.Trim();
+            catalogsByCode.TryGetValue(codigoDeclarado, out HistoricalCatalog? catalogoDeclarado);
+            return (codigoDeclarado, catalogoDeclarado);
+        }
+
+        if (!campoCanonicoId.HasValue)
+        {
+            return (null, null);
+        }
+
+        HistoricalCatalog[] compatibles = catalogsByCode.Values
+            .Where(catalogo => MatrizRiesgosCatalogoCanonico.EsCatalogoCompatibleConCampo(campoCanonicoId.Value, catalogo.Codigo))
+            .ToArray();
+        HistoricalCatalog[] coincidentes = hasRawValue
+            ? compatibles.Where(catalogo => CatalogContainsPersistedValue(catalogo, rawValue)).ToArray()
+            : Array.Empty<HistoricalCatalog>();
+        if (coincidentes.Length == 1)
+        {
+            return (coincidentes[0].Codigo, coincidentes[0]);
+        }
+
+        bool selectionDeclared = IsSelectionField(tipo, null, null, campoEl);
+        if (selectionDeclared && compatibles.Length == 1)
+        {
+            return (compatibles[0].Codigo, compatibles[0]);
+        }
+
+        return (null, null);
+    }
+
+    private static bool CatalogContainsPersistedValue(HistoricalCatalog catalog, JsonElement value)
+    {
+        if (value.ValueKind == JsonValueKind.Array)
+        {
+            return value.EnumerateArray().Any(item => CatalogContainsPersistedValue(catalog, item));
+        }
+
+        string? candidate = value.ValueKind switch
+        {
+            JsonValueKind.String => TextoVisibleUtf8Normalizer.Normalizar(value.GetString() ?? string.Empty).Trim(),
+            JsonValueKind.Number => value.GetRawText(),
+            _ => null
+        };
+        return !string.IsNullOrWhiteSpace(candidate)
+            && (catalog.LabelsByCode.ContainsKey(candidate)
+                || catalog.LabelsByCode.Values.Any(label => string.Equals(label, candidate, StringComparison.OrdinalIgnoreCase)));
     }
 
     private static bool EvaluateVisibility(
