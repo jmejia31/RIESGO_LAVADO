@@ -83,6 +83,49 @@ public sealed class CatalogoSnapshotBibliotecaTests
         Assert.False(CatalogoSnapshotBiblioteca.SnapshotsEquivalentes("CAT_X", draftSnapshot, revisionSnapshot));
     }
 
+    [Fact]
+    public void SnapshotDeReferenciaDelConstructor_ResuelveLaFuenteYConservaSuIdentidadVersionYHash()
+    {
+        JsonObject revisionCentral = JsonNode.Parse("""
+            {"codigo":"CAT_CENTRAL","nombre":"Catálogo central","elementos":[{"codigo":"A","valor":"Alpha","orden":1}],"metadatosOriginales":{"sourceKey":"origen-1"}}
+            """)!.AsObject();
+        JsonObject snapshotFuente = (JsonObject)revisionCentral.DeepClone();
+        snapshotFuente["metadatosOriginales"]!["catalogoId"] = 42;
+        snapshotFuente["metadatosOriginales"]!["catalogoVersion"] = 3;
+        snapshotFuente["metadatosOriginales"]!["catalogoHash"] = "sha-central-3";
+        snapshotFuente["metadatosOriginales"]!["rolSemantico"] = "CAPTURA";
+        snapshotFuente["metadatosOriginales"]!["estadoAprobacion"] = "APPROVED";
+        JsonObject referenciaConstructor = new()
+        {
+            ["codigo"] = "CAT_CENTRAL",
+            ["nombre"] = "Catálogo central",
+            ["elementosFuente"] = "elementos",
+            ["elementos"] = snapshotFuente["elementos"]!.DeepClone(),
+            ["metadatosOriginales"] = snapshotFuente
+        };
+
+        Assert.Same(snapshotFuente, CatalogoSnapshotBiblioteca.ResolverContenidoFuente(referenciaConstructor));
+        JsonObject? metadata = CatalogoSnapshotBiblioteca.ResolverMetadatosIdentidad(referenciaConstructor);
+        Assert.Equal(42, metadata!["catalogoId"]!.GetValue<int>());
+        Assert.Equal(3, metadata["catalogoVersion"]!.GetValue<int>());
+        Assert.Equal("sha-central-3", metadata["catalogoHash"]!.GetValue<string>());
+        Assert.True(CatalogoSnapshotBiblioteca.SnapshotsEquivalentes("CAT_CENTRAL", revisionCentral, referenciaConstructor));
+
+        CatalogoSnapshotBiblioteca.ObtenerOCrearMetadatosIdentidad(referenciaConstructor)["estadoAprobacion"] = "APPROVED";
+        Assert.Equal("APPROVED", referenceSnapshotState(referenciaConstructor));
+        Assert.True(CatalogoSnapshotBiblioteca.SnapshotsEquivalentes("CAT_CENTRAL", revisionCentral, referenciaConstructor));
+
+        JsonObject referenciaConNombreDistinto = (JsonObject)referenciaConstructor.DeepClone();
+        referenciaConNombreDistinto["nombre"] = "Otro catálogo";
+        Assert.False(CatalogoSnapshotBiblioteca.SnapshotsEquivalentes("CAT_CENTRAL", revisionCentral, referenciaConNombreDistinto));
+
+        referenciaConstructor["metadatosOriginales"]!["elementos"]![0]!["valor"] = "Altered";
+        Assert.False(CatalogoSnapshotBiblioteca.SnapshotsEquivalentes("CAT_CENTRAL", revisionCentral, referenciaConstructor));
+
+        static string referenceSnapshotState(JsonObject envelope) =>
+            envelope["metadatosOriginales"]!["metadatosOriginales"]!["estadoAprobacion"]!.GetValue<string>();
+    }
+
     [Theory]
     [InlineData("root-array", "{\"catalogos\":[]}", "catalogos", "array")]
     [InlineData("root-map", "{\"catalogos\":{}}", "catalogos", "map")]

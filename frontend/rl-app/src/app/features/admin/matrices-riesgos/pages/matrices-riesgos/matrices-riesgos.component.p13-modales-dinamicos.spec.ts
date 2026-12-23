@@ -17,6 +17,7 @@ import {
   MetodologiaFormulario,
   VersionFormularioDto
 } from '../../models/matrices-riesgos.models';
+import { MATRIX_FIELDS } from '../../models/matriz-institucional.contract';
 
 const PRUEBA_V1_JSON = JSON.stringify({
   codigoFormulario: 'PRUEBA',
@@ -247,7 +248,7 @@ describe('MatricesRiesgosComponent — P13 modales dinámicos Crear/Editar y for
     expect(modal.querySelector('[data-evaluation-field="dueno_riesgo"]')).not.toBeNull();
 
     // Avanzar a pestaña 2 mediante botón Siguiente
-    component.continuarBloqueEvaluacion();
+    component.continuarSeccionEvaluacion();
     fixture.detectChanges();
     expect(component.indiceSeccionEvaluacionActual()).toBe(1);
     expect(modal.querySelectorAll('app-dynamic-field-renderer').length).toBe(6);
@@ -268,6 +269,55 @@ describe('MatricesRiesgosComponent — P13 modales dinámicos Crear/Editar y for
       const tabs = fixture.nativeElement.querySelectorAll('[data-evaluation-dynamic-tabs="create"] button');
       expect(tabs.length).toBe(n);
     }
+  });
+
+  it('MR_RH01 v2 presenta únicamente la sección y los 19 campos declarados por su versión', () => {
+    const fields = MATRIX_FIELDS.filter(field => field.block === 1).map(field => ({
+      clave: field.key ?? `campo_${field.ordinal}`,
+      etiqueta: field.label,
+      tipo: field.mode === 'COMPUTED' ? 'formula' : 'texto',
+      campoCanonicoId: field.ordinal,
+      obligatorio: false,
+      soloLectura: field.mode === 'COMPUTED'
+    }));
+    const versionJson = JSON.stringify({
+      codigoFormulario: 'MR_RH01',
+      secciones: [{ clave: 'recursos_humanos', titulo: 'Recursos humanos', orden: 1, campos: fields }],
+      catalogos: []
+    });
+
+    component.modalNuevaEvaluacionAbierto.set(true);
+    component.familiaSeleccionada.set('MR_RH01');
+    component.versionVigente.set(crearVersion(701, 'MR_RH01', 2, versionJson));
+    component.indiceSeccionEvaluacionActual.set(0);
+    fixture.detectChanges();
+
+    expect(component.seccionesModal()).toHaveLength(1);
+    expect(component.seccionesModal()[0].campos).toHaveLength(19);
+    expect(component.seccionesModal()[0].clave).toBe('recursos_humanos');
+    expect(fixture.nativeElement.querySelectorAll('[data-evaluation-dynamic-tabs="create"] button')).toHaveLength(1);
+  });
+
+  it('presenta diez secciones personalizadas sin agregar secciones ajenas al formulario', () => {
+    component.modalNuevaEvaluacionAbierto.set(true);
+    component.familiaSeleccionada.set('MATRIZ_RIESGOS_LAFT');
+    component.versionVigente.set(crearVersion(710, 'MATRIZ_RIESGOS_LAFT', 4, crearSeccionesGenericas(10)));
+    component.indiceSeccionEvaluacionActual.set(0);
+    fixture.detectChanges();
+
+    expect(component.seccionesModal()).toHaveLength(10);
+    expect(fixture.nativeElement.querySelectorAll('[data-evaluation-dynamic-tabs="create"] button')).toHaveLength(10);
+  });
+
+  it('presenta seis secciones cuando la versión seleccionada declara esas seis secciones', () => {
+    component.modalNuevaEvaluacionAbierto.set(true);
+    component.familiaSeleccionada.set('FORM_MATRIZ_LAFT');
+    component.versionVigente.set(crearVersion(782, 'FORM_MATRIZ_LAFT', 1, crearSeccionesGenericas(6)));
+    fixture.detectChanges();
+
+    expect(component.seccionesModal()).toHaveLength(6);
+    expect(component.seccionesModal().reduce((total, section) => total + section.campos.length, 0)).toBe(6);
+    expect(fixture.nativeElement.querySelectorAll('[data-evaluation-dynamic-tabs="create"] button')).toHaveLength(6);
   });
 
   it('al cambiar de familia reinicia pestaña activa y limpia respuestas sin fugas', () => {

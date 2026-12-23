@@ -106,7 +106,7 @@ internal static class CatalogoSnapshotBiblioteca
 
     public static JsonObject CrearSnapshotInstitucional(Catalogo catalogo)
     {
-        var snapshot = (JsonObject)catalogo.Snapshot.DeepClone();
+        var snapshot = (JsonObject)ResolverContenidoFuente(catalogo.Snapshot).DeepClone();
         string codigo = LeerCodigo(snapshot, catalogo.Codigo);
         if (!string.Equals(codigo, catalogo.Codigo, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("La identidad del snapshot no coincide con el código físico del catálogo.");
@@ -114,13 +114,52 @@ internal static class CatalogoSnapshotBiblioteca
         return snapshot;
     }
 
+    /// <summary>
+    /// Resolves the source snapshot envelope emitted by the form builder. A form reference
+    /// may keep the complete library snapshot in metadatosOriginales while projecting its
+    /// elements at the outer level. The envelope is trusted only when identity and element
+    /// content match exactly; otherwise it remains ordinary catalog metadata.
+    /// </summary>
+    public static JsonObject ResolverContenidoFuente(JsonObject snapshot)
+    {
+        if (snapshot["metadatosOriginales"] is not JsonObject source) return snapshot;
+        string? outerCode = LeerTextoOpcional(snapshot, "codigo", "code");
+        string? sourceCode = LeerTextoOpcional(source, "codigo", "code");
+        string? outerName = LeerTextoOpcional(snapshot, "nombre", "name");
+        string? sourceName = LeerTextoOpcional(source, "nombre", "name");
+        if (string.IsNullOrWhiteSpace(outerCode)
+            || !string.Equals(outerCode, sourceCode, StringComparison.OrdinalIgnoreCase)
+            || string.IsNullOrWhiteSpace(outerName)
+            || !string.Equals(outerName, sourceName, StringComparison.Ordinal)
+            || snapshot["elementos"] is not JsonArray projectedElements
+            || source["elementos"] is not JsonArray sourceElements
+            || !JsonNode.DeepEquals(projectedElements, sourceElements))
+        {
+            return snapshot;
+        }
+
+        return source;
+    }
+
+    public static JsonObject? ResolverMetadatosIdentidad(JsonObject snapshot) =>
+        ResolverContenidoFuente(snapshot)["metadatosOriginales"] as JsonObject;
+
+    public static JsonObject ObtenerOCrearMetadatosIdentidad(JsonObject snapshot)
+    {
+        JsonObject content = ResolverContenidoFuente(snapshot);
+        if (content["metadatosOriginales"] is JsonObject metadata) return metadata;
+        metadata = new JsonObject();
+        content["metadatosOriginales"] = metadata;
+        return metadata;
+    }
+
     public static bool SnapshotsEquivalentes(string codigo, JsonObject izquierda, JsonObject derecha)
     {
         Catalogo a = Leer("{\"catalogos\":{" + System.Text.Json.JsonSerializer.Serialize(codigo) + ":" + izquierda.ToJsonString() + "}}").Single();
         Catalogo b = Leer("{\"catalogos\":{" + System.Text.Json.JsonSerializer.Serialize(codigo) + ":" + derecha.ToJsonString() + "}}").Single();
         if (!string.Equals(a.Codigo, b.Codigo, StringComparison.OrdinalIgnoreCase)) return false;
-        var snapshotA = (JsonObject)a.Snapshot.DeepClone();
-        var snapshotB = (JsonObject)b.Snapshot.DeepClone();
+        var snapshotA = (JsonObject)ResolverContenidoFuente(a.Snapshot).DeepClone();
+        var snapshotB = (JsonObject)ResolverContenidoFuente(b.Snapshot).DeepClone();
         snapshotA.Remove("codigo");
         snapshotA.Remove("identificador");
         snapshotB.Remove("codigo");
@@ -256,7 +295,8 @@ internal static class CatalogoSnapshotBiblioteca
 
     public static string? LeerRolSemantico(JsonObject snapshot)
     {
-        if (snapshot["metadatosOriginales"] is JsonObject metadatos)
+        JsonObject content = ResolverContenidoFuente(snapshot);
+        if (content["metadatosOriginales"] is JsonObject metadatos)
         {
             if (LeerTextoOpcional(metadatos, "rolSemantico", "rol_semantico") is string fromMeta)
                 return fromMeta.ToUpperInvariant();
@@ -264,7 +304,7 @@ internal static class CatalogoSnapshotBiblioteca
                 && LeerTextoOpcional(nested, "rolSemantico", "rol_semantico") is string fromNested)
                 return fromNested.ToUpperInvariant();
         }
-        return LeerTextoOpcional(snapshot, "rolSemantico", "rol_semantico")?.ToUpperInvariant();
+        return LeerTextoOpcional(content, "rolSemantico", "rol_semantico")?.ToUpperInvariant();
     }
 
     public static string? ResolverRolSemanticoAutorizado(string? columnRole, JsonObject verifiedSnapshot, string catalogCode)

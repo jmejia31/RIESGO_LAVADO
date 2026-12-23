@@ -72,7 +72,7 @@ public static class CatalogLibraryMerger
             {
                 if (!SnapshotMatches(current, catalog))
                 {
-                    JsonObject? source = current["metadatosOriginales"] as JsonObject;
+                    JsonObject? source = CatalogoSnapshotBiblioteca.ResolverMetadatosIdentidad(current);
                     bool isGovernedSnapshot = source is not null
                         && ReadLong(source, "catalogoId") > 0
                         && string.Equals(ReadString(source, "estadoAprobacion"), "APPROVED", StringComparison.Ordinal);
@@ -175,7 +175,7 @@ public static class CatalogLibraryMerger
     {
         JsonObject result = preservedSnapshot is null
             ? new JsonObject()
-            : (JsonObject)preservedSnapshot.DeepClone();
+            : (JsonObject)CatalogoSnapshotBiblioteca.ResolverContenidoFuente(preservedSnapshot).DeepClone();
         result["codigo"] = catalog.Codigo;
         result["nombre"] = catalog.Nombre;
         var originalItems = (preservedSnapshot?["elementos"] as JsonArray ?? new JsonArray())
@@ -206,20 +206,21 @@ public static class CatalogLibraryMerger
 
     private static bool SnapshotMatches(JsonObject snapshot, CatalogoMatricesDto catalog)
     {
-        JsonObject? metadata = snapshot["metadatosOriginales"] as JsonObject;
+        JsonObject content = CatalogoSnapshotBiblioteca.ResolverContenidoFuente(snapshot);
+        JsonObject? metadata = CatalogoSnapshotBiblioteca.ResolverMetadatosIdentidad(snapshot);
         if (metadata is null
             || ReadLong(metadata, "catalogoId") != catalog.Id
             || ReadLong(metadata, "catalogoVersion") != catalog.Version
             || !string.Equals(ReadString(metadata, "catalogoHash"), catalog.Hash, StringComparison.Ordinal)
-            || !string.Equals(ReadString(snapshot, "codigo", "code"), catalog.Codigo, StringComparison.Ordinal)
-            || !string.Equals(ReadString(snapshot, "nombre", "name"), catalog.Nombre, StringComparison.Ordinal)) return false;
+            || !string.Equals(ReadString(content, "codigo", "code"), catalog.Codigo, StringComparison.Ordinal)
+            || !string.Equals(ReadString(content, "nombre", "name"), catalog.Nombre, StringComparison.Ordinal)) return false;
 
-        string? actualRole = CatalogoSnapshotBiblioteca.LeerRolSemantico(snapshot);
+        string? actualRole = CatalogoSnapshotBiblioteca.LeerRolSemantico(content);
         string? expectedRole = string.IsNullOrWhiteSpace(catalog.RolSemantico) ? null : catalog.RolSemantico.Trim().ToUpperInvariant();
         if (!string.Equals(actualRole, expectedRole, StringComparison.Ordinal)) return false;
 
         JsonObject expected = ToSnapshot(catalog);
-        JsonArray? actualItems = snapshot["elementos"] as JsonArray;
+        JsonArray? actualItems = content["elementos"] as JsonArray;
         JsonArray? expectedItems = expected["elementos"] as JsonArray;
         if (actualItems is null || expectedItems is null || actualItems.Count != expectedItems.Count) return false;
         for (int index = 0; index < actualItems.Count; index++)
@@ -234,8 +235,8 @@ public static class CatalogLibraryMerger
 
     private static bool EquivalentWithoutRecoveryProvenance(JsonObject current, JsonObject source)
     {
-        JsonObject currentComparable = (JsonObject)current.DeepClone();
-        JsonObject sourceComparable = (JsonObject)source.DeepClone();
+        JsonObject currentComparable = (JsonObject)CatalogoSnapshotBiblioteca.ResolverContenidoFuente(current).DeepClone();
+        JsonObject sourceComparable = (JsonObject)CatalogoSnapshotBiblioteca.ResolverContenidoFuente(source).DeepClone();
         currentComparable.Remove("procedenciaRecuperacion");
         sourceComparable.Remove("procedenciaRecuperacion");
         return JsonNode.DeepEquals(currentComparable, sourceComparable);

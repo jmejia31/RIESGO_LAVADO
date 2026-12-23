@@ -2,6 +2,7 @@ import { MetodologiaFormulario } from '../models/matrices-riesgos.models';
 import {
   formatearValorRespuesta,
   construirRespuestasFormularioPersistibles,
+  obtenerCampoMaestroRiesgo,
   normalizarDefinicionFormulario,
   normalizarMetodologiaFormulario,
   normalizarRespuestasFormulario,
@@ -26,6 +27,23 @@ describe('Renderer dinámico — normalización defensiva', () => {
     for (const [entrada, esperado] of casos) {
       expect(normalizarTipoCampoRenderer(entrada).tipo).toBe(esperado);
     }
+  });
+
+  it('resuelve Código de Riesgo como dato maestro de solo lectura y no lo persiste como respuesta', () => {
+    const definicion = normalizarDefinicionFormulario({
+      secciones: [{ clave: 'identificacion', titulo: 'Identificación', campos: [{
+        clave: 'rieCodigo',
+        etiqueta: 'Código de Riesgo',
+        tipo: 'texto',
+        campoCanonicoId: 2,
+        obligatorio: true
+      }] }]
+    });
+    const campo = definicion.secciones[0].campos[0];
+
+    expect(campo).toEqual(expect.objectContaining({ campoCanonicoId: 2, tipo: 'texto', soloLectura: true }));
+    expect(obtenerCampoMaestroRiesgo(campo)).toBe(2);
+    expect(construirRespuestasFormularioPersistibles({ rieCodigo: 'R-005' }, definicion.secciones)).toEqual({});
   });
 
   it('normaliza el campo 32 como proyección vinculada 1:N y no lo persiste como respuesta', () => {

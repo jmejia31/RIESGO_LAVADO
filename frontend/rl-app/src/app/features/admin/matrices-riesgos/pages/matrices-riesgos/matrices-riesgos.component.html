@@ -1543,23 +1543,15 @@
           </button>
         </div>
 
-        @if (esContratoInstitucional6Bloques() || pestanasDinamicasEvaluacion().length > 0) {
+        @if (pestanasDinamicasEvaluacion().length > 0) {
           <nav class="institutional-selection institutional-selection--card mx-5 mt-4 grid gap-2"
-               [ngClass]="esContratoInstitucional6Bloques() ? 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-6' : claseGridPestanasDinamicas(pestanasDinamicasEvaluacion().length)"
-               aria-label="Bloques funcionales de la evaluación"
-               [attr.data-evaluation-dynamic-tabs]="esContratoInstitucional6Bloques() ? null : 'edit'">
-            @if (esContratoInstitucional6Bloques()) {
-              @for (bloque of bloquesEvaluacion; track bloque) {
-                <button type="button" data-ui-control="navigation" class="institutional-selection__item rounded-lg px-3 py-2 text-left text-xs" [attr.aria-pressed]="bloqueEvaluacionActual() === bloque" [attr.aria-current]="bloqueEvaluacionActual() === bloque ? 'step' : null" (click)="irABloqueEvaluacion(bloque)">
-                  {{ tituloBloqueEvaluacion(bloque) }}
-                </button>
-              }
-            } @else {
-              @for (tab of pestanasDinamicasEvaluacion(); track tab.clave) {
-                <button type="button" data-ui-control="navigation" class="institutional-selection__item rounded-lg px-3 py-2 text-left text-xs" [attr.aria-pressed]="indiceSeccionEvaluacionActual() === tab.indice" [attr.aria-current]="indiceSeccionEvaluacionActual() === tab.indice ? 'step' : null" (click)="irASeccionEvaluacion(tab.indice)">
-                  {{ tab.titulo }}
-                </button>
-              }
+               [ngClass]="claseGridPestanasDinamicas(pestanasDinamicasEvaluacion().length)"
+               aria-label="Secciones de la evaluación"
+               data-evaluation-dynamic-tabs="edit">
+            @for (tab of pestanasDinamicasEvaluacion(); track tab.clave) {
+              <button type="button" data-ui-control="navigation" class="institutional-selection__item rounded-lg px-3 py-2 text-left text-xs" [attr.aria-pressed]="indiceSeccionEvaluacionActual() === tab.indice" [attr.aria-current]="indiceSeccionEvaluacionActual() === tab.indice ? 'step' : null" (click)="irASeccionEvaluacion(tab.indice)">
+                {{ tab.titulo }}
+              </button>
             }
           </nav>
         }
@@ -1585,13 +1577,11 @@
           @if (actualizandoCalculo()) { <p class="text-xs text-ihss-700" role="status">Actualizando cálculo institucional…</p> }
           @if (errorCalculoPreview()) { <p class="text-xs text-red-700" role="alert">{{ errorCalculoPreview() }}</p> }
 
-          @if (esContratoInstitucional6Bloques()) {
-          @if (bloqueEvaluacionActual() === 1) {
-          @for (seccion of seccionesDelBloqueActual(); track seccion.clave) {
-            <section class="rounded-xl border border-gray-200 bg-white p-4 space-y-4">
+          @if (seccionDinamicaActual(); as seccion) {
+            <section class="rounded-xl border border-gray-200 bg-white p-4 space-y-4" [attr.data-evaluation-section]="seccion.clave">
               <h4 class="text-sm font-bold text-ihss-900 border-b border-gray-100 pb-2">{{ seccion.titulo }}</h4>
 
-              <div class="grid gap-4" [style.grid-template-columns]="'repeat(' + (seccion.columnasPorFila || 2) + ', minmax(0, 1fr))'">
+              <div class="grid gap-4" [style.grid-template-columns]="'repeat(' + (seccion.columnasPorFila || 1) + ', minmax(0, 1fr))'">
                 @for (campo of seccion.campos; track campo.clave) {
                   <app-dynamic-field-renderer
                     [campo]="campo"
@@ -1602,131 +1592,19 @@
                     [controlesRevision]="controlesVinculadosRevision()"
                     [proyeccion]="proyeccionEvaluacion()"
                     idPrefix="campo-edit"
+                    [style.grid-column]="'span ' + (campo.anchoColumnas || 1) + ' / span ' + (campo.anchoColumnas || 1)"
+                    [attr.data-evaluation-field]="campo.clave"
                     (valorChange)="actualizarRespuesta(campo, $event)" />
                 }
               </div>
             </section>
-          }
-          }
-
-          @if (bloqueEvaluacionActual() === 2 && evaluacionSeleccionada(); as evaluation) {
-            @for (seccion of seccionesDelBloqueActual(); track seccion.clave) {
-              <section class="rounded-xl border border-gray-200 bg-white p-4 space-y-3">
-                <h4 class="text-sm font-bold text-ihss-900 border-b border-gray-100 pb-2">{{ seccion.titulo }}</h4>
-                <div class="grid gap-4" [style.grid-template-columns]="'repeat(' + (seccion.columnasPorFila || 1) + ', minmax(0, 1fr))'">
-                  @for (campo of seccion.campos; track campo.clave) {
-                    <app-dynamic-field-renderer
-                      [campo]="campo"
-                      [valor]="valorRespuesta(campo)"
-                      [opcionesCatalogo]="opcionesCatalogo(campo)"
-                      [modoLectura]="true"
-                      [evaluacionId]="evaluation.evaId"
-                      [controlesRevision]="controlesVinculadosRevision()"
-                      [proyeccion]="proyeccionEvaluacion()"
-                      idPrefix="campo-controles-vinculados" />
-                  }
-                </div>
-              </section>
-            }
-            <app-matrices-riesgos-mitigacion [evaluacionIdInicial]="evaluation.evaId" modo="controles" (persisted)="refrescarProyeccionEvaluacion()" />
-          }
-
-          @if (bloqueEvaluacionActual() === 3) {
-            <section class="space-y-4" aria-labelledby="titulo-bloque-residual">
-              <h4 id="titulo-bloque-residual" class="text-base font-bold text-slate-900">{{ tituloBloqueEvaluacion(3) }}</h4>
-              @if (cargandoProyeccionEvaluacion()) { <p role="status">Actualizando cálculo institucional…</p> }
-              <div class="grid gap-3 sm:grid-cols-2">
-                @for (campo of camposResidualMatriz; track campo.ordinal) {
-                  <article class="rounded-xl border border-slate-200 bg-slate-50 p-3" [attr.data-matrix-field]="campo.ordinal">
-                    <h5 class="text-xs font-semibold text-slate-600">{{ campo.label }}</h5>
-                    <p class="mt-1 break-words text-sm font-semibold text-slate-900">{{ valorProyeccion(campo.ordinal) ?? '' }}</p>
-                  </article>
-                }
-              </div>
-              @for (seccion of seccionesDelBloqueActual(); track seccion.clave) {
-                <div class="grid gap-4 sm:grid-cols-2">
-                  @for (campo of seccion.campos; track campo.clave) {
-                    <app-dynamic-field-renderer [campo]="campo" [valor]="valorRespuesta(campo)" [opcionesCatalogo]="opcionesCatalogo(campo)" [validationError]="errorCampoEditor(campo)" [evaluacionId]="evaluacionSeleccionada()?.evaId ?? null" [controlesRevision]="controlesVinculadosRevision()" [proyeccion]="proyeccionEvaluacion()" idPrefix="campo-edit" (valorChange)="actualizarRespuesta(campo, $event)" />
-                  }
-                </div>
+            @if (evaluacionSeleccionada(); as evaluation) {
+              @if (seccionIncluyeComponenteVinculado(seccion, 'controles-vinculados')) {
+                <app-matrices-riesgos-mitigacion [evaluacionIdInicial]="evaluation.evaId" modo="controles" (persisted)="refrescarProyeccionEvaluacion()" />
               }
-            </section>
-          }
-
-          @if (bloqueEvaluacionActual() === 4 && evaluacionSeleccionada(); as evaluation) {
-            @for (seccion of seccionesDelBloqueActual(); track seccion.clave) {
-              <section class="rounded-xl border border-gray-200 bg-white p-4 space-y-3">
-                <h4 class="text-sm font-bold text-ihss-900 border-b border-gray-100 pb-2">{{ seccion.titulo }}</h4>
-                <div class="grid gap-4" [style.grid-template-columns]="'repeat(' + (seccion.columnasPorFila || 2) + ', minmax(0, 1fr))'">
-                  @for (campo of seccion.campos; track campo.clave) {
-                    <app-dynamic-field-renderer
-                      [campo]="campo"
-                      [valor]="valorRespuesta(campo)"
-                      [opcionesCatalogo]="opcionesCatalogo(campo)"
-                      [modoLectura]="true"
-                      [evaluacionId]="evaluation.evaId"
-                      [controlesRevision]="controlesVinculadosRevision()"
-                      [proyeccion]="proyeccionEvaluacion()"
-                      idPrefix="campo-mitigacion-vinculado" />
-                  }
-                </div>
-              </section>
-            }
-            <app-matrices-riesgos-mitigacion [evaluacionIdInicial]="evaluation.evaId" modo="planes" (persisted)="refrescarProyeccionEvaluacion()" />
-          }
-
-          @if (bloqueEvaluacionActual() === 5) {
-            <section class="space-y-4" aria-labelledby="titulo-bloque-calculos">
-              <h4 id="titulo-bloque-calculos" class="text-base font-bold text-slate-900">{{ tituloBloqueEvaluacion(5) }}</h4>
-              <button type="button" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold" [attr.aria-expanded]="detalleCalculosExpandido()" [attr.aria-label]="detalleCalculosExpandido() ? 'Ocultar detalle de cálculos' : 'Mostrar detalle de cálculos'" [attr.title]="detalleCalculosExpandido() ? 'Ocultar detalle' : 'Mostrar detalle'" (click)="detalleCalculosExpandido.update(value => !value)">
-                <app-action-icon [action]="detalleCalculosExpandido() ? 'collapse' : 'expand'"></app-action-icon>
-                {{ detalleCalculosExpandido() ? 'Ocultar detalle' : 'Mostrar detalle' }}
-              </button>
-              @if (detalleCalculosExpandido()) {
-                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  @for (campo of camposBloque5Matriz; track campo.ordinal) {
-                    <article class="rounded-xl border border-slate-200 bg-slate-50 p-3" [attr.data-matrix-field]="campo.ordinal">
-                      <h5 class="text-xs font-semibold text-slate-600">{{ etiquetaCampoBloque5Evaluacion(campo) }}</h5>
-                      <p class="mt-1 break-words font-mono text-sm text-slate-900">{{ valorProyeccion(campo.ordinal) ?? '' }}</p>
-                    </article>
-                  }
-                </div>
+              @if (seccionIncluyeComponenteVinculado(seccion, 'mitigacion-vinculada')) {
+                <app-matrices-riesgos-mitigacion [evaluacionIdInicial]="evaluation.evaId" modo="planes" (persisted)="refrescarProyeccionEvaluacion()" />
               }
-            </section>
-          }
-
-          @if (bloqueEvaluacionActual() === 6) {
-            <section aria-labelledby="titulo-bloque-seguimiento">
-              <h4 id="titulo-bloque-seguimiento" class="mb-3 text-base font-bold text-slate-900">{{ tituloBloqueEvaluacion(6) }}</h4>
-              @if (evaluacionSeleccionada(); as evaluation) {
-                <app-matrices-riesgos-monitoreo-operativo [evaluacionIdInicial]="evaluation.evaId" (persisted)="refrescarProyeccionEvaluacion()" />
-              } @else {
-                <p class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">El seguimiento estará disponible después del primer guardado de la evaluación.</p>
-              }
-            </section>
-          }
-          } @else {
-            @if (seccionDinamicaActual(); as seccion) {
-              <section class="rounded-xl border border-gray-200 bg-white p-4 space-y-4" [attr.data-evaluation-section]="seccion.clave">
-                <h4 class="text-sm font-bold text-ihss-900 border-b border-gray-100 pb-2">{{ seccion.titulo }}</h4>
-
-                <div class="grid gap-4" [style.grid-template-columns]="'repeat(' + (seccion.columnasPorFila || 2) + ', minmax(0, 1fr))'">
-                  @for (campo of seccion.campos; track campo.clave) {
-                    <app-dynamic-field-renderer
-                      [campo]="campo"
-                      [valor]="valorRespuesta(campo)"
-                      [opcionesCatalogo]="opcionesCatalogo(campo)"
-                      [validationError]="errorCampoEditor(campo)"
-                      [evaluacionId]="evaluacionSeleccionada()?.evaId ?? null"
-                      [controlesRevision]="controlesVinculadosRevision()"
-                      [proyeccion]="proyeccionEvaluacion()"
-                      idPrefix="campo-edit"
-                      [style.grid-column]="'span ' + (campo.anchoColumnas || 1) + ' / span ' + (campo.anchoColumnas || 1)"
-                      [attr.data-evaluation-field]="campo.clave"
-                      (valorChange)="actualizarRespuesta(campo, $event)" />
-                  }
-                </div>
-              </section>
             }
           }
         </div>
@@ -1736,11 +1614,11 @@
             <app-action-icon action="cancel"></app-action-icon>
           </button>
           <button type="button" class="modal-action-icon modal-action-icon--secondary" title="Guardar borrador" aria-label="Guardar borrador" [disabled]="guardando()" (click)="guardarBorradorEvaluacion()"><app-action-icon action="save"></app-action-icon></button>
-          <button type="button" class="modal-action-icon modal-action-icon--secondary" title="Ir al bloque anterior" aria-label="Ir al bloque anterior" [disabled]="guardando() || !puedeVolverPasoEvaluacion()" (click)="volverBloqueEvaluacion()"><app-action-icon action="back"></app-action-icon></button>
-          <button type="button" title="Continuar al siguiente bloque" aria-label="Continuar al siguiente bloque"
+          <button type="button" class="modal-action-icon modal-action-icon--secondary" title="Ir a la sección anterior" aria-label="Ir a la sección anterior" [disabled]="guardando() || !puedeVolverPasoEvaluacion()" (click)="volverSeccionEvaluacion()"><app-action-icon action="back"></app-action-icon></button>
+          <button type="button" title="Continuar a la siguiente sección" aria-label="Continuar a la siguiente sección"
                   class="modal-action-icon modal-action-icon--primary"
                   [disabled]="guardando() || !puedeContinuarPasoEvaluacion()"
-                  (click)="continuarBloqueEvaluacion()">
+                  (click)="continuarSeccionEvaluacion()">
             <app-action-icon action="next"></app-action-icon>
           </button>
         </div>
@@ -1880,23 +1758,15 @@
           </button>
         </div>
 
-        @if (esContratoInstitucional6Bloques() || pestanasDinamicasEvaluacion().length > 0) {
+        @if (pestanasDinamicasEvaluacion().length > 0) {
           <nav class="institutional-selection institutional-selection--card mx-5 mt-4 grid gap-2"
-               [ngClass]="esContratoInstitucional6Bloques() ? 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-6' : claseGridPestanasDinamicas(pestanasDinamicasEvaluacion().length)"
-               aria-label="Bloques funcionales de la evaluación"
-               [attr.data-evaluation-dynamic-tabs]="esContratoInstitucional6Bloques() ? null : 'create'">
-            @if (esContratoInstitucional6Bloques()) {
-              @for (bloque of bloquesEvaluacion; track bloque) {
-                <button type="button" data-ui-control="navigation" class="institutional-selection__item rounded-lg px-3 py-2 text-left text-xs" [attr.aria-pressed]="bloqueEvaluacionActual() === bloque" [attr.aria-current]="bloqueEvaluacionActual() === bloque ? 'step' : null" (click)="irABloqueEvaluacion(bloque)">
-                  {{ tituloBloqueEvaluacion(bloque) }}
-                </button>
-              }
-            } @else {
-              @for (tab of pestanasDinamicasEvaluacion(); track tab.clave) {
-                <button type="button" data-ui-control="navigation" class="institutional-selection__item rounded-lg px-3 py-2 text-left text-xs" [attr.aria-pressed]="indiceSeccionEvaluacionActual() === tab.indice" [attr.aria-current]="indiceSeccionEvaluacionActual() === tab.indice ? 'step' : null" (click)="irASeccionEvaluacion(tab.indice)">
-                  {{ tab.titulo }}
-                </button>
-              }
+               [ngClass]="claseGridPestanasDinamicas(pestanasDinamicasEvaluacion().length)"
+               aria-label="Secciones de la evaluación"
+               data-evaluation-dynamic-tabs="create">
+            @for (tab of pestanasDinamicasEvaluacion(); track tab.clave) {
+              <button type="button" data-ui-control="navigation" class="institutional-selection__item rounded-lg px-3 py-2 text-left text-xs" [attr.aria-pressed]="indiceSeccionEvaluacionActual() === tab.indice" [attr.aria-current]="indiceSeccionEvaluacionActual() === tab.indice ? 'step' : null" (click)="irASeccionEvaluacion(tab.indice)">
+                {{ tab.titulo }}
+              </button>
             }
           </nav>
         }
@@ -1978,62 +1848,34 @@
             </div>
           }
 
-          @if (esContratoInstitucional6Bloques()) {
-            @for (seccion of seccionesDelBloqueActual(); track seccion.clave) {
-              <section class="rounded-xl border border-gray-200 bg-white p-4 space-y-4" [attr.data-evaluation-section]="seccion.clave">
-                <h4 class="text-sm font-bold text-ihss-900 border-b border-gray-100 pb-2">{{ seccion.titulo }}</h4>
+          @if (seccionDinamicaActual(); as seccion) {
+            <section class="rounded-xl border border-gray-200 bg-white p-4 space-y-4" [attr.data-evaluation-section]="seccion.clave">
+              <h4 class="text-sm font-bold text-ihss-900 border-b border-gray-100 pb-2">{{ seccion.titulo }}</h4>
 
-                <div class="grid gap-4"
-                     [style.grid-template-columns]="'repeat(' + (seccion.columnasPorFila || 1) + ', minmax(0, 1fr))'">
-                  @for (campo of seccion.campos; track campo.clave) {
-                    <app-dynamic-field-renderer
-                      [campo]="campo"
-                      [valor]="valorRespuesta(campo)"
-                      [opcionesCatalogo]="opcionesCatalogo(campo)"
-                      [validationError]="errorCampoEditor(campo)"
-                      [evaluacionId]="evaluacionSeleccionada()?.evaId ?? null"
-                      [controlesRevision]="controlesVinculadosRevision()"
-                      [proyeccion]="proyeccionEvaluacion()"
-                      idPrefix="campo-new"
-                      [style.grid-column]="'span ' + (campo.anchoColumnas || 1) + ' / span ' + (campo.anchoColumnas || 1)"
-                      [attr.data-evaluation-field]="campo.clave"
-                      (valorChange)="actualizarRespuesta(campo, $event)" />
-                  }
-                </div>
-              </section>
-            }
-
-            @if ([2, 4, 6].includes(bloqueEvaluacionActual())) {
-              <p class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">Guarde el borrador explícitamente para habilitar la administración de controles, planes y seguimiento.</p>
-            } @else if (bloqueEvaluacionActual() === 5) {
-              <p class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">Los cálculos se actualizan como vista previa mientras completa la evaluación. Navegar entre bloques no guarda los cambios.</p>
-            }
-          } @else {
-            @if (seccionDinamicaActual(); as seccion) {
-              <section class="rounded-xl border border-gray-200 bg-white p-4 space-y-4" [attr.data-evaluation-section]="seccion.clave">
-                <h4 class="text-sm font-bold text-ihss-900 border-b border-gray-100 pb-2">{{ seccion.titulo }}</h4>
-
-                <div class="grid gap-4"
-                     [style.grid-template-columns]="'repeat(' + (seccion.columnasPorFila || 1) + ', minmax(0, 1fr))'">
-                  @for (campo of seccion.campos; track campo.clave) {
-                    <app-dynamic-field-renderer
-                      [campo]="campo"
-                      [valor]="valorRespuesta(campo)"
-                      [opcionesCatalogo]="opcionesCatalogo(campo)"
-                      [validationError]="errorCampoEditor(campo)"
-                      [evaluacionId]="evaluacionSeleccionada()?.evaId ?? null"
-                      [controlesRevision]="controlesVinculadosRevision()"
-                      [proyeccion]="proyeccionEvaluacion()"
-                      idPrefix="campo-new"
-                      [style.grid-column]="'span ' + (campo.anchoColumnas || 1) + ' / span ' + (campo.anchoColumnas || 1)"
-                      [attr.data-evaluation-field]="campo.clave"
-                      (valorChange)="actualizarRespuesta(campo, $event)" />
-                  }
-                </div>
-              </section>
+              <div class="grid gap-4"
+                   [style.grid-template-columns]="'repeat(' + (seccion.columnasPorFila || 1) + ', minmax(0, 1fr))'">
+                @for (campo of seccion.campos; track campo.clave) {
+                  <app-dynamic-field-renderer
+                    [campo]="campo"
+                    [valor]="valorRespuesta(campo)"
+                    [opcionesCatalogo]="opcionesCatalogo(campo)"
+                    [validationError]="errorCampoEditor(campo)"
+                    [evaluacionId]="evaluacionSeleccionada()?.evaId ?? null"
+                    [controlesRevision]="controlesVinculadosRevision()"
+                    [proyeccion]="proyeccionEvaluacion()"
+                    idPrefix="campo-new"
+                    [style.grid-column]="'span ' + (campo.anchoColumnas || 1) + ' / span ' + (campo.anchoColumnas || 1)"
+                    [attr.data-evaluation-field]="campo.clave"
+                    (valorChange)="actualizarRespuesta(campo, $event)" />
+                }
+              </div>
+            </section>
+          }
+          @if (seccionDinamicaActual(); as seccion) {
+            @if (!evaluacionSeleccionada() && (seccionIncluyeComponenteVinculado(seccion, 'controles-vinculados') || seccionIncluyeComponenteVinculado(seccion, 'mitigacion-vinculada'))) {
+              <p class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">Guarde el borrador para habilitar la gestión de los recursos vinculados configurados en esta sección.</p>
             }
           }
-
           @if (familiaNuevaSeleccionada() && versionVigente() && seccionesModal().length === 0) {
             <p class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800" role="status">
               La versión activa de la familia seleccionada no contiene secciones configuradas para esta evaluación.
@@ -2049,12 +1891,12 @@
           <button type="button" class="modal-action-icon modal-action-icon--neutral" title="Cancelar nueva evaluación" aria-label="Cancelar nueva evaluación" (click)="cerrarModalNuevaEvaluacion()">
             <app-action-icon action="cancel"></app-action-icon>
           </button>
-          <button type="button" class="modal-action-icon modal-action-icon--secondary" title="Ir al bloque anterior" aria-label="Ir al bloque anterior" [disabled]="guardando() || !puedeVolverPasoEvaluacion()" (click)="volverBloqueEvaluacion()"><app-action-icon action="back"></app-action-icon></button>
+          <button type="button" class="modal-action-icon modal-action-icon--secondary" title="Ir a la sección anterior" aria-label="Ir a la sección anterior" [disabled]="guardando() || !puedeVolverPasoEvaluacion()" (click)="volverSeccionEvaluacion()"><app-action-icon action="back"></app-action-icon></button>
           <button type="button" class="modal-action-icon modal-action-icon--secondary" title="Guardar borrador" aria-label="Guardar borrador" [disabled]="guardando()" (click)="guardarBorradorEvaluacion()"><app-action-icon action="save"></app-action-icon></button>
-          <button type="button" title="Continuar al siguiente bloque" aria-label="Continuar al siguiente bloque"
+          <button type="button" title="Continuar a la siguiente sección" aria-label="Continuar a la siguiente sección"
                   class="modal-action-icon modal-action-icon--primary"
                   [disabled]="guardando() || !puedeContinuarPasoEvaluacion()"
-                  (click)="continuarBloqueEvaluacion()">
+                  (click)="continuarSeccionEvaluacion()">
                   <app-action-icon action="next"></app-action-icon>
           </button>
         </div>

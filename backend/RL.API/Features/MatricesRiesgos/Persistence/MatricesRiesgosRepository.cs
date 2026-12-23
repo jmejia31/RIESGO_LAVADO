@@ -252,7 +252,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         };
         foreach (JsonObject snapshot in entries)
         {
-            JsonObject? metadata = snapshot["metadatosOriginales"] as JsonObject;
+            JsonObject? metadata = CatalogoSnapshotBiblioteca.ResolverMetadatosIdentidad(snapshot);
             if (!TryReadCatalogId(metadata, out long catalogId)) continue;
             await using var check = CrearComando(
                 "SELECT CAT_ACTIVO,CAT_CODIGO FROM RL_MR_CATALOGOS WHERE CAT_ID=:id FOR UPDATE", conn, trans);
@@ -356,7 +356,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                     || !string.Equals(snapshot.Nombre, name, StringComparison.Ordinal))
                     throw new InvalidOperationException($"La revisión del catálogo {code} no coincide con su identidad física.");
                 JsonObject exactSnapshot = (JsonObject)snapshot.Snapshot.DeepClone();
-                JsonObject identityMetadata = exactSnapshot["metadatosOriginales"] as JsonObject ?? new JsonObject();
+                JsonObject identityMetadata = CatalogoSnapshotBiblioteca.ObtenerOCrearMetadatosIdentidad(exactSnapshot);
                 identityMetadata["catalogoId"] = id;
                 identityMetadata["catalogoVersion"] = revision;
                 identityMetadata["catalogoHash"] = revisionHash;
@@ -367,7 +367,6 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 if (rolSemantico is null) identityMetadata.Remove("rolSemantico");
                 else identityMetadata["rolSemantico"] = rolSemantico;
                 identityMetadata["estadoAprobacion"] = state;
-                exactSnapshot["metadatosOriginales"] = identityMetadata;
                 exactApprovedSnapshots.Add((code, exactSnapshot));
                 // A catalog is a shared capture resource once its owning draft
                 // save has committed. DRAFT here means reusable configuration,
@@ -759,7 +758,10 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             if (persistido is null || !persistido.Activo) continue;
             if (snapshot["metadatosOriginales"] is not null and not JsonObject)
                 throw new InvalidOperationException($"Los metadatos de identidad del catálogo {codigo} tienen un formato inválido.");
-            JsonObject metadata = snapshot["metadatosOriginales"] as JsonObject ?? new JsonObject();
+            JsonObject contentSnapshot = CatalogoSnapshotBiblioteca.ResolverContenidoFuente(snapshot);
+            if (contentSnapshot["metadatosOriginales"] is not null and not JsonObject)
+                throw new InvalidOperationException($"Los metadatos de origen del catálogo {codigo} tienen un formato inválido.");
+            JsonObject metadata = CatalogoSnapshotBiblioteca.ObtenerOCrearMetadatosIdentidad(snapshot);
             if (metadata.ContainsKey("catalogoId") && !TryReadCatalogId(metadata, out _))
                 throw new InvalidOperationException($"La identidad física del catálogo {codigo} tiene un formato inválido; no se reasignó.");
             if (TryReadCatalogId(metadata, out long metadataCatalogId) && metadataCatalogId != persistido.Id)
@@ -795,7 +797,6 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             metadata["catalogoId"] = persistido.Id;
             metadata["catalogoVersion"] = revision.Version;
             metadata["catalogoHash"] = revision.Hash;
-            snapshot["metadatosOriginales"] = metadata;
         }
 
         return root.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
@@ -815,7 +816,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         await using var command = CrearComando(sql, conn, trans);
         command.Parameters.Add(new OracleParameter("id", catalogoId));
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        JsonObject? declaredMetadata = catalogo.Snapshot["metadatosOriginales"] as JsonObject;
+        JsonObject? declaredMetadata = CatalogoSnapshotBiblioteca.ResolverMetadatosIdentidad(catalogo.Snapshot);
         int? declaredVersion = declaredMetadata?["catalogoVersion"] is JsonValue verVal && verVal.TryGetValue<int>(out int parsedVer)
             ? parsedVer : null;
         string? declaredHash = declaredMetadata?["catalogoHash"] is JsonValue hashVal && hashVal.TryGetValue<string>(out string? parsedHash) && !string.IsNullOrWhiteSpace(parsedHash)
@@ -1423,7 +1424,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 throw new InvalidOperationException($"El catálogo {nuevo.Codigo} está inactivo; editar un borrador histórico no puede reactivarlo.");
             }
 
-            if (TryReadCatalogId(nuevo.Snapshot["metadatosOriginales"] as JsonObject ?? new JsonObject(), out long snapshotCatalogId)
+            if (TryReadCatalogId(CatalogoSnapshotBiblioteca.ResolverMetadatosIdentidad(nuevo.Snapshot) ?? new JsonObject(), out long snapshotCatalogId)
                 && snapshotCatalogId != persistido.Id
                 && await EsVersionHistoricaRetiradaAsync(conn, trans, snapshotCatalogId, nuevo.Codigo, cancellationToken))
             {
@@ -5153,9 +5154,18 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         string versionJson = jsonObj.ToString()!;
         if (!TryExtraerReferenciaRegla(versionJson, out ReferenciaReglaDeclarada? referencia))
         {
+            const string sqlVinculaciones = @"
+                SELECT COUNT(*)
+                  FROM RL_MR_FORMULA_USOS
+                 WHERE FUS_VERSION_FORMULARIO_ID = :versionId";
+            await using var cmdVinculaciones = CrearComando(sqlVinculaciones, conn, transaction);
+            cmdVinculaciones.Parameters.Add(new OracleParameter("versionId", versionFormularioId));
+            object? vinculacionesObj = await cmdVinculaciones.ExecuteScalarAsync();
+            bool tieneVinculacionesGobernadas = vinculacionesObj is not null
+                && Convert.ToInt64(vinculacionesObj, System.Globalization.CultureInfo.InvariantCulture) > 0;
             EvaluationCalculationClassification contract =
-                EvaluationCalculationContractClassifier.Classify(versionJson, hasGovernedBindings: false);
-            if (contract.Mode == EvaluationCalculationMode.SinCalculo)
+                EvaluationCalculationContractClassifier.Classify(versionJson, tieneVinculacionesGobernadas);
+            if (contract.Mode is EvaluationCalculationMode.SinCalculo or EvaluationCalculationMode.Gobernado)
             {
                 return null;
             }

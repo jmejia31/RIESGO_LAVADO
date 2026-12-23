@@ -101,6 +101,16 @@ public sealed class DynamicEvaluationWithoutCalculationTests
             EvaluationCalculationMode.Gobernado,
             EvaluationCalculationContractClassifier.Classify(PruebaV1TwoSectionsEightFieldsJson, true).Mode);
 
+        const string centralFormulaWithoutLegacyRule = """
+        {"secciones":[{"clave":"calculo","campos":[{"clave":"resultado","tipo":"formula","formulaModo":"central","formulaCodigo":"F01","formulaVersionId":12}]}]}
+        """;
+        Assert.Equal(
+            EvaluationCalculationMode.Gobernado,
+            EvaluationCalculationContractClassifier.Classify(centralFormulaWithoutLegacyRule, hasGovernedBindings: true).Mode);
+        Assert.Equal(
+            EvaluationCalculationMode.Inconsistente,
+            EvaluationCalculationContractClassifier.Classify(centralFormulaWithoutLegacyRule, hasGovernedBindings: false).Mode);
+
         string brokenFormulaField = """{"secciones":[{"clave":"s1","campos":[{"clave":"calc","tipo":"formula"}]}]}""";
         Assert.Equal(
             EvaluationCalculationMode.Inconsistente,

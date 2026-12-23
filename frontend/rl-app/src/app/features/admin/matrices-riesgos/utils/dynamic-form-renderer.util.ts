@@ -28,7 +28,7 @@ export interface TipoCampoNormalizado {
   tipoOriginal: string | null;
 }
 
-export type CampoMaestroRiesgo = 8 | 9;
+export type CampoMaestroRiesgo = 2 | 8 | 9;
 
 function claveTecnica(valor: unknown): string {
   return textoLimpio(valor)
@@ -40,7 +40,7 @@ function claveTecnica(valor: unknown): string {
 
 /** Identifica los campos institucionales que se leen desde RL_MR_RIESGOS. */
 export function obtenerCampoMaestroRiesgo(campo: Pick<CampoFormulario, 'campoCanonicoId' | 'clave' | 'etiqueta' | 'soloLectura'>): CampoMaestroRiesgo | null {
-  if (campo.campoCanonicoId === 8 || campo.campoCanonicoId === 9) {
+  if (campo.campoCanonicoId === 2 || campo.campoCanonicoId === 8 || campo.campoCanonicoId === 9) {
     return campo.campoCanonicoId;
   }
 
@@ -208,8 +208,8 @@ function normalizarCampo(valor: unknown, clavesUsadas: Set<string>): CampoFormul
   const claveRenderizada = definicionMitigacion?.clave ?? clave;
 
   const soloLecturaConfigurado = booleanoSeguro(primerValor(raw, ['soloLectura', 'readOnly']));
-  const esCampoMaestro = campoCanonicoId === 8 || campoCanonicoId === 9;
-  const tipoInstitucional = campoCanonicoId === 8
+  const esCampoMaestro = campoCanonicoId === 2 || campoCanonicoId === 8 || campoCanonicoId === 9;
+  const tipoInstitucional = campoCanonicoId === 2 || campoCanonicoId === 8
     ? 'texto'
     : campoCanonicoId === 9
       ? 'texto-largo'

@@ -37,7 +37,7 @@ import {
 } from '../../models/matrices-riesgos.models';
 import { CrearFormulaUsoDto, FormulaManualRegistroDto, FormulaVersionSelectorOption, RegistrarFormulasManualesDto } from '../../models/calculo-configuracion.models';
 import { FormBuilderModel, FormulaCoincidenciaEstado, construirCampoCanonicoBuilderModel, normalizarJsonABuilderModel, serializarBuilderModelAJson } from '../../models/form-builder.models';
-import { obtenerCampoCanonico, obtenerCampoCanonicoPorClave, obtenerTituloBloqueInstitucional } from '../../models/campo-canonico-registry';
+import { obtenerCampoCanonico, obtenerTituloBloqueInstitucional } from '../../models/campo-canonico-registry';
 import { ControlRiesgoDto, MatrizBloque6Dto, MitigacionBloque4Dto, PlanMitigacionDto, RiesgoDto } from '../../models/matrices-riesgos-fase11.models';
 import { GlobalHttpStateService } from '../../../../../core/services/global-http-state.service';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
@@ -85,11 +85,9 @@ import { SortableTableHeaderComponent, SortDirection } from '../../../../../shar
 import { ReportPreviewService } from '../../../../../shared/report-preview/report-preview.service';
 import { mensajeUsuarioSeguro } from '../../../../../shared/notification/user-message.util';
 import { MatricesRiesgosMitigacionComponent } from '../../components/matrices-riesgos-mitigacion/matrices-riesgos-mitigacion.component';
-import { MatricesRiesgosMonitoreoOperativoComponent } from '../../components/matrices-riesgos-monitoreo-operativo/matrices-riesgos-monitoreo-operativo.component';
 import { EvaluacionDetalleDinamicoComponent } from '../../components/evaluacion-detalle-dinamico/evaluacion-detalle-dinamico.component';
 import { DynamicEvaluationProjectionDto } from '../../models/dynamic-evaluation-projection.models';
 
-type BloqueEvaluacion = 1 | 2 | 3 | 4 | 5 | 6;
 type EstadoCargaWorkflow = 'LOADING' | 'SUCCESS_WITH_DATA' | 'SUCCESS_EMPTY' | 'ERROR';
 
 const FORMULA_VERSION_REQUEST_CONCURRENCY = 4;
@@ -97,7 +95,7 @@ const FORMULA_VERSION_REQUEST_CONCURRENCY = 4;
 @Component({
   selector: 'app-matrices-riesgos',
   standalone: true,
-  imports: [ActionIconComponent, InstitutionalTooltipDirective, BoundedSelectComponent, DataPaginationComponent, PageSizeSelectorComponent, SortableTableHeaderComponent, CommonModule, FormsModule, FormBuilderComponent, DynamicFieldRendererComponent, MatricesRiesgosMitigacionComponent, MatricesRiesgosMonitoreoOperativoComponent, EvaluacionDetalleDinamicoComponent],
+  imports: [ActionIconComponent, InstitutionalTooltipDirective, BoundedSelectComponent, DataPaginationComponent, PageSizeSelectorComponent, SortableTableHeaderComponent, CommonModule, FormsModule, FormBuilderComponent, DynamicFieldRendererComponent, MatricesRiesgosMitigacionComponent, EvaluacionDetalleDinamicoComponent],
   templateUrl: './matrices-riesgos.component.html',
   styleUrl: './matrices-riesgos.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -552,12 +550,10 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   readonly modalEditarAbierto = signal<boolean>(false);
   readonly modalSeguimientoAbierto = signal<boolean>(false);
   readonly modalNuevaEvaluacionAbierto = signal<boolean>(false);
-  readonly bloqueEvaluacionActual = signal<BloqueEvaluacion>(1);
   readonly indiceSeccionEvaluacionActual = signal<number>(0);
   readonly erroresValidacionBloque = signal<Record<string, string>>({});
   readonly proyeccionEvaluacion = signal<InstitutionalEvaluationProjectionDto | null>(null);
   readonly cargandoProyeccionEvaluacion = signal(false);
-  readonly detalleCalculosExpandido = signal(false);
   readonly calculoPreview = signal<CalculoPreviewEvaluacionDto | null>(null);
   readonly actualizandoCalculo = signal(false);
   readonly errorCalculoPreview = signal<string | null>(null);
@@ -570,67 +566,6 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   readonly filtroEstado = signal('');
   readonly riesgoId = signal(0);
   readonly respuestas = signal<RespuestasFormulario>({});
-
-  readonly bloquesEvaluacion: readonly BloqueEvaluacion[] = [1, 2, 3, 4, 5, 6];
-
-  private esCodigoContratoInstitucional6Bloques(codigo: string | null | undefined): boolean {
-    const limpio = (codigo ?? '').trim().toUpperCase();
-    return limpio === 'MATRIZ_RIESGOS_LAFT'
-      || limpio === 'MATRIZ_RIESGOS_LAFT_V1'
-      || limpio === 'FORM_MATRIZ_LAFT'
-      || limpio === 'MATRIZ_LAFT'
-      || limpio === 'MP01'
-      || limpio === 'BLOCK7_FAMILIA';
-  }
-
-  readonly esContratoInstitucional6Bloques = computed<boolean>(() => {
-    if (!this.modalNuevaEvaluacionAbierto() && !this.modalEditarAbierto()) {
-      return true;
-    }
-
-    const esEdicion = this.evaluacionSeleccionada() !== null || this.modalEditarAbierto();
-    const codigosActivos = esEdicion
-      ? [
-          this.versionHistorica()?.verCodigo,
-          this.metodologiaHistorica()?.codigo,
-          this.evaluacionResumenSeleccionada()?.versionCodigo
-        ]
-      : [
-          this.versionVigente()?.verCodigo,
-          this.metodologia()?.codigo,
-          this.familiaSeleccionada()
-        ];
-    if (codigosActivos.some(c => this.esCodigoContratoInstitucional6Bloques(c))) {
-      return true;
-    }
-
-    const secciones = this.seccionesModal();
-    if (secciones.length === 0) {
-      return false;
-    }
-
-    let tieneFrecuenciaInherente = false;
-    let tieneImpactoInherente = false;
-    for (const seccion of secciones) {
-      const claveSec = (seccion.clave ?? '').trim().toLowerCase();
-      if (claveSec === 'bloque_2' || claveSec === 'bloque_3' || claveSec === 'bloque_4'
-        || claveSec === 'bloque_5' || claveSec === 'bloque_6') {
-        return true;
-      }
-      for (const campo of seccion.campos) {
-        if (campo.campoCanonicoId === 32
-          || campo.tipo === 'controles-vinculados'
-          || campo.tipo === 'mitigacion-vinculada') {
-          return true;
-        }
-        const claveCampo = (campo.clave ?? '').trim().toLowerCase();
-        if (claveCampo === 'frecuencia_inherente') tieneFrecuenciaInherente = true;
-        if (claveCampo === 'impacto_inherente') tieneImpactoInherente = true;
-      }
-    }
-
-    return tieneFrecuenciaInherente && tieneImpactoInherente;
-  });
 
   readonly pestanasDinamicasEvaluacion = computed<Array<{
     indice: number;
@@ -659,6 +594,15 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     return secciones[indice] ?? null;
   });
 
+  readonly requiereProyeccionInstitucional = computed(() =>
+    this.seccionesModal().some(seccion => seccion.campos.some(campo =>
+      (this.campoContrato(campo) !== undefined
+        && (campo.tipo === 'formula' || Boolean(campo.formula?.trim()) || campo.soloLectura || campo.persistirRespuesta === false))
+      || campo.tipo === 'controles-vinculados'
+      || campo.tipo === 'mitigacion-vinculada'
+    ))
+  );
+
   claseGridPestanasDinamicas(cantidad: number): string {
     if (cantidad <= 1) return 'grid-cols-1';
     if (cantidad === 2) return 'grid-cols-1 sm:grid-cols-2';
@@ -668,118 +612,10 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   }
 
   private formularioActualTieneCalculos(): boolean {
-    if (this.esContratoInstitucional6Bloques()) return true;
     return this.seccionesModal().some(sec =>
       sec.campos.some(campo => campo.tipo === 'formula' || Boolean(campo.formula?.trim()))
     );
   }
-
-  private resolverVersionIdAplicablePresentacion(): number | null {
-    return this.evaluacionSeleccionada()?.evaVersionId
-      ?? this.evaluacionResumenSeleccionada()?.evaVersionId
-      ?? this.metodologiaHistorica()?.versionFormularioId
-      ?? this.versionHistorica()?.verId
-      ?? this.versionVigente()?.verId
-      ?? null;
-  }
-
-  private seccionesPresentacionAplicables(): readonly SeccionFormulario[] {
-    const versionIdAplicable = this.resolverVersionIdAplicablePresentacion();
-    const metHist = this.metodologiaHistorica();
-    if (metHist?.secciones?.length
-      && (versionIdAplicable === null || metHist.versionFormularioId === versionIdAplicable)) {
-      return normalizarMetodologiaFormulario(metHist).secciones;
-    }
-
-    const vHist = this.versionHistorica();
-    if (vHist?.verJson && (versionIdAplicable === null || vHist.verId === versionIdAplicable)) {
-      const def = this.extraerDefinicionVersion(vHist);
-      if (def.secciones.length > 0) return def.secciones;
-    }
-
-    const vVig = this.versionVigente();
-    if (vVig?.verJson && (versionIdAplicable === null || vVig.verId === versionIdAplicable)) {
-      const def = this.extraerDefinicionVersion(vVig);
-      if (def.secciones.length > 0) return def.secciones;
-    }
-
-    return [];
-  }
-
-  private esVersionActualVigenteAcreditada(): boolean {
-    const versionIdAplicable = this.resolverVersionIdAplicablePresentacion();
-    if (versionIdAplicable === null || versionIdAplicable <= 0) {
-      return false;
-    }
-    const vHist = this.versionHistorica();
-    if (vHist && vHist.verId === versionIdAplicable) {
-      return vHist.verVigente === true;
-    }
-    const vVig = this.versionVigente();
-    if (vVig && vVig.verId === versionIdAplicable) {
-      return vVig.verVigente === true;
-    }
-    return false;
-  }
-
-  private formatearTituloPasoBloque(bloque: BloqueEvaluacion, titulo: string): string {
-    const limpio = titulo.trim();
-    return /^\d+\.\s/.test(limpio) ? limpio : `${bloque}. ${limpio}`;
-  }
-
-  readonly tituloBloqueEvaluacion = (bloque: BloqueEvaluacion): string => {
-    const secciones = this.seccionesPresentacionAplicables();
-    const esVigenteActual = this.esVersionActualVigenteAcreditada();
-    if (secciones.length === 0) {
-      return esVigenteActual ? obtenerTituloBloqueInstitucional(bloque) : MATRIX_BLOCK_TITLES[bloque];
-    }
-
-    const claveEsperada = `bloque_${bloque}`;
-    const porClave = secciones.find(sec => {
-      const clave = sec.clave?.trim().toLowerCase() ?? '';
-      return clave === claveEsperada || (bloque === 1 && clave === 'identificacion');
-    });
-    if (porClave?.titulo?.trim()) {
-      return this.formatearTituloPasoBloque(bloque, porClave.titulo);
-    }
-
-    const coincidentesPorCampos = secciones.filter(sec => {
-      const bloquesCampos = sec.campos
-        .map(campo => obtenerCampoCanonico(campo.campoCanonicoId)?.bloque ?? obtenerCampoCanonicoPorClave(campo.clave)?.bloque)
-        .filter((b): b is number => b !== undefined);
-      return bloquesCampos.length > 0 && bloquesCampos.every(b => b === bloque);
-    });
-    if (coincidentesPorCampos.length === 1 && coincidentesPorCampos[0].titulo?.trim()) {
-      return this.formatearTituloPasoBloque(bloque, coincidentesPorCampos[0].titulo);
-    }
-
-    return esVigenteActual ? obtenerTituloBloqueInstitucional(bloque) : MATRIX_BLOCK_TITLES[bloque];
-  };
-
-  readonly etiquetaCampoBloque5Evaluacion = (campo: MatrixFieldContract): string => {
-    const secciones = this.seccionesPresentacionAplicables();
-    const esVigenteActual = this.esVersionActualVigenteAcreditada();
-    if (secciones.length === 0) {
-      return esVigenteActual
-        ? obtenerCampoCanonico(campo.ordinal)?.etiquetaVisiblePredeterminada ?? campo.label
-        : campo.label;
-    }
-
-    const keyLower = campo.key?.trim().toLowerCase() ?? null;
-    for (const seccion of secciones) {
-      const encontrado = seccion.campos.find(item =>
-        item.campoCanonicoId === campo.ordinal
-        || (keyLower !== null && keyLower.length > 0 && item.clave?.trim().toLowerCase() === keyLower)
-      );
-      if (encontrado?.etiqueta?.trim()) {
-        return encontrado.etiqueta.trim();
-      }
-    }
-
-    return esVigenteActual
-      ? obtenerCampoCanonico(campo.ordinal)?.etiquetaVisiblePredeterminada ?? campo.label
-      : campo.label;
-  };
 
   valorProyeccion(ordinal: number): unknown {
     return this.proyeccionEvaluacion()?.fields.find(field => field.fieldNumber === ordinal)?.value ?? null;
@@ -1264,7 +1100,6 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       this.respuestas.set({});
       this.erroresValidacionBloque.set({});
       this.indiceSeccionEvaluacionActual.set(0);
-      this.bloqueEvaluacionActual.set(1);
       this.cambiosSinGuardar.set(false);
       this.riesgoId.set(0);
       this.cerrarModalVerFamilia();
@@ -1291,7 +1126,6 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.mensajeNuevaEvaluacion.set(null);
     this.erroresValidacionBloque.set({});
     this.indiceSeccionEvaluacionActual.set(0);
-    this.bloqueEvaluacionActual.set(1);
     this.cambiosSinGuardar.set(false);
     this.familiaSeleccionada.set(codigo);
     this.versionEditando.set(null);
@@ -2839,28 +2673,6 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     });
   }
 
-  camposDeBloqueActual(): CampoFormulario[] {
-    const bloque = this.bloqueEvaluacionActual();
-    return this.seccionesModal().flatMap(section => section.campos).flatMap(field => {
-      const contractField = this.campoContrato(field);
-      const esControlesVinculados = field.campoCanonicoId === 32 || field.tipo === 'controles-vinculados';
-      const bloqueCampo = esControlesVinculados ? 2 : field.tipo === 'mitigacion-vinculada' ? 4 : contractField?.block ?? 1;
-      if (bloqueCampo !== bloque) return [];
-      return [{
-        ...field,
-        soloLectura: field.soloLectura || (contractField !== undefined && !contractField.editable),
-        obligatorio: field.obligatorio
-      }];
-    });
-  }
-
-  seccionesDelBloqueActual(): Array<{ clave: string; titulo: string; columnasPorFila?: number; campos: CampoFormulario[] }> {
-    const allowed = new Set(this.camposDeBloqueActual().map(field => field.clave));
-    return this.seccionesModal()
-      .map(section => ({ ...section, campos: section.campos.filter(field => allowed.has(field.clave)) }))
-      .filter(section => section.campos.length > 0);
-  }
-
   private normalizarClaveContrato(value: string): string {
     return value.toLocaleLowerCase('es-HN').replace(/[^a-z0-9]/g, '');
   }
@@ -2871,9 +2683,15 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       ?? MATRIX_FIELDS.find(field => field.key && this.normalizarClaveContrato(field.key) === key);
   }
 
-  irABloqueEvaluacion(bloque: BloqueEvaluacion): void {
-    if (!this.bloquesEvaluacion.includes(bloque)) return;
-    this.bloqueEvaluacionActual.set(bloque);
+  seccionIncluyeComponenteVinculado(seccion: SeccionFormulario, tipo: 'controles-vinculados' | 'mitigacion-vinculada'): boolean {
+    return seccion.campos.some(campo => {
+      if (campo.tipo === tipo) return true;
+      if (tipo === 'controles-vinculados') return campo.campoCanonicoId === 32;
+      return campo.campoCanonicoId !== null
+        && campo.campoCanonicoId !== undefined
+        && campo.campoCanonicoId >= 40
+        && campo.campoCanonicoId <= 49;
+    });
   }
 
   irASeccionEvaluacion(indice: number): void {
@@ -2883,15 +2701,10 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   }
 
   puedeVolverPasoEvaluacion(): boolean {
-    return this.esContratoInstitucional6Bloques()
-      ? this.bloqueEvaluacionActual() > 1
-      : this.indiceSeccionEvaluacionActual() > 0;
+    return this.indiceSeccionEvaluacionActual() > 0;
   }
 
   puedeContinuarPasoEvaluacion(): boolean {
-    if (this.esContratoInstitucional6Bloques()) {
-      return this.bloqueEvaluacionActual() < 6;
-    }
     const total = this.seccionesModal().length;
     if (total === 0 && !this.familiaSeleccionada() && !this.evaluacionSeleccionada()) {
       return true;
@@ -2899,24 +2712,13 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     return total > 1 && this.indiceSeccionEvaluacionActual() < total - 1;
   }
 
-  volverBloqueEvaluacion(): void {
-    if (this.esContratoInstitucional6Bloques()) {
-      if (this.bloqueEvaluacionActual() > 1) {
-        this.bloqueEvaluacionActual.update(current => (current - 1) as BloqueEvaluacion);
-      }
-      return;
-    }
+  volverSeccionEvaluacion(): void {
     if (this.indiceSeccionEvaluacionActual() > 0) {
       this.indiceSeccionEvaluacionActual.update(current => current - 1);
     }
   }
 
-  continuarBloqueEvaluacion(): void {
-    if (this.esContratoInstitucional6Bloques()) {
-      const bloqueActual = this.bloqueEvaluacionActual();
-      if (bloqueActual < 6) this.irABloqueEvaluacion((bloqueActual + 1) as BloqueEvaluacion);
-      return;
-    }
+  continuarSeccionEvaluacion(): void {
     const siguiente = this.indiceSeccionEvaluacionActual() + 1;
     if (siguiente < this.seccionesModal().length) {
       this.irASeccionEvaluacion(siguiente);
@@ -3024,7 +2826,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         }
         this.modalNuevaEvaluacionAbierto.set(false);
         this.modalEditarAbierto.set(true);
-        if (!this.esContratoInstitucional6Bloques()) {
+        if (!this.requiereProyeccionInstitucional()) {
           this.proyeccionEvaluacion.set(null);
           this.cargandoProyeccionEvaluacion.set(false);
           this.guardando.set(false);
@@ -3107,7 +2909,13 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     if (campo.campoCanonicoId === 32 || campo.tipo === 'controles-vinculados') return null;
     const campoMaestro = obtenerCampoMaestroRiesgo(campo);
     if (campoMaestro !== null) {
-      const riesgo = this.riesgos().find(item => item.rieId === this.riesgoId());
+      const riesgoId = this.riesgoId();
+      const riesgo = this.riesgos().find(item => item.rieId === riesgoId);
+      if (campoMaestro === 2) {
+        if (riesgo) return riesgo.rieCodigo;
+        const resumen = this.evaluacionResumenSeleccionada();
+        return resumen?.evaRiesgoId === riesgoId ? resumen.riesgoCodigo : null;
+      }
       if (!riesgo) return null;
       return campoMaestro === 8 ? riesgo.rieNombre : riesgo.rieDescripcion ?? null;
     }
@@ -3185,7 +2993,6 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.versionHistorica.set(null);
     this.metodologiaHistorica.set(null);
     this.respuestas.set({});
-    this.bloqueEvaluacionActual.set(1);
     this.indiceSeccionEvaluacionActual.set(0);
     this.proyeccionEvaluacion.set(null);
     // La publicación o reactivación puede haber ocurrido después de la carga inicial.
@@ -3981,7 +3788,6 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     });
   }
 
-  readonly totalCamposContratoMatriz = MATRIX_FIELDS.length;
 
   private numeroPresentacionEvaluacion(evaluacionId: number): number | null {
     const indexListado = this.evaluaciones().findIndex(item => item.evaId === evaluacionId);
@@ -4020,7 +3826,6 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         this.riesgoId.set(detalle.evaRiesgoId);
         this.respuestas.set(this.parsearRespuestas(detalle.evaDataJson));
         this.cambiosSinGuardar.set(false);
-        this.bloqueEvaluacionActual.set(1);
         this.indiceSeccionEvaluacionActual.set(0);
         this.proyeccionEvaluacion.set(null);
 
@@ -4047,7 +3852,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
             this.cargando.set(false);
             this.modalEditarAbierto.set(true);
 
-            if (this.esContratoInstitucional6Bloques()) {
+            if (this.requiereProyeccionInstitucional()) {
               this.cargandoProyeccionEvaluacion.set(true);
               const projectionRequest = this.solicitarProyeccion(detalle.evaId);
               if (!projectionRequest) {
@@ -4066,6 +3871,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
                 }
               });
             } else {
+              this.proyeccionEvaluacion.set(null);
               this.cargandoProyeccionEvaluacion.set(false);
             }
           },
