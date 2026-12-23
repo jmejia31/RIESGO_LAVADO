@@ -416,7 +416,7 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                     "INSERT INTO RL_MR_CATALOGOS_REVISIONES (CREV_ID,CREV_CATALOGO_ID,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON,CREV_USR_ID) VALUES (:id,:catalogId,1,:hash,:snapshot,:userId)",
                     new OracleParameter("id", retiredRevisionId), new OracleParameter("catalogId", retiredId), new OracleParameter("hash", HashSha256(JsonNode.Parse(retiredSnapshot)!.ToJsonString())), CrearClob("snapshot", retiredSnapshot), new OracleParameter("userId", userId));
                 await EjecutarAsync(seed, transaction,
-                    "INSERT INTO RL_MR_CATALOGOS_REVISIONES (CREV_ID,CREV_CATALOGO_ID,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON,CREV_USR_ID) VALUES (:id,:catalogId,1,:hash,:snapshot,:userId)",
+                    "INSERT INTO RL_MR_CATALOGOS_REVISIONES (CREV_ID,CREV_CATALOGO_ID,CREV_VERSION,CREV_HASH,CREV_SNAPSHOT_JSON,CREV_USR_ID) VALUES (:id,:catalogId,2,:hash,:snapshot,:userId)",
                     new OracleParameter("id", activeRevisionId), new OracleParameter("catalogId", activeId), new OracleParameter("hash", HashSha256(JsonNode.Parse(activeSnapshot)!.ToJsonString())), CrearClob("snapshot", activeSnapshot), new OracleParameter("userId", userId));
                 await EjecutarAsync(seed, transaction,
                     "INSERT INTO RL_MR_CATALOGOS (CAT_ID,CAT_CODIGO,CAT_NOMBRE,CAT_ACTIVO,CAT_VERSION,CAT_ESTADO) VALUES (:id,:code,:name,1,1,'APPROVED')",
