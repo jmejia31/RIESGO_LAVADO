@@ -1,5 +1,7 @@
 # Expediente Técnico — Issue #66 · Punto P13: Formularios Sin Cálculos (2026-12-22)
 
+> **Adenda de estado posterior — COD, 2026-12-22:** La orden expresa del propietario en [Issue #66, comentario #7979648128](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-7979648128) confirma aprobación funcional y visual de P13 y ordena registrar su cierre sin repetir UAT. Estado vigente: `P13_CLOSED=YES_BY_OWNER_ORDER`; evidencia de código y CI permanece en los SHAs y Gates históricos descritos abajo, incluido P13-R2 `bbd1d3af3742bf25742523713942d216b9f30442` / [51180274962](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51180274962). Esta adenda no modifica ni sustituye la secuencia histórica de pruebas y no afirma revisión integral de CHAT. Las frases de “pendiente” que siguen documentan el estado al momento de cada intervención, no el estado vigente tras la orden del propietario.
+
 ## 1. Identificación y trazabilidad
 
 | Campo | Valor |

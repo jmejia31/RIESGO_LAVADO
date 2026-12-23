@@ -1,5 +1,7 @@
 # Issue #66 — P12 Exportaciones PDF y Excel
 
+> **Adenda de estado posterior — COD, P14, 2026-12-22:** La corrección de prueba y el Gate [51115818562](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51115818562) sobre `2f81ac1a14a0547b551d4d83441941f97a48b000` supersedieron los Gate rojos anteriores. El Gate terminó `SUCCESS` (58/58 pasos); Block 6 Oracle XE registró 9 PASS, 0 FAIL y 1 skip esperado, y `P10_HistoricalVersionAndLinkedRowsRemainBoundToTheirEvaluationAndTypedAncestor` pasó con sus tokens de relaciones/histórico. Javier registró la aceptación funcional de P12 en la orden #7962200609. Estado reconciliado: `P12_GATE=SUCCESS`; `P12_OWNER_FUNCTIONAL_ACCEPTANCE=ACCEPTED`; `P12_CLOSED=NO` hasta revisión independiente de CHAT, que no se atribuye en esta adenda. Los estados históricos más abajo describen cada intervención al momento en que se escribió; esta nota aclara cuál es la evidencia técnica vigente. No se reejecutó ninguna suite para P14.
+
 **Autor:** COD (implementación P12) / ANTIG (resolución correctiva Gate `51108453860` → Gate VERDE `51115818562`, `#7959483088`)
 **Fecha local:** 2026-12-22 (America/Tegucigalpa; UTC-06:00)
 **Rama:** `desarrollo`
