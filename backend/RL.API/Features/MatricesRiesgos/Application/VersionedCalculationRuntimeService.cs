@@ -172,13 +172,43 @@ public sealed class VersionedCalculationRuntimeService
                         }
                         else if (depType == "CATALOG")
                         {
-                            persistedCatalogRevisions ??= await _configuration.ListarRevisionesCatalogoPersistidasAsync();
-                            PinCatalogSnapshot(
-                                depCode,
-                                string.IsNullOrWhiteSpace(dependency.RuntimeHash) ? dependency.Hash : dependency.RuntimeHash,
-                                catalogSnapshotsByCode,
-                                catalogPins,
-                                persistedCatalogRevisions);
+                            string? publishedRuntimeHash = dependency.RuntimeHash;
+                            string expectedRuntimeHash = string.IsNullOrWhiteSpace(publishedRuntimeHash)
+                                ? dependency.Hash
+                                : publishedRuntimeHash!;
+                            if (dependency.RevisionCatalogoId is long revisionId && revisionId > 0)
+                            {
+                                CatalogRevisionSnapshot? pinnedRevision = await _configuration.ObtenerRevisionCatalogoPorIdAsync(
+                                    dependency.VersionId,
+                                    revisionId);
+                                if (pinnedRevision is null
+                                    || !pinnedRevision.Code.Equals(depCode, StringComparison.OrdinalIgnoreCase)
+                                    || pinnedRevision.Version != dependency.Version
+                                    || !pinnedRevision.Hash.Equals(dependency.Hash, StringComparison.OrdinalIgnoreCase)
+                                    || (!string.IsNullOrWhiteSpace(publishedRuntimeHash)
+                                        && !pinnedRevision.RuntimeHash.Equals(publishedRuntimeHash, StringComparison.OrdinalIgnoreCase)))
+                                {
+                                    throw new InvalidOperationException(
+                                        $"La revisión exacta fijada para el catálogo '{depCode}' no coincide con la publicación de la fórmula.");
+                                }
+
+                                PinCatalogSnapshot(
+                                    depCode,
+                                    expectedRuntimeHash,
+                                    catalogSnapshotsByCode,
+                                    catalogPins,
+                                    [pinnedRevision]);
+                            }
+                            else
+                            {
+                                persistedCatalogRevisions ??= await _configuration.ListarRevisionesCatalogoPersistidasAsync();
+                                PinCatalogSnapshot(
+                                    depCode,
+                                    expectedRuntimeHash,
+                                    catalogSnapshotsByCode,
+                                    catalogPins,
+                                    persistedCatalogRevisions);
+                            }
                         }
                     }
                 }

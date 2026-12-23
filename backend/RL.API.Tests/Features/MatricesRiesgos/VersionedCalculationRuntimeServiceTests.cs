@@ -979,15 +979,19 @@ public sealed class VersionedCalculationRuntimeServiceTests
             IReadOnlyList<DependenciaPublicadaDetalleDto> deps = (long)args[0]! == 202L
                 ? [
                     new() { Tipo = "FUNCTION", Codigo = "LOOKUP", VersionId = 11, Version = 1, Hash = Hash() },
-                    new() { Tipo = "CATALOG", Codigo = "CAT_NIVEL_RIESGO", VersionId = 0, Version = 1, Hash = nivelHash, RuntimeHash = nivelHash }
+                    new() { Tipo = "CATALOG", Codigo = "CAT_NIVEL_RIESGO", VersionId = 50, Version = 1, Hash = nivelHash, RevisionCatalogoId = 501, RuntimeHash = nivelHash }
                   ]
                 : [];
             return Task.FromResult(deps);
         });
+        CatalogRevisionSnapshot exactNivelRevision = new(50, 501, 1, "CAT_NIVEL_RIESGO", nivelHash, nivelHash, nivelRiesgoSnapshot);
+        stub.On(nameof(ICalculoConfiguracionRepository.ObtenerRevisionCatalogoPorIdAsync), args =>
+            Task.FromResult<CatalogRevisionSnapshot?>(
+                (long)args[0]! == exactNivelRevision.CatalogId && (long)args[1]! == exactNivelRevision.RevisionId
+                    ? exactNivelRevision
+                    : null));
         stub.On(nameof(ICalculoConfiguracionRepository.ListarRevisionesCatalogoPersistidasAsync), _ =>
-            Task.FromResult<IReadOnlyList<CatalogRevisionSnapshot>>([
-                new CatalogRevisionSnapshot(50, 501, 1, "CAT_NIVEL_RIESGO", nivelHash, nivelHash, nivelRiesgoSnapshot)
-            ]));
+            Task.FromResult<IReadOnlyList<CatalogRevisionSnapshot>>([]));
 
         var service = new VersionedCalculationRuntimeService(repository, new DbDrivenCalculationRuntimeFactory(repository));
 
@@ -995,6 +999,8 @@ public sealed class VersionedCalculationRuntimeServiceTests
             await service.EnsureRuntimeCalculoForPublicationAsync(179, definitionToPublish);
 
         Assert.Empty(matErrors);
+        Assert.Single(stub.CallsTo(nameof(ICalculoConfiguracionRepository.ObtenerRevisionCatalogoPorIdAsync)));
+        Assert.Empty(stub.CallsTo(nameof(ICalculoConfiguracionRepository.ListarRevisionesCatalogoPersistidasAsync)));
         Assert.Contains("\"runtimeCalculo\"", materializedJson, StringComparison.Ordinal);
         Assert.Contains("\"LOOKUP\":1", materializedJson, StringComparison.Ordinal);
         Assert.Contains("\"CAT_NIVEL_RIESGO\"", materializedJson, StringComparison.Ordinal);
