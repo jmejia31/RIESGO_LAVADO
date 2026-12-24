@@ -263,7 +263,8 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             {
                 long evaluationId = evaluationIds[fixtureIndex];
                 await InsertConsolidatedFixtureAsync(seed, riskId, evaluationId, stamp + 200 + fixtureIndex,
-                    actual, createdAt.AddSeconds(fixtureIndex), $"B12-WF-{stamp}", userId);
+                    actual, createdAt.AddSeconds(fixtureIndex), $"B12-WF-{stamp}", userId,
+                    versionId: CanonicalSeedVersionId);
                 fixtureIndex++;
             }
 
@@ -274,6 +275,8 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             int failedValidTransitions = 0;
             int postTransitionProjectionCount = 0;
             int postTransitionBusinessParityCount = 0;
+            int expectedPostTransitionFieldCount = 0;
+            int actualPostTransitionFieldCount = 0;
 
             fixtureIndex = 0;
             foreach (string actual in estados)
@@ -281,7 +284,7 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             {
                 long evaluationId = evaluationIds[fixtureIndex++];
                 using HttpResponseMessage beforeProjectionResponse = await http.GetAsync(
-                    $"/api/matrices-riesgos/evaluaciones/{evaluationId}/proyeccion-institucional");
+                    $"/api/matrices-riesgos/evaluaciones/{evaluationId}/proyeccion");
                 Assert.Equal(System.Net.HttpStatusCode.OK, beforeProjectionResponse.StatusCode);
                 using JsonDocument beforeProjection = JsonDocument.Parse(await beforeProjectionResponse.Content.ReadAsStringAsync());
                 JsonElement beforeData = beforeProjection.RootElement.GetProperty("datos");
@@ -290,6 +293,7 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                     ("id", evaluationId));
                 AssertDynamicProjectionMatchesPersistedDefinition(beforeData, persistedDefinition);
                 JsonElement[] beforeFields = GetDynamicFields(beforeData);
+                expectedPostTransitionFieldCount += beforeFields.Length;
                 string beforeBusinessHash = HashDynamicFields(beforeFields);
                 string query = $"nuevoEstado={Uri.EscapeDataString(destino)}&motivo={Uri.EscapeDataString($"Block 12 XE {actual} a {destino}")}";
                 using HttpResponseMessage transition = await http.PostAsync(
@@ -312,13 +316,15 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                     ("id", evaluationId.ToString())));
 
                 using HttpResponseMessage afterProjectionResponse = await http.GetAsync(
-                    $"/api/matrices-riesgos/evaluaciones/{evaluationId}/proyeccion-institucional");
+                    $"/api/matrices-riesgos/evaluaciones/{evaluationId}/proyeccion");
                 Assert.Equal(System.Net.HttpStatusCode.OK, afterProjectionResponse.StatusCode);
                 using JsonDocument afterProjection = JsonDocument.Parse(await afterProjectionResponse.Content.ReadAsStringAsync());
                 JsonElement afterProjectionData = afterProjection.RootElement.GetProperty("datos");
                 Assert.Equal(evaluationId, afterProjectionData.GetProperty("evaluationId").GetInt64());
                 AssertDynamicProjectionMatchesPersistedDefinition(afterProjectionData, persistedDefinition);
                 JsonElement[] afterFields = GetDynamicFields(afterProjectionData);
+                Assert.Equal(beforeFields.Length, afterFields.Length);
+                actualPostTransitionFieldCount += afterFields.Length;
                 string afterBusinessHash = HashDynamicFields(afterFields);
                 Assert.Equal(beforeBusinessHash, afterBusinessHash);
                 postTransitionProjectionCount++;
@@ -352,9 +358,10 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             Assert.Equal(0, failedValidTransitions);
             Assert.Equal(30, postTransitionProjectionCount);
             Assert.Equal(30, postTransitionBusinessParityCount);
+            Assert.Equal(expectedPostTransitionFieldCount, actualPostTransitionFieldCount);
             Console.WriteLine("VALID_DIRECTED_STATE_CHANGES=30/30");
             Console.WriteLine("POST_TRANSITION_FULL_MATRIX_AVAILABLE=30/30");
-            Console.WriteLine("POST_TRANSITION_FULL_MATRIX_FIELDS=2460/2460");
+            Console.WriteLine($"POST_TRANSITION_DYNAMIC_FIELDS={actualPostTransitionFieldCount}/{expectedPostTransitionFieldCount}");
             Console.WriteLine("ORACLE_POST_TRANSITION_FULL_MATRIX=30/30");
             Console.WriteLine("POST_TRANSITION_FIELD_COUNT_PARITY=30/30");
             Console.WriteLine("POST_TRANSITION_BUSINESS_DATA_PARITY=30/30");
@@ -363,7 +370,7 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             Console.WriteLine("AUDIT_HISTORY_CREATED=PASS");
             _output.WriteLine("VALID_DIRECTED_STATE_CHANGES=30/30");
             _output.WriteLine("POST_TRANSITION_FULL_MATRIX_AVAILABLE=30/30");
-            _output.WriteLine("POST_TRANSITION_FULL_MATRIX_FIELDS=2460/2460");
+            _output.WriteLine($"POST_TRANSITION_DYNAMIC_FIELDS={actualPostTransitionFieldCount}/{expectedPostTransitionFieldCount}");
             _output.WriteLine("ORACLE_POST_TRANSITION_FULL_MATRIX=30/30");
             _output.WriteLine("POST_TRANSITION_FIELD_COUNT_PARITY=30/30");
             _output.WriteLine("POST_TRANSITION_BUSINESS_DATA_PARITY=30/30");
@@ -1069,12 +1076,12 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
     private static async Task InsertConsolidatedFixtureAsync(
         OracleConnection connection, long riskId, long evaluationId, long flowId,
         string status, DateTime eventDate, string code, long userId,
-        string? answersJson = null, string? calculationsJson = null)
+        string? answersJson = null, string? calculationsJson = null, long versionId = 1)
     {
         InstitutionalProjectionSource projectionFixture = InstitutionalProjectionMapperTests.CreateSource();
         await ExecuteAsync(connection,
-            "INSERT INTO RL_MR_EVALUACIONES_RIESGO (EVA_ID,EVA_RIESGO_ID,EVA_VERSION_ID,EVA_DATOS_JSON,EVA_CALCULOS_JSON,EVA_FECHA_REGISTRO,EVA_USR_REGISTRO,EVA_VERSION_ROW,EVA_ACTIVO) VALUES (:id,:risk,1,:answers,:calculations,:eventDate,:usr,1,1)",
-            ("id", evaluationId), ("risk", riskId), ("answers", answersJson ?? projectionFixture.Evaluation.EvaDataJson), ("calculations", calculationsJson ?? projectionFixture.Evaluation.EvaDataCalcJson), ("eventDate", eventDate), ("usr", userId));
+            "INSERT INTO RL_MR_EVALUACIONES_RIESGO (EVA_ID,EVA_RIESGO_ID,EVA_VERSION_ID,EVA_DATOS_JSON,EVA_CALCULOS_JSON,EVA_FECHA_REGISTRO,EVA_USR_REGISTRO,EVA_VERSION_ROW,EVA_ACTIVO) VALUES (:id,:risk,:version,:answers,:calculations,:eventDate,:usr,1,1)",
+            ("id", evaluationId), ("risk", riskId), ("version", versionId), ("answers", answersJson ?? projectionFixture.Evaluation.EvaDataJson), ("calculations", calculationsJson ?? projectionFixture.Evaluation.EvaDataCalcJson), ("eventDate", eventDate), ("usr", userId));
         await ExecuteAsync(connection,
             "INSERT INTO RL_MR_PROYECCIONES_EVALUACION (PROY_ID,PROY_EVALUACION_ID,PROY_CODIGO_RIESGO,PROY_AREA_PRINCIPAL,PROY_VRI,PROY_VRR,PROY_NIVEL_INHERENTE,PROY_NIVEL_RESIDUAL,PROY_RESPUESTA_RIESGO,PROY_ESTADO_EVALUACION,PROY_DUENO_RIESGO,PROY_FECHA_EVAL) VALUES (:id,:eva,:code,'Block8',3,2,'BAJO','BAJO','Mitigar',:status,'Fixture',:eventDate)",
             ("id", evaluationId + 1000), ("eva", evaluationId), ("code", code), ("status", status), ("eventDate", eventDate));
