@@ -1685,7 +1685,7 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
 
         string definitionJson = BuildCanonicalSeedVersionJson();
         string definitionHash = DynamicEvaluationProjectionMapper.ComputeCanonicalSha256(definitionJson);
-        await ExecuteAsync(connection, @"
+        await ExecuteWithClobAsync(connection, @"
             MERGE INTO RL_MR_VERSIONES_FORMULARIO target
             USING (SELECT :fixtureId VER_ID, :fixtureFamilyId VER_FAMILIA_ID, :fixtureCode VER_CODIGO,
                           :fixtureVersion VER_VERSION, :fixtureJson VER_JSON, :fixtureHash VER_HASH,
@@ -1703,8 +1703,9 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                  VALUES (source.VER_ID, source.VER_FAMILIA_ID, source.VER_CODIGO,
                          source.VER_VERSION, source.VER_JSON, source.VER_HASH,
                          source.VER_ESTADO, source.VER_VIGENTE, SYSDATE, source.VER_USR_CREACION)",
+            "fixtureJson", definitionJson,
             ("fixtureId", 1L), ("fixtureFamilyId", 1L), ("fixtureCode", "VER_SEMILLA_P6"), ("fixtureVersion", 1),
-            ("fixtureJson", definitionJson), ("fixtureHash", definitionHash), ("fixtureState", "PUBLISHED"),
+            ("fixtureHash", definitionHash), ("fixtureState", "PUBLISHED"),
             ("fixtureIsCurrent", 1), ("fixtureUserId", 1));
     }
 
@@ -2479,6 +2480,20 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
     {
         await using var command=new OracleCommand(sql,connection){BindByName=true};
         foreach(var (name,value) in parameters) command.Parameters.Add(new OracleParameter(name,value));
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private static async Task ExecuteWithClobAsync(
+        OracleConnection connection,
+        string sql,
+        string clobParameterName,
+        string clobValue,
+        params (string Name, object Value)[] parameters)
+    {
+        await using var command = new OracleCommand(sql, connection) { BindByName = true };
+        foreach (var (name, value) in parameters)
+            command.Parameters.Add(new OracleParameter(name, value));
+        command.Parameters.Add(new OracleParameter(clobParameterName, OracleDbType.Clob) { Value = clobValue });
         await command.ExecuteNonQueryAsync();
     }
 
