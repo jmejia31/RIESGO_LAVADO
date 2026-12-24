@@ -165,6 +165,105 @@ const flujosEvaluacion = [
   },
 ];
 
+function campoDetalleDinamico(clave: string, etiqueta: string, valor: unknown, orden: number) {
+  const valorVisible = valor === null || valor === undefined ? null : String(valor);
+  return {
+    campoId: `e2e-${clave}`,
+    clave,
+    etiqueta,
+    campoCanonicoId: null,
+    tipo: typeof valor === 'number' ? 'numero' : 'texto',
+    orden,
+    requerido: false,
+    esCalculado: false,
+    soloLectura: true,
+    visible: true,
+    cardinalidad: 'SCALAR',
+    origen: 'CAPTURED',
+    valor,
+    valorVisible,
+    estado: valor === null || valor === undefined ? 'NULL' : 'VALUE',
+    catalogoCodigo: null,
+    catalogoRevisionId: null,
+    catalogoNombre: null,
+  };
+}
+
+function crearProyeccionDinamica(evaluationId = 200, riskCode = 'R-501') {
+  const secciones = [
+    {
+      seccionId: 'identificacion-e2e', orden: 1, titulo: 'Identificación configurada', descripcion: null,
+      campos: [campoDetalleDinamico('area_principal', 'Área principal', 'Cumplimiento', 1)],
+    },
+    {
+      seccionId: 'resultados-e2e', orden: 2, titulo: 'Resultados calculados configurados', descripcion: null,
+      campos: [
+        { ...campoDetalleDinamico('frecuencia_residual_aux', 'Frecuencia residual auxiliar', 0, 1), esCalculado: true, origen: 'CALCULATED' },
+        { ...campoDetalleDinamico('resultado_nulo', 'Resultado opcional', null, 2), esCalculado: true, origen: 'CALCULATED' },
+      ],
+    },
+  ];
+  return {
+    evaluationId,
+    riskId: evaluationId === 301 ? 502 : 501,
+    riskCode,
+    riskName: 'Riesgo E2E',
+    riskDescription: 'Proyección dinámica de prueba',
+    familyId: 1,
+    familyCode: 'MATRIZ_RIESGOS_LAFT',
+    familyName: 'Matriz de Riesgos LA/FT',
+    familyActive: true,
+    familyArchived: false,
+    versionId: 10,
+    versionCode: 'FORM_MATRIZ_LAFT',
+    versionNumber: 3,
+    versionState: 'PUBLISHED',
+    versionHash: 'hash-e2e-dynamic',
+    versionCurrent: evaluationId !== 301,
+    registradorId: 27,
+    registradorNombre: 'Responsable E2E',
+    registradorEmail: 'uat@ihss.local',
+    estado: 'BORRADOR',
+    fechaRegistro: '2026-08-03T10:00:00Z',
+    versionRow: 1,
+    totalSecciones: secciones.length,
+    totalCampos: secciones.reduce((total, section) => total + section.campos.length, 0),
+    totalCamposVisibles: secciones.reduce((total, section) => total + section.campos.filter(field => field.visible).length, 0),
+    secciones,
+    resumenCalculosPersistidos: { frecuencia_residual_aux: 0, resultado_nulo: null },
+    datosComplementarios: { controlesCount: 0, planesCount: 0, tieneProyeccionInstitucional: false },
+  };
+}
+
+function formularioConSecciones(titulos: string[]) {
+  const secciones = titulos.map((titulo, index) => ({
+    clave: `seccion_${index + 1}`,
+    titulo,
+    orden: index + 1,
+    columnasPorFila: 2,
+    campos: index === 0
+      ? [
+        { clave: 'area_principal', etiqueta: 'Área principal', tipo: 'texto', obligatorio: true, soloLectura: false },
+        { clave: 'dueno_riesgo', etiqueta: 'Dueño del riesgo', tipo: 'texto', obligatorio: true, soloLectura: false },
+      ]
+      : [{ clave: `campo_seccion_${index + 1}`, etiqueta: `Campo de ${titulo}`, tipo: 'texto', obligatorio: false, soloLectura: false }],
+  }));
+  const definicionBase = JSON.parse(versionFormulario.verJson) as Record<string, unknown>;
+  const version = { ...versionFormulario, verJson: JSON.stringify({ ...definicionBase, secciones }) };
+  const metodologia = {
+    ...metodologiaFormulario,
+    secciones: secciones.map(section => ({
+      ...section,
+      campos: section.campos.map((field, index) => ({
+        campoCanonicoId: section.orden === 1 ? 101 + index : null,
+        codigoCatalogo: null,
+        ...field,
+      })),
+    })),
+  };
+  return { version, metodologia };
+}
+
 async function stubPublicConfiguration(page: Page) {
   await page.route('**/api/configuracion/sistema', route => route.fulfill({
     status: 200,
@@ -195,7 +294,7 @@ function createUnsignedAccessToken() {
   })}.`;
 }
 
-async function stubAuthenticatedMatrices(page: Page, fixture: { version?: unknown; metodologia?: unknown } = {}) {
+async function stubAuthenticatedMatrices(page: Page, fixture: { version?: unknown; metodologia?: unknown; projection?: unknown } = {}) {
   await page.route('**/api/catalogos/modulos', route => route.fulfill({
     status: 200,
     contentType: 'application/json',
@@ -211,20 +310,6 @@ async function stubAuthenticatedMatrices(page: Page, fixture: { version?: unknow
   }, accessToken);
 
   let persistedDraft: Record<string, unknown> | null = null;
-  const draftProjection = {
-    evaluationId: 301,
-    riskCode: 'R-502',
-    fields: Array.from({ length: 82 }, (_, index) => ({
-      fieldNumber: index + 1,
-      fieldKey: `field_${index + 1}`,
-      fieldLabel: `Field ${index + 1}`,
-      valueType: 'text',
-      value: null,
-      state: 'LEGIT_BLANK',
-      source: 'E2E_FIXTURE',
-    })),
-  };
-
   await page.route('**/api/matrices-riesgos/**', route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -393,9 +478,7 @@ async function stubAuthenticatedMatrices(page: Page, fixture: { version?: unknow
       datos = { listo: true, evaDataCalcJson: '{}', evaVri: null, evaEtp: null, evaVrr: null, obligatoriosPendientes: [] };
     } else if (/\/evaluaciones\/\d+\/proyeccion$/.test(path) && method === 'GET') {
       const evaluationId = Number(path.match(/\/evaluaciones\/(\d+)\/proyeccion$/)?.[1]);
-      datos = evaluationId === 301
-        ? draftProjection
-        : { ...draftProjection, evaluationId, riskCode: 'R-501' };
+      datos = fixture.projection ?? crearProyeccionDinamica(evaluationId, evaluationId === 301 ? 'R-502' : 'R-501');
     } else if (path.endsWith('/evaluaciones') && method === 'POST') {
       datos = 201;
     } else if (/\/evaluaciones\/\d+$/.test(path) && method === 'PUT') {
@@ -519,8 +602,9 @@ test('abre Matrices de Riesgos con una sesión autenticada y contratos dinámico
   await expect(page.getByRole('button', { name: 'Nueva evaluación' })).toBeVisible();
 });
 
-test('navega entre bloques sin guardar y solo persiste con Guardar borrador', async ({ page }) => {
-  await stubAuthenticatedMatrices(page);
+test('navega entre secciones dinámicas sin guardar y solo persiste con Guardar borrador', async ({ page }) => {
+  const titles = ['Identificación propia', 'Controles definidos', 'Respuesta al riesgo'];
+  await stubAuthenticatedMatrices(page, formularioConSecciones(titles));
   await page.goto('/matrices-riesgos');
 
   await expect(page).toHaveURL(/\/matrices-riesgos$/);
@@ -529,7 +613,7 @@ test('navega entre bloques sin guardar y solo persiste con Guardar borrador', as
   await expect(page.getByRole('heading', { name: 'Nueva Evaluación de Riesgo' })).toBeVisible();
   const modalNuevaEvaluacion = page.locator('[data-modal="nueva-evaluacion"]');
   await page.locator('#modal-selector-familia').selectOption('MATRIZ_RIESGOS_LAFT');
-  await expect(modalNuevaEvaluacion.getByRole('heading', { name: 'Identificación del riesgo', exact: true })).toBeVisible();
+  await expect(modalNuevaEvaluacion.getByRole('heading', { name: 'Identificación propia', exact: true })).toBeVisible();
   await expect(modalNuevaEvaluacion).toHaveClass(/modal-size-workspace/);
   await expect(modalNuevaEvaluacion.locator('.modal-body-scrollable')).toHaveCSS('overflow-y', 'auto');
 
@@ -550,20 +634,10 @@ test('navega entre bloques sin guardar y solo persiste con Guardar borrador', as
     await expect(page.getByRole('button', { name: targetName })).toHaveAttribute('aria-current', 'step');
     samples.push(performance.now() - started);
   };
-  await navigateAndMeasure(page.getByRole('button', { name: 'Continuar al siguiente bloque' }), '2. Identificación y evaluación de controles', nextTimes);
-  await navigateAndMeasure(page.getByRole('button', { name: '3. Evaluación del riesgo residual y respuesta al riesgo' }), '3. Evaluación del riesgo residual y respuesta al riesgo', nextTimes);
-  await navigateAndMeasure(page.getByRole('button', { name: '4. Planes de mitigación y acciones correctivas' }), '4. Planes de mitigación y acciones correctivas', nextTimes);
-  await navigateAndMeasure(page.getByRole('button', { name: '5. Cálculos auxiliares y verificaciones matemáticas' }), '5. Cálculos auxiliares y verificaciones matemáticas', nextTimes);
-  await navigateAndMeasure(page.getByRole('button', { name: '6. Monitoreo del riesgo y efectividad de los controles' }), '6. Monitoreo del riesgo y efectividad de los controles', nextTimes);
-  for (const [target, name] of [
-    [5, '5. Cálculos auxiliares y verificaciones matemáticas'],
-    [4, '4. Planes de mitigación y acciones correctivas'],
-    [3, '3. Evaluación del riesgo residual y respuesta al riesgo'],
-    [2, '2. Identificación y evaluación de controles'],
-    [1, '1. Identificación del riesgo'],
-  ] as const) {
-    await navigateAndMeasure(page.getByRole('button', { name: 'Ir al bloque anterior' }), name, previousTimes);
-  }
+  await navigateAndMeasure(page.getByRole('button', { name: 'Continuar a la siguiente sección' }), '2. Controles definidos', nextTimes);
+  await navigateAndMeasure(page.getByRole('button', { name: '3. Respuesta al riesgo' }), '3. Respuesta al riesgo', nextTimes);
+  await navigateAndMeasure(page.getByRole('button', { name: 'Ir a la sección anterior' }), '2. Controles definidos', previousTimes);
+  await navigateAndMeasure(page.getByRole('button', { name: 'Ir a la sección anterior' }), '1. Identificación propia', previousTimes);
   await expect(page.getByLabel('Área principal')).toHaveValue('Tecnología');
   expect(navigationRequests).toEqual([]);
   await expect(page.locator('[data-uat="feedback-edicion-exito"]')).toHaveCount(0);
@@ -600,23 +674,25 @@ test('navega entre bloques sin guardar y solo persiste con Guardar borrador', as
   await notification.getByRole('button', { name: 'Aceptar', exact: true }).click();
   await expect(notification).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Editar Evaluación #301' })).toBeVisible();
-  await expect(page.locator('[aria-label="Bloques funcionales de la evaluación"] [aria-current="step"]'))
-    .toHaveAccessibleName('1. Identificación del riesgo');
-  await expect(page.getByRole('button', { name: '2. Identificación y evaluación de controles' })).toBeEnabled();
-  await expect(page.getByRole('button', { name: '5. Cálculos auxiliares y verificaciones matemáticas' })).toBeEnabled();
+  await expect(page.locator('[data-evaluation-dynamic-tabs="edit"] [aria-current="step"]'))
+    .toHaveAccessibleName('1. Identificación propia');
+  await expect(page.locator('[data-evaluation-dynamic-tabs="edit"] button')).toHaveCount(titles.length);
+  await expect(page.getByRole('button', { name: '2. Controles definidos' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: '3. Respuesta al riesgo' })).toBeEnabled();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Matrices de Riesgos' })).toBeVisible();
   await page.getByTitle('Editar evaluación').last().click();
   await expect(page.getByRole('heading', { name: 'Editar Evaluación #301' })).toBeVisible();
-  await expect(page.locator('[aria-label="Bloques funcionales de la evaluación"] [aria-current="step"]'))
-    .toHaveAccessibleName('1. Identificación del riesgo');
-  await expect(page.getByRole('button', { name: '2. Identificación y evaluación de controles' })).toBeEnabled();
-  await expect(page.getByRole('button', { name: '5. Cálculos auxiliares y verificaciones matemáticas' })).toBeEnabled();
+  await expect(page.locator('[data-evaluation-dynamic-tabs="edit"] [aria-current="step"]'))
+    .toHaveAccessibleName('1. Identificación propia');
+  await expect(page.locator('[data-evaluation-dynamic-tabs="edit"] button')).toHaveCount(titles.length);
+  await expect(page.getByRole('button', { name: '2. Controles definidos' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: '3. Respuesta al riesgo' })).toBeEnabled();
   await expect(page.getByLabel('Área principal')).toHaveValue('Tecnología');
 });
 
 test('permite navegar sin completar campos y no guarda al continuar', async ({ page }) => {
-  await stubAuthenticatedMatrices(page);
+  await stubAuthenticatedMatrices(page, formularioConSecciones(['Identificación del riesgo', 'Sección adicional opcional']));
   let draftWrites = 0;
   page.on('request', request => {
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method())
@@ -629,8 +705,9 @@ test('permite navegar sin completar campos y no guarda al continuar', async ({ p
   await page.locator('#modal-selector-familia').selectOption('MATRIZ_RIESGOS_LAFT');
   await page.locator('#modal-selector-riesgo').selectOption({ label: 'R-502 — Riesgo tecnológico' });
 
-  await page.getByRole('button', { name: 'Continuar al siguiente bloque' }).click();
-  await expect(page.getByRole('button', { name: '2. Identificación y evaluación de controles' })).toHaveAttribute('aria-current', 'step');
+  await page.getByRole('button', { name: 'Continuar a la siguiente sección' }).click();
+  await expect(page.locator('[data-evaluation-dynamic-tabs="create"] [aria-current="step"]'))
+    .toHaveAccessibleName('2. Sección adicional opcional');
   expect(draftWrites).toBe(0);
   await expect(page.getByRole('heading', { name: 'Nueva Evaluación de Riesgo' })).toBeVisible();
   await expect(page.locator('[data-uat="feedback-nueva-error"]')).toHaveCount(0);
@@ -645,39 +722,55 @@ test('permite navegar sin completar campos y no guarda al continuar', async ({ p
   await expect(page.locator('[data-uat="feedback-nueva-error"]')).toHaveCount(0);
 });
 
-test('el detalle de cálculo expone su estado expandido en el editor', async ({ page }) => {
-  await stubAuthenticatedMatrices(page);
+test('el detalle de evaluación presenta solo las secciones y resultados persistidos dinámicos', async ({ page }) => {
+  const projection = crearProyeccionDinamica();
+  await stubAuthenticatedMatrices(page, { projection });
   await page.goto('/matrices-riesgos');
-  await page.getByTitle('Editar evaluación').first().click();
-  await page.getByRole('button', { name: '5. Cálculos auxiliares y verificaciones matemáticas' }).click();
+  await page.getByRole('button', { name: 'Ver evaluación' }).first().click();
 
-  const disclosure = page.getByRole('button', { name: 'Mostrar detalle de cálculos' });
-  await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
-  await disclosure.click();
-  await expect(page.getByRole('button', { name: 'Ocultar detalle de cálculos' })).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.locator('[data-matrix-field]').filter({ has: page.getByText(/Frecuencia residual auxiliar/) })).toBeVisible();
+  const detail = page.locator('[data-dynamic-evaluation-detail]');
+  await expect(detail).toBeVisible();
+  await expect(detail).toHaveAttribute('data-eva-id', '200');
+  await expect(detail).toHaveAttribute('data-ver-id', '10');
+  await expect(detail.locator('[data-dynamic-section]')).toHaveCount(projection.secciones.length);
+  await expect(detail.locator('[data-dynamic-field]')).toHaveCount(projection.totalCampos);
+  for (const section of projection.secciones) {
+    await expect(detail.locator(`[data-dynamic-section="${section.seccionId}"]`))
+      .toContainText(`${section.orden}. ${section.titulo}`);
+  }
+  await expect(detail.locator('[data-dynamic-field="area_principal"]')).toContainText('Cumplimiento');
+  await expect(detail.locator('[data-dynamic-field="frecuencia_residual_aux"]')).toContainText('0');
+  await expect(detail.locator('[data-dynamic-field="resultado_nulo"]')).toContainText('Sin valor');
+  const persistedCalculations = detail.locator('[data-dynamic-calculations]');
+  await expect(persistedCalculations).toBeVisible();
+  await expect(persistedCalculations).toContainText('frecuencia_residual_aux');
+  await expect(persistedCalculations).toContainText('resultado_nulo');
+  await expect(detail.locator('[data-matrix-field], [data-matrix-block]')).toHaveCount(0);
 });
 
 test('el editor de evaluación no causa overflow horizontal en escritorio ni móvil', async ({ page }, testInfo) => {
-  await stubAuthenticatedMatrices(page);
+  await stubAuthenticatedMatrices(page, formularioConSecciones([
+    'Identificación personalizada', 'Controles declarados', 'Riesgo residual', 'Seguimiento',
+  ]));
   await page.goto('/matrices-riesgos');
   await page.getByTitle('Editar evaluación').first().click();
+  const sectionTabs = page.locator('[data-evaluation-dynamic-tabs="edit"] button');
+  const sectionCount = await sectionTabs.count();
+  expect(sectionCount).toBeGreaterThan(1);
 
   for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport);
-    for (const block of [1, 2, 4, 5]) {
-      await page.getByRole('button', { name: new RegExp(`^${block}\\.`) }).click();
-      if (block === 5) {
-        const detail = page.getByRole('button', { name: 'Mostrar detalle de cálculos' });
-        if (await detail.isVisible()) await detail.click();
-      }
+    for (let index = 0; index < sectionCount; index++) {
+      const tab = sectionTabs.nth(index);
+      const sectionName = (await tab.getAttribute('aria-label')) ?? (await tab.innerText()).trim();
+      await tab.click();
       const widths = await page.evaluate(() => ({
         documentWidth: document.documentElement.scrollWidth,
         viewportWidth: document.documentElement.clientWidth
       }));
-      expect(widths.documentWidth, `horizontal overflow at ${viewport.width}px in block ${block}`).toBeLessThanOrEqual(widths.viewportWidth);
+      expect(widths.documentWidth, `horizontal overflow at ${viewport.width}px in ${sectionName}`).toBeLessThanOrEqual(widths.viewportWidth);
       const device = viewport.width === 1280 ? 'desktop' : 'mobile';
-      const layout = block === 5 ? 'block5-expanded' : `block${block}`;
+      const layout = `section${index + 1}`;
       await page.screenshot({ path: testInfo.outputPath(`${device}-${layout}.png`), fullPage: true });
     }
   }
@@ -731,10 +824,17 @@ test('long form test-only valida robustez con un escenario representativo', asyn
   const modal = page.locator('[data-modal="nueva-evaluacion"]');
   const scroll = modal.locator('.modal-body-scrollable');
   await modal.locator('#modal-selector-familia').selectOption('MATRIZ_RIESGOS_LAFT');
+  const tabs = modal.locator('[data-evaluation-dynamic-tabs="create"] button');
+  await expect(tabs).toHaveCount(secciones.length);
   await expect(modal.locator('[data-evaluation-field="long_field_1"]')).toBeVisible();
+  await expect(modal.locator('[data-evaluation-field="long_field_45"]')).toHaveCount(0);
+  await tabs.nth(4).click();
+  await expect(modal.locator('[data-evaluation-field="long_field_41"]')).toBeVisible();
   const middleField = modal.locator('[data-evaluation-field="long_field_45"]');
   await middleField.scrollIntoViewIfNeeded();
   await expect(middleField).toBeVisible();
+  await tabs.nth(8).click();
+  await expect(modal.locator('[data-evaluation-field="long_field_81"]')).toBeVisible();
   await scroll.evaluate(element => { element.scrollTop = element.scrollHeight; });
   await expect(modal.locator('[data-evaluation-field="long_field_90"]')).toBeVisible();
   const metrics = await scroll.evaluate(element => ({ vertical: element.scrollHeight > element.clientHeight, horizontal: element.scrollWidth > element.clientWidth, top: element.scrollTop }));
