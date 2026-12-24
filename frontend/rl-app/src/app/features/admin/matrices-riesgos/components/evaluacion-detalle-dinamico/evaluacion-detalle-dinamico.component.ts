@@ -67,7 +67,7 @@ import {
                     class="mt-1.5 whitespace-pre-wrap break-words text-sm text-gray-900"
                     [attr.aria-labelledby]="'dyn-lbl-' + seccion.seccionId + '-' + campo.clave"
                     aria-readonly="true">
-                    @if (campo.estado === 'VALUE') {
+                    @if (campo.estado === 'VALUE' || tieneValorPresentable(campo)) {
                       @if (esListaDeElementos(campo)) {
                         <ul class="list-disc space-y-1 pl-4 text-sm text-gray-900">
                           @for (item of listaDeElementos(campo); track $index) {
@@ -132,7 +132,12 @@ export class EvaluacionDetalleDinamicoComponent {
     if (campo.valorVisible && campo.cardinalidad === 'MULTIPLE') {
       return campo.valorVisible.split(',').map(v => v.trim()).filter(Boolean);
     }
-    return campo.valor.map(item => (typeof item === 'object' && item !== null ? JSON.stringify(item) : String(item ?? '')));
+    return campo.valor.map(item => this.textoElemento(item));
+  }
+
+  tieneValorPresentable(campo: DynamicEvaluationFieldDto): boolean {
+    return campo.valor !== null && campo.valor !== undefined
+      || campo.valorVisible !== null && campo.valorVisible !== undefined;
   }
 
   textoValor(campo: DynamicEvaluationFieldDto): string {
@@ -153,6 +158,11 @@ export class EvaluacionDetalleDinamicoComponent {
       case 'PENDING': return 'Pendiente';
       case 'ERROR': return 'Error de integridad';
       case 'NOT_CAPTURED': return 'No capturado';
+      case 'LEGIT_BLANK': return 'Sin dato';
+      case 'LEGIT_FORMULA_BLANK': return 'Sin dato';
+      case 'OPERATIONAL_PENDING': return 'Pendiente de información operativa';
+      case 'CALCULATION_PENDING': return 'Pendiente de cálculo';
+      case 'ABSENT_CONTROL_PROJECTED': return 'Sin controles registrados';
       default: return estado;
     }
   }
@@ -164,5 +174,20 @@ export class EvaluacionDetalleDinamicoComponent {
       case 'PENDING': return 'bg-amber-50 text-amber-800';
       default: return 'bg-gray-100 text-gray-600';
     }
+  }
+
+  private textoElemento(item: unknown): string {
+    if (item === null || item === undefined) return 'Sin dato';
+    if (typeof item !== 'object' || Array.isArray(item)) return String(item);
+
+    const record = item as Record<string, unknown>;
+    if (Object.prototype.hasOwnProperty.call(record, 'value')) {
+      const value = record['value'];
+      const position = record['planOrdinalIndex'];
+      const prefix = typeof position === 'number' ? `${position}. ` : '';
+      return `${prefix}${value === null || value === undefined || value === '' ? 'Sin dato' : String(value)}`;
+    }
+
+    return JSON.stringify(item);
   }
 }

@@ -32,10 +32,19 @@ public interface IMatricesRiesgosReportExportService
         IReadOnlyDictionary<long, InstitutionalEvaluationProjectionDto> proyecciones,
         string? filtros = null,
         CancellationToken cancellationToken = default);
+    Task<ArchivoReporteDto> CrearExcelMatrizDinamicaAsync(
+        IReadOnlyList<RiesgoReporteFilaDto> filas,
+        IReadOnlyDictionary<long, DynamicEvaluationProjectionDto> proyecciones,
+        string? filtros = null,
+        CancellationToken cancellationToken = default);
+    Task<ArchivoReporteDto> CrearPdfMatrizDinamicaAsync(
+        IReadOnlyList<RiesgoReporteFilaDto> filas,
+        IReadOnlyDictionary<long, DynamicEvaluationProjectionDto> proyecciones,
+        string? filtros = null,
+        CancellationToken cancellationToken = default);
     Task<ArchivoReporteDto> CrearExcelEvaluacionesConsolidadasAsync(
         IReadOnlyList<EvaluacionConsolidadaItemDto> evaluaciones,
         IReadOnlyDictionary<long, DynamicEvaluationProjectionDto> proyeccionesDinamicas,
-        IReadOnlyDictionary<long, InstitutionalEvaluationProjectionDto> proyeccionesInstitucionales,
         IReadOnlyDictionary<long, InstitutionalProjectionSnapshot> relaciones,
         string? filtros,
         string? generadoPor,
@@ -43,7 +52,6 @@ public interface IMatricesRiesgosReportExportService
     Task<ArchivoReporteDto> CrearPdfEvaluacionesConsolidadasAsync(
         IReadOnlyList<EvaluacionConsolidadaItemDto> evaluaciones,
         IReadOnlyDictionary<long, DynamicEvaluationProjectionDto> proyeccionesDinamicas,
-        IReadOnlyDictionary<long, InstitutionalEvaluationProjectionDto> proyeccionesInstitucionales,
         IReadOnlyDictionary<long, InstitutionalProjectionSnapshot> relaciones,
         string? filtros,
         string? generadoPor,
@@ -142,10 +150,138 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
         return CrearPdfMatrizCompletaCore(filas, proyecciones, filtros, branding);
     }
 
+    public async Task<ArchivoReporteDto> CrearExcelMatrizDinamicaAsync(
+        IReadOnlyList<RiesgoReporteFilaDto> filas,
+        IReadOnlyDictionary<long, DynamicEvaluationProjectionDto> proyecciones,
+        string? filtros = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(filas);
+        ArgumentNullException.ThrowIfNull(proyecciones);
+        cancellationToken.ThrowIfCancellationRequested();
+        InstitutionalBrandingSnapshot branding = _brandingResolver is null
+            ? InstitutionalBrandingSnapshot.Canonical
+            : await _brandingResolver.ResolveAsync(cancellationToken).ConfigureAwait(false);
+
+        IReadOnlyList<DynamicReportGroup> groups = CrearGruposMatrizDinamica(filas, proyecciones);
+        var workbook = new InstitutionalXlsxWorkbook(branding);
+        string metadata = $"Filtros aplicados: {DescribirFiltros(filtros)}";
+        var usedSheetNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (groups.Count == 0)
+        {
+            string[] headers = ["RIE_ID", "EVA_ID", "Código de riesgo", "Estado de evaluación", "Fecha de evaluación"];
+            IReadOnlyList<object?>[] empty = [["Sin información"]];
+            EnsureExcelSheetText("Matriz Consolidada", "Matriz Consolidada de Riesgos", headers, metadata);
+            EnsureExcelCellValues("Matriz Consolidada", empty);
+            workbook.AddSheet("Matriz Consolidada", "Matriz Consolidada de Riesgos", headers, empty,
+                InstitutionalReportOrientation.Landscape, metadata);
+        }
+
+        foreach (DynamicReportGroup group in groups)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            group.SheetName = CrearNombreHoja(group.Rows[0].Projection.FamilyName,
+                group.FamilyId, group.VersionId, usedSheetNames);
+            IReadOnlyList<DynamicExportField> fields = ObtenerCamposExportables(group.Rows[0].Projection);
+            string[] headers = [
+                "RIE_ID", "EVA_ID", "Código de riesgo", "Estado de evaluación", "Fecha de evaluación",
+                .. fields.SelectMany(field => new[] { $"{field.Header} — Valor", $"{field.Header} — Presentación", $"{field.Header} — Estado" })
+            ];
+            List<IReadOnlyList<object?>> rows = new(group.Rows.Count);
+            foreach ((RiesgoReporteFilaDto row, DynamicEvaluationProjectionDto projection) in group.Rows)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                IReadOnlyList<DynamicExportField> rowFields = ObtenerCamposExportables(projection);
+                if (!fields.Select(field => field.Header).SequenceEqual(rowFields.Select(field => field.Header), StringComparer.Ordinal))
+                    throw new ConsolidatedReportExportException("La estructura cambió dentro de una misma versión del formulario.");
+                List<object?> values = [
+                    row.RiesgoId.ToString(CultureInfo.InvariantCulture),
+                    row.EvaluacionId.ToString(CultureInfo.InvariantCulture),
+                    row.CodigoRiesgo,
+                    row.EstadoEvaluacion,
+                    row.FechaEvaluacion
+                ];
+                foreach (DynamicExportField field in rowFields)
+                {
+                    DynamicFieldValues fieldValues = ObtenerValoresCampo(field.Field);
+                    values.Add(fieldValues.TypedValue);
+                    values.Add(fieldValues.DisplayValue);
+                    values.Add(fieldValues.StateLabel);
+                }
+                rows.Add(values);
+            }
+            string title = $"{group.Rows[0].Projection.FamilyName} — {group.Rows[0].Projection.VersionCode} — campos del formulario";
+            EnsureExcelLimits(group.SheetName, rows.Count, headers.Length);
+            EnsureExcelSheetText(group.SheetName, title, headers, metadata);
+            EnsureExcelCellValues(group.SheetName, rows);
+            workbook.AddSheet(group.SheetName, title, headers, rows, InstitutionalReportOrientation.Landscape, metadata);
+        }
+
+        return new ArchivoReporteDto(workbook.ToBytes(),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            $"Matriz_Riesgos_Dinamica_{DateTime.UtcNow:yyyyMMdd_HHmmss}.xlsx");
+    }
+
+    public async Task<ArchivoReporteDto> CrearPdfMatrizDinamicaAsync(
+        IReadOnlyList<RiesgoReporteFilaDto> filas,
+        IReadOnlyDictionary<long, DynamicEvaluationProjectionDto> proyecciones,
+        string? filtros = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(filas);
+        ArgumentNullException.ThrowIfNull(proyecciones);
+        cancellationToken.ThrowIfCancellationRequested();
+        InstitutionalBrandingSnapshot branding = _brandingResolver is null
+            ? InstitutionalBrandingSnapshot.Canonical
+            : await _brandingResolver.ResolveAsync(cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<DynamicReportGroup> groups = CrearGruposMatrizDinamica(filas, proyecciones);
+        var document = new InstitutionalPdfDocument("Matriz Consolidada de Riesgos", "Matrices de Riesgos",
+            InstitutionalReportStandard.ResolveOrientation(4), DateTime.Now, branding);
+        document.AddSection("Resumen de consulta");
+        document.AddParagraph(DescribirFiltros(filtros));
+        document.AddKpis([("Evaluaciones", filas.Count.ToString(CultureInfo.InvariantCulture)),
+            ("Familias/versiones", groups.Count.ToString(CultureInfo.InvariantCulture))]);
+        if (filas.Count == 0)
+        {
+            document.AddSection("Sin información");
+        }
+        foreach (DynamicReportGroup group in groups)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            DynamicEvaluationProjectionDto first = group.Rows[0].Projection;
+            document.AddSection($"{first.FamilyName} — {first.VersionCode}");
+            foreach ((RiesgoReporteFilaDto row, DynamicEvaluationProjectionDto projection) in group.Rows)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                document.AddSection($"Evaluación {row.EvaluacionId} — {row.CodigoRiesgo}");
+                document.AddKeyValueGrid([
+                    ("Riesgo", projection.RiskName),
+                    ("Estado", row.EstadoEvaluacion),
+                    ("Fecha de evaluación", row.FechaEvaluacion?.ToString(InstitutionalReportStandard.DateTimeFormat, CultureInfo.InvariantCulture) ?? "Sin fecha")
+                ], preserveLabelCase: true);
+                foreach (DynamicEvaluationSectionDto section in projection.Secciones.OrderBy(item => item.Orden))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    document.AddSection(section.Titulo);
+                    List<IReadOnlyList<string>> values = [];
+                    foreach (DynamicEvaluationFieldDto field in section.Campos.OrderBy(item => item.Orden))
+                    {
+                        DynamicFieldValues fieldValues = ObtenerValoresCampo(field);
+                        values.Add([field.Etiqueta, fieldValues.DisplayValue ?? string.Empty, fieldValues.StateLabel]);
+                    }
+                    if (values.Count > 0)
+                        document.AddTable(["Campo", "Valor", "Estado"], values, [2.4m, 3.8m, 1.2m], 8.5m);
+                }
+            }
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return new ArchivoReporteDto(document.ToBytes(), "application/pdf",
+            $"Matriz_Riesgos_Dinamica_{DateTime.UtcNow:yyyyMMdd_HHmmss}.pdf");
+    }
+
     public async Task<ArchivoReporteDto> CrearExcelEvaluacionesConsolidadasAsync(
         IReadOnlyList<EvaluacionConsolidadaItemDto> evaluaciones,
         IReadOnlyDictionary<long, DynamicEvaluationProjectionDto> proyeccionesDinamicas,
-        IReadOnlyDictionary<long, InstitutionalEvaluationProjectionDto> proyeccionesInstitucionales,
         IReadOnlyDictionary<long, InstitutionalProjectionSnapshot> relaciones,
         string? filtros,
         string? generadoPor,
@@ -153,7 +289,6 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
     {
         ArgumentNullException.ThrowIfNull(evaluaciones);
         ArgumentNullException.ThrowIfNull(proyeccionesDinamicas);
-        ArgumentNullException.ThrowIfNull(proyeccionesInstitucionales);
         ArgumentNullException.ThrowIfNull(relaciones);
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -161,14 +296,13 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
             ? InstitutionalBrandingSnapshot.Canonical
             : await _brandingResolver.ResolveAsync(cancellationToken).ConfigureAwait(false);
         return CrearExcelEvaluacionesConsolidadasCore(
-            evaluaciones, proyeccionesDinamicas, proyeccionesInstitucionales, relaciones,
+            evaluaciones, proyeccionesDinamicas, relaciones,
             filtros, generadoPor, branding, cancellationToken);
     }
 
     public async Task<ArchivoReporteDto> CrearPdfEvaluacionesConsolidadasAsync(
         IReadOnlyList<EvaluacionConsolidadaItemDto> evaluaciones,
         IReadOnlyDictionary<long, DynamicEvaluationProjectionDto> proyeccionesDinamicas,
-        IReadOnlyDictionary<long, InstitutionalEvaluationProjectionDto> proyeccionesInstitucionales,
         IReadOnlyDictionary<long, InstitutionalProjectionSnapshot> relaciones,
         string? filtros,
         string? generadoPor,
@@ -176,7 +310,6 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
     {
         ArgumentNullException.ThrowIfNull(evaluaciones);
         ArgumentNullException.ThrowIfNull(proyeccionesDinamicas);
-        ArgumentNullException.ThrowIfNull(proyeccionesInstitucionales);
         ArgumentNullException.ThrowIfNull(relaciones);
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -184,22 +317,20 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
             ? InstitutionalBrandingSnapshot.Canonical
             : await _brandingResolver.ResolveAsync(cancellationToken).ConfigureAwait(false);
         return CrearPdfEvaluacionesConsolidadasCore(
-            evaluaciones, proyeccionesDinamicas, proyeccionesInstitucionales, relaciones,
+            evaluaciones, proyeccionesDinamicas, relaciones,
             filtros, generadoPor, branding, cancellationToken);
     }
 
     private static ArchivoReporteDto CrearExcelEvaluacionesConsolidadasCore(
         IReadOnlyList<EvaluacionConsolidadaItemDto> evaluaciones,
         IReadOnlyDictionary<long, DynamicEvaluationProjectionDto> proyeccionesDinamicas,
-        IReadOnlyDictionary<long, InstitutionalEvaluationProjectionDto> proyeccionesInstitucionales,
         IReadOnlyDictionary<long, InstitutionalProjectionSnapshot> relaciones,
         string? filtros,
         string? generadoPor,
         InstitutionalBrandingSnapshot branding,
         CancellationToken cancellationToken)
     {
-        IReadOnlyList<ExportGroup> groups = CrearGrupos(evaluaciones, proyeccionesDinamicas,
-            proyeccionesInstitucionales, new InstitutionalProjectionMapper().GetFieldCatalog());
+        IReadOnlyList<ExportGroup> groups = CrearGrupos(evaluaciones, proyeccionesDinamicas);
         IReadOnlyList<ExportRelatedValue> relatedValues = CrearRegistrosRelacionados(evaluaciones, relaciones);
         string metadata = CrearMetadata(evaluaciones, proyeccionesDinamicas, filtros, generadoPor,
             relatedValues.DistinctBy(row => (row.EntityType, row.EntityId)).Count());
@@ -271,23 +402,6 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
         foreach (ExportGroup group in groups)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (group.Rows[0].Projection.EsContratoInstitucional82)
-            {
-                InstitutionalProjectionFieldDefinitionDto[] catalog =
-                    new InstitutionalProjectionMapper().GetFieldCatalog().ToArray();
-                List<IReadOnlyList<object?>> rows = group.Rows.Select(row =>
-                    MapearProyeccionExcel(proyeccionesInstitucionales[row.Item.EvaId], catalog)).ToList();
-                string title = $"{group.Rows[0].Projection.FamilyName} — {group.Rows[0].Projection.VersionCode} — contrato institucional 82";
-                string[] headersInstitutional = catalog.Select(field => field.FieldLabel).ToArray();
-                EnsureExcelLimits(group.SheetName, rows.Count, catalog.Length);
-                EnsureExcelSheetText(group.SheetName, title, headersInstitutional, metadata);
-                EnsureExcelCellValues(group.SheetName, rows);
-                workbook.AddSheet(group.SheetName,
-                    title, headersInstitutional, rows,
-                    InstitutionalReportOrientation.Landscape, metadata);
-                continue;
-            }
-
             IReadOnlyList<DynamicExportField> fields = ObtenerCamposExportables(group.Rows[0].Projection);
             string[] headers = [
                 "EVA_ID", "Código de riesgo", "Riesgo", "Registrador ID", "Registrador",
@@ -394,15 +508,13 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
     private static ArchivoReporteDto CrearPdfEvaluacionesConsolidadasCore(
         IReadOnlyList<EvaluacionConsolidadaItemDto> evaluaciones,
         IReadOnlyDictionary<long, DynamicEvaluationProjectionDto> proyeccionesDinamicas,
-        IReadOnlyDictionary<long, InstitutionalEvaluationProjectionDto> proyeccionesInstitucionales,
         IReadOnlyDictionary<long, InstitutionalProjectionSnapshot> relaciones,
         string? filtros,
         string? generadoPor,
         InstitutionalBrandingSnapshot branding,
         CancellationToken cancellationToken)
     {
-        IReadOnlyList<ExportGroup> groups = CrearGrupos(evaluaciones, proyeccionesDinamicas,
-            proyeccionesInstitucionales, new InstitutionalProjectionMapper().GetFieldCatalog());
+        IReadOnlyList<ExportGroup> groups = CrearGrupos(evaluaciones, proyeccionesDinamicas);
         IReadOnlyList<ExportRelatedValue> relatedValues = CrearRegistrosRelacionados(evaluaciones, relaciones);
         var document = new InstitutionalPdfDocument(
             "Evaluaciones Consolidadas",
@@ -456,31 +568,19 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
                 ("Planes relacionados", projection.DatosComplementarios.PlanesCount.ToString(CultureInfo.InvariantCulture))
             ], preserveLabelCase: true);
 
-            if (projection.EsContratoInstitucional82)
+            foreach (DynamicEvaluationSectionDto section in projection.Secciones.OrderBy(section => section.Orden))
             {
-                InstitutionalEvaluationProjectionDto institutional = proyeccionesInstitucionales[item.EvaId];
-                List<IReadOnlyList<string>> fields = new(institutional.Fields.Count);
-                foreach (InstitutionalProjectionFieldDto field in institutional.Fields)
-                    AgregarFilasPdfCampo(fields, item.EvaId, field.FieldLabel,
-                        FormatearValorVisible(field.Value, field.State), field.State);
-                document.AddTable(["EVA_ID", "Campo", "Valor", "Estado"], fields, [1.2m, 2.2m, 3.6m, 1.2m], 8.5m);
-            }
-            else
-            {
-                foreach (DynamicEvaluationSectionDto section in projection.Secciones.OrderBy(section => section.Orden))
+                cancellationToken.ThrowIfCancellationRequested();
+                document.AddSection(section.Titulo);
+                List<IReadOnlyList<string>> fields = new();
+                foreach (DynamicEvaluationFieldDto field in section.Campos.OrderBy(field => field.Orden))
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    document.AddSection(section.Titulo);
-                    List<IReadOnlyList<string>> fields = new();
-                    foreach (DynamicEvaluationFieldDto field in section.Campos.OrderBy(field => field.Orden))
-                    {
-                        DynamicFieldValues values = ObtenerValoresCampo(field);
-                        AgregarFilasPdfCampo(fields, item.EvaId, field.Etiqueta,
-                            values.DisplayValue ?? string.Empty, values.StateLabel);
-                    }
-                    if (fields.Count > 0)
-                        document.AddTable(["EVA_ID", "Campo", "Valor", "Estado"], fields, [1.2m, 2.2m, 3.6m, 1.2m], 8.5m);
+                    DynamicFieldValues values = ObtenerValoresCampo(field);
+                    AgregarFilasPdfCampo(fields, item.EvaId, field.Etiqueta,
+                        values.DisplayValue ?? string.Empty, values.StateLabel);
                 }
+                if (fields.Count > 0)
+                    document.AddTable(["EVA_ID", "Campo", "Valor", "Estado"], fields, [1.2m, 2.2m, 3.6m, 1.2m], 8.5m);
             }
 
             if (projection.ResumenCalculosPersistidos.Count > 0)
@@ -520,9 +620,7 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
 
     private static IReadOnlyList<ExportGroup> CrearGrupos(
         IReadOnlyList<EvaluacionConsolidadaItemDto> evaluaciones,
-        IReadOnlyDictionary<long, DynamicEvaluationProjectionDto> proyeccionesDinamicas,
-        IReadOnlyDictionary<long, InstitutionalEvaluationProjectionDto> proyeccionesInstitucionales,
-        IReadOnlyList<InstitutionalProjectionFieldDefinitionDto> catalogoInstitucional)
+        IReadOnlyDictionary<long, DynamicEvaluationProjectionDto> proyeccionesDinamicas)
     {
         long[] ids = evaluaciones.Select(item => item.EvaId).ToArray();
         if (ids.Any(id => id <= 0) || ids.Distinct().Count() != ids.Length)
@@ -553,34 +651,6 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
                 throw new ConsolidatedReportExportException("La proyección histórica cambió o no corresponde exactamente al filtro consultado.");
         }
 
-        EvaluacionConsolidadaItemDto[] institutionalItems = evaluaciones
-            .Where(item => proyeccionesDinamicas[item.EvaId].EsContratoInstitucional82).ToArray();
-        IReadOnlyList<RiesgoReporteFilaDto> institutionalRows = institutionalItems.Select(item =>
-            new RiesgoReporteFilaDto
-            {
-                RiesgoId = item.EvaRiesgoId,
-                EvaluacionId = item.EvaId,
-                VersionFormularioId = item.EvaVersionId,
-                CodigoRiesgo = item.RiesgoCodigo,
-                EstadoEvaluacion = item.Estado,
-                FechaEvaluacion = item.FechaRegistro
-            }).ToArray();
-        long[] institutionalIds = institutionalRows.Select(row => row.EvaluacionId).Order().ToArray();
-        long[] projectionIds = proyeccionesInstitucionales.Keys.Order().ToArray();
-        if (!institutionalIds.SequenceEqual(projectionIds))
-            throw new ConsolidatedReportExportException("La proyección institucional 82 no coincide con las evaluaciones que acreditan ese contrato.");
-        if (institutionalRows.Count > 0)
-        {
-            try
-            {
-                ValidarProyecciones(institutionalRows, proyeccionesInstitucionales, catalogoInstitucional);
-            }
-            catch (InvalidOperationException exception)
-            {
-                throw new ConsolidatedReportExportException("La proyección institucional no conserva el contrato ordenado de 82 campos.", exception);
-            }
-        }
-
         var groups = new List<ExportGroup>();
         var byKey = new Dictionary<(long FamilyId, long VersionId), ExportGroup>();
         foreach ((EvaluacionConsolidadaItemDto item, int index) in evaluaciones.Select((item, index) => (item, index)))
@@ -589,12 +659,11 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
             var key = (item.FamiliaId, item.EvaVersionId);
             if (!byKey.TryGetValue(key, out ExportGroup? group))
             {
-                group = new ExportGroup(item.FamiliaId, item.EvaVersionId, projection.EsContratoInstitucional82);
+                group = new ExportGroup(item.FamiliaId, item.EvaVersionId);
                 byKey.Add(key, group);
                 groups.Add(group);
             }
-            else if (group.IsInstitutional82 != projection.EsContratoInstitucional82
-                || !string.Equals(group.SchemaSignature, CrearFirmaEsquema(projection), StringComparison.Ordinal))
+            else if (!string.Equals(group.SchemaSignature, CrearFirmaEsquema(projection), StringComparison.Ordinal))
             {
                 throw new ConsolidatedReportExportException("Una misma familia y versión devolvió contratos de formulario incompatibles.");
             }
@@ -604,6 +673,42 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
             group.Rows.Add(new ExportRow(item, projection, index));
         }
 
+        return groups;
+    }
+
+    private static IReadOnlyList<DynamicReportGroup> CrearGruposMatrizDinamica(
+        IReadOnlyList<RiesgoReporteFilaDto> filas,
+        IReadOnlyDictionary<long, DynamicEvaluationProjectionDto> proyecciones)
+    {
+        long[] ids = filas.Select(row => row.EvaluacionId).ToArray();
+        if (ids.Any(id => id <= 0) || ids.Distinct().Count() != ids.Length
+            || proyecciones.Count != ids.Length || ids.Any(id => !proyecciones.ContainsKey(id)))
+            throw new ConsolidatedReportExportException("Las proyecciones dinámicas no coinciden exactamente con las evaluaciones filtradas.");
+
+        var groups = new List<DynamicReportGroup>();
+        var byVersion = new Dictionary<(long FamilyId, long VersionId), DynamicReportGroup>();
+        foreach (RiesgoReporteFilaDto row in filas)
+        {
+            if (!proyecciones.TryGetValue(row.EvaluacionId, out DynamicEvaluationProjectionDto? projection)
+                || projection is null)
+                throw new ConsolidatedReportExportException("No se recibió la proyección dinámica de una evaluación seleccionada.");
+            if (projection.EvaluationId != row.EvaluacionId || projection.RiskId != row.RiesgoId
+                || projection.VersionId != row.VersionFormularioId)
+                throw new ConsolidatedReportExportException("La proyección dinámica no corresponde a la evaluación, riesgo y versión consultados.");
+
+            var key = (projection.FamilyId, projection.VersionId);
+            if (!byVersion.TryGetValue(key, out DynamicReportGroup? group))
+            {
+                group = new DynamicReportGroup(projection.FamilyId, projection.VersionId, CrearFirmaEsquema(projection));
+                byVersion.Add(key, group);
+                groups.Add(group);
+            }
+            else if (!string.Equals(group.SchemaSignature, CrearFirmaEsquema(projection), StringComparison.Ordinal))
+            {
+                throw new ConsolidatedReportExportException("Una misma familia y versión devolvió estructuras dinámicas incompatibles.");
+            }
+            group.Rows.Add((row, projection));
+        }
         return groups;
     }
 
@@ -750,13 +855,13 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
             {
                 field.CampoId,
                 field.Clave,
+                field.CampoCanonicoId,
                 field.Etiqueta,
                 field.Tipo,
                 field.Orden,
                 field.Requerido,
                 field.EsCalculado,
                 field.SoloLectura,
-                field.Visible,
                 field.Cardinalidad,
                 field.Origen,
                 field.CatalogoCodigo,
@@ -1032,14 +1137,22 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
                $"Generado por: {actor} | Generado: {generatedAt}";
     }
 
-    private sealed class ExportGroup(long familyId, long versionId, bool isInstitutional82)
+    private sealed class ExportGroup(long familyId, long versionId)
     {
         public long FamilyId { get; } = familyId;
         public long VersionId { get; } = versionId;
-        public bool IsInstitutional82 { get; } = isInstitutional82;
         public string? SchemaSignature { get; set; }
         public string SheetName { get; set; } = string.Empty;
         public List<ExportRow> Rows { get; } = [];
+    }
+
+    private sealed class DynamicReportGroup(long familyId, long versionId, string schemaSignature)
+    {
+        public long FamilyId { get; } = familyId;
+        public long VersionId { get; } = versionId;
+        public string SchemaSignature { get; } = schemaSignature;
+        public string SheetName { get; set; } = string.Empty;
+        public List<(RiesgoReporteFilaDto Row, DynamicEvaluationProjectionDto Projection)> Rows { get; } = [];
     }
 
     private sealed record ExportRow(

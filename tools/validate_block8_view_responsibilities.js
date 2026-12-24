@@ -34,7 +34,12 @@ if (!consolidated.includes('aria-label="Ver Matriz completa"')) fail('Consolidad
 if (count(consolidated, /aria-label="Ver Matriz completa"/g) !== 1 || count(consolidated, /data-matrix-open="complete"/g) !== 1) fail('Consolidado debe tener exactamente un entrypoint visible por fila.');
 if (/Ver detalle del consolidado|abrirModalVerDesdeConsolidado/.test(consolidated + component)) fail('Quedó una acción o handler redundante del detalle de Consolidado.');
 if (count(page, /data-matrix-modal="complete"/g) !== 1) fail('Debe existir una sola implementación del modal de Matriz completa.');
-if (!component.includes('const projectionRequest = this.solicitarProyeccion(resumen.evaId);') || !component.includes('projection.evaluationId !== resumen.evaId') || !component.includes('fieldNumbers.length !== 82')) fail('El modal debe consultar y validar la proyección 82/82 de la evaluación elegida por Consolidado.');
+if (!component.includes('const projectionRequest = this.solicitarProyeccion(resumen.evaId);')
+  || !component.includes('dinamica.evaluationId !== resumen.evaId')
+  || !component.includes('dinamica.versionId !== resumen.evaVersionId')
+  || !component.includes('this.proyeccionDinamicaMatriz.set(dinamica)')) {
+  fail('El modal debe validar la evaluación y versión exactas y renderizar la proyección dinámica persistida.');
+}
 for (const responsibility of ['MASTER_CATALOG', 'TRANSACTIONAL_WORKFLOW', 'OFFICIAL_INSTITUTIONAL_VIEW']) {
   if (!responsibilities.includes(responsibility)) fail(`Responsabilidad no definida: ${responsibility}`);
 }
@@ -43,7 +48,7 @@ const inventory = [
   ['RIESGOS', 'Editar riesgo', 'edit', 'editar(riesgo)', 'Administrar identidad maestra del riesgo', 'Formulario de catálogo', 'MASTER_CATALOG', '', 'CANONICAL'],
   ['EVALUACIONES', 'Ver evaluación', 'view', 'abrirModalVer(evaluacion)', 'Consultar evaluación transaccional', 'Detalle de evaluación', 'TRANSACTIONAL_WORKFLOW', '', 'CANONICAL'],
   ['EVALUACIONES', 'Editar evaluación', 'edit', 'editarEvaluacion(evaluacion)', 'Editar borrador permitido', 'Editor de evaluación', 'TRANSACTIONAL_WORKFLOW', '', 'CANONICAL'],
-  ['CONSOLIDADO', 'Ver Matriz completa', 'view', 'abrirMatrizCompletaDesdeConsolidado(fila)', 'Consultar proyección institucional 82 campos', 'Modal de Matriz completa', 'OFFICIAL_INSTITUTIONAL_VIEW', '', 'CANONICAL'],
+  ['CONSOLIDADO', 'Ver Matriz completa', 'view', 'abrirMatrizCompletaDesdeConsolidado(fila)', 'Consultar la definición de la versión histórica', 'Modal de Matriz completa', 'OFFICIAL_INSTITUTIONAL_VIEW', '', 'DYNAMIC'],
   ['CONSOLIDADO', 'Exportar matriz consolidada a Excel', 'export-excel', 'descargarConsolidado', 'Exportar dataset oficial', 'XLSX', 'OFFICIAL_INSTITUTIONAL_VIEW', '', 'CANONICAL'],
   ['CONSOLIDADO', 'Generar reporte PDF de la matriz consolidada', 'export-pdf', 'descargarConsolidado', 'Exportar dataset oficial', 'PDF', 'OFFICIAL_INSTITUTIONAL_VIEW', '', 'CANONICAL']
 ];

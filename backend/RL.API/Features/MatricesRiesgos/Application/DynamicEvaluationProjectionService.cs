@@ -20,13 +20,14 @@ public interface IDynamicEvaluationProjectionService
 }
 
 /// <summary>
-/// Reusable read-only projection service for any dynamic form evaluation (10, 15, 25, 82, 150+ fields),
+/// Reusable read-only projection service for the exact persisted definition of each evaluation,
 /// single-evaluation detail (P07) and set-based batches (future P12).
 /// </summary>
 public sealed class DynamicEvaluationProjectionService(
     IDynamicEvaluationProjectionReadRepository repository,
     DynamicEvaluationProjectionMapper mapper,
-    ILogger<DynamicEvaluationProjectionService> logger)
+    ILogger<DynamicEvaluationProjectionService> logger,
+    IDynamicCanonicalFieldProjectionService? canonicalFieldProjection = null)
     : IDynamicEvaluationProjectionService
 {
     public async Task<ServiceResult<DynamicEvaluationProjectionDto>> GetAsync(
@@ -52,6 +53,26 @@ public sealed class DynamicEvaluationProjectionService(
             }
 
             DynamicEvaluationProjectionDto projection = mapper.Map(snapshot);
+            long[] canonicalFieldIds = projection.Secciones.SelectMany(section => section.Campos)
+                .Where(field => field.CampoCanonicoId.HasValue)
+                .Select(field => field.CampoCanonicoId!.Value)
+                .Distinct()
+                .ToArray();
+            if (canonicalFieldProjection is not null && canonicalFieldIds.Length > 0)
+            {
+                ServiceResult<IReadOnlyDictionary<long, IReadOnlyDictionary<long, DynamicCanonicalFieldValue>>> operational =
+                    await canonicalFieldProjection.GetManyAsync([evaluationId], userId, canonicalFieldIds, cancellationToken)
+                        .ConfigureAwait(false);
+                if (!operational.Success || operational.Data is null)
+                {
+                    return new(false, null, operational.Message, operational.StatusCode);
+                }
+
+                projection = mapper.ApplyCanonicalFields(
+                    projection,
+                    operational.Data.GetValueOrDefault(evaluationId)
+                        ?? new Dictionary<long, DynamicCanonicalFieldValue>());
+            }
             timer.Stop();
             logger.LogInformation(
                 "Detalle dinámico histórico proyectado. EvaluationId={EvaluationId}, VersionId={VersionId}, FamilyId={FamilyId}, FieldCount={FieldCount}, DurationMs={DurationMs}",
@@ -125,6 +146,31 @@ public sealed class DynamicEvaluationProjectionService(
             foreach (long id in requestedIds)
             {
                 projections.Add(id, mapper.Map(snapshots[id]));
+            }
+
+            long[] canonicalFieldIds = projections.Values.SelectMany(projection => projection.Secciones)
+                .SelectMany(section => section.Campos)
+                .Where(field => field.CampoCanonicoId.HasValue)
+                .Select(field => field.CampoCanonicoId!.Value)
+                .Distinct()
+                .ToArray();
+            if (canonicalFieldProjection is not null && canonicalFieldIds.Length > 0)
+            {
+                ServiceResult<IReadOnlyDictionary<long, IReadOnlyDictionary<long, DynamicCanonicalFieldValue>>> operational =
+                    await canonicalFieldProjection.GetManyAsync(requestedIds, userId, canonicalFieldIds, cancellationToken)
+                        .ConfigureAwait(false);
+                if (!operational.Success || operational.Data is null)
+                {
+                    return new(false, null, operational.Message, operational.StatusCode);
+                }
+
+                foreach (long id in requestedIds)
+                {
+                    projections[id] = mapper.ApplyCanonicalFields(
+                        projections[id],
+                        operational.Data.GetValueOrDefault(id)
+                            ?? new Dictionary<long, DynamicCanonicalFieldValue>());
+                }
             }
 
             return ServiceResult<IReadOnlyDictionary<long, DynamicEvaluationProjectionDto>>.Ok(projections);

@@ -111,7 +111,7 @@ async function preparar(page: Page): Promise<void> {
     else if (path.endsWith('/formularios/10')) datos = version;
     else if (path.endsWith('/metodologia/vigente') || path.includes('/metodologia/version/')) datos = { versionFormularioId: 10, codigo: version.verCodigo, version: 1, secciones: [], catalogos: [], reglas: [] };
     else if (path.endsWith('/formularios/historial')) datos = [version];
-    else if (path.endsWith('/evaluaciones/20/proyeccion-institucional') && method === 'GET') datos = canonicalMatrixProjection;
+    else if (path.endsWith('/evaluaciones/20/proyeccion') && method === 'GET') datos = canonicalMatrixProjection;
     else if (path.endsWith('/evaluaciones/20') && method === 'GET') datos = evaluacion;
     else if (path.endsWith('/evaluaciones') && method === 'GET') datos = {
       items: [{
@@ -2300,7 +2300,7 @@ test('BLOCK 3 campo 39 persiste Respuesta al riesgo después de guardar y reabri
       });
     }
 
-    if (path.endsWith('/evaluaciones/20/proyeccion-institucional') && method === 'GET') {
+    if (path.endsWith('/evaluaciones/20/proyeccion') && method === 'GET') {
       return route.fulfill({
         status: 200,
         contentType: 'application/json',

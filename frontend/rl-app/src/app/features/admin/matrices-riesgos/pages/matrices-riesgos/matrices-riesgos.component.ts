@@ -17,7 +17,6 @@ import {
   EvaluacionesConsolidadasOpciones,
   EvaluacionesConsolidadasPaginadas,
   EvaluacionesPaginadasDto,
-  InstitutionalEvaluationProjectionDto,
   CalculoPreviewEvaluacionDto,
   FamiliaFormularioDto,
   FamiliaPredeterminadaDto,
@@ -35,6 +34,7 @@ import {
   ValorRespuestaFormulario,
   VersionFormularioDto
 } from '../../models/matrices-riesgos.models';
+import { DynamicEvaluationProjectionDto } from '../../models/dynamic-evaluation-projection.models';
 import { CrearFormulaUsoDto, FormulaManualRegistroDto, FormulaVersionSelectorOption, RegistrarFormulasManualesDto } from '../../models/calculo-configuracion.models';
 import { FormBuilderModel, FormulaCoincidenciaEstado, construirCampoCanonicoBuilderModel, normalizarJsonABuilderModel, serializarBuilderModelAJson } from '../../models/form-builder.models';
 import { obtenerCampoCanonico, obtenerTituloBloqueInstitucional } from '../../models/campo-canonico-registry';
@@ -384,7 +384,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
   readonly evaluacionSeleccionada = signal<EvaluacionRiesgoDto | null>(null);
   readonly evaluacionResumenSeleccionada = signal<EvaluacionRiesgoResumenDto | null>(null);
-  readonly proyeccionMatrizCompleta = signal<InstitutionalEvaluationProjectionDto | null>(null);
+  readonly proyeccionMatrizCompleta = signal<DynamicEvaluationProjectionDto | null>(null);
   readonly proyeccionMatrizCompletaEnCarga = signal(false);
   readonly proyeccionDinamicaMatriz = signal<DynamicEvaluationProjectionDto | null>(null);
   readonly proyeccionDinamicaEnCarga = signal(false);
@@ -551,7 +551,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   readonly modalNuevaEvaluacionAbierto = signal<boolean>(false);
   readonly indiceSeccionEvaluacionActual = signal<number>(0);
   readonly erroresValidacionBloque = signal<Record<string, string>>({});
-  readonly proyeccionEvaluacion = signal<InstitutionalEvaluationProjectionDto | null>(null);
+  readonly proyeccionEvaluacion = signal<DynamicEvaluationProjectionDto | null>(null);
   readonly cargandoProyeccionEvaluacion = signal(false);
   readonly calculoPreview = signal<CalculoPreviewEvaluacionDto | null>(null);
   readonly actualizandoCalculo = signal(false);
@@ -595,8 +595,10 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
   readonly requiereProyeccionInstitucional = computed(() =>
     this.seccionesModal().some(seccion => seccion.campos.some(campo =>
-      (this.campoContrato(campo) !== undefined
-        && (campo.tipo === 'formula' || Boolean(campo.formula?.trim()) || campo.soloLectura || campo.persistirRespuesta === false))
+      campo.tipo === 'formula'
+      || Boolean(campo.formula?.trim())
+      || campo.soloLectura
+      || campo.persistirRespuesta === false
       || campo.tipo === 'controles-vinculados'
       || campo.tipo === 'mitigacion-vinculada'
     ))
@@ -616,12 +618,19 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     );
   }
 
-  valorProyeccion(ordinal: number): unknown {
-    return this.proyeccionEvaluacion()?.fields.find(field => field.fieldNumber === ordinal)?.value ?? null;
+  valorProyeccion(campo: CampoFormulario): unknown {
+    const key = campo.clave.trim().toLocaleLowerCase('es-HN');
+    const id = campo.id?.trim().toLocaleLowerCase('es-HN');
+    const projected = this.proyeccionEvaluacion()?.secciones.flatMap(section => section.campos)
+      .find(field => field.clave.trim().toLocaleLowerCase('es-HN') === key
+        || ((id?.length ?? 0) > 0 && field.campoId.trim().toLocaleLowerCase('es-HN') === id));
+    return projected?.valor ?? null;
   }
 
-  etiquetaEstadoProyeccion(ordinal: number): string {
-    return this.proyeccionEvaluacion()?.fields.find(field => field.fieldNumber === ordinal)?.state ?? 'LEGIT_BLANK';
+  etiquetaEstadoProyeccion(campo: CampoFormulario): string {
+    const key = campo.clave.trim().toLocaleLowerCase('es-HN');
+    return this.proyeccionEvaluacion()?.secciones.flatMap(section => section.campos)
+      .find(field => field.clave.trim().toLocaleLowerCase('es-HN') === key)?.estado ?? 'NOT_CAPTURED';
   }
 
   motivoTransicion = '';
@@ -2672,16 +2681,6 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     });
   }
 
-  private normalizarClaveContrato(value: string): string {
-    return value.toLocaleLowerCase('es-HN').replace(/[^a-z0-9]/g, '');
-  }
-
-  private campoContrato(campo: CampoFormulario): MatrixFieldContract | undefined {
-    const key = this.normalizarClaveContrato(campo.clave);
-    return MATRIX_FIELDS.find(field => field.ordinal === campo.campoCanonicoId)
-      ?? MATRIX_FIELDS.find(field => field.key && this.normalizarClaveContrato(field.key) === key);
-  }
-
   seccionIncluyeComponenteVinculado(seccion: SeccionFormulario, tipo: 'controles-vinculados' | 'mitigacion-vinculada'): boolean {
     return seccion.campos.some(campo => {
       if (campo.tipo === tipo) return true;
@@ -2895,12 +2894,12 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     });
   }
 
-  private solicitarProyeccion(evaluationId: number): Observable<InstitutionalEvaluationProjectionDto> | null {
+  private solicitarProyeccion(evaluationId: number): Observable<DynamicEvaluationProjectionDto> | null {
     const service = this.service as MatricesRiesgosService & {
-      obtenerProyeccionInstitucional?: (id: number) => Observable<InstitutionalEvaluationProjectionDto>;
+      obtenerProyeccionDinamicaEvaluacion?: (id: number) => Observable<DynamicEvaluationProjectionDto>;
     };
-    return typeof service.obtenerProyeccionInstitucional === 'function'
-      ? service.obtenerProyeccionInstitucional(evaluationId)
+    return typeof service.obtenerProyeccionDinamicaEvaluacion === 'function'
+      ? service.obtenerProyeccionDinamicaEvaluacion(evaluationId)
       : null;
   }
 
@@ -2920,15 +2919,14 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     }
 
     if (campo.tipo === 'formula' || campo.soloLectura || campo.persistirRespuesta === false) {
-      const contractField = this.campoContrato(campo);
-      const projectionValue = contractField ? this.valorProyeccion(contractField.ordinal) : null;
+      const projectionValue = this.valorProyeccion(campo);
       if (projectionValue !== null && projectionValue !== undefined) return projectionValue as ValorRespuestaFormulario;
 
       const calcJson = this.calculoPreview()?.evaDataCalcJson ?? this.evaluacionSeleccionada()?.evaDataCalcJson;
-      if (calcJson && contractField?.key) {
+      if (calcJson && campo.clave) {
         try {
           const calculated = JSON.parse(calcJson) as Record<string, unknown>;
-          const value = calculated[contractField.key];
+          const value = calculated[campo.clave];
           if (value !== null && value !== undefined && ['string', 'number', 'boolean'].includes(typeof value)) {
             return value as ValorRespuestaFormulario;
           }
@@ -3420,39 +3418,13 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   }
 
   private valorProyeccionMatrizCompleta(ordinal: number): string | null {
-    const field = this.proyeccionMatrizCompleta()?.fields.find(item => item.fieldNumber === ordinal);
+    const field = this.proyeccionMatrizCompleta()?.secciones.flatMap(section => section.campos)
+      .find(item => item.campoCanonicoId === ordinal);
     if (!field) return null;
-    if (field.value === null || field.value === undefined) {
-      switch (field.state) {
-        case 'NOT_APPLICABLE':
-        case 'ABSENT_CONTROL_PROJECTED':
-          return 'No aplica';
-        case 'LEGIT_BLANK':
-        case 'LEGIT_FORMULA_BLANK':
-        case 'OPERATIONAL_PENDING':
-        case 'CALCULATION_PENDING':
-          return 'Sin dato';
-        default:
-          return 'Estado no reconocido';
-      }
-    }
-    if (Array.isArray(field.value)) {
-      return field.value.map((item, index) => {
-        if (item === null || item === undefined || item === '') return `${index + 1}. [Sin dato]`;
-        if (typeof item !== 'object') return `${index + 1}. ${String(item)}`;
-        const record = item as Record<string, unknown>;
-        const ordinalIndex = record['planOrdinalIndex'] ?? record['ordinalIndex'] ?? record['activityOrdinalIndex'];
-        const value = record['value'] ?? record['displayValue'] ?? record['description'] ?? record['text'];
-        const display = value === null || value === undefined || value === '' ? '[Sin dato]' : String(value);
-        return `${ordinalIndex ?? index + 1}. ${display}`;
-      }).join('\n');
-    }
-    if (typeof field.value === 'object') {
-      const record = field.value as Record<string, unknown>;
-      const value = record['value'] ?? record['displayValue'] ?? record['text'];
-      return value === null || value === undefined ? JSON.stringify(field.value) ?? '—' : String(value);
-    }
-    return String(field.value);
+    if (field.valor !== null && field.valor !== undefined) return field.valorVisible ?? String(field.valor);
+    if (field.estado === 'NOT_APPLICABLE') return 'No aplica';
+    if (field.estado === 'ERROR') return 'Estado no reconocido';
+    return 'Sin dato';
   }
 
   readonly camposMatrizCompleta = MATRIX_BLOCK_1_FIELDS;

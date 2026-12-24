@@ -1,9 +1,32 @@
 import { expect, test, expectHttpResponse, expectRequestFailure } from './support/telemetry-test';
-import type { Locator, Page, Response } from '@playwright/test';
+import type { APIRequestContext, Locator, Page, Response } from '@playwright/test';
 import { createHash } from 'node:crypto';
 
-type Fixture = { riskId: number; riskCode: string; versionId: number; familyId: number; versionCode: string; areaOnlyUserId: number; ugrOnlyUserId: number; bothUserId: number; neitherUserId: number; definition: { secciones: Array<Record<string, unknown>> } };
-type MatrixProjectionField = { fieldNumber: number; fieldLabel: string; value: unknown; state: string };
+type PersistedMatrixField = { id?: string; clave?: string; etiqueta?: string; label?: string; orden?: number; [key: string]: unknown };
+type PersistedMatrixSection = { id?: string; orden?: number; titulo?: string; nombre?: string; campos?: PersistedMatrixField[]; [key: string]: unknown };
+type PersistedMatrixDefinition = { secciones: PersistedMatrixSection[]; [key: string]: unknown };
+type Fixture = { riskId: number; riskCode: string; versionId: number; familyId: number; versionCode: string; areaOnlyUserId: number; ugrOnlyUserId: number; bothUserId: number; neitherUserId: number; definition: PersistedMatrixDefinition };
+type DynamicMatrixField = {
+  campoCanonicoId: number | null;
+  clave: string;
+  etiqueta: string;
+  tipo: string;
+  orden: number;
+  visible: boolean;
+  cardinalidad: string;
+  valor: unknown;
+  valorVisible: string | null;
+  estado: string;
+};
+type DynamicMatrixProjection = {
+  evaluationId: number;
+  riskId: number;
+  versionId: number;
+  totalSecciones: number;
+  totalCampos: number;
+  totalCamposVisibles: number;
+  secciones: Array<{ seccionId: string; orden: number; titulo: string; campos: DynamicMatrixField[] }>;
+};
 
 async function aceptarNotificacionInstitucional(page: Page, mensaje: string): Promise<void> {
   const notification = page.getByRole('dialog', { name: /Notificación institucional/ });
@@ -14,137 +37,122 @@ async function aceptarNotificacionInstitucional(page: Page, mensaje: string): Pr
   await expect(notification).toHaveCount(0);
 }
 
-function expectedProjectionDisplay(field: MatrixProjectionField): string {
-  if (field.value === null || field.value === undefined) {
-    return ['NOT_APPLICABLE', 'ABSENT_CONTROL_PROJECTED'].includes(field.state) ? 'No aplica' : 'Sin dato';
-  }
-  const controlType = field.fieldNumber === 20 ? 'preventivo'
-    : field.fieldNumber === 24 ? 'detectivo'
-      : field.fieldNumber === 28 ? 'correctivo' : null;
-  if (controlType) {
-    const descriptions = (Array.isArray(field.value) ? field.value : String(field.value).split(/\r?\n/))
-      .map((item, index) => {
-        const rawValue = typeof item === 'object' && item !== null
-          ? (item as Record<string, unknown>)['value'] ?? (item as Record<string, unknown>)['description'] ?? item
-          : item;
-        return `Control ${controlType} ${index + 1}\n${String(rawValue).replace(/^\d+\.\s*/, '')}`;
-      });
-    return descriptions.join('\n');
-  }
-  if ([23, 27, 31, 33].includes(field.fieldNumber)) {
-    const percentagePoints = typeof field.value === 'number' ? field.value : Number(field.value);
-    if (Number.isFinite(percentagePoints) && percentagePoints >= 0 && percentagePoints <= 100) {
-      return `${new Intl.NumberFormat('es-HN', { maximumFractionDigits: 2 }).format(percentagePoints)}%`;
-    }
-  }
-  if (Array.isArray(field.value)) {
-    return field.value.map((item, index) => {
-      if (item === null || item === undefined || item === '') return `${index + 1}. [Sin dato]`;
-      if (typeof item !== 'object') return `${index + 1}. ${String(item)}`;
-      const record = item as Record<string, unknown>;
-      const ordinalIndex = record['planOrdinalIndex'] ?? record['ordinalIndex'] ?? record['activityOrdinalIndex'];
-      const value = record['value'] ?? record['displayValue'] ?? record['description'] ?? record['text'];
-      return `${ordinalIndex ?? index + 1}. ${value === null || value === undefined || value === '' ? '[Sin dato]' : String(value)}`;
-    }).join('\n');
-  }
-  if (typeof field.value === 'object') {
-    const record = field.value as Record<string, unknown>;
-    const value = record['value'] ?? record['displayValue'] ?? record['text'];
-    return value === null || value === undefined ? JSON.stringify(field.value) ?? '—' : String(value);
-  }
-  return String(field.value);
+function hasConfiguredCalculations(definition: Fixture['definition']): boolean {
+  const root = definition['definicionFormulario'];
+  const form = root !== null && typeof root === 'object' && !Array.isArray(root)
+    ? root as PersistedMatrixDefinition
+    : definition;
+  return (form.secciones ?? []).some(section => (section.campos ?? []).some(field => {
+    const kind = String(field['tipo'] ?? field['type'] ?? '').trim().toLowerCase();
+    if (kind === 'formula' || field['esCalculado'] === true || field['calculado'] === true) return true;
+    return ['formulaCodigo', 'formulaId', 'formulaVersionId', 'formula'].some(key => {
+      const binding = field[key];
+      return typeof binding === 'string' ? binding.trim().length > 0 : typeof binding === 'number' && binding > 0;
+    });
+  }));
 }
 
-async function assertRenderedMatrixMatchesProjection(matrix: Locator, fields: MatrixProjectionField[]): Promise<number> {
-  const rendered = await matrix.locator('[data-matrix-field]').evaluateAll(elements => {
-    const seen = new Set<number>();
-    return elements.flatMap(element => {
-      const fieldNumber = Number(element.getAttribute('data-matrix-field'));
-      if (!Number.isFinite(fieldNumber) || seen.has(fieldNumber)) return [];
-      seen.add(fieldNumber);
-      const label = element.querySelector('dt, h4, h6')?.textContent?.trim().replace(/^\d{1,2}\s*[·.]\s*/, '').trim() ?? '';
-      const value = fieldNumber === 42
-        ? [...element.querySelectorAll('[data-matrix-activity] > p:first-child')]
-          .map(activity => activity.textContent?.trim() ?? '').join('\n')
-        : (element.querySelector('dd, p[aria-readonly="true"], p') as HTMLElement | null)?.innerText.trim() ?? '';
-      return [{ fieldNumber, label, value }];
-    });
-  });
-  const orderedFields = [...fields].sort((left, right) => left.fieldNumber - right.fieldNumber);
-  expect(rendered.map(field => field.fieldNumber)).toEqual(Array.from({ length: 82 }, (_, index) => index + 1));
-  expect(orderedFields.map(field => field.fieldNumber)).toEqual(Array.from({ length: 82 }, (_, index) => index + 1));
-  expect(rendered.map(field => field.label)).toEqual(orderedFields.map(field => field.fieldLabel));
+function persistedSectionCount(definition: Fixture['definition']): number {
+  const root = definition['definicionFormulario'];
+  const form = root !== null && typeof root === 'object' && !Array.isArray(root)
+    ? root as PersistedMatrixDefinition
+    : definition;
+  return form.secciones.length;
+}
 
-  const renderedByNumber = new Map(rendered.map(field => [field.fieldNumber, field]));
-  const renderedActivities = await matrix.locator('[data-matrix-activity] > p:first-child').allTextContents();
-  const renderedActivityField = renderedByNumber.get(42);
-  if (renderedActivityField) renderedByNumber.set(42, {
-    ...renderedActivityField,
-    value: renderedActivities.map(value => value.trim()).join('\n')
-  });
-  const renderedActivityCount = await matrix.locator('[data-matrix-activity]').count();
-  const renderedActivityCountField = renderedByNumber.get(43);
-  if (renderedActivityCountField) renderedByNumber.set(43, { ...renderedActivityCountField, value: String(renderedActivityCount) });
-  // F40 is a repeater section heading; its descendants contain the actual
-  // values. F42 is compared against the visible activity descriptions below.
-  const comparableValues = orderedFields.filter(field => field.fieldNumber !== 40
-    && field.fieldNumber !== 42 && field.fieldNumber !== 43 && field.fieldNumber !== 70
-    && (field.value === null || typeof field.value !== 'object'));
-  expect(comparableValues.length).toBeGreaterThanOrEqual(40);
-  for (const field of comparableValues) {
-    const renderedValue = renderedByNumber.get(field.fieldNumber)?.value ?? '';
-    const expectedValue = expectedProjectionDisplay(field);
-    if (expectedValue === 'Sin dato' && /^(sin datos?|—|-)\.?$/i.test(renderedValue)) continue;
-    if (field.fieldNumber >= 72 && field.fieldNumber <= 80) {
-      const normalizeToken = (value: string): string => value
-        .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase().replace(/[^a-z0-9]/g, '');
-      const expectedTokens = expectedValue.split(/\r?\n/)
-        .map(line => line.replace(/^\s*\d+\.\s*/, '').trim())
-        .filter(value => value && !/^(sin dato|sin datos|no aplica|—|-)\.?$/i.test(value));
-      const renderedToken = normalizeToken(renderedValue);
-      for (const expectedToken of expectedTokens) {
-        expect(renderedToken, `F${field.fieldNumber} projected monitoring value is absent from rendered controls`)
-          .toContain(normalizeToken(expectedToken));
-      }
-      continue;
-    }
-    if (field.fieldNumber === 71 && expectedValue === 'Pendiente de monitoreo' && renderedValue === '—') continue;
-    if (field.fieldNumber === 32) {
-      const normalizeAutomationValues = (value: string): string[] => value.split(/\r?\n/).map(line => line
-        .replace(/^\s*\d+\.\s*/, '')
-        .replace(/^.*?—\s*/, '')
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLocaleLowerCase()
-        .trim());
-      expect(normalizeAutomationValues(renderedValue), `F32 automation values differ from the Oracle projection`)
-        .toEqual(normalizeAutomationValues(expectedValue));
-    } else {
-      expect(renderedValue, `F${field.fieldNumber} value differs from the Oracle projection`).toBe(expectedValue);
-    }
+function flattenDynamicProjection(projection: DynamicMatrixProjection): DynamicMatrixField[] {
+  return [...projection.secciones].sort((left, right) => left.orden - right.orden)
+    .flatMap(section => [...section.campos].sort((left, right) => left.orden - right.orden));
+}
+
+function expectedDynamicDisplay(field: DynamicMatrixField): string {
+  if (field.estado !== 'VALUE' && field.valor === null && field.valorVisible === null) {
+    return ({ EMPTY: 'Vacío', NULL: 'Sin valor (nulo)', NOT_APPLICABLE: 'No aplica',
+      PENDING: 'Pendiente', ERROR: 'Error de integridad', NOT_CAPTURED: 'No capturado',
+      LEGIT_BLANK: 'Sin dato', LEGIT_FORMULA_BLANK: 'Sin dato',
+      OPERATIONAL_PENDING: 'Pendiente de información operativa', CALCULATION_PENDING: 'Pendiente de cálculo',
+      ABSENT_CONTROL_PROJECTED: 'Sin controles registrados' } as Record<string, string>)[field.estado]
+      ?? field.estado;
   }
-  const activityProjection = orderedFields.find(field => field.fieldNumber === 42);
-  expect(activityProjection, 'F42 activity projection is missing').toBeDefined();
-  const normalizeActivities = (value: string): string[] => value.split(/\r?\n/).map(line => line
-    .replace(/^\s*\d+(?:\.\d+)*\s*/, '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLocaleLowerCase()
-    .trim());
-  expect(normalizeActivities(renderedByNumber.get(42)?.value ?? ''), 'F42 activities differ from the Oracle projection')
-    .toEqual(normalizeActivities(String(activityProjection?.value ?? '')));
-  const activityCountProjection = orderedFields.find(field => field.fieldNumber === 43);
-  expect(activityCountProjection, 'F43 activity count projection is missing').toBeDefined();
-  expect(renderedByNumber.get(43)?.value ?? '0', 'F43 total activity count differs from the Oracle projection')
-    .toBe(String(activityCountProjection?.value ?? 0));
-  const alertProjection = orderedFields.find(field => field.fieldNumber === 70);
-  expect(alertProjection, 'F70 alert projection is missing').toBeDefined();
-  const renderedAlerts = renderedByNumber.get(70)?.value ?? '';
-  const projectedAlert = String(alertProjection?.value ?? '').replace(/^\s*\d+\.\s*/, '').toLocaleLowerCase();
-  expect(renderedAlerts.toLocaleLowerCase(), 'F70 projected alert is absent from the rendered matrix')
-    .toContain(projectedAlert);
-  console.log(`FULL_MATRIX_VALUE_PARITY=PASS;compared=${comparableValues.length};placeholderFakeRender=NO`);
-  return comparableValues.length;
+  if (field.valorVisible !== null) {
+    return Array.isArray(field.valor) && field.cardinalidad === 'MULTIPLE'
+      ? field.valorVisible.split(',').map(value => value.trim()).filter(Boolean).join('\n')
+      : field.valorVisible;
+  }
+  if (Array.isArray(field.valor)) {
+    return field.valor.map(item => {
+      if (item === null || item === undefined) return 'Sin dato';
+      if (typeof item !== 'object' || Array.isArray(item)) return String(item);
+      const record = item as Record<string, unknown>;
+      if (!Object.prototype.hasOwnProperty.call(record, 'value')) return JSON.stringify(item);
+      const position = record['planOrdinalIndex'];
+      const prefix = typeof position === 'number' ? `${position}. ` : '';
+      const value = record['value'];
+      return `${prefix}${value === null || value === undefined || value === '' ? 'Sin dato' : String(value)}`;
+    }).join('\n');
+  }
+  if (field.valor === true) return 'Sí';
+  if (field.valor === false) return 'No';
+  return field.valor === null || field.valor === undefined ? '' : String(field.valor);
+}
+
+async function assertRenderedDynamicMatrixMatchesProjection(matrix: Locator, projection: DynamicMatrixProjection): Promise<number> {
+  const fields = flattenDynamicProjection(projection);
+  await expect.poll(() => matrix.locator('[data-dynamic-field]').count(), { timeout: 20_000 })
+    .toBe(projection.totalCampos);
+  await expect.poll(() => matrix.locator('[data-dynamic-section]').count(), { timeout: 20_000 })
+    .toBe(projection.totalSecciones);
+  const rendered = await matrix.locator('[data-dynamic-field]').evaluateAll(elements => elements.map(element => ({
+    key: element.getAttribute('data-dynamic-field') ?? '',
+    state: element.getAttribute('data-dynamic-field-state') ?? '',
+    label: element.querySelector('dt span')?.textContent?.trim() ?? '',
+    value: (element.querySelector('dd') as HTMLElement | null)?.innerText.trim() ?? '',
+  })));
+  expect(projection.totalSecciones).toBe(projection.secciones.length);
+  expect(projection.totalCampos).toBe(fields.length);
+  expect(projection.totalCamposVisibles).toBe(fields.filter(field => field.visible).length);
+  expect(await matrix.locator('[data-dynamic-section]').count()).toBe(projection.totalSecciones);
+  expect(rendered).toHaveLength(projection.totalCampos);
+  expect(rendered.map(field => field.key)).toEqual(fields.map(field => field.clave));
+  expect(rendered.map(field => field.label)).toEqual(fields.map(field => field.etiqueta));
+  for (const [index, field] of fields.entries()) {
+    expect(rendered[index].state, `${field.clave} state differs from the persisted version projection`).toBe(field.estado);
+    expect(rendered[index].value, `${field.clave} value differs from the persisted version projection`).toBe(expectedDynamicDisplay(field));
+  }
+  return fields.length;
+}
+
+function assertDynamicProjectionMatchesPersistedDefinition(
+  projection: DynamicMatrixProjection,
+  definition: PersistedMatrixDefinition,
+): void {
+  const sections = [...(definition.secciones ?? [])].sort((left, right) => (left.orden ?? 0) - (right.orden ?? 0));
+  expect(projection.secciones.map(section => [section.seccionId, section.orden, section.titulo])).toEqual(
+    sections.map((section, index) => [section.id ?? `sec_${index + 1}`, section.orden ?? index + 1, section.titulo ?? section.nombre ?? `Sección ${index + 1}`]));
+  const expectedFields = sections.flatMap(section => [...(section.campos ?? [])]
+    .sort((left, right) => (left.orden ?? 0) - (right.orden ?? 0))
+    .map((field, index) => ({ field, index })));
+  const projectedFields = flattenDynamicProjection(projection);
+  expect(projectedFields.map(field => [field.clave, field.etiqueta, field.orden])).toEqual(
+    expectedFields.map(({ field, index }) => [field.clave ?? field.id ?? `campo-${index + 1}`,
+      field.etiqueta ?? field.label ?? field.clave ?? field.id ?? `Campo ${index + 1}`, field.orden ?? index + 1]));
+}
+
+async function readPersistedVersionDefinition(request: APIRequestContext, versionId: number): Promise<PersistedMatrixDefinition> {
+  const response = await request.get(`http://127.0.0.1:5043/api/matrices-riesgos/formularios/${versionId}`);
+  expect(response.status(), `Persisted form version ${versionId} could not be read`).toBe(200);
+  const body = await response.json() as { datos?: { verJson?: string } };
+  expect(body.datos?.verJson, `Persisted form version ${versionId} did not return VER_JSON`).toBeTruthy();
+  return JSON.parse(body.datos!.verJson!) as PersistedMatrixDefinition;
+}
+
+function getCanonicalDynamicValue(projection: DynamicMatrixProjection, fieldId: number): unknown {
+  return flattenDynamicProjection(projection).find(field => field.campoCanonicoId === fieldId)?.valor;
+}
+
+function dynamicProjectionHash(projection: DynamicMatrixProjection): string {
+  return createHash('sha256').update(JSON.stringify(flattenDynamicProjection(projection)
+    .map(field => [field.clave, field.valor, field.estado]))).digest('hex');
 }
 
 function consolidatedRequestMatches(response: Response, search: string, state: string): boolean {
@@ -188,7 +196,7 @@ const critical = [
   /^POST \/api\/matrices-riesgos\/evaluaciones\/\d+\/transiciones$/,
   /^POST \/api\/matrices-riesgos\/evaluaciones\/calculo-preview$/,
   /^GET \/api\/matrices-riesgos\/evaluaciones\/\d+$/,
-  /^GET \/api\/matrices-riesgos\/evaluaciones\/\d+\/proyeccion-institucional$/,
+  /^GET \/api\/matrices-riesgos\/evaluaciones\/\d+\/proyeccion$/,
   /^GET \/api\/matrices-riesgos\/mitigacion\/evaluaciones\/\d+\/controles$/,
   /^GET \/api\/matrices-riesgos\/mitigacion\/evaluaciones\/\d+\/planes$/,
   /^GET \/api\/matrices-riesgos\/mitigacion\/evaluaciones\/\d+\/bloque4$/,
@@ -202,37 +210,16 @@ const critical = [
   /^DELETE \/api\/matrices-riesgos\/evidencias\/(vinculos|\d+)$/,
 ];
 
-async function fillAndWaitForIncompleteCalculation(page: Page, action: () => Promise<void>): Promise<void> {
+async function fillAndWaitForIncompleteCalculation(page: Page, action: () => Promise<void>, hasCalculations: boolean): Promise<void> {
+  if (!hasCalculations) {
+    await action();
+    return;
+  }
   const responsePromise = page.waitForResponse(response =>
     response.request().method() === 'POST'
     && new URL(response.url()).pathname === '/api/matrices-riesgos/evaluaciones/calculo-preview');
   await action();
   const response = await responsePromise;
-  if (process.env['BLOCK12_EXPECT_PREFX_REPRODUCTION'] === 'true') {
-    expect(response.status()).toBe(400);
-    const rawBody = await response.text();
-    expect(rawBody.trim().length).toBeGreaterThan(0);
-    const body = JSON.parse(rawBody) as {
-      success?: boolean; mensaje?: string;
-      status?: number; title?: string; errors?: Record<string, unknown>;
-    };
-    // The historical host uses AddControllers without Newtonsoft. ApiController model binding
-    // can reject this preview with HTTP 400 ValidationProblemDetails (no success/mensaje).
-    if (body.success === false) {
-      expect(body.mensaje?.trim().length ?? 0).toBeGreaterThan(0);
-    } else {
-      expect(body.success).toBeUndefined();
-      expect(body.status).toBe(400);
-      expect(body.title?.trim().length ?? 0).toBeGreaterThan(0);
-      expect(body.errors && typeof body.errors === 'object' && !Array.isArray(body.errors)).toBe(true);
-      const validationMessages = Object.values(body.errors ?? {}).flatMap(value =>
-        Array.isArray(value) ? value : []);
-      expect(validationMessages.length).toBeGreaterThan(0);
-      expect(validationMessages.every(value => typeof value === 'string' && value.trim().length > 0)).toBe(true);
-    }
-    console.log('BLOCK12_PREFX_PREVIEW_HTTP=400;BODY_CAPTURED=YES;ERROR_CONTRACT=PASS');
-    return;
-  }
   expect(response.status()).toBe(200);
   const body = await response.json() as {
     success?: boolean;
@@ -334,35 +321,28 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   const required = process.env['RL_BLOCK7_REAL_E2E_REQUIRED'] === 'true'
     && process.env['RL_BLOCK9_REAL_E2E_REQUIRED'] === 'true';
   test.skip(!required, 'The real Oracle browser suite requires the explicit Block 7 and Block 9 disposable CI opt-ins.');
-  if (process.env['BLOCK12_EXPECT_PREFX_REPRODUCTION'] === 'true') {
-    expectHttpResponse({
-      status: 400,
-      method: 'POST',
-      path: '/api/matrices-riesgos/evaluaciones/calculo-preview',
-      minCount: 4,
-      maxCount: 8,
-      reason: 'The historical pre-fix fixture rejects incomplete preview requests before the full-matrix defect.',
-    });
-  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  const fixtureResponse = await request.get('http://127.0.0.1:5043/__e2e/fixture');
+  expect(fixtureResponse.ok()).toBeTruthy();
+  const fixture = await fixtureResponse.json() as Fixture;
+  const expectsCalculationPreview = hasConfiguredCalculations(fixture.definition);
   expectHttpResponse({
     status: 409,
     method: 'PUT',
     pathIncludes: '/borrador',
     reason: 'The stale concurrent browser editor is expected to be rejected.',
   });
-  expectRequestFailure({
-    method: 'POST',
-    path: '/api/matrices-riesgos/evaluaciones/calculo-preview',
-    protocol: 'http:',
-    errorText: 'net::ERR_ABORTED',
-    maxCount: 1,
-    reason: 'Angular may cancel an in-flight preview when the editor navigates or closes; server errors remain critical.',
-  });
-  await page.setViewportSize({ width: 1280, height: 900 });
-
-  const fixtureResponse = await request.get('http://127.0.0.1:5043/__e2e/fixture');
-  expect(fixtureResponse.ok()).toBeTruthy();
-  const fixture = await fixtureResponse.json() as Fixture;
+  if (expectsCalculationPreview) {
+    expectRequestFailure({
+      method: 'POST',
+      path: '/api/matrices-riesgos/evaluaciones/calculo-preview',
+      protocol: 'http:',
+      errorText: 'net::ERR_ABORTED',
+      maxCount: 1,
+      reason: 'Angular may cancel an in-flight preview when the editor navigates or closes; server errors remain critical.',
+    });
+  }
   const evaluation: { id?: number; data?: Record<string, unknown>; state?: string } = {};
   const criticalResponses = new Set<string>();
   page.on('response', response => {
@@ -380,7 +360,7 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   const riskOption = page.locator('#modal-selector-riesgo option').filter({ hasText: fixture.riskCode }).last();
   await expect(riskOption).toHaveCount(1);
   await page.locator('#modal-selector-riesgo').selectOption({ label: (await riskOption.textContent())!.trim() });
-  await fillAndWaitForIncompleteCalculation(page, () => page.getByLabel('Área principal').fill('Área Oracle Browser'));
+  await fillAndWaitForIncompleteCalculation(page, () => page.getByLabel('Área principal').fill('Área Oracle Browser'), hasConfiguredCalculations(fixture.definition));
 
   const createResponsePromise = page.waitForResponse(response =>
     response.request().method() === 'POST'
@@ -588,24 +568,26 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   for (let index = 0; index < evidenceItems.length; index++)
     expect(block6.controles.find(control => control.controlId === controlIds[index])?.evidencias.map(item => item.id)).toContain(evidenceItems[index].eviId);
   const readMonitoringProjection = async () => {
-    const response = await request.get(`http://localhost:5043/api/matrices-riesgos/evaluaciones/${evaluation.id}/proyeccion-institucional`);
+    const response = await request.get(`http://localhost:5043/api/matrices-riesgos/evaluaciones/${evaluation.id}/proyeccion`);
     expect(response.ok(), await response.text()).toBeTruthy();
-    return (await response.json() as { datos: { fields: Array<{ fieldNumber: number; value: unknown }> } }).datos.fields;
+    const projection = (await response.json() as { datos: DynamicMatrixProjection }).datos;
+    assertDynamicProjectionMatchesPersistedDefinition(projection, fixture.definition);
+    return projection;
   };
   const monitoringProjection = await readMonitoringProjection();
-  expect(monitoringProjection.find(field => field.fieldNumber === 70)?.value).toContain('Señal activa de prueba');
-  expect(monitoringProjection.find(field => field.fieldNumber === 71)?.value).toBe('MITIGADO');
-  expect(monitoringProjection.find(field => field.fieldNumber === 72)?.value).toBe('1. SE_MANTIENE\n2. NO_SE_MANTIENE');
-  expect(monitoringProjection.find(field => field.fieldNumber === 73)?.value).toBe('1. 30%\n2. 50%');
-  expect(monitoringProjection.find(field => field.fieldNumber === 74)?.value).toBe(`1. ${block9EvidenceName('evidence-preventive-a.pdf')}\n2. ${block9EvidenceName('evidence-preventive-b.pdf')}`);
-  expect(monitoringProjection.find(field => field.fieldNumber === 75)?.value).toBe('SE_MANTIENE');
-  expect(monitoringProjection.find(field => field.fieldNumber === 76)?.value).toBe(85);
-  expect(monitoringProjection.find(field => field.fieldNumber === 77)?.value).toBe(block9EvidenceName('evidence-detective.pdf'));
-  expect(monitoringProjection.find(field => field.fieldNumber === 78)?.value).toBe('NO_SE_MANTIENE');
-  expect(monitoringProjection.find(field => field.fieldNumber === 79)?.value).toBe(90);
-  expect(monitoringProjection.find(field => field.fieldNumber === 80)?.value).toBe(block9EvidenceName('evidence-corrective.pdf'));
-  expect(monitoringProjection.find(field => field.fieldNumber === 81)?.value).toBe('OBS-AREA-BOTH');
-  expect(monitoringProjection.find(field => field.fieldNumber === 82)?.value).toBe('OBS-UGR-BOTH');
+  expect(getCanonicalDynamicValue(monitoringProjection, 70)).toContain('Señal activa de prueba');
+  expect(getCanonicalDynamicValue(monitoringProjection, 71)).toBe('MITIGADO');
+  expect(getCanonicalDynamicValue(monitoringProjection, 72)).toBe('1. SE_MANTIENE\n2. NO_SE_MANTIENE');
+  expect(getCanonicalDynamicValue(monitoringProjection, 73)).toBe('1. 30%\n2. 50%');
+  expect(getCanonicalDynamicValue(monitoringProjection, 74)).toBe(`1. ${block9EvidenceName('evidence-preventive-a.pdf')}\n2. ${block9EvidenceName('evidence-preventive-b.pdf')}`);
+  expect(getCanonicalDynamicValue(monitoringProjection, 75)).toBe('SE_MANTIENE');
+  expect(getCanonicalDynamicValue(monitoringProjection, 76)).toBe(85);
+  expect(getCanonicalDynamicValue(monitoringProjection, 77)).toBe(block9EvidenceName('evidence-detective.pdf'));
+  expect(getCanonicalDynamicValue(monitoringProjection, 78)).toBe('NO_SE_MANTIENE');
+  expect(getCanonicalDynamicValue(monitoringProjection, 79)).toBe(90);
+  expect(getCanonicalDynamicValue(monitoringProjection, 80)).toBe(block9EvidenceName('evidence-corrective.pdf'));
+  expect(getCanonicalDynamicValue(monitoringProjection, 81)).toBe('OBS-AREA-BOTH');
+  expect(getCanonicalDynamicValue(monitoringProjection, 82)).toBe('OBS-UGR-BOTH');
 
   const monitoringUiPage = await page.context().newPage();
   await monitoringUiPage.setViewportSize({ width: 1280, height: 900 });
@@ -614,11 +596,11 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   await expect(monitoringUiPage.getByRole('heading', { name: 'Evaluaciones de Riesgo' })).toBeVisible();
   await monitoringUiPage.locator('button[title^="Editar evaluaci"]').click();
   const monitoringBlocks = monitoringUiPage.locator('nav[aria-label^="Bloques funcionales"]');
-  await expect(monitoringBlocks.getByRole('button')).toHaveCount(6);
+  await expect(monitoringBlocks.getByRole('button')).toHaveCount(fixture.definition.secciones.length);
   const matrixBlock6Read = monitoringUiPage.waitForResponse(response =>
     response.request().method() === 'GET'
     && new URL(response.url()).pathname === `/api/matrices-riesgos/monitoreo/evaluaciones/${evaluation.id}/bloque6`);
-  await monitoringBlocks.getByRole('button').nth(5).click();
+  await monitoringBlocks.getByRole('button').nth(fixture.definition.secciones.length - 1).click();
   expect((await matrixBlock6Read).status()).toBe(200);
   const matrixUploader = monitoringUiPage.getByRole('button', { name: `Evidencias del Control #${controlIds[0]}` });
   await expect(matrixUploader).toBeVisible();
@@ -693,7 +675,7 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   await page.getByTitle('Editar evaluación').click();
   await expect(page.getByLabel('Área principal')).toHaveValue('Área Oracle Browser');
 
-  await fillAndWaitForIncompleteCalculation(page, () => page.getByLabel('Área principal').fill('Área Oracle editada'));
+  await fillAndWaitForIncompleteCalculation(page, () => page.getByLabel('Área principal').fill('Área Oracle editada'), hasConfiguredCalculations(fixture.definition));
   const updateResponsePromise = page.waitForResponse(response =>
     response.request().method() === 'PUT'
     && /\/evaluaciones\/\d+\/borrador$/.test(new URL(response.url()).pathname));
@@ -701,7 +683,7 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   // El trace de CI demostró que navegar en este punto puede abortar su GET.
   const projectionAfterSavePromise = page.waitForResponse(response =>
     response.request().method() === 'GET'
-    && new URL(response.url()).pathname === `/api/matrices-riesgos/evaluaciones/${evaluation.id}/proyeccion-institucional`);
+    && new URL(response.url()).pathname === `/api/matrices-riesgos/evaluaciones/${evaluation.id}/proyeccion`);
   await page.getByRole('button', { name: 'Guardar borrador' }).click();
   const confirmUpdate = page.getByRole('button', { name: 'Sí, guardar borrador' });
   await expect(confirmUpdate).toBeVisible();
@@ -709,9 +691,9 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   expect((await updateResponsePromise).status()).toBe(200);
   const projectionAfterSave = await projectionAfterSavePromise;
   expect(projectionAfterSave.status()).toBe(200);
-  const savedProjection = await projectionAfterSave.json() as { datos: { evaluationId: number; fields: MatrixProjectionField[] } };
+  const savedProjection = await projectionAfterSave.json() as { datos: DynamicMatrixProjection };
   expect(savedProjection.datos.evaluationId).toBe(evaluation.id);
-  expect(savedProjection.datos.fields).toHaveLength(82);
+  assertDynamicProjectionMatchesPersistedDefinition(savedProjection.datos, fixture.definition);
   await aceptarNotificacionInstitucional(page, 'El borrador se guardó correctamente.');
   const savedEditModal = page.locator('dialog[aria-labelledby="titulo-modal-editar"]');
   await expect(savedEditModal).toBeVisible();
@@ -734,49 +716,49 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   await expect(pageA.getByLabel('Área principal')).toHaveValue('Área Oracle editada');
   await pageA.locator('dialog[open][aria-modal="true"] button[aria-label^="Cancelar edici"]').click();
   await expect(pageA.locator('dialog[open][aria-modal="true"]')).toHaveCount(0);
-  const projectionResponse = await request.get(`http://localhost:5043/api/matrices-riesgos/evaluaciones/${evaluation.id}/proyeccion-institucional`);
+  const projectionResponse = await request.get(`http://localhost:5043/api/matrices-riesgos/evaluaciones/${evaluation.id}/proyeccion`);
   const projectionBody = await projectionResponse.text();
   expect(projectionResponse.ok(), `Projection HTTP ${projectionResponse.status()}: ${projectionBody.slice(0, 1000)}`).toBeTruthy();
-  const projection = (JSON.parse(projectionBody) as { datos: { fields: Array<{ fieldNumber: number; value: unknown }> } }).datos;
-  expect(projection.fields).toHaveLength(82);
-  expect(projection.fields.find(field => field.fieldNumber === 41)?.value).toBe(2);
-  expect(projection.fields.find(field => field.fieldNumber === 43)?.value).toBe(5);
-  expect(projection.fields.find(field => field.fieldNumber === 42)?.value).toBe(
+  const projection = (JSON.parse(projectionBody) as { datos: DynamicMatrixProjection }).datos;
+  assertDynamicProjectionMatchesPersistedDefinition(projection, fixture.definition);
+  expect(getCanonicalDynamicValue(projection, 41)).toBe(2);
+  expect(getCanonicalDynamicValue(projection, 43)).toBe(5);
+  expect(getCanonicalDynamicValue(projection, 42)).toBe(
     '1.1 Actividad E2E A1 preparada\n1.2 Actividad E2E A2\n2.1 Actividad E2E B1\n2.2 Actividad E2E B2\n2.3 Actividad E2E B3',
   );
-  expect(projection.fields.find(field => field.fieldNumber === 40)?.value).toEqual([
+  expect(getCanonicalDynamicValue(projection, 40)).toEqual([
     { planOrdinalIndex: 1, value: 'Plan E2E A actualizado', state: 'VALUE' },
     { planOrdinalIndex: 2, value: 'Plan E2E B', state: 'VALUE' },
   ]);
-  expect(projection.fields.find(field => field.fieldNumber === 45)?.value).toEqual([
+  expect(getCanonicalDynamicValue(projection, 45)).toEqual([
     { planOrdinalIndex: 1, value: 'Responsable A', state: 'VALUE' },
     { planOrdinalIndex: 2, value: 'Responsable B', state: 'VALUE' },
   ]);
   for (const fieldNumber of [44, 46, 47, 48, 49]) {
-    expect(projection.fields.find(field => field.fieldNumber === fieldNumber)?.value).toMatchObject([
+    expect(getCanonicalDynamicValue(projection, fieldNumber)).toMatchObject([
       { planOrdinalIndex: 1 },
       { planOrdinalIndex: 2 },
     ]);
   }
-  expect(projection.fields.find(field => field.fieldNumber === 44)?.value).toEqual([
+  expect(getCanonicalDynamicValue(projection, 44)).toEqual([
     { planOrdinalIndex: 1, value: 'Seguimiento Responsable A actualizado', state: 'VALUE' },
     { planOrdinalIndex: 2, value: 'Seguimiento Responsable B', state: 'VALUE' },
   ]);
-  expect(projection.fields.find(field => field.fieldNumber === 49)?.value).toEqual([
+  expect(getCanonicalDynamicValue(projection, 49)).toEqual([
     { planOrdinalIndex: 1, value: 1100, state: 'VALUE' },
     { planOrdinalIndex: 2, value: 2000, state: 'VALUE' },
   ]);
-  expect(projection.fields.find(field => field.fieldNumber === 48)?.value).toEqual([
+  expect(getCanonicalDynamicValue(projection, 48)).toEqual([
     { planOrdinalIndex: 1, value: 'Recursos A', state: 'VALUE' },
     { planOrdinalIndex: 2, value: 'Recursos Responsable B', state: 'VALUE' },
   ]);
   for (const fieldNumber of [46, 47]) {
-    const dates = projection.fields.find(field => field.fieldNumber === fieldNumber)?.value as Array<{ planOrdinalIndex: number; value: string }>;
+    const dates = getCanonicalDynamicValue(projection, fieldNumber) as Array<{ planOrdinalIndex: number; value: string }>;
     expect(dates.map(item => [item.planOrdinalIndex, new Date(item.value).toISOString().slice(0, 10)])).toEqual(
       fieldNumber === 46 ? [[1, '2026-01-01'], [2, '2026-03-01']] : [[1, '2026-02-28'], [2, '2026-04-30']],
     );
   }
-  expect([...criticalResponses].some(value => value.startsWith('GET /api/matrices-riesgos/evaluaciones/{id}/proyeccion-institucional'))).toBeTruthy();
+  expect([...criticalResponses].some(value => value.startsWith('GET /api/matrices-riesgos/evaluaciones/{id}/proyeccion'))).toBeTruthy();
   expect([...criticalResponses].some(value => value.startsWith('GET /api/matrices-riesgos/evaluaciones/{id}'))).toBeTruthy();
 
   const pageAEditRead = pageA.waitForResponse(response => response.request().method() === 'GET'
@@ -784,7 +766,7 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   await pageA.locator('button[title^="Editar evaluaci"]').click();
   expect((await pageAEditRead).status()).toBe(200);
   const blockNavigation = pageA.locator('nav[aria-label^="Bloques funcionales"]');
-  await expect(blockNavigation.getByRole('button')).toHaveCount(6);
+  await expect(blockNavigation.getByRole('button')).toHaveCount(persistedSectionCount(fixture.definition));
   const firstBlock = blockNavigation.getByRole('button').first();
   await firstBlock.focus();
   await pageA.keyboard.press('Enter');
@@ -833,12 +815,12 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   const activityUpdateNotification = pageA.getByRole('dialog', { name: /Notificación institucional/ });
   await expect(activityUpdateNotification).toContainText('Actividad actualizada correctamente.');
   await activityUpdateNotification.getByRole('button', { name: 'Aceptar' }).click();
-  const browserProjectionResponse = await request.get(`http://localhost:5043/api/matrices-riesgos/evaluaciones/${evaluation.id}/proyeccion-institucional`);
+  const browserProjectionResponse = await request.get(`http://localhost:5043/api/matrices-riesgos/evaluaciones/${evaluation.id}/proyeccion`);
   expect(browserProjectionResponse.ok()).toBeTruthy();
-  const browserProjection = (await browserProjectionResponse.json() as { datos: { fields: Array<{ fieldNumber: number; value: unknown }> } }).datos.fields;
-  expect(browserProjection.find(field => field.fieldNumber === 41)?.value).toBe(2);
-  expect(browserProjection.find(field => field.fieldNumber === 43)?.value).toBe(5);
-  expect(browserProjection.find(field => field.fieldNumber === 42)?.value).toBe(
+  const browserProjection = (await browserProjectionResponse.json() as { datos: DynamicMatrixProjection }).datos;
+  expect(getCanonicalDynamicValue(browserProjection, 41)).toBe(2);
+  expect(getCanonicalDynamicValue(browserProjection, 43)).toBe(5);
+  expect(getCanonicalDynamicValue(browserProjection, 42)).toBe(
     '1.1 Actividad E2E A1 actualizada\n1.2 Actividad E2E A2\n2.1 Actividad E2E B1\n2.2 Actividad E2E B2\n2.3 Actividad E2E B3',
   );
 
@@ -869,7 +851,7 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   await expect(pageB.locator('dialog[aria-labelledby="titulo-modal-editar"]')).toBeVisible();
   await expect(pageB.getByLabel('Área principal')).toHaveValue('Área Oracle editada');
 
-  await fillAndWaitForIncompleteCalculation(concurrencyA, () => concurrencyA.getByLabel('Área principal').fill('Editor A'));
+  await fillAndWaitForIncompleteCalculation(concurrencyA, () => concurrencyA.getByLabel('Área principal').fill('Editor A'), hasConfiguredCalculations(fixture.definition));
   const saveA = concurrencyA.waitForResponse(response => response.request().method() === 'PUT'
     && /\/evaluaciones\/\d+\/borrador$/.test(new URL(response.url()).pathname));
   await concurrencyA.getByRole('button', { name: 'Guardar borrador' }).click();
@@ -878,7 +860,7 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   await confirmSaveA.click();
   expect((await saveA).status()).toBe(200);
 
-  await fillAndWaitForIncompleteCalculation(pageB, () => pageB.getByLabel('Área principal').fill('Editor B stale'));
+  await fillAndWaitForIncompleteCalculation(pageB, () => pageB.getByLabel('Área principal').fill('Editor B stale'), hasConfiguredCalculations(fixture.definition));
   const saveB = pageB.waitForResponse(response => response.request().method() === 'PUT'
     && /\/evaluaciones\/\d+\/borrador$/.test(new URL(response.url()).pathname));
   await pageB.getByRole('button', { name: 'Guardar borrador' }).click();
@@ -906,7 +888,7 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   expect((await pageAEvaluationRead).status()).toBe(200);
   await expect(pageAEditDialog).toBeVisible();
   const pageAMonitoringBlocks = pageAEditDialog.locator('nav[aria-label^="Bloques funcionales"]');
-  await expect(pageAMonitoringBlocks.getByRole('button')).toHaveCount(6);
+  await expect(pageAMonitoringBlocks.getByRole('button')).toHaveCount(persistedSectionCount(fixture.definition));
   const pageABlock6Read = pageA.waitForResponse(response =>
     response.request().method() === 'GET'
     && new URL(response.url()).pathname === `/api/matrices-riesgos/monitoreo/evaluaciones/${evaluation.id}/bloque6`);
@@ -931,10 +913,10 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   await expect(areaSaveNotification).toContainText('Observaciones del Área guardadas.');
   await areaSaveNotification.getByRole('button', { name: 'Aceptar' }).click();
   await expect(areaObservations).toHaveValue('OBS-AREA-BROWSER');
-  const finalMonitoringProjection = await request.get(`http://localhost:5043/api/matrices-riesgos/evaluaciones/${evaluation.id}/proyeccion-institucional`);
-  const finalProjectionBody = (await finalMonitoringProjection.json() as { datos: { fields: Array<{ fieldNumber: number; value: unknown }> } }).datos.fields;
-  expect(finalProjectionBody.find(field => field.fieldNumber === 81)?.value).toBe('OBS-AREA-BROWSER');
-  expect(finalProjectionBody.find(field => field.fieldNumber === 82)?.value).toBe('OBS-UGR-BOTH');
+  const finalMonitoringProjection = await request.get(`http://localhost:5043/api/matrices-riesgos/evaluaciones/${evaluation.id}/proyeccion`);
+  const finalProjectionBody = (await finalMonitoringProjection.json() as { datos: DynamicMatrixProjection }).datos;
+  expect(getCanonicalDynamicValue(finalProjectionBody, 81)).toBe('OBS-AREA-BROWSER');
+  expect(getCanonicalDynamicValue(finalProjectionBody, 82)).toBe('OBS-UGR-BOTH');
   const auditResponse = await request.get('http://localhost:5043/__e2e/audit');
   expect(auditResponse.ok()).toBeTruthy();
   const auditRows = await auditResponse.json() as Array<{ table: string; action: string; count: number }>;
@@ -968,29 +950,22 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   const evaluationRow = page.locator(`#panel-consolidado tbody tr[data-evaluacion-id="${evaluation.id}"]`);
   await expect(evaluationRow).toBeVisible();
   const preWorkflowProjectionRequest = page.waitForResponse(response => response.request().method() === 'GET'
-    && new URL(response.url()).pathname === `/api/matrices-riesgos/evaluaciones/${evaluation.id}/proyeccion-institucional`);
+    && new URL(response.url()).pathname === `/api/matrices-riesgos/evaluaciones/${evaluation.id}/proyeccion`);
   const preWorkflowBlock6Request = page.waitForResponse(response => response.request().method() === 'GET'
     && new URL(response.url()).pathname === `/api/matrices-riesgos/monitoreo/evaluaciones/${evaluation.id}/bloque6`);
   await evaluationRow.locator('[data-matrix-open="complete"]').click();
   const preWorkflowProjectionResponse = await preWorkflowProjectionRequest;
   expect(preWorkflowProjectionResponse.status()).toBe(200);
   expect((await preWorkflowBlock6Request).status()).toBe(200);
-  const preWorkflowProjection = await preWorkflowProjectionResponse.json() as { datos: { evaluationId: number; fields: MatrixProjectionField[] } };
+  const preWorkflowProjection = await preWorkflowProjectionResponse.json() as { datos: DynamicMatrixProjection };
   expect(preWorkflowProjection.datos.evaluationId).toBe(evaluation.id);
-  expect(preWorkflowProjection.datos.fields).toHaveLength(82);
-  const preWorkflowHash = createHash('sha256')
-    .update(JSON.stringify(preWorkflowProjection.datos.fields.map(field => [field.fieldNumber, field.value, field.state])))
-    .digest('hex');
+  assertDynamicProjectionMatchesPersistedDefinition(preWorkflowProjection.datos, fixture.definition);
+  const preWorkflowHash = dynamicProjectionHash(preWorkflowProjection.datos);
   const preWorkflowModal = page.locator('[data-matrix-modal="complete"]');
   await expect(preWorkflowModal).toBeVisible();
-  await expect.poll(async () => new Set(await preWorkflowModal.locator('[data-matrix-field]').evaluateAll(elements =>
-    elements.map(element => Number(element.getAttribute('data-matrix-field'))).filter(Number.isFinite))).size, { timeout: 10000 }).toBe(82);
-  const preWorkflowRenderedFields = await preWorkflowModal.locator('[data-matrix-field]').evaluateAll(elements =>
-    [...new Set(elements.map(element => Number(element.getAttribute('data-matrix-field'))).filter(Number.isFinite))]);
-  expect(preWorkflowRenderedFields).toHaveLength(82);
+  const preWorkflowRenderedFieldCount = await assertRenderedDynamicMatrixMatchesProjection(preWorkflowModal, preWorkflowProjection.datos);
   await expect(preWorkflowModal.getByText(/La evaluaci/)).toHaveCount(0);
-  const preWorkflowValueParitySamples = await assertRenderedMatrixMatchesProjection(preWorkflowModal, preWorkflowProjection.datos.fields);
-  console.log(`BEFORE_TRANSITION_MATRIX_RENDERED=YES;fields=82;labels=82;order=PASS;valueSamples=${preWorkflowValueParitySamples};warning=NO`);
+  console.log(`BEFORE_TRANSITION_MATRIX_RENDERED=YES;fields=${preWorkflowRenderedFieldCount};labels=${preWorkflowRenderedFieldCount};order=PASS;warning=NO`);
   const preWorkflowDetailResponse = await request.get(`http://localhost:5043/api/matrices-riesgos/evaluaciones/${evaluation.id}`);
   expect(preWorkflowDetailResponse.status()).toBe(200);
   const preWorkflowDetail = (await preWorkflowDetailResponse.json() as { datos: {
@@ -1101,7 +1076,7 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
     postWorkflowDetail.evaVrr,
   ])).digest('hex');
   const postWorkflowProjectionRequest = page.waitForResponse(response => response.request().method() === 'GET'
-    && new URL(response.url()).pathname === `/api/matrices-riesgos/evaluaciones/${evaluation.id}/proyeccion-institucional`);
+    && new URL(response.url()).pathname === `/api/matrices-riesgos/evaluaciones/${evaluation.id}/proyeccion`);
   const postWorkflowBlock6Request = page.waitForResponse(response => response.request().method() === 'GET'
     && new URL(response.url()).pathname === `/api/matrices-riesgos/monitoreo/evaluaciones/${evaluation.id}/bloque6`);
   const fullMatrixResponses: Array<{ method: string; path: string; status: number }> = [];
@@ -1112,71 +1087,19 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
     }
   };
   page.on('response', captureFullMatrixResponse);
-  if (process.env['BLOCK12_EXPECT_PREFX_REPRODUCTION'] === 'true') {
-    expectHttpResponse({
-      status: 409,
-      method: 'GET',
-      path: `/api/matrices-riesgos/evaluaciones/${evaluation.id}/proyeccion-institucional`,
-    reason: 'Expected pre-fix full matrix projection read failure after workflow follow-ups',
-    });
-  }
   await approvedRow.locator('[data-matrix-open="complete"]').click();
   const postWorkflowProjectionResponse = await postWorkflowProjectionRequest;
   const postWorkflowBlock6Response = await postWorkflowBlock6Request;
   page.off('response', captureFullMatrixResponse);
-  if (process.env['BLOCK12_EXPECT_PREFX_REPRODUCTION'] === 'true') {
-    const projectionErrorBody = await postWorkflowProjectionResponse.json() as { mensaje?: string; detail?: string };
-    const postWorkflowMatrix = page.locator('[data-matrix-modal="complete"]');
-    await expect(postWorkflowMatrix).toBeVisible();
-    await expect(page.getByText(/La evaluaci.n fue modificada por otra sesi.n o usuario/)).toBeVisible();
-    const warningCount = await page.getByText(/La evaluaci.n fue modificada por otra sesi.n o usuario/).count();
-    const renderedFieldCount = await postWorkflowMatrix.locator('[data-matrix-field]').count();
-    const headerState = await postWorkflowMatrix.locator('.modal-metadata-card dd').nth(1).innerText();
-    const diagnostic = {
-      evaluationId: evaluation.id,
-      workflowFollowUps: 3,
-      projectionHttpStatus: postWorkflowProjectionResponse.status(),
-      projectionErrorMessage: projectionErrorBody.mensaje ?? projectionErrorBody.detail ?? 'NO_ERROR_MESSAGE',
-      monitoringHttpStatus: postWorkflowBlock6Response.status(),
-      detailState: postWorkflowDetail.evaEstado,
-      evaluationIdPreserved: postWorkflowDetail.evaId === evaluation.id,
-      methodologyVersionPreserved: postWorkflowDetail.evaVersionId === preWorkflowDetail.evaVersionId,
-      businessHashBefore: preWorkflowBusinessHash,
-      businessHashAfter: postWorkflowBusinessHash,
-      businessDataPreserved: postWorkflowBusinessHash === preWorkflowBusinessHash,
-      headerState,
-      renderedFieldCount,
-      falseConcurrencyWarningVisible: warningCount > 0,
-    };
-    await testInfo.attach('pre-fix-full-matrix-workflow-reproduction', {
-      body: Buffer.from(JSON.stringify(diagnostic, null, 2)),
-      contentType: 'application/json',
-    });
-    expect(diagnostic.projectionHttpStatus).toBe(409);
-    expect(diagnostic.monitoringHttpStatus).toBe(200);
-    expect(diagnostic.detailState).toBe('APROBADA');
-    expect(diagnostic.evaluationIdPreserved).toBe(true);
-    expect(diagnostic.methodologyVersionPreserved).toBe(true);
-    expect(diagnostic.businessDataPreserved).toBe(true);
-    expect(diagnostic.headerState).toBe('Aprobada');
-    expect(diagnostic.renderedFieldCount).toBe(0);
-    expect(diagnostic.falseConcurrencyWarningVisible).toBe(true);
-    console.log('BLOCK12_PRE_FIX_FULL_MATRIX_DEFECT_REPRODUCED=YES');
-    console.log(`BLOCK12_PRE_FIX_DIAGNOSTIC=${JSON.stringify(diagnostic)}`);
-    return;
-  }
-  const postWorkflowProjection = await postWorkflowProjectionResponse.json() as { datos: { evaluationId: number; fields: MatrixProjectionField[] } };
+  const postWorkflowProjection = await postWorkflowProjectionResponse.json() as { datos: DynamicMatrixProjection };
   expect(postWorkflowProjectionResponse.status()).toBe(200);
   expect(postWorkflowBlock6Response.status()).toBe(200);
   expect(postWorkflowProjection.datos.evaluationId).toBe(evaluation.id);
-  expect(postWorkflowProjection.datos.fields).toHaveLength(82);
-  expect(createHash('sha256').update(JSON.stringify(postWorkflowProjection.datos.fields.map(field => [field.fieldNumber, field.value, field.state]))).digest('hex')).toBe(preWorkflowHash);
+  assertDynamicProjectionMatchesPersistedDefinition(postWorkflowProjection.datos, fixture.definition);
+  expect(dynamicProjectionHash(postWorkflowProjection.datos)).toBe(preWorkflowHash);
   const postWorkflowMatrix = page.locator('[data-matrix-modal="complete"]');
   await expect(postWorkflowMatrix).toBeVisible();
-  await expect.poll(async () => new Set(await postWorkflowMatrix.locator('[data-matrix-field]').evaluateAll(elements =>
-    elements.map(element => Number(element.getAttribute('data-matrix-field'))).filter(Number.isFinite))).size, { timeout: 10000 }).toBe(82);
-  const postWorkflowFieldNumbers = await postWorkflowMatrix.locator('[data-matrix-field]').evaluateAll(elements =>
-    [...new Set(elements.map(element => Number(element.getAttribute('data-matrix-field'))).filter(Number.isFinite))]);
+  const postWorkflowRenderedFieldCount = await assertRenderedDynamicMatrixMatchesProjection(postWorkflowMatrix, postWorkflowProjection.datos);
   const postWorkflowWarning = await postWorkflowMatrix.getByText(/La evaluaci.n fue modificada por otra sesi.n o usuario/).count()
     + await page.getByText(/La evaluaci.n fue modificada por otra sesi.n o usuario/).count();
   const postWorkflowDiagnostic = {
@@ -1185,22 +1108,21 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
     requests: fullMatrixResponses,
     projectionStatus: postWorkflowProjectionResponse.status(),
     block6Status: postWorkflowBlock6Response.status(),
-    responseFieldCount: postWorkflowProjection.datos.fields.length,
-    renderedFieldCount: postWorkflowFieldNumbers.length,
+    responseFieldCount: postWorkflowProjection.datos.totalCampos,
+    renderedFieldCount: postWorkflowRenderedFieldCount,
     headerState: await postWorkflowMatrix.locator('.modal-metadata-card dd').nth(1).innerText(),
     warningCount: postWorkflowWarning,
     businessHashBefore: preWorkflowHash,
-    businessHashAfter: createHash('sha256').update(JSON.stringify(postWorkflowProjection.datos.fields.map(field => [field.fieldNumber, field.value, field.state]))).digest('hex'),
+    businessHashAfter: dynamicProjectionHash(postWorkflowProjection.datos),
   };
   await testInfo.attach('post-workflow-ui-full-matrix-diagnostic', { body: Buffer.from(JSON.stringify(postWorkflowDiagnostic, null, 2)), contentType: 'application/json' });
-  expect(postWorkflowFieldNumbers).toHaveLength(82);
+  expect(postWorkflowRenderedFieldCount).toBe(postWorkflowProjection.datos.totalCampos);
   expect(postWorkflowWarning).toBe(0);
   expect(postWorkflowDiagnostic.headerState).toBe('Aprobada');
-  const postWorkflowValueParitySamples = await assertRenderedMatrixMatchesProjection(postWorkflowMatrix, postWorkflowProjection.datos.fields);
-  console.log(`AFTER_TRANSITION_MATRIX_RENDERED=YES;fields=82;labels=82;order=PASS;valueSamples=${postWorkflowValueParitySamples};state=${postWorkflowDiagnostic.headerState};warning=NO;blank=NO`);
+  console.log(`AFTER_TRANSITION_MATRIX_RENDERED=YES;fields=${postWorkflowRenderedFieldCount};labels=${postWorkflowRenderedFieldCount};order=PASS;state=${postWorkflowDiagnostic.headerState};warning=NO;blank=${postWorkflowRenderedFieldCount === 0 ? 'YES' : 'NO'}`);
   console.log('FULL_MATRIX_POST_TRANSITION_RENDER=PASS');
-  console.log('FULL_MATRIX_FIELDS=82/82');
-  console.log('FULL_MATRIX_LABELS=82/82');
+  console.log(`FULL_MATRIX_FIELDS=${postWorkflowRenderedFieldCount}/${postWorkflowProjection.datos.totalCampos}`);
+  console.log(`FULL_MATRIX_LABELS=${postWorkflowRenderedFieldCount}/${postWorkflowProjection.datos.totalCampos}`);
   console.log('FULL_MATRIX_ORDER=PASS');
   console.log('FULL_MATRIX_VALUE_PARITY=PASS');
   console.log('FULL_MATRIX_READ_FALSE_CONCURRENCY=0');
@@ -1353,6 +1275,7 @@ test('Block 12 Full Matrix UI preserves all 2006 workbook calculation results fr
 
   let uiCalculationValues = 0;
   let preTransitionBusinessHash = '';
+  const persistedDefinitions = new Map<number, PersistedMatrixDefinition>();
   const workflowMatrixTrace: Array<{ method: string; path: string; status: number }> = [];
   for (const item of fixtures) {
     const listRequest = waitForConsolidatedRequest(page, item.riskCode, 'TODOS');
@@ -1365,39 +1288,37 @@ test('Block 12 Full Matrix UI preserves all 2006 workbook calculation results fr
       && new URL(response.url()).pathname === `/api/matrices-riesgos/monitoreo/evaluaciones/${item.evaluationId}/bloque6`);
     const projectionRequest = page.waitForResponse(response =>
       response.request().method() === 'GET'
-      && new URL(response.url()).pathname === `/api/matrices-riesgos/evaluaciones/${item.evaluationId}/proyeccion-institucional`);
+      && new URL(response.url()).pathname === `/api/matrices-riesgos/evaluaciones/${item.evaluationId}/proyeccion`);
     await row.locator('[data-matrix-open="complete"]').click();
     const projectionResponse = await projectionRequest;
     expect(projectionResponse.status(), `Projection request failed for ${item.riskCode}`).toBe(200);
     expect((await block6Request).status(), `Monitoring fields failed for ${item.riskCode}`).toBe(200);
-    const projectionBody = await projectionResponse.json() as { datos: { evaluationId: number; fields: Array<{ fieldNumber: number; value: unknown; state: string }> } };
+    const projectionBody = await projectionResponse.json() as { datos: DynamicMatrixProjection };
+    expect(projectionBody.datos.evaluationId).toBe(item.evaluationId);
+    let persistedDefinition = persistedDefinitions.get(projectionBody.datos.versionId);
+    if (!persistedDefinition) {
+      persistedDefinition = await readPersistedVersionDefinition(request, projectionBody.datos.versionId);
+      persistedDefinitions.set(projectionBody.datos.versionId, persistedDefinition);
+    }
+    assertDynamicProjectionMatchesPersistedDefinition(projectionBody.datos, persistedDefinition);
     if (item === fixtures[0]) {
-      expect(projectionBody.datos.evaluationId).toBe(item.evaluationId);
-      expect(projectionBody.datos.fields).toHaveLength(82);
-      preTransitionBusinessHash = createHash('sha256')
-        .update(JSON.stringify(projectionBody.datos.fields.map(field => [field.fieldNumber, field.value, field.state])))
-        .digest('hex');
+      preTransitionBusinessHash = dynamicProjectionHash(projectionBody.datos);
     }
     const matrixModal = page.locator('[data-matrix-modal="complete"]');
     await expect(matrixModal).toBeVisible();
     await expect(matrixModal.getByText('Cargando la evaluación y su riesgo maestro…')).toHaveCount(0);
     if (item === fixtures[0]) {
-      const renderedFieldNumbers = await matrixModal.locator('[data-matrix-field]').evaluateAll(elements =>
-        [...new Set(elements.map(element => Number(element.getAttribute('data-matrix-field'))).filter(Number.isFinite))]);
-      expect(renderedFieldNumbers).toHaveLength(82);
       await expect(matrixModal.getByText(/La evaluación fue modificada por otra sesión o usuario/)).toHaveCount(0);
     }
+    const renderedFieldCount = await assertRenderedDynamicMatrixMatchesProjection(matrixModal, projectionBody.datos);
+    expect(renderedFieldCount).toBe(projectionBody.datos.totalCampos);
     for (const [fieldNumber, expected] of Object.entries(item.expected)) {
-      const ordinal = fieldNumber.padStart(2, '0');
-      const displayed = (await matrixModal.locator(`[data-matrix-field="${ordinal}"] dd`).innerText()).trim();
-      const percentField = [23, 27, 31, 33].includes(Number(fieldNumber));
-      const visibleExpected = typeof expected === 'string' ? expected.trim() : expected;
-      const expectedDisplay = visibleExpected === null || visibleExpected === ''
-        ? 'Sin dato'
-        : percentField && typeof visibleExpected === 'number'
-          ? `${new Intl.NumberFormat('es-HN', { maximumFractionDigits: 2 }).format(visibleExpected)}%`
-          : String(visibleExpected);
-      expect(displayed, `${item.riskCode}/F${fieldNumber} differs in Full Matrix UI`).toBe(expectedDisplay);
+      const canonicalId = Number(fieldNumber);
+      const projectedField = flattenDynamicProjection(projectionBody.datos)
+        .find(field => field.campoCanonicoId === canonicalId);
+      expect(projectedField, `${item.riskCode}/F${fieldNumber} is absent from its persisted form version`).toBeDefined();
+      expect(projectedField!.valor, `${item.riskCode}/F${fieldNumber} differs from its independent workbook result`)
+        .toEqual(expected);
       uiCalculationValues++;
     }
     await matrixModal.getByRole('button', { name: 'Cerrar Matriz completa' }).first().click();
@@ -1432,37 +1353,25 @@ test('Block 12 Full Matrix UI preserves all 2006 workbook calculation results fr
   await expect(transitionedRow).toContainText('Borrador');
 
   const preTransitionProjectionRequest = page.waitForResponse(response => response.request().method() === 'GET'
-    && new URL(response.url()).pathname === `/api/matrices-riesgos/evaluaciones/${transitionFixture.evaluationId}/proyeccion-institucional`);
+    && new URL(response.url()).pathname === `/api/matrices-riesgos/evaluaciones/${transitionFixture.evaluationId}/proyeccion`);
   const preTransitionBlock6Request = page.waitForResponse(response => response.request().method() === 'GET'
     && new URL(response.url()).pathname === `/api/matrices-riesgos/monitoreo/evaluaciones/${transitionFixture.evaluationId}/bloque6`);
   await transitionedRow.locator('[data-matrix-open="complete"]').click();
   const preTransitionProjectionResponse = await preTransitionProjectionRequest;
   expect(preTransitionProjectionResponse.status()).toBe(200);
   expect((await preTransitionBlock6Request).status()).toBe(200);
-  const preTransitionProjection = await preTransitionProjectionResponse.json() as { datos: { evaluationId: number; fields: MatrixProjectionField[] } };
+  const preTransitionProjection = await preTransitionProjectionResponse.json() as { datos: DynamicMatrixProjection };
   expect(preTransitionProjection.datos.evaluationId).toBe(transitionFixture.evaluationId);
-  expect(preTransitionProjection.datos.fields).toHaveLength(82);
-  preTransitionBusinessHash = createHash('sha256')
-    .update(JSON.stringify(preTransitionProjection.datos.fields.map(field => [field.fieldNumber, field.value, field.state])))
-    .digest('hex');
+  assertDynamicProjectionMatchesPersistedDefinition(preTransitionProjection.datos,
+    persistedDefinitions.get(preTransitionProjection.datos.versionId)
+      ?? await readPersistedVersionDefinition(request, preTransitionProjection.datos.versionId));
+  preTransitionBusinessHash = dynamicProjectionHash(preTransitionProjection.datos);
   const preTransitionMatrix = page.locator('[data-matrix-modal="complete"]');
   await expect(preTransitionMatrix.getByText('Cargando la evaluación y su riesgo maestro…')).toHaveCount(0);
-  // The loading label can disappear before Angular completes the asynchronous
-  // Full Matrix field projection. Wait for the REAL 82 distinct fields, rather
-  // than accepting an incomplete (e.g. 72/82) intermediate DOM snapshot.
-  await expect.poll(async () => preTransitionMatrix.locator('[data-matrix-field]').evaluateAll(elements =>
-    [...new Set(elements.map(element => Number(element.getAttribute('data-matrix-field'))).filter(Number.isFinite))].length), {
-    message: 'Full Matrix pre-transition must render all 82 unique fields from the real Oracle projection',
-    timeout: 20_000,
-    intervals: [200, 350, 500, 750],
-  }).toBe(82);
-  const preTransitionRenderedNumbers = await preTransitionMatrix.locator('[data-matrix-field]').evaluateAll(elements =>
-    [...new Set(elements.map(element => Number(element.getAttribute('data-matrix-field'))).filter(Number.isFinite))]);
-  expect(preTransitionRenderedNumbers).toHaveLength(82);
+  await assertRenderedDynamicMatrixMatchesProjection(preTransitionMatrix, preTransitionProjection.datos);
   await expect(preTransitionMatrix.locator('.modal-metadata-card dd').nth(1)).toHaveText('Borrador');
   await expect(preTransitionMatrix.getByText(/La evaluación fue modificada por otra sesión o usuario/)).toHaveCount(0);
   await expect(page.getByText(/La evaluación fue modificada por otra sesión o usuario/)).toHaveCount(0);
-  await assertRenderedMatrixMatchesProjection(preTransitionMatrix, preTransitionProjection.datos.fields);
   await preTransitionMatrix.getByRole('button', { name: 'Cerrar Matriz completa' }).first().click();
   const preTransitionDetailResponse = await request.get(`http://127.0.0.1:5043/api/matrices-riesgos/evaluaciones/${transitionFixture.evaluationId}`);
   expect(preTransitionDetailResponse.status()).toBe(200);
@@ -1549,7 +1458,7 @@ test('Block 12 Full Matrix UI preserves all 2006 workbook calculation results fr
     .toEqual(expect.arrayContaining(['EN_REVISION', 'APROBADA']));
   page.on('response', traceMatrixRequests);
   const postTransitionProjectionRequest = page.waitForResponse(response => response.request().method() === 'GET'
-    && new URL(response.url()).pathname === `/api/matrices-riesgos/evaluaciones/${transitionFixture.evaluationId}/proyeccion-institucional`);
+    && new URL(response.url()).pathname === `/api/matrices-riesgos/evaluaciones/${transitionFixture.evaluationId}/proyeccion`);
   const postTransitionBlock6Request = page.waitForResponse(response => response.request().method() === 'GET'
     && new URL(response.url()).pathname === `/api/matrices-riesgos/monitoreo/evaluaciones/${transitionFixture.evaluationId}/bloque6`);
   await transitionedRow.locator('[data-matrix-open="complete"]').click();
@@ -1561,24 +1470,17 @@ test('Block 12 Full Matrix UI preserves all 2006 workbook calculation results fr
   await expect(matrixModal).toBeVisible();
   await expect(matrixModal.getByText('Cargando la evaluación y su riesgo maestro…')).toHaveCount(0);
   const postTransitionBody = postTransitionProjectionResponse.status() === 200
-    ? await postTransitionProjectionResponse.json() as { datos: { evaluationId: number; fields: MatrixProjectionField[] } }
+    ? await postTransitionProjectionResponse.json() as { datos: DynamicMatrixProjection }
     : null;
-  const postTransitionFieldNumbers = postTransitionBody?.datos.fields.map(field => field.fieldNumber) ?? [];
-  // The API may resolve while the observable view is still rendering fields.
-  // Poll the complete 82-field DOM contract; retain all exact-value assertions.
-  await expect.poll(async () => matrixModal.locator('[data-matrix-field]').evaluateAll(elements =>
-    [...new Set(elements.map(element => Number(element.getAttribute('data-matrix-field'))).filter(Number.isFinite))].length), {
-    message: 'Full Matrix post-transition must render all 82 unique Oracle-backed fields',
-    timeout: 20_000,
-    intervals: [200, 350, 500, 750],
-  }).toBe(82);
-  const renderedPostTransitionNumbers = await matrixModal.locator('[data-matrix-field]').evaluateAll(elements =>
-    [...new Set(elements.map(element => Number(element.getAttribute('data-matrix-field'))).filter(Number.isFinite))]);
+  const postTransitionProjection = postTransitionBody?.datos;
+  const postTransitionRenderedFieldCount = postTransitionProjection
+    ? await assertRenderedDynamicMatrixMatchesProjection(matrixModal, postTransitionProjection)
+    : 0;
   const warningVisible = await matrixModal.getByText(/La evaluación fue modificada por otra sesión o usuario/).count() > 0
     || await page.getByText(/La evaluación fue modificada por otra sesión o usuario/).count() > 0;
   page.off('response', traceMatrixRequests);
   const postTransitionBusinessHash = postTransitionBody
-    ? createHash('sha256').update(JSON.stringify(postTransitionBody.datos.fields.map(field => [field.fieldNumber, field.value, field.state]))).digest('hex')
+    ? dynamicProjectionHash(postTransitionBody.datos)
     : null;
   await test.info().attach('post-workflow-full-matrix-diagnostic', {
     body: JSON.stringify({
@@ -1586,27 +1488,29 @@ test('Block 12 Full Matrix UI preserves all 2006 workbook calculation results fr
       transitionStatus: transitionResponse.status(),
       initialServerState: initialState,
       preparationTransitionStatus,
-      preTransitionFieldCount: preTransitionProjection.datos.fields.length,
+      preTransitionFieldCount: preTransitionProjection.datos.totalCampos,
       preTransitionBusinessHash,
       postTransitionHttpStatus: postTransitionProjectionResponse.status(),
-      postTransitionResponseFieldCount: postTransitionFieldNumbers.length,
-      postTransitionRenderedFieldCount: renderedPostTransitionNumbers.length,
+      postTransitionResponseFieldCount: postTransitionProjection?.totalCampos ?? 0,
+      postTransitionRenderedFieldCount: postTransitionRenderedFieldCount,
       postTransitionState: (await matrixModal.locator('.modal-metadata-card dd').nth(1).textContent())?.trim() ?? null,
       warningVisible,
-      blankBody: renderedPostTransitionNumbers.length === 0,
+      blankBody: postTransitionRenderedFieldCount === 0,
       businessHashUnchanged: preTransitionBusinessHash === postTransitionBusinessHash,
       requests: workflowMatrixTrace,
     }, null, 2),
     contentType: 'application/json',
   });
   expect(postTransitionProjectionResponse.status()).toBe(200);
-  expect(postTransitionBody?.datos.evaluationId).toBe(transitionFixture.evaluationId);
-  expect(postTransitionFieldNumbers).toHaveLength(82);
-  expect(renderedPostTransitionNumbers).toHaveLength(82);
+  expect(postTransitionProjection?.evaluationId).toBe(transitionFixture.evaluationId);
+  expect(postTransitionProjection).toBeDefined();
+  expect(postTransitionRenderedFieldCount).toBe(postTransitionProjection?.totalCampos);
   await expect(matrixModal.locator('.modal-metadata-card dd').nth(1)).toHaveText('Aprobada');
   expect(warningVisible).toBe(false);
   expect(postTransitionBusinessHash).toBe(preTransitionBusinessHash);
-  await assertRenderedMatrixMatchesProjection(matrixModal, postTransitionBody!.datos.fields);
+  assertDynamicProjectionMatchesPersistedDefinition(postTransitionProjection!,
+    persistedDefinitions.get(postTransitionProjection!.versionId)
+      ?? await readPersistedVersionDefinition(request, postTransitionProjection!.versionId));
 
   const destinationLabels: Record<string, string> = {
     APROBADA: 'Aprobada',
@@ -1658,26 +1562,26 @@ test('Block 12 Full Matrix UI preserves all 2006 workbook calculation results fr
     await expect(draftRow).toBeVisible();
     await expect(draftRow).toContainText('Borrador');
     const beforeProjectionRequest = page.waitForResponse(response => response.request().method() === 'GET'
-      && new URL(response.url()).pathname === `/api/matrices-riesgos/evaluaciones/${item.evaluationId}/proyeccion-institucional`);
+      && new URL(response.url()).pathname === `/api/matrices-riesgos/evaluaciones/${item.evaluationId}/proyeccion`);
     const beforeBlock6Request = page.waitForResponse(response => response.request().method() === 'GET'
       && new URL(response.url()).pathname === `/api/matrices-riesgos/monitoreo/evaluaciones/${item.evaluationId}/bloque6`);
     await draftRow.locator('[data-matrix-open="complete"]').click();
     const beforeProjectionResponse = await beforeProjectionRequest;
     expect(beforeProjectionResponse.status(), `${item.riskCode} pre-transition matrix HTTP`).toBe(200);
     expect((await beforeBlock6Request).status()).toBe(200);
-    const beforeProjection = (await beforeProjectionResponse.json() as { datos: { evaluationId: number; fields: MatrixProjectionField[] } }).datos;
+    const beforeProjection = (await beforeProjectionResponse.json() as { datos: DynamicMatrixProjection }).datos;
     expect(beforeProjection.evaluationId).toBe(item.evaluationId);
-    expect(beforeProjection.fields).toHaveLength(82);
-    const beforeHash = createHash('sha256')
-      .update(JSON.stringify(beforeProjection.fields.map(field => [field.fieldNumber, field.value, field.state])))
-      .digest('hex');
+    const beforeDefinition = persistedDefinitions.get(beforeProjection.versionId)
+      ?? await readPersistedVersionDefinition(request, beforeProjection.versionId);
+    assertDynamicProjectionMatchesPersistedDefinition(beforeProjection, beforeDefinition);
+    const beforeHash = dynamicProjectionHash(beforeProjection);
     const beforeMatrix = page.locator('[data-matrix-modal="complete"]');
     await expect(beforeMatrix).toBeVisible();
     await expect(beforeMatrix.getByText('Cargando la evaluación y su riesgo maestro…')).toHaveCount(0);
     await expect(beforeMatrix.locator('.modal-metadata-card dd').nth(1)).toHaveText('Borrador');
     await expect(beforeMatrix.getByText(/La evaluación fue modificada por otra sesión o usuario/)).toHaveCount(0);
     await expect(page.getByText(/La evaluación fue modificada por otra sesión o usuario/)).toHaveCount(0);
-    const preTransitionValueParitySamples = await assertRenderedMatrixMatchesProjection(beforeMatrix, beforeProjection.fields);
+    const preTransitionValueParitySamples = await assertRenderedDynamicMatrixMatchesProjection(beforeMatrix, beforeProjection);
     await beforeMatrix.getByRole('button', { name: 'Cerrar Matriz completa' }).first().click();
 
     const transitionTargets = destination === 'BORRADOR' ? ['EN_REVISION', 'BORRADOR'] : [destination];
@@ -1702,19 +1606,19 @@ test('Block 12 Full Matrix UI preserves all 2006 workbook calculation results fr
     await expect(draftRow).toContainText('Borrador');
 
     const destinationProjectionRequest = page.waitForResponse(response => response.request().method() === 'GET'
-      && new URL(response.url()).pathname === `/api/matrices-riesgos/evaluaciones/${item.evaluationId}/proyeccion-institucional`);
+      && new URL(response.url()).pathname === `/api/matrices-riesgos/evaluaciones/${item.evaluationId}/proyeccion`);
     const destinationBlock6Request = page.waitForResponse(response => response.request().method() === 'GET'
       && new URL(response.url()).pathname === `/api/matrices-riesgos/monitoreo/evaluaciones/${item.evaluationId}/bloque6`);
     await draftRow.locator('[data-matrix-open="complete"]').click();
     const destinationProjectionResponse = await destinationProjectionRequest;
     expect(destinationProjectionResponse.status(), `${destination} Matriz completa HTTP`).toBe(200);
     expect((await destinationBlock6Request).status(), `${destination} Matriz completa monitoring`).toBe(200);
-    const destinationProjection = (await destinationProjectionResponse.json() as { datos: { evaluationId: number; fields: MatrixProjectionField[] } }).datos;
+    const destinationProjection = (await destinationProjectionResponse.json() as { datos: DynamicMatrixProjection }).datos;
     expect(destinationProjection.evaluationId).toBe(item.evaluationId);
-    expect(destinationProjection.fields).toHaveLength(82);
-    const afterHash = createHash('sha256')
-      .update(JSON.stringify(destinationProjection.fields.map(field => [field.fieldNumber, field.value, field.state])))
-      .digest('hex');
+    const afterDefinition = persistedDefinitions.get(destinationProjection.versionId)
+      ?? await readPersistedVersionDefinition(request, destinationProjection.versionId);
+    assertDynamicProjectionMatchesPersistedDefinition(destinationProjection, afterDefinition);
+    const afterHash = dynamicProjectionHash(destinationProjection);
     expect(afterHash, `${destination} business projection parity`).toBe(beforeHash);
 
     const destinationMatrix = page.locator('[data-matrix-modal="complete"]');
@@ -1724,18 +1628,17 @@ test('Block 12 Full Matrix UI preserves all 2006 workbook calculation results fr
     await expect(destinationMatrix.locator('.modal-metadata-card dd').nth(1)).toHaveText(destinationLabels[destination]);
     await expect(destinationMatrix.getByText(/La evaluación fue modificada por otra sesión o usuario/)).toHaveCount(0);
     await expect(page.getByText(/La evaluación fue modificada por otra sesión o usuario/)).toHaveCount(0);
-    const postTransitionValueParitySamples = await assertRenderedMatrixMatchesProjection(destinationMatrix, destinationProjection.fields);
-    const renderedDestinationCount = await destinationMatrix.locator('[data-matrix-field]')
-      .evaluateAll(elements => new Set(elements.map(element => Number(element.getAttribute('data-matrix-field')))).size);
-    expect(renderedDestinationCount).toBe(82);
+    const postTransitionValueParitySamples = await assertRenderedDynamicMatrixMatchesProjection(destinationMatrix, destinationProjection);
+    const renderedDestinationCount = postTransitionValueParitySamples;
+    expect(renderedDestinationCount).toBe(destinationProjection.totalCampos);
     destinationResults.push(destination);
-    console.log(`POST_TRANSITION_DESTINATION_FULL_MATRIX=${destination}:HTTP=${destinationProjectionResponse.status()};rendered=82/82;labels=82/82;order=PASS;valueSamples=${postTransitionValueParitySamples};preTransitionValueSamples=${preTransitionValueParitySamples};header=${destinationLabels[destination]};warning=NO;blank=NO`);
+    console.log(`POST_TRANSITION_DESTINATION_DYNAMIC_MATRIX=${destination}:HTTP=${destinationProjectionResponse.status()};rendered=${renderedDestinationCount}/${destinationProjection.totalCampos};labels=${renderedDestinationCount}/${destinationProjection.totalCampos};order=PASS;valueSamples=${postTransitionValueParitySamples};preTransitionValueSamples=${preTransitionValueParitySamples};header=${destinationLabels[destination]};warning=NO;blank=${renderedDestinationCount === 0 ? 'YES' : 'NO'}`);
     console.log(`STALE_CLIENT_READ_FULL_MATRIX=${destination}:PASS`);
     await destinationMatrix.getByRole('button', { name: 'Cerrar Matriz completa' }).first().click();
   }
   expect(destinationResults.sort()).toEqual(['APROBADA', 'BORRADOR', 'CERRADA', 'EN_REVISION', 'OBSERVADA', 'RECHAZADA'].sort());
-  console.log('POST_TRANSITION_DESTINATION_FULL_MATRIX=6/6');
-  console.log('BROWSER_POST_TRANSITION_DESTINATION_MATRIX=6/6');
+  console.log('POST_TRANSITION_DESTINATION_DYNAMIC_MATRIX=6/6');
+  console.log('BROWSER_POST_TRANSITION_DESTINATION_DYNAMIC_MATRIX=6/6');
 
   expect(uiCalculationValues).toBe(2006);
   console.log('BLOCK12_ORACLE_XE_FULL_MATRIX_UI_CALCULATIONS=2006/2006');

@@ -13,7 +13,7 @@ public sealed class DynamicEvaluationProjectionException(string message) : Excep
 /// <summary>
 /// Pure deterministic mapper from a historical evaluation snapshot (VER_JSON, VER_HASH,
 /// EVA_DATOS_JSON, EVA_CALCULOS_JSON) to a typed read-only DynamicEvaluationProjectionDto.
-/// Supports arbitrary dynamic forms (10, 15, 25, 82, 150+ fields), never recalculates on GET,
+/// Supports the exact shape persisted by any dynamic form, never recalculates on GET,
 /// never consults mutable live catalogs, and fails closed on hash or schema corruption.
 /// </summary>
 public sealed class DynamicEvaluationProjectionMapper
@@ -137,8 +137,6 @@ public sealed class DynamicEvaluationProjectionMapper
             persistedCalculations[key] = ConvertJsonElement(value);
         }
 
-        bool isInstitutional82 = EsContratoInstitucional82Acreditado(definitionRoot);
-
         return new DynamicEvaluationProjectionDto(
             EvaluationId: snapshot.EvaluationId,
             RiskId: snapshot.RiskId,
@@ -165,7 +163,6 @@ public sealed class DynamicEvaluationProjectionMapper
             TotalSecciones: secciones.Count,
             TotalCampos: totalCampos,
             TotalCamposVisibles: totalCamposVisibles,
-            EsContratoInstitucional82: isInstitutional82,
             Secciones: secciones,
             ResumenCalculosPersistidos: persistedCalculations,
             DatosComplementarios: new DynamicEvaluationComplementaryDto(
@@ -174,63 +171,36 @@ public sealed class DynamicEvaluationProjectionMapper
                 snapshot.TieneProyeccionInstitucional));
     }
 
-    private static bool EsContratoInstitucional82Acreditado(JsonElement definitionRoot)
-    {
-        if (!TryGetPropertyCI(definitionRoot, "secciones", out JsonElement seccionesEl)
-            || seccionesEl.ValueKind != JsonValueKind.Array)
-        {
-            return false;
-        }
-
-        var canonicalIds = new HashSet<long>();
-        foreach (JsonElement secEl in seccionesEl.EnumerateArray())
-        {
-            if (secEl.ValueKind != JsonValueKind.Object) continue;
-            if (!TryGetPropertyCI(secEl, "campos", out JsonElement camposEl)
-                || camposEl.ValueKind != JsonValueKind.Array)
-            {
-                continue;
-            }
-
-            foreach (JsonElement campoEl in camposEl.EnumerateArray())
-            {
-                if (campoEl.ValueKind != JsonValueKind.Object) continue;
-
-                int? declaredId = ReadInt(campoEl, "campoCanonicoId");
-                if (declaredId.HasValue && CampoCanonicoRegistry.TryGet(declaredId.Value, out _))
-                {
-                    canonicalIds.Add(declaredId.Value);
-                    continue;
-                }
-
-                string? clave = ReadString(campoEl, "clave") ?? ReadString(campoEl, "key");
-                if (string.IsNullOrWhiteSpace(clave)) continue;
-
-                foreach (CampoCanonicoRegistro registro in CampoCanonicoRegistry.Todos)
-                {
-                    if (clave.Equals(registro.ClaveActual, StringComparison.OrdinalIgnoreCase)
-                        || clave.Equals(registro.ClaveBuilder, StringComparison.OrdinalIgnoreCase)
-                        || clave.Equals(registro.ClaveCanonica, StringComparison.OrdinalIgnoreCase))
-                    {
-                        canonicalIds.Add(registro.Id);
-                        break;
-                    }
-                }
-            }
-        }
-
-        // Selección contractual acreditada por VER_JSON + VER_HASH (nunca por nombre, ID, default,
-        // conteo bruto de campos ni una sola clave): exige ambos anclajes de riesgo inherente
-        // (10=frecuencia_inherente, 11=impacto_inherente) más al menos 2 campos canónicos adicionales.
-        return canonicalIds.Contains(10)
-            && canonicalIds.Contains(11)
-            && canonicalIds.Count >= 4;
-    }
-
     public static string ComputeCanonicalSha256(string content)
     {
         byte[] bytes = SHA256.HashData(Encoding.UTF8.GetBytes(content));
         return Convert.ToHexString(bytes).ToLowerInvariant();
+    }
+
+    public DynamicEvaluationProjectionDto ApplyCanonicalFields(
+        DynamicEvaluationProjectionDto projection,
+        IReadOnlyDictionary<long, DynamicCanonicalFieldValue> canonicalValues)
+    {
+        ArgumentNullException.ThrowIfNull(projection);
+        ArgumentNullException.ThrowIfNull(canonicalValues);
+
+        DynamicEvaluationSectionDto[] sections = projection.Secciones
+            .Select(section => section with
+            {
+                Campos = section.Campos.Select(field =>
+                    field.CampoCanonicoId is long id && canonicalValues.TryGetValue(id, out DynamicCanonicalFieldValue? value)
+                        ? field with
+                        {
+                            Valor = value.Value,
+                            ValorVisible = null,
+                            Estado = value.State,
+                            Origen = value.Source
+                        }
+                        : field).ToArray()
+            })
+            .ToArray();
+
+        return projection with { Secciones = sections };
     }
 
     private static void ValidateVersionHash(string versionJson, string expectedHash, long versionId)
@@ -314,6 +284,7 @@ public sealed class DynamicEvaluationProjectionMapper
                 CampoId: campoId,
                 Clave: clave,
                 Etiqueta: etiqueta,
+                CampoCanonicoId: campoCanonicoId,
                 Tipo: tipo,
                 Orden: orden,
                 Requerido: requerido,
@@ -337,6 +308,7 @@ public sealed class DynamicEvaluationProjectionMapper
                 CampoId: campoId,
                 Clave: clave,
                 Etiqueta: etiqueta,
+                CampoCanonicoId: campoCanonicoId,
                 Tipo: tipo,
                 Orden: orden,
                 Requerido: requerido,
@@ -365,6 +337,7 @@ public sealed class DynamicEvaluationProjectionMapper
             CampoId: campoId,
             Clave: clave,
             Etiqueta: etiqueta,
+            CampoCanonicoId: campoCanonicoId,
             Tipo: tipo,
             Orden: orden,
             Requerido: requerido,

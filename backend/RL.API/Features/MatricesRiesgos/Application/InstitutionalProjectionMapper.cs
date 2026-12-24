@@ -36,6 +36,48 @@ public sealed class InstitutionalProjectionMapper
             field.Number, field.CanonicalKey, field.Label, ValueTypeOf(field.DataType), field.Source))
         .ToArray();
 
+    /// <summary>
+    /// Resolves only the requested canonical fields whose source is an operational
+    /// entity. The dynamic form definition remains the authority for which fields
+    /// are returned; this method does not project or require the complete manifest.
+    /// </summary>
+    public IReadOnlyDictionary<long, DynamicCanonicalFieldValue> MapDynamicCanonicalFields(
+        InstitutionalProjectionSource source,
+        IReadOnlyCollection<long> canonicalFieldIds)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(canonicalFieldIds);
+        if (source.Evaluation.EvaId <= 0
+            || string.IsNullOrWhiteSpace(source.Risk.RieCodigo)
+            || source.Controls.Any(control => control.ConEvaluacionId != source.Evaluation.EvaId)
+            || source.Mitigation.Planes.Any(plan => plan.PlaEvaluacionId != source.Evaluation.EvaId
+                || plan.Actividades.Any(activity => activity.ActPlanId != plan.PlaId)))
+        {
+            throw new InstitutionalProjectionException("Las fuentes operativas no corresponden a la evaluación solicitada.");
+        }
+
+        HashSet<long> requested = canonicalFieldIds.ToHashSet();
+        ProjectionManifestField[] selected = Fields
+            .Where(field => requested.Contains(field.Number) && IsEntityBacked(field.Source))
+            .ToArray();
+        if (selected.Length == 0)
+        {
+            return new Dictionary<long, DynamicCanonicalFieldValue>();
+        }
+
+        Dictionary<string, JsonElement> answers = ReadObject(source.Evaluation.EvaDataJson, "EVA_DATOS_JSON");
+        Dictionary<string, JsonElement> calculations = ReadObject(source.Evaluation.EvaDataCalcJson, "EVA_CALCULOS_JSON");
+        int riskOrdinal = selected.Any(field => field.Number == 1) ? ResolveRiskOrdinal(source) : 0;
+        var result = new Dictionary<long, DynamicCanonicalFieldValue>(selected.Length);
+        foreach (ProjectionManifestField field in selected)
+        {
+            (object? value, string state) = ResolveValue(field, source, answers, calculations, riskOrdinal);
+            result.Add(field.Number, new DynamicCanonicalFieldValue(value, state, field.Source));
+        }
+
+        return result;
+    }
+
     public InstitutionalEvaluationProjectionDto Map(InstitutionalProjectionSource source)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -174,6 +216,10 @@ public sealed class InstitutionalProjectionMapper
         return FromJson(answers, JsonKey(field), optional: field.Requiredness == "OPTIONAL",
             field.Requiredness == "REQUIRED" ? MissingReadState(DraftInputPendingState) : null);
     }
+
+    private static bool IsEntityBacked(string source) => source is
+        "SYSTEM" or "RISK_MASTER" or "CONTROLS" or "MITIGATION_PLAN" or "ACTIVITY"
+        or "DERIVED_AGGREGATE" or "MONITORING" or "EVIDENCE";
 
     private static (object? Value, string State) ResolveMitigation(
         int number,

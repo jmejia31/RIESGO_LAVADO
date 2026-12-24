@@ -156,22 +156,6 @@ export interface EvaluacionRiesgoDto {
   evaActivo: boolean;
 }
 
-export interface InstitutionalProjectionFieldDto {
-  fieldNumber: number;
-  fieldKey: string;
-  fieldLabel: string;
-  valueType: string;
-  value: unknown;
-  state: string;
-  source: string;
-}
-
-export interface InstitutionalEvaluationProjectionDto {
-  evaluationId: number;
-  riskCode: string;
-  fields: InstitutionalProjectionFieldDto[];
-}
-
 export interface CalculoPreviewEvaluacionDto {
   listo: boolean;
   evaDataCalcJson: string | null;

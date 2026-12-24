@@ -19,7 +19,6 @@ describe('MatricesRiesgosComponent', () => {
     metodologiaVigente: ReturnType<typeof vi.fn>;
     metodologiaPorVersion: ReturnType<typeof vi.fn>;
     obtenerEvaluacion: ReturnType<typeof vi.fn>;
-    obtenerProyeccionInstitucional: ReturnType<typeof vi.fn>;
     obtenerProyeccionDinamicaEvaluacion: ReturnType<typeof vi.fn>;
     obtenerRiesgo: ReturnType<typeof vi.fn>;
     listarControles: ReturnType<typeof vi.fn>;
@@ -141,20 +140,7 @@ describe('MatricesRiesgosComponent', () => {
         evaVersionRow: 1,
         evaActivo: true
       })),
-      obtenerProyeccionInstitucional: vi.fn().mockReturnValue(of({
-        evaluationId: 20,
-        riskCode: 'R-005',
-        fields: Array.from({ length: 82 }, (_, index) => ({
-          fieldNumber: index + 1,
-          fieldKey: `field_${index + 1}`,
-          fieldLabel: `Field ${index + 1}`,
-          valueType: 'text',
-          value: null,
-          state: 'OPERATIONAL_PENDING',
-          source: 'fixture',
-        })),
-      })),
-      obtenerProyeccionDinamicaEvaluacion: vi.fn(),
+      obtenerProyeccionDinamicaEvaluacion: vi.fn().mockReturnValue(of({ evaluationId: 20, versionId: 10, secciones: [] })),
       obtenerRiesgo: vi.fn().mockReturnValue(of({ rieId: 5, rieCodigo: 'R-005', rieNombre: 'Riesgo institucional', rieDescripcion: 'Evaluación', rieActivo: true, rieUsrCreacion: 1, rieFechaCreacion: '2026-08-07T08:00:00' })),
       listarControles: vi.fn().mockReturnValue(of([])),
       listarPlanes: vi.fn().mockReturnValue(of([])),
@@ -317,22 +303,21 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.formatearPorcentajeRuntime0A1('')).toBe('—');
   });
 
-  it('distingue valor real cero/falso, ausencia y no aplicabilidad desde la proyección canónica', () => {
-    component.proyeccionMatrizCompleta.set({
+  it('resuelve valores proyectados por clave de campo y conserva estados sin imponer cantidad de campos', () => {
+    component.proyeccionEvaluacion.set({
       evaluationId: 20,
-      riskCode: 'R-005',
-      fields: [
-        { fieldNumber: 21, fieldKey: 'escala_preventivo', fieldLabel: 'Escala', valueType: 'number', value: 0, state: 'VALUE', source: 'fixture' },
-        { fieldNumber: 22, fieldKey: 'nivel_control_preventivo', fieldLabel: 'Nivel', valueType: 'boolean', value: false, state: 'VALUE', source: 'fixture' },
-        { fieldNumber: 25, fieldKey: 'escala_detectivo', fieldLabel: 'Escala', valueType: 'text', value: null, state: 'LEGIT_BLANK', source: 'fixture' },
-        { fieldNumber: 27, fieldKey: 'porcentaje_control_detectivo', fieldLabel: 'Porcentaje', valueType: 'number', value: null, state: 'NOT_APPLICABLE', source: 'fixture' }
-      ]
-    });
+      versionId: 10,
+      secciones: [{ seccionId: 'riesgos-humanos', orden: 1, titulo: 'Riesgos', descripcion: null, campos: [
+        { campoId: 'riesgo-cero', clave: 'nivel_cero', etiqueta: 'Nivel cero', campoCanonicoId: null, tipo: 'numero', orden: 1, requerido: false, esCalculado: true, soloLectura: true, visible: true, cardinalidad: 'SCALAR', origen: 'CALCULATED', valor: 0, valorVisible: '0', estado: 'VALUE', catalogoCodigo: null, catalogoRevisionId: null, catalogoNombre: null },
+        { campoId: 'riesgo-falso', clave: 'activo', etiqueta: 'Activo', campoCanonicoId: null, tipo: 'booleano', orden: 2, requerido: false, esCalculado: true, soloLectura: true, visible: true, cardinalidad: 'SCALAR', origen: 'CALCULATED', valor: false, valorVisible: 'No', estado: 'VALUE', catalogoCodigo: null, catalogoRevisionId: null, catalogoNombre: null },
+        { campoId: 'campo-ausente', clave: 'campo_ausente', etiqueta: 'Ausente', campoCanonicoId: null, tipo: 'texto', orden: 3, requerido: false, esCalculado: false, soloLectura: true, visible: true, cardinalidad: 'SCALAR', origen: 'CAPTURED', valor: null, valorVisible: null, estado: 'NOT_CAPTURED', catalogoCodigo: null, catalogoRevisionId: null, catalogoNombre: null }
+      ] }]
+    } as never);
 
-    expect(component.valorCampoControl(MATRIX_BLOCK_2_FIELDS.find(field => field.ordinal === 21)!)).toBe('0');
-    expect(component.valorCampoControl(MATRIX_BLOCK_2_FIELDS.find(field => field.ordinal === 22)!)).toBe('false');
-    expect(component.valorCampoControl(MATRIX_BLOCK_2_FIELDS.find(field => field.ordinal === 25)!)).toBe('Sin dato');
-    expect(component.valorCampoControl(MATRIX_BLOCK_2_FIELDS.find(field => field.ordinal === 27)!)).toBe('No aplica');
+    expect(component.valorProyeccion({ clave: 'nivel_cero' } as never)).toBe(0);
+    expect(component.valorProyeccion({ clave: 'activo' } as never)).toBe(false);
+    expect(component.valorProyeccion({ clave: 'campo_ausente' } as never)).toBeNull();
+    expect(component.etiquetaEstadoProyeccion({ clave: 'campo_ausente' } as never)).toBe('NOT_CAPTURED');
   });
 
   it('renders the exact dynamic version definition without requesting the canonical 82-field projection', () => {
@@ -374,7 +359,6 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
       totalSecciones: 1,
       totalCampos: 1,
       totalCamposVisibles: 1,
-      esContratoInstitucional82: true,
       secciones: [{
         seccionId: 'identificacion',
         orden: 1,
@@ -384,6 +368,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
           campoId: 'area_principal',
           clave: 'area_principal',
           etiqueta: 'Área principal',
+          campoCanonicoId: 1,
           tipo: 'texto',
           orden: 1,
           requerido: true,
@@ -419,7 +404,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
 
     expect(component.evaluacionResumenSeleccionada()?.estado).toBe('APROBADA');
     expect(service.obtenerProyeccionDinamicaEvaluacion).toHaveBeenCalledWith(20);
-    expect(service.obtenerProyeccionInstitucional).not.toHaveBeenCalled();
+    expect(service.obtenerProyeccionDinamicaEvaluacion).not.toHaveBeenCalled();
     expect(component.usarVistaDinamicaMatrizCompleta()).toBe(true);
     expect(fixture.nativeElement.querySelectorAll('[data-dynamic-section]')).toHaveLength(1);
     expect(fixture.nativeElement.querySelectorAll('[data-dynamic-field]')).toHaveLength(1);
@@ -451,7 +436,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(fixture.nativeElement.querySelector('[data-matrix-view="complete"] [data-matrix-contract-error]')?.textContent)
       .toContain('incompatible');
     expect(fixture.nativeElement.querySelector('[data-matrix-field]')).toBeNull();
-    expect(service.obtenerProyeccionInstitucional).not.toHaveBeenCalled();
+    expect(service.obtenerProyeccionDinamicaEvaluacion).not.toHaveBeenCalled();
   });
   it('normaliza mojibake del catálogo maestro de riesgos antes de renderizarlo', () => {
     const bad = '\u00EF\u00BF\u00BD';

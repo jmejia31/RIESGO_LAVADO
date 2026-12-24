@@ -9,7 +9,7 @@ import { AuthService } from '../../../../../core/auth/auth.service';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 import { DynamicEvaluationProjectionDto } from '../../models/dynamic-evaluation-projection.models';
 
-describe('MatricesRiesgosComponent — P07 Ver detalle dinámico histórico (10/15/25/82/150 campos)', () => {
+describe('MatricesRiesgosComponent — P07 Ver detalle dinámico histórico (10/15/25/150 campos)', () => {
   let fixture: ComponentFixture<MatricesRiesgosComponent>;
   let component: MatricesRiesgosComponent;
   let serviceMock: Record<string, ReturnType<typeof vi.fn>>;
@@ -19,8 +19,7 @@ describe('MatricesRiesgosComponent — P07 Ver detalle dinámico histórico (10/
     verId: number,
     verNum: number,
     familyName: string,
-    fieldCount: number,
-    esInstitucional82 = false
+    fieldCount: number
   ): DynamicEvaluationProjectionDto => ({
     evaluationId: evaId,
     riskId: 100 + evaId,
@@ -47,7 +46,6 @@ describe('MatricesRiesgosComponent — P07 Ver detalle dinámico histórico (10/
     totalSecciones: 1,
     totalCampos: fieldCount,
     totalCamposVisibles: fieldCount,
-    esContratoInstitucional82: esInstitucional82,
     secciones: [
       {
         seccionId: 'sec_1',
@@ -58,6 +56,7 @@ describe('MatricesRiesgosComponent — P07 Ver detalle dinámico histórico (10/
           campoId: `c_${idx + 1}`,
           clave: `clave_${idx + 1}`,
           etiqueta: `Campo ${idx + 1}`,
+          campoCanonicoId: null,
           tipo: idx === 0 ? 'numero' : idx === 1 ? 'booleano' : 'texto',
           orden: idx + 1,
           requerido: idx === 0,
@@ -76,7 +75,7 @@ describe('MatricesRiesgosComponent — P07 Ver detalle dinámico histórico (10/
       }
     ],
     resumenCalculosPersistidos: { puntaje_final: 12.5 },
-    datosComplementarios: { controlesCount: 0, planesCount: 0, tieneProyeccionInstitucional: esInstitucional82 }
+    datosComplementarios: { controlesCount: 0, planesCount: 0, tieneProyeccionInstitucional: false }
   });
 
   beforeEach(async () => {
@@ -101,7 +100,6 @@ describe('MatricesRiesgosComponent — P07 Ver detalle dinámico histórico (10/
       obtenerMitigacionBloque4: vi.fn().mockReturnValue(of({ planes: [] })),
       obtenerBloque4: vi.fn().mockReturnValue(of({ planes: [] })),
       obtenerBloque6: vi.fn().mockReturnValue(of({ senalesAlerta: [], controles: [], estadoRiesgo: null, observacionesArea: null, observacionesUgr: null, puedeEditarObservacionesArea: false, puedeEditarObservacionesUgr: false })),
-      obtenerProyeccionInstitucional: vi.fn().mockReturnValue(throwError(() => ({ status: 409 }))),
       obtenerProyeccionDinamicaEvaluacion: vi.fn()
     };
 
@@ -209,7 +207,7 @@ describe('MatricesRiesgosComponent — P07 Ver detalle dinámico histórico (10/
       verUsrCreacion: 1
     }));
     serviceMock['obtenerProyeccionDinamicaEvaluacion'].mockReturnValue(
-      of(buildDynamicProjection(evaId, verId, 2, 'Matriz de Riesgos Recursos Humanos', 19, true))
+      of(buildDynamicProjection(evaId, verId, 2, 'Matriz de Riesgos Recursos Humanos', 19))
     );
 
     component.abrirMatrizCompletaDesdeConsolidado({
@@ -237,7 +235,6 @@ describe('MatricesRiesgosComponent — P07 Ver detalle dinámico histórico (10/
     });
     fixture.detectChanges();
 
-    expect(component.proyeccionDinamicaMatriz()?.esContratoInstitucional82).toBe(true);
     expect(component.usarVistaDinamicaMatrizCompleta()).toBe(true);
     expect(fixture.nativeElement.querySelectorAll('[data-dynamic-section]')).toHaveLength(1);
     expect(fixture.nativeElement.querySelectorAll('[data-dynamic-field]')).toHaveLength(19);
@@ -361,7 +358,7 @@ describe('MatricesRiesgosComponent — P07 Ver detalle dinámico histórico (10/
     expect(component.proyeccionDinamicaMatriz()).toBeNull();
   });
 
-  it('falla cerrado con error explícito ante contrato inválido (HTTP 409) sin degradar a vista de 82 campos', () => {
+  it('falla cerrado con error explícito ante integridad de versión inválida (HTTP 409) sin degradar a un formulario estático', () => {
     serviceMock['obtenerProyeccionDinamicaEvaluacion'].mockReturnValueOnce(
       throwError(() => ({ status: 409, error: { mensaje: 'Inconsistencia de integridad (VER_HASH) detectada.' } }))
     );

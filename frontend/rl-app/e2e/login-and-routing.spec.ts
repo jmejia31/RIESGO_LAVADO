@@ -391,8 +391,8 @@ async function stubAuthenticatedMatrices(page: Page, fixture: { version?: unknow
       datos = null;
     } else if (path.endsWith('/evaluaciones/calculo-preview') && method === 'POST') {
       datos = { listo: true, evaDataCalcJson: '{}', evaVri: null, evaEtp: null, evaVrr: null, obligatoriosPendientes: [] };
-    } else if (/\/evaluaciones\/\d+\/proyeccion-institucional$/.test(path) && method === 'GET') {
-      const evaluationId = Number(path.match(/\/evaluaciones\/(\d+)\/proyeccion-institucional$/)?.[1]);
+    } else if (/\/evaluaciones\/\d+\/proyeccion$/.test(path) && method === 'GET') {
+      const evaluationId = Number(path.match(/\/evaluaciones\/(\d+)\/proyeccion$/)?.[1]);
       datos = evaluationId === 301
         ? draftProjection
         : { ...draftProjection, evaluationId, riskCode: 'R-501' };

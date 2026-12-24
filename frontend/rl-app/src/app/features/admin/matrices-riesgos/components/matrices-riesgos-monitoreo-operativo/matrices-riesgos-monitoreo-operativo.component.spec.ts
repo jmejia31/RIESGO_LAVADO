@@ -65,7 +65,7 @@ describe('MatricesRiesgosMonitoreoOperativoComponent', () => {
       listarAlertas: vi.fn().mockReturnValue(of([alertaActiva, alertaInactiva])),
       listarAutomonitoreo: vi.fn().mockReturnValue(of([mon])),
       obtenerBloque6: vi.fn().mockReturnValue(of({ senalesAlerta: [alertaActiva, alertaInactiva], estadoRiesgo: 'CONTROLADO', controles: [], observacionesArea: 'Área', observacionesUgr: 'UGR', puedeEditarObservacionesArea: true, puedeEditarObservacionesUgr: false })),
-      obtenerProyeccionInstitucional: vi.fn().mockReturnValue(of({})),
+      obtenerProyeccionDinamicaEvaluacion: vi.fn().mockReturnValue(of({})),
       actualizarMonitoreoControl: vi.fn().mockReturnValue(of({ success: true })),
       actualizarObservacionArea: vi.fn().mockReturnValue(of({ success: true })),
       actualizarObservacionUgr: vi.fn().mockReturnValue(of({ success: true })),
@@ -148,7 +148,7 @@ describe('MatricesRiesgosMonitoreoOperativoComponent', () => {
     expect(service['actualizarMonitoreoControl']).toHaveBeenCalledWith(31, {
       evaluacionId: 20, estadoMonitoreo: 'SE_MANTIENE', efectividadMonitoreo: 85
     });
-    expect(service['obtenerProyeccionInstitucional']).toHaveBeenCalledWith(20);
+    expect(service['obtenerProyeccionDinamicaEvaluacion']).toHaveBeenCalledWith(20);
   });
 
   it('muestra la observación sin permiso como solo lectura y comunica 403 por separado', async () => {
@@ -171,7 +171,7 @@ describe('MatricesRiesgosMonitoreoOperativoComponent', () => {
 
     expect(service['cargarEvidencia']).toHaveBeenCalledWith(file);
     expect(service['vincularEvidencia']).toHaveBeenCalledWith({ evidenciaId: 44, tipoEntidad: 'control', entidadId: 31 });
-    expect(service['obtenerProyeccionInstitucional']).toHaveBeenCalledWith(20);
+    expect(service['obtenerProyeccionDinamicaEvaluacion']).toHaveBeenCalledWith(20);
   });
 
   it('reinicia listas de seguimiento al deseleccionar o pasar id 0', () => {

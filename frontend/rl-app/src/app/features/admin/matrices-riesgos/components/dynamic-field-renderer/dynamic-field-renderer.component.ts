@@ -3,7 +3,8 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActionIconComponent } from '../../../../../shared/components/action-icon/action-icon.component';
 import { InstitutionalTooltipDirective } from '../../../../../shared/components/institutional-tooltip/institutional-tooltip.directive';
-import { CampoFormulario, InstitutionalEvaluationProjectionDto, ValorRespuestaFormulario } from '../../models/matrices-riesgos.models';
+import { CampoFormulario, ValorRespuestaFormulario } from '../../models/matrices-riesgos.models';
+import { DynamicEvaluationProjectionDto } from '../../models/dynamic-evaluation-projection.models';
 import { ControlRiesgoDto, MitigacionBloque4Dto, PlanMitigacionDto } from '../../models/matrices-riesgos-fase11.models';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
 import {
@@ -407,7 +408,7 @@ export class DynamicFieldRendererComponent implements OnChanges {
   @Input() validationError: string | null = null;
   @Input() evaluacionId: number | null = null;
   @Input() controlesRevision = 0;
-  @Input() proyeccion: InstitutionalEvaluationProjectionDto | null = null;
+  @Input() proyeccion: DynamicEvaluationProjectionDto | null = null;
   @Output() readonly valorChange = new EventEmitter<ValorRespuestaFormulario>();
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -450,8 +451,12 @@ export class DynamicFieldRendererComponent implements OnChanges {
   }
 
   get estadoProyeccionMitigacion(): string {
-    const ordinal = this.campo?.campoCanonicoId;
-    return ordinal ? this.proyeccion?.fields.find(field => field.fieldNumber === ordinal)?.state ?? '' : '';
+    const canonicalId = this.campo?.campoCanonicoId;
+    const key = this.campo?.clave?.trim().toLocaleLowerCase('es-HN');
+    const field = this.proyeccion?.secciones.flatMap(section => section.campos)
+      .find(item => (canonicalId !== null && canonicalId !== undefined && item.campoCanonicoId === canonicalId)
+        || item.clave.trim().toLocaleLowerCase('es-HN') === key);
+    return field?.estado ?? '';
   }
 
   valorCampoMitigacion(plan: PlanMitigacionDto): string {

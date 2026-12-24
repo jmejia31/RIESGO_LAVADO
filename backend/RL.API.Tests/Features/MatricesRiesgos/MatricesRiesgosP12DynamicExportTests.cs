@@ -36,14 +36,12 @@ public sealed class MatricesRiesgosP12DynamicExportTests
         ArchivoReporteDto excel = await _exporter.CrearExcelEvaluacionesConsolidadasAsync(
             [first, second],
             new Dictionary<long, DynamicEvaluationProjectionDto> { [first.EvaId] = firstProjection, [second.EvaId] = secondProjection },
-            new Dictionary<long, InstitutionalEvaluationProjectionDto>(),
             CreateEmptyRelatedSnapshots([first, second]),
             "Modo=TODAS | Registrador=20",
             "Javier QA");
         ArchivoReporteDto pdf = await _exporter.CrearPdfEvaluacionesConsolidadasAsync(
             [first, second],
             new Dictionary<long, DynamicEvaluationProjectionDto> { [first.EvaId] = firstProjection, [second.EvaId] = secondProjection },
-            new Dictionary<long, InstitutionalEvaluationProjectionDto>(),
             CreateEmptyRelatedSnapshots([first, second]),
             "Modo=TODAS | Registrador=20",
             "Javier QA");
@@ -129,14 +127,12 @@ public sealed class MatricesRiesgosP12DynamicExportTests
         ArchivoReporteDto excel = await _exporter.CrearExcelEvaluacionesConsolidadasAsync(
             [item],
             new Dictionary<long, DynamicEvaluationProjectionDto> { [item.EvaId] = projection },
-            new Dictionary<long, InstitutionalEvaluationProjectionDto>(),
             CreateEmptyRelatedSnapshots([item]),
             "Familia=60 | Versión=70",
             "Usuario de prueba");
         ArchivoReporteDto pdf = await _exporter.CrearPdfEvaluacionesConsolidadasAsync(
             [item],
             new Dictionary<long, DynamicEvaluationProjectionDto> { [item.EvaId] = projection },
-            new Dictionary<long, InstitutionalEvaluationProjectionDto>(),
             CreateEmptyRelatedSnapshots([item]),
             "Familia=60 | Versión=70",
             "Usuario de prueba");
@@ -161,6 +157,56 @@ public sealed class MatricesRiesgosP12DynamicExportTests
         if (fieldCount == 150)
             Assert.True(pdfText.Split("EVA_ID", StringSplitOptions.None).Length - 1 > 1,
                 "A multi-page PDF must repeat its table header and evaluation identity column.");
+        Assert.EndsWith("%%EOF", pdfText, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(19)]
+    [InlineData(83)]
+    public async Task RiskMatrixExports_UseOnlyThePersistedDynamicFields(int fieldCount)
+    {
+        const long evaluationId = 1_980;
+        const long riskId = 1_981;
+        const long versionId = 1_982;
+        var row = new RiesgoReporteFilaDto
+        {
+            EvaluacionId = evaluationId,
+            RiesgoId = riskId,
+            VersionFormularioId = versionId,
+            CodigoRiesgo = $"RIESGO-{riskId}",
+            EstadoEvaluacion = "APROBADA",
+            FechaEvaluacion = new DateTime(2026, 12, 24, 12, 0, 0)
+        };
+        var evaluation = CreateItem(evaluationId, riskId, 1_983, versionId, "Familia dinámica", 7, "V7");
+        DynamicEvaluationFieldDto[] fields = Enumerable.Range(1, fieldCount)
+            .Select(index => Field($"campo-{index:D3}", $"Etiqueta visible {index:D3}", "texto", index,
+                $"valor dinámico {index:D3}", $"valor dinámico {index:D3}", "VALUE"))
+            .ToArray();
+        DynamicEvaluationProjectionDto projection = CreateProjection(evaluation, fields);
+        var projections = new Dictionary<long, DynamicEvaluationProjectionDto> { [evaluationId] = projection };
+
+        ArchivoReporteDto excel = await _exporter.CrearExcelMatrizDinamicaAsync(
+            [row], projections, "Familia=1983 | Versión=1982");
+        ArchivoReporteDto pdf = await _exporter.CrearPdfMatrizDinamicaAsync(
+            [row], projections, "Familia=1983 | Versión=1982");
+
+        using var workbookStream = new MemoryStream(excel.Contenido);
+        using ZipArchive workbook = new(workbookStream, ZipArchiveMode.Read);
+        XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        XDocument sheet = XDocument.Load(workbook.GetEntry("xl/worksheets/sheet1.xml")!.Open());
+        XElement header = sheet.Descendants(ns + "row").Single(rowElement => (string?)rowElement.Attribute("r") == "4");
+        Assert.Equal(5 + fieldCount * 3, header.Elements(ns + "c").Count());
+        string xlsxText = sheet.ToString(SaveOptions.DisableFormatting);
+        Assert.Contains("Etiqueta visible 001 — Valor", xlsxText, StringComparison.Ordinal);
+        Assert.Contains($"Etiqueta visible {fieldCount:D3} — Estado", xlsxText, StringComparison.Ordinal);
+        Assert.Contains($"valor dinámico {fieldCount:D3}", xlsxText, StringComparison.Ordinal);
+
+        string pdfText = Encoding.Latin1.GetString(pdf.Contenido);
+        Assert.StartsWith("%PDF-1.4", pdfText, StringComparison.Ordinal);
+        Assert.Contains("Familia dinámica", pdfText, StringComparison.Ordinal);
+        Assert.Contains($"Etiqueta visible {fieldCount:D3}", pdfText, StringComparison.Ordinal);
+        Assert.Contains($"valor dinámico {fieldCount:D3}", pdfText, StringComparison.Ordinal);
         Assert.EndsWith("%%EOF", pdfText, StringComparison.Ordinal);
     }
 
@@ -243,14 +289,12 @@ public sealed class MatricesRiesgosP12DynamicExportTests
         ArchivoReporteDto excel = await _exporter.CrearExcelEvaluacionesConsolidadasAsync(
             [item],
             new Dictionary<long, DynamicEvaluationProjectionDto> { [item.EvaId] = projection },
-            new Dictionary<long, InstitutionalEvaluationProjectionDto>(),
             CreateEmptyRelatedSnapshots([item]),
             "Familia=49 | Versión=173",
             "Javier QA");
         ArchivoReporteDto pdf = await _exporter.CrearPdfEvaluacionesConsolidadasAsync(
             [item],
             new Dictionary<long, DynamicEvaluationProjectionDto> { [item.EvaId] = projection },
-            new Dictionary<long, InstitutionalEvaluationProjectionDto>(),
             CreateEmptyRelatedSnapshots([item]),
             "Familia=49 | Versión=173",
             "Javier QA");
@@ -297,7 +341,7 @@ public sealed class MatricesRiesgosP12DynamicExportTests
     }
 
     [Fact]
-    public async Task InstitutionalContract_UsesOnlyTheAccreditedOrdered82FieldProjection()
+    public async Task CanonicalFields_AreExportedFromTheDynamicVersionProjection()
     {
         EvaluacionConsolidadaItemDto item = CreateItem(982, 83, 84, 85, "Institucional", 1, "VIHSS");
         InstitutionalProjectionMapper mapper = new();
@@ -308,16 +352,11 @@ public sealed class MatricesRiesgosP12DynamicExportTests
         DynamicEvaluationFieldDto[] fields = catalog.Select((field, index) => Field(
             field.FieldKey, field.FieldLabel, field.ValueType, field.FieldNumber,
             values[index].Value, Convert.ToString(values[index].Value, System.Globalization.CultureInfo.InvariantCulture), "VALUE")).ToArray();
-        var dynamicProjection = CreateProjection(item, fields, isInstitutional82: true);
-        var institutionalProjection = new InstitutionalEvaluationProjectionDto(item.EvaId, item.RiesgoCodigo, values)
-        {
-            RiskId = item.EvaRiesgoId
-        };
+        var dynamicProjection = CreateProjection(item, fields);
 
         ArchivoReporteDto excel = await _exporter.CrearExcelEvaluacionesConsolidadasAsync(
             [item],
             new Dictionary<long, DynamicEvaluationProjectionDto> { [item.EvaId] = dynamicProjection },
-            new Dictionary<long, InstitutionalEvaluationProjectionDto> { [item.EvaId] = institutionalProjection },
             CreateEmptyRelatedSnapshots([item]),
             "Modo=FAMILIA",
             "Administrador");
@@ -327,9 +366,10 @@ public sealed class MatricesRiesgosP12DynamicExportTests
         XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
         XDocument sheet = XDocument.Load(zip.GetEntry("xl/worksheets/sheet2.xml")!.Open());
         XElement header = sheet.Descendants(ns + "row").Single(row => (string?)row.Attribute("r") == "4");
-        Assert.Equal(82, header.Elements(ns + "c").Count());
-        Assert.Equal(catalog.Select(field => field.FieldLabel),
-            header.Elements(ns + "c").Select(cell => (string?)cell.Element(ns + "is")?.Element(ns + "t") ?? string.Empty));
+        Assert.Equal(7 + fields.Length * 3, header.Elements(ns + "c").Count());
+        string detailSheet = sheet.ToString(SaveOptions.DisableFormatting);
+        foreach (InstitutionalProjectionFieldDefinitionDto field in catalog)
+            Assert.Contains(field.FieldLabel, detailSheet, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -343,7 +383,7 @@ public sealed class MatricesRiesgosP12DynamicExportTests
             item => CreateProjection(item, [Field("comun", "Campo común", "texto", 1, item.EvaId.ToString(), item.EvaId.ToString(), "VALUE")]));
 
         ArchivoReporteDto excel = await _exporter.CrearExcelEvaluacionesConsolidadasAsync(
-            items, projections, new Dictionary<long, InstitutionalEvaluationProjectionDto>(),
+            items, projections,
             CreateEmptyRelatedSnapshots(items), "RegistrosPorPagina=10", "Usuario");
         using var stream = new MemoryStream(excel.Contenido);
         using ZipArchive zip = new(stream, ZipArchiveMode.Read);
@@ -364,7 +404,6 @@ public sealed class MatricesRiesgosP12DynamicExportTests
         await Assert.ThrowsAsync<ConsolidatedReportExportException>(() =>
             _exporter.CrearExcelEvaluacionesConsolidadasAsync(
                 [item], new Dictionary<long, DynamicEvaluationProjectionDto>(),
-                new Dictionary<long, InstitutionalEvaluationProjectionDto>(),
                 CreateEmptyRelatedSnapshots([item]), "Sin filtros", "Usuario"));
     }
 
@@ -380,11 +419,11 @@ public sealed class MatricesRiesgosP12DynamicExportTests
 
         await Assert.ThrowsAsync<ConsolidatedReportExportException>(() =>
             _exporter.CrearExcelEvaluacionesConsolidadasAsync(
-                [item], projections, new Dictionary<long, InstitutionalEvaluationProjectionDto>(),
+                [item], projections,
                 CreateEmptyRelatedSnapshots([item]), "Todos", "Usuario"));
 
         ArchivoReporteDto pdf = await _exporter.CrearPdfEvaluacionesConsolidadasAsync(
-            [item], projections, new Dictionary<long, InstitutionalEvaluationProjectionDto>(),
+            [item], projections,
             CreateEmptyRelatedSnapshots([item]), "Todos", "Usuario");
         string text = Encoding.Latin1.GetString(pdf.Contenido);
         Assert.StartsWith("%PDF-1.4", text, StringComparison.Ordinal);
@@ -405,7 +444,6 @@ public sealed class MatricesRiesgosP12DynamicExportTests
             _exporter.CrearExcelEvaluacionesConsolidadasAsync(
                 [item],
                 new Dictionary<long, DynamicEvaluationProjectionDto> { [item.EvaId] = projection },
-                new Dictionary<long, InstitutionalEvaluationProjectionDto>(),
                 CreateEmptyRelatedSnapshots([item]),
                 "Todos", "Usuario"));
     }
@@ -420,7 +458,6 @@ public sealed class MatricesRiesgosP12DynamicExportTests
             _exporter.CrearPdfEvaluacionesConsolidadasAsync(
                 Array.Empty<EvaluacionConsolidadaItemDto>(),
                 new Dictionary<long, DynamicEvaluationProjectionDto>(),
-                new Dictionary<long, InstitutionalEvaluationProjectionDto>(),
                 new Dictionary<long, InstitutionalProjectionSnapshot>(),
                 "Sin filtros", "Usuario", cancellation.Token));
     }
@@ -463,8 +500,7 @@ public sealed class MatricesRiesgosP12DynamicExportTests
 
     private static DynamicEvaluationProjectionDto CreateProjection(
         EvaluacionConsolidadaItemDto item,
-        IReadOnlyList<DynamicEvaluationFieldDto> fields,
-        bool isInstitutional82 = false)
+        IReadOnlyList<DynamicEvaluationFieldDto> fields)
     {
         DynamicEvaluationSectionDto[] sections = fields.Count == 0
             ? []
@@ -495,10 +531,9 @@ public sealed class MatricesRiesgosP12DynamicExportTests
             sections.Length,
             fields.Count,
             fields.Count(field => field.Visible),
-            isInstitutional82,
             sections,
             new Dictionary<string, object?>(),
-            new DynamicEvaluationComplementaryDto(0, 0, isInstitutional82));
+            new DynamicEvaluationComplementaryDto(0, 0, false));
     }
 
     private static DynamicEvaluationFieldDto Field(
@@ -513,6 +548,7 @@ public sealed class MatricesRiesgosP12DynamicExportTests
             key,
             key,
             label,
+            null,
             type,
             order,
             false,

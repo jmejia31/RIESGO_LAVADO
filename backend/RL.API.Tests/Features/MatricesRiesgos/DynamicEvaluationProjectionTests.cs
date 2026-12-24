@@ -48,7 +48,6 @@ public sealed class DynamicEvaluationProjectionTests
         Assert.Equal(versionNumber, dto.VersionNumber);
         Assert.Equal(fieldCount, dto.TotalCampos);
         Assert.Equal(fieldCount, dto.Secciones.Sum(s => s.Campos.Count));
-        Assert.False(dto.EsContratoInstitucional82);
         Assert.Equal($"valor_{familyCode}_1", dto.Secciones[0].Campos[0].ValorVisible);
         Assert.Equal($"valor_{familyCode}_{fieldCount}", dto.Secciones[^1].Campos[^1].ValorVisible);
         Assert.Equal(42.5m, Convert.ToDecimal(dto.ResumenCalculosPersistidos["puntaje_total"]));
@@ -314,7 +313,6 @@ public sealed class DynamicEvaluationProjectionTests
         Dictionary<string, DynamicEvaluationFieldDto> byKeyV1 = projV1.Secciones[0].Campos.ToDictionary(c => c.Clave);
         DynamicEvaluationFieldDto centralV2 = Assert.Single(projV2.Secciones[0].Campos);
 
-        Assert.False(projV1.EsContratoInstitucional82);
         Assert.Empty(projV1.ResumenCalculosPersistidos);
 
         // Local catalog option & inline option resolve code -> label while preserving persisted code
@@ -411,72 +409,74 @@ public sealed class DynamicEvaluationProjectionTests
     }
 
     [Fact]
-    public void Map_Institutional82FieldsWithProjection_FlagsEsContratoInstitucional82True()
+    public void Map_UsesOnlyPersistedSectionsAndFieldsForAnyFormShape()
     {
-        string verJson = BuildAccreditedInstitutionalFormJson();
-        const string dataJson = "{\"area_principal\":\"Cumplimiento\",\"tipo_riesgo\":\"Operativo\",\"frecuencia_inherente\":2,\"impacto_inherente\":2,\"dueno_riesgo\":\"UGR\",\"respuesta_riesgo\":\"Aceptar\"}";
+        const string persistedDefinition = """
+        {
+          "secciones": [
+            { "id": "identidad", "orden": 1, "titulo": "Identidad", "campos": [
+              { "id": "codigo", "clave": "codigo_riesgo", "campoCanonicoId": 2, "etiqueta": "Código de riesgo", "tipo": "texto", "orden": 1 },
+              { "id": "factor", "clave": "factor_local", "etiqueta": "Factor local", "tipo": "numero", "orden": 2 }
+            ] },
+            { "id": "respuesta", "orden": 2, "titulo": "Respuesta", "campos": [
+              { "id": "nota", "clave": "nota", "etiqueta": "Nota", "tipo": "texto", "orden": 1 }
+            ] }
+          ]
+        }
+        """;
         DynamicEvaluationSnapshot snapshot = CreateSnapshot(
-            evaluationId: 820, familyId: 3, familyCode: "MATRIZ_RIESGOS_LAFT", versionId: 61, versionNumber: 1,
-            versionJson: verJson, dataJson: dataJson, tieneProyeccionInstitucional: true);
+            evaluationId: 824, familyId: 99, familyCode: "FAM_CUSTOM_CODE", versionId: 65, versionNumber: 7,
+            versionJson: persistedDefinition,
+            dataJson: "{\"codigo_riesgo\":\"R-7\",\"factor_local\":0,\"nota\":\"\"}",
+            tieneProyeccionInstitucional: false);
 
-        DynamicEvaluationProjectionDto dto = _mapper.Map(snapshot);
-        Assert.True(dto.EsContratoInstitucional82);
+        DynamicEvaluationProjectionDto projection = _mapper.Map(snapshot);
+
+        Assert.Equal(2, projection.TotalSecciones);
+        Assert.Equal(3, projection.TotalCampos);
+        Assert.Equal(["Identidad", "Respuesta"], projection.Secciones.Select(section => section.Titulo));
+        Assert.Equal(["codigo_riesgo", "factor_local", "nota"],
+            projection.Secciones.SelectMany(section => section.Campos).Select(field => field.Clave));
+        Assert.Equal(2L, projection.Secciones[0].Campos[0].CampoCanonicoId);
     }
 
     [Fact]
-    public void Map_ContractSelection_RejectsGenericOrPartialFormsAndAcceptsInstitutionalDraftByExactVersionMetadata()
+    public void ApplyCanonicalFields_EnrichesOnlyFieldsDeclaredByThePersistedDynamicForm()
     {
-        // 1. Generic 82-field form even with institutional family name and projection row -> MUST NOT be institutional 82
-        (string generic82VerJson, string generic82DataJson) = BuildDynamicForm(82, "MATRIZ_RIESGOS_LAFT");
-        DynamicEvaluationProjectionDto generic82 = _mapper.Map(CreateSnapshot(
-            evaluationId: 821, familyId: 1, familyCode: "MATRIZ_RIESGOS_LAFT", versionId: 62, versionNumber: 1,
-            versionJson: generic82VerJson, dataJson: generic82DataJson, tieneProyeccionInstitucional: true));
-        Assert.False(generic82.EsContratoInstitucional82);
-        Assert.Equal(82, generic82.TotalCampos);
-
-        // 2. Partial custom form reusing only 2 canonical keys -> MUST NOT be institutional 82
-        const string partialVerJson = """
+        const string persistedDefinition = """
         {
-          "secciones": [{
-            "id": "s1", "orden": 1, "titulo": "Parcial",
-            "campos": [
-              { "id": "c1", "clave": "area_principal", "etiqueta": "Área", "tipo": "texto", "orden": 1 },
-              { "id": "c2", "clave": "dueno_riesgo", "etiqueta": "Responsable", "tipo": "texto", "orden": 2 }
-            ]
-          }]
+          "secciones": [{ "id": "operacion", "orden": 4, "titulo": "Operación", "campos": [
+            { "id": "risk-code", "clave": "codigo", "campoCanonicoId": 2, "etiqueta": "Código de riesgo", "tipo": "texto", "orden": 1 },
+            { "id": "plan-description", "clave": "plan", "campoCanonicoId": 40, "etiqueta": "Plan", "tipo": "texto", "orden": 2 },
+            { "id": "custom-note", "clave": "nota_local", "etiqueta": "Nota local", "tipo": "texto", "orden": 3 }
+          ] }]
         }
         """;
-        DynamicEvaluationProjectionDto partial = _mapper.Map(CreateSnapshot(
-            evaluationId: 822, familyId: 2, familyCode: "PARCIAL", versionId: 63, versionNumber: 1,
-            versionJson: partialVerJson, dataJson: "{\"area_principal\":\"UGR\",\"dueno_riesgo\":\"Ana\"}",
-            tieneProyeccionInstitucional: true));
-        Assert.False(partial.EsContratoInstitucional82);
-        Assert.Equal(2, partial.TotalCampos);
+        DynamicEvaluationProjectionDto original = _mapper.Map(CreateSnapshot(
+            evaluationId: 825,
+            familyId: 100,
+            familyCode: "FAM_OPERATIVA",
+            versionId: 66,
+            versionNumber: 1,
+            versionJson: persistedDefinition,
+            dataJson: "{\"nota_local\":\"capturada\"}"));
 
-        // 3. Authentic institutional draft without RL_MR_PROYECCIONES_EVALUACION row -> MUST be institutional 82
-        DynamicEvaluationProjectionDto institutionalDraft = _mapper.Map(CreateSnapshot(
-            evaluationId: 823, familyId: 99, familyCode: "FAM_CUSTOM_CODE", versionId: 64, versionNumber: 1,
-            versionJson: BuildAccreditedInstitutionalFormJson(),
-            dataJson: "{\"area_principal\":\"Cumplimiento\"}",
-            tieneProyeccionInstitucional: false));
-        Assert.True(institutionalDraft.EsContratoInstitucional82);
+        DynamicEvaluationProjectionDto enriched = _mapper.ApplyCanonicalFields(original,
+            new Dictionary<long, DynamicCanonicalFieldValue>
+            {
+                [2] = new("ROT-TEST-1", "VALUE", "SYSTEM"),
+                [40] = new(new[] { new InstitutionalPlanProjectionValueDto(1, "Plan persistido", "VALUE") }, "VALUE", "MITIGATION_PLAN"),
+                [999] = new("No declarado", "VALUE", "SYSTEM")
+            });
+
+        Assert.Equal(original.TotalSecciones, enriched.TotalSecciones);
+        Assert.Equal(original.TotalCampos, enriched.TotalCampos);
+        Assert.Equal(original.Secciones.SelectMany(section => section.Campos).Select(field => field.Clave),
+            enriched.Secciones.SelectMany(section => section.Campos).Select(field => field.Clave));
+        Assert.Equal("ROT-TEST-1", enriched.Secciones[0].Campos[0].Valor);
+        Assert.Equal("Plan persistido", Assert.IsType<InstitutionalPlanProjectionValueDto[]>(enriched.Secciones[0].Campos[1].Valor)[0].Value);
+        Assert.Equal("capturada", enriched.Secciones[0].Campos[2].Valor);
     }
-
-    private static string BuildAccreditedInstitutionalFormJson() => """
-        {
-          "secciones": [{
-            "id": "bloque_1", "orden": 1, "titulo": "1. Identificación y Riesgo Inherente",
-            "campos": [
-              { "id": "c_area", "clave": "area_principal", "etiqueta": "Área", "tipo": "texto", "orden": 1 },
-              { "id": "c_tipo", "clave": "tipo_riesgo", "etiqueta": "Tipo de riesgo", "tipo": "texto", "orden": 2 },
-              { "id": "c_frec", "clave": "frecuencia_inherente", "etiqueta": "Frecuencia inherente", "tipo": "numero", "orden": 3 },
-              { "id": "c_imp", "clave": "impacto_inherente", "etiqueta": "Impacto inherente", "tipo": "numero", "orden": 4 },
-              { "id": "c_dueno", "clave": "dueno_riesgo", "etiqueta": "Dueño del riesgo", "tipo": "texto", "orden": 5 },
-              { "id": "c_resp", "clave": "respuesta_riesgo", "etiqueta": "Respuesta al riesgo", "tipo": "texto", "orden": 6 }
-            ]
-          }]
-        }
-        """;
 
     [Fact]
     public async Task Service_FailsClosedOnCorruptHashCorruptJsonAndMissingEvaluation_AndControllerEnforcesModulo10()
@@ -520,7 +520,7 @@ public sealed class DynamicEvaluationProjectionTests
         ModuloAuthorizeAttribute? modAttr = controllerType.GetCustomAttribute<ModuloAuthorizeAttribute>();
         Assert.NotNull(modAttr);
 
-        var controller = new InstitutionalProjectionController(null!, service)
+        var controller = new InstitutionalProjectionController(service)
         {
             ControllerContext = new ControllerContext
             {

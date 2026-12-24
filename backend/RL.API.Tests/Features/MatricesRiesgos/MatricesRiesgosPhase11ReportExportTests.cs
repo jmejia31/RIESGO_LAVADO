@@ -136,19 +136,11 @@ public sealed class MatricesRiesgosPhase11ReportExportTests
             FamiliaResueltaNombre = "Matriz LAFT"
         };
         var row = new RiesgoReporteFilaDto { RiesgoId = 55, EvaluacionId = 555, VersionFormularioId = 61, CodigoRiesgo = "ROP-CUMP-55", EstadoEvaluacion = "APROBADA" };
-        Dictionary<long, InstitutionalEvaluationProjectionDto> projections = CreateProjections([row]);
-
         IMatricesRiesgosAppService matrices = ExportMatricesAppServiceProxy.Create(_ => ServiceResult<EvaluacionesConsolidadasPaginadasDto>.Ok(paginado));
-        var projService = new ExportProjectionServiceStub((ids, userId) =>
-        {
-            Assert.Equal(9001, userId);
-            Assert.Equal(new[] { 555L }, ids.ToArray());
-            return ServiceResult<IReadOnlyDictionary<long, InstitutionalEvaluationProjectionDto>>.Ok(projections);
-        });
         var dynamicService = CreateDynamicProjectionService([item]);
         var relatedRepository = CreateRelatedRepository([item]);
 
-        MatricesRiesgosReportesController controller = CrearControllerAutenticado(matrices, projService, 9001, dynamicService, relatedRepository);
+        MatricesRiesgosReportesController controller = CrearControllerAutenticado(matrices, 9001, dynamicService, relatedRepository);
         var filtro = new ConsultaEvaluacionesConsolidadasDto { Modo = "FAMILIA", FamiliaId = 3, Buscar = "ROP-CUMP-55" };
 
         FileContentResult excelRes = Assert.IsType<FileContentResult>(await controller.DescargarEvaluacionesConsolidadasExcel(filtro));
@@ -189,10 +181,7 @@ public sealed class MatricesRiesgosPhase11ReportExportTests
             FamiliaResueltaNombre = "Familia vacía"
         };
         IMatricesRiesgosAppService matrices = ExportMatricesAppServiceProxy.Create(_ => ServiceResult<EvaluacionesConsolidadasPaginadasDto>.Ok(vacio));
-        var projService = new ExportProjectionServiceStub((_, _) =>
-            throw new InvalidOperationException("No debe consultar proyecciones cuando hay 0 evaluaciones."));
-
-        MatricesRiesgosReportesController controller = CrearControllerAutenticado(matrices, projService, 9001);
+        MatricesRiesgosReportesController controller = CrearControllerAutenticado(matrices, 9001);
         var filtro = new ConsultaEvaluacionesConsolidadasDto { Modo = "PREDETERMINADA" };
 
         FileContentResult excelRes = Assert.IsType<FileContentResult>(await controller.DescargarEvaluacionesConsolidadasExcel(filtro));
@@ -243,19 +232,11 @@ public sealed class MatricesRiesgosPhase11ReportExportTests
             FamiliaResueltaId = 3,
             FamiliaResueltaCodigo = "MATRIZ_RIESGOS_LAFT"
         };
-        Dictionary<long, InstitutionalEvaluationProjectionDto> projections = CreateProjections(rows);
-
         IMatricesRiesgosAppService matrices = ExportMatricesAppServiceProxy.Create(_ => ServiceResult<EvaluacionesConsolidadasPaginadasDto>.Ok(paginado));
-        var projService = new ExportProjectionServiceStub((ids, userId) =>
-        {
-            Assert.Equal(9001, userId);
-            Assert.Equal(15, ids.Count);
-            return ServiceResult<IReadOnlyDictionary<long, InstitutionalEvaluationProjectionDto>>.Ok(projections);
-        });
         var dynamicService = CreateDynamicProjectionService(items);
         var relatedRepository = CreateRelatedRepository(items);
 
-        MatricesRiesgosReportesController controller = CrearControllerAutenticado(matrices, projService, 9001, dynamicService, relatedRepository);
+        MatricesRiesgosReportesController controller = CrearControllerAutenticado(matrices, 9001, dynamicService, relatedRepository);
         var filtro = new ConsultaEvaluacionesConsolidadasDto { Modo = "FAMILIA", FamiliaId = 3, Pagina = 1, RegistrosPorPagina = 10 };
 
         FileContentResult excelRes = Assert.IsType<FileContentResult>(await controller.DescargarEvaluacionesConsolidadasExcel(filtro));
@@ -269,12 +250,11 @@ public sealed class MatricesRiesgosPhase11ReportExportTests
 
     private MatricesRiesgosReportesController CrearControllerAutenticado(
         IMatricesRiesgosAppService matrices,
-        IInstitutionalProjectionService projections,
         long userId,
         IDynamicEvaluationProjectionService? dynamicProjections = null,
         IInstitutionalProjectionReadRepository? relatedRepository = null)
     {
-        var controller = new MatricesRiesgosReportesController(matrices, _service, projections, dynamicProjections, relatedRepository);
+        var controller = new MatricesRiesgosReportesController(matrices, _service, dynamicProjections, relatedRepository);
         controller.ControllerContext = new ControllerContext
         {
             HttpContext = new DefaultHttpContext
@@ -305,7 +285,7 @@ public sealed class MatricesRiesgosPhase11ReportExportTests
             var sections = new[]
             {
                 new DynamicEvaluationSectionDto("institutional", 1, "Datos institucionales", null,
-                [new DynamicEvaluationFieldDto("codigo", "CODIGO", "Código", "texto", 1, false, false, true, true,
+                [new DynamicEvaluationFieldDto("codigo", "CODIGO", "Código", null, "texto", 1, false, false, true, true,
                     "ONE", "CAPTURED", item.RiesgoCodigo, item.RiesgoCodigo, "VALUE", null, null, null)])
             };
             return new DynamicEvaluationProjectionDto(
@@ -313,7 +293,7 @@ public sealed class MatricesRiesgosPhase11ReportExportTests
                 item.FamiliaId, item.FamiliaCodigo, item.FamiliaNombre, item.FamiliaActiva, item.FamiliaArchivada,
                 item.EvaVersionId, item.VersionCodigo, item.VersionNumero, item.VersionEstado, new string('a', 64),
                 item.VersionVigente, item.RegistradorId, item.RegistradorNombre, item.RegistradorEmail, item.Estado,
-                item.FechaRegistro, 1, sections.Length, 1, 1, true, sections,
+                item.FechaRegistro, 1, sections.Length, 1, 1, sections,
                 new Dictionary<string, object?>(), new DynamicEvaluationComplementaryDto(0, 0, true));
         });
 

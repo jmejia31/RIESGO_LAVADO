@@ -11,6 +11,7 @@ export interface DynamicEvaluationFieldDto {
   campoId: string;
   clave: string;
   etiqueta: string;
+  campoCanonicoId: number | null;
   tipo: string;
   orden: number;
   requerido: boolean;
@@ -67,7 +68,6 @@ export interface DynamicEvaluationProjectionDto {
   totalSecciones: number;
   totalCampos: number;
   totalCamposVisibles: number;
-  esContratoInstitucional82: boolean;
   secciones: DynamicEvaluationSectionDto[];
   resumenCalculosPersistidos: Record<string, unknown>;
   datosComplementarios: DynamicEvaluationComplementaryDto;

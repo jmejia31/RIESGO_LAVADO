@@ -193,7 +193,7 @@ describe('MatricesRiesgosComponent — P13 modales dinámicos Crear/Editar y for
         evaVersionRow: 1,
         evaActivo: true
       } as EvaluacionRiesgoDto)),
-      obtenerProyeccionInstitucional: vi.fn().mockReturnValue(of(null)),
+      obtenerProyeccionDinamicaEvaluacion: vi.fn().mockReturnValue(of(null)),
       previsualizarCalculoEvaluacion: vi.fn().mockReturnValue(of({ listo: true, evaDataCalcJson: '{}', evaVri: null, evaEtp: null, evaVrr: null, obligatoriosPendientes: [] })),
       obtenerFamiliaPredeterminada: vi.fn().mockReturnValue(of({ configurada: false })),
       listarControles: vi.fn().mockReturnValue(of([])),
@@ -336,7 +336,7 @@ describe('MatricesRiesgosComponent — P13 modales dinámicos Crear/Editar y for
     expect(tabs.length).toBe(3);
   });
 
-  it('guarda borrador de Prueba v1 sin llamar a proyeccion-institucional y reabre Editar con exactamente 2 pestañas históricas', async () => {
+  it('guarda borrador de Prueba v1 sin llamar a la proyección dinámica y reabre Editar con exactamente 2 pestañas históricas', async () => {
     component.modalNuevaEvaluacionAbierto.set(true);
     component.seleccionarFamilia('PRUEBA');
     component.riesgoId.set(10);
@@ -356,7 +356,7 @@ describe('MatricesRiesgosComponent — P13 modales dinámicos Crear/Editar y for
     fixture.detectChanges();
 
     expect(serviceMock['guardarBorradorEvaluacion']).toHaveBeenCalledTimes(1);
-    expect(serviceMock['obtenerProyeccionInstitucional']).not.toHaveBeenCalled();
+    expect(serviceMock['obtenerProyeccionDinamicaEvaluacion']).not.toHaveBeenCalled();
     expect(component.modalNuevaEvaluacionAbierto()).toBe(false);
     expect(component.modalEditarAbierto()).toBe(true);
 
@@ -385,6 +385,6 @@ describe('MatricesRiesgosComponent — P13 modales dinámicos Crear/Editar y for
 
     const reopenedTabs = fixture.nativeElement.querySelectorAll('[data-evaluation-dynamic-tabs="edit"] button');
     expect(reopenedTabs.length).toBe(2);
-    expect(serviceMock['obtenerProyeccionInstitucional']).not.toHaveBeenCalled();
+    expect(serviceMock['obtenerProyeccionDinamicaEvaluacion']).not.toHaveBeenCalled();
   });
 });

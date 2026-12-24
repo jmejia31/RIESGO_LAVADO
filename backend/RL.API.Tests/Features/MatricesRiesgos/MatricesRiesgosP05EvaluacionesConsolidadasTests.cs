@@ -506,9 +506,7 @@ public sealed class MatricesRiesgosP05EvaluacionesConsolidadasTests
             exportCalls++;
             return Task.FromResult(new ArchivoReporteDto(Array.Empty<byte>(), "application/pdf", "vacio.pdf"));
         });
-        IInstitutionalProjectionService projInstance = InterfaceStub.Create<IInstitutionalProjectionService>(out _);
-
-        var reportesController = new MatricesRiesgosReportesController(appStubInstance, exportInstance, projInstance)
+        var reportesController = new MatricesRiesgosReportesController(appStubInstance, exportInstance)
         {
             ControllerContext = new ControllerContext
             {

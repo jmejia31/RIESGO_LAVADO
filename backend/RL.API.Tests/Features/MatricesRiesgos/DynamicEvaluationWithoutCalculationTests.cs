@@ -389,7 +389,6 @@ public sealed class DynamicEvaluationWithoutCalculationTests
             TieneProyeccionInstitucional: false,
             QueryCount: 1));
 
-        Assert.False(p07.EsContratoInstitucional82);
         Assert.Equal(2, p07.Secciones.Count);
         Assert.Equal(8, p07.TotalCampos);
     }

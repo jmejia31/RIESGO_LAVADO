@@ -282,9 +282,13 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                     $"/api/matrices-riesgos/evaluaciones/{evaluationId}/proyeccion-institucional");
                 Assert.Equal(System.Net.HttpStatusCode.OK, beforeProjectionResponse.StatusCode);
                 using JsonDocument beforeProjection = JsonDocument.Parse(await beforeProjectionResponse.Content.ReadAsStringAsync());
-                JsonElement beforeFields = beforeProjection.RootElement.GetProperty("datos").GetProperty("fields");
-                Assert.Equal(82, beforeFields.GetArrayLength());
-                string beforeBusinessHash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(beforeFields.GetRawText())));
+                JsonElement beforeData = beforeProjection.RootElement.GetProperty("datos");
+                string persistedDefinition = await ScalarTextAsync(seed,
+                    "SELECT VER_JSON FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=(SELECT EVA_VERSION_ID FROM RL_MR_EVALUACIONES_RIESGO WHERE EVA_ID=:id)",
+                    ("id", evaluationId));
+                AssertDynamicProjectionMatchesPersistedDefinition(beforeData, persistedDefinition);
+                JsonElement[] beforeFields = GetDynamicFields(beforeData);
+                string beforeBusinessHash = HashDynamicFields(beforeFields);
                 string query = $"nuevoEstado={Uri.EscapeDataString(destino)}&motivo={Uri.EscapeDataString($"Block 12 XE {actual} a {destino}")}";
                 using HttpResponseMessage transition = await http.PostAsync(
                     $"/api/matrices-riesgos/evaluaciones/{evaluationId}/transiciones?{query}", content: null);
@@ -311,9 +315,9 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                 using JsonDocument afterProjection = JsonDocument.Parse(await afterProjectionResponse.Content.ReadAsStringAsync());
                 JsonElement afterProjectionData = afterProjection.RootElement.GetProperty("datos");
                 Assert.Equal(evaluationId, afterProjectionData.GetProperty("evaluationId").GetInt64());
-                JsonElement afterFields = afterProjectionData.GetProperty("fields");
-                Assert.Equal(82, afterFields.GetArrayLength());
-                string afterBusinessHash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(afterFields.GetRawText())));
+                AssertDynamicProjectionMatchesPersistedDefinition(afterProjectionData, persistedDefinition);
+                JsonElement[] afterFields = GetDynamicFields(afterProjectionData);
+                string afterBusinessHash = HashDynamicFields(afterFields);
                 Assert.Equal(beforeBusinessHash, afterBusinessHash);
                 postTransitionProjectionCount++;
                 postTransitionBusinessParityCount++;
@@ -493,12 +497,13 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                 JsonElement projection = body.RootElement.GetProperty("datos");
                 Assert.Equal(evaluationIds[index], projection.GetProperty("evaluationId").GetInt64());
                 Assert.Equal(riskIds[index], projection.GetProperty("riskId").GetInt64());
-                JsonElement fields = projection.GetProperty("fields");
-                Assert.Equal(82, fields.GetArrayLength());
-                Assert.Equal(Enumerable.Range(1, 82), fields.EnumerateArray().Select(field => field.GetProperty("fieldNumber").GetInt32()));
+                string persistedDefinition = await ScalarTextAsync(seed,
+                    "SELECT VER_JSON FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=(SELECT EVA_VERSION_ID FROM RL_MR_EVALUACIONES_RIESGO WHERE EVA_ID=:id)",
+                    ("id", evaluationIds[index]));
+                AssertDynamicProjectionMatchesPersistedDefinition(projection, persistedDefinition);
                 foreach (int fieldNumber in formulaFields)
                 {
-                    JsonElement projectedField = fields.EnumerateArray().Single(field => field.GetProperty("fieldNumber").GetInt32() == fieldNumber);
+                    JsonElement projectedField = GetDynamicCanonicalField(projection, fieldNumber);
                     AssertApiProjectionEquivalent(expected[(risk.Code, fieldNumber)], projectedField,
                         $"API projection mismatch for {risk.Code}/F{fieldNumber}.");
                     apiCalculationValues++;
@@ -894,13 +899,90 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
         }
     }
 
+    private static JsonElement[] GetDynamicFields(JsonElement projection) => projection.GetProperty("secciones")
+        .EnumerateArray()
+        .SelectMany(section => section.GetProperty("campos").EnumerateArray())
+        .ToArray();
+
+    private static JsonElement GetDynamicCanonicalField(JsonElement projection, long canonicalFieldId) =>
+        GetDynamicFields(projection).Single(field =>
+            field.TryGetProperty("campoCanonicoId", out JsonElement id)
+            && id.ValueKind == JsonValueKind.Number
+            && id.GetInt64() == canonicalFieldId);
+
+    private static string HashDynamicFields(IEnumerable<JsonElement> fields) => Convert.ToHexString(
+        SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(string.Join("\n", fields.Select(field => field.GetRawText())))));
+
+    private static void AssertDynamicProjectionMatchesPersistedDefinition(JsonElement projection, string versionJson)
+    {
+        using JsonDocument definition = JsonDocument.Parse(versionJson);
+        JsonElement root = definition.RootElement;
+        if (root.TryGetProperty("definicionFormulario", out JsonElement nested)
+            && nested.ValueKind == JsonValueKind.Object)
+            root = nested;
+
+        JsonElement expectedSections = root.GetProperty("secciones");
+        JsonElement actualSections = projection.GetProperty("secciones");
+        Assert.Equal(expectedSections.GetArrayLength(), actualSections.GetArrayLength());
+        int expectedFieldCount = 0;
+        for (int sectionIndex = 0; sectionIndex < expectedSections.GetArrayLength(); sectionIndex++)
+        {
+            JsonElement expectedSection = expectedSections[sectionIndex];
+            JsonElement actualSection = actualSections[sectionIndex];
+            string expectedId = expectedSection.TryGetProperty("id", out JsonElement id)
+                ? id.GetString() ?? $"sec_{sectionIndex + 1}"
+                : $"sec_{sectionIndex + 1}";
+            int expectedOrder = expectedSection.TryGetProperty("orden", out JsonElement order)
+                ? order.GetInt32()
+                : sectionIndex + 1;
+            string expectedTitle = expectedSection.TryGetProperty("titulo", out JsonElement title)
+                ? title.GetString() ?? $"Sección {sectionIndex + 1}"
+                : expectedSection.TryGetProperty("nombre", out JsonElement name)
+                    ? name.GetString() ?? $"Sección {sectionIndex + 1}"
+                    : $"Sección {sectionIndex + 1}";
+            Assert.Equal(expectedId, actualSection.GetProperty("seccionId").GetString());
+            Assert.Equal(expectedOrder, actualSection.GetProperty("orden").GetInt32());
+            Assert.Equal(expectedTitle, actualSection.GetProperty("titulo").GetString());
+
+            JsonElement expectedFields = expectedSection.TryGetProperty("campos", out JsonElement fields)
+                && fields.ValueKind == JsonValueKind.Array
+                ? fields
+                : default;
+            JsonElement actualFields = actualSection.GetProperty("campos");
+            int sectionFieldCount = expectedFields.ValueKind == JsonValueKind.Array ? expectedFields.GetArrayLength() : 0;
+            Assert.Equal(sectionFieldCount, actualFields.GetArrayLength());
+            expectedFieldCount += sectionFieldCount;
+            for (int fieldIndex = 0; fieldIndex < sectionFieldCount; fieldIndex++)
+            {
+                JsonElement expectedField = expectedFields[fieldIndex];
+                JsonElement actualField = actualFields[fieldIndex];
+                string expectedKey = expectedField.TryGetProperty("clave", out JsonElement key)
+                    ? key.GetString() ?? string.Empty
+                    : expectedField.TryGetProperty("key", out JsonElement alternateKey)
+                        ? alternateKey.GetString() ?? string.Empty
+                        : expectedField.GetProperty("id").GetString() ?? string.Empty;
+                string expectedLabel = expectedField.TryGetProperty("etiqueta", out JsonElement label)
+                    ? label.GetString() ?? expectedKey
+                    : expectedField.TryGetProperty("label", out JsonElement alternateLabel)
+                        ? alternateLabel.GetString() ?? expectedKey
+                        : expectedKey;
+                Assert.Equal(expectedKey, actualField.GetProperty("clave").GetString());
+                Assert.Equal(expectedLabel, actualField.GetProperty("etiqueta").GetString());
+            }
+        }
+
+        Assert.Equal(expectedSections.GetArrayLength(), projection.GetProperty("totalSecciones").GetInt32());
+        Assert.Equal(expectedFieldCount, projection.GetProperty("totalCampos").GetInt32());
+        Assert.Equal(expectedFieldCount, GetDynamicFields(projection).Length);
+    }
+
     private static void AssertApiProjectionEquivalent(object? expected, JsonElement projectedField, string message)
     {
         expected = NormalizeProjectionExpectedText(expected);
-        object? actual = ReadJsonValue(projectedField.GetProperty("value"));
+        object? actual = ReadJsonValue(projectedField.GetProperty("valor"));
         if (IsExpectedFormulaBlank(expected) && actual is null)
         {
-            Assert.Equal("LEGIT_FORMULA_BLANK", projectedField.GetProperty("state").GetString());
+            Assert.Equal("LEGIT_FORMULA_BLANK", projectedField.GetProperty("estado").GetString());
             return;
         }
 
@@ -1249,6 +1331,10 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
         builder.Services.AddScoped<InstitutionalProjectionMapper>();
         builder.Services.AddScoped<IInstitutionalProjectionReadRepository, InstitutionalProjectionReadRepository>();
         builder.Services.AddScoped<IInstitutionalProjectionService, InstitutionalProjectionService>();
+        builder.Services.AddScoped<IDynamicCanonicalFieldProjectionService, DynamicCanonicalFieldProjectionService>();
+        builder.Services.AddSingleton<DynamicEvaluationProjectionMapper>();
+        builder.Services.AddScoped<IDynamicEvaluationProjectionReadRepository, DynamicEvaluationProjectionReadRepository>();
+        builder.Services.AddScoped<IDynamicEvaluationProjectionService, DynamicEvaluationProjectionService>();
         builder.Services.AddScoped<IFormularioValidador, FormularioValidador>();
         builder.Services.AddScoped<IMatricesRiesgoService, MatricesRiesgoService>();
         builder.Services.AddScoped(_ => DispatchProxy.Create<ICalculoConfiguracionRepository, EmptyCalculationConfigurationProxy>());
@@ -1349,7 +1435,7 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
 
     [Fact]
     [Trait("Category", "Block6OracleIntegration")]
-    public async Task GetProjection_ReadsOneOracleSnapshotAndSerializesAligned82Fields()
+    public async Task GetProjection_ReadsTheSelectedVersionShapeAndOperationalRelations()
     {
         if (!string.Equals(Environment.GetEnvironmentVariable("RL_BLOCK6_ORACLE_INTEGRATION_REQUIRED"), "true", StringComparison.OrdinalIgnoreCase)) return;
         string connectionString = OracleTestDatabaseProfile.RequireLocalXeConnection(
@@ -1417,6 +1503,10 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             builder.Services.AddSingleton<InstitutionalProjectionMapper>();
             builder.Services.AddScoped<IInstitutionalProjectionReadRepository, InstitutionalProjectionReadRepository>();
             builder.Services.AddScoped<IInstitutionalProjectionService, InstitutionalProjectionService>();
+            builder.Services.AddScoped<IDynamicCanonicalFieldProjectionService, DynamicCanonicalFieldProjectionService>();
+            builder.Services.AddSingleton<DynamicEvaluationProjectionMapper>();
+            builder.Services.AddScoped<IDynamicEvaluationProjectionReadRepository, DynamicEvaluationProjectionReadRepository>();
+            builder.Services.AddScoped<IDynamicEvaluationProjectionService, DynamicEvaluationProjectionService>();
             await using WebApplication app = builder.Build();
             app.UseAuthentication();
             app.UseAuthorization();
@@ -1428,20 +1518,22 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             Assert.Equal(System.Net.HttpStatusCode.OK,httpResponse.StatusCode);
             string serialized = await httpResponse.Content.ReadAsStringAsync();
             using JsonDocument json = JsonDocument.Parse(serialized);
-            JsonElement fields = json.RootElement.GetProperty("datos").GetProperty("fields");
-            Assert.Equal(82,fields.GetArrayLength());
-            Assert.Equal(Enumerable.Range(1,82),fields.EnumerateArray().Select(field=>field.GetProperty("fieldNumber").GetInt32()));
-            Assert.Equal("Riesgo bajo", fields[12].GetProperty("value").GetString());
-            Assert.Equal("Riesgo no significativo", fields[37].GetProperty("value").GetString());
+            JsonElement projection = json.RootElement.GetProperty("datos");
+            string persistedDefinition = await ScalarTextAsync(connection,
+                "SELECT VER_JSON FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=(SELECT EVA_VERSION_ID FROM RL_MR_EVALUACIONES_RIESGO WHERE EVA_ID=:id)",
+                ("id", evaluationId));
+            AssertDynamicProjectionMatchesPersistedDefinition(projection, persistedDefinition);
+            Assert.Equal("Riesgo bajo", GetDynamicCanonicalField(projection, 13).GetProperty("valor").GetString());
+            Assert.Equal("Riesgo no significativo", GetDynamicCanonicalField(projection, 38).GetProperty("valor").GetString());
             foreach (int fieldNumber in new[] { 40,44,45,46,47,48,49 })
             {
-                JsonElement values = fields.EnumerateArray().Single(field=>field.GetProperty("fieldNumber").GetInt32()==fieldNumber).GetProperty("value");
+                JsonElement values = GetDynamicCanonicalField(projection, fieldNumber).GetProperty("valor");
                 Assert.Equal(new[] { 1,2 },values.EnumerateArray().Select(value=>value.GetProperty("planOrdinalIndex").GetInt32()));
             }
-            JsonElement responsible = fields[44].GetProperty("value");
+            JsonElement responsible = GetDynamicCanonicalField(projection, 45).GetProperty("valor");
             Assert.Equal("Responsable A",responsible[0].GetProperty("value").GetString());
             Assert.Equal("LEGIT_BLANK",responsible[1].GetProperty("state").GetString());
-            JsonElement monitoredEvidence = fields[73].GetProperty("value");
+            JsonElement monitoredEvidence = GetDynamicCanonicalField(projection, 74).GetProperty("valor");
             Assert.Contains("1. early-id-later",monitoredEvidence.GetString());
             Assert.True(serialized.Contains("early-id-later",StringComparison.Ordinal));
 
@@ -1460,7 +1552,7 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                 using JsonDocument stateBody = JsonDocument.Parse(await stateResponse.Content.ReadAsStringAsync());
                 JsonElement stateProjection = stateBody.RootElement.GetProperty("datos");
                 Assert.Equal(evaluationId, stateProjection.GetProperty("evaluationId").GetInt64());
-                Assert.Equal(82, stateProjection.GetProperty("fields").GetArrayLength());
+                AssertDynamicProjectionMatchesPersistedDefinition(stateProjection, persistedDefinition);
                 availableStates++;
             }
             Assert.Equal(6, availableStates);
@@ -1535,6 +1627,31 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
         throw new DirectoryNotFoundException("Repository root was not found for the Oracle integration test.");
     }
 
+    private static string BuildCanonicalSeedVersionJson()
+    {
+        var sections = CampoCanonicoRegistry.Todos
+            .OrderBy(field => field.Id)
+            .GroupBy(field => field.Bloque, StringComparer.Ordinal)
+            .Select((group, sectionIndex) => new
+            {
+                id = $"canonical-section-{sectionIndex + 1}",
+                orden = sectionIndex + 1,
+                titulo = group.Key,
+                campos = group.Select((field, fieldIndex) => new
+                {
+                    id = $"canonical-field-{field.Id}",
+                    clave = field.ClaveActual,
+                    campoCanonicoId = field.Id,
+                    etiqueta = field.Etiqueta,
+                    tipo = field.TipoBuilder,
+                    orden = fieldIndex + 1,
+                    requerido = field.Requiredness.Equals("REQUIRED", StringComparison.OrdinalIgnoreCase),
+                    esCalculado = field.TipoBuilder.Equals("formula", StringComparison.OrdinalIgnoreCase)
+                }).ToArray()
+            }).ToArray();
+        return JsonSerializer.Serialize(new { secciones = sections });
+    }
+
     private static async Task EnsureFixtureTablesAsync(OracleConnection connection)
     {
         string[] ddl = [
@@ -1559,24 +1676,36 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             catch(OracleException exception) when(exception.Number==955) { }
         }
 
-        try
-        {
-            await ExecuteAsync(connection, @"
-                BEGIN
-                    INSERT INTO RL_MR_FAMILIAS_FORMULARIO (FAM_ID, FAM_CODIGO, FAM_NOMBRE, FAM_DESCRIPCION, FAM_ACTIVO, FAM_PREDETERMINADA, FAM_FECHA_CREACION)
-                    VALUES (1, 'FAM_SEMILLA_P6', 'Familia Semilla P6', 'Semilla fixture P6', 1, 1, SYSDATE);
-                EXCEPTION WHEN DUP_VAL_ON_INDEX THEN NULL;
-                END;");
-            await ExecuteAsync(connection, @"
-                BEGIN
-                    INSERT INTO RL_MR_VERSIONES_FORMULARIO (VER_ID, VER_FAMILIA_ID, VER_CODIGO, VER_VERSION, VER_JSON, VER_HASH, VER_ESTADO, VER_VIGENTE, VER_FECHA_CREACION, VER_USR_CREACION)
-                    VALUES (1, 1, 'VER_SEMILLA_P6', 1, '{\""sections\"":[]}', RPAD('0', 64, '0'), 'PUBLISHED', 1, SYSDATE, 1);
-                EXCEPTION WHEN DUP_VAL_ON_INDEX THEN NULL;
-                END;");
-        }
-        catch (OracleException)
-        {
-        }
+        await ExecuteAsync(connection, @"
+            BEGIN
+                INSERT INTO RL_MR_FAMILIAS_FORMULARIO (FAM_ID, FAM_CODIGO, FAM_NOMBRE, FAM_DESCRIPCION, FAM_ACTIVO, FAM_PREDETERMINADA, FAM_FECHA_CREACION)
+                VALUES (1, 'FAM_SEMILLA_P6', 'Familia Semilla P6', 'Semilla fixture P6', 1, 1, SYSDATE);
+            EXCEPTION WHEN DUP_VAL_ON_INDEX THEN NULL;
+            END;");
+
+        string definitionJson = BuildCanonicalSeedVersionJson();
+        string definitionHash = DynamicEvaluationProjectionMapper.ComputeCanonicalSha256(definitionJson);
+        await ExecuteAsync(connection, @"
+            MERGE INTO RL_MR_VERSIONES_FORMULARIO target
+            USING (SELECT :id VER_ID, :family VER_FAMILIA_ID, :code VER_CODIGO,
+                          :version VER_VERSION, :json VER_JSON, :hash VER_HASH,
+                          :state VER_ESTADO, :current VER_VIGENTE, :userId VER_USR_CREACION
+                   FROM dual) source
+            ON (target.VER_ID = source.VER_ID
+                AND target.VER_FAMILIA_ID = source.VER_FAMILIA_ID
+                AND target.VER_CODIGO = source.VER_CODIGO)
+            WHEN MATCHED THEN UPDATE SET target.VER_JSON = source.VER_JSON,
+                 target.VER_HASH = source.VER_HASH, target.VER_ESTADO = source.VER_ESTADO,
+                 target.VER_VIGENTE = source.VER_VIGENTE
+            WHEN NOT MATCHED THEN INSERT
+                 (VER_ID, VER_FAMILIA_ID, VER_CODIGO, VER_VERSION, VER_JSON, VER_HASH,
+                  VER_ESTADO, VER_VIGENTE, VER_FECHA_CREACION, VER_USR_CREACION)
+                 VALUES (source.VER_ID, source.VER_FAMILIA_ID, source.VER_CODIGO,
+                         source.VER_VERSION, source.VER_JSON, source.VER_HASH,
+                         source.VER_ESTADO, source.VER_VIGENTE, SYSDATE, source.VER_USR_CREACION)",
+            ("id", 1L), ("family", 1L), ("code", "VER_SEMILLA_P6"), ("version", 1),
+            ("json", definitionJson), ("hash", definitionHash), ("state", "PUBLISHED"),
+            ("current", 1), ("userId", 1));
     }
 
     [Fact]
@@ -1758,10 +1887,10 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             var exportService = new MatricesRiesgosReportExportService();
             const string exportFilters = "Modo=FAMILIA | Históricas=V1,V2 | Evaluaciones=2";
             ArchivoReporteDto dynamicExcel = await exportService.CrearExcelEvaluacionesConsolidadasAsync(
-                exportItems, exportProjections, new Dictionary<long, InstitutionalEvaluationProjectionDto>(),
+                exportItems, exportProjections,
                 linked, exportFilters, "P12 XE synthetic", CancellationToken.None);
             ArchivoReporteDto dynamicPdf = await exportService.CrearPdfEvaluacionesConsolidadasAsync(
-                exportItems, exportProjections, new Dictionary<long, InstitutionalEvaluationProjectionDto>(),
+                exportItems, exportProjections,
                 linked, exportFilters, "P12 XE synthetic", CancellationToken.None);
 
             string temporaryDirectory = Path.Combine(Path.GetTempPath(), $"rl-p12-oracle-{stamp}");
@@ -1967,11 +2096,12 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
         var mitigationRepo = new MatricesRiesgosMitigacionRepository(database, audit);
         var appService = new MatricesRiesgosAppService(repo, new FormularioValidador(), new MatricesRiesgoService(), audit, runtime, mitigationRepo);
         var gestionService = new MatricesRiesgosGestionService(new MatricesRiesgosGestionRepository(database, audit));
+        var relationsRepo = new InstitutionalProjectionReadRepository(database);
         var dynamicService = new DynamicEvaluationProjectionService(
             new DynamicEvaluationProjectionReadRepository(database),
             new DynamicEvaluationProjectionMapper(),
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<DynamicEvaluationProjectionService>.Instance);
-        var relationsRepo = new InstitutionalProjectionReadRepository(database);
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<DynamicEvaluationProjectionService>.Instance,
+            new DynamicCanonicalFieldProjectionService(relationsRepo, new InstitutionalProjectionMapper()));
         var exportService = new MatricesRiesgosReportExportService();
 
         var createdEvaIds = new List<long>();
@@ -2194,7 +2324,6 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             ServiceResult<DynamicEvaluationProjectionDto> dynamicProjection = await dynamicService.GetAsync(evaId, userId, CancellationToken.None);
             Assert.True(dynamicProjection.Success, dynamicProjection.Message);
             DynamicEvaluationProjectionDto proj = dynamicProjection.Data!;
-            Assert.False(proj.EsContratoInstitucional82);
             Assert.Equal(3, proj.TotalSecciones);
             Assert.Equal(9, proj.TotalCampos);
             Assert.Empty(proj.ResumenCalculosPersistidos);
@@ -2210,11 +2339,11 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                 await relationsRepo.ReadManyAsync([evaId], userId, CancellationToken.None);
             ArchivoReporteDto xlsx = await exportService.CrearExcelEvaluacionesConsolidadasAsync(
                 [listed], new Dictionary<long, DynamicEvaluationProjectionDto> { [evaId] = proj },
-                new Dictionary<long, InstitutionalEvaluationProjectionDto>(), rels,
+                rels,
                 $"Familia={familyCode} | Estado=APROBADA", "P13 XE", CancellationToken.None);
             ArchivoReporteDto pdf = await exportService.CrearPdfEvaluacionesConsolidadasAsync(
                 [listed], new Dictionary<long, DynamicEvaluationProjectionDto> { [evaId] = proj },
-                new Dictionary<long, InstitutionalEvaluationProjectionDto>(), rels,
+                rels,
                 $"Familia={familyCode} | Estado=APROBADA", "P13 XE", CancellationToken.None);
 
             using (var ms = new MemoryStream(xlsx.Contenido))

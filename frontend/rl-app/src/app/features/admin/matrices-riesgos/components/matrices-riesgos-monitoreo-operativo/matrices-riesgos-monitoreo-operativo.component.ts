@@ -197,7 +197,7 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnInit {
         this.guardando.set(false);
         this.notificarExito('Seguimiento del control actualizado.');
         this.cargarBloque6();
-        this.service.obtenerProyeccionInstitucional(this.evaluacionId).subscribe({ next: () => this.persisted.emit(), error: error => this.finalizarGuardadoError(error, 'No se pudo confirmar la proyección institucional.') });
+        this.service.obtenerProyeccionDinamicaEvaluacion(this.evaluacionId).subscribe({ next: () => this.persisted.emit(), error: error => this.finalizarGuardadoError(error, 'No se pudo confirmar la proyección de la versión del formulario.') });
       },
       error: error => this.finalizarGuardadoError(error, 'No se pudo actualizar el seguimiento del control.')
     });
@@ -227,7 +227,7 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnInit {
         this.guardando.set(false);
         this.notificarExito(`Observaciones ${tipo === 'area' ? 'del Área' : 'UGR'} guardadas.`);
         this.cargarBloque6();
-        this.service.obtenerProyeccionInstitucional(this.evaluacionId).subscribe({ next: () => this.persisted.emit(), error: error => this.finalizarGuardadoError(error, 'No se pudo confirmar la proyección institucional.') });
+        this.service.obtenerProyeccionDinamicaEvaluacion(this.evaluacionId).subscribe({ next: () => this.persisted.emit(), error: error => this.finalizarGuardadoError(error, 'No se pudo confirmar la proyección de la versión del formulario.') });
       },
       error: error => {
         if ((error as { status?: number })?.status === 403) this.notificarError(`No tiene permiso para editar Observaciones ${tipo === 'area' ? 'del Área' : 'UGR'}.`);
@@ -252,7 +252,7 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnInit {
           });
           this.notificarExito('Evidencia cargada y vinculada al control.');
           this.cargarBloque6();
-          this.service.obtenerProyeccionInstitucional(this.evaluacionId).subscribe({ next: () => this.persisted.emit(), error: error => this.finalizarGuardadoError(error, 'No se pudo confirmar la proyección institucional.') });
+          this.service.obtenerProyeccionDinamicaEvaluacion(this.evaluacionId).subscribe({ next: () => this.persisted.emit(), error: error => this.finalizarGuardadoError(error, 'No se pudo confirmar la proyección de la versión del formulario.') });
         },
         error: error => this.finalizarGuardadoError(error, 'El archivo se cargó, pero no se pudo vincular al control.')
       }),
@@ -280,7 +280,7 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnInit {
         this.guardando.set(false);
         this.notificarExito('Evidencia desvinculada. El archivo se conserva según su ciclo de vida.');
         this.cargarBloque6();
-        this.service.obtenerProyeccionInstitucional(this.evaluacionId).subscribe({ next: () => this.persisted.emit(), error: error => this.finalizarGuardadoError(error, 'No se pudo confirmar la proyección institucional.') });
+        this.service.obtenerProyeccionDinamicaEvaluacion(this.evaluacionId).subscribe({ next: () => this.persisted.emit(), error: error => this.finalizarGuardadoError(error, 'No se pudo confirmar la proyección de la versión del formulario.') });
       },
       error: error => this.finalizarGuardadoError(error, 'No se pudo desvincular la evidencia.')
     });

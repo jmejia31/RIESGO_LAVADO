@@ -14,7 +14,6 @@ import {
   EvidenciaPoliticaDto,
   EvaluacionRiesgoDto,
   CalculoPreviewEvaluacionDto,
-  InstitutionalEvaluationProjectionDto,
   EvaluacionesConsolidadasPaginadas,
   EvaluacionesPaginadasDto,
   FamiliaFormularioDto,
@@ -490,12 +489,6 @@ export class MatricesRiesgosService {
 
   actualizarBorradorEvaluacion(id: number, dto: EvaluacionRiesgoDto): Observable<ApiMessage> {
     return this.http.put<ApiMessage>(`${this.apiUrl}/evaluaciones/${id}/borrador`, dto, { ...this.confirmado, context: createHttpErrorScopeContext('local') });
-  }
-
-  obtenerProyeccionInstitucional(id: number): Observable<InstitutionalEvaluationProjectionDto> {
-    return this.http
-      .get<ApiResponse<InstitutionalEvaluationProjectionDto>>(`${this.apiUrl}/evaluaciones/${id}/proyeccion-institucional`, { context: createHttpErrorScopeContext('local') })
-      .pipe(map(response => response.datos));
   }
 
   obtenerProyeccionDinamicaEvaluacion(id: number): Observable<DynamicEvaluationProjectionDto> {

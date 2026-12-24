@@ -97,17 +97,16 @@ const manifestData = Object.fromEntries(catalogs.map(c => [c.catalogId, c.items.
   return item;
 })]));
 if (JSON.stringify(generated) !== JSON.stringify(manifestData)) fail('generated frontend catalog data must exactly match the canonical manifest');
-// Block 10 exports the exact canonical 82-field projection already selected by
-// Consolidado. The old row-level VRI/VRR/response label checks predate that
-// contract and incorrectly require a second, legacy export mapping.
-const exportsCanonicalProjection = reportExport.includes('GetFieldCatalog()')
-  && reportExport.includes('catalog.Select(field => field.FieldLabel)')
-  && reportExport.includes('MapearProyeccionExcel(proyecciones[row.EvaluacionId], catalog)')
-  && reportExport.includes('projection.Fields.Select(field =>')
-  && reportExport.includes('proyecciones[row.EvaluacionId]')
-  && reportExport.includes('projection.Fields[index].FieldLabel');
-if (!resolver.includes('matriz_riesgos_catalogos_manifest.json') || !exportsCanonicalProjection)
-  fail('backend Excel/PDF exports must consume the selected canonical 82-field projection');
+// Canonical mappings remain available to form-builder/catalog rules. Report
+// output must use the exact dynamic projection for each persisted form version.
+const reportController = fs.readFileSync(path.join(apiRoot, 'MatricesRiesgosReportesController.cs'), 'utf8');
+const dynamicExports = reportController.includes('CrearExcelMatrizDinamicaAsync')
+  && reportController.includes('CrearPdfMatrizDinamicaAsync')
+  && reportController.includes('GetManyAsync(')
+  && reportExport.includes('projection.Secciones.OrderBy(')
+  && reportExport.includes('section.Campos.OrderBy(');
+if (!resolver.includes('matriz_riesgos_catalogos_manifest.json') || !dynamicExports)
+  fail('backend Excel/PDF exports must consume fields from each evaluation’s exact persisted version projection');
 if (!runtimeFactory.includes('CrearSnapshotNivelRiesgo') || !appService.includes('NormalizarRespuestaRiesgo(dto)')) fail('backend calculation/import alias consumers do not use canonical catalog rules');
 if (!frontendComponent.includes('canonicalRiskLevelLabel') || !frontendComponent.includes('canonicalRiskResponseLabel')
   || !frontendTemplate.includes('etiquetaNivelRiesgo(fila.vri)') || !frontendTemplate.includes('etiquetaRespuestaRiesgo(fila.respuestaRiesgo)'))

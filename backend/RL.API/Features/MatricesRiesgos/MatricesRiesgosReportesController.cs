@@ -23,28 +23,27 @@ public sealed class MatricesRiesgosReportesController : ControllerBase
     private static readonly DynamicEvaluationProjectionMapper SharedDynamicMapper = new();
     private readonly IMatricesRiesgosAppService _matrices;
     private readonly IMatricesRiesgosReportExportService _exportador;
-    private readonly IInstitutionalProjectionService _proyecciones;
     private readonly IDynamicEvaluationProjectionService? _proyeccionesDinamicas;
     private readonly IInstitutionalProjectionReadRepository? _relaciones;
 
     public MatricesRiesgosReportesController(
         IMatricesRiesgosAppService matrices,
         IMatricesRiesgosReportExportService exportador,
-        IInstitutionalProjectionService proyecciones,
         IDynamicEvaluationProjectionService? proyeccionesDinamicas = null,
         IInstitutionalProjectionReadRepository? relaciones = null,
         OracleDbContext? database = null,
-        ILogger<DynamicEvaluationProjectionService>? dynamicLogger = null)
+        ILogger<DynamicEvaluationProjectionService>? dynamicLogger = null,
+        IDynamicCanonicalFieldProjectionService? canonicalFields = null)
     {
         _matrices = matrices;
         _exportador = exportador;
-        _proyecciones = proyecciones;
         _proyeccionesDinamicas = proyeccionesDinamicas
             ?? (database is not null
                 ? new DynamicEvaluationProjectionService(
                     new DynamicEvaluationProjectionReadRepository(database),
                     SharedDynamicMapper,
-                    dynamicLogger ?? NullLogger<DynamicEvaluationProjectionService>.Instance)
+                    dynamicLogger ?? NullLogger<DynamicEvaluationProjectionService>.Instance,
+                    canonicalFields)
                 : null);
         _relaciones = relaciones;
     }
@@ -59,18 +58,27 @@ public sealed class MatricesRiesgosReportesController : ControllerBase
         if (!resultado.Success || resultado.Data is null)
             return StatusCode(resultado.StatusCode, new { success = false, mensaje = resultado.Message });
 
-        var proyecciones = await ObtenerProyeccionesAsync(resultado.Data, cancellationToken);
+        var proyecciones = await ObtenerProyeccionesDinamicasAsync(resultado.Data, cancellationToken);
         if (!proyecciones.Success || proyecciones.Data is null)
             return StatusCode(proyecciones.StatusCode, new { success = false, mensaje = proyecciones.Message });
 
         try
         {
-            ArchivoReporteDto archivo = await _exportador.CrearExcelMatrizCompletaAsync(resultado.Data, proyecciones.Data, DescribirFiltros(filtro), cancellationToken);
+            ArchivoReporteDto archivo = await _exportador.CrearExcelMatrizDinamicaAsync(resultado.Data, proyecciones.Data, DescribirFiltros(filtro), cancellationToken);
             return File(archivo.Contenido, archivo.ContentType, archivo.NombreArchivo);
         }
         catch (InstitutionalBrandingUnavailableException exception)
         {
             return StatusCode(StatusCodes.Status503ServiceUnavailable, new { success = false, codigo = exception.Code, mensaje = exception.Message });
+        }
+        catch (ConsolidatedReportExportException)
+        {
+            return Conflict(new
+            {
+                success = false,
+                codigo = "PROYECCION_INCONSISTENTE",
+                mensaje = "No fue posible verificar la correspondencia completa de las evaluaciones. No se generó un archivo parcial."
+            });
         }
     }
 
@@ -84,18 +92,27 @@ public sealed class MatricesRiesgosReportesController : ControllerBase
         if (!resultado.Success || resultado.Data is null)
             return StatusCode(resultado.StatusCode, new { success = false, mensaje = resultado.Message });
 
-        var proyecciones = await ObtenerProyeccionesAsync(resultado.Data, cancellationToken);
+        var proyecciones = await ObtenerProyeccionesDinamicasAsync(resultado.Data, cancellationToken);
         if (!proyecciones.Success || proyecciones.Data is null)
             return StatusCode(proyecciones.StatusCode, new { success = false, mensaje = proyecciones.Message });
 
         try
         {
-            ArchivoReporteDto archivo = await _exportador.CrearPdfMatrizCompletaAsync(resultado.Data, proyecciones.Data, DescribirFiltros(filtro), cancellationToken);
+            ArchivoReporteDto archivo = await _exportador.CrearPdfMatrizDinamicaAsync(resultado.Data, proyecciones.Data, DescribirFiltros(filtro), cancellationToken);
             return File(archivo.Contenido, archivo.ContentType, archivo.NombreArchivo);
         }
         catch (InstitutionalBrandingUnavailableException exception)
         {
             return StatusCode(StatusCodes.Status503ServiceUnavailable, new { success = false, codigo = exception.Code, mensaje = exception.Message });
+        }
+        catch (ConsolidatedReportExportException)
+        {
+            return Conflict(new
+            {
+                success = false,
+                codigo = "PROYECCION_INCONSISTENTE",
+                mensaje = "No fue posible verificar la correspondencia completa de las evaluaciones. No se generó un archivo parcial."
+            });
         }
     }
 
@@ -146,12 +163,10 @@ public sealed class MatricesRiesgosReportesController : ControllerBase
             .ToArray();
 
         IReadOnlyDictionary<long, DynamicEvaluationProjectionDto> proyeccionesDinamicas;
-        IReadOnlyDictionary<long, InstitutionalEvaluationProjectionDto> proyeccionesData;
         IReadOnlyDictionary<long, InstitutionalProjectionSnapshot> relacionesData;
         if (filas.Count == 0)
         {
             proyeccionesDinamicas = new Dictionary<long, DynamicEvaluationProjectionDto>();
-            proyeccionesData = new Dictionary<long, InstitutionalEvaluationProjectionDto>();
             relacionesData = new Dictionary<long, InstitutionalProjectionSnapshot>();
         }
         else
@@ -221,30 +236,6 @@ public sealed class MatricesRiesgosReportesController : ControllerBase
                     mensaje = "No fue posible verificar todas las relaciones de las evaluaciones. No se generó un archivo parcial."
                 });
 
-            RiesgoReporteFilaDto[] filasInstitucionales = resultado.Data.Items
-                .Where(item => proyeccionesDinamicas[item.EvaId].EsContratoInstitucional82)
-                .Select(item => new RiesgoReporteFilaDto
-                {
-                    RiesgoId = item.EvaRiesgoId,
-                    EvaluacionId = item.EvaId,
-                    VersionFormularioId = item.EvaVersionId,
-                    CodigoRiesgo = item.RiesgoCodigo,
-                    EstadoEvaluacion = item.Estado,
-                    FechaEvaluacion = item.FechaRegistro
-                })
-                .ToArray();
-
-            if (filasInstitucionales.Length == 0)
-            {
-                proyeccionesData = new Dictionary<long, InstitutionalEvaluationProjectionDto>();
-            }
-            else
-            {
-                var proyecciones = await ObtenerProyeccionesAsync(filasInstitucionales, cancellationToken);
-                if (!proyecciones.Success || proyecciones.Data is null)
-                    return StatusCode(proyecciones.StatusCode, new { success = false, mensaje = proyecciones.Message });
-                proyeccionesData = proyecciones.Data;
-            }
         }
 
         string descripcionFiltros = DescribirFiltrosEvaluacionesConsolidadas(filtro, resultado.Data);
@@ -252,10 +243,10 @@ public sealed class MatricesRiesgosReportesController : ControllerBase
         {
             ArchivoReporteDto archivo = esExcel
                 ? await _exportador.CrearExcelEvaluacionesConsolidadasAsync(
-                    resultado.Data.Items, proyeccionesDinamicas, proyeccionesData, relacionesData,
+                    resultado.Data.Items, proyeccionesDinamicas, relacionesData,
                     descripcionFiltros, User.Identity?.Name, cancellationToken)
                 : await _exportador.CrearPdfEvaluacionesConsolidadasAsync(
-                    resultado.Data.Items, proyeccionesDinamicas, proyeccionesData, relacionesData,
+                    resultado.Data.Items, proyeccionesDinamicas, relacionesData,
                     descripcionFiltros, User.Identity?.Name, cancellationToken);
             return File(archivo.Contenido, archivo.ContentType, archivo.NombreArchivo);
         }
@@ -274,11 +265,20 @@ public sealed class MatricesRiesgosReportesController : ControllerBase
         }
     }
 
-    private Task<ServiceResult<IReadOnlyDictionary<long, InstitutionalEvaluationProjectionDto>>> ObtenerProyeccionesAsync(
+    private Task<ServiceResult<IReadOnlyDictionary<long, DynamicEvaluationProjectionDto>>> ObtenerProyeccionesDinamicasAsync(
         IReadOnlyList<RiesgoReporteFilaDto> filas, CancellationToken cancellationToken)
     {
+        if (filas.Count == 0)
+            return Task.FromResult(ServiceResult<IReadOnlyDictionary<long, DynamicEvaluationProjectionDto>>.Ok(
+                new Dictionary<long, DynamicEvaluationProjectionDto>()));
+        if (_proyeccionesDinamicas is null)
+            return Task.FromResult(new ServiceResult<IReadOnlyDictionary<long, DynamicEvaluationProjectionDto>>(
+                false, null, "No fue posible preparar la estructura histórica de las evaluaciones.", StatusCodes.Status503ServiceUnavailable));
         long userId = long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out long parsed) ? parsed : 0;
-        return _proyecciones.GetManyAsync(filas.Select(row => row.EvaluacionId).ToArray(), userId, cancellationToken);
+        if (userId <= 0)
+            return Task.FromResult(new ServiceResult<IReadOnlyDictionary<long, DynamicEvaluationProjectionDto>>(
+                false, null, "La sesión no contiene una identidad válida.", StatusCodes.Status401Unauthorized));
+        return _proyeccionesDinamicas.GetManyAsync(filas.Select(row => row.EvaluacionId).ToArray(), userId, cancellationToken);
     }
 
     private long ObtenerUsuarioId() =>

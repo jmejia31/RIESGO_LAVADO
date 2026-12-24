@@ -366,7 +366,6 @@ describe('MatricesRiesgosComponent — pestañas y cargas independientes', () =>
       totalSecciones: 1,
       totalCampos: configuredFields.length,
       totalCamposVisibles: configuredFields.length,
-      esContratoInstitucional82: true,
       secciones: [{
         seccionId: 'riesgo-inherente',
         orden: 1,
@@ -376,6 +375,7 @@ describe('MatricesRiesgosComponent — pestañas y cargas independientes', () =>
           campoId: `campo-${field.ordinal}`,
           clave: field.key,
           etiqueta: field.label,
+          campoCanonicoId: field.ordinal,
           tipo: 'texto',
           orden: field.ordinal,
           requerido: false,

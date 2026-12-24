@@ -319,16 +319,13 @@ public sealed class MatricesRiesgosControllersContractTests
         IMatricesRiesgosAppService matricesService = InterfaceStub.Create<IMatricesRiesgosAppService>(out InterfaceStub matricesStub);
         IMatricesRiesgosReportExportService exportService = InterfaceStub.Create<IMatricesRiesgosReportExportService>(out InterfaceStub exportStub);
 
-        IReadOnlyList<RiesgoReporteFilaDto> filas = new List<RiesgoReporteFilaDto> { new() { RiesgoId = 1, EvaluacionId = 101, CodigoRiesgo = "R-01" } };
+        IReadOnlyList<RiesgoReporteFilaDto> filas = Array.Empty<RiesgoReporteFilaDto>();
         matricesStub.On(nameof(IMatricesRiesgosAppService.ObtenerConsolidadoParaExportacionAsync), _ => Task.FromResult(ServiceResult<IReadOnlyList<RiesgoReporteFilaDto>>.Ok(filas)));
 
         var archivoEsperado = new ArchivoReporteDto(new byte[] { 0x50, 0x4B, 0x03, 0x04 }, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Reporte.xlsx");
-        IInstitutionalProjectionService projectionService = InterfaceStub.Create<IInstitutionalProjectionService>(out InterfaceStub projectionStub);
-        projectionStub.On(nameof(IInstitutionalProjectionService.GetManyAsync), _ => Task.FromResult(ServiceResult<IReadOnlyDictionary<long, InstitutionalEvaluationProjectionDto>>.Ok(
-            new Dictionary<long, InstitutionalEvaluationProjectionDto> { [101] = new(101, "R-01", Array.Empty<InstitutionalProjectionFieldDto>()) })));
-        exportStub.On(nameof(IMatricesRiesgosReportExportService.CrearExcelMatrizCompletaAsync), _ => Task.FromResult(archivoEsperado));
+        exportStub.On(nameof(IMatricesRiesgosReportExportService.CrearExcelMatrizDinamicaAsync), _ => Task.FromResult(archivoEsperado));
 
-        var controller = new MatricesRiesgosReportesController(matricesService, exportService, projectionService);
+        var controller = new MatricesRiesgosReportesController(matricesService, exportService);
         ConfigurarContextoHttp(controller);
 
         IActionResult result = await controller.DescargarExcel();
@@ -347,8 +344,7 @@ public sealed class MatricesRiesgosControllersContractTests
 
         matricesStub.On(nameof(IMatricesRiesgosAppService.ObtenerConsolidadoParaExportacionAsync), _ => Task.FromResult(ServiceResult<IReadOnlyList<RiesgoReporteFilaDto>>.NotFound("Consolidado no disponible")));
 
-        IInstitutionalProjectionService projectionService = InterfaceStub.Create<IInstitutionalProjectionService>(out _);
-        var controller = new MatricesRiesgosReportesController(matricesService, exportService, projectionService);
+        var controller = new MatricesRiesgosReportesController(matricesService, exportService);
         ConfigurarContextoHttp(controller);
 
         IActionResult result = await controller.DescargarExcel();
@@ -363,16 +359,13 @@ public sealed class MatricesRiesgosControllersContractTests
         IMatricesRiesgosAppService matricesService = InterfaceStub.Create<IMatricesRiesgosAppService>(out InterfaceStub matricesStub);
         IMatricesRiesgosReportExportService exportService = InterfaceStub.Create<IMatricesRiesgosReportExportService>(out InterfaceStub exportStub);
 
-        IReadOnlyList<RiesgoReporteFilaDto> filas = new List<RiesgoReporteFilaDto> { new() { RiesgoId = 1, EvaluacionId = 101, CodigoRiesgo = "R-01" } };
+        IReadOnlyList<RiesgoReporteFilaDto> filas = Array.Empty<RiesgoReporteFilaDto>();
         matricesStub.On(nameof(IMatricesRiesgosAppService.ObtenerConsolidadoParaExportacionAsync), _ => Task.FromResult(ServiceResult<IReadOnlyList<RiesgoReporteFilaDto>>.Ok(filas)));
 
         var archivoEsperado = new ArchivoReporteDto(Encoding.ASCII.GetBytes("%PDF-1.4..."), "application/pdf", "Reporte.pdf");
-        IInstitutionalProjectionService projectionService = InterfaceStub.Create<IInstitutionalProjectionService>(out InterfaceStub projectionStub);
-        projectionStub.On(nameof(IInstitutionalProjectionService.GetManyAsync), _ => Task.FromResult(ServiceResult<IReadOnlyDictionary<long, InstitutionalEvaluationProjectionDto>>.Ok(
-            new Dictionary<long, InstitutionalEvaluationProjectionDto> { [101] = new(101, "R-01", Array.Empty<InstitutionalProjectionFieldDto>()) })));
-        exportStub.On(nameof(IMatricesRiesgosReportExportService.CrearPdfMatrizCompletaAsync), _ => Task.FromResult(archivoEsperado));
+        exportStub.On(nameof(IMatricesRiesgosReportExportService.CrearPdfMatrizDinamicaAsync), _ => Task.FromResult(archivoEsperado));
 
-        var controller = new MatricesRiesgosReportesController(matricesService, exportService, projectionService);
+        var controller = new MatricesRiesgosReportesController(matricesService, exportService);
         ConfigurarContextoHttp(controller);
 
         IActionResult result = await controller.DescargarPdf();
@@ -390,8 +383,7 @@ public sealed class MatricesRiesgosControllersContractTests
 
         matricesStub.On(nameof(IMatricesRiesgosAppService.ObtenerConsolidadoParaExportacionAsync), _ => Task.FromResult(new ServiceResult<IReadOnlyList<RiesgoReporteFilaDto>>(false, default, "Error interno", 500)));
 
-        IInstitutionalProjectionService projectionService = InterfaceStub.Create<IInstitutionalProjectionService>(out _);
-        var controller = new MatricesRiesgosReportesController(matricesService, exportService, projectionService);
+        var controller = new MatricesRiesgosReportesController(matricesService, exportService);
         ConfigurarContextoHttp(controller);
 
         IActionResult result = await controller.DescargarPdf();

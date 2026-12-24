@@ -4,6 +4,7 @@ public sealed record DynamicEvaluationFieldDto(
     string CampoId,
     string Clave,
     string Etiqueta,
+    long? CampoCanonicoId,
     string Tipo,
     int Orden,
     bool Requerido,
@@ -57,7 +58,6 @@ public sealed record DynamicEvaluationProjectionDto(
     int TotalSecciones,
     int TotalCampos,
     int TotalCamposVisibles,
-    bool EsContratoInstitucional82,
     IReadOnlyList<DynamicEvaluationSectionDto> Secciones,
     IReadOnlyDictionary<string, object?> ResumenCalculosPersistidos,
     DynamicEvaluationComplementaryDto DatosComplementarios);
