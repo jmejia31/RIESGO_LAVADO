@@ -621,7 +621,8 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             foreach (RiesgoReporteFilaDto row in exportRows)
             {
                 DynamicEvaluationProjectionDto projection = dynamicProjections[row.EvaluacionId];
-                int sectionIndex = FindPdfTextItemStartingWith(pdfTextItems, $"Evaluación {row.EvaluacionId}", pdfSearchStart);
+                int sectionIndex = FindPdfTextItemStartingWith(
+                    pdfTextItems, $"Evaluación {row.EvaluacionId}".ToUpperInvariant(), pdfSearchStart);
                 Assert.True(sectionIndex >= 0, $"PDF section missing for {projection.RiskCode}/{projection.EvaluationId}.");
                 DynamicEvaluationFieldDto[] fields = projection.Secciones
                     .OrderBy(section => section.Orden)
