@@ -10,9 +10,9 @@
 
 - `BASE_SHA` de esta revisión final: `92d5e5a6d2f068127326ae14eaabba3cf4a8bf69`.
 - `SOURCE_CODE_SHA`: `85de03aac5e3d7f084bdc0e331e3d52d4d1c3630`.
-- `EVIDENCE_COMMIT_SHA`: se registra en el handoff de Issue #66 después de crear el commit documental que introduce este expediente.
+- `EVIDENCE_COMMIT_SHA`: `c433e21c56a8e989f4213c6297936ad77e8be2df` (commit que introduce este expediente; actualización de metadatos en el commit documental siguiente).
 - `QUALITY_GATE`: [51561405956](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51561405956), run #3084, `completed / success`, cuyo `head_sha` es `SOURCE_CODE_SHA`.
-- `GITHUB_EVIDENCE_INDEX_URL`: este expediente, bajo `docs/certificaciones/`.
+- `GITHUB_EVIDENCE_INDEX_URL`: [expediente P14 H01–H12 en `desarrollo`](https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/ISSUE-66-P14-H01-H12-CERTIFICACION-2026-12-24.md).
 - `GITHUB_SIGNOFF_URL`: [Issue #66](https://github.com/jmejia31/RIESGO_LAVADO/issues/66); revisión independiente de CHAT y UAT funcional/visual de Javier pendientes.
 - Respaldo previo a la actualización documental: `%TEMP%/RIESGO_LAVADO-P14-H01-H12-before-evidence-85de03aa.bundle`, SHA-256 `DE7FF58A421942C3B46CF2F51C72863B28ED2D77064EB3097AD1D42645B21210`. `git bundle verify` confirmó historia completa y ref `desarrollo` recuperable.
 - Evidencia de navegador CI: [artifact `block7-browser-evidence-51561405956`](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51561405956/artifacts/17760030683), digest `sha256:19407760c2613a91d94d199777066ad447f5298535406f43e26e932774a4a500`, 11,247,228 bytes, no vencido al verificar.
@@ -72,7 +72,7 @@ El Gate 51560370550 detectó después un error real de compilación en el helper
 - No se modificó `main`, producción, DNP_IHSS, Oracle institucional, datos institucionales ni versiones históricas.
 - Los archivos no rastreados ajenos detectados en el checkout se preservaron; no se incluyeron en el stage.
 - `SECURITY_SCAN=PASS` para los pasos de auditoría npm del Gate.
-- `GITHUB_REMOTE_VERIFIED=PENDING` hasta completar el push documental y la lectura posterior de GitHub.
+- `GITHUB_REMOTE_VERIFIED=POST_PUSH_READBACK_REQUIRED`; la confirmación se registrará en el comentario de handoff de Issue #66 luego de leer el archivo y HEAD remotos.
 - `REVIEW_READY=YES`; `CHAT_REVIEW=PENDING`; `OWNER_UAT=PENDING`; `P14_CLOSED=NO`; `NEXT_POINT=NOT_AUTHORIZED`.
 
 ### Referencias de continuidad
