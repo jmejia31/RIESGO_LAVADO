@@ -120,6 +120,23 @@ describe('MatricesRiesgosComponent — P07 Ver detalle dinámico histórico (10/
     fixture.detectChanges();
   });
 
+  it('resuelve la proyección por clave normalizada o identidad canónica sin exigir un id ajeno al contrato del formulario', () => {
+    const projection = buildDynamicProjection(101, 11, 1, 'Familia A', 1);
+    projection.secciones[0].campos[0].campoCanonicoId = 81;
+    component.proyeccionEvaluacion.set(projection);
+
+    const campoBase = {
+      clave: 'CLAVE-1',
+      etiqueta: 'Campo',
+      tipo: 'numero',
+      obligatorio: false,
+      soloLectura: true
+    };
+
+    expect(component.valorProyeccion(campoBase)).toBe(0);
+    expect(component.valorProyeccion({ ...campoBase, clave: 'alias-dinamico', campoCanonicoId: 81 })).toBe(0);
+  });
+
   for (const [label, evaId, verId, verNum, count] of [
     ['Familia A V1 (10 campos)', 101, 11, 1, 10],
     ['Familia A V2 (15 campos)', 102, 12, 2, 15],

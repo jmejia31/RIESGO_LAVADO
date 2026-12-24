@@ -86,7 +86,6 @@ import { ReportPreviewService } from '../../../../../shared/report-preview/repor
 import { mensajeUsuarioSeguro } from '../../../../../shared/notification/user-message.util';
 import { MatricesRiesgosMitigacionComponent } from '../../components/matrices-riesgos-mitigacion/matrices-riesgos-mitigacion.component';
 import { EvaluacionDetalleDinamicoComponent } from '../../components/evaluacion-detalle-dinamico/evaluacion-detalle-dinamico.component';
-import { DynamicEvaluationProjectionDto } from '../../models/dynamic-evaluation-projection.models';
 
 type EstadoCargaWorkflow = 'LOADING' | 'SUCCESS_WITH_DATA' | 'SUCCESS_EMPTY' | 'ERROR';
 
@@ -619,12 +618,15 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   }
 
   valorProyeccion(campo: CampoFormulario): unknown {
-    const key = campo.clave.trim().toLocaleLowerCase('es-HN');
-    const id = campo.id?.trim().toLocaleLowerCase('es-HN');
+    const key = this.normalizarClaveContrato(campo.clave);
     const projected = this.proyeccionEvaluacion()?.secciones.flatMap(section => section.campos)
-      .find(field => field.clave.trim().toLocaleLowerCase('es-HN') === key
-        || ((id?.length ?? 0) > 0 && field.campoId.trim().toLocaleLowerCase('es-HN') === id));
+      .find(field => this.normalizarClaveContrato(field.clave) === key
+        || (campo.campoCanonicoId != null && field.campoCanonicoId === campo.campoCanonicoId));
     return projected?.valor ?? null;
+  }
+
+  private normalizarClaveContrato(value: string): string {
+    return value.toLocaleLowerCase('es-HN').replace(/[^a-z0-9]/g, '');
   }
 
   etiquetaEstadoProyeccion(campo: CampoFormulario): string {
