@@ -40,6 +40,8 @@ namespace RL.API.Tests.Features.MatricesRiesgos;
 public sealed class InstitutionalProjectionOracleIntegrationTests
 {
     private static readonly System.Text.Encoding WinAnsiEncoding = CreateWinAnsiEncoding();
+    private const long CanonicalSeedFamilyId = 9_000_000_000_001L;
+    private const long CanonicalSeedVersionId = 9_000_000_000_002L;
     private readonly ITestOutputHelper _output;
 
     public InstitutionalProjectionOracleIntegrationTests(ITestOutputHelper output) => _output = output;
@@ -1679,9 +1681,9 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
         await ExecuteAsync(connection, @"
             BEGIN
                 INSERT INTO RL_MR_FAMILIAS_FORMULARIO (FAM_ID, FAM_CODIGO, FAM_NOMBRE, FAM_DESCRIPCION, FAM_ACTIVO, FAM_PREDETERMINADA, FAM_FECHA_CREACION)
-                VALUES (1, 'FAM_SEMILLA_P6', 'Familia Semilla P6', 'Semilla fixture P6', 1, 1, SYSDATE);
+                VALUES (:fixtureFamilyId, 'FAM_SEMILLA_P6', 'Familia Semilla P6', 'Semilla fixture P6', 1, 1, SYSDATE);
             EXCEPTION WHEN DUP_VAL_ON_INDEX THEN NULL;
-            END;");
+            END;", ("fixtureFamilyId", CanonicalSeedFamilyId));
 
         string definitionJson = BuildCanonicalSeedVersionJson();
         string definitionHash = DynamicEvaluationProjectionMapper.ComputeCanonicalSha256(definitionJson);
@@ -1704,7 +1706,8 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                          source.VER_VERSION, source.VER_JSON, source.VER_HASH,
                          source.VER_ESTADO, source.VER_VIGENTE, SYSDATE, source.VER_USR_CREACION)",
             "fixtureJson", definitionJson,
-            ("fixtureId", 1L), ("fixtureFamilyId", 1L), ("fixtureCode", "VER_SEMILLA_P6"), ("fixtureVersion", 1),
+            ("fixtureId", CanonicalSeedVersionId), ("fixtureFamilyId", CanonicalSeedFamilyId),
+            ("fixtureCode", "VER_SEMILLA_P6"), ("fixtureVersion", 1),
             ("fixtureHash", definitionHash), ("fixtureState", "PUBLISHED"),
             ("fixtureIsCurrent", 1), ("fixtureUserId", 1));
     }
