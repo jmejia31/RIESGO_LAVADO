@@ -628,14 +628,14 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                     .OrderBy(section => section.Orden)
                     .SelectMany(section => section.Campos.OrderBy(field => field.Orden))
                     .ToArray();
-                var labelIndexes = new int[fields.Length];
                 int labelSearchStart = sectionIndex + 1;
                 for (int fieldIndex = 0; fieldIndex < fields.Length; fieldIndex++)
                 {
-                    labelIndexes[fieldIndex] = FindPdfTextItem(pdfTextItems, fields[fieldIndex].Etiqueta, labelSearchStart);
-                    Assert.True(labelIndexes[fieldIndex] >= 0,
+                    int labelEndIndex = FindPdfTextSequenceEndingAt(
+                        pdfTextItems, fields[fieldIndex].Etiqueta, labelSearchStart);
+                    Assert.True(labelEndIndex >= labelSearchStart,
                         $"PDF label missing or out of order for {projection.RiskCode}/{fields[fieldIndex].Clave}.");
-                    labelSearchStart = labelIndexes[fieldIndex] + 1;
+                    labelSearchStart = labelEndIndex + 1;
                 }
                 pdfSearchStart = labelSearchStart;
 
@@ -1074,6 +1074,26 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
     {
         for (int index = Math.Max(0, startIndex); index < items.Count; index++)
             if (string.Equals(items[index], expected, StringComparison.Ordinal)) return index;
+        return -1;
+    }
+
+    private static int FindPdfTextSequenceEndingAt(IReadOnlyList<string> items, string expected, int startIndex)
+    {
+        string compactExpected = CompactPdfText(expected);
+        if (compactExpected.Length == 0) return -1;
+
+        for (int start = Math.Max(0, startIndex); start < items.Count; start++)
+        {
+            var candidate = new StringBuilder();
+            for (int end = start; end < items.Count; end++)
+            {
+                candidate.Append(CompactPdfText(items[end]));
+                string compactCandidate = candidate.ToString();
+                if (string.Equals(compactCandidate, compactExpected, StringComparison.Ordinal)) return end;
+                if (!compactExpected.StartsWith(compactCandidate, StringComparison.Ordinal)) break;
+            }
+        }
+
         return -1;
     }
 
