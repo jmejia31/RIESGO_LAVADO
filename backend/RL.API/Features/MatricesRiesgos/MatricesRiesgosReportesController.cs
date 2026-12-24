@@ -43,7 +43,9 @@ public sealed class MatricesRiesgosReportesController : ControllerBase
                     new DynamicEvaluationProjectionReadRepository(database),
                     SharedDynamicMapper,
                     dynamicLogger ?? NullLogger<DynamicEvaluationProjectionService>.Instance,
-                    canonicalFields)
+                    canonicalFields ?? new DynamicCanonicalFieldProjectionService(
+                        new InstitutionalProjectionReadRepository(database),
+                        new InstitutionalProjectionMapper()))
                 : null);
         _relaciones = relaciones;
     }
