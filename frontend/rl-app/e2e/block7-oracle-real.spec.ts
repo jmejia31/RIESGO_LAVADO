@@ -66,7 +66,10 @@ function flattenDynamicProjection(projection: DynamicMatrixProjection): DynamicM
 }
 
 function expectedDynamicDisplay(field: DynamicMatrixField): string {
-  if (field.estado !== 'VALUE' && field.valor === null && field.valorVisible === null) {
+  const hasNoValue = field.valor === null || field.valor === undefined;
+  const hasNoVisibleValue = field.valorVisible === null || field.valorVisible === undefined
+    || field.valorVisible.trim().length === 0;
+  if (field.estado !== 'VALUE' && hasNoValue && hasNoVisibleValue) {
     return ({ EMPTY: 'Vacío', NULL: 'Sin valor (nulo)', NOT_APPLICABLE: 'No aplica',
       PENDING: 'Pendiente', ERROR: 'Error de integridad', NOT_CAPTURED: 'No capturado',
       LEGIT_BLANK: 'Sin dato', LEGIT_FORMULA_BLANK: 'Sin dato',
@@ -144,10 +147,6 @@ async function readPersistedVersionDefinition(request: APIRequestContext, versio
   const body = await response.json() as { datos?: { verJson?: string } };
   expect(body.datos?.verJson, `Persisted form version ${versionId} did not return VER_JSON`).toBeTruthy();
   return JSON.parse(body.datos!.verJson!) as PersistedMatrixDefinition;
-}
-
-function getCanonicalDynamicValue(projection: DynamicMatrixProjection, fieldId: number): unknown {
-  return flattenDynamicProjection(projection).find(field => field.campoCanonicoId === fieldId)?.valor;
 }
 
 function dynamicProjectionHash(projection: DynamicMatrixProjection): string {
@@ -480,6 +479,12 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
     aleEvaluacionId: evaluation.id, aleCodigo: 'BLOCK9-E2E-ACTIVE', aleIndicador: 'Señal activa de prueba', aleEstado: 'ACTIVO',
   } });
   expect(activeAlert.status(), await activeAlert.text()).toBe(200);
+  const activeAlertsRead = await request.get(`${monitoring}/evaluaciones/${evaluation.id}/alertas`);
+  expect(activeAlertsRead.status()).toBe(200);
+  const activeAlerts = (await activeAlertsRead.json() as { datos: Array<{ aleCodigo: string; aleIndicador: string; aleEstado: string }> }).datos;
+  expect(activeAlerts.find(alert => alert.aleCodigo === 'BLOCK9-E2E-ACTIVE')).toMatchObject({
+    aleIndicador: 'Señal activa de prueba', aleEstado: 'ACTIVO',
+  });
 
   const monitorFirst = await request.post(`${monitoring}/automonitoreo`, { data: {
     monEvaluacionId: evaluation.id, monEstadoRiesgo: 'VIGENTE', monEstadoContr: 'SE_MANTIENE', monResultado: 'Ciclo anterior de prueba',
@@ -490,7 +495,11 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   } });
   expect(monitorLatest.status(), await monitorLatest.text()).toBe(200);
   const monitorHistory = await request.get(`${monitoring}/evaluaciones/${evaluation.id}/automonitoreo`);
-  expect((await monitorHistory.json() as { datos: Array<{ monEstadoRiesgo: string }> }).datos[0]?.monEstadoRiesgo).toBe('Mitigado');
+  expect(monitorHistory.status()).toBe(200);
+  const monitorHistoryItems = (await monitorHistory.json() as { datos: Array<{ monEstadoRiesgo: string; monResultado: string }> }).datos;
+  expect(monitorHistoryItems[0]).toMatchObject({
+    monEstadoRiesgo: 'Mitigado', monResultado: 'Ciclo más reciente de prueba',
+  });
 
   const monitoringStates = ['SE_MANTIENE', 'NO_SE_MANTIENE', 'SE_MANTIENE', 'NO_SE_MANTIENE'];
   const monitoringEffectiveness = [30, 50, 85, 90];
@@ -559,6 +568,11 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   expect(block6.observacionesArea).toBe('OBS-AREA-BOTH');
   expect(block6.observacionesUgr).toBe('OBS-UGR-BOTH');
   expect(block6.controles).toHaveLength(4);
+  for (let index = 0; index < controlIds.length; index++) {
+    expect(block6.controles.find(control => control.controlId === controlIds[index])).toMatchObject({
+      estadoMonitoreo: monitoringStates[index], efectividadMonitoreo: monitoringEffectiveness[index],
+    });
+  }
   for (let index = 0; index < evidenceItems.length; index++)
     expect(block6.controles.find(control => control.controlId === controlIds[index])?.evidencias.map(item => item.id)).toContain(evidenceItems[index].eviId);
   const readMonitoringProjection = async () => {
@@ -568,33 +582,25 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
     assertDynamicProjectionMatchesPersistedDefinition(projection, fixture.definition);
     return projection;
   };
-  const monitoringProjection = await readMonitoringProjection();
-  expect(getCanonicalDynamicValue(monitoringProjection, 70)).toContain('Señal activa de prueba');
-  expect(getCanonicalDynamicValue(monitoringProjection, 71)).toBe('MITIGADO');
-  expect(getCanonicalDynamicValue(monitoringProjection, 72)).toBe('1. SE_MANTIENE\n2. NO_SE_MANTIENE');
-  expect(getCanonicalDynamicValue(monitoringProjection, 73)).toBe('1. 30%\n2. 50%');
-  expect(getCanonicalDynamicValue(monitoringProjection, 74)).toBe(`1. ${block9EvidenceName('evidence-preventive-a.pdf')}\n2. ${block9EvidenceName('evidence-preventive-b.pdf')}`);
-  expect(getCanonicalDynamicValue(monitoringProjection, 75)).toBe('SE_MANTIENE');
-  expect(getCanonicalDynamicValue(monitoringProjection, 76)).toBe(85);
-  expect(getCanonicalDynamicValue(monitoringProjection, 77)).toBe(block9EvidenceName('evidence-detective.pdf'));
-  expect(getCanonicalDynamicValue(monitoringProjection, 78)).toBe('NO_SE_MANTIENE');
-  expect(getCanonicalDynamicValue(monitoringProjection, 79)).toBe(90);
-  expect(getCanonicalDynamicValue(monitoringProjection, 80)).toBe(block9EvidenceName('evidence-corrective.pdf'));
-  expect(getCanonicalDynamicValue(monitoringProjection, 81)).toBe('OBS-AREA-BOTH');
-  expect(getCanonicalDynamicValue(monitoringProjection, 82)).toBe('OBS-UGR-BOTH');
+  // Monitoring/alert data is verified by its own API above. The matrix projection
+  // must contain only fields declared by this fixture's persisted form version.
+  await readMonitoringProjection();
 
   const monitoringUiPage = await page.context().newPage();
   await monitoringUiPage.setViewportSize({ width: 1280, height: 900 });
   await installNonCriticalFixtures(monitoringUiPage, fixture, evaluation);
   await monitoringUiPage.goto('/matrices-riesgos');
   await expect(monitoringUiPage.getByRole('heading', { name: 'Evaluaciones de Riesgo' })).toBeVisible();
-  await monitoringUiPage.locator('button[title^="Editar evaluaci"]').click();
-  const monitoringBlocks = monitoringUiPage.locator('nav[aria-label^="Bloques funcionales"]');
-  await expect(monitoringBlocks.getByRole('button')).toHaveCount(fixture.definition.secciones.length);
+  await monitoringUiPage.getByRole('button', { name: 'Monitoreo', exact: true }).click();
+  await expect(monitoringUiPage.getByRole('heading', { name: 'Monitoreo operativo' })).toBeVisible();
+  const monitoringEvaluationSelect = monitoringUiPage.getByRole('combobox', { name: 'Evaluación', exact: true });
+  await monitoringEvaluationSelect.click();
+  const monitoringEvaluationOption = monitoringUiPage.getByRole('option').filter({ hasText: `#${evaluation.id} ·` });
+  await expect(monitoringEvaluationOption).toHaveCount(1);
   const matrixBlock6Read = monitoringUiPage.waitForResponse(response =>
     response.request().method() === 'GET'
     && new URL(response.url()).pathname === `/api/matrices-riesgos/monitoreo/evaluaciones/${evaluation.id}/bloque6`);
-  await monitoringBlocks.getByRole('button').nth(fixture.definition.secciones.length - 1).click();
+  await monitoringEvaluationOption.click();
   expect((await matrixBlock6Read).status()).toBe(200);
   const matrixUploader = monitoringUiPage.getByRole('button', { name: `Evidencias del Control #${controlIds[0]}` });
   await expect(matrixUploader).toBeVisible();
@@ -642,12 +648,7 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   expect(firstControl).not.toHaveProperty('estadoMonitoreo');
   expect(firstControl).not.toHaveProperty('efectividadMonitoreo');
   expect(monitoringWithGap.controles.find(control => control.controlId === controlIds[1])?.efectividadMonitoreo).toBe(0);
-  const projectionWithGap = await readMonitoringProjection();
-  expect(projectionWithGap.find(field => field.fieldNumber === 72)?.value).toBe('2. NO_SE_MANTIENE');
-  expect(projectionWithGap.find(field => field.fieldNumber === 73)?.value).toBe('2. 0%');
-  expect(projectionWithGap.find(field => field.fieldNumber === 74)?.value).toBe(
-    `1. ${block9EvidenceName('evidence-preventive-a.pdf')}, ${block9EvidenceName('ui-control-evidence.pdf')}\n2. ${block9EvidenceName('evidence-preventive-b.pdf')}`,
-  );
+  await readMonitoringProjection();
 
   const matrixUiUnlink = await request.delete(`${evidenceApi}/vinculos`, {
     data: { evidenciaId: matrixUiEvidenceId, tipoEntidad: 'control', entidadId: controlIds[0] },
@@ -715,46 +716,31 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   expect(projectionResponse.ok(), `Projection HTTP ${projectionResponse.status()}: ${projectionBody.slice(0, 1000)}`).toBeTruthy();
   const projection = (JSON.parse(projectionBody) as { datos: DynamicMatrixProjection }).datos;
   assertDynamicProjectionMatchesPersistedDefinition(projection, fixture.definition);
-  expect(getCanonicalDynamicValue(projection, 41)).toBe(2);
-  expect(getCanonicalDynamicValue(projection, 43)).toBe(5);
-  expect(getCanonicalDynamicValue(projection, 42)).toBe(
-    '1.1 Actividad E2E A1 preparada\n1.2 Actividad E2E A2\n2.1 Actividad E2E B1\n2.2 Actividad E2E B2\n2.3 Actividad E2E B3',
-  );
-  expect(getCanonicalDynamicValue(projection, 40)).toEqual([
-    { planOrdinalIndex: 1, value: 'Plan E2E A actualizado', state: 'VALUE' },
-    { planOrdinalIndex: 2, value: 'Plan E2E B', state: 'VALUE' },
+  const plansAfterApi = await request.get(`${api}/evaluaciones/${evaluation.id}/planes`);
+  expect(plansAfterApi.status()).toBe(200);
+  const persistedPlans = (await plansAfterApi.json() as { datos: Array<{
+    plaDescripcion: string; plaAvance: number; plaPresupuesto: number; plaFechaInicio: string; plaFechaFin: string;
+    plaEstado: string; plaMonitoreoSeguimiento: string; plaResponsables: string; plaRecursos: string;
+  }> }).datos;
+  expect(persistedPlans.map(plan => [plan.plaDescripcion, plan.plaResponsables])).toEqual([
+    ['Plan E2E A actualizado', 'Responsable A'], ['Plan E2E B', 'Responsable B'],
   ]);
-  expect(getCanonicalDynamicValue(projection, 45)).toEqual([
-    { planOrdinalIndex: 1, value: 'Responsable A', state: 'VALUE' },
-    { planOrdinalIndex: 2, value: 'Responsable B', state: 'VALUE' },
+  expect(persistedPlans[0]).toMatchObject({
+    plaAvance: 10, plaPresupuesto: 1100, plaEstado: 'EN_PROCESO',
+    plaMonitoreoSeguimiento: 'Seguimiento Responsable A actualizado', plaRecursos: 'Recursos A',
+  });
+  expect(persistedPlans.map(plan => [plan.plaFechaInicio.slice(0, 10), plan.plaFechaFin.slice(0, 10)])).toEqual([
+    ['2026-01-01', '2026-02-28'], ['2026-03-01', '2026-04-30'],
   ]);
-  for (const fieldNumber of [44, 46, 47, 48, 49]) {
-    expect(getCanonicalDynamicValue(projection, fieldNumber)).toMatchObject([
-      { planOrdinalIndex: 1 },
-      { planOrdinalIndex: 2 },
-    ]);
-  }
-  expect(getCanonicalDynamicValue(projection, 44)).toEqual([
-    { planOrdinalIndex: 1, value: 'Seguimiento Responsable A actualizado', state: 'VALUE' },
-    { planOrdinalIndex: 2, value: 'Seguimiento Responsable B', state: 'VALUE' },
-  ]);
-  expect(getCanonicalDynamicValue(projection, 49)).toEqual([
-    { planOrdinalIndex: 1, value: 1100, state: 'VALUE' },
-    { planOrdinalIndex: 2, value: 2000, state: 'VALUE' },
-  ]);
-  expect(getCanonicalDynamicValue(projection, 48)).toEqual([
-    { planOrdinalIndex: 1, value: 'Recursos A', state: 'VALUE' },
-    { planOrdinalIndex: 2, value: 'Recursos Responsable B', state: 'VALUE' },
-  ]);
-  for (const fieldNumber of [46, 47]) {
-    const dates = getCanonicalDynamicValue(projection, fieldNumber) as Array<{ planOrdinalIndex: number; value: string }>;
-    expect(dates.map(item => [item.planOrdinalIndex, new Date(item.value).toISOString().slice(0, 10)])).toEqual(
-      fieldNumber === 46 ? [[1, '2026-01-01'], [2, '2026-03-01']] : [[1, '2026-02-28'], [2, '2026-04-30']],
-    );
-  }
+  const activitiesAfterUi = await request.get(`${api}/planes/${planA}/actividades`);
+  expect(activitiesAfterUi.status()).toBe(200);
+  expect((await activitiesAfterUi.json() as { datos: Array<{ actDescripcion: string }> }).datos.map(item => item.actDescripcion))
+    .toEqual(['Actividad E2E A1 preparada', 'Actividad E2E A2']);
   expect([...criticalResponses].some(value => value.startsWith('GET /api/matrices-riesgos/evaluaciones/{id}/proyeccion'))).toBeTruthy();
   expect([...criticalResponses].some(value => value.startsWith('GET /api/matrices-riesgos/evaluaciones/{id}'))).toBeTruthy();
 
+  const block4Read = pageA.waitForResponse(response => response.request().method() === 'GET'
+    && new URL(response.url()).pathname === `/api/matrices-riesgos/mitigacion/evaluaciones/${evaluation.id}/planes`);
   const pageAEditRead = pageA.waitForResponse(response => response.request().method() === 'GET'
     && new URL(response.url()).pathname === `/api/matrices-riesgos/evaluaciones/${evaluation.id}`);
   await pageA.locator('button[title^="Editar evaluaci"]').click();
@@ -766,12 +752,8 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   await pageA.keyboard.press('Enter');
   await expect(firstBlock).toHaveAttribute('aria-current', 'step');
 
-  const mitigationBlock = blockNavigation.getByRole('button').nth(3);
-  const block4Read = pageA.waitForResponse(response => response.request().method() === 'GET'
-    && new URL(response.url()).pathname === `/api/matrices-riesgos/mitigacion/evaluaciones/${evaluation.id}/planes`);
-  await mitigationBlock.click();
   expect((await block4Read).status()).toBe(200);
-  await expect(pageA.getByRole('heading', { name: 'Planes de mitigación' })).toBeVisible();
+  await expect(pageA.getByRole('button', { name: 'Editar plan y actividades' }).first()).toBeVisible();
   await pageA.screenshot({ path: testInfo.outputPath('mitigation-plans-desktop.png'), fullPage: true });
   await pageA.getByRole('button', { name: 'Editar plan y actividades' }).first().click();
   await expect(pageA.locator('#plan-descripcion')).toHaveValue('Plan E2E A actualizado');
@@ -812,11 +794,24 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   const browserProjectionResponse = await request.get(`http://localhost:5043/api/matrices-riesgos/evaluaciones/${evaluation.id}/proyeccion`);
   expect(browserProjectionResponse.ok()).toBeTruthy();
   const browserProjection = (await browserProjectionResponse.json() as { datos: DynamicMatrixProjection }).datos;
-  expect(getCanonicalDynamicValue(browserProjection, 41)).toBe(2);
-  expect(getCanonicalDynamicValue(browserProjection, 43)).toBe(5);
-  expect(getCanonicalDynamicValue(browserProjection, 42)).toBe(
-    '1.1 Actividad E2E A1 actualizada\n1.2 Actividad E2E A2\n2.1 Actividad E2E B1\n2.2 Actividad E2E B2\n2.3 Actividad E2E B3',
-  );
+  assertDynamicProjectionMatchesPersistedDefinition(browserProjection, fixture.definition);
+  const persistedActivitiesAfterBrowser = await request.get(`${api}/planes/${planA}/actividades`);
+  expect(persistedActivitiesAfterBrowser.status()).toBe(200);
+  expect((await persistedActivitiesAfterBrowser.json() as { datos: Array<{ actDescripcion: string }> }).datos.map(item => item.actDescripcion))
+    .toEqual(['Actividad E2E A1 actualizada', 'Actividad E2E A2']);
+  const persistedPlansAfterBrowser = await request.get(`${api}/evaluaciones/${evaluation.id}/planes`);
+  expect(persistedPlansAfterBrowser.status()).toBe(200);
+  const updatedPlans = (await persistedPlansAfterBrowser.json() as { datos: Array<{
+    plaDescripcion: string; plaAvance: number; plaPresupuesto: number; plaFechaInicio: string; plaFechaFin: string;
+    plaEstado: string; plaMonitoreoSeguimiento: string; plaResponsables: string; plaRecursos: string;
+  }> }).datos;
+  expect(updatedPlans[0]).toMatchObject({
+    plaDescripcion: 'Plan E2E A actualizado', plaAvance: 10, plaPresupuesto: 1100,
+    plaEstado: 'EN_PROCESO', plaMonitoreoSeguimiento: 'Seguimiento Responsable A actualizado',
+    plaResponsables: 'Responsable A', plaRecursos: 'Recursos A',
+  });
+  expect([updatedPlans[0].plaFechaInicio.slice(0, 10), updatedPlans[0].plaFechaFin.slice(0, 10)])
+    .toEqual(['2026-01-01', '2026-02-28']);
 
   await pageA.locator('dialog[aria-labelledby="titulo-modal-editar"] button[aria-label^="Cerrar"]').click();
   await expect(pageA.locator('#panel-evaluaciones [aria-label="Ver Matriz completa"]')).toHaveCount(0);
@@ -874,21 +869,16 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   expect(persistedBody.evaDataJson).toContain('Editor A');
   expect(persistedBody.evaDataJson).not.toContain('Editor B stale');
 
-  const pageAEditDialog = pageA.locator('dialog[aria-labelledby="titulo-modal-editar"]');
-  if (await pageAEditDialog.isVisible()) {
-    await pageAEditDialog.locator('button[aria-label="Cerrar edición"]').click();
-  }
-  const pageAEvaluationRead = pageA.waitForResponse(response => response.request().method() === 'GET'
-    && new URL(response.url()).pathname === `/api/matrices-riesgos/evaluaciones/${evaluation.id}`);
-  await pageA.locator('button[title^="Editar evaluaci"]').click();
-  expect((await pageAEvaluationRead).status()).toBe(200);
-  await expect(pageAEditDialog).toBeVisible();
-  const pageAMonitoringBlocks = pageAEditDialog.locator('nav[aria-label^="Bloques funcionales"]');
-  await expect(pageAMonitoringBlocks.getByRole('button')).toHaveCount(persistedSectionCount(fixture.definition));
+  await pageA.getByRole('button', { name: 'Monitoreo', exact: true }).click();
+  await expect(pageA.getByRole('heading', { name: 'Monitoreo operativo' })).toBeVisible();
+  const pageAMonitoringEvaluationSelect = pageA.getByRole('combobox', { name: 'Evaluación', exact: true });
+  await pageAMonitoringEvaluationSelect.click();
+  const pageAMonitoringEvaluationOption = pageA.getByRole('option').filter({ hasText: `#${evaluation.id} ·` });
+  await expect(pageAMonitoringEvaluationOption).toHaveCount(1);
   const pageABlock6Read = pageA.waitForResponse(response =>
     response.request().method() === 'GET'
     && new URL(response.url()).pathname === `/api/matrices-riesgos/monitoreo/evaluaciones/${evaluation.id}/bloque6`);
-  await pageAMonitoringBlocks.getByRole('button').nth(5).click();
+  await pageAMonitoringEvaluationOption.click();
   expect((await pageABlock6Read).status()).toBe(200);
   await expect(pageA.getByRole('heading', { name: 'Controles monitoreados y evidencias' })).toBeVisible();
   await expect(pageA.getByText('Control E2E A', { exact: true })).toBeVisible();
@@ -909,10 +899,16 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   await expect(areaSaveNotification).toContainText('Observaciones del Área guardadas.');
   await areaSaveNotification.getByRole('button', { name: 'Aceptar' }).click();
   await expect(areaObservations).toHaveValue('OBS-AREA-BROWSER');
+  const finalMonitoringRead = await request.get(`${monitoring}/evaluaciones/${evaluation.id}/bloque6`);
+  expect(finalMonitoringRead.status()).toBe(200);
+  expect((await finalMonitoringRead.json() as { datos: { observacionesArea: string; observacionesUgr: string } }).datos)
+    .toMatchObject({ observacionesArea: 'OBS-AREA-BROWSER', observacionesUgr: 'OBS-UGR-BOTH' });
   const finalMonitoringProjection = await request.get(`http://localhost:5043/api/matrices-riesgos/evaluaciones/${evaluation.id}/proyeccion`);
-  const finalProjectionBody = (await finalMonitoringProjection.json() as { datos: DynamicMatrixProjection }).datos;
-  expect(getCanonicalDynamicValue(finalProjectionBody, 81)).toBe('OBS-AREA-BROWSER');
-  expect(getCanonicalDynamicValue(finalProjectionBody, 82)).toBe('OBS-UGR-BOTH');
+  expect(finalMonitoringProjection.status()).toBe(200);
+  assertDynamicProjectionMatchesPersistedDefinition(
+    (await finalMonitoringProjection.json() as { datos: DynamicMatrixProjection }).datos,
+    fixture.definition,
+  );
   const auditResponse = await request.get('http://localhost:5043/__e2e/audit');
   expect(auditResponse.ok()).toBeTruthy();
   const auditRows = await auditResponse.json() as Array<{ table: string; action: string; count: number }>;

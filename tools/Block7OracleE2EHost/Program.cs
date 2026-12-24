@@ -100,7 +100,7 @@ string dirtyPublishFamilyCode = $"P0_DIRTY_PUBLISH_{stamp}";
 string riskCode = canonicalRisks[0].Code;
 string ruleCode = $"B7-E2E-RULE-{stamp}";
 string lifecycleRuleCode = $"H08-LIFECYCLE-{stamp}";
-string definition = CreateDefinition(ruleCode);
+string definition = CreateDefinition(ruleCode, includeMitigationComponent: true);
 string definitionHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(definition))).ToLowerInvariant();
 // The version identity is the form code. Keep the independent calculation rule
 // code in the rule reference while matching codigoFormulario to VER_CODIGO.
@@ -997,35 +997,34 @@ static async Task<OracleConnection> OpenOracleWithRetryAsync(string connectionSt
     throw new InvalidOperationException("Disposable Oracle XE did not accept the Block 7 browser fixture connection.", lastError);
 }
 
-static string CreateDefinition(string ruleCode, string formCode = "BLOCK7_E2E") => JsonSerializer.Serialize(new
+static string CreateDefinition(string ruleCode, string formCode = "BLOCK7_E2E", bool includeMitigationComponent = false)
 {
-    codigoFormulario = formCode,
-    nombreFormulario = "Block 7 Oracle E2E",
-    reglaCalculo = new { codigo = ruleCode, version = "1" },
-    secciones = new[]
+    List<object> fields =
+    [
+        new { clave = "area_principal", etiqueta = "Área principal", tipo = "texto", obligatorio = false },
+        new { clave = "dueno_riesgo", etiqueta = "Dueño del riesgo", tipo = "texto", obligatorio = false },
+        new { clave = "amenazas_gtic", etiqueta = "Amenazas", tipo = "texto-largo", obligatorio = false },
+        new { clave = "vulnerabilidades_gtic", etiqueta = "Vulnerabilidades", tipo = "texto-largo", obligatorio = false },
+        new { clave = "activos_informacion_gtic", etiqueta = "Activos de información", tipo = "texto-largo", obligatorio = false },
+        new { clave = "frecuencia_inherente", etiqueta = "Frecuencia inherente", tipo = "numero", obligatorio = true },
+        new { clave = "impacto_inherente", etiqueta = "Impacto inherente", tipo = "numero", obligatorio = true },
+        new { clave = "controles_preventivo", etiqueta = "Efectividad preventiva", tipo = "numero", obligatorio = true },
+        new { clave = "controles_detectivo", etiqueta = "Efectividad detectiva", tipo = "numero", obligatorio = true },
+        new { clave = "controles_correctivo", etiqueta = "Efectividad correctiva", tipo = "numero", obligatorio = true },
+        new { clave = "frecuencia_residual", etiqueta = "Frecuencia residual", tipo = "numero", obligatorio = true },
+        new { clave = "impacto_residual", etiqueta = "Impacto residual", tipo = "numero", obligatorio = true }
+    ];
+    if (includeMitigationComponent)
+        fields.Add(new { clave = "planes_mitigacion", etiqueta = "Planes de mitigación", tipo = "mitigacion-vinculada", obligatorio = false });
+
+    return JsonSerializer.Serialize(new
     {
-        new
-        {
-            clave = "identificacion",
-            titulo = "Identificación del riesgo",
-            campos = new object[]
-            {
-                new { clave = "area_principal", etiqueta = "Área principal", tipo = "texto", obligatorio = false },
-                new { clave = "dueno_riesgo", etiqueta = "Dueño del riesgo", tipo = "texto", obligatorio = false },
-                new { clave = "amenazas_gtic", etiqueta = "Amenazas", tipo = "texto-largo", obligatorio = false },
-                new { clave = "vulnerabilidades_gtic", etiqueta = "Vulnerabilidades", tipo = "texto-largo", obligatorio = false },
-                new { clave = "activos_informacion_gtic", etiqueta = "Activos de información", tipo = "texto-largo", obligatorio = false },
-                new { clave = "frecuencia_inherente", etiqueta = "Frecuencia inherente", tipo = "numero", obligatorio = true },
-                new { clave = "impacto_inherente", etiqueta = "Impacto inherente", tipo = "numero", obligatorio = true },
-                new { clave = "controles_preventivo", etiqueta = "Efectividad preventiva", tipo = "numero", obligatorio = true },
-                new { clave = "controles_detectivo", etiqueta = "Efectividad detectiva", tipo = "numero", obligatorio = true },
-                new { clave = "controles_correctivo", etiqueta = "Efectividad correctiva", tipo = "numero", obligatorio = true },
-                new { clave = "frecuencia_residual", etiqueta = "Frecuencia residual", tipo = "numero", obligatorio = true },
-                new { clave = "impacto_residual", etiqueta = "Impacto residual", tipo = "numero", obligatorio = true }
-            }
-        }
-    }
-});
+        codigoFormulario = formCode,
+        nombreFormulario = "Block 7 Oracle E2E",
+        reglaCalculo = new { codigo = ruleCode, version = "1" },
+        secciones = new[] { new { clave = "identificacion", titulo = "Identificación del riesgo", campos = fields } }
+    });
+}
 
 static async Task EnsureFixtureAsync(OracleConnection connection)
 {
