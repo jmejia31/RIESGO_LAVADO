@@ -1456,7 +1456,7 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             string answers = BuildAnswersJson();
             string calculations = BuildCalculationsJson();
             await ExecuteAsync(connection, "INSERT INTO RL_MR_RIESGOS VALUES (:id,:code,'Fixture','Fixture risk',1,:usr,SYSDATE)", ("id",riskId),("code",riskCode),("usr",userId));
-            await ExecuteAsync(connection, "INSERT INTO RL_MR_EVALUACIONES_RIESGO (EVA_ID,EVA_RIESGO_ID,EVA_VERSION_ID,EVA_DATOS_JSON,EVA_CALCULOS_JSON,EVA_FECHA_REGISTRO,EVA_USR_REGISTRO,EVA_VERSION_ROW,EVA_ACTIVO) VALUES (:id,:risk,1,:answers,:calc,:fixtureDate,:usr,1,1)", ("id",evaluationId),("risk",riskId),("answers",answers),("calc",calculations),("fixtureDate",baseDate),("usr",userId));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_EVALUACIONES_RIESGO (EVA_ID,EVA_RIESGO_ID,EVA_VERSION_ID,EVA_DATOS_JSON,EVA_CALCULOS_JSON,EVA_FECHA_REGISTRO,EVA_USR_REGISTRO,EVA_VERSION_ROW,EVA_ACTIVO) VALUES (:id,:risk,:version,:answers,:calc,:fixtureDate,:usr,1,1)", ("id",evaluationId),("risk",riskId),("version",CanonicalSeedVersionId),("answers",answers),("calc",calculations),("fixtureDate",baseDate),("usr",userId));
             // The legacy summary columns are VARCHAR2(20); canonical display labels come from EVA_CALCULOS_JSON.
             await ExecuteAsync(connection, "INSERT INTO RL_MR_PROYECCIONES_EVALUACION VALUES (:id,:eva,:code,'Fixture Area',3,1,'BAJO','NO SIGNIFICATIVO','Mitigar','BORRADOR','Owner',:fixtureDate)", ("id",stamp+201),("eva",evaluationId),("code",riskCode),("fixtureDate",baseDate));
             foreach (long id in new[] { controlA, controlB, controlC })
@@ -1516,7 +1516,7 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             await app.StartAsync();
             string address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
             using var http = new HttpClient { BaseAddress = new Uri(address) };
-            using HttpResponseMessage httpResponse = await http.GetAsync($"/api/matrices-riesgos/evaluaciones/{evaluationId}/proyeccion-institucional");
+            using HttpResponseMessage httpResponse = await http.GetAsync($"/api/matrices-riesgos/evaluaciones/{evaluationId}/proyeccion");
             Assert.Equal(System.Net.HttpStatusCode.OK,httpResponse.StatusCode);
             string serialized = await httpResponse.Content.ReadAsStringAsync();
             using JsonDocument json = JsonDocument.Parse(serialized);
@@ -1549,7 +1549,7 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                 await ExecuteAsync(connection,
                     "INSERT INTO RL_MR_FLUJOS_EVALUACION VALUES (:id,:eva,:state,'projection read state coverage',:usr,:eventDate)",
                     ("id", stamp + 700 + availableStates), ("eva", evaluationId), ("state", state), ("usr", userId), ("eventDate", baseDate.AddDays(availableStates + 1)));
-                using HttpResponseMessage stateResponse = await http.GetAsync($"/api/matrices-riesgos/evaluaciones/{evaluationId}/proyeccion-institucional");
+                using HttpResponseMessage stateResponse = await http.GetAsync($"/api/matrices-riesgos/evaluaciones/{evaluationId}/proyeccion");
                 Assert.Equal(System.Net.HttpStatusCode.OK, stateResponse.StatusCode);
                 using JsonDocument stateBody = JsonDocument.Parse(await stateResponse.Content.ReadAsStringAsync());
                 JsonElement stateProjection = stateBody.RootElement.GetProperty("datos");
