@@ -74,7 +74,7 @@ function expectedDynamicDisplay(field: DynamicMatrixField): string {
       ABSENT_CONTROL_PROJECTED: 'Sin controles registrados' } as Record<string, string>)[field.estado]
       ?? field.estado;
   }
-  if (field.valorVisible !== null) {
+  if (field.valorVisible !== null && field.valorVisible !== undefined) {
     return Array.isArray(field.valor) && field.cardinalidad === 'MULTIPLE'
       ? field.valorVisible.split(',').map(value => value.trim()).filter(Boolean).join('\n')
       : field.valorVisible;
@@ -327,12 +327,6 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   expect(fixtureResponse.ok()).toBeTruthy();
   const fixture = await fixtureResponse.json() as Fixture;
   const expectsCalculationPreview = hasConfiguredCalculations(fixture.definition);
-  expectHttpResponse({
-    status: 409,
-    method: 'PUT',
-    pathIncludes: '/borrador',
-    reason: 'The stale concurrent browser editor is expected to be rejected.',
-  });
   if (expectsCalculationPreview) {
     expectRequestFailure({
       method: 'POST',
@@ -867,6 +861,8 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   const confirmSaveB = pageB.getByRole('button', { name: 'Sí, guardar borrador' });
   await expect(confirmSaveB).toBeVisible();
   await confirmSaveB.click();
+  // This intentional 409 is asserted on the separate pageB response below;
+  // the automatic telemetry fixture observes only the test's primary page.
   expect((await saveB).status()).toBe(409);
   await expect(pageB.getByText(/modificada por otra sesión o usuario/i).first()).toBeVisible();
   await expect(pageB.getByLabel('Área principal')).toHaveValue('Editor B stale');
