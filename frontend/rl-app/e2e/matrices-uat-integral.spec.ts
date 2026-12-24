@@ -549,6 +549,7 @@ test('Editar Evaluación presenta acciones de footer icon-only, accesibles y vis
   const previous = footer.getByRole('button', { name: 'Ir a la sección anterior' });
   const next = footer.getByRole('button', { name: 'Continuar a la siguiente sección' });
   await expect(footer.locator('button')).toHaveCount(4);
+  await expect(modal.locator('[data-evaluation-dynamic-tabs="edit"] button')).toHaveCount(1);
 
   for (const [button, title] of [[cancel, 'Cancelar edición de evaluación'], [save, 'Guardar borrador'],
     [previous, 'Ir a la sección anterior'], [next, 'Continuar a la siguiente sección']] as const) {
@@ -569,7 +570,8 @@ test('Editar Evaluación presenta acciones de footer icon-only, accesibles y vis
   await expect(save).toBeEnabled();
   await expect(previous).toBeDisabled();
   await expect(previous).toBeVisible();
-  await expect(next).toBeEnabled();
+  // The default UAT fixture declares exactly one section, so no next section exists.
+  await expect(next).toBeDisabled();
   await expect(cancel.locator('app-action-icon')).toHaveAttribute('action', 'cancel');
   await expect(save.locator('app-action-icon')).toHaveAttribute('action', 'save');
   await expect(previous.locator('app-action-icon')).toHaveAttribute('action', 'back');
@@ -793,8 +795,9 @@ test('UAT expone desde Consolidado la proyección dinámica exacta y conserva su
   await expect(persistedCalculations).toBeVisible();
   for (let index = 0; index < calculationKeys.length; index++) {
     const key = calculationKeys[index];
-    const entry = persistedCalculations.locator('div').filter({ has: persistedCalculations.getByText(key, { exact: true }) });
-    await expect(entry).toContainText(expectedAuxiliaryValues[index]);
+    const label = persistedCalculations.getByText(key, { exact: true });
+    await expect(label).toBeVisible();
+    await expect(label.locator('xpath=following-sibling::dd')).toHaveText(expectedAuxiliaryValues[index]);
     await expect(detail.locator(`[data-dynamic-field="${key}"]`)).toContainText(expectedAuxiliaryValues[index]);
   }
   await expect(detail.locator('[data-matrix-field], [data-matrix-block], [data-matrix-field-definition]')).toHaveCount(0);

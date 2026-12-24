@@ -664,6 +664,8 @@ test('navega entre secciones dinámicas sin guardar y solo persiste con Guardar 
   expect(JSON.parse(payload.evaDataJson)).toEqual({
     area_principal: 'Tecnología',
     dueno_riesgo: 'Gerencia de Tecnología',
+    campo_seccion_2: null,
+    campo_seccion_3: null,
   });
   expect(payload.evaDataCalcJson).toBe('{}');
 
@@ -755,8 +757,9 @@ test('el editor de evaluación no causa overflow horizontal en escritorio ni mó
   await page.goto('/matrices-riesgos');
   await page.getByTitle('Editar evaluación').first().click();
   const sectionTabs = page.locator('[data-evaluation-dynamic-tabs="edit"] button');
+  await expect(sectionTabs).toHaveCount(4);
   const sectionCount = await sectionTabs.count();
-  expect(sectionCount).toBeGreaterThan(1);
+  expect(sectionCount).toBe(4);
 
   for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport);
