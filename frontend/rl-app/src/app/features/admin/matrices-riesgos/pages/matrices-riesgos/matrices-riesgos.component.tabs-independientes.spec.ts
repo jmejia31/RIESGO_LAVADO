@@ -373,7 +373,7 @@ describe('MatricesRiesgosComponent — pestañas y cargas independientes', () =>
         descripcion: null,
         campos: configuredFields.map(field => ({
           campoId: `campo-${field.ordinal}`,
-          clave: field.key,
+          clave: field.key ?? `campo-${field.ordinal}`,
           etiqueta: field.label,
           campoCanonicoId: field.ordinal,
           tipo: 'texto',
@@ -403,7 +403,9 @@ describe('MatricesRiesgosComponent — pestañas y cargas independientes', () =>
     const root = fixture.nativeElement as HTMLElement;
     const fields = Array.from(root.querySelectorAll('[data-matrix-view="complete"] [data-dynamic-field]'));
     expect(fields).toHaveLength(19);
-    expect(fields.map(field => field.getAttribute('data-dynamic-field'))).toEqual(configuredFields.map(field => field.key));
+    expect(fields.map(field => field.getAttribute('data-dynamic-field'))).toEqual(
+      configuredFields.map(field => field.key ?? `campo-${field.ordinal}`)
+    );
     const visibleLabels = fields.map(field => field.querySelector('dt span')?.textContent?.trim());
     expect(visibleLabels).toEqual(configuredFields.map(field => field.label));
     expect(fields[0].textContent).not.toContain('101');
