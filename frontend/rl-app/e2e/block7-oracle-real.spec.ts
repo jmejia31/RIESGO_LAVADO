@@ -12,6 +12,7 @@ type DynamicMatrixField = {
   etiqueta: string;
   tipo: string;
   orden: number;
+  esCalculado: boolean;
   visible: boolean;
   cardinalidad: string;
   valor: unknown;
@@ -37,19 +38,36 @@ async function aceptarNotificacionInstitucional(page: Page, mensaje: string): Pr
   await expect(notification).toHaveCount(0);
 }
 
+function isConfiguredCalculatedField(field: PersistedMatrixField): boolean {
+  const kind = String(field['tipo'] ?? field['type'] ?? '').trim().toLowerCase();
+  if (kind === 'formula' || field['esCalculado'] === true || field['calculado'] === true) return true;
+  return ['formulaCodigo', 'formulaId', 'formulaVersionId', 'formula'].some(key => {
+    const binding = field[key];
+    return typeof binding === 'string' ? binding.trim().length > 0 : typeof binding === 'number' && binding > 0;
+  });
+}
+
 function hasConfiguredCalculations(definition: Fixture['definition']): boolean {
   const root = definition['definicionFormulario'];
   const form = root !== null && typeof root === 'object' && !Array.isArray(root)
     ? root as PersistedMatrixDefinition
     : definition;
-  return (form.secciones ?? []).some(section => (section.campos ?? []).some(field => {
-    const kind = String(field['tipo'] ?? field['type'] ?? '').trim().toLowerCase();
-    if (kind === 'formula' || field['esCalculado'] === true || field['calculado'] === true) return true;
-    return ['formulaCodigo', 'formulaId', 'formulaVersionId', 'formula'].some(key => {
-      const binding = field[key];
-      return typeof binding === 'string' ? binding.trim().length > 0 : typeof binding === 'number' && binding > 0;
-    });
-  }));
+  return (form.secciones ?? []).some(section => (section.campos ?? []).some(isConfiguredCalculatedField));
+}
+
+function findPersistedFieldForProjection(
+  definition: PersistedMatrixDefinition,
+  projectedField: DynamicMatrixField,
+): PersistedMatrixField | undefined {
+  const root = definition['definicionFormulario'];
+  const form = root !== null && typeof root === 'object' && !Array.isArray(root)
+    ? root as PersistedMatrixDefinition
+    : definition;
+  return (form.secciones ?? []).flatMap(section => section.campos ?? []).find(field => {
+    const canonicalId = Number(field['campoCanonicoId'] ?? field['canonicalFieldId']);
+    if (Number.isFinite(canonicalId) && canonicalId > 0 && canonicalId === projectedField.campoCanonicoId) return true;
+    return [field.clave, field['key'], field.id].some(key => typeof key === 'string' && key === projectedField.clave);
+  });
 }
 
 function persistedSectionCount(definition: Fixture['definition']): number {
@@ -856,8 +874,14 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   const confirmSaveB = pageB.getByRole('button', { name: 'Sí, guardar borrador' });
   await expect(confirmSaveB).toBeVisible();
   await confirmSaveB.click();
-  // This intentional 409 is asserted on the separate pageB response below;
-  // the automatic telemetry fixture observes only the test's primary page.
+  // The context-wide telemetry fixture observes pageB too; declare the exact
+  // optimistic-concurrency conflict while retaining the response and stale-data assertions.
+  expectHttpResponse({
+    status: 409,
+    method: 'PUT',
+    path: `/api/matrices-riesgos/evaluaciones/${evaluation.id}/borrador`,
+    reason: 'The stale second editor must be rejected by the persisted version-row concurrency check.',
+  });
   expect((await saveB).status()).toBe(409);
   await expect(pageB.getByText(/modificada por otra sesión o usuario/i).first()).toBeVisible();
   await expect(pageB.getByLabel('Área principal')).toHaveValue('Editor B stale');
@@ -1266,7 +1290,8 @@ test('Block 12 Full Matrix UI renders only calculation fields declared by each p
   expect((await initialAllModeRequest).status()).toBe(200);
 
   let uiCalculationValues = 0;
-  let workbookValuesOutsidePersistedForms = 0;
+  let expectedConfiguredCalculationValues = 0;
+  let workbookValuesOutsideConfiguredCalculationScope = 0;
   let preTransitionBusinessHash = '';
   const persistedDefinitions = new Map<number, PersistedMatrixDefinition>();
   const workflowMatrixTrace: Array<{ method: string; path: string; status: number }> = [];
@@ -1294,6 +1319,19 @@ test('Block 12 Full Matrix UI renders only calculation fields declared by each p
       persistedDefinitions.set(projectionBody.datos.versionId, persistedDefinition);
     }
     assertDynamicProjectionMatchesPersistedDefinition(projectionBody.datos, persistedDefinition);
+    const configuredCalculationCanonicalIds = new Set<number>();
+    for (const projectedField of flattenDynamicProjection(projectionBody.datos)) {
+      const persistedField = findPersistedFieldForProjection(persistedDefinition, projectedField);
+      expect(persistedField, `${item.riskCode}/${projectedField.clave} must resolve to its exact persisted field definition`).toBeDefined();
+      const configuredCalculated = isConfiguredCalculatedField(persistedField!);
+      expect(projectedField.esCalculado, `${item.riskCode}/${projectedField.clave} calculation state must match its persisted version`)
+        .toBe(configuredCalculated);
+      if (configuredCalculated && projectedField.campoCanonicoId !== null) {
+        configuredCalculationCanonicalIds.add(projectedField.campoCanonicoId);
+      }
+    }
+    expectedConfiguredCalculationValues += Object.keys(item.expected)
+      .filter(fieldNumber => configuredCalculationCanonicalIds.has(Number(fieldNumber))).length;
     if (item === fixtures[0]) {
       preTransitionBusinessHash = dynamicProjectionHash(projectionBody.datos);
     }
@@ -1315,10 +1353,18 @@ test('Block 12 Full Matrix UI renders only calculation fields declared by each p
       if (!projectedCanonicalIds.has(canonicalId)) {
         expect(projectedField, `${item.riskCode}/F${fieldNumber} must remain absent because its persisted form version does not declare it`)
           .toBeUndefined();
-        workbookValuesOutsidePersistedForms++;
+        workbookValuesOutsideConfiguredCalculationScope++;
         continue;
       }
       expect(projectedField, `${item.riskCode}/F${fieldNumber} is declared by its persisted form version`).toBeDefined();
+      if (!configuredCalculationCanonicalIds.has(canonicalId)) {
+        expect(projectedField!.esCalculado, `${item.riskCode}/F${fieldNumber} is not configured as calculated by this version`).toBe(false);
+        expect(projectedField!.valor ?? null, `${item.riskCode}/F${fieldNumber} must not leak a workbook result outside configured calculation scope`)
+          .toBeNull();
+        workbookValuesOutsideConfiguredCalculationScope++;
+        continue;
+      }
+      expect(projectedField!.esCalculado, `${item.riskCode}/F${fieldNumber} is configured as calculated by this version`).toBe(true);
       expect(projectedField!.valor, `${item.riskCode}/F${fieldNumber} differs from its independent workbook result`)
         .toEqual(expected);
       uiCalculationValues++;
@@ -1642,9 +1688,10 @@ test('Block 12 Full Matrix UI renders only calculation fields declared by each p
   console.log('POST_TRANSITION_DESTINATION_DYNAMIC_MATRIX=6/6');
   console.log('BROWSER_POST_TRANSITION_DESTINATION_DYNAMIC_MATRIX=6/6');
 
-  expect(uiCalculationValues).toBeGreaterThan(0);
-  expect(uiCalculationValues + workbookValuesOutsidePersistedForms).toBe(2006);
-  console.log(`BLOCK12_ORACLE_XE_UI_CONFIGURED_CALCULATIONS=${uiCalculationValues};WORKBOOK_FIELDS_OUTSIDE_VERSION=${workbookValuesOutsidePersistedForms};TOTAL=2006`);
+  expect(uiCalculationValues, 'UI calculation parity must cover every workbook value whose field is configured in the persisted versions')
+    .toBe(expectedConfiguredCalculationValues);
+  expect(uiCalculationValues + workbookValuesOutsideConfiguredCalculationScope).toBe(2006);
+  console.log(`BLOCK12_ORACLE_XE_UI_CONFIGURED_CALCULATIONS=${uiCalculationValues};WORKBOOK_FIELDS_OUTSIDE_CALCULATION_SCOPE=${workbookValuesOutsideConfiguredCalculationScope};TOTAL=2006`);
   console.log('BLOCK12_ORACLE_XE_FULL_MATRIX_UI_CALCULATIONS=DYNAMIC_VERSION_FIELDS_VERIFIED');
   console.log('BLOCK12_ROP_CUMP_54_FULL_CHAIN_UI=34/34');
 });
