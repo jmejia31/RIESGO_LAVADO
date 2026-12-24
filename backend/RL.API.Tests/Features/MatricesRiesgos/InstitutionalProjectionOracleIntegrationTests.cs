@@ -1687,9 +1687,9 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
         string definitionHash = DynamicEvaluationProjectionMapper.ComputeCanonicalSha256(definitionJson);
         await ExecuteAsync(connection, @"
             MERGE INTO RL_MR_VERSIONES_FORMULARIO target
-            USING (SELECT :id VER_ID, :family VER_FAMILIA_ID, :code VER_CODIGO,
-                          :version VER_VERSION, :json VER_JSON, :hash VER_HASH,
-                          :state VER_ESTADO, :current VER_VIGENTE, :userId VER_USR_CREACION
+            USING (SELECT :fixtureId VER_ID, :fixtureFamilyId VER_FAMILIA_ID, :fixtureCode VER_CODIGO,
+                          :fixtureVersion VER_VERSION, :fixtureJson VER_JSON, :fixtureHash VER_HASH,
+                          :fixtureState VER_ESTADO, :fixtureIsCurrent VER_VIGENTE, :fixtureUserId VER_USR_CREACION
                    FROM dual) source
             ON (target.VER_ID = source.VER_ID
                 AND target.VER_FAMILIA_ID = source.VER_FAMILIA_ID
@@ -1703,9 +1703,9 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                  VALUES (source.VER_ID, source.VER_FAMILIA_ID, source.VER_CODIGO,
                          source.VER_VERSION, source.VER_JSON, source.VER_HASH,
                          source.VER_ESTADO, source.VER_VIGENTE, SYSDATE, source.VER_USR_CREACION)",
-            ("id", 1L), ("family", 1L), ("code", "VER_SEMILLA_P6"), ("version", 1),
-            ("json", definitionJson), ("hash", definitionHash), ("state", "PUBLISHED"),
-            ("current", 1), ("userId", 1));
+            ("fixtureId", 1L), ("fixtureFamilyId", 1L), ("fixtureCode", "VER_SEMILLA_P6"), ("fixtureVersion", 1),
+            ("fixtureJson", definitionJson), ("fixtureHash", definitionHash), ("fixtureState", "PUBLISHED"),
+            ("fixtureIsCurrent", 1), ("fixtureUserId", 1));
     }
 
     [Fact]
