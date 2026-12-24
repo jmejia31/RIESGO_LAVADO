@@ -923,6 +923,9 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
                 "EMPTY" => "Vacío",
                 "NOT_CAPTURED" => "No capturado",
                 "PENDING" => "Pendiente",
+                "CALCULATION_PENDING" or "OPERATIONAL_PENDING" => "Pendiente",
+                "LEGIT_BLANK" or "LEGIT_FORMULA_BLANK" => "Sin dato",
+                "ABSENT_CONTROL_PROJECTED" or "NOT_APPLICABLE" => "No aplica",
                 _ => typed is null ? "" : FormatearObjetoVisible(typed)
             };
         }
@@ -1008,9 +1011,10 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
         "VALUE" => "Con valor",
         "NULL" => "Nulo",
         "EMPTY" => "Vacío",
-        "NOT_APPLICABLE" => "No aplica",
+        "NOT_APPLICABLE" or "ABSENT_CONTROL_PROJECTED" => "No aplica",
         "NOT_CAPTURED" => "No capturado",
-        "PENDING" => "Pendiente",
+        "PENDING" or "CALCULATION_PENDING" or "OPERATIONAL_PENDING" => "Pendiente",
+        "LEGIT_BLANK" or "LEGIT_FORMULA_BLANK" => "Sin dato",
         _ => throw new ConsolidatedReportExportException("La proyección contiene un estado de campo no reconocido.")
     };
 

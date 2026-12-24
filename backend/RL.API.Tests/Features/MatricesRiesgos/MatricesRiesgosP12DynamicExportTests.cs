@@ -26,7 +26,12 @@ public sealed class MatricesRiesgosP12DynamicExportTests
             Field("hidden", "No aplica", "texto", 5, null, "No aplica", "NOT_APPLICABLE", visible: false),
             Field("date", "Fecha", "fecha", 6, "2026-12-22", "22/12/2026", "VALUE"),
             Field("formula", "Texto importado", "texto", 7, "=HYPERLINK(\"https://invalid.example\")", "=HYPERLINK(\"https://invalid.example\")", "VALUE"),
-            Field("unicode", "Área", "texto", 8, "Gestión ágil, Ñandú", "Gestión ágil, Ñandú", "VALUE")
+            Field("unicode", "Área", "texto", 8, "Gestión ágil, Ñandú", "Gestión ágil, Ñandú", "VALUE"),
+            Field("blank", "Vacío legítimo", "texto", 9, null, null, "LEGIT_BLANK"),
+            Field("formula_blank", "Fórmula vacía", "texto", 10, null, null, "LEGIT_FORMULA_BLANK"),
+            Field("calculation_pending", "Cálculo pendiente", "texto", 11, null, null, "CALCULATION_PENDING"),
+            Field("operational_pending", "Seguimiento pendiente", "texto", 12, null, null, "OPERATIONAL_PENDING"),
+            Field("absent_control", "Control ausente", "texto", 13, null, null, "ABSENT_CONTROL_PROJECTED")
         ]);
         DynamicEvaluationProjectionDto secondProjection = CreateProjection(second,
         [
@@ -81,6 +86,8 @@ public sealed class MatricesRiesgosP12DynamicExportTests
             Assert.Contains("No aplica", firstSheetXml, StringComparison.Ordinal);
             Assert.Contains("Nulo", firstSheetXml, StringComparison.Ordinal);
             Assert.Contains("Vacío", firstSheetXml, StringComparison.Ordinal);
+            Assert.Contains("Sin dato", firstSheetXml, StringComparison.Ordinal);
+            Assert.Contains("Pendiente", firstSheetXml, StringComparison.Ordinal);
             Assert.Contains("Con valor", firstSheetXml, StringComparison.Ordinal);
             Assert.Contains("22/12/2026", firstSheetXml, StringComparison.Ordinal);
             Assert.Contains("Gestión ágil, Ñandú", firstSheetXml, StringComparison.Ordinal);
@@ -99,6 +106,8 @@ public sealed class MatricesRiesgosP12DynamicExportTests
             Assert.Contains("FAMILIA / RIESGO", pdfBytes, StringComparison.Ordinal);
             Assert.Contains("Campo nuevo V2", pdfBytes, StringComparison.Ordinal);
             Assert.Contains("No aplica", pdfBytes, StringComparison.Ordinal);
+            Assert.Contains("Sin dato", pdfBytes, StringComparison.Ordinal);
+            Assert.Contains("Pendiente", pdfBytes, StringComparison.Ordinal);
             Assert.Contains("Modo=TODAS", pdfBytes, StringComparison.Ordinal);
             Assert.Contains("EVA_ID", pdfBytes, StringComparison.Ordinal);
             Assert.True(pdfBytes.IndexOf("701", StringComparison.Ordinal) < pdfBytes.IndexOf("702", StringComparison.Ordinal));
