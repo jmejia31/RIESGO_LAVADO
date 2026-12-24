@@ -278,7 +278,7 @@ public sealed class MatricesRiesgosPhase11ReportExportTests
         return new ExportRelatedRepositoryStub(snapshots);
     }
 
-    private static IDynamicEvaluationProjectionService CreateDynamicProjectionService(
+    private static ExportDynamicProjectionServiceStub CreateDynamicProjectionService(
         IReadOnlyList<EvaluacionConsolidadaItemDto> items)
     {
         var projections = items.ToDictionary(item => item.EvaId, item =>
