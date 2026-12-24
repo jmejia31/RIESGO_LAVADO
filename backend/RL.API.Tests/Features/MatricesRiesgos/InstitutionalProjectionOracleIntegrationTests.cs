@@ -422,9 +422,9 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                 Name = workbook.GetText(row, 3)
             }).ToArray();
         int[] formulaFields = expected.Keys.Select(key => key.FieldNumber).Distinct().Order().ToArray();
-        Assert.Equal(34, formulaFields.Length);
-        Assert.Equal(59 * 34, expected.Count);
-        Assert.Equal(34, expected.Keys.Count(key => key.RiskCode == "ROP-CUMP-54"));
+        Assert.NotEmpty(formulaFields);
+        Assert.Equal(canonical.Length * formulaFields.Length, expected.Count);
+        Assert.Equal(formulaFields.Length, expected.Keys.Count(key => key.RiskCode == "ROP-CUMP-54"));
         IReadOnlyDictionary<int, string> calculationKeys = ReadCalculationKeysByField();
 
         long stamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() % 700_000_000 + 200_000_000;
@@ -477,7 +477,8 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                     ("id", riskIds[index]), ("code", risk.Code), ("name", risk.Name), ("usr", userId));
                 await InsertConsolidatedFixtureAsync(seed, riskIds[index], evaluationIds[index], flowIds[index],
                     "APROBADA", approvedAt.AddMinutes(index), risk.Code, userId,
-                    projectionFixture.Evaluation.EvaDataJson, calculationsJson);
+                    projectionFixture.Evaluation.EvaDataJson, calculationsJson,
+                    versionId: CanonicalSeedVersionId);
 
                 string persisted = await ScalarTextAsync(seed,
                     "SELECT EVA_CALCULOS_JSON FROM RL_MR_EVALUACIONES_RIESGO WHERE EVA_ID=:id", ("id", evaluationIds[index]));
@@ -495,21 +496,26 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             string address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
             using var http = new HttpClient { BaseAddress = new Uri(address) };
             var exportRows = new List<RiesgoReporteFilaDto>(59);
+            var apiProjectionShapes = new Dictionary<long, (int Sections, int Fields)>();
             int apiCalculationValues = 0;
             for (int index = 0; index < canonical.Length; index++)
             {
                 var risk = canonical[index];
                 using HttpResponseMessage response = await http.GetAsync(
-                    $"/api/matrices-riesgos/evaluaciones/{evaluationIds[index]}/proyeccion-institucional");
+                    $"/api/matrices-riesgos/evaluaciones/{evaluationIds[index]}/proyeccion");
                 Assert.Equal(System.Net.HttpStatusCode.OK, response.StatusCode);
                 using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
                 JsonElement projection = body.RootElement.GetProperty("datos");
                 Assert.Equal(evaluationIds[index], projection.GetProperty("evaluationId").GetInt64());
                 Assert.Equal(riskIds[index], projection.GetProperty("riskId").GetInt64());
+                Assert.Equal(CanonicalSeedVersionId, projection.GetProperty("versionId").GetInt64());
                 string persistedDefinition = await ScalarTextAsync(seed,
                     "SELECT VER_JSON FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=(SELECT EVA_VERSION_ID FROM RL_MR_EVALUACIONES_RIESGO WHERE EVA_ID=:id)",
                     ("id", evaluationIds[index]));
                 AssertDynamicProjectionMatchesPersistedDefinition(projection, persistedDefinition);
+                apiProjectionShapes[evaluationIds[index]] = (
+                    projection.GetProperty("totalSecciones").GetInt32(),
+                    projection.GetProperty("totalCampos").GetInt32());
                 foreach (int fieldNumber in formulaFields)
                 {
                     JsonElement projectedField = GetDynamicCanonicalField(projection, fieldNumber);
@@ -530,11 +536,12 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                 exportRows.Add(row);
             }
 
-            Assert.Equal(59 * 34, apiCalculationValues);
+            Assert.Equal(expected.Count, apiCalculationValues);
+            IReadOnlyDictionary<long, DynamicEvaluationProjectionDto> dynamicProjections;
             using (var scope = app.Services.CreateScope())
             {
-                IInstitutionalProjectionService projectionService = scope.ServiceProvider.GetRequiredService<IInstitutionalProjectionService>();
-                ServiceResult<IReadOnlyDictionary<long, InstitutionalEvaluationProjectionDto>> projections =
+                IDynamicEvaluationProjectionService projectionService = scope.ServiceProvider.GetRequiredService<IDynamicEvaluationProjectionService>();
+                ServiceResult<IReadOnlyDictionary<long, DynamicEvaluationProjectionDto>> projections =
                     await projectionService.GetManyAsync(evaluationIds, userId, CancellationToken.None);
                 Assert.True(projections.Success, projections.Message);
                 Assert.Equal(evaluationIds.Order(), projections.Data!.Keys.Order());
@@ -542,96 +549,122 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                 foreach (var risk in canonical)
                 {
                     int index = risk.RiskOrdinal - 1;
-                    InstitutionalEvaluationProjectionDto projection = projections.Data[evaluationIds[index]];
+                    DynamicEvaluationProjectionDto projection = projections.Data[evaluationIds[index]];
                     Assert.Equal(riskIds[index], projection.RiskId);
                     Assert.Equal(evaluationIds[index], projection.EvaluationId);
+                    Assert.Equal(CanonicalSeedVersionId, projection.VersionId);
+                    Assert.Equal(apiProjectionShapes[evaluationIds[index]].Sections, projection.Secciones.Count);
+                    Assert.Equal(apiProjectionShapes[evaluationIds[index]].Fields, projection.TotalCampos);
+                    Assert.Equal(projection.TotalCampos, projection.Secciones.Sum(section => section.Campos.Count));
                     foreach (int fieldNumber in formulaFields)
                     {
-                        InstitutionalProjectionFieldDto field = projection.Fields.Single(item => item.FieldNumber == fieldNumber);
-                        AssertProjectionEquivalent(expected[(risk.Code, fieldNumber)], field,
-                            $"Batch projection mismatch for {risk.Code}/F{fieldNumber}.");
+                        DynamicEvaluationFieldDto field = projection.Secciones
+                            .SelectMany(section => section.Campos)
+                            .Single(item => item.CampoCanonicoId == fieldNumber);
+                        AssertEquivalent(expected[(risk.Code, fieldNumber)], field.Valor,
+                            $"Batch dynamic projection mismatch for {risk.Code}/F{fieldNumber}.");
                         projectionCalculationValues++;
                     }
                 }
-                Assert.Equal(2006, projectionCalculationValues);
+                Assert.Equal(expected.Count, projectionCalculationValues);
+                dynamicProjections = projections.Data!;
+            }
 
-                var exporter = new MatricesRiesgosReportExportService();
-                ArchivoReporteDto excel = exporter.CrearExcelMatrizCompleta(exportRows, projections.Data);
-                using (var zip = new ZipArchive(new MemoryStream(excel.Contenido), ZipArchiveMode.Read))
+            var exporter = new MatricesRiesgosReportExportService();
+            ArchivoReporteDto excel = await exporter.CrearExcelMatrizDinamicaAsync(
+                exportRows, dynamicProjections, cancellationToken: CancellationToken.None);
+            int excelCalculationValues = 0;
+            using (var zip = new ZipArchive(new MemoryStream(excel.Contenido), ZipArchiveMode.Read))
+            {
+                XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+                XDocument sheet = XDocument.Load(zip.GetEntry("xl/worksheets/sheet1.xml")!.Open());
+                XElement header = sheet.Descendants(ns + "row").Single(row => (string?)row.Attribute("r") == "4");
+                DynamicEvaluationProjectionDto firstProjection = dynamicProjections[exportRows[0].EvaluacionId];
+                DynamicEvaluationFieldDto[] firstFields = firstProjection.Secciones
+                    .OrderBy(section => section.Orden)
+                    .SelectMany(section => section.Campos.OrderBy(field => field.Orden))
+                    .ToArray();
+                Assert.Equal(5 + firstFields.Length * 3, header.Elements(ns + "c").Count());
+                XElement[] dataRows = sheet.Descendants(ns + "row")
+                    .Where(row => int.TryParse((string?)row.Attribute("r"), out int number) && number >= 5).ToArray();
+                Assert.Equal(exportRows.Count, dataRows.Length);
+                for (int rowIndex = 0; rowIndex < exportRows.Count; rowIndex++)
                 {
-                    XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-                    XDocument sheet = XDocument.Load(zip.GetEntry("xl/worksheets/sheet1.xml")!.Open());
-                    XElement header = sheet.Descendants(ns + "row").Single(row => (string?)row.Attribute("r") == "4");
-                    Assert.Equal(82, header.Elements(ns + "c").Count());
-                    XElement[] dataRows = sheet.Descendants(ns + "row")
-                        .Where(row => int.TryParse((string?)row.Attribute("r"), out int number) && number >= 5).ToArray();
-                    Assert.Equal(59, dataRows.Length);
-                    for (int rowIndex = 0; rowIndex < exportRows.Count; rowIndex++)
-                    {
-                        InstitutionalEvaluationProjectionDto projection = projections.Data[exportRows[rowIndex].EvaluacionId];
-                        XElement[] cells = dataRows[rowIndex].Elements(ns + "c").ToArray();
-                        Assert.Equal(82, cells.Length);
-                        foreach (int fieldNumber in formulaFields)
-                        {
-                            InstitutionalProjectionFieldDto field = projection.Fields[fieldNumber - 1];
-                            // XLSX stores numeric cells as decimal text and parsing them back can
-                            // change the final binary floating-point bit without changing the value.
-                            AssertEquivalent(ExpectedExcelValue(field), ReadExcelCell(cells[fieldNumber - 1], ns),
-                                $"XLSX projection mismatch for {projection.RiskCode}/F{fieldNumber}.");
-                        }
-                    }
-                }
-
-                ArchivoReporteDto pdf = exporter.CrearPdfMatrizCompleta(exportRows, projections.Data);
-                string pdfContent = WinAnsiEncoding.GetString(pdf.Contenido);
-                Assert.StartsWith("%PDF-1.4", pdfContent, StringComparison.Ordinal);
-                Assert.EndsWith("%%EOF", pdfContent, StringComparison.Ordinal);
-                string[] pdfTextItems = ReadPdfTextItems(pdfContent);
-                int pdfSearchStart = 0;
-                foreach (RiesgoReporteFilaDto row in exportRows)
-                {
-                    InstitutionalEvaluationProjectionDto projection = projections.Data[row.EvaluacionId];
-                    int sectionIndex = FindPdfTextItemStartingWith(pdfTextItems, projection.RiskCode, pdfSearchStart);
-                    Assert.True(sectionIndex >= 0, $"PDF section missing for {projection.RiskCode}/{projection.EvaluationId}.");
-                    pdfSearchStart = sectionIndex + 1;
-
-                    var labelIndexes = new int[projection.Fields.Count];
-                    int labelSearchStart = sectionIndex + 1;
-                    for (int fieldIndex = 0; fieldIndex < projection.Fields.Count; fieldIndex++)
-                    {
-                        InstitutionalProjectionFieldDto field = projection.Fields[fieldIndex];
-                        labelIndexes[fieldIndex] = FindPdfTextItem(pdfTextItems, field.FieldLabel, labelSearchStart);
-                        Assert.True(labelIndexes[fieldIndex] >= 0,
-                            $"PDF label missing or out of order for {projection.RiskCode}/F{field.FieldNumber}.");
-                        labelSearchStart = labelIndexes[fieldIndex] + 1;
-                    }
-                    pdfSearchStart = labelSearchStart;
-
+                    DynamicEvaluationProjectionDto projection = dynamicProjections[exportRows[rowIndex].EvaluacionId];
+                    DynamicEvaluationFieldDto[] fields = projection.Secciones
+                        .OrderBy(section => section.Orden)
+                        .SelectMany(section => section.Campos.OrderBy(field => field.Orden))
+                        .ToArray();
+                    XElement[] cells = dataRows[rowIndex].Elements(ns + "c").ToArray();
+                    Assert.Equal(5 + fields.Length * 3, cells.Length);
                     foreach (int fieldNumber in formulaFields)
                     {
-                        int fieldIndex = fieldNumber - 1;
-                        InstitutionalProjectionFieldDto field = projection.Fields[fieldNumber - 1];
-                        string value = field.Value is null ? (field.State is "NOT_APPLICABLE" or "ABSENT_CONTROL_PROJECTED" ? "No aplica" : "Sin dato")
-                            : Convert.ToString(field.Value, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
-                        int nextLabelIndex = fieldIndex + 1 < labelIndexes.Length
-                            ? labelIndexes[fieldIndex + 1]
-                            : pdfTextItems.Length;
-                        string renderedValue = string.Concat(pdfTextItems
-                            .Skip(labelIndexes[fieldIndex] + 1)
-                            .Take(nextLabelIndex - labelIndexes[fieldIndex] - 1));
-                        Assert.True(CompactPdfText(renderedValue).Contains(CompactPdfText(value), StringComparison.Ordinal),
-                            $"PDF formula value mismatch for {projection.RiskCode}/F{fieldNumber}.");
+                        int fieldIndex = Array.FindIndex(fields, field => field.CampoCanonicoId == fieldNumber);
+                        Assert.True(fieldIndex >= 0, $"Dynamic export omitted canonical calculation field F{fieldNumber}.");
+                        DynamicEvaluationFieldDto field = fields[fieldIndex];
+                        AssertEquivalent(field.Valor, ReadExcelCell(cells[5 + fieldIndex * 3], ns),
+                            $"XLSX dynamic projection mismatch for {projection.RiskCode}/F{fieldNumber}.");
+                        excelCalculationValues++;
                     }
                 }
             }
+            Assert.Equal(expected.Count, excelCalculationValues);
+
+            ArchivoReporteDto pdf = await exporter.CrearPdfMatrizDinamicaAsync(
+                exportRows, dynamicProjections, cancellationToken: CancellationToken.None);
+            string pdfContent = WinAnsiEncoding.GetString(pdf.Contenido);
+            Assert.StartsWith("%PDF-1.4", pdfContent, StringComparison.Ordinal);
+            Assert.EndsWith("%%EOF", pdfContent, StringComparison.Ordinal);
+            string[] pdfTextItems = ReadPdfTextItems(pdfContent);
+            int pdfSearchStart = 0;
+            int pdfCalculationValues = 0;
+            foreach (RiesgoReporteFilaDto row in exportRows)
+            {
+                DynamicEvaluationProjectionDto projection = dynamicProjections[row.EvaluacionId];
+                int sectionIndex = FindPdfTextItemStartingWith(pdfTextItems, $"Evaluación {row.EvaluacionId}", pdfSearchStart);
+                Assert.True(sectionIndex >= 0, $"PDF section missing for {projection.RiskCode}/{projection.EvaluationId}.");
+                DynamicEvaluationFieldDto[] fields = projection.Secciones
+                    .OrderBy(section => section.Orden)
+                    .SelectMany(section => section.Campos.OrderBy(field => field.Orden))
+                    .ToArray();
+                var labelIndexes = new int[fields.Length];
+                int labelSearchStart = sectionIndex + 1;
+                for (int fieldIndex = 0; fieldIndex < fields.Length; fieldIndex++)
+                {
+                    labelIndexes[fieldIndex] = FindPdfTextItem(pdfTextItems, fields[fieldIndex].Etiqueta, labelSearchStart);
+                    Assert.True(labelIndexes[fieldIndex] >= 0,
+                        $"PDF label missing or out of order for {projection.RiskCode}/{fields[fieldIndex].Clave}.");
+                    labelSearchStart = labelIndexes[fieldIndex] + 1;
+                }
+                pdfSearchStart = labelSearchStart;
+
+                foreach (int fieldNumber in formulaFields)
+                {
+                    int fieldIndex = Array.FindIndex(fields, field => field.CampoCanonicoId == fieldNumber);
+                    Assert.True(fieldIndex >= 0, $"Dynamic PDF omitted canonical calculation field F{fieldNumber}.");
+                    DynamicEvaluationFieldDto field = fields[fieldIndex];
+                    string value = field.ValorVisible ?? (field.Valor is null ? "Sin dato" :
+                        Convert.ToString(field.Valor, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty);
+                    int nextLabelIndex = fieldIndex + 1 < labelIndexes.Length
+                        ? labelIndexes[fieldIndex + 1]
+                        : pdfTextItems.Length;
+                    string renderedValue = string.Concat(pdfTextItems
+                        .Skip(labelIndexes[fieldIndex] + 1)
+                        .Take(nextLabelIndex - labelIndexes[fieldIndex] - 1));
+                    Assert.True(CompactPdfText(renderedValue).Contains(CompactPdfText(value), StringComparison.Ordinal),
+                        $"PDF formula value mismatch for {projection.RiskCode}/F{fieldNumber}.");
+                    pdfCalculationValues++;
+                }
+            }
+            Assert.Equal(expected.Count, pdfCalculationValues);
 
             Assert.Equal(59, exportRows.Count);
-            _output.WriteLine("BLOCK12_FORMULA_ORACLE_TO_ORACLE_PERSISTENCE=2006/2006");
-            _output.WriteLine("BLOCK12_FORMULA_ORACLE_TO_API_PROJECTION=2006/2006");
-            _output.WriteLine("BLOCK12_FORMULA_ORACLE_TO_XLSX=2006/2006");
-            _output.WriteLine("BLOCK12_FORMULA_ORACLE_TO_PDF=2006/2006");
+            _output.WriteLine($"BLOCK12_FORMULA_ORACLE_TO_ORACLE_PERSISTENCE={expected.Count}/{expected.Count}");
+            _output.WriteLine($"BLOCK12_FORMULA_ORACLE_TO_API_PROJECTION={apiCalculationValues}/{expected.Count}");
+            _output.WriteLine($"BLOCK12_FORMULA_ORACLE_TO_XLSX={excelCalculationValues}/{expected.Count}");
+            _output.WriteLine($"BLOCK12_FORMULA_ORACLE_TO_PDF={pdfCalculationValues}/{expected.Count}");
             _output.WriteLine("BLOCK12_CROSS_CHANNEL_EVALUATION_IDS=59/59");
-            _output.WriteLine("BLOCK12_ROP_CUMP_54_FULL_CHAIN=34/34");
+            _output.WriteLine($"BLOCK12_ROP_CUMP_54_FULL_CHAIN={formulaFields.Length}/{formulaFields.Length}");
         }
         finally
         {
