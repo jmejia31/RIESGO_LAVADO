@@ -628,6 +628,7 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                     .OrderBy(section => section.Orden)
                     .SelectMany(section => section.Campos.OrderBy(field => field.Orden))
                     .ToArray();
+                int[] labelEndIndexes = new int[fields.Length];
                 int labelSearchStart = sectionIndex + 1;
                 for (int fieldIndex = 0; fieldIndex < fields.Length; fieldIndex++)
                 {
@@ -635,6 +636,7 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                         pdfTextItems, fields[fieldIndex].Etiqueta, labelSearchStart);
                     Assert.True(labelEndIndex >= labelSearchStart,
                         $"PDF label missing or out of order for {projection.RiskCode}/{fields[fieldIndex].Clave}.");
+                    labelEndIndexes[fieldIndex] = labelEndIndex;
                     labelSearchStart = labelEndIndex + 1;
                 }
                 pdfSearchStart = labelSearchStart;
@@ -646,12 +648,12 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                     DynamicEvaluationFieldDto field = fields[fieldIndex];
                     string value = field.ValorVisible ?? (field.Valor is null ? "Sin dato" :
                         Convert.ToString(field.Valor, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty);
-                    int nextLabelIndex = fieldIndex + 1 < labelIndexes.Length
-                        ? labelIndexes[fieldIndex + 1]
+                    int nextLabelIndex = fieldIndex + 1 < labelEndIndexes.Length
+                        ? labelEndIndexes[fieldIndex + 1]
                         : pdfTextItems.Length;
                     string renderedValue = string.Concat(pdfTextItems
-                        .Skip(labelIndexes[fieldIndex] + 1)
-                        .Take(nextLabelIndex - labelIndexes[fieldIndex] - 1));
+                        .Skip(labelEndIndexes[fieldIndex] + 1)
+                        .Take(nextLabelIndex - labelEndIndexes[fieldIndex] - 1));
                     Assert.True(CompactPdfText(renderedValue).Contains(CompactPdfText(value), StringComparison.Ordinal),
                         $"PDF formula value mismatch for {projection.RiskCode}/F{fieldNumber}.");
                     pdfCalculationValues++;
