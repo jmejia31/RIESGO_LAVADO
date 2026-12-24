@@ -202,12 +202,13 @@ public sealed class MatricesRiesgosP12DynamicExportTests
         Assert.Contains($"Etiqueta visible {fieldCount:D3} — Estado", xlsxText, StringComparison.Ordinal);
         Assert.Contains($"valor dinámico {fieldCount:D3}", xlsxText, StringComparison.Ordinal);
 
-        string pdfText = Encoding.Latin1.GetString(pdf.Contenido);
-        Assert.StartsWith("%PDF-1.4", pdfText, StringComparison.Ordinal);
+        string pdfBytes = Encoding.Latin1.GetString(pdf.Contenido);
+        Assert.StartsWith("%PDF-1.4", pdfBytes, StringComparison.Ordinal);
+        string pdfText = string.Join(" ", ReadPdfTextItems(pdfBytes));
         Assert.Contains("Familia dinámica", pdfText, StringComparison.Ordinal);
         Assert.Contains($"Etiqueta visible {fieldCount:D3}", pdfText, StringComparison.Ordinal);
         Assert.Contains($"valor dinámico {fieldCount:D3}", pdfText, StringComparison.Ordinal);
-        Assert.EndsWith("%%EOF", pdfText, StringComparison.Ordinal);
+        Assert.EndsWith("%%EOF", pdfBytes, StringComparison.Ordinal);
     }
 
     [Fact]
