@@ -419,8 +419,10 @@ describe('regla global de acciones con icono', () => {
     expect(boundedSelect).toContain("[action]=\"abierto() ? 'collapse' : 'expand'\"");
     expect(boundedSelect).toContain('role="combobox"');
     expect(boundedSelect).toContain('role="option"');
-    expect(matrices).toContain('<app-action-icon [action]="bloque5DetalleExpandido() ? \'collapse\' : \'expand\'"></app-action-icon>');
-    expect(matrices).toContain('<app-action-icon [action]="detalleCalculosExpandido() ? \'collapse\' : \'expand\'"></app-action-icon>');
+    expect(matrices).toContain('@for (seccion of seccionesModal(); track seccion.clave)');
+    expect(matrices).toContain('<app-dynamic-field-renderer');
+    expect(matrices).not.toContain('bloque5DetalleExpandido');
+    expect(matrices).not.toContain('detalleCalculosExpandido');
   });
 
   it('mantiene un contrato único entre el tipo de acciones y el catálogo, con geometrías distinguibles', () => {

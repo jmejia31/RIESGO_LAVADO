@@ -1080,10 +1080,11 @@ describe('ConfiguracionCalculoComponent', () => {
 
   it('distingue el estado legado del estado persistido de esquemas sin gobernanza', () => {
     const legacyCatalog = { ...component.catalogosBiblioteca()[0], estadoCodigo: 'LEGACY_REVIEW' };
-    const persistedCatalog = { ...component.catalogosBiblioteca()[0], estadoCodigo: 'PERSISTED' };
+    const persistedCatalog = { ...component.catalogosBiblioteca()[0], estadoCodigo: 'PERSISTED', activo: true };
 
     expect(component.catalogoEstadoEtiqueta(legacyCatalog)).toBe('Revisión heredada');
     expect(component.catalogoEstadoEtiqueta(persistedCatalog)).toBe('Activo');
+    expect(component.catalogoEstadoEtiqueta({ ...persistedCatalog, activo: false })).toBe('Inactivo');
   });
 
   it('navega dentro del resultado filtrado sin perder la selección lógica', () => {

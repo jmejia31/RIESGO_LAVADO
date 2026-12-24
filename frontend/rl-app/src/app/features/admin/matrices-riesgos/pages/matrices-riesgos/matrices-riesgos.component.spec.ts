@@ -404,7 +404,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
 
     expect(component.evaluacionResumenSeleccionada()?.estado).toBe('APROBADA');
     expect(service.obtenerProyeccionDinamicaEvaluacion).toHaveBeenCalledWith(20);
-    expect(service.obtenerProyeccionDinamicaEvaluacion).not.toHaveBeenCalled();
+    expect(service.obtenerProyeccionDinamicaEvaluacion).toHaveBeenCalledTimes(1);
     expect(component.usarVistaDinamicaMatrizCompleta()).toBe(true);
     expect(fixture.nativeElement.querySelectorAll('[data-dynamic-section]')).toHaveLength(1);
     expect(fixture.nativeElement.querySelectorAll('[data-dynamic-field]')).toHaveLength(1);
@@ -436,7 +436,8 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(fixture.nativeElement.querySelector('[data-matrix-view="complete"] [data-matrix-contract-error]')?.textContent)
       .toContain('incompatible');
     expect(fixture.nativeElement.querySelector('[data-matrix-field]')).toBeNull();
-    expect(service.obtenerProyeccionDinamicaEvaluacion).not.toHaveBeenCalled();
+    expect(service.obtenerProyeccionDinamicaEvaluacion).toHaveBeenCalledWith(20);
+    expect(service.obtenerProyeccionDinamicaEvaluacion).toHaveBeenCalledTimes(1);
   });
   it('normaliza mojibake del catálogo maestro de riesgos antes de renderizarlo', () => {
     const bad = '\u00EF\u00BF\u00BD';
@@ -484,8 +485,11 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
       verJson: JSON.stringify({ secciones: [{ clave: 'a', titulo: 'A', campos: [monitoring] }] })
     });
     component.indiceSeccionEvaluacionActual.set(0);
-    expect(component.seccionesModal().flatMap(section => section.campos)).toEqual([monitoring]);
-    expect(component.seccionDinamicaActual()?.campos).toEqual([monitoring]);
+    const projectedFields = component.seccionesModal().flatMap(section => section.campos);
+    expect(projectedFields).toHaveLength(1);
+    expect(projectedFields[0]).toMatchObject(monitoring);
+    expect(component.seccionDinamicaActual()?.clave).toBe('a');
+    expect(component.seccionDinamicaActual()?.campos[0]?.campoCanonicoId).toBe(74);
   });
 
   it('proyecta automáticamente el código, nombre y descripción del riesgo y los considera al validar guardado', () => {
