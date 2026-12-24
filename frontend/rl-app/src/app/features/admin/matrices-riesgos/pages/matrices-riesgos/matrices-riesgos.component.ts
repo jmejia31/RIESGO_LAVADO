@@ -621,7 +621,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     const key = this.normalizarClaveContrato(campo.clave);
     const projected = this.proyeccionEvaluacion()?.secciones.flatMap(section => section.campos)
       .find(field => this.normalizarClaveContrato(field.clave) === key
-        || (campo.campoCanonicoId != null && field.campoCanonicoId === campo.campoCanonicoId));
+        || (typeof campo.campoCanonicoId === 'number' && field.campoCanonicoId === campo.campoCanonicoId));
     return projected?.valor ?? null;
   }
 
