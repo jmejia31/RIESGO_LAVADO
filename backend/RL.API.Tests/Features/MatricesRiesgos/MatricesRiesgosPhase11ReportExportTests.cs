@@ -181,7 +181,8 @@ public sealed class MatricesRiesgosPhase11ReportExportTests
             FamiliaResueltaNombre = "Familia vacía"
         };
         IMatricesRiesgosAppService matrices = ExportMatricesAppServiceProxy.Create(_ => ServiceResult<EvaluacionesConsolidadasPaginadasDto>.Ok(vacio));
-        MatricesRiesgosReportesController controller = CrearControllerAutenticado(matrices, 9001);
+        var dynamicService = CreateDynamicProjectionService([]);
+        MatricesRiesgosReportesController controller = CrearControllerAutenticado(matrices, 9001, dynamicService);
         var filtro = new ConsultaEvaluacionesConsolidadasDto { Modo = "PREDETERMINADA" };
 
         FileContentResult excelRes = Assert.IsType<FileContentResult>(await controller.DescargarEvaluacionesConsolidadasExcel(filtro));
@@ -197,7 +198,7 @@ public sealed class MatricesRiesgosPhase11ReportExportTests
         string pdfText = Encoding.Latin1.GetString(pdfRes.FileContents);
         Assert.Contains(EscapePdfString("SIN INFORMACIÓN"), pdfText, StringComparison.Ordinal);
         Assert.Contains("Evaluaciones=0", pdfText, StringComparison.Ordinal);
-        Assert.Equal(0, projService.GetManyCalls);
+        Assert.Equal(0, dynamicService.GetManyCalls);
     }
 
     [Fact]
@@ -356,12 +357,23 @@ public sealed class MatricesRiesgosPhase11ReportExportTests
             Task<ServiceResult<IReadOnlyDictionary<long, DynamicEvaluationProjectionDto>>>> handler)
         : IDynamicEvaluationProjectionService
     {
+        public int GetManyCalls { get; private set; }
+
         public Task<ServiceResult<DynamicEvaluationProjectionDto>> GetAsync(
             long evaluationId, long userId, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task<ServiceResult<IReadOnlyDictionary<long, DynamicEvaluationProjectionDto>>> GetManyAsync(
             IReadOnlyCollection<long> evaluationIds, long userId, CancellationToken cancellationToken) =>
-            handler(evaluationIds, userId, cancellationToken);
+            CallAsync(evaluationIds, userId, cancellationToken);
+
+        private Task<ServiceResult<IReadOnlyDictionary<long, DynamicEvaluationProjectionDto>>> CallAsync(
+            IReadOnlyCollection<long> evaluationIds,
+            long userId,
+            CancellationToken cancellationToken)
+        {
+            GetManyCalls++;
+            return handler(evaluationIds, userId, cancellationToken);
+        }
     }
 
     private sealed class ExportRelatedRepositoryStub(
