@@ -1020,7 +1020,8 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
 
     private static void AssertApiProjectionEquivalent(object? expected, JsonElement projectedField, string message)
     {
-        expected = NormalizeProjectionExpectedText(expected);
+        // The dynamic detail contract returns the exact value persisted for the selected
+        // evaluation version. Boundary trimming belongs to the legacy institutional mapper.
         object? actual = ReadJsonValue(projectedField.GetProperty("valor"));
         if (IsExpectedFormulaBlank(expected) && actual is null)
         {
