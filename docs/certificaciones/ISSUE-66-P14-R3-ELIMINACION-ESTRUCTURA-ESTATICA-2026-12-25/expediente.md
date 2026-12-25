@@ -3,10 +3,10 @@
 - Fecha/hora local: 2026-12-25 17:26 -06:00 (America/Tegucigalpa)
 - Autor: COD
 - Orden: https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8075066516
-- Estado: implementación lista para publicación; Quality Gate del nuevo SHA pendiente; `P14_CLOSED=NO`.
+- Estado: corrección del test de compilación publicada junto con el expediente; Quality Gate del SHA final pendiente; `P14_CLOSED=NO`.
 - Rama: `desarrollo`.
 - `BASE_SHA`: `5c303a8284c427d398fe1838d54b7dd0143cb769` (HEAD local, referencia `origin/desarrollo` y `git ls-remote` concordaban antes de publicar).
-- `SOURCE_CODE_SHA` y `EVIDENCE_COMMIT_SHA`: se registran en el comentario final de la Issue tras el push/readback.
+- `SOURCE_CODE_SHA`: `4f2097d1d2b6a9e093f21d0cb33ca11edcedb88b`. `EVIDENCE_COMMIT_SHA` se registra en el índice al publicar el expediente actualizado.
 
 ## Respaldo recuperable previo a documentación y publicación
 
@@ -72,4 +72,11 @@ La ruta histórica `/evaluaciones/{id}/proyeccion-institucional` es un alias de 
 
 Las referencias `Bloque4` y `Bloque6` restantes pertenecen a los servicios de datos relacionales de mitigación y monitoreo. No seleccionan ni crean secciones del formulario. Se preservaron porque el alcance de esta corrección es la cardinalidad/estructura de formularios y no una reconstrucción de los contratos operativos ya aprobados.
 
-El código de esta intervención quedó en `SOURCE_CODE_SHA=96593ea803e8d7be105f9bb75fd176a3407a670b`. La evidencia y bitácora se preparan para un push selectivo único; su SHA remoto y el Quality Gate de GitHub Actions se reportarán tras lectura del remoto. No se ejecutaron pruebas ni compilaciones locales. El cambio toca builder/registry/normalización y expectativas de esas pruebas; por eso el workflow remoto completo es necesario. La etapa previa de exportación física dinámica ya había pasado en el Gate `51858709211`; no se afirma un nuevo resultado hasta que corra el Gate del push.
+El primer commit fuente fue `96593ea803e8d7be105f9bb75fd176a3407a670b`; el ajuste focal de una prueba de validación quedó en `4f2097d1d2b6a9e093f21d0cb33ca11edcedb88b`. El Gate [51866030739](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51866030739) del primer push terminó `FAILURE` durante los analizadores/build: `CampoCanonicoRegistryTests.cs` aún llamaba al helper eliminado `CrearConfiguracionCompleta` (CS0103). El fallo ocurrió antes de las suites; no es evidencia de regresión de producto. La referencia ahora usa `CrearFormularioDePruebaConCamposCanonicos`, fixture sintético de la misma suite que conserva las comprobaciones de catálogo y controles protegidos sin exigir secciones fijas. Esta corrección ya está en `SOURCE_CODE_SHA=4f2097d1d2b6a9e093f21d0cb33ca11edcedb88b`; requiere el Gate del push final. No se ejecutaron pruebas ni compilaciones locales. El paso de exportación física dinámica del Gate base `51858709211` ya había pasado; no se atribuye ese resultado al nuevo SHA.
+
+## Seguimiento de Quality Gate
+
+- Primer Gate del push: [51866030739](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51866030739), resultado `FAILURE`. Clasificación de alcance/controles: PASS. El job principal falló en el build backend con un único error de compilación de prueba, CS0103; los analizadores alcanzaron el paso, pero suites posteriores no se ejecutaron en ese run. Los avisos existentes del analizador no fueron el error fatal.
+- Corrección: solo la llamada de fixture en `CampoCanonicoRegistryTests.cs`; se mantienen intactas las aserciones de publicación, fuente vinculada, campos protegidos y fórmulas. No se cambiaron implementaciones de runtime ni pruebas matemáticas/seguridad.
+- Verificación local prohibida y no ejecutada. El Gate definitivo del nuevo HEAD publicado está pendiente. No repetir pruebas aprobadas aparte del workflow requerido por el cambio; no cancelar ni despachar workflows manuales.
+- `SOURCE_CODE_SHA=4f2097d1d2b6a9e093f21d0cb33ca11edcedb88b`; commit de evidencia/index final se registrará en `INDEX.json` al cerrar publicación y readback.

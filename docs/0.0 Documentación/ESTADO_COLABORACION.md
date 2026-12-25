@@ -8905,3 +8905,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Gate 51848370318 (SHA ccc0d23901bc115149baef58a2d3f5cf230b99b9): bloqueado de nuevo en preflight P06. La manifestación individual de Program.cs estaba desactualizada (esperado 0db901f6..., real 71d4db46...); el digest global del mismo paquete, 0a9e2a83..., coincide con los archivos efectivos. La fila individual ya está corregida en el worktree sin alterar la lista de 13 rutas, los demás hashes ni las pruebas P06. npm audit completa, build y pruebas quedaron sin ejecutar por fail-fast.
 - Pruebas/build locales: no ejecutados por orden. No se declara certificación de las exportaciones físicas hasta leer un Gate exitoso del código publicado.
 - Próximo paso: stage selectivo del manifest y expediente, push a origin/desarrollo, comprobar el HEAD y el Gate activado. P14_CLOSED=NO; P15/P16/P17=NOT_STARTED. UAT Javier y revisión CHAT siguen pendientes.
+
+## ESTADO VIGENTE — COD — Issue #66 P14-R3 follow-up (2026-12-25 17:48 -06:00)
+
+- **Base/HEAD:** base inicial `5c303a8284c427d398fe1838d54b7dd0143cb769`; primer push/doc HEAD `0ddd4d259e417e51e4dc651aaf47149d40625009`; corrección fuente actual `4f2097d1d2b6a9e093f21d0cb33ca11edcedb88b` (pendiente de push en esta actualización).
+- **Quality Gate:** run [51866030739](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51866030739) falló al compilar tests backend por CS0103 en una llamada a un helper de fixture eliminado. Alcance/control PASS; suites no iniciadas. Se corrigió la referencia para usar el fixture dinámico existente. Gate definitivo pendiente.
+- **Archivos de esta corrección:** `backend/RL.API.Tests/Features/MatricesRiesgos/CampoCanonicoRegistryTests.cs`; expediente P14-R3, su manifiesto SHA-256, bitácora, este estado e índice se actualizan selectivamente.
+- **Respaldo recuperable:** bundle SHA-256 `F7E7FAAACD3F2092FB41D3D0ABBB1671D5D0EEAF00EC1408F21C370F5CA50837`; patch SHA-256 `53DF49D4148720871DF80413ACE37F9C2596CDA90298EC53F48AA9062E725011`.
+- **Pruebas locales:** ninguna por orden. El nuevo Quality Gate remoto debe ejecutar validaciones afectadas; no afirmar resultado hasta leer el run del HEAD efectivo.
+- **Límites/continuación:** sin Oracle institucional, DNP_IHSS, `main`, producción ni datos/versiones históricas. `P14_CLOSED=NO`; UAT de Javier y revisión independiente CHAT pendientes; P15/P16/P17 no iniciados.
