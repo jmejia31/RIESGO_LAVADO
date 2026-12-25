@@ -1,5 +1,5 @@
 import { FormulaDto } from './calculo-configuracion.models';
-import { MATRIX_FIELDS } from './matriz-institucional.contract';
+import { MATRIX_FIELDS } from './canonical-field-metadata';
 
 const references = [
   [1, 'F01_VALOR_RIESGO_INHERENTE', 'valor_riesgo_inherente', 12, 'Valor del Riesgo Inherente', 'L'],

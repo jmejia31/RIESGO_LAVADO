@@ -172,7 +172,7 @@ export class FormBuilderComponent implements OnInit, OnChanges {
 
   /** Controles base conservados para el inspector y los contratos históricos. */
   readonly tiposControles: TipoControlDefinicion[] = [...TIPOS_CONTROLES_DISPONIBLES];
-  /** Biblioteca completa que la paleta agrupa por los 82 campos institucionales. */
+  /** Biblioteca de controles reutilizables; la definición publicada fija la forma de cada formulario. */
   readonly tiposControlesBiblioteca: TipoControlDefinicion[] = [...TIPOS_CONTROLES_BIBLIOTECA];
   readonly seccionActivaId = signal<string | null>(null);
   readonly campoActivo = signal<CampoBuilderModel | null>(null);

@@ -187,8 +187,8 @@ jobs:
           ./scripts/validation/validate_matrices_authorization_contract.ps1
           ./scripts/validation/validate_matrices_phase13_uat_contract.ps1
 
-      - name: Validate Block 7 frontend field contract
-        run: node tools/validate_block7_ui_contract.js
+      - name: Validate dynamic matrix forms and export contracts
+        run: node tools/validate_dynamic_matrices_contract.js
 
       - name: Validate Block 9 mitigation and monitoring contract
         run: node tools/validate_block9_mitigation_monitoring_contract.js
@@ -387,19 +387,11 @@ jobs:
           echo 'B3_ORACLE_TESTS_EXECUTED=5'
           echo 'B3_ORACLE_TESTS_PASSED=5'
 
-      - name: Certify 5 institutional PDF/Excel report pairs physical parity
+      - name: Certify dynamic PDF/Excel export pairs and physical parity
         shell: bash
         run: |
-          echo "=== Backend: Pareja 1 (REP-01/02) Matriz Completa 59x82 ==="
-          dotnet test backend/RL.API.Tests/RL.API.Tests.csproj --configuration Release --no-build --no-restore --filter FullyQualifiedName~MatricesReportParityPhysicalExtractionTests --logger 'console;verbosity=normal'
-          echo "=== Frontend: Parejas 2, 3, 4, 5 (REP-04/05, REP-06/07, REP-08/09, REP-10/11) ==="
-          cd frontend/rl-app
-          npx vitest run src/app/core/reporting/institutional-report-physical-parity.spec.ts
-          echo 'PDF_EXCEL_PAIRS_APPLICABLE=5'
-          echo 'PDF_EXCEL_PAIRS_EXECUTED=5'
-          echo 'PDF_EXCEL_PAIRS_PASSED=5'
-          echo 'PDF_EXCEL_PAIRS_FAILED=0'
-          echo 'PDF_EXCEL_PAIRS_BLOCKED=0'
+          echo "=== Backend: dynamic family/version PDF and XLSX physical exports ==="
+          dotnet test backend/RL.API.Tests/RL.API.Tests.csproj --configuration Release --no-build --no-restore --filter FullyQualifiedName~MatricesRiesgosP12DynamicExportTests --logger 'console;verbosity=normal'
 
       - name: Run repository quality gates
         shell: pwsh
@@ -451,8 +443,7 @@ jobs:
           grep -Eq 'Passed: *1' <<<"$output"
           echo 'BLOCK10_ORACLE_INTEGRATION_EXECUTED=YES'
           echo 'BLOCK10_LATEST_APPROVED_TEST=PASS'
-          echo 'BLOCK10_BATCH_82_PROJECTION=PASS'
-          echo 'BLOCK10_EXPORT_SOURCE_PARITY=PASS'
+          echo 'BLOCK10_SELECTED_CANONICAL_FIELDS=PASS'
           echo 'BLOCK10_ORACLE_TEST_CLEANUP=PASS'
           echo 'BLOCK10_ORACLE_TESTS_EXECUTED=1'
           echo 'BLOCK10_LATEST_APPROVED_ORACLE_INTEGRATION=PASS'

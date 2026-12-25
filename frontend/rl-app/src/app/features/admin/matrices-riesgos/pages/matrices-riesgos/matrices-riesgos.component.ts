@@ -35,10 +35,10 @@ import {
   VersionFormularioDto
 } from '../../models/matrices-riesgos.models';
 import { DynamicEvaluationProjectionDto } from '../../models/dynamic-evaluation-projection.models';
+import { RiesgoDto } from '../../models/matrices-riesgos-fase11.models';
 import { CrearFormulaUsoDto, FormulaManualRegistroDto, FormulaVersionSelectorOption, RegistrarFormulasManualesDto } from '../../models/calculo-configuracion.models';
 import { FormBuilderModel, FormulaCoincidenciaEstado, construirCampoCanonicoBuilderModel, normalizarJsonABuilderModel, serializarBuilderModelAJson } from '../../models/form-builder.models';
 import { obtenerCampoCanonico, obtenerTituloBloqueInstitucional } from '../../models/campo-canonico-registry';
-import { ControlRiesgoDto, MatrizBloque6Dto, MitigacionBloque4Dto, PlanMitigacionDto, RiesgoDto } from '../../models/matrices-riesgos-fase11.models';
 import { GlobalHttpStateService } from '../../../../../core/services/global-http-state.service';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
@@ -61,7 +61,6 @@ import {
 import { sonJsonSemanticamenteEquivalentes } from '../../utils/form-builder-semantic-comparator.util';
 import { normalizarMojibakeVisibleUtf8 } from '../../utils/text-encoding.util';
 import { canonicalCatalogOptions, canonicalCatalogSelectOptions, canonicalRiskLevelLabel, canonicalRiskResponseLabel } from '../../utils/matrices-riesgos-catalogos-canonicos';
-import { MATRIX_BLOCK_1_FIELDS, MATRIX_BLOCK_2_FIELDS, MATRIX_BLOCK_3_FIELDS, MATRIX_BLOCK_4_FIELDS, MATRIX_BLOCK_5_FIELDS, MATRIX_BLOCK_6_FIELDS, MATRIX_BLOCK_TITLES, MATRIX_FIELDS, MatrixFieldContract } from '../../models/matriz-institucional.contract';
 
 type TabMatrices = 'evaluaciones' | 'consolidado' | 'plantillas';
 type AlertScope = 'page' | 'newEvaluation' | 'editEvaluation' | 'formBuilder';
@@ -383,8 +382,6 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
   readonly evaluacionSeleccionada = signal<EvaluacionRiesgoDto | null>(null);
   readonly evaluacionResumenSeleccionada = signal<EvaluacionRiesgoResumenDto | null>(null);
-  readonly proyeccionMatrizCompleta = signal<DynamicEvaluationProjectionDto | null>(null);
-  readonly proyeccionMatrizCompletaEnCarga = signal(false);
   readonly proyeccionDinamicaMatriz = signal<DynamicEvaluationProjectionDto | null>(null);
   readonly proyeccionDinamicaEnCarga = signal(false);
   readonly proyeccionDinamicaError = signal<string | null>(null);
@@ -392,24 +389,11 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   readonly usarVistaDinamicaMatrizCompleta = computed(() => {
     return this.proyeccionDinamicaMatriz() !== null;
   });
-  readonly metodologiaMatrizCompleta = signal<MetodologiaFormulario | null>(null);
-  readonly metodologiaMatrizCompletaEnCarga = signal(false);
-  readonly metodologiaMatrizCompletaError = signal<string | null>(null);
   readonly matrizCompletaEnCarga = signal(false);
   readonly matrizCompletaError = signal<string | null>(null);
   readonly modalMatrizCompletaAbierto = signal(false);
   readonly detalleDesdeEvaluaciones = signal(false);
-  readonly controlesMatrizCompleta = signal<ControlRiesgoDto[]>([]);
   readonly controlesVinculadosRevision = signal(0);
-  readonly controlesMatrizEnCarga = signal(false);
-  readonly controlesMatrizError = signal<string | null>(null);
-  readonly bloque4Matriz = signal<MitigacionBloque4Dto | null>(null);
-  readonly bloque4MatrizEnCarga = signal(false);
-  readonly bloque4MatrizError = signal<string | null>(null);
-  readonly bloque6Matriz = signal<MatrizBloque6Dto | null>(null);
-  readonly bloque6MatrizError = signal<string | null>(null);
-  readonly bloque5DetalleExpandido = signal(false);
-  readonly riesgoMaestroMatriz = signal<RiesgoDto | null>(null);
   readonly flujos = signal<FlujoEvaluacionDto[]>([]);
   readonly consolidado = signal<RiesgoReporteFila[]>([]);
   readonly consolidadoEvaluaciones = signal<EvaluacionConsolidadaItem[]>([]);
@@ -953,13 +937,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.calculoPreview.set(null);
     this.metodologiaHistorica.set(null);
     this.versionHistorica.set(null);
-    this.proyeccionMatrizCompleta.set(null);
     this.proyeccionDinamicaMatriz.set(null);
-    this.metodologiaMatrizCompleta.set(null);
-    this.riesgoMaestroMatriz.set(null);
-    this.controlesMatrizCompleta.set([]);
-    this.bloque4Matriz.set(null);
-    this.bloque6Matriz.set(null);
     this.flujos.set([]);
     this.modalVerAbierto.set(false);
     this.modalEditarAbierto.set(false);
@@ -969,12 +947,8 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.cambiosSinGuardar.set(false);
     this.cargando.set(false);
     this.cargandoProyeccionEvaluacion.set(false);
-    this.proyeccionMatrizCompletaEnCarga.set(false);
     this.proyeccionDinamicaEnCarga.set(false);
-    this.metodologiaMatrizCompletaEnCarga.set(false);
     this.matrizCompletaEnCarga.set(false);
-    this.controlesMatrizEnCarga.set(false);
-    this.bloque4MatrizEnCarga.set(false);
     this.exportandoConsolidado.set(false);
     this.limpiarAlertas();
     this.globalState.limpiarError();
@@ -2979,8 +2953,6 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.actualizandoCalculo.set(false);
     this.limpiarAlertasEditor('newEvaluation');
     this.evaluacionSeleccionada.set(null);
-    this.proyeccionMatrizCompleta.set(null);
-    this.proyeccionMatrizCompletaEnCarga.set(false);
     this.evaluacionResumenSeleccionada.set(null);
     this.riesgoId.set(0);
     ++this.secuenciaVersionNuevaEvaluacion;
@@ -3227,30 +3199,15 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   abrirMatrizCompleta(resumen: EvaluacionRiesgoResumenDto, desdeEvaluaciones = false): void {
     const solicitudId = ++this.secuenciaCargaMatrizCompleta;
     this.detalleDesdeEvaluaciones.set(desdeEvaluaciones);
-    this.bloque5DetalleExpandido.set(false);
     this.limpiarAlertas();
     this.focoRetornoMatrizCompleta = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.evaluacionResumenSeleccionada.set(resumen);
     this.evaluacionSeleccionada.set(null);
-    this.proyeccionMatrizCompleta.set(null);
-    this.proyeccionMatrizCompletaEnCarga.set(false);
     this.proyeccionDinamicaMatriz.set(null);
     this.proyeccionDinamicaError.set(null);
     this.proyeccionDinamicaErrorBloqueante.set(false);
     this.proyeccionDinamicaEnCarga.set(false);
-    this.metodologiaMatrizCompleta.set(null);
-    this.metodologiaMatrizCompletaEnCarga.set(false);
-    this.metodologiaMatrizCompletaError.set(null);
-    this.riesgoMaestroMatriz.set(null);
     this.matrizCompletaError.set(null);
-    this.controlesMatrizCompleta.set([]);
-    this.controlesMatrizError.set(null);
-    this.controlesMatrizEnCarga.set(false);
-    this.bloque4Matriz.set(null);
-    this.bloque4MatrizError.set(null);
-    this.bloque4MatrizEnCarga.set(false);
-    this.bloque6Matriz.set(null);
-    this.bloque6MatrizError.set(null);
     this.matrizCompletaEnCarga.set(true);
     this.modalMatrizCompletaAbierto.set(true);
 
@@ -3315,48 +3272,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
           : actual);
         this.riesgoId.set(detalle.evaRiesgoId);
         this.respuestas.set(this.parsearRespuestas(detalle.evaDataJson));
-        this.cargarControlesMatrizCompleta(detalle.evaId, solicitudId);
-        this.cargarBloque4Matriz(detalle.evaId, solicitudId);
-        this.service.obtenerBloque6(detalle.evaId).subscribe({
-          next: response => {
-            if (solicitudId === this.secuenciaCargaMatrizCompleta) {
-              const safe = {
-                ...response,
-                senalesAlerta: Array.isArray(response?.senalesAlerta) ? response.senalesAlerta : [],
-                controles: Array.isArray(response?.controles) ? response.controles : [],
-                estadoRiesgo: typeof response?.estadoRiesgo === 'string' ? response.estadoRiesgo : null,
-                observacionesArea: typeof response?.observacionesArea === 'string' ? response.observacionesArea : null,
-                observacionesUgr: typeof response?.observacionesUgr === 'string' ? response.observacionesUgr : null,
-                puedeEditarObservacionesArea: response?.puedeEditarObservacionesArea === true,
-                puedeEditarObservacionesUgr: response?.puedeEditarObservacionesUgr === true
-              } as MatrizBloque6Dto;
-              this.bloque6Matriz.set(safe);
-            }
-          },
-          error: error => {
-            if (solicitudId === this.secuenciaCargaMatrizCompleta)
-              this.bloque6MatrizError.set(this.obtenerMensajeErrorLectura(error, 'No se pudo cargar el monitoreo y las observaciones.'));
-          }
-        });
-        this.cargarMetodologiaMatrizCompleta(detalle.evaVersionId, solicitudId);
-        forkJoin({
-          riesgo: this.service.obtenerRiesgo(detalle.evaRiesgoId),
-          version: this.service.obtenerVersionFormulario(detalle.evaVersionId)
-        }).subscribe({
-          next: ({ riesgo, version }) => {
-            if (solicitudId !== this.secuenciaCargaMatrizCompleta) return;
-            this.riesgoMaestroMatriz.set(riesgo);
-            this.evaluacionResumenSeleccionada.update(actual => actual
-              ? { ...actual, versionCodigo: version.verCodigo, versionNumero: version.verVersion, evaVersionId: version.verId }
-              : actual);
-            this.matrizCompletaEnCarga.set(false);
-          },
-          error: error => {
-            if (solicitudId !== this.secuenciaCargaMatrizCompleta) return;
-            this.matrizCompletaError.set(this.obtenerMensajeErrorLectura(error, 'No se pudo recuperar el riesgo maestro vinculado a la evaluación.'));
-            this.matrizCompletaEnCarga.set(false);
-          }
-        });
+        this.matrizCompletaEnCarga.set(false);
       },
       error: error => {
         if (solicitudId !== this.secuenciaCargaMatrizCompleta) return;
@@ -3368,21 +3284,13 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
   cerrarMatrizCompleta(): void {
     ++this.secuenciaCargaMatrizCompleta;
-    this.bloque5DetalleExpandido.set(false);
     this.modalMatrizCompletaAbierto.set(false);
     this.detalleDesdeEvaluaciones.set(false);
-    this.proyeccionMatrizCompleta.set(null);
-    this.proyeccionMatrizCompletaEnCarga.set(false);
     this.proyeccionDinamicaMatriz.set(null);
     this.proyeccionDinamicaEnCarga.set(false);
     this.proyeccionDinamicaError.set(null);
     this.proyeccionDinamicaErrorBloqueante.set(false);
     this.matrizCompletaEnCarga.set(false);
-    this.metodologiaMatrizCompletaEnCarga.set(false);
-    this.controlesMatrizEnCarga.set(false);
-    this.bloque4MatrizEnCarga.set(false);
-    this.bloque6Matriz.set(null);
-    this.bloque6MatrizError.set(null);
     this.globalState.limpiarError();
 
     const foco = this.focoRetornoMatrizCompleta;
@@ -3390,314 +3298,8 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     if (foco?.isConnected) setTimeout(() => foco.focus(), 0);
   }
 
-  valorCampoMatriz(field: MatrixFieldContract): string {
-    const canonical = this.valorProyeccionMatrizCompleta(field.ordinal);
-    if (canonical !== null) return canonical;
-    const evaluacion = this.evaluacionSeleccionada();
-    const resumen = this.evaluacionResumenSeleccionada();
-    if (!evaluacion || !resumen) return '—';
-
-    if (field.ordinal === 1) {
-      const numeroPresentacion = this.numeroPresentacionEvaluacion(resumen.evaId);
-      return numeroPresentacion === null ? '—' : String(numeroPresentacion);
-    }
-    if (field.ordinal === 2) return this.riesgoMaestroMatriz()?.rieCodigo || '—';
-    if (field.ordinal === 8) return this.riesgoMaestroMatriz()?.rieNombre || '—';
-    if (field.ordinal === 9) return this.riesgoMaestroMatriz()?.rieDescripcion || '—';
-    if (field.ordinal === 12) return evaluacion.evaVri === null || evaluacion.evaVri === undefined ? '—' : String(evaluacion.evaVri);
-    if (field.ordinal === 13) {
-      const calculados = this.parsearRespuestas(evaluacion.evaDataCalcJson ?? '{}');
-      const nivel = calculados['nivel_riesgo_inherente'];
-      return nivel === null || nivel === undefined || nivel === '' ? '—' : Array.isArray(nivel) ? nivel.join(', ') : String(nivel);
-    }
-
-    if (!field.key) return '—';
-    const value = this.respuestas()[field.key];
-    if (value === null || value === undefined || value === '') {
-      return 'Sin dato';
-    }
-    return Array.isArray(value) ? value.join(', ') : String(value);
-  }
-
-  private valorProyeccionMatrizCompleta(ordinal: number): string | null {
-    const field = this.proyeccionMatrizCompleta()?.secciones.flatMap(section => section.campos)
-      .find(item => item.campoCanonicoId === ordinal);
-    if (!field) return null;
-    if (field.valor !== null && field.valor !== undefined) return field.valorVisible ?? String(field.valor);
-    if (field.estado === 'NOT_APPLICABLE') return 'No aplica';
-    if (field.estado === 'ERROR') return 'Estado no reconocido';
-    return 'Sin dato';
-  }
-
-  readonly camposMatrizCompleta = MATRIX_BLOCK_1_FIELDS;
-  readonly camposControlesMatriz = MATRIX_BLOCK_2_FIELDS;
-  readonly camposResidualMatriz = MATRIX_BLOCK_3_FIELDS;
-  readonly camposBloque4Matriz = MATRIX_BLOCK_4_FIELDS;
-  readonly camposMatrizPlan = MATRIX_BLOCK_4_FIELDS.slice(2);
-  readonly camposBloque5Matriz = MATRIX_BLOCK_5_FIELDS;
-  readonly camposBloque6Matriz = MATRIX_BLOCK_6_FIELDS;
-  readonly bloquesMatrizPendientes = [] as const;
-  readonly etiquetaBloquePendiente = (block: 4 | 5 | 6): string => MATRIX_BLOCK_TITLES[block];
-  camposMetadataBloque(block: 4 | 5 | 6): readonly MatrixFieldContract[] {
-    return MATRIX_FIELDS.filter(field => field.block === block);
-  }
-
-  valorCampoResidual(field: MatrixFieldContract): string {
-    const canonical = this.valorProyeccionMatrizCompleta(field.ordinal);
-    if (canonical !== null) return canonical;
-    const evaluacion = this.evaluacionSeleccionada();
-    const resumen = this.evaluacionResumenSeleccionada();
-    if (!evaluacion || !resumen) return '—';
-
-    const calculados = this.parsearRespuestas(evaluacion.evaDataCalcJson ?? '{}');
-
-    if (field.ordinal === 34) {
-      const desc = calculados['riesgo_residual_descripcion'];
-      if (desc !== null && desc !== undefined && desc !== '') return String(desc);
-      // F10 is authoritative.  The master risk name is field 8 and must not
-      // be used as a client-side substitute for a missing calculation.
-      return '—';
-    }
-
-    if (field.ordinal === 35) {
-      const fRes = calculados['frecuencia_residual'];
-      if (fRes !== null && fRes !== undefined && fRes !== '') return String(fRes);
-      if (resumen.versionNumero === 1 && this.respuestas()['frecuencia_residual']) {
-        return String(this.respuestas()['frecuencia_residual']);
-      }
-      return '—';
-    }
-
-    if (field.ordinal === 36) {
-      const iRes = calculados['impacto_residual'];
-      if (iRes !== null && iRes !== undefined && iRes !== '') return String(iRes);
-      if (resumen.versionNumero === 1 && this.respuestas()['impacto_residual']) {
-        return String(this.respuestas()['impacto_residual']);
-      }
-      return '—';
-    }
-
-    if (field.ordinal === 37) {
-      const vrr = evaluacion.evaVrr ?? calculados['valor_riesgo_residual'] ?? calculados['vrr'];
-      if (vrr !== null && vrr !== undefined && vrr !== '') return String(vrr);
-      return '—';
-    }
-
-    if (field.ordinal === 38) {
-      const vrr = evaluacion.evaVrr ?? calculados['valor_riesgo_residual'] ?? calculados['vrr'];
-      return canonicalRiskLevelLabel(vrr) ?? '—';
-    }
-
-    if (field.ordinal === 39) {
-      const respuestas = this.respuestas();
-      const respuesta = respuestas['respuesta_riesgo'] || respuestas['respuestaRiesgo'];
-      return canonicalRiskResponseLabel(respuesta) ?? '—';
-    }
-
-    return '—';
-  }
-
   etiquetaNivelRiesgo(value: unknown): string {
     return canonicalRiskLevelLabel(value) ?? '—';
-  }
-
-  etiquetaRespuestaRiesgo(value: unknown): string {
-    return canonicalRiskResponseLabel(value) ?? '—';
-  }
-
-  valorCampoBloque4(field: MatrixFieldContract, plan: PlanMitigacionDto): string {
-    switch (field.ordinal) {
-      case 43: return Number.isInteger(plan.cantidadActividades) && (plan.cantidadActividades ?? -1) >= 0 ? String(plan.cantidadActividades) : '—';
-      case 44: return this.textoMatriz(plan.plaMonitoreoSeguimiento);
-      case 45: return this.textoMatriz(plan.plaResponsables);
-      case 46: return this.fechaMatrizPublica(plan.plaFechaInicio);
-      case 47: return this.fechaMatrizPublica(plan.plaFechaFin);
-      case 48: return this.textoMatriz(plan.plaRecursos);
-      case 49: return this.presupuestoMatriz(plan.plaPresupuesto);
-      default: return '—';
-    }
-  }
-
-  valorCampoBloque5(field: MatrixFieldContract): string {
-    const canonical = this.valorProyeccionMatrizCompleta(field.ordinal);
-    if (canonical !== null) return canonical;
-    const evaluacion = this.evaluacionSeleccionada();
-    if (!evaluacion || !field.key) return '—';
-    const value = this.parsearRespuestas(evaluacion.evaDataCalcJson ?? '{}')[field.key];
-    if (value === null || value === undefined || value === '') return '—';
-    if (Array.isArray(value)) return value.join(', ');
-    if (typeof value === 'object') return '—';
-    return String(value);
-  }
-
-  estadoVerificacionBloque5(field: MatrixFieldContract): 'PASS' | 'Esperado' | 'Revisar' | 'Sin dato' {
-    if (![64, 66, 67, 68, 69].includes(field.ordinal)) return 'Sin dato';
-    const evaluacion = this.evaluacionSeleccionada();
-    if (!evaluacion || !field.key) return 'Sin dato';
-    const value = this.parsearRespuestas(evaluacion.evaDataCalcJson ?? '{}')[field.key];
-    const numero = this.numeroCalculadoEstricto(value);
-    if (numero === null) return 'Sin dato';
-    if (field.ordinal === 64 || field.ordinal === 66) return numero === 0 ? 'PASS' : 'Revisar';
-    return numero >= 0 ? 'Esperado' : 'Revisar';
-  }
-
-  private numeroCalculadoEstricto(value: unknown): number | null {
-    if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-    if (typeof value !== 'string' || value.trim() === '') return null;
-    const parsed = Number(value.trim());
-    return Number.isFinite(parsed) ? parsed : null;
-  }
-
-  private textoMatriz(value: string | null | undefined): string {
-    return typeof value === 'string' && value.trim() ? normalizarMojibakeVisibleUtf8(value.trim()) : '—';
-  }
-
-  fechaMatrizPublica(value: string | null | undefined): string {
-    if (!value) return '—';
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? '—' : new Intl.DateTimeFormat('es-HN', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).format(date);
-  }
-
-  private presupuestoMatriz(value: number | null | undefined): string {
-    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return '—';
-    return new Intl.NumberFormat('es-HN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
-  }
-
-  reintentarCargaBloque4Matriz(): void {
-    const evaluacionId = this.evaluacionSeleccionada()?.evaId;
-    if (evaluacionId) this.cargarBloque4Matriz(evaluacionId, this.secuenciaCargaMatrizCompleta);
-  }
-
-  private cargarBloque4Matriz(evaluacionId: number, solicitudId: number): void {
-    this.bloque4MatrizEnCarga.set(true);
-    this.bloque4MatrizError.set(null);
-    this.service.obtenerMitigacionBloque4(evaluacionId).subscribe({
-      next: response => {
-        if (solicitudId !== this.secuenciaCargaMatrizCompleta) return;
-        if (!response || !Array.isArray(response.planes) || !Number.isInteger(response.cantidadAcciones)
-          || response.cantidadAcciones < 0 || response.cantidadAcciones !== response.planes.length
-          || response.planes.some(plan => !Number.isSafeInteger(plan.plaId) || !Array.isArray(plan.actividades)
-            || !Number.isInteger(plan.cantidadActividades) || plan.cantidadActividades !== plan.actividades.length)) {
-          this.bloque4Matriz.set(null);
-          this.bloque4MatrizError.set('La proyección de planes y actividades no tiene un contrato válido.');
-        } else {
-          this.bloque4Matriz.set(response);
-        }
-        this.bloque4MatrizEnCarga.set(false);
-      },
-      error: error => {
-        if (solicitudId !== this.secuenciaCargaMatrizCompleta) return;
-        this.bloque4Matriz.set(null);
-        this.bloque4MatrizError.set(this.obtenerMensajeErrorLectura(error, 'No se pudo cargar el plan de mitigación de la evaluación.'));
-        this.bloque4MatrizEnCarga.set(false);
-      }
-    });
-  }
-
-  controlesPorTipo(tipo: ControlRiesgoDto['conTipo']): ControlRiesgoDto[] {
-    return this.controlesMatrizCompleta().filter(control => control.conTipo === tipo);
-  }
-
-  valorCampoControl(field: MatrixFieldContract): string {
-    const canonical = this.valorProyeccionMatrizCompleta(field.ordinal);
-    if (canonical !== null) {
-      if (![23, 27, 31, 33].includes(field.ordinal)) return canonical;
-      if (canonical === 'Sin dato' || canonical === 'No aplica' || canonical === 'Estado no reconocido') return canonical;
-      const versionNumero = this.evaluacionResumenSeleccionada()?.versionNumero;
-      const esV1 = versionNumero === 1;
-      return esV1 ? this.formatearPorcentajeHistorico0A100(canonical) : this.formatearPorcentajeRuntime0A1(canonical);
-    }
-    const key = field.key;
-    if (!key) return '—';
-    const versionNumero = this.evaluacionResumenSeleccionada()?.versionNumero;
-    const esV1 = versionNumero === 1;
-    if ([21, 22, 25, 26, 29, 30].includes(field.ordinal)
-      && (esV1 || !this.catalogoEscalaEfectividad())) return 'Sin dato';
-    if (field.ordinal === 23 || field.ordinal === 27 || field.ordinal === 31) {
-      const source = esV1
-        ? this.respuestas()[field.ordinal === 23 ? 'controles_preventivo' : field.ordinal === 27 ? 'controles_detectivo' : 'controles_correctivo']
-        : this.parsearRespuestas(this.evaluacionSeleccionada()?.evaDataCalcJson ?? '{}')[key];
-      return esV1 ? this.formatearPorcentajeHistorico0A100(source) : this.formatearPorcentajeRuntime0A1(source);
-    }
-    if (field.ordinal === 21 || field.ordinal === 25 || field.ordinal === 29) {
-      const scale = this.respuestas()[key];
-      const selected = this.catalogoEscalaEfectividad()?.elementos.find(option => option.codigo === String(scale));
-      return selected?.valor ?? '—';
-    }
-    const calculos = this.parsearRespuestas(this.evaluacionSeleccionada()?.evaDataCalcJson ?? '{}');
-    const value = esV1 && field.ordinal === 33 ? calculos['etp'] : calculos[key];
-    if (value === null || value === undefined || value === '') return '—';
-    if (field.ordinal === 33) return esV1 ? this.formatearPorcentajeHistorico0A100(value) : this.formatearPorcentajeRuntime0A1(value);
-    return String(value);
-  }
-
-  catalogoEscalaEfectividad(): MetodologiaFormulario['catalogos'][number] | undefined {
-    return (this.metodologiaMatrizCompleta()?.catalogos ?? []).find(catalog => catalog.codigo === 'CAT_EFECTIVIDAD_ESCALA');
-  }
-
-  formatearPorcentajeHistorico0A100(value: unknown): string {
-    const percentagePoints = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : Number.NaN;
-    if (!Number.isFinite(percentagePoints) || percentagePoints < 0 || percentagePoints > 100) return '—';
-    return `${new Intl.NumberFormat('es-HN', { maximumFractionDigits: 2 }).format(percentagePoints)}%`;
-  }
-
-  formatearPorcentajeRuntime0A1(value: unknown): string {
-    const ratio = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : Number.NaN;
-    if (!Number.isFinite(ratio) || ratio < 0 || ratio > 1) return '—';
-    return `${new Intl.NumberFormat('es-HN', { maximumFractionDigits: 2 }).format(ratio * 100)}%`;
-  }
-
-  reintentarCargaMetodologiaMatriz(): void {
-    const detalle = this.evaluacionSeleccionada();
-    if (detalle) this.cargarMetodologiaMatrizCompleta(detalle.evaVersionId, this.secuenciaCargaMatrizCompleta);
-  }
-
-  private cargarMetodologiaMatrizCompleta(versionId: number, solicitudId: number): void {
-    this.metodologiaMatrizCompletaEnCarga.set(true);
-    this.metodologiaMatrizCompletaError.set(null);
-    this.service.metodologiaPorVersion(versionId).subscribe({
-      next: metodologia => {
-        if (solicitudId !== this.secuenciaCargaMatrizCompleta
-          || (metodologia.versionFormularioId !== undefined && metodologia.versionFormularioId !== versionId)) return;
-        this.metodologiaMatrizCompleta.set(metodologia);
-        this.metodologiaMatrizCompletaEnCarga.set(false);
-      },
-      error: error => {
-        if (solicitudId !== this.secuenciaCargaMatrizCompleta) return;
-        this.metodologiaMatrizCompleta.set(null);
-        this.metodologiaMatrizCompletaError.set(this.obtenerMensajeErrorLectura(error, `No se pudo cargar la metodología de la versión ${versionId}.`));
-        this.metodologiaMatrizCompletaEnCarga.set(false);
-      }
-    });
-  }
-
-  reintentarCargaControlesMatriz(): void {
-    const evaluacionId = this.evaluacionSeleccionada()?.evaId;
-    if (evaluacionId) this.cargarControlesMatrizCompleta(evaluacionId, this.secuenciaCargaMatrizCompleta);
-  }
-
-  private cargarControlesMatrizCompleta(evaluacionId: number, solicitudId: number): void {
-    this.controlesMatrizEnCarga.set(true);
-    this.controlesMatrizError.set(null);
-    this.service.listarControles(evaluacionId).subscribe({
-      next: controles => {
-        if (solicitudId !== this.secuenciaCargaMatrizCompleta) return;
-        this.controlesMatrizCompleta.set([...(Array.isArray(controles) ? controles : [])].sort((a, b) => a.conId - b.conId));
-        this.controlesMatrizEnCarga.set(false);
-      },
-      error: error => {
-        if (solicitudId !== this.secuenciaCargaMatrizCompleta) return;
-        this.controlesMatrizCompleta.set([]);
-        this.controlesMatrizError.set(this.obtenerMensajeErrorLectura(error, 'No se pudieron cargar los controles asociados.'));
-        this.controlesMatrizEnCarga.set(false);
-      }
-    });
-  }
-
-  etiquetaAutomatizacionControl(valor: unknown): string {
-    const codigo = typeof valor === 'string' ? valor.trim().toUpperCase() : '';
-    const opcion = canonicalCatalogSelectOptions('CONTROL_AUTOMATION').find(item => item.value === codigo);
-    return opcion?.label ?? `Clave no válida del catálogo institucional: ${codigo || 'vacía'}`;
   }
 
   abrirMatrizCompletaDesdeConsolidado(fila: EvaluacionConsolidadaItem | RiesgoReporteFila): void {
@@ -3738,18 +3340,6 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       evaFechaEval: fila.fechaEvaluacion ?? undefined
     });
   }
-
-
-  private numeroPresentacionEvaluacion(evaluacionId: number): number | null {
-    const indexListado = this.evaluaciones().findIndex(item => item.evaId === evaluacionId);
-    if (indexListado >= 0) return (this.pagina() - 1) * this.registrosPorPagina() + indexListado + 1;
-
-    const indexConsolidado = this.consolidadoEvaluaciones().findIndex(item => item.evaId === evaluacionId);
-    return indexConsolidado >= 0
-      ? (this.paginaConsolidado() - 1) * this.registrosPorPaginaConsolidado() + indexConsolidado + 1
-      : null;
-  }
-
   cerrarModalVer(): void {
     this.modalVerAbierto.set(false);
     this.globalState.limpiarError();

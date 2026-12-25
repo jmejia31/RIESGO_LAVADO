@@ -58,7 +58,7 @@ if (!automationValid) fail('automation alias is not registered');
 for (const id of ['MONITORING_RISK_STATUS', 'MONITORING_CONTROL_STATUS', 'MONITORING_EFFECTIVENESS']) if (!get(id)) fail(`missing ${id}`);
 
 const backendService = fs.readFileSync(path.join(__dirname, '..', 'backend', 'RL.API', 'Features', 'MatricesRiesgos', 'Application', 'MatricesRiesgosAppService.cs'), 'utf8');
-const frontendContract = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'rl-app', 'src', 'app', 'features', 'admin', 'matrices-riesgos', 'models', 'matriz-institucional.contract.ts'), 'utf8');
+const frontendContract = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'rl-app', 'src', 'app', 'features', 'admin', 'matrices-riesgos', 'models', 'canonical-field-metadata.ts'), 'utf8');
 for (const [label, source] of [['backend', backendService], ['frontend', frontendContract]]) {
   for (const key of ['EVITAR', 'MITIGAR', 'TRANSFERIR', 'ACEPTAR']) if (!source.includes(key)) fail(`${label} risk response key ${key} is missing`);
 }

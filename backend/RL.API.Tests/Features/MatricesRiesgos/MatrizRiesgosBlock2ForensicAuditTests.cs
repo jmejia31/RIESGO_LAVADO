@@ -144,7 +144,7 @@ public class MatrizRiesgosBlock2ForensicAuditTests
     public void Field03_LabelMustBeArea()
     {
         string root = FindRepoRoot();
-        using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "backend", "RL.API", "Features", "MatricesRiesgos", "Contracts", "matriz_riesgos_82_campos_manifest.json")));
+        using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "backend", "RL.API", "Features", "MatricesRiesgos", "Contracts", "matriz_riesgos_campos_canonicos_manifest.json")));
         Assert.Equal("Área", manifest.RootElement[2].GetProperty("label").GetString());
     }
 
@@ -152,7 +152,7 @@ public class MatrizRiesgosBlock2ForensicAuditTests
     public void RopCump59_Field03MustComeFromWorkbookColumnC()
     {
         string root = FindRepoRoot();
-        string exporter = File.ReadAllText(Path.Combine(root, "tools", "export_excel_matrix_82.js"));
+        string exporter = File.ReadAllText(Path.Combine(root, "tools", "export_excel_matrix.js"));
         Assert.Contains("fieldNumber: c", exporter, StringComparison.Ordinal);
         Assert.Contains("row.getCell(c)", exporter, StringComparison.Ordinal);
         Assert.Contains("const cell = row.getCell(c)", exporter, StringComparison.Ordinal);
@@ -194,7 +194,7 @@ public class MatrizRiesgosBlock2ForensicAuditTests
     public void Field70DifferentOperationalValueMustFollowManifestPreservationPolicy()
     {
         string root = FindRepoRoot();
-        using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "backend", "RL.API", "Features", "MatricesRiesgos", "Contracts", "matriz_riesgos_82_campos_manifest.json")));
+        using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "backend", "RL.API", "Features", "MatricesRiesgos", "Contracts", "matriz_riesgos_campos_canonicos_manifest.json")));
         JsonElement field70 = manifest.RootElement[69];
         Assert.True(field70.GetProperty("preserveExistingOperationalValue").GetBoolean());
         Assert.Contains("PRESERVE_OPERATIONAL_DB", field70.GetProperty("subsequentReconciliationRule").GetString(), StringComparison.Ordinal);

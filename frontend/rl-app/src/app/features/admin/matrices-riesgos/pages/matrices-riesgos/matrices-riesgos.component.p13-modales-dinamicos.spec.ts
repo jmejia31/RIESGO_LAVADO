@@ -17,7 +17,7 @@ import {
   MetodologiaFormulario,
   VersionFormularioDto
 } from '../../models/matrices-riesgos.models';
-import { MATRIX_FIELDS } from '../../models/matriz-institucional.contract';
+import { MATRIX_FIELDS } from '../../models/canonical-field-metadata';
 
 const PRUEBA_V1_JSON = JSON.stringify({
   codigoFormulario: 'PRUEBA',

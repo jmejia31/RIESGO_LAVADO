@@ -1,5 +1,5 @@
 import { FormulaDto, FormulaVersionSelectorOption } from '../models/calculo-configuracion.models';
-import { MATRIX_FIELDS, MatrixFieldContract } from '../models/matriz-institucional.contract';
+import { MATRIX_FIELDS, MatrixFieldContract } from '../models/canonical-field-metadata';
 
 export const INSTITUTIONAL_FORMULA_NAMES: Readonly<Record<string, string>> = Object.freeze({
   F01_VALOR_RIESGO_INHERENTE: 'Valor del riesgo inherente',

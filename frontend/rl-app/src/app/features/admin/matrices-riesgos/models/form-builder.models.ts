@@ -5,7 +5,7 @@ import {
   CampoCanonicoDescriptor,
   CampoCanonicoModo,
   CampoCanonicoRepresentacion,
-  CAMPOS_CANONICOS_82,
+  CAMPOS_CANONICOS,
   obtenerCampoCanonico,
   obtenerCampoCanonicoPorClave,
   esCapturaManualCanonica,
@@ -76,7 +76,7 @@ export function descriptorCampoBuilder(campoCanonicoId: unknown): CampoCanonicoD
  * posición institucional y no es editable por el usuario del constructor.
  */
 export const CAMPOS_MITIGACION_BLOQUE_4: readonly CampoMitigacionVinculadaDefinicion[] = Object.freeze(
-  CAMPOS_CANONICOS_82
+  CAMPOS_CANONICOS
     .filter(campo => campo.campoCanonicoId >= 40 && campo.campoCanonicoId <= 49)
     .map(campo => ({
       tipo: 'mitigacion-vinculada' as const,
@@ -220,7 +220,7 @@ export interface CampoCanonicoBuilderOptions {
  * Construye una posición institucional desde el registro canónico único.
  * La semántica del campo no se duplica en cada consumidor del constructor:
  * clave, representación, fuente, cardinalidad y restricciones salen del
- * manifest 1..82.
+ * canonical registry metadata.
  */
 export function construirCampoCanonicoBuilderModel(
   descriptor: CampoCanonicoDescriptor,
@@ -392,12 +392,12 @@ function tipoDefinicionCanonica(campo: CampoCanonicoDescriptor): TipoControlDefi
   };
 }
 
-/** Catálogo institucional completo. Las definiciones se derivan del registro 82/82. */
+/** Biblioteca reutilizable de definiciones canónicas disponibles para el constructor. */
 export const CAMPOS_CANONICOS_DISPONIBLES: readonly TipoControlDefinicion[] = Object.freeze(
-  CAMPOS_CANONICOS_82.map(tipoDefinicionCanonica)
+  CAMPOS_CANONICOS.map(tipoDefinicionCanonica)
 );
 
-/** Biblioteca usada por el constructor: controles genéricos más los 82 campos canónicos. */
+/** Biblioteca del constructor: controles genéricos y campos canónicos disponibles. */
 export const TIPOS_CONTROLES_BIBLIOTECA: readonly TipoControlDefinicion[] = Object.freeze([
   // Los controles genéricos no representan posiciones institucionales. Los
   // vínculos 32 y 40–49 que se mantuvieron en TIPOS_CONTROLES_DISPONIBLES

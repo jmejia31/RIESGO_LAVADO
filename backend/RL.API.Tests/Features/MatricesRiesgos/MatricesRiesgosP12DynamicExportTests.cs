@@ -4,6 +4,7 @@ using System.Xml.Linq;
 using RL.API.Features.MatricesRiesgos.Application;
 using RL.API.Features.MatricesRiesgos.Contracts;
 using RL.API.Features.MatricesRiesgos.Persistence;
+using RL.API.Infrastructure.Reporting;
 using Xunit;
 
 namespace RL.API.Tests.Features.MatricesRiesgos;
@@ -152,9 +153,24 @@ public sealed class MatricesRiesgosP12DynamicExportTests
         XDocument detail = XDocument.Load(zip.GetEntry("xl/worksheets/sheet2.xml")!.Open());
         XElement header = detail.Descendants(ns + "row").Single(row => (string?)row.Attribute("r") == "4");
         Assert.Equal(7 + fieldCount * 3, header.Elements(ns + "c").Count());
+        string[] expectedHeaders =
+        [
+            "EVA_ID", "Código de riesgo", "Riesgo", "Registrador ID", "Registrador", "Fecha de registro", "Estado",
+            .. fields.SelectMany(field => new[]
+            {
+                $"{field.Etiqueta} — Valor", $"{field.Etiqueta} — Presentación", $"{field.Etiqueta} — Estado"
+            })
+        ];
+        string[] actualHeaders = header.Elements(ns + "c")
+            .Select(cell => (string?)cell.Element(ns + "is")?.Element(ns + "t") ?? string.Empty)
+            .ToArray();
+        Assert.Equal(expectedHeaders, actualHeaders);
         string detailXml = detail.ToString(SaveOptions.DisableFormatting);
-        Assert.Contains($"Campo {fieldCount:D3} — Valor", detailXml, StringComparison.Ordinal);
-        Assert.Contains($"valor-á-{fieldCount:D3}", detailXml, StringComparison.Ordinal);
+        for (int index = 0; index < fields.Length; index++)
+        {
+            Assert.Contains($"Campo {index + 1:D3} — Valor", detailXml, StringComparison.Ordinal);
+            Assert.Contains($"valor-á-{index + 1:D3}", detailXml, StringComparison.Ordinal);
+        }
         Assert.DoesNotContain("<f", detailXml, StringComparison.OrdinalIgnoreCase);
 
         string pdfText = Encoding.Latin1.GetString(pdf.Contenido);
@@ -206,10 +222,26 @@ public sealed class MatricesRiesgosP12DynamicExportTests
         XDocument sheet = XDocument.Load(workbook.GetEntry("xl/worksheets/sheet1.xml")!.Open());
         XElement header = sheet.Descendants(ns + "row").Single(rowElement => (string?)rowElement.Attribute("r") == "4");
         Assert.Equal(5 + fieldCount * 3, header.Elements(ns + "c").Count());
+        string[] expectedHeaders =
+        [
+            "RIE_ID", "EVA_ID", "Código de riesgo", "Estado de evaluación", "Fecha de evaluación",
+            .. fields.SelectMany(field => new[]
+            {
+                $"Etiqueta visible {field.Orden:D3} — Valor",
+                $"Etiqueta visible {field.Orden:D3} — Presentación",
+                $"Etiqueta visible {field.Orden:D3} — Estado"
+            })
+        ];
+        string[] actualHeaders = header.Elements(ns + "c")
+            .Select(cell => (string?)cell.Element(ns + "is")?.Element(ns + "t") ?? string.Empty)
+            .ToArray();
+        Assert.Equal(expectedHeaders, actualHeaders);
         string xlsxText = sheet.ToString(SaveOptions.DisableFormatting);
-        Assert.Contains("Etiqueta visible 001 — Valor", xlsxText, StringComparison.Ordinal);
-        Assert.Contains($"Etiqueta visible {fieldCount:D3} — Estado", xlsxText, StringComparison.Ordinal);
-        Assert.Contains($"valor dinámico {fieldCount:D3}", xlsxText, StringComparison.Ordinal);
+        for (int index = 0; index < fields.Length; index++)
+        {
+            Assert.Contains($"Etiqueta visible {index + 1:D3} — Valor", xlsxText, StringComparison.Ordinal);
+            Assert.Contains($"valor dinámico {index + 1:D3}", xlsxText, StringComparison.Ordinal);
+        }
 
         string pdfBytes = Encoding.Latin1.GetString(pdf.Contenido);
         Assert.StartsWith("%PDF-1.4", pdfBytes, StringComparison.Ordinal);
@@ -218,6 +250,68 @@ public sealed class MatricesRiesgosP12DynamicExportTests
         Assert.Contains($"Etiqueta visible {fieldCount:D3}", pdfText, StringComparison.Ordinal);
         Assert.Contains($"valor dinámico {fieldCount:D3}", pdfText, StringComparison.Ordinal);
         Assert.EndsWith("%%EOF", pdfBytes, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("#123B63")]
+    [InlineData("#0F766E")]
+    [InlineData("#B91C1C")]
+    [InlineData("#1E293B")]
+    [InlineData("#0284C7")]
+    public async Task DynamicPdfAndExcelExports_PreserveTheConfiguredInstitutionalTheme(string themeHex)
+    {
+        InstitutionalReportPalette palette = InstitutionalReportStandard.CreatePalette(themeHex);
+        Assert.Equal(themeHex.ToUpperInvariant(), palette.Navy);
+        Assert.True(palette.HeaderText is "#FFFFFF" or "#000000");
+
+        InstitutionalBrandingSnapshot branding = InstitutionalBrandingSnapshot.Canonical with { Palette = palette };
+        var themedExporter = new MatricesRiesgosReportExportService(new FixedBrandingResolver(branding));
+        EvaluacionConsolidadaItemDto item = CreateItem(1_900, 1_901, 1_902, 1_903, "Familia temática", 2, "V2");
+        DynamicEvaluationProjectionDto projection = CreateProjection(item,
+            [Field("nota", "Nota publicada", "texto", 1, "valor dinámico", "valor dinámico", "VALUE")]);
+
+        ArchivoReporteDto excel = await themedExporter.CrearExcelEvaluacionesConsolidadasAsync(
+            [item],
+            new Dictionary<long, DynamicEvaluationProjectionDto> { [item.EvaId] = projection },
+            CreateEmptyRelatedSnapshots([item]),
+            $"Tema={themeHex}",
+            "Usuario de prueba");
+        ArchivoReporteDto pdf = await themedExporter.CrearPdfEvaluacionesConsolidadasAsync(
+            [item],
+            new Dictionary<long, DynamicEvaluationProjectionDto> { [item.EvaId] = projection },
+            CreateEmptyRelatedSnapshots([item]),
+            $"Tema={themeHex}",
+            "Usuario de prueba");
+
+        Assert.NotEmpty(excel.Contenido);
+        Assert.StartsWith("%PDF-1.4", Encoding.Latin1.GetString(pdf.Contenido), StringComparison.Ordinal);
+        Assert.Contains("Nota publicada", Encoding.Latin1.GetString(pdf.Contenido), StringComparison.Ordinal);
+        using var stream = new MemoryStream(excel.Contenido);
+        using ZipArchive workbook = new(stream, ZipArchiveMode.Read);
+        Assert.Contains("xl/styles.xml", workbook.Entries.Select(entry => entry.FullName));
+        Assert.Contains("xl/worksheets/sheet2.xml", workbook.Entries.Select(entry => entry.FullName));
+    }
+
+    [Fact]
+    public async Task DynamicMatrixExport_FailsClosedWhenAProjectionUsesAnotherVersion()
+    {
+        RiesgoReporteFilaDto row = new()
+        {
+            EvaluacionId = 1_910,
+            RiesgoId = 1_911,
+            VersionFormularioId = 1_912,
+            CodigoRiesgo = "RIESGO-1911",
+            EstadoEvaluacion = "APROBADA"
+        };
+        EvaluacionConsolidadaItemDto item = CreateItem(
+            row.EvaluacionId, row.RiesgoId, 1_913, row.VersionFormularioId + 1, "Familia dinámica", 2, "V2");
+        DynamicEvaluationProjectionDto projection = CreateProjection(item,
+            [Field("nota", "Nota", "texto", 1, "valor", "valor", "VALUE")]);
+
+        await Assert.ThrowsAsync<ConsolidatedReportExportException>(() => _exporter.CrearExcelMatrizDinamicaAsync(
+            [row], new Dictionary<long, DynamicEvaluationProjectionDto> { [row.EvaluacionId] = projection }));
+        await Assert.ThrowsAsync<ConsolidatedReportExportException>(() => _exporter.CrearPdfMatrizDinamicaAsync(
+            [row], new Dictionary<long, DynamicEvaluationProjectionDto> { [row.EvaluacionId] = projection }));
     }
 
     [Fact]
@@ -348,38 +442,6 @@ public sealed class MatricesRiesgosP12DynamicExportTests
         Assert.Contains("Etiqueta no disponible", pdfText, StringComparison.Ordinal);
         Assert.Contains("Formulario sin cálculos", pdfText, StringComparison.Ordinal);
         Assert.DoesNotContain("Matriz completa 82 campos", pdfText, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public async Task CanonicalFields_AreExportedFromTheDynamicVersionProjection()
-    {
-        EvaluacionConsolidadaItemDto item = CreateItem(982, 83, 84, 85, "Institucional", 1, "VIHSS");
-        InstitutionalProjectionMapper mapper = new();
-        InstitutionalProjectionFieldDefinitionDto[] catalog = mapper.GetFieldCatalog().ToArray();
-        InstitutionalProjectionFieldDto[] values = catalog.Select((field, index) => new InstitutionalProjectionFieldDto(
-            field.FieldNumber, field.FieldKey, field.FieldLabel, field.ValueType,
-            index == 3 ? 0L : $"valor-{field.FieldNumber:D2}", "VALUE", field.Source)).ToArray();
-        DynamicEvaluationFieldDto[] fields = catalog.Select((field, index) => Field(
-            field.FieldKey, field.FieldLabel, field.ValueType, field.FieldNumber,
-            values[index].Value, Convert.ToString(values[index].Value, System.Globalization.CultureInfo.InvariantCulture), "VALUE")).ToArray();
-        var dynamicProjection = CreateProjection(item, fields);
-
-        ArchivoReporteDto excel = await _exporter.CrearExcelEvaluacionesConsolidadasAsync(
-            [item],
-            new Dictionary<long, DynamicEvaluationProjectionDto> { [item.EvaId] = dynamicProjection },
-            CreateEmptyRelatedSnapshots([item]),
-            "Modo=FAMILIA",
-            "Administrador");
-
-        using var stream = new MemoryStream(excel.Contenido);
-        using ZipArchive zip = new(stream, ZipArchiveMode.Read);
-        XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-        XDocument sheet = XDocument.Load(zip.GetEntry("xl/worksheets/sheet2.xml")!.Open());
-        XElement header = sheet.Descendants(ns + "row").Single(row => (string?)row.Attribute("r") == "4");
-        Assert.Equal(7 + fields.Length * 3, header.Elements(ns + "c").Count());
-        string detailSheet = sheet.ToString(SaveOptions.DisableFormatting);
-        foreach (InstitutionalProjectionFieldDefinitionDto field in catalog)
-            Assert.Contains(field.FieldLabel, detailSheet, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -586,4 +648,10 @@ public sealed class MatricesRiesgosP12DynamicExportTests
             .Cast<System.Text.RegularExpressions.Match>()
             .Select(match => System.Text.RegularExpressions.Regex.Replace(match.Groups[1].Value, @"\\([\\()])", "$1"))
             .ToArray();
+
+    private sealed class FixedBrandingResolver(InstitutionalBrandingSnapshot branding) : IInstitutionalBrandingResolver
+    {
+        public Task<InstitutionalBrandingSnapshot> ResolveAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(branding);
+    }
 }

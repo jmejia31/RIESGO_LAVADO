@@ -17,10 +17,10 @@ public sealed record InstitutionalProjectionSource(
 
 public sealed class InstitutionalProjectionException(string message) : InvalidOperationException(message);
 
-/// <summary>Maps persisted institutional sources into the exact manifest field order.</summary>
+/// <summary>Maps operational sources only for canonical fields selected by a persisted form.</summary>
 public sealed class InstitutionalProjectionMapper
 {
-    private const string ContractResourceSuffix = "matriz_riesgos_82_campos_manifest.json";
+    private const string ContractResourceSuffix = "matriz_riesgos_campos_canonicos_manifest.json";
     private const string OrdinalResourceSuffix = "block6_risk_ordinal_map.json";
     private const string CalculationPendingState = "CALCULATION_PENDING";
     private const string DraftInputPendingState = "OPERATIONAL_PENDING";
@@ -30,11 +30,6 @@ public sealed class InstitutionalProjectionMapper
     private static readonly string[] VrrLegacyAliases = ["vrr", "vrr_calculado"];
     private static readonly string[] NivelInherenteLegacyAliases = ["nivel_inherente"];
     private static readonly string[] NivelResidualLegacyAliases = ["nivel_residual"];
-
-    public IReadOnlyList<InstitutionalProjectionFieldDefinitionDto> GetFieldCatalog() => Fields
-        .Select(field => new InstitutionalProjectionFieldDefinitionDto(
-            field.Number, field.CanonicalKey, field.Label, ValueTypeOf(field.DataType), field.Source))
-        .ToArray();
 
     /// <summary>
     /// Resolves only the requested canonical fields whose source is an operational
@@ -76,46 +71,6 @@ public sealed class InstitutionalProjectionMapper
         }
 
         return result;
-    }
-
-    public InstitutionalEvaluationProjectionDto Map(InstitutionalProjectionSource source)
-    {
-        ArgumentNullException.ThrowIfNull(source);
-        if (source.Evaluation.EvaId <= 0 || source.Evaluation.EvaId != source.Mitigation.Planes.FirstOrDefault()?.PlaEvaluacionId
-            && source.Mitigation.Planes.Count > 0)
-            throw new InstitutionalProjectionException("La proyección contiene una evaluación inválida o entidades de mitigación ajenas.");
-        if (!string.Equals(source.Risk.RieCodigo, source.Risk.RieCodigo.Trim(), StringComparison.Ordinal)
-            || string.IsNullOrWhiteSpace(source.Risk.RieCodigo))
-            throw new InstitutionalProjectionException("El código institucional del riesgo no es válido.");
-        if (source.Controls.Any(control => control.ConEvaluacionId != source.Evaluation.EvaId)
-            || source.Controls.Select(control => control.ConId).Distinct().Count() != source.Controls.Count
-            || source.Mitigation.Planes.Any(plan => plan.PlaEvaluacionId != source.Evaluation.EvaId
-                || plan.Actividades.Any(activity => activity.ActPlanId != plan.PlaId))
-            || source.Mitigation.Planes.Select(plan => plan.PlaId).Distinct().Count() != source.Mitigation.Planes.Count)
-            throw new InstitutionalProjectionException("La proyección contiene identidades de control, plan o actividad inconsistentes.");
-        int riskOrdinal = ResolveRiskOrdinal(source);
-
-        Dictionary<string, JsonElement> answers = ReadObject(source.Evaluation.EvaDataJson, "EVA_DATOS_JSON");
-        Dictionary<string, JsonElement> calculations = ReadObject(source.Evaluation.EvaDataCalcJson, "EVA_CALCULOS_JSON");
-        var fields = new List<InstitutionalProjectionFieldDto>(Fields.Length);
-        foreach (ProjectionManifestField manifest in Fields)
-        {
-            (object? value, string state) = ResolveValue(manifest, source, answers, calculations, riskOrdinal);
-            if (value is null && state is not ("LEGIT_BLANK" or "LEGIT_FORMULA_BLANK" or "NOT_APPLICABLE" or "OPERATIONAL_PENDING" or "CALCULATION_PENDING" or "ABSENT_CONTROL_PROJECTED"))
-                throw new InstitutionalProjectionException($"F{manifest.Number:D2} terminó sin valor ni semántica de blank.");
-            string valueType = manifest.Cardinality.StartsWith("ONE_TO_MANY", StringComparison.Ordinal)
-                ? $"COLLECTION<{ValueTypeOf(manifest.DataType)}>"
-                : ValueTypeOf(manifest.DataType);
-            fields.Add(new(manifest.Number, manifest.CanonicalKey, manifest.Label, valueType, value, state, manifest.Source));
-        }
-
-        if (fields.Count != 82 || fields.Select(field => field.FieldNumber).Distinct().Count() != 82
-            || fields.Where((field, index) => field.FieldNumber != index + 1).Any())
-            throw new InstitutionalProjectionException("El manifest no produjo exactamente 82 posiciones únicas y ordenadas.");
-        return new InstitutionalEvaluationProjectionDto(source.Evaluation.EvaId, source.Risk.RieCodigo, fields)
-        {
-            RiskId = source.Risk.RieId
-        };
     }
 
     private static (object? Value, string State) ResolveValue(
@@ -480,7 +435,6 @@ public sealed class InstitutionalProjectionMapper
         return separator >= 0 ? field.DbOrEntityMapping[(separator + 2)..].Trim() : field.CanonicalKey;
     }
 
-    private static string ValueTypeOf(string dataType) => dataType.Split('|', StringSplitOptions.TrimEntries)[0];
     private static string Text(string? value) => TextoVisibleUtf8Normalizer.Normalizar(value?.Trim() ?? string.Empty);
     private static string? Join(IEnumerable<string?> values)
     {

@@ -1,6 +1,5 @@
 import {
-  BLOQUE_TITULOS_VISIBLES_INSTITUCIONALES,
-  CAMPOS_CANONICOS_82,
+  CAMPOS_CANONICOS,
   ETIQUETAS_VISIBLES_BLOQUE_5,
   obtenerCampoCanonico,
   obtenerCampoCanonicoPorClave,
@@ -18,15 +17,16 @@ import { INSTITUTIONAL_FORMULA_NAMES } from '../utils/institutional-formula-labe
 import { validarFormBuilderModel } from '../utils/form-builder-validator.util';
 
 describe('Registro institucional de campos canónicos — Issue #58', () => {
-  it('clasifica exactamente las 82 posiciones en orden y sin identificadores duplicados', () => {
-    expect(CAMPOS_CANONICOS_82).toHaveLength(82);
-    expect(CAMPOS_CANONICOS_82.map(campo => campo.campoCanonicoId)).toEqual(Array.from({ length: 82 }, (_, index) => index + 1));
-    expect(new Set(CAMPOS_CANONICOS_82.map(campo => campo.claveCanonica)).size).toBe(82);
+  it('mantiene identidades y claves canónicas válidas sin imponer cardinalidad al formulario', () => {
+    expect(CAMPOS_CANONICOS.length).toBeGreaterThan(0);
+    expect(CAMPOS_CANONICOS.every(campo => campo.campoCanonicoId > 0 && campo.claveCanonica.trim().length > 0)).toBe(true);
+    expect(new Set(CAMPOS_CANONICOS.map(campo => campo.campoCanonicoId)).size).toBe(CAMPOS_CANONICOS.length);
+    expect(new Set(CAMPOS_CANONICOS.map(campo => campo.claveCanonica)).size).toBe(CAMPOS_CANONICOS.length);
   });
 
   it('mantiene la representación institucional fija y protegida contra edición', () => {
-    expect(CAMPOS_CANONICOS_82.every(campo => campo.configurabilidad.representacion === false)).toBe(true);
-    expect(CAMPOS_CANONICOS_82.every(campo => campo.propiedadesProtegidas.includes('representacion'))).toBe(true);
+    expect(CAMPOS_CANONICOS.every(campo => campo.configurabilidad.representacion === false)).toBe(true);
+    expect(CAMPOS_CANONICOS.every(campo => campo.propiedadesProtegidas.includes('representacion'))).toBe(true);
   });
 
   it('trata un descriptor canónico ausente como no requerido sin romper el tipado estricto', () => {
@@ -35,22 +35,23 @@ describe('Registro institucional de campos canónicos — Issue #58', () => {
 
   it('expone toda la biblioteca reutilizable sin prefijos ordinales en sus nombres visibles', () => {
     const canónicos = TIPOS_CONTROLES_BIBLIOTECA.filter(control => control.campoCanonicoId !== undefined);
-    expect(canónicos).toHaveLength(82);
+    expect(canónicos.length).toBe(CAMPOS_CANONICOS.length);
     expect(canónicos.every(control => !/^\d+\s·/.test(control.etiqueta))).toBe(true);
     expect(canónicos.find(control => control.campoCanonicoId === 32)?.tipo).toBe('controles-vinculados');
     expect(canónicos.find(control => control.campoCanonicoId === 40)?.tipo).toBe('mitigacion-vinculada');
   });
 
-  it('mantiene B1 a B6 completos y sin duplicar posiciones canónicas en la paleta', () => {
+  it('agrupa la biblioteca canónica por metadatos y no duplica identidades en la paleta', () => {
     const canónicos = TIPOS_CONTROLES_BIBLIOTECA.filter(control => control.campoCanonicoId !== undefined);
     const porBloque = new Map<number, number>();
     for (const control of canónicos) {
       const bloque = control.bloqueInstitucional!;
       porBloque.set(bloque, (porBloque.get(bloque) ?? 0) + 1);
     }
-    expect([...porBloque.entries()]).toEqual([[1, 19], [2, 14], [3, 6], [4, 10], [5, 20], [6, 13]]);
-    expect(new Set(canónicos.map(control => control.campoCanonicoId)).size).toBe(82);
-    expect(TIPOS_CONTROLES_BIBLIOTECA.filter(control => control.campoCanonicoId === undefined)).toHaveLength(9);
+    expect([...porBloque.keys()].every(bloque => Number.isInteger(bloque) && bloque > 0)).toBe(true);
+    expect([...porBloque.values()].reduce((total, count) => total + count, 0)).toBe(canónicos.length);
+    expect(new Set(canónicos.map(control => control.campoCanonicoId)).size).toBe(canónicos.length);
+    expect(TIPOS_CONTROLES_BIBLIOTECA.filter(control => control.campoCanonicoId === undefined).length).toBeGreaterThan(0);
   });
 
   it('conserva la compatibilidad de las claves históricas de 32 y 40–49', () => {
@@ -97,7 +98,7 @@ describe('Registro institucional de campos canónicos — Issue #58', () => {
     expect(validarFormBuilderModel(model).some(error => error.mensaje.includes('duplicado'))).toBe(true);
   });
 
-  it('expone las 20 etiquetas visibles N2 del Bloque 5 y los 6 títulos N3 sin alterar la trazabilidad Excel', () => {
+  it('conserva etiquetas visibles y títulos derivados de metadatos canónicos', () => {
     const expectedN2: Readonly<Record<number, [string, string]>> = {
       50: ['frecuencia_residual_aux', 'Frecuencia residual auxiliar'],
       51: ['impacto_residual_aux', 'Impacto residual auxiliar'],
@@ -121,7 +122,7 @@ describe('Registro institucional de campos canónicos — Issue #58', () => {
       69: ['diferencia_vri_vrr', 'Diferencia entre el VRI-VRR']
     };
 
-    expect(Object.keys(ETIQUETAS_VISIBLES_BLOQUE_5)).toHaveLength(20);
+    expect(Object.keys(ETIQUETAS_VISIBLES_BLOQUE_5).length).toBeGreaterThan(0);
     for (const [idStr, [expectedKey, expectedLabel]] of Object.entries(expectedN2)) {
       const id = Number(idStr);
       const descriptor = obtenerCampoCanonico(id)!;
@@ -143,15 +144,6 @@ describe('Registro institucional de campos canónicos — Issue #58', () => {
     expect(obtenerCampoCanonico(69)?.etiquetaCanonica).toBe('VRI-VRR');
     expect(INSTITUTIONAL_FORMULA_NAMES['F34_DIFERENCIA_VRI_VRR']).toBe('Diferencia entre el VRI-VRR');
 
-    // Los 6 títulos N3
-    expect(BLOQUE_TITULOS_VISIBLES_INSTITUCIONALES).toEqual({
-      1: 'Identificación y evaluación del riesgo inherente',
-      2: 'Identificación y evaluación de controles',
-      3: 'Evaluación del riesgo residual y respuesta al riesgo',
-      4: 'Planes de mitigación y acciones correctivas',
-      5: 'Cálculos auxiliares y verificaciones matemáticas',
-      6: 'Monitoreo del riesgo y efectividad de los controles'
-    });
     expect(obtenerTituloBloqueInstitucional(5)).toBe('5. Cálculos auxiliares y verificaciones matemáticas');
   });
 

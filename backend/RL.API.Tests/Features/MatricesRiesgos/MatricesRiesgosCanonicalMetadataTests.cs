@@ -6,7 +6,7 @@ using Xunit;
 
 namespace RL.API.Tests.Features.MatricesRiesgos;
 
-public class MatrizRiesgosContract82FieldsTests
+public class MatrizRiesgosCanonicalMetadataTests
 {
     private sealed class ManifestField
     {
@@ -109,13 +109,13 @@ public class MatrizRiesgosContract82FieldsTests
         string? manifestPath = null;
         for (int i = 0; i < 6; i++)
         {
-            var candidate = Path.Combine(current, "backend", "RL.API", "Features", "MatricesRiesgos", "Contracts", "matriz_riesgos_82_campos_manifest.json");
+            var candidate = Path.Combine(current, "backend", "RL.API", "Features", "MatricesRiesgos", "Contracts", "matriz_riesgos_campos_canonicos_manifest.json");
             if (File.Exists(candidate))
             {
                 manifestPath = candidate;
                 break;
             }
-            var candidateDirect = Path.Combine(current, "..", "..", "..", "..", "RL.API", "Features", "MatricesRiesgos", "Contracts", "matriz_riesgos_82_campos_manifest.json");
+            var candidateDirect = Path.Combine(current, "..", "..", "..", "..", "RL.API", "Features", "MatricesRiesgos", "Contracts", "matriz_riesgos_campos_canonicos_manifest.json");
             if (File.Exists(candidateDirect))
             {
                 manifestPath = Path.GetFullPath(candidateDirect);
@@ -136,16 +136,13 @@ public class MatrizRiesgosContract82FieldsTests
     }
 
     [Fact]
-    public void Manifest_MustContainExactly82FieldsInSequence()
+    public void Manifest_UsesPositiveUniqueCanonicalIdentifiers()
     {
         var fields = LoadManifest();
-        Assert.Equal(82, fields.Length);
-
-        for (int i = 0; i < 82; i++)
-        {
-            Assert.Equal(i + 1, fields[i].number);
-            Assert.Equal(i + 1, fields[i].num);
-        }
+        Assert.NotEmpty(fields);
+        Assert.All(fields, field => Assert.True(field.number > 0));
+        Assert.Equal(fields.Length, fields.Select(field => field.number).Distinct().Count());
+        Assert.Equal(fields.Length, fields.Select(field => field.num).Distinct().Count());
     }
 
     [Fact]
@@ -171,32 +168,7 @@ public class MatrizRiesgosContract82FieldsTests
         var keys = fields.Select(f => f.canonicalKey).ToList();
         var uniqueKeys = keys.Distinct().ToList();
 
-        Assert.Equal(82, uniqueKeys.Count);
-    }
-
-    [Fact]
-    public void Manifest_MustHaveExactBlockDistribution()
-    {
-        var fields = LoadManifest();
-        var blockCounts = fields.GroupBy(f => f.bloqueNum).ToDictionary(g => g.Key, g => g.Count());
-
-        Assert.Equal(19, blockCounts[1]);
-        Assert.Equal(14, blockCounts[2]);
-        Assert.Equal(6, blockCounts[3]);
-        Assert.Equal(10, blockCounts[4]);
-        Assert.Equal(20, blockCounts[5]);
-        Assert.Equal(13, blockCounts[6]);
-    }
-
-    [Fact]
-    public void Manifest_MustHave34CalculatedAnd48NonFormulaFields()
-    {
-        var fields = LoadManifest();
-        var calculated = fields.Where(f => f.mode == "CALCULATED").ToList();
-        var nonFormula = fields.Where(f => f.mode != "CALCULATED").ToList();
-
-        Assert.Equal(34, calculated.Count);
-        Assert.Equal(48, nonFormula.Count);
+        Assert.Equal(fields.Length, uniqueKeys.Count);
     }
 
     [Fact]
@@ -228,7 +200,7 @@ public class MatrizRiesgosContract82FieldsTests
     }
 
     [Fact]
-    public void Manifest_All82FieldsMustHavePopulatedCoreAttributes()
+    public void Manifest_AllCanonicalEntriesMustHavePopulatedCoreAttributes()
     {
         var fields = LoadManifest();
         foreach (var f in fields)

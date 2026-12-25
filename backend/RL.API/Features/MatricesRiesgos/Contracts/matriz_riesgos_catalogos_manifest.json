@@ -218,7 +218,7 @@
       "weightValue": "item.weight ?? NOT_APPLICABLE",
       "dbCatalogCode": "MR_RESPUESTA_RIESGO",
       "backendDefinition": "MatricesRiesgosAppService: EVITAR/MITIGAR/TRANSFERIR/ACEPTAR",
-      "frontendDefinition": "matriz-institucional.contract.ts: CATALOGO_RESPUESTA_RIESGO",
+      "frontendDefinition": "canonical-field-metadata.ts: CATALOGO_RESPUESTA_RIESGO",
       "importBehavior": "Accept canonical key or explicit alias; unknown values FAIL_CLOSED.",
       "exportBehavior": "Emit canonicalLabel from this manifest after consumer integration.",
       "usedByFields": [

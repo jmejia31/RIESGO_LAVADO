@@ -276,7 +276,6 @@ builder.Services.AddScoped<MatricesRiesgosAppService>();
 builder.Services.AddScoped<IMatricesRiesgosAppService>(services => services.GetRequiredService<MatricesRiesgosAppService>());
 builder.Services.AddSingleton<InstitutionalProjectionMapper>();
 builder.Services.AddScoped<IInstitutionalProjectionReadRepository, InstitutionalProjectionReadRepository>();
-builder.Services.AddScoped<IInstitutionalProjectionService, InstitutionalProjectionService>();
 
 var app = builder.Build();
 app.UseCors();
@@ -923,7 +922,7 @@ static IReadOnlyDictionary<int, string> ReadCalculationKeysByField()
     DirectoryInfo? directory = new DirectoryInfo(Directory.GetCurrentDirectory());
     while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "AGENTS.md"))) directory = directory.Parent;
     string root = directory?.FullName ?? throw new DirectoryNotFoundException("Repository root was not found for the full-chain fixture.");
-    string manifestPath = Path.Combine(root, "backend", "RL.API", "Features", "MatricesRiesgos", "Contracts", "matriz_riesgos_82_campos_manifest.json");
+    string manifestPath = Path.Combine(root, "backend", "RL.API", "Features", "MatricesRiesgos", "Contracts", "matriz_riesgos_campos_canonicos_manifest.json");
     using JsonDocument manifest = JsonDocument.Parse(File.ReadAllText(manifestPath));
     return manifest.RootElement.EnumerateArray().ToDictionary(
         field => field.GetProperty("number").GetInt32(),
@@ -940,7 +939,7 @@ static string BuildFullChainEvaluationDataJson()
     DirectoryInfo? directory = new DirectoryInfo(Directory.GetCurrentDirectory());
     while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "AGENTS.md"))) directory = directory.Parent;
     string root = directory?.FullName ?? throw new DirectoryNotFoundException("Repository root was not found for the full-chain fixture.");
-    string manifestPath = Path.Combine(root, "backend", "RL.API", "Features", "MatricesRiesgos", "Contracts", "matriz_riesgos_82_campos_manifest.json");
+    string manifestPath = Path.Combine(root, "backend", "RL.API", "Features", "MatricesRiesgos", "Contracts", "matriz_riesgos_campos_canonicos_manifest.json");
     using JsonDocument manifest = JsonDocument.Parse(File.ReadAllText(manifestPath));
     var values = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
     foreach (JsonElement field in manifest.RootElement.EnumerateArray())

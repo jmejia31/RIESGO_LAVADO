@@ -33,21 +33,27 @@ async function exportExcel() {
 
   const headers = [];
   const headerRow = ws.getRow(1);
-  for (let c = 1; c <= 82; c++) {
+  let columnCount = headerRow.cellCount;
+  while (columnCount > 0 && headerRow.getCell(columnCount).value == null) columnCount--;
+  for (let c = 1; c <= columnCount; c++) {
     const val = headerRow.getCell(c).value;
     headers.push(val != null ? String(val).trim() : '');
   }
+  if (headers.length === 0 || headers.some(header => header.length === 0)) {
+    throw new Error('The workbook header contains no fields or an empty field label.');
+  }
 
   const matrix = [];
-
-  for (let r = 2; r <= 60; r++) {
+  const lastRow = ws.lastRow?.number ?? 1;
+  for (let r = 2; r <= lastRow; r++) {
     const row = ws.getRow(r);
     const riskNo = Number(row.getCell(1).value);
     const rawCode = row.getCell(2).value;
     const riskCode = rawCode != null ? String(rawCode).trim() : '';
+    if (!riskCode) continue;
 
     const rowCells = [];
-    for (let c = 1; c <= 82; c++) {
+    for (let c = 1; c <= headers.length; c++) {
       const cell = row.getCell(c);
       let formula = null;
       let cachedResult = null;
@@ -95,26 +101,27 @@ async function exportExcel() {
   }
 
   const controlRisk = matrix.find(r => r.riskCode === 'ROP-CUMP-59');
-  const field03 = controlRisk?.cells.find(c => c.fieldNumber === 3)?.textValue;
+  const areaColumn = headers.findIndex(header => header.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase() === 'area') + 1;
+  const field03 = areaColumn > 0 ? controlRisk?.cells.find(c => c.fieldNumber === areaColumn)?.textValue : undefined;
   if (field03 !== 'Sección de Cumplimiento') {
-    throw new Error(`ROP-CUMP-59 FIELD_03 must be read from workbook Column C as "Sección de Cumplimiento"; got "${field03 ?? ''}".`);
+    throw new Error(`ROP-CUMP-59 Área must be read from the workbook column labeled Área as "Sección de Cumplimiento"; got "${field03 ?? ''}".`);
   }
 
   const outputArgIndex = process.argv.indexOf('--output');
   const outputPath = outputArgIndex >= 0 && process.argv[outputArgIndex + 1]
     ? path.resolve(process.argv[outputArgIndex + 1])
-    : path.join(repoRoot, 'scratch_excel_59x82.json');
+    : path.join(repoRoot, 'scratch_excel_matrix.json');
   fs.writeFileSync(outputPath, JSON.stringify({
     sourceHash: actualHash,
     sheet: 'Matriz Consolidada',
     headers: headers,
     riskCount: matrix.length,
-    fieldCount: 82,
+    fieldCount: headers.length,
     matrix: matrix
   }, null, 2), 'utf8');
 
   console.log(`FIELD_03_SOURCE_CHECK=PASS (${field03})`);
-  console.log(`EXPORT_SUCCESS: 59 risks x 82 fields saved to ${outputPath}`);
+  console.log(`EXPORT_SUCCESS: ${matrix.length} risks x ${headers.length} source fields saved to ${outputPath}`);
 }
 
 exportExcel().catch(err => {

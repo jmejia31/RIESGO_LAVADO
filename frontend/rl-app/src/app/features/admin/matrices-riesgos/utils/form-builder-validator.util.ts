@@ -105,7 +105,7 @@ export function validarFormBuilderModel(model: FormBuilderModel, options: FormBu
             : undefined;
 
         if (cmp.campoCanonicoId !== undefined && !descriptor) {
-          errores.push({ campo: cmp.clave || posicion, mensaje: `El campo canónico ${cmp.campoCanonicoId} no existe en el registro institucional 1..82.` });
+          errores.push({ campo: cmp.clave || posicion, mensaje: `El campo canónico ${cmp.campoCanonicoId} no existe en la biblioteca de campos institucionales.` });
         }
 
         if (descriptor) {

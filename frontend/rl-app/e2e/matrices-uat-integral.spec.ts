@@ -152,7 +152,7 @@ async function preparar(page: Page, fixture: { version?: unknown; metodologia?: 
       return route.fulfill({ status: 200, contentType: 'application/pdf', body: Buffer.from(pdfFixture) });
     }
     if (path.endsWith('/reportes/consolidado.xlsx') || path.endsWith('/reportes/evaluaciones-consolidadas.xlsx')) {
-      const canonicalFields = JSON.parse(await readFile(resolve(process.cwd(), '../../backend/RL.API/Features/MatricesRiesgos/Contracts/matriz_riesgos_82_campos_manifest.json'), 'utf8')) as Array<{ number: number; label: string }>;
+      const canonicalFields = JSON.parse(await readFile(resolve(process.cwd(), '../../backend/RL.API/Features/MatricesRiesgos/Contracts/matriz_riesgos_campos_canonicos_manifest.json'), 'utf8')) as Array<{ number: number; label: string }>;
       const reportWorkbook = new ExcelJS.Workbook();
       const reportSheet = reportWorkbook.addWorksheet('Matriz Consolidada');
       reportSheet.addRow(canonicalFields.map(field => field.label));
@@ -1815,7 +1815,7 @@ test('preview de exportaciones consolidado conserva el modal dentro del viewport
     await expect(excelDownload.locator('app-action-icon')).toHaveCount(1);
     await expect(preview.locator('[data-excel-preview-table]')).toBeVisible();
     await expect(preview.getByText('Matriz Consolidada', { exact: true })).toBeVisible();
-    const canonicalFields = JSON.parse(await readFile(resolve(process.cwd(), '../../backend/RL.API/Features/MatricesRiesgos/Contracts/matriz_riesgos_82_campos_manifest.json'), 'utf8')) as Array<{ number: number; label: string }>;
+    const canonicalFields = JSON.parse(await readFile(resolve(process.cwd(), '../../backend/RL.API/Features/MatricesRiesgos/Contracts/matriz_riesgos_campos_canonicos_manifest.json'), 'utf8')) as Array<{ number: number; label: string }>;
     await expect(preview.locator('[data-excel-preview-table] thead th')).toHaveCount(canonicalFields.length);
     const excelTableMetrics = await preview.locator('[data-excel-preview-table]').evaluate(element => {
       const table = element.querySelector('table');

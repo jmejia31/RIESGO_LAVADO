@@ -314,7 +314,7 @@ public sealed class FormularioValidador : IFormularioValidador
 
         if (!CampoCanonicoRegistry.TryGet(canonicalId, out CampoCanonicoRegistro? expected) || expected is null)
         {
-            result.Errores.Add(new FormularioValidationError(key, $"El campo canónico {canonicalId} no existe en el manifest institucional 1..82."));
+            result.Errores.Add(new FormularioValidationError(key, $"El campo canónico {canonicalId} no existe en el registro institucional de campos."));
             return;
         }
 

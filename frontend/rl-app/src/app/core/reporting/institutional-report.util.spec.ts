@@ -42,7 +42,7 @@ describe('estándar institucional de reportería', () => {
 
   it('expande el encabezado y conserva filtros extensos sin truncarlos', () => {
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-    const title = 'Matriz Consolidada de Riesgos — Matriz completa 82 campos';
+    const title = 'Matriz Consolidada de Riesgos — evaluación dinámica';
     const filters = 'Tipo: Personas jurídicas | Estado: Todos los registros | Búsqueda: Sin texto | Desde: Sin fecha | Hasta: Sin fecha';
     const startY = agregarEncabezadoInstitucionalPdf(doc, title, undefined, undefined, filters);
     const output = String(doc.output());

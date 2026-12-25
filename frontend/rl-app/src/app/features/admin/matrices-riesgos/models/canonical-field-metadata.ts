@@ -3,18 +3,14 @@ export type MatrixFieldMode = 'INPUT' | 'COMPUTED' | 'MASTER' | 'REPEATER' | 'MO
 export interface MatrixFieldContract {
   ordinal: number;
   label: string;
-  block: 1 | 2 | 3 | 4 | 5 | 6;
   excelColumn: string;
   mode: MatrixFieldMode;
   editable: boolean;
   key: string | null;
   source: string;
-  implemented: boolean;
 }
 
 type MatrixFieldSeed = Pick<MatrixFieldContract, 'label' | 'mode' | 'editable' | 'key' | 'source'>;
-
-const BLOCK_RANGES = [19, 33, 39, 49, 69, 82] as const;
 
 const SEEDS: readonly MatrixFieldSeed[] = [
   { label: 'No.', mode: 'MASTER', editable: false, key: null, source: 'PRESENTATION_ONLY' },
@@ -101,11 +97,6 @@ const SEEDS: readonly MatrixFieldSeed[] = [
   { label: 'Observaciones UGR', mode: 'INPUT', editable: false, key: null, source: 'RL_MR_AUTOMONITOREO.MON_OBSERVACIONES_UGR' }
 ];
 
-function blockForOrdinal(ordinal: number): MatrixFieldContract['block'] {
-  const index = BLOCK_RANGES.findIndex(lastOrdinal => ordinal <= lastOrdinal);
-  return (index + 1) as MatrixFieldContract['block'];
-}
-
 function excelColumnForOrdinal(ordinal: number): string {
   let remainder = ordinal;
   let column = '';
@@ -123,28 +114,10 @@ export const MATRIX_FIELDS: readonly MatrixFieldContract[] = Object.freeze(
     return Object.freeze({
       ...seed,
       ordinal,
-      block: blockForOrdinal(ordinal),
-      excelColumn: excelColumnForOrdinal(ordinal),
-      implemented: ordinal <= 82
+      excelColumn: excelColumnForOrdinal(ordinal)
     });
   })
 );
-
-export const MATRIX_BLOCK_TITLES: Readonly<Record<MatrixFieldContract['block'], string>> = Object.freeze({
-  1: '1. Identificación y Riesgo Inherente',
-  2: '2. Controles',
-  3: '3. Riesgo Residual y Respuesta',
-  4: '4. Plan de Mitigación / Acciones Correctivas',
-  5: '5. Cálculos Auxiliares y Verificaciones',
-  6: '6. Monitoreo, Efectividad y Observaciones'
-});
-
-export const MATRIX_BLOCK_1_FIELDS = MATRIX_FIELDS.filter(field => field.block === 1);
-export const MATRIX_BLOCK_2_FIELDS = MATRIX_FIELDS.filter(field => field.block === 2);
-export const MATRIX_BLOCK_3_FIELDS = MATRIX_FIELDS.filter(field => field.block === 3);
-export const MATRIX_BLOCK_4_FIELDS = MATRIX_FIELDS.filter(field => field.block === 4);
-export const MATRIX_BLOCK_5_FIELDS = MATRIX_FIELDS.filter(field => field.block === 5);
-export const MATRIX_BLOCK_6_FIELDS = MATRIX_FIELDS.filter(field => field.block === 6);
 
 export const CATALOGO_RESPUESTA_RIESGO = ['EVITAR', 'MITIGAR', 'TRANSFERIR', 'ACEPTAR'] as const;
 export type RespuestaRiesgoCanonica = typeof CATALOGO_RESPUESTA_RIESGO[number];

@@ -471,7 +471,7 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             {
                 var risk = canonical[index];
                 string calculationsJson = BuildExpectedCalculationsJson(risk.Code, formulaFields, calculationKeys, expected);
-                InstitutionalProjectionSource projectionFixture = InstitutionalProjectionMapperTests.CreateSource();
+                InstitutionalProjectionSource projectionFixture = InstitutionalProjectionTestData.CreateSource();
                 await ExecuteAsync(seed,
                     "INSERT INTO RL_MR_RIESGOS VALUES (:id,:code,:name,'Block 12 disposable calculation chain',1,:usr,SYSDATE)",
                     ("id", riskIds[index]), ("code", risk.Code), ("name", risk.Name), ("usr", userId));
@@ -780,68 +780,23 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             Assert.Equal(allIds.Order(), export.Data!.Select(row => row.EvaluacionId).Order());
             IReadOnlyList<RiesgoReporteFilaDto> exportRows = export.Data!;
 
-            IInstitutionalProjectionReadRepository projectionRepository = scope.ServiceProvider.GetRequiredService<IInstitutionalProjectionReadRepository>();
-            IReadOnlyDictionary<long, InstitutionalProjectionSnapshot> batchSources =
-                await projectionRepository.ReadManyAsync(exportRows.Select(row => row.EvaluacionId).ToArray(), userId, CancellationToken.None);
-            Assert.Equal(exportRows.Count, batchSources.Count);
-            Assert.All(batchSources.Values, snapshot => Assert.Equal(9, snapshot.QueryCount));
-
-            IInstitutionalProjectionService projectionService = scope.ServiceProvider.GetRequiredService<IInstitutionalProjectionService>();
-            ServiceResult<IReadOnlyDictionary<long, InstitutionalEvaluationProjectionDto>> batch =
-                await projectionService.GetManyAsync(exportRows.Select(row => row.EvaluacionId).ToArray(), userId, CancellationToken.None);
-            Assert.True(batch.Success, batch.Message);
-            Assert.Equal(allIds.Order(), batch.Data!.Keys.Order());
+            IDynamicCanonicalFieldProjectionService canonicalProjection =
+                scope.ServiceProvider.GetRequiredService<IDynamicCanonicalFieldProjectionService>();
+            ServiceResult<IReadOnlyDictionary<long, IReadOnlyDictionary<long, DynamicCanonicalFieldValue>>> selectedFields =
+                await canonicalProjection.GetManyAsync(
+                    exportRows.Select(row => row.EvaluacionId).ToArray(), userId, [2], CancellationToken.None);
+            Assert.True(selectedFields.Success, selectedFields.Message);
+            Assert.Equal(allIds.Order(), selectedFields.Data!.Keys.Order());
             foreach (RiesgoReporteFilaDto row in exportRows)
             {
-                ServiceResult<InstitutionalEvaluationProjectionDto> single = await projectionService.GetAsync(row.EvaluacionId, userId, CancellationToken.None);
-                Assert.True(single.Success, single.Message);
-                InstitutionalEvaluationProjectionDto batched = batch.Data[row.EvaluacionId];
-                Assert.Equal(82, batched.Fields.Count);
-                Assert.Equal(single.Data!.Fields.Select(field => field.FieldLabel), batched.Fields.Select(field => field.FieldLabel));
-                Assert.Equal(single.Data.Fields.Select(field => field.Value), batched.Fields.Select(field => field.Value));
-                Assert.Equal(single.Data.Fields.Select(field => field.State), batched.Fields.Select(field => field.State));
-            }
-            _output.WriteLine("BLOCK10_BATCH_82_PROJECTION=PASS");
-
-            var exporter = new MatricesRiesgosReportExportService();
-            ArchivoReporteDto excelFile = exporter.CrearExcelMatrizCompleta(exportRows, batch.Data);
-            using (var zip = new ZipArchive(new MemoryStream(excelFile.Contenido), ZipArchiveMode.Read))
-            {
-                XDocument sheet = XDocument.Load(zip.GetEntry("xl/worksheets/sheet1.xml")!.Open());
-                XNamespace spreadsheet = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-                XElement headerRow = sheet.Descendants(spreadsheet + "row").Single(item => (string?)item.Attribute("r") == "4");
-                string[] expectedHeaders = new InstitutionalProjectionMapper().GetFieldCatalog().Select(field => field.FieldLabel).ToArray();
-                Assert.Equal(82, headerRow.Elements(spreadsheet + "c").Count());
-                Assert.Equal(expectedHeaders, headerRow.Elements(spreadsheet + "c")
-                    .Select(cell => (string?)cell.Element(spreadsheet + "is")?.Element(spreadsheet + "t") ?? string.Empty));
-                XElement[] dataRows = sheet.Descendants(spreadsheet + "row")
-                    .Where(item => int.TryParse((string?)item.Attribute("r"), out int rowNumber) && rowNumber >= 5).ToArray();
-                Assert.Equal(exportRows.Count, dataRows.Length);
-                for (int rowIndex = 0; rowIndex < exportRows.Count; rowIndex++)
+                IReadOnlyDictionary<long, DynamicCanonicalFieldValue> fields = selectedFields.Data[row.EvaluacionId];
+                Assert.Collection(fields, field =>
                 {
-                    RiesgoReporteFilaDto selected = exportRows[rowIndex];
-                    InstitutionalEvaluationProjectionDto source = batch.Data[selected.EvaluacionId];
-                    XElement[] cells = dataRows[rowIndex].Elements(spreadsheet + "c").ToArray();
-                    Assert.Equal(82, cells.Length);
-                    Assert.Equal(selected.RiesgoId, source.RiskId);
-                    Assert.Equal(selected.EvaluacionId, source.EvaluationId);
-                    for (int fieldIndex = 0; fieldIndex < source.Fields.Count; fieldIndex++)
-                        Assert.Equal(ExpectedExcelValue(source.Fields[fieldIndex]), ReadExcelCell(cells[fieldIndex], spreadsheet));
-                }
+                    Assert.Equal(2, field.Key);
+                    Assert.Equal(row.CodigoRiesgo, field.Value.Value);
+                });
             }
-            ArchivoReporteDto pdfFile = exporter.CrearPdfMatrizCompleta(exportRows, batch.Data);
-            string pdfContent = WinAnsiEncoding.GetString(pdfFile.Contenido);
-            Assert.StartsWith("%PDF-1.4", pdfContent, StringComparison.Ordinal);
-            foreach (RiesgoReporteFilaDto row in exportRows)
-            {
-                InstitutionalEvaluationProjectionDto source = batch.Data[row.EvaluacionId];
-                Assert.Equal(row.RiesgoId, source.RiskId);
-                Assert.Equal(row.EvaluacionId, source.EvaluationId);
-                Assert.Contains(source.RiskCode, pdfContent, StringComparison.Ordinal);
-            }
-            Assert.Equal(82, new InstitutionalProjectionMapper().GetFieldCatalog().Count);
-            Assert.EndsWith("%%EOF", pdfContent, StringComparison.Ordinal);
-            _output.WriteLine("BLOCK10_EXPORT_SOURCE_PARITY=PASS");
+            _output.WriteLine("BLOCK10_SELECTED_CANONICAL_FIELDS=PASS");
         }
         finally
         {
@@ -857,22 +812,6 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
         }
     }
 
-    private static object ExpectedExcelValue(InstitutionalProjectionFieldDto field)
-    {
-        if (field.Value is null)
-            return field.State is "NOT_APPLICABLE" or "ABSENT_CONTROL_PROJECTED" ? "No aplica" : "Sin dato";
-        if (field.Value is DateTime date) return date.ToOADate();
-        if (field.Value is bool boolean) return boolean;
-        if (field.Value is InstitutionalPlanProjectionValueDto[] plans)
-            return string.Join(Environment.NewLine, plans.Select(plan => plan.Value is null
-                ? $"{plan.PlanOrdinalIndex}. {(plan.State == "NOT_APPLICABLE" ? "No aplica" : "Sin dato")}" : $"{plan.PlanOrdinalIndex}. {plan.Value}"));
-        if (field.Value is string[] strings) return string.Join(Environment.NewLine, strings);
-        if (field.Value is System.Text.Json.JsonElement element) return element.ToString();
-        if (field.Value is IConvertible convertible && field.Value is not string)
-            return Convert.ToDouble(convertible, System.Globalization.CultureInfo.InvariantCulture);
-        return Convert.ToString(field.Value, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
-    }
-
     private static string ReadZipEntryText(ZipArchive archive, string entryName)
     {
         using Stream stream = archive.GetEntry(entryName)!.Open();
@@ -882,7 +821,7 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
 
     private static IReadOnlyDictionary<int, string> ReadCalculationKeysByField()
     {
-        string manifestPath = Path.Combine(FindRepositoryRoot(), "backend", "RL.API", "Features", "MatricesRiesgos", "Contracts", "matriz_riesgos_82_campos_manifest.json");
+        string manifestPath = Path.Combine(FindRepositoryRoot(), "backend", "RL.API", "Features", "MatricesRiesgos", "Contracts", "matriz_riesgos_campos_canonicos_manifest.json");
         using JsonDocument manifest = JsonDocument.Parse(File.ReadAllText(manifestPath));
         return manifest.RootElement.EnumerateArray().ToDictionary(
             field => field.GetProperty("number").GetInt32(),
@@ -1035,18 +974,6 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
         AssertEquivalent(expected, actual, message);
     }
 
-    private static void AssertProjectionEquivalent(object? expected, InstitutionalProjectionFieldDto actual, string message)
-    {
-        expected = NormalizeProjectionExpectedText(expected);
-        if (IsExpectedFormulaBlank(expected) && actual.Value is null)
-        {
-            Assert.Equal("LEGIT_FORMULA_BLANK", actual.State);
-            return;
-        }
-
-        AssertEquivalent(expected, actual.Value, message);
-    }
-
     private static object? NormalizeProjectionExpectedText(object? expected)
     {
         if (expected is JsonElement element) expected = ReadJsonValue(element);
@@ -1135,7 +1062,7 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
         string status, DateTime eventDate, string code, long userId,
         string? answersJson = null, string? calculationsJson = null, long versionId = 1)
     {
-        InstitutionalProjectionSource projectionFixture = InstitutionalProjectionMapperTests.CreateSource();
+        InstitutionalProjectionSource projectionFixture = InstitutionalProjectionTestData.CreateSource();
         await ExecuteAsync(connection,
             "INSERT INTO RL_MR_EVALUACIONES_RIESGO (EVA_ID,EVA_RIESGO_ID,EVA_VERSION_ID,EVA_DATOS_JSON,EVA_CALCULOS_JSON,EVA_FECHA_REGISTRO,EVA_USR_REGISTRO,EVA_VERSION_ROW,EVA_ACTIVO) VALUES (:id,:risk,:version,:answers,:calculations,:eventDate,:usr,1,1)",
             ("id", evaluationId), ("risk", riskId), ("version", versionId), ("answers", answersJson ?? projectionFixture.Evaluation.EvaDataJson), ("calculations", calculationsJson ?? projectionFixture.Evaluation.EvaDataCalcJson), ("eventDate", eventDate), ("usr", userId));
@@ -1396,7 +1323,6 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
         builder.Services.AddScoped<IMatricesRiesgosMitigacionRepository, MatricesRiesgosMitigacionRepository>();
         builder.Services.AddScoped<InstitutionalProjectionMapper>();
         builder.Services.AddScoped<IInstitutionalProjectionReadRepository, InstitutionalProjectionReadRepository>();
-        builder.Services.AddScoped<IInstitutionalProjectionService, InstitutionalProjectionService>();
         builder.Services.AddScoped<IDynamicCanonicalFieldProjectionService, DynamicCanonicalFieldProjectionService>();
         builder.Services.AddSingleton<DynamicEvaluationProjectionMapper>();
         builder.Services.AddScoped<IDynamicEvaluationProjectionReadRepository, DynamicEvaluationProjectionReadRepository>();
@@ -1568,7 +1494,6 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             builder.Services.AddSingleton(new OracleDbContext(WithoutPooling(connectionString)));
             builder.Services.AddSingleton<InstitutionalProjectionMapper>();
             builder.Services.AddScoped<IInstitutionalProjectionReadRepository, InstitutionalProjectionReadRepository>();
-            builder.Services.AddScoped<IInstitutionalProjectionService, InstitutionalProjectionService>();
             builder.Services.AddScoped<IDynamicCanonicalFieldProjectionService, DynamicCanonicalFieldProjectionService>();
             builder.Services.AddSingleton<DynamicEvaluationProjectionMapper>();
             builder.Services.AddScoped<IDynamicEvaluationProjectionReadRepository, DynamicEvaluationProjectionReadRepository>();
@@ -2618,7 +2543,7 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
 
     private static string BuildAnswersJson()
     {
-        using JsonDocument manifest=JsonDocument.Parse(File.ReadAllText(FindRoot()+"/backend/RL.API/Features/MatricesRiesgos/Contracts/matriz_riesgos_82_campos_manifest.json"));
+        using JsonDocument manifest=JsonDocument.Parse(File.ReadAllText(FindRoot()+"/backend/RL.API/Features/MatricesRiesgos/Contracts/matriz_riesgos_campos_canonicos_manifest.json"));
         var values=new Dictionary<string,object?>(StringComparer.OrdinalIgnoreCase);
         foreach(JsonElement field in manifest.RootElement.EnumerateArray())
         {
@@ -2636,7 +2561,7 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
 
     private static string BuildCalculationsJson()
     {
-        using JsonDocument manifest=JsonDocument.Parse(File.ReadAllText(FindRoot()+"/backend/RL.API/Features/MatricesRiesgos/Contracts/matriz_riesgos_82_campos_manifest.json"));
+        using JsonDocument manifest=JsonDocument.Parse(File.ReadAllText(FindRoot()+"/backend/RL.API/Features/MatricesRiesgos/Contracts/matriz_riesgos_campos_canonicos_manifest.json"));
         var values=new Dictionary<string,object?>(StringComparer.OrdinalIgnoreCase);
         foreach(JsonElement field in manifest.RootElement.EnumerateArray())
         {

@@ -7,7 +7,6 @@ import { MatricesRiesgosComponent } from './matrices-riesgos.component';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { CalculoConfiguracionService } from '../../data-access/calculo-configuracion.service';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
-import { MATRIX_BLOCK_2_FIELDS, MATRIX_BLOCK_3_FIELDS, MATRIX_BLOCK_4_FIELDS, MATRIX_BLOCK_5_FIELDS } from '../../models/matriz-institucional.contract';
 import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
 
 describe('MatricesRiesgosComponent', () => {
@@ -257,52 +256,6 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.controlesPorTipo('PREVENTIVO')).toHaveLength(0);
   });
 
-  it('vincula metodología a la versión de cada evaluación y descarta respuestas tardías', () => {
-    const methodologyA = new Subject<{ versionFormularioId: number; codigo: string; version: number; secciones: never[]; catalogos: { codigo: string; nombre: string; elementos: { codigo: string; valor: string; orden: number }[] }[]; reglas: never[] }>();
-    const methodologyB = new Subject<typeof methodologyA extends Subject<infer T> ? T : never>();
-    service.obtenerEvaluacion.mockImplementation((id: number) => of({
-      evaId: id, evaRiesgoId: 5, evaVersionId: id === 20 ? 10 : 11, evaEstado: 'BORRADOR',
-      evaDataJson: '{"escala_preventivo":"ESCALA_B"}', evaDataCalcJson: '{}', evaFechaEval: '', evaUsrEval: 1, evaVersionRow: 1, evaActivo: true
-    }));
-    service.metodologiaPorVersion.mockImplementation((versionId: number) => versionId === 10 ? methodologyA : methodologyB);
-    const resumen = (evaId: number, evaVersionId: number): EvaluacionRiesgoResumenDto => ({
-      evaId, evaRiesgoId: 5, riesgoCodigo: 'R-005', riesgoNombre: 'Riesgo', evaVersionId,
-      versionCodigo: 'FORM', versionNumero: evaVersionId, estado: 'BORRADOR', fechaEval: ''
-    });
-
-    component.abrirMatrizCompleta(resumen(20, 10));
-    component.abrirMatrizCompleta(resumen(21, 11));
-    methodologyB.next({ versionFormularioId: 11, codigo: 'FORM_B', version: 11, secciones: [], catalogos: [{
-      codigo: 'CAT_EFECTIVIDAD_ESCALA', nombre: 'Escalas B', elementos: [{ codigo: 'ESCALA_B', valor: 'Etiqueta B', orden: 1 }]
-    }], reglas: [] });
-    methodologyA.next({ versionFormularioId: 10, codigo: 'FORM_A', version: 10, secciones: [], catalogos: [{
-      codigo: 'CAT_EFECTIVIDAD_ESCALA', nombre: 'Escalas A', elementos: [{ codigo: 'ESCALA_A', valor: 'Etiqueta A', orden: 1 }]
-    }], reglas: [] });
-
-    expect(service.metodologiaPorVersion).toHaveBeenCalledWith(10);
-    expect(service.metodologiaPorVersion).toHaveBeenCalledWith(11);
-    expect(component.metodologiaMatrizCompleta()?.versionFormularioId).toBe(11);
-    expect(component.catalogoEscalaEfectividad()?.elementos[0].valor).toBe('Etiqueta B');
-    expect(component.valorCampoControl(MATRIX_BLOCK_2_FIELDS.find(field => field.ordinal === 21)!)).toBe('Etiqueta B');
-  });
-
-  it('presenta porcentajes históricos V1 y ratios runtime con unidad explícita, sin inferencia', () => {
-    const field = (ordinal: number) => MATRIX_BLOCK_2_FIELDS.find(item => item.ordinal === ordinal)!;
-    component.evaluacionResumenSeleccionada.set({ evaId: 20, evaRiesgoId: 5, riesgoCodigo: 'R-005', riesgoNombre: 'Riesgo', evaVersionId: 10, versionCodigo: 'V1', versionNumero: 1, estado: 'CERRADA', fechaEval: '' });
-    component.evaluacionSeleccionada.set({ evaId: 20, evaRiesgoId: 5, evaVersionId: 10, evaEstado: 'CERRADA', evaDataJson: '{"controles_preventivo":90,"controles_detectivo":50,"controles_correctivo":0}', evaDataCalcJson: '{"etp":90}', evaFechaEval: '', evaUsrEval: 1, evaVersionRow: 1, evaActivo: true });
-    component.respuestas.set({ controles_preventivo: 90, controles_detectivo: 50, controles_correctivo: 0 });
-
-    expect(component.valorCampoControl(field(21))).toBe('Sin dato');
-    expect(component.valorCampoControl(field(22))).toBe('Sin dato');
-    expect(component.valorCampoControl(field(23))).toBe('90%');
-    expect(component.valorCampoControl(field(27))).toBe('50%');
-    expect(component.valorCampoControl(field(31))).toBe('0%');
-    expect(component.valorCampoControl(field(33))).toBe('90%');
-    expect(component.formatearPorcentajeRuntime0A1(0.9)).toBe('90%');
-    expect(component.formatearPorcentajeRuntime0A1(null)).toBe('—');
-    expect(component.formatearPorcentajeRuntime0A1('')).toBe('—');
-  });
-
   it('resuelve valores proyectados por clave de campo y conserva estados sin imponer cantidad de campos', () => {
     component.proyeccionEvaluacion.set({
       evaluationId: 20,
@@ -356,9 +309,9 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
       estado: 'APROBADA',
       fechaRegistro: '2026-10-20T10:47:00',
       versionRow: 2,
-      totalSecciones: 1,
-      totalCampos: 1,
-      totalCamposVisibles: 1,
+      totalSecciones: 2,
+      totalCampos: 3,
+      totalCamposVisibles: 3,
       secciones: [{
         seccionId: 'identificacion',
         orden: 1,
@@ -379,6 +332,50 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
           origen: 'CAPTURED',
           valor: 'Cumplimiento',
           valorVisible: 'Cumplimiento',
+          estado: 'VALUE',
+          catalogoCodigo: null,
+          catalogoRevisionId: null,
+          catalogoNombre: null
+        }, {
+          campoId: 'codigo_interno_personalizado',
+          clave: 'codigo_interno_personalizado',
+          etiqueta: 'Campo personalizado',
+          campoCanonicoId: null,
+          tipo: 'texto',
+          orden: 2,
+          requerido: false,
+          esCalculado: false,
+          soloLectura: true,
+          visible: true,
+          cardinalidad: 'SCALAR',
+          origen: 'CAPTURED',
+          valor: 'Dato propio',
+          valorVisible: 'Dato propio',
+          estado: 'VALUE',
+          catalogoCodigo: null,
+          catalogoRevisionId: null,
+          catalogoNombre: null
+        }]
+      }, {
+        seccionId: 'seccion_personalizada',
+        orden: 2,
+        titulo: 'Sección propia',
+        descripcion: null,
+        campos: [{
+          campoId: 'campo_en_otra_seccion',
+          clave: 'campo_en_otra_seccion',
+          etiqueta: 'Segundo bloque definido',
+          campoCanonicoId: null,
+          tipo: 'numero',
+          orden: 1,
+          requerido: false,
+          esCalculado: true,
+          soloLectura: true,
+          visible: true,
+          cardinalidad: 'SCALAR',
+          origen: 'CALCULATED',
+          valor: 0,
+          valorVisible: '0',
           estado: 'VALUE',
           catalogoCodigo: null,
           catalogoRevisionId: null,
@@ -406,11 +403,17 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(service.obtenerProyeccionDinamicaEvaluacion).toHaveBeenCalledWith(20);
     expect(service.obtenerProyeccionDinamicaEvaluacion).toHaveBeenCalledTimes(1);
     expect(component.usarVistaDinamicaMatrizCompleta()).toBe(true);
-    expect(fixture.nativeElement.querySelectorAll('[data-dynamic-section]')).toHaveLength(1);
-    expect(fixture.nativeElement.querySelectorAll('[data-dynamic-field]')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelectorAll('[data-dynamic-section]')).toHaveLength(2);
+    expect(fixture.nativeElement.querySelectorAll('[data-dynamic-field]')).toHaveLength(3);
     expect(fixture.nativeElement.querySelector('[data-dynamic-field="area_principal"]')?.textContent).toContain('Cumplimiento');
+    expect(fixture.nativeElement.querySelector('[data-dynamic-field="codigo_interno_personalizado"]')?.textContent).toContain('Dato propio');
+    expect(fixture.nativeElement.querySelector('[data-dynamic-field="campo_en_otra_seccion"]')?.textContent).toContain('0');
     expect(fixture.nativeElement.querySelector('[data-matrix-field]')).toBeNull();
     expect(component.matrizCompletaError()).toBeNull();
+    expect(service.listarControles).not.toHaveBeenCalled();
+    expect(service.obtenerBloque4).not.toHaveBeenCalled();
+    expect(service.obtenerBloque6).not.toHaveBeenCalled();
+    expect(service.metodologiaPorVersion).not.toHaveBeenCalled();
   });
 
   it('shows the actual dynamic detail read error for HTTP 409 without falling back to a static matrix', () => {
@@ -994,176 +997,6 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     component.alCambiarFiltroEstado('APROBADA');
     expect(component.filtroEstado()).toBe('APROBADA');
     vi.useRealTimers();
-  });
-
-  it('proyecta y formatea con autoridad de servidor el Bloque 3 (Riesgo Residual y Respuesta, 34–39)', () => {
-    expect(component.camposResidualMatriz).toHaveLength(6);
-    expect(component.camposResidualMatriz.map(field => field.ordinal)).toEqual([34, 35, 36, 37, 38, 39]);
-    expect(component.camposResidualMatriz.map(field => field.label)).toEqual([
-      'Riesgo Residual',
-      'Frecuencia Residual',
-      'Impacto Residual',
-      'Valor del Riesgo Residual',
-      'Nivel del Riesgo Residual',
-      'Respuesta al riesgo'
-    ]);
-    expect(component.bloquesMatrizPendientes).toEqual([]);
-
-    const field = (ordinal: number) => MATRIX_BLOCK_3_FIELDS.find(item => item.ordinal === ordinal)!;
-
-    // Estado sin evaluación seleccionada -> '—'
-    component.evaluacionSeleccionada.set(null);
-    component.evaluacionResumenSeleccionada.set(null);
-    expect(component.valorCampoResidual(field(34))).toBe('—');
-    expect(component.valorCampoResidual(field(35))).toBe('—');
-    expect(component.valorCampoResidual(field(36))).toBe('—');
-    expect(component.valorCampoResidual(field(37))).toBe('—');
-    expect(component.valorCampoResidual(field(38))).toBe('—');
-    expect(component.valorCampoResidual(field(39))).toBe('—');
-
-    // Evaluación con cálculos autoritativos de backend
-    component.evaluacionResumenSeleccionada.set({
-      evaId: 50,
-      evaRiesgoId: 10,
-      riesgoCodigo: 'R-010',
-      riesgoNombre: 'Riesgo de prueba',
-      evaVersionId: 2,
-      versionCodigo: 'V2',
-      versionNumero: 2,
-      estado: 'BORRADOR',
-      fechaEval: '',
-      nivelResidual: 'BAJO'
-    });
-    component.evaluacionSeleccionada.set({
-      evaId: 50,
-      evaRiesgoId: 10,
-      evaVersionId: 2,
-      evaEstado: 'BORRADOR',
-      evaDataJson: '{"respuesta_riesgo":"MITIGAR"}',
-      evaDataCalcJson: JSON.stringify({
-        riesgo_residual_descripcion: 'Descripción residual calculada por F10',
-        frecuencia_residual: 2,
-        impacto_residual: 1,
-        valor_riesgo_residual: 2,
-        nivel_riesgo_residual: 'BAJO'
-      }),
-      evaVri: 6,
-      evaVrr: 2,
-      evaFechaEval: '',
-      evaUsrEval: 1,
-      evaVersionRow: 1,
-      evaActivo: true
-    });
-    component.respuestas.set({ respuesta_riesgo: 'MITIGAR' });
-
-    expect(component.valorCampoResidual(field(34))).toBe('Descripción residual calculada por F10');
-    expect(component.valorCampoResidual(field(35))).toBe('2');
-    expect(component.valorCampoResidual(field(36))).toBe('1');
-    expect(component.valorCampoResidual(field(37))).toBe('2');
-    expect(component.valorCampoResidual(field(38))).toBe('Riesgo no significativo');
-    expect(component.valorCampoResidual(field(39))).toBe('Mitigar');
-
-    // F10 no puede sustituirse con el nombre del riesgo maestro cuando falta
-    // el resultado oficial de la fórmula.
-    component.evaluacionSeleccionada.update(e => e ? { ...e, evaDataCalcJson: '{}' } : null);
-    component.riesgoMaestroMatriz.set({
-      rieId: 10,
-      rieCodigo: 'R-010',
-      rieNombre: 'Nombre del riesgo maestro',
-      rieDescripcion: 'Descripción del riesgo maestro',
-      rieActivo: true,
-      rieUsrCreacion: 1,
-      rieFechaCreacion: ''
-    });
-    expect(component.valorCampoResidual(field(34))).toBe('—');
-
-    // Fallback de versión 1 histórica para frecuencia/impacto si no vienen en calculados
-    component.evaluacionResumenSeleccionada.update(r => r ? { ...r, versionNumero: 1 } : null);
-    component.respuestas.set({ frecuencia_residual: 3, impacto_residual: 2, respuesta_riesgo: 'ACEPTAR' });
-    expect(component.valorCampoResidual(field(35))).toBe('3');
-    expect(component.valorCampoResidual(field(36))).toBe('2');
-    expect(component.valorCampoResidual(field(39))).toBe('Aceptar');
-  });
-
-  it('proyecta campos plan-level 40–49 con conteos, textos, fechas y presupuesto seguros', () => {
-    expect(MATRIX_BLOCK_4_FIELDS.map(item => item.ordinal)).toEqual([40, 41, 42, 43, 44, 45, 46, 47, 48, 49]);
-    expect(MATRIX_BLOCK_4_FIELDS.map(item => item.label)).toEqual([
-      'Plan de Mitigación/Acciones Correctivas', 'No. Acciones de Mitigación', 'Actividades',
-      'Cantidad de Actividades', 'Monitoreo/ Seguimiento', 'Responsables', 'Fecha inicio', 'Fecha final',
-      'Recursos', 'Presupuesto'
-    ]);
-    const plan = {
-      plaId: 7, plaEvaluacionId: 20, plaDescripcion: 'Plan repetible', plaAvance: 35, plaPresupuesto: 12500.5,
-      plaFechaInicio: '2026-08-07T00:00:00Z', plaFechaFin: '2026-09-07T00:00:00Z', plaEstado: 'EN_PROCESO',
-      plaMonitoreoSeguimiento: 'Seguimiento mensual', plaResponsables: 'Unidad responsable', plaRecursos: 'Equipo especializado',
-      cantidadActividades: 2, actividades: []
-    };
-    const field = (ordinal: number) => MATRIX_BLOCK_4_FIELDS.find(item => item.ordinal === ordinal)!;
-    expect(component.valorCampoBloque4(field(43), plan)).toBe('2');
-    expect(component.valorCampoBloque4(field(44), plan)).toBe('Seguimiento mensual');
-    expect(component.valorCampoBloque4(field(45), plan)).toBe('Unidad responsable');
-    expect(component.valorCampoBloque4(field(46), plan)).not.toBe('—');
-    expect(component.valorCampoBloque4(field(47), plan)).not.toBe('—');
-    expect(component.valorCampoBloque4(field(48), plan)).toBe('Equipo especializado');
-    expect(component.valorCampoBloque4(field(49), plan)).not.toBe('—');
-    expect(component.valorCampoBloque4(field(44), { ...plan, plaMonitoreoSeguimiento: '   ' })).toBe('—');
-    expect(component.fechaMatrizPublica('fecha-invalida')).toBe('—');
-  });
-
-  it('proyecta F15–F34 solo desde evaDataCalcJson y aplica estados de verificación estrictos', () => {
-    const calculated = {
-      frecuencia_residual_aux: 0.3,
-      impacto_residual_aux: 0.5,
-      suma_residual_redondeada_aux: 2,
-      f_base: 1,
-      i_base: 1,
-      tope_f: 3,
-      tope_i: 5,
-      capacidad_f_aux: 2,
-      capacidad_i_aux: 4,
-      resto_aux: 0,
-      prefiere_i_aux: 1,
-      incremento_i_aux: 0,
-      incremento_f_aux: 0,
-      valor_riesgo_residual_aux: 1,
-      verificacion: 0,
-      vrr_2: 1,
-      verificar_vrr_2: 0,
-      verificar_frecuencia: 2,
-      verificar_impacto: 4,
-      diferencia_vri_vrr: 6
-    };
-    component.evaluacionSeleccionada.set({
-      evaId: 50, evaRiesgoId: 10, evaVersionId: 2, evaEstado: 'BORRADOR',
-      evaDataJson: JSON.stringify({ frecuencia_residual_aux: 999, verificacion: 0 }),
-      evaDataCalcJson: JSON.stringify(calculated), evaVri: 7, evaVrr: 1,
-      evaFechaEval: '', evaUsrEval: 1, evaVersionRow: 1, evaActivo: true
-    } satisfies EvaluacionRiesgoDto);
-
-    expect(MATRIX_BLOCK_5_FIELDS).toHaveLength(20);
-    expect(MATRIX_BLOCK_5_FIELDS.map(field => component.valorCampoBloque5(field))).toEqual([
-      '0.3', '0.5', '2', '1', '1', '3', '5', '2', '4', '0', '1', '0', '0', '1', '0', '1', '0', '2', '4', '6'
-    ]);
-    expect(component.valorCampoBloque5(MATRIX_BLOCK_5_FIELDS[0])).toBe('0.3');
-    expect(component.estadoVerificacionBloque5(MATRIX_BLOCK_5_FIELDS[14])).toBe('PASS');
-    expect(component.estadoVerificacionBloque5(MATRIX_BLOCK_5_FIELDS[16])).toBe('PASS');
-    expect(component.estadoVerificacionBloque5(MATRIX_BLOCK_5_FIELDS[17])).toBe('Esperado');
-    expect(component.estadoVerificacionBloque5(MATRIX_BLOCK_5_FIELDS[18])).toBe('Esperado');
-    expect(component.estadoVerificacionBloque5(MATRIX_BLOCK_5_FIELDS[19])).toBe('Esperado');
-
-    component.evaluacionSeleccionada.update(e => e ? { ...e, evaDataCalcJson: JSON.stringify({
-      verificacion: 1, verificar_vrr_2: -1, verificar_frecuencia: -1, verificar_impacto: -1, diferencia_vri_vrr: -1
-    }) } : null);
-    expect(component.estadoVerificacionBloque5(MATRIX_BLOCK_5_FIELDS[14])).toBe('Revisar');
-    expect(component.estadoVerificacionBloque5(MATRIX_BLOCK_5_FIELDS[16])).toBe('Revisar');
-    for (const index of [17, 18, 19]) expect(component.estadoVerificacionBloque5(MATRIX_BLOCK_5_FIELDS[index])).toBe('Revisar');
-
-    for (const absent of [null, '', undefined]) {
-      component.evaluacionSeleccionada.update(e => e ? { ...e, evaDataCalcJson: JSON.stringify({ verificacion: absent }) } : null);
-      expect(component.valorCampoBloque5(MATRIX_BLOCK_5_FIELDS[14])).toBe('—');
-      expect(component.estadoVerificacionBloque5(MATRIX_BLOCK_5_FIELDS[14])).toBe('Sin dato');
-      expect(component.estadoVerificacionBloque5(MATRIX_BLOCK_5_FIELDS[16])).toBe('Sin dato');
-    }
   });
 
   it('guarda una evaluación histórica enviando sólo las claves de su versión', async () => {

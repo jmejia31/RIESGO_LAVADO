@@ -46,7 +46,7 @@ public sealed record CampoCanonicoRegistro(
 
 public static class CampoCanonicoRegistry
 {
-    private const string ResourceSuffix = "matriz_riesgos_82_campos_manifest.json";
+    private const string ResourceSuffix = "matriz_riesgos_campos_canonicos_manifest.json";
     private static readonly Lazy<IReadOnlyDictionary<long, CampoCanonicoRegistro>> Index = new(Load, true);
 
     public static IReadOnlyCollection<CampoCanonicoRegistro> Todos => Index.Value.Values.ToArray();
@@ -62,10 +62,10 @@ public static class CampoCanonicoRegistry
         Assembly assembly = typeof(CampoCanonicoRegistry).Assembly;
         string? resourceName = assembly.GetManifestResourceNames()
             .FirstOrDefault(name => name.EndsWith(ResourceSuffix, StringComparison.OrdinalIgnoreCase));
-        if (resourceName is null) throw new InvalidOperationException("No se encontró el manifest institucional de 82 campos embebido.");
+        if (resourceName is null) throw new InvalidOperationException("No se encontró el registro institucional de campos canónicos embebido.");
 
         using Stream? stream = assembly.GetManifestResourceStream(resourceName);
-        if (stream is null) throw new InvalidOperationException("No se pudo leer el manifest institucional de 82 campos embebido.");
+        if (stream is null) throw new InvalidOperationException("No se pudo leer el registro institucional de campos canónicos embebido.");
         using var reader = new StreamReader(stream);
         var raw = JsonSerializer.Deserialize<List<ManifestField>>(reader.ReadToEnd(), new JsonSerializerOptions
         {
@@ -102,8 +102,8 @@ public static class CampoCanonicoRegistry
                 throw new InvalidOperationException($"El manifest duplica el campo canónico {item.Number}.");
         }
 
-        if (result.Count != 82 || result.Keys.OrderBy(id => id).Where((id, index) => id != index + 1).Any())
-            throw new InvalidOperationException("El manifest institucional debe contener exactamente los campos canónicos 1..82.");
+        if (result.Count == 0)
+            throw new InvalidOperationException("El registro institucional de campos canónicos está vacío.");
         return result;
     }
 

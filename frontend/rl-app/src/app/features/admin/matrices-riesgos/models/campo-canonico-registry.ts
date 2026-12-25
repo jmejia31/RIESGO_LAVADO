@@ -42,17 +42,9 @@ type CampoCanonicoRaw = Omit<CampoCanonicoDescriptor, 'campoCanonicoId' | 'etiqu
   id: number;
 };
 
-export const BLOQUE_TITULOS_VISIBLES_INSTITUCIONALES: Readonly<Record<number, string>> = Object.freeze({
-  1: 'Identificación y evaluación del riesgo inherente',
-  2: 'Identificación y evaluación de controles',
-  3: 'Evaluación del riesgo residual y respuesta al riesgo',
-  4: 'Planes de mitigación y acciones correctivas',
-  5: 'Cálculos auxiliares y verificaciones matemáticas',
-  6: 'Monitoreo del riesgo y efectividad de los controles'
-});
-
 export function obtenerTituloBloqueInstitucional(bloque: number): string {
-  const titulo = BLOQUE_TITULOS_VISIBLES_INSTITUCIONALES[bloque];
+  const metadata = CAMPOS_RAW.find(campo => campo.bloque === bloque && campo.bloqueEtiqueta.trim().length > 0);
+  const titulo = metadata?.bloqueEtiqueta.replace(/^\d+\s*[.·-]\s*/, '').trim();
   return titulo ? `${bloque}. ${titulo}` : `Bloque ${bloque}`;
 }
 
@@ -1359,7 +1351,7 @@ function propiedadesProtegidasPara(campo: CampoCanonicoRaw): readonly string[] {
   return propiedades;
 }
 
-export const CAMPOS_CANONICOS_82: readonly CampoCanonicoDescriptor[] = Object.freeze(
+export const CAMPOS_CANONICOS: readonly CampoCanonicoDescriptor[] = Object.freeze(
   CAMPOS_RAW.map(campo => Object.freeze({
     ...campo,
     campoCanonicoId: campo.id,
@@ -1412,9 +1404,9 @@ export function requiereCapturaManualCanonica(campo: CampoCanonicoDescriptor | u
     && !CAMPOS_GTIC_OPCIONALES_CONFIGURABLES.has(campo.campoCanonicoId);
 }
 
-const CAMPOS_POR_ID = new Map(CAMPOS_CANONICOS_82.map(campo => [campo.campoCanonicoId, campo]));
+const CAMPOS_POR_ID = new Map(CAMPOS_CANONICOS.map(campo => [campo.campoCanonicoId, campo]));
 const CAMPOS_POR_CLAVE = new Map(
-  CAMPOS_CANONICOS_82.flatMap(campo => [
+  CAMPOS_CANONICOS.flatMap(campo => [
     [campo.claveActual.toLowerCase(), campo] as const,
     [campo.claveCanonica.toLowerCase(), campo] as const
   ])
@@ -1456,7 +1448,6 @@ export function esFuenteOperativa(campo: CampoCanonicoDescriptor | undefined): b
 
 export function validarRegistroCanonico(campo: CampoCanonicoDescriptor): boolean {
   return campo.campoCanonicoId >= 1
-    && campo.campoCanonicoId <= 82
     && campo.claveActual.trim().length > 0
     && campo.claveCanonica.trim().length > 0
     && campo.etiquetaCanonica.trim().length > 0

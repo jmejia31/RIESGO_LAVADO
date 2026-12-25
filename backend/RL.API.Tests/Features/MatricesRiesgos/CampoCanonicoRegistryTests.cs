@@ -8,13 +8,14 @@ namespace RL.API.Tests.Features.MatricesRiesgos;
 public sealed class CampoCanonicoRegistryTests
 {
     [Fact]
-    public void Registry_ExponeLas82PosicionesEnOrden()
+    public void Registry_ExponeClavesCanonicasUnicasConIdentificadoresPositivos()
     {
         var campos = CampoCanonicoRegistry.Todos.OrderBy(campo => campo.Id).ToArray();
 
-        Assert.Equal(82, campos.Length);
-        Assert.Equal(Enumerable.Range(1, 82).Select(numero => (long)numero), campos.Select(campo => campo.Id));
-        Assert.Equal(82, campos.Select(campo => campo.ClaveCanonica).Distinct(StringComparer.Ordinal).Count());
+        Assert.NotEmpty(campos);
+        Assert.All(campos, campo => Assert.True(campo.Id > 0));
+        Assert.Equal(campos.Length, campos.Select(campo => campo.Id).Distinct().Count());
+        Assert.Equal(campos.Length, campos.Select(campo => campo.ClaveCanonica).Distinct(StringComparer.Ordinal).Count());
     }
 
     [Fact]
@@ -88,7 +89,7 @@ public sealed class CampoCanonicoRegistryTests
         return JsonSerializer.Serialize(new Dictionary<string, object?>
         {
             ["codigoFormulario"] = "SINTETICA_ISSUE_58",
-            ["nombreFormulario"] = "Matriz sintética 82 campos",
+            ["nombreFormulario"] = "Matriz sintética basada en el registro canónico",
             ["catalogos"] = CrearCatalogosSinteticos(),
             ["secciones"] = camposPorBloque
         });

@@ -476,14 +476,14 @@ public static class Program
         }
 
         string excelPath = Path.Combine(repoRoot, "Matrices de Riesgos.xlsx");
-        string manifestPath = Path.Combine(repoRoot, "backend", "RL.API", "Features", "MatricesRiesgos", "Contracts", "matriz_riesgos_82_campos_manifest.json");
+        string manifestPath = Path.Combine(repoRoot, "backend", "RL.API", "Features", "MatricesRiesgos", "Contracts", "matriz_riesgos_campos_canonicos_manifest.json");
         string catalogManifestPath = Path.Combine(repoRoot, "backend", "RL.API", "Features", "MatricesRiesgos", "Contracts", "matriz_riesgos_catalogos_manifest.json");
         string runId = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss_fff", CultureInfo.InvariantCulture);
         string artifactDir = Path.Combine(Path.GetTempPath(), $"RIESGO_LAVADO_BLOCK4_RECONCILIATION_{runId}");
         Directory.CreateDirectory(artifactDir);
         string preimageDir = Path.Combine(artifactDir, "preimage");
         Directory.CreateDirectory(preimageDir);
-        string excelJsonPath = Path.Combine(artifactDir, "workbook_extract_59x82.json");
+        string excelJsonPath = Path.Combine(artifactDir, "workbook_extract.json");
 
         // 1. Verificar workbook congelado
         if (!File.Exists(excelPath))
@@ -500,8 +500,8 @@ public static class Program
         }
         Console.WriteLine($"WORKBOOK_VERIFIED_SHA256={actualWorkbookSha} (PASS)");
 
-        // 2. Regenerar scratch_excel_59x82.json siempre desde el workbook SHA congelado (Sección 16)
-        Console.WriteLine("\n[1/7] Regenerando scratch_excel_59x82.json desde workbook oficial...");
+        // 2. Regenerar la extracción desde el workbook fuente verificado (Sección 16)
+        Console.WriteLine("\n[1/7] Regenerando la extracción dinámica desde workbook oficial...");
         var psi = new ProcessStartInfo("node")
         {
             WorkingDirectory = repoRoot,
@@ -509,14 +509,14 @@ public static class Program
             RedirectStandardError = true,
             UseShellExecute = false
         };
-        psi.ArgumentList.Add(Path.Combine(repoRoot, "tools", "export_excel_matrix_82.js"));
+        psi.ArgumentList.Add(Path.Combine(repoRoot, "tools", "export_excel_matrix.js"));
         psi.ArgumentList.Add("--output");
         psi.ArgumentList.Add(excelJsonPath);
         var proc = Process.Start(psi);
         proc?.WaitForExit();
         if (proc?.ExitCode != 0)
         {
-            Console.Error.WriteLine("FATAL: Error al ejecutar tools/export_excel_matrix_82.js");
+            Console.Error.WriteLine("FATAL: Error al ejecutar tools/export_excel_matrix.js");
             return 1;
         }
 

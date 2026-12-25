@@ -94,8 +94,8 @@ public static class Program
             repoRoot = parent.FullName;
         }
 
-        string manifestPath = Path.Combine(repoRoot, "backend", "RL.API", "Features", "MatricesRiesgos", "Contracts", "matriz_riesgos_82_campos_manifest.json");
-        string excelJsonPath = GetOption(args, "--excel-json") ?? Path.Combine(repoRoot, "scratch_excel_59x82.json");
+        string manifestPath = Path.Combine(repoRoot, "backend", "RL.API", "Features", "MatricesRiesgos", "Contracts", "matriz_riesgos_campos_canonicos_manifest.json");
+        string excelJsonPath = GetOption(args, "--excel-json") ?? Path.Combine(repoRoot, "scratch_excel_matrix.json");
         string appSettingsPath = Path.Combine(repoRoot, "backend", "RL.API", "appsettings.json");
 
         if (!File.Exists(manifestPath))
@@ -106,8 +106,8 @@ public static class Program
 
         if (!File.Exists(excelJsonPath))
         {
-            Console.WriteLine("Generando scratch_excel_59x82.json mediante tools/export_excel_matrix_82.js...");
-            var psi = new ProcessStartInfo("node", Path.Combine(repoRoot, "tools", "export_excel_matrix_82.js"))
+            Console.WriteLine("Generando scratch_excel_matrix.json mediante tools/export_excel_matrix.js...");
+            var psi = new ProcessStartInfo("node", Path.Combine(repoRoot, "tools", "export_excel_matrix.js"))
             {
                 WorkingDirectory = repoRoot,
                 RedirectStandardOutput = true,
@@ -120,7 +120,7 @@ public static class Program
 
         if (!File.Exists(excelJsonPath))
         {
-            Console.Error.WriteLine($"ERROR: No se pudo generar scratch_excel_59x82.json.");
+            Console.Error.WriteLine($"ERROR: No se pudo generar scratch_excel_matrix.json.");
             return 1;
         }
 

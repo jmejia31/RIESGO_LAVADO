@@ -1,6 +1,4 @@
 using System.Text;
-using RL.API.Features.MatricesRiesgos.Application;
-using RL.API.Features.MatricesRiesgos.Contracts;
 using RL.API.Infrastructure.Reporting;
 using Xunit;
 
@@ -39,7 +37,7 @@ public sealed class InstitutionalColorIndependenceTests
         };
 
         var doc = new InstitutionalPdfDocument(
-            "Matriz Consolidada de Riesgos — Matriz completa 82 campos",
+            "Matriz Consolidada de Riesgos — evaluación dinámica",
             "Matrices de Riesgos",
             InstitutionalReportOrientation.Landscape,
             new DateTime(2026, 11, 18, 19, 6, 0),
@@ -123,34 +121,6 @@ public sealed class InstitutionalColorIndependenceTests
     [Fact]
     public void MatricesConsolidadasReport_GeneratesPdfWithBlackSectionHeaders()
     {
-        var mapper = new InstitutionalProjectionMapper();
-        var catalog = mapper.GetFieldCatalog().ToArray();
-        var fields = catalog.Select(def => new InstitutionalProjectionFieldDto(
-            def.FieldNumber,
-            def.FieldKey,
-            def.FieldLabel,
-            def.ValueType,
-            "VALOR_PRUEBA",
-            "VALUE",
-            def.Source)).ToArray();
-
-        var proyecciones = new Dictionary<long, InstitutionalEvaluationProjectionDto>
-        {
-            [29] = new(29, "ROTR-AFIL-1", fields) { RiskId = 1 }
-        };
-
-        var filas = new[]
-        {
-            new RiesgoReporteFilaDto
-            {
-                RiesgoId = 1,
-                EvaluacionId = 29,
-                VersionFormularioId = 1,
-                CodigoRiesgo = "ROTR-AFIL-1",
-                EstadoEvaluacion = "APROBADA"
-            }
-        };
-
         var branding = InstitutionalBrandingSnapshot.Canonical with
         {
             Palette = InstitutionalReportStandard.CreatePalette("#A7F3D0")
@@ -158,24 +128,23 @@ public sealed class InstitutionalColorIndependenceTests
 
         // Instanciar documento directo con branding turquesa
         var doc = new InstitutionalPdfDocument(
-            "Matriz Consolidada de Riesgos — Matriz completa 82 campos",
+            "Matriz de Riesgos",
             "Matrices de Riesgos",
-            InstitutionalReportStandard.ResolveOrientation(catalog.Length),
+            InstitutionalReportOrientation.Landscape,
             DateTime.Now,
             branding);
 
         doc.AddSection("Filtros aplicados");
         doc.AddParagraph("Sin filtros");
         doc.AddSection("ROTR-AFIL-1 — Evaluación 29");
-        doc.AddKeyValueGrid(proyecciones[29].Fields.Select(f => (f.FieldLabel, f.Value?.ToString() ?? "Sin dato")), preserveLabelCase: true);
+        doc.AddKeyValueGrid([("Campo publicado", "Valor de la definición seleccionada")], preserveLabelCase: true);
 
         var pdfBytes = doc.ToBytes();
         var pdfText = Encoding.ASCII.GetString(pdfBytes);
 
         // Validar títulos exactos
         Assert.Contains("FILTROS APLICADOS", pdfText);
-        Assert.Contains("ROTR-AFIL-1", pdfText);
-        Assert.Contains("EVALUACI", pdfText); // EVALUACIÓN con escape
+        Assert.Contains("Valor de la definición seleccionada", pdfText);
 
         // Validar texto negro y negrita
         Assert.Contains("0 0 0 rg BT /F2 11 Tf", pdfText);

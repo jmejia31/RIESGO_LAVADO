@@ -42,7 +42,7 @@ import {
   PublicarRecursoCalculoDto
 } from '../../models/calculo-configuracion.models';
 import { MetodologiaFormulario } from '../../models/matrices-riesgos.models';
-import { MATRIX_FIELDS, MatrixFieldContract } from '../../models/matriz-institucional.contract';
+import { MATRIX_FIELDS, MatrixFieldContract } from '../../models/canonical-field-metadata';
 import { etiquetaEstadoFormula, nombreFormulaLegible, normalizarBusquedaFormula } from '../../utils/institutional-formula-label.util';
 
 type ConfigTab = 'formulas' | 'funciones' | 'parametros' | 'reglas' | 'catalogos';
