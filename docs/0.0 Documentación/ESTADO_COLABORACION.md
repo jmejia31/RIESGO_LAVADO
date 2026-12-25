@@ -8883,3 +8883,13 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Alcance del Gate:** antes del fallo, CI aprobó restore/npm ci, preflight, auditorías npm, validadores de contratos, ESLint, analyzers y build Release, suites Oracle XE que alcanzaron sus pasos y paridad de reportes PDF/Excel. Las validaciones y contenedores posteriores al script fallido quedaron `SKIPPED`; no se declaran aprobados.
 - **Pruebas locales:** ninguna. La única suite Angular no está invocada por `quality-gates.yml`; el flujo manual `m1-regresion-focal.yml` ejecuta además pruebas M1 ajenas y repetiría suites, por lo que no se lanzó. UAT visual/funcional pertenece a Javier. Se requiere el nuevo Gate automático tras publicar este test correctivo.
 - **Publicación:** el commit `cda67585...` y esta actualización documental están pendientes de un push selectivo conjunto a `desarrollo`; no existe un run activo ahora. La rama remota permanece en `c1d1118...` hasta ese push.
+
+## ESTADO VIGENTE — COD — Issue #66 P14-R3 (2026-12-25)
+
+- **Base:** desarrollo, b83ff93236b99203540e472fb9ded9ea657e9647; source commit local 37aa01a0ee86e3bce12ea4872f7e975c2a8c8ce3. Push y verificación del Gate final todavía pendientes.
+- **Alcance:** eliminación de las rutas productivas que imponían matriz completa de 82 campos, sustitución por proyección y exportación por VER_ID/VER_JSON exactos y guardia CI contra la reintroducción de conteos/rangos fijos.
+- **Respaldo:** bundle 3FB9330A9C3E3B5DA5AD1CD4FB86C651FC781E58FF87CFF708BDAAAE6D452279; snapshot del estado local 8596674EFD231F47F6A9C66451FCBAB813F9CDF66900161799941140994BE78E.
+- **Implementación:** rutas de Excel/PDF usan campos y orden de la proyección dinámica; versiones con estructura distinta se separan por familia/versión/firma y se falla cerrado ante desajuste. El catálogo de metadatos canónicos no obliga a incluir sus entradas en formulario alguno. Los recuentos 59×82 de la reconciliación histórica permanecen como propiedades del libro/fixture, fuera de runtime y exportador del producto.
+- **Verificación:** búsqueda estática enfocada y diff check PASS. Tests, build e instalaciones locales no ejecutados por orden; escenarios físicos dinámicos y P13 persistido esperan GitHub Actions. No reportar PASS antes de comprobar el run final del SHA publicado.
+- **Pendiente:** stage/push selectivo; verificar origin/desarrollo; registrar run/resultado del Gate desde GitHub y añadir el comentario final en Issue #66. La UAT de exportación pertenece a Javier; revisión independiente a CHAT.
+- **Estado de fase:** P14_CLOSED=NO; P15/P16/P17=NOT_STARTED.
