@@ -21,7 +21,7 @@ public sealed class CampoCanonicoRegistryTests
     [Fact]
     public async Task Validador_RechazaPublicacionCuandoFaltaCatalogoCanonicoDeAreaConsolidada()
     {
-        var result = await new FormularioValidador().ValidarDefinicionPublicableAsync(CrearConfiguracionCompleta());
+        var result = await new FormularioValidador().ValidarDefinicionPublicableAsync(CrearFormularioDePruebaConCamposCanonicos());
 
         Assert.False(result.Valido);
         Assert.Collection(result.Errores,
