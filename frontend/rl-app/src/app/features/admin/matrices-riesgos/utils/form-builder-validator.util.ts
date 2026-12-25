@@ -1,4 +1,4 @@
-import { CAMPO_CONTROLES_VINCULADOS, CAMPOS_MITIGACION_BLOQUE_4, FormBuilderModel, obtenerCampoMitigacionVinculada, claveFormularioCanonica } from '../models/form-builder.models';
+import { CAMPO_CONTROLES_VINCULADOS, CAMPOS_MITIGACION_VINCULADOS, FormBuilderModel, obtenerCampoMitigacionVinculada, claveFormularioCanonica } from '../models/form-builder.models';
 import { obtenerCampoCanonico, obtenerCampoCanonicoPorClave } from '../models/campo-canonico-registry';
 import { CampoFormulario, RespuestasFormulario } from '../models/matrices-riesgos.models';
 import { evaluarFormulaCampo } from './dynamic-formula-evaluator.util';
@@ -31,7 +31,7 @@ export function validarFormBuilderModel(model: FormBuilderModel, options: FormBu
     return errores;
   }
 
-  if (!model.secciones || model.secciones.length === 0) {
+  if (!model.secciones || (!options.permitirSeccionesVacias && model.secciones.length === 0)) {
     errores.push({ campo: 'Secciones', mensaje: 'El formulario debe contener al menos una sección.' });
     return errores;
   }
@@ -187,7 +187,7 @@ export function validarFormBuilderModel(model: FormBuilderModel, options: FormBu
 
         if (cmp.tipo === 'mitigacion-vinculada') {
           const definicion = obtenerCampoMitigacionVinculada(cmp.campoCanonicoId);
-          const allowlisted = definicion && CAMPOS_MITIGACION_BLOQUE_4.some(item => item.campoCanonicoId === cmp.campoCanonicoId);
+          const allowlisted = definicion && CAMPOS_MITIGACION_VINCULADOS.some(item => item.campoCanonicoId === cmp.campoCanonicoId);
           if (!allowlisted || cmp.clave !== definicion!.clave
             || cmp.fuenteVinculada !== definicion!.fuenteVinculada
             || cmp.cardinalidad !== definicion!.cardinalidad

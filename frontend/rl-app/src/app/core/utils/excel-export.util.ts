@@ -131,7 +131,7 @@ function resolveFriendlySheetDisplayName(physicalName: string, rows: unknown[][]
     return trimmedName;
   }
   const titleText = String(rows[0]?.[0] ?? '').trim();
-  const match = titleText.match(/^(.+?)\s+[—-]\s+(.+?)\s+[—-]\s+(?:campos del formulario|contrato institucional 82)$/i);
+  const match = titleText.match(/^(.+?)\s+[—-]\s+(.+?)\s+[—-]\s+campos del formulario$/i);
   if (match) {
     return `${match[1].trim()} — ${match[2].trim()}`;
   }

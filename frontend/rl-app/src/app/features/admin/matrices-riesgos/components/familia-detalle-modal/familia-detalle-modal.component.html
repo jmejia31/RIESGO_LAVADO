@@ -188,7 +188,7 @@
             <div class="flex flex-col gap-3 border-b border-gray-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
               <h4 id="titulo-versiones-familia" class="text-base font-bold text-gray-950">Versiones del formulario</h4>
               @if (puedeGestionarFamilia()) {
-                  <button type="button" class="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-ihss-700 text-white shadow-sm transition-colors hover:bg-ihss-800" title="Crear una nueva versión en esta familia" aria-label="Crear una nueva versión en esta familia" (click)="solicitarNuevaVersion()">
+                  <button type="button" class="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-ihss-700 text-white shadow-sm transition-colors hover:bg-ihss-800 disabled:cursor-not-allowed disabled:opacity-50" title="Crear una nueva versión en esta familia" aria-label="Crear una nueva versión en esta familia" [disabled]="operando() || cargandoVersiones()" (click)="solicitarNuevaVersion()">
             <app-action-icon action="create"></app-action-icon>
           </button>
               }

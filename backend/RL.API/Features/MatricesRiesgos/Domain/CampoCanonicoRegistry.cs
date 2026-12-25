@@ -5,13 +5,12 @@ using System.Text.Json.Serialization;
 namespace RL.API.Features.MatricesRiesgos.Domain;
 
 /// <summary>
-/// Registro tipado de las posiciones institucionales del formulario dinámico.
-/// El JSON embebido es la fuente de contrato; nunca se acepta una relación
-/// enviada por el cliente fuera de este registro.
+/// Biblioteca tipada de identidades y semánticas canónicas reutilizables.
+/// Cada versión define por separado sus propias secciones y campos en VER_JSON;
+/// este catálogo no determina la estructura ni la cantidad de un formulario.
 /// </summary>
 public sealed record CampoCanonicoRegistro(
     long Id,
-    string Bloque,
     string Etiqueta,
     string ClaveCanonica,
     string ClaveActual,
@@ -85,7 +84,6 @@ public static class CampoCanonicoRegistry
 
             if (!result.TryAdd(item.Number, new CampoCanonicoRegistro(
                 item.Number,
-                item.Bloque,
                 item.Label,
                 item.CanonicalKey,
                 item.CurrentKey,
@@ -153,6 +151,5 @@ public static class CampoCanonicoRegistry
         [JsonPropertyName("dbOrEntityMapping")] public string DbOrEntityMapping { get; set; } = string.Empty;
         [JsonPropertyName("tablaCol")] public string TablaCol { get; set; } = string.Empty;
         [JsonPropertyName("cardinality")] public string Cardinality { get; set; } = string.Empty;
-        [JsonPropertyName("bloque")] public string Bloque { get; set; } = string.Empty;
     }
 }

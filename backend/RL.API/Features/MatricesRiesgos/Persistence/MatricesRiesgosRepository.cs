@@ -4325,8 +4325,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
          WHERE e.EVA_ACTIVO = 1
     )";
 
-    // Monitoreo conserva su fuente vigente; Bloque 10 aplica la selección de última aprobada
-    // únicamente a las representaciones de Matriz Consolidada y sus exportaciones.
+    // Monitoreo conserva su fuente vigente; las representaciones consolidadas y
+    // sus exportaciones aplican la selección de última evaluación aprobada.
     internal static string ConstruirFuenteMonitoreo() => @"(
         SELECT e.EVA_RIESGO_ID,
                e.EVA_VERSION_ID,

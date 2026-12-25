@@ -71,11 +71,8 @@ export function descriptorCampoBuilder(campoCanonicoId: unknown): CampoCanonicoD
   return obtenerCampoCanonico(campoCanonicoId);
 }
 
-/**
- * Allowlist única de los vínculos del Bloque 4. Cada entrada representa una
- * posición institucional y no es editable por el usuario del constructor.
- */
-export const CAMPOS_MITIGACION_BLOQUE_4: readonly CampoMitigacionVinculadaDefinicion[] = Object.freeze(
+/** Canonical fields whose values are resolved from persisted mitigation relations. */
+export const CAMPOS_MITIGACION_VINCULADOS: readonly CampoMitigacionVinculadaDefinicion[] = Object.freeze(
   CAMPOS_CANONICOS
     .filter(campo => campo.campoCanonicoId >= 40 && campo.campoCanonicoId <= 49)
     .map(campo => ({
@@ -90,7 +87,7 @@ export const CAMPOS_MITIGACION_BLOQUE_4: readonly CampoMitigacionVinculadaDefini
 
 export function obtenerCampoMitigacionVinculada(id: unknown): CampoMitigacionVinculadaDefinicion | undefined {
   const numero = typeof id === 'number' && Number.isInteger(id) ? id : Number(id);
-  return CAMPOS_MITIGACION_BLOQUE_4.find(campo => campo.campoCanonicoId === numero);
+  return CAMPOS_MITIGACION_VINCULADOS.find(campo => campo.campoCanonicoId === numero);
 }
 
 export type JsonObject = Record<string, unknown>;
@@ -101,8 +98,6 @@ export interface TipoControlDefinicion {
   descripcion: string;
   icono: string;
   categoria: 'basico' | 'seleccion' | 'avanzado';
-  grupoInstitucional?: string;
-  bloqueInstitucional?: number;
   requiereCatalogo: boolean;
   requiereOpciones: boolean;
   requiereFormula: boolean;
@@ -335,7 +330,7 @@ export const TIPOS_CONTROLES_DISPONIBLES: TipoControlDefinicion[] = [
   { tipo: 'checkbox', etiqueta: 'Checkbox simple', descripcion: 'Casilla de verificación Sí/No', icono: 'check-box', categoria: 'seleccion', requiereCatalogo: false, requiereOpciones: false, requiereFormula: false },
   { tipo: 'formula', etiqueta: 'Fórmula', descripcion: 'Campo calculado automáticamente', icono: 'function', categoria: 'avanzado', requiereCatalogo: false, requiereOpciones: false, requiereFormula: true },
   { tipo: 'controles-vinculados', etiqueta: 'Controles vinculados', descripcion: 'Proyección de controles asociados a la evaluación, solo lectura', icono: 'list', categoria: 'avanzado', requiereCatalogo: false, requiereOpciones: false, requiereFormula: false, campoCanonicoId: 32, claveInstitucional: CAMPO_CONTROLES_VINCULADOS.clave, fuenteVinculada: CAMPO_CONTROLES_VINCULADOS.fuenteVinculada, cardinalidad: CAMPO_CONTROLES_VINCULADOS.cardinalidad },
-  ...CAMPOS_MITIGACION_BLOQUE_4.map(campo => ({
+  ...CAMPOS_MITIGACION_VINCULADOS.map(campo => ({
     tipo: campo.tipo,
     etiqueta: campo.etiqueta,
     descripcion: `Vínculo institucional de solo lectura · ${campo.fuenteVinculada}`,
@@ -374,8 +369,6 @@ function tipoDefinicionCanonica(campo: CampoCanonicoDescriptor): TipoControlDefi
     descripcion: `${campo.modo === 'INPUT' || campo.modo === 'CONDITIONAL' ? 'Campo configurable' : 'Campo institucional protegido'} · ${campo.fuente}`,
     icono: iconoParaCampoCanonico(campo),
     categoria: categoriaParaCampoCanonico(campo),
-    grupoInstitucional: `B${campo.bloque} · ${campo.bloqueEtiqueta}`,
-    bloqueInstitucional: campo.bloque,
     requiereCatalogo: campo.tipoBuilder === 'selector-catalogo',
     requiereOpciones: false,
     requiereFormula: campo.tipoBuilder === 'formula',
@@ -568,7 +561,7 @@ function construirModeloVacio(defaultCodigo: string, defaultNombre: string): For
   return {
     codigoFormulario: defaultCodigo,
     nombreFormulario: defaultNombre,
-    secciones: [{ id: 'sec_1', clave: 'general', titulo: 'Datos Generales', orden: 1, columnasPorFila: 2, campos: [] }]
+    secciones: []
   };
 }
 
@@ -582,7 +575,8 @@ export function normalizarJsonABuilderModel(jsonStr: string, defaultCodigo: stri
     const rawRaiz = parsed;
     const definicionAnidada = esObjeto(rawRaiz['definicionFormulario']);
     const rawDefinicion = definicionAnidada ? rawRaiz['definicionFormulario'] as JsonObject : rawRaiz;
-    const seccionesRaw = Array.isArray(rawDefinicion['secciones']) ? rawDefinicion['secciones'] as unknown[] : [];
+    const tieneSeccionesExplicitas = Array.isArray(rawDefinicion['secciones']);
+    const seccionesRaw = tieneSeccionesExplicitas ? rawDefinicion['secciones'] as unknown[] : [];
 
     const secciones: SeccionBuilderModel[] = seccionesRaw.filter(esObjeto).map((sec, secIdx) => {
       const camposRaw = Array.isArray(sec['campos']) ? sec['campos'] as unknown[] : [];
@@ -710,7 +704,7 @@ export function normalizarJsonABuilderModel(jsonStr: string, defaultCodigo: stri
       codigoFormulario: texto(rawDefinicion[codigoFuente]) ?? defaultCodigo,
       nombreFormulario: textoVisible(rawDefinicion[nombreFuente]) ?? normalizarTextoVisibleUtf8(defaultNombre),
       descripcion: textoVisible(rawDefinicion['descripcion']),
-      secciones: secciones.length > 0 ? secciones : construirModeloVacio(defaultCodigo, defaultNombre).secciones,
+      secciones: tieneSeccionesExplicitas ? secciones : construirModeloVacio(defaultCodigo, defaultNombre).secciones,
       catalogos: catalogosNormalizados.catalogos,
       reglas,
       metadatosOriginales: clonarJson(rawRaiz),

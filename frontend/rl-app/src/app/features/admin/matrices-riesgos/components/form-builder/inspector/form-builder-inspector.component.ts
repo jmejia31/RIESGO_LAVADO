@@ -120,11 +120,6 @@ export class FormBuilderInspectorComponent {
     return this.campoCanonicoActual?.propiedadesProtegidas.join(', ') ?? '';
   }
 
-  get bloqueInstitucionalTexto(): string {
-    const descriptor = this.campoCanonicoActual;
-    return descriptor ? `Bloque ${descriptor.bloque} · ${descriptor.bloqueEtiqueta}` : '';
-  }
-
   get fuenteInstitucionalTexto(): string {
     return this.campoCanonicoActual?.fuente ?? this.campoActivo?.fuenteInstitucional ?? '';
   }

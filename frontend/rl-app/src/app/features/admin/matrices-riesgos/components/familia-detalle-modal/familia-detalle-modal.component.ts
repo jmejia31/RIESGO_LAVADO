@@ -67,7 +67,10 @@ export class FamiliaDetalleModalComponent implements OnChanges, AfterViewInit, O
 
   @Output() readonly cerrar = new EventEmitter<void>();
   @Output() readonly editarFamilia = new EventEmitter<FamiliaFormularioDto>();
-  @Output() readonly nuevaVersion = new EventEmitter<FamiliaFormularioDto>();
+  @Output() readonly nuevaVersion = new EventEmitter<{
+    familia: FamiliaFormularioDto;
+    versionOrigen: VersionFormularioDto | null;
+  }>();
   @Output() readonly verDefinicion = new EventEmitter<{ familia: FamiliaFormularioDto; version: VersionFormularioDto; modoEdicion: boolean }>();
   @Output() readonly publicarVersionSolicitada = new EventEmitter<VersionFormularioDto>();
   @Output() readonly cambiarVigenciaSolicitada = new EventEmitter<{ version: VersionFormularioDto; vigente: boolean }>();
@@ -265,7 +268,9 @@ export class FamiliaDetalleModalComponent implements OnChanges, AfterViewInit, O
 
   solicitarNuevaVersion(): void {
     const familia = this.detalle();
-    if (familia && this.puedeGestionarFamilia()) this.nuevaVersion.emit(familia);
+    if (!familia || !this.puedeGestionarFamilia() || this.cargandoVersiones()) return;
+    const versionOrigen = this.versionesOrdenadas().find(version => version.verEstado === 'PUBLISHED') ?? null;
+    this.nuevaVersion.emit({ familia, versionOrigen });
   }
 
   solicitarVerVersion(version: VersionFormularioDto): void {

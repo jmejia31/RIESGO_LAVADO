@@ -35,8 +35,8 @@ public sealed class CampoCanonicoRegistryTests
     [Fact]
     public async Task Validador_RechazaFuenteNoAutorizadaEnCampoVinculado()
     {
-        JsonObject config = JsonNode.Parse(CrearConfiguracionCompleta())!.AsObject();
-        JsonObject campo40 = config["secciones"]!.AsArray()[3]!["campos"]!.AsArray()[0]!.AsObject();
+        JsonObject config = JsonNode.Parse(CrearFormularioDePruebaConCamposCanonicos())!.AsObject();
+        JsonObject campo40 = ObtenerCampo(config, 40);
         campo40["atributoInstitucional"] = "TABLA_EXTERNA.SECRETO";
 
         var result = await new FormularioValidador().ValidarDefinicionPublicableAsync(config.ToJsonString());
@@ -48,8 +48,8 @@ public sealed class CampoCanonicoRegistryTests
     [Fact]
     public async Task Validador_RechazaCampoProtegidoWritable()
     {
-        JsonObject config = JsonNode.Parse(CrearConfiguracionCompleta())!.AsObject();
-        JsonObject campo43 = config["secciones"]!.AsArray()[3]!["campos"]!.AsArray()[3]!.AsObject();
+        JsonObject config = JsonNode.Parse(CrearFormularioDePruebaConCamposCanonicos())!.AsObject();
+        JsonObject campo43 = ObtenerCampo(config, 43);
         campo43["soloLectura"] = false;
         campo43["persistirRespuesta"] = true;
 
@@ -62,8 +62,8 @@ public sealed class CampoCanonicoRegistryTests
     [Fact]
     public async Task Validador_RechazaFormulaManualEnCampoCalculadoProtegido()
     {
-        JsonObject config = JsonNode.Parse(CrearConfiguracionCompleta())!.AsObject();
-        JsonObject campo50 = config["secciones"]!.AsArray()[4]!["campos"]!.AsArray()[0]!.AsObject();
+        JsonObject config = JsonNode.Parse(CrearFormularioDePruebaConCamposCanonicos())!.AsObject();
+        JsonObject campo50 = ObtenerCampo(config, 50);
         campo50["formulaModo"] = "manual";
         campo50["formula"] = "1 + 1";
 
@@ -73,17 +73,11 @@ public sealed class CampoCanonicoRegistryTests
         Assert.Contains(result.Errores, error => error.Mensaje.Contains("fórmula institucional", StringComparison.OrdinalIgnoreCase));
     }
 
-    private static string CrearConfiguracionCompleta()
+    private static string CrearFormularioDePruebaConCamposCanonicos()
     {
-        var camposPorBloque = CampoCanonicoRegistry.Todos
+        var campos = CampoCanonicoRegistry.Todos
             .OrderBy(campo => campo.Id)
-            .GroupBy(campo => campo.Bloque)
-            .Select(grupo => new Dictionary<string, object?>
-            {
-                ["clave"] = $"bloque_{grupo.Key}",
-                ["titulo"] = grupo.Key,
-                ["campos"] = grupo.Select(CrearCampo).ToArray()
-            })
+            .Select(CrearCampo)
             .ToArray();
 
         return JsonSerializer.Serialize(new Dictionary<string, object?>
@@ -91,9 +85,24 @@ public sealed class CampoCanonicoRegistryTests
             ["codigoFormulario"] = "SINTETICA_ISSUE_58",
             ["nombreFormulario"] = "Matriz sintética basada en el registro canónico",
             ["catalogos"] = CrearCatalogosSinteticos(),
-            ["secciones"] = camposPorBloque
+            ["secciones"] = new[]
+            {
+                new Dictionary<string, object?>
+                {
+                    ["clave"] = "campos_configurados",
+                    ["titulo"] = "Campos configurados para la prueba",
+                    ["orden"] = 1,
+                    ["campos"] = campos
+                }
+            }
         });
     }
+
+    private static JsonObject ObtenerCampo(JsonObject config, long campoCanonicoId) =>
+        config["secciones"]!.AsArray()
+            .SelectMany(seccion => seccion!["campos"]!.AsArray())
+            .Select(campo => campo!.AsObject())
+            .Single(campo => campo["campoCanonicoId"]?.GetValue<long>() == campoCanonicoId);
 
     private static Dictionary<string, object?> CrearCampo(CampoCanonicoRegistro campo)
     {

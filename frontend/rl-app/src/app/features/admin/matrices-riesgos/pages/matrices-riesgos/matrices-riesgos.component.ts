@@ -37,8 +37,7 @@ import {
 import { DynamicEvaluationProjectionDto } from '../../models/dynamic-evaluation-projection.models';
 import { RiesgoDto } from '../../models/matrices-riesgos-fase11.models';
 import { CrearFormulaUsoDto, FormulaManualRegistroDto, FormulaVersionSelectorOption, RegistrarFormulasManualesDto } from '../../models/calculo-configuracion.models';
-import { FormBuilderModel, FormulaCoincidenciaEstado, construirCampoCanonicoBuilderModel, normalizarJsonABuilderModel, serializarBuilderModelAJson } from '../../models/form-builder.models';
-import { obtenerCampoCanonico, obtenerTituloBloqueInstitucional } from '../../models/campo-canonico-registry';
+import { FormulaCoincidenciaEstado, normalizarJsonABuilderModel } from '../../models/form-builder.models';
 import { GlobalHttpStateService } from '../../../../../core/services/global-http-state.service';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
@@ -1448,8 +1447,8 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         this.focoRetornoEditarFamilia = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         this.abrirModalEditarFamilia(familia);
       }),
-      componentRef.instance.nuevaVersion.subscribe(familia => {
-        this.crearNuevaVersionDesdeDetalle(familia);
+      componentRef.instance.nuevaVersion.subscribe(solicitud => {
+        this.crearNuevaVersionDesdeDetalle(solicitud.familia, solicitud.versionOrigen);
       }),
       componentRef.instance.verDefinicion.subscribe(({ familia, version, modoEdicion }) => {
         this.familiaSeleccionada.set(familia.famCodigo);
@@ -4401,43 +4400,29 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     }, 0);
   }
 
-  crearNuevaVersionDesdeDetalle(familia: FamiliaFormularioDto): void {
+  crearNuevaVersionDesdeDetalle(familia: FamiliaFormularioDto, versionOrigen: VersionFormularioDto | null = null): void {
     if (!familia || familia.famId <= 0) {
       this.mostrarError('No se encontró la familia para crear la nueva versión.');
       return;
     }
 
-    const descriptorArea = obtenerCampoCanonico(3);
-    const descriptorDueno = obtenerCampoCanonico(14);
-    if (!descriptorArea || !descriptorDueno) {
-      this.mostrarError('No se encontró el registro canónico de Área o Responsable del riesgo.');
+    if (versionOrigen) {
+      if (versionOrigen.verId <= 0 || versionOrigen.verFamiliaId !== familia.famId || versionOrigen.verEstado !== 'PUBLISHED') {
+        this.mostrarError('La versión base no pertenece a la familia seleccionada o no está publicada.');
+        return;
+      }
+      this.clonarVersion(versionOrigen);
       return;
     }
-    const plantillaModelo: FormBuilderModel = {
+
+    const plantillaBase = JSON.stringify({
       codigoFormulario: familia.famCodigo.trim().toUpperCase(),
       nombreFormulario: familia.famNombre.trim(),
-      secciones: [{
-        id: 'identificacion',
-        clave: 'identificacion',
-        titulo: obtenerTituloBloqueInstitucional(1),
-        orden: 1,
-        columnasPorFila: 2,
-        campos: [
-          construirCampoCanonicoBuilderModel(descriptorArea, {
-            id: 'campo_03_area',
-            orden: 1
-          }),
-          construirCampoCanonicoBuilderModel(descriptorDueno, {
-            id: 'campo_14_dueno_riesgo',
-            orden: 2
-          })
-        ]
-      }],
-      // The backend copies the actual, hash-verified snapshots from MP01 v1.
+      descripcion: familia.famDescripcion ?? '',
+      secciones: [],
       catalogos: [],
       reglas: []
-    };
-    const plantillaBase = serializarBuilderModelAJson(plantillaModelo);
+    });
 
     this.guardando.set(true);
     this.globalState.limpiarError();
@@ -4450,7 +4435,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       next: verId => {
         this.guardando.set(false);
         this.globalState.limpiarError();
-        this.mostrarMensaje('El borrador del formulario se creó correctamente. Sus catálogos institucionales están disponibles en la pestaña Catálogos.');
+        this.mostrarMensaje('El borrador vacío del formulario se creó correctamente. Agregue las secciones y campos de su definición.');
         this.cargarVersiones();
       },
       error: error => {

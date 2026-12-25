@@ -170,7 +170,7 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnInit {
         this.cargando.set(false);
         this.cdr.markForCheck();
       },
-      error: error => this.finalizarError(error, 'No se pudo cargar el estado, controles y evidencias del Bloque 6.')
+      error: error => this.finalizarError(error, 'No se pudo cargar la información de monitoreo, controles y evidencias.')
     });
   }
 

@@ -1620,15 +1620,9 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
 
     private static string BuildCanonicalSeedVersionJson()
     {
-        var sections = CampoCanonicoRegistry.Todos
+        var fields = CampoCanonicoRegistry.Todos
             .OrderBy(field => field.Id)
-            .GroupBy(field => field.Bloque, StringComparer.Ordinal)
-            .Select((group, sectionIndex) => new
-            {
-                id = $"canonical-section-{sectionIndex + 1}",
-                orden = sectionIndex + 1,
-                titulo = group.Key,
-                campos = group.Select((field, fieldIndex) => new
+            .Select((field, fieldIndex) => new
                 {
                     id = $"canonical-field-{field.Id}",
                     clave = field.ClaveActual,
@@ -1638,9 +1632,20 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                     orden = fieldIndex + 1,
                     requerido = field.Requiredness.Equals("REQUIRED", StringComparison.OrdinalIgnoreCase),
                     esCalculado = field.TipoBuilder.Equals("formula", StringComparison.OrdinalIgnoreCase)
-                }).ToArray()
-            }).ToArray();
-        return JsonSerializer.Serialize(new { secciones = sections });
+                }).ToArray();
+        return JsonSerializer.Serialize(new
+        {
+            secciones = new[]
+            {
+                new
+                {
+                    id = "canonical-projection-fixture",
+                    orden = 1,
+                    titulo = "Campos del fixture de proyección",
+                    campos = fields
+                }
+            }
+        });
     }
 
     private static async Task EnsureFixtureTablesAsync(OracleConnection connection)

@@ -24,6 +24,18 @@ function modelFor(fieldId: number, catalogCode: string): FormBuilderModel {
 }
 
 describe('form-builder-validator canonical catalog contracts', () => {
+  it('permite guardar un borrador sin secciones y mantiene la publicación bloqueada hasta que tenga estructura', () => {
+    const model: FormBuilderModel = {
+      codigoFormulario: 'EMPTY_DRAFT',
+      nombreFormulario: 'Empty draft',
+      secciones: [],
+      catalogos: []
+    };
+
+    expect(validarFormBuilderModel(model).some(error => error.campo === 'Secciones')).toBe(true);
+    expect(validarFormBuilderModel(model, { permitirSeccionesVacias: true, permitirPendientesBorrador: true })).toEqual([]);
+  });
+
   it.each([21, 25, 29])('rejects AREA in canonical effectiveness field %s', fieldId => {
     const errors = validarFormBuilderModel(modelFor(fieldId, 'AREA'));
     expect(errors.some(error => error.mensaje.includes('no es compatible'))).toBe(true);

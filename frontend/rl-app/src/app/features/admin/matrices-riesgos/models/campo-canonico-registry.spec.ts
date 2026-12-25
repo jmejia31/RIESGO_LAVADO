@@ -1,9 +1,8 @@
 import {
   CAMPOS_CANONICOS,
-  ETIQUETAS_VISIBLES_BLOQUE_5,
+  ETIQUETAS_VISIBLES_CANONICAS,
   obtenerCampoCanonico,
   obtenerCampoCanonicoPorClave,
-  obtenerTituloBloqueInstitucional,
   requiereCapturaManualCanonica
 } from './campo-canonico-registry';
 import {
@@ -41,15 +40,9 @@ describe('Registro institucional de campos canónicos — Issue #58', () => {
     expect(canónicos.find(control => control.campoCanonicoId === 40)?.tipo).toBe('mitigacion-vinculada');
   });
 
-  it('agrupa la biblioteca canónica por metadatos y no duplica identidades en la paleta', () => {
+  it('mantiene la biblioteca canónica reutilizable sin imponer grupos de secciones al formulario', () => {
     const canónicos = TIPOS_CONTROLES_BIBLIOTECA.filter(control => control.campoCanonicoId !== undefined);
-    const porBloque = new Map<number, number>();
-    for (const control of canónicos) {
-      const bloque = control.bloqueInstitucional!;
-      porBloque.set(bloque, (porBloque.get(bloque) ?? 0) + 1);
-    }
-    expect([...porBloque.keys()].every(bloque => Number.isInteger(bloque) && bloque > 0)).toBe(true);
-    expect([...porBloque.values()].reduce((total, count) => total + count, 0)).toBe(canónicos.length);
+    expect(canónicos.every(control => !('bloqueInstitucional' in control) && !('grupoInstitucional' in control))).toBe(true);
     expect(new Set(canónicos.map(control => control.campoCanonicoId)).size).toBe(canónicos.length);
     expect(TIPOS_CONTROLES_BIBLIOTECA.filter(control => control.campoCanonicoId === undefined).length).toBeGreaterThan(0);
   });
@@ -122,7 +115,7 @@ describe('Registro institucional de campos canónicos — Issue #58', () => {
       69: ['diferencia_vri_vrr', 'Diferencia entre el VRI-VRR']
     };
 
-    expect(Object.keys(ETIQUETAS_VISIBLES_BLOQUE_5).length).toBeGreaterThan(0);
+    expect(Object.keys(ETIQUETAS_VISIBLES_CANONICAS).length).toBeGreaterThan(0);
     for (const [idStr, [expectedKey, expectedLabel]] of Object.entries(expectedN2)) {
       const id = Number(idStr);
       const descriptor = obtenerCampoCanonico(id)!;
@@ -144,7 +137,6 @@ describe('Registro institucional de campos canónicos — Issue #58', () => {
     expect(obtenerCampoCanonico(69)?.etiquetaCanonica).toBe('VRI-VRR');
     expect(INSTITUTIONAL_FORMULA_NAMES['F34_DIFERENCIA_VRI_VRR']).toBe('Diferencia entre el VRI-VRR');
 
-    expect(obtenerTituloBloqueInstitucional(5)).toBe('5. Cálculos auxiliares y verificaciones matemáticas');
   });
 
   it('preserva etiquetas y títulos personalizados e históricos en roundtrip JSON y aplica default N2 solo si falta etiqueta', () => {

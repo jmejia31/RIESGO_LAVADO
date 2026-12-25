@@ -786,7 +786,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.guardando()).toBe(false);
   });
 
-  it('crea el borrador con los campos 03 y 14 textuales y sin asociación automática', () => {
+  it('crea un borrador inicial vacío sin imponer campos ni secciones', () => {
     component.crearNuevaVersionDesdeDetalle({ famId: 1, famCodigo: 'FORM_NUEVO', famNombre: 'Formulario nuevo' } as never);
     expect(service.crearBorradorFormulario).toHaveBeenCalledWith(
       1,
@@ -795,34 +795,10 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     );
 
     const payload = service.crearBorradorFormulario.mock.calls[0][2] as string;
-    const definicion = JSON.parse(payload) as {
-      secciones: Array<{ campos: Array<Record<string, unknown>> }>;
-      catalogos: Array<{ codigo: string; elementos: Array<Record<string, unknown>> }>;
-    };
-    expect(definicion.secciones).toHaveLength(1);
-    expect(definicion.secciones[0].campos).toHaveLength(2);
-    expect(definicion.secciones[0].campos[0]).toMatchObject({
-      clave: 'area_principal',
-      campoCanonicoId: 3,
-      tipo: 'texto',
-      obligatorio: true,
-      soloLectura: false,
-      persistirRespuesta: true,
-      permiteValorManual: false
-    });
-    expect(definicion.secciones[0].campos[1]).toMatchObject({
-      clave: 'dueno_riesgo',
-      campoCanonicoId: 14,
-      tipo: 'texto',
-      obligatorio: true,
-      soloLectura: false,
-      persistirRespuesta: true
-    });
-    for (const campo of [definicion.secciones[0].campos[1], definicion.secciones[0].campos[0]]) {
-      expect('codigoCatalogo' in campo).toBe(false);
-      expect('catalogoCodigo' in campo).toBe(false);
-      expect('catalogo' in campo).toBe(false);
-    }
+    const definicion = JSON.parse(payload) as { secciones: unknown[]; catalogos: unknown[]; reglas: unknown[] };
+    expect(definicion.secciones).toEqual([]);
+    expect(definicion.catalogos).toEqual([]);
+    expect(definicion.reglas).toEqual([]);
 
     const archivo = new File(['evidencia'], 'evidencia.pdf', { type: 'application/pdf' });
     component.seleccionarArchivo({ target: { files: { item: () => archivo } } } as unknown as Event);
@@ -1064,27 +1040,24 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(service.actualizarBorradorEvaluacion).not.toHaveBeenCalled();
     expect(service.obtenerEvaluacion).not.toHaveBeenCalled();
   });
-  it('crearNuevaVersionDesdeDetalle usa el título aprobado N3 del bloque 1 conservando la sección única y campos 03/14', () => {
+  it('crearNuevaVersionDesdeDetalle clona la versión publicada exacta de la familia', () => {
     service.crearBorradorFormulario.mockClear();
+    const versionOrigen = {
+      verId: 302, verFamiliaId: 42, verCodigo: 'MP_N5_NUEVA', verVersion: 5,
+      verJson: JSON.stringify({ secciones: [{ clave: 'variable', titulo: 'Sección dinámica', campos: [{ clave: 'dato', etiqueta: 'Dato', tipo: 'texto' }] }] }),
+      verHash: 'hash-source', verEstado: 'PUBLISHED', verVigente: true,
+      verFechaCreacion: '2026-12-24', verUsrCreacion: 10
+    } as VersionFormularioDto;
     component.crearNuevaVersionDesdeDetalle({
       famId: 42,
       famCodigo: 'MP_N5_NUEVA',
       famNombre: 'Matriz N5 Nueva',
       famDescripcion: 'Familia sintética',
       famActiva: true
-    } as never);
+    } as never, versionOrigen);
 
-    expect(service.crearBorradorFormulario).toHaveBeenCalledTimes(1);
-    const [famId, codigo, jsonPayload] = service.crearBorradorFormulario.mock.calls[0];
-    expect(famId).toBe(42);
-    expect(codigo).toBe('MP_N5_NUEVA');
-    const parsed = JSON.parse(jsonPayload);
-    expect(parsed.secciones).toHaveLength(1);
-    expect(parsed.secciones[0].clave).toBe('identificacion');
-    expect(parsed.secciones[0].titulo).toBe('1. Identificación y evaluación del riesgo inherente');
-    expect(parsed.secciones[0].campos.map((c: { clave: string }) => c.clave)).toEqual(['area_principal', 'dueno_riesgo']);
-    expect(parsed.catalogos).toEqual([]);
-    expect(parsed.reglas).toEqual([]);
+    expect(service.clonarVersionFormulario).toHaveBeenCalledWith(versionOrigen.verId);
+    expect(service.crearBorradorFormulario).not.toHaveBeenCalled();
   });
 
   it('usa exclusivamente las secciones y campos persistidos en la versión seleccionada', () => {

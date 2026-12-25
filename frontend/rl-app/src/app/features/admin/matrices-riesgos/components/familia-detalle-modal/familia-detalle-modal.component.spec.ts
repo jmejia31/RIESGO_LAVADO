@@ -323,11 +323,12 @@ describe('FamiliaDetalleModalComponent — UI-FAM.2', () => {
     const editar = vi.spyOn(fixture.componentInstance.editarFamilia, 'emit');
     const nuevaVersion = vi.spyOn(fixture.componentInstance.nuevaVersion, 'emit');
     const ver = vi.spyOn(fixture.componentInstance.verDefinicion, 'emit');
+    fixture.componentInstance.versiones.set(versiones);
     fixture.componentInstance.solicitarEdicion();
     fixture.componentInstance.solicitarNuevaVersion();
     fixture.componentInstance.solicitarVerVersion(versiones[1]);
     expect(editar).toHaveBeenCalledWith(familia);
-    expect(nuevaVersion).toHaveBeenCalledWith(familia);
+    expect(nuevaVersion).toHaveBeenCalledWith({ familia, versionOrigen: versiones[1] });
     expect(ver).toHaveBeenCalledWith({ familia, version: versiones[1], modoEdicion: false });
   });
 

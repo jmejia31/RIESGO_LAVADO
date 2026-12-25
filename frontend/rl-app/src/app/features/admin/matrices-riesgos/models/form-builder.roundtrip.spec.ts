@@ -1,8 +1,22 @@
-import { CAMPO_CONTROLES_VINCULADOS, CAMPOS_MITIGACION_BLOQUE_4, construirCampoCanonicoBuilderModel, duplicarSeccionBuilderModel, normalizarJsonABuilderModel, serializarBuilderModelAJson, FormBuilderModel } from './form-builder.models';
+import { CAMPO_CONTROLES_VINCULADOS, CAMPOS_MITIGACION_VINCULADOS, construirCampoCanonicoBuilderModel, duplicarSeccionBuilderModel, normalizarJsonABuilderModel, serializarBuilderModelAJson, FormBuilderModel } from './form-builder.models';
 import { obtenerCampoCanonico } from './campo-canonico-registry';
 import { validarFormBuilderModel } from '../utils/form-builder-validator.util';
 
 describe('Contrato bidireccional del Form Builder', () => {
+  it('preserva una definición explícitamente vacía para iniciar un borrador sin estructura predeterminada', () => {
+    const source = JSON.stringify({
+      codigoFormulario: 'DINAMICO_VACIO',
+      nombreFormulario: 'Formulario dinámico vacío',
+      secciones: [],
+      catalogos: [],
+      reglas: []
+    });
+
+    const model = normalizarJsonABuilderModel(source);
+    expect(model.secciones).toEqual([]);
+    expect(JSON.parse(serializarBuilderModelAJson(model)).secciones).toEqual([]);
+  });
+
   it('conserva 03 textual al crear y permite la asociación explícita exacta al reabrir', () => {
     const source = JSON.stringify({ secciones: [{ clave: 'identificacion', titulo: 'Identificación', campos: [{
       clave: 'area_principal', etiqueta: 'Área', tipo: 'texto', campoCanonicoId: 3,
@@ -123,7 +137,7 @@ describe('Contrato bidireccional del Form Builder', () => {
         titulo: 'Mitigación',
         orden: 1,
         columnasPorFila: 2,
-        campos: CAMPOS_MITIGACION_BLOQUE_4.map((campo, index) => ({
+        campos: CAMPOS_MITIGACION_VINCULADOS.map((campo, index) => ({
           id: `field_${campo.campoCanonicoId}`,
           clave: campo.clave,
           etiqueta: campo.etiqueta,

@@ -27,7 +27,8 @@ const productSources = [
 
 const forbidden = [
   ['legacy 82-field selectors', /\bEsContratoInstitucional82(?:Acreditado)?\b|\bCAMPOS_CANONICOS_82\b/],
-  ['fixed block partitions', /\bBLOCK_RANGES\b|\bMATRIX_BLOCK_[1-6]_FIELDS\b/],
+  ['legacy fixed projection service or manifest', /\bInstitutionalProjectionService\b|matriz_riesgos_82_campos_manifest/],
+  ['fixed block partitions', /\bBLOCK_RANGES\b|\bMATRIX_BLOCK_[1-6]_FIELDS\b|\bCAMPOS_[A-Z0-9_]*BLOQUE_[1-6]\b|\bETIQUETAS_VISIBLES_BLOQUE_/],
   ['fixed matrix exporters', /\bCrear(?:Excel|Pdf)MatrizCompleta\b|Matriz completa 82 campos/i],
   ['fixed field cardinality', /(?:\.Count|\.Length|\.length)\s*(?:!==?|===?)\s*82\b|\b(?:fieldCount|fieldsCount)\s*[:=]\s*82\b/],
   ['fixed field iteration', /for\s*\([^;]*;[^;]*(?:<=\s*82|<\s*82)\s*;/],
@@ -48,6 +49,9 @@ const detail = read('frontend/rl-app/src/app/features/admin/matrices-riesgos/com
 const matricesPage = read('frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.html');
 const matricesPageTs = read('frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.ts');
 const exporter = read('backend/RL.API/Features/MatricesRiesgos/Application/MatricesRiesgosReportExportService.cs');
+const canonicalBuilder = read('frontend/rl-app/src/app/features/admin/matrices-riesgos/models/campo-canonico-registry.ts');
+const builderModels = read('frontend/rl-app/src/app/features/admin/matrices-riesgos/models/form-builder.models.ts');
+const canonicalBackendRegistry = read('backend/RL.API/Features/MatricesRiesgos/Domain/CampoCanonicoRegistry.cs');
 const projectionService = read('backend/RL.API/Features/MatricesRiesgos/Application/DynamicEvaluationProjectionService.cs');
 const projectionRepository = read('backend/RL.API/Features/MatricesRiesgos/Persistence/DynamicEvaluationProjectionReadRepository.cs');
 const reportController = read('backend/RL.API/Features/MatricesRiesgos/MatricesRiesgosReportesController.cs');
@@ -85,8 +89,17 @@ if (!reportController.includes('_exportador.CrearExcelMatrizDinamicaAsync')
   errors.push('Report controller has a route that does not call the dynamic exporter.');
 }
 if (!extractor.includes('c <= headers.length') || !extractor.includes('ws.lastRow?.number')
-    || baselineTool.includes('export_excel_matrix_82.js')) {
-  errors.push('The workbook audit extractor is not cardinality-driven or a stale fixed exporter reference remains.');
+    || !baselineTool.includes('export_excel_matrix.js')) {
+  errors.push('The offline workbook audit must use its header-driven extractor; it is not a product PDF/XLSX export route.');
+}
+if (/\b(?:bloqueEtiqueta|bloqueInstitucional|grupoInstitucional|obtenerTituloBloqueInstitucional)\b/.test(canonicalBuilder)
+    || /\b(?:bloqueEtiqueta|bloqueInstitucional|grupoInstitucional)\b/.test(builderModels)
+    || /JsonPropertyName\("bloque"\)|\bstring\s+Bloque\b/.test(canonicalBackendRegistry)) {
+  errors.push('Canonical field metadata still assigns fields to a preset form section or block.');
+}
+if (!/secciones:\s*\[\]/.test(builderModels)
+    || !builderModels.includes('tieneSeccionesExplicitas ? secciones')) {
+  errors.push('The builder must preserve an empty new definition and the exact explicitly persisted section list.');
 }
 if (!dynamicExportTests.includes('DynamicForms_ExportEveryDeclaredFieldToPhysicalXlsxAndPdf')
     || !dynamicExportTests.includes('[InlineData(150)]')

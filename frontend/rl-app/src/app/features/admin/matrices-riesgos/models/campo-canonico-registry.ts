@@ -6,8 +6,6 @@ export type CampoCanonicoRepresentacion = 'campo' | 'catalogo' | 'calculado' | '
 
 export interface CampoCanonicoDescriptor {
   campoCanonicoId: number;
-  bloque: number;
-  bloqueEtiqueta: string;
   etiquetaCanonica: string;
   etiquetaVisiblePredeterminada: string;
   claveCanonica: string;
@@ -42,13 +40,7 @@ type CampoCanonicoRaw = Omit<CampoCanonicoDescriptor, 'campoCanonicoId' | 'etiqu
   id: number;
 };
 
-export function obtenerTituloBloqueInstitucional(bloque: number): string {
-  const metadata = CAMPOS_RAW.find(campo => campo.bloque === bloque && campo.bloqueEtiqueta.trim().length > 0);
-  const titulo = metadata?.bloqueEtiqueta.replace(/^\d+\s*[.·-]\s*/, '').trim();
-  return titulo ? `${bloque}. ${titulo}` : `Bloque ${bloque}`;
-}
-
-export const ETIQUETAS_VISIBLES_BLOQUE_5: Readonly<Record<number, string>> = Object.freeze({
+export const ETIQUETAS_VISIBLES_CANONICAS: Readonly<Record<number, string>> = Object.freeze({
   50: 'Frecuencia residual auxiliar',
   51: 'Impacto residual auxiliar',
   52: 'Suma residual redondeada auxiliar',
@@ -74,8 +66,6 @@ export const ETIQUETAS_VISIBLES_BLOQUE_5: Readonly<Record<number, string>> = Obj
 const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   {
     "id": 1,
-    "bloque": 1,
-    "bloqueEtiqueta": "1. Identificación y Riesgo Inherente",
     "etiquetaCanonica": "No.",
     "claveCanonica": "numero",
     "claveActual": "ordinal",
@@ -89,8 +79,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 2,
-    "bloque": 1,
-    "bloqueEtiqueta": "1. Identificación y Riesgo Inherente",
     "etiquetaCanonica": "Código de Riesgo",
     "claveCanonica": "codigoRiesgo",
     "claveActual": "rieCodigo",
@@ -104,8 +92,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 3,
-    "bloque": 1,
-    "bloqueEtiqueta": "1. Identificación y Riesgo Inherente",
     "etiquetaCanonica": "Área",
     "claveCanonica": "area",
     "claveActual": "area_principal",
@@ -119,8 +105,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 4,
-    "bloque": 1,
-    "bloqueEtiqueta": "1. Identificación y Riesgo Inherente",
     "etiquetaCanonica": "Área Consolidada",
     "claveCanonica": "areaConsolidada",
     "claveActual": "area_consolidada",
@@ -134,8 +118,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 5,
-    "bloque": 1,
-    "bloqueEtiqueta": "1. Identificación y Riesgo Inherente",
     "etiquetaCanonica": "Tipo de Riesgo",
     "claveCanonica": "tipoRiesgo",
     "claveActual": "tipo_riesgo",
@@ -149,8 +131,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 6,
-    "bloque": 1,
-    "bloqueEtiqueta": "1. Identificación y Riesgo Inherente",
     "etiquetaCanonica": "Procedimiento",
     "claveCanonica": "procedimiento",
     "claveActual": "procedimiento",
@@ -164,8 +144,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 7,
-    "bloque": 1,
-    "bloqueEtiqueta": "1. Identificación y Riesgo Inherente",
     "etiquetaCanonica": "Objetivo(s) Estratégico(s)",
     "claveCanonica": "objetivosEstrategicos",
     "claveActual": "objetivos_estrategicos",
@@ -179,8 +157,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 8,
-    "bloque": 1,
-    "bloqueEtiqueta": "1. Identificación y Riesgo Inherente",
     "etiquetaCanonica": "Riesgo Inherente",
     "claveCanonica": "riesgoInherente",
     "claveActual": "rieNombre",
@@ -194,8 +170,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 9,
-    "bloque": 1,
-    "bloqueEtiqueta": "1. Identificación y Riesgo Inherente",
     "etiquetaCanonica": "Evaluación",
     "claveCanonica": "evaluacionNarrativa",
     "claveActual": "rieDescripcion",
@@ -209,8 +183,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 10,
-    "bloque": 1,
-    "bloqueEtiqueta": "1. Identificación y Riesgo Inherente",
     "etiquetaCanonica": "Frecuencia",
     "claveCanonica": "frecuenciaInherente",
     "claveActual": "frecuencia_inherente",
@@ -224,8 +196,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 11,
-    "bloque": 1,
-    "bloqueEtiqueta": "1. Identificación y Riesgo Inherente",
     "etiquetaCanonica": "Impacto",
     "claveCanonica": "impactoInherente",
     "claveActual": "impacto_inherente",
@@ -239,8 +209,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 12,
-    "bloque": 1,
-    "bloqueEtiqueta": "1. Identificación y Riesgo Inherente",
     "etiquetaCanonica": "Valor del Riesgo Inherente",
     "claveCanonica": "valorRiesgoInherente",
     "claveActual": "valor_riesgo_inherente",
@@ -254,8 +222,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 13,
-    "bloque": 1,
-    "bloqueEtiqueta": "1. Identificación y Riesgo Inherente",
     "etiquetaCanonica": "Nivel de Riesgo Inherente",
     "claveCanonica": "nivelRiesgoInherente",
     "claveActual": "nivel_riesgo_inherente",
@@ -269,8 +235,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 14,
-    "bloque": 1,
-    "bloqueEtiqueta": "1. Identificación y Riesgo Inherente",
     "etiquetaCanonica": "Responsable o dueño del riesgo",
     "claveCanonica": "duenoRiesgo",
     "claveActual": "dueno_riesgo",
@@ -284,8 +248,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 15,
-    "bloque": 1,
-    "bloqueEtiqueta": "1. Identificación y Riesgo Inherente",
     "etiquetaCanonica": "Régimen afectado",
     "claveCanonica": "regimenAfectado",
     "claveActual": "regimen_afectado",
@@ -299,8 +261,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 16,
-    "bloque": 1,
-    "bloqueEtiqueta": "1. Identificación y Riesgo Inherente",
     "etiquetaCanonica": "Transversalidad o Interrelación con otros Riesgos",
     "claveCanonica": "transversalidad",
     "claveActual": "transversalidad",
@@ -314,8 +274,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 17,
-    "bloque": 1,
-    "bloqueEtiqueta": "1. Identificación y Riesgo Inherente",
     "etiquetaCanonica": "Amenazas (Solo para riesgos de GTIC)",
     "claveCanonica": "amenazasGtic",
     "claveActual": "amenazas_gtic",
@@ -329,8 +287,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 18,
-    "bloque": 1,
-    "bloqueEtiqueta": "1. Identificación y Riesgo Inherente",
     "etiquetaCanonica": "Vulnerabilidades (Solo para riesgos de GTIC)",
     "claveCanonica": "vulnerabilidadesGtic",
     "claveActual": "vulnerabilidades_gtic",
@@ -344,8 +300,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 19,
-    "bloque": 1,
-    "bloqueEtiqueta": "1. Identificación y Riesgo Inherente",
     "etiquetaCanonica": "Activos de Información (Solo para riesgos de GTIC)",
     "claveCanonica": "activosInformacionGtic",
     "claveActual": "activos_informacion_gtic",
@@ -359,8 +313,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 20,
-    "bloque": 2,
-    "bloqueEtiqueta": "2. Controles",
     "etiquetaCanonica": "Descripción de Control(es) Preventivo(s)",
     "claveCanonica": "descripcionControlPreventivo",
     "claveActual": "controles_preventivo",
@@ -374,8 +326,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 21,
-    "bloque": 2,
-    "bloqueEtiqueta": "2. Controles",
     "etiquetaCanonica": "Escala de efectividad de control(es) preventivo(s)",
     "claveCanonica": "escalaControlPreventivo",
     "claveActual": "escala_preventivo",
@@ -389,8 +339,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 22,
-    "bloque": 2,
-    "bloqueEtiqueta": "2. Controles",
     "etiquetaCanonica": "Nivel de efectividad de control(es) preventivo(s)",
     "claveCanonica": "nivelEfectividadControlPreventivo",
     "claveActual": "nivel_control_preventivo",
@@ -404,8 +352,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 23,
-    "bloque": 2,
-    "bloqueEtiqueta": "2. Controles",
     "etiquetaCanonica": "% efectividad de control(es) preventivo(s)",
     "claveCanonica": "porcentajeEfectividadControlPreventivo",
     "claveActual": "porcentaje_control_preventivo",
@@ -419,8 +365,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 24,
-    "bloque": 2,
-    "bloqueEtiqueta": "2. Controles",
     "etiquetaCanonica": "Descripción de Control(es) Detectivo(s)",
     "claveCanonica": "descripcionControlDetectivo",
     "claveActual": "controles_detectivo",
@@ -434,8 +378,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 25,
-    "bloque": 2,
-    "bloqueEtiqueta": "2. Controles",
     "etiquetaCanonica": "Escala de efectividad de control(es) detectivo(s)",
     "claveCanonica": "escalaControlDetectivo",
     "claveActual": "escala_detectivo",
@@ -449,8 +391,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 26,
-    "bloque": 2,
-    "bloqueEtiqueta": "2. Controles",
     "etiquetaCanonica": "Nivel de efectividad de control(es) detectivo(s)",
     "claveCanonica": "nivelEfectividadControlDetectivo",
     "claveActual": "nivel_control_detectivo",
@@ -464,8 +404,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 27,
-    "bloque": 2,
-    "bloqueEtiqueta": "2. Controles",
     "etiquetaCanonica": "% efectividad de control detectivo",
     "claveCanonica": "porcentajeEfectividadControlDetectivo",
     "claveActual": "porcentaje_control_detectivo",
@@ -479,8 +417,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 28,
-    "bloque": 2,
-    "bloqueEtiqueta": "2. Controles",
     "etiquetaCanonica": "Descripción de Control(es) Correctivo(s)",
     "claveCanonica": "descripcionControlCorrectivo",
     "claveActual": "controles_correctivo",
@@ -494,8 +430,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 29,
-    "bloque": 2,
-    "bloqueEtiqueta": "2. Controles",
     "etiquetaCanonica": "Escala de efectividad de control(es) correctivo(s)",
     "claveCanonica": "escalaControlCorrectivo",
     "claveActual": "escala_correctivo",
@@ -509,8 +443,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 30,
-    "bloque": 2,
-    "bloqueEtiqueta": "2. Controles",
     "etiquetaCanonica": "Nivel de efectividad de control(es) correctivo(s)",
     "claveCanonica": "nivelEfectividadControlCorrectivo",
     "claveActual": "nivel_control_correctivo",
@@ -524,8 +456,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 31,
-    "bloque": 2,
-    "bloqueEtiqueta": "2. Controles",
     "etiquetaCanonica": "% efectividad de control correctivo",
     "claveCanonica": "porcentajeEfectividadControlCorrectivo",
     "claveActual": "porcentaje_control_correctivo",
@@ -539,8 +469,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 32,
-    "bloque": 2,
-    "bloqueEtiqueta": "2. Controles",
     "etiquetaCanonica": "Nivel de Automatización de los Controles",
     "claveCanonica": "nivelAutomatizacionControles",
     "claveActual": "CON_AUTOMATIZACION",
@@ -554,8 +482,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 33,
-    "bloque": 2,
-    "bloqueEtiqueta": "2. Controles",
     "etiquetaCanonica": "Efectividad Total Ponderada de los Controles",
     "claveCanonica": "efectividadTotalPonderada",
     "claveActual": "efectividad_total_ponderada",
@@ -569,8 +495,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 34,
-    "bloque": 3,
-    "bloqueEtiqueta": "3. Riesgo Residual y Respuesta",
     "etiquetaCanonica": "Riesgo Residual",
     "claveCanonica": "riesgoResidualDescripcion",
     "claveActual": "riesgo_residual_descripcion",
@@ -584,8 +508,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 35,
-    "bloque": 3,
-    "bloqueEtiqueta": "3. Riesgo Residual y Respuesta",
     "etiquetaCanonica": "Frecuencia Residual",
     "claveCanonica": "frecuenciaResidual",
     "claveActual": "frecuencia_residual",
@@ -599,8 +521,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 36,
-    "bloque": 3,
-    "bloqueEtiqueta": "3. Riesgo Residual y Respuesta",
     "etiquetaCanonica": "Impacto Residual",
     "claveCanonica": "impactoResidual",
     "claveActual": "impacto_residual",
@@ -614,8 +534,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 37,
-    "bloque": 3,
-    "bloqueEtiqueta": "3. Riesgo Residual y Respuesta",
     "etiquetaCanonica": "Valor del Riesgo Residual",
     "claveCanonica": "valorRiesgoResidual",
     "claveActual": "valor_riesgo_residual",
@@ -629,8 +547,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 38,
-    "bloque": 3,
-    "bloqueEtiqueta": "3. Riesgo Residual y Respuesta",
     "etiquetaCanonica": "Nivel del Riesgo Residual",
     "claveCanonica": "nivelRiesgoResidual",
     "claveActual": "nivel_riesgo_residual",
@@ -644,8 +560,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 39,
-    "bloque": 3,
-    "bloqueEtiqueta": "3. Riesgo Residual y Respuesta",
     "etiquetaCanonica": "Respuesta al riesgo",
     "claveCanonica": "respuestaRiesgo",
     "claveActual": "respuesta_riesgo",
@@ -659,8 +573,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 40,
-    "bloque": 4,
-    "bloqueEtiqueta": "4. Plan de Mitigación / Acciones Correctivas",
     "etiquetaCanonica": "Plan de Mitigación/Acciones Correctivas",
     "claveCanonica": "planMitigacionDescripcion",
     "claveActual": "PLA_DESCRIPCION",
@@ -674,8 +586,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 41,
-    "bloque": 4,
-    "bloqueEtiqueta": "4. Plan de Mitigación / Acciones Correctivas",
     "etiquetaCanonica": "No. Acciones de Mitigación",
     "claveCanonica": "cantidadAccionesMitigacion",
     "claveActual": "COUNT(RL_MR_PLANES)",
@@ -689,8 +599,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 42,
-    "bloque": 4,
-    "bloqueEtiqueta": "4. Plan de Mitigación / Acciones Correctivas",
     "etiquetaCanonica": "Actividades",
     "claveCanonica": "actividadesDescripcion",
     "claveActual": "ACT_DESCRIPCION",
@@ -704,8 +612,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 43,
-    "bloque": 4,
-    "bloqueEtiqueta": "4. Plan de Mitigación / Acciones Correctivas",
     "etiquetaCanonica": "Cantidad de Actividades",
     "claveCanonica": "cantidadActividades",
     "claveActual": "COUNT(RL_MR_ACTIVIDADES)",
@@ -719,8 +625,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 44,
-    "bloque": 4,
-    "bloqueEtiqueta": "4. Plan de Mitigación / Acciones Correctivas",
     "etiquetaCanonica": "Monitoreo/ Seguimiento",
     "claveCanonica": "planMonitoreoSeguimiento",
     "claveActual": "PLA_MONITOREO_SEGUIMIENTO",
@@ -734,8 +638,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 45,
-    "bloque": 4,
-    "bloqueEtiqueta": "4. Plan de Mitigación / Acciones Correctivas",
     "etiquetaCanonica": "Responsables",
     "claveCanonica": "planResponsables",
     "claveActual": "PLA_RESPONSABLES",
@@ -749,8 +651,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 46,
-    "bloque": 4,
-    "bloqueEtiqueta": "4. Plan de Mitigación / Acciones Correctivas",
     "etiquetaCanonica": "Fecha inicio",
     "claveCanonica": "planFechaInicio",
     "claveActual": "PLA_FECHA_INICIO",
@@ -764,8 +664,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 47,
-    "bloque": 4,
-    "bloqueEtiqueta": "4. Plan de Mitigación / Acciones Correctivas",
     "etiquetaCanonica": "Fecha final",
     "claveCanonica": "planFechaFinal",
     "claveActual": "PLA_FECHA_FIN",
@@ -779,8 +677,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 48,
-    "bloque": 4,
-    "bloqueEtiqueta": "4. Plan de Mitigación / Acciones Correctivas",
     "etiquetaCanonica": "Recursos",
     "claveCanonica": "planRecursos",
     "claveActual": "PLA_RECURSOS",
@@ -794,8 +690,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 49,
-    "bloque": 4,
-    "bloqueEtiqueta": "4. Plan de Mitigación / Acciones Correctivas",
     "etiquetaCanonica": "Presupuesto",
     "claveCanonica": "planPresupuesto",
     "claveActual": "PLA_PRESUPUESTO",
@@ -809,8 +703,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 50,
-    "bloque": 5,
-    "bloqueEtiqueta": "5. Cálculos Auxiliares y Verificaciones",
     "etiquetaCanonica": "Frecuencia Residual (AUX)",
     "claveCanonica": "frecuenciaResidualAux",
     "claveActual": "frecuencia_residual_aux",
@@ -824,8 +716,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 51,
-    "bloque": 5,
-    "bloqueEtiqueta": "5. Cálculos Auxiliares y Verificaciones",
     "etiquetaCanonica": "Impacto Residual (AUX)",
     "claveCanonica": "impactoResidualAux",
     "claveActual": "impacto_residual_aux",
@@ -839,8 +729,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 52,
-    "bloque": 5,
-    "bloqueEtiqueta": "5. Cálculos Auxiliares y Verificaciones",
     "etiquetaCanonica": "Suma Residual redondeada (AUX)",
     "claveCanonica": "sumaResidualRedondeadaAux",
     "claveActual": "suma_residual_redondeada_aux",
@@ -854,8 +742,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 53,
-    "bloque": 5,
-    "bloqueEtiqueta": "5. Cálculos Auxiliares y Verificaciones",
     "etiquetaCanonica": "F_base (AUX)",
     "claveCanonica": "fBaseAux",
     "claveActual": "f_base",
@@ -869,8 +755,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 54,
-    "bloque": 5,
-    "bloqueEtiqueta": "5. Cálculos Auxiliares y Verificaciones",
     "etiquetaCanonica": "I_base (AUX)",
     "claveCanonica": "iBaseAux",
     "claveActual": "i_base",
@@ -884,8 +768,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 55,
-    "bloque": 5,
-    "bloqueEtiqueta": "5. Cálculos Auxiliares y Verificaciones",
     "etiquetaCanonica": "Tope F (AUX)",
     "claveCanonica": "topeFAux",
     "claveActual": "tope_f",
@@ -899,8 +781,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 56,
-    "bloque": 5,
-    "bloqueEtiqueta": "5. Cálculos Auxiliares y Verificaciones",
     "etiquetaCanonica": "Tope I (AUX)",
     "claveCanonica": "topeIAux",
     "claveActual": "tope_i",
@@ -914,8 +794,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 57,
-    "bloque": 5,
-    "bloqueEtiqueta": "5. Cálculos Auxiliares y Verificaciones",
     "etiquetaCanonica": "Capacidad F (AUX)",
     "claveCanonica": "capacidadFAux",
     "claveActual": "capacidad_f_aux",
@@ -929,8 +807,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 58,
-    "bloque": 5,
-    "bloqueEtiqueta": "5. Cálculos Auxiliares y Verificaciones",
     "etiquetaCanonica": "Capacidad I (AUX)",
     "claveCanonica": "capacidadIAux",
     "claveActual": "capacidad_i_aux",
@@ -944,8 +820,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 59,
-    "bloque": 5,
-    "bloqueEtiqueta": "5. Cálculos Auxiliares y Verificaciones",
     "etiquetaCanonica": "Resto (AUX)",
     "claveCanonica": "restoAux",
     "claveActual": "resto_aux",
@@ -959,8 +833,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 60,
-    "bloque": 5,
-    "bloqueEtiqueta": "5. Cálculos Auxiliares y Verificaciones",
     "etiquetaCanonica": "Prefiere I (AUX)",
     "claveCanonica": "prefiereIAux",
     "claveActual": "prefiere_i_aux",
@@ -974,8 +846,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 61,
-    "bloque": 5,
-    "bloqueEtiqueta": "5. Cálculos Auxiliares y Verificaciones",
     "etiquetaCanonica": "Inc_I (AUX)",
     "claveCanonica": "incIAux",
     "claveActual": "incremento_i_aux",
@@ -989,8 +859,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 62,
-    "bloque": 5,
-    "bloqueEtiqueta": "5. Cálculos Auxiliares y Verificaciones",
     "etiquetaCanonica": "Inc_F (AUX)",
     "claveCanonica": "incFAux",
     "claveActual": "incremento_f_aux",
@@ -1004,8 +872,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 63,
-    "bloque": 5,
-    "bloqueEtiqueta": "5. Cálculos Auxiliares y Verificaciones",
     "etiquetaCanonica": "Valor del Riesgo Residual (AUX)",
     "claveCanonica": "valorRiesgoResidualAux",
     "claveActual": "valor_riesgo_residual_aux",
@@ -1019,8 +885,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 64,
-    "bloque": 5,
-    "bloqueEtiqueta": "5. Cálculos Auxiliares y Verificaciones",
     "etiquetaCanonica": "Verificación",
     "claveCanonica": "verificacionResidual",
     "claveActual": "verificacion",
@@ -1034,8 +898,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 65,
-    "bloque": 5,
-    "bloqueEtiqueta": "5. Cálculos Auxiliares y Verificaciones",
     "etiquetaCanonica": "VRR 2",
     "claveCanonica": "vrr2",
     "claveActual": "vrr_2",
@@ -1049,8 +911,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 66,
-    "bloque": 5,
-    "bloqueEtiqueta": "5. Cálculos Auxiliares y Verificaciones",
     "etiquetaCanonica": "Verificar VRR 2",
     "claveCanonica": "verificarVrr2",
     "claveActual": "verificar_vrr_2",
@@ -1064,8 +924,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 67,
-    "bloque": 5,
-    "bloqueEtiqueta": "5. Cálculos Auxiliares y Verificaciones",
     "etiquetaCanonica": "Verificar Frec",
     "claveCanonica": "verificarFrecuencia",
     "claveActual": "verificar_frecuencia",
@@ -1079,8 +937,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 68,
-    "bloque": 5,
-    "bloqueEtiqueta": "5. Cálculos Auxiliares y Verificaciones",
     "etiquetaCanonica": "Verificar Impact",
     "claveCanonica": "verificarImpacto",
     "claveActual": "verificar_impacto",
@@ -1094,8 +950,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 69,
-    "bloque": 5,
-    "bloqueEtiqueta": "5. Cálculos Auxiliares y Verificaciones",
     "etiquetaCanonica": "VRI-VRR",
     "claveCanonica": "diferenciaVriVrr",
     "claveActual": "diferencia_vri_vrr",
@@ -1109,8 +963,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 70,
-    "bloque": 6,
-    "bloqueEtiqueta": "6. Monitoreo, Efectividad y Observaciones",
     "etiquetaCanonica": "Señales de Alerta",
     "claveCanonica": "senalesAlerta",
     "claveActual": "ALE_INDICADOR",
@@ -1124,8 +976,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 71,
-    "bloque": 6,
-    "bloqueEtiqueta": "6. Monitoreo, Efectividad y Observaciones",
     "etiquetaCanonica": "Estado del Riesgo",
     "claveCanonica": "estadoRiesgoMonitoreo",
     "claveActual": "MON_ESTADO_RIESGO",
@@ -1139,8 +989,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 72,
-    "bloque": 6,
-    "bloqueEtiqueta": "6. Monitoreo, Efectividad y Observaciones",
     "etiquetaCanonica": "Estado del Control Preventivo",
     "claveCanonica": "estadoControlPreventivo",
     "claveActual": "CON_ESTADO_MONITOREO_PREVENTIVO",
@@ -1154,8 +1002,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 73,
-    "bloque": 6,
-    "bloqueEtiqueta": "6. Monitoreo, Efectividad y Observaciones",
     "etiquetaCanonica": "Evaluación de la Efectividad del Control Preventivo",
     "claveCanonica": "evaluacionEfectividadControlPreventivo",
     "claveActual": "CON_EFECTIVIDAD_MONITOREO_PREVENTIVO",
@@ -1169,8 +1015,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 74,
-    "bloque": 6,
-    "bloqueEtiqueta": "6. Monitoreo, Efectividad y Observaciones",
     "etiquetaCanonica": "Evidencia(s) del Control Preventivo",
     "claveCanonica": "evidenciasControlPreventivo",
     "claveActual": "EVIDENCIAS_PREVENTIVO",
@@ -1184,8 +1028,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 75,
-    "bloque": 6,
-    "bloqueEtiqueta": "6. Monitoreo, Efectividad y Observaciones",
     "etiquetaCanonica": "Estado del Control Detectivo",
     "claveCanonica": "estadoControlDetectivo",
     "claveActual": "CON_ESTADO_MONITOREO_DETECTIVO",
@@ -1199,8 +1041,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 76,
-    "bloque": 6,
-    "bloqueEtiqueta": "6. Monitoreo, Efectividad y Observaciones",
     "etiquetaCanonica": "Evaluación de la Efectividad del Control Detectivo",
     "claveCanonica": "evaluacionEfectividadControlDetectivo",
     "claveActual": "CON_EFECTIVIDAD_MONITOREO_DETECTIVO",
@@ -1214,8 +1054,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 77,
-    "bloque": 6,
-    "bloqueEtiqueta": "6. Monitoreo, Efectividad y Observaciones",
     "etiquetaCanonica": "Evidencia(s) del Control Detectivo",
     "claveCanonica": "evidenciasControlDetectivo",
     "claveActual": "EVIDENCIAS_DETECTIVO",
@@ -1229,8 +1067,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 78,
-    "bloque": 6,
-    "bloqueEtiqueta": "6. Monitoreo, Efectividad y Observaciones",
     "etiquetaCanonica": "Estado del Control Correctivo",
     "claveCanonica": "estadoControlCorrectivo",
     "claveActual": "CON_ESTADO_MONITOREO_CORRECTIVO",
@@ -1244,8 +1080,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 79,
-    "bloque": 6,
-    "bloqueEtiqueta": "6. Monitoreo, Efectividad y Observaciones",
     "etiquetaCanonica": "Evaluación de la Efectividad del Control Correctivo",
     "claveCanonica": "evaluacionEfectividadControlCorrectivo",
     "claveActual": "CON_EFECTIVIDAD_MONITOREO_CORRECTIVO",
@@ -1259,8 +1093,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 80,
-    "bloque": 6,
-    "bloqueEtiqueta": "6. Monitoreo, Efectividad y Observaciones",
     "etiquetaCanonica": "Evidencia(s) del Control Correctivo",
     "claveCanonica": "evidenciasControlCorrectivo",
     "claveActual": "EVIDENCIAS_CORRECTIVO",
@@ -1274,8 +1106,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 81,
-    "bloque": 6,
-    "bloqueEtiqueta": "6. Monitoreo, Efectividad y Observaciones",
     "etiquetaCanonica": "Observaciones del Área",
     "claveCanonica": "observacionesArea",
     "claveActual": "MON_OBSERVACIONES_AREA",
@@ -1289,8 +1119,6 @@ const CAMPOS_RAW: readonly CampoCanonicoRaw[] = [
   },
   {
     "id": 82,
-    "bloque": 6,
-    "bloqueEtiqueta": "6. Monitoreo, Efectividad y Observaciones",
     "etiquetaCanonica": "Observaciones UGR",
     "claveCanonica": "observacionesUgr",
     "claveActual": "MON_OBSERVACIONES_UGR",
@@ -1355,8 +1183,7 @@ export const CAMPOS_CANONICOS: readonly CampoCanonicoDescriptor[] = Object.freez
   CAMPOS_RAW.map(campo => Object.freeze({
     ...campo,
     campoCanonicoId: campo.id,
-    bloqueEtiqueta: obtenerTituloBloqueInstitucional(campo.bloque),
-    etiquetaVisiblePredeterminada: ETIQUETAS_VISIBLES_BLOQUE_5[campo.id] ?? campo.etiquetaCanonica,
+    etiquetaVisiblePredeterminada: ETIQUETAS_VISIBLES_CANONICAS[campo.id] ?? campo.etiquetaCanonica,
     atributoFuente: atributoFuenteBuilder(campo),
     cardinalidad: normalizarCardinalidadBuilder(campo),
     tipoBuilder: tipoBuilderPara(campo),
