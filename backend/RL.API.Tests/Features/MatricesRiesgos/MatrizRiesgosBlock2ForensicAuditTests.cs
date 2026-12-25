@@ -156,7 +156,9 @@ public class MatrizRiesgosBlock2ForensicAuditTests
         Assert.Contains("fieldNumber: c", exporter, StringComparison.Ordinal);
         Assert.Contains("row.getCell(c)", exporter, StringComparison.Ordinal);
         Assert.Contains("const cell = row.getCell(c)", exporter, StringComparison.Ordinal);
-        Assert.Contains("const field03 = controlRisk?.cells.find(c => c.fieldNumber === 3)?.textValue", exporter, StringComparison.Ordinal);
+        Assert.Contains("const areaColumn = headers.findIndex(header => header.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase() === 'area') + 1", exporter, StringComparison.Ordinal);
+        Assert.Contains("const field03 = areaColumn > 0 ? controlRisk?.cells.find(c => c.fieldNumber === areaColumn)?.textValue : undefined", exporter, StringComparison.Ordinal);
+        Assert.DoesNotContain("fieldNumber === 3", exporter, StringComparison.Ordinal);
         Assert.Contains("field03 !== 'Sección de Cumplimiento'", exporter, StringComparison.Ordinal);
         Assert.DoesNotContain("Macroproceso", exporter, StringComparison.OrdinalIgnoreCase);
     }

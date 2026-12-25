@@ -140,7 +140,7 @@ public sealed class InstitutionalColorIndependenceTests
         doc.AddKeyValueGrid([("Campo publicado", "Valor de la definición seleccionada")], preserveLabelCase: true);
 
         var pdfBytes = doc.ToBytes();
-        var pdfText = Encoding.ASCII.GetString(pdfBytes);
+        var pdfText = Encoding.Latin1.GetString(pdfBytes);
 
         // Validar títulos exactos
         Assert.Contains("FILTROS APLICADOS", pdfText);
