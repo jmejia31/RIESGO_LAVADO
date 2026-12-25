@@ -156,10 +156,13 @@ public sealed class MatricesRiesgosP12DynamicExportTests
         string[] expectedHeaders =
         [
             "EVA_ID", "Código de riesgo", "Riesgo", "Registrador ID", "Registrador", "Fecha de registro", "Estado",
-            .. fields.SelectMany(field => new[]
-            {
-                $"{field.Etiqueta} — Valor", $"{field.Etiqueta} — Presentación", $"{field.Etiqueta} — Estado"
-            })
+            .. projection.Secciones.OrderBy(section => section.Orden)
+                .SelectMany(section => section.Campos.OrderBy(field => field.Orden).SelectMany(field => new[]
+                {
+                    $"{section.Titulo} · {field.Etiqueta} — Valor",
+                    $"{section.Titulo} · {field.Etiqueta} — Presentación",
+                    $"{section.Titulo} · {field.Etiqueta} — Estado"
+                }))
         ];
         string[] actualHeaders = header.Elements(ns + "c")
             .Select(cell => (string?)cell.Element(ns + "is")?.Element(ns + "t") ?? string.Empty)
@@ -225,12 +228,13 @@ public sealed class MatricesRiesgosP12DynamicExportTests
         string[] expectedHeaders =
         [
             "RIE_ID", "EVA_ID", "Código de riesgo", "Estado de evaluación", "Fecha de evaluación",
-            .. fields.SelectMany(field => new[]
-            {
-                $"Etiqueta visible {field.Orden:D3} — Valor",
-                $"Etiqueta visible {field.Orden:D3} — Presentación",
-                $"Etiqueta visible {field.Orden:D3} — Estado"
-            })
+            .. projection.Secciones.OrderBy(section => section.Orden)
+                .SelectMany(section => section.Campos.OrderBy(field => field.Orden).SelectMany(field => new[]
+                {
+                    $"{section.Titulo} · {field.Etiqueta} — Valor",
+                    $"{section.Titulo} · {field.Etiqueta} — Presentación",
+                    $"{section.Titulo} · {field.Etiqueta} — Estado"
+                }))
         ];
         string[] actualHeaders = header.Elements(ns + "c")
             .Select(cell => (string?)cell.Element(ns + "is")?.Element(ns + "t") ?? string.Empty)
