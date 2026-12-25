@@ -5,7 +5,7 @@
 - El generador vigente de PDF/XLSX agrupa por firma de esquema y usa proyección dinámica de la versión persistida. El alias anterior de proyección también llama al servicio dinámico. El resolver canónico enriquece únicamente campos declarados; no impone la forma completa del catálogo canónico.
 - Gate anterior `51858709211` falló por dos expectativas Angular obsoletas; backend 1685 PASS/19 SKIP/0 FAIL, E2E 111 PASS/7 SKIP, exportación física dinámica pasó. Las expectativas de bloque/título por defecto fueron actualizadas.
 - No se ejecutaron pruebas/builds/instalaciones locales. El Gate integral nuevo está pendiente y se activará con el único push selectivo.
-- `SOURCE_CODE_SHA=96593ea803e8d7be105f9bb75fd176a3407a670b` está comprometido localmente; expediente, bitácora, estado e índice se publicarán en el mismo push. Archivos no rastreados ajenos permanecen fuera del stage.
+- `SOURCE_CODE_SHA=96593ea803e8d7be105f9bb75fd176a3407a670b`; `EVIDENCE_COMMIT_SHA=271147c1c7b9134fc009aa945547324a70ebee0a`. Código y expediente se publicarán en un único push; el Gate integral del HEAD final está pendiente. Archivos no rastreados ajenos permanecen fuera del stage.
 - `P14_CLOSED=NO`; revisión CHAT y UAT export de Javier pendientes. P15–P17 no iniciados. Oracle institucional, DNP_IHSS, main y producción sin intervención.
 - Próximo: terminar evidencia, publicar `desarrollo`, leer SHA/run final desde GitHub y dejar P14 abierto.
 

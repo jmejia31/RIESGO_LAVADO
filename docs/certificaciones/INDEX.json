@@ -1402,7 +1402,7 @@
                       "author": "COD",
                       "base_sha": "5c303a8284c427d398fe1838d54b7dd0143cb769",
                       "source_code_sha": "96593ea803e8d7be105f9bb75fd176a3407a670b",
-                      "evidence_commit_sha": "PENDING_EVIDENCE_COMMIT",
+                      "evidence_commit_sha": "271147c1c7b9134fc009aa945547324a70ebee0a",
                       "evidence_sha256": "9274573A926CEFD27469142F347A8E4FD6F9B64C4E5EE4BF45B800F820DA463B",
                       "evidence_manifest": "ISSUE-66-P14-R3-ELIMINACION-ESTRUCTURA-ESTATICA-2026-12-25/SHA256SUMS.txt",
                       "issue": "https://github.com/jmejia31/RIESGO_LAVADO/issues/66",
@@ -1438,6 +1438,6 @@
                       "ci_tests": "BASE_GATE_51858709211_ANGULAR_2_OBSOLETE_EXPECTATIONS;BACKEND_1685_PASS_19_SKIP_0_FAIL;E2E_111_PASS_7_SKIP;EXPORT_PHYSICAL_STEP_PASSED;NEW_GATE_PENDING"
                     }
                 ],
-    "last_updated":  "2026-12-25T17:41:47-06:00",
-    "last_update_note":  "P14-R3 source commit 96593ea8 and evidence are prepared; selective push and automatic Quality Gate are pending."
+    "last_updated":  "2026-12-25T17:42:51-06:00",
+    "last_update_note":  "P14-R3 source and evidence commits are recorded; selective push and automatic Quality Gate are pending."
 }
