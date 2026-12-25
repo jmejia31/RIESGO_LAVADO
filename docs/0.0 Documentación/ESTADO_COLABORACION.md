@@ -1,3 +1,15 @@
+# ESTADO VIGENTE — COD — Issue #66 P14-R3 — eliminación de estructura estática (2026-12-25 17:41 -06:00)
+
+- `desarrollo`; `BASE_SHA=5c303a8284c427d398fe1838d54b7dd0143cb769`. Respaldo recuperable verificado, hashes en expediente.
+- El constructor no asigna bloque institucional, no crea secciones/campos por defecto y conserva `secciones: []`; clona el JSON publicado exacto solo cuando el propietario selecciona una fuente.
+- El generador vigente de PDF/XLSX agrupa por firma de esquema y usa proyección dinámica de la versión persistida. El alias anterior de proyección también llama al servicio dinámico. El resolver canónico enriquece únicamente campos declarados; no impone la forma completa del catálogo canónico.
+- Gate anterior `51858709211` falló por dos expectativas Angular obsoletas; backend 1685 PASS/19 SKIP/0 FAIL, E2E 111 PASS/7 SKIP, exportación física dinámica pasó. Las expectativas de bloque/título por defecto fueron actualizadas.
+- No se ejecutaron pruebas/builds/instalaciones locales. El Gate integral nuevo está pendiente y se activará con el único push selectivo.
+- `SOURCE_CODE_SHA=96593ea803e8d7be105f9bb75fd176a3407a670b` está comprometido localmente; expediente, bitácora, estado e índice se publicarán en el mismo push. Archivos no rastreados ajenos permanecen fuera del stage.
+- `P14_CLOSED=NO`; revisión CHAT y UAT export de Javier pendientes. P15–P17 no iniciados. Oracle institucional, DNP_IHSS, main y producción sin intervención.
+- Próximo: terminar evidencia, publicar `desarrollo`, leer SHA/run final desde GitHub y dejar P14 abierto.
+
+---
 # ESTADO VIGENTE — COD — Issue #66 P14 H01–H12: Gate verde, revisión/UAT pendientes (2026-12-24 04:30 -06:00)
 
 - **Fuente de código:** rama `desarrollo`, `SOURCE_CODE_SHA=85de03aac5e3d7f084bdc0e331e3d52d4d1c3630`. El Gate [51561405956](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51561405956) del SHA terminó `completed/success`: job principal 58/58 pasos PASS; backend 1720 PASS/19 SKIP/0 FAIL; Angular 115 archivos/1374 PASS; E2E Block 7 110 PASS y browser Block7/9 1 PASS. 34 cálculos de workbook comparados al oráculo independiente y 2006/2006 resultados persistencia/API/exportación aprobados en XE descartable. Un E2E ajeno a P14 requirió retry.

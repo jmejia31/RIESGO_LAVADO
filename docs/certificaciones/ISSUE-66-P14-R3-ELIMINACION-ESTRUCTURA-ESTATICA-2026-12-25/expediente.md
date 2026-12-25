@@ -1,126 +1,75 @@
 # Issue #66 — P14-R3: eliminación de contratos estáticos residuales
 
-- Fecha de registro: 2026-12-25 15:00:33 -06:00
+- Fecha/hora local: 2026-12-25 17:26 -06:00 (America/Tegucigalpa)
 - Autor: COD
 - Orden: https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8075066516
-- Estado: SOURCE_COMMITTED_GATE_PENDING; P14_NOT_CLOSED
-- Rama: desarrollo
-- BASE_SHA: b83ff93236b99203540e472fb9ded9ea657e9647
-- SOURCE_CODE_SHA: 03c0bb1d619e06a3c4ae4d6aacd3d3644b312c08
-- EVIDENCE_COMMIT_SHA: se registrará en el comentario final de la Issue tras la lectura remota del push.
-- Quality Gate final: pendiente de GitHub Actions para el SHA publicado.
+- Estado: implementación lista para publicación; Quality Gate del nuevo SHA pendiente; `P14_CLOSED=NO`.
+- Rama: `desarrollo`.
+- `BASE_SHA`: `5c303a8284c427d398fe1838d54b7dd0143cb769` (HEAD local, referencia `origin/desarrollo` y `git ls-remote` concordaban antes de publicar).
+- `SOURCE_CODE_SHA` y `EVIDENCE_COMMIT_SHA`: se registran en el comentario final de la Issue tras el push/readback.
 
-## Respaldo recuperable
+## Respaldo recuperable previo a documentación y publicación
 
-Antes de modificar archivos se verificó el bundle Git del baseline con git bundle verify y se creó un snapshot del estado de trabajo: bundle de historia, diff binario contra HEAD y los siete archivos fuente nuevos del alcance P14-R3.
+Se verificó el bundle Git del historial completo y se generó un diff binario contra el HEAD que contiene el estado de trabajo rastreado existente antes de los cambios documentales de cierre.
 
-- Bundle: RIESGO_LAVADO-P14-R3-pre-8075066516-b83ff932.bundle
-- SHA-256 del bundle: 3FB9330A9C3E3B5DA5AD1CD4FB86C651FC781E58FF87CFF708BDAAAE6D452279
-- Snapshot de trabajo: RIESGO_LAVADO-P14-R3-working-a55ab223426b4e1d928d0ba366aa54ba.zip
-- SHA-256 del snapshot ZIP: 8596674EFD231F47F6A9C66451FCBAB813F9CDF66900161799941140994BE78E
-- El snapshot contiene el bundle, el parche binario de los cambios rastreados y los archivos fuente nuevos. Los artefactos no rastreados ajenos al alcance se conservaron sin cambios y fuera del stage.
+- Bundle: `%TEMP%/RIESGO_LAVADO-P14-R3-pre-evidence-20261225/repo.bundle`.
+- `git bundle verify`: PASS; contiene el historial y las referencias locales incluidas.
+- SHA-256 bundle: `F7E7FAAACD3F2092FB41D3D0ABBB1671D5D0EEAF00EC1408F21C370F5CA50837`.
+- Parche de trabajo: `%TEMP%/RIESGO_LAVADO-P14-R3-pre-evidence-20261225/tracked-working-tree.patch` (119208 bytes).
+- SHA-256 parche: `53DF49D4148720871DF80413ACE37F9C2596CDA90298EC53F48AA9062E725011`.
+- La recuperación consiste en clonar el bundle y aplicar el parche sobre `5c303a8284c427d398fe1838d54b7dd0143cb769`. Los no rastreados ajenos al alcance se dejaron intactos y fuera del stage.
 
-## Causa raíz y corrección
+## Hallazgos y corrección
 
-La aplicación conservaba una ruta de proyección heredada que cargaba un catálogo completo fijo, junto con exportadores de matriz completa que validaban exactamente 82 campos. El contrato se propagaba a DTO, registro de campos, formularios, controladores/DI, pruebas, scripts y validaciones del workflow; por ello un formulario publicado con una estructura válida podía verse dinámico en captura y volver a una salida fija en proyección/exportación.
+La raíz de los residuos era que la biblioteca canónica aún exponía metadatos de bloque como si describieran la estructura del formulario; la paleta agrupaba por ese metadato y el alta de una familia sin versión fuente sembraba una sección institucional y dos campos. Además, la normalización reemplazaba una lista explícita de secciones vacía por una sección “Datos Generales”. Esos comportamientos podían volver a imponer estructura por omisión aunque el editor y las vistas ya leyeran JSON dinámico.
 
-La corrección retira InstitutionalProjectionService, sus DTO heredados y las APIs CrearExcelMatrizCompleta* / CrearPdfMatrizCompleta*, además del selector EsContratoInstitucional82Acreditado, EsContratoInstitucional82, CAMPOS_CANONICOS_82, el contrato frontend y los validadores/manifest/exportador dedicados al esquema fijo. Se elimina la ruta de fallback en las interfaces de evaluación y se conectan las salidas PDF/XLSX a la proyección dinámica de evaluación.
+- Se quitaron `bloque`, `bloqueEtiqueta`, `bloqueInstitucional`, `grupoInstitucional` y la función de título institucional de la metadata consumida por el constructor/runtime. La selección de secciones y campos se conserva en el JSON explícito de la familia/versión.
+- El borrador inicial de una familia sin versión publicada comienza sin secciones ni campos. Si sí hay versión publicada, el alta clona la versión fuente exacta elegida y valida su familia/estado.
+- La normalización preserva `secciones: []` cuando aparece explícitamente; no crea una sección por defecto. El guardado de borrador puede aceptar esta condición; la validación de publicación sigue exigiendo estructura válida.
+- Los fixtures de backend dejaron de construir seis secciones a partir de grupos canónicos. Ahora agrupan el fixture sintético en una sección propia y localizan campos por identidad canónica, sin convertir esa forma en un contrato de producto.
+- El validador estático cubre en fuentes productivas predicados/rangos/listas/exports fijos, metadata de bloque en el builder, preservación de la definición vacía y rutas dinámicas exactas. También exige la cobertura física de estructuras variables.
+- Se eliminaron 82 propiedades `bloque` redundantes del manifest. Permanecen identidades y semánticas canónicas reutilizables. `functionalBlock`/`bloqueNum` son datos de auditoría histórica consumidos únicamente por el auditor offline del libro de origen; no entran al registro de runtime ni definen secciones, campos, orden ni cantidad de formularios. El validador offline de Excel usa encabezados reales. La reconciliación histórica conocida se mantiene como evidencia del archivo histórico, no como requisito productivo.
 
-La lectura dinámica conserva la relación histórica exacta EVA_ID → EVA_VERSION_ID → VER_ID → VER_JSON, valida el hash de la definición persistida y proyecta secciones, campos, etiquetas, orden, tipos, estados y valores desde esa versión. El exportador agrupa por familia, versión y firma de esquema; no combina como si fueran equivalentes versiones con estructuras distintas y falla cerrado si la proyección no coincide con la evaluación seleccionada.
+## Exportaciones y proyección exacta
 
-Los metadatos canónicos siguen disponibles como una biblioteca reutilizable de identidades y semánticas de campo. El manifest contiene los 82 identificadores canónicos actualmente catalogados, pero no impone que una familia o versión los incluya ni limita cantidades, secciones o bloques. Cada formulario usa solamente los elementos presentes en su VER_JSON persistido. El mapeo canónico solo enriquece los IDs declarados en esa definición.
+El exportador de producto `CrearExcelMatrizCompleta*`/`CrearPdfMatrizCompleta*`, el viejo servicio `InstitutionalProjectionService` y sus DTO/manifest de proyección fija ya no existían en `desarrollo` antes de este delta (ver antecesor `37aa01a0`, “refactor(matrices): remove fixed form export contracts”). Este cambio no los reintroduce. El servicio vigente entrega las secciones/campos de la versión persistida exacta y las rutas de Excel/PDF de matriz/consolidado usan el exportador dinámico por firma de esquema. El mapeador canónico enriquece solo los IDs que sí están declarados en el JSON consultado.
 
-## Cobertura preparada para GitHub Actions
+El Gate observado sobre el baseline `5c303a8` fue [51858709211](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51858709211), `failure`: backend 1685 PASS/19 SKIP/0 FAIL; E2E 111 PASS/7 SKIP; Angular 1361 PASS/2 FAIL. Las dos fallas fueron expectativas heredadas de títulos/bloques por defecto en `campo-canonico-registry.spec.ts` y `matrices-riesgos.component.spec.ts`; las pruebas se cambiaron para comprobar metadata canónica sin agrupación estática, clon exacto y borrador vacío. En ese mismo Gate pasó la etapa de exportación física dinámica; la salida roja total correspondió a esas dos aserciones Angular. La corrección se valida por el nuevo Gate remoto, todavía pendiente en el momento de crear este expediente.
 
-- Control de fuentes productivas para detectar el retorno de predicados/identificadores 82, rangos, conteos fijos, seis secciones o exportadores de matriz completa.
-- Control de integración del constructor y detalle dinámicos; el detalle se enlaza con la proyección de la evaluación/version exacta y el repositorio verifica el VER_ID unido a EVA_VERSION_ID.
-- Pruebas físicas de Excel y PDF para estructuras variables con 10, 15, 25 y 150 campos; otra matriz recorre 1, 19 y 83 campos. Son tamaños de escenarios de prueba, no límites del contrato.
-- Prueba de familias/versiones históricas mezcladas, identidad y filtros, valores tipados/null/cero/false/fecha, orden y etiquetas; falta de proyección histórica y versión incorrecta fallan cerrado.
-- Pruebas de caracteres XML, texto extenso, cancelación y temas institucionales.
-- Ciclo persistido P13 en el runner XE de CI genera físicamente PDF/XLSX desde JSON de formulario sin cálculo y compara sus campos contra la propia definición guardada.
-- Se conserva la prueba de consolidado para registros filtrados y evaluación de familia sin registros; el cambio no reemplaza ni relaja sus aserciones.
+La cobertura de exportación ya existente prueba archivos físicos PDF/XLSX para definiciones variables de 10, 15, 25 y 150 campos; también cubre 1, 19 y 83 en escenarios de integración, versiones/familias históricas separadas, orden, etiquetas, filtros, valores tipados, nulos, cero y falsos, y formularios sin cálculos. Son datos de prueba, no cardinalidades del contrato. La suite/runner de CI (no el entorno local) verifica contenido persistido y exportado.
 
-Estas son pruebas configuradas para CI, todavía no resultados. No se ejecutaron pruebas, compilaciones, instalaciones ni herramientas de base de datos localmente, conforme a la orden. El Gate base 51566679769 pertenece al baseline y no certifica este delta.
+## Archivos en el alcance
 
-## Quality Gates y corrección de integridad P06
+- Backend/runtime: `CampoCanonicoRegistry.cs`, `matriz_riesgos_campos_canonicos_manifest.json`, comentario operativo en `MatricesRiesgosRepository.cs`.
+- Backend pruebas: `CampoCanonicoRegistryTests.cs`, `InstitutionalProjectionOracleIntegrationTests.cs`.
+- Angular constructor/modelos: `campo-canonico-registry.ts`, `form-builder.models.ts`, `form-builder-validator.util.ts`, inspector/paleta del builder y sus specs.
+- Angular ciclo integral: `familia-detalle-modal.component.{ts,html,spec.ts}`, `matrices-riesgos.component.{ts,spec.ts}`, `matrices-riesgos-monitoreo-operativo.component.ts`, `excel-export.util.ts`.
+- Guardrail: `tools/validate_dynamic_matrices_contract.js`.
+- Evidencia y continuidad: este expediente, `INDEX.json`, `BITACORA_COLABORACION.md`, `docs/0.0 Documentación/ESTADO_COLABORACION.md` y su manifiesto SHA-256.
 
-El Gate 51847716266, sobre el SHA bb4fada0b971007c453c3d64a5572776bf5f5fc0, terminó FAILURE en el preflight P06 con PACKAGE_HASH_MISMATCH. El control de auditoría npm quedó skipped por el bloqueo; build y suites no comenzaron.
+## Verificación y límites
 
-Tras actualizar el digest global del paquete, el Gate 51848370318, sobre ccc0d23901bc115149baef58a2d3f5cf230b99b9, también terminó FAILURE en el preflight P06. El mensaje exacto fue PACKAGE_HASH_MISMATCH. La inspección identificó que la fila individual de backend/RL.API/Program.cs todavía declaraba 0db901f605f68dd2ab8014620b6fc6406adc91d5f565506141c87a2219b54237, pero el hash real es 71d4db461c12897c8c3c77992bb99f53a9e50ecb1ca818851b629a3e0d6b1f57. El digest global 0a9e2a83d0eb9a367e0803f741a0cf53b08ad1546e2914289ba75994f6d67b43 sí coincide al recalcularlo sobre las 13 rutas reales.
+- Respaldo: verificado; hashes arriba.
+- HEAD remoto/local: iguales al baseline `5c303a8` al comenzar esta intervención.
+- Revisión estática de fuentes y referencias directas: las rutas actuales no usan los exportadores fijos; no se encuentra predicado `EsContratoInstitucional82*`, selector fijo de seis secciones ni agrupación de bloques en la lógica del builder; `git diff --check` terminó sin errores (solo avisos informativos de normalización CRLF).
+- Pruebas/build/instalaciones locales: NO ejecutados por instrucción.
+- Gate del SHA publicado y lectura remota final: pendientes de GitHub Actions; el resultado exacto se añadirá al comentario final de la Issue #66.
+- Oracle institucional: sin consultas ni escrituras; sin DDL/DML. `DNP_IHSS`, `main`, producción, datos y versiones históricas no se modificaron.
+- Archivos locales no rastreados ajenos: preservados fuera del stage.
+- Seguridad/aceptación: depende del Gate requerido. UAT visual/funcional corresponde a Javier; revisión independiente a CHAT. `P14_CLOSED=NO`; no se inicia P15, P16 ni P17.
 
-La corrección actualiza únicamente el checksum individual de Program.cs en tools/qa/P06_QA_PACKAGE_MANIFEST.json. Se mantienen sin cambios la lista de 13 rutas, los otros 12 hashes, las pruebas P06 y el digest global. La política fail-closed permanece activa. En el Gate 51848370318 npm audit completa, build, tests y E2E no comenzaron porque el runner detuvo el job en P06. No se reportan como aprobados.
+## Resultado y continuación
 
-## Alcance y límites
+Esta intervención prepara H10 para la verificación final de CI; no declara P14 completo ni cerrado. El comentario final de la Issue #66 registra `SOURCE_CODE_SHA`, `EVIDENCE_COMMIT_SHA`, el Gate del SHA efectivo, resultados exactos, límites y enlaces de evidencia después de la lectura remota.
 
-Los formatos 59×82 que permanecen en la reconciliación histórica del libro de origen y sus fixtures forenses describen ese artefacto histórico de auditoría; no se usan como esquema de formulario ni como ruta de exportación de producto. La evidencia del Gate distinguirá estos fixtures de los contratos productivos. Los endpoints especializados de mitigación/monitoreo y sus modelos operativos se conservan porque representan operaciones de dominio, no una cantidad requerida de campos del formulario.
+## Auditoría final de código y trazabilidad
 
-No se ejecutó ni se escribe Oracle institucional; no se tocaron datos, DDL, versiones históricas, DNP_IHSS, main ni producción. La evidencia disponible para H10 es revisión de fuentes y pruebas preparadas; no se afirma todavía un resultado automatizado, físico o funcional hasta leer el Gate del SHA publicado. La aceptación visual/funcional final corresponde a Javier y la revisión independiente a CHAT. P14 no se declara cerrada y P15–P17 no se inician.
+La revisión estática del código productivo del módulo se hizo después de las correcciones. No aparecen `EsContratoInstitucional82`, `EsContratoInstitucional82Acreditado`, `CAMPOS_CANONICOS_82`, iteraciones/rangos de 82, validaciones de cardinalidad 82/seis, agrupación del builder por bloque canónico ni los símbolos `CrearExcelMatrizCompleta`/`CrearPdfMatrizCompleta`. El exportador de matriz completa y el proyector fijo citados por la historia se retiraron antes de esta intervención en `37aa01a0`; no se encontraron en el árbol actual.
 
-## Verificación ejecutada en esta intervención
+La ruta histórica `/evaluaciones/{id}/proyeccion-institucional` es un alias de compatibilidad que llama exactamente al servicio dinámico utilizado por `/proyeccion`; ambos cargan la definición enlazada a la evaluación. `DynamicCanonicalFieldProjectionService` recibe y resuelve únicamente los IDs canónicos declarados por esa definición; el resolver conserva la semántica de esos IDs y no genera secciones ni completa campos ausentes. Se mantiene por ese motivo.
 
-- Respaldo: bundle verificado; snapshot ZIP creado y hash calculado.
-- Continuidad: desarrollo local/remota sincronizadas en b83ff93236b99203540e472fb9ded9ea657e9647 antes del cambio.
-- Auditoría estática de lectura: no quedaron referencias productivas a los nombres de contrato/exportador retirados; las rutas de reportes apuntan a los exportadores dinámicos y la consulta histórica conserva el VER_ID exacto.
-- git diff --check: PASS; advertencias observadas únicamente sobre normalización CRLF de archivos modificados.
-- Pruebas/build locales: no ejecutados por orden.
-- Publicación y Quality Gate del SHA final: pendientes.
+`functionalBlock`/`bloqueNum` se conservan como metadata del contrato canónico para el auditor histórico `tools/AuditMatricesExcelVsProduction`; el registro frontend/backend de ejecución no los consume. El extractor `tools/export_excel_matrix.js` lee las cabeceras reales del libro histórico y no genera el PDF/XLSX del producto. Se distinguen explícitamente de los exports de producto dinámicos; no se presentan como prueba de exportación de runtime.
 
-## Archivos del commit fuente
+Las referencias `Bloque4` y `Bloque6` restantes pertenecen a los servicios de datos relacionales de mitigación y monitoreo. No seleccionan ni crean secciones del formulario. Se preservaron porque el alcance de esta corrección es la cardinalidad/estructura de formularios y no una reconstrucción de los contratos operativos ya aprobados.
 
-- `.github/workflows/quality-gates.yml`
-- `backend/RL.API.Tests/Features/MatricesRiesgos/CampoCanonicoRegistryTests.cs`
-- `backend/RL.API.Tests/Features/MatricesRiesgos/InstitutionalProjectionBatchServiceTests.cs`
-- `backend/RL.API.Tests/Features/MatricesRiesgos/InstitutionalProjectionMapperTests.cs`
-- `backend/RL.API.Tests/Features/MatricesRiesgos/InstitutionalProjectionOracleIntegrationTests.cs`
-- `backend/RL.API.Tests/Features/MatricesRiesgos/InstitutionalProjectionTestData.cs`
-- `backend/RL.API.Tests/Features/MatricesRiesgos/MatricesReportParityPhysicalExtractionTests.cs`
-- `backend/RL.API.Tests/Features/MatricesRiesgos/MatricesRiesgosBatchExportTests.cs`
-- `backend/RL.API.Tests/Features/MatricesRiesgos/MatricesRiesgosCanonicalMetadataTests.cs`
-- `backend/RL.API.Tests/Features/MatricesRiesgos/MatricesRiesgosNewCodeCoverageP3P4Tests.cs`
-- `backend/RL.API.Tests/Features/MatricesRiesgos/MatricesRiesgosP12DynamicExportTests.cs`
-- `backend/RL.API.Tests/Features/MatricesRiesgos/MatricesRiesgosPhase11ReportExportTests.cs`
-- `backend/RL.API.Tests/Features/MatricesRiesgos/MatrizRiesgosBlock2ForensicAuditTests.cs`
-- `backend/RL.API.Tests/Features/MatricesRiesgos/MatrizRiesgosContract82FieldsTests.cs`
-- `backend/RL.API.Tests/Infrastructure/Reporting/InstitutionalColorIndependenceTests.cs`
-- `backend/RL.API/Features/MatricesRiesgos/Application/InstitutionalProjectionMapper.cs`
-- `backend/RL.API/Features/MatricesRiesgos/Application/InstitutionalProjectionService.cs`
-- `backend/RL.API/Features/MatricesRiesgos/Application/MatricesRiesgosReportExportService.cs`
-- `backend/RL.API/Features/MatricesRiesgos/Contracts/InstitutionalProjectionDtos.cs`
-- `backend/RL.API/Features/MatricesRiesgos/Contracts/matriz_riesgos_82_campos_manifest.json`
-- `backend/RL.API/Features/MatricesRiesgos/Contracts/matriz_riesgos_campos_canonicos_manifest.json`
-- `backend/RL.API/Features/MatricesRiesgos/Contracts/matriz_riesgos_catalogos_manifest.json`
-- `backend/RL.API/Features/MatricesRiesgos/Domain/CampoCanonicoRegistry.cs`
-- `backend/RL.API/Features/MatricesRiesgos/Domain/FormularioValidador.cs`
-- `backend/RL.API/Program.cs`
-- `backend/RL.API/RL.API.csproj`
-- `frontend/rl-app/e2e/matrices-uat-integral.spec.ts`
-- `frontend/rl-app/src/app/core/reporting/institutional-report.util.spec.ts`
-- `frontend/rl-app/src/app/features/admin/matrices-riesgos/components/form-builder/form-builder.component.ts`
-- `frontend/rl-app/src/app/features/admin/matrices-riesgos/components/form-builder/palette/form-builder-palette.component.spec.ts`
-- `frontend/rl-app/src/app/features/admin/matrices-riesgos/models/campo-canonico-registry.spec.ts`
-- `frontend/rl-app/src/app/features/admin/matrices-riesgos/models/campo-canonico-registry.ts`
-- `frontend/rl-app/src/app/features/admin/matrices-riesgos/models/canonical-field-metadata.spec.ts`
-- `frontend/rl-app/src/app/features/admin/matrices-riesgos/models/canonical-field-metadata.ts`
-- `frontend/rl-app/src/app/features/admin/matrices-riesgos/models/form-builder.models.ts`
-- `frontend/rl-app/src/app/features/admin/matrices-riesgos/models/institutional-formula-matrix-traceability.spec.ts`
-- `frontend/rl-app/src/app/features/admin/matrices-riesgos/models/matriz-institucional.contract.spec.ts`
-- `frontend/rl-app/src/app/features/admin/matrices-riesgos/models/matriz-institucional.contract.ts`
-- `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/configuracion-calculo/configuracion-calculo.component.ts`
-- `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.p13-modales-dinamicos.spec.ts`
-- `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.spec.ts`
-- `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.ts`
-- `frontend/rl-app/src/app/features/admin/matrices-riesgos/utils/form-builder-validator.util.ts`
-- `frontend/rl-app/src/app/features/admin/matrices-riesgos/utils/institutional-formula-label.util.ts`
-- `tools/AuditMatricesExcelVsProduction/Program.cs`
-- `tools/Block7OracleE2EHost/Program.cs`
-- `tools/ReconcileMatricesBaseline/Program.cs`
-- `tools/export_excel_matrix.js`
-- `tools/export_excel_matrix_82.js`
-- `tools/validate_block7_ui_contract.js`
-- `tools/validate_contract_82_fields.js`
-- `tools/validate_dynamic_matrices_contract.js`
-- `tools/validate_matrices_catalogs.js`
-
-## Punto de continuación
-
-Publicar los commits selectivos en origin/desarrollo; leer desde GitHub el SHA efectivo y el resultado del Quality Gate, anotar el run y sus conteos en el comentario final de la Issue #66, sin repetir jobs aprobados salvo que un fallo nuevo demuestre impacto. Mantener P14 abierta para CHAT/Javier.
+El código de esta intervención quedó en `SOURCE_CODE_SHA=96593ea803e8d7be105f9bb75fd176a3407a670b`. La evidencia y bitácora se preparan para un push selectivo único; su SHA remoto y el Quality Gate de GitHub Actions se reportarán tras lectura del remoto. No se ejecutaron pruebas ni compilaciones locales. El cambio toca builder/registry/normalización y expectativas de esas pruebas; por eso el workflow remoto completo es necesario. La etapa previa de exportación física dinámica ya había pasado en el Gate `51858709211`; no se afirma un nuevo resultado hasta que corra el Gate del push.
