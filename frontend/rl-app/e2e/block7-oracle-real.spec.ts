@@ -965,14 +965,13 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   expect((await baselineSearchRead).status()).toBe(200);
   const evaluationRow = page.locator(`#panel-consolidado tbody tr[data-evaluacion-id="${evaluation.id}"]`);
   await expect(evaluationRow).toBeVisible();
+  // The detail modal uses the exact-version dynamic projection. The dedicated
+  // Monitoreo view above separately verifies its own bloque6 endpoint.
   const preWorkflowProjectionRequest = page.waitForResponse(response => response.request().method() === 'GET'
     && new URL(response.url()).pathname === `/api/matrices-riesgos/evaluaciones/${evaluation.id}/proyeccion`);
-  const preWorkflowBlock6Request = page.waitForResponse(response => response.request().method() === 'GET'
-    && new URL(response.url()).pathname === `/api/matrices-riesgos/monitoreo/evaluaciones/${evaluation.id}/bloque6`);
   await evaluationRow.locator('[data-matrix-open="complete"]').click();
   const preWorkflowProjectionResponse = await preWorkflowProjectionRequest;
   expect(preWorkflowProjectionResponse.status()).toBe(200);
-  expect((await preWorkflowBlock6Request).status()).toBe(200);
   const preWorkflowProjection = await preWorkflowProjectionResponse.json() as { datos: DynamicMatrixProjection };
   expect(preWorkflowProjection.datos.evaluationId).toBe(evaluation.id);
   assertDynamicProjectionMatchesPersistedDefinition(preWorkflowProjection.datos, fixture.definition);
@@ -1093,8 +1092,6 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   ])).digest('hex');
   const postWorkflowProjectionRequest = page.waitForResponse(response => response.request().method() === 'GET'
     && new URL(response.url()).pathname === `/api/matrices-riesgos/evaluaciones/${evaluation.id}/proyeccion`);
-  const postWorkflowBlock6Request = page.waitForResponse(response => response.request().method() === 'GET'
-    && new URL(response.url()).pathname === `/api/matrices-riesgos/monitoreo/evaluaciones/${evaluation.id}/bloque6`);
   const fullMatrixResponses: Array<{ method: string; path: string; status: number }> = [];
   const captureFullMatrixResponse = (response: Response): void => {
     const url = new URL(response.url());
@@ -1105,11 +1102,9 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   page.on('response', captureFullMatrixResponse);
   await approvedRow.locator('[data-matrix-open="complete"]').click();
   const postWorkflowProjectionResponse = await postWorkflowProjectionRequest;
-  const postWorkflowBlock6Response = await postWorkflowBlock6Request;
   page.off('response', captureFullMatrixResponse);
   const postWorkflowProjection = await postWorkflowProjectionResponse.json() as { datos: DynamicMatrixProjection };
   expect(postWorkflowProjectionResponse.status()).toBe(200);
-  expect(postWorkflowBlock6Response.status()).toBe(200);
   expect(postWorkflowProjection.datos.evaluationId).toBe(evaluation.id);
   assertDynamicProjectionMatchesPersistedDefinition(postWorkflowProjection.datos, fixture.definition);
   expect(dynamicProjectionHash(postWorkflowProjection.datos)).toBe(preWorkflowHash);
@@ -1123,7 +1118,6 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
     transition: 'OBSERVADA->APROBADA',
     requests: fullMatrixResponses,
     projectionStatus: postWorkflowProjectionResponse.status(),
-    block6Status: postWorkflowBlock6Response.status(),
     responseFieldCount: postWorkflowProjection.datos.totalCampos,
     renderedFieldCount: postWorkflowRenderedFieldCount,
     headerState: await postWorkflowMatrix.locator('.modal-metadata-card dd').nth(1).innerText(),
@@ -1295,6 +1289,8 @@ test('Block 12 Full Matrix UI renders only calculation fields declared by each p
   let preTransitionBusinessHash = '';
   const persistedDefinitions = new Map<number, PersistedMatrixDefinition>();
   const workflowMatrixTrace: Array<{ method: string; path: string; status: number }> = [];
+  // Every detail read below is validated against its persisted version and
+  // rendered field set; it does not depend on the separate Monitoreo endpoint.
   for (const item of fixtures) {
     const listRequest = waitForConsolidatedRequest(page, item.riskCode, 'TODOS');
     await page.locator('#consolidado-buscar').fill(item.riskCode);
@@ -1302,15 +1298,12 @@ test('Block 12 Full Matrix UI renders only calculation fields declared by each p
     expect(listResponse.status(), `Consolidado request failed for ${item.riskCode}`).toBe(200);
     const row = page.locator(`#panel-consolidado tbody tr[data-evaluacion-id="${item.evaluationId}"]`);
     await expect(row).toBeVisible();
-    const block6Request = page.waitForResponse(response => response.request().method() === 'GET'
-      && new URL(response.url()).pathname === `/api/matrices-riesgos/monitoreo/evaluaciones/${item.evaluationId}/bloque6`);
     const projectionRequest = page.waitForResponse(response =>
       response.request().method() === 'GET'
       && new URL(response.url()).pathname === `/api/matrices-riesgos/evaluaciones/${item.evaluationId}/proyeccion`);
     await row.locator('[data-matrix-open="complete"]').click();
     const projectionResponse = await projectionRequest;
     expect(projectionResponse.status(), `Projection request failed for ${item.riskCode}`).toBe(200);
-    expect((await block6Request).status(), `Monitoring fields failed for ${item.riskCode}`).toBe(200);
     const projectionBody = await projectionResponse.json() as { datos: DynamicMatrixProjection };
     expect(projectionBody.datos.evaluationId).toBe(item.evaluationId);
     let persistedDefinition = persistedDefinitions.get(projectionBody.datos.versionId);
@@ -1402,12 +1395,9 @@ test('Block 12 Full Matrix UI renders only calculation fields declared by each p
 
   const preTransitionProjectionRequest = page.waitForResponse(response => response.request().method() === 'GET'
     && new URL(response.url()).pathname === `/api/matrices-riesgos/evaluaciones/${transitionFixture.evaluationId}/proyeccion`);
-  const preTransitionBlock6Request = page.waitForResponse(response => response.request().method() === 'GET'
-    && new URL(response.url()).pathname === `/api/matrices-riesgos/monitoreo/evaluaciones/${transitionFixture.evaluationId}/bloque6`);
   await transitionedRow.locator('[data-matrix-open="complete"]').click();
   const preTransitionProjectionResponse = await preTransitionProjectionRequest;
   expect(preTransitionProjectionResponse.status()).toBe(200);
-  expect((await preTransitionBlock6Request).status()).toBe(200);
   const preTransitionProjection = await preTransitionProjectionResponse.json() as { datos: DynamicMatrixProjection };
   expect(preTransitionProjection.datos.evaluationId).toBe(transitionFixture.evaluationId);
   assertDynamicProjectionMatchesPersistedDefinition(preTransitionProjection.datos,
@@ -1507,13 +1497,8 @@ test('Block 12 Full Matrix UI renders only calculation fields declared by each p
   page.on('response', traceMatrixRequests);
   const postTransitionProjectionRequest = page.waitForResponse(response => response.request().method() === 'GET'
     && new URL(response.url()).pathname === `/api/matrices-riesgos/evaluaciones/${transitionFixture.evaluationId}/proyeccion`);
-  const postTransitionBlock6Request = page.waitForResponse(response => response.request().method() === 'GET'
-    && new URL(response.url()).pathname === `/api/matrices-riesgos/monitoreo/evaluaciones/${transitionFixture.evaluationId}/bloque6`);
   await transitionedRow.locator('[data-matrix-open="complete"]').click();
   const postTransitionProjectionResponse = await postTransitionProjectionRequest;
-  const postTransitionBlock6Response = await postTransitionBlock6Request;
-  workflowMatrixTrace.push({ method: 'GET', path: new URL(postTransitionBlock6Response.url()).pathname, status: postTransitionBlock6Response.status() });
-  expect(postTransitionBlock6Response.status()).toBe(200);
   const matrixModal = page.locator('[data-matrix-modal="complete"]');
   await expect(matrixModal).toBeVisible();
   await expect(matrixModal.getByText('Cargando la evaluación y su riesgo maestro…')).toHaveCount(0);
@@ -1611,12 +1596,9 @@ test('Block 12 Full Matrix UI renders only calculation fields declared by each p
     await expect(draftRow).toContainText('Borrador');
     const beforeProjectionRequest = page.waitForResponse(response => response.request().method() === 'GET'
       && new URL(response.url()).pathname === `/api/matrices-riesgos/evaluaciones/${item.evaluationId}/proyeccion`);
-    const beforeBlock6Request = page.waitForResponse(response => response.request().method() === 'GET'
-      && new URL(response.url()).pathname === `/api/matrices-riesgos/monitoreo/evaluaciones/${item.evaluationId}/bloque6`);
     await draftRow.locator('[data-matrix-open="complete"]').click();
     const beforeProjectionResponse = await beforeProjectionRequest;
     expect(beforeProjectionResponse.status(), `${item.riskCode} pre-transition matrix HTTP`).toBe(200);
-    expect((await beforeBlock6Request).status()).toBe(200);
     const beforeProjection = (await beforeProjectionResponse.json() as { datos: DynamicMatrixProjection }).datos;
     expect(beforeProjection.evaluationId).toBe(item.evaluationId);
     const beforeDefinition = persistedDefinitions.get(beforeProjection.versionId)
@@ -1655,12 +1637,9 @@ test('Block 12 Full Matrix UI renders only calculation fields declared by each p
 
     const destinationProjectionRequest = page.waitForResponse(response => response.request().method() === 'GET'
       && new URL(response.url()).pathname === `/api/matrices-riesgos/evaluaciones/${item.evaluationId}/proyeccion`);
-    const destinationBlock6Request = page.waitForResponse(response => response.request().method() === 'GET'
-      && new URL(response.url()).pathname === `/api/matrices-riesgos/monitoreo/evaluaciones/${item.evaluationId}/bloque6`);
     await draftRow.locator('[data-matrix-open="complete"]').click();
     const destinationProjectionResponse = await destinationProjectionRequest;
     expect(destinationProjectionResponse.status(), `${destination} Matriz completa HTTP`).toBe(200);
-    expect((await destinationBlock6Request).status(), `${destination} Matriz completa monitoring`).toBe(200);
     const destinationProjection = (await destinationProjectionResponse.json() as { datos: DynamicMatrixProjection }).datos;
     expect(destinationProjection.evaluationId).toBe(item.evaluationId);
     const afterDefinition = persistedDefinitions.get(destinationProjection.versionId)
