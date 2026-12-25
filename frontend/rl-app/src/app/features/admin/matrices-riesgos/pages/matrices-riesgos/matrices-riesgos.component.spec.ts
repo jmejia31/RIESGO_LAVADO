@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
 import { CampoFormulario, EvaluacionRiesgoDto, EvaluacionRiesgoResumenDto, VersionFormularioDto } from '../../models/matrices-riesgos.models';
-import { ControlRiesgoDto } from '../../models/matrices-riesgos-fase11.models';
+import { DynamicEvaluationProjectionDto } from '../../models/dynamic-evaluation-projection.models';
 import { MatricesRiesgosComponent } from './matrices-riesgos.component';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { CalculoConfiguracionService } from '../../data-access/calculo-configuracion.service';
@@ -236,10 +236,10 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.riesgos()[0].rieCodigo).toBe('R-005');
   });
 
-  it('carga controles de forma aislada y protege la Matriz completa ante respuestas tardías', () => {
-    const responseA = new Subject<ControlRiesgoDto[]>();
-    const responseB = new Subject<ControlRiesgoDto[]>();
-    service.listarControles.mockReturnValueOnce(responseA).mockReturnValueOnce(responseB);
+  it('protege la proyección dinámica de la evaluación actual ante respuestas anteriores tardías', () => {
+    const responseA = new Subject<Pick<DynamicEvaluationProjectionDto, 'evaluationId' | 'versionId' | 'secciones'>>();
+    const responseB = new Subject<Pick<DynamicEvaluationProjectionDto, 'evaluationId' | 'versionId' | 'secciones'>>();
+    service.obtenerProyeccionDinamicaEvaluacion.mockReturnValueOnce(responseA).mockReturnValueOnce(responseB);
     const evaluacion = (evaId: number): EvaluacionRiesgoResumenDto => ({
       evaId, evaRiesgoId: 5, riesgoCodigo: 'R-005', riesgoNombre: 'Riesgo institucional', evaVersionId: 10,
       versionCodigo: 'FORM_A', versionNumero: 2, estado: 'BORRADOR', evaEstado: 'BORRADOR',
@@ -248,12 +248,12 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
 
     component.abrirMatrizCompleta(evaluacion(20));
     component.abrirMatrizCompleta(evaluacion(21));
-    responseB.next([{ conId: 2, conEvaluacionId: 21, conTipo: 'DETECTIVO', conDescripcion: 'B', conAutomatizacion: 'SEMIAUTOMATICO', conEstado: 'ACTIVO' }]);
-    responseA.next([{ conId: 1, conEvaluacionId: 20, conTipo: 'PREVENTIVO', conDescripcion: 'A', conAutomatizacion: 'MANUAL', conEstado: 'ACTIVO' }]);
+    responseB.next({ evaluationId: 21, versionId: 10, secciones: [] });
+    responseA.next({ evaluationId: 20, versionId: 10, secciones: [] });
 
-    expect(component.controlesMatrizCompleta().map(control => control.conEvaluacionId)).toEqual([21]);
-    expect(component.controlesPorTipo('DETECTIVO')).toHaveLength(1);
-    expect(component.controlesPorTipo('PREVENTIVO')).toHaveLength(0);
+    expect(component.proyeccionDinamicaMatriz()?.evaluationId).toBe(21);
+    expect(component.proyeccionDinamicaError()).toBeNull();
+    expect(service.obtenerProyeccionDinamicaEvaluacion).toHaveBeenCalledTimes(2);
   });
 
   it('resuelve valores proyectados por clave de campo y conserva estados sin imponer cantidad de campos', () => {
@@ -411,7 +411,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(fixture.nativeElement.querySelector('[data-matrix-field]')).toBeNull();
     expect(component.matrizCompletaError()).toBeNull();
     expect(service.listarControles).not.toHaveBeenCalled();
-    expect(service.obtenerBloque4).not.toHaveBeenCalled();
+    expect(service.obtenerMitigacionBloque4).not.toHaveBeenCalled();
     expect(service.obtenerBloque6).not.toHaveBeenCalled();
     expect(service.metodologiaPorVersion).not.toHaveBeenCalled();
   });

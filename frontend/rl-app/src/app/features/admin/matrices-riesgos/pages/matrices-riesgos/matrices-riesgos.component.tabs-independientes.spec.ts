@@ -338,8 +338,26 @@ describe('MatricesRiesgosComponent — pestañas y cargas independientes', () =>
       evaActivo: true
     });
     component.respuestas.set({ area_principal: 'Área de Cumplimiento', frecuencia_inherente: '3', impacto_inherente: '3', dueno_riesgo: 'Responsable' });
-    component.riesgoMaestroMatriz.set({ rieId: 5, rieCodigo: 'RIE-005', rieNombre: 'Riesgo maestro', rieDescripcion: 'Descripción maestra', rieActivo: true, rieUsrCreacion: 1, rieFechaCreacion: '2026-08-01' });
-    const configuredFields = component.camposMatrizCompleta.slice(0, 19);
+    const configuredFields: DynamicEvaluationProjectionDto['secciones'][number]['campos'] = Array.from({ length: 19 }, (_, index) => ({
+      campoId: `campo-${index + 1}`,
+      clave: index === 2 ? 'area_principal' : `campo_dinamico_${index + 1}`,
+      etiqueta: index === 2 ? 'Área' : `Campo dinámico ${index + 1}`,
+      campoCanonicoId: null,
+      tipo: index === 11 || index === 12 ? 'formula' : 'texto',
+      orden: index + 1,
+      requerido: false,
+      esCalculado: index === 11 || index === 12,
+      soloLectura: true,
+      visible: true,
+      cardinalidad: 'SCALAR',
+      origen: index === 11 || index === 12 ? 'CALCULATED' : 'CAPTURED',
+      valor: index === 2 ? 'Área de Cumplimiento' : null,
+      valorVisible: index === 2 ? 'Área de Cumplimiento' : null,
+      estado: index === 2 ? 'VALUE' : 'EMPTY',
+      catalogoCodigo: null,
+      catalogoRevisionId: null,
+      catalogoNombre: null
+    }));
     const projection: DynamicEvaluationProjectionDto = {
       evaluationId: 101,
       riskId: 5,
@@ -371,43 +389,23 @@ describe('MatricesRiesgosComponent — pestañas y cargas independientes', () =>
         orden: 1,
         titulo: '1. Identificación y evaluación del riesgo inherente',
         descripcion: null,
-        campos: configuredFields.map(field => ({
-          campoId: `campo-${field.ordinal}`,
-          clave: field.key ?? `campo-${field.ordinal}`,
-          etiqueta: field.label,
-          campoCanonicoId: field.ordinal,
-          tipo: 'texto',
-          orden: field.ordinal,
-          requerido: false,
-          esCalculado: field.mode === 'COMPUTED',
-          soloLectura: true,
-          visible: true,
-          cardinalidad: 'SCALAR',
-          origen: field.mode === 'COMPUTED' ? 'CALCULATED' : 'CAPTURED',
-          valor: field.ordinal === 3 ? 'Área de Cumplimiento' : null,
-          valorVisible: field.ordinal === 3 ? 'Área de Cumplimiento' : null,
-          estado: field.ordinal === 3 ? 'VALUE' : 'EMPTY',
-          catalogoCodigo: null,
-          catalogoRevisionId: null,
-          catalogoNombre: null
-        }))
+        campos: configuredFields
       }],
       resumenCalculosPersistidos: {},
       datosComplementarios: { controlesCount: 0, planesCount: 0, tieneProyeccionInstitucional: false }
     };
     component.proyeccionDinamicaMatriz.set(projection);
     component.modalMatrizCompletaAbierto.set(true);
-    expect(component.valorCampoMatriz(component.camposMatrizCompleta[2])).toBe('Área de Cumplimiento');
     fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;
     const fields = Array.from(root.querySelectorAll('[data-matrix-view="complete"] [data-dynamic-field]'));
     expect(fields).toHaveLength(19);
     expect(fields.map(field => field.getAttribute('data-dynamic-field'))).toEqual(
-      configuredFields.map(field => field.key ?? `campo-${field.ordinal}`)
+      configuredFields.map(field => field.clave)
     );
     const visibleLabels = fields.map(field => field.querySelector('dt span')?.textContent?.trim());
-    expect(visibleLabels).toEqual(configuredFields.map(field => field.label));
+    expect(visibleLabels).toEqual(configuredFields.map(field => field.etiqueta));
     expect(fields[0].textContent).not.toContain('101');
     expect(fields[2].textContent).toContain('Área de Cumplimiento');
     expect(fields[3].textContent).toContain('Vacío');

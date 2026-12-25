@@ -98,7 +98,6 @@ describe('MatricesRiesgosComponent — P07 Ver detalle dinámico histórico (10/
       listarControles: vi.fn().mockReturnValue(of([])),
       obtenerControlesPorEvaluacion: vi.fn().mockReturnValue(of([])),
       obtenerMitigacionBloque4: vi.fn().mockReturnValue(of({ planes: [] })),
-      obtenerBloque4: vi.fn().mockReturnValue(of({ planes: [] })),
       obtenerBloque6: vi.fn().mockReturnValue(of({ senalesAlerta: [], controles: [], estadoRiesgo: null, observacionesArea: null, observacionesUgr: null, puedeEditarObservacionesArea: false, puedeEditarObservacionesUgr: false })),
       obtenerProyeccionDinamicaEvaluacion: vi.fn()
     };

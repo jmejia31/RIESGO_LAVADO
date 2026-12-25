@@ -17,7 +17,6 @@ import {
   MetodologiaFormulario,
   VersionFormularioDto
 } from '../../models/matrices-riesgos.models';
-import { MATRIX_FIELDS } from '../../models/canonical-field-metadata';
 
 const PRUEBA_V1_JSON = JSON.stringify({
   codigoFormulario: 'PRUEBA',
@@ -271,14 +270,13 @@ describe('MatricesRiesgosComponent — P13 modales dinámicos Crear/Editar y for
     }
   });
 
-  it('MR_RH01 v2 presenta únicamente la sección y los 19 campos declarados por su versión', () => {
-    const fields = MATRIX_FIELDS.filter(field => field.block === 1).map(field => ({
-      clave: field.key ?? `campo_${field.ordinal}`,
-      etiqueta: field.label,
-      tipo: field.mode === 'COMPUTED' ? 'formula' : 'texto',
-      campoCanonicoId: field.ordinal,
+  it('una definición de formulario presenta únicamente su sección y campos declarados', () => {
+    const fields = Array.from({ length: 19 }, (_, index) => ({
+      clave: `mr_rh_campo_${index + 1}`,
+      etiqueta: `Campo MR_RH01 ${index + 1}`,
+      tipo: 'texto',
       obligatorio: false,
-      soloLectura: field.mode === 'COMPUTED'
+      soloLectura: false
     }));
     const versionJson = JSON.stringify({
       codigoFormulario: 'MR_RH01',

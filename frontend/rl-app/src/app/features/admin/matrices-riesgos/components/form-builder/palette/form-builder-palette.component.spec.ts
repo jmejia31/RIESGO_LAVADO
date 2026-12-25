@@ -274,7 +274,8 @@ describe('FormBuilderPaletteComponent — UI-FORM.2 Biblioteca de Campos', () =>
       .filter(control => control.campoCanonicoId !== undefined)
       .map(control => control.campoCanonicoId);
     expect(gruposInstitucionales.length).toBeGreaterThan(0);
-    expect(idsAgrupados.slice().sort((a, b) => (a ?? 0) - (b ?? 0))).toEqual(idsBiblioteca.slice().sort((a, b) => a - b));
+    expect(idsAgrupados.slice().sort((a, b) => (a ?? 0) - (b ?? 0)))
+      .toEqual(idsBiblioteca.slice().sort((a, b) => (a ?? 0) - (b ?? 0)));
     expect(new Set(idsAgrupados).size).toBe(idsBiblioteca.length);
     expect(grupos.filter(grupo => !grupo.institucional).reduce((total, grupo) => total + grupo.controles.length, 0)).toBeGreaterThan(0);
     expect(TIPOS_CONTROLES_BIBLIOTECA.filter(control => control.campoCanonicoId === 32)).toHaveLength(1);
