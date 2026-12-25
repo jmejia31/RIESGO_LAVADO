@@ -42,11 +42,14 @@ Los metadatos canónicos siguen disponibles como una biblioteca reutilizable de 
 
 Estas son pruebas configuradas para CI, todavía no resultados. No se ejecutaron pruebas, compilaciones, instalaciones ni herramientas de base de datos localmente, conforme a la orden. El Gate base 51566679769 pertenece al baseline y no certifica este delta.
 
-## Primer Quality Gate y ajuste de integridad P06
+## Quality Gates y corrección de integridad P06
 
-El primer run de esta publicación fue `51847716266` sobre `bb4fada0b971007c453c3d64a5572776bf5f5fc0` y terminó `failure` en el preflight P06 con `PACKAGE_HASH_MISMATCH`. El paso de npm audit terminó `skipped` como consecuencia de ese bloqueo; no representa una vulnerabilidad detectada. El run no llegó a build, suites ni E2E, por lo que no hay resultados de pruebas de este delta.
+El Gate 51847716266, sobre el SHA bb4fada0b971007c453c3d64a5572776bf5f5fc0, terminó FAILURE en el preflight P06 con PACKAGE_HASH_MISMATCH. El control de auditoría npm quedó skipped por el bloqueo; build y suites no comenzaron.
 
-El manifiesto protegido P06 incluye `backend/RL.API/Program.cs`; ese fue el único archivo del commit de código fuente que se solapó con sus 13 rutas protegidas. Allí se retiró solamente la inyección del proyector estático eliminado. No se cambió ninguna prueba ni la lista de archivos del paquete P06. Se actualizó `tools/qa/P06_QA_PACKAGE_MANIFEST.json` para volver a fijar el hash del conjunto exacto (`0a9e2a83d0eb9a367e0803f741a0cf53b08ad1546e2914289ba75994f6d67b43`), manteniendo la verificación fail-closed. El segundo Gate debe confirmar la integridad; resultado final pendiente.
+Tras actualizar el digest global del paquete, el Gate 51848370318, sobre ccc0d23901bc115149baef58a2d3f5cf230b99b9, también terminó FAILURE en el preflight P06. El mensaje exacto fue PACKAGE_HASH_MISMATCH. La inspección identificó que la fila individual de backend/RL.API/Program.cs todavía declaraba 0db901f605f68dd2ab8014620b6fc6406adc91d5f565506141c87a2219b54237, pero el hash real es 71d4db461c12897c8c3c77992bb99f53a9e50ecb1ca818851b629a3e0d6b1f57. El digest global 0a9e2a83d0eb9a367e0803f741a0cf53b08ad1546e2914289ba75994f6d67b43 sí coincide al recalcularlo sobre las 13 rutas reales.
+
+La corrección actualiza únicamente el checksum individual de Program.cs en tools/qa/P06_QA_PACKAGE_MANIFEST.json. Se mantienen sin cambios la lista de 13 rutas, los otros 12 hashes, las pruebas P06 y el digest global. La política fail-closed permanece activa. En el Gate 51848370318 npm audit completa, build, tests y E2E no comenzaron porque el runner detuvo el job en P06. No se reportan como aprobados.
+
 ## Alcance y límites
 
 Los formatos 59×82 que permanecen en la reconciliación histórica del libro de origen y sus fixtures forenses describen ese artefacto histórico de auditoría; no se usan como esquema de formulario ni como ruta de exportación de producto. La evidencia del Gate distinguirá estos fixtures de los contratos productivos. Los endpoints especializados de mitigación/monitoreo y sus modelos operativos se conservan porque representan operaciones de dominio, no una cantidad requerida de campos del formulario.

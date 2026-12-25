@@ -12,7 +12,7 @@
     },
     {
       "path": "backend/RL.API/Program.cs",
-      "sha256": "0db901f605f68dd2ab8014620b6fc6406adc91d5f565506141c87a2219b54237"
+      "sha256": "71d4db461c12897c8c3c77992bb99f53a9e50ecb1ca818851b629a3e0d6b1f57"
     },
     {
       "path": "frontend/rl-app/e2e/p06-qa-real-auth.spec.ts",
