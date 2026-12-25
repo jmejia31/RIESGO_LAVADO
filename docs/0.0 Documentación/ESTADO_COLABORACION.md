@@ -8886,10 +8886,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 
 ## ESTADO VIGENTE — COD — Issue #66 P14-R3 (2026-12-25)
 
-- **Base:** desarrollo, b83ff93236b99203540e472fb9ded9ea657e9647; source commit local 37aa01a0ee86e3bce12ea4872f7e975c2a8c8ce3. Push y verificación del Gate final todavía pendientes.
+- **Base:** desarrollo, b83ff93236b99203540e472fb9ded9ea657e9647; source commit local 03c0bb1d619e06a3c4ae4d6aacd3d3644b312c08. Push de la corrección del manifiesto y verificación del Gate final todavía pendientes.
 - **Alcance:** eliminación de las rutas productivas que imponían matriz completa de 82 campos, sustitución por proyección y exportación por VER_ID/VER_JSON exactos y guardia CI contra la reintroducción de conteos/rangos fijos.
 - **Respaldo:** bundle 3FB9330A9C3E3B5DA5AD1CD4FB86C651FC781E58FF87CFF708BDAAAE6D452279; snapshot del estado local 8596674EFD231F47F6A9C66451FCBAB813F9CDF66900161799941140994BE78E.
 - **Implementación:** rutas de Excel/PDF usan campos y orden de la proyección dinámica; versiones con estructura distinta se separan por familia/versión/firma y se falla cerrado ante desajuste. El catálogo de metadatos canónicos no obliga a incluir sus entradas en formulario alguno. Los recuentos 59×82 de la reconciliación histórica permanecen como propiedades del libro/fixture, fuera de runtime y exportador del producto.
 - **Verificación:** búsqueda estática enfocada y diff check PASS. Tests, build e instalaciones locales no ejecutados por orden; escenarios físicos dinámicos y P13 persistido esperan GitHub Actions. No reportar PASS antes de comprobar el run final del SHA publicado.
 - **Pendiente:** stage/push selectivo; verificar origin/desarrollo; registrar run/resultado del Gate desde GitHub y añadir el comentario final en Issue #66. La UAT de exportación pertenece a Javier; revisión independiente a CHAT.
 - **Estado de fase:** P14_CLOSED=NO; P15/P16/P17=NOT_STARTED.
+- **Gate inicial:** 51847716266 quedó bloqueado en el preflight P06 por digest desactualizado de Program.cs; npm audit fue omitido y build/tests no empezaron. Program.cs fue la única ruta P06 protegida tocada y se retiró solo el registro DI del servicio estático eliminado.
+- **Manifiesto P06:** commit  3c0bb1d619e06a3c4ae4d6aacd3d3644b312c08 re-fija el hash del mismo set de 13 rutas; no altera archivos ni expectativas de pruebas P06. El Gate de verificación sigue pendiente.

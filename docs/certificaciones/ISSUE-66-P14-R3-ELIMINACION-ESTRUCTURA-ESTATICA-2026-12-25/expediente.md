@@ -6,7 +6,7 @@
 - Estado: SOURCE_COMMITTED_GATE_PENDING; P14_NOT_CLOSED
 - Rama: desarrollo
 - BASE_SHA: b83ff93236b99203540e472fb9ded9ea657e9647
-- SOURCE_CODE_SHA: 37aa01a0ee86e3bce12ea4872f7e975c2a8c8ce3
+- SOURCE_CODE_SHA: 03c0bb1d619e06a3c4ae4d6aacd3d3644b312c08
 - EVIDENCE_COMMIT_SHA: se registrará en el comentario final de la Issue tras la lectura remota del push.
 - Quality Gate final: pendiente de GitHub Actions para el SHA publicado.
 
@@ -42,6 +42,11 @@ Los metadatos canónicos siguen disponibles como una biblioteca reutilizable de 
 
 Estas son pruebas configuradas para CI, todavía no resultados. No se ejecutaron pruebas, compilaciones, instalaciones ni herramientas de base de datos localmente, conforme a la orden. El Gate base 51566679769 pertenece al baseline y no certifica este delta.
 
+## Primer Quality Gate y ajuste de integridad P06
+
+El primer run de esta publicación fue `51847716266` sobre `bb4fada0b971007c453c3d64a5572776bf5f5fc0` y terminó `failure` en el preflight P06 con `PACKAGE_HASH_MISMATCH`. El paso de npm audit terminó `skipped` como consecuencia de ese bloqueo; no representa una vulnerabilidad detectada. El run no llegó a build, suites ni E2E, por lo que no hay resultados de pruebas de este delta.
+
+El manifiesto protegido P06 incluye `backend/RL.API/Program.cs`; ese fue el único archivo del commit de código fuente que se solapó con sus 13 rutas protegidas. Allí se retiró solamente la inyección del proyector estático eliminado. No se cambió ninguna prueba ni la lista de archivos del paquete P06. Se actualizó `tools/qa/P06_QA_PACKAGE_MANIFEST.json` para volver a fijar el hash del conjunto exacto (`0a9e2a83d0eb9a367e0803f741a0cf53b08ad1546e2914289ba75994f6d67b43`), manteniendo la verificación fail-closed. El segundo Gate debe confirmar la integridad; resultado final pendiente.
 ## Alcance y límites
 
 Los formatos 59×82 que permanecen en la reconciliación histórica del libro de origen y sus fixtures forenses describen ese artefacto histórico de auditoría; no se usan como esquema de formulario ni como ruta de exportación de producto. La evidencia del Gate distinguirá estos fixtures de los contratos productivos. Los endpoints especializados de mitigación/monitoreo y sus modelos operativos se conservan porque representan operaciones de dominio, no una cantidad requerida de campos del formulario.
