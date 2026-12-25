@@ -2230,7 +2230,9 @@ test('UAT proyecta planes y actividades persistidos con la estructura dinámica 
   await page.screenshot({ path: 'test-results/dynamic-mitigation-mobile-390x844.png' });
   expect(requests.filter(url => url.includes('/familias/1'))).toHaveLength(0);
   expect(requests.filter(url => url.includes('/monitoreo/evaluaciones/20/automonitoreo'))).toHaveLength(0);
-  expect(requests.filter(url => url.includes('/mitigacion/evaluaciones/20/bloque4'))).toHaveLength(1);
+  // The detail is projected from the exact persisted form version; it does
+  // not load the former fixed block4 endpoint for this dynamic rendering.
+  expect(requests.filter(url => url.includes('/mitigacion/evaluaciones/20/bloque4'))).toHaveLength(0);
   expect(consoleErrors).toHaveLength(0);
   expect(pageErrors).toHaveLength(0);
   expect(failedRequests).toHaveLength(0);
