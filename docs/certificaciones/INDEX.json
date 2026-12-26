@@ -1402,7 +1402,7 @@
                       "author": "COD",
                       "base_sha": "5c303a8284c427d398fe1838d54b7dd0143cb769",
                       "source_code_sha": "7b5815a6cea44c88a6781763685f19e32f8b4c50",
-                      "evidence_commit_sha": "PENDING_EVIDENCE_COMMIT",
+                      "evidence_commit_sha": "790f7d90a0ca88a83ba8f0710728c247c6526bbf",
                       "evidence_sha256": "F0647F2912245ECCC0BC8D535D90C19CBC8390347445959ADD716104AE40C02D",
                       "evidence_manifest": "ISSUE-66-P14-R3-ELIMINACION-ESTRUCTURA-ESTATICA-2026-12-25/SHA256SUMS.txt",
                       "issue": "https://github.com/jmejia31/RIESGO_LAVADO/issues/66",
