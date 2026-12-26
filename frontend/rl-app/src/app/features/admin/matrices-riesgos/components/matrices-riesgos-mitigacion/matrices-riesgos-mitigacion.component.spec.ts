@@ -162,6 +162,8 @@ describe('MatricesRiesgosMitigacionComponent', () => {
   });
 
   it('limpia selección y detalles cuando la evaluación deja de estar disponible', () => {
+    fixture.componentRef.setInput('evaluaciones', component.evaluaciones);
+    fixture.detectChanges();
     component.seleccionarEvaluacion(20);
     fixture.componentRef.setInput('evaluaciones', []);
     fixture.detectChanges();
