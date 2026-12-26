@@ -16470,3 +16470,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Corrección:** `InstitutionalProjectionOracleIntegrationTests.cs` crea una lista de códigos por riesgo y usa la misma identidad al insertar el maestro `RL_MR_RIESGOS` y `PROY_CODIGO_RIESGO`. La aserción estricta de igualdad queda intacta. No hay cambios de producción ni ajustes al comportamiento esperado.
 - **Commit fuente local:** `7b5815a6cea44c88a6781763685f19e32f8b4c50`. `git diff --check` pasó; no se ejecutaron pruebas, compilaciones ni instalaciones locales. El push selectivo y el siguiente Gate remoto están pendientes al registrar esta entrada.
 - **Punto exacto de continuación:** publicar conjuntamente la corrección focal y este expediente/bitácora/estado/índice; verificar el run automático del SHA remoto. Mantener `P14_CLOSED=NO`; UAT Javier y revisión CHAT pendientes; P15–P17 no iniciados.
+
+## 2026-12-25 19:04 -06:00 — COD — Issue #66 P14-R3: Gate final verde
+
+- **Gate final:** [51872375801](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51872375801), SHA `ee70b341c703511ded3c6deb47eeb8a6cd59a8f8`, `SUCCESS`; job principal 58/58 pasos exitosos, job de scope/control exitoso.
+- **Resultados relevantes:** Block 10 Oracle XE 1/1 PASS; validador de formularios/exports dinámicos PASS; PDF/XLSX físicos 20/20 PASS; backend 1685 PASS/19 SKIP/0 FAIL; flujo E2E Block 7/9 10 PASS/1 SKIP; auditoría npm completa PASS. No se ejecutaron pruebas locales.
+- **Corrección fuente:** `7b5815a6cea44c88a6781763685f19e32f8b4c50`, solo fixture Oracle; mantiene la aserción estricta. HEAD remoto evaluado: `ee70b341c703511ded3c6deb47eeb8a6cd59a8f8`.
+- **Evidencia:** se actualizan el expediente, el sidecar SHA-256, el índice, esta bitácora y el estado colaborativo con resultados del Gate. El commit de evidencia debe publicarse selectivamente; su push documental activa el workflow completo por la regla actual de alcance, aunque no introduce cambios al código fuente.
+- **Estado/continuidad:** H10 resuelto; `P14_CLOSED=NO`; CHAT y UAT final del propietario pendientes. P15–P17 no iniciados. Sin Oracle institucional, DNP_IHSS, `main`, producción ni datos/versiones históricas intervenidos.

@@ -8931,3 +8931,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Pruebas:** ninguna ejecutada localmente por instrucción. `git diff --check=PASS`. Push y Gate automático del candidato corregido pendientes.
 - **Respaldo:** bundle SHA-256 `F7E7FAAACD3F2092FB41D3D0ABBB1671D5D0EEAF00EC1408F21C370F5CA50837`; patch SHA-256 `53DF49D4148720871DF80413ACE37F9C2596CDA90298EC53F48AA9062E725011`.
 - **Límites:** Oracle institucional, DNP_IHSS, `main`, producción, versiones históricas y datos institucionales sin cambios. `P14_CLOSED=NO`; UAT Javier y CHAT review pendientes; P15/P16/P17 no iniciados. Próximo paso: publicar selectivamente y verificar el Gate del SHA efectivo.
+
+## ESTADO VIGENTE — COD — Issue #66 P14-R3 final Gate verde (2026-12-25 19:04 -06:00)
+
+- **HEAD evaluado:** `ee70b341c703511ded3c6deb47eeb8a6cd59a8f8`; rama `desarrollo`. Gate [51872375801](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51872375801) `SUCCESS`; job principal 58/58 pasos PASS y job scope/control PASS.
+- **Corrección focal:** `7b5815a6cea44c88a6781763685f19e32f8b4c50` alinea los códigos de riesgo del fixture Block 10 sin modificar producto ni aserciones. Block 10 Oracle XE 1/1 PASS. PDF/XLSX físicos 20/20 PASS; backend 1685 PASS/19 SKIP/0 FAIL; E2E Block 7/9 10 PASS/1 SKIP; npm audit completo PASS.
+- **Evidencia remota:** el expediente, sidecar, índice, bitácora y este estado quedan sincronizados con el Gate; push documental de evidencia pendiente. La evidencia remota previa confirmó el código/fix en `desarrollo` y el Gate del mismo HEAD.
+- **Pruebas locales:** no ejecutadas por orden. La evidencia automatizada corresponde solo a GitHub Actions. Bundle respaldo SHA-256 `F7E7FAAACD3F2092FB41D3D0ABBB1671D5D0EEAF00EC1408F21C370F5CA50837`; patch SHA-256 `53DF49D4148720871DF80413ACE37F9C2596CDA90298EC53F48AA9062E725011`.
+- **Estado:** H10 resuelto; `P14_CLOSED=NO`; CHAT review y UAT export del propietario pendientes; P15/P16/P17 no iniciados. Oracle institucional, DNP_IHSS, `main`, producción y datos históricos sin cambios.

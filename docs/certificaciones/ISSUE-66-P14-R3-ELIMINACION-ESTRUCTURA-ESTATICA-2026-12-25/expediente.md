@@ -3,7 +3,7 @@
 - Fecha/hora local: 2026-12-25 17:26 -06:00 (America/Tegucigalpa)
 - Autor: COD
 - Orden: https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8075066516
-- Estado: corrección focal de fixture preparada; el Gate 51869074979 identificó datos inconsistentes en su escenario Block 10. Corrección de prueba publicada pendiente de nuevo Gate; `P14_CLOSED=NO`.
+- Estado: Gate verde del SHA publicado `ee70b341c703511ded3c6deb47eeb8a6cd59a8f8`; H10 resuelto para revisión final; `P14_CLOSED=NO`.
 - Rama: `desarrollo`.
 - `BASE_SHA`: `5c303a8284c427d398fe1838d54b7dd0143cb769` (HEAD local, referencia `origin/desarrollo` y `git ls-remote` concordaban antes de publicar).
 - `SOURCE_CODE_SHA`: `7b5815a6cea44c88a6781763685f19e32f8b4c50` (corrección focal del fixture Block 10; el código de producto permanece en `34e97ec11722446a6144ed20b4a52c41f4aae3ca`). El `EVIDENCE_COMMIT_SHA` se registra en el índice al publicar el expediente actualizado.
@@ -91,3 +91,11 @@ El primer commit fuente fue `96593ea803e8d7be105f9bb75fd176a3407a670b`; la refer
 - Archivos de esta corrección: `backend/RL.API.Tests/Features/MatricesRiesgos/InstitutionalProjectionOracleIntegrationTests.cs`; expediente, sidecar SHA-256, índice, bitácora y estado colaborativo.
 - Verificación local: no se ejecutaron pruebas, compilaciones ni instalaciones. `git diff --check` PASS antes del commit de la corrección. El siguiente Gate automático en GitHub Actions debe ejecutar de nuevo el test Block 10 y los controles obligatorios para acreditar esta corrección.
 - No se tocaron filas reales ni Oracle institucional; Block 10 emplea la base XE desechable de CI. Se preservan datos, historial, estructura dinámica, recursos de cálculo y exportadores. P14 continúa abierta; P15–P17 no iniciados.
+
+## Resultado final del Quality Gate de P14-R3
+
+- Quality Gate [51872375801](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51872375801), HEAD `ee70b341c703511ded3c6deb47eeb8a6cd59a8f8`: `SUCCESS`. El job principal concluyó 58/58 pasos exitosos; el job de detección/controles concluyó `SUCCESS`.
+- Evidencia focal: `Run Block 10 latest approved consolidated selection against disposable Oracle XE` pasó 1/1. Se conservaron las aserciones de selección y del campo canónico; el fixture ahora persiste un mismo código por riesgo en maestro y proyección.
+- Evidencia dinámica: validación de contratos dinámicos PASS; exportaciones físicas PDF/XLSX PASS (20/20); backend 1685 PASS, 19 SKIP, 0 FAIL; E2E del flujo Block 7/9 10 PASS, 1 SKIP; auditoría completa de npm PASS. La suite de pruebas locales no se ejecutó.
+- Verificación remota: Git `origin/desarrollo` y lectura por GitHub confirmaron el HEAD `ee70b341...`, la corrección del fixture y el expediente. El run anterior `51869074979` permanece documentado como falla histórica de fixture; el resultado final es el run `51872375801`.
+- H10 queda resuelto y listo para revisión independiente de CHAT y UAT de exportación del propietario. No se declara P14 cerrada; P15, P16 y P17 no se iniciaron. No se modificaron datos institucionales, Oracle institucional, DNP_IHSS, `main`, producción ni formularios históricos.
