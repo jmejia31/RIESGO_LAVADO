@@ -8922,3 +8922,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Corrección nueva:** `form-builder-palette.component.spec.ts` comprueba agrupación por categoría y conservación de controles canónicos/genéricos, sin volver a usar una propiedad que modelaba institución/bloques. No hay cambio funcional de producto.
 - **Verificación:** no se ejecutan pruebas ni compilaciones locales. Nuevo Gate remoto pendiente de la publicación. El respaldo P14-R3 original permanece verificado con hashes consignados en el expediente.
 - **Continuación:** actualizar evidencia/índice y publicar los commits selectivos a `desarrollo`; leer el Gate completo antes de certificar. P14 sigue abierta; UAT Javier/CHAT pendientes; P15/P16/P17 no iniciados.
+
+## ESTADO VIGENTE — COD — Issue #66 P14-R3, corrección del fixture Block 10 (2026-12-25 18:37 -06:00)
+
+- **Continuidad:** `desarrollo`; Gate anterior [51869074979](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51869074979), SHA `5cf5606665855823941e8a4b0f28492d08d448e9`, terminó rojo únicamente en Block 10 Oracle XE. 46 pasos anteriores pasaron.
+- **Causa:** fixture consolidado escribía un código de riesgo con sufijo de índice en la tabla maestra, pero un código base sin sufijo en la tabla de proyección. La proyección dinámica devolvió correctamente el valor del maestro; la prueba comparaba con la proyección incoherente.
+- **Corrección focal:** commit fuente local `7b5815a6cea44c88a6781763685f19e32f8b4c50`; el mismo código por riesgo se usa en maestro y proyección. La comparación de campo canónico y el producto quedan sin cambios.
+- **Pruebas:** ninguna ejecutada localmente por instrucción. `git diff --check=PASS`. Push y Gate automático del candidato corregido pendientes.
+- **Respaldo:** bundle SHA-256 `F7E7FAAACD3F2092FB41D3D0ABBB1671D5D0EEAF00EC1408F21C370F5CA50837`; patch SHA-256 `53DF49D4148720871DF80413ACE37F9C2596CDA90298EC53F48AA9062E725011`.
+- **Límites:** Oracle institucional, DNP_IHSS, `main`, producción, versiones históricas y datos institucionales sin cambios. `P14_CLOSED=NO`; UAT Javier y CHAT review pendientes; P15/P16/P17 no iniciados. Próximo paso: publicar selectivamente y verificar el Gate del SHA efectivo.

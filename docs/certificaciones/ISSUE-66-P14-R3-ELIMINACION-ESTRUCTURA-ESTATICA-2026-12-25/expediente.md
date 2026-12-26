@@ -3,10 +3,10 @@
 - Fecha/hora local: 2026-12-25 17:26 -06:00 (America/Tegucigalpa)
 - Autor: COD
 - Orden: https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8075066516
-- Estado: corrección del test de compilación publicada junto con el expediente; Quality Gate del SHA final pendiente; `P14_CLOSED=NO`.
+- Estado: corrección focal de fixture preparada; el Gate 51869074979 identificó datos inconsistentes en su escenario Block 10. Corrección de prueba publicada pendiente de nuevo Gate; `P14_CLOSED=NO`.
 - Rama: `desarrollo`.
 - `BASE_SHA`: `5c303a8284c427d398fe1838d54b7dd0143cb769` (HEAD local, referencia `origin/desarrollo` y `git ls-remote` concordaban antes de publicar).
-- `SOURCE_CODE_SHA`: `34e97ec11722446a6144ed20b4a52c41f4aae3ca`. `EVIDENCE_COMMIT_SHA` se registra en el índice al publicar el expediente actualizado.
+- `SOURCE_CODE_SHA`: `7b5815a6cea44c88a6781763685f19e32f8b4c50` (corrección focal del fixture Block 10; el código de producto permanece en `34e97ec11722446a6144ed20b4a52c41f4aae3ca`). El `EVIDENCE_COMMIT_SHA` se registra en el índice al publicar el expediente actualizado.
 
 ## Respaldo recuperable previo a documentación y publicación
 
@@ -82,3 +82,12 @@ El primer commit fuente fue `96593ea803e8d7be105f9bb75fd176a3407a670b`; la refer
 - Corrección: solo el spec de la paleta. La aserción ahora comprueba claves de categoría, membresía de cada control en su categoría, presencia única de identidades canónicas y conservación de los controles genéricos. Mantiene las comprobaciones del inventario de campos existentes. No restaura bloques institucionales ni cambia comportamiento de producto.
 - Pruebas locales prohibidas y no ejecutadas. El nuevo Gate del HEAD publicado está pendiente. No se despacharon workflows manuales ni se cancelaron ejecuciones.
 - `SOURCE_CODE_SHA=34e97ec11722446a6144ed20b4a52c41f4aae3ca`; commit de evidencia/index final se registrará en `INDEX.json` después del nuevo push/readback.
+
+## Seguimiento del Gate 51869074979 y corrección de fixture
+
+- Gate observado: [51869074979](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51869074979), ejecutado sobre `5cf5606665855823941e8a4b0f28492d08d448e9`, terminó `FAILURE`. El control de alcance, build y los pasos previos pasaron; falló únicamente `Run Block 10 latest approved consolidated selection against disposable Oracle XE`.
+- Causa demostrada por el registro de xUnit: la aserción funcional se mantuvo y comparó el campo canónico 2 (`Código de Riesgo`) con el código de la fila de consolidado. El fixture insertaba `RL_MR_RIESGOS.RIE_CODIGO = B10-{stamp}-{index}`, pero insertaba `RL_MR_PROYECCIONES_EVALUACION.PROY_CODIGO_RIESGO = B10-{stamp}` para todas las identidades. El resolver dinámico lee correctamente el código de la entidad Riesgo; por eso el test recibió, por ejemplo, `B10-745269488-0` frente a `B10-745269488`. No es una falla de Oracle XE ni una regresión de exportación o de forma dinámica: la prueba creó dos fuentes contradictorias para el mismo riesgo.
+- Corrección focal: el fixture ahora deriva cada `riskCode` una sola vez y persiste exactamente ese valor tanto en el maestro como en cada proyección asociada. Se conserva la comparación estricta `field.Value.Value == row.CodigoRiesgo`; no se cambia el runtime, la consulta, la expectativa funcional ni ninguna aserción matemática/de seguridad.
+- Archivos de esta corrección: `backend/RL.API.Tests/Features/MatricesRiesgos/InstitutionalProjectionOracleIntegrationTests.cs`; expediente, sidecar SHA-256, índice, bitácora y estado colaborativo.
+- Verificación local: no se ejecutaron pruebas, compilaciones ni instalaciones. `git diff --check` PASS antes del commit de la corrección. El siguiente Gate automático en GitHub Actions debe ejecutar de nuevo el test Block 10 y los controles obligatorios para acreditar esta corrección.
+- No se tocaron filas reales ni Oracle institucional; Block 10 emplea la base XE desechable de CI. Se preservan datos, historial, estructura dinámica, recursos de cálculo y exportadores. P14 continúa abierta; P15–P17 no iniciados.

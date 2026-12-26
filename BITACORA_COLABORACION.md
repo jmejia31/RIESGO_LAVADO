@@ -16462,3 +16462,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Commit fuente:** `34e97ec11722446a6144ed20b4a52c41f4aae3ca`, solo modifica el spec de la paleta. Sin cambios al runtime, exportadores, cálculos ni datos.
 - **Verificación:** pruebas/build locales no ejecutados por orden. El nuevo Gate de GitHub Actions queda pendiente del push selectivo. No se canceló ni despachó otra ejecución.
 - **Estado:** docs/índice y hash de evidencia se actualizan antes del push. `P14_CLOSED=NO`; UAT Javier y revisión CHAT pendientes; P15/P16/P17 no iniciados.
+
+## 2026-12-25 18:37 -06:00 — COD — Issue #66 P14-R3: fixture consistente tras Gate Block 10
+
+- **Continuidad:** rama `desarrollo`; el Gate [51869074979](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51869074979) ejecutó sobre `5cf5606665855823941e8a4b0f28492d08d448e9`. El HEAD remoto comprobado antes de esta corrección era el mismo SHA. Respaldo previo de P14-R3 verificado: bundle `F7E7FAAACD3F2092FB41D3D0ABBB1671D5D0EEAF00EC1408F21C370F5CA50837`; parche rastreado `53DF49D4148720871DF80413ACE37F9C2596CDA90298EC53F48AA9062E725011`.
+- **Hallazgo del Gate:** 46 pasos previos pasaron. Falló solamente la prueba Oracle XE de selección consolidada más reciente. xUnit mostró `Expected: B10-745269488` y `Actual: B10-745269488-0` en la aserción del campo canónico 2. La entidad de riesgo y la fila de proyección se habían sembrado con códigos diferentes.
+- **Corrección:** `InstitutionalProjectionOracleIntegrationTests.cs` crea una lista de códigos por riesgo y usa la misma identidad al insertar el maestro `RL_MR_RIESGOS` y `PROY_CODIGO_RIESGO`. La aserción estricta de igualdad queda intacta. No hay cambios de producción ni ajustes al comportamiento esperado.
+- **Commit fuente local:** `7b5815a6cea44c88a6781763685f19e32f8b4c50`. `git diff --check` pasó; no se ejecutaron pruebas, compilaciones ni instalaciones locales. El push selectivo y el siguiente Gate remoto están pendientes al registrar esta entrada.
+- **Punto exacto de continuación:** publicar conjuntamente la corrección focal y este expediente/bitácora/estado/índice; verificar el run automático del SHA remoto. Mantener `P14_CLOSED=NO`; UAT Javier y revisión CHAT pendientes; P15–P17 no iniciados.
