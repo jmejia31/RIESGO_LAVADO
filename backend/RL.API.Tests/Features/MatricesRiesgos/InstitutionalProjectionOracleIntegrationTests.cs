@@ -718,28 +718,29 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
         long[] riskIds = [stamp + 1, stamp + 2, stamp + 3, stamp + 4];
         long[] evaluationIds = Enumerable.Range(10, 9).Select(offset => stamp + offset).ToArray();
         long[] flowIds = Enumerable.Range(100, 10).Select(offset => stamp + offset).ToArray();
+        string[] riskCodes = Enumerable.Range(0, riskIds.Length).Select(index => $"B10-{stamp}-{index}").ToArray();
         DateTime t1 = new(2026, 1, 1), t2 = new(2026, 2, 1), t3 = new(2026, 3, 1), tie = new(2026, 4, 1);
         const long userId = 987654;
         try
         {
             foreach ((long riskId, int index) in riskIds.Select((id, index) => (id, index)))
                 await ExecuteAsync(seed, "INSERT INTO RL_MR_RIESGOS VALUES (:id,:code,:name,'Fixture Block 10',1,:usr,SYSDATE)",
-                    ("id", riskId), ("code", $"B10-{stamp}-{index}"), ("name", $"Block 10 risk {index}"), ("usr", userId));
+                    ("id", riskId), ("code", riskCodes[index]), ("name", $"Block 10 risk {index}"), ("usr", userId));
 
             // Risk 1: separate evaluations across approval, draft, review and rejection states.
-            await InsertConsolidatedFixtureAsync(seed, riskIds[0], evaluationIds[0], flowIds[0], "APROBADA", t1, $"B10-{stamp}", userId);
-            await InsertConsolidatedFixtureAsync(seed, riskIds[0], evaluationIds[1], flowIds[1], "APROBADA", t2, $"B10-{stamp}", userId);
-            await InsertConsolidatedFixtureAsync(seed, riskIds[0], evaluationIds[2], flowIds[2], "BORRADOR", t3, $"B10-{stamp}", userId);
-            await InsertConsolidatedFixtureAsync(seed, riskIds[0], evaluationIds[3], flowIds[3], "RECHAZADA", t3.AddDays(1), $"B10-{stamp}", userId);
+            await InsertConsolidatedFixtureAsync(seed, riskIds[0], evaluationIds[0], flowIds[0], "APROBADA", t1, riskCodes[0], userId);
+            await InsertConsolidatedFixtureAsync(seed, riskIds[0], evaluationIds[1], flowIds[1], "APROBADA", t2, riskCodes[0], userId);
+            await InsertConsolidatedFixtureAsync(seed, riskIds[0], evaluationIds[2], flowIds[2], "BORRADOR", t3, riskCodes[0], userId);
+            await InsertConsolidatedFixtureAsync(seed, riskIds[0], evaluationIds[3], flowIds[3], "RECHAZADA", t3.AddDays(1), riskCodes[0], userId);
             // Risk 2: same approval timestamp; larger flow ID is the deterministic winner.
-            await InsertConsolidatedFixtureAsync(seed, riskIds[1], evaluationIds[4], flowIds[4], "APROBADA", tie, $"B10-{stamp}", userId);
-            await InsertConsolidatedFixtureAsync(seed, riskIds[1], evaluationIds[5], flowIds[5], "APROBADA", tie, $"B10-{stamp}", userId);
+            await InsertConsolidatedFixtureAsync(seed, riskIds[1], evaluationIds[4], flowIds[4], "APROBADA", tie, riskCodes[1], userId);
+            await InsertConsolidatedFixtureAsync(seed, riskIds[1], evaluationIds[5], flowIds[5], "APROBADA", tie, riskCodes[1], userId);
             // The last workflow event is authoritative for this evaluation.
-            await InsertConsolidatedFixtureAsync(seed, riskIds[2], evaluationIds[6], flowIds[6], "APROBADA", t2, $"B10-{stamp}", userId);
+            await InsertConsolidatedFixtureAsync(seed, riskIds[2], evaluationIds[6], flowIds[6], "APROBADA", t2, riskCodes[2], userId);
             await ExecuteAsync(seed, "INSERT INTO RL_MR_FLUJOS_EVALUACION VALUES (:id,:eva,'CERRADA','test',:usr,:eventDate)",
                 ("id", flowIds[7]), ("eva", evaluationIds[6]), ("usr", userId), ("eventDate", t3));
             await InsertDraftWithoutProjectionAsync(seed, riskIds[3], evaluationIds[7], t3.AddDays(2), userId);
-            await InsertConsolidatedFixtureAsync(seed, riskIds[3], evaluationIds[8], flowIds[8], "EN_REVISION", t3.AddDays(3), $"B10-{stamp}", userId);
+            await InsertConsolidatedFixtureAsync(seed, riskIds[3], evaluationIds[8], flowIds[8], "EN_REVISION", t3.AddDays(3), riskCodes[3], userId);
 
             await using var app = await CreateBlock7ApiAsync(connectionString);
             string address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
