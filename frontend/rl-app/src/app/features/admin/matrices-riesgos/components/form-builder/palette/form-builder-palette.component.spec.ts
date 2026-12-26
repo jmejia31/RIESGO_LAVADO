@@ -263,21 +263,28 @@ describe('FormBuilderPaletteComponent — UI-FORM.2 Biblioteca de Campos', () =>
     expect(component.grupoAbierto()).toBeNull();
   });
 
-  it('21. la biblioteca institucional agrupa sus campos por metadatos y separa controles genéricos', () => {
+  it('21. agrupa todos los controles por categoría sin imponer bloques institucionales', () => {
     component.tiposControles = [...TIPOS_CONTROLES_BIBLIOTECA];
     fixture.detectChanges();
 
     const grupos = component.gruposInstitucionales();
-    const gruposInstitucionales = grupos.filter(grupo => grupo.institucional);
-    const idsAgrupados = gruposInstitucionales.flatMap(grupo => grupo.controles.map(control => control.campoCanonicoId));
+    const controlesAgrupados = grupos.flatMap(grupo => grupo.controles);
+    const idsAgrupados = controlesAgrupados
+      .filter(control => control.campoCanonicoId !== undefined)
+      .map(control => control.campoCanonicoId);
     const idsBiblioteca = component.tiposControles
       .filter(control => control.campoCanonicoId !== undefined)
       .map(control => control.campoCanonicoId);
-    expect(gruposInstitucionales.length).toBeGreaterThan(0);
+    const categoriasEsperadas = [...new Set(component.tiposControles.map(control => `categoria:${control.categoria}`))];
+
+    expect(grupos.map(grupo => grupo.clave)).toEqual(categoriasEsperadas);
+    expect(grupos.every(grupo => grupo.controles.every(control => grupo.clave === `categoria:${control.categoria}`))).toBe(true);
+    expect(controlesAgrupados.length).toBe(component.tiposControles.length);
     expect(idsAgrupados.slice().sort((a, b) => (a ?? 0) - (b ?? 0)))
       .toEqual(idsBiblioteca.slice().sort((a, b) => (a ?? 0) - (b ?? 0)));
     expect(new Set(idsAgrupados).size).toBe(idsBiblioteca.length);
-    expect(grupos.filter(grupo => !grupo.institucional).reduce((total, grupo) => total + grupo.controles.length, 0)).toBeGreaterThan(0);
+    expect(controlesAgrupados.filter(control => control.campoCanonicoId === undefined).length)
+      .toBe(component.tiposControles.filter(control => control.campoCanonicoId === undefined).length);
     expect(TIPOS_CONTROLES_BIBLIOTECA.filter(control => control.campoCanonicoId === 32)).toHaveLength(1);
     expect(TIPOS_CONTROLES_BIBLIOTECA.filter(control => (control.campoCanonicoId ?? 0) >= 40 && (control.campoCanonicoId ?? 0) <= 49)).toHaveLength(10);
   });
