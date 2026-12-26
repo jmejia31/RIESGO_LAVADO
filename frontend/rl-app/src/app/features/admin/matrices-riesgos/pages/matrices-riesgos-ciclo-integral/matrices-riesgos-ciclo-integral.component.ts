@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, inject, signal } from '@angular/core';
+import { EMPTY, Subscription, expand, map, reduce } from 'rxjs';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
-import { EvaluacionRiesgoResumenDto } from '../../models/matrices-riesgos.models';
+import { EvaluacionRiesgoResumenDto, EvaluacionesPaginadasDto } from '../../models/matrices-riesgos.models';
 import { MatricesRiesgosGestionComponent } from '../../components/matrices-riesgos-gestion/matrices-riesgos-gestion.component';
 import { MatricesRiesgosMitigacionComponent } from '../../components/matrices-riesgos-mitigacion/matrices-riesgos-mitigacion.component';
 import { MatricesRiesgosMonitoreoOperativoComponent } from '../../components/matrices-riesgos-monitoreo-operativo/matrices-riesgos-monitoreo-operativo.component';
@@ -11,6 +12,10 @@ import { InstitutionalNotificationService } from '../../../../../shared/notifica
 import { mensajeErrorHttpUsuario } from '../../../../../shared/notification/user-message.util';
 
 type VistaCiclo = 'matriz' | 'riesgos' | 'mitigacion' | 'monitoreo' | 'configuracion';
+type EstadoCargaOperativa = 'idle' | 'loading' | 'loaded' | 'empty' | 'error';
+
+const TAMANO_PAGINA_OPERATIVA = 200;
+const MENSAJE_CARGA_OPERATIVA = 'No se pudieron cargar las evaluaciones operativas.';
 
 @Component({
   selector: 'app-matrices-riesgos-ciclo-integral',
@@ -26,46 +31,103 @@ type VistaCiclo = 'matriz' | 'riesgos' | 'mitigacion' | 'monitoreo' | 'configura
   styleUrl: './matrices-riesgos-ciclo-integral.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class MatricesRiesgosCicloIntegralComponent {
+export class MatricesRiesgosCicloIntegralComponent implements OnDestroy {
   private readonly service = inject(MatricesRiesgosService);
   private readonly notification = inject(InstitutionalNotificationService);
+  private cargaEvaluaciones?: Subscription;
+  private generacionCarga = 0;
+  private refrescoPendiente = false;
 
   readonly vista = signal<VistaCiclo>('matriz');
   readonly evaluaciones = signal<EvaluacionRiesgoResumenDto[]>([]);
   readonly error = signal<string | null>(null);
-  private evaluacionesOperativasCargadas = false;
-  private evaluacionesOperativasEnCarga = false;
+  readonly estadoCarga = signal<EstadoCargaOperativa>('idle');
 
   seleccionarVista(vista: VistaCiclo): void {
+    const vistaAnterior = this.vista();
     this.vista.set(vista);
-    this.error.set(null);
 
-    // F3: la vista Matriz ya realiza su propia consulta paginada. La carga masiva
-    // de 200 registros queda reservada exclusivamente para las vistas operativas
-    // que consumen este arreglo como input, evitando la doble petición inicial.
-    if ((vista === 'mitigacion' || vista === 'monitoreo') && !this.evaluacionesOperativasCargadas && !this.evaluacionesOperativasEnCarga) {
+    if (!this.esVistaOperativa(vista)) {
+      if (this.esVistaOperativa(vistaAnterior)) this.invalidarCargaOperativa();
+      this.error.set(null);
+      return;
+    }
+
+    this.error.set(null);
+    // Reusar una petición en curso al alternar entre las vistas operativas evita
+    // solicitudes duplicadas; al volver desde otra vista siempre se refresca.
+    if (!this.cargaEvaluaciones || this.cargaEvaluaciones.closed) {
       this.cargarEvaluacionesOperativas();
     }
   }
 
+  actualizarEvaluacionesOperativas(): void {
+    if (!this.esVistaOperativa(this.vista())) return;
+    if (this.cargaEvaluaciones && !this.cargaEvaluaciones.closed) {
+      this.refrescoPendiente = true;
+      return;
+    }
+    this.cargarEvaluacionesOperativas();
+  }
+
+  ngOnDestroy(): void {
+    this.invalidarCargaOperativa();
+  }
+
+  private esVistaOperativa(vista: VistaCiclo): boolean {
+    return vista === 'mitigacion' || vista === 'monitoreo';
+  }
+
+  private invalidarCargaOperativa(): void {
+    this.generacionCarga += 1;
+    this.cargaEvaluaciones?.unsubscribe();
+    this.cargaEvaluaciones = undefined;
+    this.refrescoPendiente = false;
+    this.evaluaciones.set([]);
+    this.error.set(null);
+    this.estadoCarga.set('idle');
+  }
+
   private cargarEvaluacionesOperativas(): void {
-    this.evaluacionesOperativasEnCarga = true;
-    this.service.listarEvaluaciones({ pagina: 1, registrosPorPagina: 200 }).subscribe({
-      next: paginado => {
-        const items = Array.isArray(paginado?.items) ? paginado.items : [];
+    this.cargaEvaluaciones?.unsubscribe();
+    const generacion = ++this.generacionCarga;
+    this.error.set(null);
+    this.estadoCarga.set('loading');
+
+    this.cargaEvaluaciones = this.service.listarEvaluaciones({
+      pagina: 1,
+      registrosPorPagina: TAMANO_PAGINA_OPERATIVA
+    }).pipe(
+      expand(pagina => {
+        this.validarMetadatosPagina(pagina);
+        return pagina.totalPaginas > pagina.pagina
+          ? this.service.listarEvaluaciones({
+            pagina: pagina.pagina + 1,
+            registrosPorPagina: TAMANO_PAGINA_OPERATIVA
+          })
+          : EMPTY;
+      }, 1),
+      map((pagina, indice) => this.validarPagina(pagina, indice + 1)),
+      reduce((paginas, pagina) => [...paginas, pagina], [] as EvaluacionesPaginadasDto[]),
+      map(paginas => this.combinarPaginas(paginas))
+    ).subscribe({
+      next: items => {
+        if (generacion !== this.generacionCarga || !this.esVistaOperativa(this.vista())) return;
         this.evaluaciones.set(items.map(item => ({
           ...item,
           riesgoNombre: normalizarMojibakeVisibleUtf8(item.riesgoNombre),
           estado: normalizarMojibakeVisibleUtf8(item.estado)
         })));
         this.error.set(null);
-        this.evaluacionesOperativasCargadas = true;
-        this.evaluacionesOperativasEnCarga = false;
+        this.estadoCarga.set(items.length > 0 ? 'loaded' : 'empty');
+        this.finalizarCarga(generacion);
       },
       error: error => {
+        if (generacion !== this.generacionCarga || !this.esVistaOperativa(this.vista())) return;
         this.evaluaciones.set([]);
-        const mensaje = mensajeErrorHttpUsuario(error, 'No se pudieron cargar las evaluaciones operativas.');
+        const mensaje = mensajeErrorHttpUsuario(error, MENSAJE_CARGA_OPERATIVA);
         this.error.set(mensaje);
+        this.estadoCarga.set('error');
         void this.notification.notify({
           title: 'No se pudieron cargar las evaluaciones',
           message: mensaje,
@@ -74,8 +136,83 @@ export class MatricesRiesgosCicloIntegralComponent {
           confirmLabel: 'Aceptar',
           confirmVariant: 'danger'
         });
-        this.evaluacionesOperativasEnCarga = false;
+        this.finalizarCarga(generacion);
       }
     });
+  }
+
+  private finalizarCarga(generacion: number): void {
+    if (generacion !== this.generacionCarga) return;
+    this.cargaEvaluaciones = undefined;
+    if (!this.refrescoPendiente || !this.esVistaOperativa(this.vista())) return;
+    this.refrescoPendiente = false;
+    this.cargarEvaluacionesOperativas();
+  }
+
+  private validarMetadatosPagina(pagina: EvaluacionesPaginadasDto): void {
+    const items = pagina?.items;
+    const paginaValida = Number.isInteger(pagina?.pagina) && pagina.pagina >= 1;
+    const tamanoValido = Number.isInteger(pagina?.registrosPorPagina) && pagina.registrosPorPagina > 0;
+    const totalValido = Number.isInteger(pagina?.totalRegistros) && pagina.totalRegistros >= 0;
+    const paginasValidas = Number.isInteger(pagina?.totalPaginas) && pagina.totalPaginas >= 0;
+    if (!Array.isArray(items) || !paginaValida || !tamanoValido || !totalValido || !paginasValidas) {
+      throw new Error('Error de consistencia de paginación');
+    }
+
+    const paginasEsperadas = pagina.totalRegistros === 0
+      ? 0
+      : Math.ceil(pagina.totalRegistros / pagina.registrosPorPagina);
+    if (pagina.totalPaginas !== paginasEsperadas || pagina.pagina > Math.max(1, pagina.totalPaginas)) {
+      throw new Error('Error de consistencia de paginación');
+    }
+  }
+
+  private validarPagina(pagina: EvaluacionesPaginadasDto, numeroEsperado: number): EvaluacionesPaginadasDto {
+    this.validarMetadatosPagina(pagina);
+    const paginasPorRecorrer = Math.max(1, pagina.totalPaginas);
+    const cantidadEsperada = Math.min(
+      pagina.registrosPorPagina,
+      Math.max(0, pagina.totalRegistros - ((numeroEsperado - 1) * pagina.registrosPorPagina))
+    );
+    if (pagina.pagina !== numeroEsperado || numeroEsperado > paginasPorRecorrer || pagina.items.length !== cantidadEsperada) {
+      throw new Error('Error de consistencia de paginación');
+    }
+    return pagina;
+  }
+
+  private combinarPaginas(paginas: EvaluacionesPaginadasDto[]): EvaluacionRiesgoResumenDto[] {
+    const primera = paginas[0];
+    if (!primera) throw new Error('Error de consistencia de paginación');
+
+    const paginasEsperadas = Math.max(1, primera.totalPaginas);
+    if (paginas.length !== paginasEsperadas || paginas.some(pagina =>
+      pagina.totalRegistros !== primera.totalRegistros ||
+      pagina.totalPaginas !== primera.totalPaginas ||
+      pagina.registrosPorPagina !== primera.registrosPorPagina ||
+      pagina.modoAplicado !== primera.modoAplicado ||
+      pagina.familiaResueltaId !== primera.familiaResueltaId ||
+      pagina.familiaResueltaCodigo !== primera.familiaResueltaCodigo ||
+      pagina.familiaResueltaNombre !== primera.familiaResueltaNombre ||
+      pagina.sinFamiliaPredeterminada !== primera.sinFamiliaPredeterminada ||
+      pagina.versionResueltaId !== primera.versionResueltaId
+    )) {
+      throw new Error('Error de consistencia de paginación');
+    }
+
+    const unicas = new Map<number, EvaluacionRiesgoResumenDto>();
+    for (const pagina of paginas) {
+      for (const item of pagina.items) {
+        if (!Number.isInteger(item?.evaId) || item.evaId <= 0) {
+          throw new Error('Error de consistencia de paginación');
+        }
+        const existente = unicas.get(item.evaId);
+        if (existente && JSON.stringify(existente) !== JSON.stringify(item)) {
+          throw new Error('Error de consistencia de paginación');
+        }
+        if (!existente) unicas.set(item.evaId, item);
+      }
+    }
+    if (unicas.size !== primera.totalRegistros) throw new Error('Error de consistencia de paginación');
+    return [...unicas.values()];
   }
 }

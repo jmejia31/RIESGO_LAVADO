@@ -1,6 +1,8 @@
 # Análisis y Plan Definitivo de Implementación
 ## Módulo Matrices de Riesgos (SGRLA - IHSS)
 
+> **PLAN HISTÓRICO/SUPERADO:** Este documento conserva decisiones y planes de etapas anteriores, incluido el mapeo del workbook de 82 encabezados. No define la arquitectura operativa vigente ni autoriza una cardinalidad fija: el runtime actual toma campos, secciones y recursos del JSON persistido de cada familia y versión.
+
 Este documento consolidado representa el análisis maestro, las decisiones de arquitectura definitiva y el plan de implementación para el módulo **Matrices de Riesgos** del Sistema de Gestión de Riesgo de Lavado de Activos y Financiamiento del Terrorismo (SGRLA) del Instituto Hondureño de Seguridad Social (IHSS).
 
 Consolida en una única fuente de verdad la validación técnica reproducible que cierra la **Fase 12** y el diseño estratégico de evolución dinámica del módulo de **0 a 100%**.

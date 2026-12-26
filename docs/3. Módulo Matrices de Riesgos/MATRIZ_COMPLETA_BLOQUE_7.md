@@ -1,5 +1,7 @@
 # Bloque 7 — Editor de evaluaciones en seis bloques
 
+> **DOCUMENTO HISTÓRICO:** La estructura de seis bloques y los resultados de CI aquí consignados pertenecen a la versión certificada en 2026-10. No describen la UI dinámica actual ni fijan cantidad de bloques/campos; cada evaluación utiliza la definición publicada de su familia y versión.
+
 **Estado: `BLOCK7_STATUS=CLOSED`**
 **Cierre técnico COD:** 2026-10-13 19:17 -06:00
 **Rama:** `desarrollo`

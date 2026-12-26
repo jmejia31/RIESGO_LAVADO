@@ -129,6 +129,56 @@ describe('MatricesRiesgosMonitoreoOperativoComponent', () => {
     expect(component.etiquetaEstadoEvaluacion('EN_REVISION')).toBe('En revisión');
   });
 
+  it('ofrece en el selector la evaluación recibida desde páginas posteriores', () => {
+    fixture.componentRef.setInput('evaluaciones', [{
+      evaId: 201,
+      evaRiesgoId: 207,
+      riesgoCodigo: 'RIE-207',
+      riesgoNombre: 'Riesgo al final de la consulta',
+      evaVersionId: 10,
+      versionCodigo: 'FORM_A',
+      versionNumero: 2,
+      estado: 'APROBADA',
+      fechaEval: '2026-08-07'
+    }]);
+    fixture.detectChanges();
+
+    expect(component.opcionesEvaluacion).toHaveLength(1);
+    expect(component.opcionesEvaluacion[0].value).toBe(201);
+    expect(component.opcionesEvaluacion[0].searchText).toContain('RIE-207');
+  });
+
+  it('conserva la evaluación seleccionada si continúa disponible tras actualizar la lista', () => {
+    component.seleccionarEvaluacion(20);
+    const llamadasAntes = service['listarAlertas'].mock.calls.length;
+    fixture.componentRef.setInput('evaluaciones', [{
+      evaId: 20,
+      evaRiesgoId: 7,
+      riesgoCodigo: 'RIE-007',
+      riesgoNombre: 'Riesgo actualizado',
+      evaVersionId: 10,
+      versionCodigo: 'FORM_A',
+      versionNumero: 2,
+      estado: 'APROBADA',
+      fechaEval: '2026-08-07'
+    }]);
+    fixture.detectChanges();
+
+    expect(component.evaluacionId).toBe(20);
+    expect(service['listarAlertas'].mock.calls.length).toBe(llamadasAntes);
+  });
+
+  it('limpia selección y detalle cuando la evaluación deja de estar disponible', () => {
+    component.seleccionarEvaluacion(20);
+    fixture.componentRef.setInput('evaluaciones', []);
+    fixture.detectChanges();
+
+    expect(component.evaluacionId).toBe(0);
+    expect(component.alertas()).toEqual([]);
+    expect(component.automonitoreos()).toEqual([]);
+    expect(component.bloque6()).toBeNull();
+  });
+
   it('lee el snapshot F70-F82 y persiste el seguimiento posterior por control', async () => {
     const control = { controlId: 31, tipo: 'PREVENTIVO' as const, descripcion: 'Control test', estadoMonitoreo: null, efectividadMonitoreo: null, evidencias: [] };
     service['obtenerBloque6'].mockReturnValue(of({

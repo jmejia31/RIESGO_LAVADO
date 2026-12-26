@@ -1,5 +1,7 @@
 # Matriz completa — Bloque 2: Controles
 
+> **DOCUMENTO HISTÓRICO:** Auditoría y decisiones del esquema Excel vigentes al cierre registrado en este archivo. El manifest del workbook conserva identidades canónicas reutilizables; sus 82 columnas no fijan la forma ni cantidad de campos de los formularios publicados actualmente.
+
 ## Estado de esta intervención
 
 `BLOCK_1_STATUS=CLOSED`

@@ -1,5 +1,7 @@
 # Bloque 9 — Mitigación y monitoreo
 
+> **DOCUMENTO HISTÓRICO:** El alcance F40–F82 y el reporte de CI de este archivo describen una matriz anterior. No requieren seis bloques ni 82 campos para un formulario vigente; las vistas operativas reciben evaluaciones registradas y su detalle dinámico conserva la versión exacta asociada.
+
 **Estado:** `BLOCK9_STATUS=CLOSED`.
 **CI final:** Quality Gates `38625179428`, SHA `ea3631bd33af480363cc576efdf037f97f809ebf`, `completed/success`.
 **Rama:** `desarrollo`.

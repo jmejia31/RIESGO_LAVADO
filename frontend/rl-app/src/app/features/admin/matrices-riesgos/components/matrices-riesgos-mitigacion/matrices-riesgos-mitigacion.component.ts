@@ -156,6 +156,10 @@ export class MatricesRiesgosMitigacionComponent implements OnChanges, OnInit {
       && this.evaluacionId !== this.evaluacionIdInicial) {
       this.seleccionarEvaluacion(this.evaluacionIdInicial);
     }
+    if (changes['evaluaciones'] && !changes['evaluaciones'].firstChange && this.evaluacionId > 0
+      && !this.evaluaciones.some(evaluacion => evaluacion.evaId === this.evaluacionId)) {
+      this.seleccionarEvaluacion(0);
+    }
   }
 
   seleccionarEvaluacion(valor: number | string): void {

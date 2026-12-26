@@ -1,5 +1,7 @@
 # Matriz institucional completa — Bloque 1
 
+> **DOCUMENTO HISTÓRICO:** Estado y alcance registrados para la implementación de 2026-10. Las cantidades, bloques y propiedades descritos aquí no son contratos vigentes del runtime. Cada familia y versión actual define su propia estructura persistida.
+
 ## Estado de implementación
 
 ```text
@@ -18,7 +20,7 @@ FORM_VERSION_PUBLICATION=NOT_EXECUTED
 DRAFT_STRATEGY=NO_ORACLE_DRAFT_CHANGE_REQUIRED
 ```
 
-La pestaña «Matriz completa» es una vista de consulta independiente de los flujos existentes de crear, editar, ver, seguimiento, consolidado y plantillas. Las definiciones de los 82 ordinales viven en `frontend/rl-app/src/app/features/admin/matrices-riesgos/models/matriz-institucional.contract.ts`; solo los campos 01–19 tienen comportamiento implementado. La metadata de bloques 2–6 reserva posiciones y etiquetas para evolución posterior, sin habilitar esos campos.
+En el estado histórico de este documento, la pestaña «Matriz completa» era una vista independiente y el renderer describía ordinales del workbook. Esa descripción fue superada por el runtime dinámico: la estructura actual proviene únicamente del JSON publicado de la familia y versión enlazadas a la evaluación.
 
 Los ordinales representan posición de presentación y nunca identifican una evaluación o riesgo. Para evaluaciones históricas V1, las propiedades no declaradas se muestran como «No disponible en esta versión», sin backfill ni valores supuestos. Los campos 17–19 permanecen visibles; no existe una fuente estructurada controlada que active su aplicabilidad GTIC, por lo que no se ocultan ni se autocompletan con «No aplica».
 

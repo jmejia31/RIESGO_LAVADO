@@ -1,5 +1,7 @@
 # Cat?logos institucionales de Matrices de Riesgos
 
+> **ALCANCE:** El inventario documenta identidades y etiquetas institucionales reutilizables. Las referencias históricas a “82/82” describen conciliación del workbook, no un contrato de forma, cantidad o secciones para formularios dinámicos.
+
 ## Certificaci?n del Bloque 3
 
 **Reconciliacion de catalogos: PASS. Cierre formal de Bloque 3: PENDING por el gate remoto de seguridad descrito al final.** El contrato can?nico contiene 14 cat?logos y 91 ?tems. Se validaron los consumidores backend, frontend, importaci?n y exportaci?n con el manifiesto versionado y pruebas. No se ejecut? DML, DDL, seed ni procedimiento en producci?n. No se inicia Bloque 4.

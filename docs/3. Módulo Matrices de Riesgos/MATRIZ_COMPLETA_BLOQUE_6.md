@@ -1,5 +1,7 @@
 # Matriz completa — Bloque 6 (campos 70–82)
 
+> **ARCHIVO HISTÓRICO:** Esta especificación documenta la antigua proyección institucional de campos 70–82 y sus evidencias de implementación. Esos ordinales no definen secciones ni cardinalidad para el runtime dinámico. Las evaluaciones y exportaciones actuales se proyectan desde el JSON de la familia y versión exactas; los servicios y rutas fijas descritos en el historial no son contrato vigente.
+
 ## Alcance y contrato
 
 El Bloque 6 completa la proyección institucional de Monitoreo, Efectividad y Observaciones. Sus trece ordinales y etiquetas se mantienen exactamente en el orden 70–82. Matriz completa permanece como superficie de lectura; los cambios de Observaciones se realizan mediante comandos separados y autorizados por el backend.
@@ -133,7 +135,7 @@ La intervención 6B corrige la proyección previa contra el DDL versionado. Las 
 
 Los campos F40, F44–F49 se proyectan por plan, usando `PLAN_ORDINAL_INDEX` compartido. La API entrega objetos por plan con valor y estado, preserva un elemento vacío como `LEGIT_BLANK` y no cambia de posición los datos de otros planes. F41/F43 siguen siendo contadores; F42 conserva la numeración jerárquica según el mismo orden canónico.
 
-`InstitutionalProjectionService` usa ahora `InstitutionalProjectionReadRepository`, que abre una conexión Oracle, inicia `SET TRANSACTION READ ONLY`, realiza nueve consultas parametrizadas acotadas en esa misma sesión y ejecuta `ROLLBACK` al terminar o ante error/cancelación. La carga de controles/evidencias y planes/actividades es por conjuntos, sin consultas N+1. El DTO específico de evidencia lleva `EVI_FECHA_CREACION`, y la ordenación es `EVI_FECHA_CREACION ASC, EVI_ID ASC` (la columna está definida `NOT NULL` en el esquema versionado).
+En la implementación histórica, `InstitutionalProjectionService` usaba `InstitutionalProjectionReadRepository` para lecturas agrupadas y de solo lectura. Esa proyección fija fue retirada antes del runtime dinámico actual (commit `37aa01a0`, documentado en el expediente P14-R3); el nombre del servicio se conserva aquí únicamente para explicar la evidencia histórica. No debe usarse como guía de las rutas productivas vigentes.
 
 F01 conserva el mapa histórico completo del workbook (59 códigos y ordinales 1–59). Para códigos nuevos, el read model carga todos los riesgos, incluidos inactivos, y calcula `59 + rango ascendente por RIE_ID` entre los códigos fuera del mapa. La inspección del repositorio no encontró hard-delete de riesgos; la baja es lógica por `RIE_ACTIVO`.
 

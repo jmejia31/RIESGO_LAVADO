@@ -1,5 +1,7 @@
 # Matriz completa — Bloque 4 (campos 40–49)
 
+> **DOCUMENTO HISTÓRICO:** Este informe conserva decisiones de la proyección del workbook en su fecha de elaboración. No define secciones ni cardinalidad del runtime actual, que obtiene la estructura desde la versión de formulario vinculada a cada evaluación.
+
 ## Contrato vigente
 
 El contrato funcional actual del Bloque 4 activa los campos institucionales 40–49. Esta decisión posterior supera el descargo histórico para el alcance actual del bloque; conserva intacto el registro de la Fase 6. `BLOCK_4_CURRENT_CONTRACT_SUPERSEDES_LEGACY_DESCOPE=YES`.

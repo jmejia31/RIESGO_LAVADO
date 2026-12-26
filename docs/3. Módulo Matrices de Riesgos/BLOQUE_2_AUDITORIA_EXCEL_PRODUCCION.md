@@ -1,5 +1,7 @@
 # Bloque 2 — Auditoría Excel ↔ Producción (sellado final)
 
+> **EVIDENCIA HISTÓRICA:** Los 82 encabezados, ordinales y la lectura de auditoría de este informe corresponden al workbook de referencia en su fecha de ejecución. No son una plantilla obligatoria para formularios de runtime ni autorizan cambios en Oracle; la definición dinámica de cada formulario reside en su JSON persistido.
+
 > **Estado técnico:** gates de código y auditoría read-only aprobados; publicación final en `desarrollo` registrada por el cierre de esta intervención. Bloque 3 no iniciado.
 > **Workbook:** `Matrices de Riesgos.xlsx`, hoja `Matriz Consolidada`, rango `A1:CD60`.
 > **SHA-256:** `5c3fc00864947afe1e34d3d6ffdfc6da008eaa3c8f1c6c764161014d5ef9a385`.

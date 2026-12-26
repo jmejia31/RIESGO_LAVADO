@@ -1,5 +1,7 @@
 # Matriz completa — Bloque 5 (campos 50–69)
 
+> **DOCUMENTO HISTÓRICO:** Las cardinalidades 50–69 y los conteos de auditoría descritos aquí corresponden al workbook de referencia y al snapshot de implementación de su fecha. No imponen campos, secciones ni cálculos a otros formularios; el runtime usa el contrato JSON exacto de cada versión.
+
 ## Alcance y contrato
 
 El Bloque 5 presenta los veinte campos institucionales de cálculos auxiliares y verificaciones. Los campos 50–69 son de solo lectura y su valor proviene exclusivamente de `evaDataCalcJson` recibido del servidor. El navegador no ejecuta F15–F34 para esta proyección ni usa respuestas crudas como fallback. Si el valor calculado falta, se presenta el placeholder institucional `—`; un dato ausente nunca se interpreta como una verificación aprobada.

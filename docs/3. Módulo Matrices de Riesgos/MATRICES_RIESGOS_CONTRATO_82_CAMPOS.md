@@ -1,10 +1,12 @@
-# Contrato Canónico Institucional de los 82 Campos de la Matriz de Riesgos
+# Referencia Histórica de Campos Canónicos de la Matriz Institucional
+
+> **AVISO DE VIGENCIA:** Este documento conserva la correspondencia histórica del libro institucional `Matrices de Riesgos.xlsx`. Sus 82 encabezados y seis agrupaciones describen ese libro y sus significados canónicos reutilizables; **no constituyen un contrato de runtime, una estructura mínima ni un requisito de cantidad para familias o versiones de formularios**. El constructor, evaluaciones, detalle y exportaciones deben leer exclusivamente las secciones y campos persistidos para la familia y versión consultadas. Una familia puede definir cualquier cantidad válida de secciones y campos.
 
 > **MÓDULO:** Matrices de Riesgos (SGRLAFT IHSS)
 > **FUENTE INSTITUCIONAL PRIMARIA:** `Matrices de Riesgos.xlsx`, Hoja `Matriz Consolidada`, Fila 1 (Rango A1:CD1)
 > **SHA256 DEL WORKBOOK OFICIAL:** `5c3fc00864947afe1e34d3d6ffdfc6da008eaa3c8f1c6c764161014d5ef9a385`
-> **AUTORIDAD:** Máxima fuente de verdad institucional para importación, conciliación, UI, cálculos, DTOs y exportaciones.
-> **TOTAL DE CAMPOS:** Exactamente 82 campos inmutables en secuencia ordinal 01 a 82.
+> **AUTORIDAD:** Fuente de referencia para conciliar el workbook histórico y conservar identidades/semánticas canónicas reutilizables. No gobierna la forma persistida ni la cardinalidad de formularios de runtime.
+> **TOTAL EN EL WORKBOOK DE REFERENCIA:** 82 encabezados en su secuencia original; esta cantidad no se aplica a formularios dinámicos.
 
 ---
 

@@ -24,4 +24,4 @@ Las plantillas completadas, listas firmadas, evaluaciones individuales, fotograf
 
 ## Mantenimiento
 
-El contenido armoniza con la documentación funcional vigente: seis bloques, seis estados, guardado explícito y consulta consolidada por evaluación. No presenta nombres de roles como concesión automática de acceso ni fija versiones históricas como configuración actual. La institución debe validar el paquete antes de aprobarlo.
+El material de capacitación puede ilustrar un flujo con varias secciones; las menciones heredadas a seis bloques son ejemplos históricos y no una configuración predeterminada del producto. Cada interfaz operativa debe seguir el formulario publicado seleccionado, sus validaciones y permisos. No presenta nombres de roles como concesión automática de acceso ni fija versiones históricas como configuración actual. La institución debe validar el paquete antes de aprobarlo.

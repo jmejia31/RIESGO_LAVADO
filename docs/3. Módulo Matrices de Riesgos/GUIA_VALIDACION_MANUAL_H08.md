@@ -63,9 +63,9 @@ Abra `Ver detalle` y seleccione `Ver historial completo`. Identifique creación,
 | H08-M07 | Crear segunda evaluación | Segundo ID y referencia válidos | Pendiente | Pendiente | Pendiente | `PENDING_USER_EXECUTION` |
 | H08-M08 | Consultar auditoría | Eventos, usuarios, fechas y motivos visibles | Pendiente | Pendiente | Pendiente | `PENDING_USER_EXECUTION` |
 
-## Preparación para construir manualmente la Matriz de Riesgos LA/FT de 82 campos
+## Escenario histórico opcional del workbook institucional
 
-Esta capacitación se reserva para un ambiente no productivo autorizado y no forma parte del fixture H08. El administrador debe crear una familia de capacitación, crear una versión, abrir el `Form Builder`, diseñar secciones, agregar los 82 campos, configurar catálogos y validaciones, incorporar únicamente cálculos aprobados, verificar campo por campo, publicar y registrar evaluaciones. Después debe practicar actualización permitida, controles, mitigación, seguimiento, consolidados, auditoría y exportaciones, verificando la paridad institucional entre PDF y Excel. No se deben alterar los 82 campos ni las 34 fórmulas institucionales durante la certificación H08.
+Este ejercicio conserva la forma del workbook para capacitación en un ambiente no productivo autorizado y no forma parte del fixture H08 ni de un criterio general del sistema. Si se utiliza, se agrega a una familia de capacitación como una definición de formulario elegida explícitamente. La publicación, evaluación, consulta y exportación deben seguir esa definición persistida; no se exige esa estructura a otras familias y no se modifican datos ni fórmulas institucionales.
 
 ## Clasificación de resultados
 

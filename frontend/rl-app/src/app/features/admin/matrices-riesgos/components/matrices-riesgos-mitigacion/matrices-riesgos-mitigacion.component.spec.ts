@@ -122,6 +122,55 @@ describe('MatricesRiesgosMitigacionComponent', () => {
     expect(component.etiquetaEstadoEvaluacion('EN_REVISION')).toBe('En revisión');
   });
 
+  it('ofrece en el selector la evaluación recibida desde páginas posteriores', () => {
+    fixture.componentRef.setInput('evaluaciones', [{
+      evaId: 201,
+      evaRiesgoId: 207,
+      riesgoCodigo: 'RIE-207',
+      riesgoNombre: 'Riesgo al final de la consulta',
+      evaVersionId: 10,
+      versionCodigo: 'FORM_A',
+      versionNumero: 2,
+      estado: 'BORRADOR',
+      fechaEval: '2026-08-07'
+    }]);
+    fixture.detectChanges();
+
+    expect(component.opcionesEvaluacion).toHaveLength(1);
+    expect(component.opcionesEvaluacion[0].value).toBe(201);
+    expect(component.opcionesEvaluacion[0].searchText).toContain('RIE-207');
+  });
+
+  it('conserva la selección cuando una actualización todavía incluye la evaluación elegida', () => {
+    component.seleccionarEvaluacion(20);
+    const llamadasAntes = service['listarControles'].mock.calls.length;
+    fixture.componentRef.setInput('evaluaciones', [{
+      evaId: 20,
+      evaRiesgoId: 7,
+      riesgoCodigo: 'RIE-007',
+      riesgoNombre: 'Riesgo actualizado',
+      evaVersionId: 10,
+      versionCodigo: 'FORM_A',
+      versionNumero: 2,
+      estado: 'BORRADOR',
+      fechaEval: '2026-08-07'
+    }]);
+    fixture.detectChanges();
+
+    expect(component.evaluacionId).toBe(20);
+    expect(service['listarControles'].mock.calls.length).toBe(llamadasAntes);
+  });
+
+  it('limpia selección y detalles cuando la evaluación deja de estar disponible', () => {
+    component.seleccionarEvaluacion(20);
+    fixture.componentRef.setInput('evaluaciones', []);
+    fixture.detectChanges();
+
+    expect(component.evaluacionId).toBe(0);
+    expect(component.controles()).toEqual([]);
+    expect(component.planes()).toEqual([]);
+  });
+
   it('maneja error al listar controles y actualiza estado', () => {
     service['listarControles'].mockReturnValue(throwError(() => ({ error: { mensaje: 'Error controles' } })));
     component.seleccionarEvaluacion(20);

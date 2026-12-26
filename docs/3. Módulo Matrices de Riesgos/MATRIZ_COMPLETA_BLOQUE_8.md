@@ -1,5 +1,7 @@
 # Bloque 8 — Responsabilidades de Riesgos, Evaluaciones y Consolidado
 
+> **DOCUMENTO HISTÓRICO:** Este cierre registra rutas y proyecciones de una implementación anterior. Las referencias a 82 ordinales y a `proyeccion-institucional` no son un contrato de runtime vigente; la consulta y exportación actuales se basan en el JSON persistido exacto por familia y versión.
+
 **Estado:** `BLOCK8_STATUS=CLOSED`.
 **Rama:** `desarrollo`.
 **Alcance:** separar las vistas de catálogo maestro, ciclo transaccional y consulta institucional; eliminar acciones de matriz completa fuera del Consolidado y exponer todas las evaluaciones activas registradas.

@@ -1,5 +1,7 @@
 # Matriz institucional completa — Bloque 3: Riesgo Residual y Respuesta
 
+> **DOCUMENTO HISTÓRICO:** Este informe describe una etapa anterior del módulo. Sus ordinales y agrupaciones del workbook no constituyen estructura de runtime; la evaluación vigente lee la definición persistida exacta de cada familia y versión.
+
 ## Estado de certificación técnica
 
 ```text

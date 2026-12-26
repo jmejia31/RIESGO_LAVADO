@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, Input, OnInit, Output, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
 import { EstadoEvaluacionCatalogoDto, EvaluacionRiesgoDto, EvaluacionRiesgoResumenDto } from '../../models/matrices-riesgos.models';
@@ -32,7 +32,7 @@ import { mensajeUsuarioSeguro } from '../../../../../shared/notification/user-me
   templateUrl: './matrices-riesgos-monitoreo-operativo.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class MatricesRiesgosMonitoreoOperativoComponent implements OnInit {
+export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, OnInit {
   private readonly service = inject(MatricesRiesgosService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly confirmation = inject(InstitutionalConfirmationService);
@@ -115,6 +115,13 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnInit {
       this.seleccionarEvaluacion(this.evaluacionIdInicial);
     } else {
       this.cargarResumen();
+    }
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['evaluaciones'] && !changes['evaluaciones'].firstChange && this.evaluacionId > 0
+      && !this.evaluaciones.some(evaluacion => evaluacion.evaId === this.evaluacionId)) {
+      this.seleccionarEvaluacion(0);
     }
   }
 

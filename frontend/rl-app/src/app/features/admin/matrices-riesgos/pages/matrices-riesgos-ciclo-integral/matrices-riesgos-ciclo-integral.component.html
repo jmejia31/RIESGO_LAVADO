@@ -17,8 +17,26 @@
 
   @switch (vista()) {
     @case ('riesgos') { <app-matrices-riesgos-gestion /> }
-    @case ('mitigacion') { <app-matrices-riesgos-mitigacion [evaluaciones]="evaluaciones()" /> }
-    @case ('monitoreo') { <app-matrices-riesgos-monitoreo-operativo [evaluaciones]="evaluaciones()" /> }
+    @case ('mitigacion') {
+      @if (estadoCarga() === 'loading') {
+        <p class="px-3 text-sm text-slate-600" role="status">Actualizando evaluaciones…</p>
+      } @else if (estadoCarga() === 'empty') {
+        <p class="px-3 text-sm text-slate-600" role="status">No hay evaluaciones disponibles para esta consulta.</p>
+      } @else if (estadoCarga() === 'error') {
+        <p class="px-3 text-sm text-red-700" role="alert">{{ error() }}</p>
+      }
+      <app-matrices-riesgos-mitigacion [evaluaciones]="evaluaciones()" (persisted)="actualizarEvaluacionesOperativas()" />
+    }
+    @case ('monitoreo') {
+      @if (estadoCarga() === 'loading') {
+        <p class="px-3 text-sm text-slate-600" role="status">Actualizando evaluaciones…</p>
+      } @else if (estadoCarga() === 'empty') {
+        <p class="px-3 text-sm text-slate-600" role="status">No hay evaluaciones disponibles para esta consulta.</p>
+      } @else if (estadoCarga() === 'error') {
+        <p class="px-3 text-sm text-red-700" role="alert">{{ error() }}</p>
+      }
+      <app-matrices-riesgos-monitoreo-operativo [evaluaciones]="evaluaciones()" (persisted)="actualizarEvaluacionesOperativas()" />
+    }
     @case ('configuracion') { <app-configuracion-calculo /> }
     @default { <app-matrices-riesgos /> }
   }
