@@ -16454,3 +16454,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Alcance:** sin cambios adicionales al runtime/exportadores ni a matemáticas, formularios históricos, permisos o datos. Respaldo previo verificado; bundle SHA-256 `F7E7FAAACD3F2092FB41D3D0ABBB1671D5D0EEAF00EC1408F21C370F5CA50837`, patch SHA-256 `53DF49D4148720871DF80413ACE37F9C2596CDA90298EC53F48AA9062E725011`.
 - **Verificación:** no se ejecutaron pruebas, compilaciones ni instalaciones locales. No se pueden atribuir pruebas funcionales a run 51866030739 porque el build falló primero. Se necesita el Gate automático del siguiente push; no se iniciaron workflows manuales.
 - **Estado:** corrección fuente y actualización documental preparadas para publicación selectiva a `desarrollo`; lectura remota y Gate definitivo pendientes. `P14_CLOSED=NO`; UAT Javier y revisión independiente CHAT pendientes; P15/P16/P17 no iniciados.
+
+## 2026-12-25 18:09 -06:00 — COD — Issue #66 P14-R3: aserción de paleta alineada con agrupación dinámica
+
+- **Gate:** [51866791984](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51866791984), `FAILURE` por compilación Angular de `form-builder-palette.component.spec.ts`: TS2339 en dos referencias al miembro obsoleto `grupo.institucional`. Build Release y backend (1685 PASS/19 SKIP/0 FAIL), E2E (111 PASS/7 SKIP), npm audit (0 vulnerabilidades) y exportación física PDF/Excel pasaron. El fallo estaba en el spec, no en el componente.
+- **Causa/corrección:** la remoción intencional del discriminador de grupo institucional dejó dos aserciones antiguas. El spec ahora verifica que cada control se conserve una vez en su categoría de control actual, incluyendo canónicos y genéricos; mantiene los checks del inventario canónico y no restablece bloques.
+- **Commit fuente:** `34e97ec11722446a6144ed20b4a52c41f4aae3ca`, solo modifica el spec de la paleta. Sin cambios al runtime, exportadores, cálculos ni datos.
+- **Verificación:** pruebas/build locales no ejecutados por orden. El nuevo Gate de GitHub Actions queda pendiente del push selectivo. No se canceló ni despachó otra ejecución.
+- **Estado:** docs/índice y hash de evidencia se actualizan antes del push. `P14_CLOSED=NO`; UAT Javier y revisión CHAT pendientes; P15/P16/P17 no iniciados.

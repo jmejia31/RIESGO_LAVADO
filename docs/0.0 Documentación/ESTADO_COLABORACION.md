@@ -8914,3 +8914,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Respaldo recuperable:** bundle SHA-256 `F7E7FAAACD3F2092FB41D3D0ABBB1671D5D0EEAF00EC1408F21C370F5CA50837`; patch SHA-256 `53DF49D4148720871DF80413ACE37F9C2596CDA90298EC53F48AA9062E725011`.
 - **Pruebas locales:** ninguna por orden. El nuevo Quality Gate remoto debe ejecutar validaciones afectadas; no afirmar resultado hasta leer el run del HEAD efectivo.
 - **Límites/continuación:** sin Oracle institucional, DNP_IHSS, `main`, producción ni datos/versiones históricas. `P14_CLOSED=NO`; UAT de Javier y revisión independiente CHAT pendientes; P15/P16/P17 no iniciados.
+
+## ESTADO VIGENTE — COD — Issue #66 P14-R3, siguiente Gate pendiente (2026-12-25 18:09 -06:00)
+
+- **Código actual:** `34e97ec11722446a6144ed20b4a52c41f4aae3ca` (corrección focal de prueba; pendiente de push). El HEAD remoto previo es `e511b90b5a14b1f5e696903d60153fd00f190dd7`.
+- **Gate previo:** [51866791984](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51866791984), rojo solo en compilación Angular del spec de paleta por `grupo.institucional` retirado. Build Release, 1685 backend PASS/19 SKIP/0 FAIL, 111 E2E PASS/7 SKIP, cero vulnerabilidades npm y certificación física PDF/Excel PASS. Las suites de prueba completaron antes del fallo Angular.
+- **Corrección nueva:** `form-builder-palette.component.spec.ts` comprueba agrupación por categoría y conservación de controles canónicos/genéricos, sin volver a usar una propiedad que modelaba institución/bloques. No hay cambio funcional de producto.
+- **Verificación:** no se ejecutan pruebas ni compilaciones locales. Nuevo Gate remoto pendiente de la publicación. El respaldo P14-R3 original permanece verificado con hashes consignados en el expediente.
+- **Continuación:** actualizar evidencia/índice y publicar los commits selectivos a `desarrollo`; leer el Gate completo antes de certificar. P14 sigue abierta; UAT Javier/CHAT pendientes; P15/P16/P17 no iniciados.

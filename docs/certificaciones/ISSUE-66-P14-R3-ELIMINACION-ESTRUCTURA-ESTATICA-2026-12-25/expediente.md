@@ -6,7 +6,7 @@
 - Estado: corrección del test de compilación publicada junto con el expediente; Quality Gate del SHA final pendiente; `P14_CLOSED=NO`.
 - Rama: `desarrollo`.
 - `BASE_SHA`: `5c303a8284c427d398fe1838d54b7dd0143cb769` (HEAD local, referencia `origin/desarrollo` y `git ls-remote` concordaban antes de publicar).
-- `SOURCE_CODE_SHA`: `4f2097d1d2b6a9e093f21d0cb33ca11edcedb88b`. `EVIDENCE_COMMIT_SHA` se registra en el índice al publicar el expediente actualizado.
+- `SOURCE_CODE_SHA`: `34e97ec11722446a6144ed20b4a52c41f4aae3ca`. `EVIDENCE_COMMIT_SHA` se registra en el índice al publicar el expediente actualizado.
 
 ## Respaldo recuperable previo a documentación y publicación
 
@@ -72,11 +72,13 @@ La ruta histórica `/evaluaciones/{id}/proyeccion-institucional` es un alias de 
 
 Las referencias `Bloque4` y `Bloque6` restantes pertenecen a los servicios de datos relacionales de mitigación y monitoreo. No seleccionan ni crean secciones del formulario. Se preservaron porque el alcance de esta corrección es la cardinalidad/estructura de formularios y no una reconstrucción de los contratos operativos ya aprobados.
 
-El primer commit fuente fue `96593ea803e8d7be105f9bb75fd176a3407a670b`; el ajuste focal de una prueba de validación quedó en `4f2097d1d2b6a9e093f21d0cb33ca11edcedb88b`. El Gate [51866030739](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51866030739) del primer push terminó `FAILURE` durante los analizadores/build: `CampoCanonicoRegistryTests.cs` aún llamaba al helper eliminado `CrearConfiguracionCompleta` (CS0103). El fallo ocurrió antes de las suites; no es evidencia de regresión de producto. La referencia ahora usa `CrearFormularioDePruebaConCamposCanonicos`, fixture sintético de la misma suite que conserva las comprobaciones de catálogo y controles protegidos sin exigir secciones fijas. Esta corrección ya está en `SOURCE_CODE_SHA=4f2097d1d2b6a9e093f21d0cb33ca11edcedb88b`; requiere el Gate del push final. No se ejecutaron pruebas ni compilaciones locales. El paso de exportación física dinámica del Gate base `51858709211` ya había pasado; no se atribuye ese resultado al nuevo SHA.
+El primer commit fuente fue `96593ea803e8d7be105f9bb75fd176a3407a670b`; la referencia del fixture backend se corrigió en `4f2097d1d2b6a9e093f21d0cb33ca11edcedb88b`. En el segundo Gate se descubrió una expectativa distinta que también seguía usando la propiedad retirada `grupo.institucional`; el spec ahora verifica agrupación por categorías actuales y cobertura completa de controles canónicos y genéricos. La última corrección de prueba está en `SOURCE_CODE_SHA=34e97ec11722446a6144ed20b4a52c41f4aae3ca`. No se alteró el runtime/exportador ni se debilitaron pruebas funcionales, matemáticas o de seguridad. No se ejecutaron pruebas ni compilaciones locales.
 
 ## Seguimiento de Quality Gate
 
 - Primer Gate del push: [51866030739](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51866030739), resultado `FAILURE`. Clasificación de alcance/controles: PASS. El job principal falló en el build backend con un único error de compilación de prueba, CS0103; los analizadores alcanzaron el paso, pero suites posteriores no se ejecutaron en ese run. Los avisos existentes del analizador no fueron el error fatal.
 - Corrección: solo la llamada de fixture en `CampoCanonicoRegistryTests.cs`; se mantienen intactas las aserciones de publicación, fuente vinculada, campos protegidos y fórmulas. No se cambiaron implementaciones de runtime ni pruebas matemáticas/seguridad.
-- Verificación local prohibida y no ejecutada. El Gate definitivo del nuevo HEAD publicado está pendiente. No repetir pruebas aprobadas aparte del workflow requerido por el cambio; no cancelar ni despachar workflows manuales.
-- `SOURCE_CODE_SHA=4f2097d1d2b6a9e093f21d0cb33ca11edcedb88b`; commit de evidencia/index final se registrará en `INDEX.json` al cerrar publicación y readback.
+- Segundo Gate: [51866791984](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/51866791984), `FAILURE` en la cobertura frontend. El build Release pasó; backend: 1685 PASS, 19 SKIP, 0 FAIL; E2E: 111 PASS, 7 SKIP; auditorías npm: cero vulnerabilidades; la certificación física PDF/Excel pasó. Angular reportó TS2339 dos veces en `form-builder-palette.component.spec.ts` (líneas 271/280 del checkout de CI): el test consultaba `grupo.institucional`, propiedad que el modelo de grupos ya no expone desde la eliminación del agrupamiento fijo. El error fue de compilación de la prueba, no del componente/runtime.
+- Corrección: solo el spec de la paleta. La aserción ahora comprueba claves de categoría, membresía de cada control en su categoría, presencia única de identidades canónicas y conservación de los controles genéricos. Mantiene las comprobaciones del inventario de campos existentes. No restaura bloques institucionales ni cambia comportamiento de producto.
+- Pruebas locales prohibidas y no ejecutadas. El nuevo Gate del HEAD publicado está pendiente. No se despacharon workflows manuales ni se cancelaron ejecuciones.
+- `SOURCE_CODE_SHA=34e97ec11722446a6144ed20b4a52c41f4aae3ca`; commit de evidencia/index final se registrará en `INDEX.json` después del nuevo push/readback.
