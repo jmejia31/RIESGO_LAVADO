@@ -1235,7 +1235,7 @@ test('Bloque 6 guarda observaciones por capability y las rehidrata desde el GET 
   await page.getByRole('button', { name: 'Monitoreo', exact: true }).click();
   const evaluationSelector = page.getByRole('combobox', { name: 'Evaluación' });
   await evaluationSelector.click();
-  await page.getByRole('option', { name: /#20/ }).click();
+  await page.getByRole('option', { name: 'Evaluación ID: 20 · Riesgo ID: 7 · Aprobada', exact: true }).click();
   const area = page.getByRole('textbox', { name: 'Observaciones del Área' });
   await expect(area).toHaveValue('Área inicial');
   await area.fill('Área persistida por capability');
@@ -1267,7 +1267,7 @@ test('Bloque 6 guarda observaciones por capability y las rehidrata desde el GET 
   await page.reload();
   await page.getByRole('button', { name: 'Monitoreo', exact: true }).click();
   await page.getByRole('combobox', { name: 'Evaluación' }).click();
-  await page.getByRole('option', { name: /#20/ }).click();
+  await page.getByRole('option', { name: 'Evaluación ID: 20 · Riesgo ID: 7 · Aprobada', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Observaciones del Área' })).toHaveValue('Área persistida por capability');
   await expect(page.getByRole('textbox', { name: 'Observaciones UGR' })).toHaveValue('UGR persistida por capability');
 });
@@ -1901,7 +1901,7 @@ test('UAT registra control, efectividad, plan y actividad', async ({ page }) => 
   await page.getByRole('button', { name: 'Mitigación', exact: true }).click();
   const selectorEvaluacionMitigacion = page.getByRole('combobox', { name: 'Evaluación', exact: true });
   await selectorEvaluacionMitigacion.click();
-  await page.getByRole('option', { name: /#20 · Riesgo 7 · Borrador/ }).click();
+  await page.getByRole('option', { name: 'Evaluación ID: 20 · Riesgo ID: 7 · Borrador', exact: true }).click();
 
   // Control is edited in its existing institutional modal, not in the underlying grid.
   await page.getByRole('button', { name: 'Nuevo control' }).click();
@@ -1981,7 +1981,7 @@ test('UAT registra alerta y automonitoreo operativo', async ({ page }) => {
   await page.getByRole('button', { name: 'Monitoreo', exact: true }).click();
   const selectorEvaluacionMonitoreo = page.getByRole('combobox', { name: 'Evaluación', exact: true });
   await selectorEvaluacionMonitoreo.click();
-  await page.getByRole('option', { name: /#20 · Riesgo 7 · Borrador/ }).click();
+  await page.getByRole('option', { name: 'Evaluación ID: 20 · Riesgo ID: 7 · Borrador', exact: true }).click();
   await page.getByRole('button', { name: 'Nueva señal de alerta' }).click();
   const alertaModal = page.locator('dialog[aria-labelledby="titulo-modal-alerta"]');
   await expect(alertaModal).toBeVisible();
@@ -2125,7 +2125,7 @@ test('UAT proyecta planes y actividades persistidos con la estructura dinámica 
   await page.getByRole('button', { name: 'Mitigación', exact: true }).click();
   const evaluationPicker = page.getByRole('combobox', { name: 'Evaluación', exact: true });
   await evaluationPicker.click();
-  await page.getByRole('option', { name: /#20 · Riesgo 7 · Borrador/ }).click();
+  await page.getByRole('option', { name: 'Evaluación ID: 20 · Riesgo ID: 7 · Borrador', exact: true }).click();
 
   const planModal = page.locator('dialog[aria-labelledby="titulo-modal-plan"]');
   const activityModal = page.locator('dialog[aria-labelledby="titulo-modal-actividad"]');
@@ -2185,7 +2185,7 @@ test('UAT proyecta planes y actividades persistidos con la estructura dinámica 
   await page.getByRole('button', { name: 'Matriz y evaluaciones', exact: true }).click();
   await page.getByRole('button', { name: 'Mitigación', exact: true }).click();
   await evaluationPicker.click();
-  await page.getByRole('option', { name: /#20 · Riesgo 7 · Borrador/ }).click();
+  await page.getByRole('option', { name: 'Evaluación ID: 20 · Riesgo ID: 7 · Borrador', exact: true }).click();
   await page.getByRole('button', { name: 'Editar plan y actividades' }).first().click();
   await expect(page.locator('#plan-recursos')).toHaveValue('Personal especializado y herramienta de monitoreo');
   await expect(page.locator('#plan-responsables')).toHaveValue('Unidad de Cumplimiento y Jefatura Operativa');

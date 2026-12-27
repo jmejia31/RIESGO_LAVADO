@@ -742,7 +742,7 @@ test('el detalle de evaluación presenta solo las secciones y resultados persist
   }
   await expect(detail.locator('[data-dynamic-field="area_principal"]')).toContainText('Cumplimiento');
   await expect(detail.locator('[data-dynamic-field="frecuencia_residual_aux"]')).toContainText('0');
-  await expect(detail.locator('[data-dynamic-field="resultado_nulo"]')).toContainText('Sin valor');
+  await expect(detail.locator('[data-dynamic-field="resultado_nulo"]')).toContainText('Sin dato registrado');
   const persistedCalculations = detail.locator('[data-dynamic-calculations]');
   await expect(persistedCalculations).toBeVisible();
   await expect(persistedCalculations).toContainText('Frecuencia residual auxiliar');
