@@ -8958,3 +8958,9 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Verificación:** `git diff --check` PASS. Ninguna prueba, compilación, instalación o validación visual local. Pruebas focales añadidas para GitHub Actions; Gate del push coordinado aún pendiente y resultados finales pendientes de lectura remota.
 - **Expediente:** [`ISSUE-66-P14-REMANENTES-2026-12-27`](../certificaciones/ISSUE-66-P14-REMANENTES-2026-12-27/expediente.md); `docs/certificaciones/INDEX.json` se actualiza con el mismo delta.
 - **Continuidad:** `P14_CLOSED=NO`; UAT Javier y revisión CHAT pendientes; P15/P16/P17 `NOT_STARTED`. Sin cambios a `main`, producción, DNP_IHSS, datos institucionales ni históricos. Pendiente un push selectivo único, readback de SHA/expediente/índice y observación del Gate del SHA efectivo.
+
+## ACTUALIZACIÓN — COD — Gate inicial P14 remanentes y corrección (2026-12-27 09:35 -06:00)
+
+- El push único inicial publicó `f3f032fd515cbc2524101878e64695654a633276`; remoto verificado. El Quality Gate [52130503777](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52130503777) quedó rojo por dos errores de compilación `CS0103`: `InstitutionalProjectionReadRepository.cs` carecía del `using` para `TextoVisibleUtf8Normalizer` en `RL.API.Features.MatricesRiesgos.Domain`.
+- Se corrigió solo el import, commit `598f0b61035c3d898bd1556241aaa87f92bfe2eb`; no se ejecutaron pruebas/builds locales. Publicación y Quality Gate del SHA corregido pendientes. El resultado no certifica las regresiones focales ni el Gate.
+- P14 sigue abierta; UAT de Javier y revisión CHAT pendientes. P15–P17 no iniciados. Se conservaron los archivos no rastreados ajenos fuera del stage.

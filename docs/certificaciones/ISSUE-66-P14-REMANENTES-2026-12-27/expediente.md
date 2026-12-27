@@ -4,9 +4,9 @@
 - **Orden aplicada:** [comment 8122522731](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8122522731).
 - **Rama:** `desarrollo`.
 - **BASE_SHA:** `3e21d012f1f2ae183b17b2e9dff2bc870d450a22`.
-- **SOURCE_CODE_SHA:** `40c1a331506f700054e7fcea34ee8eb971dec308` (commit local que contiene el delta de código; el push y la verificación remota se documentan en el comentario final de la Issue).
+- **SOURCE_CODE_SHA:** `598f0b61035c3d898bd1556241aaa87f92bfe2eb` (delta funcional más el `using` de dominio requerido por CI; push y verificación remota se documentan en el comentario final de la Issue).
 - **EVIDENCE_COMMIT_SHA:** se identifica en el comentario final de la Issue; el expediente no se atribuye su propio SHA.
-- **Estado:** `READY_FOR_INDEPENDENT_REVIEW` después del Gate verde; aceptación visual de Javier y revisión independiente de CHAT pendientes. `P14_CLOSED=NO`; P15–P17 no iniciados.
+- **Estado actual:** `GATE_CORRECTION_PENDING`; el primer Gate falló por los errores de compilación detallados abajo. No está listo para revisión final ni certificado hasta que el Gate del SHA corregido pase. UAT Javier y revisión independiente de CHAT pendientes. `P14_CLOSED=NO`; P15–P17 no iniciados.
 
 ## Respaldo y estado inicial
 
@@ -55,6 +55,7 @@ No hubo cambio a la paginación. El expediente anterior P14-R3 H10/H13-B/H13-C y
 - `git diff --check`: PASS; revisión de cambios y rutas afectadas completada.
 - Regresiones añadidas para etiqueta de campo calculado por versión histórica/personalizada y fallback no técnico; proyección del historial ECO y aislamiento EVA/control; extracción física de XLSX/PDF con rótulos, comentario, 4 %, estado activo y monitoreo nulo; detalle dinámico con esas fuentes separadas.
 - No se ejecutaron pruebas, compilaciones, instalaciones, Docker ni pruebas visuales localmente, conforme a la orden. La ejecución requerida es el Quality Gate automático del push coordinado. Su SHA, run y conteos observados se registran en el comentario final de la Issue; hasta entonces no se atribuye PASS a estos nuevos casos.
+- El primer Gate del push, [52130503777](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52130503777), terminó `FAILURE` en el SHA `f3f032fd515cbc2524101878e64695654a633276`. El paso “Validate canonical risk workbook text” ejecutó `dotnet run` y el log identificó dos errores `CS0103` en `InstitutionalProjectionReadRepository.cs`: faltaba importar `RL.API.Features.MatricesRiesgos.Domain`, donde vive `TextoVisibleUtf8Normalizer`. El control de scope pasó; el error impidió que el control de workbook terminara y detuvo los pasos posteriores. Corrección quirúrgica: una directiva `using` en el mismo archivo; no se cambió lógica. El SHA corregido es `598f0b61035c3d898bd1556241aaa87f92bfe2eb`; su Gate queda pendiente de la publicación correctiva y no se declara verde aquí.
 - No se repitieron pruebas aprobadas de H13-B. No se accedió ni escribió Oracle institucional, no se alteraron formularios/recursos/históricos/datos reales, no se modificaron `main`, producción o DNP_IHSS, y no se tocaron filtros, permisos, motor de cálculo ni UAT visual.
 
 ## Enlaces y estado de colaboración
