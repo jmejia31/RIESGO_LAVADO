@@ -613,7 +613,7 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   await expect(monitoringUiPage.getByRole('heading', { name: 'Monitoreo operativo' })).toBeVisible();
   const monitoringEvaluationSelect = monitoringUiPage.getByRole('combobox', { name: 'Evaluación', exact: true });
   await monitoringEvaluationSelect.click();
-  const monitoringEvaluationOption = monitoringUiPage.getByRole('option').filter({ hasText: `#${evaluation.id} ·` });
+  const monitoringEvaluationOption = monitoringUiPage.getByRole('option').filter({ hasText: `Evaluación ID: ${evaluation.id} ·` });
   await expect(monitoringEvaluationOption).toHaveCount(1);
   const matrixBlock6Read = monitoringUiPage.waitForResponse(response =>
     response.request().method() === 'GET'
@@ -897,7 +897,7 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   await expect(pageA.getByRole('heading', { name: 'Monitoreo operativo' })).toBeVisible();
   const pageAMonitoringEvaluationSelect = pageA.getByRole('combobox', { name: 'Evaluación', exact: true });
   await pageAMonitoringEvaluationSelect.click();
-  const pageAMonitoringEvaluationOption = pageA.getByRole('option').filter({ hasText: `#${evaluation.id} ·` });
+  const pageAMonitoringEvaluationOption = pageA.getByRole('option').filter({ hasText: `Evaluación ID: ${evaluation.id} ·` });
   await expect(pageAMonitoringEvaluationOption).toHaveCount(1);
   const pageABlock6Read = pageA.waitForResponse(response =>
     response.request().method() === 'GET'
