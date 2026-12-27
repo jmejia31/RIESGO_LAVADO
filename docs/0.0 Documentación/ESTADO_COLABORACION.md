@@ -8976,3 +8976,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - El Gate [52134854626](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52134854626) pasó el backend (1,687 PASS/19 SKIP) y E2E (111 PASS/7 SKIP), incluidos los labels visibles, pero falló una aserción de `ux-copy-context.regression.spec.ts`: el texto “Sin registros” del historial ECO vacío activó el detector de estado vacío genérico.
 - Reemplazado solo por “No se ha registrado efectividad para este control.”; guardrail sin cambios. Commit fuente `8e52475bd0f3c3cbcb509c9e83a1a8fe8b818b57`; sin pruebas locales. Gate final pendiente.
 - P14 abierta, UAT Javier y revisión CHAT pendientes; P15–P17 no iniciados.
+
+## ACTUALIZACIÓN — COD — Gate final P14 remanentes (2026-12-27 10:54 -06:00)
+
+- HEAD remoto `desarrollo`: `7f917da5a291c5fd5102eafd347a7c0a8b8149be`; lectura remota coincide. Quality Gate [52137760895](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52137760895) terminó `SUCCESS` en ese SHA.
+- Control de alcance y job principal: 58/58 pasos PASS. Backend 1,687 PASS/19 SKIP/0 FAIL; Angular 115 archivos y 1,378 pruebas PASS; E2E 111 PASS/7 SKIP; auditoría npm completa, cero vulnerabilidades; contratos PDF/Excel y Oracle XE desechable PASS.
+- Corrección contextual del empty state pasó sin tocar el guardrail. H13-B se reutilizó desde Gate previo verde con 201 registros sintéticos y dos páginas.
+- Expediente, INDEX y SHA-256 reflejan el Gate y resultados; bitácora actualizada. Sin pruebas, compilación ni UAT visual local. Sin acceso/escrituras Oracle institucionales. No cambios en main, producción o DNP_IHSS.
+- **Continuidad:** P14 abierta, UAT Javier y revisión independiente CHAT pendientes; P15–P17 no iniciados. Archivos locales ajenos preservados fuera del stage.

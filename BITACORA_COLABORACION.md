@@ -16518,3 +16518,12 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - **Gate observado:** [52134854626](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52134854626), SHA `93583fcba7e77d7c4b9f1eb9342d2bbce282221e`, terminó `FAILURE` por un hallazgo del guardrail `ux-copy-context.regression.spec.ts`. Conteos: Angular 1,377 PASS/1 FAIL; backend 1,687 PASS/19 SKIP; E2E 111 PASS/7 SKIP. Los E2E de etiquetas del Gate anterior ya pasaron.
 - **Causa/corrección:** el estado vacío de historial de efectividad decía `Sin registros`, frase genérica detectada por el guardrail. Se cambió solo por “No se ha registrado efectividad para este control.”, preservando el tratamiento de historial ausente y sin relajar el guardrail. Commit fuente `8e52475bd0f3c3cbcb509c9e83a1a8fe8b818b57`; `git diff --check` PASS. No pruebas locales.
 - **Continuidad:** Gate final del SHA corregido y readback pendientes; evidencia/índice/bitácora/estado actualizados. P14 abierta, CHAT/UAT Javier pendientes, P15–P17 no iniciados.
+
+## 2026-12-27 10:54 -06:00 — COD — Gate final de remanentes P14
+
+- **HEAD remoto verificado:** `7f917da5a291c5fd5102eafd347a7c0a8b8149be` en `origin/desarrollo`; Gate [52137760895](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52137760895) sobre el mismo SHA concluyó `SUCCESS`.
+- **Resultados CI:** control de alcance PASS; job principal 58/58 pasos PASS; backend 1,687 PASS, 19 SKIP, 0 FAIL; Angular 115 archivos/1,378 pruebas PASS; E2E 111 PASS/7 SKIP; npm audit de árbol completo: cero vulnerabilidades. Dynamic PDF/Excel parity y Oracle XE desechable PASS.
+- **Delta final:** el guardrail UX permanece intacto; el estado vacío ECO usa copy contextual. Corrección de código en `8e52475bd0f3c3cbcb509c9e83a1a8fe8b818b57`; el Gate pasó también sobre el commit de evidencia `7f917da5a291c5fd5102eafd347a7c0a8b8149be`.
+- **Documentación:** expediente, índice y manifiesto SHA-256, bitácora y estado vivo actualizados. `git diff --check` PASS. Sin pruebas, compilación ni visual UAT local.
+- **Reutilización:** H13-B conserva la evidencia sintética verde 201/2 páginas de `51883289765` y `51886251104`, sin datos de Oracle institucional.
+- **Límites/continuidad:** Oracle institucional no consultado ni modificado; no hubo cambios en `main`, producción o DNP_IHSS. P14 sigue abierta; CHAT review y UAT Javier pendientes. P15–P17 no iniciados. Los archivos untracked ajenos siguen preservados.
