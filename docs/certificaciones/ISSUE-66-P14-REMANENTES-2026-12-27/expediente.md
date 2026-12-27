@@ -1,0 +1,68 @@
+# Issue #66 — P14, remanentes focales de UAT (2026-12-27)
+
+- **Autor:** COD.
+- **Orden aplicada:** [comment 8122522731](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8122522731).
+- **Rama:** `desarrollo`.
+- **BASE_SHA:** `3e21d012f1f2ae183b17b2e9dff2bc870d450a22`.
+- **SOURCE_CODE_SHA:** `40c1a331506f700054e7fcea34ee8eb971dec308` (commit local que contiene el delta de código; el push y la verificación remota se documentan en el comentario final de la Issue).
+- **EVIDENCE_COMMIT_SHA:** se identifica en el comentario final de la Issue; el expediente no se atribuye su propio SHA.
+- **Estado:** `READY_FOR_INDEPENDENT_REVIEW` después del Gate verde; aceptación visual de Javier y revisión independiente de CHAT pendientes. `P14_CLOSED=NO`; P15–P17 no iniciados.
+
+## Respaldo y estado inicial
+
+- `origin/desarrollo` y HEAD local se verificaron en `3e21d012f1f2ae183b17b2e9dff2bc870d450a22`; se recibió con `git pull --ff-only` sin divergencia.
+- Respaldo remoto previo al cambio: [`respaldo/issue-66-p14-remanentes-20261227-3e21d012`](https://github.com/jmejia31/RIESGO_LAVADO/tree/respaldo/issue-66-p14-remanentes-20261227-3e21d012), confirmado por `git ls-remote` en el SHA base.
+- Bundle local completo con 61 refs: `git bundle verify` pasó y se restauró en un clon temporal en el mismo SHA. SHA-256: `423AA8D2F6C4682A9AEA378A6B555DF17F61BAC43E396F58B4A40C4E191A5B52`.
+- El archivo separado de entradas sin seguimiento se verificó mediante manifiesto de tamaños y SHA-256 antes/después (658 entradas; 69.010 archivos/symlinks). SHA-256 del archivo: `53A18BCCA1A60FBD326E95804806334B6BD5A773E0C406DE068E6BFEBDDD1354`. Permanece en custodia local y no se publicó.
+- No había un workflow de Quality Gate en ejecución antes de preparar el cambio. Los Gates anteriores `51883289765` y `51886251104` estaban completados en verde.
+
+## Diagnóstico y corrección
+
+### Etiquetas visibles
+
+El resumen persistido de cálculos conserva claves estables, pero el detalle las usaba directamente como rótulos. El mapper dinámico también permitía que una clave/ID técnico usado como etiqueta cayera al usuario. Ahora toma primero la etiqueta declarada por la definición exacta de la versión; si esta es técnica, utiliza los metadatos del campo canónico gobernado. Cuando no hay etiqueta verificable presenta `Campo sin etiqueta visible` en el detalle y `Resultado calculado` para una entrada persistida que no resuelve a un campo. Las claves internas, valores, definición histórica y trazabilidad permanecen intactos.
+
+PDF y Excel aplican el mismo resolvedor al encabezado de resultados persistidos. Los campos de la estructura variable continúan usando las etiquetas y valores visibles de la proyección de la familia y versión seleccionadas. No se añadieron contratos de 82 campos/seis bloques, capitalización heurística ni catálogo rígido.
+
+### Efectividad, estado y fuentes independientes
+
+La fuente del registro manual de efectividad es `RL_MR_EVALUACIONES_CONTROL` (`ECO_EFECTIVIDAD`, `ECO_COMENTARIO`), ligada a su control por `ECO_CONTROL_ID`. El estado operativo del control y los datos de monitoreo proceden de `RL_MR_CONTROLES_RIESGO` (`CON_ESTADO`, `CON_ESTADO_MONITOREO`, `CON_EFECTIVIDAD_MONITOREO`). La lectura anterior proyectaba el control y sus campos de monitoreo, pero no el historial ECO; por eso podía perderse el 4 % y su comentario en la vista dinámica/exportación, aunque la consulta de Mitigación tuviera el registro. Que los campos de monitoreo sean `NULL` no invalida una efectividad manual registrada.
+
+La lectura por lote ahora incluye el historial ECO por identidad de control y evaluación, ordenado por `ECO_ID` descendente; conserva cada registro. El detalle muestra el control preventivo, su automatización manual, estado activo, historial de efectividad y comentario por separado de estado/efectividad de monitoreo. Excel/PDF exportan la historia manual con sus rótulos, valor y procedencia, y conservan de forma separada estado y efectividad de monitoreo. El exportador comprueba que cada historial pertenezca al EVA y control exportados. No se copian valores entre fuentes, no se rellenan nulos con cero/activo, no se recalcula ni modifica historial.
+
+La mención de EVA #117 y su 4 % proviene de la evidencia UAT de Javier. No se leyó Oracle institucional ni se verificaron sus filas directamente. Los nuevos casos reproducibles usan fixtures sintéticos aislados: EVA A con control activo, 4 % y comentario, monitoreo nulo; EVA B conserva su propia efectividad distinta. El test existente de Oracle XE compara el fingerprint antes/después y no se conecta a datos institucionales.
+
+### Paginación H13-B reutilizada
+
+No hubo cambio a la paginación. El expediente anterior P14-R3 H10/H13-B/H13-C ya registra la prueba sintética de 201 elementos, dos páginas, recepción del último registro, identidad/continuidad y rechazo de páginas incompletas/duplicadas, fallidas o con contexto inconsistente. Sus Gates `51883289765` y `51886251104` se confirmaron completados en verde antes de esta intervención. Se reutiliza esa evidencia y no se insertan registros reales ni se repite la suite de paginación.
+
+## Archivos fuente del delta
+
+- `backend/RL.API/Features/MatricesRiesgos/Contracts/DynamicEvaluationProjectionDtos.cs`
+- `backend/RL.API/Features/MatricesRiesgos/Persistence/DynamicEvaluationProjectionReadRepository.cs`
+- `backend/RL.API/Features/MatricesRiesgos/Persistence/InstitutionalProjectionReadRepository.cs`
+- `backend/RL.API/Features/MatricesRiesgos/Application/DynamicEvaluationProjectionMapper.cs`
+- `backend/RL.API/Features/MatricesRiesgos/Application/MatricesRiesgosReportExportService.cs`
+- `frontend/rl-app/src/app/features/admin/matrices-riesgos/models/dynamic-evaluation-projection.models.ts`
+- `frontend/rl-app/src/app/features/admin/matrices-riesgos/components/evaluacion-detalle-dinamico/evaluacion-detalle-dinamico.component.ts`
+- `backend/RL.API.Tests/Features/MatricesRiesgos/DynamicEvaluationProjectionTests.cs`
+- `backend/RL.API.Tests/Features/MatricesRiesgos/InstitutionalProjectionOracleIntegrationTests.cs`
+- `backend/RL.API.Tests/Features/MatricesRiesgos/MatricesRiesgosP12DynamicExportTests.cs`
+- `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.p07-detalle-dinamico.spec.ts`
+
+## Verificación
+
+- `git diff --check`: PASS; revisión de cambios y rutas afectadas completada.
+- Regresiones añadidas para etiqueta de campo calculado por versión histórica/personalizada y fallback no técnico; proyección del historial ECO y aislamiento EVA/control; extracción física de XLSX/PDF con rótulos, comentario, 4 %, estado activo y monitoreo nulo; detalle dinámico con esas fuentes separadas.
+- No se ejecutaron pruebas, compilaciones, instalaciones, Docker ni pruebas visuales localmente, conforme a la orden. La ejecución requerida es el Quality Gate automático del push coordinado. Su SHA, run y conteos observados se registran en el comentario final de la Issue; hasta entonces no se atribuye PASS a estos nuevos casos.
+- No se repitieron pruebas aprobadas de H13-B. No se accedió ni escribió Oracle institucional, no se alteraron formularios/recursos/históricos/datos reales, no se modificaron `main`, producción o DNP_IHSS, y no se tocaron filtros, permisos, motor de cálculo ni UAT visual.
+
+## Enlaces y estado de colaboración
+
+- `GITHUB_EVIDENCE_INDEX_URL`: [docs/certificaciones/INDEX.json](https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/INDEX.json).
+- `GITHUB_SIGNOFF_URL`: [Issue #66](https://github.com/jmejia31/RIESGO_LAVADO/issues/66).
+- `GITHUB_REMOTE_VERIFIED`: SHA, expediente y manifiesto se confirman por lectura de GitHub tras el push; detalle en el comentario final.
+- `SECURITY_SCAN`: resultado del Quality Gate requerido, comunicado en el comentario final; no se declara escaneo local.
+- `REVIEW_READY`: revisión CHAT y UAT Javier pendientes. P14 sigue abierta.
+
+**Límite de esta entrega:** corrección del contrato de etiqueta y recuperación/presentación de efectividad manual ya persistida; no demuestra consulta de filas reales de EVA #117. La confirmación visual/funcional final pertenece a Javier. No iniciar P15, P16 ni P17.
