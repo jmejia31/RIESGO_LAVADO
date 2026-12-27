@@ -6,14 +6,14 @@
 - Autor: COD.
 - Rama autorizada: `desarrollo`.
 - `BASE_SHA`: `e619cfab9d05bbe1118730e6436832be0c1004a2`.
-- `SOURCE_CODE_SHA`: `106ddcc4fcd6cebd9c782aeb4d1f5e3f8d48907a`.
+- `SOURCE_CODE_SHA`: `66e730358105306e07aa4b310babdeb705998e9d`.
 - `EVIDENCE_COMMIT_SHA`: el commit documental que contiene este expediente; el SHA exacto se registrará en el comentario final de Issue #66.
-- `QUALITY_GATE`: pendiente de GitHub Actions para el push del cambio. El último resultado observado antes de este delta fue [run 52141537277, success](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52141537277), sobre el baseline, no sobre este código.
-- `GITHUB_REMOTE_VERIFIED`: pendiente del push y readback.
+- `QUALITY_GATE`: primer intento [run 52162739921](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52162739921), `failure` en `f91218c577cc63cc769ba70a95dbd6f02d5059f9`; corrección fuente `66e730358105306e07aa4b310babdeb705998e9d` lista para publicarse. Gate de la corrección pendiente.
+- `GITHUB_REMOTE_VERIFIED`: el primer push fue leído de vuelta en GitHub (`f91218c`); readback del commit correctivo pendiente.
 - `GITHUB_EVIDENCE_INDEX_URL`: [índice de este expediente](INDICE.md).
 - `GITHUB_SIGNOFF_URL`: pendiente del comentario final de entrega en Issue #66.
 - `SECURITY_SCAN`: pendiente del Quality Gate; no se afirma resultado para este SHA.
-- `REVIEW_READY`: `NO — AWAITING_QUALITY_GATE`.
+- `REVIEW_READY`: `NO — AWAITING_CORRECTIVE_QUALITY_GATE`.
 - Estado de fase: `P14_CLOSED=NO`; UAT de Javier y revisión independiente de CHAT pendientes. P15, P16 y P17 no iniciados.
 
 ## Respaldo recuperable previo
@@ -30,6 +30,12 @@ El respaldo fue creado antes de editar y se verificó contra el baseline `e619cf
 - Inventario verificado: 658 rutas, 76,299 entradas archivadas, 69,010 archivos y 1.426 GB. Los archivos ajenos al cambio se preservaron fuera del stage.
 
 ## Causas y correcciones
+
+### Diagnóstico de CI y corrección de compilación
+
+El primer push de código/evidencia activó el Quality Gate [52162739921](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52162739921), sobre `f91218c577cc63cc769ba70a95dbd6f02d5059f9`. El job de control de alcance concluyó `success`. El job principal pasó los controles previos; .NET reportó 1,687 PASS, 19 SKIP, 0 FAIL (1,706 total). El paso `Run repository quality gates` falló al compilar Angular con `TS2339: Property 'catalogoCodigo' does not exist on type 'CampoFormulario'` en `dynamic-field-renderer.component.ts:692`. La causa fue una referencia a una propiedad inexistente en el modelo; el contrato define `codigoCatalogo`. El fallo impidió atribuir un resultado Angular/E2E a esa ejecución.
+
+La corrección focal quedó en `66e730358105306e07aa4b310babdeb705998e9d`: se cambió la lectura al miembro vigente `codigoCatalogo` y se añadió una regresión que verifica que, si el catálogo configurado no entrega etiqueta, se muestre `Etiqueta no disponible` y no se filtre la clave técnica. No se debilitó el renderer ni se cambió el contrato. `git show --check` pasó; no se ejecutaron pruebas ni compilaciones localmente. El nuevo Gate automático de Actions, posterior al push correctivo, sigue pendiente.
 
 1. **Claves visibles en interfaces y reportes.** Algunas vistas mostraban el código del catálogo o el estado persistido sin una etiqueta; los exportadores imprimían códigos de estado, tablas internas y nombres/hash de IDs en títulos o pestañas. Se usan etiquetas de catálogos y estados ya definidos. Los valores desconocidos se presentan como `Etiqueta no disponible` o `Estado no disponible`, sin mostrar una clave como si fuera nombre. Los encabezados de identificación son explícitos (`Evaluación ID`, `Familia ID`, etc.); las hojas usan el nombre de familia y número de versión.
 2. **Porcentajes y ausencia.** La conversión visual no separaba de forma uniforme `null`, valor no disponible y cero. Ahora el formato compartido conserva `0%`, presenta `4%`, devuelve ausencia registrada para `null` y `Dato no disponible` para `undefined`, tipos inválidos, `NaN`, infinito o cadenas no finitas. Los exportadores aplican la misma protección a valores dinámicos y resúmenes persistidos; no convierten errores en cero.
@@ -73,7 +79,7 @@ Las pruebas cambiadas agregan cobertura de PDF/XLSX físicos, encabezados y nomb
 - Ejecutado en esta intervención: `git diff --check` y `git diff --cached --check`, ambos sin errores de whitespace. Git emitió avisos de conversión CRLF para archivos de trabajo; no indican errores de patch.
 - No ejecutado por instrucción: pruebas Angular o .NET, compilación, instalación, E2E, Playwright, Docker, Oracle XE, pruebas visuales o conexión/escritura a Oracle institucional.
 - A ejecutar en Actions: suites afectadas y todos los controles obligatorios del workflow `Quality Gates`. No se iniciará `workflow_dispatch`, ni se repetirá manualmente ninguna suite.
-- Estado de evidencia de este SHA: pendiente. Los resultados, conteos reales, run URL, SHA remoto y `GITHUB_REMOTE_VERIFIED` se publicarán en el comentario final de Issue #66 después de leer el resultado del workflow.
+- Estado de evidencia: primer Gate rojo registrado arriba; el Gate del `SOURCE_CODE_SHA` corregido está pendiente. Tras leerlo se actualizarán el índice y la entrega de Issue #66 con su resultado real; este expediente no certifica P14.
 
 ## Límites y recuperación
 
