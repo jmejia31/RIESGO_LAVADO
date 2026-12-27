@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalCatalogCode, canonicalCatalogSelectOptions, canonicalCatalogSnapshot, canonicalMonitoringEffectivenessOptions, canonicalRiskLevelLabel, canonicalRiskResponseKey, canonicalRiskResponseLabel, catalogoCanonicoCompatibleConCampo, normalizeCatalogKey } from './matrices-riesgos-catalogos-canonicos';
+import { canonicalCatalogCode, canonicalCatalogLabel, canonicalCatalogSelectOptions, canonicalCatalogSnapshot, canonicalMonitoringEffectivenessOptions, canonicalOperationalStatusLabel, canonicalRiskLevelLabel, canonicalRiskResponseKey, canonicalRiskResponseLabel, catalogoCanonicoCompatibleConCampo, formatInstitutionalPercentage, normalizeCatalogKey, normalizeInstitutionalVisibleValue } from './matrices-riesgos-catalogos-canonicos';
 
 describe('matrices-riesgos-catalogos-canonicos', () => {
   it('normaliza una identidad de catálogo con trim y mayúsculas invariantes', () => {
@@ -50,6 +50,28 @@ describe('matrices-riesgos-catalogos-canonicos', () => {
       { value: 0, label: 'Inefectivo' }, { value: 30, label: 'Razonable' },
       { value: 50, label: 'Parcialmente Efectivo' }, { value: 85, label: 'Moderado' }, { value: 90, label: 'Alta Efectividad' }
     ]);
+  });
+
+  it('resuelve etiquetas visibles desde los catálogos y estados institucionales exactos', () => {
+    expect(canonicalCatalogLabel('CONTROL_TYPE', 'PREVENTIVO')).toBe('Preventivo');
+    expect(canonicalCatalogLabel('CONTROL_AUTOMATION', 'AUTOMATICO')).toBe('Automatizado');
+    expect(canonicalCatalogLabel('MONITORING_CONTROL_STATUS', 'REQUIERE_ACTUALIZACIÓN')).toBe('Requiere actualización');
+    expect(canonicalOperationalStatusLabel('EN_PROCESO')).toBe('En proceso');
+    expect(canonicalOperationalStatusLabel('PUBLISHED')).toBe('Publicada');
+    expect(canonicalOperationalStatusLabel('APROBADA')).toBe('Aprobada');
+    expect(canonicalOperationalStatusLabel('estado-desconocido')).toBeNull();
+  });
+
+  it('presenta porcentajes finitos, conserva cero y distingue ausencia de valor inválido', () => {
+    expect(formatInstitutionalPercentage(4)).toBe('4%');
+    expect(formatInstitutionalPercentage(0)).toBe('0%');
+    expect(formatInstitutionalPercentage(null)).toBeNull();
+    expect(formatInstitutionalPercentage(undefined)).toBe('Dato no disponible');
+    expect(formatInstitutionalPercentage(Number.NaN)).toBe('Dato no disponible');
+    expect(formatInstitutionalPercentage(Number.POSITIVE_INFINITY)).toBe('Dato no disponible');
+    expect(normalizeInstitutionalVisibleValue('NaN%')).toBe('Dato no disponible');
+    expect(normalizeInstitutionalVisibleValue('Infinity %')).toBe('Dato no disponible');
+    expect(normalizeInstitutionalVisibleValue('4%')).toBe('4%');
   });
 
   it('expone el snapshot institucional AREA con clave técnica y dbKey separados', () => {

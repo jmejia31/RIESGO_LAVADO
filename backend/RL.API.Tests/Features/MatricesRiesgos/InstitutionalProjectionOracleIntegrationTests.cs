@@ -1915,13 +1915,13 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                     XDocument workbook = XDocument.Load(archive.GetEntry("xl/workbook.xml")!.Open());
                     string[] sheetNames = workbook.Descendants(spreadsheet + "sheet")
                         .Select(sheet => (string?)sheet.Attribute("name") ?? string.Empty).ToArray();
-                    Assert.Contains(sheetNames, name => name.StartsWith("Relaciones_CONTROL_", StringComparison.Ordinal));
-                    Assert.Contains(sheetNames, name => name.StartsWith("Relaciones_PLAN_", StringComparison.Ordinal));
-                    Assert.Contains(sheetNames, name => name.StartsWith("Relaciones_ACTIVIDAD_", StringComparison.Ordinal));
-                    Assert.Contains(sheetNames, name => name.StartsWith("Relaciones_AUTOMONITOREO_", StringComparison.Ordinal));
-                    Assert.Contains(sheetNames, name => name.StartsWith("Relaciones_ALERTA_", StringComparison.Ordinal));
-                    Assert.Contains(sheetNames, name => name.StartsWith("Relaciones_CONTROL_MONITOREO_", StringComparison.Ordinal));
-                    Assert.Contains(sheetNames, name => name.StartsWith("Relaciones_EVIDENCIA_CONTROL_", StringComparison.Ordinal));
+                    Assert.Contains(sheetNames, name => name.StartsWith("Relaciones Control", StringComparison.Ordinal));
+                    Assert.Contains(sheetNames, name => name.StartsWith("Relaciones Plan de mitigación", StringComparison.Ordinal));
+                    Assert.Contains(sheetNames, name => name.StartsWith("Relaciones Actividad", StringComparison.Ordinal));
+                    Assert.Contains(sheetNames, name => name.StartsWith("Relaciones Automonitoreo", StringComparison.Ordinal));
+                    Assert.Contains(sheetNames, name => name.StartsWith("Relaciones Señal de alerta", StringComparison.Ordinal));
+                    Assert.Contains(sheetNames, name => name.StartsWith("Relaciones Seguimiento de", StringComparison.Ordinal));
+                    Assert.Contains(sheetNames, name => name.StartsWith("Relaciones Evidencia de", StringComparison.Ordinal));
                     string v1Sheet = ReadZipEntryText(archive, "xl/worksheets/sheet2.xml");
                     string v2Sheet = ReadZipEntryText(archive, "xl/worksheets/sheet3.xml");
                     Assert.Contains("Estado V1", v1Sheet, StringComparison.Ordinal);
@@ -1939,7 +1939,10 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                     Assert.Contains("Control A", relationXml, StringComparison.Ordinal);
                     Assert.Contains("Prueba de llenado de formulario 2", relationXml, StringComparison.Ordinal);
                     Assert.Contains("Efectividad registrada (%)", relationXml, StringComparison.Ordinal);
-                    Assert.Contains("Nulo", relationXml, StringComparison.Ordinal);
+                    Assert.Contains("Sin dato registrado", relationXml, StringComparison.Ordinal);
+                    Assert.DoesNotContain("RL_MR_CONTROLES_RIESGO", relationXml, StringComparison.Ordinal);
+                    Assert.DoesNotContain("RL_MR_EVALUACIONES_CONTROL", relationXml, StringComparison.Ordinal);
+                    Assert.DoesNotContain("CONTROL_MONITOREO", relationXml, StringComparison.Ordinal);
                     Assert.Contains("Plan A", relationXml, StringComparison.Ordinal);
                     Assert.Contains("Actividad A1", relationXml, StringComparison.Ordinal);
                     Assert.Contains("ALERTA_A", relationXml, StringComparison.Ordinal);

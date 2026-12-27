@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Xml;
@@ -84,7 +83,7 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
         var usedSheetNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (groups.Count == 0)
         {
-            string[] headers = ["RIE_ID", "EVA_ID", "Código de riesgo", "Estado de evaluación", "Fecha de evaluación"];
+            string[] headers = ["Riesgo ID", "Evaluación ID", "Código de riesgo", "Estado de evaluación", "Fecha de evaluación"];
             IReadOnlyList<object?>[] empty = [["Sin información"]];
             EnsureExcelSheetText("Matriz Consolidada", "Matriz Consolidada de Riesgos", headers, metadata);
             EnsureExcelCellValues("Matriz Consolidada", empty);
@@ -96,10 +95,10 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
         {
             cancellationToken.ThrowIfCancellationRequested();
             group.SheetName = CrearNombreHoja(group.Rows[0].Projection.FamilyName,
-                group.FamilyId, group.VersionId, usedSheetNames);
+                group.Rows[0].Projection.VersionNumber, usedSheetNames);
             IReadOnlyList<DynamicExportField> fields = ObtenerCamposExportables(group.Rows[0].Projection);
             string[] headers = [
-                "RIE_ID", "EVA_ID", "Código de riesgo", "Estado de evaluación", "Fecha de evaluación",
+                "Riesgo ID", "Evaluación ID", "Código de riesgo", "Estado de evaluación", "Fecha de evaluación",
                 .. fields.SelectMany(field => new[] { $"{field.Header} — Valor", $"{field.Header} — Presentación", $"{field.Header} — Estado" })
             ];
             List<IReadOnlyList<object?>> rows = new(group.Rows.Count);
@@ -113,7 +112,7 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
                     row.RiesgoId.ToString(CultureInfo.InvariantCulture),
                     row.EvaluacionId.ToString(CultureInfo.InvariantCulture),
                     row.CodigoRiesgo,
-                    row.EstadoEvaluacion,
+                    MatrizRiesgosCatalogoCanonico.ObtenerEtiquetaEstadoEvaluacion(row.EstadoEvaluacion),
                     row.FechaEvaluacion
                 ];
                 foreach (DynamicExportField field in rowFields)
@@ -125,7 +124,7 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
                 }
                 rows.Add(values);
             }
-            string title = $"{group.Rows[0].Projection.FamilyName} — {group.Rows[0].Projection.VersionCode} — campos del formulario";
+            string title = $"{group.Rows[0].Projection.FamilyName} — Versión {group.Rows[0].Projection.VersionNumber} — campos del formulario";
             EnsureExcelLimits(group.SheetName, rows.Count, headers.Length);
             EnsureExcelSheetText(group.SheetName, title, headers, metadata);
             EnsureExcelCellValues(group.SheetName, rows);
@@ -164,14 +163,14 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
         {
             cancellationToken.ThrowIfCancellationRequested();
             DynamicEvaluationProjectionDto first = group.Rows[0].Projection;
-            document.AddSection($"{first.FamilyName} — {first.VersionCode}");
+            document.AddSection($"{first.FamilyName} — Versión {first.VersionNumber}");
             foreach ((RiesgoReporteFilaDto row, DynamicEvaluationProjectionDto projection) in group.Rows)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                document.AddSection($"Evaluación {row.EvaluacionId} — {row.CodigoRiesgo}");
+                document.AddSection($"Evaluación ID {row.EvaluacionId} — Código de riesgo {row.CodigoRiesgo}");
                 document.AddKeyValueGrid([
                     ("Riesgo", projection.RiskName),
-                    ("Estado", row.EstadoEvaluacion),
+                    ("Estado", MatrizRiesgosCatalogoCanonico.ObtenerEtiquetaEstadoEvaluacion(row.EstadoEvaluacion)),
                     ("Fecha de evaluación", row.FechaEvaluacion?.ToString(InstitutionalReportStandard.DateTimeFormat, CultureInfo.InvariantCulture) ?? "Sin fecha")
                 ], preserveLabelCase: true);
                 foreach (DynamicEvaluationSectionDto section in projection.Secciones.OrderBy(item => item.Orden))
@@ -260,7 +259,7 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
         {
             cancellationToken.ThrowIfCancellationRequested();
             group.SheetName = CrearNombreHoja(group.Rows[0].Projection.FamilyName,
-                group.FamilyId, group.VersionId, usedSheetNames);
+                group.Rows[0].Projection.VersionNumber, usedSheetNames);
         }
 
         Dictionary<long, (string SheetName, int DataRow)> rowLocations = groups
@@ -285,12 +284,12 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
                 item.FamiliaNombre,
                 item.EvaVersionId.ToString(CultureInfo.InvariantCulture),
                 item.VersionEtiqueta,
-                projection.VersionState,
+                MatrizRiesgosCatalogoCanonico.ObtenerEtiquetaEstadoVersion(projection.VersionState),
                 projection.VersionCurrent ? "Vigente" : "Histórica",
                 item.RegistradorId.ToString(CultureInfo.InvariantCulture),
                 item.RegistradorNombre,
                 item.FechaRegistro,
-                item.Estado,
+                MatrizRiesgosCatalogoCanonico.ObtenerEtiquetaEstadoEvaluacion(item.Estado),
                 sheetName,
                 dataRow
             ]);
@@ -301,15 +300,15 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
 
         EnsureExcelLimits("Resumen", summaryRows.Count, 17);
         EnsureExcelSheetText("Resumen", "Evaluaciones consolidadas — resumen autorizado",
-            ["EVA_ID", "RIE_ID", "Código de riesgo", "Riesgo", "FAM_ID", "Código de familia",
-                "Familia", "VER_ID", "Versión", "Estado de versión", "Vigencia", "Registrador ID",
+            ["Evaluación ID", "Riesgo ID", "Código de riesgo", "Riesgo", "Familia ID", "Código de familia",
+                "Familia", "Versión ID", "Versión", "Estado de versión", "Vigencia", "Registrador ID",
                 "Registrador", "Fecha de registro", "Estado de evaluación", "Hoja de datos", "Fila de datos"], metadata);
         EnsureExcelCellValues("Resumen", summaryRows);
         workbook.AddSheet(
             "Resumen",
             "Evaluaciones consolidadas — resumen autorizado",
-            ["EVA_ID", "RIE_ID", "Código de riesgo", "Riesgo", "FAM_ID", "Código de familia",
-                "Familia", "VER_ID", "Versión", "Estado de versión", "Vigencia", "Registrador ID",
+            ["Evaluación ID", "Riesgo ID", "Código de riesgo", "Riesgo", "Familia ID", "Código de familia",
+                "Familia", "Versión ID", "Versión", "Estado de versión", "Vigencia", "Registrador ID",
                 "Registrador", "Fecha de registro", "Estado de evaluación", "Hoja de datos", "Fila de datos"],
             summaryRows,
             metadata: metadata);
@@ -319,7 +318,7 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
             cancellationToken.ThrowIfCancellationRequested();
             IReadOnlyList<DynamicExportField> fields = ObtenerCamposExportables(group.Rows[0].Projection);
             string[] headers = [
-                "EVA_ID", "Código de riesgo", "Riesgo", "Registrador ID", "Registrador",
+                "Evaluación ID", "Código de riesgo", "Riesgo", "Registrador ID", "Registrador",
                 "Fecha de registro", "Estado", .. fields.SelectMany(field => new[]
                 {
                     $"{field.Header} — Valor",
@@ -343,7 +342,7 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
                     row.Item.RegistradorId.ToString(CultureInfo.InvariantCulture),
                     row.Item.RegistradorNombre,
                     row.Item.FechaRegistro,
-                    row.Item.Estado
+                    MatrizRiesgosCatalogoCanonico.ObtenerEtiquetaEstadoEvaluacion(row.Item.Estado)
                 ];
                 foreach (DynamicExportField field in rowFields)
                 {
@@ -356,33 +355,31 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
             }
 
             EnsureExcelLimits(group.SheetName, rowsDynamic.Count, headers.Length);
-            string dynamicTitle = $"{group.Rows[0].Projection.FamilyName} — {group.Rows[0].Projection.VersionCode} — campos del formulario";
+            string dynamicTitle = $"{group.Rows[0].Projection.FamilyName} — Versión {group.Rows[0].Projection.VersionNumber} — campos del formulario";
             EnsureExcelSheetText(group.SheetName, dynamicTitle, headers, metadata);
             EnsureExcelCellValues(group.SheetName, rowsDynamic);
             workbook.AddSheet(group.SheetName, dynamicTitle, headers, rowsDynamic,
                 InstitutionalReportOrientation.Landscape, metadata);
         }
 
-        int relationSheetIndex = 0;
         foreach (IGrouping<string, ExportRelatedValue> relationGroup in relatedValues.GroupBy(row => row.EntityType, StringComparer.Ordinal))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            string relationSheetName = CrearNombreHojaRelacion(relationGroup.Key, ++relationSheetIndex, usedSheetNames);
+            string relationSheetName = CrearNombreHojaRelacion(relationGroup.Key, usedSheetNames);
             List<IReadOnlyList<object?>> relationRows = relationGroup.Select(row => (IReadOnlyList<object?>)[
                 row.EvaluationId.ToString(CultureInfo.InvariantCulture),
                 row.EntityId.ToString(CultureInfo.InvariantCulture),
                 row.ParentEntityId?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
                 row.Ordinal,
                 row.FieldKey,
-                row.Value,
-                FormatearValorRelacion(row.Value),
-                row.State,
-                row.Source
+                ResolverValorRelacionadoVisible(row),
+                FormatearValorRelacion(ResolverValorRelacionadoVisible(row)),
+                TraducirEstadoRelacionado(row.State),
+                EtiquetaProcedenciaRelacion(row.Source)
             ]).ToList();
             EnsureExcelLimits(relationSheetName, relationRows.Count, 9);
-            const string relationTitlePrefix = "Relaciones P10 — ";
-            string relationTitle = relationTitlePrefix + relationGroup.Key;
-            string[] relationHeaders = ["EVA_ID", "Entidad ID", "Entidad padre ID", "Orden de exportación", "Campo", "Valor tipado",
+            string relationTitle = "Datos relacionados — " + EtiquetaTipoRelacion(relationGroup.Key);
+            string[] relationHeaders = ["Evaluación ID", "Entidad ID", "Entidad padre ID", "Orden", "Campo", "Valor",
                 "Presentación", "Estado", "Procedencia"];
             EnsureExcelSheetText(relationSheetName, relationTitle, relationHeaders, metadata);
             EnsureExcelCellValues(relationSheetName, relationRows);
@@ -400,16 +397,16 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
                     item.EvaVersionId.ToString(CultureInfo.InvariantCulture),
                     item.VersionEtiqueta,
                     ResolverEtiquetaResultado(proyeccionesDinamicas[item.EvaId], entry.Key),
-                    ConvertJsonValue(entry.Value)
+                    ValorPersistidoExportable(entry.Value)
                 ])).ToList();
         if (calculationRows.Count > 0)
         {
             EnsureExcelLimits("Cálculos", calculationRows.Count, 7);
             EnsureExcelSheetText("Cálculos", "Resultados de cálculo persistidos — sin recálculo",
-                ["EVA_ID", "FAM_ID", "Familia", "VER_ID", "Versión", "Resultado", "Valor persistido"], metadata);
+                ["Evaluación ID", "Familia ID", "Familia", "Versión ID", "Versión", "Resultado", "Valor persistido"], metadata);
             EnsureExcelCellValues("Cálculos", calculationRows);
             workbook.AddSheet("Cálculos", "Resultados de cálculo persistidos — sin recálculo",
-                ["EVA_ID", "FAM_ID", "Familia", "VER_ID", "Versión", "Resultado", "Valor persistido"],
+                ["Evaluación ID", "Familia ID", "Familia", "Versión ID", "Versión", "Resultado", "Valor persistido"],
                 calculationRows, metadata: metadata);
         }
 
@@ -466,18 +463,18 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
             var groupKey = (item.FamiliaId, item.EvaVersionId);
             if (previousGroup != groupKey)
             {
-                document.AddSection($"{projection.FamilyName} — {projection.VersionCode} (FAM_ID {projection.FamilyId}; VER_ID {projection.VersionId})");
+                document.AddSection($"{projection.FamilyName} — Versión {projection.VersionNumber}");
                 previousGroup = groupKey;
             }
 
-            document.AddSection($"Evaluación {item.EvaId} — {projection.RiskCode}");
+            document.AddSection($"Evaluación ID {item.EvaId} — Código de riesgo {projection.RiskCode}");
             document.AddKeyValueGrid(
             [
                 ("Riesgo", projection.RiskName),
                 ("Registrador", item.RegistradorNombre),
                 ("Fecha de registro", item.FechaRegistro.ToString(InstitutionalReportStandard.DateTimeFormat, CultureInfo.InvariantCulture)),
-                ("Estado", item.Estado),
-                ("Estado de versión", projection.VersionState),
+                ("Estado", MatrizRiesgosCatalogoCanonico.ObtenerEtiquetaEstadoEvaluacion(item.Estado)),
+                ("Estado de versión", MatrizRiesgosCatalogoCanonico.ObtenerEtiquetaEstadoVersion(projection.VersionState)),
                 ("Vigencia", projection.VersionCurrent ? "Vigente" : "Histórica"),
                 ("Controles relacionados", projection.DatosComplementarios.ControlesCount.ToString(CultureInfo.InvariantCulture)),
                 ("Planes relacionados", projection.DatosComplementarios.PlanesCount.ToString(CultureInfo.InvariantCulture))
@@ -495,7 +492,7 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
                         values.DisplayValue ?? string.Empty, values.StateLabel);
                 }
                 if (fields.Count > 0)
-                    document.AddTable(["EVA_ID", "Campo", "Valor", "Estado"], fields, [1.2m, 2.2m, 3.6m, 1.2m], 8.5m);
+                    document.AddTable(["Evaluación ID", "Campo", "Valor", "Estado"], fields, [1.2m, 2.2m, 3.6m, 1.2m], 8.5m);
             }
 
             if (projection.ResumenCalculosPersistidos.Count > 0)
@@ -517,12 +514,12 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
                 foreach (IGrouping<string, ExportRelatedValue> relationGroup in relatedGroups)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    document.AddSection(relationGroup.Key);
+                    document.AddSection(EtiquetaTipoRelacion(relationGroup.Key));
                     List<IReadOnlyList<string>> rows = new();
                     foreach (ExportRelatedValue row in relationGroup)
                         AgregarFilasPdfRelacion(rows, row);
                     document.AddTable(
-                        ["EVA_ID", "Entidad ID", "Entidad padre", "Orden de exportación", "Campo", "Valor", "Estado", "Procedencia"],
+                        ["Evaluación ID", "Entidad ID", "Entidad padre ID", "Orden", "Campo", "Valor", "Estado", "Procedencia"],
                         rows, [1.1m, 1.1m, 1.2m, 0.7m, 1.6m, 2.5m, 1.1m, 1.6m], 7.5m);
                 }
             }
@@ -746,13 +743,74 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
         }
     }
 
+    private static object? ResolverValorRelacionadoVisible(ExportRelatedValue relation)
+    {
+        if (relation.Value is double doubleValue && !double.IsFinite(doubleValue)
+            || relation.Value is float singleValue && !float.IsFinite(singleValue))
+            return "Dato no disponible";
+        if (relation.Value is not string value || value.Length == 0) return relation.Value;
+        if (NormalizarValorNumericoNoFinito(value) == "Dato no disponible") return "Dato no disponible";
+
+        string? catalogId = (relation.EntityType, relation.FieldKey) switch
+        {
+            ("CONTROL", "Tipo") or ("CONTROL_MONITOREO", "Tipo") => "CONTROL_TYPE",
+            ("CONTROL", "Automatización") => "CONTROL_AUTOMATION",
+            ("CONTROL", "Estado de monitoreo") or ("CONTROL_MONITOREO", "Estado de monitoreo") => "MONITORING_CONTROL_STATUS",
+            ("AUTOMONITOREO", "Estado de riesgo") => "MONITORING_RISK_STATUS",
+            ("AUTOMONITOREO", "Estado de controles") => "MONITORING_CONTROL_STATUS",
+            _ => null
+        };
+        if (catalogId is not null)
+            return MatrizRiesgosCatalogoCanonico.EsValorValido(catalogId, value)
+                ? MatrizRiesgosCatalogoCanonico.ObtenerEtiqueta(catalogId, value)
+                : "Etiqueta no disponible";
+
+        bool isOperationalState = (relation.EntityType, relation.FieldKey) is
+            ("CONTROL", "Estado") or ("PLAN", "Estado") or ("ACTIVIDAD", "Estado") or ("ALERTA", "Estado");
+        if (!isOperationalState) return relation.Value;
+        return MatrizRiesgosCatalogoCanonico.ObtenerEtiquetaEstadoOperativo(value) ?? "Etiqueta no disponible";
+    }
+
     private static string FormatearValorRelacion(object? value)
     {
-        if (value is null) return "Nulo";
+        if (value is null) return "Sin dato registrado";
         if (value is string text && text.Length == 0) return "Vacío";
         if (value is bool boolean) return boolean ? "Sí" : "No";
         return FormatearObjetoVisible(value);
     }
+
+    private static string TraducirEstadoRelacionado(string state) => state switch
+    {
+        "NULL" => "Sin dato registrado",
+        "EMPTY" => "Vacío",
+        "VALUE" => "Con valor",
+        _ => "Estado no disponible"
+    };
+
+    private static string EtiquetaTipoRelacion(string entityType) => entityType switch
+    {
+        "CONTROL" => "Control",
+        "EFECTIVIDAD_CONTROL" => "Efectividad de control",
+        "PLAN" => "Plan de mitigación",
+        "ACTIVIDAD" => "Actividad",
+        "AUTOMONITOREO" => "Automonitoreo",
+        "ALERTA" => "Señal de alerta",
+        "CONTROL_MONITOREO" => "Seguimiento de control",
+        "EVIDENCIA_CONTROL" => "Evidencia de control",
+        _ => "Relación"
+    };
+
+    private static string EtiquetaProcedenciaRelacion(string source) => source switch
+    {
+        "RL_MR_CONTROLES_RIESGO" => "Control de riesgo",
+        "RL_MR_EVALUACIONES_CONTROL" => "Efectividad de control",
+        "RL_MR_PLANES" => "Plan de mitigación",
+        "RL_MR_ACTIVIDADES" => "Actividad de mitigación",
+        "RL_MR_AUTOMONITOREO" => "Automonitoreo",
+        "RL_MR_SENALES_ALERTA" => "Señal de alerta",
+        "RL_MR_EVIDENCIAS_VINCULOS/RL_MR_EVIDENCIAS" => "Evidencia vinculada",
+        _ => "Fuente no disponible"
+    };
 
     private static string ResolverEtiquetaResultado(DynamicEvaluationProjectionDto projection, string stableKey)
     {
@@ -787,7 +845,7 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
     private static void AgregarFilasPdfRelacion(ICollection<IReadOnlyList<string>> rows, ExportRelatedValue relation)
     {
         string[] fieldParts = DividirTexto(relation.FieldKey, 240);
-        string[] valueParts = DividirTexto(FormatearValorRelacion(relation.Value), 240);
+        string[] valueParts = DividirTexto(FormatearValorRelacion(ResolverValorRelacionadoVisible(relation)), 240);
         int rowCount = Math.Max(fieldParts.Length, valueParts.Length);
         for (int index = 0; index < rowCount; index++)
         {
@@ -800,8 +858,8 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
                 relation.Ordinal.ToString(CultureInfo.InvariantCulture),
                 fieldLabel,
                 index < valueParts.Length ? valueParts[index] : string.Empty,
-                index == 0 ? relation.State : "Continuación",
-                relation.Source
+                index == 0 ? TraducirEstadoRelacionado(relation.State) : "Continuación",
+                EtiquetaProcedenciaRelacion(relation.Source)
             ]);
         }
     }
@@ -859,6 +917,11 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
             return new DynamicFieldValues("No aplica", "No aplica", stateLabel);
 
         object? typed = ConvertJsonValue(field.Valor);
+        if (typed is double doubleValue && !double.IsFinite(doubleValue)
+            || typed is float singleValue && !float.IsFinite(singleValue))
+            return new DynamicFieldValues("Dato no disponible", "Dato no disponible", "Dato no disponible");
+        if (typed is string typedText && NormalizarValorNumericoNoFinito(typedText) == "Dato no disponible")
+            return new DynamicFieldValues("Dato no disponible", "Dato no disponible", "Dato no disponible");
         if (typed is string dateText)
         {
             if (EsCampoSoloFecha(field.Tipo)
@@ -876,18 +939,19 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
             }
         }
 
-        string? display = field.ValorVisible;
+        string? display = NormalizarValorNumericoNoFinito(field.ValorVisible);
         if (display is null)
         {
             display = field.Estado.ToUpperInvariant() switch
             {
-                "NULL" => "Nulo",
+                "NULL" => "Sin dato registrado",
                 "EMPTY" => "Vacío",
                 "NOT_CAPTURED" => "No capturado",
                 "PENDING" => "Pendiente",
                 "CALCULATION_PENDING" or "OPERATIONAL_PENDING" => "Pendiente",
                 "LEGIT_BLANK" or "LEGIT_FORMULA_BLANK" => "Sin dato",
                 "ABSENT_CONTROL_PROJECTED" or "NOT_APPLICABLE" => "No aplica",
+                _ when field.CatalogoCodigo is not null && typed is string => "Etiqueta no disponible",
                 _ => typed is null ? "" : FormatearObjetoVisible(typed)
             };
         }
@@ -923,12 +987,35 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
     private static string FormatearObjetoVisible(object? value)
     {
         object? converted = ConvertJsonValue(value);
-        if (converted is null) return "Nulo";
+        if (converted is null) return "Sin dato registrado";
+        if (converted is double doubleValue && !double.IsFinite(doubleValue)
+            || converted is float singleValue && !float.IsFinite(singleValue))
+            return "Dato no disponible";
         if (converted is DateOnly dateOnly)
             return dateOnly.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
         if (converted is DateTime dateTime)
             return dateTime.ToString(InstitutionalReportStandard.DateTimeFormat, CultureInfo.InvariantCulture);
-        return TextoVisibleUtf8Normalizer.Normalizar(Convert.ToString(converted, CultureInfo.InvariantCulture) ?? string.Empty);
+        return NormalizarValorNumericoNoFinito(Convert.ToString(converted, CultureInfo.InvariantCulture))
+            ?? string.Empty;
+    }
+
+    private static object? ValorPersistidoExportable(object? value)
+    {
+        object? converted = ConvertJsonValue(value);
+        if (converted is double doubleValue && !double.IsFinite(doubleValue)
+            || converted is float singleValue && !float.IsFinite(singleValue)) return "Dato no disponible";
+        return converted is string text && NormalizarValorNumericoNoFinito(text) == "Dato no disponible"
+            ? "Dato no disponible"
+            : converted;
+    }
+
+    private static string? NormalizarValorNumericoNoFinito(string? value)
+    {
+        if (value is null) return null;
+        string trimmed = value.Trim();
+        return System.Text.RegularExpressions.Regex.IsMatch(trimmed, @"^[+-]?(?:NaN|Infinity)\s*%?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)
+            ? "Dato no disponible"
+            : TextoVisibleUtf8Normalizer.Normalizar(value);
     }
 
     private static void AgregarFilasPdfCampo(
@@ -958,20 +1045,28 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
     private static string[] DividirTexto(string value, int maximumCharacters)
     {
         if (string.IsNullOrEmpty(value)) return [string.Empty];
-        int count = (value.Length + maximumCharacters - 1) / maximumCharacters;
-        string[] pieces = new string[count];
-        for (int index = 0; index < count; index++)
+        List<string> pieces = new();
+        int start = 0;
+        while (start < value.Length)
         {
-            int start = index * maximumCharacters;
-            pieces[index] = value.Substring(start, Math.Min(maximumCharacters, value.Length - start));
+            int length = Math.Min(maximumCharacters, value.Length - start);
+            int end = start + length;
+            if (end < value.Length)
+            {
+                int boundary = end;
+                while (boundary > start && !char.IsWhiteSpace(value[boundary - 1])) boundary--;
+                if (boundary > start) end = boundary;
+            }
+            pieces.Add(value[start..end]);
+            start = end;
         }
-        return pieces;
+        return pieces.ToArray();
     }
 
     private static string TraducirEstadoCampo(string state) => state.Trim().ToUpperInvariant() switch
     {
         "VALUE" => "Con valor",
-        "NULL" => "Nulo",
+        "NULL" => "Sin dato registrado",
         "EMPTY" => "Vacío",
         "NOT_APPLICABLE" or "ABSENT_CONTROL_PROJECTED" => "No aplica",
         "NOT_CAPTURED" => "No capturado",
@@ -984,42 +1079,37 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
 
     private static bool EsCampoFecha(string tipo) => tipo.Trim().ToLowerInvariant() is "fecha" or "date" or "datetime" or "fecha-hora";
 
-    private static string CrearNombreHoja(string familyName, long familyId, long versionId, ISet<string> usedNames)
+    private static string CrearNombreHoja(string familyName, int versionNumber, ISet<string> usedNames)
     {
         string safeName = new string((familyName ?? "Familia")
             .Where(character => !char.IsControl(character) && character is not ('\\' or '/' or '?' or '*' or '[' or ']' or ':'))
             .ToArray()).Trim().Trim('\'');
         if (string.IsNullOrWhiteSpace(safeName)) safeName = "Familia";
-        string identity = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{familyId}:{versionId}")))
-            .Substring(0, 8);
-        for (int suffixNumber = 0; ; suffixNumber++)
+        string baseName = $"{safeName}_v{versionNumber.ToString(CultureInfo.InvariantCulture)}";
+        for (int collisionNumber = 1; ; collisionNumber++)
         {
-            string suffix = suffixNumber == 0 ? $"_{identity}" : $"_{identity}_{suffixNumber}";
-            int prefixLength = Math.Max(1, 31 - suffix.Length - 3);
-            string versioned = $"{safeName}_v{versionId}";
-            string prefix = versioned.Length > prefixLength ? versioned[..prefixLength] : versioned;
-            string candidate = $"{prefix}_{identity}{(suffixNumber == 0 ? string.Empty : $"_{suffixNumber}")}";
-            candidate = candidate.Length > 31 ? candidate[..31] : candidate;
+            string suffix = collisionNumber == 1 ? string.Empty : $"_{collisionNumber.ToString(CultureInfo.InvariantCulture)}";
+            int prefixLength = Math.Max(1, 31 - suffix.Length);
+            string prefix = baseName.Length > prefixLength ? baseName[..prefixLength] : baseName;
+            string candidate = prefix + suffix;
             if (usedNames.Add(candidate)) return candidate;
         }
     }
 
-    private static string CrearNombreHojaRelacion(string entityType, int index, ISet<string> usedNames)
+    private static string CrearNombreHojaRelacion(string entityType, ISet<string> usedNames)
     {
-        string safeEntityType = new string((entityType ?? string.Empty)
+        string safeEntityType = new string(EtiquetaTipoRelacion(entityType)
             .Where(character => !char.IsControl(character) && character is not ('\\' or '/' or '?' or '*' or '[' or ']' or ':'))
             .ToArray()).Trim().Trim('\'');
         if (string.IsNullOrWhiteSpace(safeEntityType)) safeEntityType = "Relacion";
 
-        string namePrefix = $"Relaciones_{safeEntityType}";
-        for (int collisionNumber = 0; ; collisionNumber++)
+        string namePrefix = $"Relaciones {safeEntityType}";
+        for (int collisionNumber = 1; ; collisionNumber++)
         {
-            string suffix = collisionNumber == 0
-                ? $"_{index:D2}"
-                : $"_{index:D2}_{collisionNumber}";
+            string suffix = collisionNumber == 1 ? string.Empty : $" {collisionNumber.ToString(CultureInfo.InvariantCulture)}";
             int prefixLength = Math.Max(1, 31 - suffix.Length);
             string prefix = namePrefix.Length > prefixLength ? namePrefix[..prefixLength] : namePrefix;
-            string candidate = $"{prefix}{suffix}";
+            string candidate = prefix + suffix;
             if (usedNames.Add(candidate)) return candidate;
         }
     }

@@ -233,9 +233,11 @@ describe('DynamicFieldRendererComponent — controles dinámicos', () => {
     expect(host.querySelector('[data-matrix-field="32"][data-matrix-field-mode="repeater"]')).not.toBeNull();
   });
 
-  it('muestra el estado seguro para una clave de automatización no catalogada', () => {
+  it('muestra etiquetas visibles de tipo y automatización sin exponer claves no catalogadas', () => {
     component.campo = campo('controles-vinculados', { campoCanonicoId: 32, soloLectura: true });
-    expect(component.etiquetaAutomatizacion('DESCONOCIDO')).toContain('Clave no válida');
+    expect(component.etiquetaTipoControl('PREVENTIVO')).toBe('Preventivo');
+    expect(component.etiquetaTipoControl('DESCONOCIDO')).toBe('Etiqueta no disponible');
+    expect(component.etiquetaAutomatizacion('DESCONOCIDO')).toBe('Etiqueta no disponible');
     expect(component.etiquetaAutomatizacion('MANUAL')).toBe('Manual');
   });
 
@@ -254,7 +256,7 @@ describe('DynamicFieldRendererComponent — controles dinámicos', () => {
 
     const items = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('li'))
       .map(item => item.textContent?.replace(/\s+/g, '').trim());
-    expect(items).toEqual(['Control#3·PREVENTIVO·Automatizado', 'Control#9·CORRECTIVO·Manual']);
+    expect(items).toEqual(['IDdecontrol:3·Preventivo·Automatizado', 'IDdecontrol:9·Correctivo·Manual']);
     expect(controlesApi.listarControles).toHaveBeenCalledWith(41);
   });
 
@@ -291,8 +293,8 @@ describe('DynamicFieldRendererComponent — controles dinámicos', () => {
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.textContent).toContain('Control #2');
-    expect(host.textContent).not.toContain('Control #1');
+    expect(host.textContent).toContain('ID de control: 2');
+    expect(host.textContent).not.toContain('ID de control: 1');
   });
 
   it('envuelve fórmulas extensas sin mutar el valor técnico', () => {

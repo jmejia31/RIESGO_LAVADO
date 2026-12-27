@@ -18,12 +18,16 @@ public sealed class MatricesRiesgosP12DynamicExportTests
     {
         EvaluacionConsolidadaItemDto item = CreateItem(1_420, 1_520, 1_620, 1_720, "Familia histórica", 1, "FAM_V1");
         DynamicEvaluationProjectionDto projection = CreateProjection(item,
-            [Field("resultado_personalizado", "Resultado visible de la versión histórica", "formula", 1, 4, "4", "VALUE")]) with
+            [
+                Field("resultado_personalizado", "Resultado visible de la versión histórica", "formula", 1, 4, "4", "VALUE"),
+                Field("resultado_no_finito", "Resultado no finito", "decimal", 2, double.NaN, "NaN%", "VALUE")
+            ]) with
         {
             ResumenCalculosPersistidos = new Dictionary<string, object?>
             {
                 ["resultado_personalizado"] = 4,
-                ["sin_etiqueta_disponible"] = 9
+                ["sin_etiqueta_disponible"] = 9,
+                ["resultado_no_finito"] = double.NaN
             }
         };
         DynamicEvaluationControlDto control = new(
@@ -67,8 +71,19 @@ public sealed class MatricesRiesgosP12DynamicExportTests
             Assert.Contains("Efectividad registrada (%)", workbookContent, StringComparison.Ordinal);
             Assert.Contains("Prueba de llenado de formulario 2", workbookContent, StringComparison.Ordinal);
             Assert.Contains("<v>4</v>", workbookContent, StringComparison.Ordinal);
-            Assert.Contains("ACTIVO", workbookContent, StringComparison.Ordinal);
-            Assert.Contains("Nulo", workbookContent, StringComparison.Ordinal);
+            Assert.Contains("Preventivo", workbookContent, StringComparison.Ordinal);
+            Assert.Contains("Manual", workbookContent, StringComparison.Ordinal);
+            Assert.Contains("Activo", workbookContent, StringComparison.Ordinal);
+            Assert.Contains("Sin dato registrado", workbookContent, StringComparison.Ordinal);
+            Assert.Contains("Dato no disponible", workbookContent, StringComparison.Ordinal);
+            Assert.Contains("Aprobada", workbookContent, StringComparison.Ordinal);
+            Assert.Contains("Publicada", workbookContent, StringComparison.Ordinal);
+            Assert.DoesNotContain("NaN", workbookContent, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("APROBADA", workbookContent, StringComparison.Ordinal);
+            Assert.DoesNotContain("PUBLISHED", workbookContent, StringComparison.Ordinal);
+            Assert.DoesNotContain("PREVENTIVO", workbookContent, StringComparison.Ordinal);
+            Assert.DoesNotContain("MANUAL", workbookContent, StringComparison.Ordinal);
+            Assert.DoesNotContain("ACTIVO", workbookContent, StringComparison.Ordinal);
         }
 
         string rawPdf = Encoding.Latin1.GetString(pdf.Contenido);
@@ -80,6 +95,19 @@ public sealed class MatricesRiesgosP12DynamicExportTests
         Assert.Contains("Efectividad registrada (%)", pdfText, StringComparison.Ordinal);
         Assert.Contains("Prueba de llenado de formulario 2", pdfText, StringComparison.Ordinal);
         Assert.Contains("4", pdfText, StringComparison.Ordinal);
+        Assert.Contains("Preventivo", pdfText, StringComparison.Ordinal);
+        Assert.Contains("Manual", pdfText, StringComparison.Ordinal);
+        Assert.Contains("Activo", pdfText, StringComparison.Ordinal);
+        Assert.Contains("Sin dato registrado", pdfText, StringComparison.Ordinal);
+        Assert.Contains("Dato no disponible", pdfText, StringComparison.Ordinal);
+        Assert.Contains("Aprobada", pdfText, StringComparison.Ordinal);
+        Assert.Contains("Publicada", pdfText, StringComparison.Ordinal);
+        Assert.DoesNotContain("NaN", pdfText, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("APROBADA", pdfText, StringComparison.Ordinal);
+        Assert.DoesNotContain("PUBLISHED", pdfText, StringComparison.Ordinal);
+        Assert.DoesNotContain("PREVENTIVO", pdfText, StringComparison.Ordinal);
+        Assert.DoesNotContain("MANUAL", pdfText, StringComparison.Ordinal);
+        Assert.DoesNotContain("ACTIVO", pdfText, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -91,7 +119,7 @@ public sealed class MatricesRiesgosP12DynamicExportTests
         [
             Field("zero", "Cero", "decimal", 1, 0L, "0", "VALUE"),
             Field("false", "Falso", "boolean", 2, false, "No", "VALUE"),
-            Field("null", "Nulo", "texto", 3, null, null, "NULL"),
+            Field("null", "Texto opcional", "texto", 3, null, null, "NULL"),
             Field("empty", "Vacío", "texto", 4, string.Empty, string.Empty, "EMPTY"),
             Field("hidden", "No aplica", "texto", 5, null, "No aplica", "NOT_APPLICABLE", visible: false),
             Field("date", "Fecha", "fecha", 6, "2026-12-22", "22/12/2026", "VALUE"),
@@ -154,7 +182,8 @@ public sealed class MatricesRiesgosP12DynamicExportTests
             Assert.Contains("Cero — Valor", firstSheetXml, StringComparison.Ordinal);
             Assert.Contains("Cero — Estado", firstSheetXml, StringComparison.Ordinal);
             Assert.Contains("No aplica", firstSheetXml, StringComparison.Ordinal);
-            Assert.Contains("Nulo", firstSheetXml, StringComparison.Ordinal);
+            Assert.Contains("Texto opcional", firstSheetXml, StringComparison.Ordinal);
+            Assert.Contains("Sin dato registrado", firstSheetXml, StringComparison.Ordinal);
             Assert.Contains("Vacío", firstSheetXml, StringComparison.Ordinal);
             Assert.Contains("Sin dato", firstSheetXml, StringComparison.Ordinal);
             Assert.Contains("Pendiente", firstSheetXml, StringComparison.Ordinal);
@@ -179,7 +208,9 @@ public sealed class MatricesRiesgosP12DynamicExportTests
             Assert.Contains("Sin dato", pdfBytes, StringComparison.Ordinal);
             Assert.Contains("Pendiente", pdfBytes, StringComparison.Ordinal);
             Assert.Contains("Modo=TODAS", pdfBytes, StringComparison.Ordinal);
-            Assert.Contains("EVA_ID", pdfBytes, StringComparison.Ordinal);
+            Assert.Contains("Evaluación ID", pdfBytes, StringComparison.Ordinal);
+            Assert.DoesNotContain("EVA_ID", pdfBytes, StringComparison.Ordinal);
+            Assert.DoesNotContain("VER_ID", pdfBytes, StringComparison.Ordinal);
             Assert.True(pdfBytes.IndexOf("701", StringComparison.Ordinal) < pdfBytes.IndexOf("702", StringComparison.Ordinal));
             Assert.EndsWith("%%EOF", pdfBytes, StringComparison.Ordinal);
         }
@@ -224,7 +255,7 @@ public sealed class MatricesRiesgosP12DynamicExportTests
         Assert.Equal(7 + fieldCount * 3, header.Elements(ns + "c").Count());
         string[] expectedHeaders =
         [
-            "EVA_ID", "Código de riesgo", "Riesgo", "Registrador ID", "Registrador", "Fecha de registro", "Estado",
+            "Evaluación ID", "Código de riesgo", "Riesgo", "Registrador ID", "Registrador", "Fecha de registro", "Estado",
             .. projection.Secciones.OrderBy(section => section.Orden)
                 .SelectMany(section => section.Campos.OrderBy(field => field.Orden).SelectMany(field => new[]
                 {
@@ -238,6 +269,7 @@ public sealed class MatricesRiesgosP12DynamicExportTests
             .ToArray();
         Assert.Equal(expectedHeaders, actualHeaders);
         string detailXml = detail.ToString(SaveOptions.DisableFormatting);
+        Assert.Contains("Versión 3", detailXml, StringComparison.Ordinal);
         for (int index = 0; index < fields.Length; index++)
         {
             Assert.Contains($"Campo {index + 1:D3} — Valor", detailXml, StringComparison.Ordinal);
@@ -252,7 +284,7 @@ public sealed class MatricesRiesgosP12DynamicExportTests
         Assert.Contains(item.EvaId.ToString(System.Globalization.CultureInfo.InvariantCulture), pdfText, StringComparison.Ordinal);
         Assert.Contains("/Count ", pdfText, StringComparison.Ordinal);
         if (fieldCount == 150)
-            Assert.True(pdfText.Split("EVA_ID", StringSplitOptions.None).Length - 1 > 1,
+            Assert.True(pdfText.Split("Evaluación ID", StringSplitOptions.None).Length - 1 > 1,
                 "A multi-page PDF must repeat its table header and evaluation identity column.");
         Assert.EndsWith("%%EOF", pdfText, StringComparison.Ordinal);
     }
@@ -291,12 +323,18 @@ public sealed class MatricesRiesgosP12DynamicExportTests
         using var workbookStream = new MemoryStream(excel.Contenido);
         using ZipArchive workbook = new(workbookStream, ZipArchiveMode.Read);
         XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        XDocument workbookDocument = XDocument.Load(workbook.GetEntry("xl/workbook.xml")!.Open());
+        string[] visibleSheetNames = workbookDocument.Descendants(ns + "sheet")
+            .Select(sheet => (string?)sheet.Attribute("name") ?? string.Empty).ToArray();
+        Assert.Contains(visibleSheetNames, name => name.StartsWith("Familia dinámica_v7", StringComparison.Ordinal));
+        Assert.DoesNotContain(visibleSheetNames, name => System.Text.RegularExpressions.Regex.IsMatch(
+            name, @"_[A-F0-9]{8}(?:_\d+)?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
         XDocument sheet = XDocument.Load(workbook.GetEntry("xl/worksheets/sheet1.xml")!.Open());
         XElement header = sheet.Descendants(ns + "row").Single(rowElement => (string?)rowElement.Attribute("r") == "4");
         Assert.Equal(5 + fieldCount * 3, header.Elements(ns + "c").Count());
         string[] expectedHeaders =
         [
-            "RIE_ID", "EVA_ID", "Código de riesgo", "Estado de evaluación", "Fecha de evaluación",
+            "Riesgo ID", "Evaluación ID", "Código de riesgo", "Estado de evaluación", "Fecha de evaluación",
             .. projection.Secciones.OrderBy(section => section.Orden)
                 .SelectMany(section => section.Campos.OrderBy(field => field.Orden).SelectMany(field => new[]
                 {
@@ -498,7 +536,7 @@ public sealed class MatricesRiesgosP12DynamicExportTests
 
             // Numeric zero, null state, no-calc text, and zero 82-field fallback
             Assert.Contains("<v>0</v>", detailSheetXml, StringComparison.Ordinal);
-            Assert.Contains("Nulo", detailSheetXml, StringComparison.Ordinal);
+            Assert.Contains("Sin dato registrado", detailSheetXml, StringComparison.Ordinal);
             Assert.Contains("Formulario sin cálculos", detailSheetXml, StringComparison.Ordinal);
             Assert.DoesNotContain("<f", detailSheetXml, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("Matriz Consolidada", ReadEntry(zip, "xl/workbook.xml"), StringComparison.Ordinal);
@@ -574,7 +612,7 @@ public sealed class MatricesRiesgosP12DynamicExportTests
         Assert.StartsWith("%PDF-1.4", text, StringComparison.Ordinal);
         string extractedText = string.Concat(ReadPdfTextItems(text));
         Assert.Contains(ending, extractedText, StringComparison.Ordinal);
-        Assert.True(text.Split("EVA_ID", StringSplitOptions.None).Length - 1 > 1,
+        Assert.True(text.Split("Evaluación ID", StringSplitOptions.None).Length - 1 > 1,
             "Long PDF values must paginate with a repeated identity header.");
     }
 

@@ -31,7 +31,7 @@
         <td class="px-4 py-3">{{ fila.vrr }}</td>
         <td class="px-4 py-3">{{ fila.nivelResidual }}</td>
         <td class="px-4 py-3">{{ fila.respuestaRiesgo }}</td>
-        <td class="px-4 py-3">{{ fila.estadoEvaluacion }}</td>
+        <td class="px-4 py-3">{{ estadoVisible(fila.estadoEvaluacion) }}</td>
       </tr>
       <tr *ngIf="filas.length === 0">
         <td colspan="9" class="px-4 py-8 text-center text-slate-500">No existen riesgos consolidados para la consulta actual.</td>

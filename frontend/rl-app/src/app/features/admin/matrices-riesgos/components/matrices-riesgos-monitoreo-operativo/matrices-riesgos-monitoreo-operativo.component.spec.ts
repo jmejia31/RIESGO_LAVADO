@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
 import { MatricesRiesgosMonitoreoOperativoComponent } from './matrices-riesgos-monitoreo-operativo.component';
+import { SenalAlertaDto } from '../../models/matrices-riesgos-fase11.models';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
 
@@ -125,8 +126,38 @@ describe('MatricesRiesgosMonitoreoOperativoComponent', () => {
   });
 
   it('muestra etiquetas amigables del estado de evaluación en el selector', () => {
-    expect(component.opcionesEvaluacion[0].label).toBe('#20 · Riesgo 7 · Aprobada');
+    expect(component.opcionesEvaluacion[0].label).toBe('Evaluación ID: 20 · Riesgo ID: 7 · Aprobada');
     expect(component.etiquetaEstadoEvaluacion('EN_REVISION')).toBe('En revisión');
+    expect(component.etiquetaEstadoEvaluacion('CODIGO_INTERNO')).toBe('Estado no disponible');
+    component.catalogoEstadosEvaluacion.set([]);
+    expect(component.etiquetaEstadoEvaluacion('APROBADA')).toBe('Aprobada');
+  });
+
+  it('resuelve etiquetas visibles de controles y estados de alerta', () => {
+    expect(component.etiquetaTipoControl('PREVENTIVO')).toBe('Preventivo');
+    expect(component.etiquetaTipoControl('desconocido')).toBe('Etiqueta no disponible');
+    expect(component.etiquetaEstadoAlerta('ACTIVO')).toBe('Activo');
+    expect(component.etiquetaEstadoAlerta('desconocido')).toBe('Etiqueta no disponible');
+  });
+
+  it('descarta las alertas tardías de una evaluación que ya no está seleccionada', () => {
+    const previous = new Subject<SenalAlertaDto[]>();
+    const current = new Subject<SenalAlertaDto[]>();
+    service['listarAlertas'].mockReturnValueOnce(previous).mockReturnValueOnce(current);
+    const alertaActual = { ...alertaActiva, aleId: 99, aleEvaluacionId: 21 };
+    service['obtenerBloque6'].mockReturnValue(of({
+      senalesAlerta: [alertaActual], estadoRiesgo: 'MITIGADO', controles: [],
+      observacionesArea: null, observacionesUgr: null,
+      puedeEditarObservacionesArea: false, puedeEditarObservacionesUgr: false
+    }));
+
+    component.seleccionarEvaluacion(20);
+    component.seleccionarEvaluacion(21);
+    previous.next([{ ...alertaActiva, aleId: 98, aleEvaluacionId: 20 }]);
+    current.next([alertaActual]);
+
+    expect(component.alertas().map(item => item.aleId)).toEqual([99]);
+    expect(service['listarAutomonitoreo']).toHaveBeenLastCalledWith(21);
   });
 
   it('ofrece en el selector la evaluación recibida desde páginas posteriores', () => {

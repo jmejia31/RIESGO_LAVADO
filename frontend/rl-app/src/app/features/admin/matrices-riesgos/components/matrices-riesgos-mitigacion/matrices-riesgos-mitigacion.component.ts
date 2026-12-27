@@ -19,7 +19,7 @@ import {
 import { ActionIconComponent } from '../../../../../shared/components/action-icon/action-icon.component';
 import { BoundedSelectComponent, BoundedSelectOption } from '../../../../../shared/components/bounded-select/bounded-select.component';
 import { InstitutionalTooltipDirective } from '../../../../../shared/components/institutional-tooltip/institutional-tooltip.directive';
-import { canonicalCatalogSelectOptions } from '../../utils/matrices-riesgos-catalogos-canonicos';
+import { canonicalCatalogLabel, canonicalCatalogSelectOptions, canonicalOperationalStatusLabel, formatInstitutionalPercentage } from '../../utils/matrices-riesgos-catalogos-canonicos';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
 import { mensajeUsuarioSeguro } from '../../../../../shared/notification/user-message.util';
@@ -81,13 +81,15 @@ export class MatricesRiesgosMitigacionComponent implements OnChanges, OnInit {
   etiquetaEstadoEvaluacion(estado: string): string {
     const codigo = estado.trim().toUpperCase();
     const catalogo = this.catalogoEstadosEvaluacion();
-    return (Array.isArray(catalogo) ? catalogo : []).find(item => item.codigo === codigo)?.etiqueta ?? estado;
+    return (Array.isArray(catalogo) ? catalogo : []).find(item => item.codigo === codigo)?.etiqueta
+      ?? canonicalOperationalStatusLabel(codigo)
+      ?? 'Estado no disponible';
   }
 
   get opcionesEvaluacion(): BoundedSelectOption[] {
     return this.evaluaciones.map(evaluacion => ({
       value: evaluacion.evaId,
-      label: `#${evaluacion.evaId} · Riesgo ${evaluacion.evaRiesgoId} · ${this.etiquetaEstadoEvaluacion(this.obtenerEstadoEvaluacion(evaluacion))}`,
+      label: `Evaluación ID: ${evaluacion.evaId} · Riesgo ID: ${evaluacion.evaRiesgoId} · ${this.etiquetaEstadoEvaluacion(this.obtenerEstadoEvaluacion(evaluacion))}`,
       searchText: this.textoBusquedaEvaluacion(evaluacion)
     }));
   }
@@ -150,6 +152,9 @@ export class MatricesRiesgosMitigacionComponent implements OnChanges, OnInit {
   private efectividadSnapshot = '';
   private planSnapshot = '';
   private actividadSnapshot = '';
+  private mitigacionRequestId = 0;
+  private evaluacionesControlRequestId = 0;
+  private actividadesRequestId = 0;
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['evaluacionIdInicial'] && this.evaluacionIdInicial && this.evaluacionIdInicial > 0
@@ -164,12 +169,16 @@ export class MatricesRiesgosMitigacionComponent implements OnChanges, OnInit {
 
   seleccionarEvaluacion(valor: number | string): void {
     this.evaluacionId = Number(valor) || 0;
+    this.mitigacionRequestId++;
+    this.evaluacionesControlRequestId++;
+    this.actividadesRequestId++;
     this.controlSeleccionadoId = 0;
     this.planSeleccionadoId = 0;
     this.controles.set([]);
     this.evaluacionesControl.set([]);
     this.planes.set([]);
     this.actividades.set([]);
+    this.cargando.set(false);
     this.error.set(null);
     this.mensaje.set(null);
     this.cdr.markForCheck();
@@ -178,20 +187,32 @@ export class MatricesRiesgosMitigacionComponent implements OnChanges, OnInit {
 
   cargarMitigacion(): void {
     if (this.evaluacionId <= 0) return;
+    const evaluacionId = this.evaluacionId;
+    const requestId = ++this.mitigacionRequestId;
     this.cargando.set(true);
-    this.service.listarControles(this.evaluacionId).subscribe({
+    this.service.listarControles(evaluacionId).subscribe({
       next: controles => {
+        if (requestId !== this.mitigacionRequestId || evaluacionId !== this.evaluacionId) return;
         this.controles.set(controles);
-        this.service.listarPlanes(this.evaluacionId).subscribe({
+        this.service.listarPlanes(evaluacionId).subscribe({
           next: planes => {
+            if (requestId !== this.mitigacionRequestId || evaluacionId !== this.evaluacionId) return;
             this.planes.set(planes);
             this.cargando.set(false);
             this.cdr.markForCheck();
           },
-          error: (error: unknown) => this.finalizarError(error, 'No se pudieron cargar los planes de mitigación.')
+          error: (error: unknown) => {
+            if (requestId === this.mitigacionRequestId && evaluacionId === this.evaluacionId) {
+              this.finalizarError(error, 'No se pudieron cargar los planes de mitigación.');
+            }
+          }
         });
       },
-      error: (error: unknown) => this.finalizarError(error, 'No se pudieron cargar los controles.')
+      error: (error: unknown) => {
+        if (requestId === this.mitigacionRequestId && evaluacionId === this.evaluacionId) {
+          this.finalizarError(error, 'No se pudieron cargar los controles.');
+        }
+      }
     });
   }
 
@@ -220,6 +241,8 @@ export class MatricesRiesgosMitigacionComponent implements OnChanges, OnInit {
       return;
     }
 
+    const evaluacionId = this.evaluacionId;
+    const controlId = this.controlEditandoId;
     const confirmado = await this.confirmarGuardado(
       this.controlEditandoId > 0 ? 'Editar Control' : 'Crear Control',
       this.controlEditandoId > 0
@@ -227,10 +250,10 @@ export class MatricesRiesgosMitigacionComponent implements OnChanges, OnInit {
         : '¿Desea guardar este nuevo control?',
       this.controlEditandoId > 0 ? 'Guardar cambios' : 'Confirmar guardado'
     );
-    if (!confirmado) return;
+    if (!confirmado || evaluacionId !== this.evaluacionId || controlId !== this.controlEditandoId) return;
 
     const dto: ControlRiesgoGuardarDto = {
-      conEvaluacionId: this.evaluacionId,
+      conEvaluacionId: evaluacionId,
       conTipo: this.controlTipo,
       conDescripcion: this.controlDescripcion.trim(),
       conAutomatizacion: this.controlAutomatizacion,
@@ -245,23 +268,38 @@ export class MatricesRiesgosMitigacionComponent implements OnChanges, OnInit {
     solicitud.subscribe({
       next: () => {
         this.guardando.set(false);
-        this.notificarExito(this.controlEditandoId > 0 ? 'Control actualizado correctamente.' : 'Control creado correctamente.');
+        this.persisted.emit();
+        if (evaluacionId !== this.evaluacionId) return;
+        this.notificarExito(controlId > 0 ? 'Control actualizado correctamente.' : 'Control creado correctamente.');
         this.cerrarModalControlForzado();
         this.cargarMitigacion();
-        this.persisted.emit();
       },
-      error: (error: unknown) => this.finalizarGuardadoError(error, 'No se pudo guardar el control.')
+      error: (error: unknown) => {
+        this.guardando.set(false);
+        if (evaluacionId === this.evaluacionId) this.notificarError(this.mensajeError(error, 'No se pudo guardar el control.'));
+      }
     });
   }
 
   cargarEvaluacionesControl(controlId: number): void {
     this.controlSeleccionadoId = controlId;
+    const evaluacionId = this.evaluacionId;
+    const requestId = ++this.evaluacionesControlRequestId;
     this.service.listarEvaluacionesControl(controlId).subscribe({
-      next: items => this.evaluacionesControl.set(items.map(item => ({
-        ...item,
-        ecoComentario: item.ecoComentario ? normalizarMojibakeVisibleUtf8(item.ecoComentario) : item.ecoComentario
-      }))),
-      error: (error: unknown) => this.notificarError(this.mensajeError(error, 'No se pudo cargar la efectividad del control.'))
+      next: items => {
+        if (requestId !== this.evaluacionesControlRequestId || evaluacionId !== this.evaluacionId
+          || controlId !== this.controlSeleccionadoId) return;
+        this.evaluacionesControl.set(items.map(item => ({
+          ...item,
+          ecoComentario: item.ecoComentario ? normalizarMojibakeVisibleUtf8(item.ecoComentario) : item.ecoComentario
+        })));
+      },
+      error: (error: unknown) => {
+        if (requestId === this.evaluacionesControlRequestId && evaluacionId === this.evaluacionId
+          && controlId === this.controlSeleccionadoId) {
+          this.notificarError(this.mensajeError(error, 'No se pudo cargar la efectividad del control.'));
+        }
+      }
     });
   }
 
@@ -279,27 +317,36 @@ export class MatricesRiesgosMitigacionComponent implements OnChanges, OnInit {
       this.notificarError('Registre el comentario de la efectividad antes de guardar.');
       return;
     }
+    const evaluacionId = this.evaluacionId;
+    const controlId = this.controlSeleccionadoId;
     const confirmado = await this.confirmarGuardado(
       'Registrar efectividad',
       '¿Desea registrar la efectividad del control seleccionado?',
       'Registrar efectividad'
     );
-    if (!confirmado) return;
+    if (!confirmado || evaluacionId !== this.evaluacionId || controlId !== this.controlSeleccionadoId) return;
     const dto: EvaluacionControlGuardarDto = {
       ecoEfectividad: Number(this.efectividad),
       ecoComentario: this.comentarioEfectividad.trim()
     };
     this.guardando.set(true);
-    this.service.evaluarControl(this.controlSeleccionadoId, dto).subscribe({
+    this.service.evaluarControl(controlId, dto).subscribe({
       next: () => {
         this.guardando.set(false);
+        this.persisted.emit();
+        if (evaluacionId !== this.evaluacionId || controlId !== this.controlSeleccionadoId) return;
         this.efectividad = 0;
         this.comentarioEfectividad = '';
         this.notificarExito('Efectividad del control registrada correctamente.');
-        this.cargarEvaluacionesControl(this.controlSeleccionadoId);
+        this.cargarEvaluacionesControl(controlId);
         this.modalEfectividadAbierto.set(false);
       },
-      error: (error: unknown) => this.finalizarGuardadoError(error, 'No se pudo registrar la efectividad del control.')
+      error: (error: unknown) => {
+        this.guardando.set(false);
+        if (evaluacionId === this.evaluacionId && controlId === this.controlSeleccionadoId) {
+          this.notificarError(this.mensajeError(error, 'No se pudo registrar la efectividad del control.'));
+        }
+      }
     });
   }
 
@@ -344,6 +391,8 @@ export class MatricesRiesgosMitigacionComponent implements OnChanges, OnInit {
       this.notificarError('Complete todos los campos obligatorios del plan antes de guardar.');
       return;
     }
+    const evaluacionId = this.evaluacionId;
+    const planId = this.planEditandoId;
     const confirmado = await this.confirmarGuardado(
       this.planEditandoId > 0 ? 'Editar Plan de Mitigación' : 'Crear Plan de Mitigación',
       this.planEditandoId > 0
@@ -351,9 +400,9 @@ export class MatricesRiesgosMitigacionComponent implements OnChanges, OnInit {
         : '¿Desea guardar este nuevo plan de mitigación?',
       this.planEditandoId > 0 ? 'Guardar cambios' : 'Confirmar guardado'
     );
-    if (!confirmado) return;
+    if (!confirmado || evaluacionId !== this.evaluacionId || planId !== this.planEditandoId) return;
     const dto: PlanMitigacionGuardarDto = {
-      plaEvaluacionId: this.evaluacionId,
+      plaEvaluacionId: evaluacionId,
       plaDescripcion: this.planDescripcion.trim(),
       plaAvance: Number(this.planAvance),
       plaPresupuesto: Number(this.planPresupuesto),
@@ -371,21 +420,51 @@ export class MatricesRiesgosMitigacionComponent implements OnChanges, OnInit {
     solicitud.subscribe({
       next: () => {
         this.guardando.set(false);
-        this.notificarExito(this.planEditandoId > 0 ? 'Plan actualizado correctamente.' : 'Plan creado correctamente.');
+        this.persisted.emit();
+        if (evaluacionId !== this.evaluacionId) return;
+        this.notificarExito(planId > 0 ? 'Plan actualizado correctamente.' : 'Plan creado correctamente.');
         this.cerrarModalPlanForzado();
         this.cargarMitigacion();
-        this.persisted.emit();
       },
-      error: (error: unknown) => this.finalizarGuardadoError(error, 'No se pudo guardar el plan de mitigación.')
+      error: (error: unknown) => {
+        this.guardando.set(false);
+        if (evaluacionId === this.evaluacionId) this.notificarError(this.mensajeError(error, 'No se pudo guardar el plan de mitigación.'));
+      }
     });
   }
 
   cargarActividades(planId: number): void {
     this.planSeleccionadoId = planId;
+    const evaluacionId = this.evaluacionId;
+    const requestId = ++this.actividadesRequestId;
     this.service.listarActividades(planId).subscribe({
-      next: actividades => this.actividades.set(actividades),
-      error: (error: unknown) => this.notificarError(this.mensajeError(error, 'No se pudieron cargar las actividades.'))
+      next: actividades => {
+        if (requestId === this.actividadesRequestId && evaluacionId === this.evaluacionId
+          && planId === this.planSeleccionadoId) this.actividades.set(actividades);
+      },
+      error: (error: unknown) => {
+        if (requestId === this.actividadesRequestId && evaluacionId === this.evaluacionId
+          && planId === this.planSeleccionadoId) {
+          this.notificarError(this.mensajeError(error, 'No se pudieron cargar las actividades.'));
+        }
+      }
     });
+  }
+
+  etiquetaTipoControl(value: string): string {
+    return canonicalCatalogLabel('CONTROL_TYPE', value) ?? 'Etiqueta no disponible';
+  }
+
+  etiquetaAutomatizacion(value: string): string {
+    return canonicalCatalogLabel('CONTROL_AUTOMATION', value) ?? 'Etiqueta no disponible';
+  }
+
+  etiquetaEstado(value: string): string {
+    return canonicalOperationalStatusLabel(value) ?? 'Etiqueta no disponible';
+  }
+
+  porcentajeVisible(value: unknown, ausencia: string): string {
+    return formatInstitutionalPercentage(value) ?? ausencia;
   }
 
   editarActividad(actividad: ActividadPlanDto): void {
@@ -421,6 +500,9 @@ export class MatricesRiesgosMitigacionComponent implements OnChanges, OnInit {
       this.notificarError('Revise avance y rango de fechas de la actividad.');
       return;
     }
+    const evaluacionId = this.evaluacionId;
+    const planId = this.planSeleccionadoId;
+    const actividadId = this.actividadEditandoId;
     const confirmado = await this.confirmarGuardado(
       this.actividadEditandoId > 0 ? 'Editar Actividad' : 'Crear Actividad',
       this.actividadEditandoId > 0
@@ -428,9 +510,10 @@ export class MatricesRiesgosMitigacionComponent implements OnChanges, OnInit {
         : '¿Desea guardar esta nueva actividad?',
       this.actividadEditandoId > 0 ? 'Guardar cambios' : 'Confirmar guardado'
     );
-    if (!confirmado) return;
+    if (!confirmado || evaluacionId !== this.evaluacionId || planId !== this.planSeleccionadoId
+      || actividadId !== this.actividadEditandoId) return;
     const dto: ActividadPlanGuardarDto = {
-      actPlanId: this.planSeleccionadoId,
+      actPlanId: planId,
       actDescripcion: this.actividadDescripcion.trim(),
       actResponsable: this.actividadResponsable.trim(),
       actAvance: Number(this.actividadAvance),
@@ -445,12 +528,19 @@ export class MatricesRiesgosMitigacionComponent implements OnChanges, OnInit {
     solicitud.subscribe({
       next: () => {
         this.guardando.set(false);
-        this.notificarExito(this.actividadEditandoId > 0 ? 'Actividad actualizada correctamente.' : 'Actividad creada correctamente.');
-        this.cerrarModalActividadForzado();
-        this.cargarActividades(this.planSeleccionadoId);
         this.persisted.emit();
+        if (evaluacionId !== this.evaluacionId) return;
+        this.notificarExito(actividadId > 0 ? 'Actividad actualizada correctamente.' : 'Actividad creada correctamente.');
+        this.cerrarModalActividadForzado();
+        this.cargarMitigacion();
+        if (planId === this.planSeleccionadoId) this.cargarActividades(planId);
       },
-      error: (error: unknown) => this.finalizarGuardadoError(error, 'No se pudo guardar la actividad.')
+      error: (error: unknown) => {
+        this.guardando.set(false);
+        if (evaluacionId === this.evaluacionId && planId === this.planSeleccionadoId) {
+          this.notificarError(this.mensajeError(error, 'No se pudo guardar la actividad.'));
+        }
+      }
     });
   }
 

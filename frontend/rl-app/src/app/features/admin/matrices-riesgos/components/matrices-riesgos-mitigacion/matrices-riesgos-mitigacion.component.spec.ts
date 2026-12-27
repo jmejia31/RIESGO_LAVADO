@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
+import { ControlRiesgoDto } from '../../models/matrices-riesgos-fase11.models';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
 import { MatricesRiesgosMitigacionComponent } from './matrices-riesgos-mitigacion.component';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
@@ -118,8 +119,35 @@ describe('MatricesRiesgosMitigacionComponent', () => {
   });
 
   it('muestra etiquetas amigables del estado de evaluación en el selector', () => {
-    expect(component.opcionesEvaluacion[0].label).toBe('#20 · Riesgo 7 · Borrador');
+    expect(component.opcionesEvaluacion[0].label).toBe('Evaluación ID: 20 · Riesgo ID: 7 · Borrador');
     expect(component.etiquetaEstadoEvaluacion('EN_REVISION')).toBe('En revisión');
+    expect(component.etiquetaEstadoEvaluacion('CODIGO_INTERNO')).toBe('Estado no disponible');
+    component.catalogoEstadosEvaluacion.set([]);
+    expect(component.etiquetaEstadoEvaluacion('BORRADOR')).toBe('Borrador');
+  });
+
+  it('presenta etiquetas visibles y porcentajes sin inventar valores', () => {
+    expect(component.etiquetaTipoControl('PREVENTIVO')).toBe('Preventivo');
+    expect(component.etiquetaAutomatizacion('MANUAL')).toBe('Manual');
+    expect(component.etiquetaEstado('EN_PROCESO')).toBe('En proceso');
+    expect(component.porcentajeVisible(4, 'Sin registro')).toBe('4%');
+    expect(component.porcentajeVisible(0, 'Sin registro')).toBe('0%');
+    expect(component.porcentajeVisible(null, 'Sin registro')).toBe('Sin registro');
+    expect(component.porcentajeVisible(Number.NaN, 'Sin registro')).toBe('Dato no disponible');
+  });
+
+  it('descarta la respuesta tardía de controles de una evaluación anterior', () => {
+    const previous = new Subject<ControlRiesgoDto[]>();
+    const current = new Subject<ControlRiesgoDto[]>();
+    service['listarControles'].mockReturnValueOnce(previous).mockReturnValueOnce(current);
+
+    component.seleccionarEvaluacion(20);
+    component.seleccionarEvaluacion(21);
+    previous.next([{ ...control, conId: 90, conEvaluacionId: 20 }]);
+    current.next([{ ...control, conId: 91, conEvaluacionId: 21 }]);
+
+    expect(component.controles().map(item => item.conId)).toEqual([91]);
+    expect(service['listarPlanes']).toHaveBeenLastCalledWith(21);
   });
 
   it('ofrece en el selector la evaluación recibida desde páginas posteriores', () => {

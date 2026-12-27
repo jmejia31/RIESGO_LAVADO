@@ -20,7 +20,7 @@ import { InstitutionalTooltipDirective } from '../../../../../shared/components/
 import { INSTITUTIONAL_EVIDENCE_FILE_POLICY } from '../../../../../shared/components/institutional-file-upload/institutional-file-upload-policy';
 import { BoundedSelectComponent, BoundedSelectOption } from '../../../../../shared/components/bounded-select/bounded-select.component';
 import { normalizarMojibakeVisibleUtf8 } from '../../utils/text-encoding.util';
-import { canonicalCatalogSelectOptions, canonicalMonitoringEffectivenessOptions } from '../../utils/matrices-riesgos-catalogos-canonicos';
+import { canonicalCatalogLabel, canonicalCatalogSelectOptions, canonicalMonitoringEffectivenessOptions, canonicalOperationalStatusLabel } from '../../utils/matrices-riesgos-catalogos-canonicos';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
 import { mensajeUsuarioSeguro } from '../../../../../shared/notification/user-message.util';
@@ -69,13 +69,15 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
   etiquetaEstadoEvaluacion(estado: string): string {
     const codigo = estado.trim().toUpperCase();
     const catalogo = this.catalogoEstadosEvaluacion();
-    return (Array.isArray(catalogo) ? catalogo : []).find(item => item.codigo === codigo)?.etiqueta ?? estado;
+    return (Array.isArray(catalogo) ? catalogo : []).find(item => item.codigo === codigo)?.etiqueta
+      ?? canonicalOperationalStatusLabel(codigo)
+      ?? 'Estado no disponible';
   }
 
   get opcionesEvaluacion(): BoundedSelectOption[] {
     return this.evaluaciones.map(evaluacion => ({
       value: evaluacion.evaId,
-      label: `#${evaluacion.evaId} · Riesgo ${evaluacion.evaRiesgoId} · ${this.etiquetaEstadoEvaluacion(this.obtenerEstadoEvaluacion(evaluacion))}`,
+      label: `Evaluación ID: ${evaluacion.evaId} · Riesgo ID: ${evaluacion.evaRiesgoId} · ${this.etiquetaEstadoEvaluacion(this.obtenerEstadoEvaluacion(evaluacion))}`,
       searchText: this.textoBusquedaEvaluacion(evaluacion)
     }));
   }
@@ -100,6 +102,7 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
   readonly archivosPendientesPorControl = signal<Record<number, File[]>>({});
   private alertaSnapshot = '';
   private automonitoreoSnapshot = '';
+  private seguimientoRequestId = 0;
 
   ngOnInit(): void {
     const cargarCatalogo = this.service.obtenerCatalogoEstadosEvaluacion;
@@ -134,11 +137,13 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
 
   seleccionarEvaluacion(valor: number | string): void {
     this.evaluacionId = Number(valor) || 0;
+    this.seguimientoRequestId++;
     this.modalAlertaAbierto.set(false);
     this.modalAutomonitoreoAbierto.set(false);
     this.alertas.set([]);
     this.automonitoreos.set([]);
     this.bloque6.set(null);
+    this.cargando.set(false);
     this.error.set(null);
     this.mensaje.set(null);
     this.cdr.markForCheck();
@@ -147,25 +152,40 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
 
   cargarSeguimiento(): void {
     if (this.evaluacionId <= 0) return;
+    const evaluacionId = this.evaluacionId;
+    const requestId = ++this.seguimientoRequestId;
     this.cargando.set(true);
-    this.service.listarAlertas(this.evaluacionId).subscribe({
+    this.service.listarAlertas(evaluacionId).subscribe({
       next: alertas => {
+        if (requestId !== this.seguimientoRequestId || evaluacionId !== this.evaluacionId) return;
         this.alertas.set(alertas.map(alerta => ({ ...alerta, aleIndicador: normalizarMojibakeVisibleUtf8(alerta.aleIndicador) })));
-        this.service.listarAutomonitoreo(this.evaluacionId).subscribe({
+        this.service.listarAutomonitoreo(evaluacionId).subscribe({
           next: automonitoreos => {
+            if (requestId !== this.seguimientoRequestId || evaluacionId !== this.evaluacionId) return;
             this.automonitoreos.set(automonitoreos.map(item => ({ ...item, monEstadoRiesgo: normalizarMojibakeVisibleUtf8(item.monEstadoRiesgo), monEstadoContr: normalizarMojibakeVisibleUtf8(item.monEstadoContr), monResultado: normalizarMojibakeVisibleUtf8(item.monResultado) })));
-            this.cargarBloque6();
+            this.cargarBloque6(evaluacionId, requestId);
           },
-          error: error => this.finalizarError(error, 'No se pudo cargar el automonitoreo.')
+          error: error => {
+            if (requestId === this.seguimientoRequestId && evaluacionId === this.evaluacionId) {
+              this.finalizarError(error, 'No se pudo cargar el automonitoreo.');
+            }
+          }
         });
       },
-      error: error => this.finalizarError(error, 'No se pudieron cargar las señales de alerta.')
+      error: error => {
+        if (requestId === this.seguimientoRequestId && evaluacionId === this.evaluacionId) {
+          this.finalizarError(error, 'No se pudieron cargar las señales de alerta.');
+        }
+      }
     });
   }
 
-  private cargarBloque6(): void {
-    this.service.obtenerBloque6(this.evaluacionId).subscribe({
+  private cargarBloque6(evaluacionId = this.evaluacionId, requestId?: number): void {
+    if (evaluacionId <= 0) return;
+    const activeRequestId = requestId ?? ++this.seguimientoRequestId;
+    this.service.obtenerBloque6(evaluacionId).subscribe({
       next: datos => {
+        if (activeRequestId !== this.seguimientoRequestId || evaluacionId !== this.evaluacionId) return;
         this.bloque6.set(datos);
         this.alertas.set(datos.senalesAlerta.map(alerta => ({ ...alerta, aleIndicador: normalizarMojibakeVisibleUtf8(alerta.aleIndicador) })));
         this.observacionesArea = datos.observacionesArea ?? '';
@@ -177,8 +197,20 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
         this.cargando.set(false);
         this.cdr.markForCheck();
       },
-      error: error => this.finalizarError(error, 'No se pudo cargar la información de monitoreo, controles y evidencias.')
+      error: error => {
+        if (activeRequestId === this.seguimientoRequestId && evaluacionId === this.evaluacionId) {
+          this.finalizarError(error, 'No se pudo cargar la información de monitoreo, controles y evidencias.');
+        }
+      }
     });
+  }
+
+  etiquetaTipoControl(value: string): string {
+    return canonicalCatalogLabel('CONTROL_TYPE', value) ?? 'Etiqueta no disponible';
+  }
+
+  etiquetaEstadoAlerta(value: string): string {
+    return canonicalOperationalStatusLabel(value) ?? 'Etiqueta no disponible';
   }
 
   controlesDeTipo(controles: ControlMonitoreoMatrizDto[], tipo: string): ControlMonitoreoMatrizDto[] {
@@ -187,31 +219,41 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
 
   async guardarMonitoreoControl(control: ControlMonitoreoMatrizDto): Promise<void> {
     if (this.operacionEnCurso()) return;
+    const evaluacionId = this.evaluacionId;
+    const controlId = control.controlId;
     const dto: ControlMonitoreoActualizarDto = {
-      evaluacionId: this.evaluacionId,
+      evaluacionId,
       estadoMonitoreo: this.estadoMonitoreoDrafts[control.controlId]?.trim() || null,
       efectividadMonitoreo: this.efectividadMonitoreoDrafts[control.controlId]
     };
     const confirmado = await this.confirmarGuardado(
       'Guardar seguimiento del control',
-      `¿Desea guardar el estado y la efectividad del control #${control.controlId}?`,
+      `¿Desea guardar el estado y la efectividad del control con ID ${controlId}?`,
       'Guardar seguimiento'
     );
-    if (!confirmado) return;
+    if (!confirmado || evaluacionId !== this.evaluacionId) return;
     this.guardando.set(true);
-    this.service.actualizarMonitoreoControl(control.controlId, dto).subscribe({
+    this.service.actualizarMonitoreoControl(controlId, dto).subscribe({
       next: () => {
         this.guardando.set(false);
+        this.persisted.emit();
+        if (evaluacionId !== this.evaluacionId) return;
         this.notificarExito('Seguimiento del control actualizado.');
-        this.cargarBloque6();
-        this.service.obtenerProyeccionDinamicaEvaluacion(this.evaluacionId).subscribe({ next: () => this.persisted.emit(), error: error => this.finalizarGuardadoError(error, 'No se pudo confirmar la proyección de la versión del formulario.') });
+        this.cargarBloque6(evaluacionId);
+        this.service.obtenerProyeccionDinamicaEvaluacion(evaluacionId).subscribe({ next: () => undefined, error: error => { if (evaluacionId === this.evaluacionId) this.finalizarGuardadoError(error, 'No se pudo confirmar la proyección de la versión del formulario.'); } });
       },
-      error: error => this.finalizarGuardadoError(error, 'No se pudo actualizar el seguimiento del control.')
+      error: error => {
+        this.guardando.set(false);
+        if (evaluacionId === this.evaluacionId) {
+          this.notificarError(this.mensajeError(error, 'No se pudo actualizar el seguimiento del control.'));
+        }
+      }
     });
   }
 
   async guardarObservacion(tipo: 'area' | 'ugr'): Promise<void> {
     if (this.operacionEnCurso()) return;
+    const evaluacionId = this.evaluacionId;
     const data = this.bloque6();
     const permitido = tipo === 'area' ? data?.puedeEditarObservacionesArea : data?.puedeEditarObservacionesUgr;
     if (!permitido) {
@@ -224,21 +266,25 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
       `¿Desea guardar las Observaciones ${etiqueta}?`,
       'Guardar observaciones'
     );
-    if (!confirmado) return;
+    if (!confirmado || evaluacionId !== this.evaluacionId) return;
     this.guardando.set(true);
     const request = tipo === 'area'
-      ? this.service.actualizarObservacionArea(this.evaluacionId, this.observacionesArea)
-      : this.service.actualizarObservacionUgr(this.evaluacionId, this.observacionesUgr);
+      ? this.service.actualizarObservacionArea(evaluacionId, this.observacionesArea)
+      : this.service.actualizarObservacionUgr(evaluacionId, this.observacionesUgr);
     request.subscribe({
       next: () => {
         this.guardando.set(false);
+        this.persisted.emit();
+        if (evaluacionId !== this.evaluacionId) return;
         this.notificarExito(`Observaciones ${tipo === 'area' ? 'del Área' : 'UGR'} guardadas.`);
-        this.cargarBloque6();
-        this.service.obtenerProyeccionDinamicaEvaluacion(this.evaluacionId).subscribe({ next: () => this.persisted.emit(), error: error => this.finalizarGuardadoError(error, 'No se pudo confirmar la proyección de la versión del formulario.') });
+        this.cargarBloque6(evaluacionId);
+        this.service.obtenerProyeccionDinamicaEvaluacion(evaluacionId).subscribe({ next: () => undefined, error: error => { if (evaluacionId === this.evaluacionId) this.finalizarGuardadoError(error, 'No se pudo confirmar la proyección de la versión del formulario.'); } });
       },
       error: error => {
+        this.guardando.set(false);
+        if (evaluacionId !== this.evaluacionId) return;
         if ((error as { status?: number })?.status === 403) this.notificarError(`No tiene permiso para editar Observaciones ${tipo === 'area' ? 'del Área' : 'UGR'}.`);
-        else this.finalizarGuardadoError(error, `No se pudieron guardar Observaciones ${tipo === 'area' ? 'del Área' : 'UGR'}.`);
+        else this.notificarError(this.mensajeError(error, `No se pudieron guardar Observaciones ${tipo === 'area' ? 'del Área' : 'UGR'}.`));
       }
     });
   }
@@ -246,6 +292,7 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
   cargarEvidencia(control: ControlMonitoreoMatrizDto, archivos: File[]): void {
     const archivo = archivos[0];
     if (!archivo) return;
+    const evaluacionId = this.evaluacionId;
     this.archivosPendientesPorControl.update(pendientes => ({ ...pendientes, [control.controlId]: [archivo] }));
     this.guardando.set(true);
     this.service.cargarEvidencia(archivo).subscribe({
@@ -257,9 +304,11 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
             delete actualizados[control.controlId];
             return actualizados;
           });
+          this.persisted.emit();
+          if (evaluacionId !== this.evaluacionId) return;
           this.notificarExito('Evidencia cargada y vinculada al control.');
-          this.cargarBloque6();
-          this.service.obtenerProyeccionDinamicaEvaluacion(this.evaluacionId).subscribe({ next: () => this.persisted.emit(), error: error => this.finalizarGuardadoError(error, 'No se pudo confirmar la proyección de la versión del formulario.') });
+          this.cargarBloque6(evaluacionId);
+          this.service.obtenerProyeccionDinamicaEvaluacion(evaluacionId).subscribe({ next: () => undefined, error: error => { if (evaluacionId === this.evaluacionId) this.finalizarGuardadoError(error, 'No se pudo confirmar la proyección de la versión del formulario.'); } });
         },
         error: error => this.finalizarGuardadoError(error, 'El archivo se cargó, pero no se pudo vincular al control.')
       }),
@@ -273,6 +322,7 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
 
   async desvincularEvidencia(control: ControlMonitoreoMatrizDto, evidenciaId: number): Promise<void> {
     if (this.operacionEnCurso()) return;
+    const evaluacionId = this.evaluacionId;
     const evidencia = control.evidencias.find(item => item.id === evidenciaId);
     const nombreArchivo = evidencia?.nombreArchivo || `evidencia #${evidenciaId}`;
     const confirmado = await this.confirmarGuardado(
@@ -280,14 +330,16 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
       `¿Desea desvincular “${nombreArchivo}” del control #${control.controlId}? El archivo no será eliminado.`,
       'Desvincular'
     );
-    if (!confirmado) return;
+    if (!confirmado || evaluacionId !== this.evaluacionId) return;
     this.guardando.set(true);
     this.service.desvincularEvidencia({ evidenciaId, tipoEntidad: 'control', entidadId: control.controlId }).subscribe({
       next: () => {
         this.guardando.set(false);
+        this.persisted.emit();
+        if (evaluacionId !== this.evaluacionId) return;
         this.notificarExito('Evidencia desvinculada. El archivo se conserva según su ciclo de vida.');
-        this.cargarBloque6();
-        this.service.obtenerProyeccionDinamicaEvaluacion(this.evaluacionId).subscribe({ next: () => this.persisted.emit(), error: error => this.finalizarGuardadoError(error, 'No se pudo confirmar la proyección de la versión del formulario.') });
+        this.cargarBloque6(evaluacionId);
+        this.service.obtenerProyeccionDinamicaEvaluacion(evaluacionId).subscribe({ next: () => undefined, error: error => { if (evaluacionId === this.evaluacionId) this.finalizarGuardadoError(error, 'No se pudo confirmar la proyección de la versión del formulario.'); } });
       },
       error: error => this.finalizarGuardadoError(error, 'No se pudo desvincular la evidencia.')
     });
@@ -316,15 +368,16 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
       return;
     }
 
+    const evaluacionId = this.evaluacionId;
     const confirmado = await this.confirmarGuardado(
       'Registrar señal de alerta',
       '¿Desea registrar esta señal de alerta para la evaluación seleccionada?',
       'Registrar alerta'
     );
-    if (!confirmado) return;
+    if (!confirmado || evaluacionId !== this.evaluacionId) return;
 
     const dto: SenalAlertaGuardarDto = {
-      aleEvaluacionId: this.evaluacionId,
+      aleEvaluacionId: evaluacionId,
       aleCodigo: this.alertaCodigo.trim(),
       aleIndicador: this.alertaIndicador.trim(),
       aleEstado: this.alertaEstado
@@ -333,6 +386,8 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
     this.service.crearAlerta(dto).subscribe({
       next: () => {
         this.guardando.set(false);
+        this.persisted.emit();
+        if (evaluacionId !== this.evaluacionId) return;
         this.alertaCodigo = '';
         this.alertaIndicador = '';
         this.alertaEstado = 'ACTIVO';
@@ -340,31 +395,39 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
         this.cerrarModalAlertaForzado();
         this.cargarSeguimiento();
         this.cargarResumen();
-        this.persisted.emit();
       },
-      error: error => this.finalizarGuardadoError(error, 'No se pudo registrar la señal de alerta.')
+      error: error => {
+        this.guardando.set(false);
+        if (evaluacionId === this.evaluacionId) this.notificarError(this.mensajeError(error, 'No se pudo registrar la señal de alerta.'));
+      }
     });
   }
 
   async cambiarEstado(alerta: SenalAlertaDto): Promise<void> {
     if (this.operacionEnCurso()) return;
+    const evaluacionId = this.evaluacionId;
+    if (!this.alertas().some(item => item.aleId === alerta.aleId)) return;
     const nuevoEstado: 'ACTIVO' | 'INACTIVO' = alerta.aleEstado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
     const confirmado = await this.confirmarGuardado(
       `${nuevoEstado === 'ACTIVO' ? 'Activar' : 'Inactivar'} alerta`,
       `¿Desea ${nuevoEstado === 'ACTIVO' ? 'activar' : 'inactivar'} la alerta ${alerta.aleCodigo}?`,
       nuevoEstado === 'ACTIVO' ? 'Activar alerta' : 'Inactivar alerta'
     );
-    if (!confirmado) return;
+    if (!confirmado || evaluacionId !== this.evaluacionId) return;
     this.guardando.set(true);
     this.service.cambiarEstadoAlerta(alerta.aleId, nuevoEstado).subscribe({
       next: () => {
         this.guardando.set(false);
+        this.persisted.emit();
+        if (evaluacionId !== this.evaluacionId) return;
         this.notificarExito(`Alerta ${nuevoEstado === 'ACTIVO' ? 'activada' : 'inactivada'} correctamente.`);
         this.cargarSeguimiento();
         this.cargarResumen();
-        this.persisted.emit();
       },
-      error: error => this.finalizarGuardadoError(error, 'No se pudo cambiar el estado de la alerta.')
+      error: error => {
+        this.guardando.set(false);
+        if (evaluacionId === this.evaluacionId) this.notificarError(this.mensajeError(error, 'No se pudo cambiar el estado de la alerta.'));
+      }
     });
   }
 
@@ -383,15 +446,16 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
       return;
     }
 
+    const evaluacionId = this.evaluacionId;
     const confirmado = await this.confirmarGuardado(
       'Registrar automonitoreo',
       '¿Desea registrar este resultado de automonitoreo?',
       'Registrar automonitoreo'
     );
-    if (!confirmado) return;
+    if (!confirmado || evaluacionId !== this.evaluacionId) return;
 
     const dto: AutomonitoreoGuardarDto = {
-      monEvaluacionId: this.evaluacionId,
+      monEvaluacionId: evaluacionId,
       monEstadoRiesgo: this.monEstadoRiesgo.trim(),
       monEstadoContr: this.monEstadoControles.trim(),
       monResultado: this.monResultado.trim()
@@ -400,6 +464,8 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
     this.service.registrarAutomonitoreo(dto).subscribe({
       next: () => {
         this.guardando.set(false);
+        this.persisted.emit();
+        if (evaluacionId !== this.evaluacionId) return;
         this.monEstadoRiesgo = '';
         this.monEstadoControles = '';
         this.monResultado = '';
@@ -407,9 +473,11 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
         this.cerrarModalAutomonitoreoForzado();
         this.cargarSeguimiento();
         this.cargarResumen();
-        this.persisted.emit();
       },
-      error: error => this.finalizarGuardadoError(error, 'No se pudo registrar el automonitoreo.')
+      error: error => {
+        this.guardando.set(false);
+        if (evaluacionId === this.evaluacionId) this.notificarError(this.mensajeError(error, 'No se pudo registrar el automonitoreo.'));
+      }
     });
   }
 

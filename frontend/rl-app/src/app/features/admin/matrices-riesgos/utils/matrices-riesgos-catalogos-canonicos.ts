@@ -88,6 +88,52 @@ export function canonicalCatalogLabel(catalogIdOrCode: string, value: unknown): 
   return findItem(catalogId, value)?.label ?? null;
 }
 
+/** Human labels for persisted operational states whose contract is an enum rather than a catalog. */
+const OPERATIONAL_STATUS_LABELS: Readonly<Record<string, string>> = {
+  ACTIVO: 'Activo',
+  INACTIVO: 'Inactivo',
+  PENDIENTE: 'Pendiente',
+  EN_PROCESO: 'En proceso',
+  CERRADO: 'Cerrado',
+  COMPLETADA: 'Completada',
+  VENCIDO: 'Vencido',
+  FINALIZADA: 'Finalizada',
+  CANCELADA: 'Cancelada',
+  VIGENTE: 'Vigente',
+  EN_REVISION: 'En revisión',
+  APROBADA: 'Aprobada',
+  BORRADOR: 'Borrador',
+  CERRADA: 'Cerrada',
+  OBSERVADA: 'Observada',
+  RECHAZADA: 'Rechazada',
+  DRAFT: 'Borrador',
+  IN_REVIEW: 'En revisión',
+  APPROVED: 'Aprobada',
+  PUBLISHED: 'Publicada',
+  RETIRED: 'Retirada',
+  ARCHIVED: 'Archivada'
+};
+
+/** Returns a label only for an exact state in the existing operational contracts. */
+export function canonicalOperationalStatusLabel(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  return OPERATIONAL_STATUS_LABELS[value.trim().toUpperCase()] ?? null;
+}
+
+/** Keeps zero as a real percentage and prevents invalid numbers from rendering as NaN%. */
+export function formatInstitutionalPercentage(value: unknown): string | null {
+  if (value === null) return null;
+  if (value === undefined) return 'Dato no disponible';
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 'Dato no disponible';
+  return `${new Intl.NumberFormat('es-HN', { maximumFractionDigits: 2 }).format(value)}%`;
+}
+
+/** Prevents persisted non-finite numeric tokens from being presented as valid values. */
+export function normalizeInstitutionalVisibleValue(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  return /^[+-]?(?:NaN|Infinity)\s*%?$/i.test(value.trim()) ? 'Dato no disponible' : value;
+}
+
 export function normalizeCatalogKey(catalogIdOrCode: string, value: unknown): string | null {
   const catalogId = (CATALOG_CODE_MAP[catalogIdOrCode] ?? catalogIdOrCode) as MatricesCatalogId;
   if (!(catalogId in MATRICES_RIESGOS_CATALOGS)) return null;

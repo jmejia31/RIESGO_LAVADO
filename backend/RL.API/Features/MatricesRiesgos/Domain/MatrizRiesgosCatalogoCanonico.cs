@@ -99,6 +99,50 @@ public static class MatrizRiesgosCatalogoCanonico
     public static string ObtenerEtiquetaNivelRiesgo(int value) =>
         ObtenerEtiqueta("RISK_LEVEL", value.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
+    /// <summary>Visible labels for validated operational enums that are not catalog-backed.</summary>
+    public static string? ObtenerEtiquetaEstadoOperativo(string? value) => value?.Trim().ToUpperInvariant() switch
+    {
+        "ACTIVO" => "Activo",
+        "INACTIVO" => "Inactivo",
+        "PENDIENTE" => "Pendiente",
+        "EN_PROCESO" => "En proceso",
+        "CERRADO" => "Cerrado",
+        "COMPLETADA" => "Completada",
+        "VENCIDO" => "Vencido",
+        "FINALIZADA" => "Finalizada",
+        "CANCELADA" => "Cancelada",
+        "VIGENTE" => "Vigente",
+        "EN_REVISION" => "En revisión",
+        "APROBADA" => "Aprobada",
+        "BORRADOR" => "Borrador",
+        "CERRADA" => "Cerrada",
+        "OBSERVADA" => "Observada",
+        "RECHAZADA" => "Rechazada",
+        _ => null
+    };
+
+    public static string ObtenerEtiquetaEstadoEvaluacion(string? value) => value?.Trim().ToUpperInvariant() switch
+    {
+        "BORRADOR" => "Borrador",
+        "EN_REVISION" => "En revisión",
+        "OBSERVADA" => "Observada",
+        "APROBADA" => "Aprobada",
+        "RECHAZADA" => "Rechazada",
+        "CERRADA" => "Cerrada",
+        _ => "Estado no disponible"
+    };
+
+    public static string ObtenerEtiquetaEstadoVersion(string? value) => value?.Trim().ToUpperInvariant() switch
+    {
+        "DRAFT" => "Borrador",
+        "IN_REVIEW" => "En revisión",
+        "APPROVED" => "Aprobada",
+        "PUBLISHED" => "Publicada",
+        "RETIRED" => "Retirada",
+        "ARCHIVED" => "Archivada",
+        _ => "Estado no disponible"
+    };
+
     public static CatalogSnapshot CrearSnapshotNivelRiesgo(string catalogCode = "CAT_NIVEL_RIESGO")
     {
         CatalogDefinition catalog = Catalogs["RISK_LEVEL"];

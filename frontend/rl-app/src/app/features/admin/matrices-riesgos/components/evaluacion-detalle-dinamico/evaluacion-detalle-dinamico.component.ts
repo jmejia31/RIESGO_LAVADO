@@ -5,6 +5,7 @@ import {
   DynamicEvaluationProjectionDto
 } from '../../models/dynamic-evaluation-projection.models';
 import { obtenerCampoCanonicoPorClave } from '../../models/campo-canonico-registry';
+import { canonicalCatalogLabel, canonicalOperationalStatusLabel, formatInstitutionalPercentage, normalizeInstitutionalVisibleValue } from '../../utils/matrices-riesgos-catalogos-canonicos';
 
 @Component({
   selector: 'app-evaluacion-detalle-dinamico',
@@ -23,7 +24,7 @@ import { obtenerCampoCanonicoPorClave } from '../../models/campo-canonico-regist
             <dt class="font-semibold text-gray-500">Versión histórica</dt>
             <dd class="mt-0.5 font-bold text-gray-900">
               v{{ data.versionNumber }}
-              <span class="ml-1 inline-flex rounded bg-ihss-50 px-1.5 py-0.5 text-[10px] font-semibold text-ihss-700">{{ data.versionState }}</span>
+              <span class="ml-1 inline-flex rounded bg-ihss-50 px-1.5 py-0.5 text-[10px] font-semibold text-ihss-700">{{ etiquetaEstadoVersion(data.versionState) }}</span>
             </dd>
           </div>
           <div>
@@ -119,6 +120,7 @@ import { obtenerCampoCanonicoPorClave } from '../../models/campo-canonico-regist
                     <h4 class="text-sm font-semibold text-gray-900">
                       {{ tipoControlVisible(control.tipo) }} · {{ automatizacionVisible(control.automatizacion) }}
                     </h4>
+                    <p class="mt-0.5 text-[11px] text-gray-500">ID de control: {{ control.controlId }}</p>
                     @if (control.descripcion) {
                       <p class="mt-0.5 whitespace-pre-wrap text-xs text-gray-600">{{ control.descripcion }}</p>
                     }
@@ -180,42 +182,35 @@ export class EvaluacionDetalleDinamicoComponent {
       return {
         clave,
         etiqueta: !labelIsTechnical ? declaredLabel : canonicalLabel ?? 'Resultado calculado',
-        valor: valor === null || valor === undefined ? 'Sin valor' : typeof valor === 'object' ? JSON.stringify(valor) : String(valor)
+        valor: typeof valor === 'number' && !Number.isFinite(valor)
+          ? 'Dato no disponible'
+          : normalizeInstitutionalVisibleValue(valor)
+            ?? (valor === null || valor === undefined ? 'Sin dato registrado' : typeof valor === 'object' ? JSON.stringify(valor) : String(valor))
       };
     });
   });
 
   tipoControlVisible(tipo: string): string {
-    switch (tipo.trim().toUpperCase()) {
-      case 'PREVENTIVO': return 'Control preventivo';
-      case 'DETECTIVO': return 'Control detectivo';
-      case 'CORRECTIVO': return 'Control correctivo';
-      default: return 'Control asociado';
-    }
+    const label = canonicalCatalogLabel('CONTROL_TYPE', tipo);
+    return label ? `Control ${label.toLocaleLowerCase('es-HN')}` : 'Etiqueta no disponible';
   }
 
   automatizacionVisible(automatizacion: string): string {
-    switch (automatizacion.trim().toUpperCase()) {
-      case 'MANUAL': return 'Manual';
-      case 'SEMIAUTOMATICO': return 'Semiautomático';
-      case 'AUTOMATICO': return 'Automático';
-      default: return 'Automatización no disponible';
-    }
+    return canonicalCatalogLabel('CONTROL_AUTOMATION', automatizacion) ?? 'Etiqueta no disponible';
   }
 
   estadoControlVisible(estado: string): string {
-    switch (estado.trim().toUpperCase()) {
-      case 'ACTIVO': return 'Activo';
-      case 'INACTIVO': return 'Inactivo';
-      case 'VIGENTE': return 'Vigente';
-      case 'PENDIENTE': return 'Pendiente';
-      case 'EN_REVISION': return 'En revisión';
-      default: return 'Estado no disponible';
-    }
+    return canonicalOperationalStatusLabel(estado)
+      ?? canonicalCatalogLabel('MONITORING_CONTROL_STATUS', estado)
+      ?? 'Etiqueta no disponible';
   }
 
-  porcentajeVisible(value: number): string {
-    return `${new Intl.NumberFormat('es-HN', { maximumFractionDigits: 2 }).format(value)}%`;
+  porcentajeVisible(value: number | null | undefined): string {
+    return formatInstitutionalPercentage(value) ?? 'Sin registro de efectividad';
+  }
+
+  etiquetaEstadoVersion(value: string): string {
+    return canonicalOperationalStatusLabel(value) ?? 'Estado no disponible';
   }
 
   esListaDeElementos(campo: DynamicEvaluationFieldDto): boolean {
@@ -237,18 +232,21 @@ export class EvaluacionDetalleDinamicoComponent {
 
   textoValor(campo: DynamicEvaluationFieldDto): string {
     if (campo.valorVisible !== null && campo.valorVisible !== undefined) {
-      return campo.valorVisible;
+      return normalizeInstitutionalVisibleValue(campo.valorVisible) ?? campo.valorVisible;
     }
+    if (normalizeInstitutionalVisibleValue(campo.valor) === 'Dato no disponible') return 'Dato no disponible';
     if (campo.valor === 0) return '0';
     if (campo.valor === false) return 'No';
     if (campo.valor === true) return 'Sí';
+    if (campo.catalogoCodigo && typeof campo.valor === 'string') return 'Etiqueta no disponible';
+    if (typeof campo.valor === 'number' && !Number.isFinite(campo.valor)) return 'Dato no disponible';
     return campo.valor === null || campo.valor === undefined ? '' : String(campo.valor);
   }
 
   etiquetaEstado(estado: string): string {
     switch (estado) {
       case 'EMPTY': return 'Vacío';
-      case 'NULL': return 'Sin valor (nulo)';
+      case 'NULL': return 'Sin dato registrado';
       case 'NOT_APPLICABLE': return 'No aplica';
       case 'PENDING': return 'Pendiente';
       case 'ERROR': return 'Error de integridad';
@@ -258,7 +256,7 @@ export class EvaluacionDetalleDinamicoComponent {
       case 'OPERATIONAL_PENDING': return 'Pendiente de información operativa';
       case 'CALCULATION_PENDING': return 'Pendiente de cálculo';
       case 'ABSENT_CONTROL_PROJECTED': return 'Sin controles registrados';
-      default: return estado;
+      default: return 'Estado no disponible';
     }
   }
 

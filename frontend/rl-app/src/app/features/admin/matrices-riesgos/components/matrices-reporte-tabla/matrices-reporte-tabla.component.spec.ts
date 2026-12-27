@@ -75,6 +75,8 @@ describe('MatricesReporteTablaComponent', () => {
     expect(element.textContent).toContain('Oficial de Cumplimiento');
     expect(element.textContent).toContain('CRITICO');
     expect(element.textContent).toContain('BAJO');
+    expect(element.textContent).toContain('Vigente');
+    expect(element.textContent).not.toContain('VIGENTE');
     expect(element.textContent).toContain('1 registro(s)');
   });
 });

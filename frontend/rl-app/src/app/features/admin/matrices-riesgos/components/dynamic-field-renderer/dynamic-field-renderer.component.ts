@@ -14,7 +14,7 @@ import {
   normalizarTipoCampoRenderer,
   tieneValorRespuesta
 } from '../../utils/dynamic-form-renderer.util';
-import { canonicalCatalogSelectOptions } from '../../utils/matrices-riesgos-catalogos-canonicos';
+import { canonicalCatalogLabel, canonicalCatalogSelectOptions } from '../../utils/matrices-riesgos-catalogos-canonicos';
 
 export interface OpcionCampoRenderer {
   codigo: string;
@@ -110,9 +110,9 @@ export interface OpcionCampoRenderer {
             <ul class="space-y-1" aria-label="Controles vinculados">
               @for (control of controlesVinculados(); track control.conId) {
                 <li class="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700">
-                  <span class="font-bold">Control #{{ control.conId }}</span>
+                  <span class="font-bold">ID de control: {{ control.conId }}</span>
                   <span class="mx-1 text-gray-400">·</span>
-                  <span>{{ control.conTipo }}</span>
+                  <span>{{ etiquetaTipoControl(control.conTipo) }}</span>
                   <span class="mx-1 text-gray-400">·</span>
                   <span class="font-semibold">{{ etiquetaAutomatizacion(control.conAutomatizacion) }}</span>
                 </li>
@@ -503,7 +503,11 @@ export class DynamicFieldRendererComponent implements OnChanges {
   etiquetaAutomatizacion(valor: unknown): string {
     const codigo = typeof valor === 'string' ? valor.trim().toUpperCase() : '';
     const opcion = canonicalCatalogSelectOptions('CONTROL_AUTOMATION').find(item => item.value === codigo);
-    return opcion?.label ?? `Clave no válida del catálogo institucional: ${codigo || 'vacía'}`;
+    return opcion?.label ?? 'Etiqueta no disponible';
+  }
+
+  etiquetaTipoControl(valor: unknown): string {
+    return canonicalCatalogLabel('CONTROL_TYPE', valor) ?? 'Etiqueta no disponible';
   }
 
   get tipo(): TipoCampoRenderer {
@@ -685,7 +689,9 @@ export class DynamicFieldRendererComponent implements OnChanges {
 
   private etiquetaOpcion(codigo: string): string {
     const opcion = this.opcionesDisponibles.find(item => item.codigo === codigo);
-    return opcion ? opcion.valor : codigo;
+    return opcion?.valor ?? (this.campo?.catalogoCodigo || this.opcionesCatalogo.length > 0
+      ? 'Etiqueta no disponible'
+      : codigo);
   }
 
   private deduplicarOpciones(opciones: OpcionCampoRenderer[]): OpcionCampoRenderer[] {
