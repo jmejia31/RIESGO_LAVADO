@@ -8970,3 +8970,9 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - El Gate [52131692286](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52131692286), SHA `e770731ed3fbe098358add46e4bda62f26e13b64`, terminó rojo con 109 PASS, 7 SKIP y 2 FAIL en E2E. Ambas aserciones antiguas esperaban `frecuencia_residual_aux` como rótulo. CI confirmó que la interfaz devuelve la etiqueta visible “Frecuencia residual auxiliar” y su valor.
 - Actualizados solo los dos specs afectados para comprobar la etiqueta visible, no exponer claves y conservar todos los valores calculados. Sin ejecución local. Commit `597892cd4a2527333e2ef0df2bc15950062171e3`; Gate de este delta pendiente.
 - P14 continúa abierta; quedan pendientes el Gate final, CHAT y UAT Javier. P15–P17 no iniciados.
+
+## ACTUALIZACIÓN — COD — Guardrail de copy contextual (2026-12-27 10:24 -06:00)
+
+- El Gate [52134854626](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52134854626) pasó el backend (1,687 PASS/19 SKIP) y E2E (111 PASS/7 SKIP), incluidos los labels visibles, pero falló una aserción de `ux-copy-context.regression.spec.ts`: el texto “Sin registros” del historial ECO vacío activó el detector de estado vacío genérico.
+- Reemplazado solo por “No se ha registrado efectividad para este control.”; guardrail sin cambios. Commit fuente `8e52475bd0f3c3cbcb509c9e83a1a8fe8b818b57`; sin pruebas locales. Gate final pendiente.
+- P14 abierta, UAT Javier y revisión CHAT pendientes; P15–P17 no iniciados.

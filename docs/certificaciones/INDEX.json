@@ -1485,12 +1485,12 @@
                     {
                       "id": "ISSUE-66-P14-REMANENTES-20261227",
                       "path": "ISSUE-66-P14-REMANENTES-2026-12-27/expediente.md",
-                      "status": "SOURCE_598F0B61;E2E_SPECS_597892CD;GATE_52131692286_FAILED_STALE_LABELS;FINAL_GATE_PENDING;P14_NOT_CLOSED",
+                      "status": "SOURCE_8E52475B;E2E_SPECS_597892CD;GATE_52134854626_FAILED_UX_COPY;COPY_CORRECTED;FINAL_GATE_PENDING;P14_NOT_CLOSED",
                       "author": "COD",
                       "base_sha": "3e21d012f1f2ae183b17b2e9dff2bc870d450a22",
-                      "source_code_sha": "598f0b61035c3d898bd1556241aaa87f92bfe2eb",
+                      "source_code_sha": "8e52475bd0f3c3cbcb509c9e83a1a8fe8b818b57",
                       "evidence_commit_sha": "REPORTED_IN_FINAL_ISSUE_HANDOFF",
-                      "evidence_sha256": "EE4F04A708D3F23EB5A8244D537A58ADCA1D6BEC9172728103739090A50E380E",
+                      "evidence_sha256": "AA6C010729D911E8D329B1EFDA09F1D255AFD5E86AB7D1C120B3B8BA6B8B15C7",
                       "evidence_manifest": "ISSUE-66-P14-REMANENTES-2026-12-27/expediente.md.sha256",
                       "issue": "https://github.com/jmejia31/RIESGO_LAVADO/issues/66",
                       "order_url": "https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8122522731",
@@ -1498,10 +1498,10 @@
                       "github_evidence_index_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/INDEX.json",
                       "github_signoff_url": "https://github.com/jmejia31/RIESGO_LAVADO/issues/66",
                       "github_remote_verified": "PENDING_PUSH_AND_READBACK",
-                      "quality_gate_status": "52131692286_FAILURE_2_STALE_E2E_LABEL_ASSERTIONS;FINAL_GATE_PENDING",
-                      "quality_gate_run_id": 52131692286,
-                      "quality_gate_sha": "e770731ed3fbe098358add46e4bda62f26e13b64",
-                      "quality_gate_url": "https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52131692286",
+                      "quality_gate_status": "52134854626_FAILURE_UX_COPY_GENERIC_EMPTY_STATE;COPY_CORRECTED_FINAL_GATE_PENDING",
+                      "quality_gate_run_id": 52134854626,
+                      "quality_gate_sha": "93583fcba7e77d7c4b9f1eb9342d2bbce282221e",
+                      "quality_gate_url": "https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52134854626",
                       "security_scan": "PENDING_GITHUB_ACTIONS",
                       "review_ready": "PENDING_GATE_CHAT_REVIEW_AND_OWNER_UAT;P14_NOT_CLOSED",
                       "owner_uat": "PENDING_JAVIER",
@@ -1518,9 +1518,9 @@
                       "backup_branch": "respaldo/issue-66-p14-remanentes-20261227-3e21d012",
                       "backup_bundle_sha256": "423AA8D2F6C4682A9AEA378A6B555DF17F61BAC43E396F58B4A40C4E191A5B52",
                       "backup_untracked_archive_sha256": "53A18BCCA1A60FBD326E95804806334B6BD5A773E0C406DE068E6BFEBDDD1354",
-                      "ci_tests": "GATE_52131692286_E2E_109_PASS_7_SKIP_2_STALE_EXPECTATIONS_FAILED;UPDATED_TWO_E2E_SPECS;FINAL_CI_PENDING;H13B_201_SYNTHETIC_EVIDENCE_REUSED_FROM_51883289765_AND_51886251104"
+                      "ci_tests": "GATE_52134854626_BACKEND_1687_PASS_19_SKIP;E2E_111_PASS_7_SKIP;ANGULAR_1377_PASS_1_UX_COPY_FAIL_FIXED;FINAL_CI_PENDING;H13B_201_SYNTHETIC_EVIDENCE_REUSED_FROM_51883289765_AND_51886251104"
                     }
                 ],
-    "last_updated":  "2026-12-27T10:03:00-06:00",
-    "last_update_note":  "P14 remanentes: el Gate 52131692286 llegó a E2E con 109 PASS, 7 SKIP y 2 FAIL por expectativas antiguas que exponían claves técnicas; se corrigieron solo esos dos specs; Gate final pendiente, P14 abierta."
+    "last_updated":  "2026-12-27T10:24:00-06:00",
+    "last_update_note":  "P14 remanentes: los E2E de etiquetas pasaron; Gate 52134854626 falló solo por un estado vacío genérico de efectividad ECO, corregido con texto contextual; Gate final pendiente, P14 abierta."
 }
