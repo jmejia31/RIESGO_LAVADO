@@ -793,11 +793,15 @@ test('UAT expone desde Consolidado la proyección dinámica exacta y conserva su
   for (const field of await fields.all()) await expect(field.locator('[aria-readonly="true"]')).toBeVisible();
   const persistedCalculations = detail.locator('[data-dynamic-calculations]');
   await expect(persistedCalculations).toBeVisible();
+  const persistedCalculationEntries = persistedCalculations.locator('dl > div');
+  await expect(persistedCalculationEntries).toHaveCount(calculationKeys.length);
   for (let index = 0; index < calculationKeys.length; index++) {
     const key = calculationKeys[index];
-    const label = persistedCalculations.getByText(key, { exact: true });
-    await expect(label).toBeVisible();
-    await expect(label.locator('xpath=following-sibling::dd')).toHaveText(expectedAuxiliaryValues[index]);
+    const entry = persistedCalculationEntries.nth(index);
+    await expect(entry.locator('dt')).toBeVisible();
+    await expect(entry.locator('dt')).not.toHaveText(key);
+    await expect(entry).not.toContainText(key);
+    await expect(entry.locator('dd')).toHaveText(expectedAuxiliaryValues[index]);
     await expect(detail.locator(`[data-dynamic-field="${key}"]`)).toContainText(expectedAuxiliaryValues[index]);
   }
   await expect(detail.locator('[data-matrix-field], [data-matrix-block], [data-matrix-field-definition]')).toHaveCount(0);

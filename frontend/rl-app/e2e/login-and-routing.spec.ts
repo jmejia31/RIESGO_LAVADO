@@ -745,8 +745,10 @@ test('el detalle de evaluación presenta solo las secciones y resultados persist
   await expect(detail.locator('[data-dynamic-field="resultado_nulo"]')).toContainText('Sin valor');
   const persistedCalculations = detail.locator('[data-dynamic-calculations]');
   await expect(persistedCalculations).toBeVisible();
-  await expect(persistedCalculations).toContainText('frecuencia_residual_aux');
-  await expect(persistedCalculations).toContainText('resultado_nulo');
+  await expect(persistedCalculations).toContainText('Frecuencia residual auxiliar');
+  await expect(persistedCalculations).toContainText('Resultado opcional');
+  await expect(persistedCalculations).not.toContainText('frecuencia_residual_aux');
+  await expect(persistedCalculations).not.toContainText('resultado_nulo');
   await expect(detail.locator('[data-matrix-field], [data-matrix-block]')).toHaveCount(0);
 });
 
