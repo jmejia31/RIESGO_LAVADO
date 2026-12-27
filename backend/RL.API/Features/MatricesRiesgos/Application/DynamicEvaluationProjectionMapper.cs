@@ -168,7 +168,10 @@ public sealed class DynamicEvaluationProjectionMapper
             DatosComplementarios: new DynamicEvaluationComplementaryDto(
                 snapshot.ControlesCount,
                 snapshot.PlanesCount,
-                snapshot.TieneProyeccionInstitucional));
+                snapshot.TieneProyeccionInstitucional))
+        {
+            Controles = snapshot.Controles
+        };
     }
 
     public static string ComputeCanonicalSha256(string content)
@@ -229,8 +232,7 @@ public sealed class DynamicEvaluationProjectionMapper
         string clave = ReadString(campoEl, "clave") ?? ReadString(campoEl, "key") ?? ReadString(campoEl, "id")
             ?? throw new DynamicEvaluationProjectionException("Un campo de la definición histórica carece de clave estable.");
         string campoId = ReadString(campoEl, "id") ?? clave;
-        string etiqueta = TextoVisibleUtf8Normalizer.Normalizar(
-            ReadString(campoEl, "etiqueta") ?? ReadString(campoEl, "label") ?? clave);
+        string etiquetaDeclarada = ReadString(campoEl, "etiqueta") ?? ReadString(campoEl, "label") ?? string.Empty;
         string tipo = (ReadString(campoEl, "tipo") ?? ReadString(campoEl, "type") ?? "texto").Trim().ToLowerInvariant();
         int orden = ReadInt(campoEl, "orden") ?? fallbackOrder;
         bool requerido = ReadBool(campoEl, "requerido") ?? ReadBool(campoEl, "obligatorio") ?? false;
@@ -241,6 +243,7 @@ public sealed class DynamicEvaluationProjectionMapper
         bool soloLectura = true;
         string cardinalidad = ResolveCardinality(campoEl, tipo);
         long? campoCanonicoId = ResolveCanonicalFieldId(campoEl, clave, campoId);
+        string etiqueta = ResolveVisibleLabel(etiquetaDeclarada, clave, campoId, campoCanonicoId);
         bool esCampoCatalogoCanonico = campoCanonicoId.HasValue
             && CampoCanonicoRegistry.TryGet(campoCanonicoId.Value, out CampoCanonicoRegistro? campoCanonico)
             && string.Equals(campoCanonico?.TipoDato, "CATALOG", StringComparison.OrdinalIgnoreCase);
@@ -352,6 +355,25 @@ public sealed class DynamicEvaluationProjectionMapper
             CatalogoCodigo: catalog?.Codigo ?? catalogoCodigo,
             CatalogoRevisionId: catalog?.RevisionId,
             CatalogoNombre: catalog?.Nombre);
+    }
+
+    private static string ResolveVisibleLabel(string declaredLabel, string stableKey, string fieldId, long? canonicalFieldId)
+    {
+        string normalizedLabel = TextoVisibleUtf8Normalizer.Normalizar(declaredLabel.Trim());
+        if (!string.IsNullOrWhiteSpace(normalizedLabel)
+            && !string.Equals(normalizedLabel, stableKey, StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(normalizedLabel, fieldId, StringComparison.OrdinalIgnoreCase))
+        {
+            return normalizedLabel;
+        }
+
+        if (canonicalFieldId is long id && CampoCanonicoRegistry.TryGet(id, out CampoCanonicoRegistro? canonical)
+            && !string.IsNullOrWhiteSpace(canonical?.Etiqueta))
+        {
+            return TextoVisibleUtf8Normalizer.Normalizar(canonical.Etiqueta.Trim());
+        }
+
+        return "Campo sin etiqueta visible";
     }
 
     private const string UnknownCatalogLabel = "Etiqueta no disponible";

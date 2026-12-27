@@ -399,7 +399,7 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
                     item.FamiliaNombre,
                     item.EvaVersionId.ToString(CultureInfo.InvariantCulture),
                     item.VersionEtiqueta,
-                    entry.Key,
+                    ResolverEtiquetaResultado(proyeccionesDinamicas[item.EvaId], entry.Key),
                     ConvertJsonValue(entry.Value)
                 ])).ToList();
         if (calculationRows.Count > 0)
@@ -503,7 +503,7 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
                 document.AddSection("Resultados de cálculo persistidos");
                 string[][] results = projection.ResumenCalculosPersistidos
                     .OrderBy(entry => entry.Key, StringComparer.Ordinal)
-                    .Select(entry => new[] { entry.Key, FormatearObjetoVisible(entry.Value) }).ToArray();
+                    .Select(entry => new[] { ResolverEtiquetaResultado(projection, entry.Key), FormatearObjetoVisible(entry.Value) }).ToArray();
                 document.AddTable(["Resultado", "Valor persistido"], results, [2m, 4m], 8.5m);
             }
 
@@ -654,6 +654,23 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
                     ("Estado de monitoreo", control.ConEstadoMonitoreo), ("Efectividad de monitoreo", control.ConEfectividadMonitoreo));
             }
 
+            HashSet<long> controlIds = snapshot.Controls
+                .Where(control => control.ConEvaluacionId == item.EvaId)
+                .Select(control => control.ConId)
+                .ToHashSet();
+            foreach (DynamicEvaluationControlDto control in snapshot.ControlProyecciones.OrderBy(control => control.ControlId))
+            {
+                if (control.EvaluationId != item.EvaId || !controlIds.Contains(control.ControlId))
+                    throw new ConsolidatedReportExportException("El historial de efectividad está asociado a otra evaluación.");
+                foreach ((DynamicControlEffectivenessHistoryDto history, int index) in control.HistorialEfectividad
+                    .OrderByDescending(history => history.Id).Select((history, index) => (history, index)))
+                {
+                    AgregarRelacion(rows, item.EvaId, "EFECTIVIDAD_CONTROL", history.Id, control.ControlId,
+                        index + 1, "RL_MR_EVALUACIONES_CONTROL",
+                        ("Efectividad registrada (%)", history.Efectividad), ("Comentario", history.Comentario));
+                }
+            }
+
             foreach ((PlanMitigacionDto plan, int planIndex) in snapshot.Mitigation.Planes.OrderBy(plan => plan.PlaId).Select((plan, index) => (plan, index)))
             {
                 if (plan.PlaEvaluacionId != item.EvaId || plan.Actividades.Any(activity => activity.ActPlanId != plan.PlaId))
@@ -736,6 +753,36 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
         if (value is bool boolean) return boolean ? "Sí" : "No";
         return FormatearObjetoVisible(value);
     }
+
+    private static string ResolverEtiquetaResultado(DynamicEvaluationProjectionDto projection, string stableKey)
+    {
+        DynamicEvaluationFieldDto? field = projection.Secciones
+            .SelectMany(section => section.Campos)
+            .FirstOrDefault(candidate =>
+                string.Equals(candidate.Clave, stableKey, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(candidate.CampoId, stableKey, StringComparison.OrdinalIgnoreCase));
+        if (field is not null && EsEtiquetaVisible(field.Etiqueta, stableKey, field.CampoId))
+            return TextoVisibleUtf8Normalizer.Normalizar(field.Etiqueta.Trim());
+
+        CampoCanonicoRegistro? canonical = field?.CampoCanonicoId is long id
+            && CampoCanonicoRegistry.TryGet(id, out CampoCanonicoRegistro? byId)
+                ? byId
+                : CampoCanonicoRegistry.Todos.FirstOrDefault(candidate =>
+                    string.Equals(candidate.ClaveCanonica, stableKey, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(candidate.ClaveActual, stableKey, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(candidate.ClaveBuilder, stableKey, StringComparison.OrdinalIgnoreCase));
+        if (!string.IsNullOrWhiteSpace(canonical?.Etiqueta)
+            && EsEtiquetaVisible(canonical.Etiqueta, stableKey, field?.CampoId))
+            return TextoVisibleUtf8Normalizer.Normalizar(canonical.Etiqueta.Trim());
+
+        return "Resultado calculado";
+    }
+
+    private static bool EsEtiquetaVisible(string? label, string stableKey, string? fieldId) =>
+        !string.IsNullOrWhiteSpace(label)
+        && !string.Equals(label.Trim(), stableKey, StringComparison.OrdinalIgnoreCase)
+        && (string.IsNullOrWhiteSpace(fieldId)
+            || !string.Equals(label.Trim(), fieldId.Trim(), StringComparison.OrdinalIgnoreCase));
 
     private static void AgregarFilasPdfRelacion(ICollection<IReadOnlyList<string>> rows, ExportRelatedValue relation)
     {

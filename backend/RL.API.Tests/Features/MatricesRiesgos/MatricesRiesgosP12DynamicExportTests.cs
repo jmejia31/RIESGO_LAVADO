@@ -14,6 +14,75 @@ public sealed class MatricesRiesgosP12DynamicExportTests
     private readonly MatricesRiesgosReportExportService _exporter = new();
 
     [Fact]
+    public async Task HistoricalExports_UseVisibleCalculationLabelsAndKeepMitigationHistorySeparateFromMonitoring()
+    {
+        EvaluacionConsolidadaItemDto item = CreateItem(1_420, 1_520, 1_620, 1_720, "Familia histórica", 1, "FAM_V1");
+        DynamicEvaluationProjectionDto projection = CreateProjection(item,
+            [Field("resultado_personalizado", "Resultado visible de la versión histórica", "formula", 1, 4, "4", "VALUE")]) with
+        {
+            ResumenCalculosPersistidos = new Dictionary<string, object?>
+            {
+                ["resultado_personalizado"] = 4,
+                ["sin_etiqueta_disponible"] = 9
+            }
+        };
+        DynamicEvaluationControlDto control = new(
+            item.EvaId, 1_810, "PREVENTIVO", "Control de prueba", "MANUAL", "ACTIVO", null, null,
+            [new DynamicControlEffectivenessHistoryDto(1_911, 4m, "Prueba de llenado de formulario 2")]);
+        IReadOnlyDictionary<long, InstitutionalProjectionSnapshot> related = CreateEmptyRelatedSnapshots([item]);
+        related = new Dictionary<long, InstitutionalProjectionSnapshot>
+        {
+            [item.EvaId] = related[item.EvaId] with
+            {
+                Controls = [new ControlRiesgoDto
+                {
+                    ConId = control.ControlId,
+                    ConEvaluacionId = item.EvaId,
+                    ConTipo = control.Tipo,
+                    ConDescripcion = control.Descripcion,
+                    ConAutomatizacion = control.Automatizacion,
+                    ConEstado = control.Estado,
+                    ConEstadoMonitoreo = control.EstadoMonitoreo,
+                    ConEfectividadMonitoreo = control.EfectividadMonitoreo
+                }],
+                ControlProyecciones = [control]
+            }
+        };
+
+        ArchivoReporteDto excel = await _exporter.CrearExcelEvaluacionesConsolidadasAsync(
+            [item], new Dictionary<long, DynamicEvaluationProjectionDto> { [item.EvaId] = projection }, related, "Versión histórica", "Prueba");
+        ArchivoReporteDto pdf = await _exporter.CrearPdfEvaluacionesConsolidadasAsync(
+            [item], new Dictionary<long, DynamicEvaluationProjectionDto> { [item.EvaId] = projection }, related, "Versión histórica", "Prueba");
+
+        using (var stream = new MemoryStream(excel.Contenido))
+        using (ZipArchive archive = new(stream, ZipArchiveMode.Read))
+        {
+            string workbookContent = string.Join("\n", archive.Entries
+                .Where(entry => entry.FullName.StartsWith("xl/", StringComparison.Ordinal))
+                .Select(entry => ReadEntry(archive, entry.FullName)));
+            Assert.Contains("Resultado visible de la versión histórica", workbookContent, StringComparison.Ordinal);
+            Assert.DoesNotContain("resultado_personalizado", workbookContent, StringComparison.Ordinal);
+            Assert.Contains("Resultado calculado", workbookContent, StringComparison.Ordinal);
+            Assert.DoesNotContain("sin_etiqueta_disponible", workbookContent, StringComparison.Ordinal);
+            Assert.Contains("Efectividad registrada (%)", workbookContent, StringComparison.Ordinal);
+            Assert.Contains("Prueba de llenado de formulario 2", workbookContent, StringComparison.Ordinal);
+            Assert.Contains("<v>4</v>", workbookContent, StringComparison.Ordinal);
+            Assert.Contains("ACTIVO", workbookContent, StringComparison.Ordinal);
+            Assert.Contains("Nulo", workbookContent, StringComparison.Ordinal);
+        }
+
+        string rawPdf = Encoding.Latin1.GetString(pdf.Contenido);
+        string pdfText = string.Join(" ", ReadPdfTextItems(rawPdf));
+        Assert.Contains("Resultado visible de la versión histórica", pdfText, StringComparison.Ordinal);
+        Assert.DoesNotContain("resultado_personalizado", pdfText, StringComparison.Ordinal);
+        Assert.Contains("Resultado calculado", pdfText, StringComparison.Ordinal);
+        Assert.DoesNotContain("sin_etiqueta_disponible", pdfText, StringComparison.Ordinal);
+        Assert.Contains("Efectividad registrada (%)", pdfText, StringComparison.Ordinal);
+        Assert.Contains("Prueba de llenado de formulario 2", pdfText, StringComparison.Ordinal);
+        Assert.Contains("4", pdfText, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task MixedFamiliesAndHistoricalVersions_AreSeparatedAndPreserveFilteredIdentityAndTypedValues()
     {
         EvaluacionConsolidadaItemDto first = CreateItem(701, 81, 11, 31, "Familia / Riesgo", 1, "V1");

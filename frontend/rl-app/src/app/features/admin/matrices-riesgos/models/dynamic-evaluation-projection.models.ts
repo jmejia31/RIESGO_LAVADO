@@ -42,6 +42,24 @@ export interface DynamicEvaluationComplementaryDto {
   tieneProyeccionInstitucional: boolean;
 }
 
+export interface DynamicControlEffectivenessHistoryDto {
+  id: number;
+  efectividad: number;
+  comentario: string | null;
+}
+
+export interface DynamicEvaluationControlDto {
+  evaluationId: number;
+  controlId: number;
+  tipo: string;
+  descripcion: string;
+  automatizacion: string;
+  estado: string;
+  estadoMonitoreo: string | null;
+  efectividadMonitoreo: number | null;
+  historialEfectividad: DynamicControlEffectivenessHistoryDto[];
+}
+
 export interface DynamicEvaluationProjectionDto {
   evaluationId: number;
   riskId: number;
@@ -71,4 +89,5 @@ export interface DynamicEvaluationProjectionDto {
   secciones: DynamicEvaluationSectionDto[];
   resumenCalculosPersistidos: Record<string, unknown>;
   datosComplementarios: DynamicEvaluationComplementaryDto;
+  controles?: DynamicEvaluationControlDto[];
 }

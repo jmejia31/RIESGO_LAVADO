@@ -1,5 +1,6 @@
 using System.Data;
 using Oracle.ManagedDataAccess.Client;
+using RL.API.Features.MatricesRiesgos.Contracts;
 using RL.API.Features.MatricesRiesgos.Domain;
 using RL.API.Infrastructure.Database;
 
@@ -34,7 +35,10 @@ public sealed record DynamicEvaluationSnapshot(
     int ControlesCount,
     int PlanesCount,
     bool TieneProyeccionInstitucional,
-    int QueryCount);
+    int QueryCount)
+{
+    public IReadOnlyList<DynamicEvaluationControlDto> Controles { get; init; } = Array.Empty<DynamicEvaluationControlDto>();
+}
 
 public sealed class DynamicEvaluationProjectionIntegrityException(string message) : InvalidOperationException(message);
 
@@ -106,10 +110,10 @@ public sealed class DynamicEvaluationProjectionReadRepository(OracleDbContext da
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 (string inSql, List<OracleParameter> parameters) = BuildInClause(batch, "eva");
-                Dictionary<long, int> controlsCounts = await ReadCountsAsync(
+                Dictionary<long, IReadOnlyList<DynamicEvaluationControlDto>> controls = await ReadControlsAsync(
                     connection,
                     transaction,
-                    $"SELECT CON_EVALUACION_ID, COUNT(*) FROM RL_MR_CONTROLES_RIESGO WHERE CON_EVALUACION_ID IN ({inSql}) GROUP BY CON_EVALUACION_ID",
+                    inSql,
                     parameters,
                     cancellationToken).ConfigureAwait(false);
                 Dictionary<long, int> plansCounts = await ReadCountsAsync(
@@ -221,10 +225,13 @@ SELECT e.EVA_ID,
                         VersionRow: Convert.ToInt32(reader.GetDecimal(22)),
                         EvaluationDataJson: reader.IsDBNull(23) ? string.Empty : reader.GetString(23),
                         EvaluationCalcJson: reader.IsDBNull(24) ? null : reader.GetString(24),
-                        ControlesCount: controlsCounts.GetValueOrDefault(evaId, 0),
+                        ControlesCount: controls.GetValueOrDefault(evaId, Array.Empty<DynamicEvaluationControlDto>()).Count,
                         PlanesCount: plansCounts.GetValueOrDefault(evaId, 0),
                         TieneProyeccionInstitucional: Convert.ToInt32(reader.GetValue(25)) == 1,
-                        QueryCount: totalQueryCount);
+                        QueryCount: totalQueryCount)
+                    {
+                        Controles = controls.GetValueOrDefault(evaId, Array.Empty<DynamicEvaluationControlDto>())
+                    };
                 }
             }
 
@@ -252,6 +259,84 @@ SELECT e.EVA_ID,
         }
 
         return counts;
+    }
+
+    private static async Task<Dictionary<long, IReadOnlyList<DynamicEvaluationControlDto>>> ReadControlsAsync(
+        OracleConnection connection,
+        OracleTransaction transaction,
+        string inSql,
+        IReadOnlyList<OracleParameter> parameters,
+        CancellationToken cancellationToken)
+    {
+        const string controlColumns = "c.CON_ID,c.CON_EVALUACION_ID,c.CON_TIPO,c.CON_DESCRIPCION,c.CON_AUTOMATIZACION,c.CON_ESTADO,c.CON_ESTADO_MONITOREO,c.CON_EFECTIVIDAD_MONITOREO";
+        string sql = $@"SELECT {controlColumns},eco.ECO_ID,eco.ECO_EFECTIVIDAD,eco.ECO_COMENTARIO
+FROM RL_MR_CONTROLES_RIESGO c
+LEFT JOIN RL_MR_EVALUACIONES_CONTROL eco ON eco.ECO_CONTROL_ID=c.CON_ID
+WHERE c.CON_EVALUACION_ID IN ({inSql})
+ORDER BY c.CON_EVALUACION_ID,c.CON_ID,eco.ECO_ID DESC";
+        var byControl = new Dictionary<long, ControlProjectionBuilder>();
+        var byEvaluation = new Dictionary<long, List<long>>();
+        await using OracleCommand cmd = CreateCommand(connection, transaction, sql, parameters);
+        await using OracleDataReader reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            long controlId = reader.GetInt64(0);
+            if (!byControl.TryGetValue(controlId, out ControlProjectionBuilder? control))
+            {
+                long evaluationId = reader.GetInt64(1);
+                control = new ControlProjectionBuilder(
+                    evaluationId,
+                    controlId,
+                    reader.GetString(2),
+                    TextoVisibleUtf8Normalizer.Normalizar(reader.GetString(3)),
+                    reader.GetString(4),
+                    reader.GetString(5),
+                    reader.IsDBNull(6) ? null : reader.GetString(6),
+                    reader.IsDBNull(7) ? null : reader.GetDecimal(7));
+                byControl.Add(controlId, control);
+                if (!byEvaluation.TryGetValue(evaluationId, out List<long>? controlIds))
+                {
+                    byEvaluation[evaluationId] = controlIds = [];
+                }
+                controlIds.Add(controlId);
+            }
+
+            if (!reader.IsDBNull(8))
+            {
+                control.History.Add(new DynamicControlEffectivenessHistoryDto(
+                    reader.GetInt64(8),
+                    reader.GetDecimal(9),
+                    reader.IsDBNull(10) ? null : TextoVisibleUtf8Normalizer.Normalizar(reader.GetString(10))));
+            }
+        }
+
+        return byEvaluation.ToDictionary(
+            entry => entry.Key,
+            entry => (IReadOnlyList<DynamicEvaluationControlDto>)entry.Value.Select(controlId => byControl[controlId].Build()).ToArray());
+    }
+
+    private sealed class ControlProjectionBuilder(
+        long evaluationId,
+        long controlId,
+        string type,
+        string description,
+        string automation,
+        string status,
+        string? monitoringStatus,
+        decimal? monitoringEffectiveness)
+    {
+        public List<DynamicControlEffectivenessHistoryDto> History { get; } = [];
+
+        public DynamicEvaluationControlDto Build() => new(
+            evaluationId,
+            controlId,
+            type,
+            description,
+            automation,
+            status,
+            monitoringStatus,
+            monitoringEffectiveness,
+            History.ToArray());
     }
 
     private static (string Sql, List<OracleParameter> Parameters) BuildInClause(long[] ids, string prefix)

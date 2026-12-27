@@ -8,6 +8,7 @@ import { GlobalHttpStateService } from '../../../../../core/services/global-http
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 import { DynamicEvaluationProjectionDto } from '../../models/dynamic-evaluation-projection.models';
+import { obtenerCampoCanonicoPorClave } from '../../models/campo-canonico-registry';
 
 describe('MatricesRiesgosComponent — P07 Ver detalle dinámico histórico (10/15/25/150 campos)', () => {
   let fixture: ComponentFixture<MatricesRiesgosComponent>;
@@ -323,6 +324,72 @@ describe('MatricesRiesgosComponent — P07 Ver detalle dinámico histórico (10/
     expect(component.proyeccionDinamicaMatriz()?.evaluationId).toBe(evaId);
     expect(component.proyeccionDinamicaMatriz()?.versionId).toBe(verId);
     expect(fixture.nativeElement.querySelectorAll('[data-dynamic-evaluation-detail] [data-dynamic-field]')).toHaveLength(15);
+  });
+
+  it('presenta etiquetas visibles de cálculos de la versión y separa efectividad de mitigación y monitoreo', () => {
+    const evaId = 117;
+    const verId = 42;
+    const projection = buildDynamicProjection(evaId, verId, 2, 'Matriz de Riesgos Recursos Humanos', 2);
+    projection.secciones[0].campos[0] = {
+      ...projection.secciones[0].campos[0],
+      campoId: 'calc-personalizado',
+      clave: 'resultado_personalizado',
+      etiqueta: 'Resultado visible de MR_RH01 v2',
+      esCalculado: true
+    };
+    projection.resumenCalculosPersistidos = {
+      resultado_personalizado: 4,
+      nivel_riesgo_inherente: 'ALTO'
+    };
+    projection.controles = [{
+      evaluationId: evaId,
+      controlId: 9801,
+      tipo: 'PREVENTIVO',
+      descripcion: 'Control manual activo',
+      automatizacion: 'MANUAL',
+      estado: 'ACTIVO',
+      estadoMonitoreo: null,
+      efectividadMonitoreo: null,
+      historialEfectividad: [{ id: 9901, efectividad: 4, comentario: 'Prueba de llenado de formulario 2' }]
+    }];
+    serviceMock['obtenerProyeccionDinamicaEvaluacion'].mockReturnValue(of(projection));
+
+    component.abrirMatrizCompletaDesdeConsolidado({
+      evaId,
+      evaRiesgoId: 217,
+      riesgoCodigo: 'RIESGO-117',
+      riesgoNombre: 'Riesgo de prueba',
+      familiaId: 10,
+      familiaCodigo: 'MR_RH01',
+      familiaNombre: 'Matriz de Riesgos Recursos Humanos',
+      familiaActiva: true,
+      familiaArchivada: false,
+      evaVersionId: verId,
+      versionCodigo: 'MR_RH01',
+      versionNumero: 2,
+      versionEtiqueta: 'v2',
+      versionEstado: 'PUBLISHED',
+      versionVigente: true,
+      registradorId: 9001,
+      registradorNombre: 'Analista',
+      registradorEmail: null,
+      estado: 'BORRADOR',
+      fechaRegistro: '2026-12-26T13:24:00',
+      tieneProyeccion: true
+    });
+    fixture.detectChanges();
+
+    const detailText = (fixture.nativeElement.querySelector('[data-dynamic-evaluation-detail]') as HTMLElement).textContent ?? '';
+    expect(detailText).toContain('Resultado visible de MR_RH01 v2');
+    expect(detailText).toContain(obtenerCampoCanonicoPorClave('nivel_riesgo_inherente')?.etiquetaCanonica);
+    expect(detailText).not.toContain('resultado_personalizado');
+    expect(detailText).not.toContain('nivel_riesgo_inherente');
+    expect(detailText).toContain('4%');
+    expect(detailText).toContain('Prueba de llenado de formulario 2');
+    expect(detailText).toContain('Manual');
+    expect(detailText).toContain('Activo');
+    expect(detailText).toContain('Sin registro de estado');
+    expect(detailText).toContain('Sin registro de efectividad');
   });
 
   it('rechaza fail-closed una respuesta con EVA_ID o VER_ID distinto y descarta respuestas tardías al cerrar', () => {

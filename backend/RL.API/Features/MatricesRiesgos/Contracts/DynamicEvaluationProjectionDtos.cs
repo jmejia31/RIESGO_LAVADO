@@ -32,6 +32,22 @@ public sealed record DynamicEvaluationComplementaryDto(
     int PlanesCount,
     bool TieneProyeccionInstitucional);
 
+public sealed record DynamicControlEffectivenessHistoryDto(
+    long Id,
+    decimal Efectividad,
+    string? Comentario);
+
+public sealed record DynamicEvaluationControlDto(
+    long EvaluationId,
+    long ControlId,
+    string Tipo,
+    string Descripcion,
+    string Automatizacion,
+    string Estado,
+    string? EstadoMonitoreo,
+    decimal? EfectividadMonitoreo,
+    IReadOnlyList<DynamicControlEffectivenessHistoryDto> HistorialEfectividad);
+
 public sealed record DynamicEvaluationProjectionDto(
     long EvaluationId,
     long RiskId,
@@ -60,4 +76,7 @@ public sealed record DynamicEvaluationProjectionDto(
     int TotalCamposVisibles,
     IReadOnlyList<DynamicEvaluationSectionDto> Secciones,
     IReadOnlyDictionary<string, object?> ResumenCalculosPersistidos,
-    DynamicEvaluationComplementaryDto DatosComplementarios);
+    DynamicEvaluationComplementaryDto DatosComplementarios)
+{
+    public IReadOnlyList<DynamicEvaluationControlDto> Controles { get; init; } = Array.Empty<DynamicEvaluationControlDto>();
+}

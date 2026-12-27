@@ -15,6 +15,7 @@ public sealed record InstitutionalProjectionSnapshot(
     int QueryCount)
 {
     public IReadOnlyList<AutomonitoreoDto> Automonitoreos { get; init; } = Array.Empty<AutomonitoreoDto>();
+    public IReadOnlyList<DynamicEvaluationControlDto> ControlProyecciones { get; init; } = Array.Empty<DynamicEvaluationControlDto>();
 }
 
 public interface IInstitutionalProjectionReadRepository
@@ -64,7 +65,7 @@ public sealed class InstitutionalProjectionReadRepository(OracleDbContext databa
                 var evaluations = await ReadEvaluationsBatchAsync(connection, transaction, evaluationIn, cancellationToken);
                 var riskIds = evaluations.Values.Select(item => item.EvaRiesgoId).Distinct().ToArray();
                 var risks = await ReadRisksBatchAsync(connection, transaction, riskIds, cancellationToken);
-                var controls = await ReadControlsBatchAsync(connection, transaction, evaluationIn, cancellationToken);
+                ControlProjectionBatch controls = await ReadControlsBatchAsync(connection, transaction, evaluationIn, cancellationToken);
                 var mitigation = await ReadPlansBatchAsync(connection, transaction, evaluationIn, cancellationToken);
                 MonitoringBatchResult monitoring = await ReadMonitoringBatchAsync(connection, transaction, evaluationIn, capabilities, cancellationToken);
 
@@ -75,12 +76,13 @@ public sealed class InstitutionalProjectionReadRepository(OracleDbContext databa
                         evaluation,
                         risk,
                         allRisks,
-                        controls.GetValueOrDefault(evaluationId) ?? Array.Empty<ControlRiesgoDto>(),
+                        controls.Controls.GetValueOrDefault(evaluationId) ?? Array.Empty<ControlRiesgoDto>(),
                         mitigation.GetValueOrDefault(evaluationId) ?? new MitigacionBloque4Dto(),
                         monitoring.Projections.GetValueOrDefault(evaluationId) ?? EmptyMonitoring(capabilities),
                         totalQueryCount)
                     {
-                        Automonitoreos = monitoring.Automonitoreos.GetValueOrDefault(evaluationId) ?? Array.Empty<AutomonitoreoDto>()
+                        Automonitoreos = monitoring.Automonitoreos.GetValueOrDefault(evaluationId) ?? Array.Empty<AutomonitoreoDto>(),
+                        ControlProyecciones = controls.Projections.GetValueOrDefault(evaluationId) ?? Array.Empty<DynamicEvaluationControlDto>()
                     };
                 }
             }
@@ -139,25 +141,10 @@ ON f.FLU_EVALUACION_ID=e.EVA_ID WHERE e.EVA_ID IN ({inClause.Sql})";
         return rows;
     }
 
-    private static async Task<Dictionary<long, IReadOnlyList<ControlRiesgoDto>>> ReadControlsBatchAsync(
+    private static async Task<ControlProjectionBatch> ReadControlsBatchAsync(
         OracleConnection connection, OracleTransaction transaction, InClause ids, CancellationToken token)
     {
-        string sql = $"SELECT CON_ID,CON_EVALUACION_ID,CON_TIPO,CON_DESCRIPCION,CON_AUTOMATIZACION,CON_ESTADO,CON_ESTADO_MONITOREO,CON_EFECTIVIDAD_MONITOREO FROM RL_MR_CONTROLES_RIESGO WHERE CON_EVALUACION_ID IN ({ids.Sql}) ORDER BY CON_EVALUACION_ID,CON_ID";
-        var grouped = new Dictionary<long, List<ControlRiesgoDto>>();
-        await using OracleCommand command = CreateCommand(connection, transaction, sql, ids.Parameters);
-        await using OracleDataReader reader = await command.ExecuteReaderAsync(token);
-        while (await reader.ReadAsync(token))
-        {
-            var row = new ControlRiesgoDto
-            {
-                ConId=reader.GetInt64(0), ConEvaluacionId=reader.GetInt64(1), ConTipo=reader.GetString(2),
-                ConDescripcion=reader.GetString(3), ConAutomatizacion=reader.GetString(4), ConEstado=reader.GetString(5),
-                ConEstadoMonitoreo=NullableText(reader,6), ConEfectividadMonitoreo=reader.IsDBNull(7)?null:reader.GetDecimal(7)
-            };
-            if (!grouped.TryGetValue(row.ConEvaluacionId, out List<ControlRiesgoDto>? list)) grouped[row.ConEvaluacionId] = list = new();
-            list.Add(row);
-        }
-        return grouped.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<ControlRiesgoDto>)pair.Value);
+        return await ReadControlProjectionAsync(connection, transaction, $"c.CON_EVALUACION_ID IN ({ids.Sql})", ids.Parameters, token);
     }
 
     private static async Task<Dictionary<long, MitigacionBloque4Dto>> ReadPlansBatchAsync(
@@ -337,13 +324,18 @@ ORDER BY c.CON_EVALUACION_ID,c.CON_ID,e.EVI_FECHA_CREACION,e.EVI_ID";
             if (risk is null) return null;
             IReadOnlyList<RiesgoDto> allRisks = await ReadAllRisksAsync(connection, transaction, cancellationToken);
             queryCount++;
-            IReadOnlyList<ControlRiesgoDto> controls = await ReadControlsAsync(connection, transaction, evaluationId, cancellationToken);
+            ControlProjectionBatch controls = await ReadControlsAsync(connection, transaction, evaluationId, cancellationToken);
             queryCount++;
             MitigacionBloque4Dto mitigation = await ReadPlansAsync(connection, transaction, evaluationId, cancellationToken);
             queryCount++;
             MatrizBloque6Dto monitoring = await ReadMonitoringAsync(connection, transaction, evaluationId, userId, cancellationToken);
             queryCount += 4;
-            return new(evaluation, risk, allRisks, controls, mitigation, monitoring, queryCount);
+            return new(evaluation, risk, allRisks,
+                controls.Controls.GetValueOrDefault(evaluationId) ?? Array.Empty<ControlRiesgoDto>(),
+                mitigation, monitoring, queryCount)
+            {
+                ControlProyecciones = controls.Projections.GetValueOrDefault(evaluationId) ?? Array.Empty<DynamicEvaluationControlDto>()
+            };
         }
         finally
         {
@@ -400,19 +392,76 @@ ON f.FLU_EVALUACION_ID=e.EVA_ID WHERE e.EVA_ID=:id";
         RieUsrCreacion = reader.GetInt64(5), RieFechaCreacion = reader.GetDateTime(6)
     };
 
-    private static async Task<IReadOnlyList<ControlRiesgoDto>> ReadControlsAsync(OracleConnection connection, OracleTransaction transaction, long evaluationId, CancellationToken token)
+    private static Task<ControlProjectionBatch> ReadControlsAsync(OracleConnection connection, OracleTransaction transaction, long evaluationId, CancellationToken token)
     {
-        const string sql = "SELECT CON_ID,CON_EVALUACION_ID,CON_TIPO,CON_DESCRIPCION,CON_AUTOMATIZACION,CON_ESTADO,CON_ESTADO_MONITOREO,CON_EFECTIVIDAD_MONITOREO FROM RL_MR_CONTROLES_RIESGO WHERE CON_EVALUACION_ID=:id ORDER BY CON_ID ASC";
-        await using OracleCommand command = CreateCommand(connection, transaction, sql, ("id", evaluationId));
+        return ReadControlProjectionAsync(connection, transaction, "c.CON_EVALUACION_ID=:id", [("id", evaluationId)], token);
+    }
+
+    private static async Task<ControlProjectionBatch> ReadControlProjectionAsync(
+        OracleConnection connection, OracleTransaction transaction, string predicate,
+        IReadOnlyList<(string Name, object Value)> parameters, CancellationToken token)
+    {
+        const string columns = "c.CON_ID,c.CON_EVALUACION_ID,c.CON_TIPO,c.CON_DESCRIPCION,c.CON_AUTOMATIZACION,c.CON_ESTADO,c.CON_ESTADO_MONITOREO,c.CON_EFECTIVIDAD_MONITOREO";
+        string sql = $@"SELECT {columns},eco.ECO_ID,eco.ECO_EFECTIVIDAD,eco.ECO_COMENTARIO
+FROM RL_MR_CONTROLES_RIESGO c
+LEFT JOIN RL_MR_EVALUACIONES_CONTROL eco ON eco.ECO_CONTROL_ID=c.CON_ID
+WHERE {predicate}
+ORDER BY c.CON_EVALUACION_ID,c.CON_ID,eco.ECO_ID DESC";
+        var byControl = new Dictionary<long, ControlProjectionBuilder>();
+        var byEvaluation = new Dictionary<long, List<long>>();
+        await using OracleCommand command = CreateCommand(connection, transaction, sql, parameters.ToArray());
         await using OracleDataReader reader = await command.ExecuteReaderAsync(token);
-        var rows = new List<ControlRiesgoDto>();
-        while (await reader.ReadAsync(token)) rows.Add(new()
+        while (await reader.ReadAsync(token))
         {
-            ConId = reader.GetInt64(0), ConEvaluacionId = reader.GetInt64(1), ConTipo = reader.GetString(2),
-            ConDescripcion = reader.GetString(3), ConAutomatizacion = reader.GetString(4), ConEstado = reader.GetString(5),
-            ConEstadoMonitoreo = reader.IsDBNull(6) ? null : reader.GetString(6), ConEfectividadMonitoreo = reader.IsDBNull(7) ? null : reader.GetDecimal(7)
-        });
-        return rows;
+            long controlId = reader.GetInt64(0);
+            if (!byControl.TryGetValue(controlId, out ControlProjectionBuilder? control))
+            {
+                long evaluationId = reader.GetInt64(1);
+                ControlRiesgoDto source = new()
+                {
+                    ConId = controlId,
+                    ConEvaluacionId = evaluationId,
+                    ConTipo = reader.GetString(2),
+                    ConDescripcion = TextoVisibleUtf8Normalizer.Normalizar(reader.GetString(3)),
+                    ConAutomatizacion = reader.GetString(4),
+                    ConEstado = reader.GetString(5),
+                    ConEstadoMonitoreo = NullableText(reader, 6),
+                    ConEfectividadMonitoreo = reader.IsDBNull(7) ? null : reader.GetDecimal(7)
+                };
+                control = new ControlProjectionBuilder(source);
+                byControl.Add(controlId, control);
+                if (!byEvaluation.TryGetValue(evaluationId, out List<long>? controlIds))
+                    byEvaluation[evaluationId] = controlIds = [];
+                controlIds.Add(controlId);
+            }
+
+            if (!reader.IsDBNull(8))
+            {
+                control.History.Add(new DynamicControlEffectivenessHistoryDto(
+                    reader.GetInt64(8), reader.GetDecimal(9),
+                    reader.IsDBNull(10) ? null : TextoVisibleUtf8Normalizer.Normalizar(reader.GetString(10))));
+            }
+        }
+
+        Dictionary<long, IReadOnlyList<ControlRiesgoDto>> sourceByEvaluation = byEvaluation.ToDictionary(
+            entry => entry.Key, entry => (IReadOnlyList<ControlRiesgoDto>)entry.Value.Select(id => byControl[id].Source).ToArray());
+        Dictionary<long, IReadOnlyList<DynamicEvaluationControlDto>> projectionByEvaluation = byEvaluation.ToDictionary(
+            entry => entry.Key, entry => (IReadOnlyList<DynamicEvaluationControlDto>)entry.Value.Select(id => byControl[id].Build()).ToArray());
+        return new ControlProjectionBatch(sourceByEvaluation, projectionByEvaluation);
+    }
+
+    private sealed record ControlProjectionBatch(
+        IReadOnlyDictionary<long, IReadOnlyList<ControlRiesgoDto>> Controls,
+        IReadOnlyDictionary<long, IReadOnlyList<DynamicEvaluationControlDto>> Projections);
+
+    private sealed class ControlProjectionBuilder(ControlRiesgoDto source)
+    {
+        public ControlRiesgoDto Source { get; } = source;
+        public List<DynamicControlEffectivenessHistoryDto> History { get; } = [];
+
+        public DynamicEvaluationControlDto Build() => new(
+            Source.ConEvaluacionId, Source.ConId, Source.ConTipo, Source.ConDescripcion, Source.ConAutomatizacion,
+            Source.ConEstado, Source.ConEstadoMonitoreo, Source.ConEfectividadMonitoreo, History.ToArray());
     }
 
     private static async Task<MitigacionBloque4Dto> ReadPlansAsync(OracleConnection connection, OracleTransaction transaction, long evaluationId, CancellationToken token)

@@ -4,6 +4,7 @@ import {
   DynamicEvaluationFieldDto,
   DynamicEvaluationProjectionDto
 } from '../../models/dynamic-evaluation-projection.models';
+import { obtenerCampoCanonicoPorClave } from '../../models/campo-canonico-registry';
 
 @Component({
   selector: 'app-evaluacion-detalle-dinamico',
@@ -100,11 +101,61 @@ import {
             <dl class="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2 lg:grid-cols-3">
               @for (entry of calculosPersistidosEntradas(); track entry.clave) {
                 <div class="rounded-lg border border-indigo-100 bg-white p-2.5">
-                  <dt class="font-semibold text-gray-600">{{ entry.clave }}</dt>
+                  <dt class="font-semibold text-gray-600">{{ entry.etiqueta }}</dt>
                   <dd class="mt-0.5 font-bold text-gray-900">{{ entry.valor }}</dd>
                 </div>
               }
             </dl>
+          </section>
+        }
+
+        @if (controlesProyectados().length > 0) {
+          <section class="space-y-3 rounded-xl border border-slate-200 bg-white p-4" data-dynamic-control-effectiveness>
+            <h3 class="text-sm font-bold text-ihss-900">Controles y efectividad registrada</h3>
+            @for (control of controlesProyectados(); track control.controlId) {
+              <article class="space-y-2 rounded-lg border border-slate-200 bg-slate-50/60 p-3" data-dynamic-control>
+                <div class="flex flex-wrap items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <h4 class="text-sm font-semibold text-gray-900">
+                      {{ tipoControlVisible(control.tipo) }} · {{ automatizacionVisible(control.automatizacion) }}
+                    </h4>
+                    @if (control.descripcion) {
+                      <p class="mt-0.5 whitespace-pre-wrap text-xs text-gray-600">{{ control.descripcion }}</p>
+                    }
+                  </div>
+                  <span class="rounded bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800">
+                    {{ estadoControlVisible(control.estado) }}
+                  </span>
+                </div>
+
+                <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div class="rounded border border-slate-200 bg-white p-2 text-xs">
+                    <dt class="font-semibold text-gray-600">Efectividad registrada (mitigación)</dt>
+                    @if (control.historialEfectividad.length > 0) {
+                      <dd class="mt-1 space-y-1">
+                        @for (registro of control.historialEfectividad; track registro.id) {
+                          <div class="font-semibold text-gray-900">
+                            {{ porcentajeVisible(registro.efectividad) }}
+                            @if (registro.comentario) {
+                              <p class="font-normal text-gray-600">{{ registro.comentario }}</p>
+                            }
+                          </div>
+                        }
+                      </dd>
+                    } @else {
+                      <dd class="mt-1 text-gray-500">Sin registros</dd>
+                    }
+                  </div>
+                  <div class="rounded border border-slate-200 bg-white p-2 text-xs">
+                    <dt class="font-semibold text-gray-600">Estado y efectividad de monitoreo</dt>
+                    <dd class="mt-1 text-gray-900">
+                      {{ control.estadoMonitoreo ? estadoControlVisible(control.estadoMonitoreo) : 'Sin registro de estado' }}
+                      · {{ control.efectividadMonitoreo === null ? 'Sin registro de efectividad' : porcentajeVisible(control.efectividadMonitoreo) }}
+                    </dd>
+                  </div>
+                </div>
+              </article>
+            }
           </section>
         }
       </div>
@@ -113,15 +164,59 @@ import {
 })
 export class EvaluacionDetalleDinamicoComponent {
   readonly proyeccion = input<DynamicEvaluationProjectionDto | null>(null);
+  readonly controlesProyectados = computed(() => this.proyeccion()?.controles ?? []);
 
   readonly calculosPersistidosEntradas = computed(() => {
     const raw = this.proyeccion()?.resumenCalculosPersistidos;
     if (!raw || typeof raw !== 'object') return [];
-    return Object.entries(raw).map(([clave, valor]) => ({
-      clave,
-      valor: valor === null || valor === undefined ? 'Sin valor' : typeof valor === 'object' ? JSON.stringify(valor) : String(valor)
-    }));
+    const fields = this.proyeccion()?.secciones.flatMap(section => section.campos) ?? [];
+    return Object.entries(raw).map(([clave, valor]) => {
+      const field = fields.find(candidate => candidate.clave.toLocaleLowerCase() === clave.toLocaleLowerCase()
+        || candidate.campoId.toLocaleLowerCase() === clave.toLocaleLowerCase());
+      const declaredLabel = field?.etiqueta.trim();
+      const labelIsTechnical = !declaredLabel || declaredLabel.toLocaleLowerCase() === clave.toLocaleLowerCase()
+        || declaredLabel.toLocaleLowerCase() === field?.campoId.toLocaleLowerCase();
+      const canonicalLabel = obtenerCampoCanonicoPorClave(clave)?.etiquetaCanonica;
+      return {
+        clave,
+        etiqueta: !labelIsTechnical ? declaredLabel : canonicalLabel ?? 'Resultado calculado',
+        valor: valor === null || valor === undefined ? 'Sin valor' : typeof valor === 'object' ? JSON.stringify(valor) : String(valor)
+      };
+    });
   });
+
+  tipoControlVisible(tipo: string): string {
+    switch (tipo.trim().toUpperCase()) {
+      case 'PREVENTIVO': return 'Control preventivo';
+      case 'DETECTIVO': return 'Control detectivo';
+      case 'CORRECTIVO': return 'Control correctivo';
+      default: return 'Control asociado';
+    }
+  }
+
+  automatizacionVisible(automatizacion: string): string {
+    switch (automatizacion.trim().toUpperCase()) {
+      case 'MANUAL': return 'Manual';
+      case 'SEMIAUTOMATICO': return 'Semiautomático';
+      case 'AUTOMATICO': return 'Automático';
+      default: return 'Automatización no disponible';
+    }
+  }
+
+  estadoControlVisible(estado: string): string {
+    switch (estado.trim().toUpperCase()) {
+      case 'ACTIVO': return 'Activo';
+      case 'INACTIVO': return 'Inactivo';
+      case 'VIGENTE': return 'Vigente';
+      case 'PENDIENTE': return 'Pendiente';
+      case 'EN_REVISION': return 'En revisión';
+      default: return 'Estado no disponible';
+    }
+  }
+
+  porcentajeVisible(value: number): string {
+    return `${new Intl.NumberFormat('es-HN', { maximumFractionDigits: 2 }).format(value)}%`;
+  }
 
   esListaDeElementos(campo: DynamicEvaluationFieldDto): boolean {
     return Array.isArray(campo.valor) && campo.valor.length > 0;

@@ -94,6 +94,41 @@ public sealed class DynamicEvaluationProjectionTests
     }
 
     [Fact]
+    public void Map_PersistedCalculationLabelsComeFromExactHistoricalVersionOrGovernedCanonicalMetadata()
+    {
+        const string versionV1 = """
+        {"secciones":[{"id":"historical","orden":1,"titulo":"Histórica","campos":[
+          {"id":"calc-personalizado","clave":"resultado_personalizado","etiqueta":"Resultado visible histórico","tipo":"formula","orden":1}
+        ]}]}
+        """;
+        const string versionV2 = """
+        {"secciones":[{"id":"current","orden":1,"titulo":"Actual","campos":[
+          {"id":"calc-personalizado","clave":"resultado_personalizado","etiqueta":"Resultado visible actual","tipo":"formula","orden":1}
+        ]}]}
+        """;
+        const string canonicalVersion = """
+        {"secciones":[{"id":"canonical","orden":1,"titulo":"Canónica","campos":[
+          {"id":"nivel_riesgo_inherente","clave":"nivel_riesgo_inherente","etiqueta":"nivel_riesgo_inherente","campoCanonicoId":13,"tipo":"formula","orden":1}
+        ]}]}
+        """;
+
+        DynamicEvaluationProjectionDto historical = _mapper.Map(CreateSnapshot(
+            810, 80, "FAM_LABELS", 801, 1, versionV1, "{}", "{\"resultado_personalizado\":4}"));
+        DynamicEvaluationProjectionDto current = _mapper.Map(CreateSnapshot(
+            811, 80, "FAM_LABELS", 802, 2, versionV2, "{}", "{\"resultado_personalizado\":5}"));
+        DynamicEvaluationProjectionDto canonical = _mapper.Map(CreateSnapshot(
+            812, 81, "FAM_CANONICAL", 803, 1, canonicalVersion, "{}", "{\"nivel_riesgo_inherente\":\"ALTO\"}"));
+
+        Assert.Equal("Resultado visible histórico", Assert.Single(historical.Secciones[0].Campos).Etiqueta);
+        Assert.Equal("Resultado visible actual", Assert.Single(current.Secciones[0].Campos).Etiqueta);
+        Assert.Equal("Resultado visible histórico", historical.Secciones[0].Campos[0].Etiqueta);
+        Assert.Equal("Resultado visible actual", current.Secciones[0].Campos[0].Etiqueta);
+        Assert.Equal("nivel_riesgo_inherente", Assert.Single(canonical.ResumenCalculosPersistidos).Key);
+        Assert.NotEqual("nivel_riesgo_inherente", canonical.Secciones[0].Campos[0].Etiqueta);
+        Assert.False(canonical.Secciones[0].Campos[0].Etiqueta.Contains('_'));
+    }
+
+    [Fact]
     public void Map_SameFamilyV1AfterDefaultMovesToV2_UsesEachVersionCatalogAndFieldContract()
     {
         const string versionV1 = """

@@ -1734,7 +1734,7 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
         long activityA1 = stamp + 500, activityA2 = stamp + 501, activityB = planA;
         long evidenceA1 = stamp + 600, evidenceA2 = stamp + 601, evidenceB = stamp + 602, evidenceWrongType = stamp + 603;
         long alertA = stamp + 700, alertB = stamp + 701, monitorA = stamp + 710, monitorB = stamp + 711;
-        long ecoA1 = stamp + 720, ecoA2 = stamp + 721, ecoB = stamp + 722;
+        long ecoA1 = stamp + 720, ecoA2 = stamp + 721, ecoB = stamp + 722, ecoA3 = stamp + 723;
         const long userId = 987654;
         DateTime eventDate = new(2026, 12, 18, 10, 0, 0);
         const string formV1 = """
@@ -1778,7 +1778,7 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             await ExecuteAsync(connection, "INSERT INTO RL_MR_EVALUACIONES_RIESGO (EVA_ID,EVA_RIESGO_ID,EVA_VERSION_ID,EVA_DATOS_JSON,EVA_CALCULOS_JSON,EVA_FECHA_REGISTRO,EVA_USR_REGISTRO,EVA_VERSION_ROW,EVA_ACTIVO) VALUES (:id,:risk,:version,'{}','{}',:registered,:usr,5,1)",
                 ("id", evaluationMissingFamily), ("risk", riskId), ("version", versionOrphanFamilyId), ("registered", eventDate), ("usr", userId));
 
-            await ExecuteAsync(connection, "INSERT INTO RL_MR_CONTROLES_RIESGO VALUES (:id,:eva,'PREVENTIVO','Control A','MANUAL','ACTIVO','VIGENTE',80)", ("id", controlA), ("eva", evaluationA));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_CONTROLES_RIESGO VALUES (:id,:eva,'PREVENTIVO','Control A','MANUAL','ACTIVO',NULL,NULL)", ("id", controlA), ("eva", evaluationA));
             await ExecuteAsync(connection, "INSERT INTO RL_MR_CONTROLES_RIESGO VALUES (:id,:eva,'DETECTIVO','Control B','MANUAL','ACTIVO','EN_REVISION',60)", ("id", controlB), ("eva", evaluationB));
             await ExecuteAsync(connection, "INSERT INTO RL_MR_PLANES VALUES (:id,:eva,'Plan A',10,100,:p10StartDate,:p10FinishDate,'PENDIENTE','Seguimiento A','Responsable A','Recursos A')", ("id", planA), ("eva", evaluationA), ("p10StartDate", eventDate), ("p10FinishDate", eventDate.AddDays(30)));
             await ExecuteAsync(connection, "INSERT INTO RL_MR_PLANES VALUES (:id,:eva,'Plan B',20,200,:p10StartDate,:p10FinishDate,'EN_PROCESO','Seguimiento B','Responsable B','Recursos B')", ("id", planB), ("eva", evaluationB), ("p10StartDate", eventDate), ("p10FinishDate", eventDate.AddDays(45)));
@@ -1799,6 +1799,7 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             await ExecuteAsync(connection, "INSERT INTO RL_MR_EVALUACIONES_CONTROL VALUES (:id,:control,95,'A-eco-1')", ("id", ecoA1), ("control", controlA));
             await ExecuteAsync(connection, "INSERT INTO RL_MR_EVALUACIONES_CONTROL VALUES (:id,:control,90,'A-eco-2')", ("id", ecoA2), ("control", controlA));
             await ExecuteAsync(connection, "INSERT INTO RL_MR_EVALUACIONES_CONTROL VALUES (:id,:control,55,'B-eco')", ("id", ecoB), ("control", controlB));
+            await ExecuteAsync(connection, "INSERT INTO RL_MR_EVALUACIONES_CONTROL VALUES (:id,:control,4,'Prueba de llenado de formulario 2')", ("id", ecoA3), ("control", controlA));
 
             await ExecuteAsync(connection, "UPDATE RL_MR_FAMILIAS_FORMULARIO SET FAM_ARCHIVADA=1 WHERE FAM_ID=:id", ("id", familyId));
 
@@ -1849,6 +1850,14 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             Assert.Equal(31L, fieldV1.CatalogoRevisionId);
             Assert.Equal("En revisión V2, Cerrado V2", fieldV2.ValorVisible);
             Assert.Equal(32L, fieldV2.CatalogoRevisionId);
+            DynamicEvaluationControlDto effectiveControlA = Assert.Single(mappedV1.Controles);
+            Assert.Equal("ACTIVO", effectiveControlA.Estado);
+            Assert.Null(effectiveControlA.EstadoMonitoreo);
+            Assert.Null(effectiveControlA.EfectividadMonitoreo);
+            Assert.Equal(new[] { 4m, 90m, 95m }, effectiveControlA.HistorialEfectividad.Select(history => history.Efectividad));
+            Assert.Equal("Prueba de llenado de formulario 2", effectiveControlA.HistorialEfectividad[0].Comentario);
+            DynamicEvaluationControlDto effectiveControlB = Assert.Single(mappedV2.Controles);
+            Assert.Equal(55m, Assert.Single(effectiveControlB.HistorialEfectividad).Efectividad);
 
             var institutionalRepository = new InstitutionalProjectionReadRepository(database);
             IReadOnlyDictionary<long, InstitutionalProjectionSnapshot> linked =
@@ -1928,6 +1937,9 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                             && entry.FullName.EndsWith(".xml", StringComparison.Ordinal))
                         .Select(entry => ReadZipEntryText(archive, entry.FullName)));
                     Assert.Contains("Control A", relationXml, StringComparison.Ordinal);
+                    Assert.Contains("Prueba de llenado de formulario 2", relationXml, StringComparison.Ordinal);
+                    Assert.Contains("Efectividad registrada (%)", relationXml, StringComparison.Ordinal);
+                    Assert.Contains("Nulo", relationXml, StringComparison.Ordinal);
                     Assert.Contains("Plan A", relationXml, StringComparison.Ordinal);
                     Assert.Contains("Actividad A1", relationXml, StringComparison.Ordinal);
                     Assert.Contains("ALERTA_A", relationXml, StringComparison.Ordinal);
@@ -1953,6 +1965,8 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                 Assert.Contains(evaluationA.ToString(System.Globalization.CultureInfo.InvariantCulture), compactedPdfText, StringComparison.Ordinal);
                 Assert.Contains(evaluationB.ToString(System.Globalization.CultureInfo.InvariantCulture), compactedPdfText, StringComparison.Ordinal);
                 Assert.Contains(CompactPdfText("Control A"), compactedPdfText, StringComparison.Ordinal);
+                Assert.Contains(CompactPdfText("Prueba de llenado de formulario 2"), compactedPdfText, StringComparison.Ordinal);
+                Assert.Contains(CompactPdfText("Efectividad registrada (%)"), compactedPdfText, StringComparison.Ordinal);
                 Assert.Contains(CompactPdfText("Plan A"), compactedPdfText, StringComparison.Ordinal);
                 Assert.Contains(CompactPdfText("Actividad A1"), compactedPdfText, StringComparison.Ordinal);
                 Assert.Contains(CompactPdfText("ALERTA_A"), compactedPdfText, StringComparison.Ordinal);
@@ -2003,7 +2017,8 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
             var mitigationRepository = new MatricesRiesgosMitigacionRepository(database, audit);
             IReadOnlyList<EvaluacionControlDto> historyA = await mitigationRepository.ListarEvaluacionesControlAsync(controlA);
             IReadOnlyList<EvaluacionControlDto> historyB = await mitigationRepository.ListarEvaluacionesControlAsync(controlB);
-            Assert.Equal(new[] { "A-eco-2", "A-eco-1" }, historyA.Select(item => item.EcoComentario));
+            Assert.Equal(new[] { "Prueba de llenado de formulario 2", "A-eco-2", "A-eco-1" }, historyA.Select(item => item.EcoComentario));
+            Assert.Equal(new[] { 4m, 90m, 95m }, historyA.Select(item => item.EcoEfectividad));
             Assert.Equal(new[] { "B-eco" }, historyB.Select(item => item.EcoComentario));
 
             Assert.Equal(before, await FingerprintAsync());
