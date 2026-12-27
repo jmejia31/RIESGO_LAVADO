@@ -1485,7 +1485,7 @@
                     {
                       "id": "ISSUE-66-P14-REMANENTES-20261227",
                       "path": "ISSUE-66-P14-REMANENTES-2026-12-27/expediente.md",
-                      "status": "SOURCE_598F0B61;GATE_52130503777_FAILED_CS0103;CORRECTIVE_GATE_PENDING;P14_NOT_CLOSED",
+                      "status": "SOURCE_598F0B61;E2E_SPECS_597892CD;GATE_52131692286_FAILED_STALE_LABELS;FINAL_GATE_PENDING;P14_NOT_CLOSED",
                       "author": "COD",
                       "base_sha": "3e21d012f1f2ae183b17b2e9dff2bc870d450a22",
                       "source_code_sha": "598f0b61035c3d898bd1556241aaa87f92bfe2eb",
@@ -1498,10 +1498,10 @@
                       "github_evidence_index_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/INDEX.json",
                       "github_signoff_url": "https://github.com/jmejia31/RIESGO_LAVADO/issues/66",
                       "github_remote_verified": "PENDING_PUSH_AND_READBACK",
-                      "quality_gate_status": "52130503777_FAILURE_CS0103;CORRECTIVE_GATE_PENDING",
-                      "quality_gate_run_id": 52130503777,
-                      "quality_gate_sha": "f3f032fd515cbc2524101878e64695654a633276",
-                      "quality_gate_url": "https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52130503777",
+                      "quality_gate_status": "52131692286_FAILURE_2_STALE_E2E_LABEL_ASSERTIONS;FINAL_GATE_PENDING",
+                      "quality_gate_run_id": 52131692286,
+                      "quality_gate_sha": "e770731ed3fbe098358add46e4bda62f26e13b64",
+                      "quality_gate_url": "https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52131692286",
                       "security_scan": "PENDING_GITHUB_ACTIONS",
                       "review_ready": "PENDING_GATE_CHAT_REVIEW_AND_OWNER_UAT;P14_NOT_CLOSED",
                       "owner_uat": "PENDING_JAVIER",
@@ -1518,9 +1518,9 @@
                       "backup_branch": "respaldo/issue-66-p14-remanentes-20261227-3e21d012",
                       "backup_bundle_sha256": "423AA8D2F6C4682A9AEA378A6B555DF17F61BAC43E396F58B4A40C4E191A5B52",
                       "backup_untracked_archive_sha256": "53A18BCCA1A60FBD326E95804806334B6BD5A773E0C406DE068E6BFEBDDD1354",
-                      "ci_tests": "FOCUSED_REGRESSIONS_ADDED;GITHUB_ACTIONS_PENDING;H13B_201_SYNTHETIC_EVIDENCE_REUSED_FROM_51883289765_AND_51886251104"
+                      "ci_tests": "GATE_52131692286_E2E_109_PASS_7_SKIP_2_STALE_EXPECTATIONS_FAILED;UPDATED_TWO_E2E_SPECS;FINAL_CI_PENDING;H13B_201_SYNTHETIC_EVIDENCE_REUSED_FROM_51883289765_AND_51886251104"
                     }
                 ],
-    "last_updated":  "2026-12-27T09:35:00-06:00",
-    "last_update_note":  "P14 remanentes de etiquetas visibles y efectividad ECO con monitoreo independiente en SOURCE_CODE_SHA 598f0b61035c3d898bd1556241aaa87f92bfe2eb; Gate 52130503777 falló por import faltante CS0103, corregido quirúrgicamente; Gate correctivo pendiente, P14 abierta."
+    "last_updated":  "2026-12-27T10:03:00-06:00",
+    "last_update_note":  "P14 remanentes: el Gate 52131692286 llegó a E2E con 109 PASS, 7 SKIP y 2 FAIL por expectativas antiguas que exponían claves técnicas; se corrigieron solo esos dos specs; Gate final pendiente, P14 abierta."
 }

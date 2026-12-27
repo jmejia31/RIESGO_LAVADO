@@ -8964,3 +8964,9 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - El push único inicial publicó `f3f032fd515cbc2524101878e64695654a633276`; remoto verificado. El Quality Gate [52130503777](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52130503777) quedó rojo por dos errores de compilación `CS0103`: `InstitutionalProjectionReadRepository.cs` carecía del `using` para `TextoVisibleUtf8Normalizer` en `RL.API.Features.MatricesRiesgos.Domain`.
 - Se corrigió solo el import, commit `598f0b61035c3d898bd1556241aaa87f92bfe2eb`; no se ejecutaron pruebas/builds locales. Publicación y Quality Gate del SHA corregido pendientes. El resultado no certifica las regresiones focales ni el Gate.
 - P14 sigue abierta; UAT de Javier y revisión CHAT pendientes. P15–P17 no iniciados. Se conservaron los archivos no rastreados ajenos fuera del stage.
+
+## ACTUALIZACIÓN — COD — E2E etiqueta técnica/visible (2026-12-27 10:03 -06:00)
+
+- El Gate [52131692286](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52131692286), SHA `e770731ed3fbe098358add46e4bda62f26e13b64`, terminó rojo con 109 PASS, 7 SKIP y 2 FAIL en E2E. Ambas aserciones antiguas esperaban `frecuencia_residual_aux` como rótulo. CI confirmó que la interfaz devuelve la etiqueta visible “Frecuencia residual auxiliar” y su valor.
+- Actualizados solo los dos specs afectados para comprobar la etiqueta visible, no exponer claves y conservar todos los valores calculados. Sin ejecución local. Commit `597892cd4a2527333e2ef0df2bc15950062171e3`; Gate de este delta pendiente.
+- P14 continúa abierta; quedan pendientes el Gate final, CHAT y UAT Javier. P15–P17 no iniciados.
