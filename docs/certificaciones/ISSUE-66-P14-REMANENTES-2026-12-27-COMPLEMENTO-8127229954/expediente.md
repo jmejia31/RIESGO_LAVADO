@@ -6,14 +6,14 @@
 - Autor: COD.
 - Rama autorizada: `desarrollo`.
 - `BASE_SHA`: `e619cfab9d05bbe1118730e6436832be0c1004a2`.
-- `SOURCE_CODE_SHA`: `66e730358105306e07aa4b310babdeb705998e9d`.
+- `SOURCE_CODE_SHA`: `b6a39a17680be63ccae5eb637ae42062908b220b`.
 - `EVIDENCE_COMMIT_SHA`: el commit documental que contiene este expediente; el SHA exacto se registrará en el comentario final de Issue #66.
-- `QUALITY_GATE`: primer intento [run 52162739921](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52162739921), `failure` en `f91218c577cc63cc769ba70a95dbd6f02d5059f9`; corrección fuente `66e730358105306e07aa4b310babdeb705998e9d` lista para publicarse. Gate de la corrección pendiente.
-- `GITHUB_REMOTE_VERIFIED`: el primer push fue leído de vuelta en GitHub (`f91218c`); readback del commit correctivo pendiente.
+- `QUALITY_GATE`: run [52162739921](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52162739921) rojo por TS2339 en `f91218c`; resuelto en `66e73035`. Siguiente run [52165257396](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52165257396) compiló y pasó backend, pero falló en dos localizadores E2E obsoletos de `98fa95f4`; corregidos en `b6a39a17`. Gate final pendiente.
+- `GITHUB_REMOTE_VERIFIED`: readback remoto confirmado para `98fa95f412339db53ec6b8ec0fd27f80413e43b5`; el nuevo push correctivo está pendiente.
 - `GITHUB_EVIDENCE_INDEX_URL`: [índice de este expediente](INDICE.md).
 - `GITHUB_SIGNOFF_URL`: pendiente del comentario final de entrega en Issue #66.
 - `SECURITY_SCAN`: pendiente del Quality Gate; no se afirma resultado para este SHA.
-- `REVIEW_READY`: `NO — AWAITING_CORRECTIVE_QUALITY_GATE`.
+- `REVIEW_READY`: `NO — AWAITING_FINAL_CORRECTIVE_QUALITY_GATE`.
 - Estado de fase: `P14_CLOSED=NO`; UAT de Javier y revisión independiente de CHAT pendientes. P15, P16 y P17 no iniciados.
 
 ## Respaldo recuperable previo
@@ -36,6 +36,8 @@ El respaldo fue creado antes de editar y se verificó contra el baseline `e619cf
 El primer push de código/evidencia activó el Quality Gate [52162739921](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52162739921), sobre `f91218c577cc63cc769ba70a95dbd6f02d5059f9`. El job de control de alcance concluyó `success`. El job principal pasó los controles previos; .NET reportó 1,687 PASS, 19 SKIP, 0 FAIL (1,706 total). El paso `Run repository quality gates` falló al compilar Angular con `TS2339: Property 'catalogoCodigo' does not exist on type 'CampoFormulario'` en `dynamic-field-renderer.component.ts:692`. La causa fue una referencia a una propiedad inexistente en el modelo; el contrato define `codigoCatalogo`. El fallo impidió atribuir un resultado Angular/E2E a esa ejecución.
 
 La corrección focal quedó en `66e730358105306e07aa4b310babdeb705998e9d`: se cambió la lectura al miembro vigente `codigoCatalogo` y se añadió una regresión que verifica que, si el catálogo configurado no entrega etiqueta, se muestre `Etiqueta no disponible` y no se filtre la clave técnica. No se debilitó el renderer ni se cambió el contrato. `git show --check` pasó; no se ejecutaron pruebas ni compilaciones localmente. El nuevo Gate automático de Actions, posterior al push correctivo, sigue pendiente.
+
+El siguiente Quality Gate [52165257396](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52165257396), sobre `98fa95f412339db53ec6b8ec0fd27f80413e43b5`, confirmó que el error TS2339 ya no aparece; el backend reportó 1,687 PASS, 19 SKIP y 0 FAIL (1,706 total). El único fallo funcional reportado por el job fue un E2E con `toHaveCount(1)` y 0 opciones que coincidieran con `#314 ·` (retry: `#315 ·`). El componente modificado presenta deliberadamente `Evaluación ID: <id> · Riesgo ID: <id> · …`, y el Gate anterior de baseline [52141537277](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52141537277) mostró PASS para ese mismo escenario antes del cambio de etiqueta. Por tanto, la lista/datos no se alteran: la aserción quedó desactualizada respecto del label explícito aprobado. Commit correctivo `b6a39a17680be63ccae5eb637ae42062908b220b` actualiza únicamente los dos localizadores para buscar `Evaluación ID: <id> ·`; conserva `toHaveCount(1)` y no toca el componente ni los datos. No se ejecutó E2E local; el nuevo Gate está pendiente.
 
 1. **Claves visibles en interfaces y reportes.** Algunas vistas mostraban el código del catálogo o el estado persistido sin una etiqueta; los exportadores imprimían códigos de estado, tablas internas y nombres/hash de IDs en títulos o pestañas. Se usan etiquetas de catálogos y estados ya definidos. Los valores desconocidos se presentan como `Etiqueta no disponible` o `Estado no disponible`, sin mostrar una clave como si fuera nombre. Los encabezados de identificación son explícitos (`Evaluación ID`, `Familia ID`, etc.); las hojas usan el nombre de familia y número de versión.
 2. **Porcentajes y ausencia.** La conversión visual no separaba de forma uniforme `null`, valor no disponible y cero. Ahora el formato compartido conserva `0%`, presenta `4%`, devuelve ausencia registrada para `null` y `Dato no disponible` para `undefined`, tipos inválidos, `NaN`, infinito o cadenas no finitas. Los exportadores aplican la misma protección a valores dinámicos y resúmenes persistidos; no convierten errores en cero.
@@ -78,8 +80,8 @@ Las pruebas cambiadas agregan cobertura de PDF/XLSX físicos, encabezados y nomb
 
 - Ejecutado en esta intervención: `git diff --check` y `git diff --cached --check`, ambos sin errores de whitespace. Git emitió avisos de conversión CRLF para archivos de trabajo; no indican errores de patch.
 - No ejecutado por instrucción: pruebas Angular o .NET, compilación, instalación, E2E, Playwright, Docker, Oracle XE, pruebas visuales o conexión/escritura a Oracle institucional.
-- A ejecutar en Actions: suites afectadas y todos los controles obligatorios del workflow `Quality Gates`. No se iniciará `workflow_dispatch`, ni se repetirá manualmente ninguna suite.
-- Estado de evidencia: primer Gate rojo registrado arriba; el Gate del `SOURCE_CODE_SHA` corregido está pendiente. Tras leerlo se actualizarán el índice y la entrega de Issue #66 con su resultado real; este expediente no certifica P14.
+- Ejecutado en Actions: run `52162739921` registró la compilación Angular bloqueada por TS2339; run `52165257396` validó la corrección de compilación y registró el fallo E2E de localizador obsoleto descrito arriba. En ambos, backend 1,687 PASS/19 SKIP/0 FAIL. El push de `b6a39a17` activará el Gate requerido para esa aserción focal y los controles obligatorios del workflow. No se iniciará `workflow_dispatch` ni se repetirán manualmente suites.
+- Estado de evidencia: los dos Gates rojos y sus causas están registrados arriba; el Gate del `SOURCE_CODE_SHA` `b6a39a17` está pendiente. Tras leerlo, el comentario final de Issue #66 incluirá su resultado real. Este expediente no certifica cierre de P14.
 
 ## Límites y recuperación
 
