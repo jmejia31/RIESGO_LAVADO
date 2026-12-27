@@ -689,7 +689,7 @@ export class DynamicFieldRendererComponent implements OnChanges {
 
   private etiquetaOpcion(codigo: string): string {
     const opcion = this.opcionesDisponibles.find(item => item.codigo === codigo);
-    return opcion?.valor ?? (this.campo?.catalogoCodigo || this.opcionesCatalogo.length > 0
+    return opcion?.valor ?? (this.campo?.codigoCatalogo || this.opcionesCatalogo.length > 0
       ? 'Etiqueta no disponible'
       : codigo);
   }

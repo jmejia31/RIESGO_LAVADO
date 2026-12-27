@@ -241,6 +241,15 @@ describe('DynamicFieldRendererComponent — controles dinámicos', () => {
     expect(component.etiquetaAutomatizacion('MANUAL')).toBe('Manual');
   });
 
+  it('no expone la clave de catálogo si el catálogo configurado no entregó su etiqueta', () => {
+    const host = render(campo('selector-catalogo', { codigoCatalogo: 'CATALOGO_CONFIGURADO' }), 'CLAVE_TECNICA');
+    fixture.componentRef.setInput('modoLectura', true);
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Etiqueta no disponible');
+    expect(host.textContent).not.toContain('CLAVE_TECNICA');
+  });
+
   it('proyecta todos los controles vinculados en orden ascendente y usa el catálogo institucional', () => {
     const controles: ControlRiesgoDto[] = [
       { conId: 9, conEvaluacionId: 41, conTipo: 'CORRECTIVO', conDescripcion: 'C9', conAutomatizacion: 'MANUAL', conEstado: 'ACTIVO' },
