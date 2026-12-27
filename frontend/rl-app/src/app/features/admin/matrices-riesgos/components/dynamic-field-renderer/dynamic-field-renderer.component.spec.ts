@@ -365,14 +365,15 @@ describe('DynamicFieldRendererComponent — controles dinámicos', () => {
     expect(host.textContent).toContain('No');
   });
 
-  it('muestra etiquetas de catálogo en modo lectura sin perder el código desconocido', () => {
+  it('muestra etiquetas de catálogo en modo lectura sin exponer claves desconocidas', () => {
     component.modoLectura = true;
     component.opcionesCatalogo = [{ codigo: 'A', valor: 'Alto' }];
     let host = render(campo('selector-catalogo'), 'A');
     expect(host.textContent).toContain('Alto');
 
     host = render(campo('selector-catalogo'), 'Z');
-    expect(host.textContent).toContain('Z');
+    expect(host.textContent).toContain('Etiqueta no disponible');
+    expect(host.textContent).not.toContain('Z');
   });
 
   it('muestra selección múltiple como etiquetas de catálogo en modo lectura', () => {

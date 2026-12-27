@@ -335,7 +335,7 @@ describe('MatricesRiesgosMonitoreoOperativoComponent', () => {
   });
 
   it('alterna el estado de una alerta activa e inactiva', async () => {
-    component.evaluacionId = 20;
+    component.seleccionarEvaluacion(20);
 
     await component.cambiarEstado(alertaActiva);
     expect(service['cambiarEstadoAlerta']).toHaveBeenCalledWith(9, 'INACTIVO');
@@ -347,6 +347,7 @@ describe('MatricesRiesgosMonitoreoOperativoComponent', () => {
   });
 
   it('maneja error al cambiar estado de una alerta', async () => {
+    component.seleccionarEvaluacion(20);
     service['cambiarEstadoAlerta'].mockReturnValue(throwError(() => ({ message: 'Fallo al cambiar estado' })));
     await component.cambiarEstado(alertaActiva);
     expect(component.error()).toBe('Fallo al cambiar estado');
