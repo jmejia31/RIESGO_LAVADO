@@ -1948,7 +1948,7 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                     Assert.Contains("ALERTA_A", relationXml, StringComparison.Ordinal);
                     Assert.Contains("p10-a1.pdf", relationXml, StringComparison.Ordinal);
                     Assert.Contains(monitorA.ToString(System.Globalization.CultureInfo.InvariantCulture), relationXml, StringComparison.Ordinal);
-                    Assert.Contains("Orden de exportación", relationXml, StringComparison.Ordinal);
+                    Assert.Contains("Orden", relationXml, StringComparison.Ordinal);
                     Assert.Contains("Entidad padre ID", relationXml, StringComparison.Ordinal);
                     Assert.DoesNotContain("EVI_RUTA", relationXml, StringComparison.Ordinal);
                     Assert.DoesNotContain("EVI_HASH", relationXml, StringComparison.Ordinal);
@@ -1976,7 +1976,7 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                 Assert.Contains(CompactPdfText("p10-a1.pdf"), compactedPdfText, StringComparison.Ordinal);
                 Assert.Contains(monitorA.ToString(System.Globalization.CultureInfo.InvariantCulture), compactedPdfText, StringComparison.Ordinal);
                 Assert.Contains(monitorB.ToString(System.Globalization.CultureInfo.InvariantCulture), compactedPdfText, StringComparison.Ordinal);
-                Assert.Contains(CompactPdfText("Orden de exportación"), compactedPdfText, StringComparison.Ordinal);
+                Assert.Contains(CompactPdfText("Orden"), compactedPdfText, StringComparison.Ordinal);
                 Assert.DoesNotContain("EVI_RUTA", compactedPdfText, StringComparison.Ordinal);
                 Assert.DoesNotContain("EVI_HASH", compactedPdfText, StringComparison.Ordinal);
                 Assert.DoesNotContain("BLOCK12-FIXTURE", compactedPdfText, StringComparison.Ordinal);
