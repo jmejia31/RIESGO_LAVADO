@@ -1,0 +1,80 @@
+# Expediente técnico — Issue #66, P14
+
+## Control de versión y alcance
+
+- Orden: [Issue #66, comentario 8127229954](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8127229954).
+- Autor: COD.
+- Rama autorizada: `desarrollo`.
+- `BASE_SHA`: `e619cfab9d05bbe1118730e6436832be0c1004a2`.
+- `SOURCE_CODE_SHA`: `106ddcc4fcd6cebd9c782aeb4d1f5e3f8d48907a`.
+- `EVIDENCE_COMMIT_SHA`: el commit documental que contiene este expediente; el SHA exacto se registrará en el comentario final de Issue #66.
+- `QUALITY_GATE`: pendiente de GitHub Actions para el push del cambio. El último resultado observado antes de este delta fue [run 52141537277, success](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52141537277), sobre el baseline, no sobre este código.
+- `GITHUB_REMOTE_VERIFIED`: pendiente del push y readback.
+- `GITHUB_EVIDENCE_INDEX_URL`: [índice de este expediente](INDICE.md).
+- `GITHUB_SIGNOFF_URL`: pendiente del comentario final de entrega en Issue #66.
+- `SECURITY_SCAN`: pendiente del Quality Gate; no se afirma resultado para este SHA.
+- `REVIEW_READY`: `NO — AWAITING_QUALITY_GATE`.
+- Estado de fase: `P14_CLOSED=NO`; UAT de Javier y revisión independiente de CHAT pendientes. P15, P16 y P17 no iniciados.
+
+## Respaldo recuperable previo
+
+El respaldo fue creado antes de editar y se verificó contra el baseline `e619cfab9d05bbe1118730e6436832be0c1004a2`:
+
+- Referencia remota: `respaldo/issue-66-p14-8127229954-e619cfab-20261227-122750`.
+- Bundle Git: `issue66-p14-8127229954-e619cfab-20261227-122750.bundle`.
+- SHA-256 del bundle: `13CF68A77F4DF39FE81CE7D867270006F25B1DF45238F79BFE5C9F3904FD2CDA`.
+- Verificación: `git bundle verify` aprobó; se restauró en un espejo temporal y se confirmó que el ref restaurado coincidía con el baseline.
+- Archivo previo de objetos sin seguimiento: `issue66-p14-8127229954-e619cfab-20261227-122750-untracked-v2.tar.gz`.
+- SHA-256 del archivo: `A44A446AF17571828293FC023DF1A10DE08F65F67E0918BEBAA73C6D049C1A50`.
+- SHA-256 de su manifiesto: `BF5DDBF4671D91450C721392D8CD7EDFA407E86497A1F8308BD4ED028F96B256`.
+- Inventario verificado: 658 rutas, 76,299 entradas archivadas, 69,010 archivos y 1.426 GB. Los archivos ajenos al cambio se preservaron fuera del stage.
+
+## Causas y correcciones
+
+1. **Claves visibles en interfaces y reportes.** Algunas vistas mostraban el código del catálogo o el estado persistido sin una etiqueta; los exportadores imprimían códigos de estado, tablas internas y nombres/hash de IDs en títulos o pestañas. Se usan etiquetas de catálogos y estados ya definidos. Los valores desconocidos se presentan como `Etiqueta no disponible` o `Estado no disponible`, sin mostrar una clave como si fuera nombre. Los encabezados de identificación son explícitos (`Evaluación ID`, `Familia ID`, etc.); las hojas usan el nombre de familia y número de versión.
+2. **Porcentajes y ausencia.** La conversión visual no separaba de forma uniforme `null`, valor no disponible y cero. Ahora el formato compartido conserva `0%`, presenta `4%`, devuelve ausencia registrada para `null` y `Dato no disponible` para `undefined`, tipos inválidos, `NaN`, infinito o cadenas no finitas. Los exportadores aplican la misma protección a valores dinámicos y resúmenes persistidos; no convierten errores en cero.
+3. **Respuestas fuera de selección.** Mitigación y Monitoreo podían aceptar respuestas tardías de una selección anterior y dejar listas o detalles incongruentes. Se agregaron guardas por evaluación, control, plan y secuencia de solicitud. Cada operación exitosa emite la notificación de persistencia para refrescar el padre y actualiza localmente el contexto aún seleccionado; un resultado previo no reemplaza una selección actual.
+4. **Independencia de datos.** La efectividad histórica del control y la efectividad/estado de monitoreo se mantienen en fuentes y etiquetas separadas. El 4% histórico no se copia a monitoreo, y la ausencia de registro de monitoreo no se representa como cero.
+5. **Exportación dinámica.** PDF/XLSX conserva los campos y relaciones de cada proyección de familia/versión, traduce estados, valores relacionados y procedencia a etiquetas visibles, conserva las identidades reales en columnas ID y evita tokens no finitos. Los nombres de pestaña usan la familia y versión visible; los números/hashes de IDs no se usan como nombres visibles. El PDF corta texto en límites de palabra cuando existen, sin quitar contenido.
+
+## Matriz focal de la orden 8127229954
+
+| Área | Fuente/identidad preservada | Corrección de esta intervención | Evidencia automatizada propuesta al Gate |
+|---|---|---|---|
+| Evaluaciones y detalle | Proyección de la evaluación y versión exacta; campos según la definición persistida | Las etiquetas de catálogo/estado se presentan como texto visible; estados desconocidos no exponen claves; valores no finitos se muestran como no disponibles | Specs de detalle/campo dinámico y pruebas backend de proyección/exportación |
+| Riesgos y consultas consolidadas | IDs de evaluación y riesgo permanecen como datos internos y aparecen solo en columnas rotuladas como ID | Encabezados explícitos y etiqueta visible del estado en la proyección consolidada | Specs de tabla consolidada y exportación física |
+| Mitigación | EVA, control, plan y actividad conservan sus IDs y valores de servicio | Respuestas tardías se descartan por selección/solicitud; persistencia exitosa dispara refresco y protege el estado de otra selección | Specs focales de concurrencia/actualización de Mitigación |
+| Monitoreo | Evaluación, control, alerta y automonitoreo permanecen asociados a su ID; estado/efectividad de monitoreo no se copia desde la efectividad histórica | Etiquetas visibles, selección vigente y refresco posterior a operaciones autorizadas, manteniendo nulo distinto de cero | Specs focales de concurrencia/actualización de Monitoreo |
+| PDF y Excel | Secciones/campos/relaciones de cada proyección exacta y sus valores persistidos | Encabezados y pestañas legibles; etiquetas de estados, tipo y automatización; valores nulos/no finitos sin convertirlos a cero | Pruebas de artefactos PDF/XLSX y esquemas de 10/150 campos ya presentes en la suite |
+
+El rastreo de cardinalidad en backend encontró que `ListarControlesAsync`, `ListarEvaluacionesControlAsync`, `ListarPlanesAsync`, `ListarActividadesAsync`, `ListarAlertasAsync` y `ListarAutomonitoreoAsync` recorren el resultado completo del lector, filtrado por el EVA/control/plan solicitado, sin `Take`, `LIMIT` ni corte fijo. `ObtenerBloque4Async` arma planes/actividades desde la unión por sus identidades; `ObtenerBloque6Async` mantiene la colección de alertas y los controles con sus evidencias. La UI presenta las listas mediante iteración identificada por ID, y carga todas las evaluaciones históricas de efectividad y automonitoreos en sus listas dedicadas. El `FirstOrDefault` del backend se usa para el resumen del último automonitoreo; no reemplaza la lista completa que muestra Monitoreo. El límite 200 se mantiene en la consulta paginada de evaluaciones y está fuera de las listas operativas 0..N; la evidencia H13-B existente cubre 201 registros sintéticos.
+
+La intervención no reemplaza la fuente de verdad de ninguna relación ni introduce límites de cardinalidad. Mitigación y Monitoreo siguen consumiendo las colecciones dinámicas de sus servicios; los guardas nuevos evitan únicamente que una respuesta de un contexto anterior pise la selección actual. La confirmación de estas regresiones y los controles institucionales queda pendiente del workflow de GitHub Actions para el SHA publicado. Las capturas UAT sobre EVA #117 son datos reportados por el propietario: no se leyeron ni modificaron filas institucionales.
+
+No se cambiaron persistencia, contratos REST, permisos, fórmulas, datos institucionales, registros históricos ni configuración Oracle. No se añadieron datos o estados institucionales.
+
+## Archivos de código y regresión
+
+- `backend/RL.API/Features/MatricesRiesgos/Application/MatricesRiesgosReportExportService.cs`
+- `backend/RL.API/Features/MatricesRiesgos/Domain/MatrizRiesgosCatalogoCanonico.cs`
+- `backend/RL.API.Tests/Features/MatricesRiesgos/MatricesRiesgosP12DynamicExportTests.cs`
+- `backend/RL.API.Tests/Features/MatricesRiesgos/InstitutionalProjectionOracleIntegrationTests.cs`
+- `frontend/rl-app/src/app/features/admin/matrices-riesgos/components/dynamic-field-renderer/dynamic-field-renderer.component.ts` y `.spec.ts`
+- `frontend/rl-app/src/app/features/admin/matrices-riesgos/components/evaluacion-detalle-dinamico/evaluacion-detalle-dinamico.component.ts`
+- `frontend/rl-app/src/app/features/admin/matrices-riesgos/components/matrices-reporte-tabla/matrices-reporte-tabla.component.ts`, `.html` y `.spec.ts`
+- `frontend/rl-app/src/app/features/admin/matrices-riesgos/components/matrices-riesgos-mitigacion/matrices-riesgos-mitigacion.component.ts`, `.html` y `.spec.ts`
+- `frontend/rl-app/src/app/features/admin/matrices-riesgos/components/matrices-riesgos-monitoreo-operativo/matrices-riesgos-monitoreo-operativo.component.ts`, `.html` y `.spec.ts`
+- `frontend/rl-app/src/app/features/admin/matrices-riesgos/utils/matrices-riesgos-catalogos-canonicos.ts` y `.spec.ts`
+
+Las pruebas cambiadas agregan cobertura de PDF/XLSX físicos, encabezados y nombres visibles, estados, etiquetas de control, ausencia/nulo/0/4%, no finitos, respuestas tardías y refresco post-persistencia. No se debilitaron aserciones matemáticas, de datos ni de seguridad.
+
+## Verificación
+
+- Ejecutado en esta intervención: `git diff --check` y `git diff --cached --check`, ambos sin errores de whitespace. Git emitió avisos de conversión CRLF para archivos de trabajo; no indican errores de patch.
+- No ejecutado por instrucción: pruebas Angular o .NET, compilación, instalación, E2E, Playwright, Docker, Oracle XE, pruebas visuales o conexión/escritura a Oracle institucional.
+- A ejecutar en Actions: suites afectadas y todos los controles obligatorios del workflow `Quality Gates`. No se iniciará `workflow_dispatch`, ni se repetirá manualmente ninguna suite.
+- Estado de evidencia de este SHA: pendiente. Los resultados, conteos reales, run URL, SHA remoto y `GITHUB_REMOTE_VERIFIED` se publicarán en el comentario final de Issue #66 después de leer el resultado del workflow.
+
+## Límites y recuperación
+
+Solo se autoriza la rama `desarrollo`. `main`, producción, `DNP_IHSS`, Oracle institucional, esquema y datos/versiones históricos permanecen fuera del cambio. Se conservaron sin stage los directorios/archivos ajenos preexistentes. Para revertir el código, se puede restaurar el ref de respaldo o el bundle verificado identificado arriba.

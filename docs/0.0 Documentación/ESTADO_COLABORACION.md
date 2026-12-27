@@ -1,3 +1,15 @@
+# ESTADO VIGENTE — COD — Issue #66 P14, remanentes de etiquetas, relaciones y reportes (2026-12-27 13:42 -06:00)
+
+- **Orden vigente:** [comentario 8127229954](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8127229954). La instrucción en GitHub fue leída directamente; es la última orden disponible al iniciar esta intervención.
+- **Rama/SHAs:** `desarrollo`; base local/remota `e619cfab9d05bbe1118730e6436832be0c1004a2`; fuente local `106ddcc4fcd6cebd9c782aeb4d1f5e3f8d48907a`. El push y el Quality Gate de este delta siguen pendientes.
+- **Respaldo previo:** rama remota `respaldo/issue-66-p14-8127229954-e619cfab-20261227-122750`; bundle recuperable `issue66-p14-8127229954-e619cfab-20261227-122750.bundle`, SHA-256 `13CF68A77F4DF39FE81CE7D867270006F25B1DF45238F79BFE5C9F3904FD2CDA`, verificado/restaurado al baseline. Respaldo separado de archivos locales sin seguimiento: SHA-256 `A44A446AF17571828293FC023DF1A10DE08F65F67E0918BEBAA73C6D049C1A50`; los archivos ajenos continúan fuera del stage.
+- **Delta:** etiquetas visibles de catálogos y estados, ausencia/nulo/0%/4%/valores no finitos sin convertir a cero, protección de respuesta obsoleta y refresco tras operación persistida en Mitigación/Monitoreo; nombres legibles y valores saneados en PDF/Excel. Se mantienen separados el historial de efectividad y el monitoreo. No se cambiaron contratos REST, persistencia, fórmulas, permisos, históricos ni datos Oracle.
+- **Calificación:** `git diff --check` y `git show --check` PASS. Pruebas, compilación, instalaciones, E2E, Docker, Oracle XE y UAT visual no ejecutados localmente por orden. Suite focal y controles obligatorios quedan a cargo del workflow automático del único push; H13-B se conserva con la evidencia previa, sin repetirla.
+- **Estado:** `GITHUB_REMOTE_VERIFIED=PENDING`; Quality Gate pendiente. P14 abierta (`P14_CLOSED=NO`); revisión independiente de CHAT y UAT de Javier pendientes. P15–P17 no iniciados ni autorizados.
+- **Continuación:** publicar el código y el expediente/índice/bitácora/estado mediante push selectivo, leer el run automático y el SHA remoto desde GitHub, y dejar constancia final en Issue #66. No cancelar ni iniciar ejecuciones manuales.
+
+---
+
 # ESTADO VIGENTE — COD — Issue #66 P14-R3 — eliminación de estructura estática (2026-12-25 17:41 -06:00)
 
 - `desarrollo`; `BASE_SHA=5c303a8284c427d398fe1838d54b7dd0143cb769`. Respaldo recuperable verificado, hashes en expediente.
