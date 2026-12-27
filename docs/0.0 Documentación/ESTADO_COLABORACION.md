@@ -8998,3 +8998,9 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Corrección contextual del empty state pasó sin tocar el guardrail. H13-B se reutilizó desde Gate previo verde con 201 registros sintéticos y dos páginas.
 - Expediente, INDEX y SHA-256 reflejan el Gate y resultados; bitácora actualizada. Sin pruebas, compilación ni UAT visual local. Sin acceso/escrituras Oracle institucionales. No cambios en main, producción o DNP_IHSS.
 - **Continuidad:** P14 abierta, UAT Javier y revisión independiente CHAT pendientes; P15–P17 no iniciados. Archivos locales ajenos preservados fuera del stage.
+
+## ACTUALIZACIÓN — COD — Issue #66, Gate `52167276484` y expectativa de valor nulo (2026-12-27 14:43 -06:00)
+
+- **HEAD y Gate:** `desarrollo`; remoto verificado en `23d99f5bcf7dbe0549ae76631d5f031291996165`. Gate [52167276484](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52167276484) terminó FAILURE únicamente en `Run repository quality gates`; `Detect CI scope and validate control files` pasó. Backend 1,687 PASS/19 SKIP/0 FAIL; contratos dinámicos PDF/Excel y Block 12 UI dinámica pasaron; auditorías npm de producción/árbol completo pasaron.
+- **Causa E2E:** dentro de Block 7, el estado `NULL` coincidió; el helper esperaba la frase técnica “Sin valor (nulo)” pero el detalle muestra “Sin dato registrado”. La aserción funcional compara estado y valor por separado. Commit `83564ed3e48b9223d1cef9b55bbaab3e277e3373` actualiza exclusivamente el rótulo esperado, conservando el estado `NULL` y el cotejo exacto del dato. Sin cambios productivos.
+- **Restricciones:** no pruebas, builds, instalaciones, E2E ni inspección visual local; no Oracle institucional/DNP_IHSS/main/producción. El Gate correctivo para `83564ed3` queda pendiente de publicación y ejecución automática. P14 abierta; UAT Javier y revisión CHAT pendientes; P15–P17 no iniciados.
