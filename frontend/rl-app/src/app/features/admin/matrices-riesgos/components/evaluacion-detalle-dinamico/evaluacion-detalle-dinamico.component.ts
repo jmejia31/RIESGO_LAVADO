@@ -143,7 +143,7 @@ import { obtenerCampoCanonicoPorClave } from '../../models/campo-canonico-regist
                         }
                       </dd>
                     } @else {
-                      <dd class="mt-1 text-gray-500">Sin registros</dd>
+                      <dd class="mt-1 text-gray-500">No se ha registrado efectividad para este control.</dd>
                     }
                   </div>
                   <div class="rounded border border-slate-200 bg-white p-2 text-xs">
