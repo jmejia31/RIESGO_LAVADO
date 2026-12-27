@@ -88,7 +88,7 @@ function expectedDynamicDisplay(field: DynamicMatrixField): string {
   const hasNoVisibleValue = field.valorVisible === null || field.valorVisible === undefined
     || field.valorVisible.trim().length === 0;
   if (field.estado !== 'VALUE' && hasNoValue && hasNoVisibleValue) {
-    return ({ EMPTY: 'Vacío', NULL: 'Sin valor (nulo)', NOT_APPLICABLE: 'No aplica',
+    return ({ EMPTY: 'Vacío', NULL: 'Sin dato registrado', NOT_APPLICABLE: 'No aplica',
       PENDING: 'Pendiente', ERROR: 'Error de integridad', NOT_CAPTURED: 'No capturado',
       LEGIT_BLANK: 'Sin dato', LEGIT_FORMULA_BLANK: 'Sin dato',
       OPERATIONAL_PENDING: 'Pendiente de información operativa', CALCULATION_PENDING: 'Pendiente de cálculo',
