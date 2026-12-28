@@ -129,11 +129,36 @@ public sealed class MatricesRiesgosP12DynamicExportTests
             Field("formula_blank", "Fórmula vacía", "texto", 10, null, null, "LEGIT_FORMULA_BLANK"),
             Field("calculation_pending", "Cálculo pendiente", "texto", 11, null, null, "CALCULATION_PENDING"),
             Field("operational_pending", "Seguimiento pendiente", "texto", 12, null, null, "OPERATIONAL_PENDING"),
-            Field("absent_control", "Control ausente", "texto", 13, null, null, "ABSENT_CONTROL_PROJECTED")
+            Field("absent_control", "Control ausente", "texto", 13, null, null, "ABSENT_CONTROL_PROJECTED"),
+            Field("area", "Área", "selector-catalogo", 14, "SGRH", "Sub Gerencia Recursos Humanos · histórica v1", "VALUE") with
+            {
+                CatalogoCodigo = "CAT_AREA",
+                CatalogoRevisionId = 3101,
+                CatalogoNombre = "Áreas · revisión 1"
+            },
+            Field("areas", "Áreas consolidadas", "catalogo-multiple", 15, new[] { "CUMP", "RP" },
+                "Cumplimiento · Régimen Profesional", "VALUE") with
+            {
+                CatalogoCodigo = "CAT_AREA_CONSOLIDADA",
+                CatalogoRevisionId = 3101,
+                CatalogoNombre = "Áreas consolidadas · revisión 1"
+            },
+            Field("clasificacion", "Clasificación", "selector-catalogo", 16, "CLAVE_SIN_ETIQUETA", null, "VALUE") with
+            {
+                CatalogoCodigo = "CAT_CLASIFICACION",
+                CatalogoRevisionId = 3101,
+                CatalogoNombre = "Clasificación · revisión 1"
+            }
         ]);
         DynamicEvaluationProjectionDto secondProjection = CreateProjection(second,
         [
-            Field("campo_nuevo", "Campo nuevo V2", "texto", 1, "valor V2", "valor V2", "VALUE")
+            Field("campo_nuevo", "Campo nuevo V2", "texto", 1, "valor V2", "valor V2", "VALUE"),
+            Field("area", "Área", "selector-catalogo", 2, "SGRH", "Sub Gerencia Recursos Humanos · histórica v2", "VALUE") with
+            {
+                CatalogoCodigo = "CAT_AREA",
+                CatalogoRevisionId = 3201,
+                CatalogoNombre = "Áreas · revisión 2"
+            }
         ]);
 
         ArchivoReporteDto excel = await _exporter.CrearExcelEvaluacionesConsolidadasAsync(
@@ -190,6 +215,26 @@ public sealed class MatricesRiesgosP12DynamicExportTests
             Assert.Contains("Con valor", firstSheetXml, StringComparison.Ordinal);
             Assert.Contains("22/12/2026", firstSheetXml, StringComparison.Ordinal);
             Assert.Contains("Gestión ágil, Ñandú", firstSheetXml, StringComparison.Ordinal);
+            Assert.Contains("Sub Gerencia Recursos Humanos · histórica v1", firstSheetXml, StringComparison.Ordinal);
+            Assert.Contains("Cumplimiento · Régimen Profesional", firstSheetXml, StringComparison.Ordinal);
+            Assert.Contains("Etiqueta no disponible", firstSheetXml, StringComparison.Ordinal);
+            Assert.DoesNotContain("SGRH", firstSheetXml, StringComparison.Ordinal);
+            Assert.DoesNotContain("CUMP", firstSheetXml, StringComparison.Ordinal);
+            Assert.DoesNotContain("CLAVE_SIN_ETIQUETA", firstSheetXml, StringComparison.Ordinal);
+            Assert.Equal("Sub Gerencia Recursos Humanos · histórica v1",
+                ReadInlineCellText(XDocument.Parse(firstSheetXml), "Datos generales · Área — Valor", 5));
+            Assert.Equal("Sub Gerencia Recursos Humanos · histórica v1",
+                ReadInlineCellText(XDocument.Parse(firstSheetXml), "Datos generales · Área — Presentación", 5));
+            Assert.Equal("Cumplimiento · Régimen Profesional",
+                ReadInlineCellText(XDocument.Parse(firstSheetXml), "Datos generales · Áreas consolidadas — Valor", 5));
+            Assert.Equal("Etiqueta no disponible",
+                ReadInlineCellText(XDocument.Parse(firstSheetXml), "Datos generales · Clasificación — Valor", 5));
+            Assert.Contains("Sub Gerencia Recursos Humanos · histórica v2", secondSheetXml, StringComparison.Ordinal);
+            Assert.DoesNotContain("Sub Gerencia Recursos Humanos · histórica v1", secondSheetXml, StringComparison.Ordinal);
+            Assert.DoesNotContain("SGRH", secondSheetXml, StringComparison.Ordinal);
+            Assert.Equal("Sub Gerencia Recursos Humanos · histórica v2",
+                ReadInlineCellText(XDocument.Parse(secondSheetXml), "Datos generales · Área — Valor", 5));
+            Assert.Contains(first.RiesgoCodigo, summaryXml, StringComparison.Ordinal);
             Assert.DoesNotContain("Gestión ágil, Ñandú", summaryXml, StringComparison.Ordinal);
             Assert.DoesNotContain("<f", firstSheetXml, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("<v>0</v>", firstSheetXml, StringComparison.Ordinal);
@@ -309,8 +354,16 @@ public sealed class MatricesRiesgosP12DynamicExportTests
         };
         var evaluation = CreateItem(evaluationId, riskId, 1_983, versionId, "Familia dinámica", 7, "V7");
         DynamicEvaluationFieldDto[] fields = Enumerable.Range(1, fieldCount)
-            .Select(index => Field($"campo-{index:D3}", $"Etiqueta visible {index:D3}", "texto", index,
-                $"valor dinámico {index:D3}", $"valor dinámico {index:D3}", "VALUE"))
+            .Select(index => index == 1
+                ? Field($"campo-{index:D3}", $"Etiqueta visible {index:D3}", "selector-catalogo", index,
+                    "SGRH", "Sub Gerencia de Recursos Humanos", "VALUE") with
+                {
+                    CatalogoCodigo = "CAT_AREA",
+                    CatalogoRevisionId = 7001,
+                    CatalogoNombre = "Áreas de prueba"
+                }
+                : Field($"campo-{index:D3}", $"Etiqueta visible {index:D3}", "texto", index,
+                    $"valor dinámico {index:D3}", $"valor dinámico {index:D3}", "VALUE"))
             .ToArray();
         DynamicEvaluationProjectionDto projection = CreateProjection(evaluation, fields);
         var projections = new Dictionary<long, DynamicEvaluationProjectionDto> { [evaluationId] = projection };
@@ -351,7 +404,18 @@ public sealed class MatricesRiesgosP12DynamicExportTests
         for (int index = 0; index < fields.Length; index++)
         {
             Assert.Contains($"Etiqueta visible {index + 1:D3} — Valor", xlsxText, StringComparison.Ordinal);
-            Assert.Contains($"valor dinámico {index + 1:D3}", xlsxText, StringComparison.Ordinal);
+            if (index == 0)
+            {
+                Assert.Contains("Sub Gerencia de Recursos Humanos", xlsxText, StringComparison.Ordinal);
+                Assert.DoesNotContain("SGRH", xlsxText, StringComparison.Ordinal);
+                Assert.Equal("Sub Gerencia de Recursos Humanos",
+                    ReadInlineCellText(sheet, "Datos generales · Etiqueta visible 001 — Valor", 5));
+                Assert.Equal("RIESGO-1981", ReadInlineCellText(sheet, "Código de riesgo", 5));
+            }
+            else
+            {
+                Assert.Contains($"valor dinámico {index + 1:D3}", xlsxText, StringComparison.Ordinal);
+            }
         }
 
         string pdfBytes = Encoding.Latin1.GetString(pdf.Contenido);
@@ -359,7 +423,10 @@ public sealed class MatricesRiesgosP12DynamicExportTests
         string pdfText = string.Join(" ", ReadPdfTextItems(pdfBytes));
         Assert.Contains("FAMILIA DINÁMICA", pdfText, StringComparison.Ordinal);
         Assert.Contains($"Etiqueta visible {fieldCount:D3}", pdfText, StringComparison.Ordinal);
-        Assert.Contains($"valor dinámico {fieldCount:D3}", pdfText, StringComparison.Ordinal);
+        if (fieldCount == 1)
+            Assert.Contains("Sub Gerencia de Recursos Humanos", pdfText, StringComparison.Ordinal);
+        else
+            Assert.Contains($"valor dinámico {fieldCount:D3}", pdfText, StringComparison.Ordinal);
         Assert.EndsWith("%%EOF", pdfBytes, StringComparison.Ordinal);
     }
 
@@ -752,6 +819,23 @@ public sealed class MatricesRiesgosP12DynamicExportTests
         using Stream stream = archive.GetEntry(entryName)!.Open();
         using var reader = new StreamReader(stream, Encoding.UTF8);
         return reader.ReadToEnd();
+    }
+
+    private static string ReadInlineCellText(XDocument sheet, string header, int dataRow)
+    {
+        XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        XElement headerCell = sheet.Descendants(ns + "row")
+            .Single(row => (string?)row.Attribute("r") == "4")
+            .Elements(ns + "c")
+            .Single(cell => string.Equals((string?)cell.Element(ns + "is")?.Element(ns + "t"), header, StringComparison.Ordinal));
+        string reference = (string?)headerCell.Attribute("r") ?? throw new InvalidDataException("La celda de encabezado no tiene referencia.");
+        string column = new(reference.TakeWhile(char.IsLetter).ToArray());
+        string dataReference = column + dataRow.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        XElement dataCell = sheet.Descendants(ns + "row")
+            .Single(row => (string?)row.Attribute("r") == dataRow.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            .Elements(ns + "c")
+            .Single(cell => string.Equals((string?)cell.Attribute("r"), dataReference, StringComparison.Ordinal));
+        return (string?)dataCell.Element(ns + "is")?.Element(ns + "t") ?? string.Empty;
     }
 
     private static string[] ReadPdfTextItems(string pdfContent) =>

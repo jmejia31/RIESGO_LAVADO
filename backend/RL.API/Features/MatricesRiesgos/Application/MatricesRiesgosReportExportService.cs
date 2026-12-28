@@ -118,7 +118,7 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
                 foreach (DynamicExportField field in rowFields)
                 {
                     DynamicFieldValues fieldValues = ObtenerValoresCampo(field.Field);
-                    values.Add(fieldValues.TypedValue);
+                    values.Add(ObtenerValorExcelVisible(field.Field, fieldValues));
                     values.Add(fieldValues.DisplayValue);
                     values.Add(fieldValues.StateLabel);
                 }
@@ -347,7 +347,7 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
                 foreach (DynamicExportField field in rowFields)
                 {
                     DynamicFieldValues valuesForField = ObtenerValoresCampo(field.Field);
-                    values.Add(valuesForField.TypedValue);
+                    values.Add(ObtenerValorExcelVisible(field.Field, valuesForField));
                     values.Add(valuesForField.DisplayValue);
                     values.Add(valuesForField.StateLabel);
                 }
@@ -960,6 +960,25 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
             display = "Vacío";
         }
         return new DynamicFieldValues(typed, TextoVisibleUtf8Normalizer.Normalizar(display), stateLabel);
+    }
+
+    private static object? ObtenerValorExcelVisible(DynamicEvaluationFieldDto field, DynamicFieldValues values)
+    {
+        if (values.TypedValue is null || !string.Equals(field.Estado, "VALUE", StringComparison.OrdinalIgnoreCase))
+            return values.TypedValue;
+
+        string? display = values.DisplayValue;
+        if (display is null) return values.TypedValue;
+
+        if (values.TypedValue is string persistedText
+            && !string.Equals(persistedText, display, StringComparison.Ordinal))
+            return display;
+
+        if (field.CatalogoCodigo is not null
+            && !string.Equals(FormatearObjetoVisible(values.TypedValue), display, StringComparison.Ordinal))
+            return display;
+
+        return values.TypedValue;
     }
 
     private static object? ConvertJsonValue(object? value)
