@@ -1,3 +1,20 @@
+# ESTADO VIGENTE — ANTIG — Issue #66 P14: Motor Dinámico Universal, Recuperación Automática y Bloque 6 (2026-12-28 16:16 -06:00)
+
+- **Órdenes vigentes:** [comentario 8164100784](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8164100784) y [comentario 8165113325](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8165113325). Rama `desarrollo`.
+- **Respaldos verificados:** `database_custodia_local/Respaldos/Issue-66-Punto-14/issue66-p14-definitiva-33df2867-20261228.bundle` (`BASE_SHA=33df28674496730a855f8fb4e4040a22b3ca06cc`, SHA-256 `55B4626D5F43219E84CA9AAB809BAE1730F58DBB2F8146CD688B60C5D2DA3263`) y `issue66-p14-seguimiento-aadbe877-20261228.bundle` (`aadbe877105f1649242aab8ea0b2e184d31631b5`, SHA-256 `5B6C0914271E1126A6CAF913BFAE0CE32571FE37F1351DD58B0E6C6994CC67DB`), ambos con `git bundle verify` PASS.
+- **Commits fuente:** `aadbe877105f1649242aab8ea0b2e184d31631b5` y `f9db34fada914d2c5faf708766fb50d36d818177` (`SOURCE_CODE_SHA`).
+- **Quality Gate final:** [52393208948](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52393208948) en `f9db34fada914d2c5faf708766fb50d36d818177` — **`completed / success`** (**58/58 pasos PASS, 0 FAIL, 0 SKIP**; `Detect CI scope`: 6 PASS / 2 SKIP / 0 FAIL; `SECURITY_SCAN=PASS`).
+- **Alcance resuelto:**
+  1. **Motor dinámico universal y borradores:** `GuardarBorradorEvaluacionAsync` y `ActualizarBorradorEvaluacionAsync` persisten cálculos disponibles aunque falten otros obligatorios; frontend dispara preview solo en formularios con fórmulas (restaurando E2E `matrices-uat-integral.spec.ts:2246`), reacciona al seleccionar riesgo y conserva ceros/resultados previos.
+  2. **Recuperación automática de evaluaciones existentes:** `DynamicEvaluationProjectionService.TryMergeMissingCalculationsAsync` y `MatricesRiesgosAppService.ObtenerEvaluacionAsync` reconstruyen en memoria claves calculadas faltantes para cualquier evaluación existente usando su versión histórica exacta y controles reales, sin sobrescribir resultados históricos persistidos ni mutar BD en lectura.
+  3. **Proyección consolidada e integración entre interfaces:** `ConstruirProyeccion` resuelve las 5 claves canónicas (`area`, `nivelInherente`, `dueno`, `nivelResidual`, `respuesta`); `MatricesRiesgosMitigacionService` soporta borradores parciales al crear/editar controles.
+  4. **Bloque 6 (campos 70–82):** `dynamic-field-renderer` muestra valores proyectados en `<select disabled>` (ej. `"Pendiente de monitoreo"`, estados de control); `matrices-riesgos.component.html` integra dinámicamente `<app-matrices-riesgos-monitoreo-operativo>` en cualquier sección que incluya campos `70–80`, preservando permisos de Observaciones 81–82.
+  5. **Mitigación (Plan #12):** verificado que campo 41 cuenta filas de `RL_MR_PLANES` y campos 42–43 proyectan `RL_MR_ACTIVIDADES` por `ACT_PLAN_ID`; sin defecto en contadores ni invención de registros.
+- **Expediente:** [`ISSUE-66-P14-MOTOR-DINAMICO-BLOQUE6-2026-12-28.md`](../certificaciones/ISSUE-66-P14-MOTOR-DINAMICO-BLOQUE6-2026-12-28.md).
+- **Límites y continuidad:** Cero pruebas/builds/Oracle XE/UAT locales. Inspección física directa de tablas de `#119` en Oracle institucional queda `BLOCKED_EVIDENCE` por restricción de acceso. **`STATUS=READY_FOR_INDEPENDENT_REVIEW`**, **`P14_CLOSED=NO`** (pendiente UAT visual de Javier y revisión independiente de CHAT), **`NEXT_POINT=NOT_AUTHORIZED`** (`P15–P17` no iniciados).
+
+---
+
 # ESTADO VIGENTE — COD — Issue #66 P14: formulario y Constructor (2026-12-28 10:21 -06:00)
 
 - **Orden:** [comentario 8154037815](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8154037815). Solo formulario/Constructor, clonación, historial de versiones y diagnóstico de bloques auxiliares; rama `desarrollo`.

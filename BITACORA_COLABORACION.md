@@ -1,3 +1,20 @@
+# 2026-12-28 16:16 -06:00 — ANTIG — Issue #66 P14: Motor Dinámico Universal, Recuperación Automática y Bloque 6 (Gate 52393208948 VERDE)
+
+- **Órdenes ejecutadas:** [comentario 8164100784](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8164100784) y [comentario 8165113325](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8165113325). Rama `desarrollo`.
+- **Respaldos verificados:**
+  - `database_custodia_local/Respaldos/Issue-66-Punto-14/issue66-p14-definitiva-33df2867-20261228.bundle` (`BASE_SHA=33df28674496730a855f8fb4e4040a22b3ca06cc`, ref remota `origin/respaldo/issue-66-p14-antig-33df2867-20261228`, `git bundle verify` PASS, SHA-256 `55B4626D5F43219E84CA9AAB809BAE1730F58DBB2F8146CD688B60C5D2DA3263`).
+  - `database_custodia_local/Respaldos/Issue-66-Punto-14/issue66-p14-seguimiento-aadbe877-20261228.bundle` (`aadbe877105f1649242aab8ea0b2e184d31631b5`, `git bundle verify` PASS, SHA-256 `5B6C0914271E1126A6CAF913BFAE0CE32571FE37F1351DD58B0E6C6994CC67DB`).
+- **Commits de código publicados:** `aadbe877105f1649242aab8ea0b2e184d31631b5` y `f9db34fada914d2c5faf708766fb50d36d818177` (`SOURCE_CODE_SHA`).
+- **Cambios funcionales:**
+  - `MatricesRiesgosAppService.cs`: `GuardarBorradorEvaluacionAsync` y `ActualizarBorradorEvaluacionAsync` ya no borran `EvaDataCalcJson` cuando existen campos obligatorios pendientes; calculan y persisten todas las fórmulas con dependencias disponibles (`permitirObligatoriosPendientes: true`). `ObtenerEvaluacionAsync` reconstruye en lectura las claves calculadas faltantes sin mutar BD ni sobrescribir valores históricos.
+  - `DynamicEvaluationProjectionService.cs`, `InstitutionalProjectionController.cs` y `MatricesRiesgosReportesController.cs`: recuperación automática no destructiva de cálculos faltantes para evaluaciones existentes en Detalle Dinámico, Evaluaciones Consolidadas y Exportaciones PDF/Excel, usando la versión histórica exacta y presencia real de controles sin sobrescribir resultados persistidos.
+  - `MatricesRiesgosRepository.cs`: `ConstruirProyeccion` resuelve las 5 claves canónicas (`area`, `nivelInherente`, `dueno`, `nivelResidual`, `respuesta`) por versión; `IntentarConstruirProyeccion` tolera borradores parciales sin abortar el guardado.
+  - `MatricesRiesgosMitigacionService.cs`: `CrearControlGobernadoAsync` y `ActualizarControlGobernadoAsync` permiten dependencias pendientes en evaluaciones `BORRADOR`.
+  - `matrices-riesgos.component.ts` / `.html` y `dynamic-field-renderer.component.ts`: guarda `formularioActualTieneCalculos()` en `solicitarCalculoPreview()` (corrige regresión E2E `matrices-uat-integral.spec.ts:2246`), recálculo al seleccionar riesgo, proyección visible en `<select disabled>` de Bloque 6 e integración dinámica del panel `<app-matrices-riesgos-monitoreo-operativo>` en cualquier sección con campos operativos `70–80`.
+- **Quality Gate verificado:** [52393208948](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52393208948) en `f9db34fada914d2c5faf708766fb50d36d818177` — **`completed / success`** (**58/58 PASS, 0 FAIL, 0 SKIP**; `Detect CI scope`: 6 PASS / 2 SKIP / 0 FAIL; `SECURITY_SCAN=PASS`). Gate intermedio `52389037126` (`aadbe877`) falló únicamente en 2 specs unitarias Angular, ya corregidas en `f9db34fa`.
+- **Expediente:** [`ISSUE-66-P14-MOTOR-DINAMICO-BLOQUE6-2026-12-28.md`](docs/certificaciones/ISSUE-66-P14-MOTOR-DINAMICO-BLOQUE6-2026-12-28.md).
+- **Límites y estado:** Cero builds/tests/Oracle XE/UAT locales; Oracle institucional, `DNP_IHSS`, `main` y producción intactos. Lectura directa de tablas físicas de `#119` en Oracle institucional queda `BLOCKED_EVIDENCE` por restricción de acceso. **`P14_CLOSED=NO`** (pendiente UAT visual de Javier y revisión independiente de CHAT); **`NEXT_POINT=NOT_AUTHORIZED`** (`P15–P17` no iniciados).
+
 # 2026-12-28 10:21 -06:00 — COD — Issue #66 P14: Gate final del Constructor
 
 - **Orden:** [comentario 8154037815](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8154037815). Intervención limitada a formulario/Constructor, clonación, listado de versiones y diagnóstico de bloques auxiliares. Rama `desarrollo`.
