@@ -170,19 +170,22 @@ public sealed class DynamicFormGeneralizationTests
         {
             EvaId = evaluationId,
             EvaRiesgoId = 100 + totalFields,
-            RieCodigo = $"RD-{totalFields}",
-            RieNombre = $"Riesgo Dinámico {totalFields}",
-            VerId = versionId,
-            VerCodigo = $"FORM_DIN_{totalFields}",
-            VerVersion = 1,
-            VerEstado = "PUBLISHED",
-            FamId = 800 + totalFields,
-            FamCodigo = $"FAM_{totalFields}",
-            FamNombre = $"Familia {totalFields} Campos",
-            EvaEstado = "BORRADOR",
-            EvaFechaEval = new DateTime(2026, 12, 28, 12, 0, 0),
+            RiesgoCodigo = $"RD-{totalFields}",
+            RiesgoNombre = $"Riesgo Dinámico {totalFields}",
+            FamiliaId = 800 + totalFields,
+            FamiliaCodigo = $"FAM_{totalFields}",
+            FamiliaNombre = $"Familia {totalFields} Campos",
+            FamiliaActiva = true,
+            FamiliaArchivada = false,
+            EvaVersionId = versionId,
+            VersionCodigo = $"FORM_DIN_{totalFields}",
+            VersionNumero = 1,
+            VersionEstado = "PUBLISHED",
+            VersionVigente = true,
             RegistradorId = 1,
-            RegistradorNombre = "Usuario Sintético"
+            RegistradorNombre = "Usuario Sintético",
+            Estado = "BORRADOR",
+            FechaRegistro = new DateTime(2026, 12, 28, 12, 0, 0)
         };
 
         var exporter = new MatricesRiesgosReportExportService();
