@@ -202,7 +202,7 @@ public sealed class DynamicFormGeneralizationTests
                 },
                 AllRisks: Array.Empty<RiesgoDto>(),
                 Controls: Array.Empty<ControlRiesgoDto>(),
-                Mitigation: new MitigacionBloque4Dto { Planes = Array.Empty<PlanMitigacionMatrizDto>() },
+                Mitigation: new MitigacionBloque4Dto { Planes = Array.Empty<PlanMitigacionDto>() },
                 Monitoring: new MatrizBloque6Dto
                 {
                     SenalesAlerta = Array.Empty<SenalAlertaDto>(),
