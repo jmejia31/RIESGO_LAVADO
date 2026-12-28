@@ -184,6 +184,7 @@ public sealed class DynamicFormGeneralizationTests
             VersionVigente = true,
             RegistradorId = 1,
             RegistradorNombre = "Usuario Sintético",
+            RegistradorEmail = "sintetico@test.local",
             Estado = "BORRADOR",
             FechaRegistro = new DateTime(2026, 12, 28, 12, 0, 0)
         };
