@@ -602,8 +602,8 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
                         int fieldIndex = Array.FindIndex(fields, field => field.CampoCanonicoId == fieldNumber);
                         Assert.True(fieldIndex >= 0, $"Dynamic export omitted canonical calculation field F{fieldNumber}.");
                         DynamicEvaluationFieldDto field = fields[fieldIndex];
-                        AssertEquivalent(field.Valor, ReadExcelCell(cells[5 + fieldIndex * 3], ns),
-                            $"XLSX dynamic projection mismatch for {projection.RiskCode}/F{fieldNumber}.");
+                        AssertEquivalent(ExpectedExcelUserValue(field), ReadExcelCell(cells[5 + fieldIndex * 3], ns),
+                            $"XLSX visible value mismatch for {projection.RiskCode}/F{fieldNumber}.");
                         excelCalculationValues++;
                     }
                 }
@@ -882,6 +882,21 @@ public sealed class InstitutionalProjectionOracleIntegrationTests
         {
             throw new Xunit.Sdk.XunitException($"{message} {exception.Message}");
         }
+    }
+
+    private static object? ExpectedExcelUserValue(DynamicEvaluationFieldDto field)
+    {
+        object? value = field.Valor;
+        if (value is null || !field.Estado.Equals("VALUE", StringComparison.OrdinalIgnoreCase)
+            || string.IsNullOrWhiteSpace(field.ValorVisible))
+        {
+            return value;
+        }
+
+        string persisted = Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+        bool shouldUseVisibleLabel = value is string && !string.Equals(persisted, field.ValorVisible, StringComparison.Ordinal)
+            || field.CatalogoCodigo is not null && !string.Equals(persisted, field.ValorVisible, StringComparison.Ordinal);
+        return shouldUseVisibleLabel ? field.ValorVisible : value;
     }
 
     private static JsonElement[] GetDynamicFields(JsonElement projection) => projection.GetProperty("secciones")

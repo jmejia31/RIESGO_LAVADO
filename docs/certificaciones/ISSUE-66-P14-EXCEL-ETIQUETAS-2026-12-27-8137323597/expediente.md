@@ -45,12 +45,14 @@ El único run automático inicial [52218020168](https://github.com/jmejia31/RIES
 
 El segundo cambio refuerza la orden vigente y mantiene los asertos de fecha, cero, nulo, inyección de fórmula y no recálculo. La corrección no modifica código productivo. El Gate final del push de esta corrección focal está pendiente; no se atribuye `SUCCESS` a `52218020168`.
 
+El Gate [52219166795](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52219166795), en `0981c7e8aea3495853b1e7014b699bc4d97ff721`, pasó la suite focal de exportaciones PDF/Excel y falló después en la certificación Oracle XE de 2,006 resultados. Los valores matemáticos persistidos y los valores de proyección API pasaron. La única aserción fallida comparaba la celda XLSX `Valor` con el objeto tipado crudo (`Riesgo Alto`) y no con la presentación visible que ahora exige el contrato (`ValorVisible`, resuelto para esa versión; el fixture sintético no declara catálogo para ese campo y por ello informa `Etiqueta no disponible`). Se actualizó solo la expectativa del test de integración para comprobar la representación que corresponde a una celda de usuario; se preservaron las comparaciones matemáticas anteriores y la cobertura de exportación. No se modificó el exportador ni ningún otro código productivo. El Gate correctivo de este ajuste de prueba sigue pendiente; no se atribuye éxito al run rojo.
+
 ## Verificación y límites
 
 - `git diff --check` desde el baseline hasta el commit de código: **PASS**.
 - **No** se ejecutaron pruebas, compilaciones, instalaciones, pruebas visuales ni conexión con Oracle localmente, por instrucción. Los casos automatizados y controles obligatorios quedan a cargo de GitHub Actions.
 - Gate de referencia previo al cambio: [52185772779](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52185772779), `SUCCESS` para el baseline `30ea69626311d786c122765bf9f3ab0f067843a8`. No se atribuye ese resultado al cambio actual.
-- Gate final del ajuste de prueba: **pendiente de publicación y verificación**. El run `52218020168` es rojo y no es evidencia del SHA final. Se registrará el run, SHA y resultado exactos del Gate final en el comentario de Issue #66 después del push/readback.
+- Gate final del ajuste de prueba: **pendiente de publicación y verificación**. Los runs `52218020168` y `52219166795` son rojos y no son evidencia de éxito. El primero tuvo dos expectativas obsoletas de la suite focal; el segundo pasó dicha suite y detectó una expectativa obsoleta sobre valor tipado frente a valor visible en la prueba Oracle XE de cálculos. Se registrará el SHA/resultado exactos del Gate correctivo en el comentario de Issue #66 después del push/readback.
 - `origin/desarrollo` estaba en `30ea69626311d786c122765bf9f3ab0f067843a8` antes de publicar. La rama de respaldo y su SHA se detallan abajo.
 - No se leyeron ni modificaron Oracle institucional, `DNP_IHSS`, `main`, producción, datos persistidos ni versiones históricas. No se reprogramaron workflows.
 - UAT visual/funcional de Javier y revisión independiente de CHAT permanecen pendientes. `P14_CLOSED=NO`; P15, P16 y P17 no iniciados.
