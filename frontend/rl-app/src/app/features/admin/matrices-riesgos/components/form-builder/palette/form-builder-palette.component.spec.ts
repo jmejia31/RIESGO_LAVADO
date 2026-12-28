@@ -263,7 +263,7 @@ describe('FormBuilderPaletteComponent — UI-FORM.2 Biblioteca de Campos', () =>
     expect(component.grupoAbierto()).toBeNull();
   });
 
-  it('21. restaura grupos de apoyo del catálogo canónico sin imponer secciones al formulario', () => {
+  it('21. agrupa todos los controles por categoría sin imponer bloques institucionales', () => {
     component.tiposControles = [...TIPOS_CONTROLES_BIBLIOTECA];
     fixture.detectChanges();
 
@@ -275,15 +275,10 @@ describe('FormBuilderPaletteComponent — UI-FORM.2 Biblioteca de Campos', () =>
     const idsBiblioteca = component.tiposControles
       .filter(control => control.campoCanonicoId !== undefined)
       .map(control => control.campoCanonicoId);
-    const gruposEsperados = [...new Set(component.tiposControles.map(control =>
-      control.grupoInstitucional ?? `categoria:${control.categoria}`
-    ))];
+    const categoriasEsperadas = [...new Set(component.tiposControles.map(control => `categoria:${control.categoria}`))];
 
-    expect(grupos.map(grupo => grupo.clave)).toEqual(gruposEsperados);
-    expect(grupos.every(grupo => grupo.controles.every(control =>
-      grupo.clave === (control.grupoInstitucional ?? `categoria:${control.categoria}`)
-    ))).toBe(true);
-    expect(grupos.some(grupo => grupo.clave.startsWith('B') && grupo.institucional)).toBe(true);
+    expect(grupos.map(grupo => grupo.clave)).toEqual(categoriasEsperadas);
+    expect(grupos.every(grupo => grupo.controles.every(control => grupo.clave === `categoria:${control.categoria}`))).toBe(true);
     expect(controlesAgrupados.length).toBe(component.tiposControles.length);
     expect(idsAgrupados.slice().sort((a, b) => (a ?? 0) - (b ?? 0)))
       .toEqual(idsBiblioteca.slice().sort((a, b) => (a ?? 0) - (b ?? 0)));

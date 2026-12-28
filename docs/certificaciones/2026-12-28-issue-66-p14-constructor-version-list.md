@@ -1,17 +1,17 @@
 # Issue #66 P14 — Diagnóstico focal del Constructor y listado de versiones
 
-**Estado:** READY_FOR_GATE_REVIEW (no es cierre de P14).
+**Estado:** INTERVENCIÓN PARCIAL; bloques auxiliares `BLOCKED_EVIDENCE` (no es cierre de P14).
 **Autor:** COD.
 **Orden:** [comentario 8154037815](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8154037815).
 **Rama:** desarrollo.
 **BASE_CODE_SHA:** db32a79fd01798d16b7fedc7ec0a0ceb8745a2e7.
-**SOURCE_CODE_SHA:** se resolverá al commit de código publicado.
-**EVIDENCE_COMMIT_SHA:** se resolverá en el readback remoto de esta entrega.
-**GITHUB_REMOTE_VERIFIED:** pendiente.
+**SOURCE_CODE_SHA:** pendiente del commit de seguimiento; el commit inicial `5de20b389c391d5f082e61dcf891b6fbabff021b` fue rechazado por el validador dinámico.
+**EVIDENCE_COMMIT_SHA:** pendiente del readback remoto final.
+**GITHUB_REMOTE_VERIFIED:** el commit inicial fue verificado; seguimiento pendiente.
 **GITHUB_EVIDENCE_INDEX_URL:** este archivo, bajo docs/certificaciones/.
 **GITHUB_SIGNOFF_URL:** no aplica; no se declara certificación ni cierre de fase.
 **SECURITY_SCAN:** pendiente del Quality Gate del SHA final.
-**REVIEW_READY:** sí para revisión técnica del alcance; revisión CHAT y UAT Javier pendientes.
+**REVIEW_READY:** no; Gate final y evidencia concreta de los bloques auxiliares pendientes.
 
 ## Respaldo
 
@@ -33,18 +33,18 @@ El botón de nueva versión de una versión publicada llama al endpoint de clona
 
 1. Para clonación exacta, conservar los snapshots fuente y omitir la reconciliación contra la biblioteca actual que afecta también a snapshots no vinculados. Las referencias de campos activos siguen pasando por la validación existente de identidad física, elegibilidad y revisión íntegra; guardado ordinario no-clon conserva su reconciliación.
 2. Mantener separado el error de clonación del error del GET de historial, de modo que el fallo de una acción no suprima la tabla.
-3. Restaurar los grupos de apoyo de la biblioteca canónica (grupoInstitucional, bloqueInstitucional) visibles en el código anterior al commit 96593ea803e8d7be105f9bb75fd176a3407a670b. Son organización de la paleta; no crean ni agregan secciones a formularios.
+3. El intento inicial de restaurar en la biblioteca global los grupos `grupoInstitucional`/`bloqueInstitucional` fue rechazado por CI: el validador dinámico confirmó que dichos metadatos vuelven a asignar campos canónicos a bloques predeterminados. Se revirtió esa reintroducción. El commit `96593ea803e8d7be105f9bb75fd176a3407a670b` eliminó precisamente esos metadatos y el agrupamiento de la paleta; ese historial solo demuestra la existencia de agrupación de campos por los seis bloques institucionales, no una biblioteca independiente de plantillas/bloques auxiliares guardados. No se va a restaurar un contrato estático bajo otro nombre.
 
 ## Pruebas y alcance
 
 Se agregaron/ajustaron: prueba de integración sintética para preservar al clonar un snapshot divergente no vinculado; también verifica que un enlace de catálogo válido se clone y que un enlace activo con snapshot divergente siga rechazándose. La prueba de componente separa el error POST y mantiene visible la tabla; las pruebas de paleta/registro verifican los grupos canónicos sin imponer secciones. No se ejecutaron tests, builds, instalaciones, Oracle XE ni validaciones visuales localmente.
 
-git diff --check: PASS. El Gate previo [52318719199](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52318719199) fue SUCCESS sobre la base BASE_CODE_SHA y no constituye evidencia de este cambio. El resultado final se debe asociar solo al nuevo SOURCE_CODE_SHA y registrarse en el informe de entrega.
+`git diff --check` se verificará antes de publicar el seguimiento. El Gate previo [52318719199](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52318719199) fue SUCCESS sobre la base BASE_CODE_SHA y no constituye evidencia de este cambio. El primer Gate [52326785188](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52326785188), SHA `5de20b389c391d5f082e61dcf891b6fbabff021b`, terminó FAILURE en `Validate dynamic matrix forms and export contracts`: `Canonical field metadata still assigns fields to a preset form section or block.` La causa fue la reintroducción de agrupación estática en el modelo global. El seguimiento la elimina; no se cambia ni debilita el validador.
 
 ## Límites y remanentes
 
 - La regresión sintética abarca un snapshot no vinculado. Si la definición real tiene un campo activo que referencia un snapshot sin una revisión válida, el sistema conserva el rechazo seguro; los logs disponibles no permiten demostrar que esa sea la forma del JSON de origen. No se cambia la biblioteca o datos institucionales para eludir esa validación.
-- La evidencia histórica del repositorio acredita grupos de campos canónicos dentro de la paleta. No acredita una biblioteca/API/tabla separada de plantillas de bloques guardados. Si se refiere a un objeto persistente distinto, el remanente queda BLOCKED_EVIDENCE hasta obtener una captura anterior o su nombre exacto.
+- **BLOCKED_EVIDENCE — bloques auxiliares preguardados:** el historial inspeccionado no contiene una entidad, API, persistencia ni flujo de permisos de presets/bloques guardados del Constructor. El único dato histórico encontrado es el mapeo global a seis bloques que se retiró para mantener formularios dinámicos, y no es una fuente válida para recrear estructuras o presets. Para continuar este punto hace falta una captura anterior que muestre el bloque/preset y su nombre o la ruta/acción concreta donde se seleccionaba; no se inventan ni se consultan/crean datos institucionales.
 - No se verificó un fallo al crear un borrador vacío; no se deben atribuir a ese flujo los errores observados de clonación.
 - Oracle institucional, DNP_IHSS, main, producción, Excel, PDF, cálculos, mitigación y monitoreo permanecieron fuera del alcance.
 - P14_CLOSED=NO. P15–P17 no iniciados.
