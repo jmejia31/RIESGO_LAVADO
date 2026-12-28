@@ -1,17 +1,19 @@
 # Issue #66 P14 — Diagnóstico focal del Constructor y listado de versiones
 
-**Estado:** INTERVENCIÓN PARCIAL; corrección de fixture publicada pendiente de Gate; bloques auxiliares `BLOCKED_EVIDENCE` (no es cierre de P14).
+**Estado:** corrección de formulario/clonación y listado publicada; Quality Gate `SUCCESS`; bloques auxiliares `BLOCKED_EVIDENCE` (no es cierre de P14).
 **Autor:** COD.
 **Orden:** [comentario 8154037815](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8154037815).
 **Rama:** desarrollo.
 **BASE_CODE_SHA:** db32a79fd01798d16b7fedc7ec0a0ceb8745a2e7.
-**SOURCE_CODE_SHA:** pendiente del commit de seguimiento; `5de20b389c391d5f082e61dcf891b6fbabff021b` fue rechazado por el validador dinámico y `310ec41297d4058e83594e47882ca1d36874c2be` pasó ese validador pero su Gate falló en un fixture de prueba Oracle XE.
-**EVIDENCE_COMMIT_SHA:** pendiente del readback remoto final.
-**GITHUB_REMOTE_VERIFIED:** el commit inicial fue verificado; seguimiento pendiente.
-**GITHUB_EVIDENCE_INDEX_URL:** este archivo, bajo docs/certificaciones/.
+**SOURCE_CODE_SHA:** `8fc589613b3c72aa934b32abf09514dbdd1a2685`.
+**EVIDENCE_COMMIT_SHA:** `8fc589613b3c72aa934b32abf09514dbdd1a2685` (regresiones de clonación y fixture probadas por CI).
+**GITHUB_REMOTE_VERIFIED:** sí; `origin/desarrollo` leyó exactamente `8fc589613b3c72aa934b32abf09514dbdd1a2685` al verificar el Gate. Este expediente se sincroniza después como documentación de evidencia.
+**GITHUB_EVIDENCE_INDEX_URL:** [Expediente de formulario y Constructor](https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/2026-12-28-issue-66-p14-constructor-version-list.md).
 **GITHUB_SIGNOFF_URL:** no aplica; no se declara certificación ni cierre de fase.
-**SECURITY_SCAN:** pendiente del Quality Gate del SHA final.
-**REVIEW_READY:** no; Gate final y evidencia concreta de los bloques auxiliares pendientes.
+**SECURITY_SCAN:** PASS en el Quality Gate 52330755450.
+**REVIEW_READY:** parcial; correcciones y Gate disponibles para revisión, pero bloques auxiliares siguen `BLOCKED_EVIDENCE` y UAT/aceptación del propietario y revisión independiente de CHAT están pendientes.
+
+**QUALITY_GATE:** [52330755450](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52330755450) — `completed / success`, rama `desarrollo`, SHA `8fc589613b3c72aa934b32abf09514dbdd1a2685`.
 
 ## Respaldo
 
@@ -33,13 +35,13 @@ El botón de nueva versión de una versión publicada llama al endpoint de clona
 
 1. Para clonación exacta, conservar los snapshots fuente y omitir la reconciliación contra la biblioteca actual que afecta también a snapshots no vinculados. Las referencias de campos activos siguen pasando por la validación existente de identidad física, elegibilidad y revisión íntegra; guardado ordinario no-clon conserva su reconciliación.
 2. Mantener separado el error de clonación del error del GET de historial, de modo que el fallo de una acción no suprima la tabla.
-3. El intento inicial de restaurar en la biblioteca global los grupos `grupoInstitucional`/`bloqueInstitucional` fue rechazado por CI: el validador dinámico confirmó que dichos metadatos vuelven a asignar campos canónicos a bloques predeterminados. Se revirtió esa reintroducción. El commit `96593ea803e8d7be105f9bb75fd176a3407a670b` eliminó precisamente esos metadatos y el agrupamiento de la paleta; ese historial solo demuestra la existencia de agrupación de campos por los seis bloques institucionales, no una biblioteca independiente de plantillas/bloques auxiliares guardados. No se va a restaurar un contrato estático bajo otro nombre.
+3. Se retiró la reintroducción fallida de grupos `grupoInstitucional`/`bloqueInstitucional` en el contrato global: el validador dinámico pasó sin modificación. El commit `96593ea803e8d7be105f9bb75fd176a3407a670b` eliminó esos metadatos y el agrupamiento de la paleta; el historial solo demuestra agrupación de campos por seis bloques institucionales, no una biblioteca independiente de plantillas/bloques auxiliares guardados. No se restauró un contrato estático bajo otro nombre.
 
 ## Pruebas y alcance
 
-Se agregaron/ajustaron: prueba de integración sintética para preservar al clonar un snapshot divergente no vinculado; también verifica que un enlace de catálogo válido se clone y que un enlace activo con snapshot divergente siga rechazándose. La prueba de componente separa el error POST y mantiene visible la tabla. Las pruebas de paleta/registro continúan verificando agrupación por categorías y ausencia de bloques predeterminados; el intento de afirmar la agrupación histórica fija fue retirado después de que CI lo rechazara. No se ejecutaron tests, builds, instalaciones, Oracle XE ni validaciones visuales localmente.
+Se agregaron/ajustaron: prueba de integración sintética para preservar al clonar un snapshot divergente no vinculado; también verifica que un enlace de catálogo válido se clone y que un enlace activo con snapshot divergente siga rechazándose. La prueba de componente separa el error POST y mantiene visible la tabla. Las pruebas de paleta/registro verifican agrupación por categorías y ausencia de bloques predeterminados. No se ejecutaron tests, builds, instalaciones, Oracle XE ni validaciones visuales localmente. En GitHub Actions, `Certify Matrices repository tests against disposable Oracle XE` pasó **16/16**; la suite backend general pasó **1,687**, omitió **19** configurados y falló **0**; el caso E2E de navegador del bloque señalado pasó **1/1**. Los validadores dinámicos de matrices pasaron. El workflow completo terminó **58/58 pasos SUCCESS**; el job de alcance de CI tuvo **6 PASS y 2 SKIP**, sin fallos.
 
-`git diff --check` se verificará antes de publicar el seguimiento siguiente. El Gate previo [52318719199](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52318719199) fue SUCCESS sobre la base BASE_CODE_SHA y no constituye evidencia de este cambio. El Gate [52326785188](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52326785188), SHA `5de20b389c391d5f082e61dcf891b6fbabff021b`, terminó FAILURE en `Validate dynamic matrix forms and export contracts`: `Canonical field metadata still assigns fields to a preset form section or block.` La causa fue la reintroducción de agrupación estática en el modelo global. El seguimiento `310ec41297d4058e83594e47882ca1d36874c2be` retiró ese mapeo y pasó el validador, pero [Gate 52329039790](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52329039790) terminó FAILURE en `Certify Matrices repository tests against disposable Oracle XE`: 15/16 pruebas PASS. La prueba de retiro de catálogo observó una asociación activa porque la regresión de clonado había creado un borrador sintético referenciado y lo dejó en la misma prueba. Se limpia ahora ese fixture después de verificar clonado válido y rechazo fail-closed. Es una corrección de aislamiento del test; se conservan sus aserciones y el guard de producto.
+`git diff --check` PASS; no se hicieron pruebas/builds locales. El Gate previo [52318719199](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52318719199) era de la base. Gate [52326785188](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52326785188), SHA `5de20b389c391d5f082e61dcf891b6fbabff021b`, falló el validador dinámico por metadatos de bloque estático, que se retiraron sin cambiar el validador. Gate [52329039790](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52329039790), SHA `310ec41297d4058e83594e47882ca1d36874c2be`, pasó ese validador y falló 1 de 16 pruebas Oracle XE porque el clon sintético de la regresión seguía asociado cuando el mismo escenario probó el retiro de catálogo. El fixture quedó limpiado tras conservar todas sus aserciones. El Gate final [52330755450](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52330755450) para `8fc589613b3c72aa934b32abf09514dbdd1a2685` terminó `completed / success`, con 58/58 pasos del job principal exitosos, 6/6 validaciones de alcance exitosas y dos pasos opcionales omitidos. No se reejecutaron manualmente los pasos anteriores.
 
 ## Límites y remanentes
 
@@ -47,4 +49,5 @@ Se agregaron/ajustaron: prueba de integración sintética para preservar al clon
 - **BLOCKED_EVIDENCE — bloques auxiliares preguardados:** el historial inspeccionado no contiene una entidad, API, persistencia ni flujo de permisos de presets/bloques guardados del Constructor. El único dato histórico encontrado es el mapeo global a seis bloques que se retiró para mantener formularios dinámicos, y no es una fuente válida para recrear estructuras o presets. Para continuar este punto hace falta una captura anterior que muestre el bloque/preset y su nombre o la ruta/acción concreta donde se seleccionaba; no se inventan ni se consultan/crean datos institucionales.
 - No se verificó un fallo al crear un borrador vacío; no se deben atribuir a ese flujo los errores observados de clonación.
 - Oracle institucional, DNP_IHSS, main, producción, Excel, PDF, cálculos, mitigación y monitoreo permanecieron fuera del alcance.
+- Los commits de código publicados fueron `5de20b389c391d5f082e61dcf891b6fbabff021b`, `310ec41297d4058e83594e47882ca1d36874c2be` y `8fc589613b3c72aa934b32abf09514dbdd1a2685`; el último coincide con el SHA del Gate final. El expediente final se publica con un commit documental selectivo posterior.
 - P14_CLOSED=NO. P15–P17 no iniciados.
