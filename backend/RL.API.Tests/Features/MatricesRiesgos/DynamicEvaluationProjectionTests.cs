@@ -743,6 +743,75 @@ public sealed class DynamicEvaluationProjectionTests
             QueryCount: 3);
     }
 
+    [Fact]
+    public async Task DynamicProjectionService_ReconstructsMissingCalculationsForExistingEvaluation_WithoutOverwritingPersistedHistoricalValues()
+    {
+        const string arbitraryDynamicVersion = """
+        {
+          "codigoFormulario": "FORM_DINAMICO_ARBITRARIO",
+          "nombreFormulario": "Formulario Dinámico Arbitrario",
+          "secciones": [{
+            "clave": "bloque_unico",
+            "titulo": "Datos y Fórmulas",
+            "orden": 1,
+            "campos": [
+              {"clave":"entrada_a","etiqueta":"Entrada A","tipo":"numero","orden":1},
+              {"clave":"entrada_b","etiqueta":"Entrada B","tipo":"numero","orden":2},
+              {"clave":"suma_dinamica","etiqueta":"Suma Dinámica","tipo":"formula","formula":"entrada_a + entrada_b","orden":3},
+              {"clave":"doble_dinamico","etiqueta":"Doble en Cascada","tipo":"formula","formula":"suma_dinamica * 2","orden":4},
+              {"clave":"diferencia_cero","etiqueta":"Diferencia Cero","tipo":"formula","formula":"entrada_a - entrada_a","orden":5}
+            ]
+          }],
+          "catalogos": []
+        }
+        """;
+
+        DynamicEvaluationSnapshot existingWithoutCalc = CreateSnapshot(
+            evaluationId: 701,
+            familyId: 70,
+            familyCode: "FAM_DIN",
+            versionId: 7001,
+            versionNumber: 1,
+            versionJson: arbitraryDynamicVersion,
+            dataJson: """{"entrada_a":4,"entrada_b":6}""",
+            calcJson: "{}");
+        DynamicEvaluationSnapshot historicalWithPersistedValue = CreateSnapshot(
+            evaluationId: 702,
+            familyId: 70,
+            familyCode: "FAM_DIN",
+            versionId: 7001,
+            versionNumber: 1,
+            versionJson: arbitraryDynamicVersion,
+            dataJson: """{"entrada_a":4,"entrada_b":6}""",
+            calcJson: """{"suma_dinamica":99}""");
+
+        var service = new DynamicEvaluationProjectionService(
+            new StubDynamicRepo(new Dictionary<long, DynamicEvaluationSnapshot>
+            {
+                [701] = existingWithoutCalc,
+                [702] = historicalWithPersistedValue
+            }),
+            new DynamicEvaluationProjectionMapper(),
+            NullLogger<DynamicEvaluationProjectionService>.Instance);
+
+        ServiceResult<DynamicEvaluationProjectionDto> recovered =
+            await service.GetAsync(701, 1, CancellationToken.None);
+        Assert.True(recovered.Success, recovered.Message);
+        IReadOnlyList<DynamicEvaluationFieldDto> campos701 = recovered.Data!.Secciones[0].Campos;
+        Assert.Equal("VALUE", campos701.Single(c => c.Clave == "suma_dinamica").Estado);
+        Assert.Equal(10d, Convert.ToDouble(campos701.Single(c => c.Clave == "suma_dinamica").Valor, System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(20d, Convert.ToDouble(campos701.Single(c => c.Clave == "doble_dinamico").Valor, System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(0d, Convert.ToDouble(campos701.Single(c => c.Clave == "diferencia_cero").Valor, System.Globalization.CultureInfo.InvariantCulture));
+
+        // Historical persisted value (99) MUST NOT be overwritten; only missing formulas are reconstructed
+        ServiceResult<DynamicEvaluationProjectionDto> historical =
+            await service.GetAsync(702, 1, CancellationToken.None);
+        Assert.True(historical.Success, historical.Message);
+        IReadOnlyList<DynamicEvaluationFieldDto> campos702 = historical.Data!.Secciones[0].Campos;
+        Assert.Equal(99d, Convert.ToDouble(campos702.Single(c => c.Clave == "suma_dinamica").Valor, System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(20d, Convert.ToDouble(campos702.Single(c => c.Clave == "doble_dinamico").Valor, System.Globalization.CultureInfo.InvariantCulture));
+    }
+
     private sealed class StubDynamicRepo(Dictionary<long, DynamicEvaluationSnapshot> data)
         : IDynamicEvaluationProjectionReadRepository
     {

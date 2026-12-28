@@ -24,7 +24,8 @@ public sealed class InstitutionalProjectionController : ControllerBase
         IDynamicEvaluationProjectionService? dynamicService = null,
         OracleDbContext? database = null,
         ILogger<DynamicEvaluationProjectionService>? dynamicLogger = null,
-        IDynamicCanonicalFieldProjectionService? canonicalFields = null)
+        IDynamicCanonicalFieldProjectionService? canonicalFields = null,
+        VersionedCalculationRuntimeService? versionedRuntime = null)
     {
         _dynamicService = dynamicService
             ?? (database is not null
@@ -34,7 +35,8 @@ public sealed class InstitutionalProjectionController : ControllerBase
                     dynamicLogger ?? NullLogger<DynamicEvaluationProjectionService>.Instance,
                     canonicalFields ?? new DynamicCanonicalFieldProjectionService(
                         new InstitutionalProjectionReadRepository(database),
-                        new InstitutionalProjectionMapper()))
+                        new InstitutionalProjectionMapper()),
+                    versionedRuntime)
                 : throw new InvalidOperationException("La proyección dinámica requiere acceso de lectura a la base de datos."));
     }
 

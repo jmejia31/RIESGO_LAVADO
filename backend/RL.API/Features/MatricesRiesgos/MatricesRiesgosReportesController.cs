@@ -33,7 +33,8 @@ public sealed class MatricesRiesgosReportesController : ControllerBase
         IInstitutionalProjectionReadRepository? relaciones = null,
         OracleDbContext? database = null,
         ILogger<DynamicEvaluationProjectionService>? dynamicLogger = null,
-        IDynamicCanonicalFieldProjectionService? canonicalFields = null)
+        IDynamicCanonicalFieldProjectionService? canonicalFields = null,
+        VersionedCalculationRuntimeService? versionedRuntime = null)
     {
         _matrices = matrices;
         _exportador = exportador;
@@ -45,7 +46,8 @@ public sealed class MatricesRiesgosReportesController : ControllerBase
                     dynamicLogger ?? NullLogger<DynamicEvaluationProjectionService>.Instance,
                     canonicalFields ?? new DynamicCanonicalFieldProjectionService(
                         new InstitutionalProjectionReadRepository(database),
-                        new InstitutionalProjectionMapper()))
+                        new InstitutionalProjectionMapper()),
+                    versionedRuntime)
                 : null);
         _relaciones = relaciones;
     }

@@ -550,9 +550,45 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
     public async Task<ServiceResult<EvaluacionRiesgoDto>> ObtenerEvaluacionAsync(long evaId)
     {
         EvaluacionRiesgoDto? evaluacion = await _repo.ObtenerEvaluacionAsync(evaId);
-        return evaluacion is null
-            ? ServiceResult<EvaluacionRiesgoDto>.NotFound($"No se encontró la evaluación con ID {evaId}.")
-            : ServiceResult<EvaluacionRiesgoDto>.Ok(evaluacion);
+        if (evaluacion is null)
+        {
+            return ServiceResult<EvaluacionRiesgoDto>.NotFound($"No se encontró la evaluación con ID {evaId}.");
+        }
+
+        await ReconstruirCalculosFaltantesEnLecturaAsync(evaluacion);
+        return ServiceResult<EvaluacionRiesgoDto>.Ok(evaluacion);
+    }
+
+    private async Task ReconstruirCalculosFaltantesEnLecturaAsync(EvaluacionRiesgoDto evaluacion)
+    {
+        if (evaluacion.EvaVersionId <= 0 || string.IsNullOrWhiteSpace(evaluacion.EvaDataJson)) return;
+        try
+        {
+            VersionFormularioDto? version = await _repo.ObtenerVersionFormularioAsync(evaluacion.EvaVersionId);
+            if (version is null || string.IsNullOrWhiteSpace(version.VerJson)) return;
+
+            IReadOnlyList<ControlRiesgoDto> controles = evaluacion.EvaId > 0
+                ? await _controlsRepository.ListarControlesAsync(evaluacion.EvaId)
+                : Array.Empty<ControlRiesgoDto>();
+            IReadOnlyDictionary<string, bool> presence = CrearContextoPresenciaControles(controles);
+
+            string? merged = await DynamicEvaluationProjectionService.TryMergeMissingCalculationsAsync(
+                evaluacion.EvaVersionId,
+                version.VerJson,
+                evaluacion.EvaDataJson,
+                evaluacion.EvaDataCalcJson,
+                presence,
+                loadRiskMasterName: () => VersionedCalculationRuntimeService.LoadRiskMasterNameAsync(_riskRepository, evaluacion.EvaRiesgoId),
+                _versionedRuntime);
+            if (merged is not null)
+            {
+                evaluacion.EvaDataCalcJson = merged;
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or FormulaRuntimeException or JsonException)
+        {
+            // No bloquear la apertura de una evaluación existente si una fórmula histórica no puede reconstruirse.
+        }
     }
 
     public async Task<ServiceResult<EvaluacionesPaginadasDto>> ListarEvaluacionesPaginadasAsync(
@@ -870,24 +906,15 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
             return ServiceResult<long>.BadRequest(FormatearErroresValidacion(validacion));
         }
 
-        if (validacion.ObligatoriosPendientes.Count == 0)
+        ServiceResult? calculo = await ValidarYCalcularEvaluacionAsync(
+            dto,
+            version.VerJson,
+            version.VerId,
+            CrearContextoPresenciaControles(Array.Empty<ControlRiesgoDto>()),
+            permitirObligatoriosPendientes: validacion.ObligatoriosPendientes.Count > 0);
+        if (calculo is not null)
         {
-            ServiceResult? calculo = await ValidarYCalcularEvaluacionAsync(
-                dto,
-                version.VerJson,
-                version.VerId,
-                CrearContextoPresenciaControles(Array.Empty<ControlRiesgoDto>()));
-            if (calculo is not null)
-            {
-                return new ServiceResult<long>(false, null, calculo.Message, calculo.StatusCode);
-            }
-        }
-        else
-        {
-            dto.EvaDataCalcJson = "{}";
-            dto.EvaVri = null;
-            dto.EvaEtp = null;
-            dto.EvaVrr = null;
+            return new ServiceResult<long>(false, null, calculo.Message, calculo.StatusCode);
         }
 
         try
@@ -953,23 +980,18 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
             return ServiceResult.BadRequest(FormatearErroresValidacion(validacion));
         }
 
-        if (validacion.ObligatoriosPendientes.Count == 0)
+        IReadOnlyDictionary<string, bool> controlPresence =
+            CrearContextoPresenciaControles(await _controlsRepository.ListarControlesAsync(dto.EvaId));
+        ServiceResult? calculo = await ValidarYCalcularEvaluacionAsync(
+            dto,
+            version.VerJson,
+            version.VerId,
+            controlPresence,
+            permitirObligatoriosPendientes: validacion.ObligatoriosPendientes.Count > 0);
+        if (calculo is not null)
         {
-            IReadOnlyDictionary<string, bool> controlPresence =
-                CrearContextoPresenciaControles(await _controlsRepository.ListarControlesAsync(dto.EvaId));
-            ServiceResult? calculo = await ValidarYCalcularEvaluacionAsync(dto, version.VerJson, version.VerId, controlPresence);
-            if (calculo is not null)
-            {
-                dto.EvaDataJson = payloadOriginal;
-                return calculo;
-            }
-        }
-        else
-        {
-            dto.EvaDataCalcJson = "{}";
-            dto.EvaVri = null;
-            dto.EvaEtp = null;
-            dto.EvaVrr = null;
+            dto.EvaDataJson = payloadOriginal;
+            return calculo;
         }
 
         dto.EvaDataJson = respuestasPreservadasJson;

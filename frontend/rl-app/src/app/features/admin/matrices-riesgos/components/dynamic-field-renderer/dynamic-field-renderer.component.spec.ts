@@ -408,4 +408,23 @@ describe('DynamicFieldRendererComponent — controles dinámicos', () => {
     expect(input.id).toBe('campo-campo-con-caracteres');
     expect(label.htmlFor).toBe(input.id);
   });
+
+  it('muestra el valor proyectado en selector-catalogo operativo de solo lectura (Bloque 6) aunque no coincida con un código de catálogo', () => {
+    component.modoLectura = false;
+    component.opcionesCatalogo = [
+      { codigo: 'ACTIVO', valor: 'Activo' },
+      { codigo: 'INACTIVO', valor: 'Inactivo' }
+    ];
+    const host = render(campo('selector-catalogo', {
+      clave: 'estado_control_detectivo',
+      campoCanonicoId: 75,
+      soloLectura: true,
+      persistirRespuesta: false
+    }), 'Pendiente de monitoreo');
+
+    const select = host.querySelector('select') as HTMLSelectElement;
+    expect(select).toBeTruthy();
+    expect(select.disabled).toBe(true);
+    expect(Array.from(select.options).some(opt => opt.value === 'Pendiente de monitoreo' && opt.selected)).toBe(true);
+  });
 });

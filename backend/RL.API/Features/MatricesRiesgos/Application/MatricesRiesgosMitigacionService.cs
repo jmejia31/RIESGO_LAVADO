@@ -115,8 +115,10 @@ public sealed class MatricesRiesgosMitigacionService : IMatricesRiesgosMitigacio
         IReadOnlyList<ControlRiesgoDto> current = await _repo.ListarControlesAsync(requested.ConEvaluacionId);
         List<ControlRiesgoDto> hypothetical = current.Append(ToControl(requested, 0)).ToList();
         string definition = await GetDefinitionAsync(evaluation.EvaVersionId);
+        bool allowPending = evaluation.EvaEstado.Equals("BORRADOR", StringComparison.OrdinalIgnoreCase);
         GovernedCalculationResult result = await _runtime.CalculateAsync(evaluation.EvaVersionId, definition, evaluation.EvaDataJson, Presence(hypothetical),
-            loadRiskMasterName: () => VersionedCalculationRuntimeService.LoadRiskMasterNameAsync(_riskRepository, evaluation.EvaRiesgoId));
+            loadRiskMasterName: () => VersionedCalculationRuntimeService.LoadRiskMasterNameAsync(_riskRepository, evaluation.EvaRiesgoId),
+            allowPendingDependencies: allowPending);
         if (!result.IsGoverned) return null;
         EnsureCalculationSuccess(result);
         return await _repo.CrearControlGobernadoAtomicoAsync(requested, evaluation.EvaVersionRow,
@@ -131,8 +133,10 @@ public sealed class MatricesRiesgosMitigacionService : IMatricesRiesgosMitigacio
         string targetDefinition = await GetDefinitionAsync(evaluation.EvaVersionId);
         var targetRiskName = new Lazy<Task<string?>>(() =>
             VersionedCalculationRuntimeService.LoadRiskMasterNameAsync(_riskRepository, evaluation.EvaRiesgoId));
+        bool allowPending = evaluation.EvaEstado.Equals("BORRADOR", StringComparison.OrdinalIgnoreCase);
         GovernedCalculationResult targetCalc = await _runtime.CalculateAsync(evaluation.EvaVersionId, targetDefinition, evaluation.EvaDataJson,
-            loadRiskMasterName: () => targetRiskName.Value);
+            loadRiskMasterName: () => targetRiskName.Value,
+            allowPendingDependencies: allowPending);
 
         ControlRiesgoDto? existing = await _repo.ObtenerControlAsync(controlId);
         bool existingIsGoverned = false;
@@ -160,7 +164,8 @@ public sealed class MatricesRiesgosMitigacionService : IMatricesRiesgosMitigacio
         if (!current.Any(control => control.ConId == controlId)) return false;
         List<ControlRiesgoDto> hypothetical = current.Select(control => control.ConId == controlId ? ToControl(requested, controlId) : control).ToList();
         GovernedCalculationResult result = await _runtime.CalculateAsync(evaluation.EvaVersionId, targetDefinition, evaluation.EvaDataJson, Presence(hypothetical),
-            loadRiskMasterName: () => targetRiskName.Value);
+            loadRiskMasterName: () => targetRiskName.Value,
+            allowPendingDependencies: allowPending);
         if (!result.IsGoverned) return null;
         EnsureCalculationSuccess(result);
         return await _repo.ActualizarControlGobernadoAtomicoAsync(controlId, requested, evaluation.EvaVersionRow,

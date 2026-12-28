@@ -4704,7 +4704,16 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
     {
         if (!TieneCalculosSuficientesParaProyeccion(dto)) return null;
 
-        return ConstruirProyeccion(dto, definicionVersion);
+        try
+        {
+            return ConstruirProyeccion(dto, definicionVersion);
+        }
+        catch (InvalidOperationException) when (dto.EvaEstado.Equals("BORRADOR", StringComparison.OrdinalIgnoreCase))
+        {
+            // Un borrador parcial puede calcular VRI/VRR antes de completar todos los
+            // campos textuales exigidos por la tabla de proyección consolidada.
+            return null;
+        }
     }
 
     internal static bool TieneCalculosSuficientesParaProyeccion(EvaluacionRiesgoDto dto)
@@ -4719,7 +4728,11 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         Dictionary<string, JsonElement> respuestas = MapearDiccionario(dto.EvaDataJson);
         Dictionary<string, JsonElement> calculados = MapearDiccionario(dto.EvaDataCalcJson);
         Dictionary<string, string> mappings = LeerMappingsProyeccion(definicionVersion);
+        string? canonicalAreaKey = ResolverClaveCampoCanonico(definicionVersion, 3);
         string? canonicalInherentLevelKey = ResolverClaveCampoCanonico(definicionVersion, 13);
+        string? canonicalOwnerKey = ResolverClaveCampoCanonico(definicionVersion, 14);
+        string? canonicalResidualLevelKey = ResolverClaveCampoCanonico(definicionVersion, 38);
+        string? canonicalResponseKey = ResolverClaveCampoCanonico(definicionVersion, 39);
         int vri = dto.EvaVri ?? ObtenerEntero(calculados, "vri")
             ?? throw new InvalidOperationException("No se encontró VRI en el resultado de cálculo.");
         int vrr = dto.EvaVrr ?? ObtenerEntero(calculados, "vrr")
@@ -4730,13 +4743,13 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         }
 
         return new ProyeccionEvaluacion(
-            ObtenerTextoMapeado(mappings, "area", "area_principal", respuestas, calculados),
+            ObtenerTextoMapeado(mappings, "area", "area_principal", respuestas, calculados, canonicalAreaKey),
             vri,
             vrr,
             ObtenerTextoMapeado(mappings, "nivelInherente", "nivel_inherente", respuestas, calculados, canonicalInherentLevelKey),
-            ObtenerTextoMapeado(mappings, "nivelResidual", "nivel_residual", respuestas, calculados),
-            ObtenerTextoMapeado(mappings, "respuesta", "respuesta_riesgo", respuestas, calculados),
-            ObtenerTextoMapeado(mappings, "dueno", "dueno_riesgo", respuestas, calculados));
+            ObtenerTextoMapeado(mappings, "nivelResidual", "nivel_residual", respuestas, calculados, canonicalResidualLevelKey),
+            ObtenerTextoMapeado(mappings, "respuesta", "respuesta_riesgo", respuestas, calculados, canonicalResponseKey),
+            ObtenerTextoMapeado(mappings, "dueno", "dueno_riesgo", respuestas, calculados, canonicalOwnerKey));
     }
 
     private static Dictionary<string, JsonElement> MapearDiccionario(string json)

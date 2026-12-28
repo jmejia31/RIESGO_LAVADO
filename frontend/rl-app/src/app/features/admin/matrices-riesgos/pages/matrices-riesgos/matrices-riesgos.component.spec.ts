@@ -1364,4 +1364,50 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(service.actualizarBorradorEvaluacion).not.toHaveBeenCalled();
     expect(service.guardarBorradorEvaluacion).not.toHaveBeenCalled();
   });
+
+  it('no solicita previsualización de cálculo cuando la versión abierta en edición no declara fórmulas', () => {
+    const verSinFormulas = {
+      verId: 710,
+      verFamiliaId: 1,
+      verCodigo: 'FORM_SIN_CALC',
+      verVersion: 1,
+      verJson: JSON.stringify({
+        secciones: [{
+          clave: 'sec_1',
+          titulo: 'Sección 1',
+          orden: 1,
+          campos: [{ clave: 'respuesta_riesgo', etiqueta: 'Respuesta', tipo: 'texto', obligatorio: false, soloLectura: false }]
+        }]
+      }),
+      verHash: 'h710',
+      verEstado: 'PUBLISHED' as const,
+      verVigente: true,
+      verFechaCreacion: '2026-12-28',
+      verUsrCreacion: 1
+    };
+
+    service.previsualizarCalculoEvaluacion.mockClear();
+    service.obtenerEvaluacion.mockReturnValueOnce(of({
+      evaId: 7101, evaRiesgoId: 5, evaVersionId: 710, evaEstado: 'BORRADOR', evaDataJson: '{}',
+      evaFechaEval: '2026-12-28T00:00:00', evaUsrEval: 1, evaVersionRow: 1, evaActivo: true
+    }));
+    service.metodologiaPorVersion.mockReturnValueOnce(of({
+      versionFormularioId: 710, codigo: 'FORM_SIN_CALC', version: 1,
+      secciones: [{
+        clave: 'sec_1', titulo: 'Sección 1', orden: 1,
+        campos: [{ clave: 'respuesta_riesgo', etiqueta: 'Respuesta', tipo: 'texto', obligatorio: false, soloLectura: false }]
+      }],
+      catalogos: [], reglas: []
+    }));
+    service.obtenerVersionFormulario.mockReturnValueOnce(of(verSinFormulas));
+
+    component.editarEvaluacion({
+      evaId: 7101, evaRiesgoId: 5, riesgoCodigo: 'R-5', riesgoNombre: 'Riesgo 5',
+      evaVersionId: 710, versionCodigo: 'FORM_SIN_CALC', versionNumero: 1,
+      estado: 'BORRADOR', fechaEval: '2026-12-28T00:00:00'
+    });
+
+    expect(component.modalEditarAbierto()).toBe(true);
+    expect(service.previsualizarCalculoEvaluacion).not.toHaveBeenCalled();
+  });
 });

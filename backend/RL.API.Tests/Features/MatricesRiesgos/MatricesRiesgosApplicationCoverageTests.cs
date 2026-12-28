@@ -937,6 +937,82 @@ public sealed class MatricesRiesgosApplicationCoverageTests
             Task.FromResult(new FormularioValidationResult()));
     }
 
+    [Fact]
+    public async Task GuardarBorradorConObligatoriosPendientes_PersisteCalculosDisponiblesYObtenerRecuperaFaltantes()
+    {
+        const string definicionInline = """
+        {
+          "codigoFormulario": "FORM_BORRADOR_CALC",
+          "nombreFormulario": "Formulario Dinámico Borrador",
+          "secciones": [{
+            "clave": "s1",
+            "titulo": "Sección 1",
+            "orden": 1,
+            "campos": [
+              {"clave":"obligatorio_pendiente","etiqueta":"Obligatorio Pendiente","tipo":"texto","obligatorio":true,"orden":1},
+              {"clave":"entrada_x","etiqueta":"Entrada X","tipo":"numero","obligatorio":false,"orden":2},
+              {"clave":"entrada_y","etiqueta":"Entrada Y","tipo":"numero","obligatorio":false,"orden":3},
+              {"clave":"total_xy","etiqueta":"Total XY","tipo":"formula","formula":"entrada_x + entrada_y","orden":4}
+            ]
+          }],
+          "catalogos": []
+        }
+        """;
+
+        MatricesRiesgosAppService service = CrearServicio(out InterfaceStub repoStub, out InterfaceStub validadorStub, out _);
+        validadorStub.On(nameof(IFormularioValidador.ValidarRespuestasAsync), _ =>
+        {
+            var result = new FormularioValidationResult();
+            result.ObligatoriosPendientes.Add("obligatorio_pendiente");
+            return Task.FromResult(result);
+        });
+        repoStub.On(nameof(IMatricesRiesgosRepository.ObtenerVersionFormularioAsync), _ => Task.FromResult<VersionFormularioDto?>(new VersionFormularioDto
+        {
+            VerId = 77,
+            VerFamiliaId = 1,
+            VerCodigo = "FORM_BORRADOR_CALC",
+            VerVersion = 1,
+            VerEstado = "PUBLISHED",
+            VerVigente = true,
+            VerJson = definicionInline
+        }));
+
+        EvaluacionRiesgoDto? persistedDraft = null;
+        repoStub.On(nameof(IMatricesRiesgosRepository.CrearEvaluacionAsync), args =>
+        {
+            persistedDraft = (EvaluacionRiesgoDto)args[0]!;
+            return Task.FromResult(901L);
+        });
+
+        var draft = new EvaluacionRiesgoDto
+        {
+            EvaRiesgoId = 10,
+            EvaVersionId = 77,
+            EvaEstado = "BORRADOR",
+            EvaDataJson = """{"entrada_x":3,"entrada_y":5}"""
+        };
+
+        ServiceResult<long> saveResult = await service.GuardarBorradorEvaluacionAsync(draft, 1, "127.0.0.1");
+        Assert.True(saveResult.Success, saveResult.Message);
+        Assert.NotNull(persistedDraft);
+        Assert.Contains("\"total_xy\":8", persistedDraft!.EvaDataCalcJson, StringComparison.Ordinal);
+
+        // Existing evaluation in DB with empty EvaDataCalcJson must recover calculation on read
+        repoStub.On(nameof(IMatricesRiesgosRepository.ObtenerEvaluacionAsync), _ => Task.FromResult<EvaluacionRiesgoDto?>(new EvaluacionRiesgoDto
+        {
+            EvaId = 901,
+            EvaRiesgoId = 10,
+            EvaVersionId = 77,
+            EvaEstado = "BORRADOR",
+            EvaDataJson = """{"entrada_x":3,"entrada_y":5}""",
+            EvaDataCalcJson = "{}"
+        }));
+
+        ServiceResult<EvaluacionRiesgoDto> readResult = await service.ObtenerEvaluacionAsync(901);
+        Assert.True(readResult.Success, readResult.Message);
+        Assert.Contains("\"total_xy\":8", readResult.Data!.EvaDataCalcJson, StringComparison.Ordinal);
+    }
+
     private static void PrepararCalculoCorrecto(InterfaceStub calculador)
     {
         calculador.On(nameof(IMatricesRiesgoService.CalcularYValidarRiesgo), _ =>

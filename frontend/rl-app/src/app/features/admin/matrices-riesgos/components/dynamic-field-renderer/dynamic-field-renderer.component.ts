@@ -333,6 +333,9 @@ export interface OpcionCampoRenderer {
                 @for (opcion of opcionesDisponibles; track opcion.codigo) {
                   <option [value]="opcion.codigo" [selected]="opcion.codigo === valorEscalarComoTexto">{{ opcion.valor }}</option>
                 }
+                @if (campo.soloLectura && valorEscalarComoTexto && !opcionesDisponibles.some(o => o.codigo === valorEscalarComoTexto)) {
+                  <option [value]="valorEscalarComoTexto" [selected]="true">{{ valorEscalarComoTexto }}</option>
+                }
               </select>
               @if (opcionesDisponibles.length === 0) {
                 <p class="mt-1 text-[11px] font-semibold text-amber-700" role="status">No hay opciones disponibles.</p>

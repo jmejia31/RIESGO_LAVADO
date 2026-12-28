@@ -595,9 +595,18 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     return 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-6';
   }
 
+  private esCampoCalculado(campo: CampoFormulario): boolean {
+    const raw = campo as CampoFormulario & { formulaModo?: string | null; formulaVersionId?: number | null; formulaCodigo?: string | null };
+    return campo.tipo === 'formula'
+      || Boolean(campo.formula?.trim())
+      || raw.formulaModo === 'central'
+      || (raw.formulaVersionId ?? 0) > 0
+      || Boolean(raw.formulaCodigo?.trim());
+  }
+
   private formularioActualTieneCalculos(): boolean {
     return this.seccionesModal().some(sec =>
-      sec.campos.some(campo => campo.tipo === 'formula' || Boolean(campo.formula?.trim()))
+      sec.campos.some(campo => this.esCampoCalculado(campo))
     );
   }
 
@@ -1931,6 +1940,9 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   seleccionarRiesgoNuevaEvaluacion(value: string | number | null): void {
     const riskId = Number(value);
     this.riesgoId.set(Number.isFinite(riskId) ? riskId : 0);
+    if ((this.modalNuevaEvaluacionAbierto() || this.modalEditarAbierto()) && this.formularioActualTieneCalculos()) {
+      this.solicitarCalculoPreview();
+    }
   }
 
   cargarMetodologia(): void {
@@ -2636,7 +2648,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   private solicitarCalculoPreview(): void {
     const versionId = this.evaluacionSeleccionada()?.evaVersionId ?? this.versionVigente()?.verId ?? 0;
     const riskId = this.riesgoId();
-    if (versionId <= 0) return;
+    if (versionId <= 0 || !this.formularioActualTieneCalculos()) return;
 
     const current = this.evaluacionSeleccionada();
     const request: EvaluacionRiesgoDto = {
@@ -2656,7 +2668,6 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
     this.calculoPreviewSubscription?.unsubscribe();
     this.actualizandoCalculo.set(true);
-    this.calculoPreview.set(null);
     this.errorCalculoPreview.set(null);
     this.calculoPreviewSubscription = timer(350).pipe(
       switchMap(() => this.service.previsualizarCalculoEvaluacion(request))
@@ -2910,7 +2921,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       return campoMaestro === 8 ? riesgo.rieNombre : riesgo.rieDescripcion ?? null;
     }
 
-    const esCalculado = campo.tipo === 'formula' || Boolean(campo.formula?.trim());
+    const esCalculado = this.esCampoCalculado(campo);
     if (esCalculado) {
       const preview = this.calculoPreview();
       if (preview?.calculosPendientes?.some(key => key.toLowerCase() === campo.clave.toLowerCase())) {
@@ -2923,6 +2934,8 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         // formula is pending. Never replace it with a stale persisted projection.
         return calculados.encontrado ? calculados.valor : 'Pendiente';
       }
+      const persistidos = this.leerValorCalculado(this.evaluacionSeleccionada()?.evaDataCalcJson, campo.clave);
+      if (persistidos.encontrado) return persistidos.valor;
       if (this.actualizandoCalculo()) return 'Calculando…';
       if (this.errorCalculoPreview()) return 'Error de cálculo';
     }
