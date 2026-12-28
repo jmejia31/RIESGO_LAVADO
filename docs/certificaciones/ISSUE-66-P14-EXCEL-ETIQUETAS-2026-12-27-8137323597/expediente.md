@@ -36,12 +36,21 @@ El ajuste a una expectativa PDF en el mismo test acompaña el fixture sintético
 
 Las comprobaciones físicas inspeccionan `xl/worksheets/*.xml` y la intersección de encabezado/columna/registro, no únicamente la presencia textual de la etiqueta en el archivo ZIP.
 
+## Ajustes a partir del primer Gate
+
+El único run automático inicial [52218020168](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52218020168), para `2d7500decc5e034f0658cfaf996b1a466162afee`, terminó `failure` en el paso de pares PDF/Excel dinámicos. De los 21 casos de `MatricesRiesgosP12DynamicExportTests`, 19 pasaron y 2 fallaron por expectativas de prueba, no por una regresión del exportador:
+
+1. `MixedFamiliesAndHistoricalVersions_AreSeparatedAndPreserveFilteredIdentityAndTypedValues`: dos campos de fixture tenían etiqueta `Área`; el lector físico buscó el primer encabezado coincidente y verificó la columna del campo de texto. Se cambió solo el fixture de texto a `Área descriptiva` para hacer única la etiqueta objetivo.
+2. `P13PresentationParity_PhysicalXlsxAndPdfPreserveLabelsDatesWithoutShiftAndPersistedValues`: la prueba todavía esperaba `OPCION_B` en la columna visible `Valor`. Se actualizó a comparar las celdas físicas `Valor` y `Presentación` con `Opción B` y a asegurar que no se expongan la clave conocida ni la clave sin etiqueta.
+
+El segundo cambio refuerza la orden vigente y mantiene los asertos de fecha, cero, nulo, inyección de fórmula y no recálculo. La corrección no modifica código productivo. El Gate final del push de esta corrección focal está pendiente; no se atribuye `SUCCESS` a `52218020168`.
+
 ## Verificación y límites
 
 - `git diff --check` desde el baseline hasta el commit de código: **PASS**.
 - **No** se ejecutaron pruebas, compilaciones, instalaciones, pruebas visuales ni conexión con Oracle localmente, por instrucción. Los casos automatizados y controles obligatorios quedan a cargo de GitHub Actions.
 - Gate de referencia previo al cambio: [52185772779](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52185772779), `SUCCESS` para el baseline `30ea69626311d786c122765bf9f3ab0f067843a8`. No se atribuye ese resultado al cambio actual.
-- Gate del SHA final: **pendiente de publicación y verificación**. Se registrará el run, SHA y resultado exactos en el comentario final de Issue #66 después del push/readback.
+- Gate final del ajuste de prueba: **pendiente de publicación y verificación**. El run `52218020168` es rojo y no es evidencia del SHA final. Se registrará el run, SHA y resultado exactos del Gate final en el comentario de Issue #66 después del push/readback.
 - `origin/desarrollo` estaba en `30ea69626311d786c122765bf9f3ab0f067843a8` antes de publicar. La rama de respaldo y su SHA se detallan abajo.
 - No se leyeron ni modificaron Oracle institucional, `DNP_IHSS`, `main`, producción, datos persistidos ni versiones históricas. No se reprogramaron workflows.
 - UAT visual/funcional de Javier y revisión independiente de CHAT permanecen pendientes. `P14_CLOSED=NO`; P15, P16 y P17 no iniciados.

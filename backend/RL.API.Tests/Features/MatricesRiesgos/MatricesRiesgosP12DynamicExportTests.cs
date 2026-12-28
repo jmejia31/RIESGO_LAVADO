@@ -124,7 +124,7 @@ public sealed class MatricesRiesgosP12DynamicExportTests
             Field("hidden", "No aplica", "texto", 5, null, "No aplica", "NOT_APPLICABLE", visible: false),
             Field("date", "Fecha", "fecha", 6, "2026-12-22", "22/12/2026", "VALUE"),
             Field("formula", "Texto importado", "texto", 7, "=HYPERLINK(\"https://invalid.example\")", "=HYPERLINK(\"https://invalid.example\")", "VALUE"),
-            Field("unicode", "Área", "texto", 8, "Gestión ágil, Ñandú", "Gestión ágil, Ñandú", "VALUE"),
+            Field("unicode", "Área descriptiva", "texto", 8, "Gestión ágil, Ñandú", "Gestión ágil, Ñandú", "VALUE"),
             Field("blank", "Vacío legítimo", "texto", 9, null, null, "LEGIT_BLANK"),
             Field("formula_blank", "Fórmula vacía", "texto", 10, null, null, "LEGIT_FORMULA_BLANK"),
             Field("calculation_pending", "Cálculo pendiente", "texto", 11, null, null, "CALCULATION_PENDING"),
@@ -591,8 +591,13 @@ public sealed class MatricesRiesgosP12DynamicExportTests
             string expectedOaDate = new DateOnly(2026, 12, 22).ToDateTime(TimeOnly.MinValue).ToOADate()
                 .ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-            // Persisted code preserved in Valor column and resolved label shown in Presentación column
-            Assert.Contains("OPCION_B", detailSheetXml, StringComparison.Ordinal);
+            // Both user-facing columns show the versioned label; technical keys are not exposed as field values.
+            Assert.Equal("Opción B",
+                ReadInlineCellText(XDocument.Parse(detailSheetXml), "Certificación P13 · Selector local — Valor", 5));
+            Assert.Equal("Opción B",
+                ReadInlineCellText(XDocument.Parse(detailSheetXml), "Certificación P13 · Selector local — Presentación", 5));
+            Assert.DoesNotContain("OPCION_B", detailSheetXml, StringComparison.Ordinal);
+            Assert.DoesNotContain("COD_FUERA_CATALOGO", detailSheetXml, StringComparison.Ordinal);
             Assert.Contains("Opción B", detailSheetXml, StringComparison.Ordinal);
             Assert.Contains("Etiqueta no disponible", detailSheetXml, StringComparison.Ordinal);
 

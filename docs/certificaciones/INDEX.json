@@ -7,12 +7,12 @@
                     {
                       "id": "ISSUE-66-P14-EXCEL-ETIQUETAS-2026-12-27-8137323597",
                       "path": "ISSUE-66-P14-EXCEL-ETIQUETAS-2026-12-27-8137323597/expediente.md",
-                      "status": "AWAITING_FINAL_GITHUB_ACTIONS_GATE_AND_OWNER_UAT",
+                      "status": "INITIAL_GATE_52218020168_FAILED_TWO_TEST_EXPECTATIONS;FOCAL_TEST_FIX_AWAITING_FINAL_GATE",
                       "author": "COD",
                       "base_sha": "30ea69626311d786c122765bf9f3ab0f067843a8",
                       "source_code_sha": "fe502536e2156c6ed1ed2e3ef528b63f8b86b6c1",
                       "evidence_commit_sha": "RECORDED_IN_FINAL_ISSUE_HANDOFF",
-                      "evidence_sha256": "969CC166C3BFE9C6F7FF2AA9EDA3B175996F7017DF4DDE6A0F9DBEBBFDA31AA5",
+                      "evidence_sha256": "CD65540A681CA856B7A670C5EF7C409FDC1BCBE30C6EDF849817763EE03BC7E6",
                       "evidence_manifest": "ISSUE-66-P14-EXCEL-ETIQUETAS-2026-12-27-8137323597/expediente.md.sha256",
                       "issue": "https://github.com/jmejia31/RIESGO_LAVADO/issues/66",
                       "order_url": "https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8137323597",
@@ -20,10 +20,10 @@
                       "github_evidence_index_url": "https://github.com/jmejia31/RIESGO_LAVADO/blob/desarrollo/docs/certificaciones/INDEX.json",
                       "github_signoff_url": "https://github.com/jmejia31/RIESGO_LAVADO/issues/66",
                       "github_remote_verified": "POST_PUSH_READBACK_REQUIRED",
-                      "quality_gate_status": "FINAL_GATE_PENDING_ONCE_AFTER_SELECTIVE_PUSH",
-                      "quality_gate_run_id": null,
-                      "quality_gate_sha": null,
-                      "quality_gate_url": null,
+                      "quality_gate_status": "52218020168_FAILURE_19_PASS_2_EXPECTATION_FAILURES;FOCAL_TEST_FIX_PENDING_FINAL_GATE",
+                      "quality_gate_run_id": 52218020168,
+                      "quality_gate_sha": "2d7500decc5e034f0658cfaf996b1a466162afee",
+                      "quality_gate_url": "https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52218020168",
                       "final_quality_gate_run_id": null,
                       "final_quality_gate_status": "PENDING",
                       "final_quality_gate_sha": null,
@@ -45,7 +45,7 @@
                       "backup_bundle_sha256": "1A6A8736F570FAA3918F0466EF215B3DAFDAAB9CB67E42AABB4C43722245F460",
                       "backup_untracked_archive_sha256": "BFD77DAB379395F17D1AB979BBBA3CE4477C7DAEDCCF3BA921D7A02A715142D3",
                       "backup_manifest_sha256": "E6663139B9A74E72FA831E1056DDAF8E6B350D289BD2ECF514C694EF8A9EAF95",
-                      "ci_tests": "AFFECTED_BACKEND_EXPORT_SUITE_AND_REQUIRED_GATE_PENDING_GITHUB_ACTIONS;NO_LOCAL_TESTS"
+                      "ci_tests": "RUN_52218020168_DYNAMIC_EXPORT_TESTS_19_PASS_2_EXPECTATION_FAILURES;FOCAL_TEST_CORRECTION_COMMITTED_LOCALLY;FINAL_REQUIRED_GATE_PENDING;NO_LOCAL_TESTS"
                     },
                     {
                         "id":  "ISSUE-66-P14-R2-PUBLICACION-FORMULARIOS-2026-12-23",
