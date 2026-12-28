@@ -24,6 +24,76 @@ public sealed class FormulaEngineTests
         Assert.Equal(9d, result.Values["d"]);
     }
 
+    [Fact]
+    public void PreviewParcial_PropagaDependenciasDisponiblesYMarcaSoloLasPendientes()
+    {
+        const string definition = """
+        {"secciones":[{"clave":"s","titulo":"S","campos":[
+          {"clave":"entrada_a","etiqueta":"Entrada A","tipo":"numero"},
+          {"clave":"entrada_b","etiqueta":"Entrada B","tipo":"numero"},
+          {"clave":"intermedio","etiqueta":"Intermedio","tipo":"formula","formula":"entrada_a + entrada_b"},
+          {"clave":"resultado","etiqueta":"Resultado","tipo":"formula","formula":"intermedio * 2"},
+          {"clave":"entrada_opcional","etiqueta":"Entrada opcional","tipo":"numero"},
+          {"clave":"pendiente","etiqueta":"Pendiente","tipo":"formula","formula":"entrada_opcional + 1"},
+          {"clave":"dependiente_pendiente","etiqueta":"Dependiente pendiente","tipo":"formula","formula":"pendiente + 1"}
+        ]}]}
+        """;
+
+        FormulaEvaluationResult result = new FormulaEngine().Evaluate(
+            definition,
+            "{\"entrada_a\":3,\"entrada_b\":5}",
+            allowPendingDependencies: true);
+
+        Assert.True(result.Success, string.Join("; ", result.Errors.Select(error => error.Message)));
+        Assert.Equal(8d, result.Values["intermedio"]);
+        Assert.Equal(16d, result.Values["resultado"]);
+        Assert.DoesNotContain("intermedio", result.PendingFields);
+        Assert.Contains("pendiente", result.PendingFields);
+        Assert.Contains("dependiente_pendiente", result.PendingFields);
+    }
+
+    [Fact]
+    public void PreviewParcial_SinEntradas_MarcaLaFormulaPendienteSinFabricarCeros()
+    {
+        const string definition = """
+        {"secciones":[{"clave":"s","titulo":"S","campos":[
+          {"clave":"entrada","etiqueta":"Entrada","tipo":"numero"},
+          {"clave":"resultado","etiqueta":"Resultado","tipo":"formula","formula":"entrada * 3"}
+        ]}]}
+        """;
+
+        FormulaEvaluationResult result = new FormulaEngine().Evaluate(definition, "{}", allowPendingDependencies: true);
+
+        Assert.True(result.Success, string.Join("; ", result.Errors.Select(error => error.Message)));
+        Assert.Empty(result.Values);
+        Assert.Equal(new[] { "resultado" }, result.PendingFields);
+    }
+
+    [Fact]
+    public void PreviewParcial_EntradaNulaPropagaPendientePorTodaLaCadenaSinBloquearCalculosIndependientes()
+    {
+        const string definition = """
+        {"secciones":[{"clave":"s","titulo":"S","campos":[
+          {"clave":"entrada","etiqueta":"Entrada","tipo":"numero"},
+          {"clave":"intermedio","etiqueta":"Intermedio","tipo":"formula","formula":"entrada * 3"},
+          {"clave":"resultado","etiqueta":"Resultado","tipo":"formula","formula":"intermedio + 2"},
+          {"clave":"independiente","etiqueta":"Independiente","tipo":"formula","formula":"4 + 3"}
+        ]}]}
+        """;
+
+        FormulaEvaluationResult result = new FormulaEngine().Evaluate(
+            definition,
+            "{\"entrada\":null}",
+            allowPendingDependencies: true);
+
+        Assert.True(result.Success, string.Join("; ", result.Errors.Select(error => error.Message)));
+        Assert.Contains("intermedio", result.PendingFields);
+        Assert.Contains("resultado", result.PendingFields);
+        Assert.Equal(7d, result.Values["independiente"]);
+        Assert.DoesNotContain("intermedio", result.Values.Keys);
+        Assert.DoesNotContain("resultado", result.Values.Keys);
+    }
+
     [Theory]
     [InlineData("ROUND(2.5,0)", 3d)]
     [InlineData("ROUND(-2.5,0)", -3d)]
@@ -101,6 +171,32 @@ public sealed class FormulaEngineTests
 
         Assert.True(result.Success, string.Join("; ", result.Errors.Select(error => error.Message)));
         Assert.Equal(4d, result.Values["valor_riesgo_inherente"]);
+    }
+
+    [Fact]
+    public void PreviewGobernado_PropagaDependenciaNulaSinRelajarErroresDeDefinicion()
+    {
+        const string definition = """
+        {"secciones":[{"clave":"s","campos":[
+          {"clave":"entrada_dinamica","tipo":"numero"},
+          {"clave":"calculo_gobernado","tipo":"formula"},
+          {"clave":"resultado_dinamico","tipo":"formula","formula":"calculo_gobernado + 1"}
+        ]}]}
+        """;
+        var binding = new GovernedFormulaBinding(
+            "calculo_gobernado", "FORMULA_PRUEBA", 1, "entrada_dinamica * 2", "DECIMAL", "PUBLISHED", "ACTIVE", new('A', 64));
+
+        FormulaEvaluationResult result = new FormulaEngine().EvaluateGoverned(
+            definition,
+            "{\"entrada_dinamica\":null}",
+            [binding],
+            new FormulaRuntimeOptions(new InMemoryFunctionRegistry(NativeFunctionCatalog.CreateDefaultDefinitions())),
+            allowPendingDependencies: true);
+
+        Assert.True(result.Success, string.Join("; ", result.Errors.Select(error => error.Message)));
+        Assert.Contains("calculo_gobernado", result.PendingFields);
+        Assert.Contains("resultado_dinamico", result.PendingFields);
+        Assert.Empty(result.Values);
     }
 
     [Fact]

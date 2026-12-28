@@ -8,6 +8,7 @@ import { GlobalHttpStateService } from '../../../../../core/services/global-http
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 import { DynamicEvaluationProjectionDto } from '../../models/dynamic-evaluation-projection.models';
+import { CampoFormulario, EvaluacionRiesgoDto } from '../../models/matrices-riesgos.models';
 import { obtenerCampoCanonicoPorClave } from '../../models/campo-canonico-registry';
 
 describe('MatricesRiesgosComponent — P07 Ver detalle dinámico histórico (10/15/25/150 campos)', () => {
@@ -100,6 +101,7 @@ describe('MatricesRiesgosComponent — P07 Ver detalle dinámico histórico (10/
       obtenerControlesPorEvaluacion: vi.fn().mockReturnValue(of([])),
       obtenerMitigacionBloque4: vi.fn().mockReturnValue(of({ planes: [] })),
       obtenerBloque6: vi.fn().mockReturnValue(of({ senalesAlerta: [], controles: [], estadoRiesgo: null, observacionesArea: null, observacionesUgr: null, puedeEditarObservacionesArea: false, puedeEditarObservacionesUgr: false })),
+      previsualizarCalculoEvaluacion: vi.fn().mockReturnValue(of({ listo: true, evaDataCalcJson: '{}', evaVri: null, evaEtp: null, evaVrr: null, obligatoriosPendientes: [], calculosPendientes: [] })),
       obtenerProyeccionDinamicaEvaluacion: vi.fn()
     };
 
@@ -390,6 +392,67 @@ describe('MatricesRiesgosComponent — P07 Ver detalle dinámico histórico (10/
     expect(detailText).toContain('Activo');
     expect(detailText).toContain('Sin registro de estado');
     expect(detailText).toContain('Sin registro de efectividad');
+  });
+
+  it('prioriza el cálculo dinámico actual sobre una proyección persistida para la misma clave de versión', () => {
+    const evaId = 119;
+    const verId = 42;
+    const field: CampoFormulario = {
+      clave: 'resultado_dinamico_v2',
+      etiqueta: 'Resultado calculado de esta versión',
+      tipo: 'formula',
+      formula: 'entrada * 3',
+      obligatorio: false,
+      soloLectura: true
+    };
+    const projection = buildDynamicProjection(evaId, verId, 2, 'Familia de prueba', 1);
+    projection.secciones[0].campos[0] = {
+      ...projection.secciones[0].campos[0],
+      clave: field.clave,
+      etiqueta: field.etiqueta,
+      esCalculado: true,
+      valor: 'Pendiente',
+      estado: 'PENDING'
+    };
+    component.proyeccionEvaluacion.set(projection);
+    component.evaluacionSeleccionada.set({
+      evaId,
+      evaRiesgoId: 219,
+      evaVersionId: verId,
+      evaEstado: 'BORRADOR',
+      evaDataJson: '{"entrada":5}',
+      evaDataCalcJson: '{"resultado_dinamico_v2":"Pendiente"}',
+      evaFechaEval: '2026-12-28T10:00:00Z',
+      evaUsrEval: 1,
+      evaVersionRow: 1,
+      evaActivo: true
+    } satisfies EvaluacionRiesgoDto);
+
+    component.calculoPreview.set({
+      listo: true,
+      evaDataCalcJson: '{"resultado_dinamico_v2":15}',
+      evaVri: null,
+      evaEtp: null,
+      evaVrr: null,
+      obligatoriosPendientes: [],
+      calculosPendientes: []
+    });
+    expect(component.valorRespuesta(field)).toBe(15);
+
+    component.calculoPreview.set({
+      listo: false,
+      evaDataCalcJson: '{}',
+      evaVri: null,
+      evaEtp: null,
+      evaVrr: null,
+      obligatoriosPendientes: [],
+      calculosPendientes: [field.clave]
+    });
+    expect(component.valorRespuesta(field)).toBe('Pendiente');
+
+    component.calculoPreview.set(null);
+    component.actualizandoCalculo.set(true);
+    expect(component.valorRespuesta(field)).toBe('Calculando…');
   });
 
   it('rechaza fail-closed una respuesta con EVA_ID o VER_ID distinto y descarta respuestas tardías al cerrar', () => {

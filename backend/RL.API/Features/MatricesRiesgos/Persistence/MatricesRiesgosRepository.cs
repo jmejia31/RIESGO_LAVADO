@@ -4719,6 +4719,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         Dictionary<string, JsonElement> respuestas = MapearDiccionario(dto.EvaDataJson);
         Dictionary<string, JsonElement> calculados = MapearDiccionario(dto.EvaDataCalcJson);
         Dictionary<string, string> mappings = LeerMappingsProyeccion(definicionVersion);
+        string? canonicalInherentLevelKey = ResolverClaveCampoCanonico(definicionVersion, 13);
         int vri = dto.EvaVri ?? ObtenerEntero(calculados, "vri")
             ?? throw new InvalidOperationException("No se encontró VRI en el resultado de cálculo.");
         int vrr = dto.EvaVrr ?? ObtenerEntero(calculados, "vrr")
@@ -4732,7 +4733,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             ObtenerTextoMapeado(mappings, "area", "area_principal", respuestas, calculados),
             vri,
             vrr,
-            ObtenerTextoMapeado(mappings, "nivelInherente", "nivel_inherente", respuestas, calculados),
+            ObtenerTextoMapeado(mappings, "nivelInherente", "nivel_inherente", respuestas, calculados, canonicalInherentLevelKey),
             ObtenerTextoMapeado(mappings, "nivelResidual", "nivel_residual", respuestas, calculados),
             ObtenerTextoMapeado(mappings, "respuesta", "respuesta_riesgo", respuestas, calculados),
             ObtenerTextoMapeado(mappings, "dueno", "dueno_riesgo", respuestas, calculados));
@@ -4877,18 +4878,29 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
         return null;
     }
 
-    private static string ObtenerTextoMapeado(
+    internal static string ObtenerTextoMapeado(
         IReadOnlyDictionary<string, string> mappings,
         string target,
         string legacySource,
         IReadOnlyDictionary<string, JsonElement> respuestas,
-        IReadOnlyDictionary<string, JsonElement> calculados)
+        IReadOnlyDictionary<string, JsonElement> calculados,
+        string? canonicalSource = null)
     {
         string source = mappings.TryGetValue(target, out string? mappedSource)
             ? mappedSource
             : legacySource;
-        return ObtenerTextoRequerido(respuestas, calculados, source);
+        if (!string.IsNullOrWhiteSpace(canonicalSource))
+        {
+            if (TryObtenerTexto(calculados, canonicalSource, out string? canonicalCalculated)) return canonicalCalculated!;
+            if (TryObtenerTexto(respuestas, canonicalSource, out string? canonicalResponse)) return canonicalResponse!;
+        }
+        if (TryObtenerTexto(calculados, source, out string? calculado)) return calculado!;
+        if (TryObtenerTexto(respuestas, source, out string? respuesta)) return respuesta!;
+        throw new InvalidOperationException($"La proyección requiere el campo dinámico '{source}'.");
     }
+
+    internal static string? ResolverClaveCampoCanonico(string definicionVersion, long campoCanonicoId) =>
+        CampoCanonicoRegistry.ResolverClaveEnVersion(definicionVersion, campoCanonicoId);
 
     private static string ObtenerTextoRequerido(
         IReadOnlyDictionary<string, JsonElement> respuestas,

@@ -26,4 +26,5 @@ public sealed record CalculoPreviewEvaluacionDto(
     int? EvaVri,
     decimal? EvaEtp,
     int? EvaVrr,
-    IReadOnlyList<string> ObligatoriosPendientes);
+    IReadOnlyList<string> ObligatoriosPendientes,
+    IReadOnlyList<string>? CalculosPendientes = null);

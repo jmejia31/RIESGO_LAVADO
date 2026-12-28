@@ -1122,12 +1122,6 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
         if (!validacion.Valido)
             return ServiceResult<CalculoPreviewEvaluacionDto>.BadRequest(FormatearErroresValidacion(validacion));
 
-        if (validacion.ObligatoriosPendientes.Count > 0)
-        {
-            return ServiceResult<CalculoPreviewEvaluacionDto>.Ok(new(
-                false, null, null, null, null, validacion.ObligatoriosPendientes));
-        }
-
         IReadOnlyDictionary<string, bool> presence = dto.EvaId > 0
             ? CrearContextoPresenciaControles(await _controlsRepository.ListarControlesAsync(dto.EvaId))
             : CrearContextoPresenciaControles(Array.Empty<ControlRiesgoDto>());
@@ -1139,12 +1133,25 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
             EvaDataJson = dto.EvaDataJson,
             EvaEstado = "BORRADOR"
         };
-        ServiceResult? calculo = await ValidarYCalcularEvaluacionAsync(copy, version.VerJson, version.VerId, presence);
+        var calculosPendientes = new List<string>();
+        ServiceResult? calculo = await ValidarYCalcularEvaluacionAsync(
+            copy,
+            version.VerJson,
+            version.VerId,
+            presence,
+            permitirObligatoriosPendientes: true,
+            calculosPendientes: calculosPendientes);
         if (calculo is not null)
             return new ServiceResult<CalculoPreviewEvaluacionDto>(false, null, calculo.Message, calculo.StatusCode);
 
         return ServiceResult<CalculoPreviewEvaluacionDto>.Ok(new(
-            true, copy.EvaDataCalcJson, copy.EvaVri, copy.EvaEtp, copy.EvaVrr, Array.Empty<string>()));
+            validacion.ObligatoriosPendientes.Count == 0 && calculosPendientes.Count == 0,
+            copy.EvaDataCalcJson,
+            copy.EvaVri,
+            copy.EvaEtp,
+            copy.EvaVrr,
+            validacion.ObligatoriosPendientes,
+            calculosPendientes));
     }
 
     public async Task<ServiceResult> TransicionarEstadoEvaluacionAsync(
@@ -1491,15 +1498,20 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
         EvaluacionRiesgoDto dto,
         string definicionFormulario,
         long versionFormularioId,
-        IReadOnlyDictionary<string, bool>? controlPresence = null)
+        IReadOnlyDictionary<string, bool>? controlPresence = null,
+        bool permitirObligatoriosPendientes = false,
+        ICollection<string>? calculosPendientes = null)
     {
-        ServiceResult? validacionRespuesta = NormalizarRespuestaRiesgo(dto);
+        ServiceResult? validacionRespuesta = NormalizarRespuestaRiesgo(dto, permitirObligatoriosPendientes);
         if (validacionRespuesta is not null)
         {
             return validacionRespuesta;
         }
 
-        var validacion = await _validador.ValidarRespuestasAsync(dto.EvaDataJson, definicionFormulario);
+        var validacion = await _validador.ValidarRespuestasAsync(
+            dto.EvaDataJson,
+            definicionFormulario,
+            permitirObligatoriosPendientes);
         if (!validacion.Valido)
         {
             var errores = new List<string>();
@@ -1515,16 +1527,18 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
             {
                 GovernedCalculationResult governed = await _versionedRuntime.CalculateAsync(
                     versionFormularioId, definicionFormulario, dto.EvaDataJson, controlPresence,
-                    loadRiskMasterName: () => VersionedCalculationRuntimeService.LoadRiskMasterNameAsync(_riskRepository, dto.EvaRiesgoId));
+                    loadRiskMasterName: () => VersionedCalculationRuntimeService.LoadRiskMasterNameAsync(_riskRepository, dto.EvaRiesgoId),
+                    allowPendingDependencies: permitirObligatoriosPendientes);
                 if (governed.IsGoverned)
                 {
                     FormulaEvaluationResult calculation = governed.Evaluation!;
                     if (!calculation.Success)
                         return ServiceResult.BadRequest("Error de cálculo gobernado: " + string.Join("; ", calculation.Errors.Select(error => error.Code.ToString())));
                     dto.EvaDataCalcJson = JsonSerializer.Serialize(calculation.Values);
-                    dto.EvaVri = ObtenerEnteroCalculado(calculation.Values, "valor_riesgo_inherente", "vri", "vri_calculado");
-                    dto.EvaEtp = ObtenerDecimalCalculado(calculation.Values, "efectividad_total_ponderada", "etp", "etp_calculado");
-                    dto.EvaVrr = ObtenerEnteroCalculado(calculation.Values, "valor_riesgo_residual", "vrr", "vrr_calculado");
+                    dto.EvaVri = ObtenerEnteroCalculadoCanonico(calculation.Values, definicionFormulario, 12, "valor_riesgo_inherente", "vri", "vri_calculado");
+                    dto.EvaEtp = ObtenerDecimalCalculadoCanonico(calculation.Values, definicionFormulario, 33, "efectividad_total_ponderada", "etp", "etp_calculado");
+                    dto.EvaVrr = ObtenerEnteroCalculadoCanonico(calculation.Values, definicionFormulario, 37, "valor_riesgo_residual", "vrr", "vrr_calculado");
+                    if (calculosPendientes is not null) calculosPendientes.AddRange(calculation.PendingFields);
                     return null;
                 }
             }
@@ -1564,26 +1578,41 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
             // El motor DSL es autoritativo para definiciones inline históricas sin formula usages.
             // El payload de cálculos recibido del cliente nunca participa en este flujo.
             var motor = new FormulaEngine();
-            FormulaEvaluationResult evaluacionFormula = motor.Evaluate(definicionFormulario, dto.EvaDataJson);
+            FormulaEvaluationResult evaluacionFormula = motor.Evaluate(
+                definicionFormulario,
+                dto.EvaDataJson,
+                permitirObligatoriosPendientes);
             if (!evaluacionFormula.Success)
             {
                 return ServiceResult.BadRequest(
                     "Error de cálculo: " + string.Join("; ", evaluacionFormula.Errors.Select(e => e.Code.ToString())));
             }
 
-            if (evaluacionFormula.Values.Count == 0)
+            if (evaluacionFormula.Values.Count == 0
+                && !(permitirObligatoriosPendientes && evaluacionFormula.PendingFields.Count > 0))
             {
                 return ServiceResult.BadRequest("La definición declara fórmulas inline pero no produjo resultados de cálculo.");
             }
 
             dto.EvaDataCalcJson = JsonSerializer.Serialize(evaluacionFormula.Values);
-            dto.EvaVri = ObtenerEnteroCalculado(evaluacionFormula.Values, "vri", "vri_calculado");
-            dto.EvaEtp = ObtenerDecimalCalculado(evaluacionFormula.Values, "etp", "etp_calculado");
-            dto.EvaVrr = ObtenerEnteroCalculado(evaluacionFormula.Values, "vrr", "vrr_calculado");
+            dto.EvaVri = ObtenerEnteroCalculadoCanonico(evaluacionFormula.Values, definicionFormulario, 12, "vri", "vri_calculado");
+            dto.EvaEtp = ObtenerDecimalCalculadoCanonico(evaluacionFormula.Values, definicionFormulario, 33, "etp", "etp_calculado");
+            dto.EvaVrr = ObtenerEnteroCalculadoCanonico(evaluacionFormula.Values, definicionFormulario, 37, "vrr", "vrr_calculado");
+            if (calculosPendientes is not null) calculosPendientes.AddRange(evaluacionFormula.PendingFields);
             return null;
         }
 
         // Contrato INSTITUCIONAL_LEGACY explícito (declara frecuencia_inherente e impacto_inherente).
+        // Preview never feeds missing legacy values into the historical calculator's zero defaults.
+        if (permitirObligatoriosPendientes && validacion.ObligatoriosPendientes.Count > 0)
+        {
+            dto.EvaDataCalcJson = "{}";
+            dto.EvaVri = null;
+            dto.EvaEtp = null;
+            dto.EvaVrr = null;
+            return null;
+        }
+
         var variables = ExtraerVariablesCalculo(dto.EvaDataJson);
         var calculo = _calculador.CalcularYValidarRiesgo(
             variables.Frecuencia,
@@ -1614,7 +1643,9 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
             [InstitutionalCalculationContextKeys.CorrectiveControl] = controls.Any(control => control.ConTipo.Equals("CORRECTIVO", StringComparison.OrdinalIgnoreCase))
         };
 
-    private static ServiceResult? NormalizarRespuestaRiesgo(EvaluacionRiesgoDto evaluacion)
+    private static ServiceResult? NormalizarRespuestaRiesgo(
+        EvaluacionRiesgoDto evaluacion,
+        bool permitirObligatoriosPendientes = false)
     {
         if (string.IsNullOrWhiteSpace(evaluacion.EvaDataJson)) return null;
 
@@ -1642,6 +1673,7 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
                     string valor = prop.GetString() ?? string.Empty;
                     if (string.IsNullOrWhiteSpace(valor))
                     {
+                        if (permitirObligatoriosPendientes) continue;
                         return ServiceResult.BadRequest($"El campo '{propName}' no puede ser vacío. Valores válidos: EVITAR, MITIGAR, TRANSFERIR, ACEPTAR.");
                     }
 
@@ -1676,12 +1708,36 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
         return null;
     }
 
+    private static int? ObtenerEnteroCalculadoCanonico(
+        IReadOnlyDictionary<string, object?> valores,
+        string definicionFormulario,
+        long campoCanonicoId,
+        params string[] clavesLegacy)
+    {
+        string? claveVersion = CampoCanonicoRegistry.ResolverClaveEnVersion(definicionFormulario, campoCanonicoId);
+        return claveVersion is null
+            ? ObtenerEnteroCalculado(valores, clavesLegacy)
+            : ObtenerEnteroCalculado(valores, claveVersion);
+    }
+
     private static decimal? ObtenerDecimalCalculado(IReadOnlyDictionary<string, object?> valores, params string[] claves)
     {
         foreach (string clave in claves)
             if (valores.TryGetValue(clave, out object? valor) && valor is not null && decimal.TryParse(Convert.ToString(valor, System.Globalization.CultureInfo.InvariantCulture), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out decimal numero))
                 return numero;
         return null;
+    }
+
+    private static decimal? ObtenerDecimalCalculadoCanonico(
+        IReadOnlyDictionary<string, object?> valores,
+        string definicionFormulario,
+        long campoCanonicoId,
+        params string[] clavesLegacy)
+    {
+        string? claveVersion = CampoCanonicoRegistry.ResolverClaveEnVersion(definicionFormulario, campoCanonicoId);
+        return claveVersion is null
+            ? ObtenerDecimalCalculado(valores, clavesLegacy)
+            : ObtenerDecimalCalculado(valores, claveVersion);
     }
 
     private static ServiceResult ResponderVinculo(bool exito) =>

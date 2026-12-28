@@ -479,6 +479,125 @@ public sealed class MatricesRiesgosApplicationCoverageTests
     }
 
     [Fact]
+    public async Task PrevisualizarCalculoEvaluacion_CalculaFormulaDisponibleAunqueOtroObligatorioEstePendiente()
+    {
+        MatricesRiesgosAppService service = CrearServicio(out InterfaceStub repo, out InterfaceStub validador, out _);
+        repo.On(nameof(IMatricesRiesgosRepository.ObtenerVersionFormularioAsync), _ =>
+            Task.FromResult<VersionFormularioDto?>(new VersionFormularioDto
+            {
+                VerId = 10,
+                VerEstado = "PUBLISHED",
+                VerVigente = true,
+                VerJson = """
+                    {"secciones":[{"clave":"s","campos":[
+                      {"clave":"entrada","tipo":"numero"},
+                      {"clave":"dato_pendiente","tipo":"texto","obligatorio":true},
+                      {"clave":"resultado_v2","tipo":"formula","formula":"entrada * 3"}
+                    ]}]}
+                    """
+            }));
+        validador.On(nameof(IFormularioValidador.ValidarRespuestasAsync), _ =>
+        {
+            var validation = new FormularioValidationResult();
+            validation.ObligatoriosPendientes.Add("dato_pendiente");
+            return Task.FromResult(validation);
+        });
+        EvaluacionRiesgoDto dto = EvaluacionBase();
+        dto.EvaId = 0;
+        dto.EvaDataJson = "{\"entrada\":5}";
+
+        ServiceResult<CalculoPreviewEvaluacionDto> result = await service.PrevisualizarCalculoEvaluacionAsync(dto);
+
+        Assert.True(result.Success);
+        Assert.False(result.Data!.Listo);
+        Assert.Contains("dato_pendiente", result.Data.ObligatoriosPendientes);
+        Assert.Contains("\"resultado_v2\":15", result.Data.EvaDataCalcJson);
+        Assert.Empty(repo.CallsTo(nameof(IMatricesRiesgosRepository.CrearEvaluacionAsync)));
+        Assert.Empty(repo.CallsTo(nameof(IMatricesRiesgosRepository.ActualizarEvaluacionAsync)));
+    }
+
+    [Fact]
+    public async Task PrevisualizarCalculoEvaluacion_ProyectaEscalaresPorClaveDinamicaDeLaVersion()
+    {
+        MatricesRiesgosAppService service = CrearServicio(out InterfaceStub repo, out InterfaceStub validador, out _);
+        repo.On(nameof(IMatricesRiesgosRepository.ObtenerVersionFormularioAsync), _ =>
+            Task.FromResult<VersionFormularioDto?>(new VersionFormularioDto
+            {
+                VerId = 10,
+                VerEstado = "PUBLISHED",
+                VerVigente = true,
+                VerJson = """
+                    {"secciones":[{"clave":"s","campos":[
+                      {"clave":"frecuencia_v2","tipo":"numero"},
+                      {"clave":"impacto_v2","tipo":"numero"},
+                      {"clave":"vri_resultado_v2","campoCanonicoId":12,"tipo":"formula","formula":"frecuencia_v2 * impacto_v2"},
+                      {"clave":"etp_resultado_v2","campoCanonicoId":33,"tipo":"formula","formula":"0.25"},
+                      {"clave":"vrr_resultado_v2","campoCanonicoId":37,"tipo":"formula","formula":"vri_resultado_v2 - 2"}
+                    ]}]}
+                    """
+            }));
+        PrepararValidacionCorrecta(validador);
+        EvaluacionRiesgoDto dto = EvaluacionBase();
+        dto.EvaId = 0;
+        dto.EvaDataJson = "{\"frecuencia_v2\":3,\"impacto_v2\":5}";
+
+        ServiceResult<CalculoPreviewEvaluacionDto> result = await service.PrevisualizarCalculoEvaluacionAsync(dto);
+
+        Assert.True(result.Success);
+        Assert.True(result.Data!.Listo);
+        Assert.Equal(15, result.Data.EvaVri);
+        Assert.Equal(0.25m, result.Data.EvaEtp);
+        Assert.Equal(13, result.Data.EvaVrr);
+        Assert.Contains("\"vri_resultado_v2\":15", result.Data.EvaDataCalcJson);
+        Assert.Empty(repo.CallsTo(nameof(IMatricesRiesgosRepository.CrearEvaluacionAsync)));
+    }
+
+    [Fact]
+    public async Task CrearEvaluacion_PersisteResultadosEnLasClavesDinamicasDeLaVersion()
+    {
+        MatricesRiesgosAppService service = CrearServicio(out InterfaceStub repo, out InterfaceStub validador, out _);
+        repo.On(nameof(IMatricesRiesgosRepository.ObtenerVersionFormularioAsync), _ =>
+            Task.FromResult<VersionFormularioDto?>(new VersionFormularioDto
+            {
+                VerId = 10,
+                VerEstado = "PUBLISHED",
+                VerVigente = true,
+                VerJson = """
+                    {"secciones":[{"clave":"s","campos":[
+                      {"clave":"entrada_version_b","tipo":"numero"},
+                      {"clave":"vri_version_b","campoCanonicoId":12,"tipo":"formula","formula":"entrada_version_b * 3"},
+                      {"clave":"nivel_vri_version_b","campoCanonicoId":13,"tipo":"formula","formula":"IF(vri_version_b >= 15, \"Riesgo alto\", \"Riesgo bajo\")"},
+                      {"clave":"etp_version_b","campoCanonicoId":33,"tipo":"formula","formula":"0.25"},
+                      {"clave":"vrr_version_b","campoCanonicoId":37,"tipo":"formula","formula":"vri_version_b - 2"}
+                    ]}]}
+                    """
+            }));
+        PrepararValidacionCorrecta(validador);
+        EvaluacionRiesgoDto? persistida = null;
+        repo.On(nameof(IMatricesRiesgosRepository.CrearEvaluacionAsync), args =>
+        {
+            persistida = (EvaluacionRiesgoDto)args[0]!;
+            return Task.FromResult(119L);
+        });
+        EvaluacionRiesgoDto dto = EvaluacionBase();
+        dto.EvaId = 0;
+        dto.EvaDataJson = "{\"entrada_version_b\":5}";
+
+        ServiceResult<long> result = await service.CrearEvaluacionAsync(dto, 9, null);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(119L, result.Data);
+        Assert.NotNull(persistida);
+        Assert.Equal(15, persistida!.EvaVri);
+        Assert.Equal(0.25m, persistida.EvaEtp);
+        Assert.Equal(13, persistida.EvaVrr);
+        Assert.Contains("\"vri_version_b\":15", persistida.EvaDataCalcJson);
+        Assert.Contains("\"nivel_vri_version_b\":\"Riesgo alto\"", persistida.EvaDataCalcJson);
+        Assert.Contains("\"etp_version_b\":0.25", persistida.EvaDataCalcJson);
+        Assert.Contains("\"vrr_version_b\":13", persistida.EvaDataCalcJson);
+    }
+
+    [Fact]
     public async Task CrearEvaluacion_RespuestasInvalidas_Retorna400ConDetalle()
     {
         MatricesRiesgosAppService service = CrearServicio(out InterfaceStub repo, out InterfaceStub validador, out _);

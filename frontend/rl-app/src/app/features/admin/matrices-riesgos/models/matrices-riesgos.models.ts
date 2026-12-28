@@ -163,6 +163,7 @@ export interface CalculoPreviewEvaluacionDto {
   evaEtp: number | null;
   evaVrr: number | null;
   obligatoriosPendientes: string[];
+  calculosPendientes?: string[] | null;
 }
 
 export interface EvaluacionRiesgoResumenDto {

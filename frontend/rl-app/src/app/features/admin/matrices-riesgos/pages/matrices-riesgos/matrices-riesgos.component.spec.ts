@@ -40,6 +40,7 @@ describe('MatricesRiesgosComponent', () => {
     actualizarFamiliaFormulario: ReturnType<typeof vi.fn>;
     desactivarFamiliaFormulario: ReturnType<typeof vi.fn>;
     crearEvaluacion: ReturnType<typeof vi.fn>;
+    previsualizarCalculoEvaluacion: ReturnType<typeof vi.fn>;
     guardarBorradorEvaluacion: ReturnType<typeof vi.fn>;
     actualizarBorradorEvaluacion: ReturnType<typeof vi.fn>;
     actualizarEvaluacion: ReturnType<typeof vi.fn>;
@@ -191,6 +192,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
       listarEvaluacionesConsolidadas: vi.fn().mockReturnValue(of({ items: [], pagina: 1, registrosPorPagina: 10, totalEvaluaciones: 0, totalRiesgos: 0, totalRegistros: 0, totalPaginas: 0, modoAplicado: 'PREDETERMINADA', familiaResueltaId: 1, familiaResueltaCodigo: 'MATRIZ_RIESGOS_LAFT', familiaResueltaNombre: 'Matriz LAFT', sinFamiliaPredeterminada: false, versionResueltaId: null, opciones: { familias: [], versiones: [], registradores: [] } })),
       listarHistorialVersionesFormulario: vi.fn().mockReturnValue(of([])),
       crearEvaluacion: vi.fn().mockReturnValue(of(20)),
+      previsualizarCalculoEvaluacion: vi.fn().mockReturnValue(of({ listo: true, evaDataCalcJson: "{}", evaVri: null, evaEtp: null, evaVrr: null, obligatoriosPendientes: [], calculosPendientes: [] })),
       guardarBorradorEvaluacion: vi.fn().mockReturnValue(of(20)),
       actualizarBorradorEvaluacion: vi.fn().mockReturnValue(of({ success: true })),
       actualizarEvaluacion: vi.fn().mockReturnValue(of({ success: true })),
@@ -973,6 +975,105 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     component.alCambiarFiltroEstado('APROBADA');
     expect(component.filtroEstado()).toBe('APROBADA');
     vi.useRealTimers();
+  });
+
+  it('recalcula dependencias con las claves de la versión al cambiar entradas sin guardar', () => {
+    vi.useFakeTimers();
+    try {
+      const version = component.versionVigente()!;
+      component.versionVigente.set({
+        ...version,
+        verJson: JSON.stringify({ secciones: [{ clave: 'bloque_dinamico', titulo: 'Bloque dinámico', campos: [
+          { clave: 'entrada_mp_v3', etiqueta: 'Entrada visible', tipo: 'numero', obligatorio: false, soloLectura: false },
+          { clave: 'resultado_mp_v3', etiqueta: 'Resultado visible', tipo: 'formula', formula: 'entrada_mp_v3 * 3', obligatorio: false, soloLectura: true, persistirRespuesta: false }
+        ] }] })
+      });
+      component.modalNuevaEvaluacionAbierto.set(true);
+      component.riesgoId.set(5);
+      service.previsualizarCalculoEvaluacion.mockImplementation((dto: EvaluacionRiesgoDto) => {
+        const answers = JSON.parse(dto.evaDataJson) as Record<string, number>;
+        return of({
+          listo: true,
+          evaDataCalcJson: JSON.stringify({ resultado_mp_v3: (answers['entrada_mp_v3'] ?? 0) * 3 }),
+          evaVri: null, evaEtp: null, evaVrr: null,
+          obligatoriosPendientes: [], calculosPendientes: []
+        });
+      });
+      const entrada: CampoFormulario = {
+        clave: 'entrada_mp_v3', etiqueta: 'Entrada visible', tipo: 'numero', obligatorio: false, soloLectura: false
+      };
+      const resultado: CampoFormulario = {
+        clave: 'resultado_mp_v3', etiqueta: 'Resultado visible', tipo: 'formula', formula: 'entrada_mp_v3 * 3', obligatorio: false, soloLectura: true, persistirRespuesta: false
+      };
+
+      component.actualizarRespuesta(entrada, 3);
+      vi.advanceTimersByTime(350);
+      expect(service.previsualizarCalculoEvaluacion).toHaveBeenLastCalledWith(expect.objectContaining({
+        evaVersionId: version.verId,
+        evaDataJson: '{"entrada_mp_v3":3}'
+      }));
+      expect(component.valorRespuesta(resultado)).toBe(9);
+
+      component.actualizarRespuesta(entrada, 5);
+      vi.advanceTimersByTime(350);
+      expect(service.previsualizarCalculoEvaluacion).toHaveBeenCalledTimes(2);
+      expect(component.valorRespuesta(resultado)).toBe(15);
+      expect(service.crearEvaluacion).not.toHaveBeenCalled();
+      expect(service.actualizarEvaluacion).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('aplica el modo operativo a los campos dinámicos 70–80 y usa su proyección por la clave de versión', () => {
+    const version = component.versionVigente()!;
+    const keys = Array.from({ length: 11 }, (_, index) => index + 70);
+    const declaredFields = keys.map(id => ({
+      clave: `campo_operativo_version_${id}`,
+      etiqueta: `Etiqueta versión ${id}`,
+      campoCanonicoId: id,
+      tipo: 'texto',
+      obligatorio: true,
+      soloLectura: false,
+      persistirRespuesta: true
+    }));
+    declaredFields.push({
+      clave: 'campo_personalizado_version', etiqueta: 'Campo personalizado', tipo: 'texto', obligatorio: false,
+      soloLectura: false, persistirRespuesta: true
+    } as typeof declaredFields[number]);
+    component.versionVigente.set({
+      ...version,
+      verJson: JSON.stringify({ secciones: [{ clave: 'monitoreo_dinamico', titulo: 'Monitoreo', campos: declaredFields }] })
+    });
+
+    const fields = component.seccionesModal()[0].campos;
+    for (const field of fields.filter(candidate => typeof candidate.campoCanonicoId === 'number')) {
+      expect(field.soloLectura).toBe(true);
+      expect(field.persistirRespuesta).toBe(false);
+      expect(field.obligatorio).toBe(false);
+      component.actualizarRespuesta(field, 'captura directa no autorizada');
+    }
+    const custom = fields.find(field => field.clave === 'campo_personalizado_version')!;
+    expect(custom.soloLectura).toBe(false);
+    expect(custom.persistirRespuesta).toBe(true);
+    expect(component.respuestas()).toEqual({});
+
+    const riskStatus = fields.find(field => field.campoCanonicoId === 71)!;
+    component.proyeccionEvaluacion.set({
+      evaluationId: 20,
+      versionId: version.verId,
+      secciones: [{
+        seccionId: 'monitoreo_dinamico', orden: 1, titulo: 'Monitoreo', descripcion: null,
+        campos: [{
+          campoId: 'estado-proyectado', clave: riskStatus.clave, etiqueta: riskStatus.etiqueta,
+          campoCanonicoId: 71, tipo: 'selector-catalogo', orden: 1, requerido: false,
+          esCalculado: false, soloLectura: true, visible: true, cardinalidad: 'SCALAR',
+          origen: 'MONITORING', valor: 'MITIGADO', valorVisible: 'Mitigado', estado: 'VALUE',
+          catalogoCodigo: null, catalogoRevisionId: null, catalogoNombre: null
+        }]
+      }]
+    } as never);
+    expect(component.valorRespuesta(riskStatus)).toBe('MITIGADO');
   });
 
   it('guarda una evaluación histórica enviando sólo las claves de su versión', async () => {

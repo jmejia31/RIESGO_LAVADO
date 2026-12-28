@@ -35,7 +35,8 @@ public sealed class VersionedCalculationRuntimeService
         string answersJson,
         IReadOnlyDictionary<string, bool>? controlPresence = null,
         IReadOnlyDictionary<string, FormulaValue>? supplementalContext = null,
-        Func<Task<string?>>? loadRiskMasterName = null)
+        Func<Task<string?>>? loadRiskMasterName = null,
+        bool allowPendingDependencies = false)
     {
         IReadOnlyList<FormulaBindingDto> bindings = await _configuration.ListarFormulaBindingsPorVersionFormularioAsync(versionFormularioId);
         IReadOnlyList<CentralFormulaDeclaration> declarations;
@@ -91,12 +92,19 @@ public sealed class VersionedCalculationRuntimeService
                 .ReferencedNames.Contains(InstitutionalCalculationContextKeys.RiskMasterName)))
         {
             string? officialName = loadRiskMasterName is null ? null : await loadRiskMasterName();
-            if (string.IsNullOrWhiteSpace(officialName))
+            if (string.IsNullOrWhiteSpace(officialName) && !allowPendingDependencies)
                 throw new InvalidOperationException("No se pudo recuperar el nombre oficial del riesgo maestro requerido por el cálculo.");
-            context[InstitutionalCalculationContextKeys.RiskMasterName] = FormulaValue.TextValue(officialName);
+            if (!string.IsNullOrWhiteSpace(officialName))
+                context[InstitutionalCalculationContextKeys.RiskMasterName] = FormulaValue.TextValue(officialName);
         }
 
-        FormulaEvaluationResult result = _engine.EvaluateGoverned(definitionJson, answersJson, formulas, runtime, context);
+        FormulaEvaluationResult result = _engine.EvaluateGoverned(
+            definitionJson,
+            answersJson,
+            formulas,
+            runtime,
+            context,
+            allowPendingDependencies);
         return new(true, result);
     }
 

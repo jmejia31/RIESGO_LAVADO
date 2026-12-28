@@ -8,7 +8,8 @@ public enum FormulaErrorCode
 {
     FORMULA_SYNTAX_INVALID, FORMULA_OPERATOR_UNSUPPORTED, FORMULA_FUNCTION_UNSUPPORTED,
     FORMULA_REFERENCE_UNKNOWN, FORMULA_SELF_REFERENCE, FORMULA_CYCLE, FORMULA_TYPE_MISMATCH,
-    FORMULA_DIVISION_BY_ZERO, FORMULA_ARGUMENT_INVALID, FORMULA_LIMIT_EXCEEDED
+    FORMULA_DIVISION_BY_ZERO, FORMULA_ARGUMENT_INVALID, FORMULA_LIMIT_EXCEEDED,
+    FORMULA_DEPENDENCY_PENDING
 }
 
 public sealed record FormulaDiagnostic(FormulaErrorCode Code, string Field, string Message);
@@ -17,6 +18,7 @@ public sealed class FormulaEvaluationResult
 {
     public Dictionary<string, object?> Values { get; } = new(StringComparer.OrdinalIgnoreCase);
     public List<FormulaDiagnostic> Errors { get; } = new();
+    public List<string> PendingFields { get; } = new();
     public bool Success => Errors.Count == 0;
 }
 
@@ -238,7 +240,14 @@ public sealed class FormulaEngine
 
     public FormulaEvaluationResult Evaluate(string definitionJson, string responsesJson) => Evaluate(definitionJson, responsesJson, new(DefaultRegistry));
 
-    public FormulaEvaluationResult Evaluate(string definitionJson, string responsesJson, FormulaRuntimeOptions options)
+    public FormulaEvaluationResult Evaluate(string definitionJson, string responsesJson, bool allowPendingDependencies) =>
+        Evaluate(definitionJson, responsesJson, new(DefaultRegistry), allowPendingDependencies);
+
+    public FormulaEvaluationResult Evaluate(
+        string definitionJson,
+        string responsesJson,
+        FormulaRuntimeOptions options,
+        bool allowPendingDependencies = false)
     {
         var result = new FormulaEvaluationResult();
         try
@@ -261,11 +270,14 @@ public sealed class FormulaEngine
                 catch (FormulaRuntimeException ex) { result.Errors.Add(new(ex.Code, field.Key, ex.Message)); }
             }
             if (result.Errors.Count > 0) return result;
-            var state = new EvaluationState(options, formulas);
+            var state = new EvaluationState(options, formulas, allowPendingDependencies);
             foreach (string key in formulas.Keys)
             {
                 try { result.Values[key] = state.EvaluateField(key, values).ToObject(); }
-                catch (FormulaRuntimeException ex) { result.Errors.Add(new(ex.Code, key, ex.Message)); }
+                catch (FormulaRuntimeException ex)
+                {
+                    RegisterFormulaFailure(result, ex, key, KnownReferenceKeys(fields.Keys, options), allowPendingDependencies);
+                }
             }
         }
         catch (JsonException ex) { result.Errors.Add(new(FormulaErrorCode.FORMULA_SYNTAX_INVALID, "JSON", ex.Message)); }
@@ -387,7 +399,8 @@ public sealed class FormulaEngine
         string responsesJson,
         IReadOnlyList<GovernedFormulaBinding> bindings,
         FormulaRuntimeOptions options,
-        IReadOnlyDictionary<string, FormulaValue>? supplementalContext = null)
+        IReadOnlyDictionary<string, FormulaValue>? supplementalContext = null,
+        bool allowPendingDependencies = false)
     {
         var result = new FormulaEvaluationResult();
         try
@@ -440,15 +453,65 @@ public sealed class FormulaEngine
                 if (result.Errors.Count > 0) return result;
             }
 
-            var state = new EvaluationState(options, formulas);
+            var state = new EvaluationState(options, formulas, allowPendingDependencies);
             foreach (string key in formulas.Keys)
             {
                 try { result.Values[key] = state.EvaluateField(key, values).ToObject(); }
-                catch (FormulaRuntimeException ex) { result.Errors.Add(new(ex.Code, key, ex.Message)); }
+                catch (FormulaRuntimeException ex)
+                {
+                    RegisterFormulaFailure(
+                        result,
+                        ex,
+                        key,
+                        KnownReferenceKeys(fields.Keys, options).Concat(supplementalContext?.Keys ?? Array.Empty<string>()),
+                        allowPendingDependencies);
+                }
             }
         }
         catch (JsonException ex) { result.Errors.Add(new(FormulaErrorCode.FORMULA_SYNTAX_INVALID, "JSON", ex.Message)); }
         return result;
+    }
+
+    private static void RegisterFormulaFailure(
+        FormulaEvaluationResult result,
+        FormulaRuntimeException exception,
+        string target,
+        IEnumerable<string> knownReferences,
+        bool allowPendingDependencies)
+    {
+        if (allowPendingDependencies
+            && (exception.Code == FormulaErrorCode.FORMULA_DEPENDENCY_PENDING
+                || exception.Code == FormulaErrorCode.FORMULA_REFERENCE_UNKNOWN
+                    && TryGetMissingDeclaredField(exception.Message, knownReferences, out _)))
+        {
+            if (!result.PendingFields.Contains(target, StringComparer.OrdinalIgnoreCase))
+                result.PendingFields.Add(target);
+            return;
+        }
+
+        result.Errors.Add(new(exception.Code, target, exception.Message));
+    }
+
+    private static IEnumerable<string> KnownReferenceKeys(IEnumerable<string> declaredFieldKeys, FormulaRuntimeOptions options) =>
+        declaredFieldKeys
+            .Concat(options.Parameters?.Keys ?? Array.Empty<string>())
+            .Concat(InstitutionalCalculationContextKeys.Reserved);
+
+    private static bool TryGetMissingDeclaredField(
+        string message,
+        IEnumerable<string> declaredKeys,
+        out string resolvedKey)
+    {
+        const string prefix = "Referencia desconocida '";
+        resolvedKey = string.Empty;
+        if (!message.StartsWith(prefix, StringComparison.Ordinal)) return false;
+        int closingQuote = message.IndexOf('\'', prefix.Length);
+        if (closingQuote < 0) return false;
+
+        string reference = message[prefix.Length..closingQuote];
+        string[] known = declaredKeys.ToArray();
+        resolvedKey = ResolveReferenceName(reference, known);
+        return known.Contains(resolvedKey, StringComparer.OrdinalIgnoreCase);
     }
 
     private static void Collect(Node node, HashSet<string> names, HashSet<string> functions, HashSet<string> catalogs)
@@ -650,12 +713,18 @@ public sealed class FormulaEngine
     {
         private readonly FormulaRuntimeOptions _options;
         private readonly Dictionary<string, Node> _formulas;
+        private readonly bool _allowPendingDependencies;
         private readonly Dictionary<string, FormulaValue> _cache = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _fieldPath = new(StringComparer.OrdinalIgnoreCase);
         private readonly Stack<string> _functionPath = new();
         private int _operations;
         private int _functionCalls;
-        public EvaluationState(FormulaRuntimeOptions options, Dictionary<string, Node> formulas) { _options = options; _formulas = formulas; }
+        public EvaluationState(FormulaRuntimeOptions options, Dictionary<string, Node> formulas, bool allowPendingDependencies = false)
+        {
+            _options = options;
+            _formulas = formulas;
+            _allowPendingDependencies = allowPendingDependencies;
+        }
         public FormulaValue Evaluate(Node node, Dictionary<string, FormulaValue> values) => EvaluateNode(node, values);
 
         public FormulaValue EvaluateField(string key, Dictionary<string, FormulaValue> values)
@@ -681,10 +750,23 @@ public sealed class FormulaEngine
         private FormulaValue EvaluateReference(string name, Dictionary<string, FormulaValue> values)
         {
             string resolved = ResolveReferenceName(name, _formulas.Keys.Concat(values.Keys).Concat(_options.Parameters?.Keys ?? Array.Empty<string>()));
-            if (_formulas.ContainsKey(resolved)) return EvaluateField(resolved, values);
-            if (values.TryGetValue(resolved, out FormulaValue value)) return value;
+            if (_formulas.ContainsKey(resolved))
+            {
+                FormulaValue calculated = EvaluateField(resolved, values);
+                return EnsureDependencyValue(name, calculated);
+            }
+            if (values.TryGetValue(resolved, out FormulaValue value)) return EnsureDependencyValue(name, value);
             if (_options.Parameters is not null && _options.Parameters.TryGetValue(resolved, out FormulaValue parameter)) return parameter;
             throw new FormulaRuntimeException(FormulaErrorCode.FORMULA_REFERENCE_UNKNOWN, $"Referencia desconocida '{name}'.");
+        }
+
+        private FormulaValue EnsureDependencyValue(string reference, FormulaValue value)
+        {
+            if (_allowPendingDependencies && value.Type == FormulaValueType.Blank)
+                throw new FormulaRuntimeException(
+                    FormulaErrorCode.FORMULA_DEPENDENCY_PENDING,
+                    $"La dependencia declarada '{reference}' todavía no tiene un valor.");
+            return value;
         }
 
         private FormulaValue ApplyUnary(UnaryNode unary, Dictionary<string, FormulaValue> values)

@@ -543,6 +543,61 @@ public sealed class DynamicEvaluationProjectionTests
     }
 
     [Fact]
+    public void OperationalEnrichmentDoesNotReplacePendingCalculatedValue()
+    {
+        const string definition = """
+        {"secciones":[{"id":"risk","titulo":"Risk","orden":1,"campos":[
+          {"id":"inherent-level","clave":"nivel_dinamico","campoCanonicoId":13,"etiqueta":"Nivel de riesgo inherente","tipo":"formula","formula":"valor_dinamico","orden":1},
+          {"id":"value","clave":"valor_dinamico","etiqueta":"Valor dinámico","tipo":"formula","formula":"entrada","orden":2},
+          {"id":"entry","clave":"entrada","etiqueta":"Entrada","tipo":"numero","orden":3}
+        ]}]}
+        """;
+        DynamicEvaluationProjectionDto original = _mapper.Map(CreateSnapshot(
+            826, 100, "FAM", 67, 3, definition, "{\"entrada\":3}", calcJson: "{}"));
+
+        DynamicEvaluationProjectionDto enriched = _mapper.ApplyCanonicalFields(original,
+            new Dictionary<long, DynamicCanonicalFieldValue>
+            {
+                [13] = new("Valor operativo ajeno al resultado versionado", "VALUE", "OPERATIONAL")
+            });
+
+        DynamicEvaluationFieldDto level = enriched.Secciones.SelectMany(section => section.Campos)
+            .Single(field => field.Clave == "nivel_dinamico");
+        Assert.Equal("PENDING", level.Estado);
+        Assert.Null(level.Valor);
+    }
+
+    [Fact]
+    public void OperationalEnrichmentUsesCanonicalIdentityAndPreservesTheVersionFieldKeyAndCapturedInputs()
+    {
+        const string definition = """
+        {"secciones":[{"id":"monitoreo_v2","titulo":"Monitoreo versión 2","orden":1,"campos":[
+          {"id":"estado_v2","clave":"estado_riesgo_version_dos","campoCanonicoId":71,"etiqueta":"Estado visible de esta versión","tipo":"selector-catalogo","orden":1},
+          {"id":"area_v2","clave":"area_version_dos","campoCanonicoId":3,"etiqueta":"Área visible","tipo":"texto","orden":2}
+        ]}]}
+        """;
+        DynamicEvaluationProjectionDto original = _mapper.Map(CreateSnapshot(
+            827, 101, "FAM", 68, 3, definition, "{\"estado_riesgo_version_dos\":\"ANTERIOR\",\"area_version_dos\":\"Afiliación\"}"));
+
+        DynamicEvaluationProjectionDto enriched = _mapper.ApplyCanonicalFields(original,
+            new Dictionary<long, DynamicCanonicalFieldValue>
+            {
+                [71] = new("MITIGADO", "VALUE", "MONITORING"),
+                [3] = new("Otra área", "VALUE", "RISK_MASTER")
+            });
+
+        DynamicEvaluationFieldDto monitoringField = enriched.Secciones.SelectMany(section => section.Campos)
+            .Single(field => field.CampoCanonicoId == 71);
+        DynamicEvaluationFieldDto capturedField = enriched.Secciones.SelectMany(section => section.Campos)
+            .Single(field => field.CampoCanonicoId == 3);
+        Assert.Equal("estado_riesgo_version_dos", monitoringField.Clave);
+        Assert.Equal("Estado visible de esta versión", monitoringField.Etiqueta);
+        Assert.Equal("MITIGADO", monitoringField.Valor);
+        Assert.Equal("MONITORING", monitoringField.Origen);
+        Assert.Equal("Afiliación", capturedField.Valor);
+    }
+
+    [Fact]
     public async Task Service_FailsClosedOnCorruptHashCorruptJsonAndMissingEvaluation_AndControllerEnforcesModulo10()
     {
         (string verJson, string dataJson) = BuildDynamicForm(10, "FAM_ERR");

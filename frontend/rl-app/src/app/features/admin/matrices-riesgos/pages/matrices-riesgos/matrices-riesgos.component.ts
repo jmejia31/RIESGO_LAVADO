@@ -60,6 +60,7 @@ import {
 import { sonJsonSemanticamenteEquivalentes } from '../../utils/form-builder-semantic-comparator.util';
 import { normalizarMojibakeVisibleUtf8 } from '../../utils/text-encoding.util';
 import { canonicalCatalogOptions, canonicalCatalogSelectOptions, canonicalRiskLevelLabel, canonicalRiskResponseLabel } from '../../utils/matrices-riesgos-catalogos-canonicos';
+import { obtenerCampoCanonico } from '../../models/campo-canonico-registry';
 
 type TabMatrices = 'evaluaciones' | 'consolidado' | 'plantillas';
 type AlertScope = 'page' | 'newEvaluation' | 'editEvaluation' | 'formBuilder';
@@ -645,19 +646,19 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     const metHist = this.metodologiaHistorica();
     if (metHist?.secciones?.length
       && (evalVersionId === null || metHist.versionFormularioId === evalVersionId)) {
-      return normalizarMetodologiaFormulario(metHist).secciones;
+      return this.aplicarContratoOperativoCampos(normalizarMetodologiaFormulario(metHist).secciones);
     }
 
     const vHist = this.versionHistorica();
     if (vHist?.verJson && (evalVersionId === null || vHist.verId === evalVersionId)) {
       const def = this.extraerDefinicionVersion(vHist);
-      if (def.secciones.length > 0) return def.secciones;
+      if (def.secciones.length > 0) return this.aplicarContratoOperativoCampos(def.secciones);
     }
 
     const vVig = this.versionVigente();
     if (vVig?.verJson && (evalVersionId === null || vVig.verId === evalVersionId)) {
       const def = this.extraerDefinicionVersion(vVig);
-      if (def.secciones.length > 0) return def.secciones;
+      if (def.secciones.length > 0) return this.aplicarContratoOperativoCampos(def.secciones);
     }
 
     return [];
@@ -672,6 +673,21 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
     return [];
   });
+
+  private aplicarContratoOperativoCampos(secciones: SeccionFormulario[]): SeccionFormulario[] {
+    return secciones.map(seccion => ({
+      ...seccion,
+      campos: seccion.campos.map(campo => {
+        const canonico = obtenerCampoCanonico(campo.campoCanonicoId);
+        if (canonico?.modo !== 'OPERATIONAL') return campo;
+
+        // Operational values keep their exact version field key, but are read
+        // from monitoring/evidence projections and cannot be submitted as
+        // evaluation answers.
+        return { ...campo, obligatorio: false, soloLectura: true, persistirRespuesta: false };
+      })
+    }));
+  }
 
   readonly totalCampos = computed(() =>
     this.secciones().reduce((total, seccion) => total + seccion.campos.length, 0)
@@ -2620,7 +2636,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   private solicitarCalculoPreview(): void {
     const versionId = this.evaluacionSeleccionada()?.evaVersionId ?? this.versionVigente()?.verId ?? 0;
     const riskId = this.riesgoId();
-    if (versionId <= 0 || riskId <= 0) return;
+    if (versionId <= 0) return;
 
     const current = this.evaluacionSeleccionada();
     const request: EvaluacionRiesgoDto = {
@@ -2640,6 +2656,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
     this.calculoPreviewSubscription?.unsubscribe();
     this.actualizandoCalculo.set(true);
+    this.calculoPreview.set(null);
     this.errorCalculoPreview.set(null);
     this.calculoPreviewSubscription = timer(350).pipe(
       switchMap(() => this.service.previsualizarCalculoEvaluacion(request))
@@ -2893,24 +2910,52 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       return campoMaestro === 8 ? riesgo.rieNombre : riesgo.rieDescripcion ?? null;
     }
 
+    const esCalculado = campo.tipo === 'formula' || Boolean(campo.formula?.trim());
+    if (esCalculado) {
+      const preview = this.calculoPreview();
+      if (preview?.calculosPendientes?.some(key => key.toLowerCase() === campo.clave.toLowerCase())) {
+        return 'Pendiente';
+      }
+
+      if (preview) {
+        const calculados = this.leerValorCalculado(preview.evaDataCalcJson, campo.clave);
+        // Preview is authoritative for the edit in progress, including when this
+        // formula is pending. Never replace it with a stale persisted projection.
+        return calculados.encontrado ? calculados.valor : 'Pendiente';
+      }
+      if (this.actualizandoCalculo()) return 'Calculando…';
+      if (this.errorCalculoPreview()) return 'Error de cálculo';
+    }
+
     if (campo.tipo === 'formula' || campo.soloLectura || campo.persistirRespuesta === false) {
       const projectionValue = this.valorProyeccion(campo);
       if (projectionValue !== null && projectionValue !== undefined) return projectionValue as ValorRespuestaFormulario;
 
-      const calcJson = this.calculoPreview()?.evaDataCalcJson ?? this.evaluacionSeleccionada()?.evaDataCalcJson;
-      if (calcJson && campo.clave) {
-        try {
-          const calculated = JSON.parse(calcJson) as Record<string, unknown>;
-          const value = calculated[campo.clave];
-          if (value !== null && value !== undefined && ['string', 'number', 'boolean'].includes(typeof value)) {
-            return value as ValorRespuestaFormulario;
-          }
-        } catch {
-          // A malformed persisted calculation is not shown as a user-entered answer.
-        }
+      const calculados = this.leerValorCalculado(this.evaluacionSeleccionada()?.evaDataCalcJson, campo.clave);
+      if (calculados.encontrado) {
+        return calculados.valor;
       }
     }
     return campo.persistirRespuesta === false ? null : this.respuestas()[campo.clave] ?? null;
+  }
+
+  private leerValorCalculado(json: string | null | undefined, clave: string): { encontrado: boolean; valor: ValorRespuestaFormulario } {
+    if (!json || !clave) return { encontrado: false, valor: null };
+    try {
+      const calculados = JSON.parse(json) as Record<string, unknown>;
+      const key = Object.keys(calculados).find(candidate => candidate.toLowerCase() === clave.toLowerCase());
+      if (key === undefined) return { encontrado: false, valor: null };
+      const value = calculados[key];
+      return {
+        encontrado: value === null || ['string', 'number', 'boolean'].includes(typeof value),
+        valor: value === null || ['string', 'number', 'boolean'].includes(typeof value)
+          ? value as ValorRespuestaFormulario
+          : null
+      };
+    } catch {
+      // A malformed persisted calculation is not shown as a user-entered answer.
+      return { encontrado: false, valor: null };
+    }
   }
 
   opcionesCatalogo(campo: CampoFormulario): Array<{ codigo: string; valor: string }> {
@@ -3391,6 +3436,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
             this.versionHistorica.set(versionValida);
             this.cargando.set(false);
             this.modalEditarAbierto.set(true);
+            this.solicitarCalculoPreview();
 
             if (this.requiereProyeccionInstitucional()) {
               this.cargandoProyeccionEvaluacion.set(true);

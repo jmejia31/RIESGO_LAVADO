@@ -56,6 +56,71 @@ public static class CampoCanonicoRegistry
         ? campo!
         : throw new InvalidOperationException($"El campo canónico {id} no existe en el manifest institucional.");
 
+    /// <summary>Resolves a reusable canonical field to the key declared by one exact form version.</summary>
+    public static string? ResolverClaveEnVersion(string definicionVersion, long campoCanonicoId)
+    {
+        if (string.IsNullOrWhiteSpace(definicionVersion) || campoCanonicoId <= 0) return null;
+        using JsonDocument document = JsonDocument.Parse(definicionVersion);
+        JsonElement root = document.RootElement;
+        if (TryGetPropertyIgnoreCase(root, "definicionFormulario", out JsonElement nested)
+            && nested.ValueKind == JsonValueKind.Object)
+            root = nested;
+        if (!TryGetPropertyIgnoreCase(root, "secciones", out JsonElement sections)
+            || sections.ValueKind != JsonValueKind.Array)
+            return null;
+
+        string? resolved = null;
+        foreach (JsonElement section in sections.EnumerateArray())
+        {
+            if (!TryGetPropertyIgnoreCase(section, "campos", out JsonElement fields)
+                || fields.ValueKind != JsonValueKind.Array)
+                continue;
+            foreach (JsonElement field in fields.EnumerateArray())
+            {
+                if (!TryGetPropertyIgnoreCase(field, "campoCanonicoId", out JsonElement canonicalId))
+                    continue;
+                long id = canonicalId.ValueKind switch
+                {
+                    JsonValueKind.Number when canonicalId.TryGetInt64(out long numericId) => numericId,
+                    JsonValueKind.String when long.TryParse(canonicalId.GetString(), out long stringId) => stringId,
+                    _ => 0
+                };
+                if (id != campoCanonicoId) continue;
+
+                string? key = ReadString(field, "clave", "rutaDatos", "identificador");
+                if (string.IsNullOrWhiteSpace(key)) continue;
+                if (resolved is not null && !resolved.Equals(key, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException($"La versión declara más de una clave para el campo canónico {campoCanonicoId}.");
+                resolved = key;
+            }
+        }
+
+        return resolved;
+    }
+
+    private static bool TryGetPropertyIgnoreCase(JsonElement element, string name, out JsonElement value)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+            foreach (JsonProperty property in element.EnumerateObject())
+                if (property.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                {
+                    value = property.Value;
+                    return true;
+                }
+        value = default;
+        return false;
+    }
+
+    private static string? ReadString(JsonElement element, params string[] names)
+    {
+        foreach (string name in names)
+            if (TryGetPropertyIgnoreCase(element, name, out JsonElement value)
+                && value.ValueKind == JsonValueKind.String
+                && !string.IsNullOrWhiteSpace(value.GetString()))
+                return value.GetString()!.Trim();
+        return null;
+    }
+
     private static IReadOnlyDictionary<long, CampoCanonicoRegistro> Load()
     {
         Assembly assembly = typeof(CampoCanonicoRegistry).Assembly;
