@@ -1,3 +1,10 @@
+# 2026-12-28 08:41 -06:00 — COD — Issue #66 P14: XLSX en UAT servido por DLL local anterior
+
+- Orden [8153302696](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8153302696). HEAD inicial local/remoto `cd0f4b5b670af9a9630c52381450f134557ce399`; rama `desarrollo`. Antes de revisar/editar se creó un bundle recuperable fuera del repositorio y una nueva ref remota anclada a ese SHA; ambos se verificaron.
+- La implementación de `ValorVisible` para XLSX ya está en el source `fe502536e2156c6ed1ed2e3ef528b63f8b86b6c1`, incluido en `cd0f4b5b670af9a9630c52381450f134557ce399`. El frontend apunta a localhost:5043; el backend activo ejecuta una DLL con timestamp 20:45:58 -06:00 y proceso iniciado 20:46:01, anteriores al commit productivo 21:25:33. La diferencia UAT corresponde al backend local no actualizado, no a una ausencia de la corrección en `desarrollo`.
+- Gate existente [52223451457](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52223451457) SUCCESS sobre el mismo SHA; steps de contratos dinámicos y paridad física PDF/XLSX PASS. No hubo prueba UAT local ni se inspeccionó archivo con datos institucionales. No se realizaron pruebas, build, instalación ni restart; la orden prohíbe build local. Ningún cambio de producto.
+- El expediente y el índice documentan causa, evidencia, respaldo y límite. `P14_CLOSED=NO`; UAT Javier no confirmado, revisión CHAT pendiente; P15–P17 no iniciados. La actualización local requiere autorización explícita para rebuild/restart o un artefacto backend aprobado.
+
 # 2026-12-27 21:27 -06:00 — COD — Issue #66 P14: etiquetas visibles en exportaciones Excel
 
 - **Orden:** [comentario 8137323597](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8137323597). Intervención limitada al último remanente de etiqueta visible en Excel. Rama `desarrollo`; `BASE_SHA=30ea69626311d786c122765bf9f3ab0f067843a8`, igual en remoto al comenzar; `SOURCE_CODE_SHA=fe502536e2156c6ed1ed2e3ef528b63f8b86b6c1`.
