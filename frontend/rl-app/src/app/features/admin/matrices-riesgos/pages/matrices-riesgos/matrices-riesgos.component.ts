@@ -84,6 +84,7 @@ import { SortableTableHeaderComponent, SortDirection } from '../../../../../shar
 import { ReportPreviewService } from '../../../../../shared/report-preview/report-preview.service';
 import { mensajeUsuarioSeguro } from '../../../../../shared/notification/user-message.util';
 import { MatricesRiesgosMitigacionComponent } from '../../components/matrices-riesgos-mitigacion/matrices-riesgos-mitigacion.component';
+import { MatricesRiesgosMonitoreoOperativoComponent } from '../../components/matrices-riesgos-monitoreo-operativo/matrices-riesgos-monitoreo-operativo.component';
 import { EvaluacionDetalleDinamicoComponent } from '../../components/evaluacion-detalle-dinamico/evaluacion-detalle-dinamico.component';
 
 type EstadoCargaWorkflow = 'LOADING' | 'SUCCESS_WITH_DATA' | 'SUCCESS_EMPTY' | 'ERROR';
@@ -93,7 +94,7 @@ const FORMULA_VERSION_REQUEST_CONCURRENCY = 4;
 @Component({
   selector: 'app-matrices-riesgos',
   standalone: true,
-  imports: [ActionIconComponent, InstitutionalTooltipDirective, BoundedSelectComponent, DataPaginationComponent, PageSizeSelectorComponent, SortableTableHeaderComponent, CommonModule, FormsModule, FormBuilderComponent, DynamicFieldRendererComponent, MatricesRiesgosMitigacionComponent, EvaluacionDetalleDinamicoComponent],
+  imports: [ActionIconComponent, InstitutionalTooltipDirective, BoundedSelectComponent, DataPaginationComponent, PageSizeSelectorComponent, SortableTableHeaderComponent, CommonModule, FormsModule, FormBuilderComponent, DynamicFieldRendererComponent, MatricesRiesgosMitigacionComponent, MatricesRiesgosMonitoreoOperativoComponent, EvaluacionDetalleDinamicoComponent],
   templateUrl: './matrices-riesgos.component.html',
   styleUrl: './matrices-riesgos.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -2684,10 +2685,16 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     });
   }
 
-  seccionIncluyeComponenteVinculado(seccion: SeccionFormulario, tipo: 'controles-vinculados' | 'mitigacion-vinculada'): boolean {
+  seccionIncluyeComponenteVinculado(seccion: SeccionFormulario, tipo: 'controles-vinculados' | 'mitigacion-vinculada' | 'monitoreo-vinculado'): boolean {
     return seccion.campos.some(campo => {
       if (campo.tipo === tipo) return true;
       if (tipo === 'controles-vinculados') return campo.campoCanonicoId === 32;
+      if (tipo === 'monitoreo-vinculado') {
+        return campo.campoCanonicoId !== null
+          && campo.campoCanonicoId !== undefined
+          && campo.campoCanonicoId >= 70
+          && campo.campoCanonicoId <= 80;
+      }
       return campo.campoCanonicoId !== null
         && campo.campoCanonicoId !== undefined
         && campo.campoCanonicoId >= 40
@@ -2934,9 +2941,9 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         // formula is pending. Never replace it with a stale persisted projection.
         return calculados.encontrado ? calculados.valor : 'Pendiente';
       }
+      if (this.actualizandoCalculo()) return 'Calculando…';
       const persistidos = this.leerValorCalculado(this.evaluacionSeleccionada()?.evaDataCalcJson, campo.clave);
       if (persistidos.encontrado) return persistidos.valor;
-      if (this.actualizandoCalculo()) return 'Calculando…';
       if (this.errorCalculoPreview()) return 'Error de cálculo';
     }
 

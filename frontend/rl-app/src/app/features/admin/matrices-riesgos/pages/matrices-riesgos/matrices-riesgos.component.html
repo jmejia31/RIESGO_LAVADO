@@ -1337,6 +1337,9 @@
               @if (seccionIncluyeComponenteVinculado(seccion, 'mitigacion-vinculada')) {
                 <app-matrices-riesgos-mitigacion [evaluacionIdInicial]="evaluation.evaId" modo="planes" (persisted)="refrescarProyeccionEvaluacion()" />
               }
+              @if (seccionIncluyeComponenteVinculado(seccion, 'monitoreo-vinculado')) {
+                <app-matrices-riesgos-monitoreo-operativo [evaluacionIdInicial]="evaluation.evaId" (persisted)="refrescarProyeccionEvaluacion()" />
+              }
             }
           }
         </div>
@@ -1604,7 +1607,7 @@
             </section>
           }
           @if (seccionDinamicaActual(); as seccion) {
-            @if (!evaluacionSeleccionada() && (seccionIncluyeComponenteVinculado(seccion, 'controles-vinculados') || seccionIncluyeComponenteVinculado(seccion, 'mitigacion-vinculada'))) {
+            @if (!evaluacionSeleccionada() && (seccionIncluyeComponenteVinculado(seccion, 'controles-vinculados') || seccionIncluyeComponenteVinculado(seccion, 'mitigacion-vinculada') || seccionIncluyeComponenteVinculado(seccion, 'monitoreo-vinculado'))) {
               <p class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">Guarde el borrador para habilitar la gestión de los recursos vinculados configurados en esta sección.</p>
             }
           }

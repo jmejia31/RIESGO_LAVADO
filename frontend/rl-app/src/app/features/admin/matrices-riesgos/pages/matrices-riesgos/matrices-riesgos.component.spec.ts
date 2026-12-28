@@ -1045,8 +1045,10 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
       ...version,
       verJson: JSON.stringify({ secciones: [{ clave: 'monitoreo_dinamico', titulo: 'Monitoreo', campos: declaredFields }] })
     });
+    component.respuestas.set({});
 
     const fields = component.seccionesModal()[0].campos;
+    expect(component.seccionIncluyeComponenteVinculado(component.seccionesModal()[0], 'monitoreo-vinculado')).toBe(true);
     for (const field of fields.filter(candidate => typeof candidate.campoCanonicoId === 'number')) {
       expect(field.soloLectura).toBe(true);
       expect(field.persistirRespuesta).toBe(false);
