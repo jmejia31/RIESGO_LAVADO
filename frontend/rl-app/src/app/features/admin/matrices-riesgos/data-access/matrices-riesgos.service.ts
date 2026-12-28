@@ -677,6 +677,14 @@ export class MatricesRiesgosService {
     return this.http.delete<ApiMessage>(`${this.apiUrl}/evidencias/${id}`, this.confirmado);
   }
 
+  descargarEvidencia(id: number, inline = false): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/evidencias/${id}/archivo`, {
+      params: { inline: inline ? 'true' : 'false' },
+      responseType: 'blob',
+      context: createHttpErrorScopeContext('local')
+    });
+  }
+
   obtenerPoliticaEvidencias(): Observable<EvidenciaPoliticaDto> {
     return this.http
       .get<ApiResponse<EvidenciaPoliticaDto>>(`${environment.apiUrl}/listas/evidencias/politica`)

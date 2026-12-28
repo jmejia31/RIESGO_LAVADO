@@ -220,6 +220,9 @@ public sealed class CachedMatricesRiesgosAppService : IMatricesRiesgosAppService
     public Task<ServiceResult<EvidenciaDto>> ObtenerEvidenciaFisicaAsync(long evidenciaId) =>
         _inner.ObtenerEvidenciaFisicaAsync(evidenciaId);
 
+    public Task<ServiceResult<EvidenciaDescargaDto>> DescargarEvidenciaFisicaAsync(long evidenciaId) =>
+        _inner.DescargarEvidenciaFisicaAsync(evidenciaId);
+
     public Task<ServiceResult> VincularEvidenciaAsync(VincularEvidenciaDto dto, long usuarioId, string? ip) =>
         _inner.VincularEvidenciaAsync(dto, usuarioId, ip);
 

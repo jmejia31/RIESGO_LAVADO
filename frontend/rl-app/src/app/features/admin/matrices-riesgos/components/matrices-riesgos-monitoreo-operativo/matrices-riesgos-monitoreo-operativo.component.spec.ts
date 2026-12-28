@@ -73,6 +73,7 @@ describe('MatricesRiesgosMonitoreoOperativoComponent', () => {
       cargarEvidencia: vi.fn().mockReturnValue(of({ eviId: 44 })),
       vincularEvidencia: vi.fn().mockReturnValue(of({ success: true })),
       desvincularEvidencia: vi.fn().mockReturnValue(of({ success: true })),
+      descargarEvidencia: vi.fn().mockReturnValue(of(new Blob(['%PDF-1.4'], { type: 'application/pdf' }))),
       crearAlerta: vi.fn().mockReturnValue(of(12)),
       cambiarEstadoAlerta: vi.fn().mockReturnValue(of({ success: true })),
       registrarAutomonitoreo: vi.fn().mockReturnValue(of(13))
@@ -454,5 +455,49 @@ describe('MatricesRiesgosMonitoreoOperativoComponent', () => {
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain('Seleccione una evaluación para consultar y registrar seguimiento operativo.');
+  });
+
+  it('normaliza estadoMonitoreo en mayúsculas/etiqueta al cargar bloque 6 y expone ver/descargar evidencia', () => {
+    service['obtenerBloque6'].mockReturnValueOnce(of({
+      senalesAlerta: [],
+      estadoRiesgo: 'Nuevo',
+      observacionesArea: null,
+      observacionesUgr: null,
+      puedeEditarObservacionesArea: true,
+      puedeEditarObservacionesUgr: false,
+      controles: [{
+        controlId: 17,
+        tipo: 'DETECTIVO',
+        descripcion: 'Control de prueba',
+        estadoMonitoreo: 'REQUIERE ACTUALIZACIÓN',
+        efectividadMonitoreo: 30,
+        evidencias: [{ id: 501, nombreArchivo: 'Matriz_Riesgos (19).pdf', fechaCreacion: '2026-12-28T10:00:00Z' }]
+      }]
+    }));
+
+    const expectedOption = component.estadosControl.find(opt =>
+      opt.label.toLowerCase().includes('actualiz') || opt.value.toLowerCase().includes('actualiz')
+    );
+    component.seleccionarEvaluacion(20);
+    fixture.detectChanges();
+
+    if (expectedOption) {
+      expect(component.estadoMonitoreoDrafts[17]).toBe(expectedOption.value);
+    }
+    expect(component.efectividadMonitoreoDrafts[17]).toBe(30);
+
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue({} as Window);
+    const createUrlSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test-p14');
+    const revokeUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+
+    component.verEvidencia(501, 'Matriz_Riesgos (19).pdf');
+    expect(service['descargarEvidencia']).toHaveBeenCalledWith(501, true);
+
+    component.descargarEvidencia(501, 'Matriz_Riesgos (19).pdf');
+    expect(service['descargarEvidencia']).toHaveBeenCalledWith(501, false);
+
+    openSpy.mockRestore();
+    createUrlSpy.mockRestore();
+    revokeUrlSpy.mockRestore();
   });
 });

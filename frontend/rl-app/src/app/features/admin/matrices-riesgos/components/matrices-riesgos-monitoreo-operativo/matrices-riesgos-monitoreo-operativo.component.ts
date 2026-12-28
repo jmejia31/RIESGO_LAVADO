@@ -191,8 +191,11 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
         this.observacionesArea = datos.observacionesArea ?? '';
         this.observacionesUgr = datos.observacionesUgr ?? '';
         for (const control of datos.controles) {
-          this.estadoMonitoreoDrafts[control.controlId] = control.estadoMonitoreo ?? '';
-          this.efectividadMonitoreoDrafts[control.controlId] = control.efectividadMonitoreo;
+          this.estadoMonitoreoDrafts[control.controlId] = this.normalizarEstadoMonitoreoOption(control.estadoMonitoreo);
+          this.efectividadMonitoreoDrafts[control.controlId] =
+            control.efectividadMonitoreo === null || control.efectividadMonitoreo === undefined
+              ? null
+              : Number(control.efectividadMonitoreo);
         }
         this.cargando.set(false);
         this.cdr.markForCheck();
@@ -202,6 +205,49 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
           this.finalizarError(error, 'No se pudo cargar la información de monitoreo, controles y evidencias.');
         }
       }
+    });
+  }
+
+  private normalizarEstadoMonitoreoOption(raw: string | null | undefined): string {
+    const text = (raw ?? '').trim();
+    if (!text) return '';
+    const canon = (value: string): string =>
+      value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[_\s-]+/g, ' ').trim().toUpperCase();
+    const target = canon(text);
+    const match = this.estadosControl.find(opt => canon(opt.value) === target || canon(opt.label) === target);
+    return match ? match.value : text;
+  }
+
+  verEvidencia(evidenciaId: number, nombreArchivo: string): void {
+    if (evidenciaId <= 0 || this.operacionEnCurso()) return;
+    this.service.descargarEvidencia(evidenciaId, true).subscribe({
+      next: blob => {
+        const url = URL.createObjectURL(blob);
+        const win = window.open(url, '_blank', 'noopener,noreferrer');
+        if (!win) {
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = nombreArchivo || `evidencia-${evidenciaId}`;
+          link.click();
+        }
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      },
+      error: error => this.notificarError(this.mensajeError(error, 'No se pudo abrir la evidencia solicitada.'))
+    });
+  }
+
+  descargarEvidencia(evidenciaId: number, nombreArchivo: string): void {
+    if (evidenciaId <= 0 || this.operacionEnCurso()) return;
+    this.service.descargarEvidencia(evidenciaId, false).subscribe({
+      next: blob => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = nombreArchivo || `evidencia-${evidenciaId}`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      },
+      error: error => this.notificarError(this.mensajeError(error, 'No se pudo descargar la evidencia solicitada.'))
     });
   }
 

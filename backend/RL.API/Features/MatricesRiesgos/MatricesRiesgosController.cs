@@ -426,6 +426,39 @@ public sealed class MatricesRiesgosController : ControllerBase
         }
     }
 
+    [HttpGet("evidencias/{id:long}/archivo")]
+    [AuditRequired("Visualización o descarga de evidencia de Matriz de Riesgos")]
+    public async Task<IActionResult> DescargarEvidencia(long id, [FromQuery] bool inline = false)
+    {
+        try
+        {
+            var result = await _service.DescargarEvidenciaFisicaAsync(id);
+            if (!result.Success || result.Data is null)
+            {
+                return StatusCode(result.StatusCode, new { success = false, mensaje = result.Message });
+            }
+
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
+            bool esPrevisualizable = result.Data.ContentType.Equals("application/pdf", StringComparison.OrdinalIgnoreCase)
+                || result.Data.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
+                || result.Data.ContentType.Equals("text/plain", StringComparison.OrdinalIgnoreCase);
+
+            if (inline && esPrevisualizable)
+            {
+                string safeName = result.Data.NombreArchivo.Replace("\"", string.Empty, StringComparison.Ordinal);
+                Response.Headers["Content-Disposition"] = $"inline; filename=\"{safeName}\"";
+                return File(result.Data.Contenido, result.Data.ContentType);
+            }
+
+            return File(result.Data.Contenido, result.Data.ContentType, result.Data.NombreArchivo);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error al descargar la evidencia ID {Id}", id);
+            return Error500(ex);
+        }
+    }
+
     [HttpDelete("evidencias/{id:long}")]
     [AuditRequired("Eliminación de archivo de evidencia física huérfana")]
     public async Task<IActionResult> EliminarEvidencia(long id)

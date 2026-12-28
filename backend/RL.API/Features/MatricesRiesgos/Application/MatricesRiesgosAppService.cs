@@ -1304,6 +1304,58 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
             : ServiceResult<EvidenciaDto>.Ok(evidencia);
     }
 
+    public async Task<ServiceResult<EvidenciaDescargaDto>> DescargarEvidenciaFisicaAsync(long evidenciaId)
+    {
+        if (evidenciaId <= 0)
+            return ServiceResult<EvidenciaDescargaDto>.BadRequest("El identificador de la evidencia debe ser válido.");
+
+        EvidenciaDto? evidencia = await _repo.ObtenerEvidenciaFisicaAsync(evidenciaId);
+        if (evidencia is null)
+            return ServiceResult<EvidenciaDescargaDto>.NotFound($"No se encontró la evidencia con ID {evidenciaId}.");
+
+        string uploadsPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "App_Data", "Evidencias");
+        string nombreFisico = Path.GetFileName(evidencia.EviRuta ?? string.Empty);
+        if (string.IsNullOrWhiteSpace(nombreFisico))
+            return ServiceResult<EvidenciaDescargaDto>.NotFound("La evidencia no posee un archivo físico asociado.");
+
+        string? rutaCompleta = FileUploadPolicyValidator.ResolveSafePath(uploadsPath, nombreFisico);
+        if (rutaCompleta is null || !File.Exists(rutaCompleta))
+            return ServiceResult<EvidenciaDescargaDto>.NotFound("El archivo físico de la evidencia solicitada no está disponible.");
+
+        string nombreDescarga = Path.GetFileName(evidencia.EviNombreArchivo);
+        if (string.IsNullOrWhiteSpace(nombreDescarga))
+            nombreDescarga = nombreFisico;
+
+        byte[] contenido = await File.ReadAllBytesAsync(rutaCompleta);
+        return ServiceResult<EvidenciaDescargaDto>.Ok(new EvidenciaDescargaDto
+        {
+            NombreArchivo = nombreDescarga,
+            ContentType = ResolverMimeEvidencia(evidencia.EviExtension, nombreDescarga),
+            Contenido = contenido
+        });
+    }
+
+    private static string ResolverMimeEvidencia(string? extension, string nombreArchivo)
+    {
+        string ext = (string.IsNullOrWhiteSpace(extension) ? Path.GetExtension(nombreArchivo) : extension)
+            .Trim().TrimStart('.').ToLowerInvariant();
+        return ext switch
+        {
+            "pdf" => "application/pdf",
+            "png" => "image/png",
+            "jpg" or "jpeg" => "image/jpeg",
+            "webp" => "image/webp",
+            "gif" => "image/gif",
+            "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "xls" => "application/vnd.ms-excel",
+            "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "doc" => "application/msword",
+            "csv" => "text/csv",
+            "txt" => "text/plain",
+            _ => "application/octet-stream"
+        };
+    }
+
     public async Task<ServiceResult> VincularEvidenciaAsync(VincularEvidenciaDto dto, long usuarioId, string? ip)
     {
         if (dto.EvidenciaId <= 0 || dto.EntidadId <= 0)

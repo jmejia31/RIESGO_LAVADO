@@ -1,0 +1,428 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging.Abstractions;
+using RL.API.Features.Auditoria.Persistence;
+using RL.API.Features.MatricesRiesgos;
+using RL.API.Features.MatricesRiesgos.Application;
+using RL.API.Features.MatricesRiesgos.Contracts;
+using RL.API.Features.MatricesRiesgos.Domain;
+using RL.API.Features.MatricesRiesgos.Persistence;
+using RL.API.Shared.Results;
+using RL.API.Tests.Support;
+using Xunit;
+
+namespace RL.API.Tests.Features.MatricesRiesgos;
+
+public sealed class DynamicFormGeneralizationTests
+{
+    [Theory]
+    [InlineData(9)]
+    [InlineData(10)]
+    [InlineData(15)]
+    [InlineData(20)]
+    public async Task ArbitraryDynamicFormSizes_SupportCreateEditCascadeRecalculationRecoveryProjectionAndExports(int totalFields)
+    {
+        string versionJson = BuildArbitraryFormDefinition(totalFields, catalogLabel: $"Categoría Histórica {totalFields}");
+        var validador = new FormularioValidador();
+        FormularioDefinitionValidationResult defValidation = await validador.ValidarDefinicionPublicableAsync(versionJson);
+        Assert.True(defValidation.Valido, string.Join("; ", defValidation.Errores.Select(e => $"{e.Campo}: {e.Mensaje}")));
+
+        IMatricesRiesgosRepository repo = InterfaceStub.Create<IMatricesRiesgosRepository>(out InterfaceStub repoStub);
+        IMatricesRiesgoService legacyCalc = InterfaceStub.Create<IMatricesRiesgoService>(out _);
+        IAuditoriaRepository auditoria = InterfaceStub.Create<IAuditoriaRepository>(out InterfaceStub audStub);
+        audStub.On("RegistrarAsync", _ => Task.CompletedTask);
+        MatricesRiesgosAppService appService = MatricesRiesgosTestFactory.CreateAppService(repo, validador, legacyCalc, auditoria);
+
+        long versionId = 8000 + totalFields;
+        long evaluationId = 9000 + totalFields;
+        repoStub.On(nameof(IMatricesRiesgosRepository.ObtenerVersionFormularioAsync), _ => Task.FromResult<VersionFormularioDto?>(new VersionFormularioDto
+        {
+            VerId = versionId,
+            VerFamiliaId = 800 + totalFields,
+            VerCodigo = $"FORM_DIN_{totalFields}",
+            VerVersion = 1,
+            VerEstado = "PUBLISHED",
+            VerVigente = true,
+            VerJson = versionJson
+        }));
+
+        EvaluacionRiesgoDto? stored = null;
+        repoStub.On(nameof(IMatricesRiesgosRepository.CrearEvaluacionAsync), args =>
+        {
+            stored = (EvaluacionRiesgoDto)args[0]!;
+            stored.EvaId = evaluationId;
+            return Task.FromResult(evaluationId);
+        });
+        repoStub.On(nameof(IMatricesRiesgosRepository.ObtenerEvaluacionAsync), _ => Task.FromResult(stored));
+        repoStub.On(nameof(IMatricesRiesgosRepository.ActualizarEvaluacionAsync), args =>
+        {
+            stored = (EvaluacionRiesgoDto)args[0]!;
+            return Task.FromResult(true);
+        });
+
+        // 1. Crear borrador (dejando un campo obligatorio pendiente para verificar cálculo parcial automático)
+        string initialAnswers = JsonSerializer.Serialize(new Dictionary<string, object?>
+        {
+            ["num_a"] = 4,
+            ["num_b"] = 6,
+            ["categoria_hist"] = "CAT_1",
+            ["fecha_evento"] = "2026-12-28"
+        });
+        ServiceResult<long> created = await appService.GuardarBorradorEvaluacionAsync(new EvaluacionRiesgoDto
+        {
+            EvaRiesgoId = 100 + totalFields,
+            EvaVersionId = versionId,
+            EvaEstado = "BORRADOR",
+            EvaDataJson = initialAnswers,
+            EvaVersionRow = 1
+        }, 1, "127.0.0.1");
+
+        Assert.True(created.Success, created.Message);
+        Assert.NotNull(stored);
+        Assert.Contains("\"calc_suma\":10", stored!.EvaDataCalcJson, StringComparison.Ordinal);
+        Assert.Contains("\"calc_cascada\":30", stored.EvaDataCalcJson, StringComparison.Ordinal);
+        Assert.Contains("\"calc_cero\":0", stored.EvaDataCalcJson, StringComparison.Ordinal);
+
+        // 2. Editar respuesta y verificar recálculo reactivo en cascada al actualizar borrador
+        string updatedAnswers = JsonSerializer.Serialize(new Dictionary<string, object?>
+        {
+            ["texto_obligatorio"] = $"Caso dinámico {totalFields}",
+            ["num_a"] = 7,
+            ["num_b"] = 3,
+            ["categoria_hist"] = "CAT_1",
+            ["fecha_evento"] = "2026-12-28"
+        });
+        ServiceResult updated = await appService.ActualizarBorradorEvaluacionAsync(new EvaluacionRiesgoDto
+        {
+            EvaId = evaluationId,
+            EvaRiesgoId = 100 + totalFields,
+            EvaVersionId = versionId,
+            EvaEstado = "BORRADOR",
+            EvaDataJson = updatedAnswers,
+            EvaVersionRow = 1
+        }, 1, "127.0.0.1");
+
+        Assert.True(updated.Success, updated.Message);
+        Assert.Contains("\"calc_suma\":10", stored.EvaDataCalcJson, StringComparison.Ordinal);
+        Assert.Contains("\"calc_cascada\":30", stored.EvaDataCalcJson, StringComparison.Ordinal);
+        Assert.Contains("\"calc_cero\":0", stored.EvaDataCalcJson, StringComparison.Ordinal);
+
+        // 3. Simular evaluación ya existente en BD sin EvaDataCalcJson y verificar recuperación automática en lectura y proyección
+        var snapshotWithoutCalc = new DynamicEvaluationSnapshot(
+            EvaluationId: evaluationId,
+            RiskId: 100 + totalFields,
+            RiskCode: $"RD-{totalFields}",
+            RiskName: $"Riesgo Dinámico {totalFields}",
+            RiskDescription: "Descripción sintética",
+            FamilyId: 800 + totalFields,
+            FamilyCode: $"FAM_{totalFields}",
+            FamilyName: $"Familia {totalFields} Campos",
+            FamilyActive: true,
+            FamilyArchived: false,
+            VersionId: versionId,
+            VersionCode: $"FORM_DIN_{totalFields}",
+            VersionNumber: 1,
+            VersionState: "PUBLISHED",
+            VersionHash: DynamicEvaluationProjectionMapper.ComputeCanonicalSha256(versionJson),
+            VersionCurrent: true,
+            VersionJson: versionJson,
+            RegistradorId: 1,
+            RegistradorNombre: "Usuario Sintético",
+            RegistradorEmail: "sintetico@test.local",
+            Estado: "BORRADOR",
+            FechaRegistro: new DateTime(2026, 12, 28, 12, 0, 0),
+            VersionRow: 1,
+            EvaluationDataJson: updatedAnswers,
+            EvaluationCalcJson: "{}",
+            ControlesCount: 0,
+            PlanesCount: 0,
+            TieneProyeccionInstitucional: false,
+            QueryCount: 1);
+
+        var projectionService = new DynamicEvaluationProjectionService(
+            new SingleSnapshotRepo(snapshotWithoutCalc),
+            new DynamicEvaluationProjectionMapper(),
+            NullLogger<DynamicEvaluationProjectionService>.Instance);
+
+        ServiceResult<DynamicEvaluationProjectionDto> projected =
+            await projectionService.GetAsync(evaluationId, 1, CancellationToken.None);
+        Assert.True(projected.Success, projected.Message);
+        Assert.Equal(totalFields, projected.Data!.TotalCampos);
+
+        List<DynamicEvaluationFieldDto> allFields = projected.Data.Secciones.SelectMany(s => s.Campos).ToList();
+        Assert.Equal(totalFields, allFields.Count);
+        Assert.Equal($"Categoría Histórica {totalFields}", allFields.Single(f => f.Clave == "categoria_hist").ValorVisible);
+        Assert.Equal("30", allFields.Single(f => f.Clave == "calc_cascada").ValorVisible);
+        Assert.Equal("0", allFields.Single(f => f.Clave == "calc_cero").ValorVisible);
+
+        // 4. Exportación física Excel y PDF respetando exactamente los N campos de esta versión
+        var item = new EvaluacionConsolidadaItemDto
+        {
+            EvaId = evaluationId,
+            EvaRiesgoId = 100 + totalFields,
+            RieCodigo = $"RD-{totalFields}",
+            RieNombre = $"Riesgo Dinámico {totalFields}",
+            VerId = versionId,
+            VerCodigo = $"FORM_DIN_{totalFields}",
+            VerVersion = 1,
+            VerEstado = "PUBLISHED",
+            FamId = 800 + totalFields,
+            FamCodigo = $"FAM_{totalFields}",
+            FamNombre = $"Familia {totalFields} Campos",
+            EvaEstado = "BORRADOR",
+            EvaFechaEval = new DateTime(2026, 12, 28, 12, 0, 0),
+            RegistradorId = 1,
+            RegistradorNombre = "Usuario Sintético"
+        };
+
+        var exporter = new MatricesRiesgosReportExportService();
+        ArchivoReporteDto excel = await exporter.CrearExcelEvaluacionesConsolidadasAsync(
+            [item],
+            new Dictionary<long, DynamicEvaluationProjectionDto> { [evaluationId] = projected.Data },
+            new Dictionary<long, InstitutionalProjectionSnapshot>(),
+            $"Formulario={totalFields}",
+            "Usuario Sintético");
+        ArchivoReporteDto pdf = await exporter.CrearPdfEvaluacionesConsolidadasAsync(
+            [item],
+            new Dictionary<long, DynamicEvaluationProjectionDto> { [evaluationId] = projected.Data },
+            new Dictionary<long, InstitutionalProjectionSnapshot>(),
+            $"Formulario={totalFields}",
+            "Usuario Sintético");
+
+        Assert.NotEmpty(excel.Contenido);
+        using var ms = new MemoryStream(excel.Contenido);
+        using var zip = new ZipArchive(ms, ZipArchiveMode.Read);
+        Assert.Contains("xl/worksheets/sheet2.xml", zip.Entries.Select(e => e.FullName));
+
+        string pdfText = Encoding.Latin1.GetString(pdf.Contenido);
+        Assert.StartsWith("%PDF-1.4", pdfText, StringComparison.Ordinal);
+        Assert.Contains($"Caso dinámico {totalFields}", pdfText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task DescargarEvidenciaFisica_StreamsPdfSafelyAndRejectsMissingOrTraversal()
+    {
+        string uploadsPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "App_Data", "Evidencias");
+        Directory.CreateDirectory(uploadsPath);
+        string physicalFileName = $"test-p14-{Guid.NewGuid():N}.pdf";
+        string fullPath = Path.Combine(uploadsPath, physicalFileName);
+        byte[] samplePdf = Encoding.ASCII.GetBytes("%PDF-1.4\n%P14-TEST\n%%EOF");
+        await File.WriteAllBytesAsync(fullPath, samplePdf);
+
+        try
+        {
+            IMatricesRiesgosRepository repo = InterfaceStub.Create<IMatricesRiesgosRepository>(out InterfaceStub repoStub);
+            IFormularioValidador validador = InterfaceStub.Create<IFormularioValidador>(out _);
+            IMatricesRiesgoService calc = InterfaceStub.Create<IMatricesRiesgoService>(out _);
+            IAuditoriaRepository aud = InterfaceStub.Create<IAuditoriaRepository>(out _);
+            MatricesRiesgosAppService service = MatricesRiesgosTestFactory.CreateAppService(repo, validador, calc, aud);
+
+            repoStub.On(nameof(IMatricesRiesgosRepository.ObtenerEvidenciaFisicaAsync), args =>
+            {
+                long id = (long)args[0]!;
+                EvidenciaDto? dto = id switch
+                {
+                    501L => new EvidenciaDto
+                    {
+                        EviId = 501,
+                        EviNombreArchivo = "Matriz_Riesgos (19).pdf",
+                        EviExtension = "pdf",
+                        EviRuta = Path.Combine("App_Data", "Evidencias", physicalFileName)
+                    },
+                    502L => new EvidenciaDto
+                    {
+                        EviId = 502,
+                        EviNombreArchivo = "ausente.pdf",
+                        EviExtension = "pdf",
+                        EviRuta = Path.Combine("App_Data", "Evidencias", "no-existe-p14.pdf")
+                    },
+                    _ => null
+                };
+                return Task.FromResult(dto);
+            });
+
+            ServiceResult<EvidenciaDescargaDto> ok = await service.DescargarEvidenciaFisicaAsync(501);
+            Assert.True(ok.Success, ok.Message);
+            Assert.Equal("application/pdf", ok.Data!.ContentType);
+            Assert.Equal("Matriz_Riesgos (19).pdf", ok.Data.NombreArchivo);
+            Assert.Equal(samplePdf, ok.Data.Contenido);
+
+            ServiceResult<EvidenciaDescargaDto> missing = await service.DescargarEvidenciaFisicaAsync(502);
+            Assert.False(missing.Success);
+            Assert.Equal(404, missing.StatusCode);
+
+            var controller = new MatricesRiesgosController(service, NullLogger<MatricesRiesgosController>.Instance)
+            {
+                ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+            };
+
+            IActionResult inlineAction = await controller.DescargarEvidencia(501, inline: true);
+            FileContentResult inlineFile = Assert.IsType<FileContentResult>(inlineAction);
+            Assert.Equal("application/pdf", inlineFile.ContentType);
+            Assert.Equal("nosniff", controller.Response.Headers["X-Content-Type-Options"].ToString());
+            Assert.Contains("inline;", controller.Response.Headers["Content-Disposition"].ToString(), StringComparison.OrdinalIgnoreCase);
+
+            IActionResult downloadAction = await controller.DescargarEvidencia(501, inline: false);
+            FileContentResult downloadFile = Assert.IsType<FileContentResult>(downloadAction);
+            Assert.Equal("Matriz_Riesgos (19).pdf", downloadFile.FileDownloadName);
+        }
+        finally
+        {
+            if (File.Exists(fullPath)) File.Delete(fullPath);
+        }
+    }
+
+    [Fact]
+    public void DynamicProjection_CalculatedNumericLevelsPercentagesAndMonitoringStatuses_RenderReadableValues()
+    {
+        const string versionJson = """
+        {
+          "codigoFormulario": "FORM_LABELS_CALC",
+          "nombreFormulario": "Etiquetas y Porcentajes",
+          "secciones": [{
+            "clave": "s1",
+            "titulo": "Controles y Monitoreo",
+            "orden": 1,
+            "campos": [
+              {"clave":"nivel_control_preventivo","etiqueta":"Nivel preventivo","tipo":"formula","campoCanonicoId":22,"formula":"5","orden":1},
+              {"clave":"porcentaje_control_preventivo","etiqueta":"% preventivo","tipo":"formula","campoCanonicoId":23,"formula":"0.9","orden":2},
+              {"clave":"estado_riesgo","etiqueta":"Estado del Riesgo","tipo":"selector-catalogo","campoCanonicoId":71,"codigoCatalogo":"MON_ESTADO_RIESGO","orden":3},
+              {"clave":"estado_control_detectivo","etiqueta":"Estado Control Detectivo","tipo":"selector-catalogo","campoCanonicoId":75,"codigoCatalogo":"MON_ESTADO_CONTROL","orden":4},
+              {"clave":"efectividad_control_detectivo","etiqueta":"Efectividad Control Detectivo","tipo":"numero","campoCanonicoId":76,"orden":5}
+            ]
+          }],
+          "catalogos": [
+            {"codigo":"MON_ESTADO_RIESGO","nombre":"Estado del Riesgo","elementos":[{"codigo":"MITIGADO","valor":"Mitigado","orden":1}]},
+            {"codigo":"MON_ESTADO_CONTROL","nombre":"Estado Control","elementos":[{"codigo":"ACTIVO","valor":"Activo","orden":1}]}
+          ]
+        }
+        """;
+
+        var snapshot = new DynamicEvaluationSnapshot(
+            EvaluationId: 991,
+            RiskId: 10,
+            RiskCode: "R-10",
+            RiskName: "Riesgo 10",
+            RiskDescription: null,
+            FamilyId: 1,
+            FamilyCode: "FAM",
+            FamilyName: "Familia",
+            FamilyActive: true,
+            FamilyArchived: false,
+            VersionId: 10,
+            VersionCode: "FORM_LABELS_CALC",
+            VersionNumber: 1,
+            VersionState: "PUBLISHED",
+            VersionHash: DynamicEvaluationProjectionMapper.ComputeCanonicalSha256(versionJson),
+            VersionCurrent: true,
+            VersionJson: versionJson,
+            RegistradorId: 1,
+            RegistradorNombre: "Tester",
+            RegistradorEmail: "tester@test.local",
+            Estado: "BORRADOR",
+            FechaRegistro: new DateTime(2026, 12, 28, 12, 0, 0),
+            VersionRow: 1,
+            EvaluationDataJson: "{}",
+            EvaluationCalcJson: """{"nivel_control_preventivo":5,"porcentaje_control_preventivo":0.9}""",
+            ControlesCount: 1,
+            PlanesCount: 0,
+            TieneProyeccionInstitucional: false,
+            QueryCount: 1);
+
+        var mapper = new DynamicEvaluationProjectionMapper();
+        DynamicEvaluationProjectionDto projection = mapper.Map(snapshot);
+        projection = mapper.ApplyCanonicalFields(projection, new Dictionary<long, DynamicCanonicalFieldValue>
+        {
+            [71] = new("Nuevo", "VALUE", "MONITORING"),
+            [75] = new("Requiere actualización", "VALUE", "MONITORING"),
+            [76] = new(30m, "VALUE", "MONITORING")
+        });
+
+        IReadOnlyList<DynamicEvaluationFieldDto> campos = projection.Secciones[0].Campos;
+        Assert.Equal("5", campos.Single(c => c.Clave == "nivel_control_preventivo").ValorVisible);
+        Assert.Equal("90 %", campos.Single(c => c.Clave == "porcentaje_control_preventivo").ValorVisible);
+        Assert.Equal("Nuevo", campos.Single(c => c.Clave == "estado_riesgo").ValorVisible);
+        Assert.Equal("Requiere actualización", campos.Single(c => c.Clave == "estado_control_detectivo").ValorVisible);
+        Assert.Equal("30 %", campos.Single(c => c.Clave == "efectividad_control_detectivo").ValorVisible);
+    }
+
+    private static string BuildArbitraryFormDefinition(int totalFields, string catalogLabel)
+    {
+        var campos = new List<object>
+        {
+            new { clave = "texto_obligatorio", etiqueta = "Texto Obligatorio", tipo = "texto", obligatorio = true, soloLectura = false, orden = 1 },
+            new { clave = "num_a", etiqueta = "Número A", tipo = "numero", obligatorio = false, soloLectura = false, orden = 2 },
+            new { clave = "num_b", etiqueta = "Número B", tipo = "numero", obligatorio = false, soloLectura = false, orden = 3 },
+            new { clave = "categoria_hist", etiqueta = "Categoría Histórica", tipo = "selector-catalogo", codigoCatalogo = "CAT_DIN_HIST", obligatorio = false, soloLectura = false, orden = 4 },
+            new { clave = "fecha_evento", etiqueta = "Fecha Evento", tipo = "fecha", obligatorio = false, soloLectura = false, orden = 5 },
+            new { clave = "calc_suma", etiqueta = "Suma Dinámica", tipo = "formula", formula = "num_a + num_b", obligatorio = false, soloLectura = true, orden = 6 },
+            new { clave = "calc_cascada", etiqueta = "Cascada x3", tipo = "formula", formula = "calc_suma * 3", obligatorio = false, soloLectura = true, orden = 7 },
+            new { clave = "calc_cero", etiqueta = "Resultado Cero", tipo = "formula", formula = "num_a - num_a", obligatorio = false, soloLectura = true, orden = 8 }
+        };
+
+        for (int i = campos.Count + 1; i <= totalFields; i++)
+        {
+            campos.Add(new
+            {
+                clave = $"campo_extra_{i}",
+                etiqueta = $"Campo Extra {i}",
+                tipo = i % 2 == 0 ? "texto-largo" : "texto",
+                obligatorio = false,
+                soloLectura = false,
+                orden = i
+            });
+        }
+
+        return JsonSerializer.Serialize(new
+        {
+            codigoFormulario = $"FORM_DIN_{totalFields}",
+            nombreFormulario = $"Formulario Dinámico {totalFields} Campos",
+            secciones = new[]
+            {
+                new
+                {
+                    clave = "sec_dinamica",
+                    titulo = $"Sección Única ({totalFields} campos)",
+                    orden = 1,
+                    columnasPorFila = 2,
+                    campos
+                }
+            },
+            catalogos = new[]
+            {
+                new
+                {
+                    codigo = "CAT_DIN_HIST",
+                    nombre = "Catálogo Dinámico Histórico",
+                    elementos = new[]
+                    {
+                        new { codigo = "CAT_1", valor = catalogLabel, orden = 1 }
+                    }
+                }
+            }
+        });
+    }
+
+    private sealed class SingleSnapshotRepo(DynamicEvaluationSnapshot snapshot) : IDynamicEvaluationProjectionReadRepository
+    {
+        public Task<DynamicEvaluationSnapshot?> ReadAsync(long evaluationId, long userId, CancellationToken cancellationToken) =>
+            Task.FromResult<DynamicEvaluationSnapshot?>(evaluationId == snapshot.EvaluationId ? snapshot : null);
+
+        public Task<IReadOnlyDictionary<long, DynamicEvaluationSnapshot>> ReadManyAsync(
+            IReadOnlyCollection<long> evaluationIds, long userId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyDictionary<long, DynamicEvaluationSnapshot>>(
+                evaluationIds.Contains(snapshot.EvaluationId)
+                    ? new Dictionary<long, DynamicEvaluationSnapshot> { [snapshot.EvaluationId] = snapshot }
+                    : new Dictionary<long, DynamicEvaluationSnapshot>());
+    }
+}

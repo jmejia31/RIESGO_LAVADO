@@ -201,9 +201,7 @@ public sealed class DynamicEvaluationProjectionMapper
                         ? field with
                         {
                             Valor = value.Value,
-                            ValorVisible = value.Source == "MONITORING" && value.State == "OPERATIONAL_PENDING"
-                                ? value.Value as string
-                                : null,
+                            ValorVisible = ResolveCanonicalVisibleValue(value),
                             Estado = value.State,
                             Origen = value.Source
                         }
@@ -212,6 +210,27 @@ public sealed class DynamicEvaluationProjectionMapper
             .ToArray();
 
         return projection with { Secciones = sections };
+    }
+
+    private static string? ResolveCanonicalVisibleValue(DynamicCanonicalFieldValue value)
+    {
+        if (!string.Equals(value.Source, "MONITORING", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        if (value.Value is string text && !string.IsNullOrWhiteSpace(text))
+        {
+            return text;
+        }
+
+        if (value.Value is decimal or int or long or double)
+        {
+            decimal numeric = Convert.ToDecimal(value.Value, CultureInfo.InvariantCulture);
+            return $"{Math.Round(numeric, 2, MidpointRounding.AwayFromZero).ToString("0.##", CultureInfo.InvariantCulture)} %";
+        }
+
+        return null;
     }
 
     private static void ValidateVersionHash(string versionJson, string expectedHash, long versionId)
@@ -252,9 +271,13 @@ public sealed class DynamicEvaluationProjectionMapper
         string cardinalidad = ResolveCardinality(campoEl, tipo);
         long? campoCanonicoId = ResolveCanonicalFieldId(campoEl, clave, campoId);
         string etiqueta = ResolveVisibleLabel(etiquetaDeclarada, clave, campoId, campoCanonicoId);
-        bool esCampoCatalogoCanonico = campoCanonicoId.HasValue
+        bool esCampoCatalogoCanonico = !esCalculado
+            && campoCanonicoId.HasValue
             && CampoCanonicoRegistry.TryGet(campoCanonicoId.Value, out CampoCanonicoRegistro? campoCanonico)
             && string.Equals(campoCanonico?.TipoDato, "CATALOG", StringComparison.OrdinalIgnoreCase);
+        bool esPorcentajeCanonico = campoCanonicoId.HasValue
+            && CampoCanonicoRegistry.TryGet(campoCanonicoId.Value, out CampoCanonicoRegistro? campoPct)
+            && string.Equals(campoPct?.TipoDato, "PERCENTAGE", StringComparison.OrdinalIgnoreCase);
         string? catalogoCodigoDeclarado = ReadString(campoEl, "codigoCatalogo")
             ?? ReadString(campoEl, "catalogoCodigo")
             ?? ReadString(campoEl, "catalogo");
@@ -342,7 +365,9 @@ public sealed class DynamicEvaluationProjectionMapper
             catalog,
             catalogoCodigo,
             campoEl,
-            esSeleccionCanonica);
+            esSeleccionCanonica,
+            esCalculado,
+            esPorcentajeCanonico);
 
         return new DynamicEvaluationFieldDto(
             CampoId: campoId,
@@ -363,6 +388,24 @@ public sealed class DynamicEvaluationProjectionMapper
             CatalogoCodigo: catalog?.Codigo ?? catalogoCodigo,
             CatalogoRevisionId: catalog?.RevisionId,
             CatalogoNombre: catalog?.Nombre);
+    }
+
+    private static string FormatNumericDisplay(object numeric, bool esPorcentajeCanonico)
+    {
+        decimal value = Convert.ToDecimal(numeric, CultureInfo.InvariantCulture);
+        if (esPorcentajeCanonico && Math.Abs(value) <= 1m)
+        {
+            decimal pct = Math.Round(value * 100m, 2, MidpointRounding.AwayFromZero);
+            return $"{pct.ToString("0.##", CultureInfo.InvariantCulture)} %";
+        }
+
+        decimal rounded = Math.Round(value, 6, MidpointRounding.AwayFromZero);
+        if (Math.Abs(value - rounded) < 0.0000000001m)
+        {
+            return rounded.ToString("0.######", CultureInfo.InvariantCulture);
+        }
+
+        return Convert.ToString(numeric, CultureInfo.InvariantCulture) ?? "0";
     }
 
     private static string ResolveVisibleLabel(string declaredLabel, string stableKey, string fieldId, long? canonicalFieldId)
@@ -392,9 +435,11 @@ public sealed class DynamicEvaluationProjectionMapper
         HistoricalCatalog? catalog,
         string? catalogoCodigo,
         JsonElement campoEl,
-        bool esSeleccionCanonica)
+        bool esSeleccionCanonica,
+        bool esCalculado = false,
+        bool esPorcentajeCanonico = false)
     {
-        bool isSelectionField = esSeleccionCanonica || IsSelectionField(tipo, catalog, catalogoCodigo, campoEl);
+        bool isSelectionField = !esCalculado && (esSeleccionCanonica || IsSelectionField(tipo, catalog, catalogoCodigo, campoEl));
 
         switch (raw.ValueKind)
         {
@@ -413,8 +458,8 @@ public sealed class DynamicEvaluationProjectionMapper
                 object numeric = raw.TryGetInt64(out long l)
                     ? l
                     : raw.TryGetDecimal(out decimal d) ? d : raw.GetDouble();
-                string rawText = Convert.ToString(numeric, CultureInfo.InvariantCulture) ?? "0";
-                string? label = ResolveCatalogLabel(rawText, catalog, campoEl);
+                string rawText = FormatNumericDisplay(numeric, esPorcentajeCanonico);
+                string? label = esCalculado ? null : ResolveCatalogLabel(Convert.ToString(numeric, CultureInfo.InvariantCulture) ?? "0", catalog, campoEl);
                 string display = label ?? (isSelectionField ? UnknownCatalogLabel : rawText);
                 return (numeric, display, "VALUE");
             }
