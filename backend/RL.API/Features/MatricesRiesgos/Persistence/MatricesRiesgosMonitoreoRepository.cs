@@ -184,7 +184,13 @@ public sealed class MatricesRiesgosMonitoreoRepository : IMatricesRiesgosMonitor
         await conn.OpenAsync();
         const string sql = @"
             SELECT c.CON_ID, c.CON_TIPO, c.CON_DESCRIPCION, c.CON_ESTADO_MONITOREO,
-                   c.CON_EFECTIVIDAD_MONITOREO, e.EVI_ID, e.EVI_NOMBRE_ARCHIVO, e.EVI_FECHA_CREACION
+                   COALESCE(
+                       c.CON_EFECTIVIDAD_MONITOREO,
+                       (SELECT MAX(ec.ECO_EFECTIVIDAD) KEEP (DENSE_RANK LAST ORDER BY ec.ECO_ID)
+                          FROM RL_MR_EVALUACIONES_CONTROL ec
+                         WHERE ec.ECO_CONTROL_ID = c.CON_ID)
+                   ) AS CON_EFECTIVIDAD_MONITOREO,
+                   e.EVI_ID, e.EVI_NOMBRE_ARCHIVO, e.EVI_FECHA_CREACION
               FROM RL_MR_CONTROLES_RIESGO c
               LEFT JOIN RL_MR_EVIDENCIAS_VINCULOS v
                 ON v.EVV_TIPO_ENTIDAD = 'CONTROL' AND v.EVV_ENTIDAD_ID = c.CON_ID

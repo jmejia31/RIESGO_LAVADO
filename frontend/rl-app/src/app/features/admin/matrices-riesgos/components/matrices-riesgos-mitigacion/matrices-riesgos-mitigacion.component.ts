@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, In
 import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
+import { MatricesRiesgosSyncService } from '../../data-access/matrices-riesgos-sync.service';
 import { normalizarMojibakeVisibleUtf8 } from '../../utils/text-encoding.util';
 import { EstadoEvaluacionCatalogoDto, EvaluacionRiesgoDto, EvaluacionRiesgoResumenDto } from '../../models/matrices-riesgos.models';
 import {
@@ -33,6 +34,7 @@ import { mensajeUsuarioSeguro } from '../../../../../shared/notification/user-me
 })
 export class MatricesRiesgosMitigacionComponent implements OnChanges, OnInit {
   private readonly service = inject(MatricesRiesgosService);
+  private readonly sync = inject(MatricesRiesgosSyncService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly confirmation = inject(InstitutionalConfirmationService);
   private readonly notification = inject(InstitutionalNotificationService);
@@ -270,6 +272,7 @@ export class MatricesRiesgosMitigacionComponent implements OnChanges, OnInit {
         this.guardando.set(false);
         this.persisted.emit();
         if (evaluacionId !== this.evaluacionId) return;
+        this.sync.notifyChange('controles', evaluacionId);
         this.notificarExito(controlId > 0 ? 'Control actualizado correctamente.' : 'Control creado correctamente.');
         this.cerrarModalControlForzado();
         this.cargarMitigacion();
@@ -337,6 +340,7 @@ export class MatricesRiesgosMitigacionComponent implements OnChanges, OnInit {
         if (evaluacionId !== this.evaluacionId || controlId !== this.controlSeleccionadoId) return;
         this.efectividad = 0;
         this.comentarioEfectividad = '';
+        this.sync.notifyChange('controles', evaluacionId);
         this.notificarExito('Efectividad del control registrada correctamente.');
         this.cargarEvaluacionesControl(controlId);
         this.modalEfectividadAbierto.set(false);
@@ -422,6 +426,7 @@ export class MatricesRiesgosMitigacionComponent implements OnChanges, OnInit {
         this.guardando.set(false);
         this.persisted.emit();
         if (evaluacionId !== this.evaluacionId) return;
+        this.sync.notifyChange('mitigacion', evaluacionId);
         this.notificarExito(planId > 0 ? 'Plan actualizado correctamente.' : 'Plan creado correctamente.');
         this.cerrarModalPlanForzado();
         this.cargarMitigacion();
@@ -530,6 +535,7 @@ export class MatricesRiesgosMitigacionComponent implements OnChanges, OnInit {
         this.guardando.set(false);
         this.persisted.emit();
         if (evaluacionId !== this.evaluacionId) return;
+        this.sync.notifyChange('mitigacion', evaluacionId);
         this.notificarExito(actividadId > 0 ? 'Actividad actualizada correctamente.' : 'Actividad creada correctamente.');
         this.cerrarModalActividadForzado();
         this.cargarMitigacion();

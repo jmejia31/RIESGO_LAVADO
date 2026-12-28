@@ -83,6 +83,7 @@ import { PageSizeSelectorComponent } from '../../../../../shared/components/page
 import { SortableTableHeaderComponent, SortDirection } from '../../../../../shared/components/sortable-table-header/sortable-table-header.component';
 import { ReportPreviewService } from '../../../../../shared/report-preview/report-preview.service';
 import { mensajeUsuarioSeguro } from '../../../../../shared/notification/user-message.util';
+import { MatricesRiesgosSyncService } from '../../data-access/matrices-riesgos-sync.service';
 import { MatricesRiesgosMitigacionComponent } from '../../components/matrices-riesgos-mitigacion/matrices-riesgos-mitigacion.component';
 import { MatricesRiesgosMonitoreoOperativoComponent } from '../../components/matrices-riesgos-monitoreo-operativo/matrices-riesgos-monitoreo-operativo.component';
 import { EvaluacionDetalleDinamicoComponent } from '../../components/evaluacion-detalle-dinamico/evaluacion-detalle-dinamico.component';
@@ -684,16 +685,20 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     return [];
   });
 
+  private readonly sync = inject(MatricesRiesgosSyncService);
+  private syncSubscription: Subscription | null = null;
+
   private aplicarContratoOperativoCampos(secciones: SeccionFormulario[]): SeccionFormulario[] {
     return secciones.map(seccion => ({
       ...seccion,
       campos: seccion.campos.map(campo => {
         const canonico = obtenerCampoCanonico(campo.campoCanonicoId);
-        if (canonico?.modo !== 'OPERATIONAL') return campo;
+        const esObservacionMonitoreo = campo.campoCanonicoId === 81 || campo.campoCanonicoId === 82;
+        if (canonico?.modo !== 'OPERATIONAL' && !esObservacionMonitoreo) return campo;
 
-        // Operational values keep their exact version field key, but are read
-        // from monitoring/evidence projections and cannot be submitted as
-        // evaluation answers.
+        // Operational values (70-80) and permission-gated monitoring observations (81-82)
+        // keep their exact version field key, are projected from monitoring/evidence tables,
+        // and are edited exclusively through their authorized operational panel.
         return { ...campo, obligatorio: false, soloLectura: true, persistirRespuesta: false };
       })
     }));
@@ -791,6 +796,20 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     if (typeof window !== 'undefined') {
       window.addEventListener('storage', this.onSessionScopeStorageChange);
     }
+    this.syncSubscription = this.sync.changes$.subscribe(event => {
+      if (event.source === 'evaluacion') return;
+      const selectedId = this.evaluacionSeleccionada()?.evaId;
+      if (selectedId && (!event.evaluationId || event.evaluationId === selectedId)) {
+        const projectionRequest = this.solicitarProyeccion(selectedId);
+        projectionRequest?.subscribe({
+          next: projection => this.proyeccionEvaluacion.set(projection),
+          error: () => { /* Silent background sync; keep current view intact */ }
+        });
+      }
+      if (this.tab() === 'evaluaciones' && this.evaluacionesInicializadas()) {
+        this.cargarEvaluaciones();
+      }
+    });
     this.cargarCatalogoEstadosEvaluacion();
     this.cargarFamilias();
     this.cargarRiesgos();
@@ -836,6 +855,8 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.secuenciaExportacionConsolidado++;
     this.calculoPreviewSubscription?.unsubscribe();
     this.calculoPreviewSubscription = null;
+    this.syncSubscription?.unsubscribe();
+    this.syncSubscription = null;
     this.suscripcionEvaluaciones?.unsubscribe();
     this.suscripcionEvaluaciones = null;
     this.suscripcionConsolidado?.unsubscribe();
@@ -2885,6 +2906,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.controlesVinculadosRevision.update(value => value + 1);
     const evaluationId = this.evaluacionSeleccionada()?.evaId;
     if (!evaluationId) return;
+    this.sync.notifyChange('controles', evaluationId);
     this.cargandoProyeccionEvaluacion.set(true);
     const projectionRequest = this.solicitarProyeccion(evaluationId);
     if (!projectionRequest) {

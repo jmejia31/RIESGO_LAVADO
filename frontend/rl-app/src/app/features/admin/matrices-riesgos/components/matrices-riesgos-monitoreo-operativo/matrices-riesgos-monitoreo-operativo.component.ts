@@ -1,6 +1,8 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output, SimpleChanges, inject, signal } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { Subscription } from 'rxjs';
+import { MatricesRiesgosSyncService } from '../../data-access/matrices-riesgos-sync.service';
 import { FormsModule } from '@angular/forms';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
 import { EstadoEvaluacionCatalogoDto, EvaluacionRiesgoDto, EvaluacionRiesgoResumenDto } from '../../models/matrices-riesgos.models';
@@ -35,10 +37,12 @@ import { mensajeUsuarioSeguro } from '../../../../../shared/notification/user-me
 })
 export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, OnInit, OnDestroy {
   private readonly service = inject(MatricesRiesgosService);
+  private readonly sync = inject(MatricesRiesgosSyncService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly confirmation = inject(InstitutionalConfirmationService);
   private readonly notification = inject(InstitutionalNotificationService);
+  private syncSubscription: Subscription | null = null;
 
   @Input() evaluaciones: Array<EvaluacionRiesgoDto | EvaluacionRiesgoResumenDto> = [];
   @Input() evaluacionIdInicial: number | null = null;
@@ -127,6 +131,13 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
     } else {
       this.cargarResumen();
     }
+    this.syncSubscription = this.sync.changes$.subscribe(event => {
+      if (this.evaluacionId > 0
+        && event.source !== 'monitoreo'
+        && (!event.evaluationId || event.evaluationId === this.evaluacionId)) {
+        this.cargarBloque6(this.evaluacionId);
+      }
+    });
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -227,6 +238,8 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
   }
 
   ngOnDestroy(): void {
+    this.syncSubscription?.unsubscribe();
+    this.syncSubscription = null;
     this.liberarVistaPreviaObjectUrl();
   }
 
@@ -326,10 +339,11 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
       next: () => {
         this.guardando.set(false);
         this.persisted.emit();
+        this.sync.notifyChange('monitoreo', evaluacionId);
         if (evaluacionId !== this.evaluacionId) return;
         this.notificarExito('Seguimiento del control actualizado.');
         this.cargarBloque6(evaluacionId);
-        this.service.obtenerProyeccionDinamicaEvaluacion(evaluacionId).subscribe({ next: () => undefined, error: error => { if (evaluacionId === this.evaluacionId) this.finalizarGuardadoError(error, 'No se pudo confirmar la proyección de la versión del formulario.'); } });
+        this.service.obtenerProyeccionDinamicaEvaluacion(evaluacionId).subscribe({ next: () => undefined, error: () => undefined });
       },
       error: error => {
         this.guardando.set(false);
@@ -364,10 +378,11 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
       next: () => {
         this.guardando.set(false);
         this.persisted.emit();
+        this.sync.notifyChange('monitoreo', evaluacionId);
         if (evaluacionId !== this.evaluacionId) return;
         this.notificarExito(`Observaciones ${tipo === 'area' ? 'del Área' : 'UGR'} guardadas.`);
         this.cargarBloque6(evaluacionId);
-        this.service.obtenerProyeccionDinamicaEvaluacion(evaluacionId).subscribe({ next: () => undefined, error: error => { if (evaluacionId === this.evaluacionId) this.finalizarGuardadoError(error, 'No se pudo confirmar la proyección de la versión del formulario.'); } });
+        this.service.obtenerProyeccionDinamicaEvaluacion(evaluacionId).subscribe({ next: () => undefined, error: () => undefined });
       },
       error: error => {
         this.guardando.set(false);
@@ -394,10 +409,11 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
             return actualizados;
           });
           this.persisted.emit();
+          this.sync.notifyChange('monitoreo', evaluacionId);
           if (evaluacionId !== this.evaluacionId) return;
           this.notificarExito('Evidencia cargada y vinculada al control.');
           this.cargarBloque6(evaluacionId);
-          this.service.obtenerProyeccionDinamicaEvaluacion(evaluacionId).subscribe({ next: () => undefined, error: error => { if (evaluacionId === this.evaluacionId) this.finalizarGuardadoError(error, 'No se pudo confirmar la proyección de la versión del formulario.'); } });
+          this.service.obtenerProyeccionDinamicaEvaluacion(evaluacionId).subscribe({ next: () => undefined, error: () => undefined });
         },
         error: error => this.finalizarGuardadoError(error, 'El archivo se cargó, pero no se pudo vincular al control.')
       }),
@@ -554,6 +570,7 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
       next: () => {
         this.guardando.set(false);
         this.persisted.emit();
+        this.sync.notifyChange('monitoreo', evaluacionId);
         if (evaluacionId !== this.evaluacionId) return;
         this.monEstadoRiesgo = '';
         this.monEstadoControles = '';

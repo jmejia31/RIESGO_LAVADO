@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
+import { MatricesRiesgosSyncService } from '../../data-access/matrices-riesgos-sync.service';
 import { MatricesRiesgosMonitoreoOperativoComponent } from './matrices-riesgos-monitoreo-operativo.component';
 import { SenalAlertaDto } from '../../models/matrices-riesgos-fase11.models';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
@@ -507,5 +508,39 @@ describe('MatricesRiesgosMonitoreoOperativoComponent', () => {
     openSpy.mockRestore();
     createUrlSpy.mockRestore();
     revokeUrlSpy.mockRestore();
+  });
+
+  it('sincroniza Bloque 6 automáticamente al recibir cambios desde Controles o Mitigación sin F5', () => {
+    const sync = TestBed.inject(MatricesRiesgosSyncService);
+    component.seleccionarEvaluacion(20);
+    service['obtenerBloque6'].mockClear();
+
+    sync.notifyChange('controles', 20);
+    expect(service['obtenerBloque6']).toHaveBeenCalledWith(20);
+  });
+
+  it('no muestra error contradictorio si la evidencia se cargó y vinculó pero falla el refresco secundario de proyección', () => {
+    service['obtenerProyeccionDinamicaEvaluacion'].mockReturnValue(throwError(() => new Error('timeout secundario')));
+    component.seleccionarEvaluacion(20);
+    notification.notify.mockClear();
+
+    const control = {
+      controlId: 18,
+      tipo: 'DETECTIVO',
+      descripcion: 'Control 18',
+      estadoMonitoreo: 'EN_PROCESO',
+      efectividadMonitoreo: 30,
+      evidencias: []
+    };
+    const file = new File(['%PDF-1.4'], 'evidencia-test.pdf', { type: 'application/pdf' });
+    component.cargarEvidencia(control, [file]);
+
+    expect(service['cargarEvidencia']).toHaveBeenCalled();
+    expect(service['vincularEvidencia']).toHaveBeenCalledWith(44, 20, 18);
+    expect(notification.notify).toHaveBeenCalledWith(expect.objectContaining({
+      icon: 'success',
+      title: 'Operación completada'
+    }));
+    expect(notification.notify).not.toHaveBeenCalledWith(expect.objectContaining({ icon: 'error' }));
   });
 });

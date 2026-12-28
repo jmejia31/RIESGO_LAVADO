@@ -189,17 +189,39 @@ public sealed class DynamicFormGeneralizationTests
             FechaRegistro = new DateTime(2026, 12, 28, 12, 0, 0)
         };
 
+        var emptyRelated = new Dictionary<long, InstitutionalProjectionSnapshot>
+        {
+            [evaluationId] = new InstitutionalProjectionSnapshot(
+                Evaluation: stored,
+                Risk: new RiesgoDto
+                {
+                    RieId = 100 + totalFields,
+                    RieCodigo = $"RD-{totalFields}",
+                    RieNombre = $"Riesgo Dinámico {totalFields}",
+                    RieActivo = true
+                },
+                AllRisks: Array.Empty<RiesgoDto>(),
+                Controls: Array.Empty<ControlRiesgoDto>(),
+                Mitigation: new MitigacionBloque4Dto { Planes = Array.Empty<PlanMitigacionMatrizDto>() },
+                Monitoring: new MatrizBloque6Dto
+                {
+                    SenalesAlerta = Array.Empty<SenalAlertaDto>(),
+                    Controles = Array.Empty<ControlMonitoreoMatrizDto>()
+                },
+                QueryCount: 1)
+        };
+
         var exporter = new MatricesRiesgosReportExportService();
         ArchivoReporteDto excel = await exporter.CrearExcelEvaluacionesConsolidadasAsync(
             [item],
             new Dictionary<long, DynamicEvaluationProjectionDto> { [evaluationId] = projected.Data },
-            new Dictionary<long, InstitutionalProjectionSnapshot>(),
+            emptyRelated,
             $"Formulario={totalFields}",
             "Usuario Sintético");
         ArchivoReporteDto pdf = await exporter.CrearPdfEvaluacionesConsolidadasAsync(
             [item],
             new Dictionary<long, DynamicEvaluationProjectionDto> { [evaluationId] = projected.Data },
-            new Dictionary<long, InstitutionalProjectionSnapshot>(),
+            emptyRelated,
             $"Formulario={totalFields}",
             "Usuario Sintético");
 
