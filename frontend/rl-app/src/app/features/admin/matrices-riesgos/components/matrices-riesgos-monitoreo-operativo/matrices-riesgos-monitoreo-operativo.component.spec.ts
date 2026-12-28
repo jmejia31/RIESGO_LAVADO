@@ -486,12 +486,20 @@ describe('MatricesRiesgosMonitoreoOperativoComponent', () => {
     }
     expect(component.efectividadMonitoreoDrafts[17]).toBe(30);
 
-    const openSpy = vi.spyOn(window, 'open').mockReturnValue({} as Window);
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null);
     const createUrlSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test-p14');
     const revokeUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
 
     component.verEvidencia(501, 'Matriz_Riesgos (19).pdf');
     expect(service['descargarEvidencia']).toHaveBeenCalledWith(501, true);
+    expect(component.modalVistaPreviaAbierto()).toBe(true);
+    expect(component.vistaPreviaTipo()).toBe('pdf');
+    expect(component.vistaPreviaSafeUrl()).toBeTruthy();
+    expect(openSpy).not.toHaveBeenCalled();
+
+    component.cerrarVistaPreviaEvidencia();
+    expect(component.modalVistaPreviaAbierto()).toBe(false);
+    expect(revokeUrlSpy).toHaveBeenCalledWith('blob:test-p14');
 
     component.descargarEvidencia(501, 'Matriz_Riesgos (19).pdf');
     expect(service['descargarEvidencia']).toHaveBeenCalledWith(501, false);

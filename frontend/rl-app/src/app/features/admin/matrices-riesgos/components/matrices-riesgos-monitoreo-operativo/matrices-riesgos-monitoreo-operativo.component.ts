@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output, SimpleChanges, inject, signal } from '@angular/core';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
 import { EstadoEvaluacionCatalogoDto, EvaluacionRiesgoDto, EvaluacionRiesgoResumenDto } from '../../models/matrices-riesgos.models';
@@ -32,9 +33,10 @@ import { mensajeUsuarioSeguro } from '../../../../../shared/notification/user-me
   templateUrl: './matrices-riesgos-monitoreo-operativo.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, OnInit {
+export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, OnInit, OnDestroy {
   private readonly service = inject(MatricesRiesgosService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly sanitizer = inject(DomSanitizer);
   private readonly confirmation = inject(InstitutionalConfirmationService);
   private readonly notification = inject(InstitutionalNotificationService);
 
@@ -54,6 +56,12 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
   readonly modalAlertaAbierto = signal(false);
   readonly modalAutomonitoreoAbierto = signal(false);
   readonly confirmando = signal(false);
+  readonly modalVistaPreviaAbierto = signal(false);
+  readonly vistaPreviaNombre = signal('');
+  readonly vistaPreviaEvidenciaId = signal(0);
+  readonly vistaPreviaTipo = signal<'pdf' | 'image' | 'text' | 'unsupported'>('unsupported');
+  readonly vistaPreviaSafeUrl = signal<SafeResourceUrl | null>(null);
+  private vistaPreviaObjectUrl: string | null = null;
 
   evaluacionId = 0;
   readonly estadosRiesgo = canonicalCatalogSelectOptions('MONITORING_RISK_STATUS');
@@ -218,21 +226,56 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
     return match ? match.value : text;
   }
 
+  ngOnDestroy(): void {
+    this.liberarVistaPreviaObjectUrl();
+  }
+
+  private liberarVistaPreviaObjectUrl(): void {
+    if (this.vistaPreviaObjectUrl) {
+      URL.revokeObjectURL(this.vistaPreviaObjectUrl);
+      this.vistaPreviaObjectUrl = null;
+    }
+    this.vistaPreviaSafeUrl.set(null);
+  }
+
+  cerrarVistaPreviaEvidencia(): void {
+    this.modalVistaPreviaAbierto.set(false);
+    this.vistaPreviaNombre.set('');
+    this.vistaPreviaEvidenciaId.set(0);
+    this.vistaPreviaTipo.set('unsupported');
+    this.liberarVistaPreviaObjectUrl();
+    this.cdr.markForCheck();
+  }
+
   verEvidencia(evidenciaId: number, nombreArchivo: string): void {
     if (evidenciaId <= 0 || this.operacionEnCurso()) return;
     this.service.descargarEvidencia(evidenciaId, true).subscribe({
       next: blob => {
-        const url = URL.createObjectURL(blob);
-        const win = window.open(url, '_blank', 'noopener,noreferrer');
-        if (!win) {
-          const link = document.createElement('a');
-          link.href = url;
-          link.download = nombreArchivo || `evidencia-${evidenciaId}`;
-          link.click();
+        this.liberarVistaPreviaObjectUrl();
+        const mime = (blob.type || '').toLowerCase();
+        const lowerName = (nombreArchivo || '').toLowerCase();
+        const tipo: 'pdf' | 'image' | 'text' | 'unsupported' =
+          mime.includes('pdf') || lowerName.endsWith('.pdf')
+            ? 'pdf'
+            : mime.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/.test(lowerName)
+              ? 'image'
+              : mime.startsWith('text/') || /\.(txt|csv)$/.test(lowerName)
+                ? 'text'
+                : 'unsupported';
+
+        if (tipo !== 'unsupported') {
+          const url = URL.createObjectURL(blob);
+          this.vistaPreviaObjectUrl = url;
+          this.vistaPreviaSafeUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(url));
         }
-        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+
+        this.vistaPreviaEvidenciaId.set(evidenciaId);
+        this.vistaPreviaNombre.set(nombreArchivo || `evidencia-${evidenciaId}`);
+        this.vistaPreviaTipo.set(tipo);
+        this.modalVistaPreviaAbierto.set(true);
+        this.cdr.markForCheck();
       },
-      error: error => this.notificarError(this.mensajeError(error, 'No se pudo abrir la evidencia solicitada.'))
+      error: error => this.notificarError(this.mensajeError(error, 'No se pudo abrir la vista previa de la evidencia solicitada.'))
     });
   }
 

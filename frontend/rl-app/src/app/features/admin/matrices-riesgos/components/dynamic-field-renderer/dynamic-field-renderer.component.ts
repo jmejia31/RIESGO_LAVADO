@@ -472,12 +472,20 @@ export class DynamicFieldRendererComponent implements OnChanges {
       case 40: return plan.plaDescripcion || 'Sin descripción registrada';
       case 44: return plan.plaMonitoreoSeguimiento || 'Sin monitoreo/seguimiento registrado';
       case 45: return plan.plaResponsables || 'Sin responsables registrados';
-      case 46: return plan.plaFechaInicio || 'Sin fecha de inicio registrada';
-      case 47: return plan.plaFechaFin || 'Sin fecha final registrada';
+      case 46: return this.formatearFechaMitigacion(plan.plaFechaInicio, 'Sin fecha de inicio registrada');
+      case 47: return this.formatearFechaMitigacion(plan.plaFechaFin, 'Sin fecha final registrada');
       case 48: return plan.plaRecursos || 'Sin recursos registrados';
-      case 49: return plan.plaPresupuesto === null || plan.plaPresupuesto === undefined ? 'Sin presupuesto registrado' : String(plan.plaPresupuesto);
+      case 49: return plan.plaPresupuesto === null || plan.plaPresupuesto === undefined
+        ? 'Sin presupuesto registrado'
+        : Number(plan.plaPresupuesto).toLocaleString('es-HN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       default: return 'Sin dato';
     }
+  }
+
+  private formatearFechaMitigacion(valor: string | null | undefined, fallback: string): string {
+    if (!valor || !valor.trim()) return fallback;
+    const match = valor.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return match ? `${match[3]}/${match[2]}/${match[1]}` : valor.trim();
   }
 
   cargarControlesVinculados(): void {

@@ -4746,10 +4746,32 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             ObtenerTextoMapeado(mappings, "area", "area_principal", respuestas, calculados, canonicalAreaKey),
             vri,
             vrr,
-            ObtenerTextoMapeado(mappings, "nivelInherente", "nivel_inherente", respuestas, calculados, canonicalInherentLevelKey),
-            ObtenerTextoMapeado(mappings, "nivelResidual", "nivel_residual", respuestas, calculados, canonicalResidualLevelKey),
-            ObtenerTextoMapeado(mappings, "respuesta", "respuesta_riesgo", respuestas, calculados, canonicalResponseKey),
+            NormalizarNivelParaColumnaProyeccion(
+                ObtenerTextoMapeado(mappings, "nivelInherente", "nivel_inherente", respuestas, calculados, canonicalInherentLevelKey)),
+            NormalizarNivelParaColumnaProyeccion(
+                ObtenerTextoMapeado(mappings, "nivelResidual", "nivel_residual", respuestas, calculados, canonicalResidualLevelKey)),
+            NormalizarTextoColumnaProyeccion(
+                ObtenerTextoMapeado(mappings, "respuesta", "respuesta_riesgo", respuestas, calculados, canonicalResponseKey), 20),
             ObtenerTextoMapeado(mappings, "dueno", "dueno_riesgo", respuestas, calculados, canonicalOwnerKey));
+    }
+
+    /// <summary>
+    /// Adapts full risk-level labels (which remain intact in EVA_CALCULOS_JSON) to the
+    /// VARCHAR2(20) limit of RL_MR_PROYECCIONES_EVALUACION.PROY_NIVEL_INHERENTE / PROY_NIVEL_RESIDUAL.
+    /// </summary>
+    internal static string NormalizarNivelParaColumnaProyeccion(string valor)
+    {
+        string trimmed = (valor ?? string.Empty).Trim();
+        if (trimmed.Length <= 20) return trimmed;
+        if (trimmed.Equals("Riesgo no significativo", StringComparison.OrdinalIgnoreCase))
+            return "NO_SIGNIFICATIVO";
+        return trimmed[..20].TrimEnd();
+    }
+
+    private static string NormalizarTextoColumnaProyeccion(string valor, int maxLength)
+    {
+        string trimmed = (valor ?? string.Empty).Trim();
+        return trimmed.Length <= maxLength ? trimmed : trimmed[..maxLength].TrimEnd();
     }
 
     private static Dictionary<string, JsonElement> MapearDiccionario(string json)

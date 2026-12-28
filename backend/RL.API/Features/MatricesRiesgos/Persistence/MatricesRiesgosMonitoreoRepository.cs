@@ -309,9 +309,9 @@ public sealed class MatricesRiesgosMonitoreoRepository : IMatricesRiesgosMonitor
                 if (await update.ExecuteNonQueryAsync() != 1) { await tx.RollbackAsync(); return false; }
             }
 
-            await _auditoria.RegistrarAsync(conn, tx, "RL_MR_CONTROLES_RIESGO", controlId.ToString(), "UPDATE_MONITOREO",
+            await _auditoria.RegistrarAsync(conn, tx, "RL_MR_CONTROLES_RIESGO", controlId.ToString(), "UPDATE",
                 JsonSerializer.Serialize(new { Estado = estadoAnterior, Efectividad = efectividadAnterior }),
-                JsonSerializer.Serialize(new { Estado = estado, Efectividad = efectividad }), usuarioId, null, ip, Modulo);
+                JsonSerializer.Serialize(new { TipoOperacion = "UPDATE_MONITOREO", Estado = estado, Efectividad = efectividad }), usuarioId, null, ip, Modulo);
             await tx.CommitAsync();
             return true;
         }

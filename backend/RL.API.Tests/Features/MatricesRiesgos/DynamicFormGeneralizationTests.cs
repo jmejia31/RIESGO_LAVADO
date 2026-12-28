@@ -357,6 +357,11 @@ public sealed class DynamicFormGeneralizationTests
         Assert.Equal("Nuevo", campos.Single(c => c.Clave == "estado_riesgo").ValorVisible);
         Assert.Equal("Requiere actualización", campos.Single(c => c.Clave == "estado_control_detectivo").ValorVisible);
         Assert.Equal("30 %", campos.Single(c => c.Clave == "efectividad_control_detectivo").ValorVisible);
+
+        // Projection column VARCHAR2(20) protection (prevents ORA-12899 on "Riesgo no significativo")
+        Assert.Equal("NO_SIGNIFICATIVO", MatricesRiesgosRepository.NormalizarNivelParaColumnaProyeccion("Riesgo no significativo"));
+        Assert.Equal("Riesgo Alto", MatricesRiesgosRepository.NormalizarNivelParaColumnaProyeccion("Riesgo Alto"));
+        Assert.True(MatricesRiesgosRepository.NormalizarNivelParaColumnaProyeccion("Nivel personalizado sumamente largo para prueba").Length <= 20);
     }
 
     private static string BuildArbitraryFormDefinition(int totalFields, string catalogLabel)
