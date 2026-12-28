@@ -341,4 +341,17 @@ describe('Renderer dinámico — normalización defensiva', () => {
     expect(formatearValorRespuesta([])).toBe('-');
     expect(formatearValorRespuesta('')).toBe('-');
   });
+
+  it('normaliza solo artefactos de coma flotante en la presentación decimal', () => {
+    expect(formatearValorRespuesta(0.29999999999999993)).toBe('0.3');
+    expect(formatearValorRespuesta(0.4999999999999999)).toBe('0.5');
+    expect(formatearValorRespuesta(0.1234567890123456)).toBe('0.1234567890123456');
+    expect(formatearValorRespuesta(1e-17)).toBe('1e-17');
+  });
+
+  it('formatea como porcentaje solo los valores declarados PERCENTAGE', () => {
+    expect(formatearValorRespuesta(0.9, 'PERCENTAGE')).toBe('90 %');
+    expect(formatearValorRespuesta('0.9', 'PERCENTAGE')).toBe('90 %');
+    expect(formatearValorRespuesta(0.9, 'DECIMAL')).toBe('0.9');
+  });
 });

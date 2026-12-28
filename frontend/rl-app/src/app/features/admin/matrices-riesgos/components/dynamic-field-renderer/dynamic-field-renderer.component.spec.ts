@@ -365,6 +365,14 @@ describe('DynamicFieldRendererComponent — controles dinámicos', () => {
     expect(host.textContent).toContain('No');
   });
 
+  it('presenta el porcentaje canónico desde su escala decimal sin cambiar la respuesta', () => {
+    component.modoLectura = true;
+    const host = render(campo('numero', { campoCanonicoId: 23, soloLectura: true }), 0.9);
+
+    expect(host.textContent).toContain('90 %');
+    expect(component.valor).toBe(0.9);
+  });
+
   it('muestra etiquetas de catálogo en modo lectura sin exponer claves desconocidas', () => {
     component.modoLectura = true;
     component.opcionesCatalogo = [{ codigo: 'A', valor: 'Alto' }];

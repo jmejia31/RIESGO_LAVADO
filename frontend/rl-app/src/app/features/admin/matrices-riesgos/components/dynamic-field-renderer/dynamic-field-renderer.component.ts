@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActionIconComponent } from '../../../../../shared/components/action-icon/action-icon.component';
 import { InstitutionalTooltipDirective } from '../../../../../shared/components/institutional-tooltip/institutional-tooltip.directive';
 import { CampoFormulario, ValorRespuestaFormulario } from '../../models/matrices-riesgos.models';
+import { obtenerCampoCanonico } from '../../models/campo-canonico-registry';
 import { DynamicEvaluationProjectionDto } from '../../models/dynamic-evaluation-projection.models';
 import { ControlRiesgoDto, MitigacionBloque4Dto, PlanMitigacionDto } from '../../models/matrices-riesgos-fase11.models';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
@@ -621,7 +622,8 @@ export class DynamicFieldRendererComponent implements OnChanges {
         : '-';
     }
 
-    return formatearValorRespuesta(this.valor);
+    const tipoDato = obtenerCampoCanonico(this.campo?.campoCanonicoId)?.tipoDato;
+    return formatearValorRespuesta(this.valor, tipoDato);
   }
 
   get tieneValorActual(): boolean {

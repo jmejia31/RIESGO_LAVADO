@@ -457,10 +457,42 @@ export function tieneValorRespuesta(valor: unknown): boolean {
   return false;
 }
 
-export function formatearValorRespuesta(valor: ValorRespuestaFormulario | undefined): string {
+function normalizarArtefactoComaFlotante(valor: number): number {
+  const tolerancia = Number.EPSILON * Math.max(Number.MIN_VALUE, Math.abs(valor)) * 2;
+  for (let decimales = 0; decimales <= 12; decimales++) {
+    const factor = 10 ** decimales;
+    const escalado = valor * factor;
+    if (!Number.isFinite(escalado)) break;
+    const candidato = Math.round(escalado) / factor;
+    if (Math.abs(valor - candidato) <= tolerancia) return candidato;
+  }
+  return valor;
+}
+
+function numeroPorcentaje(valor: ValorRespuestaFormulario): number | null {
+  if (typeof valor === 'number') return Number.isFinite(valor) ? valor : null;
+  if (typeof valor !== 'string') return null;
+  const texto = valor.trim();
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(texto)) return null;
+  const numero = Number(texto);
+  return Number.isFinite(numero) ? numero : null;
+}
+
+export function formatearValorRespuesta(
+  valor: ValorRespuestaFormulario | undefined,
+  tipoDato?: string | null
+): string {
   if (valor === null || valor === undefined) return '-';
   if (Array.isArray(valor)) return valor.length > 0 ? valor.join(', ') : '-';
   if (typeof valor === 'boolean') return valor ? 'Sí' : 'No';
-  if (typeof valor === 'number') return Number.isFinite(valor) ? String(valor) : '-';
+  const esPorcentaje = tipoDato?.toUpperCase() === 'PERCENTAGE';
+  if (esPorcentaje) {
+    const numero = numeroPorcentaje(valor);
+    if (numero !== null) {
+      const escala = Math.abs(numero) <= 1 ? 100 : 1;
+      return `${String(normalizarArtefactoComaFlotante(numero * escala))} %`;
+    }
+  }
+  if (typeof valor === 'number') return Number.isFinite(valor) ? String(normalizarArtefactoComaFlotante(valor)) : '-';
   return valor.trim() || '-';
 }
