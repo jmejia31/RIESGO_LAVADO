@@ -9044,3 +9044,11 @@ El remoto avanzó a `50ad9afed4ce5965dde5ae37e64745847b167821` después del Gate
 - Gate [52223451457](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52223451457) SUCCESS en el mismo SHA inicial; los steps de contratos de exportación dinámica y paridad física PDF/XLSX pasaron. No se repitieron pruebas. No se hizo build ni se reinició la API, por la prohibición vigente de builds locales. Falta UAT del XLSX descargado desde una API actualizada.
 - Expediente: [P14 Excel UAT runtime 8153302696](../certificaciones/ISSUE-66-P14-EXCEL-UAT-RUNTIME-2026-12-28-8153302696/expediente.md). No hay cambios de código. Requiere autorización expresa para rebuild/restart controlado de la API local o un artefacto backend aprobado.
 - P14 permanece abierta; UAT Javier y CHAT review pendientes; P15/P16/P17 `NOT_STARTED`.
+
+## ESTADO VIGENTE — COD — Issue #66 P14 orden 8158170286 (2026-12-28 11:49 -06:00)
+
+- Baseline local/remoto `42829c3ab64137fdf3c8bd6143911ca8296d1b46`, rama `desarrollo`; backup bundle/ref restaurables verificados. Bundle SHA-256 `C4E8D3C5618E704DF5EB483A9C1EFA41CA2E252DE39DED4021506BAC84C0A2E9`.
+- Corrección de presentación en `89dc45c7c84a45a75cea13274a0473ba967c05eb`: porcentajes canónicos usan su escala visible; decimales no exponen ruido de coma flotante. Cálculos y respuestas permanecen intactos. Dos suites/specs focales actualizados; no se ejecutaron localmente por la orden. El Gate para el SHA de publicación está pendiente.
+- Hallazgos institucionales no reproducibles sin payload autorizado/sanitizado: vínculo y conteo real de las actividades de #119, estado/historial de control #17 y reproducción exacta del error `nivel_inherente`. No se modificaron B6 operativos, contratos de proyección, permisos, datos ni registros; se mantiene `BLOCKED_EVIDENCE` para esos puntos.
+- Expediente: `docs/certificaciones/ISSUE-66-P14-EVAL119-MP01-V2-8158170286/expediente.md`; índice y checksum en `docs/certificaciones/`. Push/readback y Gate final pendientes al registrar esta actualización.
+- Sin Oracle institucional, DNP_IHSS, `main`, producción ni UAT visual local. P14 permanece abierta; UAT Javier y revisión CHAT pendientes; P15–P17 `NOT_STARTED`.
