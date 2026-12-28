@@ -1,3 +1,13 @@
+# ESTADO VIGENTE — COD — Issue #66 P14: etiquetas visibles en Excel (2026-12-27 21:27 -06:00)
+
+- **Orden y continuidad:** [comentario 8137323597](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8137323597). Rama `desarrollo`; baseline local/remoto `30ea69626311d786c122765bf9f3ab0f067843a8`; commit de código local `fe502536e2156c6ed1ed2e3ef528b63f8b86b6c1`.
+- **Respaldo:** ref remota `respaldo/issue-66-p14-excel-labels-8137323597-30ea6962-20261227-210440`. Bundle SHA-256 `1A6A8736F570FAA3918F0466EF215B3DAFDAAB9CB67E42AABB4C43722245F460`, verificado y recuperado; archivo de no rastreados SHA-256 `BFD77DAB379395F17D1AB979BBBA3CE4477C7DAEDCCF3BA921D7A02A715142D3`, manifiesto `E6663139B9A74E72FA831E1056DDAF8E6B350D289BD2ECF514C694EF8A9EAF95`, 69,000 archivos verificados en restauración.
+- **Hallazgo/cambio:** los XLSX dinámicos colocaban el código persistido en la columna de usuario `Valor` aunque la proyección histórica ya conocía la etiqueta visible. Ambas rutas XLSX ahora escriben la etiqueta visible resuelta en `Valor` cuando difiere del valor técnico y mantienen `Presentación`/`Estado`. Valores numéricos, fechas, booleanos, cero, nulos y estados no VALUE mantienen su tratamiento. No se consulta un catálogo actual ni se altera historial o persistencia.
+- **Pruebas incorporadas, sin ejecución local:** inspección física XML de Excel para versiones históricas con distinta etiqueta, multiselección, etiqueta ausente, código de riesgo en su columna contractual, cero, booleano e inyección de fórmula. `git diff --check` PASS. GitHub Actions para el delta aún pendiente; el Gate previo `52185772779` solo cubre la base.
+- **Estado:** publicación y readback remotos pendientes; Gate final debe verificarse por SHA. Javier hará UAT y CHAT revisión independiente. P14 no se declara cerrada; P15–P17 no iniciados. Oracle institucional, DNP_IHSS, `main` y producción intactos.
+
+---
+
 # ESTADO VIGENTE — COD — Issue #66 P14, labels explícitos y Gate correctivo (2026-12-27 14:27 -06:00)
 
 - **Orden vigente:** [comentario 8127229954](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8127229954). La instrucción en GitHub fue leída directamente; es la última orden disponible al iniciar esta intervención.
