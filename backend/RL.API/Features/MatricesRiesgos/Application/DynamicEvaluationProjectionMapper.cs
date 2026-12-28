@@ -191,11 +191,16 @@ public sealed class DynamicEvaluationProjectionMapper
             .Select(section => section with
             {
                 Campos = section.Campos.Select(field =>
-                    field.CampoCanonicoId is long id && canonicalValues.TryGetValue(id, out DynamicCanonicalFieldValue? value)
+                    field.Visible && field.CampoCanonicoId is long id
+                    && !(field.Estado == "VALUE" && CampoCanonicoRegistry.TryGet(id, out CampoCanonicoRegistro? metadata)
+                        && (metadata?.Modo is "INPUT" or "CONDITIONAL" || (field.EsCalculado && metadata?.Modo == "CALCULATED")))
+                    && canonicalValues.TryGetValue(id, out DynamicCanonicalFieldValue? value)
                         ? field with
                         {
                             Valor = value.Value,
-                            ValorVisible = null,
+                            ValorVisible = value.Source == "MONITORING" && value.State == "OPERATIONAL_PENDING"
+                                ? value.Value as string
+                                : null,
                             Estado = value.State,
                             Origen = value.Source
                         }

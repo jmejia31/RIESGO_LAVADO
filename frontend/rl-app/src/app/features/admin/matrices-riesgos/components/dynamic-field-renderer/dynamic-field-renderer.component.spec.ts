@@ -31,6 +31,12 @@ describe('DynamicFieldRendererComponent — controles dinámicos', () => {
     component = fixture.componentInstance;
   });
 
+  it('distingue cero actividades de una colección no recuperada', () => {
+    expect(component.cantidadVisible({ cantidadActividades: 0 })).toBe(0);
+    expect(component.cantidadVisible({ actividades: [] })).toBe(0);
+    expect(component.cantidadVisible({})).toBe('Dato no disponible');
+  });
+
   function render(campoActual: CampoFormulario, valor: any = null): HTMLElement {
     fixture.componentRef.setInput('campo', campoActual);
     fixture.componentRef.setInput('valor', valor);

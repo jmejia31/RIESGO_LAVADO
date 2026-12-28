@@ -72,7 +72,7 @@ export interface OpcionCampoRenderer {
                       }
                     </ul>
                   } @else if (campo.campoCanonicoId === 43) {
-                    <span>{{ plan.cantidadActividades && plan.cantidadActividades > 0 ? plan.cantidadActividades : 'Sin actividades registradas' }}</span>
+                    <span>{{ cantidadVisible(plan) }}</span>
                   } @else {
                     <span>{{ valorCampoMitigacion(plan) }}</span>
                   }
@@ -458,6 +458,10 @@ export class DynamicFieldRendererComponent implements OnChanges {
       .find(item => (canonicalId !== null && canonicalId !== undefined && item.campoCanonicoId === canonicalId)
         || item.clave.trim().toLocaleLowerCase('es-HN') === key);
     return field?.estado ?? '';
+  }
+
+  cantidadVisible(plan: Pick<PlanMitigacionDto, 'cantidadActividades' | 'actividades'>): number | string {
+    return plan.cantidadActividades ?? plan.actividades?.length ?? 'Dato no disponible';
   }
 
   valorCampoMitigacion(plan: PlanMitigacionDto): string {

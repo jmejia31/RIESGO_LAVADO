@@ -514,6 +514,35 @@ public sealed class DynamicEvaluationProjectionTests
     }
 
     [Fact]
+    public void OperationalEnrichmentPreservesHistoricalInputAndCalculatedZero()
+    {
+        const string definition = """
+        {
+          "catalogos":[{"codigo":"ESC","revisionId":12,"elementos":[{"codigo":"A","etiqueta":"Alta histórica"}]}],
+          "secciones":[{"id":"s","titulo":"Controles","orden":1,"campos":[
+            {"id":"a","clave":"esc","tipo":"select","codigoCatalogo":"ESC","campoCanonicoId":21,"etiqueta":"Escala","orden":1},
+            {"id":"b","clave":"total","tipo":"formula","campoCanonicoId":33,"etiqueta":"Total","orden":2},
+            {"id":"c","clave":"estado","tipo":"select","campoCanonicoId":71,"etiqueta":"Estado","orden":3}
+          ]}]
+        }
+        """;
+        var original = _mapper.Map(CreateSnapshot(825, 100, "FAM", 66, 2, definition,
+            """{"esc":"A"}""", calcJson: """{"total":0}"""));
+        var fields = _mapper.ApplyCanonicalFields(original, new Dictionary<long, DynamicCanonicalFieldValue>
+        {
+            [21] = new("Inexistente", "ABSENT_CONTROL_PROJECTED", "CONTROLS"),
+            [33] = new(null, "PENDING", "DERIVED_AGGREGATE"),
+            [71] = new("Pendiente de monitoreo", "OPERATIONAL_PENDING", "MONITORING")
+        }).Secciones[0].Campos;
+        Assert.Equal("Alta histórica", fields[0].ValorVisible);
+        Assert.Equal("A", fields[0].Valor);
+        Assert.Equal("VALUE", fields[1].Estado);
+        Assert.Equal(0m, Convert.ToDecimal(fields[1].Valor, System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal("Pendiente de monitoreo", fields[2].ValorVisible);
+        Assert.True(fields[2].SoloLectura);
+    }
+
+    [Fact]
     public async Task Service_FailsClosedOnCorruptHashCorruptJsonAndMissingEvaluation_AndControllerEnforcesModulo10()
     {
         (string verJson, string dataJson) = BuildDynamicForm(10, "FAM_ERR");
