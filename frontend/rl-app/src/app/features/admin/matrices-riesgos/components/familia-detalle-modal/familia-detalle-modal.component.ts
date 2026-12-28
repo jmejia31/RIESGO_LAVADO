@@ -87,6 +87,7 @@ export class FamiliaDetalleModalComponent implements OnChanges, AfterViewInit, O
   readonly operando = signal(false);
   readonly error = signal<string | null>(null);
   readonly errorVersiones = signal<string | null>(null);
+  readonly errorClonacionVersion = signal<string | null>(null);
   readonly feedbackVersiones = signal<FeedbackVersiones | null>(null);
   readonly errorActividad = signal<string | null>(null);
   readonly totalActividad = signal(0);
@@ -307,17 +308,18 @@ export class FamiliaDetalleModalComponent implements OnChanges, AfterViewInit, O
   clonarVersion(version: VersionFormularioDto): void {
     if (this.operando() || !this.puedeGestionarFamilia()) return;
     this.operando.set(true);
-    this.errorVersiones.set(null);
+    this.errorClonacionVersion.set(null);
 
     this.service.clonarVersionFormulario(version.verId).subscribe({
       next: () => {
         this.operando.set(false);
+        this.errorClonacionVersion.set(null);
         const familia = this.detalle();
         if (familia) this.cargarVersiones(familia);
       },
       error: error => {
         this.operando.set(false);
-        this.errorVersiones.set(this.obtenerMensajeError(error, 'No se pudo clonar la versión seleccionada.'));
+        this.errorClonacionVersion.set(this.obtenerMensajeError(error, 'No se pudo clonar la versión seleccionada.'));
       }
     });
   }

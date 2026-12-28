@@ -98,6 +98,9 @@ export interface TipoControlDefinicion {
   descripcion: string;
   icono: string;
   categoria: 'basico' | 'seleccion' | 'avanzado';
+  /** Palette-only grouping for reusable canonical field support; never creates a form section. */
+  grupoInstitucional?: string;
+  bloqueInstitucional?: number;
   requiereCatalogo: boolean;
   requiereOpciones: boolean;
   requiereFormula: boolean;
@@ -369,6 +372,8 @@ function tipoDefinicionCanonica(campo: CampoCanonicoDescriptor): TipoControlDefi
     descripcion: `${campo.modo === 'INPUT' || campo.modo === 'CONDITIONAL' ? 'Campo configurable' : 'Campo institucional protegido'} · ${campo.fuente}`,
     icono: iconoParaCampoCanonico(campo),
     categoria: categoriaParaCampoCanonico(campo),
+    grupoInstitucional: `B${campo.bloque} · ${campo.bloqueEtiqueta}`,
+    bloqueInstitucional: campo.bloque,
     requiereCatalogo: campo.tipoBuilder === 'selector-catalogo',
     requiereOpciones: false,
     requiereFormula: campo.tipoBuilder === 'formula',

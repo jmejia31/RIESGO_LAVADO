@@ -417,7 +417,11 @@ describe('FamiliaDetalleModalComponent — UI-FAM.2', () => {
     const fixture = crearComponente();
     vi.spyOn(service, 'clonarVersionFormulario').mockReturnValue(throwError(() => ({ error: { detail: 'No se puede clonar.' } })));
     fixture.componentInstance.clonarVersion(versiones[1]);
-    expect(fixture.componentInstance.errorVersiones()).toBe('No se puede clonar.');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.errorClonacionVersion()).toBe('No se puede clonar.');
+    expect(fixture.componentInstance.errorVersiones()).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('table')).not.toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('No se puede clonar.');
 
     vi.mocked(service.obtenerFamiliaFormularioPorId).mockReturnValue(of(familiaSinVigente));
     vi.mocked(service.listarHistorialVersionesFormulario).mockReturnValue(of(versionesSinVigente));

@@ -162,7 +162,10 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 // while rejecting active field references to retired catalogs.
                 jsonConfig = await QuitarSnapshotsRetiradosDelClonAsync(conn, trans, jsonConfig);
             }
-            if (tieneSnapshots)
+            // Cloning keeps the source definition's catalog snapshots exact. Only active
+            // field references are validated below; unused historical snapshots must not
+            // be reconciled against the current catalog library during a clone.
+            if (tieneSnapshots && !esClon)
             {
                 jsonConfig = await AgregarMetadatosPersistidosAsync(conn, trans, jsonConfig, CancellationToken.None);
             }
@@ -1173,6 +1176,10 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 throw new InvalidOperationException($"El catálogo asociado {code} no está activo o no existe; no se guardaron cambios.");
             if (governed && estado is not ("APPROVED" or "LEGACY_REVIEW"))
                 throw new InvalidOperationException($"El catálogo asociado {code} se encuentra en estado {estado} y no es elegible para uso en formularios.");
+            JsonObject? pinnedMetadata = CatalogoSnapshotBiblioteca.ResolverMetadatosIdentidad(snapshotCatalog.Snapshot);
+            if (pinnedMetadata?.ContainsKey("catalogoId") == true
+                && (!TryReadCatalogId(pinnedMetadata, out long pinnedCatalogId) || pinnedCatalogId != catalogId))
+                throw new InvalidOperationException($"La identidad fijada del snapshot asociado al catálogo {code} no coincide con su registro físico.");
             RevisionCatalogo? matchedRevision = await LeerRevisionCoincidenteAsync(conn, trans, catalogId, snapshotCatalog, cancellationToken);
             if (matchedRevision is null)
                 throw new InvalidOperationException($"El snapshot asociado al catálogo {code} no coincide con ninguna revisión verificada persistida.");

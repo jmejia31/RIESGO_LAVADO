@@ -40,11 +40,17 @@ describe('Registro institucional de campos canónicos — Issue #58', () => {
     expect(canónicos.find(control => control.campoCanonicoId === 40)?.tipo).toBe('mitigacion-vinculada');
   });
 
-  it('mantiene la biblioteca canónica reutilizable sin imponer grupos de secciones al formulario', () => {
+  it('mantiene grupos canónicos de apoyo sin convertirlos en secciones del formulario', () => {
     const canónicos = TIPOS_CONTROLES_BIBLIOTECA.filter(control => control.campoCanonicoId !== undefined);
-    expect(canónicos.every(control => !('bloqueInstitucional' in control) && !('grupoInstitucional' in control))).toBe(true);
+    for (const control of canónicos) {
+      const descriptor = CAMPOS_CANONICOS.find(campo => campo.campoCanonicoId === control.campoCanonicoId);
+      expect(descriptor).toBeDefined();
+      expect(control.bloqueInstitucional).toBe(descriptor?.bloque);
+      expect(control.grupoInstitucional).toBe(`B${descriptor?.bloque} · ${descriptor?.bloqueEtiqueta}`);
+    }
     expect(new Set(canónicos.map(control => control.campoCanonicoId)).size).toBe(canónicos.length);
     expect(TIPOS_CONTROLES_BIBLIOTECA.filter(control => control.campoCanonicoId === undefined).length).toBeGreaterThan(0);
+    expect(normalizarJsonABuilderModel('{"codigoFormulario":"SIN_BLOQUES","secciones":[]}').secciones).toEqual([]);
   });
 
   it('conserva la compatibilidad de las claves históricas de 32 y 40–49', () => {

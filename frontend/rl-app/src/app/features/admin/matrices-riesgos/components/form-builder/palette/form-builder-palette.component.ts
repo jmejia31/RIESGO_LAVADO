@@ -57,8 +57,9 @@ export class FormBuilderPaletteComponent {
       const matchDescripcion = normalizarTexto(ctrl.descripcion).includes(query);
       const matchTipo = normalizarTexto(ctrl.tipo).includes(query);
       const matchCategoria = normalizarTexto(ctrl.categoria).includes(query);
+      const matchGrupo = normalizarTexto(ctrl.grupoInstitucional).includes(query);
       const matchClave = normalizarTexto(ctrl.claveInstitucional).includes(query);
-      return matchEtiqueta || matchDescripcion || matchTipo || matchCategoria || matchClave;
+      return matchEtiqueta || matchDescripcion || matchTipo || matchCategoria || matchGrupo || matchClave;
     });
   });
 
@@ -83,13 +84,13 @@ export class FormBuilderPaletteComponent {
   ].filter(grupo => grupo.controles.length > 0));
 
   readonly gruposInstitucionales = computed(() => {
-    const grupos = new Map<string, { clave: string; etiqueta: string; controles: TipoControlDefinicion[] }>();
+    const grupos = new Map<string, { clave: string; etiqueta: string; controles: TipoControlDefinicion[]; institucional: boolean }>();
     for (const control of this.controlesFiltrados()) {
-      const clave = `categoria:${control.categoria}`;
-      const etiqueta = ({ basico: 'Básicos', seleccion: 'Selección', avanzado: 'Avanzados' } as const)[control.categoria];
+      const clave = control.grupoInstitucional ?? `categoria:${control.categoria}`;
+      const etiqueta = control.grupoInstitucional ?? ({ basico: 'Básicos', seleccion: 'Selección', avanzado: 'Avanzados' } as const)[control.categoria];
       const existente = grupos.get(clave);
       if (existente) existente.controles.push(control);
-      else grupos.set(clave, { clave, etiqueta, controles: [control] });
+      else grupos.set(clave, { clave, etiqueta, controles: [control], institucional: !!control.grupoInstitucional });
     }
     return [...grupos.values()];
   });

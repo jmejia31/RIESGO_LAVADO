@@ -204,6 +204,12 @@
               </div>
             }
 
+            @if (errorClonacionVersion(); as errorClonacion) {
+              <div class="m-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700" role="alert" aria-live="assertive">
+                {{ errorClonacion }}
+              </div>
+            }
+
             @if (errorVersiones(); as errorVersion) {
               <div class="m-4 flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
                 <span>{{ errorVersion }}</span><button type="button" class="inline-flex h-7 w-7 items-center justify-center rounded-lg" title="Reintentar carga de versiones" aria-label="Reintentar carga de versiones" (click)="reintentarVersiones()">

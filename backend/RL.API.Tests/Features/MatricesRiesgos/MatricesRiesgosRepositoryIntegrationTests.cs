@@ -1317,6 +1317,31 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             string associatedJson = associatedRoot.ToJsonString();
             Assert.True(await repository.ActualizarBorradorFormularioAsync(versionA, associatedJson,
                 HashSha256(associatedJson), catalogSaved.VerHash, Array.Empty<BajaCatalogoBorradorDto>(), 1));
+            long referencedCatalogCloneId = await repository.ClonarVersionFormularioAsync(versionA, 1);
+            versions.Add(referencedCatalogCloneId);
+            VersionFormularioDto referencedCatalogClone = (await repository.ObtenerVersionFormularioAsync(referencedCatalogCloneId))!;
+            Assert.Contains(JsonNode.Parse(referencedCatalogClone.VerJson)!["secciones"]!.AsArray()
+                .SelectMany(section => section!["campos"]!.AsArray()), field =>
+                string.Equals(field!["codigoCatalogo"]?.GetValue<string>(), code, StringComparison.OrdinalIgnoreCase));
+
+            // Exact cloning must not turn an invalid active binding into an accepted
+            // reference just because global snapshot reconciliation is skipped.
+            JsonObject staleReferencedClone = JsonNode.Parse(referencedCatalogClone.VerJson)!.AsObject();
+            JsonObject staleReferencedSnapshot = staleReferencedClone["catalogos"]!.AsArray().OfType<JsonObject>()
+                .Single(item => string.Equals(item["codigo"]?.GetValue<string>(), code, StringComparison.OrdinalIgnoreCase));
+            staleReferencedSnapshot["elementos"]!.AsArray().OfType<JsonObject>().First()["valor"] =
+                "Snapshot sintético vinculado, distinto de la revisión vigente";
+            string staleReferencedCloneJson = staleReferencedClone.ToJsonString();
+            await using (OracleConnection seedStaleReferencedSnapshot = CrearConexion())
+            {
+                await seedStaleReferencedSnapshot.OpenAsync();
+                await EjecutarAsync(seedStaleReferencedSnapshot,
+                    "UPDATE RL_MR_VERSIONES_FORMULARIO SET VER_JSON=:json,VER_HASH=:hash WHERE VER_ID=:id AND VER_ESTADO='DRAFT'",
+                    CrearClob("json", staleReferencedCloneJson),
+                    new OracleParameter("hash", HashSha256(staleReferencedCloneJson)),
+                    new OracleParameter("id", referencedCatalogCloneId));
+            }
+            await Assert.ThrowsAsync<InvalidOperationException>(() => repository.ClonarVersionFormularioAsync(referencedCatalogCloneId, 1));
 
             int revision;
             string revisionHash;
@@ -1389,6 +1414,35 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                 HashSha256(unboundFamilyBJson), associatedFamilyBSaved.VerHash, Array.Empty<BajaCatalogoBorradorDto>(), 1));
             JsonObject originalFamilyBSnapshot = JsonNode.Parse(unboundFamilyBJson)!["catalogos"]!.AsArray().OfType<JsonObject>()
                 .Single(item => string.Equals(item["codigo"]?.GetValue<string>(), code, StringComparison.OrdinalIgnoreCase));
+
+            // Simulate an existing draft with an unreferenced snapshot whose content no
+            // longer matches the current catalog revision. Exact cloning must preserve
+            // this source snapshot without reconciling it; active field references are
+            // still checked independently by BloquearAsociacionesCatalogoAsync.
+            JsonObject staleUnboundFamilyB = JsonNode.Parse(unboundFamilyBJson)!.AsObject();
+            JsonObject staleUnboundSnapshot = staleUnboundFamilyB["catalogos"]!.AsArray().OfType<JsonObject>()
+                .Single(item => string.Equals(item["codigo"]?.GetValue<string>(), code, StringComparison.OrdinalIgnoreCase));
+            JsonObject staleUnboundElement = staleUnboundSnapshot["elementos"]!.AsArray().OfType<JsonObject>().First();
+            staleUnboundElement["valor"] = "Snapshot de fixture sin vínculo, no coincide con revisión actual";
+            string staleUnboundFamilyBJson = staleUnboundFamilyB.ToJsonString();
+            await using (OracleConnection seedStaleUnboundSnapshot = CrearConexion())
+            {
+                await seedStaleUnboundSnapshot.OpenAsync();
+                await EjecutarAsync(seedStaleUnboundSnapshot,
+                    "UPDATE RL_MR_VERSIONES_FORMULARIO SET VER_JSON=:json,VER_HASH=:hash WHERE VER_ID=:id AND VER_ESTADO='DRAFT'",
+                    CrearClob("json", staleUnboundFamilyBJson),
+                    new OracleParameter("hash", HashSha256(staleUnboundFamilyBJson)),
+                    new OracleParameter("id", versionB));
+            }
+            originalFamilyBSnapshot = JsonNode.Parse(staleUnboundFamilyBJson)!["catalogos"]!.AsArray().OfType<JsonObject>()
+                .Single(item => string.Equals(item["codigo"]?.GetValue<string>(), code, StringComparison.OrdinalIgnoreCase));
+            long activeCatalogStaleSnapshotCloneId = await repository.ClonarVersionFormularioAsync(versionB, 1);
+            versions.Add(activeCatalogStaleSnapshotCloneId);
+            JsonObject activeCatalogStaleCloneSnapshot = JsonNode.Parse(
+                (await repository.ObtenerVersionFormularioAsync(activeCatalogStaleSnapshotCloneId))!.VerJson)!["catalogos"]!.AsArray()
+                .OfType<JsonObject>().Single(item => string.Equals(item["codigo"]?.GetValue<string>(), code, StringComparison.OrdinalIgnoreCase));
+            Assert.True(JsonNode.DeepEquals(originalFamilyBSnapshot, activeCatalogStaleCloneSnapshot),
+                "La clonación exacta conserva un snapshot no referenciado sin reconciliarlo con la revisión vigente.");
 
             // Evaluations are immutable historical dependencies and must block
             // retirement without changing the draft hash or catalog state.
