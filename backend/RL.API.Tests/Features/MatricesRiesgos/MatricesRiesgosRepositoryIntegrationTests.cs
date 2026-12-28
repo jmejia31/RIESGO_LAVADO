@@ -1342,6 +1342,20 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
                     new OracleParameter("id", referencedCatalogCloneId));
             }
             await Assert.ThrowsAsync<InvalidOperationException>(() => repository.ClonarVersionFormularioAsync(referencedCatalogCloneId, 1));
+            // This linked clone served only as the fail-closed fixture above. Remove it
+            // before the remainder of this test exercises global catalog retirement;
+            // otherwise its valid active reference correctly protects the catalog.
+            await using (OracleConnection removeCloneFixture = CrearConexion())
+            {
+                await removeCloneFixture.OpenAsync();
+                await EjecutarAsync(removeCloneFixture,
+                    "DELETE FROM RL_AUDITORIA WHERE AUD_TABLA='RL_MR_VERSIONES_FORMULARIO' AND AUD_REGISTRO_ID=:id",
+                    new OracleParameter("id", referencedCatalogCloneId.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                await EjecutarAsync(removeCloneFixture,
+                    "DELETE FROM RL_MR_VERSIONES_FORMULARIO WHERE VER_ID=:id AND VER_ESTADO='DRAFT'",
+                    new OracleParameter("id", referencedCatalogCloneId));
+            }
+            versions.Remove(referencedCatalogCloneId);
 
             int revision;
             string revisionHash;

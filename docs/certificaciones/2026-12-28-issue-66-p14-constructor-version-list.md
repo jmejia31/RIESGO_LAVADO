@@ -1,11 +1,11 @@
 # Issue #66 P14 — Diagnóstico focal del Constructor y listado de versiones
 
-**Estado:** INTERVENCIÓN PARCIAL; bloques auxiliares `BLOCKED_EVIDENCE` (no es cierre de P14).
+**Estado:** INTERVENCIÓN PARCIAL; corrección de fixture publicada pendiente de Gate; bloques auxiliares `BLOCKED_EVIDENCE` (no es cierre de P14).
 **Autor:** COD.
 **Orden:** [comentario 8154037815](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8154037815).
 **Rama:** desarrollo.
 **BASE_CODE_SHA:** db32a79fd01798d16b7fedc7ec0a0ceb8745a2e7.
-**SOURCE_CODE_SHA:** pendiente del commit de seguimiento; el commit inicial `5de20b389c391d5f082e61dcf891b6fbabff021b` fue rechazado por el validador dinámico.
+**SOURCE_CODE_SHA:** pendiente del commit de seguimiento; `5de20b389c391d5f082e61dcf891b6fbabff021b` fue rechazado por el validador dinámico y `310ec41297d4058e83594e47882ca1d36874c2be` pasó ese validador pero su Gate falló en un fixture de prueba Oracle XE.
 **EVIDENCE_COMMIT_SHA:** pendiente del readback remoto final.
 **GITHUB_REMOTE_VERIFIED:** el commit inicial fue verificado; seguimiento pendiente.
 **GITHUB_EVIDENCE_INDEX_URL:** este archivo, bajo docs/certificaciones/.
@@ -37,9 +37,9 @@ El botón de nueva versión de una versión publicada llama al endpoint de clona
 
 ## Pruebas y alcance
 
-Se agregaron/ajustaron: prueba de integración sintética para preservar al clonar un snapshot divergente no vinculado; también verifica que un enlace de catálogo válido se clone y que un enlace activo con snapshot divergente siga rechazándose. La prueba de componente separa el error POST y mantiene visible la tabla; las pruebas de paleta/registro verifican los grupos canónicos sin imponer secciones. No se ejecutaron tests, builds, instalaciones, Oracle XE ni validaciones visuales localmente.
+Se agregaron/ajustaron: prueba de integración sintética para preservar al clonar un snapshot divergente no vinculado; también verifica que un enlace de catálogo válido se clone y que un enlace activo con snapshot divergente siga rechazándose. La prueba de componente separa el error POST y mantiene visible la tabla. Las pruebas de paleta/registro continúan verificando agrupación por categorías y ausencia de bloques predeterminados; el intento de afirmar la agrupación histórica fija fue retirado después de que CI lo rechazara. No se ejecutaron tests, builds, instalaciones, Oracle XE ni validaciones visuales localmente.
 
-`git diff --check` se verificará antes de publicar el seguimiento. El Gate previo [52318719199](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52318719199) fue SUCCESS sobre la base BASE_CODE_SHA y no constituye evidencia de este cambio. El primer Gate [52326785188](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52326785188), SHA `5de20b389c391d5f082e61dcf891b6fbabff021b`, terminó FAILURE en `Validate dynamic matrix forms and export contracts`: `Canonical field metadata still assigns fields to a preset form section or block.` La causa fue la reintroducción de agrupación estática en el modelo global. El seguimiento la elimina; no se cambia ni debilita el validador.
+`git diff --check` se verificará antes de publicar el seguimiento siguiente. El Gate previo [52318719199](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52318719199) fue SUCCESS sobre la base BASE_CODE_SHA y no constituye evidencia de este cambio. El Gate [52326785188](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52326785188), SHA `5de20b389c391d5f082e61dcf891b6fbabff021b`, terminó FAILURE en `Validate dynamic matrix forms and export contracts`: `Canonical field metadata still assigns fields to a preset form section or block.` La causa fue la reintroducción de agrupación estática en el modelo global. El seguimiento `310ec41297d4058e83594e47882ca1d36874c2be` retiró ese mapeo y pasó el validador, pero [Gate 52329039790](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52329039790) terminó FAILURE en `Certify Matrices repository tests against disposable Oracle XE`: 15/16 pruebas PASS. La prueba de retiro de catálogo observó una asociación activa porque la regresión de clonado había creado un borrador sintético referenciado y lo dejó en la misma prueba. Se limpia ahora ese fixture después de verificar clonado válido y rechazo fail-closed. Es una corrección de aislamiento del test; se conservan sus aserciones y el guard de producto.
 
 ## Límites y remanentes
 

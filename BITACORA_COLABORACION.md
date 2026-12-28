@@ -1,3 +1,10 @@
+# 2026-12-28 09:50 -06:00 — COD — Issue #66 P14: aislamiento de fixture Oracle XE
+
+- **Quality Gate observado:** [52329039790](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52329039790), SHA `310ec41297d4058e83594e47882ca1d36874c2be`, terminó FAILURE. El validador dinámico que había fallado en el Gate previo pasó. La única prueba reportada como fallida en `Certify Matrices repository tests against disposable Oracle XE` fue `CatalogoRetirado_ActualizaBibliotecaGlobalYElRetryExactoEsIdempotente` (15 PASS / 1 FAIL en ese paso).
+- **Causa demostrada:** la prueba de clonación agregada creó un clon sintético con una asociación válida a catálogo y lo dejó vivo mientras el resto del mismo test ejercitaba el retiro global. El rechazo posterior por “asociaciones activas” es el comportamiento de protección esperado. El fallo es de aislamiento/limpieza del fixture; no evidencia una regresión del flujo de clonación o de retiro.
+- **Corrección focal:** al terminar las aserciones de clonación válida y rechazo fail-closed, se elimina de la base disposable únicamente el borrador sintético y su registro de auditoría, y se quita su ID de la lista de cleanup. Las aserciones de referencia válida, snapshot divergente y protección de catálogo se conservan sin cambios. No se debilitó la prueba ni se tocó producción/datos.
+- **Validación/publicación:** no se ejecutan pruebas localmente. Se revisa el diff, se ejecuta `git diff --check` y se publica selectivamente en `desarrollo`; el Gate automático del nuevo SHA queda pendiente. No se invoca rerun manual.
+
 # 2026-12-28 09:40 -06:00 — COD — Issue #66 P14: ajuste tras Gate 52326785188
 
 - **Continuidad:** el commit inicial `5de20b389c391d5f082e61dcf891b6fbabff021b` está publicado en `origin/desarrollo`; el Gate [52326785188](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52326785188) terminó FAILURE en la validación del contrato de matrices dinámicas. El log dice: `Canonical field metadata still assigns fields to a preset form section or block.`
