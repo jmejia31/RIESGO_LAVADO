@@ -62,8 +62,14 @@ public readonly record struct FormulaValue(FormulaValueType Type, double? Number
 
 public sealed class FormulaRuntimeException : Exception
 {
-    public FormulaRuntimeException(FormulaErrorCode code, string message) : base(message) => Code = code;
+    public FormulaRuntimeException(FormulaErrorCode code, string message, bool isPendingDependency = false) : base(message)
+    {
+        Code = code;
+        IsPendingDependency = isPendingDependency;
+    }
+
     public FormulaErrorCode Code { get; }
+    public bool IsPendingDependency { get; }
 }
 
 public sealed record FunctionArgumentDefinition(

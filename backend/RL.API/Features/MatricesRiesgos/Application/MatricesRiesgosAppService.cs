@@ -1538,7 +1538,8 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
                     dto.EvaVri = ObtenerEnteroCalculadoCanonico(calculation.Values, definicionFormulario, 12, "valor_riesgo_inherente", "vri", "vri_calculado");
                     dto.EvaEtp = ObtenerDecimalCalculadoCanonico(calculation.Values, definicionFormulario, 33, "efectividad_total_ponderada", "etp", "etp_calculado");
                     dto.EvaVrr = ObtenerEnteroCalculadoCanonico(calculation.Values, definicionFormulario, 37, "valor_riesgo_residual", "vrr", "vrr_calculado");
-                    if (calculosPendientes is not null) calculosPendientes.AddRange(calculation.PendingFields);
+                    if (calculosPendientes is not null)
+                        foreach (string pendingField in calculation.PendingFields) calculosPendientes.Add(pendingField);
                     return null;
                 }
             }
@@ -1598,7 +1599,8 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
             dto.EvaVri = ObtenerEnteroCalculadoCanonico(evaluacionFormula.Values, definicionFormulario, 12, "vri", "vri_calculado");
             dto.EvaEtp = ObtenerDecimalCalculadoCanonico(evaluacionFormula.Values, definicionFormulario, 33, "etp", "etp_calculado");
             dto.EvaVrr = ObtenerEnteroCalculadoCanonico(evaluacionFormula.Values, definicionFormulario, 37, "vrr", "vrr_calculado");
-            if (calculosPendientes is not null) calculosPendientes.AddRange(evaluacionFormula.PendingFields);
+            if (calculosPendientes is not null)
+                foreach (string pendingField in evaluacionFormula.PendingFields) calculosPendientes.Add(pendingField);
             return null;
         }
 

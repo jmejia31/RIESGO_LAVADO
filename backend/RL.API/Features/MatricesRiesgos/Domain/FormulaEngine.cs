@@ -8,8 +8,7 @@ public enum FormulaErrorCode
 {
     FORMULA_SYNTAX_INVALID, FORMULA_OPERATOR_UNSUPPORTED, FORMULA_FUNCTION_UNSUPPORTED,
     FORMULA_REFERENCE_UNKNOWN, FORMULA_SELF_REFERENCE, FORMULA_CYCLE, FORMULA_TYPE_MISMATCH,
-    FORMULA_DIVISION_BY_ZERO, FORMULA_ARGUMENT_INVALID, FORMULA_LIMIT_EXCEEDED,
-    FORMULA_DEPENDENCY_PENDING
+    FORMULA_DIVISION_BY_ZERO, FORMULA_ARGUMENT_INVALID, FORMULA_LIMIT_EXCEEDED
 }
 
 public sealed record FormulaDiagnostic(FormulaErrorCode Code, string Field, string Message);
@@ -238,7 +237,8 @@ public sealed class FormulaEngine
         return state.Evaluate(ast, new Dictionary<string, FormulaValue>(values ?? new Dictionary<string, FormulaValue>(), StringComparer.OrdinalIgnoreCase));
     }
 
-    public FormulaEvaluationResult Evaluate(string definitionJson, string responsesJson) => Evaluate(definitionJson, responsesJson, new(DefaultRegistry));
+    public FormulaEvaluationResult Evaluate(string definitionJson, string responsesJson) =>
+        Evaluate(definitionJson, responsesJson, new FormulaRuntimeOptions(DefaultRegistry));
 
     public FormulaEvaluationResult Evaluate(string definitionJson, string responsesJson, bool allowPendingDependencies) =>
         Evaluate(definitionJson, responsesJson, new(DefaultRegistry), allowPendingDependencies);
@@ -480,7 +480,7 @@ public sealed class FormulaEngine
         bool allowPendingDependencies)
     {
         if (allowPendingDependencies
-            && (exception.Code == FormulaErrorCode.FORMULA_DEPENDENCY_PENDING
+            && (exception.IsPendingDependency
                 || exception.Code == FormulaErrorCode.FORMULA_REFERENCE_UNKNOWN
                     && TryGetMissingDeclaredField(exception.Message, knownReferences, out _)))
         {
@@ -764,8 +764,9 @@ public sealed class FormulaEngine
         {
             if (_allowPendingDependencies && value.Type == FormulaValueType.Blank)
                 throw new FormulaRuntimeException(
-                    FormulaErrorCode.FORMULA_DEPENDENCY_PENDING,
-                    $"La dependencia declarada '{reference}' todavía no tiene un valor.");
+                    FormulaErrorCode.FORMULA_REFERENCE_UNKNOWN,
+                    $"La dependencia declarada '{reference}' todavía no tiene un valor.",
+                    isPendingDependency: true);
             return value;
         }
 
