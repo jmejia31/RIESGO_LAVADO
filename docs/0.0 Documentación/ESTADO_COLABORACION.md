@@ -1,3 +1,19 @@
+# ESTADO VIGENTE — ANTIG — Issue #66 P15: Actividades, Presentación PDF/Excel/VER sin JSON y Precisión Numérica (2026-12-29 10:15 -06:00)
+
+- **Orden vigente:** [8189580458](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8189580458). Rama `desarrollo`.
+- **`SOURCE_CODE_SHA`:** `f9d55a02af28a547787bff7c066fb1d2447f9830`.
+- **Quality Gate final:** [52555590234](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52555590234) — **`completed / success`** (**58/58 pasos PASS, 0 FAIL, 0 SKIP**; `Detect CI scope`: 6 PASS / 2 SKIP / 0 FAIL; `SECURITY_SCAN=PASS`).
+- **Respaldo previo verificado:** `origin/respaldo/issue-66-p15-8189580458-788c17dd-20261229` + bundle `issue66-p15-8189580458-788c17dd-20261229.bundle` (`git bundle verify` PASS, SHA-256 `7D958E4749EAD8C9124917608EEDF89303FA82E10F260CD08C6B05AEE6B1F9D8`).
+- **Alcance P15 resuelto y certificado:**
+  1. **Actividades (`42`) y Cantidad de Actividades (`43`):** trazado al contrato `RL_MR_ACTIVIDADES` (`ACT_PLAN_ID → RL_MR_PLANES.PLA_ID`); `0` confirmado como dato fiel para `#119` (sin inventar registros desde texto libre de `PLA_DESCRIPCION`); texto `"Sin actividades registradas"` en VER, PDF y Excel cuando `LEGIT_BLANK`.
+  2. **PDF, Excel y VER evaluación sin JSON técnico:** `MatricesRiesgosReportExportService.cs` y `evaluacion-detalle-dinamico.component.ts` formatean planes como `Plan {ordinal}: {valor}` con fechas `dd/MM/yyyy`, presupuesto `#,##0.00` y sin numeración duplicada ni `PlanOrdinalIndex`.
+  3. **Precisión numérica de salida:** `0.29999999999999993` → `0.3` y `0.4999999999999999` → `0.5` en PDF, Excel y VER sin alterar fórmulas ni valores persistidos.
+  4. **Generalización dinámica:** acreditada en `DynamicFormGeneralizationTests.cs` (9/10/15/20 campos + fixture P15) y `matrices-riesgos-monitoreo-operativo.component.spec.ts`.
+- **Expediente P15:** [`ISSUE-66-P15-ACTIVIDADES-PRESENTACION-PRECISION-2026-12-29.md`](../certificaciones/ISSUE-66-P15-ACTIVIDADES-PRESENTACION-PRECISION-2026-12-29.md).
+- **Punto de continuación:** UAT visual/funcional manual de Javier (tras `git pull origin desarrollo` y reinicio de backend/frontend locales al SHA `f9d55a02`) y revisión independiente de CHAT. **`STATUS=READY_FOR_INDEPENDENT_REVIEW`**, **`P15_CLOSED=NO`**, **`NEXT_POINT=NOT_AUTHORIZED`** (`P16` no iniciado).
+
+---
+
 # ESTADO VIGENTE — ANTIG — Issue #66 P14: Observaciones Área/UGR editables en CREAR/EDITAR evaluación y contrato Monitoreo (2026-12-29 08:40 -06:00)
 
 - **Orden vigente:** [8187505951](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8187505951). Rama `desarrollo`.

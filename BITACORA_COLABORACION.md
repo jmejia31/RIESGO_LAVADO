@@ -1,3 +1,17 @@
+# 2026-12-29 10:15 -06:00 — ANTIG — Issue #66 P15: Actividades Bloque 4, Presentación PDF/Excel/VER sin JSON, Precisión Numérica y Generalización (Gate 52555590234 VERDE)
+
+- **Orden ejecutada:** [comentario 8189580458](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8189580458). Rama `desarrollo`.
+- **Respaldo previo verificado:** `origin/respaldo/issue-66-p15-8189580458-788c17dd-20261229` + bundle `database_custodia_local/Respaldos/Issue-66-Punto-15/issue66-p15-8189580458-788c17dd-20261229.bundle` (`BASE_SHA=788c17dd0f21489d704940fcd17e23bb5244c87d`, `git bundle verify` PASS, SHA-256 `7D958E4749EAD8C9124917608EEDF89303FA82E10F260CD08C6B05AEE6B1F9D8`).
+- **Commits de código publicados:** `f92673c3` → `668b3460` → `f9d55a02af28a547787bff7c066fb1d2447f9830` (`SOURCE_CODE_SHA`).
+- **Hallazgos y correcciones implementadas:**
+  1. **Actividades (`actividades_descripcion`, ID 42) y `Cantidad de Actividades` (ID 43):** confirmado en `InstitutionalProjectionMapper.cs` y `InstitutionalProjectionReadRepository.cs` que `42`/`43` reflejan filas reales de `RL_MR_ACTIVIDADES` (`ACT_PLAN_ID → RL_MR_PLANES.PLA_ID`); las 8 acciones en el texto del Plan `#12` son texto libre de `PLA_DESCRIPCION` (0 filas en `RL_MR_ACTIVIDADES`), por lo que `0` es fiel y no se inventan registros. En estado `LEGIT_BLANK`, el campo `42` ahora muestra explícitamente `"Sin actividades registradas"` en VER, PDF y Excel.
+  2. **Presentación humana de planes en PDF, Excel y VER evaluación:** `MatricesRiesgosReportExportService.cs` ya no serializa `InstitutionalPlanProjectionValueDto[]` como JSON crudo `[{"PlanOrdinalIndex":...,"Value":...,"State":"VALUE"}]`; ahora formatea cada plan como `Plan {ordinal}: {valor}` con fechas `dd/MM/yyyy`, presupuesto `#,##0.00` y sin numeración duplicada. `evaluacion-detalle-dinamico.component.ts` aplica el mismo formato humano sin `1. 1.` ni fechas ISO crudas.
+  3. **Precisión numérica de salida (sin alterar fórmulas ni valores persistidos):** `MatricesRiesgosReportExportService.cs` y `evaluacion-detalle-dinamico.component.ts` (reutilizando `normalizarArtefactoComaFlotante` exportada de `dynamic-form-renderer.util.ts`) normalizan artefactos binarios IEEE-754 (`0.29999999999999993` → `0.3`, `0.4999999999999999` → `0.5`, `-0.3`, `0`) preservando decimales legítimos (`0.123456789`).
+  4. **Certificación dinámica y regresiones:** `DynamicFormGeneralizationTests.cs` (9/10/15/20 campos + prueba P15 de 3 planes, fechas, actividades vacías y precisión en Excel/PDF) y `matrices-riesgos-monitoreo-operativo.component.spec.ts`.
+- **Quality Gate final verificado:** [52555590234](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52555590234) en `f9d55a02af28a547787bff7c066fb1d2447f9830` — **`completed / success`** (**58/58 PASS, 0 FAIL, 0 SKIP**; `Detect CI scope`: 6 PASS / 2 SKIP / 0 FAIL; `SECURITY_SCAN=PASS`).
+- **Expediente P15:** [`ISSUE-66-P15-ACTIVIDADES-PRESENTACION-PRECISION-2026-12-29.md`](docs/certificaciones/ISSUE-66-P15-ACTIVIDADES-PRESENTACION-PRECISION-2026-12-29.md).
+- **Estado:** **`STATUS=READY_FOR_INDEPENDENT_REVIEW`**, **`P15_CLOSED=NO`**, **`NEXT_POINT=NOT_AUTHORIZED`** (`P16` no iniciado).
+
 # 2026-12-29 08:40 -06:00 — ANTIG — Issue #66 P14: Edición y persistencia canónica de Observaciones Área/UGR en CREAR y EDITAR evaluación (Gate 52538122591 VERDE)
 
 - **Orden ejecutada:** [comentario 8187505951](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8187505951). Rama `desarrollo`.
