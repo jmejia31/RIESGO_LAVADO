@@ -267,7 +267,20 @@ async function installNonCriticalFixtures(
     localStorage.setItem('token_expira', new Date(Date.now() + 3_600_000).toISOString());
   }, token);
 
-  await page.route('**/api/catalogos/modulos', route => route.fulfill({ status: 200, contentType: 'application/json', body: '{"success":true,"datos":[]}' }));
+  await page.route('**/api/catalogos/modulos', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      success: true,
+      datos: [{
+        modId: 10,
+        modNombre: 'Matrices de Riesgos',
+        modRuta: '/matrices-riesgos',
+        modIcono: 'shield',
+        modSeccion: 'Riesgos LA/FT',
+      }],
+    }),
+  }));
   await page.route('**/api/configuracion/**', route => route.fulfill({
     status: 200,
     contentType: 'application/json',

@@ -147,7 +147,20 @@ async function preparar(page: Page, fixture: { version?: unknown; metodologia?: 
 
   await page.route('**/api/configuracion/sistema', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, datos: { nombreSistema: 'SGRLA-IHSS', nombreInstitucion: 'IHSS', colorPrimario: '#1e3a8a', colorSecundario: '#1d4ed8', timeoutSesion: 30 } }) }));
   await page.route('**/api/configuracion/login', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, datos: [] }) }));
-  await page.route('**/api/catalogos/modulos', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, datos: [] }) }));
+  await page.route('**/api/catalogos/modulos', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      success: true,
+      datos: [{
+        modId: 10,
+        modNombre: 'Matrices de Riesgos',
+        modRuta: '/matrices-riesgos',
+        modIcono: 'shield',
+        modSeccion: 'Riesgos LA/FT'
+      }]
+    })
+  }));
 
   await page.route('**/api/matrices-riesgos/**', async route => {
     const req = route.request();
