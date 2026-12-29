@@ -277,14 +277,19 @@ export interface OpcionCampoRenderer {
           @case ('texto-largo') {
             <textarea [id]="idControl"
                       rows="3"
-                      class="min-h-24 w-full rounded-xl border border-gray-200 bg-white p-2.5 text-xs font-medium text-gray-800 shadow-sm focus:ring-2 focus:ring-ihss-600 focus:outline-none disabled:bg-gray-100 disabled:text-gray-500"
+                      class="min-h-24 w-full rounded-xl border border-gray-200 bg-white p-2.5 text-xs font-medium text-gray-800 shadow-sm focus:ring-2 focus:ring-ihss-600 focus:outline-none disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500"
                    [required]="campo.obligatorio"
                    [attr.aria-required]="campo.obligatorio ? 'true' : null"
                    [attr.aria-invalid]="validationError ? 'true' : null"
                    [attr.aria-describedby]="validationError ? errorId : null"
-                      [readOnly]="campo.soloLectura"
+                      [disabled]="campo.soloLectura"
                       [value]="valorEscalar ?? ''"
                       (input)="emitirTexto($any($event.target).value)"></textarea>
+            @if (campo.soloLectura && (campo.campoCanonicoId === 81 || campo.campoCanonicoId === 82)) {
+              <p class="mt-1 text-[11px] font-medium text-gray-500">
+                Solo lectura: no cuenta con autorización efectiva para editar este campo.
+              </p>
+            }
           }
           @case ('selector-catalogo') {
             @if (campo.permiteValorManual) {

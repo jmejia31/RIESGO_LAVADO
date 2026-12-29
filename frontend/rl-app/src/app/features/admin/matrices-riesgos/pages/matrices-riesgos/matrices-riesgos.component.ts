@@ -35,7 +35,7 @@ import {
   VersionFormularioDto
 } from '../../models/matrices-riesgos.models';
 import { DynamicEvaluationProjectionDto } from '../../models/dynamic-evaluation-projection.models';
-import { RiesgoDto } from '../../models/matrices-riesgos-fase11.models';
+import { MatrizBloque6Dto, RiesgoDto } from '../../models/matrices-riesgos-fase11.models';
 import { CrearFormulaUsoDto, FormulaManualRegistroDto, FormulaVersionSelectorOption, RegistrarFormulasManualesDto } from '../../models/calculo-configuracion.models';
 import { FormulaCoincidenciaEstado, normalizarJsonABuilderModel } from '../../models/form-builder.models';
 import { GlobalHttpStateService } from '../../../../../core/services/global-http-state.service';
@@ -687,18 +687,43 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
   private readonly sync = inject(MatricesRiesgosSyncService);
   private syncSubscription: Subscription | null = null;
+  readonly bloque6Edicion = signal<MatrizBloque6Dto | null>(null);
+  private readonly observacionAreaDraft = signal<string | null | undefined>(undefined);
+  private readonly observacionUgrDraft = signal<string | null | undefined>(undefined);
+
+  private cargarBloque6Edicion(evaluationId: number): void {
+    const obtenerBloque6 = (this.service as MatricesRiesgosService & {
+      obtenerBloque6?: (id: number) => Observable<MatrizBloque6Dto>;
+    }).obtenerBloque6;
+    if (typeof obtenerBloque6 !== 'function') {
+      this.bloque6Edicion.set(null);
+      return;
+    }
+    obtenerBloque6.call(this.service, evaluationId).subscribe({
+      next: b6 => this.bloque6Edicion.set(b6),
+      error: () => { /* Mantener estado previo si falla consulta secundaria */ }
+    });
+  }
 
   private aplicarContratoOperativoCampos(secciones: SeccionFormulario[]): SeccionFormulario[] {
+    const bloque6 = this.bloque6Edicion();
+    const enEdicion = this.modalEditarAbierto();
     return secciones.map(seccion => ({
       ...seccion,
       campos: seccion.campos.map(campo => {
         const canonico = obtenerCampoCanonico(campo.campoCanonicoId);
-        const esObservacionMonitoreo = campo.campoCanonicoId === 81 || campo.campoCanonicoId === 82;
-        if (canonico?.modo !== 'OPERATIONAL' && !esObservacionMonitoreo) return campo;
+        if (campo.campoCanonicoId === 81) {
+          const puedeEditar = enEdicion && bloque6?.puedeEditarObservacionesArea === true;
+          return { ...campo, obligatorio: false, soloLectura: !puedeEditar, persistirRespuesta: false };
+        }
+        if (campo.campoCanonicoId === 82) {
+          const puedeEditar = enEdicion && bloque6?.puedeEditarObservacionesUgr === true;
+          return { ...campo, obligatorio: false, soloLectura: !puedeEditar, persistirRespuesta: false };
+        }
+        if (canonico?.modo !== 'OPERATIONAL') return campo;
 
-        // Operational values (70-80) and permission-gated monitoring observations (81-82)
-        // keep their exact version field key, are projected from monitoring/evidence tables,
-        // and are edited exclusively through their authorized operational panel.
+        // Operational values (70-80) keep their exact version field key, are projected from
+        // monitoring/evidence tables, and cannot be submitted as evaluation answers.
         return { ...campo, obligatorio: false, soloLectura: true, persistirRespuesta: false };
       })
     }));
@@ -2644,6 +2669,16 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   }
 
   actualizarRespuesta(campo: CampoFormulario, valor: ValorRespuestaFormulario): void {
+    if (campo.campoCanonicoId === 81 && !campo.soloLectura) {
+      this.observacionAreaDraft.set(typeof valor === 'string' ? valor : (valor === null || valor === undefined ? '' : String(valor)));
+      this.cambiosSinGuardar.set(true);
+      return;
+    }
+    if (campo.campoCanonicoId === 82 && !campo.soloLectura) {
+      this.observacionUgrDraft.set(typeof valor === 'string' ? valor : (valor === null || valor === undefined ? '' : String(valor)));
+      this.cambiosSinGuardar.set(true);
+      return;
+    }
     if (campo.persistirRespuesta === false || campo.soloLectura || campo.tipo === 'formula') return;
     this.respuestas.update(actuales => ({ ...actuales, [campo.clave]: valor }));
     const key = this.normalizarClaveContrato(campo.clave);
@@ -2817,10 +2852,44 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       : this.service.guardarBorradorEvaluacion(dto);
 
     save.subscribe({
-      next: evaluationId => this.recargarBorradorGuardado(evaluationId),
+      next: evaluationId => this.persistirObservacionesYRecargar(evaluationId),
       error: error => {
         this.guardando.set(false);
         this.mostrarError(this.obtenerMensajeError(error, 'No se pudo guardar el borrador.'));
+      }
+    });
+  }
+
+  private persistirObservacionesYRecargar(evaluationId: number): void {
+    const bloque6 = this.bloque6Edicion();
+    const obsRequests: Observable<unknown>[] = [];
+    const areaDraft = this.observacionAreaDraft();
+    const ugrDraft = this.observacionUgrDraft();
+    if (areaDraft !== undefined && bloque6?.puedeEditarObservacionesArea
+      && typeof this.service.actualizarObservacionArea === 'function') {
+      obsRequests.push(this.service.actualizarObservacionArea(evaluationId, areaDraft ?? ''));
+    }
+    if (ugrDraft !== undefined && bloque6?.puedeEditarObservacionesUgr
+      && typeof this.service.actualizarObservacionUgr === 'function') {
+      obsRequests.push(this.service.actualizarObservacionUgr(evaluationId, ugrDraft ?? ''));
+    }
+
+    if (obsRequests.length === 0) {
+      this.recargarBorradorGuardado(evaluationId);
+      return;
+    }
+
+    forkJoin(obsRequests).subscribe({
+      next: () => {
+        this.observacionAreaDraft.set(undefined);
+        this.observacionUgrDraft.set(undefined);
+        this.sync.notifyChange('monitoreo', evaluationId);
+        this.cargarBloque6Edicion(evaluationId);
+        this.recargarBorradorGuardado(evaluationId);
+      },
+      error: error => {
+        this.guardando.set(false);
+        this.mostrarError(this.obtenerMensajeError(error, 'El borrador se guardó, pero no se pudieron guardar las observaciones de seguimiento.'));
       }
     });
   }
@@ -2833,6 +2902,10 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         this.evaluacionSeleccionada.set(detalle);
         this.riesgoId.set(detalle.evaRiesgoId);
         this.respuestas.set(this.parsearRespuestas(detalle.evaDataJson));
+        this.observacionAreaDraft.set(undefined);
+        this.observacionUgrDraft.set(undefined);
+        this.bloque6Edicion.set(null);
+        this.cargarBloque6Edicion(detalle.evaId);
         this.cambiosSinGuardar.set(false);
         if (!this.evaluacionResumenSeleccionada()) {
           const riesgo = this.riesgos().find(item => item.rieId === detalle.evaRiesgoId);
@@ -2906,6 +2979,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.controlesVinculadosRevision.update(value => value + 1);
     const evaluationId = this.evaluacionSeleccionada()?.evaId;
     if (!evaluationId) return;
+    this.cargarBloque6Edicion(evaluationId);
     this.sync.notifyChange('controles', evaluationId);
     this.cargandoProyeccionEvaluacion.set(true);
     const projectionRequest = this.solicitarProyeccion(evaluationId);
@@ -2967,6 +3041,19 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       const persistidos = this.leerValorCalculado(this.evaluacionSeleccionada()?.evaDataCalcJson, campo.clave);
       if (persistidos.encontrado) return persistidos.valor;
       if (this.errorCalculoPreview()) return 'Error de cálculo';
+    }
+
+    if (campo.campoCanonicoId === 81) {
+      const draftArea = this.observacionAreaDraft();
+      if (draftArea !== undefined) return draftArea;
+      const obsArea = this.bloque6Edicion()?.observacionesArea;
+      if (obsArea !== null && obsArea !== undefined) return obsArea;
+    }
+    if (campo.campoCanonicoId === 82) {
+      const draftUgr = this.observacionUgrDraft();
+      if (draftUgr !== undefined) return draftUgr;
+      const obsUgr = this.bloque6Edicion()?.observacionesUgr;
+      if (obsUgr !== null && obsUgr !== undefined) return obsUgr;
     }
 
     if (campo.tipo === 'formula' || campo.soloLectura || campo.persistirRespuesta === false) {
@@ -3452,6 +3539,10 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         this.evaluacionSeleccionada.set(detalle);
         this.riesgoId.set(detalle.evaRiesgoId);
         this.respuestas.set(this.parsearRespuestas(detalle.evaDataJson));
+        this.observacionAreaDraft.set(undefined);
+        this.observacionUgrDraft.set(undefined);
+        this.bloque6Edicion.set(null);
+        this.cargarBloque6Edicion(detalle.evaId);
         this.cambiosSinGuardar.set(false);
         this.indiceSeccionEvaluacionActual.set(0);
         this.proyeccionEvaluacion.set(null);

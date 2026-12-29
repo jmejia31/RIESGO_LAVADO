@@ -1412,4 +1412,64 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(component.modalEditarAbierto()).toBe(true);
     expect(service.previsualizarCalculoEvaluacion).not.toHaveBeenCalled();
   });
+
+  it('habilita tecleo y guardado en Observaciones del Área (81) y UGR (82) estrictamente según autorización efectiva', () => {
+    service.obtenerBloque6.mockReturnValueOnce(of({
+      senalesAlerta: [], estadoRiesgo: 'CONTROLADO', controles: [],
+      observacionesArea: 'Obs Área inicial', observacionesUgr: 'Obs UGR inicial',
+      puedeEditarObservacionesArea: true, puedeEditarObservacionesUgr: false
+    }));
+    const verObs: VersionFormularioDto = {
+      verId: 711, verCodigo: 'MP01', verVersion: 2, verEstado: 'PUBLISHED', verVigente: true,
+      verFechaCreacion: '2026-12-28T00:00:00', verHash: 'h-711',
+      verJson: JSON.stringify({
+        secciones: [{
+          clave: 'bloque_6', titulo: 'Señales de alerta y automonitoreo', orden: 6, columnasPorFila: 3,
+          campos: [
+            { clave: 'observaciones_area', etiqueta: 'Observaciones del Área', tipo: 'texto-largo', campoCanonicoId: 81, obligatorio: false, soloLectura: false },
+            { clave: 'observaciones_ugr', etiqueta: 'Observaciones UGR', tipo: 'texto-largo', campoCanonicoId: 82, obligatorio: false, soloLectura: false }
+          ]
+        }]
+      })
+    };
+    service.obtenerEvaluacion.mockReturnValueOnce(of({
+      evaId: 119, evaRiesgoId: 5, evaVersionId: 711, evaEstado: 'BORRADOR', evaDataJson: '{}',
+      evaFechaEval: '2026-12-28T00:00:00', evaUsrEval: 1, evaVersionRow: 1, evaActivo: true
+    }));
+    service.metodologiaPorVersion.mockReturnValueOnce(of({
+      versionFormularioId: 711, codigo: 'MP01', version: 2,
+      secciones: [{
+        clave: 'bloque_6', titulo: 'Señales de alerta y automonitoreo', orden: 6, columnasPorFila: 3,
+        campos: [
+          { clave: 'observaciones_area', etiqueta: 'Observaciones del Área', tipo: 'texto-largo', campoCanonicoId: 81, obligatorio: false, soloLectura: false },
+          { clave: 'observaciones_ugr', etiqueta: 'Observaciones UGR', tipo: 'texto-largo', campoCanonicoId: 82, obligatorio: false, soloLectura: false }
+        ]
+      }],
+      catalogos: [], reglas: []
+    }));
+    service.obtenerVersionFormulario.mockReturnValueOnce(of(verObs));
+
+    component.editarEvaluacion({
+      evaId: 119, evaRiesgoId: 5, riesgoCodigo: 'R-5', riesgoNombre: 'Riesgo 5',
+      evaVersionId: 711, versionCodigo: 'MP01', versionNumero: 2,
+      estado: 'BORRADOR', fechaEval: '2026-12-28T00:00:00'
+    });
+
+    const campos = component.seccionesModal()[0].campos;
+    const campoArea = campos.find(c => c.campoCanonicoId === 81)!;
+    const campoUgr = campos.find(c => c.campoCanonicoId === 82)!;
+
+    expect(campoArea.soloLectura).toBe(false);
+    expect(campoUgr.soloLectura).toBe(true);
+    expect(component.valorRespuesta(campoArea)).toBe('Obs Área inicial');
+    expect(component.valorRespuesta(campoUgr)).toBe('Obs UGR inicial');
+
+    component.actualizarRespuesta(campoArea, 'Observación Área actualizada');
+    component.actualizarRespuesta(campoUgr, 'Intento no autorizado UGR');
+
+    expect(component.valorRespuesta(campoArea)).toBe('Observación Área actualizada');
+    expect(component.valorRespuesta(campoUgr)).toBe('Obs UGR inicial');
+    expect(component.respuestas()['observaciones_area']).toBeUndefined();
+    expect(component.respuestas()['observaciones_ugr']).toBeUndefined();
+  });
 });
