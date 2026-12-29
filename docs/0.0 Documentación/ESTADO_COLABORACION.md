@@ -1,3 +1,21 @@
+# ESTADO VIGENTE — ANTIG — Issue #66 P14: Consolidada HTTP 500, Evidencias, Bloque 6, Sincronización sin F5 y Generalización 9/10/15/20 (2026-12-28 19:08 -06:00)
+
+- **Órdenes vigentes:** [8167119986](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8167119986), [8167161272](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8167161272), [8167207226](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8167207226), [8167569108](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8167569108) y [8168187769](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8168187769) (acumulativas sobre [8164100784](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8164100784) / [8165113325](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8165113325)). Rama `desarrollo`.
+- **`SOURCE_CODE_SHA`:** `9663c9562079f3ebea419cbf9b023c8b038b2d4b` (cadena completa verificada desde `BASE_SHA=33df2867`).
+- **Quality Gate final:** [52418662173](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52418662173) — **`completed / success`** (**58/58 pasos PASS, 0 FAIL, 0 SKIP**; `Detect CI scope`: 6 PASS / 2 SKIP / 0 FAIL; `SECURITY_SCAN=PASS`).
+- **Respaldos verificados (`git bundle verify` PASS):** 5 bundles en `database_custodia_local/Respaldos/Issue-66-Punto-14/` (`33df2867`, `aadbe877`, `9e2dc787`, `4eeb4377`, `11f1cff7`) con hashes SHA-256 registrados en el expediente.
+- **Alcance resuelto:**
+  1. **HTTP 500 Bloque 1 / Bloque 4 (`Respuesta al riesgo`):** corregido `ORA-12899` en `RL_MR_PROYECCIONES_EVALUACION.PROY_NIVEL_RESIDUAL` (`NormalizarNivelParaColumnaProyeccion`, conservando `"Riesgo no significativo"` en `EVA_DATA_CALC_JSON`, `DDL=NO`).
+  2. **HTTP 500 Monitoreo Controles (`#17`/`#18`):** corregido `ORA-12899` en `RL_AUDITORIA.AUD_ACCION` (`"UPDATE"` con `TipoOperacion="UPDATE_MONITOREO"` en JSON, `DDL=NO`).
+  3. **Evidencias independientes:** `GET /api/matrices-riesgos/evidencias/{id:long}/archivo?inline=true|false` + modal `<dialog>` embebido para Ver (sin auto-descarga), Descargar y Desvincular separados; sin error contradictorio tras carga+vínculo exitosos.
+  4. **Efectividad operativa Bloque 6:** `COALESCE(CON_EFECTIVIDAD_MONITOREO, última ECO_EFECTIVIDAD de RL_MR_EVALUACIONES_CONTROL)` en `MatricesRiesgosMonitoreoRepository.cs` e `InstitutionalProjectionReadRepository.cs` (Oracle 11g), separada del 90 % metodológico del Bloque 2.
+  5. **Sincronización sin F5 y Observaciones 81–82:** `MatricesRiesgosSyncService` conectado entre Evaluación, Mitigación y Monitoreo; campos `81–82` en solo lectura en el formulario de evaluación y editables por capacidad en panel Monitoreo.
+  6. **Etiquetas/porcentajes/fechas y generalización 9/10/15/20 campos:** `DynamicEvaluationProjectionMapper.cs` + `dynamic-field-renderer.component.ts` (`dd/MM/yyyy`) + `DynamicFormGeneralizationTests.cs` (9, 10, 15 y 20 campos hasta PDF/Excel).
+- **Expediente consolidado:** [`ISSUE-66-P14-MOTOR-DINAMICO-BLOQUE6-2026-12-28.md`](../certificaciones/ISSUE-66-P14-MOTOR-DINAMICO-BLOQUE6-2026-12-28.md).
+- **Punto de continuación:** UAT visual/funcional de Javier (tras actualizar y reiniciar backend/frontend locales al SHA `9663c956`) y revisión independiente de CHAT. **`STATUS=READY_FOR_INDEPENDENT_REVIEW`**, **`P14_CLOSED=NO`**, **`NEXT_POINT=NOT_AUTHORIZED`**.
+
+---
+
 # ESTADO VIGENTE — ANTIG — Issue #66 P14: Motor Dinámico Universal, Recuperación Automática y Bloque 6 (2026-12-28 16:16 -06:00)
 
 - **Órdenes vigentes:** [comentario 8164100784](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8164100784) y [comentario 8165113325](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8165113325). Rama `desarrollo`.
