@@ -1,12 +1,11 @@
 # ESTADO VIGENTE — ANTIG — Normalización Gobernada `MR_AREA_RESPONSABLE` v2 (19 elementos) en Oracle `HIHSS` COMPLETADA (2026-12-29 15:15 -06:00)
 
 - **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: NO AUTORIZADO`**. Rama `desarrollo`.
-- **Catálogo «Áreas responsables» (`MR_AREA_RESPONSABLE`) en `HIHSS / RIESGO_LAVADO`:** **NORMALIZADO Y VERIFICADO (15/15 PASS, 0 incidencias)**.
-  - `v1` (`CAT_ID = 27`): `RETIRED`, `CAT_ACTIVO = 0` (conservados intactos sus `35` elementos y `3` revisiones históricas `CREV_ID = 2, 27, 28`).
-  - `v2` (`CAT_ID = 64`): `APPROVED`, `CAT_ACTIVO = 1`, `19` elementos individuales activos (`ELE_ID = 298..316`), revisión `CREV_ID = 52`, auditoría `AUD_ID = 4461`, hash canónico `10a5de08325cc5e5b8eff439391c13205cc38e75a0d0ca3b9196486780454d0e`.
+- **Catálogo «Áreas responsables» (`MR_AREA_RESPONSABLE`) en `HIHSS / RIESGO_LAVADO`:** **APROBADO POR PROPIETARIO — INTERVENCIÓN FINALIZADA (15/15 PASS, 0 incidencias)**.
+  - Decisión definitiva (`jmejia31`, 2026-12-29 15:16 -06:00): se conserva `v2` (`CAT_ID = 64`, `CAT_VERSION = 2`, `CAT_ESTADO = APPROVED`, `19` elementos normalizados activos, `ELE_ID = 298..316`, `CREV_ID = 52`, `AUD_ID = 4461`, hash `10a5de08325cc5e5b8eff439391c13205cc38e75a0d0ca3b9196486780454d0e`) y `v1` (`CAT_ID = 27`) permanece retirada como versión histórica (`35` elementos y `3` revisiones `CREV_ID = 2, 27, 28` intactos), sin consolidación hacia `v1`.
   - Respaldo previo verificado (fuera de Git): `respaldo_mr_area_responsable_hihss_20261229.json` (`SHA-256: BD49317A613F48F6913CD53F24232D1174265ECDF309F0001F342072C11EA3C7`).
   - Contadores institucionales intactos: `15` catálogos vigentes (`14` intactos + `MR_AREA_RESPONSABLE` v2), `34` fórmulas, `10` funciones, `3` parámetros, `47` publicaciones, `81` pins, `0` matrices/formularios/versiones/evaluaciones, `0` recursos `UAT_N5_*`, `0` constraints/triggers deshabilitados.
-- **Punto de continuación:** Listo para validación visual del propietario en `Configuración de cálculo → Catálogos`. **`P16: NO AUTORIZADO`**.
+- **Punto de continuación:** Intervención finalizada y aprobada. **`P15: CERRADO — PASS`** | **`P16: NO AUTORIZADO`**.
 
 ---
 

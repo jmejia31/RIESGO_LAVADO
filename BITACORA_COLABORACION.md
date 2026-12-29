@@ -7,6 +7,7 @@
   - Creada y aprobada `v2` (`CAT_ID = 64`, `CAT_VERSION = 2`, `CAT_ESTADO = 'APPROVED'`, `CAT_ACTIVO = 1`, `CAT_ROL_SEMANTICO = 'CAPTURA'`, `CAT_CREADOR_ID = 4`, `CAT_APROBADOR_ID = 4`) con los **19 elementos normalizados** (`ELE_ID = 298..316`, orden `1..19`, `ELE_ACTIVO = 1`).
   - Registrada revisión `v2` (`CREV_ID = 52`, `CREV_VERSION = 2`, `CAT_HASH == CREV_HASH == 10a5de08325cc5e5b8eff439391c13205cc38e75a0d0ca3b9196486780454d0e`) y auditoría institucional (`AUD_ID = 4461`).
 - **15 validaciones obligatorias y consulta de biblioteca aprobada:** **15/15 PASS** (`19` elementos, `19` códigos únicos, `19` nombres únicos, `19` activos, `0` compuestos/abreviaturas/duplicados/huérfanos, `14` otros catálogos intactos, `34` fórmulas, `10` funciones, `3` parámetros, `0` operativos, `0` UAT_N5, `0` constraints/triggers deshabilitados).
+- **Decisión definitiva y aprobación del propietario (`jmejia31`, 2026-12-29 15:16 -06:00):** **APROBADO — INTERVENCIÓN FINALIZADA.** Se conserva definitivamente `v2` (`CAT_ID = 64`, `CAT_VERSION = 2`, `CAT_ESTADO = APPROVED`, 19 elementos activos) y `v1` (`CAT_ID = 27`) permanece retirada como versión histórica sin consolidación hacia `v1`. **`P15: CERRADO — PASS`** | **`P16: NO AUTORIZADO`**.
 
 # 2026-12-29 14:52 -06:00 — ANTIG — Ejecución Definitiva Autorizada: Limpieza Completa UAT Nivel 5 en Oracle Institucional `HIHSS` (`38` filas eliminadas, `POSTCHECK=PASS`)
 
