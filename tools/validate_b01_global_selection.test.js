@@ -18,6 +18,7 @@ const calculationTemplate = read('frontend/rl-app/src/app/features/admin/matrice
 const systemConfigurationTemplate = read('frontend/rl-app/src/app/features/admin/configuracion/pages/configuracion/configuracion.component.html');
 const monitoringTemplate = read('frontend/rl-app/src/app/features/admin/listas/pages/monitoreo-listas/monitoreo-listas.component.html');
 const sidebarTemplate = read('frontend/rl-app/src/app/shared/layout/main-layout/main-layout.component.html');
+const sidebarNodeComponent = read('frontend/rl-app/src/app/shared/layout/sidebar-navigation/sidebar-menu-node.component.ts');
 const reportPreviewTemplate = read('frontend/rl-app/src/app/shared/report-preview/report-preview.component.html');
 const formBuilderToolbarTemplate = read('frontend/rl-app/src/app/features/admin/matrices-riesgos/components/form-builder/toolbar/form-builder-toolbar.component.html');
 
@@ -35,10 +36,9 @@ test('B01 defines one dynamic institutional selection contract with reusable var
 });
 
 test('B01 migrates the three Matrices navigation groups without changing handlers', () => {
-  assert.equal((cycleTemplate.match(/institutional-selection__item/g) ?? []).length, 5);
-  assert.equal((cycleTemplate.match(/\[attr\.aria-pressed\]/g) ?? []).length, 5);
-  assert.match(cycleTemplate, /seleccionarVista\('matriz'\)/);
-  assert.match(cycleTemplate, /seleccionarVista\('configuracion'\)/);
+  assert.doesNotMatch(cycleTemplate, /matrices-cycle-nav/);
+  assert.match(cycleTemplate, /@switch \(vista\(\)\)/);
+  assert.match(cycleTemplate, /@case \('configuracion'\)/);
 
   assert.match(secondaryTemplate, /institutional-selection institutional-selection--compact/);
   const secondaryNavigationStart = secondaryTemplate.indexOf('aria-label="Secciones de Matrices de Riesgos"');
@@ -54,10 +54,10 @@ test('B01 migrates the three Matrices navigation groups without changing handler
   assert.equal(evaluationBlocks.length, 2);
   assert.equal((secondaryTemplate.match(/\[attr\.aria-pressed\]="indiceSeccionEvaluacionActual\(\) === tab\.indice"/g) ?? []).length, 2);
 
-  assert.match(calculationTemplate, /institutional-selection institutional-selection--regular/);
-  assert.equal((calculationTemplate.match(/institutional-selection__item/g) ?? []).length, 1);
-  assert.match(calculationTemplate, /role="tablist"/);
-  assert.match(calculationTemplate, /seleccionarTab\(/);
+  assert.doesNotMatch(calculationTemplate, /role="tablist"/);
+  assert.match(calculationTemplate, /@switch \(tab\(\)\)/);
+  assert.match(calculationTemplate, /@case \('formulas'\)/);
+  assert.match(calculationTemplate, /@case \('catalogos'\)/);
 });
 
 test('B01 migrates Monitoring Lists cards and preserves the three functional types', () => {
@@ -96,8 +96,11 @@ test('B01 negative regression rejects local active color decisions in migrated c
 
 test('B01 migrates the global sidebar and report/form-builder selectors', () => {
   assert.match(sidebarTemplate, /institutional-selection institutional-selection--sidebar/);
-  assert.match(sidebarTemplate, /routerLinkActive="is-selected"/);
-  assert.match(sidebarTemplate, /institutional-selection__item/);
+  assert.match(sidebarTemplate, /<app-sidebar-menu-node/);
+  assert.match(sidebarNodeComponent, /institutional-selection__item/);
+  assert.match(sidebarNodeComponent, /\[class\.is-selected\]/);
+  assert.match(sidebarNodeComponent, /\[class\.is-ancestor-active\]/);
+  assert.match(sidebarNodeComponent, /\[attr\.aria-current\]="active \? 'page' : null"/);
 
   assert.match(reportPreviewTemplate, /institutional-selection institutional-selection--compact/);
   assert.match(reportPreviewTemplate, /role="tablist"/);

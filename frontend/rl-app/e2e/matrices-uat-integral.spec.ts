@@ -14,6 +14,22 @@ function tokenAdministrador(): string {
   })}.`;
 }
 
+async function navegarVistaMatrices(page: Page, vista: 'Matriz y evaluaciones' | 'Riesgos' | 'Mitigación' | 'Monitoreo'): Promise<void> {
+  await page.locator('#navegacion-principal').getByRole('link', { name: vista, exact: true }).click();
+}
+
+async function navegarCalculoMatrices(
+  page: Page,
+  seccion: 'Fórmulas' | 'Funciones' | 'Parámetros' | 'Reglas de cálculo' | 'Catálogos' = 'Fórmulas'
+): Promise<void> {
+  const sidebar = page.locator('#navegacion-principal');
+  const grupoCalculo = sidebar.getByRole('button', { name: 'Configuración de cálculo', exact: true });
+  if ((await grupoCalculo.getAttribute('aria-expanded')) !== 'true') {
+    await grupoCalculo.click();
+  }
+  await sidebar.getByRole('link', { name: seccion, exact: true }).click();
+}
+
 function campoProyeccion(clave: string, etiqueta: string, valor: unknown, orden: number, calculado = false) {
   const esLista = Array.isArray(valor);
   const valorVisible = esLista || valor === null || valor === undefined ? null : String(valor);
@@ -278,8 +294,13 @@ test('B01 mantiene contraste AA real en pestañas secundarias y detecta la regre
     { name: 'fallback', properties: null }
   ];
   const themePropertyNames = [...new Set(themes.flatMap(theme => theme.properties ? Object.keys(theme.properties) : []))];
-  const primaryNavigation = page.locator('nav[aria-label="Ciclo funcional de Matrices de Riesgos"] button');
-  await expect(primaryNavigation).toHaveCount(5);
+  const sidebarMatricesLinks = [
+    page.locator('#navegacion-principal').getByRole('link', { name: 'Matriz y evaluaciones', exact: true }),
+    page.locator('#navegacion-principal').getByRole('link', { name: 'Riesgos', exact: true }),
+    page.locator('#navegacion-principal').getByRole('link', { name: 'Mitigación', exact: true }),
+    page.locator('#navegacion-principal').getByRole('link', { name: 'Monitoreo', exact: true })
+  ];
+  await expect(page.locator('.matrices-cycle-nav')).toHaveCount(0);
 
   const measure = async (locator: Locator, forcedColor?: string) => locator.evaluate((element, forcedColor) => {
     const parse = (value: string): [number, number, number, number] => {
@@ -349,7 +370,7 @@ test('B01 mantiene contraste AA real en pestañas secundarias y detecta la regre
       root.dataset.b01Theme = name;
     }, { name: theme.name, properties: theme.properties, propertyNames: themePropertyNames });
 
-    await primaryNavigation.nth(0).click();
+    await sidebarMatricesLinks[0].click();
     await page.getByRole('tab', { name: 'Evaluaciones', exact: true }).click();
     for (const selectedName of tabNames) {
       const selected = page.getByRole('tab', { name: selectedName, exact: true });
@@ -385,24 +406,18 @@ test('B01 mantiene contraste AA real en pestañas secundarias y detecta la regre
     const brokenOriginal = await measure(negativeTarget, 'rgb(71 85 105)');
     expect(brokenOriginal.contrast).toBeLessThan(4.5);
 
-    for (const index of [0, 1, 2, 3, 4]) {
-      const selected = primaryNavigation.nth(index);
+    for (const selected of sidebarMatricesLinks) {
       await selected.click();
-      await expect(selected).toHaveAttribute('aria-pressed', 'true');
+      await expect(selected).toHaveAttribute('aria-current', 'page');
       const active = await measure(selected);
-      expect(active.color).toBe('rgb(255, 255, 255)');
       expect(active.contrast).toBeGreaterThanOrEqual(4.5);
 
       await selected.hover();
       const activeHover = await measure(selected);
-      expect(activeHover.color).toBe('rgb(255, 255, 255)');
-      expect(activeHover.surface).toBe(active.surface);
       expect(activeHover.contrast).toBeGreaterThanOrEqual(4.5);
 
       await selected.focus();
       const activeFocus = await measure(selected);
-      expect(activeFocus.color).toBe('rgb(255, 255, 255)');
-      expect(activeFocus.surface).toBe(active.surface);
       expect(activeFocus.contrast).toBeGreaterThanOrEqual(4.5);
     }
     await page.screenshot({ path: `test-results/b01-main-nav-${theme.name}.png`, fullPage: false });
@@ -871,7 +886,7 @@ test('Configuración de cálculo muestra referencias institucionales F01, F15 y 
   page.on('pageerror', error => pageErrors.push(error.message));
 
   await page.goto('/matrices-riesgos');
-  await page.getByRole('button', { name: 'Configuración de cálculo' }).click();
+  await navegarCalculoMatrices(page, 'Fórmulas');
   await expect(page.getByRole('heading', { name: 'Configuración de cálculo' })).toBeVisible();
   for (const expected of [
     { buttonName: 'Valor del riesgo inherente', code: formulas[0].codigo, label: 'Valor del Riesgo Inherente', column: 'L' },
@@ -1232,7 +1247,7 @@ test('Bloque 6 guarda observaciones por capability y las rehidrata desde el GET 
     totales: { totalRiesgos: 1, totalConEvaluacionOficial: 1, totalSinEvaluacionOficial: 0, totalAltoCritico: 0 }
   } } }));
   await page.goto('/matrices-riesgos');
-  await page.getByRole('button', { name: 'Monitoreo', exact: true }).click();
+  await navegarVistaMatrices(page, 'Monitoreo');
   const evaluationSelector = page.getByRole('combobox', { name: 'Evaluación' });
   await evaluationSelector.click();
   await page.getByRole('option', { name: 'Evaluación ID: 20 · Riesgo ID: 7 · Aprobada', exact: true }).click();
@@ -1265,7 +1280,7 @@ test('Bloque 6 guarda observaciones por capability y las rehidrata desde el GET 
   expect(reads).toBeGreaterThanOrEqual(3);
 
   await page.reload();
-  await page.getByRole('button', { name: 'Monitoreo', exact: true }).click();
+  await navegarVistaMatrices(page, 'Monitoreo');
   await page.getByRole('combobox', { name: 'Evaluación' }).click();
   await page.getByRole('option', { name: 'Evaluación ID: 20 · Riesgo ID: 7 · Aprobada', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Observaciones del Área' })).toHaveValue('Área persistida por capability');
@@ -1469,7 +1484,7 @@ test('Riesgos usa filtro estándar completo y pagina exactamente 10 registros al
   });
 
   await page.goto('/matrices-riesgos');
-  await page.getByRole('button', { name: 'Riesgos', exact: true }).click();
+  await navegarVistaMatrices(page, 'Riesgos');
 
   await expect.poll(() => consultas.filter(c => c.tamano === '10').length).toBeGreaterThan(0);
   const consultaGestion = consultas.find(c => c.tamano === '10')!;
@@ -1531,7 +1546,7 @@ test('UAT administra un riesgo desde la interfaz integral', async ({ page }) => 
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, datos: true }) });
   });
   await page.goto('/matrices-riesgos');
-  await page.getByRole('button', { name: 'Riesgos', exact: true }).click();
+  await navegarVistaMatrices(page, 'Riesgos');
   await expect(page.locator('#titulo-gestion-riesgos')).toBeVisible();
   await page.getByRole('button', { name: 'Nuevo riesgo' }).click();
   const createModal = page.locator('[data-risk-crud-modal]');
@@ -1698,7 +1713,7 @@ test('CRUD de Riesgos mantiene header, contenido y footer en los viewports insti
   const artifactDirectory = process.env.RL_MODAL_ARTIFACT_DIR;
   if (artifactDirectory) await mkdir(artifactDirectory, { recursive: true });
   await page.goto('/matrices-riesgos');
-  await page.getByRole('button', { name: 'Riesgos', exact: true }).click();
+  await navegarVistaMatrices(page, 'Riesgos');
   for (const viewport of [
     { width: 1366, height: 768 },
     { width: 1440, height: 900 },
@@ -1898,7 +1913,7 @@ test('UAT registra control, efectividad, plan y actividad', async ({ page }) => 
   });
 
   await page.goto('/matrices-riesgos');
-  await page.getByRole('button', { name: 'Mitigación', exact: true }).click();
+  await navegarVistaMatrices(page, 'Mitigación');
   const selectorEvaluacionMitigacion = page.getByRole('combobox', { name: 'Evaluación', exact: true });
   await selectorEvaluacionMitigacion.click();
   await page.getByRole('option', { name: 'Evaluación ID: 20 · Riesgo ID: 7 · Borrador', exact: true }).click();
@@ -1978,7 +1993,7 @@ test('UAT registra alerta y automonitoreo operativo', async ({ page }) => {
   });
 
   await page.goto('/matrices-riesgos');
-  await page.getByRole('button', { name: 'Monitoreo', exact: true }).click();
+  await navegarVistaMatrices(page, 'Monitoreo');
   const selectorEvaluacionMonitoreo = page.getByRole('combobox', { name: 'Evaluación', exact: true });
   await selectorEvaluacionMonitoreo.click();
   await page.getByRole('option', { name: 'Evaluación ID: 20 · Riesgo ID: 7 · Borrador', exact: true }).click();
@@ -2122,7 +2137,7 @@ test('UAT proyecta planes y actividades persistidos con la estructura dinámica 
   });
 
   await page.goto('/matrices-riesgos');
-  await page.getByRole('button', { name: 'Mitigación', exact: true }).click();
+  await navegarVistaMatrices(page, 'Mitigación');
   const evaluationPicker = page.getByRole('combobox', { name: 'Evaluación', exact: true });
   await evaluationPicker.click();
   await page.getByRole('option', { name: 'Evaluación ID: 20 · Riesgo ID: 7 · Borrador', exact: true }).click();
@@ -2182,8 +2197,8 @@ test('UAT proyecta planes y actividades persistidos con la estructura dinámica 
   await expect.poll(() => serverActivities.length).toBe(3);
   expect(serverActivities.map(activity => activity['actPlanId'])).toEqual([201, 201, 202]);
 
-  await page.getByRole('button', { name: 'Matriz y evaluaciones', exact: true }).click();
-  await page.getByRole('button', { name: 'Mitigación', exact: true }).click();
+  await navegarVistaMatrices(page, 'Matriz y evaluaciones');
+  await navegarVistaMatrices(page, 'Mitigación');
   await evaluationPicker.click();
   await page.getByRole('option', { name: 'Evaluación ID: 20 · Riesgo ID: 7 · Borrador', exact: true }).click();
   await page.getByRole('button', { name: 'Editar plan y actividades' }).first().click();
@@ -2197,7 +2212,7 @@ test('UAT proyecta planes y actividades persistidos con la estructura dinámica 
   await expect.poll(() => serverPlans[0]['plaRecursos']).toBe('Personal especializado, monitoreo y análisis');
   await aceptarNotificacionInstitucional(page, 'Plan actualizado correctamente.');
 
-  await page.getByRole('button', { name: 'Matriz y evaluaciones', exact: true }).click();
+  await navegarVistaMatrices(page, 'Matriz y evaluaciones');
   await page.getByRole('tab', { name: /Consolidado|Evaluaciones consolidadas/i }).click();
   await page.getByRole('button', { name: 'Ver Matriz completa' }).first().click();
   const matrix = page.locator('[data-matrix-view="complete"]');
@@ -2564,7 +2579,7 @@ test('N5-UI-PG: Publication Gate mantiene visibles motivo y acciones a 100% zoom
 
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/matrices-riesgos');
-  await page.getByRole('button', { name: 'Configuración de cálculo' }).click();
+  await navegarCalculoMatrices(page, 'Fórmulas');
   await expect(page.getByRole('heading', { name: 'Configuración de cálculo' })).toBeVisible();
   await page.getByRole('button', { name: /Fórmula sintética Publication Gate/ }).click();
   await page.getByRole('button', { name: 'Revisar y publicar versión' }).click();
@@ -2750,8 +2765,7 @@ test('N5-UX-CAT-UNICO: biblioteca única de 15 catálogos institucionales mantie
 
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/matrices-riesgos');
-  await page.getByRole('button', { name: 'Configuración de cálculo' }).click();
-  await page.getByRole('tab', { name: 'Catálogos' }).click();
+  await navegarCalculoMatrices(page, 'Catálogos');
 
   await expect(page.getByRole('heading', { name: 'Catálogos institucionales' })).toBeVisible();
   await expect(page.locator('.catalog-master #buscar-catalogos')).toBeVisible();
@@ -2897,65 +2911,23 @@ test('N5-UX-NAV: la barra superior del ciclo mantiene geometría idéntica en la
 
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/matrices-riesgos');
-  await expect(page.locator('.matrices-cycle-nav')).toBeVisible();
+  await expect(page.locator('.matrices-cycle-nav')).toHaveCount(0);
 
-  const measureCycleBar = async () => page.evaluate(() => {
-    const scroller = document.getElementById('contenido-principal');
-    if (scroller) scroller.scrollTop = 0;
-    const nav = document.querySelector('.matrices-cycle-nav') as HTMLElement | null;
-    const heading = document.querySelector('#titulo-ciclo-integral-matrices') as HTMLElement | null;
-    const subtitle = document.querySelector('.matrices-cycle-nav p') as HTMLElement | null;
-    const buttons = Array.from(document.querySelectorAll('.matrices-cycle-nav__tabs button')) as HTMLElement[];
-    const rect = (el: HTMLElement | null) => {
-      if (!el) return null;
-      const r = el.getBoundingClientRect();
-      return { x: r.x, y: r.y, right: r.right, width: r.width, height: r.height };
-    };
-    return {
-      position: nav ? getComputedStyle(nav).position : '',
-      className: nav?.className ?? '',
-      scrollerClientWidth: scroller?.clientWidth ?? window.innerWidth,
-      headingVisible: !!heading && heading.getBoundingClientRect().height > 0,
-      subtitleVisible: !!subtitle && subtitle.getBoundingClientRect().height > 0,
-      nav: rect(nav),
-      buttons: buttons.map(b => ({ label: b.textContent?.trim() ?? '', rect: rect(b) }))
-    };
-  });
-
-  const baseline = await measureCycleBar();
-  expect(baseline.position).toBe('static');
-  expect(baseline.headingVisible).toBe(true);
-  expect(baseline.subtitleVisible).toBe(true);
-  expect(baseline.buttons).toHaveLength(5);
-
-  const views = ['Riesgos', 'Mitigación', 'Monitoreo', 'Configuración de cálculo', 'Matriz y evaluaciones'];
-  for (const label of views) {
-    await page.locator('.matrices-cycle-nav__tabs').getByRole('button', { name: label, exact: true }).click();
-    const current = await measureCycleBar();
-    const scrollbarDelta = current.scrollerClientWidth - baseline.scrollerClientWidth;
-    expect(current.position, `position static en ${label}`).toBe('static');
-    expect(current.className, `clases de barra idénticas en ${label}`).toBe(baseline.className);
-    expect(current.headingVisible, `título visible en ${label}`).toBe(true);
-    expect(current.subtitleVisible, `subtítulo visible en ${label}`).toBe(true);
-    expect(current.nav, `barra en ${label}`).not.toBeNull();
-    expect(Math.abs(current.nav!.x - baseline.nav!.x), `nav.x en ${label}`).toBeLessThanOrEqual(1);
-    expect(Math.abs(current.nav!.y - baseline.nav!.y), `nav.y en ${label}`).toBeLessThanOrEqual(1);
-    expect(Math.abs(current.nav!.width - (baseline.nav!.width + scrollbarDelta)), `nav.width en ${label}`).toBeLessThanOrEqual(1);
-    expect(Math.abs(current.nav!.height - baseline.nav!.height), `nav.height en ${label}`).toBeLessThanOrEqual(1);
-    expect(current.buttons).toHaveLength(5);
-    for (let i = 0; i < 5; i++) {
-      const b0 = baseline.buttons[i].rect!;
-      const b1 = current.buttons[i].rect!;
-      expect(Math.abs((b1.x - current.nav!.right) - (b0.x - baseline.nav!.right)), `botón ${i} alineación horizontal en ${label}`).toBeLessThanOrEqual(1);
-      expect(Math.abs(b1.y - b0.y), `botón ${i} y en ${label}`).toBeLessThanOrEqual(1);
-      expect(Math.abs(b1.width - b0.width), `botón ${i} width en ${label}`).toBeLessThanOrEqual(1);
-      expect(Math.abs(b1.height - b0.height), `botón ${i} height en ${label}`).toBeLessThanOrEqual(1);
-    }
+  const sidebar = page.locator('#navegacion-principal');
+  const directViews: Array<'Riesgos' | 'Mitigación' | 'Monitoreo' | 'Matriz y evaluaciones'> = [
+    'Riesgos',
+    'Mitigación',
+    'Monitoreo',
+    'Matriz y evaluaciones'
+  ];
+  for (const label of directViews) {
+    await navegarVistaMatrices(page, label);
+    await expect(sidebar.getByRole('link', { name: label, exact: true })).toHaveAttribute('aria-current', 'page');
   }
 
-  // Verificar ficha funcional de Reglas de cálculo sin jerga técnica
-  await page.locator('.matrices-cycle-nav__tabs').getByRole('button', { name: 'Configuración de cálculo', exact: true }).click();
-  await page.getByRole('tab', { name: 'Reglas de cálculo' }).click();
+  // Verificar ficha funcional de Reglas de cálculo sin jerga técnica desde el menú jerárquico
+  await navegarCalculoMatrices(page, 'Reglas de cálculo');
+  await expect(sidebar.getByRole('link', { name: 'Reglas de cálculo', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByText('Cálculo del riesgo inherente y residual')).toBeVisible();
   await expect(page.getByText('Matriz de Riesgos LA/FT')).toBeVisible();
   await expect(page.getByText('Escala aditiva de riesgo (1 a 9)')).toBeVisible();
@@ -3176,15 +3148,15 @@ test('N5-DOBLE-PANEL y N5-CAT-GESTOR: mantiene geometría fija de dos tarjetas e
 
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/matrices-riesgos');
-  await page.getByRole('button', { name: 'Configuración de cálculo' }).click();
+  await navegarCalculoMatrices(page, 'Fórmulas');
 
-  // Estado inicial sin selección en las 4 pestañas: ambas tarjetas siempre visibles con mensaje breve
+  // Estado inicial sin selección en las 4 secciones: ambas tarjetas siempre visibles con mensaje breve
   await expect(page.locator('.config-detail-panel')).toContainText('Seleccione una fórmula para consultar su información.');
-  await page.getByRole('tab', { name: 'Funciones' }).click();
+  await navegarCalculoMatrices(page, 'Funciones');
   await expect(page.locator('.config-detail-panel')).toContainText('Seleccione una función para consultar su información.');
-  await page.getByRole('tab', { name: 'Parámetros' }).click();
+  await navegarCalculoMatrices(page, 'Parámetros');
   await expect(page.locator('.config-detail-panel')).toContainText('Seleccione un parámetro para consultar su información.');
-  await page.getByRole('tab', { name: 'Catálogos' }).click();
+  await navegarCalculoMatrices(page, 'Catálogos');
   await expect(page.locator('.config-master-panel #buscar-catalogos')).toBeVisible();
   await expect(page.locator('.config-detail-panel')).toContainText('Seleccione un catálogo para consultar su información.');
 
@@ -3196,7 +3168,7 @@ test('N5-DOBLE-PANEL y N5-CAT-GESTOR: mantiene geometría fija de dos tarjetas e
     { width: 1920, height: 1080 }
   ]) {
     await page.setViewportSize(vp);
-    await page.getByRole('tab', { name: 'Fórmulas' }).click();
+    await navegarCalculoMatrices(page, 'Fórmulas');
     const formulaBase = await measurePanels();
     expect(formulaBase.scrollWidth).toBeLessThanOrEqual(formulaBase.clientWidth);
 
@@ -3212,19 +3184,19 @@ test('N5-DOBLE-PANEL y N5-CAT-GESTOR: mantiene geometría fija de dos tarjetas e
     assertSameBox(formulaBase.detail, formulaSecond.detail, `Fórmulas segunda selección detail ${vp.width}x${vp.height}`);
 
     // Funciones -> misma geometría
-    await page.getByRole('tab', { name: 'Funciones' }).click();
+    await navegarCalculoMatrices(page, 'Funciones');
     const funcBox = await measurePanels();
     assertSameBox(formulaBase.master, funcBox.master, `Funciones master ${vp.width}x${vp.height}`);
     assertSameBox(formulaBase.detail, funcBox.detail, `Funciones detail ${vp.width}x${vp.height}`);
 
     // Parámetros con 1 registro conserva la misma altura completa que Fórmulas
-    await page.getByRole('tab', { name: 'Parámetros' }).click();
+    await navegarCalculoMatrices(page, 'Parámetros');
     const paramBox = await measurePanels();
     assertSameBox(formulaBase.master, paramBox.master, `Parámetros master ${vp.width}x${vp.height}`);
     assertSameBox(formulaBase.detail, paramBox.detail, `Parámetros detail ${vp.width}x${vp.height}`);
 
     // Catálogos comparte exactamente el mismo estándar de dos tarjetas
-    await page.getByRole('tab', { name: 'Catálogos' }).click();
+    await navegarCalculoMatrices(page, 'Catálogos');
     const catBox = await measurePanels();
     assertSameBox(formulaBase.master, catBox.master, `Catálogos master ${vp.width}x${vp.height}`);
     assertSameBox(formulaBase.detail, catBox.detail, `Catálogos detail ${vp.width}x${vp.height}`);
@@ -3232,7 +3204,7 @@ test('N5-DOBLE-PANEL y N5-CAT-GESTOR: mantiene geometría fija de dos tarjetas e
 
   // Verificar crear/cancelar sin escrituras y crear borrador + elemento gobernado en 1280x720
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.getByRole('tab', { name: 'Catálogos' }).click();
+  await navegarCalculoMatrices(page, 'Catálogos');
   await page.getByRole('button', { name: 'Nuevo catálogo' }).click();
   await page.locator('#input-cat-codigo').fill('MR_CANCELADO');
   await page.locator('#input-cat-nombre').fill('Cancelado');

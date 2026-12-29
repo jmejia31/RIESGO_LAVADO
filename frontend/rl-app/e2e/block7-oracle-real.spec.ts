@@ -609,7 +609,7 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   await installNonCriticalFixtures(monitoringUiPage, fixture, evaluation);
   await monitoringUiPage.goto('/matrices-riesgos');
   await expect(monitoringUiPage.getByRole('heading', { name: 'Evaluaciones de Riesgo' })).toBeVisible();
-  await monitoringUiPage.getByRole('button', { name: 'Monitoreo', exact: true }).click();
+  await monitoringUiPage.locator('#navegacion-principal').getByRole('link', { name: 'Monitoreo', exact: true }).click();
   await expect(monitoringUiPage.getByRole('heading', { name: 'Monitoreo operativo' })).toBeVisible();
   const monitoringEvaluationSelect = monitoringUiPage.getByRole('combobox', { name: 'Evaluación', exact: true });
   await monitoringEvaluationSelect.click();
@@ -893,7 +893,7 @@ test('Block 7/9 real browser certifies draft, mitigation, monitoring and evidenc
   expect(persistedBody.evaDataJson).toContain('Editor A');
   expect(persistedBody.evaDataJson).not.toContain('Editor B stale');
 
-  await pageA.getByRole('button', { name: 'Monitoreo', exact: true }).click();
+  await pageA.locator('#navegacion-principal').getByRole('link', { name: 'Monitoreo', exact: true }).click();
   await expect(pageA.getByRole('heading', { name: 'Monitoreo operativo' })).toBeVisible();
   const pageAMonitoringEvaluationSelect = pageA.getByRole('combobox', { name: 'Evaluación', exact: true });
   await pageAMonitoringEvaluationSelect.click();
