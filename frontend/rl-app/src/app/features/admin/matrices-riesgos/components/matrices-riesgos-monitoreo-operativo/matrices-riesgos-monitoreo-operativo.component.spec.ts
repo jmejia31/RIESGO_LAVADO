@@ -526,7 +526,7 @@ describe('MatricesRiesgosMonitoreoOperativoComponent', () => {
 
     const control = {
       controlId: 18,
-      tipo: 'DETECTIVO',
+      tipo: 'DETECTIVO' as const,
       descripcion: 'Control 18',
       estadoMonitoreo: 'EN_PROCESO',
       efectividadMonitoreo: 30,
