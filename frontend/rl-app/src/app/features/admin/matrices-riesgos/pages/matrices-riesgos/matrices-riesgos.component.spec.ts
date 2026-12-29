@@ -1420,8 +1420,8 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
       puedeEditarObservacionesArea: true, puedeEditarObservacionesUgr: false
     }));
     const verObs: VersionFormularioDto = {
-      verId: 711, verCodigo: 'MP01', verVersion: 2, verEstado: 'PUBLISHED', verVigente: true,
-      verFechaCreacion: '2026-12-28T00:00:00', verHash: 'h-711',
+      verId: 711, verFamiliaId: 1, verCodigo: 'MP01', verVersion: 2, verEstado: 'PUBLISHED', verVigente: true,
+      verFechaCreacion: '2026-12-28T00:00:00', verUsrCreacion: 1, verHash: 'h-711',
       verJson: JSON.stringify({
         secciones: [{
           clave: 'bloque_6', titulo: 'Señales de alerta y automonitoreo', orden: 6, columnasPorFila: 3,
