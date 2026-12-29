@@ -74,7 +74,7 @@ test('TX12 certifica fallo real de auditoría y rollback desde Angular', async (
   const familyRow = page.locator('table[data-ui-fam-table="principal"] tbody tr').filter({ hasText: fixture.familyCode });
   await expect(familyRow).toHaveCount(1);
   await familyRow.getByRole('button', { name: 'Ver versiones' }).click();
-  const detail = page.locator('dialog[open]').filter({ hasText: 'Detalle de Familia' });
+  const detail = page.locator('dialog[open]').filter({ hasText: 'Detalle de Matriz de Riesgo' });
   await detail.locator('table tbody tr').filter({ hasText: 'TX12_AUDIT_V1' }).getByRole('button', { name: 'Editar definición de la versión' }).click();
   const builder = page.locator('dialog[open]').filter({ hasText: 'Constructor de Formularios Dinámicos' });
   await expect(builder).toBeVisible();

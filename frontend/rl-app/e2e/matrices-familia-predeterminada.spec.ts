@@ -70,13 +70,13 @@ test('FP.2 no default muestra estado de configuración y permite llegar al gesto
   await page.goto('/matrices-riesgos');
   const estado = page.locator('[data-ui-default-family-state]');
   await expect(estado).toBeVisible();
-  await expect(estado).toContainText('Familia predeterminada pendiente');
+  await expect(estado).toContainText('Matriz de riesgo predeterminada pendiente');
   await expect(page.locator('[data-ui-default-family-state][role="alert"]')).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Configurar familia predeterminada' }).click();
-  await expect(page.getByRole('heading', { name: 'Familias de Formularios' })).toBeVisible();
+  await page.getByRole('button', { name: 'Configurar matriz de riesgo predeterminada' }).click();
+  await expect(page.getByRole('heading', { name: 'Matrices de Riesgos', level: 2 })).toBeVisible();
   await expect(page.getByText('Familia UAT elegible')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Establecer como familia predeterminada' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Establecer como matriz de riesgo predeterminada' })).toBeEnabled();
 });
 
 test('FP.2 sin default mantiene selector vacío y permite selección manual sin persistir', async ({ page }) => {

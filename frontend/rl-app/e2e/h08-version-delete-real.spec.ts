@@ -84,7 +84,7 @@ test('P0 certifica eliminación permanente de DRAFT mediante Angular, API y Orac
   await expect(familyRow).toHaveCount(1);
   await familyRow.getByRole('button', { name: 'Ver versiones' }).click();
 
-  const detail = page.locator('dialog[open]').filter({ hasText: 'Detalle de Familia' });
+  const detail = page.locator('dialog[open]').filter({ hasText: 'Detalle de Matriz de Riesgo' });
   await expect(detail).toBeVisible();
   await expect(detail).toContainText(fixture.familyCode);
   const versionRows = detail.locator('table tbody tr');
@@ -140,7 +140,7 @@ test('P0 certifica eliminación permanente de DRAFT mediante Angular, API y Orac
   const refreshedFamilyRow = page.locator('table[data-ui-fam-table="principal"] tbody tr').filter({ hasText: fixture.familyCode });
   await expect(refreshedFamilyRow).toHaveCount(1);
   await refreshedFamilyRow.getByRole('button', { name: 'Ver versiones' }).click();
-  const refreshedDetail = page.locator('dialog[open]').filter({ hasText: 'Detalle de Familia' });
+  const refreshedDetail = page.locator('dialog[open]').filter({ hasText: 'Detalle de Matriz de Riesgo' });
   await expect(refreshedDetail).toBeVisible();
   await expect(refreshedDetail.locator('table tbody tr')).toHaveCount(1);
   await expect(refreshedDetail.locator('table tbody tr').filter({ hasText: 'P0_DELETE_A' })).toHaveCount(0);

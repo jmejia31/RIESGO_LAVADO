@@ -153,7 +153,7 @@ async function stubLecturasBase(page: Page): Promise<void> {
 async function abrirGestor(page: Page): Promise<void> {
   await page.goto('/matrices-riesgos');
   await page.getByRole('tab', { name: 'Plantillas' }).click();
-  await expect(page.getByRole('heading', { name: 'Familias de Formularios' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Matrices de Riesgos', level: 2 })).toBeVisible();
 }
 
 async function abrirDetalle(page: Page): Promise<void> {
@@ -167,16 +167,16 @@ test.beforeEach(async ({ page }) => {
 
 test('Crear familia presenta acciones de footer icon-only accesibles y visibles', async ({ page }) => {
   await abrirGestor(page);
-  await page.getByRole('button', { name: 'Crear una nueva familia' }).click();
+  await page.getByRole('button', { name: 'Crear una nueva matriz de riesgo' }).click();
 
   const modal = page.locator('[data-ui-fam-create="modal"]');
   await expect(modal).toBeVisible();
   const footer = modal.locator('.modal-footer-institutional');
-  const back = footer.getByRole('button', { name: 'Regresar sin crear la familia' });
-  const create = footer.getByRole('button', { name: 'Crear la familia de formularios' });
+  const back = footer.getByRole('button', { name: 'Regresar sin crear la matriz de riesgo' });
+  const create = footer.getByRole('button', { name: 'Crear la matriz de riesgo' });
   await expect(footer.locator('button')).toHaveCount(2);
-  for (const [button, title] of [[back, 'Regresar sin crear la familia'],
-    [create, 'Crear la familia de formularios']] as const) {
+  for (const [button, title] of [[back, 'Regresar sin crear la matriz de riesgo'],
+    [create, 'Crear la matriz de riesgo']] as const) {
     await expect(button).toBeVisible();
     await expect(button).toHaveAttribute('title', title);
     await expect(button).toHaveClass(/modal-action-icon/);
@@ -190,7 +190,7 @@ test('Crear familia presenta acciones de footer icon-only accesibles y visibles'
   await expect(create).toBeDisabled();
   await back.click();
   await expect(modal).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Familias de Formularios' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Matrices de Riesgos', level: 2 })).toBeVisible();
 });
 
 test('UI-FAM.2 carga el detalle por ID dentro de un único modal XL con sus versiones integradas', async ({ page }) => {
@@ -220,7 +220,7 @@ test('UI-FAM.2 carga el detalle por ID dentro de un único modal XL con sus vers
   await expect(page.locator('dialog[open]')).toHaveCount(1);
   await expect(modal).not.toContainText('Última actividad');
 
-  await page.getByRole('button', { name: 'Cerrar detalle de familia' }).click();
+  await page.getByRole('button', { name: 'Cerrar detalle de matriz de riesgo' }).click();
   await expect(modal).toHaveCount(0);
   await expect(disparador).toBeFocused();
 });
@@ -244,7 +244,7 @@ test('P0-H Familia Detalle conserva Cancelar, foco, teclado y ejecuta una sola t
   await abrirGestor(page);
   await abrirDetalle(page);
   const detalle = page.locator('[data-ui-fam-detail="modal"]');
-  const trigger = detalle.getByRole('button', { name: 'Desactivar familia' });
+  const trigger = detalle.getByRole('button', { name: 'Desactivar matriz de riesgo' });
   await trigger.click();
 
   const confirmacion = page.locator('.institutional-confirmation');
@@ -262,28 +262,28 @@ test('P0-H Familia Detalle conserva Cancelar, foco, teclado y ejecuta una sola t
   await expect(confirmacion).toBeHidden();
   await expect(trigger).toBeFocused();
   expect(cambiosEstado).toHaveLength(0);
-  await expect(detalle.getByRole('button', { name: 'Desactivar familia' })).toBeVisible();
+  await expect(detalle.getByRole('button', { name: 'Desactivar matriz de riesgo' })).toBeVisible();
 
   await trigger.click();
   await expect(confirmacion).toBeVisible();
   await confirmacion.getByRole('button', { name: 'Desactivar' }).press('Enter');
 
   await expect.poll(() => cambiosEstado.length).toBe(1);
-  await expect(detalle.getByRole('button', { name: 'Activar familia' })).toBeVisible();
+  await expect(detalle.getByRole('button', { name: 'Activar matriz de riesgo' })).toBeVisible();
   expect(cambiosEstado).toEqual(['PUT']);
 });
 
 test('MCV.1 Escape conserva gestor y detalle abiertos hasta el cierre explicito', async ({ page }) => {
   await abrirGestor(page);
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('heading', { name: 'Familias de Formularios' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Matrices de Riesgos', level: 2 })).toBeVisible();
 
   await abrirDetalle(page);
   const detalle = page.locator('[data-ui-fam-detail="modal"]');
   await expect(detalle).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(detalle).toBeVisible();
-  await page.getByRole('button', { name: 'Cerrar detalle de familia' }).click();
+  await page.getByRole('button', { name: 'Cerrar detalle de matriz de riesgo' }).click();
   await expect(detalle).toHaveCount(0);
 });
 
@@ -295,7 +295,7 @@ test('MCV.4 Ver versiones abre el Detalle correcto sin gestor transitorio', asyn
 
   const detalle = page.locator('[data-ui-fam-detail="modal"]');
   await expect(detalle).toBeVisible();
-  await expect(detalle.getByRole('heading', { name: 'Detalle de Familia' })).toBeVisible();
+  await expect(detalle.getByRole('heading', { name: 'Detalle de Matriz de Riesgo' })).toBeVisible();
   await expect(detalle.getByRole('heading', { name: 'Versiones del formulario' })).toBeVisible();
   await expect(detalle.locator('button[aria-label^="Gestionar"]')).toHaveCount(0);
   await expect(page.getByText(/Vista transitoria de versiones/)).toHaveCount(0);
@@ -316,11 +316,11 @@ test('MCV.2 Editar Familia regresa al mismo Detalle sin volver al listado', asyn
   const editor = page.locator('[data-ui-fam-edit="modal"]');
   await expect(editor).toBeVisible();
   const footer = editor.locator('.modal-footer-institutional');
-  const footerBack = footer.getByRole('button', { name: 'Regresar a Familias de Formularios' });
-  const footerSave = footer.getByRole('button', { name: 'Guardar cambios de la familia' });
+  const footerBack = footer.getByRole('button', { name: 'Regresar a Matrices de Riesgos' });
+  const footerSave = footer.getByRole('button', { name: 'Guardar cambios de la matriz de riesgo' });
   await expect(footer.locator('button')).toHaveCount(2);
-  for (const [button, title] of [[footerBack, 'Regresar a Familias de Formularios'],
-    [footerSave, 'Guardar cambios de la familia']] as const) {
+  for (const [button, title] of [[footerBack, 'Regresar a Matrices de Riesgos'],
+    [footerSave, 'Guardar cambios de la matriz de riesgo']] as const) {
     await expect(button).toBeVisible();
     await expect(button).toHaveAttribute('title', title);
     await expect(button).toHaveClass(/modal-action-icon/);
@@ -358,7 +358,7 @@ test('MCV.2 Constructor regresa al mismo Detalle y conserva Versiones', async ({
   await expect(detalle).toBeVisible();
   await expect(detalle.getByRole('heading', { name: 'Versiones del formulario' })).toBeVisible();
   await expect(detalle).toContainText('v2');
-  await expect(detalle.getByRole('button', { name: 'Cerrar detalle de familia' })).toBeFocused();
+  await expect(detalle.getByRole('button', { name: 'Cerrar detalle de matriz de riesgo' })).toBeFocused();
 });
 
 test('MCV.3 Editar definición de borrador abre el Constructor desde el Detalle', async ({ page }) => {

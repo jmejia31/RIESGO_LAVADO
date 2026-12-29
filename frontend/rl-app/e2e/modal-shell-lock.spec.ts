@@ -779,7 +779,7 @@ test('el maestro visual de modales muestra una X de cierre legible y consistente
 
   const modal = page.locator('[data-ui-fam-detail="modal"]');
   await expect(modal).toBeVisible();
-  const cerrar = modal.getByRole('button', { name: 'Cerrar detalle de familia' });
+  const cerrar = modal.getByRole('button', { name: 'Cerrar detalle de matriz de riesgo' });
   await expect(cerrar).toBeVisible();
 
   const caja = await cerrar.boundingBox();
@@ -819,8 +819,8 @@ test('el modal abierto hereda cambios azul, rojo y verde del tema sin alterar ge
   await page.getByRole('button', { name: 'Ver detalle' }).first().click();
   const modal = page.locator('[data-ui-fam-detail="modal"]');
   const header = modal.locator('.modal-container-card > header');
-  const title = header.getByRole('heading', { name: 'Detalle de Familia' });
-  const close = header.getByRole('button', { name: 'Cerrar detalle de familia' });
+  const title = header.getByRole('heading', { name: 'Detalle de Matriz de Riesgo' });
+  const close = header.getByRole('button', { name: 'Cerrar detalle de matriz de riesgo' });
   const card = modal.locator('.modal-container-card');
   await expect(modal).toBeVisible();
 

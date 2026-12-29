@@ -104,7 +104,7 @@ test('H08 certifica secuencialmente Angular real, vigencia, evaluaciones, integr
     await expect(notification).toHaveCount(0);
   };
   const deactivateFamily = async (): Promise<void> => {
-    await familyRow().getByRole('button', { name: 'Desactivar familia' }).click();
+    await familyRow().getByRole('button', { name: 'Desactivar matriz de riesgo' }).click();
     await confirmDialog(/desactivar/i);
     await expect(familyRow().getByText('INACTIVA').first()).toBeVisible();
     await acceptOperationNotification('Familia desactivada correctamente.');
@@ -144,14 +144,14 @@ test('H08 certifica secuencialmente Angular real, vigencia, evaluaciones, integr
     await expect(familyRow().getByText('INACTIVA').first()).toBeVisible();
   };
   const activateFamily = async (): Promise<void> => {
-    await familyRow().getByRole('button', { name: 'Activar familia' }).click();
+    await familyRow().getByRole('button', { name: 'Activar matriz de riesgo' }).click();
     await confirmDialog(/activar/i);
     await expect(familyRow().getByText('ACTIVA').first()).toBeVisible();
     await acceptOperationNotification('Familia activada correctamente.');
   };
   const changeVersionVigency = async (vigente: boolean): Promise<void> => {
     await familyRow().getByRole('button', { name: 'Ver versiones' }).click();
-    const detail = page.locator('dialog[open]').filter({ hasText: 'Detalle de Familia' });
+    const detail = page.locator('dialog[open]').filter({ hasText: 'Detalle de Matriz de Riesgo' });
     await expect(detail).toBeVisible();
     await detail.getByRole('button', { name: vigente ? 'Activar versión' : 'Desactivar versión' }).click();
     await confirmDialog(vigente ? /activar/i : /desactivar/i);
@@ -169,7 +169,7 @@ test('H08 certifica secuencialmente Angular real, vigencia, evaluaciones, integr
     };
     page.on('response', traceResponse);
     await familyRow().getByRole('button', { name: 'Ver versiones' }).click();
-    const detail = page.locator('dialog[open]').filter({ hasText: 'Detalle de Familia' });
+    const detail = page.locator('dialog[open]').filter({ hasText: 'Detalle de Matriz de Riesgo' });
     await detail.getByRole('button', { name: 'Editar definición de la versión' }).click();
     await expect(page.locator('#titulo-modal-builder')).toBeVisible();
     const saveResponse = page.waitForResponse(response => response.request().method() === 'PUT'
@@ -359,7 +359,7 @@ test('H08 certifica secuencialmente Angular real, vigencia, evaluaciones, integr
   // H08-E: the UI history and Oracle rows must both retain both cycles.
   await openFamilies();
   await familyRow().getByRole('button', { name: 'Ver detalle' }).click();
-  const detail = page.locator('dialog[open]').filter({ hasText: 'Detalle de Familia' });
+  const detail = page.locator('dialog[open]').filter({ hasText: 'Detalle de Matriz de Riesgo' });
   await expect(detail.getByText('Ver historial completo')).toBeVisible();
   await detail.getByRole('button', { name: 'Ver historial completo' }).click();
   await expect(detail.getByText('Familia archivada').first()).toBeVisible();

@@ -39,7 +39,7 @@ test('P0 certifica publicacion directa de DRAFT mediante Angular, API y Oracle X
   const familyRow = page.locator('table[data-ui-fam-table="principal"] tbody tr').filter({ hasText: fixture.familyCode });
   await expect(familyRow).toHaveCount(1);
   await familyRow.getByRole('button', { name: 'Ver versiones' }).click();
-  const detail = page.locator('dialog[open]').filter({ hasText: 'Detalle de Familia' });
+  const detail = page.locator('dialog[open]').filter({ hasText: 'Detalle de Matriz de Riesgo' });
   const versionRow = detail.locator('table tbody tr').filter({ hasText: 'P0_PUBLISH_V1' });
   await expect(versionRow).toContainText('BORRADOR');
   await versionRow.getByRole('button', { name: 'Editar definición de la versión' }).click();
