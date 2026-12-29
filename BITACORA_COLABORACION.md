@@ -1,3 +1,13 @@
+# 2026-12-29 15:15 -06:00 — ANTIG — Normalización Gobernada del Catálogo «Áreas responsables» (`MR_AREA_RESPONSABLE` v2, 19 elementos) en Oracle `HIHSS`
+
+- **Autorización y alcance:** Ejecución DML autorizada expresamente por `jmejia31` exclusivamente sobre `MR_AREA_RESPONSABLE` en `HIHSS / RIESGO_LAVADO`. Cero DDL, cero deshabilitación de triggers/constraints, cero cambios de código. **`P15: CERRADO — PASS`** (intacto) | **`P16: NO AUTORIZADO`**.
+- **Respaldo previo verificado (fuera de Git):** `database_custodia_local/Respaldos/Normalizacion-Areas-Responsables-HIHSS-20261229/respaldo_mr_area_responsable_hihss_20261229.json` (`23,003 bytes`, `1` catálogo + `35` elementos + `3` revisiones, `SHA-256: BD49317A613F48F6913CD53F24232D1174265ECDF309F0001F342072C11EA3C7`).
+- **Transacción gobernada (`TX_COMMIT=SUCCESS`):**
+  - Retirada `v1` (`CAT_ID = 27`, `CAT_ESTADO = 'RETIRED'`, `CAT_ACTIVO = 0`), conservando intactos sus `35` elementos históricos y sus `3` revisiones (`CREV_ID = 2, 27, 28`).
+  - Creada y aprobada `v2` (`CAT_ID = 64`, `CAT_VERSION = 2`, `CAT_ESTADO = 'APPROVED'`, `CAT_ACTIVO = 1`, `CAT_ROL_SEMANTICO = 'CAPTURA'`, `CAT_CREADOR_ID = 4`, `CAT_APROBADOR_ID = 4`) con los **19 elementos normalizados** (`ELE_ID = 298..316`, orden `1..19`, `ELE_ACTIVO = 1`).
+  - Registrada revisión `v2` (`CREV_ID = 52`, `CREV_VERSION = 2`, `CAT_HASH == CREV_HASH == 10a5de08325cc5e5b8eff439391c13205cc38e75a0d0ca3b9196486780454d0e`) y auditoría institucional (`AUD_ID = 4461`).
+- **15 validaciones obligatorias y consulta de biblioteca aprobada:** **15/15 PASS** (`19` elementos, `19` códigos únicos, `19` nombres únicos, `19` activos, `0` compuestos/abreviaturas/duplicados/huérfanos, `14` otros catálogos intactos, `34` fórmulas, `10` funciones, `3` parámetros, `0` operativos, `0` UAT_N5, `0` constraints/triggers deshabilitados).
+
 # 2026-12-29 14:52 -06:00 — ANTIG — Ejecución Definitiva Autorizada: Limpieza Completa UAT Nivel 5 en Oracle Institucional `HIHSS` (`38` filas eliminadas, `POSTCHECK=PASS`)
 
 - **Autorización y ventana:** Ejecución autorizada expresamente por `jmejia31` en ventana exclusiva sin escrituras concurrentes (únicamente `jmejia31` y DBA institucional conectados). Sin cambios de código ni modificación de otros esquemas. **`P15: CERRADO — PASS`** (intacto) | **`P16: NO AUTORIZADO`**.
