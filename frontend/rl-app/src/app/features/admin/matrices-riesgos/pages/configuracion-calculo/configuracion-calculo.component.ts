@@ -242,6 +242,8 @@ export class ConfiguracionCalculoComponent implements OnInit {
   readonly funciones = signal<FuncionDto[]>([]);
   readonly parametros = signal<ParametroDto[]>([]);
   readonly metodologia = signal<MetodologiaFormulario | null>(null);
+  readonly metodologiaSinVigente = signal(false);
+  readonly metodologiaError = signal<string | null>(null);
 
   readonly formulaSeleccionada = signal<FormulaDto | null>(null);
   readonly formulaVersiones = signal<FormulaVersionDto[]>([]);
@@ -323,11 +325,27 @@ export class ConfiguracionCalculoComponent implements OnInit {
     const seq = ++this.solicitudCargaSeq;
     this.cargando.set(true);
     this.error.set(null);
+    this.metodologiaSinVigente.set(false);
+    this.metodologiaError.set(null);
+    const metodologia$ = this.matrices.metodologiaVigente().pipe(
+      map(metodologia => ({ metodologia, sinVigente: false, error: null as string | null })),
+      catchError(error => {
+        const status = (error as { status?: number } | null)?.status;
+        if (status === 404) {
+          return of({ metodologia: null as MetodologiaFormulario | null, sinVigente: true, error: null as string | null });
+        }
+        return of({
+          metodologia: null as MetodologiaFormulario | null,
+          sinVigente: false,
+          error: this.mensajeError(error, 'No se pudo cargar la metodología vigente.')
+        });
+      })
+    );
     forkJoin({
       formulas: this.config.listarFormulas(this.incluirInactivas(), 'local'),
       funciones: this.config.listarFunciones(this.incluirInactivas()),
       parametros: this.config.listarParametros(this.incluirInactivas()),
-      metodologia: this.matrices.metodologiaVigente()
+      metodologiaEstado: metodologia$
     }).subscribe({
       next: data => {
         if (seq !== this.solicitudCargaSeq) return;
@@ -340,7 +358,9 @@ export class ConfiguracionCalculoComponent implements OnInit {
         this.formulaSeleccionada.set(data.formulas.find(item => item.id === formulaId) ?? null);
         this.funcionSeleccionada.set(data.funciones.find(item => item.id === funcionId) ?? null);
         this.parametroSeleccionado.set(data.parametros.find(item => item.id === parametroId) ?? null);
-        this.metodologia.set(data.metodologia);
+        this.metodologia.set(data.metodologiaEstado.metodologia);
+        this.metodologiaSinVigente.set(data.metodologiaEstado.sinVigente);
+        this.metodologiaError.set(data.metodologiaEstado.error);
         this.cargando.set(false);
       },
       error: error => {

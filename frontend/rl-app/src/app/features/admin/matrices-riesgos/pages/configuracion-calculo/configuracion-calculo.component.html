@@ -270,7 +270,9 @@
                 </article>
               } @empty { <p class="config-empty-compact">La metodología vigente no tiene reglas de cálculo declaradas.</p> }
             </div>
-          } @else { <p class="my-3 rounded-xl border border-dashed border-amber-300 bg-amber-50 p-4 text-center text-xs text-amber-800">No se pudo cargar la metodología vigente.</p> }
+          } @else if (metodologiaSinVigente()) {
+            <p class="my-3 rounded-xl border border-dashed border-sky-300 bg-sky-50 p-4 text-center text-xs text-sky-900" role="status">No existe una matriz de riesgo predeterminada con versión publicada y vigente. Las fórmulas, funciones, parámetros y catálogos siguen disponibles de forma independiente.</p>
+          } @else { <p class="my-3 rounded-xl border border-dashed border-amber-300 bg-amber-50 p-4 text-center text-xs text-amber-800">{{ metodologiaError() || 'No se pudo cargar la metodología vigente.' }}</p> }
         </section>
       }
       @case ('catalogos') {

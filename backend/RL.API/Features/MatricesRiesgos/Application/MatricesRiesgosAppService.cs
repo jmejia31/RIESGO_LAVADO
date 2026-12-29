@@ -1611,7 +1611,7 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
             || !predeterminada.VersionVigenteId.HasValue)
         {
             return ServiceResult<MetodologiaFormularioDto>.NotFound(
-                "No existe una familia de formulario predeterminada con version publicada y vigente.");
+                "No existe una matriz de riesgo predeterminada con versión publicada y vigente.");
         }
 
         MetodologiaFormularioDto? metodologia = await _repo.ObtenerMetodologiaDinamicaPorVersionAsync(

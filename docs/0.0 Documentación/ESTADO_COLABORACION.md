@@ -1,3 +1,18 @@
+# ESTADO VIGENTE — ANTIG — Independencia de Bibliotecas de Cálculo sin Matrices + Limpieza Parcial Segura UAT N5 (2026-12-29 14:21 -06:00)
+
+- **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: NO AUTORIZADO`**. Rama `desarrollo`.
+- **Corrección 1 — Independencia de bibliotecas administrativas:** **COMPLETADA Y VERIFICADA**.
+  - Aislado `metodologiaVigente()` del `forkJoin` en `configuracion-calculo.component.ts` (HTTP `404` ya no descarta Fórmulas, Funciones ni Parámetros; `Reglas de cálculo` muestra estado informativo limpio sin error técnico) y actualizado el mensaje `404` en `MatricesRiesgosAppService.cs` a `"matriz de riesgo predeterminada"`.
+  - Verificaciones focales: ESLint `0` errores, `configuracion-calculo.component.spec.ts` **59/59 PASS**, `npm run build` **PASS**, `dotnet build RL.API` (`Release`) **PASS** (`0` errores).
+- **Corrección 2 — Limpieza UAT Nivel 5 en Oracle `HIHSS` (`RIESGO_LAVADO`):**
+  - Respaldo previo verificado (fuera de Git): `database_custodia_local/Respaldos/Limpieza-UAT-N5-HIHSS-20261229/respaldo_uat_n5_hihss_20261229.json` (`SHA-256: 6141BC66FD4356031AEF7252700C3A0F1C9B648DDED1EAED1F492CA05470E483`).
+  - **Eliminado limpiamente:** `UAT_N5_CATALOGO_01` (`CAT_ID=44, 59, 62`) + `12` elementos + `26` revisiones (`41` filas; `RL_MR_CATALOGOS: 18 → 15`).
+  - **Detenido por bloqueo de triggers de inmutabilidad (sin forzar ni dejar huérfanos):** `UAT_N5_FORMULA_01` (`41`), `UAT_N5_FORMULA_02` (`42`), `UAT_N5_FUNCION_01` (`41`) y `UAT_N5_PARAMETRO_01` (`21`) tienen `10` publicaciones (`RCP_ID=48..57`) y `6` pins (`RCD_ID=82..87`) protegidos por `TRG_RL_MR_CALC_PIN_IMM` (`ORA-20658`) y `TRG_RL_MR_CALC_PUB_IMM`.
+  - **Integridad `HIHSS`:** `DISABLED_CONSTRAINTS=0`, `DISABLED_TRIGGERS=0`, `0` matrices/formularios/versiones/evaluaciones.
+- **Punto de continuación:** Validación visual del propietario sobre las bibliotecas administrativas en Configuración de cálculo (reiniciar frontend/backend locales tras `git pull`) y decisión sobre los 4 recursos UAT N5 protegidos por triggers de inmutabilidad de publicaciones.
+
+---
+
 # ESTADO VIGENTE — ANTIG — Intervenciones Puntuales Autorizadas: Limpieza Operativa Oracle `HIHSS` + Terminología UI `Matriz de Riesgo` / `Matrices de Riesgos` (2026-12-29 14:01 -06:00)
 
 - **Estado de fases:** **`P15: CERRADO — PASS`** (certificación histórica `18d3794be912892b55204ca162e514249efe8136` / Gate `52595604172` intacta) | **`P16: NO AUTORIZADO`**. Rama `desarrollo`.

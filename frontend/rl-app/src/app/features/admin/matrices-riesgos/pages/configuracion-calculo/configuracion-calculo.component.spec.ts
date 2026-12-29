@@ -178,6 +178,33 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Configuración de cálculo');
   });
 
+  it('mantiene disponibles Fórmulas, Funciones y Parámetros aunque no exista matriz de riesgo predeterminada vigente (404)', () => {
+    const matricesService = TestBed.inject(MatricesRiesgosService);
+    vi.spyOn(matricesService, 'metodologiaVigente').mockReturnValue(throwError(() => ({
+      status: 404,
+      error: { detail: 'No existe una matriz de riesgo predeterminada con versión publicada y vigente.' }
+    })));
+    component.formulas.set([]);
+    component.funciones.set([]);
+    component.parametros.set([]);
+
+    component.cargar();
+    fixture.detectChanges();
+
+    expect(component.error()).toBeNull();
+    expect(component.formulas()).toHaveLength(1);
+    expect(component.funciones()).toHaveLength(1);
+    expect(component.parametros()).toHaveLength(1);
+    expect(component.metodologia()).toBeNull();
+    expect(component.metodologiaSinVigente()).toBe(true);
+
+    component.tab.set('reglas');
+    fixture.detectChanges();
+    const textoReglas = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(textoReglas).toContain('No existe una matriz de riesgo predeterminada con versión publicada y vigente');
+    expect(textoReglas).not.toContain('No se pudo cargar la metodología vigente');
+  });
+
   it('consulta la versión exacta con la estructura de creación y todos sus controles bloqueados', async () => {
     const formulaVersion: FormulaVersionDto = {
       id: 41, formulaId: 1, version: 2, expresion: 'CALCULO_COMPLETO(VALOR, UMBRAL)', tipoResultado: 'DECIMAL',
