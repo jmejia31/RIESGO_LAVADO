@@ -457,7 +457,7 @@ export function tieneValorRespuesta(valor: unknown): boolean {
   return false;
 }
 
-function normalizarArtefactoComaFlotante(valor: number): number {
+export function normalizarArtefactoComaFlotante(valor: number): number {
   const tolerancia = Number.EPSILON * Math.max(Number.MIN_VALUE, Math.abs(valor)) * 2;
   for (let decimales = 0; decimales <= 12; decimales++) {
     const factor = 10 ** decimales;

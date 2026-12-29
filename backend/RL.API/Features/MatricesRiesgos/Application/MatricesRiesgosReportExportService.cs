@@ -916,6 +916,17 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
         if (!field.Visible || string.Equals(field.Estado, "NOT_APPLICABLE", StringComparison.OrdinalIgnoreCase))
             return new DynamicFieldValues("No aplica", "No aplica", stateLabel);
 
+        if (field.Valor is IEnumerable<InstitutionalPlanProjectionValueDto> planValues)
+        {
+            string formattedPlans = FormatearProyeccionPlanes(planValues, field.CampoCanonicoId);
+            return new DynamicFieldValues(formattedPlans, TextoVisibleUtf8Normalizer.Normalizar(formattedPlans), stateLabel);
+        }
+
+        if (field.Valor is JsonElement jsonArray && TryFormatearProyeccionPlanesJson(jsonArray, field.CampoCanonicoId, out string formattedJsonPlans))
+        {
+            return new DynamicFieldValues(formattedJsonPlans, TextoVisibleUtf8Normalizer.Normalizar(formattedJsonPlans), stateLabel);
+        }
+
         object? typed = ConvertJsonValue(field.Valor);
         if (typed is double doubleValue && !double.IsFinite(doubleValue)
             || typed is float singleValue && !float.IsFinite(singleValue))
@@ -949,6 +960,7 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
                 "NOT_CAPTURED" => "No capturado",
                 "PENDING" => "Pendiente",
                 "CALCULATION_PENDING" or "OPERATIONAL_PENDING" => "Pendiente",
+                "LEGIT_BLANK" when field.CampoCanonicoId == 42 => "Sin actividades registradas",
                 "LEGIT_BLANK" or "LEGIT_FORMULA_BLANK" => "Sin dato",
                 "ABSENT_CONTROL_PROJECTED" or "NOT_APPLICABLE" => "No aplica",
                 _ when field.CatalogoCodigo is not null && typed is string => "Etiqueta no disponible",
@@ -1014,6 +1026,12 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
             return dateOnly.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
         if (converted is DateTime dateTime)
             return dateTime.ToString(InstitutionalReportStandard.DateTimeFormat, CultureInfo.InvariantCulture);
+        if (converted is decimal decimalValue)
+            return FormatearNumeroNormalizado(decimalValue);
+        if (converted is double finiteDouble)
+            return FormatearNumeroNormalizado(Convert.ToDecimal(finiteDouble, CultureInfo.InvariantCulture));
+        if (converted is float finiteFloat)
+            return FormatearNumeroNormalizado(Convert.ToDecimal(finiteFloat, CultureInfo.InvariantCulture));
         return NormalizarValorNumericoNoFinito(Convert.ToString(converted, CultureInfo.InvariantCulture))
             ?? string.Empty;
     }
@@ -1023,9 +1041,125 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
         object? converted = ConvertJsonValue(value);
         if (converted is double doubleValue && !double.IsFinite(doubleValue)
             || converted is float singleValue && !float.IsFinite(singleValue)) return "Dato no disponible";
+        if (converted is decimal dec) return NormalizarArtefactoDecimal(dec);
+        if (converted is double finiteDbl) return NormalizarArtefactoDecimal(Convert.ToDecimal(finiteDbl, CultureInfo.InvariantCulture));
+        if (converted is float finiteFlt) return NormalizarArtefactoDecimal(Convert.ToDecimal(finiteFlt, CultureInfo.InvariantCulture));
         return converted is string text && NormalizarValorNumericoNoFinito(text) == "Dato no disponible"
             ? "Dato no disponible"
             : converted;
+    }
+
+    private static decimal NormalizarArtefactoDecimal(decimal value)
+    {
+        if (value == 0m) return 0m;
+        decimal rounded = Math.Round(value, 6, MidpointRounding.AwayFromZero);
+        return Math.Abs(value - rounded) < 0.0000000001m ? (rounded == 0m ? 0m : rounded) : value;
+    }
+
+    private static string FormatearNumeroNormalizado(decimal value)
+    {
+        decimal normalized = NormalizarArtefactoDecimal(value);
+        if (normalized == 0m) return "0";
+        decimal rounded = Math.Round(normalized, 6, MidpointRounding.AwayFromZero);
+        if (Math.Abs(normalized - rounded) < 0.0000000001m)
+        {
+            return rounded.ToString("0.######", CultureInfo.InvariantCulture);
+        }
+        return normalized.ToString("G29", CultureInfo.InvariantCulture);
+    }
+
+    private static string FormatearProyeccionPlanes(
+        IEnumerable<InstitutionalPlanProjectionValueDto> items,
+        long? campoCanonicoId)
+    {
+        List<string> lines = new();
+        foreach (InstitutionalPlanProjectionValueDto item in items)
+        {
+            string formatted = FormatearValorElementoPlan(item.Value, campoCanonicoId);
+            lines.Add($"Plan {item.PlanOrdinalIndex}: {formatted}");
+        }
+        return lines.Count == 0 ? "Sin dato" : string.Join("\n", lines);
+    }
+
+    private static bool TryFormatearProyeccionPlanesJson(
+        JsonElement element,
+        long? campoCanonicoId,
+        out string formatted)
+    {
+        formatted = string.Empty;
+        if (element.ValueKind != JsonValueKind.Array || element.GetArrayLength() == 0)
+            return false;
+
+        List<string> lines = new();
+        foreach (JsonElement item in element.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object) return false;
+            JsonElement ordinalProp = default;
+            JsonElement valueProp = default;
+            bool hasOrdinal = false;
+            bool hasValue = false;
+            foreach (JsonProperty prop in item.EnumerateObject())
+            {
+                if (prop.Name.Equals("planOrdinalIndex", StringComparison.OrdinalIgnoreCase))
+                {
+                    ordinalProp = prop.Value;
+                    hasOrdinal = true;
+                }
+                else if (prop.Name.Equals("value", StringComparison.OrdinalIgnoreCase))
+                {
+                    valueProp = prop.Value;
+                    hasValue = true;
+                }
+            }
+            if (!hasOrdinal || !hasValue || ordinalProp.ValueKind != JsonValueKind.Number)
+                return false;
+            int ordinal = ordinalProp.GetInt32();
+            object? raw = ConvertJsonValue(valueProp);
+            lines.Add($"Plan {ordinal}: {FormatearValorElementoPlan(raw, campoCanonicoId)}");
+        }
+
+        formatted = string.Join("\n", lines);
+        return true;
+    }
+
+    private static string FormatearValorElementoPlan(object? rawValue, long? campoCanonicoId)
+    {
+        if (rawValue is null) return "Sin dato";
+        if (rawValue is DateOnly dateOnly) return dateOnly.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+        if (rawValue is DateTime dateTime) return dateTime.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+        if (rawValue is decimal dec)
+        {
+            return campoCanonicoId == 49
+                ? dec.ToString("#,##0.00", CultureInfo.InvariantCulture)
+                : FormatearNumeroNormalizado(dec);
+        }
+        if (rawValue is double dbl && double.IsFinite(dbl))
+        {
+            decimal d = Convert.ToDecimal(dbl, CultureInfo.InvariantCulture);
+            return campoCanonicoId == 49
+                ? d.ToString("#,##0.00", CultureInfo.InvariantCulture)
+                : FormatearNumeroNormalizado(d);
+        }
+        if (rawValue is int or long)
+        {
+            decimal d = Convert.ToDecimal(rawValue, CultureInfo.InvariantCulture);
+            return campoCanonicoId == 49
+                ? d.ToString("#,##0.00", CultureInfo.InvariantCulture)
+                : d.ToString("0", CultureInfo.InvariantCulture);
+        }
+        string text = Convert.ToString(rawValue, CultureInfo.InvariantCulture)?.Trim() ?? string.Empty;
+        if (text.Length == 0) return "Sin dato";
+        if (DynamicEvaluationProjectionMapper.TryParseCaptureDateOnly(text, out DateOnly parsedDate))
+        {
+            return parsedDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+        }
+        if (DateTime.TryParseExact(text,
+            ["yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF", "yyyy-MM-dd'T'HH:mm:ssK", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK"],
+            CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime parsedIso))
+        {
+            return parsedIso.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+        }
+        return TextoVisibleUtf8Normalizer.Normalizar(text);
     }
 
     private static string? NormalizarValorNumericoNoFinito(string? value)

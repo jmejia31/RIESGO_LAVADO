@@ -519,4 +519,149 @@ public sealed class DynamicFormGeneralizationTests
         Assert.Equal(4, dto.Secciones[3].ColumnasPorFila);
         Assert.Equal(3, dto.Secciones[3].Campos[0].AnchoColumnas);
     }
+
+    [Fact]
+    public async Task P15_ExportsRenderHumanMitigationPlansWithoutRawJson_CleanActivitiesEmpty_AndNormalizedFloatPrecision()
+    {
+        const long evaluationId = 1190;
+        const string versionJson = """
+        {
+          "codigoFormulario": "P15_FMT",
+          "secciones": [{
+            "id": "sec4", "orden": 1, "titulo": "Tratamiento y mitigación", "columnasPorFila": 3,
+            "campos": [
+              { "id": "plan", "clave": "plan_mitigacion", "etiqueta": "Plan de Mitigación", "tipo": "mitigacion-vinculada", "campoCanonicoId": 40, "orden": 1 },
+              { "id": "act", "clave": "actividades_descripcion", "etiqueta": "Actividades", "tipo": "mitigacion-vinculada", "campoCanonicoId": 42, "orden": 2 },
+              { "id": "ini", "clave": "fecha_inicio", "etiqueta": "Fecha inicio", "tipo": "mitigacion-vinculada", "campoCanonicoId": 46, "orden": 3 },
+              { "id": "pres", "clave": "presupuesto", "etiqueta": "Presupuesto", "tipo": "mitigacion-vinculada", "campoCanonicoId": 49, "orden": 4 }
+            ]
+          }],
+          "catalogos": [],
+          "reglasCalculo": []
+        }
+        """;
+
+        var snapshot = new DynamicEvaluationSnapshot(
+            EvaluationId: evaluationId,
+            RiskId: 1,
+            RiskCode: "ROTR-AFIL-1",
+            RiskName: "Riesgo P15",
+            RiskDescription: null,
+            FamilyId: 1,
+            FamilyCode: "P15_FMT",
+            FamilyName: "Familia P15",
+            FamilyActive: true,
+            FamilyArchived: false,
+            VersionId: 2,
+            VersionCode: "P15_FMT",
+            VersionNumber: 2,
+            VersionState: "PUBLISHED",
+            VersionHash: DynamicEvaluationProjectionMapper.ComputeCanonicalSha256(versionJson),
+            VersionCurrent: true,
+            VersionJson: versionJson,
+            RegistradorId: 1,
+            RegistradorNombre: "Usuario Prueba",
+            RegistradorEmail: "u@test.local",
+            Estado: "BORRADOR",
+            FechaRegistro: new DateTime(2026, 12, 29, 8, 52, 0),
+            VersionRow: 1,
+            EvaluationDataJson: "{}",
+            EvaluationCalcJson: """{"aux_03":0.29999999999999993,"aux_05":0.4999999999999999,"aux_zero":0,"aux_neg":-0.29999999999999993,"aux_legit":0.123456789}""",
+            ControlesCount: 0,
+            PlanesCount: 3,
+            TieneProyeccionInstitucional: true,
+            QueryCount: 1);
+
+        var mapper = new DynamicEvaluationProjectionMapper();
+        DynamicEvaluationProjectionDto projection = mapper.Map(snapshot);
+        projection = mapper.ApplyCanonicalFields(projection, new Dictionary<long, DynamicCanonicalFieldValue>
+        {
+            [40] = new(new[]
+            {
+                new InstitutionalPlanProjectionValueDto(1, "1. Primera acción de plan #12", "VALUE"),
+                new InstitutionalPlanProjectionValueDto(2, "Plan #13 seguimiento", "VALUE"),
+                new InstitutionalPlanProjectionValueDto(3, "Plan #14 cierre", "VALUE")
+            }, "VALUE", "MITIGATION_PLAN"),
+            [42] = new(null, "LEGIT_BLANK", "ACTIVITY"),
+            [46] = new(new[]
+            {
+                new InstitutionalPlanProjectionValueDto(1, new DateTime(2026, 12, 28), "VALUE"),
+                new InstitutionalPlanProjectionValueDto(2, "2026-12-29T00:00:00", "VALUE"),
+                new InstitutionalPlanProjectionValueDto(3, null, "LEGIT_BLANK")
+            }, "VALUE", "MITIGATION_PLAN"),
+            [49] = new(new[]
+            {
+                new InstitutionalPlanProjectionValueDto(1, 1500m, "VALUE"),
+                new InstitutionalPlanProjectionValueDto(2, 0m, "VALUE"),
+                new InstitutionalPlanProjectionValueDto(3, null, "LEGIT_BLANK")
+            }, "VALUE", "MITIGATION_PLAN")
+        });
+
+        var item = new EvaluacionConsolidadaItemDto
+        {
+            EvaId = evaluationId,
+            EvaRiesgoId = 1,
+            CodigoRiesgo = "ROTR-AFIL-1",
+            NombreRiesgo = "Riesgo P15",
+            FamiliaId = 1,
+            FamiliaCodigo = "P15_FMT",
+            FamiliaNombre = "Familia P15",
+            EvaVersionId = 2,
+            VersionCodigo = "P15_FMT",
+            VersionNumero = 2,
+            VersionEstado = "PUBLISHED",
+            RegistradorId = 1,
+            RegistradorNombre = "Usuario Prueba",
+            RegistradorEmail = "u@test.local",
+            Estado = "BORRADOR",
+            FechaRegistro = new DateTime(2026, 12, 29, 8, 52, 0)
+        };
+        var related = new Dictionary<long, InstitutionalProjectionSnapshot>
+        {
+            [evaluationId] = new InstitutionalProjectionSnapshot(
+                Evaluation: new EvaluacionRiesgoDto { EvaId = evaluationId, EvaRiesgoId = 1, EvaVersionId = 2, EvaEstado = "BORRADOR", EvaDataJson = "{}", EvaDataCalcJson = snapshot.EvaluationCalcJson },
+                Risk: new RiesgoDto { RieId = 1, RieCodigo = "ROTR-AFIL-1", RieNombre = "Riesgo P15", RieActivo = true },
+                AllRisks: Array.Empty<RiesgoDto>(),
+                Controls: Array.Empty<ControlRiesgoDto>(),
+                Mitigation: new MitigacionBloque4Dto(),
+                Monitoring: new MatrizBloque6Dto { SenalesAlerta = Array.Empty<SenalAlertaDto>(), Controles = Array.Empty<ControlMonitoreoMatrizDto>() },
+                QueryCount: 1)
+        };
+
+        var exporter = new MatricesRiesgosReportExportService();
+        ArchivoReporteDto excel = await exporter.CrearExcelEvaluacionesConsolidadasAsync(
+            [item],
+            new Dictionary<long, DynamicEvaluationProjectionDto> { [evaluationId] = projection },
+            related,
+            "P15=PASS",
+            "Usuario Prueba");
+        ArchivoReporteDto pdf = await exporter.CrearPdfEvaluacionesConsolidadasAsync(
+            [item],
+            new Dictionary<long, DynamicEvaluationProjectionDto> { [evaluationId] = projection },
+            related,
+            "P15=PASS",
+            "Usuario Prueba");
+
+        Assert.True(excel.Contenido.Length > 0);
+        Assert.True(pdf.Contenido.Length > 0);
+
+        using var ms = new MemoryStream(excel.Contenido);
+        using var zip = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Read);
+        string excelXml = string.Join("\n", zip.Entries
+            .Where(e => e.FullName.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
+            .Select(e => { using var sr = new StreamReader(e.Open()); return sr.ReadToEnd(); }));
+
+        Assert.DoesNotContain("PlanOrdinalIndex", excelXml, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("0.29999999999999993", excelXml, StringComparison.Ordinal);
+        Assert.DoesNotContain("0.4999999999999999", excelXml, StringComparison.Ordinal);
+        Assert.Contains("Plan 1: 1. Primera acción de plan #12", excelXml, StringComparison.Ordinal);
+        Assert.Contains("Plan 2: Plan #13 seguimiento", excelXml, StringComparison.Ordinal);
+        Assert.Contains("Plan 3: Plan #14 cierre", excelXml, StringComparison.Ordinal);
+        Assert.Contains("28/12/2026", excelXml, StringComparison.Ordinal);
+        Assert.Contains("29/12/2026", excelXml, StringComparison.Ordinal);
+        Assert.Contains("Sin actividades registradas", excelXml, StringComparison.Ordinal);
+        Assert.Contains("0.3", excelXml, StringComparison.Ordinal);
+        Assert.Contains("0.5", excelXml, StringComparison.Ordinal);
+        Assert.Contains("0.123456789", excelXml, StringComparison.Ordinal);
+    }
 }

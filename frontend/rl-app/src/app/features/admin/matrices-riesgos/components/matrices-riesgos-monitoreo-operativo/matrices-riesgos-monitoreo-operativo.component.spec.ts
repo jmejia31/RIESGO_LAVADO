@@ -588,4 +588,53 @@ describe('MatricesRiesgosMonitoreoOperativoComponent', () => {
     expect(comp.clasesSpanCampo(4, 4)).toBe('md:col-span-2 xl:col-span-4');
     expect(comp.clasesSpanCampo(4, 1)).toBe('');
   });
+
+  it('normaliza 0.29999999999999993->0.3, 0.4999999999999999->0.5, fechas ISO y evita numeración duplicada en planes en vista detalle', () => {
+    const detailFixture = TestBed.createComponent(EvaluacionDetalleDinamicoComponent);
+    detailFixture.componentRef.setInput('proyeccion', {
+      evaluationId: 119, versionId: 2, familyName: 'MP01', versionNumber: 2, versionState: 'PUBLISHED',
+      registradorNombre: 'Usuario', totalSecciones: 1, totalCampos: 3, totalCamposVisibles: 3,
+      secciones: [{
+        seccionId: 's4', orden: 4, titulo: 'Tratamiento', descripcion: null, columnasPorFila: 3,
+        campos: [
+          {
+            campoId: 'plan', clave: 'plan_mitigacion', etiqueta: 'Plan', campoCanonicoId: 40, tipo: 'mitigacion-vinculada',
+            orden: 1, requerido: false, esCalculado: false, soloLectura: true, visible: true, cardinalidad: 'COLLECTION',
+            origen: 'MITIGATION_PLAN', valor: [{ planOrdinalIndex: 1, value: '1. Acción inicial', state: 'VALUE' }],
+            valorVisible: null, estado: 'VALUE', catalogoCodigo: null, catalogoRevisionId: null, catalogoNombre: null
+          },
+          {
+            campoId: 'ini', clave: 'fecha_inicio', etiqueta: 'Inicio', campoCanonicoId: 46, tipo: 'mitigacion-vinculada',
+            orden: 2, requerido: false, esCalculado: false, soloLectura: true, visible: true, cardinalidad: 'COLLECTION',
+            origen: 'MITIGATION_PLAN', valor: [{ planOrdinalIndex: 1, value: '2026-12-28T00:00:00', state: 'VALUE' }],
+            valorVisible: null, estado: 'VALUE', catalogoCodigo: null, catalogoRevisionId: null, catalogoNombre: null
+          },
+          {
+            campoId: 'act', clave: 'actividades_descripcion', etiqueta: 'Actividades', campoCanonicoId: 42, tipo: 'mitigacion-vinculada',
+            orden: 3, requerido: false, esCalculado: false, soloLectura: true, visible: true, cardinalidad: 'COLLECTION',
+            origen: 'ACTIVITY', valor: null, valorVisible: null, estado: 'LEGIT_BLANK',
+            catalogoCodigo: null, catalogoRevisionId: null, catalogoNombre: null
+          }
+        ]
+      }],
+      resumenCalculosPersistidos: {
+        aux_03: 0.29999999999999993,
+        aux_05: 0.4999999999999999,
+        aux_zero: 0,
+        aux_neg: -0.29999999999999993
+      },
+      controles: []
+    });
+    detailFixture.detectChanges();
+    const comp = detailFixture.componentInstance;
+    const sec = detailFixture.componentInstance.proyeccion()!.secciones[0];
+    expect(comp.listaDeElementos(sec.campos[0])).toEqual(['Plan 1: 1. Acción inicial']);
+    expect(comp.listaDeElementos(sec.campos[1])).toEqual(['Plan 1: 28/12/2026']);
+    expect(comp.etiquetaEstadoCampo(sec.campos[2])).toBe('Sin actividades registradas');
+    const calc = comp.calculosPersistidosEntradas();
+    expect(calc.find(c => c.clave === 'aux_03')?.valor).toBe('0.3');
+    expect(calc.find(c => c.clave === 'aux_05')?.valor).toBe('0.5');
+    expect(calc.find(c => c.clave === 'aux_zero')?.valor).toBe('0');
+    expect(calc.find(c => c.clave === 'aux_neg')?.valor).toBe('-0.3');
+  });
 });

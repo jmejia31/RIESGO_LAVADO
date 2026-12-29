@@ -6,6 +6,7 @@ import {
 } from '../../models/dynamic-evaluation-projection.models';
 import { obtenerCampoCanonico, obtenerCampoCanonicoPorClave } from '../../models/campo-canonico-registry';
 import { canonicalCatalogLabel, canonicalOperationalStatusLabel, formatInstitutionalPercentage, normalizeInstitutionalVisibleValue } from '../../utils/matrices-riesgos-catalogos-canonicos';
+import { normalizarArtefactoComaFlotante } from '../../utils/dynamic-form-renderer.util';
 
 @Component({
   selector: 'app-evaluacion-detalle-dinamico',
@@ -82,7 +83,7 @@ import { canonicalCatalogLabel, canonicalOperationalStatusLabel, formatInstituti
                       }
                     } @else {
                       <span class="inline-flex rounded-md px-2 py-0.5 text-xs font-semibold" [ngClass]="claseEstado(campo.estado)">
-                        {{ etiquetaEstado(campo.estado) }}
+                        {{ etiquetaEstadoCampo(campo) }}
                       </span>
                     }
                   </dd>
@@ -188,6 +189,8 @@ export class EvaluacionDetalleDinamicoComponent {
       } else if (isPercentage && typeof valor === 'number') {
         const pct = Math.abs(valor) <= 1 ? Math.round(valor * 10000) / 100 : valor;
         formattedValue = formatInstitutionalPercentage(pct) ?? String(valor);
+      } else if (typeof valor === 'number') {
+        formattedValue = String(normalizarArtefactoComaFlotante(valor));
       } else {
         formattedValue = normalizeInstitutionalVisibleValue(valor)
           ?? (valor === null || valor === undefined ? 'Sin dato registrado' : typeof valor === 'object' ? JSON.stringify(valor) : String(valor));
@@ -279,6 +282,13 @@ export class EvaluacionDetalleDinamicoComponent {
     return campo.valor === null || campo.valor === undefined ? '' : String(campo.valor);
   }
 
+  etiquetaEstadoCampo(campo: Pick<DynamicEvaluationFieldDto, 'campoCanonicoId' | 'estado'>): string {
+    if (campo.campoCanonicoId === 42 && campo.estado === 'LEGIT_BLANK') {
+      return 'Sin actividades registradas';
+    }
+    return this.etiquetaEstado(campo.estado);
+  }
+
   etiquetaEstado(estado: string): string {
     switch (estado) {
       case 'EMPTY': return 'Vacío';
@@ -313,10 +323,22 @@ export class EvaluacionDetalleDinamicoComponent {
     if (Object.prototype.hasOwnProperty.call(record, 'value')) {
       const value = record['value'];
       const position = record['planOrdinalIndex'];
-      const prefix = typeof position === 'number' ? `${position}. ` : '';
-      return `${prefix}${value === null || value === undefined || value === '' ? 'Sin dato' : String(value)}`;
+      const prefix = typeof position === 'number' ? `Plan ${position}: ` : '';
+      return `${prefix}${this.formatearValorPlan(value)}`;
     }
 
     return JSON.stringify(item);
+  }
+
+  private formatearValorPlan(value: unknown): string {
+    if (value === null || value === undefined || value === '') return 'Sin dato';
+    if (typeof value === 'number') {
+      return Number.isFinite(value) ? String(normalizarArtefactoComaFlotante(value)) : 'Dato no disponible';
+    }
+    const text = String(value).trim();
+    if (!text) return 'Sin dato';
+    const isoMatch = text.match(/^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/);
+    if (isoMatch) return `${isoMatch[3]}/${isoMatch[2]}/${isoMatch[1]}`;
+    return text;
   }
 }
