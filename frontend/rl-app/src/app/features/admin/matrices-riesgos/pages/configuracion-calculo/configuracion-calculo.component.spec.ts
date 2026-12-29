@@ -1157,30 +1157,21 @@ describe('ConfiguracionCalculoComponent', () => {
     expect(component.parametroPosicion()).toBe('2 de 2');
   });
 
-  it('garantiza roles accesibles, contraste WCAG y diferenciacion visual activa/inactiva en pestanas', () => {
+  it('elimina la barra de pestañas horizontal duplicada y expone el título de sección activa gestionado desde el menú lateral', () => {
     fixture.detectChanges();
-    const nav = fixture.nativeElement.querySelector('nav[role="tablist"]');
-    expect(nav).not.toBeNull();
-    const tabs = Array.from(fixture.nativeElement.querySelectorAll('button[role="tab"]')) as HTMLButtonElement[];
-    expect(tabs).toHaveLength(5);
-    expect(tabs.map(t => t.textContent?.trim())).toEqual(['Fórmulas', 'Funciones', 'Parámetros', 'Reglas de cálculo', 'Catálogos']);
+    expect(fixture.nativeElement.querySelector('nav[role="tablist"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#titulo-configuracion-calculo')?.textContent?.trim())
+      .toBe('Configuración de cálculo · Fórmulas');
 
-    const activeTab = tabs[0];
-    expect(activeTab.getAttribute('aria-selected')).toBe('true');
-    expect(activeTab.getAttribute('id')).toBe('tab-formulas');
-    expect(activeTab.classList.contains('institutional-selection__item')).toBe(true);
-
-    const inactiveTab = tabs[1];
-    expect(inactiveTab.getAttribute('aria-selected')).toBe('false');
-    expect(inactiveTab.getAttribute('id')).toBe('tab-funciones');
-    expect(inactiveTab.classList.contains('institutional-selection__item')).toBe(true);
-
-    tabs[1].click();
+    void component.seleccionarTab('funciones');
     fixture.detectChanges();
-    expect(tabs[1].getAttribute('aria-selected')).toBe('true');
-    expect(tabs[1].classList.contains('institutional-selection__item')).toBe(true);
-    expect(tabs[0].getAttribute('aria-selected')).toBe('false');
-    expect(tabs[0].classList.contains('institutional-selection__item')).toBe(true);
+    expect(fixture.nativeElement.querySelector('#titulo-configuracion-calculo')?.textContent?.trim())
+      .toBe('Configuración de cálculo · Funciones');
+
+    void component.seleccionarTab('catalogos');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#titulo-configuracion-calculo')?.textContent?.trim())
+      .toBe('Configuración de cálculo · Catálogos');
   });
 
   it('ignora respuestas obsoletas de dependencias al cancelar o cambiar de selección', () => {

@@ -1,17 +1,6 @@
 <section class="calculation-workspace" [class.has-publication-gate]="!!recursoPublicacion()" aria-labelledby="titulo-configuracion-calculo">
   <header class="calculation-workspace__header">
-    <h2 id="titulo-configuracion-calculo" class="text-base font-bold text-slate-950">Configuración de cálculo</h2>
-    <nav class="institutional-selection institutional-selection--regular flex max-w-full min-w-0 flex-nowrap overflow-x-auto" aria-label="Dominios de configuración de cálculo" role="tablist">
-      @for (item of [{id:'formulas', label:'Fórmulas'}, {id:'funciones', label:'Funciones'}, {id:'parametros', label:'Parámetros'}, {id:'reglas', label:'Reglas de cálculo'}, {id:'catalogos', label:'Catálogos'}]; track item.id) {
-        <button type="button"
-          role="tab"
-          [attr.id]="'tab-' + item.id"
-          [attr.aria-selected]="tab() === item.id"
-          [attr.tabindex]="tab() === item.id ? 0 : -1"
-          class="institutional-selection__item rounded-xl px-3.5 py-1.5 text-sm"
-          (click)="seleccionarTab($any(item.id))">{{ item.label }}</button>
-      }
-    </nav>
+    <h2 id="titulo-configuracion-calculo" class="text-base font-bold text-slate-950">Configuración de cálculo · {{ seccionActivaTitulo() }}</h2>
   </header>
 
   @if (conflictoConcurrencia()) {

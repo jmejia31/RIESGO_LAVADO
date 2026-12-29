@@ -864,7 +864,10 @@ dialog.modal-backdrop-overlay {
   --institutional-selection-surface-fg-rgb: 255 255 255;
   --institutional-selection-border-rgb: 255 255 255 / 0.08;
   --institutional-selection-hover-rgb: 255 255 255 / 0.1;
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
   gap: 0.25rem;
 }
 

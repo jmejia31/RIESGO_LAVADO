@@ -35,7 +35,7 @@
       }
     </div>
 
-    <nav class="institutional-selection institutional-selection--sidebar flex-1 py-4 space-y-1.5 overflow-y-auto px-2 custom-scrollbar" aria-label="Módulos del sistema">
+    <nav class="institutional-selection institutional-selection--sidebar flex-1 py-3 overflow-y-auto overflow-x-hidden px-2 custom-scrollbar" aria-label="Módulos del sistema">
       @for (nodo of menuJerarquico(); track nodo.id) {
         <app-sidebar-menu-node
           [node]="nodo"

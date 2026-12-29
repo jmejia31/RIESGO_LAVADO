@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Observable, catchError, firstValueFrom, forkJoin, from, map, of, switchMap, throwError } from 'rxjs';
+import { ActivatedRoute } from '@angular/router';
+import { Observable, Subscription, catchError, firstValueFrom, forkJoin, from, map, of, switchMap, throwError } from 'rxjs';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
 import { AuthService } from '../../../../../core/auth/auth.service';
@@ -208,17 +209,28 @@ import { mensajeUsuarioSeguro } from '../../../../../shared/notification/user-me
   styleUrl: './configuracion-calculo.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class ConfiguracionCalculoComponent implements OnInit {
+export class ConfiguracionCalculoComponent implements OnInit, OnDestroy {
   private readonly config = inject(CalculoConfiguracionService);
   private readonly matrices = inject(MatricesRiesgosService);
   private readonly catalogosService = inject(CatalogoService);
   private readonly authService = inject(AuthService);
   private readonly confirmation = inject(InstitutionalConfirmationService);
   private readonly notification = inject(InstitutionalNotificationService);
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private queryParamSub?: Subscription;
 
   readonly esAdministrador = computed(() => this.authService.tieneRol(['ADMINISTRADOR']));
 
   readonly tab = signal<ConfigTab>('formulas');
+  readonly seccionActivaTitulo = computed(() => {
+    switch (this.tab()) {
+      case 'funciones': return 'Funciones';
+      case 'parametros': return 'Parámetros';
+      case 'reglas': return 'Reglas de cálculo';
+      case 'catalogos': return 'Catálogos';
+      default: return 'Fórmulas';
+    }
+  });
   readonly cargando = signal(true);
   readonly guardando = signal(false);
   readonly confirmando = signal(false);
@@ -319,7 +331,34 @@ export class ConfiguracionCalculoComponent implements OnInit {
   parametroForm: ParameterDraftForm = this.nuevoParametroForm();
   funcionArgumentosForm: FuncionArgumentoGuardarDto[] = [];
 
-  ngOnInit(): void { this.cargar(); }
+  ngOnInit(): void {
+    this.cargar();
+    if (this.route) {
+      this.queryParamSub = this.route.queryParamMap.subscribe(params => {
+        const seccion = this.normalizarSeccion(params.get('seccion'));
+        if (seccion !== this.tab()) {
+          void this.seleccionarTab(seccion);
+        } else if (seccion === 'catalogos' && !this.catalogosCargados() && !this.catalogosCargando()) {
+          this.cargarCatalogosBiblioteca();
+        }
+      });
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.queryParamSub?.unsubscribe();
+    this.queryParamSub = undefined;
+  }
+
+  private normalizarSeccion(valor: string | null): ConfigTab {
+    switch ((valor ?? '').trim().toLowerCase()) {
+      case 'funciones': return 'funciones';
+      case 'parametros': return 'parametros';
+      case 'reglas': return 'reglas';
+      case 'catalogos': return 'catalogos';
+      default: return 'formulas';
+    }
+  }
 
   cargar(): void {
     const seq = ++this.solicitudCargaSeq;

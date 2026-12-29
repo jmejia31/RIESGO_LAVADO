@@ -36,6 +36,20 @@ const ORDEN_SECCIONES_INSTITUCIONALES: readonly SidebarMenuSectionConfig[] = [
   { id: 'sec-configuracion-sistema', nombre: 'Configuración del Sistema', icon: 'cog' }
 ];
 
+const SECCIONES_CONFIGURACION_CALCULO: readonly {
+  readonly id: string;
+  readonly label: string;
+  readonly seccion: string;
+  readonly icon: SidebarIconName;
+  readonly isDefault?: boolean;
+}[] = [
+  { id: 'matrices-riesgos-configuracion-formulas', label: 'Fórmulas', seccion: 'formulas', icon: 'document', isDefault: true },
+  { id: 'matrices-riesgos-configuracion-funciones', label: 'Funciones', seccion: 'funciones', icon: 'layers' },
+  { id: 'matrices-riesgos-configuracion-parametros', label: 'Parámetros', seccion: 'parametros', icon: 'cog' },
+  { id: 'matrices-riesgos-configuracion-reglas', label: 'Reglas de cálculo', seccion: 'reglas', icon: 'shield' },
+  { id: 'matrices-riesgos-configuracion-catalogos', label: 'Catálogos', seccion: 'catalogos', icon: 'list' }
+];
+
 const SUBVISTAS_MATRICES_RIESGOS: readonly {
   readonly id: string;
   readonly label: string;
@@ -46,8 +60,7 @@ const SUBVISTAS_MATRICES_RIESGOS: readonly {
   { id: 'matrices-riesgos-matriz', label: 'Matriz y evaluaciones', vista: 'matriz', icon: 'document', isDefault: true },
   { id: 'matrices-riesgos-riesgos', label: 'Riesgos', vista: 'riesgos', icon: 'shield' },
   { id: 'matrices-riesgos-mitigacion', label: 'Mitigación', vista: 'mitigacion', icon: 'layers' },
-  { id: 'matrices-riesgos-monitoreo', label: 'Monitoreo', vista: 'monitoreo', icon: 'chart-bar' },
-  { id: 'matrices-riesgos-configuracion', label: 'Configuración de cálculo', vista: 'configuracion', icon: 'cog' }
+  { id: 'matrices-riesgos-monitoreo', label: 'Monitoreo', vista: 'monitoreo', icon: 'chart-bar' }
 ];
 
 export function resolverSeccionInstitucional(ruta: string, defaultSec: string): string {
@@ -91,15 +104,32 @@ function crearNodoModulo(modulo: Modulo): SidebarMenuNode {
       label: modulo.modNombre,
       icon: modulo.modIcono || 'shield',
       moduleId: modulo.modId,
-      children: SUBVISTAS_MATRICES_RIESGOS.map(sub => ({
-        id: sub.id,
-        label: sub.label,
-        icon: sub.icon,
-        route: '/matrices-riesgos',
-        queryParams: { vista: sub.vista },
-        defaultQueryValues: sub.isDefault ? { vista: sub.vista } : undefined,
-        moduleId: modulo.modId
-      }))
+      children: [
+        ...SUBVISTAS_MATRICES_RIESGOS.map(sub => ({
+          id: sub.id,
+          label: sub.label,
+          icon: sub.icon,
+          route: '/matrices-riesgos',
+          queryParams: { vista: sub.vista },
+          defaultQueryValues: sub.isDefault ? { vista: sub.vista } : undefined,
+          moduleId: modulo.modId
+        })),
+        {
+          id: 'matrices-riesgos-configuracion',
+          label: 'Configuración de cálculo',
+          icon: 'cog',
+          moduleId: modulo.modId,
+          children: SECCIONES_CONFIGURACION_CALCULO.map(sec => ({
+            id: sec.id,
+            label: sec.label,
+            icon: sec.icon,
+            route: '/matrices-riesgos',
+            queryParams: { vista: 'configuracion', seccion: sec.seccion },
+            defaultQueryValues: sec.isDefault ? { seccion: sec.seccion } : undefined,
+            moduleId: modulo.modId
+          }))
+        }
+      ]
     };
   }
 

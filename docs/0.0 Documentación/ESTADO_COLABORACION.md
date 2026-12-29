@@ -1,3 +1,16 @@
+# ESTADO VIGENTE — ANTIG — Menú Lateral Jerárquico Multinivel Completo y Sin Duplicaciones (2026-12-29 15:51 -06:00)
+
+- **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: NO AUTORIZADO`**. Rama `desarrollo`.
+- **Respaldo en GitHub intacto:** `backup/desarrollo-pre-menu-jerarquico-20261229` → `d0cbdac308a8cce96ff4c16afc28400c5481ab89`.
+- **Menú lateral jerárquico multinivel (frontend):** **IMPLEMENTADO Y VERIFICADO LOCALMENTE**.
+  - Espaciado vertical compacto (`flex-direction: column; justify-content: flex-start`), sin espacios exagerados entre grupos y con scroll interno.
+  - Jerarquía completa de 4 niveles bajo `RIESGOS LA/FT → Matrices de Riesgos → Configuración de cálculo → Fórmulas / Funciones / Parámetros / Reglas de cálculo / Catálogos`, sincronizada por URL (`?vista=...&seccion=...`) ante navegación directa y F5.
+  - Eliminadas las barras horizontales duplicadas en `matrices-riesgos-ciclo-integral.component.html` y `configuracion-calculo.component.html`.
+  - Pruebas focales: ESLint `0` errores, `npm run build` `PASS`, Vitest `5/5` archivos / `94/94` pruebas `PASS`, `validate_fe03_fe04_accessibility_loading.ps1` `PASS`.
+- **Punto de continuación:** Verificación de Quality Gate en GitHub Actions y pruebas visuales finales del propietario (`jmejia31`).
+
+---
+
 # ESTADO VIGENTE — ANTIG — Normalización Gobernada `MR_AREA_RESPONSABLE` v2 (19 elementos) en Oracle `HIHSS` COMPLETADA (2026-12-29 15:15 -06:00)
 
 - **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: NO AUTORIZADO`**. Rama `desarrollo`.

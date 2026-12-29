@@ -55,6 +55,15 @@ describe('Navegación lateral jerárquica multinivel', () => {
       'Monitoreo',
       'Configuración de cálculo'
     ]);
+
+    const configCalculo = matrices.children![4];
+    expect(configCalculo.children?.map(n => n.label)).toEqual([
+      'Fórmulas',
+      'Funciones',
+      'Parámetros',
+      'Reglas de cálculo',
+      'Catálogos'
+    ]);
   });
 
   it('soporta niveles adicionales arbitrarios (4+ niveles) y resuelve toda la cadena de antecesores', () => {
@@ -89,12 +98,21 @@ describe('Navegación lateral jerárquica multinivel', () => {
   it('abre automáticamente todos los antecesores en URL directa/recarga y cierra grupos independientes', () => {
     const arbol = buildHierarchicalSidebarMenu(MODULOS_BASE);
 
-    const expandedConfig = reconcileExpandedForActiveRoute(arbol, '/matrices-riesgos?vista=configuracion');
+    const expandedConfig = reconcileExpandedForActiveRoute(arbol, '/matrices-riesgos?vista=configuracion&seccion=catalogos');
     expect(expandedConfig.has('sec-riesgos-laft')).toBe(true);
     expect(expandedConfig.has('mod-10-matrices-riesgos')).toBe(true);
+    expect(expandedConfig.has('matrices-riesgos-configuracion')).toBe(true);
     expect(expandedConfig.has('sec-listas-cautela')).toBe(false);
+    expect(resolveActiveNodePath(arbol, '/matrices-riesgos?vista=configuracion&seccion=catalogos')).toEqual([
+      'sec-riesgos-laft',
+      'mod-10-matrices-riesgos',
+      'matrices-riesgos-configuracion',
+      'matrices-riesgos-configuracion-catalogos'
+    ]);
+
+    // /matrices-riesgos?vista=configuracion sin seccion resuelve por defecto a Fórmulas
     expect(resolveActiveNodePath(arbol, '/matrices-riesgos?vista=configuracion').at(-1))
-      .toBe('matrices-riesgos-configuracion');
+      .toBe('matrices-riesgos-configuracion-formulas');
 
     // Al ingresar a /matrices-riesgos sin query param, resuelve por defecto a Matriz y evaluaciones
     expect(resolveActiveNodePath(arbol, '/matrices-riesgos').at(-1))

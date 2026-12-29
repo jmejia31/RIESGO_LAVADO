@@ -29,11 +29,12 @@ import { SidebarMenuNode } from './sidebar-menu.models';
           class="institutional-selection__item sidebar-tree-trigger flex items-center justify-between gap-2 rounded-xl transition-all duration-200 group relative"
           [class.is-ancestor-active]="ancestorActive"
           [class.sidebar-tree-trigger--root]="level() === 0"
-          [class.px-3]="sidebarOpen() || level() === 0"
-          [class.py-2.5]="level() === 0"
-          [class.py-2]="level() > 0"
-          [style.padding-left.rem]="sidebarOpen() ? (0.75 + level() * 0.65) : null">
-          <span class="flex items-center gap-3 min-w-0">
+          [class.px-3]="!sidebarOpen() && level() === 0"
+          [class.px-2.5]="sidebarOpen()"
+          [class.py-2]="level() === 0"
+          [class.py-1.5]="level() > 0"
+          [style.padding-left.rem]="sidebarOpen() ? (0.65 + level() * 0.55) : null">
+          <span class="flex items-center gap-2.5 min-w-0">
             <svg aria-hidden="true" focusable="false"
               class="flex-shrink-0 transition-transform duration-200 group-hover:scale-105"
               [class.w-5]="level() === 0"
@@ -74,11 +75,11 @@ import { SidebarMenuNode } from './sidebar-menu.models';
             </svg>
             @if (sidebarOpen()) {
               <span class="truncate"
-                [class.text-xs]="level() === 0"
+                [class.text-[11px]]="level() === 0"
                 [class.font-bold]="level() === 0"
                 [class.uppercase]="level() === 0"
                 [class.tracking-wider]="level() === 0"
-                [class.text-sm]="level() > 0"
+                [class.text-[13px]]="level() > 0"
                 [class.font-semibold]="level() > 0">
                 {{ item.label }}
               </span>
@@ -130,11 +131,11 @@ import { SidebarMenuNode } from './sidebar-menu.models';
           [attr.aria-current]="active ? 'page' : null"
           [attr.title]="!sidebarOpen() ? item.label : null"
           (click)="navigate.emit(item)"
-          class="institutional-selection__item sidebar-tree-leaf flex items-center gap-3 px-3 rounded-xl transition-all duration-200 group relative"
+          class="institutional-selection__item sidebar-tree-leaf flex items-center gap-2.5 px-2.5 rounded-xl transition-all duration-200 group relative"
           [class.is-selected]="active"
-          [class.py-2.5]="level() <= 1"
-          [class.py-2]="level() >= 2"
-          [style.padding-left.rem]="sidebarOpen() ? (0.75 + level() * 0.65) : null">
+          [class.py-2]="level() <= 1"
+          [class.py-1.5]="level() >= 2"
+          [style.padding-left.rem]="sidebarOpen() ? (0.65 + level() * 0.55) : null">
           <svg aria-hidden="true" focusable="false"
             class="flex-shrink-0 transition-transform duration-200 group-hover:scale-110"
             [class.w-4]="level() >= 1"
@@ -172,8 +173,8 @@ import { SidebarMenuNode } from './sidebar-menu.models';
           </svg>
           @if (sidebarOpen()) {
             <span class="truncate"
-              [class.text-sm]="level() <= 1"
-              [class.text-[13px]]="level() >= 2"
+              [class.text-[13px]]="level() <= 2"
+              [class.text-xs]="level() >= 3"
               [class.font-medium]="!active"
               [class.font-semibold]="active">
               {{ item.label }}
