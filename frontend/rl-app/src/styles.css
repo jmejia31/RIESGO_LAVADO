@@ -936,8 +936,8 @@ dialog.modal-backdrop-overlay {
 }
 
 .institutional-selection--sidebar .institutional-selection__item:is([aria-current='page'], [aria-selected='true'], [aria-pressed='true'], .is-selected):is(:hover, :focus-visible) {
-  border-color: rgb(255 255 255 / 0.22);
-  background: rgb(var(--institutional-selection-active-rgb) / 0.92);
+  border-color: rgb(255 255 255 / 0.28);
+  background: rgb(var(--institutional-selection-active-rgb));
   color: rgb(var(--institutional-selection-active-fg-rgb));
 }
 
