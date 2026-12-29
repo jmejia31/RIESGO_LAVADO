@@ -1,3 +1,17 @@
+# ESTADO VIGENTE — ANTIG — Issue #66 P14: Observaciones Área/UGR editables en CREAR/EDITAR evaluación y contrato Monitoreo (2026-12-29 08:40 -06:00)
+
+- **Orden vigente:** [8187505951](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8187505951). Rama `desarrollo`.
+- **`SOURCE_CODE_SHA`:** `44e40528c6558c2230799e997fe7ccb553b85843`.
+- **Quality Gate final:** [52538122591](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52538122591) — **`completed / success`** (**58/58 pasos PASS, 0 FAIL, 0 SKIP**; `Detect CI scope`: 6 PASS / 2 SKIP / 0 FAIL; `SECURITY_SCAN=PASS`).
+- **Respaldo previo verificado:** `origin/respaldo/issue-66-p14-8187505951-5ec95e02-20261229` + bundle `issue66-p14-8187505951-5ec95e02-20261229.bundle` (`git bundle verify` PASS, SHA-256 `9F4152BD7C6536F18C0037163707509C863BCEA950E306B459771C9A6F57A196`).
+- **Contrato resuelto y certificado:**
+  1. **CREAR evaluación y EDITAR evaluación:** campos `81` (**Observaciones del Área**) y `82` (**Observaciones UGR**) habilitados y persistentes directamente en `RL_MR_AUTOMONITOREO` (fuente única canónica, sin duplicar en `EVA_DATA_JSON`) bajo autorización `[Authorize]` + `[ModuloAuthorize(10)]`, sin exigir capacidades exclusivas de Monitoreo.
+  2. **VER evaluación y VER consolidadas:** proyectan en solo lectura ambos campos desde `RL_MR_AUTOMONITOREO`.
+  3. **Monitoreo Operativo (sección independiente):** conserva intacta la autorización estricta deny-by-default en `RL_USUARIO_CAPACIDADES` (`MATRICES_RIESGO_OBSERVACIONES_AREA_EDITAR` y `MATRICES_RIESGO_OBSERVACIONES_UGR_EDITAR`); habilitar escritura en esa pestaña independiente requiere asignar dichas capacidades explícitas a los usuarios institucionales autorizados (no se alteró Oracle institucional).
+- **Punto de continuación:** UAT visual/funcional manual de Javier (tras `git pull origin desarrollo` y reinicio de backend/frontend locales al SHA `44e40528`) y revisión independiente de CHAT. **`STATUS=READY_FOR_INDEPENDENT_REVIEW`**, **`P14_CLOSED=NO`**, **`NEXT_POINT=NOT_AUTHORIZED`**.
+
+---
+
 # ESTADO VIGENTE — ANTIG — Issue #66 P14: Columnas dinámicas 1–4 y Observaciones Área/UGR certificadas (2026-12-28 21:58 -06:00)
 
 - **Órdenes vigentes:** [8171505546](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8171505546), [8172630833](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8172630833) y [8173176716](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8173176716). Rama `desarrollo`.
