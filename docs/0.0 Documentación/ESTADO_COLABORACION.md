@@ -1,3 +1,16 @@
+# ESTADO VIGENTE — ANTIG — Issue #66 P15-R1: Corrección focal de `Actividades` vacío en `VER evaluación` (2026-12-29 10:50 -06:00)
+
+- **Observación resuelta:** En `VER evaluación` (evaluación `#119`, MP01 v2), el campo `Actividades` (`actividades_descripcion`, ID 42) aparecía vacío cuando existían planes (`#12/#13/#14`) con `0` actividades en `RL_MR_ACTIVIDADES`, porque `InstitutionalProjectionMapper.cs` devolvía `"\r\n\r\n"` con estado `LEGIT_BLANK` y `EvaluacionDetalleDinamicoComponent.tieneValorPresentable` consideraba presentable una cadena de solo saltos de línea.
+- **Corrección aplicada:** `InstitutionalProjectionMapper.cs` devuelve `(null, "LEGIT_BLANK")` cuando `activities.Length == 0` (conservando estrictamente `RL_MR_ACTIVIDADES`, sin interpretar `PLA_DESCRIPCION`), y `evaluacion-detalle-dinamico.component.ts` valida contenido no vacío en `tieneValorPresentable` preservando `0` y `false`, mostrando `"Sin actividades registradas"`.
+- **Pruebas focales ejecutadas (sin repetir Quality Gate completo, según instrucción):**
+  - Backend `DynamicFormGeneralizationTests` (`Release`): **9/9 PASS**.
+  - Frontend `matrices-riesgos-monitoreo-operativo.component.spec.ts` (Vitest): **33/33 PASS**.
+  - `eslint` focal en TS modificados: **PASS (0 errores)**.
+- **Expediente actualizado:** [`ISSUE-66-P15-ACTIVIDADES-PRESENTACION-PRECISION-2026-12-29.md`](../certificaciones/ISSUE-66-P15-ACTIVIDADES-PRESENTACION-PRECISION-2026-12-29.md) (sección 3).
+- **Punto de continuación:** Revalidación visual del propietario (`jmejia31`) tras `git pull --ff-only origin desarrollo` y reinicio de backend/frontend locales. **`P15_CLOSED=NO`**, **`NEXT_POINT=NOT_AUTHORIZED`** (`P16` no iniciado).
+
+---
+
 # ESTADO VIGENTE — ANTIG — Issue #66 P15: Actividades, Presentación PDF/Excel/VER sin JSON y Precisión Numérica (2026-12-29 10:15 -06:00)
 
 - **Orden vigente:** [8189580458](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8189580458). Rama `desarrollo`.

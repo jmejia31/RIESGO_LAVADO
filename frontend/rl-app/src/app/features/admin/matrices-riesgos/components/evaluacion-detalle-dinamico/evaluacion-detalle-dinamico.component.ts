@@ -265,8 +265,14 @@ export class EvaluacionDetalleDinamicoComponent {
   }
 
   tieneValorPresentable(campo: DynamicEvaluationFieldDto): boolean {
-    return campo.valor !== null && campo.valor !== undefined
-      || campo.valorVisible !== null && campo.valorVisible !== undefined;
+    return this.tieneContenido(campo.valorVisible) || this.tieneContenido(campo.valor);
+  }
+
+  private tieneContenido(valor: unknown): boolean {
+    if (valor === null || valor === undefined) return false;
+    if (typeof valor === 'string') return valor.trim().length > 0;
+    if (Array.isArray(valor)) return valor.length > 0;
+    return true;
   }
 
   textoValor(campo: DynamicEvaluationFieldDto): string {

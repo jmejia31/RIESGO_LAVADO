@@ -201,9 +201,13 @@ public sealed class InstitutionalProjectionMapper
         return number switch
         {
             40 => (PlanValues(plan => Text(plan.PlaDescripcion)), "VALUE"),
-            42 => (string.Join(Environment.NewLine, plans.Select((plan, pi) => string.Join(Environment.NewLine,
-                plan.Actividades.OrderBy(activity => activity.ActId).Select((activity, ai) => $"{pi + 1}.{ai + 1} {Text(activity.ActDescripcion)}")))),
-                activities.Length == 0 ? "LEGIT_BLANK" : "VALUE"),
+            42 => activities.Length == 0
+                ? (null, "LEGIT_BLANK")
+                : (string.Join(Environment.NewLine, plans
+                    .Select((plan, pi) => string.Join(Environment.NewLine,
+                        plan.Actividades.OrderBy(activity => activity.ActId).Select((activity, ai) => $"{pi + 1}.{ai + 1} {Text(activity.ActDescripcion)}")))
+                    .Where(text => !string.IsNullOrWhiteSpace(text))),
+                    "VALUE"),
             44 => (PlanValues(plan => OptionalPlanText(plan.PlaMonitoreoSeguimiento)), "VALUE"),
             45 => (PlanValues(plan => OptionalPlanText(plan.PlaResponsables)), "VALUE"),
             46 => (PlanValues(plan => plan.PlaFechaInicio), "VALUE"),

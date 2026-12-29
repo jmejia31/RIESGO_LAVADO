@@ -637,4 +637,37 @@ describe('MatricesRiesgosMonitoreoOperativoComponent', () => {
     expect(calc.find(c => c.clave === 'aux_zero')?.valor).toBe('0');
     expect(calc.find(c => c.clave === 'aux_neg')?.valor).toBe('-0.3');
   });
+
+  it('muestra "Sin actividades registradas" en VER evaluación cuando campo 42 está en LEGIT_BLANK incluso si valor trae saltos de línea vacíos y conserva 0 en cantidad', () => {
+    const detailFixture = TestBed.createComponent(EvaluacionDetalleDinamicoComponent);
+    detailFixture.componentRef.setInput('proyeccion', {
+      evaluationId: 119, versionId: 2, familyName: 'MP01', versionNumber: 2, versionState: 'PUBLISHED',
+      registradorNombre: 'Usuario', totalSecciones: 1, totalCampos: 2, totalCamposVisibles: 2,
+      secciones: [{
+        seccionId: 's4', orden: 4, titulo: 'Tratamiento', descripcion: null, columnasPorFila: 3,
+        campos: [
+          {
+            campoId: 'act', clave: 'actividades_descripcion', etiqueta: 'Actividades', campoCanonicoId: 42, tipo: 'mitigacion-vinculada',
+            orden: 1, requerido: false, esCalculado: false, soloLectura: true, visible: true, cardinalidad: 'COLLECTION',
+            origen: 'ACTIVITY', valor: '\r\n\r\n', valorVisible: null, estado: 'LEGIT_BLANK',
+            catalogoCodigo: null, catalogoRevisionId: null, catalogoNombre: null
+          },
+          {
+            campoId: 'cant_act', clave: 'cantidad_actividades', etiqueta: 'Cantidad de Actividades', campoCanonicoId: 43, tipo: 'mitigacion-vinculada',
+            orden: 2, requerido: false, esCalculado: false, soloLectura: true, visible: true, cardinalidad: 'SCALAR',
+            origen: 'ACTIVITY', valor: 0, valorVisible: null, estado: 'VALUE',
+            catalogoCodigo: null, catalogoRevisionId: null, catalogoNombre: null
+          }
+        ]
+      }],
+      resumenCalculosPersistidos: {},
+      controles: []
+    });
+    detailFixture.detectChanges();
+    const el: HTMLElement = detailFixture.nativeElement;
+    const actField = el.querySelector('[data-dynamic-field="actividades_descripcion"] dd');
+    const countField = el.querySelector('[data-dynamic-field="cantidad_actividades"] dd');
+    expect(actField?.textContent?.trim()).toBe('Sin actividades registradas');
+    expect(countField?.textContent?.trim()).toBe('0');
+  });
 });

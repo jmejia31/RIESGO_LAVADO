@@ -51,3 +51,20 @@
 - **Quality Gate CI:** [52555590234](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52555590234) (`f9d55a02af28a547787bff7c066fb1d2447f9830`) — **`completed / success`** (**58/58 PASS, 0 FAIL, 0 SKIP**; `SECURITY_SCAN=PASS`).
 - **Ejecución local:** cero builds, tests, Docker, Oracle XE o UAT visual locales. `git diff --check` PASS.
 - **Protecciones:** P14, 82 campos institucionales, fórmulas, catálogos, versiones publicadas, Oracle institucional, `main` y producción intactos. **`P15_CLOSED=NO`** (pendiente UAT visual de Javier); **`P16=NOT_AUTHORIZED`**.
+
+---
+
+## 3. Addendum P15-R1 — Corrección focal en `VER evaluación` para campo `Actividades` (`2026-12-29 10:50 -06:00`)
+
+- **Observación visual reportada por el propietario (`jmejia31`):** En la evaluación `#119` (MP01 v2), `EDITAR evaluación` mostraba correctamente `"Sin actividades registradas"` en los tres planes (`#12`, `#13`, `#14`), pero `VER evaluación` dejaba el campo `Actividades` (`actividades_descripcion`, ID 42) completamente vacío, mientras `Cantidad de Actividades` (ID 43) mostraba `0`.
+- **Causa raíz exacta demostrada:**
+  1. En `backend/RL.API/Features/MatricesRiesgos/Application/InstitutionalProjectionMapper.cs` (líneas 204–206), cuando existían planes (`#12/#13/#14`) pero `0` registros reales en `RL_MR_ACTIVIDADES`, `string.Join(Environment.NewLine, plans.Select(...))` devolvía `"\r\n\r\n"` (cadena no nula de saltos de línea) junto con `State = "LEGIT_BLANK"`, en lugar de `(null, "LEGIT_BLANK")`.
+  2. En `frontend/rl-app/src/app/features/admin/matrices-riesgos/components/evaluacion-detalle-dinamico/evaluacion-detalle-dinamico.component.ts`, `tieneValorPresentable(campo)` evaluaba `campo.valor !== null && campo.valor !== undefined` sin descartar cadenas de solo espacios/saltos de línea ni arreglos vacíos, haciendo que el template entrara en `<span>{{ textoValor(campo) }}</span>` (vacío visual) en lugar de renderizar `etiquetaEstadoCampo(campo)` (`"Sin actividades registradas"`).
+- **Corrección quirúrgica aplicada:**
+  - `InstitutionalProjectionMapper.cs`: el campo `42` devuelve `(null, "LEGIT_BLANK")` cuando `activities.Length == 0`, y filtra entradas vacías cuando existen actividades reales en `RL_MR_ACTIVIDADES` (sin interpretar texto libre de `PLA_DESCRIPCION`).
+  - `evaluacion-detalle-dinamico.component.ts`: `tieneValorPresentable(campo)` valida contenido real mediante `tieneContenido(valor)` (preserva `0` y `false`; descarta `null`, `undefined`, cadenas en blanco y arreglos vacíos), garantizando la visualización de `"Sin actividades registradas"` tanto en `VER evaluación` como en `VER evaluaciones consolidadas`.
+- **Pruebas focales ejecutadas y verificadas (sin repetir Quality Gate completo, conforme a instrucción):**
+  - Backend: `dotnet test backend/RL.API.Tests/RL.API.Tests.csproj --configuration Release --filter "FullyQualifiedName~DynamicFormGeneralizationTests"` → **9/9 PASS, 0 FAIL, 0 SKIP** (incluye nueva prueba `P15_InstitutionalProjection_Field42ReturnsNullLegitBlankWhenPlansHaveNoRealActivitiesAndIgnoresPlanDescriptionText`).
+  - Frontend: `npx ng test --watch=false --include="src/app/features/admin/matrices-riesgos/components/matrices-riesgos-monitoreo-operativo/matrices-riesgos-monitoreo-operativo.component.spec.ts"` → **33/33 PASS, 0 FAIL, 0 SKIP** (incluye prueba DOM para `actividades_descripcion` en `LEGIT_BLANK` con `"\r\n\r\n"` → `"Sin actividades registradas"` y `cantidad_actividades = 0`).
+  - Lint focal: `npx eslint` sobre `evaluacion-detalle-dinamico.component.ts` y `matrices-riesgos-monitoreo-operativo.component.spec.ts` → **0 errores, 0 advertencias**.
+- **Estado:** **`P15_CLOSED=NO`** (pendiente revalidación visual del propietario tras reiniciar backend/frontend), **`NEXT_POINT=NOT_AUTHORIZED`**.

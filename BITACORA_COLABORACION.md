@@ -1,3 +1,16 @@
+# 2026-12-29 10:50 -06:00 — ANTIG — Issue #66 P15-R1: Corrección focal de `Actividades` vacío en `VER evaluación` (pruebas focales PASS)
+
+- **Observación atendida:** En UAT visual de la evaluación `#119` (MP01 v2), `EDITAR evaluación` mostraba `"Sin actividades registradas"`, mientras `VER evaluación` mostraba el campo `Actividades` (`actividades_descripcion`, ID 42) vacío. Rama `desarrollo`.
+- **Respaldo previo verificado:** `origin/respaldo/issue-66-p15-8189580458-788c17dd-20261229` + bundle `issue66-p15-8189580458-788c17dd-20261229.bundle` (`git bundle verify` PASS).
+- **Causa raíz y corrección quirúrgica:**
+  1. `backend/RL.API/Features/MatricesRiesgos/Application/InstitutionalProjectionMapper.cs`: para el campo `42`, cuando existen planes (`#12/#13/#14`) y `0` filas en `RL_MR_ACTIVIDADES`, `string.Join(Environment.NewLine, ...)` devolvía `"\r\n\r\n"` en lugar de `null` junto con `LEGIT_BLANK`. Corregido para devolver `(null, "LEGIT_BLANK")` cuando `activities.Length == 0` y filtrar cadenas vacías cuando existan actividades reales (sin parsear `PLA_DESCRIPCION`).
+  2. `frontend/rl-app/src/app/features/admin/matrices-riesgos/components/evaluacion-detalle-dinamico/evaluacion-detalle-dinamico.component.ts`: `tieneValorPresentable` ahora ignora cadenas en blanco (`"\r\n\r\n"`, `""`) y arreglos vacíos (`[]`) preservando `0` y `false`, de modo que `VER evaluación` y `VER evaluaciones consolidadas` muestran `"Sin actividades registradas"`.
+- **Pruebas focales ejecutadas (sin repetir Quality Gate completo por instrucción):**
+  - `DynamicFormGeneralizationTests` (`dotnet test --configuration Release`): **9/9 PASS, 0 FAIL, 0 SKIP** (nueva prueba `P15_InstitutionalProjection_Field42ReturnsNullLegitBlankWhenPlansHaveNoRealActivitiesAndIgnoresPlanDescriptionText`).
+  - `matrices-riesgos-monitoreo-operativo.component.spec.ts` (`ng test --watch=false`): **33/33 PASS, 0 FAIL, 0 SKIP** (nueva prueba DOM de `VER evaluación` para campo 42 y cantidad `0`).
+  - `eslint` sobre ambos archivos TS modificados: **0 errores**.
+- **Estado:** **`P15_CLOSED=NO`** (pendiente revalidación visual del propietario), **`NEXT_POINT=NOT_AUTHORIZED`**.
+
 # 2026-12-29 10:15 -06:00 — ANTIG — Issue #66 P15: Actividades Bloque 4, Presentación PDF/Excel/VER sin JSON, Precisión Numérica y Generalización (Gate 52555590234 VERDE)
 
 - **Orden ejecutada:** [comentario 8189580458](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8189580458). Rama `desarrollo`.

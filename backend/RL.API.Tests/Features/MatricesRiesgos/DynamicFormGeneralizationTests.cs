@@ -667,4 +667,97 @@ public sealed class DynamicFormGeneralizationTests
         Assert.Contains("0.5", excelXml, StringComparison.Ordinal);
         Assert.Contains("0.123456789", excelXml, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void P15_InstitutionalProjection_Field42ReturnsNullLegitBlankWhenPlansHaveNoRealActivitiesAndIgnoresPlanDescriptionText()
+    {
+        var mapper = new InstitutionalProjectionMapper();
+        var evaluation = new EvaluacionRiesgoDto
+        {
+            EvaId = 119,
+            EvaRiesgoId = 1,
+            EvaVersionId = 2,
+            EvaEstado = "BORRADOR",
+            EvaDataJson = "{\"respuesta_riesgo\":\"MITIGAR\"}",
+            EvaDataCalcJson = "{}"
+        };
+        var risk = new RiesgoDto { RieId = 1, RieCodigo = "ROTR-AFIL-1", RieNombre = "Riesgo 119", RieActivo = true };
+        var mitigationWithoutActivities = new MitigacionBloque4Dto
+        {
+            Planes =
+            [
+                new PlanMitigacionDto
+                {
+                    PlaId = 12,
+                    PlaEvaluacionId = 119,
+                    PlaDescripcion = "1. Primera línea de texto libre\n2. Segunda línea de texto libre",
+                    Actividades = []
+                },
+                new PlanMitigacionDto
+                {
+                    PlaId = 13,
+                    PlaEvaluacionId = 119,
+                    PlaDescripcion = "Plan #13 sin actividades",
+                    Actividades = []
+                },
+                new PlanMitigacionDto
+                {
+                    PlaId = 14,
+                    PlaEvaluacionId = 119,
+                    PlaDescripcion = "Plan #14 sin actividades",
+                    Actividades = []
+                }
+            ]
+        };
+
+        var sourceEmpty = new InstitutionalProjectionSource(
+            evaluation,
+            risk,
+            [],
+            mitigationWithoutActivities,
+            new MatrizBloque6Dto { SenalesAlerta = [], Controles = [] });
+
+        IReadOnlyDictionary<long, DynamicCanonicalFieldValue> projectedEmpty =
+            mapper.MapDynamicCanonicalFields(sourceEmpty, [40, 41, 42, 43]);
+
+        Assert.Equal(3, projectedEmpty[41].Value);
+        Assert.Equal("VALUE", projectedEmpty[41].State);
+        Assert.Null(projectedEmpty[42].Value);
+        Assert.Equal("LEGIT_BLANK", projectedEmpty[42].State);
+        Assert.Equal(0, projectedEmpty[43].Value);
+        Assert.Equal("VALUE", projectedEmpty[43].State);
+
+        var mitigationWithRealActivity = new MitigacionBloque4Dto
+        {
+            Planes =
+            [
+                mitigationWithoutActivities.Planes[0],
+                new PlanMitigacionDto
+                {
+                    PlaId = 13,
+                    PlaEvaluacionId = 119,
+                    PlaDescripcion = "Plan #13 con actividad real",
+                    Actividades =
+                    [
+                        new ActividadPlanDto
+                        {
+                            ActId = 501,
+                            ActPlanId = 13,
+                            ActDescripcion = "Actividad real vinculada en RL_MR_ACTIVIDADES"
+                        }
+                    ]
+                },
+                mitigationWithoutActivities.Planes[2]
+            ]
+        };
+
+        var sourceWithActivity = sourceEmpty with { Mitigation = mitigationWithRealActivity };
+        IReadOnlyDictionary<long, DynamicCanonicalFieldValue> projectedWithActivity =
+            mapper.MapDynamicCanonicalFields(sourceWithActivity, [42, 43]);
+
+        Assert.Equal("VALUE", projectedWithActivity[42].State);
+        Assert.Equal("2.1 Actividad real vinculada en RL_MR_ACTIVIDADES", projectedWithActivity[42].Value);
+        Assert.Equal(1, projectedWithActivity[43].Value);
+        Assert.Equal("VALUE", projectedWithActivity[43].State);
+    }
 }
