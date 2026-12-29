@@ -76,8 +76,8 @@ describe('copy UX contextualizado', () => {
     const matrices = read('features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.html');
     const familia = read('features/admin/matrices-riesgos/components/familia-detalle-modal/familia-detalle-modal.component.html');
     const monitoreo = read('features/admin/listas/pages/monitoreo-listas/monitoreo-listas.component.html');
-    expect(matrices).toContain('Gestione las familias institucionales de formularios, su estado y acceso a versiones.');
-    expect(matrices).toContain('Seleccione la familia y el riesgo institucional para generar la evaluación.');
+    expect(matrices).toContain('Gestione las matrices de riesgos institucionales, su estado y acceso a versiones.');
+    expect(matrices).toContain('Seleccione la matriz de riesgo y el riesgo institucional para generar la evaluación.');
     expect(familia).toContain('Identificación y descripción');
     expect(monitoreo).toContain('Revise la información, coincidencias y trazabilidad del sujeto.');
   });
