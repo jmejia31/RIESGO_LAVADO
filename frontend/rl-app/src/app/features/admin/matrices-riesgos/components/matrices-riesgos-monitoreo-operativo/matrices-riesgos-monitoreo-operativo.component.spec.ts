@@ -536,7 +536,11 @@ describe('MatricesRiesgosMonitoreoOperativoComponent', () => {
     component.cargarEvidencia(control, [file]);
 
     expect(service['cargarEvidencia']).toHaveBeenCalled();
-    expect(service['vincularEvidencia']).toHaveBeenCalledWith(44, 20, 18);
+    expect(service['vincularEvidencia']).toHaveBeenCalledWith({
+      evidenciaId: 44,
+      tipoEntidad: 'control',
+      entidadId: 18
+    });
     expect(notification.notify).toHaveBeenCalledWith(expect.objectContaining({
       icon: 'success',
       title: 'Operación completada'
