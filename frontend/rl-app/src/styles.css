@@ -887,10 +887,10 @@ dialog.modal-backdrop-overlay {
 }
 
 .institutional-selection--sidebar .institutional-selection__item:is([aria-current='page'], [aria-selected='true'], [aria-pressed='true'], .is-selected) {
-  border-color: rgb(255 255 255 / 0.1);
-  background: rgb(var(--institutional-selection-active-rgb) / 0.42);
+  border-color: rgb(255 255 255 / 0.14);
+  background: rgb(var(--institutional-selection-active-rgb));
   color: rgb(var(--institutional-selection-active-fg-rgb));
-  box-shadow: 0 4px 12px rgb(0 0 0 / 0.12);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.16);
 }
 
 .institutional-selection--sidebar .institutional-selection__item.is-ancestor-active:not([aria-current='page']):not(.is-selected) {
@@ -936,8 +936,8 @@ dialog.modal-backdrop-overlay {
 }
 
 .institutional-selection--sidebar .institutional-selection__item:is([aria-current='page'], [aria-selected='true'], [aria-pressed='true'], .is-selected):is(:hover, :focus-visible) {
-  border-color: rgb(255 255 255 / 0.18);
-  background: rgb(var(--institutional-selection-active-rgb) / 0.52);
+  border-color: rgb(255 255 255 / 0.22);
+  background: rgb(var(--institutional-selection-active-rgb) / 0.92);
   color: rgb(var(--institutional-selection-active-fg-rgb));
 }
 

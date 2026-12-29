@@ -421,15 +421,18 @@ test('B01 mantiene contraste AA real en pestañas secundarias y detecta la regre
 
     for (const selected of sidebarMatricesLinks) {
       await selected.click();
+      await page.waitForTimeout(250);
       await expect(selected).toHaveAttribute('aria-current', 'page');
       const active = await measure(selected);
       expect(active.contrast).toBeGreaterThanOrEqual(4.5);
 
       await selected.hover();
+      await page.waitForTimeout(250);
       const activeHover = await measure(selected);
       expect(activeHover.contrast).toBeGreaterThanOrEqual(4.5);
 
       await selected.focus();
+      await page.waitForTimeout(250);
       const activeFocus = await measure(selected);
       expect(activeFocus.contrast).toBeGreaterThanOrEqual(4.5);
     }
@@ -1049,7 +1052,7 @@ test('Configuracion de calculo conserva un 422 en el feedback local sin contamin
   });
 
   await page.goto('/matrices-riesgos');
-  await page.getByRole('button', { name: /Configuraci.n de c.lculo/ }).click();
+  await navegarCalculoMatrices(page, 'Fórmulas');
   await expect(page.getByRole('heading', { name: /Configuraci.n de c.lculo/ })).toBeVisible();
   await expect(page.getByRole('alert')).toContainText('Error local P0-A 422.');
   await expect(page.locator('[data-global-http-error]')).toHaveCount(0);
@@ -1334,8 +1337,8 @@ test('selectores operativos quedan dentro del viewport con scroll interno y posi
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/matrices-riesgos');
 
-  for (const vista of ['Mitigación', 'Monitoreo']) {
-    await page.getByRole('button', { name: vista, exact: true }).click();
+  for (const vista of ['Mitigación', 'Monitoreo'] as const) {
+    await navegarVistaMatrices(page, vista);
     const combo = page.getByRole('combobox', { name: 'Evaluación', exact: true });
     await combo.click();
 

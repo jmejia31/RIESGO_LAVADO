@@ -172,8 +172,8 @@ test('Crear familia presenta acciones de footer icon-only accesibles y visibles'
   const modal = page.locator('[data-ui-fam-create="modal"]');
   await expect(modal).toBeVisible();
   const footer = modal.locator('.modal-footer-institutional');
-  const back = footer.getByRole('button', { name: 'Regresar sin crear la matriz de riesgo' });
-  const create = footer.getByRole('button', { name: 'Crear la matriz de riesgo' });
+  const back = footer.getByRole('button', { name: 'Regresar sin crear la matriz de riesgo', exact: true });
+  const create = footer.getByRole('button', { name: 'Crear la matriz de riesgo', exact: true });
   await expect(footer.locator('button')).toHaveCount(2);
   for (const [button, title] of [[back, 'Regresar sin crear la matriz de riesgo'],
     [create, 'Crear la matriz de riesgo']] as const) {
@@ -402,7 +402,7 @@ test('UI-FAM.2 presenta un 404 como Familia no encontrada sin inventar contenido
   await abrirDetalle(page);
 
   const modal = page.locator('[data-ui-fam-detail="modal"]');
-  await expect(modal.getByText('Familia no encontrada')).toBeVisible();
+  await expect(modal.getByText('Matriz de riesgo no encontrada')).toBeVisible();
   await expect(modal).not.toContainText('Detalle autoritativo UI-FAM.2');
 });
 
