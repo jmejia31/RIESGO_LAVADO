@@ -1,6 +1,7 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, EffectRef, Injector, OnDestroy, OnInit, Optional, computed, effect, runInInjectionContext, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { Subscription, filter } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ConfiguracionService } from '../../../core/configuration/configuracion.service';
 import { CatalogoService } from '../../../core/configuration/catalogo.service';
@@ -10,11 +11,19 @@ import { GlobalHttpStateService } from '../../../core/services/global-http-state
 import { ActionIconComponent } from '../../components/action-icon/action-icon.component';
 import { InstitutionalTooltipDirective } from '../../components/institutional-tooltip/institutional-tooltip.directive';
 import { InstitutionalNotificationService } from '../../notification/institutional-notification.service';
+import { SidebarMenuNodeComponent } from '../sidebar-navigation/sidebar-menu-node.component';
+import {
+  SidebarMenuNode,
+  buildHierarchicalSidebarMenu,
+  reconcileExpandedForActiveRoute,
+  resolveActiveNodePath,
+  toggleExpandedGroup
+} from '../sidebar-navigation/sidebar-menu.models';
 
 @Component({
   selector: 'app-main-layout',
   standalone: true,
-  imports: [ActionIconComponent, InstitutionalTooltipDirective, CommonModule, RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [ActionIconComponent, InstitutionalTooltipDirective, CommonModule, RouterOutlet, SidebarMenuNodeComponent],
   templateUrl: './main-layout.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -30,6 +39,11 @@ export class MainLayoutComponent implements OnInit, AfterViewInit, OnDestroy {
   private dialogoConTabindexTemporal: HTMLElement | null = null;
   private readonly estadoInertOriginal = new Map<HTMLElement, boolean>();
   private errorNotificationEffect?: EffectRef;
+  private menuSyncEffect?: EffectRef;
+  private routerEventsSub?: Subscription;
+
+  readonly rutaActual = signal<string>('');
+  readonly expandedGroupIds = signal<ReadonlySet<string>>(new Set<string>());
 
   constructor(
     readonly auth: AuthService,
@@ -38,7 +52,8 @@ export class MainLayoutComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly catalogoService: CatalogoService,
     private readonly host: ElementRef<HTMLElement>,
     @Optional() private readonly notification?: InstitutionalNotificationService,
-    @Optional() private readonly injector?: Injector
+    @Optional() private readonly injector?: Injector,
+    @Optional() private readonly router?: Router
   ) {}
 
   ngOnInit() {
@@ -56,14 +71,38 @@ export class MainLayoutComponent implements OnInit, AfterViewInit, OnDestroy {
       }));
     }
 
+    if (this.router) {
+      this.rutaActual.set(this.router.url);
+      this.routerEventsSub = this.router.events
+        .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
+        .subscribe(event => {
+          this.rutaActual.set(event.urlAfterRedirects || event.url);
+          this.sincronizarJerarquiaActiva();
+        });
+    }
+
+    if (this.injector && !this.menuSyncEffect) {
+      this.menuSyncEffect = runInInjectionContext(this.injector, () => effect(() => {
+        const nodes = this.menuJerarquico();
+        const url = this.rutaActual();
+        this.expandedGroupIds.set(reconcileExpandedForActiveRoute(nodes, url));
+      }));
+    }
+
     if (typeof window !== 'undefined' && window.innerWidth < 768) {
       this.sidebarAbierto.set(false);
     }
 
     this.configService.CargarConfiguracion().subscribe();
     this.catalogoService.modulos().subscribe({
-      next:  mods => this.todosLosModulos.set(mods),
-      error: ()   => this.todosLosModulos.set([])
+      next:  mods => {
+        this.todosLosModulos.set(mods);
+        this.sincronizarJerarquiaActiva();
+      },
+      error: ()   => {
+        this.todosLosModulos.set([]);
+        this.expandedGroupIds.set(new Set<string>());
+      }
     });
   }
 
@@ -84,6 +123,10 @@ export class MainLayoutComponent implements OnInit, AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.errorNotificationEffect?.destroy();
     this.errorNotificationEffect = undefined;
+    this.menuSyncEffect?.destroy();
+    this.menuSyncEffect = undefined;
+    this.routerEventsSub?.unsubscribe();
+    this.routerEventsSub = undefined;
     this.observadorDialogos?.disconnect();
     this.observadorDialogos = undefined;
 
@@ -103,6 +146,24 @@ export class MainLayoutComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   cerrarSidebarMovil() {
+    if (this.router) {
+      this.rutaActual.set(this.router.url);
+      this.routerEventsSub = this.router.events
+        .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
+        .subscribe(event => {
+          this.rutaActual.set(event.urlAfterRedirects || event.url);
+          this.sincronizarJerarquiaActiva();
+        });
+    }
+
+    if (this.injector && !this.menuSyncEffect) {
+      this.menuSyncEffect = runInInjectionContext(this.injector, () => effect(() => {
+        const nodes = this.menuJerarquico();
+        const url = this.rutaActual();
+        this.expandedGroupIds.set(reconcileExpandedForActiveRoute(nodes, url));
+      }));
+    }
+
     if (typeof window !== 'undefined' && window.innerWidth < 768) {
       this.sidebarAbierto.set(false);
     }
@@ -306,6 +367,34 @@ export class MainLayoutComponent implements OnInit, AfterViewInit, OnDestroy {
     const ids = usr.modulosIds ?? [];
     return todos.filter(m => ids.includes(m.modId));
   });
+
+  /** Árbol jerárquico multinivel filtrado por autorizaciones efectivas */
+  readonly menuJerarquico = computed<SidebarMenuNode[]>(() => buildHierarchicalSidebarMenu(this.linksVisibles()));
+
+  /** Cadena de nodos [raiz, ..., padre, hojaActiva] correspondiente a la URL actual */
+  readonly activeNodePath = computed<string[]>(() => resolveActiveNodePath(this.menuJerarquico(), this.rutaActual()));
+
+  readonly activeNodeId = computed<string | null>(() => this.activeNodePath().at(-1) ?? null);
+
+  readonly activeAncestorIds = computed<ReadonlySet<string>>(() => new Set<string>(this.activeNodePath().slice(0, -1)));
+
+  sincronizarJerarquiaActiva(): void {
+    this.expandedGroupIds.set(reconcileExpandedForActiveRoute(this.menuJerarquico(), this.rutaActual()));
+  }
+
+  toggleGrupoMenu(nodeId: string): void {
+    if (!this.sidebarAbierto()) {
+      this.sidebarAbierto.set(true);
+      const next = toggleExpandedGroup(new Set<string>(), nodeId, this.menuJerarquico());
+      this.expandedGroupIds.set(next);
+      return;
+    }
+    this.expandedGroupIds.update(current => toggleExpandedGroup(current, nodeId, this.menuJerarquico()));
+  }
+
+  alNavegarDesdeMenu(): void {
+    this.cerrarSidebarMovil();
+  }
 
   /** Agrupación por sección para el menú lateral */
   menuAgrupado = computed(() => {

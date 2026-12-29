@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { EMPTY, Subscription, expand, map, reduce } from 'rxjs';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
 import { EvaluacionRiesgoResumenDto, EvaluacionesPaginadasDto } from '../../models/matrices-riesgos.models';
@@ -31,10 +32,13 @@ const MENSAJE_CARGA_OPERATIVA = 'No se pudieron cargar las evaluaciones operativ
   styleUrl: './matrices-riesgos-ciclo-integral.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class MatricesRiesgosCicloIntegralComponent implements OnDestroy {
+export class MatricesRiesgosCicloIntegralComponent implements OnInit, OnDestroy {
   private readonly service = inject(MatricesRiesgosService);
   private readonly notification = inject(InstitutionalNotificationService);
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly router = inject(Router, { optional: true });
   private cargaEvaluaciones?: Subscription;
+  private rutaQuerySub?: Subscription;
   private generacionCarga = 0;
   private refrescoPendiente = false;
 
@@ -43,9 +47,50 @@ export class MatricesRiesgosCicloIntegralComponent implements OnDestroy {
   readonly error = signal<string | null>(null);
   readonly estadoCarga = signal<EstadoCargaOperativa>('idle');
 
+  ngOnInit(): void {
+    if (!this.route) return;
+    this.rutaQuerySub = this.route.queryParamMap.subscribe(params => {
+      const vistaParam = this.normalizarVista(params.get('vista'));
+      if (vistaParam !== this.vista()) {
+        this.aplicarVista(vistaParam, false);
+      }
+    });
+  }
+
   seleccionarVista(vista: VistaCiclo): void {
+    this.aplicarVista(vista, true);
+  }
+
+  private normalizarVista(valor: string | null): VistaCiclo {
+    switch ((valor ?? '').trim().toLowerCase()) {
+      case 'riesgos':
+        return 'riesgos';
+      case 'mitigacion':
+        return 'mitigacion';
+      case 'monitoreo':
+        return 'monitoreo';
+      case 'configuracion':
+        return 'configuracion';
+      default:
+        return 'matriz';
+    }
+  }
+
+  private aplicarVista(vista: VistaCiclo, sincronizarUrl: boolean): void {
     const vistaAnterior = this.vista();
     this.vista.set(vista);
+
+    if (sincronizarUrl && this.router && this.route) {
+      const actual = this.normalizarVista(this.route.snapshot.queryParamMap.get('vista'));
+      if (actual !== vista || !this.route.snapshot.queryParamMap.has('vista')) {
+        void this.router.navigate([], {
+          relativeTo: this.route,
+          queryParams: { vista },
+          queryParamsHandling: 'merge',
+          replaceUrl: true
+        });
+      }
+    }
 
     if (!this.esVistaOperativa(vista)) {
       if (this.esVistaOperativa(vistaAnterior)) this.invalidarCargaOperativa();
@@ -71,6 +116,8 @@ export class MatricesRiesgosCicloIntegralComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.rutaQuerySub?.unsubscribe();
+    this.rutaQuerySub = undefined;
     this.invalidarCargaOperativa();
   }
 
