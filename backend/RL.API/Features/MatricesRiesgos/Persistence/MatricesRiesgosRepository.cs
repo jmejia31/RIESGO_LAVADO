@@ -5389,7 +5389,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                 }
 
                 if (value.ValueKind == JsonValueKind.String
-                    && int.TryParse(value.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int textoNumero))
+                    && int.TryParse(value.GetString(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int textoNumero))
                 {
                     return Math.Clamp(textoNumero, minimo, maximo);
                 }
