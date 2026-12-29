@@ -17,29 +17,29 @@
           </svg>
         </span>
         <div class="min-w-0">
-          <h3 id="titulo-modal-crear-familia" class="text-xl font-bold tracking-tight text-gray-950 sm:text-2xl">Nueva Familia de Formularios</h3>
+          <h3 id="titulo-modal-crear-familia" class="text-xl font-bold tracking-tight text-gray-950 sm:text-2xl">Nueva Matriz de Riesgo</h3>
           <p class="mt-1 max-w-2xl text-xs leading-5 text-gray-500 sm:text-sm">
-            Cree una nueva familia institucional que posteriormente contendrá versiones de un formulario dinámico.
+            Cree una nueva matriz de riesgo institucional que posteriormente contendrá versiones de un formulario dinámico.
           </p>
         </div>
       </div>
       <div class="ml-4 flex shrink-0 items-center gap-2">
         <div class="group relative">
-        <button type="button" aria-label="Regresar sin crear la familia"
+        <button type="button"
                   class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 shadow-sm transition-colors hover:border-ihss-200 hover:bg-ihss-50 hover:text-ihss-700 focus:outline-none focus:ring-2 focus:ring-ihss-500/30 disabled:cursor-not-allowed disabled:opacity-40"
-                  aria-label="Regresar a Familias de Formularios"
-                  title="Regresar a Familias de Formularios"
+                  aria-label="Regresar a Matrices de Riesgos"
+                  title="Regresar a Matrices de Riesgos"
                   [disabled]="guardando()"
                   (click)="solicitarCierre()"
                   data-ui-fam-create-action="regresar">
             <app-action-icon action="back"></app-action-icon>
           </button>
-          <span class="pointer-events-none absolute right-0 top-full z-50 mt-2 whitespace-nowrap rounded-lg bg-gray-950 px-3 py-1.5 text-[11px] font-bold text-white opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" role="tooltip">Regresar a Familias de Formularios</span>
+          <span class="pointer-events-none absolute right-0 top-full z-50 mt-2 whitespace-nowrap rounded-lg bg-gray-950 px-3 py-1.5 text-[11px] font-bold text-white opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" role="tooltip">Regresar a Matrices de Riesgos</span>
         </div>
         <div class="group relative">
           <button type="button"
                   class="inline-flex h-10 w-10 items-center justify-center rounded-xl text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-400/30 disabled:cursor-not-allowed disabled:opacity-40"
-                  aria-label="Cerrar Nueva Familia de Formularios"
+                  aria-label="Cerrar Nueva Matriz de Riesgo"
                   title="Cerrar ventana"
                   [disabled]="guardando()"
                   (click)="solicitarCierre()">
@@ -61,7 +61,7 @@
         </div>
       }
 
-      <section class="grid grid-cols-1 gap-3 md:grid-cols-3" aria-label="Resumen de creación de familia" data-ui-fam-create="summary">
+      <section class="grid grid-cols-1 gap-3 md:grid-cols-3" aria-label="Resumen de creación de matriz de riesgo" data-ui-fam-create="summary">
         <article class="flex min-h-[84px] items-center gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3 shadow-sm">
           <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ihss-50 text-ihss-600" aria-hidden="true">
             <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 104 0M9 5a2 2 0 014 0m-4 7h6m-6 4h6"/></svg>
@@ -84,7 +84,7 @@
 
       <div class="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.9fr)]">
         <section class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="titulo-identificacion-familia" data-ui-fam-create="identificacion">
-          <h4 id="titulo-identificacion-familia" class="text-base font-bold text-gray-900">Identificación de la familia</h4>
+          <h4 id="titulo-identificacion-familia" class="text-base font-bold text-gray-900">Identificación de la matriz de riesgo</h4>
 
           <div class="mt-5 space-y-5">
             <div>
@@ -109,7 +109,7 @@
                      aria-describedby="ayuda-codigo-familia" />
               <p id="ayuda-codigo-familia" class="mt-1.5 text-xs text-gray-500">El código es único y no podrá modificarse posteriormente.</p>
               @if (codigoModel.touched && codigoModel.errors?.['required']) {
-                <p class="mt-1 text-xs font-semibold text-red-600">Ingrese el código institucional de la familia.</p>
+                <p class="mt-1 text-xs font-semibold text-red-600">Ingrese el código institucional de la matriz de riesgo.</p>
               }
             </div>
 
@@ -132,7 +132,7 @@
                      (blur)="nombre = nombre.trim()"
                      placeholder="Ej. Prueba de Formulario" />
               @if (nombreModel.touched && nombreModel.errors?.['required']) {
-                <p class="mt-1 text-xs font-semibold text-red-600">Ingrese el nombre descriptivo de la familia.</p>
+                <p class="mt-1 text-xs font-semibold text-red-600">Ingrese el nombre descriptivo de la matriz de riesgo.</p>
               }
             </div>
 
@@ -148,9 +148,9 @@
                         class="w-full resize-y rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm leading-6 text-gray-900 shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-ihss-500/30"
                         [(ngModel)]="descripcion"
                         (blur)="descripcion = descripcion.trim()"
-                        placeholder="Describa el propósito y alcance de esta familia de formularios."
+                        placeholder="Describa el propósito y alcance de esta matriz de riesgo."
                         aria-describedby="ayuda-descripcion-familia"></textarea>
-              <p id="ayuda-descripcion-familia" class="mt-1.5 text-xs text-gray-500">Describa el propósito y alcance de esta familia de formularios.</p>
+              <p id="ayuda-descripcion-familia" class="mt-1.5 text-xs text-gray-500">Describa el propósito y alcance de esta matriz de riesgo.</p>
             </div>
           </div>
         </section>
@@ -160,8 +160,8 @@
           <ul class="mt-5 space-y-5 text-sm text-gray-600">
             @for (regla of [
               'Código único institucional',
-              'El código no podrá editarse después de crear la familia',
-              'Una familia puede contener múltiples versiones',
+              'El código no podrá editarse después de crear la matriz de riesgo',
+              'Una matriz de riesgo puede contener múltiples versiones',
               'La activación y vigencia se gestionan posteriormente',
               'Los cambios quedarán auditados'
             ]; track regla) {
@@ -180,16 +180,16 @@
     <div class="modal-footer-institutional px-5 py-4 sm:px-8">
       <button type="button"
               class="modal-action-icon modal-action-icon--neutral"
-              title="Regresar sin crear la familia"
-              aria-label="Regresar sin crear la familia"
+              title="Regresar sin crear la matriz de riesgo"
+              aria-label="Regresar sin crear la matriz de riesgo"
               [disabled]="guardando()"
               (click)="solicitarCierre()">
         <app-action-icon action="back"></app-action-icon>
           </button>
-       <button type="submit" title="Crear la familia de formularios" aria-label="Crear la familia de formularios"
+       <button type="submit" title="Crear la matriz de riesgo" aria-label="Crear la matriz de riesgo"
               class="modal-action-icon modal-action-icon--primary"
               [disabled]="guardando() || familiaForm.invalid"
-              title="Crear la familia de formularios"
+              title="Crear la matriz de riesgo"
               data-ui-fam-create-action="submit">
         <app-action-icon action="create" [loading]="guardando()"></app-action-icon>
           </button>

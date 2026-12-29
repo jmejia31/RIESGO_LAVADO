@@ -503,10 +503,10 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   readonly resumenContextoConsolidado = computed(() => {
     const modo = this.modoAplicadoConsolidado();
     const fam = this.familiaResueltaConsolidado();
-    if (modo === 'TODAS_AUTORIZADAS') return 'Todas las familias autorizadas';
-    if (this.sinFamiliaPredeterminadaConsolidado()) return 'Sin familia predeterminada configurada';
+    if (modo === 'TODAS_AUTORIZADAS') return 'Todas las matrices de riesgos autorizadas';
+    if (this.sinFamiliaPredeterminadaConsolidado()) return 'Sin matriz de riesgo predeterminada configurada';
     if (fam) return fam.nombre;
-    return modo === 'FAMILIA' ? 'Seleccione una familia' : 'Familia predeterminada';
+    return modo === 'FAMILIA' ? 'Seleccione una matriz de riesgo' : 'Matriz de Riesgo predeterminada';
   });
 
   private static readonly ESTADOS_EVALUACION_CANONICOS: EstadoEvaluacionCatalogoDto[] = [
@@ -1126,7 +1126,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
           this.totalRegistrosFamilias.set(0);
           this.totalPaginasFamiliasServidor.set(0);
         }
-        this.errorFamilias.set(this.obtenerMensajeError(error, 'No se pudieron cargar las familias de formularios.'));
+        this.errorFamilias.set(this.obtenerMensajeError(error, 'No se pudieron cargar las matrices de riesgos.'));
         this.cargandoFamilias.set(false);
         this.familiasContextoEnCarga = null;
       }
@@ -1216,7 +1216,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         if (secuencia !== this.secuenciaVersionNuevaEvaluacion || this.familiaSeleccionada() !== codigo) return;
         this.versionVigente.set(null);
         this.cargandoFormulario.set(false);
-        this.errorFormulario.set('La familia seleccionada no dispone de una versión activa.');
+        this.errorFormulario.set('La matriz de riesgo seleccionada no dispone de una versión activa.');
         this.respuestas.set({});
       }
     });
@@ -1466,7 +1466,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   private validarFiltrosConsolidadoAntesDeConsultar(): boolean {
     if (!this.validarRangoFechasConsolidado()) return false;
     if (this.modoConsolidado() === 'FAMILIA' && !this.familiaConsolidadoId()) {
-      this.errorValidacionConsolidado.set('Seleccione una familia para consultar en modo Por familia.');
+      this.errorValidacionConsolidado.set('Seleccione una matriz de riesgo para consultar en modo Por matriz de riesgo.');
       return false;
     }
     return true;
@@ -1562,7 +1562,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       componentRef.instance.creada.subscribe(({ nombre }) => {
         this.cerrarModalCrearFamilia();
         this.globalState.limpiarError();
-        this.mostrarMensaje(`Familia «${nombre}» creada correctamente.`);
+        this.mostrarMensaje(`Matriz de riesgo «${nombre}» creada correctamente.`);
         this.cargarFamilias();
       })
     );
@@ -1608,19 +1608,19 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         this.cerrarModalEditarFamilia();
         this.detalleFamiliaRef?.instance.refrescar();
         this.globalState.limpiarError();
-        this.mostrarMensaje(`Familia «${familia.famNombre}» actualizada correctamente.`);
+        this.mostrarMensaje(`Matriz de riesgo «${familia.famNombre}» actualizada correctamente.`);
         this.cargarFamilias();
       }),
       componentRef.instance.estadoCambiado.subscribe(event => {
         this.detalleFamiliaRef?.instance.refrescar();
         this.globalState.limpiarError();
-        this.mostrarMensaje(event.accion === 'ACTIVADA' ? 'La familia se activó correctamente.' : 'La familia se desactivó correctamente.');
+        this.mostrarMensaje(event.accion === 'ACTIVADA' ? 'La matriz de riesgo se activó correctamente.' : 'La matriz de riesgo se desactivó correctamente.');
         this.cargarFamilias();
       }),
       componentRef.instance.eliminada.subscribe(familia => {
         this.cerrarModalEditarFamilia();
         this.globalState.limpiarError();
-        this.mostrarMensaje(`Familia «${familia.famNombre}» eliminada correctamente.`);
+        this.mostrarMensaje(`Matriz de riesgo «${familia.famNombre}» eliminada correctamente.`);
         this.cargarFamilias();
       })
     );
@@ -1681,15 +1681,15 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.globalState.limpiarError();
 
     if (!this.nuevaFamiliaNombre.trim() || (!this.modoEdicionFamilia() && !this.nuevaFamiliaCodigo.trim())) {
-      this.errorModal.set('Complete los campos obligatorios antes de guardar la familia.');
+      this.errorModal.set('Complete los campos obligatorios antes de guardar la matriz de riesgo.');
       return;
     }
 
     const confirmado = await this.confirmation.confirm({
-      title: this.modoEdicionFamilia() ? 'Guardar cambios de la familia' : 'Guardar nueva familia',
+      title: this.modoEdicionFamilia() ? 'Guardar cambios de la matriz de riesgo' : 'Guardar nueva matriz de riesgo',
       message: this.modoEdicionFamilia()
-        ? 'Se actualizará la familia seleccionada y se conservará su historial.'
-        : `Se registrará la familia ${this.nuevaFamiliaCodigo.trim()} - ${this.nuevaFamiliaNombre.trim()}.`,
+        ? 'Se actualizará la matriz de riesgo seleccionada y se conservará su historial.'
+        : `Se registrará la matriz de riesgo ${this.nuevaFamiliaCodigo.trim()} - ${this.nuevaFamiliaNombre.trim()}.`,
       confirmLabel: 'Sí, guardar',
       cancelLabel: 'Cancelar',
       confirmIcon: 'save',
@@ -1709,13 +1709,13 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
           this.modalFamiliaAbierto.set(false);
           this.errorModal.set(null);
           this.globalState.limpiarError();
-          this.mostrarMensaje('Familia actualizada y verificada correctamente.');
+          this.mostrarMensaje('Matriz de riesgo actualizada y verificada correctamente.');
           this.cargarFamilias();
         },
         error: error => {
           this.guardando.set(false);
           this.globalState.limpiarError();
-          this.errorModal.set(this.obtenerMensajeError(error, 'No se pudo actualizar la familia. Verifique los datos e intente nuevamente.'));
+          this.errorModal.set(this.obtenerMensajeError(error, 'No se pudo actualizar la matriz de riesgo. Verifique los datos e intente nuevamente.'));
         }
       });
     } else {
@@ -1730,13 +1730,13 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
           this.modalFamiliaAbierto.set(false);
           this.errorModal.set(null);
           this.globalState.limpiarError();
-          this.mostrarMensaje(`Familia «${this.nuevaFamiliaNombre}» creada correctamente.`);
+          this.mostrarMensaje(`Matriz de riesgo «${this.nuevaFamiliaNombre}» creada correctamente.`);
           this.cargarFamilias();
         },
         error: error => {
           this.guardando.set(false);
           this.globalState.limpiarError();
-          this.errorModal.set(this.obtenerMensajeError(error, 'No se pudo crear la familia. Verifique el código y los datos ingresados.'));
+          this.errorModal.set(this.obtenerMensajeError(error, 'No se pudo crear la matriz de riesgo. Verifique el código y los datos ingresados.'));
         }
       });
     }
@@ -1744,8 +1744,8 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
   confirmarDesactivarFamilia(fam: FamiliaFormularioDto): void {
     void this.confirmation.confirm({
-      title: `¿Desactivar la familia ${fam.famNombre}?`,
-      message: 'La familia dejará de estar disponible para nuevas operaciones. No se eliminarán sus versiones ni información histórica.',
+      title: `¿Desactivar la matriz de riesgo ${fam.famNombre}?`,
+      message: 'La matriz de riesgo dejará de estar disponible para nuevas operaciones. No se eliminarán sus versiones ni información histórica.',
       icon: 'warning',
       confirmLabel: 'Desactivar',
       cancelLabel: 'Cancelar',
@@ -1763,12 +1763,12 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       next: () => {
         this.guardando.set(false);
         this.globalState.limpiarError();
-        this.mostrarMensaje('Familia desactivada correctamente.');
+        this.mostrarMensaje('Matriz de riesgo desactivada correctamente.');
         this.cargarFamilias();
       },
       error: error => {
         this.guardando.set(false);
-        this.mostrarError(this.obtenerMensajeError(error, 'No se pudo desactivar la familia. Verifique que no tenga versiones vigentes.'));
+        this.mostrarError(this.obtenerMensajeError(error, 'No se pudo desactivar la matriz de riesgo. Verifique que no tenga versiones vigentes.'));
         this.cargarFamilias();
       }
     });
@@ -1777,8 +1777,8 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   confirmarActivarFamilia(fam: FamiliaFormularioDto): void {
     if (fam.tieneVersionVigente !== false && !this.esAdministrador()) return;
     void this.confirmation.confirm({
-      title: `¿Activar nuevamente la familia ${fam.famNombre}?`,
-      message: 'La familia volverá a estar disponible para nuevas operaciones.',
+      title: `¿Activar nuevamente la matriz de riesgo ${fam.famNombre}?`,
+      message: 'La matriz de riesgo volverá a estar disponible para nuevas operaciones.',
       icon: 'question',
       confirmLabel: 'Sí, activar',
       cancelLabel: 'Cancelar',
@@ -1797,12 +1797,12 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       next: () => {
         this.guardando.set(false);
         this.globalState.limpiarError();
-        this.mostrarMensaje('Familia activada correctamente.');
+        this.mostrarMensaje('Matriz de riesgo activada correctamente.');
         this.cargarFamilias();
       },
       error: (error: unknown) => {
         this.guardando.set(false);
-        this.mostrarError(this.obtenerMensajeError(error, 'No se pudo activar la familia.'));
+        this.mostrarError(this.obtenerMensajeError(error, 'No se pudo activar la matriz de riesgo.'));
         this.cargarFamilias();
       }
     });
@@ -1811,8 +1811,8 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   confirmarArchivarFamilia(fam: FamiliaFormularioDto): void {
     if (fam.famActivo || fam.famArchivada || fam.famPredeterminada) return;
     void this.confirmation.confirm({
-      title: `¿Archivar la familia ${fam.famNombre}?`,
-      message: 'Se retirará de los listados operativos y se conservarán versiones, evaluaciones y auditoría. La restauración devolverá la familia a estado inactivo.',
+      title: `¿Archivar la matriz de riesgo ${fam.famNombre}?`,
+      message: 'Se retirará de los listados operativos y se conservarán versiones, evaluaciones y auditoría. La restauración devolverá la matriz de riesgo a estado inactivo.',
       icon: 'warning', confirmLabel: 'Archivar', cancelLabel: 'Cancelar', confirmIcon: 'deactivate', confirmVariant: 'danger'
     }).then(confirmed => {
       if (!confirmed) return;
@@ -1837,16 +1837,16 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   archivarFamilia(fam: FamiliaFormularioDto, motivo: string): void {
     this.guardando.set(true);
     this.service.archivarFamiliaFormulario(fam.famId, motivo).subscribe({
-      next: () => { this.guardando.set(false); this.mostrarMensaje('Familia archivada correctamente. El historial se conserva.'); this.cargarFamilias(); },
-      error: error => { this.guardando.set(false); this.mostrarError(this.obtenerMensajeError(error, 'No se pudo archivar la familia.')); this.cargarFamilias(); }
+      next: () => { this.guardando.set(false); this.mostrarMensaje('Matriz de riesgo archivada correctamente. El historial se conserva.'); this.cargarFamilias(); },
+      error: error => { this.guardando.set(false); this.mostrarError(this.obtenerMensajeError(error, 'No se pudo archivar la matriz de riesgo.')); this.cargarFamilias(); }
     });
   }
 
   confirmarRestaurarFamilia(fam: FamiliaFormularioDto): void {
     if (!fam.famArchivada) return;
     void this.confirmation.confirm({
-      title: `¿Restaurar la familia ${fam.famNombre}?`,
-      message: 'La familia se restaurará como INACTIVA. No se publicarán ni activarán versiones automáticamente.',
+      title: `¿Restaurar la matriz de riesgo ${fam.famNombre}?`,
+      message: 'La matriz de riesgo se restaurará como INACTIVA. No se publicarán ni activarán versiones automáticamente.',
       icon: 'question', confirmLabel: 'Restaurar', cancelLabel: 'Cancelar', confirmIcon: 'activate', confirmVariant: 'success'
     }).then(confirmed => {
       if (!confirmed) return;
@@ -1871,16 +1871,16 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   restaurarFamilia(fam: FamiliaFormularioDto, motivo: string): void {
     this.guardando.set(true);
     this.service.restaurarFamiliaFormulario(fam.famId, motivo).subscribe({
-      next: () => { this.guardando.set(false); this.mostrarMensaje('Familia restaurada como inactiva.'); this.cargarFamilias(); },
-      error: error => { this.guardando.set(false); this.mostrarError(this.obtenerMensajeError(error, 'No se pudo restaurar la familia.')); this.cargarFamilias(); }
+      next: () => { this.guardando.set(false); this.mostrarMensaje('Matriz de riesgo restaurada como inactiva.'); this.cargarFamilias(); },
+      error: error => { this.guardando.set(false); this.mostrarError(this.obtenerMensajeError(error, 'No se pudo restaurar la matriz de riesgo.')); this.cargarFamilias(); }
     });
   }
 
   confirmarEliminarFamilia(fam: FamiliaFormularioDto): void {
     if (fam.famArchivada) return;
     void this.confirmation.confirm({
-      title: `Eliminar familia ${fam.famCodigo}`,
-      message: 'Esta operación eliminará permanentemente esta familia. Solo es posible porque actualmente no posee versiones asociadas.',
+      title: `Eliminar matriz de riesgo ${fam.famCodigo}`,
+      message: 'Esta operación eliminará permanentemente esta matriz de riesgo. Solo es posible porque actualmente no posee versiones asociadas.',
       icon: 'error',
       confirmLabel: 'Eliminar',
       cancelLabel: 'Cancelar',
@@ -1898,12 +1898,12 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       next: () => {
         this.guardando.set(false);
         this.globalState.limpiarError();
-        this.mostrarMensaje('Familia eliminada correctamente.');
+        this.mostrarMensaje('Matriz de riesgo eliminada correctamente.');
         this.cargarFamilias();
       },
       error: (error: unknown) => {
         this.guardando.set(false);
-        this.mostrarError(this.obtenerMensajeError(error, 'No se pudo eliminar la familia.'));
+        this.mostrarError(this.obtenerMensajeError(error, 'No se pudo eliminar la matriz de riesgo.'));
         this.cargarFamilias();
       }
     });
@@ -2143,7 +2143,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   private validarFiltrosEvaluacionesAntesDeConsultar(): boolean {
     if (!this.validarRangoFechasEvaluaciones()) return false;
     if (this.modoEvaluaciones() === 'FAMILIA' && !this.familiaEvaluacionesId()) {
-      this.errorValidacionEvaluaciones.set('Seleccione una familia para consultar en modo Por familia.');
+      this.errorValidacionEvaluaciones.set('Seleccione una matriz de riesgo para consultar en modo Por matriz de riesgo.');
       return false;
     }
     return true;
@@ -2523,7 +2523,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         if (!Number.isInteger(versionId) || versionId <= 0) {
           this.versionVigente.set(null);
           this.metodologia.set(null);
-          this.errorFamiliaPredeterminada.set('La configuración de la familia predeterminada no contiene una versión vigente válida.');
+          this.errorFamiliaPredeterminada.set('La configuración de la matriz de riesgo predeterminada no contiene una versión vigente válida.');
           this.cargandoFormulario.set(false);
           this.cargandoFamiliaPredeterminada.set(false);
           return;
@@ -2535,7 +2535,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       error: error => {
         if (secuencia !== this.secuenciaContextoPredeterminado) return;
         this.familiaPredeterminada.set(null);
-        this.errorFamiliaPredeterminada.set(this.obtenerMensajeError(error, 'No se pudo consultar la familia predeterminada.'));
+        this.errorFamiliaPredeterminada.set(this.obtenerMensajeError(error, 'No se pudo consultar la matriz de riesgo predeterminada.'));
         this.versionVigente.set(null);
         this.metodologia.set(null);
         this.cargandoFormulario.set(false);
@@ -2576,7 +2576,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
           || (esNuevaEvaluacion && secuencia !== this.secuenciaVersionNuevaEvaluacion)) return;
         this.versionVigente.set(null);
         this.metodologia.set(null);
-        this.errorFormulario.set(this.obtenerMensajeError(error, 'No se pudo cargar la versión exacta de la familia seleccionada.'));
+        this.errorFormulario.set(this.obtenerMensajeError(error, 'No se pudo cargar la versión exacta de la matriz de riesgo seleccionada.'));
         this.cargandoFormulario.set(false);
         if (!esNuevaEvaluacion) this.cargandoFamiliaPredeterminada.set(false);
       }
@@ -2797,7 +2797,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     const versionId = actual?.evaVersionId ?? this.versionVigente()?.verId ?? 0;
     if (this.guardando()) return;
     if (versionId <= 0) {
-      this.mostrarError('Seleccione una familia con versión vigente antes de guardar el borrador.');
+      this.mostrarError('Seleccione una matriz de riesgo con versión vigente antes de guardar el borrador.');
       return;
     }
     if (this.riesgoId() <= 0) {
@@ -3233,9 +3233,9 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   }
 
   motivoFamiliaNoElegible(familia: FamiliaFormularioDto | null | undefined): string {
-    if (!familia) return 'Seleccione una familia para continuar.';
-    if (!familia.famActivo) return 'La familia está inactiva.';
-    if (familia.tieneVersionVigente === false) return 'La familia no tiene una versión vigente publicada.';
+    if (!familia) return 'Seleccione una matriz de riesgo para continuar.';
+    if (!familia.famActivo) return 'La matriz de riesgo está inactiva.';
+    if (familia.tieneVersionVigente === false) return 'La matriz de riesgo no tiene una versión vigente publicada.';
     return '';
   }
 
@@ -3274,11 +3274,11 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       next: success => {
         this.operacionPredeterminadaEnCurso.set(false);
         if (!success) {
-          this.mostrarError('No se pudo establecer la familia predeterminada.');
+          this.mostrarError('No se pudo establecer la matriz de riesgo predeterminada.');
           return;
         }
         this.cancelarConfirmacionFamiliaPredeterminada();
-        this.mostrarMensaje(`La familia «${familia.famNombre}» se estableció como predeterminada.`);
+        this.mostrarMensaje(`La matriz de riesgo «${familia.famNombre}» se estableció como predeterminada.`);
         this.cargarFamilias();
         this.cargarFamiliaPredeterminada();
       },
@@ -3288,9 +3288,9 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         if (status === 409) {
           this.mostrarError('La configuración cambió mientras realizabas la operación. Se actualizó el estado actual; inténtalo nuevamente.');
         } else if (status === 400) {
-          this.mostrarError(this.obtenerMensajeError(error, 'La familia debe estar activa y contar con una versión publicada y vigente antes de establecerla como predeterminada.'));
+          this.mostrarError(this.obtenerMensajeError(error, 'La matriz de riesgo debe estar activa y contar con una versión publicada y vigente antes de establecerla como predeterminada.'));
         } else {
-          this.mostrarError(this.obtenerMensajeError(error, 'No se pudo establecer la familia predeterminada.'));
+          this.mostrarError(this.obtenerMensajeError(error, 'No se pudo establecer la matriz de riesgo predeterminada.'));
         }
         this.cargarFamilias();
         this.cargarFamiliaPredeterminada();
@@ -4425,7 +4425,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     if (!this.esAdministrador()) return;
     void this.confirmation.confirm({
       title: '¿Publicar versión oficial?',
-      message: `Al publicar la versión v${version.verVersion} de la familia ${this.familiaSeleccionada()}, se convertirá en la versión vigente, la versión vigente anterior quedará como histórica, esta versión quedará bloqueada en solo lectura y para cambios futuros deberá clonarla a un nuevo borrador.`,
+      message: `Al publicar la versión v${version.verVersion} de la matriz de riesgo ${this.familiaSeleccionada()}, se convertirá en la versión vigente, la versión vigente anterior quedará como histórica, esta versión quedará bloqueada en solo lectura y para cambios futuros deberá clonarla a un nuevo borrador.`,
       icon: 'question',
       confirmLabel: 'Sí, publicar versión',
       cancelLabel: 'Cancelar',
@@ -4560,13 +4560,13 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
   crearNuevaVersionDesdeDetalle(familia: FamiliaFormularioDto, versionOrigen: VersionFormularioDto | null = null): void {
     if (!familia || familia.famId <= 0) {
-      this.mostrarError('No se encontró la familia para crear la nueva versión.');
+      this.mostrarError('No se encontró la matriz de riesgo para crear la nueva versión.');
       return;
     }
 
     if (versionOrigen) {
       if (versionOrigen.verId <= 0 || versionOrigen.verFamiliaId !== familia.famId || versionOrigen.verEstado !== 'PUBLISHED') {
-        this.mostrarError('La versión base no pertenece a la familia seleccionada o no está publicada.');
+        this.mostrarError('La versión base no pertenece a la matriz de riesgo seleccionada o no está publicada.');
         return;
       }
       this.clonarVersion(versionOrigen);

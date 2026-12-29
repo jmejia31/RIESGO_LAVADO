@@ -26,9 +26,9 @@
     <section class="flex items-start gap-3 rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sky-900 shadow-sm" role="status" aria-live="polite" data-ui-default-family-state>
       <svg class="mt-0.5 h-5 w-5 flex-shrink-0 text-sky-700" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M12 21a9 9 0 100-18 9 9 0 000 18z"/></svg>
       <div class="min-w-0 flex-1">
-        <h2 class="text-sm font-bold">Familia predeterminada pendiente de configuración</h2>
-        <p class="mt-1 text-xs leading-5 text-sky-800">Aún no se ha definido qué familia debe cargarse inicialmente en el módulo.</p>
-        <button type="button" class="mt-3 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-sky-300 bg-white text-sky-900 shadow-sm transition-colors hover:bg-sky-100 focus:outline-none focus:ring-2 focus:ring-sky-500/40" aria-label="Configurar familia predeterminada" title="Configurar familia predeterminada" (click)="seleccionarTab('plantillas')">
+        <h2 class="text-sm font-bold">Matriz de riesgo predeterminada pendiente de configuración</h2>
+        <p class="mt-1 text-xs leading-5 text-sky-800">Aún no se ha definido qué matriz de riesgo debe cargarse inicialmente en el módulo.</p>
+        <button type="button" class="mt-3 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-sky-300 bg-white text-sky-900 shadow-sm transition-colors hover:bg-sky-100 focus:outline-none focus:ring-2 focus:ring-sky-500/40" aria-label="Configurar matriz de riesgo predeterminada" title="Configurar matriz de riesgo predeterminada" (click)="seleccionarTab('plantillas')">
           <app-action-icon action="configure"></app-action-icon>
         </button>
       </div>
@@ -38,7 +38,7 @@
     <div class="flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 shadow-sm" role="alert" aria-live="assertive">
       <svg aria-hidden="true" class="h-5 w-5 flex-shrink-0 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 00-18 0 9 9 0 0118 0z"/></svg>
       <span class="flex-1 font-medium">{{ errorDefault }}</span>
-      <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-red-700 hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-red-500/30" title="Reintentar carga de familia predeterminada" aria-label="Reintentar carga de familia predeterminada" (click)="cargarFamiliaPredeterminada()">
+      <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-red-700 hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-red-500/30" title="Reintentar carga de matriz de riesgo predeterminada" aria-label="Reintentar carga de matriz de riesgo predeterminada" (click)="cargarFamiliaPredeterminada()">
             <app-action-icon action="retry"></app-action-icon>
           </button>
     </div>
@@ -51,7 +51,7 @@
       <article class="rounded-xl border border-ihss-100 bg-ihss-50 p-4 shadow-sm"><p class="text-[11px] font-bold uppercase tracking-wide text-ihss-700">En revisión</p><p class="mt-2 text-3xl font-bold text-ihss-700">{{ contarEvaluacionesPorEstado('EN_REVISION') }}</p><p class="text-xs text-ihss-700/80">{{ totalesEstadoEvaluacionesServidor() ? 'En análisis en la consulta actual' : 'En análisis en la página actual' }}</p></article>
       <article class="rounded-xl border border-emerald-100 bg-emerald-50 p-4 shadow-sm"><p class="text-[11px] font-bold uppercase tracking-wide text-emerald-700">Aprobadas</p><p class="mt-2 text-3xl font-bold text-emerald-700">{{ contarEvaluacionesPorEstado('APROBADA') }}</p><p class="text-xs text-emerald-700/80">{{ totalesEstadoEvaluacionesServidor() ? 'Oficiales en la consulta actual' : 'Oficiales en la página actual' }}</p></article>
     } @else if (tab() === 'plantillas') {
-      <article class="rounded-xl border border-ihss-100 bg-ihss-50 p-4 shadow-sm"><p class="text-[11px] font-bold uppercase tracking-wide text-ihss-700">Total familias</p><p class="mt-2 text-3xl font-bold text-ihss-700" data-ui-fam-kpi="total">{{ totalFamilias() }}</p><p class="text-xs text-ihss-700/80">Familias registradas</p></article>
+      <article class="rounded-xl border border-ihss-100 bg-ihss-50 p-4 shadow-sm"><p class="text-[11px] font-bold uppercase tracking-wide text-ihss-700">Total matrices</p><p class="mt-2 text-3xl font-bold text-ihss-700" data-ui-fam-kpi="total">{{ totalFamilias() }}</p><p class="text-xs text-ihss-700/80">Matrices de riesgos registradas</p></article>
       <article class="rounded-xl border border-emerald-100 bg-emerald-50 p-4 shadow-sm"><p class="text-[11px] font-bold uppercase tracking-wide text-emerald-700">Activas</p><p class="mt-2 text-3xl font-bold text-emerald-700" data-ui-fam-kpi="activas">{{ totalFamiliasActivas() }}</p><p class="text-xs text-emerald-700/80">Disponibles para uso</p></article>
       <article class="rounded-xl border border-rose-100 bg-rose-50 p-4 shadow-sm"><p class="text-[11px] font-bold uppercase tracking-wide text-rose-700">Inactivas</p><p class="mt-2 text-3xl font-bold text-rose-700" data-ui-fam-kpi="inactivas">{{ totalFamiliasInactivas() }}</p><p class="text-xs text-rose-700/80">Fuera de uso</p></article>
       <article class="rounded-xl border border-violet-100 bg-violet-50 p-4 shadow-sm"><p class="text-[11px] font-bold uppercase tracking-wide text-violet-700">Total versiones</p><p class="mt-2 text-3xl font-bold text-violet-700" data-ui-fam-kpi="versiones">{{ totalVersionesFamilias() }}</p><p class="text-xs text-violet-700/80">Versiones disponibles</p></article>
@@ -120,30 +120,30 @@
             <label for="evaluaciones-modo" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">Modo de consulta</label>
             <select id="evaluaciones-modo" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600" [ngModel]="modoEvaluaciones()" (ngModelChange)="cambiarModoEvaluaciones($event)">
               <option value="PREDETERMINADA">Predeterminada</option>
-              <option value="FAMILIA">Por familia</option>
+              <option value="FAMILIA">Por matriz de riesgo</option>
               <option value="TODAS_AUTORIZADAS">Todas las autorizadas</option>
             </select>
           </div>
           <div>
             <label for="evaluaciones-familia" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">
-              @if (modoEvaluaciones() === 'PREDETERMINADA') { Familia (predeterminada) } @else { Familia }
+              @if (modoEvaluaciones() === 'PREDETERMINADA') { Matriz de Riesgo (predeterminada) } @else { Matriz de Riesgo }
             </label>
             <select id="evaluaciones-familia" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600 disabled:bg-gray-100 disabled:text-gray-500" [disabled]="modoEvaluaciones() !== 'FAMILIA'" [ngModel]="modoEvaluaciones() === 'FAMILIA' ? (familiaEvaluacionesId() ?? '') : (familiaResueltaEvaluaciones()?.id ?? '')" (ngModelChange)="cambiarFamiliaEvaluaciones($event)">
               @if (modoEvaluaciones() === 'TODAS_AUTORIZADAS') {
-                <option value="">Todas las familias autorizadas</option>
+                <option value="">Todas las matrices de riesgos autorizadas</option>
               } @else if (modoEvaluaciones() === 'PREDETERMINADA') {
                 @if (familiaResueltaEvaluaciones(); as famRes) {
                   <option [value]="famRes.id">{{ famRes.nombre }}</option>
                 } @else {
-                  <option value="">Sin familia predeterminada</option>
+                  <option value="">Sin matriz de riesgo predeterminada</option>
                 }
               } @else {
-                <option value="">Seleccione una familia</option>
+                <option value="">Seleccione una matriz de riesgo</option>
                 @for (fam of opcionesEvaluaciones().familias; track fam.familiaId) {
                   <option [value]="fam.familiaId">{{ fam.nombre }}@if (fam.archivada) { · Archivada }@else if (!fam.activa) { · Inactiva }</option>
                 }
                 @if (estadoOpcionesEvaluaciones() === 'loaded' && opcionesEvaluaciones().familias.length === 0) {
-                  <option value="" disabled>No hay familias autorizadas disponibles</option>
+                  <option value="" disabled>No hay matrices de riesgos autorizadas disponibles</option>
                 }
               }
             </select>
@@ -190,7 +190,7 @@
           </div>
           <div class="min-w-0 xl:col-span-4">
             <label for="filtro-buscar" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">Buscar</label>
-            <input id="filtro-buscar" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600" type="search" placeholder="Código, riesgo, familia, registrador o ID" [ngModel]="filtroBuscar()" (ngModelChange)="alCambiarFiltroBuscar($event)">
+            <input id="filtro-buscar" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600" type="search" placeholder="Código, riesgo, matriz de riesgo, registrador o ID" [ngModel]="filtroBuscar()" (ngModelChange)="alCambiarFiltroBuscar($event)">
           </div>
           <div class="min-w-0 xl:col-span-2">
             <app-page-size-selector class="block min-w-0" selectId="filtro-registros-por-pagina" [value]="registrosPorPagina()" [options]="opcionesRegistrosPorPagina" ariaLabel="Evaluaciones por página" (valueChange)="cambiarRegistrosPorPagina($event)" />
@@ -205,7 +205,7 @@
           </div>
         </div>
 
-        <p class="text-[11px] text-gray-500">El periodo es inclusivo sobre la fecha calendario local de registro. En modo Predeterminada puede filtrar por cualquier versión histórica de esa familia.</p>
+        <p class="text-[11px] text-gray-500">El periodo es inclusivo sobre la fecha calendario local de registro. En modo Predeterminada puede filtrar por cualquier versión histórica de esa matriz de riesgo.</p>
 
         @if (estadoOpcionesEvaluaciones() === 'options-loading') {
           <p class="text-[11px] text-gray-500" role="status" data-evaluaciones-options-state="loading">Cargando las opciones autorizadas…</p>
@@ -229,16 +229,16 @@
         </div>
       } @else if (sinFamiliaPredeterminadaEvaluaciones() && evaluaciones().length === 0 && !cargandoEvaluaciones() && !errorEvaluaciones()) {
         <div class="rounded-xl border border-ihss-200 bg-ihss-50 p-6 text-center space-y-3" data-evaluaciones-state="no-default-family">
-          <h3 class="text-sm font-bold text-ihss-900">No hay familia predeterminada configurada</h3>
-          <p class="text-xs text-ihss-800">El modo Predeterminada no sustituye automáticamente el alcance. Seleccione una familia específica o consulte todas las familias autorizadas.</p>
+          <h3 class="text-sm font-bold text-ihss-900">No hay matriz de riesgo predeterminada configurada</h3>
+          <p class="text-xs text-ihss-800">El modo Predeterminada no sustituye automáticamente el alcance. Seleccione una matriz de riesgo específica o consulte todas las matrices de riesgos autorizadas.</p>
           <div class="flex flex-wrap justify-center gap-2">
             @if (opcionesEvaluaciones().familias.length > 0) {
-              <button type="button" title="Seleccionar una familia" aria-label="Seleccionar una familia" class="inline-flex items-center gap-1.5 rounded-xl border border-ihss-300 bg-white px-4 py-2 text-xs font-semibold text-ihss-800 hover:bg-ihss-100 transition-colors" (click)="cambiarModoEvaluaciones('FAMILIA')">
+              <button type="button" title="Seleccionar una matriz de riesgo" aria-label="Seleccionar una matriz de riesgo" class="inline-flex items-center gap-1.5 rounded-xl border border-ihss-300 bg-white px-4 py-2 text-xs font-semibold text-ihss-800 hover:bg-ihss-100 transition-colors" (click)="cambiarModoEvaluaciones('FAMILIA')">
                 <app-action-icon action="view"></app-action-icon>
-                <span>Seleccionar una familia</span>
+                <span>Seleccionar una matriz de riesgo</span>
               </button>
             }
-            <button type="button" title="Consultar todas las familias autorizadas" aria-label="Consultar todas las familias autorizadas" class="inline-flex items-center gap-1.5 rounded-xl bg-ihss-700 px-4 py-2 text-xs font-semibold text-white hover:bg-ihss-800 transition-colors" (click)="cambiarModoEvaluaciones('TODAS_AUTORIZADAS')">
+            <button type="button" title="Consultar todas las matrices de riesgos autorizadas" aria-label="Consultar todas las matrices de riesgos autorizadas" class="inline-flex items-center gap-1.5 rounded-xl bg-ihss-700 px-4 py-2 text-xs font-semibold text-white hover:bg-ihss-800 transition-colors" (click)="cambiarModoEvaluaciones('TODAS_AUTORIZADAS')">
               <app-action-icon action="view"></app-action-icon>
               <span>Consultar todas las autorizadas</span>
             </button>
@@ -258,7 +258,7 @@
             <tr>
               <th class="px-6 py-3"><app-sortable-table-header column="id" label="Evaluación" [activeColumn]="ordenEvaluaciones()" [direction]="direccionEvaluaciones()" ariaLabel="Ordenar evaluaciones por identificador" (sortChange)="ordenarEvaluaciones($event)" /></th>
               <th class="px-6 py-3"><app-sortable-table-header column="codigo" label="Código de riesgo / riesgo inherente" [activeColumn]="ordenEvaluaciones()" [direction]="direccionEvaluaciones()" ariaLabel="Ordenar evaluaciones por código de riesgo" (sortChange)="ordenarEvaluaciones($event)" /></th>
-              <th class="px-6 py-3"><app-sortable-table-header column="version" label="Familia / Versión" [activeColumn]="ordenEvaluaciones()" [direction]="direccionEvaluaciones()" ariaLabel="Ordenar evaluaciones por familia y versión" (sortChange)="ordenarEvaluaciones($event)" /></th>
+              <th class="px-6 py-3"><app-sortable-table-header column="version" label="Matriz de Riesgo / Versión" [activeColumn]="ordenEvaluaciones()" [direction]="direccionEvaluaciones()" ariaLabel="Ordenar evaluaciones por matriz de riesgo y versión" (sortChange)="ordenarEvaluaciones($event)" /></th>
               <th class="px-6 py-3"><app-sortable-table-header column="estado" label="Estado" [activeColumn]="ordenEvaluaciones()" [direction]="direccionEvaluaciones()" ariaLabel="Ordenar evaluaciones por estado" (sortChange)="ordenarEvaluaciones($event)" /></th>
               @if (mostrarIndicadoresCalculoEvaluaciones()) {
                 <th class="px-6 py-3"><app-sortable-table-header column="vri" label="VRI" [activeColumn]="ordenEvaluaciones()" [direction]="direccionEvaluaciones()" ariaLabel="Ordenar evaluaciones por VRI" (sortChange)="ordenarEvaluaciones($event)" /></th>
@@ -360,8 +360,8 @@
       } @else if (!errorEvaluaciones()) {
         <div class="rounded-xl border border-gray-200 bg-gray-50 p-8 text-center" role="status" aria-live="polite" data-evaluaciones-state="empty">
           @if (familiaEvaluacionesSinFormularioPublicado()) {
-            <h3 class="text-sm font-bold text-gray-800">Esta familia no tiene un formulario publicado</h3>
-            <p class="mt-1 text-xs text-gray-600">La familia seleccionada no tiene versiones publicadas ni evaluaciones históricas disponibles.</p>
+            <h3 class="text-sm font-bold text-gray-800">Esta matriz de riesgo no tiene un formulario publicado</h3>
+            <p class="mt-1 text-xs text-gray-600">La matriz de riesgo seleccionada no tiene versiones publicadas ni evaluaciones históricas disponibles.</p>
           } @else {
             <h3 class="text-sm font-bold text-gray-800">No se encontraron evaluaciones</h3>
             <p class="mt-1 text-xs text-gray-600">No hay evaluaciones registradas para los filtros seleccionados.</p>
@@ -376,7 +376,7 @@
       <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h2 class="text-lg font-bold text-gray-900">Evaluaciones Consolidadas</h2>
-          <p class="text-xs text-gray-500">Consulta integrada de evaluaciones por familia, versión histórica, registrador y periodo.</p>
+          <p class="text-xs text-gray-500">Consulta integrada de evaluaciones por matriz de riesgo, versión histórica, registrador y periodo.</p>
         </div>
         <div class="flex flex-wrap gap-2">
           <button type="button" title="Actualizar matriz consolidada" aria-label="Actualizar matriz consolidada" class="inline-flex h-10 w-10 items-center justify-center border border-gray-200 rounded-xl bg-white text-gray-700 hover:bg-gray-50 transition-colors shadow-sm" (click)="cargarConsolidado(true)">
@@ -397,30 +397,30 @@
             <label for="consolidado-modo" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">Modo de consulta</label>
             <select id="consolidado-modo" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600" [ngModel]="modoConsolidado()" (ngModelChange)="cambiarModoConsolidado($event)">
               <option value="PREDETERMINADA">Predeterminada</option>
-              <option value="FAMILIA">Por familia</option>
+              <option value="FAMILIA">Por matriz de riesgo</option>
               <option value="TODAS_AUTORIZADAS">Todas las autorizadas</option>
             </select>
           </div>
           <div>
             <label for="consolidado-familia" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">
-              @if (modoConsolidado() === 'PREDETERMINADA') { Familia (predeterminada) } @else { Familia }
+              @if (modoConsolidado() === 'PREDETERMINADA') { Matriz de Riesgo (predeterminada) } @else { Matriz de Riesgo }
             </label>
             <select id="consolidado-familia" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600 disabled:bg-gray-100 disabled:text-gray-500" [disabled]="modoConsolidado() !== 'FAMILIA'" [ngModel]="modoConsolidado() === 'FAMILIA' ? (familiaConsolidadoId() ?? '') : (familiaResueltaConsolidado()?.id ?? '')" (ngModelChange)="cambiarFamiliaConsolidado($event)">
               @if (modoConsolidado() === 'TODAS_AUTORIZADAS') {
-                <option value="">Todas las familias autorizadas</option>
+                <option value="">Todas las matrices de riesgos autorizadas</option>
               } @else if (modoConsolidado() === 'PREDETERMINADA') {
                 @if (familiaResueltaConsolidado(); as famRes) {
                   <option [value]="famRes.id">{{ famRes.nombre }}</option>
                 } @else {
-                  <option value="">Sin familia predeterminada</option>
+                  <option value="">Sin matriz de riesgo predeterminada</option>
                 }
               } @else {
-                <option value="">Seleccione una familia</option>
+                <option value="">Seleccione una matriz de riesgo</option>
                 @for (fam of opcionesConsolidado().familias; track fam.familiaId) {
                   <option [value]="fam.familiaId">{{ fam.nombre }}@if (fam.archivada) { · Archivada }@else if (!fam.activa) { · Inactiva }</option>
                 }
                 @if (estadoOpcionesConsolidado() === 'loaded' && opcionesConsolidado().familias.length === 0) {
-                  <option value="" disabled>No hay familias autorizadas disponibles</option>
+                  <option value="" disabled>No hay matrices de riesgos autorizadas disponibles</option>
                 }
               }
             </select>
@@ -467,7 +467,7 @@
           </div>
           <div class="min-w-0 xl:col-span-4">
             <label for="consolidado-buscar" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">Buscar</label>
-            <input id="consolidado-buscar" type="search" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600" placeholder="Código, riesgo, familia, registrador o ID" [ngModel]="filtroBuscarConsolidado()" (ngModelChange)="cambiarBuscarConsolidado($event)" />
+            <input id="consolidado-buscar" type="search" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-ihss-600" placeholder="Código, riesgo, matriz de riesgo, registrador o ID" [ngModel]="filtroBuscarConsolidado()" (ngModelChange)="cambiarBuscarConsolidado($event)" />
           </div>
           <div class="min-w-0 xl:col-span-2">
             <app-page-size-selector class="block min-w-0" [value]="registrosPorPaginaConsolidado()" [options]="opcionesRegistrosPorPagina" ariaLabel="Consolidado por página" (valueChange)="cambiarRegistrosPorPaginaConsolidado($event)" />
@@ -482,7 +482,7 @@
           </div>
         </div>
 
-        <p class="text-[11px] text-gray-500">El periodo es inclusivo sobre la fecha calendario local de registro. En modo Predeterminada puede filtrar por cualquier versión histórica de esa familia.</p>
+        <p class="text-[11px] text-gray-500">El periodo es inclusivo sobre la fecha calendario local de registro. En modo Predeterminada puede filtrar por cualquier versión histórica de esa matriz de riesgo.</p>
 
         @if (estadoOpcionesConsolidado() === 'options-loading') {
           <p class="text-[11px] text-gray-500" role="status" data-consolidado-options-state="loading">Cargando las opciones autorizadas…</p>
@@ -515,16 +515,16 @@
         </div>
       } @else if (estadoConsultaConsolidada() === 'no-default') {
         <div class="rounded-xl border border-ihss-200 bg-ihss-50 p-6 text-center space-y-3" data-consolidado-state="no-default-family">
-          <h3 class="text-sm font-bold text-ihss-900">No hay familia predeterminada configurada</h3>
-          <p class="text-xs text-ihss-800">El modo Predeterminada no sustituye automáticamente el alcance. Seleccione una familia específica o consulte todas las familias autorizadas.</p>
+          <h3 class="text-sm font-bold text-ihss-900">No hay matriz de riesgo predeterminada configurada</h3>
+          <p class="text-xs text-ihss-800">El modo Predeterminada no sustituye automáticamente el alcance. Seleccione una matriz de riesgo específica o consulte todas las matrices de riesgos autorizadas.</p>
           <div class="flex flex-wrap justify-center gap-2">
             @if (opcionesConsolidado().familias.length > 0) {
-              <button type="button" title="Seleccionar una familia" aria-label="Seleccionar una familia" class="inline-flex items-center gap-1.5 rounded-xl border border-ihss-300 bg-white px-4 py-2 text-xs font-semibold text-ihss-800 hover:bg-ihss-100 transition-colors" (click)="cambiarModoConsolidado('FAMILIA')">
+              <button type="button" title="Seleccionar una matriz de riesgo" aria-label="Seleccionar una matriz de riesgo" class="inline-flex items-center gap-1.5 rounded-xl border border-ihss-300 bg-white px-4 py-2 text-xs font-semibold text-ihss-800 hover:bg-ihss-100 transition-colors" (click)="cambiarModoConsolidado('FAMILIA')">
                 <app-action-icon action="view"></app-action-icon>
-                <span>Seleccionar una familia</span>
+                <span>Seleccionar una matriz de riesgo</span>
               </button>
             }
-            <button type="button" title="Consultar todas las familias autorizadas" aria-label="Consultar todas las familias autorizadas" class="inline-flex items-center gap-1.5 rounded-xl bg-ihss-700 px-4 py-2 text-xs font-semibold text-white hover:bg-ihss-800 transition-colors" (click)="cambiarModoConsolidado('TODAS_AUTORIZADAS')">
+            <button type="button" title="Consultar todas las matrices de riesgos autorizadas" aria-label="Consultar todas las matrices de riesgos autorizadas" class="inline-flex items-center gap-1.5 rounded-xl bg-ihss-700 px-4 py-2 text-xs font-semibold text-white hover:bg-ihss-800 transition-colors" (click)="cambiarModoConsolidado('TODAS_AUTORIZADAS')">
               <app-action-icon action="view"></app-action-icon>
               <span>Consultar todas las autorizadas</span>
             </button>
@@ -550,7 +550,7 @@
                 <th class="px-4 py-3">N.º</th>
                 <th class="px-4 py-3"><app-sortable-table-header column="codigo" label="Código" [activeColumn]="ordenConsolidado()" [direction]="direccionConsolidado()" ariaLabel="Ordenar consolidado por código" (sortChange)="ordenarConsolidado($event)" /></th>
                 <th class="px-4 py-3">Riesgo</th>
-                <th class="px-4 py-3"><app-sortable-table-header column="familia" label="Familia" [activeColumn]="ordenConsolidado()" [direction]="direccionConsolidado()" ariaLabel="Ordenar consolidado por familia" (sortChange)="ordenarConsolidado($event)" /></th>
+                <th class="px-4 py-3"><app-sortable-table-header column="familia" label="Matriz de Riesgo" [activeColumn]="ordenConsolidado()" [direction]="direccionConsolidado()" ariaLabel="Ordenar consolidado por matriz de riesgo" (sortChange)="ordenarConsolidado($event)" /></th>
                 <th class="px-4 py-3"><app-sortable-table-header column="version" label="Versión" [activeColumn]="ordenConsolidado()" [direction]="direccionConsolidado()" ariaLabel="Ordenar consolidado por versión" (sortChange)="ordenarConsolidado($event)" /></th>
                 <th class="px-4 py-3"><app-sortable-table-header column="registrador" label="Registrador" [activeColumn]="ordenConsolidado()" [direction]="direccionConsolidado()" ariaLabel="Ordenar consolidado por registrador" (sortChange)="ordenarConsolidado($event)" /></th>
                 <th class="px-4 py-3"><app-sortable-table-header column="fechaRegistro" label="Fecha de registro" [activeColumn]="ordenConsolidado()" [direction]="direccionConsolidado()" ariaLabel="Ordenar consolidado por fecha de registro" (sortChange)="ordenarConsolidado($event)" /></th>
@@ -693,22 +693,22 @@
           <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div class="flex min-w-0 items-start">
               <div>
-                <h2 class="mt-1 text-2xl font-bold text-gray-900">Familias de Formularios</h2>
-                <p class="mt-1 text-sm text-gray-500">Gestione las familias institucionales de formularios, su estado y acceso a versiones.</p>
+                <h2 class="mt-1 text-2xl font-bold text-gray-900">Matrices de Riesgos</h2>
+                <p class="mt-1 text-sm text-gray-500">Gestione las matrices de riesgos institucionales, su estado y acceso a versiones.</p>
               </div>
             </div>
-            <button type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-ihss-600 text-white shadow-sm transition-all hover:bg-ihss-700 focus:outline-none focus:ring-2 focus:ring-ihss-500/30" title="Crear una nueva familia" aria-label="Crear una nueva familia" (click)="abrirModalCrearFamilia()" data-ui-fam-action="nueva-familia">
+            <button type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-ihss-600 text-white shadow-sm transition-all hover:bg-ihss-700 focus:outline-none focus:ring-2 focus:ring-ihss-500/30" title="Crear una nueva matriz de riesgo" aria-label="Crear una nueva matriz de riesgo" (click)="abrirModalCrearFamilia()" data-ui-fam-action="nueva-familia">
             <app-action-icon action="create"></app-action-icon>
           </button>
           </div>
         </div>
 
         @if (false) {
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Indicadores de familias de formularios">
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Indicadores de matrices de riesgos">
           <article class="rounded-2xl border border-ihss-100 bg-white p-5 shadow-sm">
             <div class="flex items-center gap-4">
               <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-ihss-50 text-ihss-700"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg></span>
-              <div><p class="text-xs font-semibold text-gray-500">Total familias</p><p class="mt-1 text-3xl font-bold text-gray-900" data-ui-fam-kpi="total">{{ totalFamilias() }}</p></div>
+              <div><p class="text-xs font-semibold text-gray-500">Total matrices</p><p class="mt-1 text-3xl font-bold text-gray-900" data-ui-fam-kpi="total">{{ totalFamilias() }}</p></div>
             </div>
           </article>
           <article class="rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm">
@@ -750,26 +750,26 @@
                 <option value="NO_ARCHIVADAS">No archivadas</option><option value="ARCHIVADAS">Archivadas</option><option value="TODAS">Todas</option>
               </select>
             </div>
-            <app-page-size-selector [value]="registrosPorPaginaFamilias()" [options]="opcionesRegistrosPorPagina" ariaLabel="Familias por página" (valueChange)="cambiarRegistrosPorPaginaFamilias($event)" />
-            <button type="button" class="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40" title="Limpiar filtros de familias" aria-label="Limpiar filtros de familias" [disabled]="!filtroBuscarFamilia().trim() && filtroEstadoFamilia() === 'TODAS' && filtroArchivadoFamilia() === 'NO_ARCHIVADAS' && filtroVigenciaFamilia() === 'TODAS'" (click)="limpiarFiltrosFamilias()">
+            <app-page-size-selector [value]="registrosPorPaginaFamilias()" [options]="opcionesRegistrosPorPagina" ariaLabel="Matrices de riesgos por página" (valueChange)="cambiarRegistrosPorPaginaFamilias($event)" />
+            <button type="button" class="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40" title="Limpiar filtros de matrices de riesgos" aria-label="Limpiar filtros de matrices de riesgos" [disabled]="!filtroBuscarFamilia().trim() && filtroEstadoFamilia() === 'TODAS' && filtroArchivadoFamilia() === 'NO_ARCHIVADAS' && filtroVigenciaFamilia() === 'TODAS'" (click)="limpiarFiltrosFamilias()">
             <app-action-icon action="clear-filters"></app-action-icon>
           </button>
           </div>
         </div>
 
-        <div class="matrices-table-surface relative h-[55vh] min-h-[22rem] max-h-[36rem] overflow-x-hidden overflow-y-scroll overscroll-contain rounded-2xl border border-gray-200 bg-white shadow-sm" aria-label="Tabla de familias de formularios">
+        <div class="matrices-table-surface relative h-[55vh] min-h-[22rem] max-h-[36rem] overflow-x-hidden overflow-y-scroll overscroll-contain rounded-2xl border border-gray-200 bg-white shadow-sm" aria-label="Tabla de matrices de riesgos">
           @if (cargandoFamilias() && familias().length === 0) {
             <div class="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center bg-white/70 py-3" role="status" aria-live="polite">
               <span class="inline-flex items-center gap-2 rounded-lg border border-ihss-100 bg-white px-3 py-2 text-xs font-semibold text-ihss-800 shadow-sm">
                 <svg class="h-4 w-4 animate-spin text-ihss-700" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 0 12 12h4z"></path></svg>
-                Actualizando familias...
+                Actualizando matrices de riesgos...
               </span>
             </div>
           }
           @if (errorFamilias(); as errorFam) {
             <div class="flex min-h-56 flex-col items-center justify-center gap-4 p-10 text-center">
               <p class="max-w-xl text-sm font-semibold text-red-700">{{ errorFam }}</p>
-              <button type="button" class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-red-600 text-white hover:bg-red-700" title="Reintentar carga de familias" aria-label="Reintentar carga de familias" (click)="cargarFamilias()">
+              <button type="button" class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-red-600 text-white hover:bg-red-700" title="Reintentar carga de matrices de riesgos" aria-label="Reintentar carga de matrices de riesgos" (click)="cargarFamilias()">
             <app-action-icon action="retry"></app-action-icon>
           </button>
             </div>
@@ -778,13 +778,13 @@
               <table class="min-w-[1180px] w-full text-left text-sm b03-single-header" data-ui-fam-table="principal">
                 <thead class="border-b border-gray-200 bg-gray-50/90 text-[10px] font-bold uppercase tracking-wider text-gray-500">
                   <tr>
-                    <th class="px-5 py-3.5"><app-sortable-table-header column="codigo" label="Código" [activeColumn]="ordenFamilias()" [direction]="direccionFamilias()" ariaLabel="Ordenar familias por código" (sortChange)="ordenarFamilias($event)" /></th>
-                    <th class="px-5 py-3.5"><app-sortable-table-header column="nombre" label="Nombre" [activeColumn]="ordenFamilias()" [direction]="direccionFamilias()" ariaLabel="Ordenar familias por nombre" (sortChange)="ordenarFamilias($event)" /></th>
+                    <th class="px-5 py-3.5"><app-sortable-table-header column="codigo" label="Código" [activeColumn]="ordenFamilias()" [direction]="direccionFamilias()" ariaLabel="Ordenar matrices de riesgos por código" (sortChange)="ordenarFamilias($event)" /></th>
+                    <th class="px-5 py-3.5"><app-sortable-table-header column="nombre" label="Nombre" [activeColumn]="ordenFamilias()" [direction]="direccionFamilias()" ariaLabel="Ordenar matrices de riesgos por nombre" (sortChange)="ordenarFamilias($event)" /></th>
                     <th class="px-5 py-3.5">Descripción</th>
-                    <th class="px-5 py-3.5 text-center"><app-sortable-table-header column="estado" label="Estado" [activeColumn]="ordenFamilias()" [direction]="direccionFamilias()" ariaLabel="Ordenar familias por estado" (sortChange)="ordenarFamilias($event)" /></th>
+                    <th class="px-5 py-3.5 text-center"><app-sortable-table-header column="estado" label="Estado" [activeColumn]="ordenFamilias()" [direction]="direccionFamilias()" ariaLabel="Ordenar matrices de riesgos por estado" (sortChange)="ordenarFamilias($event)" /></th>
                     <th class="px-5 py-3.5 text-center">Versiones</th>
                     <th class="px-5 py-3.5 text-center">Vigencia</th>
-                    <th class="px-5 py-3.5 text-center"><app-sortable-table-header column="fechaCreacion" label="Fecha de creación" [activeColumn]="ordenFamilias()" [direction]="direccionFamilias()" ariaLabel="Ordenar familias por fecha de creación" (sortChange)="ordenarFamilias($event)" /></th>
+                    <th class="px-5 py-3.5 text-center"><app-sortable-table-header column="fechaCreacion" label="Fecha de creación" [activeColumn]="ordenFamilias()" [direction]="direccionFamilias()" ariaLabel="Ordenar matrices de riesgos por fecha de creación" (sortChange)="ordenarFamilias($event)" /></th>
                     <th class="px-5 py-3.5 text-right">Acciones</th>
                   </tr>
                 </thead>
@@ -795,7 +795,7 @@
                       <td class="px-5 py-4 font-bold text-gray-900">
                         <div>{{ fam.famNombre }}</div>
                         @if (fam.famPredeterminada) {
-                          <span class="mt-1 inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 ring-1 ring-amber-600/20" data-ui-default-badge aria-label="Familia predeterminada">
+                          <span class="mt-1 inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 ring-1 ring-amber-600/20" data-ui-default-badge aria-label="Matriz de riesgo predeterminada">
                             <svg class="h-3 w-3 fill-current" aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 2.78 5.63 6.22.9-4.5 4.38 1.06 6.19L12 17.18l-5.56 2.92L7.5 13.91 3 9.53l6.22-.9L12 3Z"/></svg>
                             Predeterminada
                           </span>
@@ -807,10 +807,10 @@
                       <td class="px-5 py-4 text-center"><span class="inline-flex rounded-md px-2.5 py-1 text-[11px] font-bold" [class.bg-emerald-50]="fam.tieneVersionVigente" [class.text-emerald-700]="fam.tieneVersionVigente" [class.bg-gray-100]="!fam.tieneVersionVigente" [class.text-gray-600]="!fam.tieneVersionVigente">{{ fam.tieneVersionVigente ? 'VIGENTE' : 'SIN VIGENTE' }}</span></td>
                       <td class="px-5 py-4 text-center text-xs text-gray-500">{{ fam.famFechaCreacion | date:'dd/MM/yyyy' }}</td>
                       <td class="px-5 py-4 text-right">
-                          <div class="inline-flex items-center justify-end gap-1.5" aria-label="Acciones de la familia">
+                          <div class="inline-flex items-center justify-end gap-1.5" aria-label="Acciones de la matriz de riesgo">
                             @if (!fam.famPredeterminada) {
                               <div class="group relative">
-                                <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-amber-200 bg-amber-50 text-amber-700 shadow-sm transition-colors hover:bg-amber-100 hover:text-amber-900 focus:outline-none focus:ring-2 focus:ring-amber-500/30 disabled:cursor-not-allowed disabled:opacity-40" [disabled]="!familiaEsElegible(fam) || operacionPredeterminadaEnCurso()" [attr.aria-label]="familiaEsElegible(fam) ? 'Establecer como familia predeterminada' : motivoFamiliaNoElegible(fam)" [title]="familiaEsElegible(fam) ? 'Establecer como familia predeterminada' : motivoFamiliaNoElegible(fam)" (click)="abrirConfirmacionFamiliaPredeterminada(fam, $event)">
+                                <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-amber-200 bg-amber-50 text-amber-700 shadow-sm transition-colors hover:bg-amber-100 hover:text-amber-900 focus:outline-none focus:ring-2 focus:ring-amber-500/30 disabled:cursor-not-allowed disabled:opacity-40" [disabled]="!familiaEsElegible(fam) || operacionPredeterminadaEnCurso()" [attr.aria-label]="familiaEsElegible(fam) ? 'Establecer como matriz de riesgo predeterminada' : motivoFamiliaNoElegible(fam)" [title]="familiaEsElegible(fam) ? 'Establecer como matriz de riesgo predeterminada' : motivoFamiliaNoElegible(fam)" (click)="abrirConfirmacionFamiliaPredeterminada(fam, $event)">
             <app-action-icon action="configure"></app-action-icon>
           </button>
                               </div>
@@ -822,31 +822,31 @@
                             <span class="pointer-events-none absolute bottom-full right-0 z-40 mb-2 whitespace-nowrap rounded-lg bg-gray-950 px-2.5 py-1.5 text-[11px] font-bold text-white opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" role="tooltip">Ver detalle</span>
                           </div>
                             <div class="group relative">
-                              <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-ihss-200 bg-ihss-50/50 text-ihss-700 shadow-sm transition-colors hover:bg-ihss-100 hover:text-ihss-900 focus:outline-none focus:ring-2 focus:ring-ihss-500/30" aria-label="Editar familia" title="Editar familia" (click)="abrirModalEditarFamilia(fam)">
+                              <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-ihss-200 bg-ihss-50/50 text-ihss-700 shadow-sm transition-colors hover:bg-ihss-100 hover:text-ihss-900 focus:outline-none focus:ring-2 focus:ring-ihss-500/30" aria-label="Editar matriz de riesgo" title="Editar matriz de riesgo" (click)="abrirModalEditarFamilia(fam)">
             <app-action-icon action="edit"></app-action-icon>
           </button>
-                              <span class="pointer-events-none absolute bottom-full right-0 z-40 mb-2 whitespace-nowrap rounded-lg bg-gray-950 px-2.5 py-1.5 text-[11px] font-bold text-white opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" role="tooltip">Editar familia</span>
+                              <span class="pointer-events-none absolute bottom-full right-0 z-40 mb-2 whitespace-nowrap rounded-lg bg-gray-950 px-2.5 py-1.5 text-[11px] font-bold text-white opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" role="tooltip">Editar matriz de riesgo</span>
                             </div>
                             @if (fam.famArchivada) {
                               <div class="group relative">
-                                <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 shadow-sm transition-colors hover:bg-emerald-100" aria-label="Restaurar familia" title="Restaurar familia" (click)="confirmarRestaurarFamilia(fam)">
+                                <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 shadow-sm transition-colors hover:bg-emerald-100" aria-label="Restaurar matriz de riesgo" title="Restaurar matriz de riesgo" (click)="confirmarRestaurarFamilia(fam)">
                                   <app-action-icon action="activate"></app-action-icon>
                                 </button>
-                                <span class="pointer-events-none absolute bottom-full right-0 z-40 mb-2 whitespace-nowrap rounded-lg bg-gray-950 px-2.5 py-1.5 text-[11px] font-bold text-white opacity-0 shadow-xl transition-opacity group-hover:opacity-100" role="tooltip">Restaurar familia</span>
+                                <span class="pointer-events-none absolute bottom-full right-0 z-40 mb-2 whitespace-nowrap rounded-lg bg-gray-950 px-2.5 py-1.5 text-[11px] font-bold text-white opacity-0 shadow-xl transition-opacity group-hover:opacity-100" role="tooltip">Restaurar matriz de riesgo</span>
                               </div>
                             } @else if (fam.famActivo) {
                               <div class="group relative">
-                                <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-amber-200 bg-amber-50 text-amber-700 shadow-sm transition-colors hover:bg-amber-100 hover:text-amber-900 focus:outline-none focus:ring-2 focus:ring-amber-500/30" aria-label="Desactivar familia" title="Desactivar familia" (click)="confirmarDesactivarFamilia(fam)">
+                                <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-amber-200 bg-amber-50 text-amber-700 shadow-sm transition-colors hover:bg-amber-100 hover:text-amber-900 focus:outline-none focus:ring-2 focus:ring-amber-500/30" aria-label="Desactivar matriz de riesgo" title="Desactivar matriz de riesgo" (click)="confirmarDesactivarFamilia(fam)">
             <app-action-icon action="deactivate"></app-action-icon>
           </button>
-                                <span class="pointer-events-none absolute bottom-full right-0 z-40 mb-2 whitespace-nowrap rounded-lg bg-gray-950 px-2.5 py-1.5 text-[11px] font-bold text-white opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" role="tooltip">Desactivar familia</span>
+                                <span class="pointer-events-none absolute bottom-full right-0 z-40 mb-2 whitespace-nowrap rounded-lg bg-gray-950 px-2.5 py-1.5 text-[11px] font-bold text-white opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" role="tooltip">Desactivar matriz de riesgo</span>
                               </div>
                             } @else if (fam.tieneVersionVigente === false || esAdministrador()) {
                               <div class="group relative">
-                                <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 shadow-sm transition-colors hover:bg-emerald-100 hover:text-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/30" aria-label="Activar familia" title="Activar familia" (click)="confirmarActivarFamilia(fam)">
+                                <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 shadow-sm transition-colors hover:bg-emerald-100 hover:text-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/30" aria-label="Activar matriz de riesgo" title="Activar matriz de riesgo" (click)="confirmarActivarFamilia(fam)">
             <app-action-icon action="activate"></app-action-icon>
           </button>
-                                <span class="pointer-events-none absolute bottom-full right-0 z-40 mb-2 whitespace-nowrap rounded-lg bg-gray-950 px-2.5 py-1.5 text-[11px] font-bold text-white opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" role="tooltip">Activar familia</span>
+                                <span class="pointer-events-none absolute bottom-full right-0 z-40 mb-2 whitespace-nowrap rounded-lg bg-gray-950 px-2.5 py-1.5 text-[11px] font-bold text-white opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" role="tooltip">Activar matriz de riesgo</span>
                               </div>
                             }
                             @if (!fam.famActivo && !fam.famArchivada && !fam.famPredeterminada) {
@@ -859,10 +859,10 @@
                             }
                             @if (fam.totalVersiones === 0 && !fam.famArchivada) {
                               <div class="group relative">
-                                <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 bg-red-50/50 text-red-600 shadow-sm transition-colors hover:bg-red-100 hover:text-red-800 focus:outline-none focus:ring-2 focus:ring-red-500/30" aria-label="Eliminar familia" title="Eliminar familia" (click)="confirmarEliminarFamilia(fam)">
+                                <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 bg-red-50/50 text-red-600 shadow-sm transition-colors hover:bg-red-100 hover:text-red-800 focus:outline-none focus:ring-2 focus:ring-red-500/30" aria-label="Eliminar matriz de riesgo" title="Eliminar matriz de riesgo" (click)="confirmarEliminarFamilia(fam)">
             <app-action-icon action="delete"></app-action-icon>
           </button>
-                                <span class="pointer-events-none absolute bottom-full right-0 z-40 mb-2 whitespace-nowrap rounded-lg bg-gray-950 px-2.5 py-1.5 text-[11px] font-bold text-white opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" role="tooltip">Eliminar familia</span>
+                                <span class="pointer-events-none absolute bottom-full right-0 z-40 mb-2 whitespace-nowrap rounded-lg bg-gray-950 px-2.5 py-1.5 text-[11px] font-bold text-white opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" role="tooltip">Eliminar matriz de riesgo</span>
                               </div>
                             } @else {
                               <div class="group relative">
@@ -882,12 +882,12 @@
                       </td>
                     </tr>
                   } @empty {
-                    <tr><td colspan="8" class="px-6 py-14 text-center"><div class="mx-auto max-w-md"><p class="text-sm font-bold text-gray-700">No hay familias que coincidan con los filtros.</p><p class="mt-1 text-xs text-gray-500">Ajuste la búsqueda, estado o vigencia para ampliar los resultados.</p></div></td></tr>
+                    <tr><td colspan="8" class="px-6 py-14 text-center"><div class="mx-auto max-w-md"><p class="text-sm font-bold text-gray-700">No hay matrices de riesgos que coincidan con los filtros.</p><p class="mt-1 text-xs text-gray-500">Ajuste la búsqueda, estado o vigencia para ampliar los resultados.</p></div></td></tr>
                   }
                 </tbody>
               </table>
             </div>
-            <app-data-pagination [page]="paginaFamilias()" [pageSize]="registrosPorPaginaFamilias()" [totalRecords]="totalRegistrosFamilias()" itemLabel="familias" [disabled]="cargandoFamilias()" (pageChange)="cambiarPaginaFamilias($event)" />
+            <app-data-pagination [page]="paginaFamilias()" [pageSize]="registrosPorPaginaFamilias()" [totalRecords]="totalRegistrosFamilias()" itemLabel="matrices de riesgos" [disabled]="cargandoFamilias()" (pageChange)="cambiarPaginaFamilias($event)" />
         </div>
       </section>
   }
@@ -940,15 +940,15 @@
               <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
             </div>
             <div>
-              <h3 id="titulo-modal-gestor-familias" class="text-base sm:text-lg font-bold text-gray-900">Administrar Familias de Formularios</h3>
+              <h3 id="titulo-modal-gestor-familias" class="text-base sm:text-lg font-bold text-gray-900">Administrar Matrices de Riesgos</h3>
               <p class="text-xs text-gray-500">Gestione los agrupadores institucionales de matrices y plantillas.</p>
             </div>
           </div>
           <div class="flex items-center gap-3">
-            <button type="button" class="inline-flex h-9 w-9 items-center justify-center bg-ihss-600 hover:bg-ihss-700 text-white font-bold rounded-xl transition-all shadow-sm" title="Crear nueva familia" aria-label="Crear nueva familia" (click)="abrirModalCrearFamilia()">
+            <button type="button" class="inline-flex h-9 w-9 items-center justify-center bg-ihss-600 hover:bg-ihss-700 text-white font-bold rounded-xl transition-all shadow-sm" title="Crear nueva matriz de riesgo" aria-label="Crear nueva matriz de riesgo" (click)="abrirModalCrearFamilia()">
             <app-action-icon action="create"></app-action-icon>
           </button>
-             <button type="button" class="rounded-xl p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors" aria-label="Cerrar gestor de familias" title="Cerrar gestor de familias" (click)="cerrarModalGestorFamilias()">
+             <button type="button" class="rounded-xl p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors" aria-label="Cerrar gestor de matrices de riesgos" title="Cerrar gestor de matrices de riesgos" (click)="cerrarModalGestorFamilias()">
             <app-action-icon action="close"></app-action-icon>
           </button>
           </div>
@@ -961,7 +961,7 @@
               <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
               </div>
-              <label for="filtro-buscar-familia" class="sr-only">Buscar familia</label>
+              <label for="filtro-buscar-familia" class="sr-only">Buscar matriz de riesgo</label>
               <input type="text" id="filtro-buscar-familia"
                      class="w-full rounded-xl border border-gray-200 bg-white pl-9 pr-3 py-1.5 text-xs text-gray-800 focus:ring-2 focus:ring-ihss-600 focus:outline-none"
                      placeholder="Buscar por código o nombre..."
@@ -989,7 +989,7 @@
                 </select>
               </div>
               @if (filtroBuscarFamilia().trim() || filtroEstadoFamilia() !== 'TODAS' || filtroArchivadoFamilia() !== 'NO_ARCHIVADAS') {
-                <button type="button" class="inline-flex h-8 w-8 items-center justify-center text-gray-600 hover:text-ihss-900 bg-gray-200/70 hover:bg-gray-200 rounded-xl transition-colors" title="Limpiar filtros de familias" aria-label="Limpiar filtros de familias" (click)="limpiarFiltrosFamilias()">
+                <button type="button" class="inline-flex h-8 w-8 items-center justify-center text-gray-600 hover:text-ihss-900 bg-gray-200/70 hover:bg-gray-200 rounded-xl transition-colors" title="Limpiar filtros de matrices de riesgos" aria-label="Limpiar filtros de matrices de riesgos" (click)="limpiarFiltrosFamilias()">
             <app-action-icon action="clear-filters"></app-action-icon>
           </button>
               }
@@ -1099,7 +1099,7 @@
                 } @empty {
                   <tr>
                     <td colspan="7" class="px-4 py-8 text-center text-gray-400 text-xs">
-                      No se encontraron familias de formularios registradas.
+                      No se encontraron matrices de riesgos registradas.
                     </td>
                   </tr>
                 }
@@ -1109,7 +1109,7 @@
         </div>
 
         <div class="modal-footer-institutional">
-          <button type="button" class="modal-action-icon modal-action-icon--neutral" title="Cerrar gestor de familias" aria-label="Cerrar gestor de familias" (click)="cerrarModalGestorFamilias()">
+          <button type="button" class="modal-action-icon modal-action-icon--neutral" title="Cerrar gestor de matrices de riesgos" aria-label="Cerrar gestor de matrices de riesgos" (click)="cerrarModalGestorFamilias()">
             <app-action-icon action="exit"></app-action-icon>
           </button>
         </div>
@@ -1122,7 +1122,7 @@
       <div class="modal-container-card modal-size-md">
         <div class="modal-header-institutional">
           <div>
-            <h3 id="titulo-modal-familia" class="text-base sm:text-lg font-bold text-gray-900">{{ modoEdicionFamilia() ? 'Editar Familia de Formulario' : 'Nueva Familia de Formulario' }}</h3>
+            <h3 id="titulo-modal-familia" class="text-base sm:text-lg font-bold text-gray-900">{{ modoEdicionFamilia() ? 'Editar Matriz de Riesgo' : 'Nueva Matriz de Riesgo' }}</h3>
             <p class="text-xs text-gray-500">Configuración de agrupador institucional de matrices</p>
           </div>
            <button type="button" class="rounded-xl p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors" aria-label="Cerrar diálogo" title="Cerrar diálogo" (click)="cerrarModalFamilia()">
@@ -1155,23 +1155,23 @@
 
             <div>
               <label for="fam-descripcion" class="block font-bold text-gray-700 mb-1">Descripción / Propósito</label>
-              <textarea id="fam-descripcion" rows="3" class="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-800 focus:ring-2 focus:ring-ihss-600 focus:outline-none" [(ngModel)]="nuevaFamiliaDescripcion" placeholder="Ámbito y alcance de la familia..."></textarea>
+              <textarea id="fam-descripcion" rows="3" class="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-800 focus:ring-2 focus:ring-ihss-600 focus:outline-none" [(ngModel)]="nuevaFamiliaDescripcion" placeholder="Ámbito y alcance de la matriz de riesgo..."></textarea>
             </div>
 
             @if (modoEdicionFamilia()) {
               <div class="flex items-center gap-2 pt-1">
                 <input id="fam-activo" type="checkbox" class="h-4 w-4 rounded border-gray-300 text-ihss-600 focus:ring-ihss-500" [(ngModel)]="nuevaFamiliaActivo" />
-                <label for="fam-activo" class="font-bold text-gray-700 text-sm">Familia Activa</label>
+                <label for="fam-activo" class="font-bold text-gray-700 text-sm">Matriz de Riesgo Activa</label>
               </div>
             }
           </div>
         </div>
 
         <div class="modal-footer-institutional">
-          <button type="button" class="modal-action-icon modal-action-icon--neutral" title="Cancelar edición de familia" aria-label="Cancelar edición de familia" (click)="cerrarModalFamilia()">
+          <button type="button" class="modal-action-icon modal-action-icon--neutral" title="Cancelar edición de matriz de riesgo" aria-label="Cancelar edición de matriz de riesgo" (click)="cerrarModalFamilia()">
             <app-action-icon action="cancel"></app-action-icon>
           </button>
-          <button type="button" class="modal-action-icon modal-action-icon--primary" title="Guardar familia" aria-label="Guardar familia" [disabled]="guardando() || !nuevaFamiliaCodigo.trim() || !nuevaFamiliaNombre.trim()" (click)="guardarFamilia()">
+          <button type="button" class="modal-action-icon modal-action-icon--primary" title="Guardar matriz de riesgo" aria-label="Guardar matriz de riesgo" [disabled]="guardando() || !nuevaFamiliaCodigo.trim() || !nuevaFamiliaNombre.trim()" (click)="guardarFamilia()">
             <app-action-icon action="save"></app-action-icon>
           </button>
         </div>
@@ -1480,10 +1480,10 @@
               @if (versionVigente(); as versionNueva) {
                 Versión activa: <strong>v{{ versionNueva.verVersion }}</strong>
               } @else {
-                Cargando la versión activa de la familia seleccionada.
+                Cargando la versión activa de la matriz de riesgo seleccionada.
               }
             } @else {
-              Seleccione una familia para comenzar.
+              Seleccione una matriz de riesgo para comenzar.
             }
             </p>
             </div>
@@ -1517,38 +1517,38 @@
           <section class="space-y-4 rounded-2xl border border-ihss-100 bg-ihss-50/30 p-5" aria-labelledby="titulo-configuracion-nueva-eval">
             <div>
               <h4 id="titulo-configuracion-nueva-eval" class="text-base font-bold text-gray-900">Configuración de la evaluación</h4>
-              <p class="mt-1 text-sm text-gray-500">Seleccione la familia y el riesgo institucional para generar la evaluación.</p>
+              <p class="mt-1 text-sm text-gray-500">Seleccione la matriz de riesgo y el riesgo institucional para generar la evaluación.</p>
             </div>
             <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <div class="rounded-2xl border border-ihss-100 bg-ihss-50/40 p-5 space-y-4">
             <div class="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
               <div>
-                <label for="modal-selector-familia" class="mb-1.5 block text-xs font-bold text-gray-700">Familia de formulario <span class="text-red-500">*</span></label>
+                <label for="modal-selector-familia" class="mb-1.5 block text-xs font-bold text-gray-700">Matriz de Riesgo <span class="text-red-500">*</span></label>
                 <select id="modal-selector-familia" class="sr-only" aria-hidden="true" tabindex="-1"
                         [ngModel]="familiaSeleccionada()"
                         (ngModelChange)="seleccionarFamilia($event)">
-                  <option value="">Seleccione una familia</option>
+                  <option value="">Seleccione una matriz de riesgo</option>
                   @for (familia of familias(); track familia.famId) {
                     <option [value]="familia.famCodigo" [disabled]="!familiaEsElegible(familia)">{{ etiquetaFamiliaNueva(familia) }}</option>
                   }
                 </select>
                 <app-bounded-select
                   inputId="modal-selector-familia-combobox"
-                  ariaLabel="Familia de formulario"
-                  placeholder="Seleccione una familia"
+                  ariaLabel="Matriz de Riesgo"
+                  placeholder="Seleccione una matriz de riesgo"
                   [value]="familiaSeleccionada()"
                   [emptyValue]="''"
                   [options]="opcionesFamiliaNuevaEvaluacion()"
                   (valueChange)="seleccionarFamilia($event?.toString() ?? '')" />
               </div>
-              <button type="button" class="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-ihss-200 bg-white text-ihss-700 shadow-sm transition-colors hover:bg-ihss-50 focus:outline-none focus:ring-2 focus:ring-ihss-500/30 disabled:cursor-not-allowed disabled:opacity-40" aria-label="Ver detalle de familia" title="Ver detalle de familia" [disabled]="!familiaNuevaSeleccionada()" (click)="familiaNuevaSeleccionada() && abrirModalVerFamilia(familiaNuevaSeleccionada()!, true)">
+              <button type="button" class="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-ihss-200 bg-white text-ihss-700 shadow-sm transition-colors hover:bg-ihss-50 focus:outline-none focus:ring-2 focus:ring-ihss-500/30 disabled:cursor-not-allowed disabled:opacity-40" aria-label="Ver detalle de matriz de riesgo" title="Ver detalle de matriz de riesgo" [disabled]="!familiaNuevaSeleccionada()" (click)="familiaNuevaSeleccionada() && abrirModalVerFamilia(familiaNuevaSeleccionada()!, true)">
             <app-action-icon action="view"></app-action-icon>
           </button>
             </div>
-            @if (cargandoFormulario()) { <p class="text-xs font-semibold text-ihss-700" role="status">Cargando la versión activa de la familia...</p> }
+            @if (cargandoFormulario()) { <p class="text-xs font-semibold text-ihss-700" role="status">Cargando la versión activa de la matriz de riesgo...</p> }
             @if (errorFormulario(); as errorNueva) { <p class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800" role="status">{{ errorNueva }}</p> }
             @if (!cargandoFamilias() && familiasElegibles().length === 0) {
-              <p class="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-800" role="status">No existe una familia activa con una versión publicada y vigente.</p>
+              <p class="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-800" role="status">No existe una matriz de riesgo activa con una versión publicada y vigente.</p>
             }
           </div>
 
@@ -1613,11 +1613,11 @@
           }
           @if (familiaNuevaSeleccionada() && versionVigente() && seccionesModal().length === 0) {
             <p class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800" role="status">
-              La versión activa de la familia seleccionada no contiene secciones configuradas para esta evaluación.
+              La versión activa de la matriz de riesgo seleccionada no contiene secciones configuradas para esta evaluación.
             </p>
           }
           @if (!familiaNuevaSeleccionada() && !cargandoFormulario()) {
-            <p class="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-medium text-gray-600" role="status">Seleccione una familia para cargar su formulario activo.</p>
+            <p class="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-medium text-gray-600" role="status">Seleccione una matriz de riesgo para cargar su formulario activo.</p>
           }
           </section>
         </div>
@@ -1644,7 +1644,7 @@
         <div class="modal-header-institutional">
           <div>
             <h2 id="titulo-justificacion-archivado" class="text-base sm:text-lg font-bold text-gray-900">Justificación del archivado</h2>
-            <p class="mt-1 text-xs text-gray-500">Familia {{ familiaArchivado.famCodigo }}</p>
+            <p class="mt-1 text-xs text-gray-500">Matriz de Riesgo {{ familiaArchivado.famCodigo }}</p>
           </div>
           <button type="button" class="rounded-xl p-1.5 text-gray-400 hover:bg-gray-100" title="Cancelar archivado" aria-label="Cancelar archivado" (click)="cancelarArchivado()">
             <app-action-icon action="cancel"></app-action-icon>
@@ -1667,7 +1667,7 @@
         <div class="modal-header-institutional">
           <div>
             <h2 id="titulo-justificacion-restauracion" class="text-base sm:text-lg font-bold text-gray-900">Justificación de la restauración</h2>
-            <p class="mt-1 text-xs text-gray-500">Familia {{ familiaRestauracion.famCodigo }}</p>
+            <p class="mt-1 text-xs text-gray-500">Matriz de Riesgo {{ familiaRestauracion.famCodigo }}</p>
           </div>
           <button type="button" class="rounded-xl p-1.5 text-gray-400 hover:bg-gray-100" title="Cancelar restauración" aria-label="Cancelar restauración" (click)="cancelarRestauracion()"><app-action-icon action="cancel"></app-action-icon></button>
         </div>
@@ -1687,25 +1687,25 @@
       <div class="modal-container-card modal-size-sm max-w-lg">
         <div class="modal-header-institutional">
           <div>
-            <h2 id="titulo-confirmar-familia-predeterminada" class="text-base sm:text-lg font-bold text-gray-900">Establecer familia predeterminada</h2>
+            <h2 id="titulo-confirmar-familia-predeterminada" class="text-base sm:text-lg font-bold text-gray-900">Establecer matriz de riesgo predeterminada</h2>
             <p class="mt-1 text-xs text-gray-500">Confirme el contexto inicial del módulo.</p>
           </div>
-           <button type="button" class="rounded-xl p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 focus:outline-none focus:ring-2 focus:ring-ihss-600/30" aria-label="Cerrar configuración de familia predeterminada" title="Cerrar configuración de familia predeterminada" (click)="cancelarConfirmacionFamiliaPredeterminada()">
+           <button type="button" class="rounded-xl p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 focus:outline-none focus:ring-2 focus:ring-ihss-600/30" aria-label="Cerrar configuración de matriz de riesgo predeterminada" title="Cerrar configuración de matriz de riesgo predeterminada" (click)="cancelarConfirmacionFamiliaPredeterminada()">
             <app-action-icon action="close"></app-action-icon>
           </button>
         </div>
         <div class="modal-body-scrollable space-y-4 text-sm">
           <dl class="grid gap-3 rounded-xl border border-gray-200 bg-gray-50 p-4 sm:grid-cols-2">
-            <div><dt class="text-[11px] font-bold uppercase tracking-wide text-gray-400">Familia actual</dt><dd class="mt-1 font-semibold text-gray-900">{{ familiaPredeterminada()?.familiaNombre || 'Ninguna' }}</dd></div>
-            <div><dt class="text-[11px] font-bold uppercase tracking-wide text-gray-400">Nueva familia predeterminada</dt><dd class="mt-1 font-semibold text-gray-900">{{ familiaObjetivo.famNombre }}</dd><dd class="text-xs text-gray-500">{{ familiaObjetivo.famCodigo }} · versión vigente disponible</dd></div>
+            <div><dt class="text-[11px] font-bold uppercase tracking-wide text-gray-400">Matriz de riesgo actual</dt><dd class="mt-1 font-semibold text-gray-900">{{ familiaPredeterminada()?.familiaNombre || 'Ninguna' }}</dd></div>
+            <div><dt class="text-[11px] font-bold uppercase tracking-wide text-gray-400">Nueva matriz de riesgo predeterminada</dt><dd class="mt-1 font-semibold text-gray-900">{{ familiaObjetivo.famNombre }}</dd><dd class="text-xs text-gray-500">{{ familiaObjetivo.famCodigo }} · versión vigente disponible</dd></div>
           </dl>
-          <p class="rounded-xl border border-sky-200 bg-sky-50 p-4 text-xs leading-5 text-sky-900">Esta familia será seleccionada inicialmente al ingresar al módulo y al crear nuevas evaluaciones. Las evaluaciones existentes conservarán su versión histórica.</p>
+          <p class="rounded-xl border border-sky-200 bg-sky-50 p-4 text-xs leading-5 text-sky-900">Esta matriz de riesgo será seleccionada inicialmente al ingresar al módulo y al crear nuevas evaluaciones. Las evaluaciones existentes conservarán su versión histórica.</p>
         </div>
         <div class="modal-footer-institutional">
-          <button type="button" class="modal-action-icon modal-action-icon--neutral" title="Cancelar configuración de familia predeterminada" aria-label="Cancelar configuración de familia predeterminada" (click)="cancelarConfirmacionFamiliaPredeterminada()">
+          <button type="button" class="modal-action-icon modal-action-icon--neutral" title="Cancelar configuración de matriz de riesgo predeterminada" aria-label="Cancelar configuración de matriz de riesgo predeterminada" (click)="cancelarConfirmacionFamiliaPredeterminada()">
             <app-action-icon action="cancel"></app-action-icon>
           </button>
-          <button id="confirmar-familia-predeterminada" type="button" title="Confirmar familia predeterminada" aria-label="Confirmar familia predeterminada" class="modal-action-icon modal-action-icon--primary" [disabled]="operacionPredeterminadaEnCurso()" (click)="confirmarFamiliaPredeterminada()">
+          <button id="confirmar-familia-predeterminada" type="button" title="Confirmar matriz de riesgo predeterminada" aria-label="Confirmar matriz de riesgo predeterminada" class="modal-action-icon modal-action-icon--primary" [disabled]="operacionPredeterminadaEnCurso()" (click)="confirmarFamiliaPredeterminada()">
             <app-action-icon action="save"></app-action-icon>
           </button>
         </div>

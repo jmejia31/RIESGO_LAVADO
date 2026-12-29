@@ -134,7 +134,7 @@ describe('FamiliaEditarModalComponent — UI-FAM.4 + UI-FAM.QA', () => {
     const boton = fixture.nativeElement.querySelector('[data-ui-fam-edit-action="eliminar"]') as HTMLButtonElement | null;
     expect(boton).not.toBeNull();
     expect(boton?.disabled).toBe(true);
-    expect(fixture.nativeElement.textContent).toContain('La familia contiene versiones y no puede eliminarse.');
+    expect(fixture.nativeElement.textContent).toContain('La matriz de riesgo contiene versiones y no puede eliminarse.');
   });
 
   it('habilita eliminación segura cuando no existen versiones', async () => {
@@ -341,7 +341,7 @@ describe('FamiliaEditarModalComponent — UI-FAM.4 + UI-FAM.QA', () => {
   it('valida nombre y descripción antes de enviar cambios', () => {
     component.nombre = '   ';
     component.guardarCambios();
-    expect(component.error()).toBe('El nombre de la familia es obligatorio.');
+    expect(component.error()).toBe('El nombre de la matriz de riesgo es obligatorio.');
 
     component.nombre = 'x'.repeat(151);
     component.guardarCambios();
@@ -418,7 +418,7 @@ describe('FamiliaEditarModalComponent — UI-FAM.4 + UI-FAM.QA', () => {
     expect(component.puedeEliminar()).toBe(false);
     expect(component.familiaArchivada()).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('ARCHIVADA');
-    expect(fixture.nativeElement.textContent).toContain('Esta familia se encuentra archivada');
+    expect(fixture.nativeElement.textContent).toContain('Esta matriz de riesgo se encuentra archivada');
 
     component.nombre = 'Cambio no permitido';
     component.guardarCambios();

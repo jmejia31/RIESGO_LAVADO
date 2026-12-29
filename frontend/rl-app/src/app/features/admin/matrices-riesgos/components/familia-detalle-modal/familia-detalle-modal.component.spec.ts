@@ -158,7 +158,7 @@ describe('FamiliaDetalleModalComponent — UI-FAM.2', () => {
     const fixture = crearComponente();
     fixture.detectChanges();
 
-    const resumen = (fixture.nativeElement as HTMLElement).querySelector('[aria-label="Resumen de la familia"]');
+    const resumen = (fixture.nativeElement as HTMLElement).querySelector('[aria-label="Resumen de la matriz de riesgo"]');
     const informacion = (fixture.nativeElement as HTMLElement).querySelector('[aria-labelledby="titulo-info-familia"]');
     const textoResumen = resumen?.textContent ?? '';
     const textoInformacion = informacion?.textContent ?? '';
@@ -244,7 +244,7 @@ describe('FamiliaDetalleModalComponent — UI-FAM.2', () => {
     const fixture = crearComponente();
     fixture.detectChanges();
     const actividad = fixture.componentInstance.actividadReciente();
-    expect(actividad.some(item => item.titulo === 'Familia actualizada')).toBe(true);
+    expect(actividad.some(item => item.titulo === 'Matriz de riesgo actualizada')).toBe(true);
     expect(actividad.some(item => item.titulo === 'Versión v4 publicada')).toBe(true);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Actividad reciente');
   });
@@ -266,7 +266,7 @@ describe('FamiliaDetalleModalComponent — UI-FAM.2', () => {
     const fixture = crearComponente();
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.actividadReciente().some(item => item.titulo === 'Familia actualizada')).toBe(true);
+    expect(fixture.componentInstance.actividadReciente().some(item => item.titulo === 'Matriz de riesgo actualizada')).toBe(true);
   });
 
   it('9c. pagina el historial por familia sin duplicar eventos ya cargados', () => {
@@ -458,8 +458,8 @@ describe('FamiliaDetalleModalComponent — UI-FAM.2', () => {
     const fixture = crearComponente();
 
     const titulos = fixture.componentInstance.actividadReciente().map(item => item.titulo);
-    expect(titulos).toContain('Familia creada');
-    expect(titulos).toContain('Familia actualizada');
+    expect(titulos).toContain('Matriz de riesgo creada');
+    expect(titulos).toContain('Matriz de riesgo actualizada');
     expect(fixture.componentInstance.actividadReciente()[0].usuario).toBe('Usuario #8');
   });
 
@@ -511,6 +511,6 @@ describe('FamiliaDetalleModalComponent — UI-FAM.2', () => {
     expect(nuevaVersionSpy).not.toHaveBeenCalled();
     expect(publicarSpy).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).toContain('ARCHIVADA');
-    expect(fixture.nativeElement.textContent).toContain('Esta familia se encuentra archivada');
+    expect(fixture.nativeElement.textContent).toContain('Esta matriz de riesgo se encuentra archivada');
   });
 });

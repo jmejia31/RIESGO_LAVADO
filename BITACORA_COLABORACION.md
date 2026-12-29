@@ -1,3 +1,26 @@
+# 2026-12-29 14:01 -06:00 — ANTIG — Intervenciones Puntuales Autorizadas: Limpieza Operativa Oracle `HIHSS` + Terminología UI `Matriz de Riesgo` / `Matrices de Riesgos`
+
+- **Gobierno y alcance:** Intervenciones puntuales e independientes autorizadas expresamente por `jmejia31`. **`P15: CERRADO — PASS`** (certificación histórica `18d3794be912892b55204ca162e514249efe8136` / Gate `52595604172` intacta). **`P16: NO AUTORIZADO`**. Rama `desarrollo`.
+- **Intervención 1 — Limpieza operativa definitiva de Matrices de Riesgos en Oracle institucional `HIHSS` (`RIESGO_LAVADO`, `PRODUCTION`, sin código versionado):**
+  - **Objetivo verificado:** `HOST=exd01dbadm02 | INSTANCE=HIHSS2 | SERVICE=HIHSS | SCHEMA=RIESGO_LAVADO`.
+  - **Respaldo previo verificable (custodia local fuera de Git):** `database_custodia_local/Respaldos/Limpieza-Operativa-MR-HIHSS-20261229/respaldo_operativo_mr_hihss_20261229.json` (`451,855 bytes`, `BACKUP_VERIFIED=True`, `SHA-256: B25E4D2E1577913098630BC5834EC54201A5D20A799FEDCB51888B09100135A2`).
+  - **Eliminación transaccional (`TRANSACTION_COMMIT=SUCCESS`, orden hijo → padre, sin `DROP`, sin `TRUNCATE`, sin deshabilitar constraints, sin reiniciar secuencias):** `440` filas eliminadas en 15 tablas operativas (`RL_MR_ACTIVIDADES: 0`, `RL_MR_PLANES: 1→0`, `RL_MR_EVALUACIONES_CONTROL: 0`, `RL_MR_CONTROLES_RIESGO: 52→0`, `RL_MR_AUTOMONITOREO: 0`, `RL_MR_SENALES_ALERTA: 148→0`, `RL_MR_PROYECCIONES_EVALUACION: 59→0`, `RL_MR_FLUJOS_EVALUACION: 12→0`, `RL_MR_EVIDENCIAS_VINCULOS: 1→0`, `RL_MR_EVIDENCIAS: 1→0`, `RL_MR_FORMULA_USOS: 34→0`, `RL_MR_EVALUACIONES_RIESGO: 61→0`, `RL_MR_RIESGOS: 59→0`, `RL_MR_VERSIONES_FORMULARIO: 9→0`, `RL_MR_FAMILIAS_FORMULARIO: 3→0`).
+  - **Verificación posterior:** `ALL_OPERATIONAL_ZERO=True`, `ALL_PROTECTED_INTACT=True`, `DISABLED_CONSTRAINTS=0`. Preservadas al 100 % las 13 tablas administrativas/motor (`RL_MR_CATALOGOS: 18`, `RL_MR_ELEMENTOS_CATALOGO: 142`, `RL_MR_CATALOGOS_REVISIONES: 46`, `RL_MR_FORMULAS: 36`, `RL_MR_FORMULA_VERSIONES: 40`, `RL_MR_FUNCIONES: 11`, `RL_MR_FUNCION_VERSIONES: 14`, `RL_MR_FUNCION_ARGUMENTOS: 22`, `RL_MR_PARAMETROS_CALCULO: 4`, `RL_MR_PARAMETRO_VERSIONES: 7`, `RL_MR_CALC_PUBLICACIONES: 57`, `RL_MR_CALC_PUBLICACION_DEPS: 87`, `RL_MR_REGLAS_CALCULO: 1`) y demás módulos (`RL_USUARIOS: 5`, `RL_ROLES: 3`, `RL_MODULOS: 9`, `RL_AUDITORIA: 4151`, `RL_CONFIG_SISTEMA: 1`, `RL_LISTA_POSITIVOS: 8`, `RL_DETALLE_LISTA: 18`).
+- **Intervención 2 — Actualización terminológica visible en Frontend Angular (`Familia de formularios` / `Familia` → `Matriz de Riesgo` / `Matrices de Riesgos`):**
+  - **Archivos UI modificados (10 archivos, exclusivamente presentación visible; 0 cambios en identificadores internos, rutas, contratos REST/JSON, modelos ni backend):**
+    - `frontend/rl-app/src/app/features/admin/matrices-riesgos/components/evaluacion-detalle-dinamico/evaluacion-detalle-dinamico.component.ts`
+    - `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/configuracion-calculo/configuracion-calculo.component.html`
+    - `frontend/rl-app/src/app/features/admin/matrices-riesgos/components/familia-crear-modal/familia-crear-modal.component.html` y `.ts`
+    - `frontend/rl-app/src/app/features/admin/matrices-riesgos/components/familia-detalle-modal/familia-detalle-modal.component.html` y `.ts`
+    - `frontend/rl-app/src/app/features/admin/matrices-riesgos/components/familia-editar-modal/familia-editar-modal.component.html` y `.ts`
+    - `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.html` y `.ts`
+  - **Pruebas unitarias ajustadas exclusivamente por nuevas etiquetas visibles (9 `.spec.ts`):** `familia-crear-modal.component.spec.ts`, `familia-detalle-modal.component.spec.ts`, `familia-editar-modal.component.spec.ts`, `matrices-riesgos.component.evaluaciones-tabla.spec.ts`, `matrices-riesgos.component.familias.spec.ts`, `matrices-riesgos.component.operaciones.spec.ts`, `matrices-riesgos.component.renderer-dinamico.spec.ts`, `matrices-riesgos.component.tabs-independientes.spec.ts`, `matrices-riesgos.component.ui-fam1.spec.ts`.
+  - **Verificaciones focales ejecutadas y verificadas (sin Quality Gate integral ni UAT visual local):**
+    - `npx eslint` sobre los 5 `.ts` UI + 9 `.spec.ts` modificados: **`PASS` (0 errores)**.
+    - `npm run build` (Angular producción): **`PASS` (`BUILD_EXIT=0`)**.
+    - `ng test --watch=false` focal en `matrices-riesgos`: **65/65 archivos, 1,000/1,000 pruebas PASS** (56/56 + re-ejecución final 9/9 = 167/167 PASS, 0 FAIL).
+- **Estado final:** **`P15: CERRADO — PASS`** | **`P16: NO AUTORIZADO`** | **Intervención 1 (Oracle `HIHSS`): COMPLETADA** | **Intervención 2 (UI `Matriz de Riesgo` / `Matrices de Riesgos`): COMPLETADA Y PUBLICADA**.
+
 # 2026-12-29 13:47 -06:00 — ANTIG — Issue #66 P15: Cierre Administrativo y Documental Definitivo (`P15: CERRADO — PASS`, Gate 52595604172 VERDE)
 
 - **Aprobación expresa del propietario (`jmejia31`):** **PASS — Cierre definitivo de P15 autorizado** (sin iniciar `P16`). Rama `desarrollo`.

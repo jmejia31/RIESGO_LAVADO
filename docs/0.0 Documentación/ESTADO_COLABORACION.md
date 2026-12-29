@@ -1,3 +1,17 @@
+# ESTADO VIGENTE — ANTIG — Intervenciones Puntuales Autorizadas: Limpieza Operativa Oracle `HIHSS` + Terminología UI `Matriz de Riesgo` / `Matrices de Riesgos` (2026-12-29 14:01 -06:00)
+
+- **Estado de fases:** **`P15: CERRADO — PASS`** (certificación histórica `18d3794be912892b55204ca162e514249efe8136` / Gate `52595604172` intacta) | **`P16: NO AUTORIZADO`**. Rama `desarrollo`.
+- **Intervención 1 — Limpieza operativa de Matrices de Riesgos en Oracle institucional `HIHSS` (`RIESGO_LAVADO`, `PRODUCTION`):** **COMPLETADA Y VERIFICADA**.
+  - Respaldo previo verificado en custodia local (fuera de Git): `database_custodia_local/Respaldos/Limpieza-Operativa-MR-HIHSS-20261229/respaldo_operativo_mr_hihss_20261229.json` (`SHA-256: B25E4D2E1577913098630BC5834EC54201A5D20A799FEDCB51888B09100135A2`).
+  - `440` registros operativos eliminados transaccionalmente (`TRANSACTION_COMMIT=SUCCESS`, `DISABLED_CONSTRAINTS=0`, sin `DROP`/`TRUNCATE`/reset de secuencias); las 15 tablas operativas de Matrices de Riesgos quedaron en `0`.
+  - 100 % de recursos protegidos intactos: 13 tablas administrativas/motor (catálogos `18`/`142`/`46`, fórmulas `36`/`40`, funciones `11`/`14`/`22`, parámetros `4`/`7`, publicaciones `57`/`87`, reglas `1`) y demás módulos (`RL_USUARIOS: 5`, `RL_ROLES: 3`, `RL_MODULOS: 9`, `RL_AUDITORIA: 4151`, `RL_CONFIG_SISTEMA: 1`, `RL_LISTA_POSITIVOS: 8`, `RL_DETALLE_LISTA: 18`).
+- **Intervención 2 — Terminología visible en Frontend Angular (`Matriz de Riesgo` / `Matrices de Riesgos`):** **COMPLETADA Y VERIFICADA**.
+  - Actualizados 10 archivos UI (`evaluacion-detalle-dinamico`, `configuracion-calculo`, `familia-crear-modal`, `familia-detalle-modal`, `familia-editar-modal`, `matrices-riesgos`) y 9 `.spec.ts` afectados, preservando intactos todos los identificadores internos, rutas, contratos REST/JSON, esquemas Oracle y lógica.
+  - Verificaciones focales: ESLint `0` errores, `npm run build` `PASS`, pruebas unitarias focales `matrices-riesgos` `65/65` archivos (`1,000/1,000` pruebas `PASS`).
+- **Punto de continuación:** Validación visual del propietario (`jmejia31`) sobre el entorno limpio en `HIHSS` y la nueva terminología UI `Matriz de Riesgo` / `Matrices de Riesgos`. **`P15: CERRADO — PASS`**, **`P16: NO AUTORIZADO`**.
+
+---
+
 # ESTADO VIGENTE — ANTIG — Issue #66 P15: CERRADO — PASS (2026-12-29 13:47 -06:00)
 
 - **Estado formal de P15:** **`P15: CERRADO — PASS`** (aprobación expresa del propietario `jmejia31`). Rama `desarrollo`.

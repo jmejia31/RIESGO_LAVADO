@@ -18,7 +18,7 @@ import { normalizarArtefactoComaFlotante } from '../../utils/dynamic-form-render
       <div class="space-y-6" data-dynamic-evaluation-detail [attr.data-eva-id]="data.evaluationId" [attr.data-ver-id]="data.versionId">
         <dl class="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-4 text-xs sm:grid-cols-2 lg:grid-cols-4" data-dynamic-metadata>
           <div>
-            <dt class="font-semibold text-gray-500">Familia</dt>
+            <dt class="font-semibold text-gray-500">Matriz de Riesgo</dt>
             <dd class="mt-0.5 font-bold text-gray-900">{{ data.familyName }}</dd>
           </div>
           <div>

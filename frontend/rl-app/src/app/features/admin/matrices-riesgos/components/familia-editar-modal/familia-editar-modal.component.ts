@@ -191,7 +191,7 @@ export class FamiliaEditarModalComponent implements OnChanges, AfterViewInit, On
     this.error.set(null);
 
     if (!this.nombre) {
-      this.error.set('El nombre de la familia es obligatorio.');
+      this.error.set('El nombre de la matriz de riesgo es obligatorio.');
       return;
     }
     if (this.nombre.length > 150) {
@@ -205,8 +205,8 @@ export class FamiliaEditarModalComponent implements OnChanges, AfterViewInit, On
     if (!this.hayCambios()) return;
 
     const confirmado = await this.confirmation.confirm({
-      title: 'Guardar cambios de la familia',
-      message: `Se actualizará la familia ${familia.famCodigo} y se conservará su historial.`,
+      title: 'Guardar cambios de la matriz de riesgo',
+      message: `Se actualizará la matriz de riesgo ${familia.famCodigo} y se conservará su historial.`,
       confirmLabel: 'Sí, guardar',
       cancelLabel: 'Cancelar',
       confirmIcon: 'save',
@@ -247,7 +247,7 @@ export class FamiliaEditarModalComponent implements OnChanges, AfterViewInit, On
             this.guardando.set(false);
             this.error.set(this.obtenerMensajeError(
               error,
-              'Los cambios fueron enviados, pero no se pudo verificar la persistencia de la familia.'
+              'Los cambios fueron enviados, pero no se pudo verificar la persistencia de la matriz de riesgo.'
             ));
           }
         });
@@ -256,7 +256,7 @@ export class FamiliaEditarModalComponent implements OnChanges, AfterViewInit, On
         this.guardando.set(false);
         this.error.set(this.obtenerMensajeError(
           error,
-          'No se pudo actualizar la información descriptiva de la familia.'
+          'No se pudo actualizar la información descriptiva de la matriz de riesgo.'
         ));
       }
     });
@@ -267,8 +267,8 @@ export class FamiliaEditarModalComponent implements OnChanges, AfterViewInit, On
     if (!familia || !this.puedeActivar()) return;
 
     void this.confirmation.confirm({
-      title: 'Activar familia',
-      message: `¿Desea activar la familia ${familia.famNombre}?`,
+      title: 'Activar matriz de riesgo',
+      message: `¿Desea activar la matriz de riesgo ${familia.famNombre}?`,
       icon: 'question',
       confirmLabel: 'Sí, activar',
       cancelLabel: 'Cancelar',
@@ -284,14 +284,14 @@ export class FamiliaEditarModalComponent implements OnChanges, AfterViewInit, On
     if (!familia) return;
 
     if (familia.tieneVersionVigente) {
-      this.error.set('La familia no puede desactivarse mientras tenga una versión publicada vigente.');
+      this.error.set('La matriz de riesgo no puede desactivarse mientras tenga una versión publicada vigente.');
       return;
     }
     if (!this.puedeDesactivar()) return;
 
     void this.confirmation.confirm({
-      title: 'Desactivar familia',
-      message: `¿Desea desactivar la familia ${familia.famNombre}? Sus versiones e historial se conservarán.`,
+      title: 'Desactivar matriz de riesgo',
+      message: `¿Desea desactivar la matriz de riesgo ${familia.famNombre}? Sus versiones e historial se conservarán.`,
       icon: 'warning',
       confirmLabel: 'Sí, desactivar',
       cancelLabel: 'Cancelar',
@@ -307,14 +307,14 @@ export class FamiliaEditarModalComponent implements OnChanges, AfterViewInit, On
     if (!familia) return;
 
     if (Number(familia.totalVersiones) > 0) {
-      this.error.set('La familia contiene versiones y no puede eliminarse.');
+      this.error.set('La matriz de riesgo contiene versiones y no puede eliminarse.');
       return;
     }
     if (!this.puedeEliminar()) return;
 
     void this.confirmation.confirm({
-      title: 'Eliminar familia',
-      message: `¿Desea eliminar permanentemente la familia ${familia.famCodigo}? Esta acción no se puede deshacer.`,
+      title: 'Eliminar matriz de riesgo',
+      message: `¿Desea eliminar permanentemente la matriz de riesgo ${familia.famCodigo}? Esta acción no se puede deshacer.`,
       icon: 'error',
       confirmLabel: 'Eliminar',
       cancelLabel: 'Cancelar',
@@ -333,7 +333,7 @@ export class FamiliaEditarModalComponent implements OnChanges, AfterViewInit, On
         },
         error: error => {
           this.operando.set(false);
-          const mensajeError = this.obtenerMensajeError(error, 'No se pudo eliminar la familia.');
+          const mensajeError = this.obtenerMensajeError(error, 'No se pudo eliminar la matriz de riesgo.');
           this.cargarDetalle(true);
           this.error.set(mensajeError);
         }
@@ -368,7 +368,7 @@ export class FamiliaEditarModalComponent implements OnChanges, AfterViewInit, On
             this.operando.set(false);
             this.error.set(this.obtenerMensajeError(
               error,
-              `La familia fue ${accion === 'ACTIVADA' ? 'activada' : 'desactivada'}, pero no se pudo recargar su estado.`
+              `La matriz de riesgo fue ${accion === 'ACTIVADA' ? 'activada' : 'desactivada'}, pero no se pudo recargar su estado.`
             ));
           }
         });
@@ -378,8 +378,8 @@ export class FamiliaEditarModalComponent implements OnChanges, AfterViewInit, On
         const mensajeError = this.obtenerMensajeError(
           error,
           accion === 'ACTIVADA'
-            ? 'No se pudo activar la familia.'
-            : 'No se pudo desactivar la familia. Verifique que no tenga una versión publicada vigente.'
+            ? 'No se pudo activar la matriz de riesgo.'
+            : 'No se pudo desactivar la matriz de riesgo. Verifique que no tenga una versión publicada vigente.'
         );
         this.cargarDetalle(true);
         this.error.set(mensajeError);
@@ -418,7 +418,7 @@ export class FamiliaEditarModalComponent implements OnChanges, AfterViewInit, On
           this.noEncontrada.set(true);
           return;
         }
-        this.error.set(this.obtenerMensajeError(error, 'No se pudo cargar la familia para edición.'));
+        this.error.set(this.obtenerMensajeError(error, 'No se pudo cargar la matriz de riesgo para edición.'));
       }
     });
   }
@@ -458,7 +458,7 @@ export class FamiliaEditarModalComponent implements OnChanges, AfterViewInit, On
       || respuesta?.error?.mensaje
       || errorValidacion
       || (respuesta?.error?.title === 'One or more validation errors occurred.'
-        ? 'Los datos de la familia contienen errores de validación.'
+        ? 'Los datos de la matriz de riesgo contienen errores de validación.'
         : respuesta?.error?.title)
       || mensaje;
     return mensajeUsuarioSeguro(detalle, mensaje);

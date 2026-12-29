@@ -136,7 +136,7 @@ describe('MatricesRiesgosComponent — F6.5.FAM.2 + UI-FAM.QA Gestor de Familias
     expect(component.modalGestorFamiliasAbierto()).toBe(true);
     const compiled = fixture.nativeElement as HTMLElement;
     const modalTitle = compiled.querySelector('#titulo-modal-gestor-familias');
-    expect(modalTitle?.textContent).toContain('Administrar Familias de Formularios');
+    expect(modalTitle?.textContent).toContain('Administrar Matrices de Riesgos');
   });
 
   it('2. Verifica las columnas finales en la tabla: Código, Nombre, Estado, Versiones, Vigente, Fecha de Creación y Acciones', () => {
@@ -364,7 +364,7 @@ describe('MatricesRiesgosComponent — F6.5.FAM.2 + UI-FAM.QA Gestor de Familias
     fixture.detectChanges();
 
     expect(component.familias()).toEqual([]);
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('No hay familias que coincidan con los filtros.');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('No hay matrices de riesgos que coincidan con los filtros.');
   });
 
   it('18. UI-FAM.QA conserva la gestión ordinaria sin rol administrativo y bloquea activación con publicación vigente', () => {
@@ -389,9 +389,9 @@ describe('MatricesRiesgosComponent — F6.5.FAM.2 + UI-FAM.QA Gestor de Familias
     const familiaConVigente = filas.find(fila => fila.textContent?.includes('Familia Inactiva'));
     expect(familiaOrdinaria).toBeDefined();
     expect(familiaConVigente).toBeDefined();
-    expect(familiaOrdinaria?.querySelector('button[aria-label="Editar familia"]')).not.toBeNull();
-    expect(familiaConVigente?.querySelector('button[aria-label="Editar familia"]')).not.toBeNull();
-    expect(familiaConVigente?.querySelector('button[aria-label="Activar familia"]')).toBeNull();
+    expect(familiaOrdinaria?.querySelector('button[aria-label="Editar matriz de riesgo"]')).not.toBeNull();
+    expect(familiaConVigente?.querySelector('button[aria-label="Editar matriz de riesgo"]')).not.toBeNull();
+    expect(familiaConVigente?.querySelector('button[aria-label="Activar matriz de riesgo"]')).toBeNull();
   });
 
   it('19. UI-FAM.QA conserva contrato responsive para desktop y resolución reducida', () => {

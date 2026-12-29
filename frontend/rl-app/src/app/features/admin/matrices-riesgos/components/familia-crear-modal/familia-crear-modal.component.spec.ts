@@ -28,7 +28,7 @@ describe('FamiliaCrearModalComponent — UI-FAM.3 + UI-FAM.QA', () => {
     const texto = compiled.textContent ?? '';
 
     expect(compiled.querySelector('[data-ui-fam-create="modal"]')).not.toBeNull();
-    expect(texto).toContain('Nueva Familia de Formularios');
+    expect(texto).toContain('Nueva Matriz de Riesgo');
     expect(texto).toContain('Paso actual:');
     expect(texto).toContain('Identificación');
     expect(texto).toContain('Requiere:');
@@ -62,7 +62,7 @@ describe('FamiliaCrearModalComponent — UI-FAM.3 + UI-FAM.QA', () => {
     component.guardar();
 
     expect(spyCrear).not.toHaveBeenCalled();
-    expect(component.error()).toBe('El código de la familia es obligatorio.');
+    expect(component.error()).toBe('El código de la matriz de riesgo es obligatorio.');
   });
 
   it('5. normaliza con trim y envía únicamente FamCodigo, FamNombre y FamDescripcion', async () => {
@@ -135,7 +135,7 @@ describe('FamiliaCrearModalComponent — UI-FAM.3 + UI-FAM.QA', () => {
     component.guardar();
 
     expect(spyCrear).not.toHaveBeenCalled();
-    expect(component.error()).toBe('El nombre de la familia es obligatorio.');
+    expect(component.error()).toBe('El nombre de la matriz de riesgo es obligatorio.');
   });
 
   it('10. UI-FAM.QA mantiene contrato responsive y scroll seguro en resolución reducida', () => {

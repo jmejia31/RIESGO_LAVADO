@@ -103,7 +103,7 @@ export class FamiliaDetalleModalComponent implements OnChanges, AfterViewInit, O
     if (familia.famActivo) return familia.tieneVersionVigente === false && !familia.famPredeterminada;
     return familia.tieneVersionVigente === false || this.esAdministrador();
   });
-  readonly etiquetaRegresar = computed(() => this.origen === 'nueva-evaluacion' ? 'Regresar a Nueva Evaluación' : 'Regresar a Familias de Formularios');
+  readonly etiquetaRegresar = computed(() => this.origen === 'nueva-evaluacion' ? 'Regresar a Nueva Evaluación' : 'Regresar a Matrices de Riesgos');
 
   readonly versionesOrdenadas = computed(() =>
     [...this.versiones()].sort((a, b) => b.verVersion - a.verVersion)
@@ -133,8 +133,8 @@ export class FamiliaDetalleModalComponent implements OnChanges, AfterViewInit, O
     if (!tieneCreacionAuditada && fam.famFechaCreacion) {
       eventos.push({
         id: `familia-creada-${fam.famId}`,
-        titulo: 'Familia creada',
-        descripcion: 'La familia fue creada en el sistema.',
+        titulo: 'Matriz de riesgo creada',
+        descripcion: 'La matriz de riesgo fue creada en el sistema.',
         fecha: fam.famFechaCreacion,
         usuario: 'Registro institucional',
         tono: 'green'
@@ -214,7 +214,7 @@ export class FamiliaDetalleModalComponent implements OnChanges, AfterViewInit, O
       },
       error: error => {
         if (solicitudResumen !== this.secuenciaResumen) return;
-        this.mostrarFeedbackVersiones(this.obtenerMensajeError(error, 'No se pudo actualizar el resumen de la familia.'));
+        this.mostrarFeedbackVersiones(this.obtenerMensajeError(error, 'No se pudo actualizar el resumen de la matriz de riesgo.'));
       }
     });
   }
@@ -330,10 +330,10 @@ export class FamiliaDetalleModalComponent implements OnChanges, AfterViewInit, O
 
     const accion = familia.famActivo ? 'desactivar' : 'activar';
     const confirmed = await this.confirmation.confirm({
-      title: familia.famActivo ? `¿Desactivar la familia ${familia.famNombre}?` : `¿Activar la familia ${familia.famNombre}?`,
+      title: familia.famActivo ? `¿Desactivar la matriz de riesgo ${familia.famNombre}?` : `¿Activar la matriz de riesgo ${familia.famNombre}?`,
       message: familia.famActivo
         ? 'Sus versiones e historial se conservarán.'
-        : 'La familia volverá a estar disponible para nuevas operaciones.',
+        : 'La matriz de riesgo volverá a estar disponible para nuevas operaciones.',
       icon: familia.famActivo ? 'warning' : 'question',
       confirmLabel: familia.famActivo ? 'Desactivar' : 'Sí, activar',
       cancelLabel: 'Cancelar',
@@ -356,7 +356,7 @@ export class FamiliaDetalleModalComponent implements OnChanges, AfterViewInit, O
       },
       error: error => {
         this.operando.set(false);
-        this.error.set(this.obtenerMensajeError(error, `No se pudo ${accion} la familia.`));
+        this.error.set(this.obtenerMensajeError(error, `No se pudo ${accion} la matriz de riesgo.`));
       }
     });
   }
@@ -443,7 +443,7 @@ export class FamiliaDetalleModalComponent implements OnChanges, AfterViewInit, O
           this.noEncontrada.set(true);
           return;
         }
-        this.error.set(this.obtenerMensajeError(error, 'No se pudo cargar el detalle de la familia.'));
+        this.error.set(this.obtenerMensajeError(error, 'No se pudo cargar el detalle de la matriz de riesgo.'));
       }
     });
   }
@@ -461,7 +461,7 @@ export class FamiliaDetalleModalComponent implements OnChanges, AfterViewInit, O
       error: error => {
         this.cargandoVersiones.set(false);
         this.versiones.set([]);
-        this.errorVersiones.set(this.obtenerMensajeError(error, 'No se pudieron cargar las versiones de la familia.'));
+        this.errorVersiones.set(this.obtenerMensajeError(error, 'No se pudieron cargar las versiones de la matriz de riesgo.'));
       }
     });
   }
@@ -519,10 +519,10 @@ export class FamiliaDetalleModalComponent implements OnChanges, AfterViewInit, O
 
     if (evento === 'FAMILY_ARCHIVED' || evento === 'FAMILY_RESTORED' || evento === 'FAMILY_ACTIVATED' || evento === 'FAMILY_DEACTIVATED') {
       const etiquetas: Record<string, [string, string, ActividadFamiliaViewModel['tono']]> = {
-        FAMILY_ARCHIVED: ['Familia archivada', 'La familia fue archivada.', 'amber'],
-        FAMILY_RESTORED: ['Familia restaurada', 'La familia fue restaurada como inactiva.', 'blue'],
-        FAMILY_ACTIVATED: ['Familia activada', 'La familia fue activada.', 'green'],
-        FAMILY_DEACTIVATED: ['Familia desactivada', 'La familia fue desactivada.', 'amber']
+        FAMILY_ARCHIVED: ['Matriz de riesgo archivada', 'La matriz de riesgo fue archivada.', 'amber'],
+        FAMILY_RESTORED: ['Matriz de riesgo restaurada', 'La matriz de riesgo fue restaurada como inactiva.', 'blue'],
+        FAMILY_ACTIVATED: ['Matriz de riesgo activada', 'La matriz de riesgo fue activada.', 'green'],
+        FAMILY_DEACTIVATED: ['Matriz de riesgo desactivada', 'La matriz de riesgo fue desactivada.', 'amber']
       };
       const [titulo, descripcion, tono] = etiquetas[evento];
       return { id: `audit-${item.audId}`, titulo, descripcion: datosNvo.Justification ? `${descripcion} Motivo: ${datosNvo.Justification}` : descripcion, fecha: item.fecha, usuario, tono };
@@ -531,8 +531,8 @@ export class FamiliaDetalleModalComponent implements OnChanges, AfterViewInit, O
     if (accion.includes('CREATE') || accion.includes('INSERT') || accion.includes('CREAR')) {
       return {
         id: `audit-${item.audId}`,
-        titulo: 'Familia creada',
-        descripcion: 'La familia fue creada en el sistema.',
+        titulo: 'Matriz de riesgo creada',
+        descripcion: 'La matriz de riesgo fue creada en el sistema.',
         fecha: item.fecha,
         usuario,
         tono: 'green'
@@ -541,8 +541,8 @@ export class FamiliaDetalleModalComponent implements OnChanges, AfterViewInit, O
     if (accion.includes('ACTIV')) {
       return {
         id: `audit-${item.audId}`,
-        titulo: accion.includes('DES') ? 'Familia desactivada' : 'Familia activada',
-        descripcion: accion.includes('DES') ? 'La familia fue desactivada.' : 'La familia fue activada.',
+        titulo: accion.includes('DES') ? 'Matriz de riesgo desactivada' : 'Matriz de riesgo activada',
+        descripcion: accion.includes('DES') ? 'La matriz de riesgo fue desactivada.' : 'La matriz de riesgo fue activada.',
         fecha: item.fecha,
         usuario,
         tono: 'blue'
@@ -551,8 +551,8 @@ export class FamiliaDetalleModalComponent implements OnChanges, AfterViewInit, O
     if (accion.includes('UPDATE') || accion.includes('ACTUALIZ')) {
       return {
         id: `audit-${item.audId}`,
-        titulo: 'Familia actualizada',
-        descripcion: 'La información descriptiva de la familia fue actualizada.',
+        titulo: 'Matriz de riesgo actualizada',
+        descripcion: 'La información descriptiva de la matriz de riesgo fue actualizada.',
         fecha: item.fecha,
         usuario,
         tono: 'blue'

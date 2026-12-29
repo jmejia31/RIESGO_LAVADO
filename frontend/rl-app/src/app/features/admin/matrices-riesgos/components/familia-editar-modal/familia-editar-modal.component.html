@@ -13,14 +13,14 @@
         <div class="group relative shrink-0">
           <button type="button"
                   class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 shadow-sm transition-colors hover:border-ihss-200 hover:bg-ihss-50 hover:text-ihss-700 focus:outline-none focus:ring-2 focus:ring-ihss-500/30 disabled:cursor-not-allowed disabled:opacity-40"
-                  aria-label="Regresar a Familias de Formularios"
-                  title="Regresar a Familias de Formularios"
+                  aria-label="Regresar a Matrices de Riesgos"
+                  title="Regresar a Matrices de Riesgos"
                   [disabled]="guardando() || operando()"
                   data-ui-fam-edit-action="regresar"
                   (click)="solicitarCierre()">
             <app-action-icon action="back"></app-action-icon>
           </button>
-          <span class="pointer-events-none absolute left-0 top-full z-50 mt-2 whitespace-nowrap rounded-lg bg-gray-950 px-3 py-1.5 text-[11px] font-bold text-white opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" role="tooltip">Regresar a Familias de Formularios</span>
+          <span class="pointer-events-none absolute left-0 top-full z-50 mt-2 whitespace-nowrap rounded-lg bg-gray-950 px-3 py-1.5 text-[11px] font-bold text-white opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" role="tooltip">Regresar a Matrices de Riesgos</span>
         </div>
         <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-violet-100 text-violet-700 sm:h-14 sm:w-14" aria-hidden="true">
           <svg class="h-6 w-6 sm:h-7 sm:w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -29,16 +29,16 @@
           </svg>
         </span>
         <div class="min-w-0">
-          <h3 id="titulo-modal-editar-familia" class="text-xl font-bold tracking-tight text-gray-950 sm:text-2xl">Editar Familia de Formularios</h3>
+          <h3 id="titulo-modal-editar-familia" class="text-xl font-bold tracking-tight text-gray-950 sm:text-2xl">Editar Matriz de Riesgo</h3>
           <p class="mt-1 max-w-3xl text-xs leading-5 text-gray-500 sm:text-sm">
-            Solo puede editarse la información descriptiva de la familia. Las acciones de ciclo de vida se gestionan por separado.
+            Solo puede editarse la información descriptiva de la matriz de riesgo. Las acciones de ciclo de vida se gestionan por separado.
           </p>
         </div>
       </div>
       <div class="group relative ml-4 shrink-0">
         <button type="button"
                 class="inline-flex h-10 w-10 items-center justify-center rounded-xl text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-400/30 disabled:cursor-not-allowed disabled:opacity-40"
-                aria-label="Cerrar Editar Familia de Formularios"
+                aria-label="Cerrar Editar Matriz de Riesgo"
                 title="Cerrar ventana"
                 [disabled]="guardando() || operando()"
                 (click)="solicitarCierre()">
@@ -62,7 +62,7 @@
         <div class="flex min-h-[420px] items-center justify-center rounded-2xl border border-gray-200 bg-white" data-ui-fam-edit-state="loading">
           <div class="text-center">
             <svg class="mx-auto h-7 w-7 animate-spin text-ihss-700" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
-            <p class="mt-3 text-sm font-semibold text-gray-700">Cargando información autoritativa de la familia...</p>
+            <p class="mt-3 text-sm font-semibold text-gray-700">Cargando información autoritativa de la matriz de riesgo...</p>
           </div>
         </div>
       } @else if (noEncontrada()) {
@@ -70,9 +70,9 @@
           <span class="flex h-14 w-14 items-center justify-center rounded-full bg-amber-50 text-amber-600" aria-hidden="true">
             <svg class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M5.07 19h13.86a2 2 0 001.73-3L13.73 4a2 2 0 00-3.46 0L3.34 16a2 2 0 001.73 3z"/></svg>
           </span>
-          <h4 class="mt-4 text-lg font-bold text-gray-900">Familia no disponible</h4>
-          <p class="mt-1 max-w-md text-sm text-gray-500">No fue posible recuperar la familia solicitada. Puede haber sido eliminada o ya no estar disponible.</p>
-          <button type="button" class="mt-5 inline-flex h-9 w-9 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-700 hover:bg-gray-50" title="Reintentar carga de la familia" aria-label="Reintentar carga de la familia" (click)="reintentar()">
+          <h4 class="mt-4 text-lg font-bold text-gray-900">Matriz de riesgo no disponible</h4>
+          <p class="mt-1 max-w-md text-sm text-gray-500">No fue posible recuperar la matriz de riesgo solicitada. Puede haber sido eliminada o ya no estar disponible.</p>
+          <button type="button" class="mt-5 inline-flex h-9 w-9 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-700 hover:bg-gray-50" title="Reintentar carga de la matriz de riesgo" aria-label="Reintentar carga de la matriz de riesgo" (click)="reintentar()">
             <app-action-icon action="retry"></app-action-icon>
           </button>
         </div>
@@ -116,9 +116,9 @@
                        [class.border-gray-200]="!(nombreModel.invalid && nombreModel.touched)"
                        [disabled]="guardando() || operando() || !puedeGestionarFamilia()"
                        [(ngModel)]="nombre"
-                       placeholder="Nombre de la familia" />
+                       placeholder="Nombre de la matriz de riesgo" />
                 @if (nombreModel.touched && nombreModel.errors?.['required']) {
-                  <p class="mt-1 text-xs font-semibold text-red-600">Ingrese el nombre descriptivo de la familia.</p>
+                  <p class="mt-1 text-xs font-semibold text-red-600">Ingrese el nombre descriptivo de la matriz de riesgo.</p>
                 }
               </div>
 
@@ -134,7 +134,7 @@
                           class="w-full resize-y rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm leading-6 text-gray-900 shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-ihss-500/30 disabled:bg-gray-50 disabled:text-gray-500"
                           [disabled]="guardando() || operando() || !puedeGestionarFamilia()"
                           [(ngModel)]="descripcion"
-                          placeholder="Describa el propósito y alcance de esta familia."></textarea>
+                          placeholder="Describa el propósito y alcance de esta matriz de riesgo."></textarea>
               </div>
 
               <div class="flex items-start gap-3 rounded-xl border border-ihss-200 bg-ihss-50 px-4 py-3 text-xs leading-5 text-ihss-800">
@@ -200,43 +200,43 @@
                     <button type="button"
                             class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 shadow-sm transition-colors hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400 disabled:border-gray-200"
                             [disabled]="!puedeActivar()"
-                            aria-label="Activar familia"
-                            title="Activar familia"
+                            aria-label="Activar matriz de riesgo"
+                            title="Activar matriz de riesgo"
                             data-ui-fam-edit-action="activar"
                             (click)="confirmarActivar()">
             <app-action-icon action="activate"></app-action-icon>
           </button>
-                    <span class="pointer-events-none absolute bottom-full right-0 z-50 mb-2 whitespace-nowrap rounded-lg bg-gray-950 px-3 py-1.5 text-[11px] font-bold text-white opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" role="tooltip">Activar familia</span>
+                    <span class="pointer-events-none absolute bottom-full right-0 z-50 mb-2 whitespace-nowrap rounded-lg bg-gray-950 px-3 py-1.5 text-[11px] font-bold text-white opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" role="tooltip">Activar matriz de riesgo</span>
                   </div>
                   <div class="group relative">
                     <button type="button"
                             class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 text-amber-700 shadow-sm transition-colors hover:bg-amber-100 focus:outline-none focus:ring-2 focus:ring-amber-500/30 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400 disabled:border-gray-200"
                             [disabled]="!puedeDesactivar()"
-                            aria-label="Desactivar familia"
-                            title="Desactivar familia"
+                            aria-label="Desactivar matriz de riesgo"
+                            title="Desactivar matriz de riesgo"
                             data-ui-fam-edit-action="desactivar"
                             (click)="confirmarDesactivar()">
             <app-action-icon action="deactivate"></app-action-icon>
           </button>
-                    <span class="pointer-events-none absolute bottom-full right-0 z-50 mb-2 whitespace-nowrap rounded-lg bg-gray-950 px-3 py-1.5 text-[11px] font-bold text-white opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" role="tooltip">Desactivar familia</span>
+                    <span class="pointer-events-none absolute bottom-full right-0 z-50 mb-2 whitespace-nowrap rounded-lg bg-gray-950 px-3 py-1.5 text-[11px] font-bold text-white opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" role="tooltip">Desactivar matriz de riesgo</span>
                   </div>
                   <div class="group relative">
                     <button type="button"
                             class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-red-200 bg-red-50 text-red-600 shadow-sm transition-colors hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-red-500/30 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400 disabled:border-gray-200"
                             [disabled]="!puedeEliminar()"
-                            [attr.aria-label]="familia.totalVersiones > 0 ? 'Eliminar bloqueado: contiene versiones' : 'Eliminar familia'"
-                            [attr.title]="familia.totalVersiones > 0 ? 'Eliminar bloqueado: contiene versiones' : 'Eliminar familia'"
+                            [attr.aria-label]="familia.totalVersiones > 0 ? 'Eliminar bloqueado: contiene versiones' : 'Eliminar matriz de riesgo'"
+                            [attr.title]="familia.totalVersiones > 0 ? 'Eliminar bloqueado: contiene versiones' : 'Eliminar matriz de riesgo'"
                             data-ui-fam-edit-action="eliminar"
                             (click)="confirmarEliminar()">
                             <app-action-icon action="delete"></app-action-icon>
           </button>
-                    <span class="pointer-events-none absolute bottom-full right-0 z-50 mb-2 whitespace-nowrap rounded-lg bg-gray-950 px-3 py-1.5 text-[11px] font-bold text-white opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" role="tooltip">{{ familia.totalVersiones > 0 ? 'Eliminar bloqueado: contiene versiones' : 'Eliminar familia' }}</span>
+                    <span class="pointer-events-none absolute bottom-full right-0 z-50 mb-2 whitespace-nowrap rounded-lg bg-gray-950 px-3 py-1.5 text-[11px] font-bold text-white opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" role="tooltip">{{ familia.totalVersiones > 0 ? 'Eliminar bloqueado: contiene versiones' : 'Eliminar matriz de riesgo' }}</span>
                   </div>
                 </div>
               </div>
 
               @if (familia.famArchivada) {
-                <p class="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">Esta familia se encuentra archivada. Puede consultar su historial y versiones, pero deber&aacute; restaurarla y activarla antes de realizar nuevas operaciones administrativas permitidas.</p>
+                <p class="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">Esta matriz de riesgo se encuentra archivada. Puede consultar su historial y versiones, pero deber&aacute; restaurarla y activarla antes de realizar nuevas operaciones administrativas permitidas.</p>
               }
               @if (familia.famActivo && familia.tieneVersionVigente) {
                 <p class="mt-3 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-[11px] leading-4 text-amber-700">
@@ -247,13 +247,13 @@
               @if (familia.famPredeterminada) {
                 <p class="mt-3 flex items-start gap-2 rounded-lg bg-ihss-50 px-3 py-2 text-[11px] leading-4 text-ihss-800" data-ui-fam-edit="default-lock-reason">
                   <svg class="mt-0.5 h-3.5 w-3.5 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.7 2.8 5.7 6.3.9-4.6 4.4 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.4 6.3-.9L12 2.7Z"/></svg>
-                  <span>Establezca otra familia como predeterminada antes de desactivar esta familia.</span>
+                  <span>Establezca otra matriz de riesgo como predeterminada antes de desactivar esta matriz de riesgo.</span>
                 </p>
               }
               @if (familia.totalVersiones > 0) {
                 <p class="mt-3 flex items-start gap-2 rounded-lg bg-gray-50 px-3 py-2 text-[11px] leading-4 text-gray-500" data-ui-fam-edit="delete-lock-reason">
                   <svg class="mt-0.5 h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 11V8a4 4 0 10-8 0v3m-1 0h18v10H3V11z"/></svg>
-                  <span>La familia contiene versiones y no puede eliminarse.</span>
+                  <span>La matriz de riesgo contiene versiones y no puede eliminarse.</span>
                 </p>
               }
             </section>
@@ -265,8 +265,8 @@
     <div class="modal-footer-institutional px-5 py-4 sm:px-8">
       <button type="button"
               class="modal-action-icon modal-action-icon--neutral"
-              title="Regresar a Familias de Formularios"
-              aria-label="Regresar a Familias de Formularios"
+              title="Regresar a Matrices de Riesgos"
+              aria-label="Regresar a Matrices de Riesgos"
               [disabled]="guardando() || operando()"
               (click)="solicitarCierre()">
             <app-action-icon action="back"></app-action-icon>
@@ -274,8 +274,8 @@
       <button type="submit"
               class="modal-action-icon modal-action-icon--primary"
               [disabled]="!detalle() || guardando() || operando() || familiaForm.invalid || !hayCambios() || !puedeGestionarFamilia()"
-              title="Guardar cambios de la familia"
-              aria-label="Guardar cambios de la familia"
+              title="Guardar cambios de la matriz de riesgo"
+              aria-label="Guardar cambios de la matriz de riesgo"
               data-ui-fam-edit-action="guardar">
         <app-action-icon action="save" [loading]="guardando()"></app-action-icon>
           </button>

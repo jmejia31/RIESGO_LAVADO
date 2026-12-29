@@ -235,7 +235,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(encabezados).toEqual([
       'Evaluación',
       'Código de riesgo / riesgo inherente',
-      'Familia / Versión',
+      'Matriz de Riesgo / Versión',
       'Estado',
       'Fecha',
       'ACCIONES'
@@ -518,7 +518,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
 
     expect(fixture.nativeElement.querySelector('#panel-evaluaciones table')).toBeNull();
     expect(fixture.nativeElement.querySelector('#panel-evaluaciones [data-evaluaciones-state="empty"]')?.textContent)
-      .toContain('Esta familia no tiene un formulario publicado');
+      .toContain('Esta matriz de riesgo no tiene un formulario publicado');
 
     configurarContratoEvaluaciones(4, [{
       verId: 40,

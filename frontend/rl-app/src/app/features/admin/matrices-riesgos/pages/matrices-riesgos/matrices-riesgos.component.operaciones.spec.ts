@@ -359,7 +359,7 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
 
   it('rechaza crear una versión si el contexto de familia es inválido', () => {
     component.crearNuevaVersionDesdeDetalle({ famId: 0 } as never);
-    expect(component.error()).toContain('familia');
+    expect(component.error()).toContain('matriz de riesgo');
     expect(service['crearBorradorFormulario']).not.toHaveBeenCalled();
   });
 });

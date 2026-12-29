@@ -251,6 +251,6 @@ describe('MatricesRiesgosComponent — integración del renderer dinámico', () 
     fixture.detectChanges();
 
     expect(component.secciones()).toEqual([]);
-    expect(fixture.nativeElement.textContent).toContain('Seleccione una familia para cargar su formulario activo.');
+    expect(fixture.nativeElement.textContent).toContain('Seleccione una matriz de riesgo para cargar su formulario activo.');
   });
 });

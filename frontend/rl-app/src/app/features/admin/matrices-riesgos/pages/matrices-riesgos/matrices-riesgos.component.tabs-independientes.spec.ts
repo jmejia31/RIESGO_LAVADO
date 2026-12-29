@@ -292,7 +292,7 @@ describe('MatricesRiesgosComponent — pestañas y cargas independientes', () =>
     component.tab.set('plantillas');
     fixture.detectChanges();
     expect(kpis()).toHaveLength(1);
-    expect(kpis()[0].textContent).toContain('Total familias');
+    expect(kpis()[0].textContent).toContain('Total matrices');
     expect(kpis()[0].textContent).not.toContain('Total evaluaciones');
   });
 
@@ -458,7 +458,7 @@ describe('MatricesRiesgosComponent — pestañas y cargas independientes', () =>
     expect(acciones?.classList.contains('flex-nowrap')).toBe(true);
     const encabezados = Array.from(root.querySelectorAll('#panel-consolidado thead th')).map(th => th.textContent?.trim());
     expect(encabezados).toEqual([
-      'N.º', 'Código', 'Riesgo', 'Familia', 'Versión', 'Registrador',
+      'N.º', 'Código', 'Riesgo', 'Matriz de Riesgo', 'Versión', 'Registrador',
       'Fecha de registro', 'Estado', 'Acciones'
     ]);
     const fila = root.querySelector('#panel-consolidado tbody tr') as HTMLTableRowElement;

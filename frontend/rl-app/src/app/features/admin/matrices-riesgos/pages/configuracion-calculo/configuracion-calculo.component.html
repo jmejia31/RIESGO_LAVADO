@@ -533,7 +533,7 @@
                           @if (nombreUsoRecurso(usage); as nombre) { <strong>{{ nombre }}</strong> · }
                           v{{ usage.consumidorVersion }}
                           @if (usage.formularioVersion !== null && usage.formularioVersion !== undefined) { · v{{ usage.formularioVersion }} }
-                          @if (usage.familiaNombre && usage.consumidorTipo !== 'FORMULARIO') { · Familia {{ usage.familiaNombre }} }
+                          @if (usage.familiaNombre && usage.consumidorTipo !== 'FORMULARIO') { · Matriz de Riesgo {{ usage.familiaNombre }} }
                           @if (usage.campoNombre) { · Campo {{ usage.campoNombre }} }
                         </li>
                       }
@@ -670,7 +670,7 @@
                             <li class="rounded-lg bg-slate-50 px-3 py-2 text-xs">
                               @if (nombreUsoRecurso(uso); as nombre) { <strong>{{ nombre }}</strong> · }
                               v{{ uso.consumidorVersion }}
-                              @if (uso.familiaNombre) { · Familia {{ uso.familiaNombre }} }
+                              @if (uso.familiaNombre) { · Matriz de Riesgo {{ uso.familiaNombre }} }
                               @if (uso.campoNombre) { · Campo {{ uso.campoNombre }} }
                             </li>
                           }
@@ -710,7 +710,7 @@
                     <li class="rounded-lg bg-slate-50 px-3 py-2 text-xs">
                       @if (nombreUsoRecurso(uso); as nombre) { <strong>{{ nombre }}</strong> · }
                       v{{ uso.formularioVersion ?? uso.consumidorVersion }}
-                      @if (uso.familiaNombre && uso.consumidorTipo !== 'FORMULARIO') { · Familia {{ uso.familiaNombre }} }
+                      @if (uso.familiaNombre && uso.consumidorTipo !== 'FORMULARIO') { · Matriz de Riesgo {{ uso.familiaNombre }} }
                       @if (uso.campoNombre) { · Campo {{ uso.campoNombre }} }
                     </li>
                   }

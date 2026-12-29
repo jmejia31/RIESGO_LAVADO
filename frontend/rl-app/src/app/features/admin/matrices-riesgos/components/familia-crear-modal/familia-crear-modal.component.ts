@@ -98,7 +98,7 @@ export class FamiliaCrearModalComponent implements AfterViewInit, OnDestroy {
     this.error.set(null);
 
     if (!this.codigo) {
-      this.error.set('El código de la familia es obligatorio.');
+      this.error.set('El código de la matriz de riesgo es obligatorio.');
       return;
     }
     if (this.codigo.length > 50) {
@@ -106,7 +106,7 @@ export class FamiliaCrearModalComponent implements AfterViewInit, OnDestroy {
       return;
     }
     if (!this.nombre) {
-      this.error.set('El nombre de la familia es obligatorio.');
+      this.error.set('El nombre de la matriz de riesgo es obligatorio.');
       return;
     }
     if (this.nombre.length > 150) {
@@ -119,8 +119,8 @@ export class FamiliaCrearModalComponent implements AfterViewInit, OnDestroy {
     }
 
     const confirmado = await this.confirmation.confirm({
-      title: 'Guardar nueva familia',
-      message: `Se registrará la familia ${this.codigo} - ${this.nombre}.`,
+      title: 'Guardar nueva matriz de riesgo',
+      message: `Se registrará la matriz de riesgo ${this.codigo} - ${this.nombre}.`,
       confirmLabel: 'Sí, guardar',
       cancelLabel: 'Cancelar',
       confirmIcon: 'save',
@@ -144,7 +144,7 @@ export class FamiliaCrearModalComponent implements AfterViewInit, OnDestroy {
         this.guardando.set(false);
         this.error.set(this.obtenerMensajeError(
           error,
-          'No se pudo crear la familia. Verifique el código y los datos ingresados.'
+          'No se pudo crear la matriz de riesgo. Verifique el código y los datos ingresados.'
         ));
       }
     });
@@ -165,7 +165,7 @@ export class FamiliaCrearModalComponent implements AfterViewInit, OnDestroy {
       || respuesta?.error?.mensaje
       || errorValidacion
       || (respuesta?.error?.title === 'One or more validation errors occurred.'
-        ? 'Los datos de la familia contienen errores de validación.'
+        ? 'Los datos de la matriz de riesgo contienen errores de validación.'
         : respuesta?.error?.title)
       || mensaje;
     return mensajeUsuarioSeguro(detalle, mensaje);
