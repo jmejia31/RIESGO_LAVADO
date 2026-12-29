@@ -1,3 +1,14 @@
+# ESTADO VIGENTE — ANTIG — Limpieza UAT Nivel 5 en Oracle Institucional `HIHSS` COMPLETADA (`POSTCHECK=PASS`, 2026-12-29 14:52 -06:00)
+
+- **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: NO AUTORIZADO`**. Rama `desarrollo`.
+- **Limpieza UAT Nivel 5 en `HIHSS / RIESGO_LAVADO`:** **COMPLETADA AL 100 % — `0` INCIDENCIAS**.
+  - Eliminadas las `38` filas UAT pendientes (`UAT_N5_FORMULA_01` ID 41, `UAT_N5_FORMULA_02` ID 42, `UAT_N5_FUNCION_01` ID 41, `UAT_N5_PARAMETRO_01` ID 21 + `10` publicaciones + `6` pins + versiones y argumentos) mediante `02_procedimiento_limpieza_uat_n5_hihss.sql`, sumándose a las `41` filas ya eliminadas de `UAT_N5_CATALOGO_01` (`79/79` filas UAT eliminadas en total).
+  - **Conteos institucionales certificados (`04_postcheck_uat_n5_hihss.sql` = `PASS`):** `34` fórmulas (`34` versiones), `10` funciones (`10` versiones, `18` argumentos), `3` parámetros (`3` versiones), `15` catálogos (`130` elementos, `20` revisiones), `47` publicaciones, `81` pins, `1` regla de cálculo; `0` matrices/formularios/versiones/evaluaciones/riesgos; `0` UAT restantes; `0` huérfanos.
+  - **Controles de BD:** `TRG_RL_MR_CALC_PIN_IMM=ENABLED`, `TRG_RL_MR_CALC_PUB_IMM=ENABLED`, `DISABLED_CONSTRAINTS=0`, `DISABLED_TRIGGERS=0`.
+- **Punto de continuación:** Sistema `HIHSS / RIESGO_LAVADO` limpio de datos operativos y recursos UAT Nivel 5, con bibliotecas administrativas institucionales intactas e independientes de matrices. Esperando instrucciones del propietario (`P16: NO AUTORIZADO`).
+
+---
+
 # ESTADO VIGENTE — ANTIG — Independencia de Bibliotecas de Cálculo sin Matrices + Limpieza Parcial Segura UAT N5 (2026-12-29 14:21 -06:00)
 
 - **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: NO AUTORIZADO`**. Rama `desarrollo`.

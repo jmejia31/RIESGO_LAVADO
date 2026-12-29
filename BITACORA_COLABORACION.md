@@ -1,3 +1,13 @@
+# 2026-12-29 14:52 -06:00 — ANTIG — Ejecución Definitiva Autorizada: Limpieza Completa UAT Nivel 5 en Oracle Institucional `HIHSS` (`38` filas eliminadas, `POSTCHECK=PASS`)
+
+- **Autorización y ventana:** Ejecución autorizada expresamente por `jmejia31` en ventana exclusiva sin escrituras concurrentes (únicamente `jmejia31` y DBA institucional conectados). Sin cambios de código ni modificación de otros esquemas. **`P15: CERRADO — PASS`** (intacto) | **`P16: NO AUTORIZADO`**.
+- **Verificación SHA-256 previa (`SHA256_PRECHECK=ALL_5_MATCH`):** respaldo `respaldo_uat_n5_hihss_20261229.json` (`6141BC66FD4356031AEF7252700C3A0F1C9B648DDED1EAED1F492CA05470E483`) y los 4 scripts en `database_custodia_local/Procedimientos/Limpieza-UAT-N5-HIHSS-20261229/` verificados antes de ejecutar.
+- **Secuencia ejecutada en `HIHSS / RIESGO_LAVADO`:**
+  1. `01_precheck_uat_n5_hihss.sql`: `PRECHECK_UAT_N5=PASS | TARGET=HIHSS/RIESGO_LAVADO | UAT_ROWS=38 | CROSS_REFS=0 | TRIGGERS_ENABLED=2 | OP_ROWS=0`.
+  2. `02_procedimiento_limpieza_uat_n5_hihss.sql` (única ejecución): `LIMPIEZA_UAT_N5=SUCCESS | TOTAL_DELETED=38 | TRIGGERS_ENABLED=2`. Eliminados `UAT_N5_FORMULA_01` (`FOR_ID=41`), `UAT_N5_FORMULA_02` (`FOR_ID=42`), `UAT_N5_FUNCION_01` (`FUN_ID=41`), `UAT_N5_PARAMETRO_01` (`PAC_ID=21`) y sus `34` registros dependientes (`6` pins, `10` publicaciones, `4` argumentos, `4` versiones función, `6` versiones fórmula, `4` versiones parámetro).
+  3. `04_postcheck_uat_n5_hihss.sql`: `POSTCHECK_UAT_N5=PASS | FOR=34 FUN=10 PAR=3 CAT=15 PUB=47 PIN=81 | UAT_REM=0 ORPHANS=0 DIS_CONS=0 DIS_TRG=0 IMM_ON=2 OP_ROWS=0`.
+- **Triggers y restricciones finales:** `TRG_RL_MR_CALC_PIN_IMM=ENABLED`, `TRG_RL_MR_CALC_PUB_IMM=ENABLED`, `DISABLED_CONSTRAINTS=0`, `DISABLED_TRIGGERS=0`, `0` incidencias.
+
 # 2026-12-29 14:21 -06:00 — ANTIG — Corrección Puntual: Independencia de Bibliotecas de Cálculo sin Matrices + Limpieza UAT N5 en Oracle `HIHSS`
 
 - **Gobierno y alcance:** Intervención puntual autorizada por `jmejia31`. **`P15: CERRADO — PASS`** (intacto) | **`P16: NO AUTORIZADO`**. Rama `desarrollo`.
