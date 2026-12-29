@@ -36,7 +36,7 @@
   --ihss-on-900-rgb: 255 255 255;
   --ihss-950-rgb: 18 35 83;
   --ihss-on-950-rgb: 255 255 255;
-  --modal-viewport-gap: 1.5rem;   /* SeparaciÃ³n institucional uniforme respecto al viewport */
+  --modal-viewport-gap: 1.5rem;   /* Separación institucional uniforme respecto al viewport */
   --modal-size-lg-max-width: 64rem;
   --modal-close-control-size: 2.75rem;
   --modal-close-icon-size: 1.25rem;
@@ -133,7 +133,7 @@
     box-shadow: 0 1px 2px rgb(15 23 42 / 0.035);
   }
 
-  /* B05: contenido tÃ©cnico largo debe envolver, nunca ocultarse ni truncarse. */
+  /* B05: contenido técnico largo debe envolver, nunca ocultarse ni truncarse. */
   .form-builder-long-content {
     min-width: 0;
     max-width: 100%;
@@ -143,10 +143,10 @@
   }
   /* ==========================================================================
      SISTEMA INSTITUCIONAL DE MODALES Y OVERLAYS (SGRLA-IHSS)
-     Ãšnica fuente de verdad canÃ³nica para geometrÃ­a, backdrop, tarjeta y variantes
+     Única fuente de verdad canónica para geometría, backdrop, tarjeta y variantes
      ========================================================================== */
 
-  /* 1. OVERLAY CANÃ“NICO (Para <div> y <dialog>) */
+  /* 1. OVERLAY CANÓNICO (Para <div> y <dialog>) */
   .modal-backdrop-overlay,
   dialog.modal-backdrop-overlay {
     position: fixed !important;
@@ -445,7 +445,7 @@
 
   /*
    * CONTROL DE CIERRE INSTITUCIONAL
-   * Maestro Ãºnico de las X de cierre del shell modal. No altera los cierres
+   * Maestro único de las X de cierre del shell modal. No altera los cierres
    * de alertas o mensajes que viven dentro del cuerpo del modal.
    */
   :where(
@@ -566,7 +566,7 @@
 ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 
 /* Vista previa institucional: la tabla conserva su ancho y deja la barra horizontal
-   visible en la base del Ã¡rea desplazable para reportes con muchas columnas. */
+   visible en la base del área desplazable para reportes con muchas columnas. */
 .report-preview-table-scroll {
   overscroll-behavior-inline: contain;
   scrollbar-width: none;
@@ -596,7 +596,7 @@
   min-width: 100%;
 }
 
-/* Animaciones para la LÃ­nea de Tiempo Visual */
+/* Animaciones para la Línea de Tiempo Visual */
 @keyframes shimmer {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(100%); }
@@ -632,7 +632,7 @@
 }
 
 /*
- * NeutralizaciÃ³n de stacking context de aside y header cuando cualquier modal estÃ¡ activo.
+ * Neutralización de stacking context de aside y header cuando cualquier modal está activo.
  * Garantiza que el overlay cubra el 100% de la ventana sin que el header superior o aside queden sobre el backdrop.
  */
 body:has([role="dialog"][aria-modal="true"]),
@@ -673,7 +673,7 @@ dialog.modal-backdrop-overlay {
 }
 
 /*
- * Variantes de tamaÃ±o institucional de la tarjeta del modal.
+ * Variantes de tamaño institucional de la tarjeta del modal.
  */
 .modal-size-sm {
   width: 100% !important;
@@ -701,7 +701,7 @@ dialog.modal-backdrop-overlay {
   height: min(calc(100dvh - 28px), 1100px) !important;
 }
 
-/* Las variantes conservan su semÃ¡ntica y se adaptan al espacio fÃ­sico real. */
+/* Las variantes conservan su semántica y se adaptan al espacio físico real. */
 .modal-size-sm,
 .modal-size-md,
 .modal-size-lg,
@@ -796,7 +796,7 @@ dialog.modal-backdrop-overlay {
   min-width: max-content;
 }
 
-/* Identidad dinÃ¡mica para controles del constructor de cÃ¡lculos. */
+/* Identidad dinámica para controles del constructor de cálculos. */
 .config-global-toolbar .config-toggle input { accent-color: rgb(var(--ihss-600-rgb)); }
 .calculation-workspace input:focus,
 .calculation-workspace select:focus,
@@ -838,9 +838,9 @@ dialog.modal-backdrop-overlay {
 }
 
 /*
- * B01: contrato institucional Ãºnico para navegaciÃ³n y selecciÃ³n.
- * Las variantes cambian Ãºnicamente geometrÃ­a; identidad, tipografÃ­a y estados
- * consumen siempre los tokens dinÃ¡micos del tema.
+ * B01: contrato institucional único para navegación y selección.
+ * Las variantes cambian únicamente geometría; identidad, tipografía y estados
+ * consumen siempre los tokens dinámicos del tema.
  */
 .institutional-selection {
   --institutional-selection-active-rgb: var(--ihss-selection-active-rgb, 30 58 138);
