@@ -92,3 +92,33 @@
   - Frontend (`matrices-riesgos-monitoreo-operativo.component.spec.ts`, Vitest + ESLint): **34/34 PASS, 0 FAIL, 0 SKIP**, ESLint **0 errores**.
 - **Acción recomendada para rectificación del dato en evaluación `#119`:** Al confirmarse que `Prueba para la certificación2. Certificación de Evaluaciones v2` es el valor literal almacenado en `RL_MR_AUTOMONITOREO` (`MON_ID = 7`), no se edita Oracle ni se insertan separadores artificiales por código. Si el propietario desea corregirlo en la evaluación `#119`, basta editar y guardar los campos `Observaciones del Área` y `Observaciones UGR` desde **Editar Evaluación #119** con el texto/saltos de línea deseados (o autorizar explícitamente una rectificación de datos).
 - **Estado:** **`STATUS=BLOCKED_EVIDENCE`**, **`P15-R1=ACEPTADO_VISUALMENTE`**, **`P15_CLOSED=NO`**, **`NEXT_POINT=NOT_AUTHORIZED`**.
+
+---
+
+## 5. Cierre Administrativo y Documental Definitivo de P15 (`2026-12-29 13:47 -06:00`)
+
+- **Estado formal autorizado por el propietario (`jmejia31`):** **`P15: CERRADO — PASS`**
+- **Siguiente punto (`P16`):** **`NO AUTORIZADO`** (pendiente de autorización expresa del propietario)
+- **SHA de código certificado (`SOURCE_CODE_SHA`):** `18d3794be912892b55204ca162e514249efe8136`
+- **Quality Gate integral certificado (`workflow_dispatch` sobre `desarrollo`):** [52595604172](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52595604172) — **`completed / success`** (**`58/58 PASS, 0 FAIL, 0 SKIP`**; `Detect CI scope`: `3 PASS, 0 FAIL, 4 SKIP`; `SECURITY_SCAN=PASS`).
+
+### 5.1 Matriz definitiva de criterios de aceptación de P15
+
+| ID | Criterio original de P15 | Evidencia final consolidada | Estado |
+|---|---|---|---|
+| **P15-C1** | Actividades (`42`) y Cantidad (`43`) trazadas a `RL_MR_ACTIVIDADES`; `"Sin actividades registradas"` y `0` sin inventar filas | `f5afba0b` → `18d3794b`; Quality Gate **`52595604172`** (`58/58 PASS`); aprobación visual expresa del propietario (`P15-R1=PASS`) | **PASS** |
+| **P15-C2** | Presentación legible de planes en VER, Consolidadas, PDF y XLSX sin JSON técnico ni numeración duplicada | `f9d55a02` → `18d3794b`; Quality Gate **`52595604172`** (`58/58 PASS`); validación visual del propietario | **PASS** |
+| **P15-C3** | Normalización visual de coma flotante (`0.3` / `0.5`) en salidas sin alterar fórmulas ni persistencia | `f9d55a02` → `18d3794b`; Quality Gate **`52595604172`** (`58/58 PASS`) | **PASS** |
+| **P15-C4 / CP01–CP18** | Generalización dinámica (9/10/15/20/82/150 campos, históricos, homónimos, filtros, relaciones, seguridad y regresiones) | `DynamicFormGeneralizationTests` + suite integral backend/XE/Angular/E2E/PDF/XLSX en Quality Gate **`52595604172`** (`58/58 PASS`, `SECURITY_SCAN=PASS`) | **PASS** |
+| **CP19 / P15-C5** | Quality Gate completo `SUCCESS` sobre el SHA exacto final en `origin/desarrollo` | Quality Gate **`52595604172`** — **`SUCCESS` (58/58 PASS)** sobre `18d3794be912892b55204ca162e514249efe8136` | **PASS** |
+| **P15-R2 / Caso #119** | Evaluación histórica `#119` (`hpprod1`) | Exclusión definitiva autorizada por el propietario (ausente en `HIHSS`; no se recupera, migra ni bloquea cierre) | **NO APLICA** |
+| **CP20** | UAT integral inicio-fin del propietario | Reservado formalmente a **P16/P17** según Issue #66 | **NO APLICA** |
+
+### 5.2 Auditorías Oracle institucional `HIHSS` y cierre de incidencias integradas
+- **Conexión institucional verificada:** `HIHSS` (`exd01-scan.corp.ihss.hn:1521`, esquema `RIESGO_LAVADO`, perfil `PRODUCTION`), sin retorno a `hpprod1` ni Oracle XE.
+- **Recuperación de autenticación y resincronización de 7 secuencias en `HIHSS` (CERO DDL, cero DML, verificadas en RAC `HIHSS1`/`HIHSS2`):** `SEQ_RL_REFRESH_TOKENS` (`1540`), `SEQ_RL_AUDITORIA` (`4444`), `SEQ_RL_MR_VERSIONES` (`167`), `SEQ_RL_MR_FLUJOS` (`81`), `SEQ_RL_MR_CONTROLES` (`10053`), `SEQ_RL_MODULOS` (`11`), `SEQ_RL_ROLES` (`4`); `INCREMENT_BY=1`, `CACHE_SIZE=0`, `ALL_ROWS_UNCHANGED=True`.
+- **Auditoría estructural `hpprod1` vs `HIHSS`:** **46/46 tablas**, **423/423 columnas**, **201/201 restricciones**, **120/120 índices**, **40/40 definiciones de secuencias** y **2/2 triggers** semánticamente idénticos (`0` DDL requeridos).
+- **Incidencia HTTP 500 / `ORA-01031` en vistas institucionales (`RESUELTA — PASS`):** `DNP_IHSS.V_SOCIOS_REPRESENTANTES` y `DNP_IHSS.V_EMPLEADOS_IHSS_PLANILLAS` verificadas con `SELECT` directo (`GRANTABLE=NO`) y aprobadas visualmente por el propietario en **Coincidencias Patrono** y **Monitoreo de Listas**, sin modificar código ni datos institucionales.
+- **Auditoría integral de dependencias externas en `HIHSS`:** **19/19 objetos externos operativos** (`11` tablas + `4` vistas + `1` secuencia en `DNP_IHSS`; `3` tablas en `MMATAMOROS`), **0 errores Oracle**, **0 DBLINKs**, **0 funciones/procedimientos/paquetes externos**, **0 intervenciones del DBA pendientes**.
+- **Observaciones técnicas vigentes:** las 10 secuencias con `CACHE_SIZE=20` no presentan desincronización demostrada (`LAST_NUMBER > MAX(ID)`); los 45 sinónimos privados institucionales creados por el DBA se conservan intactos.
+- **Integridad del cierre documental:** este cierre no altera el código certificado (`18d3794b`), configuraciones ni Oracle `HIHSS`.

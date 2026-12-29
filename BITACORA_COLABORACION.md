@@ -1,3 +1,13 @@
+# 2026-12-29 13:47 -06:00 — ANTIG — Issue #66 P15: Cierre Administrativo y Documental Definitivo (`P15: CERRADO — PASS`, Gate 52595604172 VERDE)
+
+- **Aprobación expresa del propietario (`jmejia31`):** **PASS — Cierre definitivo de P15 autorizado** (sin iniciar `P16`). Rama `desarrollo`.
+- **SHA de código certificado (`SOURCE_CODE_SHA`):** `18d3794be912892b55204ca162e514249efe8136` (sin modificaciones funcionales ni de configuración en este cierre).
+- **Quality Gate integral certificado (`workflow_dispatch`):** [52595604172](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52595604172) — **`completed / success`** (**`58/58 PASS, 0 FAIL, 0 SKIP`**; `Detect CI scope`: `3 PASS, 0 FAIL, 4 SKIP`; `SECURITY_SCAN=PASS`).
+- **Criterios consolidados:** `P15-C1` a `P15-C5` y `CP01–CP19` en **`PASS`**; exclusiones formalmente autorizadas (`NO APLICA`): evaluación histórica `#119` (`hpprod1`, ausente en `HIHSS`) y `CP20` (reservado para `P16/P17`).
+- **Auditorías e incidencias Oracle `HIHSS` cerradas e integradas:** conexión exclusiva `HIHSS` (`RIESGO_LAVADO`, `PRODUCTION`), autenticación recuperada, 7 secuencias resincronizadas CERO DDL verificadas en RAC (`HIHSS1`/`HIHSS2`), auditoría estructural 46/46 tablas y 423/423 columnas (0 DDL requeridos), incidencia HTTP 500 / `ORA-01031` en `DNP_IHSS.V_SOCIOS_REPRESENTANTES` y `DNP_IHSS.V_EMPLEADOS_IHSS_PLANILLAS` resuelta y aprobada visualmente (`PASS`), auditoría de dependencias externas **19/19 operativas (0 errores, 0 DBLINKs, 0 intervenciones DBA pendientes)**, 10 secuencias `CACHE=20` sin desincronización y 45 sinónimos institucionales preservados.
+- **Expediente actualizado:** [`ISSUE-66-P15-ACTIVIDADES-PRESENTACION-PRECISION-2026-12-29.md`](docs/certificaciones/ISSUE-66-P15-ACTIVIDADES-PRESENTACION-PRECISION-2026-12-29.md) (sección 5).
+- **Estado final autorizado:** **`P15: CERRADO — PASS`** | **`P16: NO AUTORIZADO`**.
+
 # 2026-12-29 11:10 -06:00 — ANTIG — Issue #66 P15-R2: Dictamen forense `BLOCKED_EVIDENCE` en Observaciones Área/UGR + pruebas focales PASS
 
 - **Orden ejecutada:** [comentario 8193209227](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8193209227). Rama `desarrollo`.

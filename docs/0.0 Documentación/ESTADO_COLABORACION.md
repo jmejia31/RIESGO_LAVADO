@@ -1,3 +1,15 @@
+# ESTADO VIGENTE — ANTIG — Issue #66 P15: CERRADO — PASS (2026-12-29 13:47 -06:00)
+
+- **Estado formal de P15:** **`P15: CERRADO — PASS`** (aprobación expresa del propietario `jmejia31`). Rama `desarrollo`.
+- **`SOURCE_CODE_SHA` certificado:** `18d3794be912892b55204ca162e514249efe8136` (sin cambios funcionales en el cierre documental).
+- **Quality Gate final certificado (`workflow_dispatch`):** [52595604172](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52595604172) — **`completed / success`** (**`58/58 PASS, 0 FAIL, 0 SKIP`**; `SECURITY_SCAN=PASS`).
+- **Criterios:** `P15-C1` a `P15-C5` y `CP01–CP19` = **`PASS`**. Exclusiones autorizadas (`NO APLICA`): evaluación histórica `#119` (`hpprod1`, ausente en `HIHSS`) y `CP20` (reservado para `P16/P17`).
+- **Oracle institucional `HIHSS` (`RIESGO_LAVADO`, `PRODUCTION`):** conexión exclusiva verificada, autenticación recuperada, 7 secuencias resincronizadas CERO DDL en RAC (`HIHSS1`/`HIHSS2`), auditoría estructural 46/46 tablas y 423/423 columnas (0 DDL requeridos), incidencia de vistas `DNP_IHSS.V_SOCIOS_REPRESENTANTES` y `DNP_IHSS.V_EMPLEADOS_IHSS_PLANILLAS` resuelta y aprobada visualmente (`PASS`), auditoría integral de dependencias externas **19/19 operativas (0 errores, 0 DBLINKs, 0 intervenciones DBA pendientes)**, 10 secuencias con `CACHE=20` sin desincronización y 45 sinónimos institucionales preservados.
+- **Expediente de cierre:** [`ISSUE-66-P15-ACTIVIDADES-PRESENTACION-PRECISION-2026-12-29.md`](../certificaciones/ISSUE-66-P15-ACTIVIDADES-PRESENTACION-PRECISION-2026-12-29.md) (sección 5).
+- **Punto de continuación:** **`P15: CERRADO — PASS`**. **`P16: NO AUTORIZADO`** (esperando autorización expresa del propietario para iniciar P16).
+
+---
+
 # ESTADO VIGENTE — ANTIG — Issue #66 P15-R2: Dictamen forense `BLOCKED_EVIDENCE` en Observaciones Área/UGR (2026-12-29 11:10 -06:00)
 
 - **Orden vigente:** [8193209227](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8193209227). Rama `desarrollo`.
