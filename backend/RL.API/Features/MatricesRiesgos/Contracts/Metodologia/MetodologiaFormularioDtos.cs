@@ -21,6 +21,7 @@ public sealed class SeccionFormularioDto
     public string Clave { get; set; } = string.Empty;
     public string Titulo { get; set; } = string.Empty;
     public int Orden { get; set; }
+    public int? ColumnasPorFila { get; set; }
     public IReadOnlyList<CampoFormularioDto> Campos { get; set; } = Array.Empty<CampoFormularioDto>();
 }
 
@@ -34,6 +35,7 @@ public sealed class CampoFormularioDto
     public bool PermiteValorManual { get; set; }
     public bool Obligatorio { get; set; }
     public bool SoloLectura { get; set; }
+    public int? AnchoColumnas { get; set; }
 }
 
 public sealed class CatalogoMatricesDto

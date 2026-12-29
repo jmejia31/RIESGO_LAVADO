@@ -4563,7 +4563,8 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                                 ?? LeerTextoNullable(campoElement, "catalogoCodigo"),
                             PermiteValorManual = LeerBooleano(campoElement, "permiteValorManual", false),
                             Obligatorio = LeerBooleano(campoElement, "obligatorio", false),
-                            SoloLectura = LeerBooleano(campoElement, "soloLectura", false)
+                            SoloLectura = LeerBooleano(campoElement, "soloLectura", false),
+                            AnchoColumnas = LeerEnteroEnRangoNullable(campoElement, 1, 4, "anchoColumnas", "ancho", "width")
                         });
                     }
                 }
@@ -4573,6 +4574,7 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
                     Clave = LeerTexto(seccionElement, "clave", LeerTexto(seccionElement, "id", $"seccion_{indiceSeccion}")),
                     Titulo = LeerTexto(seccionElement, "titulo", $"Sección {indiceSeccion}"),
                     Orden = LeerEntero(seccionElement, "orden", indiceSeccion),
+                    ColumnasPorFila = LeerEnteroEnRangoNullable(seccionElement, 1, 4, "columnasPorFila", "columnas", "columns"),
                     Campos = campos
                 });
             }
@@ -5373,6 +5375,28 @@ public sealed class MatricesRiesgosRepository : IMatricesRiesgosRepository
             && value.TryGetInt32(out int numero)
                 ? numero
                 : predeterminado;
+    }
+
+    private static int? LeerEnteroEnRangoNullable(JsonElement element, int minimo, int maximo, params string[] propiedades)
+    {
+        foreach (string propiedad in propiedades)
+        {
+            if (TryGetPropertyIgnoreCase(element, propiedad, out JsonElement value))
+            {
+                if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int numero))
+                {
+                    return Math.Clamp(numero, minimo, maximo);
+                }
+
+                if (value.ValueKind == JsonValueKind.String
+                    && int.TryParse(value.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int textoNumero))
+                {
+                    return Math.Clamp(textoNumero, minimo, maximo);
+                }
+            }
+        }
+
+        return null;
     }
 
     private static long? LeerLongNullable(JsonElement element, string propiedad)

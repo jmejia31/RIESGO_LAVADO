@@ -97,6 +97,14 @@ public sealed class DynamicEvaluationProjectionMapper
                 secDesc = TextoVisibleUtf8Normalizer.Normalizar(secDesc);
             }
 
+            int columnasPorFila = Math.Clamp(
+                ReadInt(secEl, "columnasPorFila")
+                ?? ReadInt(secEl, "columnas")
+                ?? ReadInt(secEl, "columns")
+                ?? 2,
+                1,
+                4);
+
             var campos = new List<DynamicEvaluationFieldDto>();
             if (TryGetPropertyCI(secEl, "campos", out JsonElement camposEl) && camposEl.ValueKind == JsonValueKind.Array)
             {
@@ -113,6 +121,7 @@ public sealed class DynamicEvaluationProjectionMapper
                     DynamicEvaluationFieldDto field = MapField(
                         campoEl,
                         fieldIndex,
+                        columnasPorFila,
                         capturedByKey,
                         calculatedByKey,
                         catalogsByCode);
@@ -126,7 +135,10 @@ public sealed class DynamicEvaluationProjectionMapper
             }
 
             campos.Sort((a, b) => a.Orden.CompareTo(b.Orden));
-            secciones.Add(new DynamicEvaluationSectionDto(seccionId, secOrden, secTitulo, secDesc, campos));
+            secciones.Add(new DynamicEvaluationSectionDto(seccionId, secOrden, secTitulo, secDesc, campos)
+            {
+                ColumnasPorFila = columnasPorFila
+            });
         }
 
         secciones.Sort((a, b) => a.Orden.CompareTo(b.Orden));
@@ -252,10 +264,18 @@ public sealed class DynamicEvaluationProjectionMapper
     private static DynamicEvaluationFieldDto MapField(
         JsonElement campoEl,
         int fallbackOrder,
+        int sectionColumns,
         Dictionary<string, JsonElement> capturedByKey,
         Dictionary<string, JsonElement> calculatedByKey,
         Dictionary<string, HistoricalCatalog> catalogsByCode)
     {
+        int anchoColumnas = Math.Clamp(
+            ReadInt(campoEl, "anchoColumnas")
+            ?? ReadInt(campoEl, "ancho")
+            ?? ReadInt(campoEl, "width")
+            ?? 1,
+            1,
+            Math.Clamp(sectionColumns, 1, 4));
         string clave = ReadString(campoEl, "clave") ?? ReadString(campoEl, "key") ?? ReadString(campoEl, "id")
             ?? throw new DynamicEvaluationProjectionException("Un campo de la definición histórica carece de clave estable.");
         string campoId = ReadString(campoEl, "id") ?? clave;
@@ -332,7 +352,10 @@ public sealed class DynamicEvaluationProjectionMapper
                 Estado: "NOT_APPLICABLE",
                 CatalogoCodigo: catalog?.Codigo ?? catalogoCodigo,
                 CatalogoRevisionId: catalog?.RevisionId,
-                CatalogoNombre: catalog?.Nombre);
+                CatalogoNombre: catalog?.Nombre)
+            {
+                AnchoColumnas = anchoColumnas
+            };
         }
 
         if (!hasRawValue)
@@ -356,7 +379,10 @@ public sealed class DynamicEvaluationProjectionMapper
                 Estado: absentState,
                 CatalogoCodigo: catalog?.Codigo ?? catalogoCodigo,
                 CatalogoRevisionId: catalog?.RevisionId,
-                CatalogoNombre: catalog?.Nombre);
+                CatalogoNombre: catalog?.Nombre)
+            {
+                AnchoColumnas = anchoColumnas
+            };
         }
 
         (object? typedValue, string? displayValue, string state) = ResolveValueAndState(
@@ -387,7 +413,10 @@ public sealed class DynamicEvaluationProjectionMapper
             Estado: state,
             CatalogoCodigo: catalog?.Codigo ?? catalogoCodigo,
             CatalogoRevisionId: catalog?.RevisionId,
-            CatalogoNombre: catalog?.Nombre);
+            CatalogoNombre: catalog?.Nombre)
+        {
+            AnchoColumnas = anchoColumnas
+        };
     }
 
     private static string FormatNumericDisplay(object numeric, bool esPorcentajeCanonico)

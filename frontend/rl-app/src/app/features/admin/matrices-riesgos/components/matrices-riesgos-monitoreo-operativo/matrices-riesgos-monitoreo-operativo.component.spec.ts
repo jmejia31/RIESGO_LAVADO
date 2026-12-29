@@ -575,4 +575,17 @@ describe('MatricesRiesgosMonitoreoOperativoComponent', () => {
     expect(etp?.valor).toBe('90%');
     expect(vrr?.valor).toBe('1');
   });
+
+  it('respeta dinámicamente 1, 2, 3 y 4 columnas por sección y spans en vista detalle/consolidado', () => {
+    const detailFixture = TestBed.createComponent(EvaluacionDetalleDinamicoComponent);
+    const comp = detailFixture.componentInstance;
+    expect(comp.clasesGridSeccion(1)).toBe('grid grid-cols-1 gap-3');
+    expect(comp.clasesGridSeccion(2)).toBe('grid grid-cols-1 gap-3 md:grid-cols-2');
+    expect(comp.clasesGridSeccion(3)).toBe('grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3');
+    expect(comp.clasesGridSeccion(4)).toBe('grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4');
+    expect(comp.clasesSpanCampo(2, 3)).toBe('md:col-span-2');
+    expect(comp.clasesSpanCampo(3, 3)).toBe('md:col-span-2 lg:col-span-3');
+    expect(comp.clasesSpanCampo(4, 4)).toBe('md:col-span-2 xl:col-span-4');
+    expect(comp.clasesSpanCampo(4, 1)).toBe('');
+  });
 });

@@ -18,14 +18,20 @@ public sealed record DynamicEvaluationFieldDto(
     string Estado,
     string? CatalogoCodigo,
     long? CatalogoRevisionId,
-    string? CatalogoNombre);
+    string? CatalogoNombre)
+{
+    public int AnchoColumnas { get; init; } = 1;
+}
 
 public sealed record DynamicEvaluationSectionDto(
     string SeccionId,
     int Orden,
     string Titulo,
     string? Descripcion,
-    IReadOnlyList<DynamicEvaluationFieldDto> Campos);
+    IReadOnlyList<DynamicEvaluationFieldDto> Campos)
+{
+    public int ColumnasPorFila { get; init; } = 2;
+}
 
 public sealed record DynamicEvaluationComplementaryDto(
     int ControlesCount,

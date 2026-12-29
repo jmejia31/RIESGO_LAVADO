@@ -456,4 +456,67 @@ public sealed class DynamicFormGeneralizationTests
                     ? new Dictionary<long, DynamicEvaluationSnapshot> { [snapshot.EvaluationId] = snapshot }
                     : new Dictionary<long, DynamicEvaluationSnapshot>());
     }
+
+    [Fact]
+    public void DynamicProjection_PreservesSectionColumnsAndFieldSpans_ForOneToFourColumns()
+    {
+        const string versionJson = """
+        {
+          "codigoFormulario": "LAYOUT_TEST",
+          "secciones": [
+            { "id": "sec1", "orden": 1, "titulo": "Una columna", "columnasPorFila": 1, "campos": [ { "id": "c1", "clave": "c1", "etiqueta": "C1", "tipo": "texto", "orden": 1, "anchoColumnas": 2 } ] },
+            { "id": "sec2", "orden": 2, "titulo": "Dos columnas", "columnasPorFila": 2, "campos": [ { "id": "c2", "clave": "c2", "etiqueta": "C2", "tipo": "texto", "orden": 1, "anchoColumnas": 2 } ] },
+            { "id": "sec3", "orden": 3, "titulo": "Tres columnas", "columnasPorFila": 3, "campos": [ { "id": "c3", "clave": "c3", "etiqueta": "C3", "tipo": "texto", "orden": 1, "anchoColumnas": 2 }, { "id": "c3b", "clave": "c3b", "etiqueta": "C3B", "tipo": "texto", "orden": 2, "anchoColumnas": 1 } ] },
+            { "id": "sec4", "orden": 4, "titulo": "Cuatro columnas", "columnasPorFila": 4, "campos": [ { "id": "c4", "clave": "c4", "etiqueta": "C4", "tipo": "texto", "orden": 1, "anchoColumnas": 3 } ] }
+          ],
+          "catalogos": [],
+          "reglasCalculo": []
+        }
+        """;
+
+        var snapshot = new DynamicEvaluationSnapshot(
+            EvaluationId: 700,
+            RiskId: 7,
+            RiskCode: "R-700",
+            RiskName: "Riesgo Layout",
+            RiskDescription: null,
+            FamilyId: 7,
+            FamilyCode: "LAYOUT_TEST",
+            FamilyName: "Layout Dinámico",
+            FamilyActive: true,
+            FamilyArchived: false,
+            VersionId: 70,
+            VersionCode: "LAYOUT_TEST",
+            VersionNumber: 1,
+            VersionState: "PUBLISHED",
+            VersionHash: DynamicEvaluationProjectionMapper.ComputeCanonicalSha256(versionJson),
+            VersionCurrent: true,
+            VersionJson: versionJson,
+            RegistradorId: 1,
+            RegistradorNombre: "Usuario",
+            RegistradorEmail: "u@test.local",
+            Estado: "BORRADOR",
+            FechaRegistro: new DateTime(2026, 12, 28, 12, 0, 0),
+            VersionRow: 1,
+            EvaluationDataJson: "{}",
+            EvaluationCalcJson: "{}",
+            ControlesCount: 0,
+            PlanesCount: 0,
+            TieneProyeccionInstitucional: false,
+            QueryCount: 1);
+
+        var mapper = new DynamicEvaluationProjectionMapper();
+        DynamicEvaluationProjectionDto dto = mapper.Map(snapshot);
+
+        Assert.Equal(4, dto.Secciones.Count);
+        Assert.Equal(1, dto.Secciones[0].ColumnasPorFila);
+        Assert.Equal(1, dto.Secciones[0].Campos[0].AnchoColumnas);
+        Assert.Equal(2, dto.Secciones[1].ColumnasPorFila);
+        Assert.Equal(2, dto.Secciones[1].Campos[0].AnchoColumnas);
+        Assert.Equal(3, dto.Secciones[2].ColumnasPorFila);
+        Assert.Equal(2, dto.Secciones[2].Campos[0].AnchoColumnas);
+        Assert.Equal(1, dto.Secciones[2].Campos[1].AnchoColumnas);
+        Assert.Equal(4, dto.Secciones[3].ColumnasPorFila);
+        Assert.Equal(3, dto.Secciones[3].Campos[0].AnchoColumnas);
+    }
 }

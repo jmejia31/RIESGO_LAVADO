@@ -48,10 +48,11 @@ import { canonicalCatalogLabel, canonicalOperationalStatusLabel, formatInstituti
               }
             </div>
 
-            <dl class="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <dl [class]="clasesGridSeccion(seccion.columnasPorFila)" [attr.data-section-columns]="columnasSeccion(seccion.columnasPorFila)">
               @for (campo of seccion.campos; track campo.clave) {
                 <div
                   class="min-w-0 rounded-xl border p-3.5"
+                  [ngClass]="clasesSpanCampo(campo.anchoColumnas, seccion.columnasPorFila)"
                   [class.border-gray-200]="campo.visible"
                   [class.bg-white]="campo.visible"
                   [class.border-dashed]="!campo.visible"
@@ -198,6 +199,32 @@ export class EvaluacionDetalleDinamicoComponent {
       };
     });
   });
+
+  columnasSeccion(columnas?: number | null): 1 | 2 | 3 | 4 {
+    const n = Number(columnas);
+    if (n === 1) return 1;
+    if (n === 3) return 3;
+    if (n === 4) return 4;
+    return 2;
+  }
+
+  clasesGridSeccion(columnas?: number | null): string {
+    switch (this.columnasSeccion(columnas)) {
+      case 1: return 'grid grid-cols-1 gap-3';
+      case 3: return 'grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3';
+      case 4: return 'grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4';
+      default: return 'grid grid-cols-1 gap-3 md:grid-cols-2';
+    }
+  }
+
+  clasesSpanCampo(ancho?: number | null, columnasSeccion?: number | null): string {
+    const cols = this.columnasSeccion(columnasSeccion);
+    const span = Math.min(Math.max(Number(ancho) || 1, 1), cols);
+    if (span <= 1) return '';
+    if (span === 2) return 'md:col-span-2';
+    if (span === 3) return cols === 3 ? 'md:col-span-2 lg:col-span-3' : 'md:col-span-2 xl:col-span-3';
+    return 'md:col-span-2 xl:col-span-4';
+  }
 
   tipoControlVisible(tipo: string): string {
     const label = canonicalCatalogLabel('CONTROL_TYPE', tipo);

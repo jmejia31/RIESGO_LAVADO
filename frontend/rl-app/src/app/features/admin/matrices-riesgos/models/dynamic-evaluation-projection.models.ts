@@ -26,6 +26,7 @@ export interface DynamicEvaluationFieldDto {
   catalogoCodigo: string | null;
   catalogoRevisionId: number | null;
   catalogoNombre: string | null;
+  anchoColumnas?: number;
 }
 
 export interface DynamicEvaluationSectionDto {
@@ -33,6 +34,7 @@ export interface DynamicEvaluationSectionDto {
   orden: number;
   titulo: string;
   descripcion: string | null;
+  columnasPorFila?: number;
   campos: DynamicEvaluationFieldDto[];
 }
 

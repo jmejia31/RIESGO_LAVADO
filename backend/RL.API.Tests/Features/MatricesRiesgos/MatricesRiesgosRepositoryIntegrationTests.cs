@@ -2383,6 +2383,18 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             Assert.True(bloque6.PuedeEditarObservacionesArea);
             Assert.True(bloque6.PuedeEditarObservacionesUgr);
             Assert.Equal(2, bloque6.SenalesAlerta.Count);
+
+            // Registrar un nuevo automonitoreo NO debe borrar Observaciones del Área ni Observaciones UGR
+            await monitoreo.RegistrarAutomonitoreoAsync(new AutomonitoreoGuardarDto
+            {
+                MonEvaluacionId = datos.EvaluacionId,
+                MonEstadoRiesgo = "ALTO",
+                MonEstadoContr = "EFECTIVO",
+                MonResultado = "Seguimiento posterior conserva observaciones"
+            }, datos.UsuarioId, "127.0.0.1");
+            var bloque6Posterior = await monitoreo.ObtenerBloque6Async(datos.EvaluacionId, datos.UsuarioId);
+            Assert.Equal("Observación Área Oracle", bloque6Posterior.ObservacionesArea);
+            Assert.Equal("Observación UGR Oracle", bloque6Posterior.ObservacionesUgr);
             Assert.DoesNotContain(bloque6.SenalesAlerta, alerta => alerta.AleIndicador == "Alerta de otra evaluación");
             Assert.Equal(3, bloque6.Controles.Count);
             foreach (var esperado in controlesEsperados)

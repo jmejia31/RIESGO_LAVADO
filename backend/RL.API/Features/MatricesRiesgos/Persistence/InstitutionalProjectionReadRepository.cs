@@ -231,7 +231,11 @@ ORDER BY MON_EVALUACION_ID,MON_FECHA,MON_ID";
                 long evaluationId = reader.GetInt64(1);
                 string? area = NullableText(reader, 7);
                 string? ugr = NullableText(reader, 8);
-                monitoringState[evaluationId] = (NullableText(reader, 2), area, ugr);
+                monitoringState.TryGetValue(evaluationId, out var prevState);
+                monitoringState[evaluationId] = (
+                    NullableText(reader, 2),
+                    !string.IsNullOrWhiteSpace(area) ? area : prevState.Area,
+                    !string.IsNullOrWhiteSpace(ugr) ? ugr : prevState.Ugr);
                 var record = new AutomonitoreoDto
                 {
                     MonId = reader.GetInt64(0),
@@ -506,7 +510,12 @@ WHERE p.PLA_EVALUACION_ID=:id ORDER BY p.PLA_ID ASC,a.ACT_ID ASC";
             while (await reader.ReadAsync(token)) alerts.Add(new() { AleId=reader.GetInt64(0), AleEvaluacionId=reader.GetInt64(1), AleCodigo=reader.GetString(2), AleIndicador=reader.GetString(3), AleEstado=reader.GetString(4), AleFechaDisparo=reader.IsDBNull(5)?null:reader.GetDateTime(5) });
 
         string? state = null, area = null, ugr = null;
-        await using (OracleCommand command = CreateCommand(connection, transaction, "SELECT MON_ESTADO_RIESGO,MON_OBSERVACIONES_AREA,MON_OBSERVACIONES_UGR FROM (SELECT MON_ESTADO_RIESGO,MON_OBSERVACIONES_AREA,MON_OBSERVACIONES_UGR FROM RL_MR_AUTOMONITOREO WHERE MON_EVALUACION_ID=:id ORDER BY MON_FECHA DESC,MON_ID DESC) WHERE ROWNUM=1", ("id", evaluationId)))
+        await using (OracleCommand command = CreateCommand(connection, transaction, @"
+            SELECT
+                (SELECT MON_ESTADO_RIESGO FROM (SELECT MON_ESTADO_RIESGO FROM RL_MR_AUTOMONITOREO WHERE MON_EVALUACION_ID=:id ORDER BY MON_FECHA DESC, MON_ID DESC) WHERE ROWNUM=1),
+                (SELECT MON_OBSERVACIONES_AREA FROM (SELECT MON_OBSERVACIONES_AREA FROM RL_MR_AUTOMONITOREO WHERE MON_EVALUACION_ID=:id AND MON_OBSERVACIONES_AREA IS NOT NULL ORDER BY MON_FECHA DESC, MON_ID DESC) WHERE ROWNUM=1),
+                (SELECT MON_OBSERVACIONES_UGR FROM (SELECT MON_OBSERVACIONES_UGR FROM RL_MR_AUTOMONITOREO WHERE MON_EVALUACION_ID=:id AND MON_OBSERVACIONES_UGR IS NOT NULL ORDER BY MON_FECHA DESC, MON_ID DESC) WHERE ROWNUM=1)
+              FROM DUAL", ("id", evaluationId)))
         await using (OracleDataReader reader = await command.ExecuteReaderAsync(token))
             if (await reader.ReadAsync(token)) { state=NullableText(reader,0); area=NullableText(reader,1); ugr=NullableText(reader,2); }
 

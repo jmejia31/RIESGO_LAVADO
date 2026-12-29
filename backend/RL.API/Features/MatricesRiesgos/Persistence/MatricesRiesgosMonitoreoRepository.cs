@@ -223,12 +223,16 @@ public sealed class MatricesRiesgosMonitoreoRepository : IMatricesRiesgosMonitor
             await using var reader = await cmd.ExecuteReaderAsync();
             while (await reader.ReadAsync()) capacidades.Add(reader.GetString(0));
         }
+        string? observacionesArea = ultimo?.MonObservacionesArea
+            ?? automonitoreos.Select(a => a.MonObservacionesArea).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
+        string? observacionesUgr = ultimo?.MonObservacionesUgr
+            ?? automonitoreos.Select(a => a.MonObservacionesUgr).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
         return new MatrizBloque6Dto
         {
             SenalesAlerta = alertas,
             EstadoRiesgo = ultimo?.MonEstadoRiesgo,
-            ObservacionesArea = ultimo?.MonObservacionesArea,
-            ObservacionesUgr = ultimo?.MonObservacionesUgr,
+            ObservacionesArea = observacionesArea,
+            ObservacionesUgr = observacionesUgr,
             PuedeEditarObservacionesArea = capacidades.Contains("MATRICES_RIESGO_OBSERVACIONES_AREA_EDITAR"),
             PuedeEditarObservacionesUgr = capacidades.Contains("MATRICES_RIESGO_OBSERVACIONES_UGR_EDITAR"),
             Controles = controles.Select(x => new ControlMonitoreoMatrizDto
@@ -257,26 +261,66 @@ public sealed class MatricesRiesgosMonitoreoRepository : IMatricesRiesgosMonitor
             }
 
             long monitoreoId;
-            string? anterior;
+            string? anterior = null;
+            bool existeRegistro;
             await using (var anteriorCmd = Comando($@"SELECT MON_ID, {columna} FROM RL_MR_AUTOMONITOREO
                 WHERE MON_ID=(SELECT MON_ID FROM (SELECT MON_ID FROM RL_MR_AUTOMONITOREO
                     WHERE MON_EVALUACION_ID=:evaluacionId ORDER BY MON_FECHA DESC, MON_ID DESC) WHERE ROWNUM=1) FOR UPDATE", conn, tx))
             {
                 anteriorCmd.Parameters.Add(new OracleParameter("evaluacionId", evaluacionId));
                 await using var reader = await anteriorCmd.ExecuteReaderAsync();
-                if (!await reader.ReadAsync()) { await tx.RollbackAsync(); return false; }
-                monitoreoId = reader.GetInt64(0);
-                anterior = reader.IsDBNull(1) ? null : reader.GetString(1);
+                existeRegistro = await reader.ReadAsync();
+                if (existeRegistro)
+                {
+                    monitoreoId = reader.GetInt64(0);
+                    anterior = reader.IsDBNull(1) ? null : reader.GetString(1);
+                }
+                else
+                {
+                    monitoreoId = 0;
+                }
             }
-            await using (var update = Comando($"UPDATE RL_MR_AUTOMONITOREO SET {columna}=:texto WHERE MON_ID=:id", conn, tx))
+
+            if (existeRegistro)
             {
-                update.Parameters.Add(new OracleParameter("texto", string.IsNullOrWhiteSpace(texto) ? DBNull.Value : texto.Trim()));
-                update.Parameters.Add(new OracleParameter("id", monitoreoId));
-                await update.ExecuteNonQueryAsync();
+                await using (var update = Comando($"UPDATE RL_MR_AUTOMONITOREO SET {columna}=:texto WHERE MON_ID=:id", conn, tx))
+                {
+                    update.Parameters.Add(new OracleParameter("texto", string.IsNullOrWhiteSpace(texto) ? DBNull.Value : texto.Trim()));
+                    update.Parameters.Add(new OracleParameter("id", monitoreoId));
+                    await update.ExecuteNonQueryAsync();
+                }
+                await _auditoria.RegistrarAsync(conn, tx, "RL_MR_AUTOMONITOREO", monitoreoId.ToString(), "UPDATE",
+                    JsonSerializer.Serialize(new { Campo = columna, Observacion = anterior }), JsonSerializer.Serialize(new { Campo = columna, Observacion = texto?.Trim() }),
+                    usuarioId, null, ip, Modulo);
             }
-            await _auditoria.RegistrarAsync(conn, tx, "RL_MR_AUTOMONITOREO", monitoreoId.ToString(), "UPDATE",
-                JsonSerializer.Serialize(new { Campo = columna, Observacion = anterior }), JsonSerializer.Serialize(new { Campo = columna, Observacion = texto?.Trim() }),
-                usuarioId, null, ip, Modulo);
+            else
+            {
+                await using (var evalCmd = Comando("SELECT COUNT(*) FROM RL_MR_EVALUACIONES_RIESGO WHERE EVA_ID = :id AND EVA_ACTIVO = 1", conn, tx))
+                {
+                    evalCmd.Parameters.Add(new OracleParameter("id", evaluacionId));
+                    if (Convert.ToInt32(await evalCmd.ExecuteScalarAsync()) != 1)
+                    {
+                        await tx.RollbackAsync();
+                        return false;
+                    }
+                }
+
+                monitoreoId = await SiguienteAsync(conn, tx, "SEQ_RL_MR_AUTOMONITOREO");
+                await using (var insert = Comando($@"INSERT INTO RL_MR_AUTOMONITOREO
+                    (MON_ID, MON_EVALUACION_ID, MON_ESTADO_RIESGO, MON_ESTADO_CONTR, MON_RESULTADO, MON_USR_ID, MON_FECHA, {columna})
+                    VALUES (:id, :evaluacionId, 'PENDIENTE', 'PENDIENTE', 'Observación registrada', :usuarioId, SYSDATE, :texto)", conn, tx))
+                {
+                    insert.Parameters.Add(new OracleParameter("id", monitoreoId));
+                    insert.Parameters.Add(new OracleParameter("evaluacionId", evaluacionId));
+                    insert.Parameters.Add(new OracleParameter("usuarioId", usuarioId));
+                    insert.Parameters.Add(new OracleParameter("texto", string.IsNullOrWhiteSpace(texto) ? DBNull.Value : texto.Trim()));
+                    await insert.ExecuteNonQueryAsync();
+                }
+                await _auditoria.RegistrarAsync(conn, tx, "RL_MR_AUTOMONITOREO", monitoreoId.ToString(), "INSERT",
+                    null, JsonSerializer.Serialize(new { Campo = columna, Observacion = texto?.Trim() }),
+                    usuarioId, null, ip, Modulo);
+            }
+
             await tx.CommitAsync();
             return true;
         }
@@ -333,11 +377,32 @@ public sealed class MatricesRiesgosMonitoreoRepository : IMatricesRiesgosMonitor
         {
             await ExigirEvaluacionAsync(conn, tx, dto.MonEvaluacionId);
             await ExigirUsuarioAsync(conn, tx, usuarioId);
+            string? prevObsArea = null;
+            string? prevObsUgr = null;
+            await using (var prevCmd = Comando(@"
+                SELECT
+                    (SELECT MON_OBSERVACIONES_AREA FROM (SELECT MON_OBSERVACIONES_AREA FROM RL_MR_AUTOMONITOREO
+                      WHERE MON_EVALUACION_ID = :evaluacionId AND MON_OBSERVACIONES_AREA IS NOT NULL
+                      ORDER BY MON_FECHA DESC, MON_ID DESC) WHERE ROWNUM = 1),
+                    (SELECT MON_OBSERVACIONES_UGR FROM (SELECT MON_OBSERVACIONES_UGR FROM RL_MR_AUTOMONITOREO
+                      WHERE MON_EVALUACION_ID = :evaluacionId AND MON_OBSERVACIONES_UGR IS NOT NULL
+                      ORDER BY MON_FECHA DESC, MON_ID DESC) WHERE ROWNUM = 1)
+                  FROM DUAL", conn, tx))
+            {
+                prevCmd.Parameters.Add(new OracleParameter("evaluacionId", dto.MonEvaluacionId));
+                await using var prevReader = await prevCmd.ExecuteReaderAsync();
+                if (await prevReader.ReadAsync())
+                {
+                    prevObsArea = prevReader.IsDBNull(0) ? null : prevReader.GetString(0);
+                    prevObsUgr = prevReader.IsDBNull(1) ? null : prevReader.GetString(1);
+                }
+            }
+
             long id = await SiguienteAsync(conn, tx, "SEQ_RL_MR_AUTOMONITOREO");
             const string sql = @"
                 INSERT INTO RL_MR_AUTOMONITOREO
-                    (MON_ID, MON_EVALUACION_ID, MON_ESTADO_RIESGO, MON_ESTADO_CONTR, MON_RESULTADO, MON_USR_ID, MON_FECHA)
-                VALUES (:id, :evaluacionId, :estadoRiesgo, :estadoControl, :resultado, :usuarioId, SYSDATE)";
+                    (MON_ID, MON_EVALUACION_ID, MON_ESTADO_RIESGO, MON_ESTADO_CONTR, MON_RESULTADO, MON_USR_ID, MON_FECHA, MON_OBSERVACIONES_AREA, MON_OBSERVACIONES_UGR)
+                VALUES (:id, :evaluacionId, :estadoRiesgo, :estadoControl, :resultado, :usuarioId, SYSDATE, :obsArea, :obsUgr)";
             await using var cmd = Comando(sql, conn, tx);
             cmd.Parameters.Add(new OracleParameter("id", id));
             cmd.Parameters.Add(new OracleParameter("evaluacionId", dto.MonEvaluacionId));
@@ -345,6 +410,8 @@ public sealed class MatricesRiesgosMonitoreoRepository : IMatricesRiesgosMonitor
             cmd.Parameters.Add(new OracleParameter("estadoControl", dto.MonEstadoContr.Trim().ToUpperInvariant()));
             cmd.Parameters.Add(new OracleParameter("resultado", dto.MonResultado.Trim()));
             cmd.Parameters.Add(new OracleParameter("usuarioId", usuarioId));
+            cmd.Parameters.Add(new OracleParameter("obsArea", string.IsNullOrWhiteSpace(prevObsArea) ? DBNull.Value : prevObsArea));
+            cmd.Parameters.Add(new OracleParameter("obsUgr", string.IsNullOrWhiteSpace(prevObsUgr) ? DBNull.Value : prevObsUgr));
             await cmd.ExecuteNonQueryAsync();
 
             await _auditoria.RegistrarAsync(conn, tx, "RL_MR_AUTOMONITOREO", id.ToString(), "INSERT",
