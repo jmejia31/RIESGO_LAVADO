@@ -1,3 +1,17 @@
+# ESTADO VIGENTE — ANTIG — Issue #66 P14: Columnas dinámicas 1–4 y Observaciones Área/UGR certificadas (2026-12-28 21:58 -06:00)
+
+- **Órdenes vigentes:** [8171505546](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8171505546), [8172630833](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8172630833) y [8173176716](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8173176716). Rama `desarrollo`.
+- **`SOURCE_CODE_SHA`:** `73ba58b4ed5c704c3b42e6b5339149c17f3fd059`.
+- **Quality Gate final:** [52442490380](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52442490380) — **`completed / success`** (**58/58 pasos PASS, 0 FAIL, 0 SKIP**; `Detect CI scope`: 6 PASS / 2 SKIP / 0 FAIL; `SECURITY_SCAN=PASS`).
+- **Respaldo previo verificado:** `origin/respaldo/issue-66-p14-8171505546-103c4539-20261228` + bundle `issue66-p14-8171505546-103c4539-20261228.bundle` (`git bundle verify` PASS, SHA-256 `C5EAEB254A6A891E4431957C24AED94AD034298B110AC78F87E6F4D4B471E83B`).
+- **Alcance resuelto y certificado:**
+  1. **Columnas dinámicas 1–4 por sección y spans** en VER evaluación, EDITAR evaluación y VER evaluaciones consolidadas (CREAR evaluación sin modificar).
+  2. **Observaciones del Área (81) y Observaciones UGR (82):** habilitación de tecleo y guardado en Editar Evaluación gobernada estrictamente por capacidades efectivas (`RL_USUARIO_CAPACIDADES`), fuente única en `RL_MR_AUTOMONITOREO` (sin duplicar en `EVA_DATA_JSON`), soporte cuando no existe automonitoreo previo, preservación tras nuevos automonitoreos y proyección coherente en VER y Consolidadas.
+  3. **Regresiones cubiertas:** `DynamicFormGeneralizationTests.cs`, `MatricesRiesgosRepositoryIntegrationTests.cs`, `matrices-riesgos-monitoreo-operativo.component.spec.ts` y `matrices-riesgos.component.spec.ts` (corregido `TS2739` del run `52439332646` en `73ba58b4`).
+- **Punto de continuación:** UAT visual/funcional manual de Javier (tras `git pull origin desarrollo` y recompilar/reiniciar backend y frontend locales al SHA `73ba58b4`) y revisión independiente de CHAT. **`STATUS=READY_FOR_INDEPENDENT_REVIEW`**, **`P14_CLOSED=NO`**, **`NEXT_POINT=NOT_AUTHORIZED`**.
+
+---
+
 # ESTADO VIGENTE — ANTIG — Issue #66 P14: Consolidada + #8168560988 (Matriz 82/82, Porcentajes y BroadcastChannel — 2026-12-28 19:38 -06:00)
 
 - **Órdenes vigentes:** [8167119986](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8167119986), [8167161272](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8167161272), [8167207226](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8167207226), [8167569108](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8167569108), [8168187769](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8168187769) y [8168560988](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8168560988). Rama `desarrollo`.
