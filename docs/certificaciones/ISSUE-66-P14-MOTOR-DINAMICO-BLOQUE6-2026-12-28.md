@@ -6,12 +6,13 @@
 - **Órdenes vinculantes acumuladas:**
   - [issuecomment-8164100784](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8164100784) y [issuecomment-8165113325](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8165113325) (Motor dinámico universal, recuperación automática y Bloque 6)
   - [issuecomment-8167119986](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8167119986), [issuecomment-8167161272](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8167161272) y [issuecomment-8167207226](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8167207226) (Generalización obligatoria 9/10/15/20 campos, etiquetas/porcentajes, evidencias y HTTP 500)
-  - [issuecomment-8167569108](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8167569108) y [issuecomment-8168187769](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8168187769) (Orden correctiva consolidada y ampliación: Bloque 4 Respuesta al riesgo, Monitoreo controles `#17`/`#18`, vista previa embebida sin descarga, efectividad operativa `RL_MR_EVALUACIONES_CONTROL`, sincronización sin F5 y matriz campo por campo)
+  - [issuecomment-8167569108](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8167569108), [issuecomment-8168187769](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8168187769) y [issuecomment-8168560988](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8168560988) (Orden correctiva consolidada, ampliación, consistencia de porcentajes en Consulta/Edición, sincronización entre pestañas/sesiones vía `BroadcastChannel` y matriz exhaustiva 82/82)
 - **Estado:** `READY_FOR_INDEPENDENT_REVIEW` (`P14_CLOSED=NO`, `NEXT_POINT=NOT_AUTHORIZED`, `DDL=NO`)
 - **`BASE_SHA`:** `33df28674496730a855f8fb4e4040a22b3ca06cc`
-- **`SOURCE_CODE_SHA`:** `9663c9562079f3ebea419cbf9b023c8b038b2d4b`
-  - Cadena de commits de código sobre `33df2867`: `aadbe877` → `f9db34fa` → `9e2dc787` (docs) → `b32d7995` → `4eeb4377` → `d90433eb` → `b79eb47f` → `11f1cff7` → `534591a6` → `f35eb6b9` → `69bda9d3` → `9663c956`.
-- **Quality Gate final verificado:** [52418662173](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52418662173) — **`completed / success`** (**58/58 PASS, 0 FAIL, 0 SKIP**; `Detect CI scope`: 6 PASS / 2 SKIP / 0 FAIL; `SECURITY_SCAN=PASS`)
+- **`SOURCE_CODE_SHA`:** `1a4721dfc49e4475107af67cc0e18dfc14eff19e`
+  - Cadena de commits de código sobre `33df2867`: `aadbe877` → `f9db34fa` → `9e2dc787` (docs) → `b32d7995` → `4eeb4377` → `d90433eb` → `b79eb47f` → `11f1cff7` → `534591a6` → `f35eb6b9` → `69bda9d3` → `9663c956` → `ec4338f5` (docs) → `1a4721df`.
+- **Quality Gate final verificado:** [52423245015](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52423245015) — **`completed / success`** (**58/58 PASS, 0 FAIL, 0 SKIP**; `Detect CI scope`: 6 PASS / 2 SKIP / 0 FAIL; `SECURITY_SCAN=PASS`)
+- **Matriz exhaustiva 82/82 (1 a 1, sin agrupar):** [`ISSUE-66-P14-MATRIZ-82-CAMPOS-MP01-V2-2026-12-28.md`](ISSUE-66-P14-MATRIZ-82-CAMPOS-MP01-V2-2026-12-28.md)
 
 ---
 
@@ -24,6 +25,7 @@
 | Pre-corrida 3 (Generalización) | `database_custodia_local/Respaldos/Issue-66-Punto-14/issue66-p14-generalizacion-9e2dc787-20261228.bundle` | `9e2dc787758101c79a82383610fd952522d2d94c` | PASS (`is okay`) | `8F15B5CE5A4AAA1FC1904D5C3B87EF9C7D8E0ECA39AAF0457FB10649EDDC20E9` |
 | Pre-corrida 4 (Consolidada `#8167569108`) | `database_custodia_local/Respaldos/Issue-66-Punto-14/issue66-p14-consolidada-4eeb4377-20261228.bundle` | `4eeb4377d56a3f03d37523a44a652391c074a57e` | PASS (`is okay`) | `661BF192E938FF2B65A8E7D938A4C1037F575F1347A105846034CB84C5017B9A` |
 | Pre-corrida 5 (Ampliación `#8168187769`) | `database_custodia_local/Respaldos/Issue-66-Punto-14/issue66-p14-ampliacion-11f1cff7-20261228.bundle` | `11f1cff72730c9b20ee0f167bd7c5621c3c06153` | PASS (`is okay`) | `60724B3444687D90A856ACFFBD3E5028A4B408C15533467591E343C1D64A1370` |
+| Pre-corrida 6 (`#8168560988` + ref remota `respaldo/issue-66-p14-8168560988-ec4338f5-20261228`) | `database_custodia_local/Respaldos/Issue-66-Punto-14/issue66-p14-8168560988-ec4338f5-20261228.bundle` | `ec4338f520c3eb37c8efe42ba0925cd78e808341` | PASS (`is okay`) | `B487AFB9994D2349B0CA6D448EB40BA4110938750ABE55868E796E4DA6580A72` |
 
 ---
 
@@ -102,8 +104,9 @@ Implementada en `backend/RL.API.Tests/Features/MatricesRiesgos/DynamicFormGenera
 
 ## 5. Resultados verificados en Quality Gate final
 
-- **Workflow:** [Quality Gate 52418662173](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52418662173) sobre `SOURCE_CODE_SHA = 9663c9562079f3ebea419cbf9b023c8b038b2d4b`.
+- **Workflow:** [Quality Gate 52423245015](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52423245015) sobre `SOURCE_CODE_SHA = 1a4721dfc49e4475107af67cc0e18dfc14eff19e` (precedido por [52418662173](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52418662173) 58/58 PASS sobre `9663c956`).
 - **Resultado:** **`completed / success`** — **58/58 pasos PASS, 0 FAIL, 0 SKIP** (`Detect CI scope`: 6 PASS / 2 SKIP / 0 FAIL; `SECURITY_SCAN=PASS`).
+- **Formato humano consistente y sincronización entre sesiones (`1a4721df`):** `evaluacion-detalle-dinamico.component.ts` formatea `Efectividad Total Ponderada` y demás porcentajes persistidos (`0.9` → `90%`) de forma consistente con Edición sin alterar el cálculo; `dynamic-field-renderer.component.ts` resuelve `tipoDato` también por `clave` y muestra guía explícita para crear actividades reales vinculadas en Bloque 4; `MatricesRiesgosSyncService` propaga mutaciones entre pestañas vía `BroadcastChannel` aislado por `sessionEpoch` y `originTabId`.
 - **Suites confirmadas en CI:** Analizadores .NET sin advertencias bloqueantes, compilación Release, suite completa backend + generalización 9/10/15/20 campos, Oracle XE (16/16 repositorio + 59 identidades + 30 transiciones + 34 fórmulas + 2,006 cálculos), 1,397/1,397 pruebas unitarias Angular, 111/111 pruebas E2E Playwright, validador de contraste/iconos de modales, auditoría de seguridad npm y construcción de contenedores multistage no-root.
 - **Ejecución local:** Cero builds, tests, lint, Docker, Oracle XE ni UAT visual locales (por restricción explícita). `git diff --check` PASS.
 - **Nota operativa para UAT local de Javier:** Al reiniciar las pruebas visuales locales, actualizar la copia local (`git pull origin desarrollo`) y recompilar/reiniciar el backend y frontend locales para reemplazar el binario previo a `d90433eb`.

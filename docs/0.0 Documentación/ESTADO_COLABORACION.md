@@ -1,3 +1,16 @@
+# ESTADO VIGENTE — ANTIG — Issue #66 P14: Consolidada + #8168560988 (Matriz 82/82, Porcentajes y BroadcastChannel — 2026-12-28 19:38 -06:00)
+
+- **Órdenes vigentes:** [8167119986](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8167119986), [8167161272](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8167161272), [8167207226](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8167207226), [8167569108](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8167569108), [8168187769](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8168187769) y [8168560988](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8168560988). Rama `desarrollo`.
+- **`SOURCE_CODE_SHA`:** `1a4721dfc49e4475107af67cc0e18dfc14eff19e`.
+- **Quality Gate final:** [52423245015](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52423245015) — **`completed / success`** (**58/58 pasos PASS, 0 FAIL, 0 SKIP**; `Detect CI scope`: 6 PASS / 2 SKIP / 0 FAIL; `SECURITY_SCAN=PASS`).
+- **Respaldo previo más reciente:** `origin/respaldo/issue-66-p14-8168560988-ec4338f5-20261228` + bundle `issue66-p14-8168560988-ec4338f5-20261228.bundle` (`git bundle verify` PASS, SHA-256 `B487AFB9994D2349B0CA6D448EB40BA4110938750ABE55868E796E4DA6580A72`).
+- **Entregables documentales:**
+  - Expediente consolidado: [`ISSUE-66-P14-MOTOR-DINAMICO-BLOQUE6-2026-12-28.md`](../certificaciones/ISSUE-66-P14-MOTOR-DINAMICO-BLOQUE6-2026-12-28.md)
+  - Matriz exhaustiva 82/82 campos MP01 v2: [`ISSUE-66-P14-MATRIZ-82-CAMPOS-MP01-V2-2026-12-28.md`](../certificaciones/ISSUE-66-P14-MATRIZ-82-CAMPOS-MP01-V2-2026-12-28.md)
+- **Punto de continuación:** UAT visual/funcional de Javier (tras `git pull origin desarrollo` y recompilar/reiniciar backend y frontend locales al SHA `1a4721df`) y revisión independiente de CHAT. **`STATUS=READY_FOR_INDEPENDENT_REVIEW`**, **`P14_CLOSED=NO`**, **`NEXT_POINT=NOT_AUTHORIZED`**.
+
+---
+
 # ESTADO VIGENTE — ANTIG — Issue #66 P14: Consolidada HTTP 500, Evidencias, Bloque 6, Sincronización sin F5 y Generalización 9/10/15/20 (2026-12-28 19:08 -06:00)
 
 - **Órdenes vigentes:** [8167119986](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8167119986), [8167161272](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8167161272), [8167207226](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8167207226), [8167569108](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8167569108) y [8168187769](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8168187769) (acumulativas sobre [8164100784](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8164100784) / [8165113325](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8165113325)). Rama `desarrollo`.

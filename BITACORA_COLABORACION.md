@@ -1,3 +1,17 @@
+# 2026-12-28 19:38 -06:00 — ANTIG — Issue #66 P14: Cierre técnico de ampliación #8168560988 (Matriz 82/82, Porcentajes Consulta/Edición y BroadcastChannel por sesión — Gate 52423245015 VERDE)
+
+- **Orden ejecutada:** [comentario 8168560988](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8168560988) (acumulativa sobre `#8167569108` y `#8168187769`). Rama `desarrollo`.
+- **Respaldo previo verificado:** `database_custodia_local/Respaldos/Issue-66-Punto-14/issue66-p14-8168560988-ec4338f5-20261228.bundle` (`BASE_SHA=ec4338f520c3eb37c8efe42ba0925cd78e808341`, ref remota `origin/respaldo/issue-66-p14-8168560988-ec4338f5-20261228`, `git bundle verify` PASS, SHA-256 `B487AFB9994D2349B0CA6D448EB40BA4110938750ABE55868E796E4DA6580A72`).
+- **Commit de código publicado:** `1a4721dfc49e4475107af67cc0e18dfc14eff19e` (`SOURCE_CODE_SHA`).
+- **Cambios funcionales:**
+  1. `evaluacion-detalle-dinamico.component.ts`: `calculosPersistidosEntradas` formatea `PERCENTAGE` (`0.9` → `90%`) consistentemente en Vista Consulta sin alterar valor persistido ni cálculos.
+  2. `dynamic-field-renderer.component.ts`: `textoLectura` resuelve `tipoDato` por `campoCanonicoId` o `clave` (formato porcentual consistente en Edición para históricos); estado vacío de actividades en Bloque 4 indica la ruta exacta para registrar actividades reales en el panel «Mitigación y controles».
+  3. `matrices-riesgos-sync.service.ts`: sincronización automática entre pestañas/sesiones del mismo usuario vía `BroadcastChannel('rl-matrices-riesgos-sync')`, aislada por `SessionScopeService.current()` (`sessionEpoch`) y `originTabId` (evita loops y cruce de sesiones).
+  4. `matrices-riesgos-monitoreo-operativo.component.spec.ts`: regresión unitaria de `Efectividad Total Ponderada` (`0.9` → `90%`).
+  5. **Matriz exhaustiva 82/82:** generada 1 a 1 en [`ISSUE-66-P14-MATRIZ-82-CAMPOS-MP01-V2-2026-12-28.md`](docs/certificaciones/ISSUE-66-P14-MATRIZ-82-CAMPOS-MP01-V2-2026-12-28.md) cubriendo los 82 campos canónicos de MP01 v2 y el contrato dinámico universal.
+- **Quality Gate verificado:** [52423245015](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52423245015) en `1a4721dfc49e4475107af67cc0e18dfc14eff19e` — **`completed / success`** (**58/58 PASS, 0 FAIL, 0 SKIP**; `Detect CI scope`: 6 PASS / 2 SKIP / 0 FAIL; `SECURITY_SCAN=PASS`).
+- **Estado:** **`STATUS=READY_FOR_INDEPENDENT_REVIEW`**, **`P14_CLOSED=NO`**, **`NEXT_POINT=NOT_AUTHORIZED`**.
+
 # 2026-12-28 19:08 -06:00 — ANTIG — Issue #66 P14: Consolidada HTTP 500, Evidencias, Bloque 6, Sincronización sin F5 y Generalización 9/10/15/20 (Gate 52418662173 VERDE)
 
 - **Órdenes ejecutadas:** [comentario 8167119986](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8167119986), [comentario 8167161272](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8167161272), [comentario 8167207226](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8167207226), [comentario 8167569108](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8167569108) y [comentario 8168187769](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8168187769). Rama `desarrollo`.
