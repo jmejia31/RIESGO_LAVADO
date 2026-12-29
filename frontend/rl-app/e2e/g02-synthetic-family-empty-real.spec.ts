@@ -75,7 +75,7 @@ test('GATE02 verifica el estado vacio de una familia eliminada desde la API y An
 
   const table = page.locator('table[data-ui-fam-table="principal"]');
   await expect(table).toBeVisible();
-  await expect(table.locator('tbody')).toContainText('No hay familias que coincidan con los filtros.');
+  await expect(table.locator('tbody')).toContainText('No hay matrices de riesgos que coincidan con los filtros.');
   await expect(table.locator('tbody tr').filter({ hasText: code })).toHaveCount(0);
   console.log('GATE02_POST_PURGE_FAMILY_ANGULAR=PASS');
 });

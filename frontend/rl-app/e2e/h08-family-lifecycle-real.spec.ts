@@ -107,7 +107,7 @@ test('H08 certifica secuencialmente Angular real, vigencia, evaluaciones, integr
     await familyRow().getByRole('button', { name: 'Desactivar matriz de riesgo' }).click();
     await confirmDialog(/desactivar/i);
     await expect(familyRow().getByText('INACTIVA').first()).toBeVisible();
-    await acceptOperationNotification('Familia desactivada correctamente.');
+    await acceptOperationNotification('Matriz de riesgo desactivada correctamente.');
   };
   const archiveFamily = async (reason: string): Promise<void> => {
     const archiveButton = familyRow().locator('button[aria-label="Archivar"]');
@@ -126,19 +126,19 @@ test('H08 certifica secuencialmente Angular real, vigencia, evaluaciones, integr
     await page.locator('#motivo-archivado').fill(reason);
     await page.getByRole('button', { name: 'Confirmar archivado' }).click();
     await expect(familyRow()).toHaveCount(0);
-    await acceptOperationNotification('Familia archivada correctamente. El historial se conserva.');
+    await acceptOperationNotification('Matriz de riesgo archivada correctamente. El historial se conserva.');
   };
   const restoreFamily = async (reason: string): Promise<void> => {
     await page.locator('#gestor-archivado-familia').selectOption('ARCHIVADAS');
     await expect(familyRow()).toHaveCount(1);
-    await familyRow().getByRole('button', { name: 'Restaurar familia' }).click();
+    await familyRow().getByRole('button', { name: 'Restaurar matriz de riesgo' }).click();
     await confirmDialog(/restaurar/i);
     await page.locator('#motivo-restauracion').fill(reason);
     const restoreResponse = page.waitForResponse(response => response.request().method() === 'PUT'
       && /\/api\/matrices-riesgos\/familias\/\d+\/restaurar$/.test(new URL(response.url()).pathname));
     await page.getByRole('button', { name: 'Confirmar restauración' }).click();
     expect((await restoreResponse).status()).toBe(200);
-    await acceptOperationNotification('Familia restaurada como inactiva.');
+    await acceptOperationNotification('Matriz de riesgo restaurada como inactiva.');
     await page.locator('#gestor-archivado-familia').selectOption('NO_ARCHIVADAS');
     await expect(familyRow()).toHaveCount(1);
     await expect(familyRow().getByText('INACTIVA').first()).toBeVisible();
@@ -147,7 +147,7 @@ test('H08 certifica secuencialmente Angular real, vigencia, evaluaciones, integr
     await familyRow().getByRole('button', { name: 'Activar matriz de riesgo' }).click();
     await confirmDialog(/activar/i);
     await expect(familyRow().getByText('ACTIVA').first()).toBeVisible();
-    await acceptOperationNotification('Familia activada correctamente.');
+    await acceptOperationNotification('Matriz de riesgo activada correctamente.');
   };
   const changeVersionVigency = async (vigente: boolean): Promise<void> => {
     await familyRow().getByRole('button', { name: 'Ver versiones' }).click();
