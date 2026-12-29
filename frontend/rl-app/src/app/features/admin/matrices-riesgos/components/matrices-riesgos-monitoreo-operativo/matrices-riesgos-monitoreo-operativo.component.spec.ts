@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
 import { MatricesRiesgosSyncService } from '../../data-access/matrices-riesgos-sync.service';
+import { EvaluacionDetalleDinamicoComponent } from '../evaluacion-detalle-dinamico/evaluacion-detalle-dinamico.component';
 import { MatricesRiesgosMonitoreoOperativoComponent } from './matrices-riesgos-monitoreo-operativo.component';
 import { SenalAlertaDto } from '../../models/matrices-riesgos-fase11.models';
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
@@ -546,5 +547,32 @@ describe('MatricesRiesgosMonitoreoOperativoComponent', () => {
       title: 'Operación completada'
     }));
     expect(notification.notify).not.toHaveBeenCalledWith(expect.objectContaining({ icon: 'error' }));
+  });
+
+  it('formatea Efectividad Total Ponderada (0.9 -> 90 %) consistentemente en vista consulta sin alterar el cálculo', () => {
+    const detailFixture = TestBed.createComponent(EvaluacionDetalleDinamicoComponent);
+    detailFixture.componentRef.setInput('proyeccion', {
+      evaluationId: 119,
+      versionId: 2,
+      familyName: 'MP01',
+      versionNumber: 2,
+      versionState: 'PUBLISHED',
+      registradorNombre: 'Usuario Prueba',
+      totalSecciones: 1,
+      totalCampos: 1,
+      totalCamposVisibles: 1,
+      secciones: [],
+      resumenCalculosPersistidos: {
+        efectividad_total_ponderada: 0.9,
+        valor_riesgo_residual: 1
+      },
+      controles: []
+    });
+    detailFixture.detectChanges();
+    const entries = detailFixture.componentInstance.calculosPersistidosEntradas();
+    const etp = entries.find(e => e.clave === 'efectividad_total_ponderada');
+    const vrr = entries.find(e => e.clave === 'valor_riesgo_residual');
+    expect(etp?.valor).toBe('90%');
+    expect(vrr?.valor).toBe('1');
   });
 });

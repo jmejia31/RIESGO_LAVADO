@@ -4,7 +4,7 @@ import {
   DynamicEvaluationFieldDto,
   DynamicEvaluationProjectionDto
 } from '../../models/dynamic-evaluation-projection.models';
-import { obtenerCampoCanonicoPorClave } from '../../models/campo-canonico-registry';
+import { obtenerCampoCanonico, obtenerCampoCanonicoPorClave } from '../../models/campo-canonico-registry';
 import { canonicalCatalogLabel, canonicalOperationalStatusLabel, formatInstitutionalPercentage, normalizeInstitutionalVisibleValue } from '../../utils/matrices-riesgos-catalogos-canonicos';
 
 @Component({
@@ -178,14 +178,23 @@ export class EvaluacionDetalleDinamicoComponent {
       const declaredLabel = field?.etiqueta.trim();
       const labelIsTechnical = !declaredLabel || declaredLabel.toLocaleLowerCase() === clave.toLocaleLowerCase()
         || declaredLabel.toLocaleLowerCase() === field?.campoId.toLocaleLowerCase();
-      const canonicalLabel = obtenerCampoCanonicoPorClave(clave)?.etiquetaCanonica;
+      const canonical = obtenerCampoCanonico(field?.campoCanonicoId) ?? obtenerCampoCanonicoPorClave(clave);
+      const canonicalLabel = canonical?.etiquetaCanonica;
+      const isPercentage = canonical?.tipoDato === 'PERCENTAGE';
+      let formattedValue: string;
+      if (typeof valor === 'number' && !Number.isFinite(valor)) {
+        formattedValue = 'Dato no disponible';
+      } else if (isPercentage && typeof valor === 'number') {
+        const pct = Math.abs(valor) <= 1 ? Math.round(valor * 10000) / 100 : valor;
+        formattedValue = formatInstitutionalPercentage(pct) ?? String(valor);
+      } else {
+        formattedValue = normalizeInstitutionalVisibleValue(valor)
+          ?? (valor === null || valor === undefined ? 'Sin dato registrado' : typeof valor === 'object' ? JSON.stringify(valor) : String(valor));
+      }
       return {
         clave,
         etiqueta: !labelIsTechnical ? declaredLabel : canonicalLabel ?? 'Resultado calculado',
-        valor: typeof valor === 'number' && !Number.isFinite(valor)
-          ? 'Dato no disponible'
-          : normalizeInstitutionalVisibleValue(valor)
-            ?? (valor === null || valor === undefined ? 'Sin dato registrado' : typeof valor === 'object' ? JSON.stringify(valor) : String(valor))
+        valor: formattedValue
       };
     });
   });

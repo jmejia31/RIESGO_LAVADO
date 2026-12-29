@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActionIconComponent } from '../../../../../shared/components/action-icon/action-icon.component';
 import { InstitutionalTooltipDirective } from '../../../../../shared/components/institutional-tooltip/institutional-tooltip.directive';
 import { CampoFormulario, ValorRespuestaFormulario } from '../../models/matrices-riesgos.models';
-import { obtenerCampoCanonico } from '../../models/campo-canonico-registry';
+import { obtenerCampoCanonico, obtenerCampoCanonicoPorClave } from '../../models/campo-canonico-registry';
 import { DynamicEvaluationProjectionDto } from '../../models/dynamic-evaluation-projection.models';
 import { ControlRiesgoDto, MitigacionBloque4Dto, PlanMitigacionDto } from '../../models/matrices-riesgos-fase11.models';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
@@ -68,7 +68,7 @@ export interface OpcionCampoRenderer {
                       @for (actividad of plan.actividades ?? []; track actividad.actId) {
                         <li>{{ actividad.actDescripcion }}</li>
                       } @empty {
-                        <li class="list-none pl-0 text-gray-500">Sin actividades registradas.</li>
+                        <li class="list-none pl-0 text-gray-500">Sin actividades registradas. Registre actividades vinculadas desde el panel «Mitigación y controles» seleccionando el plan.</li>
                       }
                     </ul>
                   } @else if (campo.campoCanonicoId === 43) {
@@ -637,7 +637,7 @@ export class DynamicFieldRendererComponent implements OnChanges {
         : '-';
     }
 
-    const tipoDato = obtenerCampoCanonico(this.campo?.campoCanonicoId)?.tipoDato;
+    const tipoDato = (obtenerCampoCanonico(this.campo?.campoCanonicoId) ?? obtenerCampoCanonicoPorClave(this.campo?.clave))?.tipoDato;
     return formatearValorRespuesta(this.valor, tipoDato);
   }
 
