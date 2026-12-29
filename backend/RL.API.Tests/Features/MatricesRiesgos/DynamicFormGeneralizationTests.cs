@@ -601,8 +601,8 @@ public sealed class DynamicFormGeneralizationTests
         {
             EvaId = evaluationId,
             EvaRiesgoId = 1,
-            CodigoRiesgo = "ROTR-AFIL-1",
-            NombreRiesgo = "Riesgo P15",
+            RiesgoCodigo = "ROTR-AFIL-1",
+            RiesgoNombre = "Riesgo P15",
             FamiliaId = 1,
             FamiliaCodigo = "P15_FMT",
             FamiliaNombre = "Familia P15",
@@ -619,7 +619,7 @@ public sealed class DynamicFormGeneralizationTests
         var related = new Dictionary<long, InstitutionalProjectionSnapshot>
         {
             [evaluationId] = new InstitutionalProjectionSnapshot(
-                Evaluation: new EvaluacionRiesgoDto { EvaId = evaluationId, EvaRiesgoId = 1, EvaVersionId = 2, EvaEstado = "BORRADOR", EvaDataJson = "{}", EvaDataCalcJson = snapshot.EvaluationCalcJson },
+                Evaluation: new EvaluacionRiesgoDto { EvaId = evaluationId, EvaRiesgoId = 1, EvaVersionId = 2, EvaEstado = "BORRADOR", EvaDataJson = "{}", EvaDataCalcJson = snapshot.EvaluationCalcJson ?? "{}" },
                 Risk: new RiesgoDto { RieId = 1, RieCodigo = "ROTR-AFIL-1", RieNombre = "Riesgo P15", RieActivo = true },
                 AllRisks: Array.Empty<RiesgoDto>(),
                 Controls: Array.Empty<ControlRiesgoDto>(),
