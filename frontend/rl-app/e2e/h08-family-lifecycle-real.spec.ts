@@ -362,8 +362,8 @@ test('H08 certifica secuencialmente Angular real, vigencia, evaluaciones, integr
   const detail = page.locator('dialog[open]').filter({ hasText: 'Detalle de Matriz de Riesgo' });
   await expect(detail.getByText('Ver historial completo')).toBeVisible();
   await detail.getByRole('button', { name: 'Ver historial completo' }).click();
-  await expect(detail.getByText('Familia archivada').first()).toBeVisible();
-  await expect(detail.getByText('Familia restaurada').first()).toBeVisible();
+  await expect(detail.getByText('Matriz de riesgo archivada').first()).toBeVisible();
+  await expect(detail.getByText('Matriz de riesgo restaurada').first()).toBeVisible();
   await expect(detail.getByText('H08-A ciclo 1: conservar trazabilidad')).toBeVisible();
   await expect(detail.getByText('H08-A ciclo 1: restaurar para reutilizar')).toBeVisible();
   await expect(detail.getByText('H08-C ciclo 2: conservar evaluaciones')).toBeVisible();
