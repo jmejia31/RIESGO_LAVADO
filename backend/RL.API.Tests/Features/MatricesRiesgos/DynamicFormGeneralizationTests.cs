@@ -760,4 +760,139 @@ public sealed class DynamicFormGeneralizationTests
         Assert.Equal(1, projectedWithActivity[43].Value);
         Assert.Equal("VALUE", projectedWithActivity[43].State);
     }
+
+    [Fact]
+    public async Task P15R2_Observations_PreserveNewlinesAcrossProjectionAndExports_NeverConcatenateMonitoringRowsOrAlterLiteralText()
+    {
+        const long evaluationId = 7152;
+        const string multilineArea = "1. Primera observación del área\n2. Segunda observación del área";
+        const string literalConcatenatedUgr = "Texto persistido sin separador2. Continuación literal";
+
+        string versionJson = """
+        {
+          "secciones": [{
+            "id": "sec6", "orden": 6, "titulo": "Señales de alerta y automonitoreo", "columnasPorFila": 2,
+            "campos": [
+              { "id": "obs_area", "clave": "observaciones_area", "etiqueta": "Observaciones del Área", "tipo": "texto-largo", "campoCanonicoId": 81, "orden": 1 },
+              { "id": "obs_ugr", "clave": "observaciones_ugr", "etiqueta": "Observaciones UGR", "tipo": "texto-largo", "campoCanonicoId": 82, "orden": 2 }
+            ]
+          }]
+        }
+        """;
+
+        var monitoring = new MatrizBloque6Dto
+        {
+            EstadoRiesgo = "MITIGADO",
+            ObservacionesArea = multilineArea,
+            ObservacionesUgr = literalConcatenatedUgr,
+            SenalesAlerta = Array.Empty<SenalAlertaDto>(),
+            Controles = Array.Empty<ControlMonitoreoMatrizDto>()
+        };
+        var evaluation = new EvaluacionRiesgoDto
+        {
+            EvaId = evaluationId,
+            EvaRiesgoId = 1,
+            EvaVersionId = 5,
+            EvaEstado = "BORRADOR",
+            EvaDataJson = "{}",
+            EvaDataCalcJson = "{}"
+        };
+        var risk = new RiesgoDto { RieId = 1, RieCodigo = "R-OBS-1", RieNombre = "Riesgo Observaciones", RieActivo = true };
+
+        var institutionalMapper = new InstitutionalProjectionMapper();
+        IReadOnlyDictionary<long, DynamicCanonicalFieldValue> canonical = institutionalMapper.MapDynamicCanonicalFields(
+            new InstitutionalProjectionSource(evaluation, risk, [], new MitigacionBloque4Dto(), monitoring),
+            [81, 82]);
+
+        Assert.Equal(multilineArea, canonical[81].Value);
+        Assert.Equal("VALUE", canonical[81].State);
+        Assert.Equal(literalConcatenatedUgr, canonical[82].Value);
+        Assert.Equal("VALUE", canonical[82].State);
+
+        var dynamicMapper = new DynamicEvaluationProjectionMapper();
+        var snapshot = new DynamicEvaluationSnapshot(
+            EvaluationId: evaluationId,
+            RiskId: 1,
+            RiskCode: "R-OBS-1",
+            RiskName: "Riesgo Observaciones",
+            RiskDescription: "Desc",
+            FamilyId: 9,
+            FamilyCode: "FAM_OBS",
+            FamilyName: "Familia Observaciones",
+            FamilyActive: true,
+            FamilyArchived: false,
+            VersionId: 5,
+            VersionCode: "FAM_OBS",
+            VersionNumber: 1,
+            VersionState: "PUBLISHED",
+            VersionHash: DynamicEvaluationProjectionMapper.ComputeCanonicalSha256(versionJson),
+            VersionCurrent: true,
+            VersionJson: versionJson,
+            RegistradorId: 4,
+            RegistradorNombre: "Usuario Prueba",
+            RegistradorEmail: "u@test.local",
+            Estado: "BORRADOR",
+            FechaRegistro: new DateTime(2026, 12, 29, 10, 0, 0),
+            VersionRow: 1,
+            EvaluationDataJson: "{}",
+            EvaluationCalcJson: "{}",
+            ControlesCount: 0,
+            PlanesCount: 0,
+            TieneProyeccionInstitucional: true,
+            QueryCount: 1);
+        DynamicEvaluationProjectionDto projection = dynamicMapper.ApplyCanonicalFields(dynamicMapper.Map(snapshot), canonical);
+
+        var automonitoreos = new[]
+        {
+            new AutomonitoreoDto
+            {
+                MonId = 60, MonEvaluacionId = evaluationId, MonEstadoRiesgo = "NUEVO", MonEstadoContr = "PENDIENTE",
+                MonResultado = "Primero sin obs", MonUsrId = 4, MonFecha = new DateTime(2026, 12, 28, 16, 50, 0),
+                MonObservacionesArea = null, MonObservacionesUgr = null
+            },
+            new AutomonitoreoDto
+            {
+                MonId = 61, MonEvaluacionId = evaluationId, MonEstadoRiesgo = "MITIGADO", MonEstadoContr = "ACTUALIZADO",
+                MonResultado = "Segundo con obs", MonUsrId = 4, MonFecha = new DateTime(2026, 12, 28, 19, 58, 0),
+                MonObservacionesArea = multilineArea, MonObservacionesUgr = literalConcatenatedUgr
+            }
+        };
+
+        var item = new EvaluacionConsolidadaItemDto
+        {
+            EvaId = evaluationId, EvaRiesgoId = 1, RiesgoCodigo = "R-OBS-1", RiesgoNombre = "Riesgo Observaciones",
+            FamiliaId = 9, FamiliaCodigo = "FAM_OBS", FamiliaNombre = "Familia Observaciones",
+            FamiliaActiva = true, FamiliaArchivada = false, EvaVersionId = 5, VersionCodigo = "FAM_OBS",
+            VersionNumero = 1, VersionEstado = "PUBLISHED", VersionVigente = true,
+            RegistradorId = 4, RegistradorNombre = "Usuario Prueba", RegistradorEmail = "u@test.local",
+            Estado = "BORRADOR", FechaRegistro = new DateTime(2026, 12, 29, 10, 0, 0)
+        };
+        var related = new Dictionary<long, InstitutionalProjectionSnapshot>
+        {
+            [evaluationId] = new InstitutionalProjectionSnapshot(
+                evaluation, risk, [], [], new MitigacionBloque4Dto(), monitoring, 1)
+            {
+                Automonitoreos = automonitoreos
+            }
+        };
+
+        var exporter = new MatricesRiesgosReportExportService();
+        ArchivoReporteDto excel = await exporter.CrearExcelEvaluacionesConsolidadasAsync(
+            [item], new Dictionary<long, DynamicEvaluationProjectionDto> { [evaluationId] = projection }, related, "P15-R2", "Usuario Prueba");
+        ArchivoReporteDto pdf = await exporter.CrearPdfEvaluacionesConsolidadasAsync(
+            [item], new Dictionary<long, DynamicEvaluationProjectionDto> { [evaluationId] = projection }, related, "P15-R2", "Usuario Prueba");
+
+        Assert.True(excel.Contenido.Length > 0);
+        Assert.True(pdf.Contenido.Length > 0);
+
+        using var ms = new MemoryStream(excel.Contenido);
+        using var zip = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Read);
+        string excelXml = string.Join("\n", zip.Entries
+            .Where(e => e.FullName.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
+            .Select(e => { using var sr = new StreamReader(e.Open()); return sr.ReadToEnd(); }));
+
+        Assert.Contains(multilineArea, excelXml, StringComparison.Ordinal);
+        Assert.Contains(literalConcatenatedUgr, excelXml, StringComparison.Ordinal);
+        Assert.Contains("Sin dato registrado", excelXml, StringComparison.Ordinal);
+    }
 }

@@ -1,3 +1,16 @@
+# 2026-12-29 11:10 -06:00 — ANTIG — Issue #66 P15-R2: Dictamen forense `BLOCKED_EVIDENCE` en Observaciones Área/UGR + pruebas focales PASS
+
+- **Orden ejecutada:** [comentario 8193209227](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8193209227). Rama `desarrollo`.
+- **Respaldo previo verificado:** `origin/respaldo/issue-66-p15-8189580458-788c17dd-20261229` + bundle `issue66-p15-8189580458-788c17dd-20261229.bundle` (`git bundle verify` PASS).
+- **Hallazgo forense demostrado:**
+  - En `Matriz_Riesgos (17).xlsx` (08:52 a. m.) y `Matriz_Riesgos (19).xlsx` (10:59 a. m.), hoja `Relaciones Automonitoreo` (`sheet6.xml`), `MON_ID = 6` tiene `NULL/NULL` y `MON_ID = 7` (`28/12/2026 19:58`, `MON_USR_ID = 4`) tiene almacenada literalmente la cadena única `Prueba para la certificación2. Certificación de Evaluaciones v2` (sin `\r`/`\n`) en `MON_OBSERVACIONES_AREA` y `MON_OBSERVACIONES_UGR`. En el mismo libro (`sheet2.xml`, col. `HG`), `Señales de Alerta` sí conserva `\n` (`1. Prueba para la certificación\n2. Certificación de Evaluaciones v2`).
+  - Todas las capas productivas auditadas (captura `<textarea>`, `MatricesRiesgosAppService`, `MatricesRiesgosMonitoreoService`, `MatricesRiesgosMonitoreoRepository`, `InstitutionalProjectionReadRepository`, `InstitutionalProjectionMapper`, `EvaluacionDetalleDinamicoComponent`, `MatricesRiesgosReportExportService`, `InstitutionalPdfDocument`) preservan saltos de línea y nunca concatenan observaciones ni alteran cadenas literales.
+  - Conforme a la restricción explícita de P15-R2, **no se modificó código productivo ni datos de Oracle institucional** y no se inyectaron separadores artificiales.
+- **Pruebas focales añadidas y verificadas (sin repetir Quality Gate completo):**
+  - `DynamicFormGeneralizationTests` (`Release`): **10/10 PASS, 0 FAIL, 0 SKIP** (`P15R2_Observations_PreserveNewlinesAcrossProjectionAndExports_NeverConcatenateMonitoringRowsOrAlterLiteralText`).
+  - `matrices-riesgos-monitoreo-operativo.component.spec.ts` (Vitest + ESLint): **34/34 PASS, 0 FAIL, 0 SKIP**, ESLint **0 errores**.
+- **Estado:** **`STATUS=BLOCKED_EVIDENCE`**, **`P15-R1=ACEPTADO_VISUALMENTE`**, **`P15_CLOSED=NO`**, **`NEXT_POINT=NOT_AUTHORIZED`**.
+
 # 2026-12-29 10:50 -06:00 — ANTIG — Issue #66 P15-R1: Corrección focal de `Actividades` vacío en `VER evaluación` (pruebas focales PASS)
 
 - **Observación atendida:** En UAT visual de la evaluación `#119` (MP01 v2), `EDITAR evaluación` mostraba `"Sin actividades registradas"`, mientras `VER evaluación` mostraba el campo `Actividades` (`actividades_descripcion`, ID 42) vacío. Rama `desarrollo`.

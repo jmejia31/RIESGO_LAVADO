@@ -68,3 +68,27 @@
   - Frontend: `npx ng test --watch=false --include="src/app/features/admin/matrices-riesgos/components/matrices-riesgos-monitoreo-operativo/matrices-riesgos-monitoreo-operativo.component.spec.ts"` → **33/33 PASS, 0 FAIL, 0 SKIP** (incluye prueba DOM para `actividades_descripcion` en `LEGIT_BLANK` con `"\r\n\r\n"` → `"Sin actividades registradas"` y `cantidad_actividades = 0`).
   - Lint focal: `npx eslint` sobre `evaluacion-detalle-dinamico.component.ts` y `matrices-riesgos-monitoreo-operativo.component.spec.ts` → **0 errores, 0 advertencias**.
 - **Estado:** **`P15_CLOSED=NO`** (pendiente revalidación visual del propietario tras reiniciar backend/frontend), **`NEXT_POINT=NOT_AUTHORIZED`**.
+
+---
+
+## 4. Addendum P15-R2 — Dictamen forense sobre `Observaciones del Área` y `Observaciones UGR` (`2026-12-29 11:10 -06:00`)
+
+- **Orden ejecutada:** [issuecomment-8193209227](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8193209227).
+- **Dictamen:** **`STATUS=BLOCKED_EVIDENCE`** respecto a la cadena ya persistida en Oracle institucional (`RL_MR_AUTOMONITOREO`, `MON_ID = 7`), **sin defecto de concatenación ni pérdida de saltos de línea en código productivo** y **cero modificaciones a datos institucionales**.
+- **Evidencia primaria demostrada de extremo a extremo:**
+  1. **Datos almacenados (`Matriz_Riesgos (17).xlsx` de 29/12/2026 08:52 a. m. y `Matriz_Riesgos (19).xlsx` de 29/12/2026 10:59 a. m.):**
+     - En `xl/worksheets/sheet6.xml` (`Relaciones Automonitoreo`, lectura fila a fila sin agregación de `RL_MR_AUTOMONITOREO`):
+       - `MON_ID = 6` (`28/12/2026 16:50`, `MON_USR_ID = 4`): `Observaciones del área = NULL` (`Sin dato registrado`), `Observaciones UGR = NULL` (`Sin dato registrado`).
+       - `MON_ID = 7` (`28/12/2026 19:58`, `MON_USR_ID = 4`): `Observaciones del área` y `Observaciones UGR` contienen literalmente la cadena única `Prueba para la certificación2. Certificación de Evaluaciones v2` (sin `\r`, sin `\n` y sin prefijo `1. `).
+     - En el **mismo libro** `Matriz_Riesgos (19).xlsx` (`xl/worksheets/sheet2.xml`, `INTOCABLE_v2`), la columna `HG` (`Señales de Alerta`) sí contiene `1. Prueba para la certificación\n2. Certificación de Evaluaciones v2`, demostrando que ni la proyección ni Excel/PDF eliminan saltos de línea cuando existen en la fuente.
+  2. **Auditoría de todas las capas productivas (cero concatenación y preservación íntegra de `\n`):**
+     - **Captura UI:** `dynamic-field-renderer.component.ts` (`<textarea>`, `emitirTexto`) y `matrices-riesgos-monitoreo-operativo.component.html` (`<textarea [(ngModel)]>`) emiten el texto literal con saltos de línea intactos.
+     - **Servicios:** `MatricesRiesgosAppService.cs` y `MatricesRiesgosMonitoreoService.cs` solo aplican `.Trim()` y `TextoVisibleUtf8Normalizer.Normalizar` (reemplazos de mojibake; no altera `\r`/`\n` ni concatena).
+     - **Persistencia:** `MatricesRiesgosMonitoreoRepository.cs` (`PersistirObservacionAsync`) ejecuta `UPDATE RL_MR_AUTOMONITOREO SET {columna}=:texto WHERE MON_ID=:id` (reemplaza el valor, nunca concatena con `anterior`); `RegistrarAutomonitoreoAsync` copia `prevObsArea`/`prevObsUgr` sin concatenar.
+     - **Lectura y proyección:** `InstitutionalProjectionReadRepository.cs` e `InstitutionalProjectionMapper.cs` (líneas 155–156) proyectan el último valor no nulo por separado sin concatenar filas históricas ni suprimir saltos de línea.
+     - **Presentación:** `evaluacion-detalle-dinamico.component.ts` (`whitespace-pre-wrap`), `InstitutionalPdfDocument.cs` (`Sanitizar` + `Wrap` dividiendo por `'\n'`) y `MatricesRiesgosReportExportService.cs` (`xml:space="preserve"`) preservan íntegramente los saltos de línea y nunca inyectan separadores artificiales dentro de una cadena literal persistida.
+- **Pruebas focales añadidas y verificadas (sin modificar código productivo ni datos Oracle):**
+  - Backend (`DynamicFormGeneralizationTests`, `Release`): **10/10 PASS, 0 FAIL, 0 SKIP** (nueva prueba `P15R2_Observations_PreserveNewlinesAcrossProjectionAndExports_NeverConcatenateMonitoringRowsOrAlterLiteralText`).
+  - Frontend (`matrices-riesgos-monitoreo-operativo.component.spec.ts`, Vitest + ESLint): **34/34 PASS, 0 FAIL, 0 SKIP**, ESLint **0 errores**.
+- **Acción recomendada para rectificación del dato en evaluación `#119`:** Al confirmarse que `Prueba para la certificación2. Certificación de Evaluaciones v2` es el valor literal almacenado en `RL_MR_AUTOMONITOREO` (`MON_ID = 7`), no se edita Oracle ni se insertan separadores artificiales por código. Si el propietario desea corregirlo en la evaluación `#119`, basta editar y guardar los campos `Observaciones del Área` y `Observaciones UGR` desde **Editar Evaluación #119** con el texto/saltos de línea deseados (o autorizar explícitamente una rectificación de datos).
+- **Estado:** **`STATUS=BLOCKED_EVIDENCE`**, **`P15-R1=ACEPTADO_VISUALMENTE`**, **`P15_CLOSED=NO`**, **`NEXT_POINT=NOT_AUTHORIZED`**.

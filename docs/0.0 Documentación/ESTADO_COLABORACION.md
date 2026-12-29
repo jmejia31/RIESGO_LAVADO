@@ -1,3 +1,13 @@
+# ESTADO VIGENTE — ANTIG — Issue #66 P15-R2: Dictamen forense `BLOCKED_EVIDENCE` en Observaciones Área/UGR (2026-12-29 11:10 -06:00)
+
+- **Orden vigente:** [8193209227](https://github.com/jmejia31/RIESGO_LAVADO/issues/66#issuecomment-8193209227). Rama `desarrollo`.
+- **Causa raíz demostrada:** La cadena `Prueba para la certificación2. Certificación de Evaluaciones v2` está almacenada literalmente sin saltos de línea en `RL_MR_AUTOMONITOREO` (`MON_ID = 7`, `28/12/2026 19:58`, `MON_USR_ID = 4`, tanto en `MON_OBSERVACIONES_AREA` como en `MON_OBSERVACIONES_UGR`), verificada en `Matriz_Riesgos (17).xlsx` y `Matriz_Riesgos (19).xlsx` (`sheet6.xml`). Ninguna capa de código (captura, servicios, repositorio, proyección, VER/EDITAR, PDF o Excel) concatena observaciones ni elimina `\n` (confirmado en `sheet2.xml` col. `HG` del mismo workbook y en las pruebas focales añadidas).
+- **Cambios aplicados:** Cero cambios a código productivo y cero cambios a Oracle institucional (cumpliendo la prohibición de inyectar separadores artificiales o alterar datos reales). Solo pruebas focales de regresión en `DynamicFormGeneralizationTests.cs` (**10/10 PASS**) y `matrices-riesgos-monitoreo-operativo.component.spec.ts` (**34/34 PASS**, ESLint **0 errores**).
+- **Expediente actualizado:** [`ISSUE-66-P15-ACTIVIDADES-PRESENTACION-PRECISION-2026-12-29.md`](../certificaciones/ISSUE-66-P15-ACTIVIDADES-PRESENTACION-PRECISION-2026-12-29.md) (sección 4).
+- **Punto de continuación:** Validación del propietario (`jmejia31`): si desea corregir el texto en evaluación `#119`, editar y guardar `Observaciones del Área` y `Observaciones UGR` desde Editar Evaluación #119 con los saltos de línea deseados y reexportar PDF/Excel para confirmar su preservación. **`STATUS=BLOCKED_EVIDENCE`**, **`P15-R1=ACEPTADO_VISUALMENTE`**, **`P15_CLOSED=NO`**, **`NEXT_POINT=NOT_AUTHORIZED`**.
+
+---
+
 # ESTADO VIGENTE — ANTIG — Issue #66 P15-R1: Corrección focal de `Actividades` vacío en `VER evaluación` (2026-12-29 10:50 -06:00)
 
 - **Observación resuelta:** En `VER evaluación` (evaluación `#119`, MP01 v2), el campo `Actividades` (`actividades_descripcion`, ID 42) aparecía vacío cuando existían planes (`#12/#13/#14`) con `0` actividades en `RL_MR_ACTIVIDADES`, porque `InstitutionalProjectionMapper.cs` devolvía `"\r\n\r\n"` con estado `LEGIT_BLANK` y `EvaluacionDetalleDinamicoComponent.tieneValorPresentable` consideraba presentable una cadena de solo saltos de línea.

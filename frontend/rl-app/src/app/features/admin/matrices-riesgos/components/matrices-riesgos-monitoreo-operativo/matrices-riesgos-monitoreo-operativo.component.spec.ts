@@ -670,4 +670,40 @@ describe('MatricesRiesgosMonitoreoOperativoComponent', () => {
     expect(actField?.textContent?.trim()).toBe('Sin actividades registradas');
     expect(countField?.textContent?.trim()).toBe('0');
   });
+
+  it('preserva saltos de línea en Observaciones del Área/UGR sin alterar cadenas literales ni insertar separadores artificiales en VER evaluación', () => {
+    const detailFixture = TestBed.createComponent(EvaluacionDetalleDinamicoComponent);
+    const multiline = '1. Primera observación\n2. Segunda observación';
+    const literalSinSeparador = 'Texto literal2. Sin separador';
+    detailFixture.componentRef.setInput('proyeccion', {
+      evaluationId: 7152, versionId: 5, familyName: 'FAM_OBS', versionNumber: 1, versionState: 'PUBLISHED',
+      registradorNombre: 'Usuario', totalSecciones: 1, totalCampos: 2, totalCamposVisibles: 2,
+      secciones: [{
+        seccionId: 's6', orden: 6, titulo: 'Señales de alerta y automonitoreo', descripcion: null, columnasPorFila: 2,
+        campos: [
+          {
+            campoId: 'obs_area', clave: 'observaciones_area', etiqueta: 'Observaciones del Área', campoCanonicoId: 81, tipo: 'texto-largo',
+            orden: 1, requerido: false, esCalculado: false, soloLectura: true, visible: true, cardinalidad: 'SCALAR',
+            origen: 'MONITORING', valor: multiline, valorVisible: multiline, estado: 'VALUE',
+            catalogoCodigo: null, catalogoRevisionId: null, catalogoNombre: null
+          },
+          {
+            campoId: 'obs_ugr', clave: 'observaciones_ugr', etiqueta: 'Observaciones UGR', campoCanonicoId: 82, tipo: 'texto-largo',
+            orden: 2, requerido: false, esCalculado: false, soloLectura: true, visible: true, cardinalidad: 'SCALAR',
+            origen: 'MONITORING', valor: literalSinSeparador, valorVisible: literalSinSeparador, estado: 'VALUE',
+            catalogoCodigo: null, catalogoRevisionId: null, catalogoNombre: null
+          }
+        ]
+      }],
+      resumenCalculosPersistidos: {},
+      controles: []
+    });
+    detailFixture.detectChanges();
+    const el: HTMLElement = detailFixture.nativeElement;
+    const areaField = el.querySelector('[data-dynamic-field="observaciones_area"] dd');
+    const ugrField = el.querySelector('[data-dynamic-field="observaciones_ugr"] dd');
+    expect(areaField?.textContent?.trim()).toBe(multiline);
+    expect(ugrField?.textContent?.trim()).toBe(literalSinSeparador);
+    expect(areaField?.classList.contains('whitespace-pre-wrap')).toBe(true);
+  });
 });
