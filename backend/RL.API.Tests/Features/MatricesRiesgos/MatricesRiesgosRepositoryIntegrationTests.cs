@@ -2395,6 +2395,17 @@ public sealed class MatricesRiesgosRepositoryIntegrationTests
             var bloque6Posterior = await monitoreo.ObtenerBloque6Async(datos.EvaluacionId, datos.UsuarioId);
             Assert.Equal("Observación Área Oracle", bloque6Posterior.ObservacionesArea);
             Assert.Equal("Observación UGR Oracle", bloque6Posterior.ObservacionesUgr);
+
+            // Desde el flujo de Evaluación (sin capacidades exclusivas de Monitoreo), GuardarObservacionDesdeEvaluacionAsync
+            // persiste en la misma fuente canónica RL_MR_AUTOMONITOREO sin sobrescribir la otra observación.
+            await AsignarCapacidadesIntegracionAsync(datos.UsuarioId, false, false);
+            Assert.True(await monitoreo.GuardarObservacionDesdeEvaluacionAsync(
+                datos.EvaluacionId, true, "Observación Área desde Evaluación", datos.UsuarioId, "127.0.0.1"));
+            var bloque6DesdeEval = await monitoreo.ObtenerBloque6Async(datos.EvaluacionId, datos.UsuarioId);
+            Assert.Equal("Observación Área desde Evaluación", bloque6DesdeEval.ObservacionesArea);
+            Assert.Equal("Observación UGR Oracle", bloque6DesdeEval.ObservacionesUgr);
+            // Restaurar capacidades para aserciones posteriores del test
+            await AsignarCapacidadesIntegracionAsync(datos.UsuarioId, true, true);
             Assert.DoesNotContain(bloque6.SenalesAlerta, alerta => alerta.AleIndicador == "Alerta de otra evaluación");
             Assert.Equal(3, bloque6.Controles.Count);
             foreach (var esperado in controlesEsperados)

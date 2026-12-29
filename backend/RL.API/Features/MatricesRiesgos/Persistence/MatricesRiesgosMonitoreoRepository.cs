@@ -15,6 +15,8 @@ public interface IMatricesRiesgosMonitoreoRepository
     Task<IReadOnlyList<AutomonitoreoDto>> ListarAutomonitoreoAsync(long evaluacionId);
     Task<MatrizBloque6Dto> ObtenerBloque6Async(long evaluacionId, long usuarioId);
     Task<bool> ActualizarObservacionAsync(long evaluacionId, bool esArea, string? texto, long usuarioId, string? ip);
+    Task<bool> GuardarObservacionDesdeEvaluacionAsync(long evaluacionId, bool esArea, string? texto, long usuarioId, string? ip) =>
+        ActualizarObservacionAsync(evaluacionId, esArea, texto, usuarioId, ip);
     Task<bool> ActualizarMonitoreoControlAsync(long controlId, long evaluacionId, string? estado, decimal? efectividad, long usuarioId, string? ip);
     Task<long> RegistrarAutomonitoreoAsync(AutomonitoreoGuardarDto dto, long usuarioId, string? ip);
     Task<ResumenMatricesOperativoDto> ObtenerResumenOperativoAsync();
@@ -246,6 +248,16 @@ public sealed class MatricesRiesgosMonitoreoRepository : IMatricesRiesgosMonitor
 
     public async Task<bool> ActualizarObservacionAsync(long evaluacionId, bool esArea, string? texto, long usuarioId, string? ip)
     {
+        return await PersistirObservacionAsync(evaluacionId, esArea, texto, usuarioId, ip, exigirCapacidadMonitoreo: true);
+    }
+
+    public async Task<bool> GuardarObservacionDesdeEvaluacionAsync(long evaluacionId, bool esArea, string? texto, long usuarioId, string? ip)
+    {
+        return await PersistirObservacionAsync(evaluacionId, esArea, texto, usuarioId, ip, exigirCapacidadMonitoreo: false);
+    }
+
+    private async Task<bool> PersistirObservacionAsync(long evaluacionId, bool esArea, string? texto, long usuarioId, string? ip, bool exigirCapacidadMonitoreo)
+    {
         string columna = esArea ? "MON_OBSERVACIONES_AREA" : "MON_OBSERVACIONES_UGR";
         string capacidad = esArea ? "MATRICES_RIESGO_OBSERVACIONES_AREA_EDITAR" : "MATRICES_RIESGO_OBSERVACIONES_UGR_EDITAR";
         await using var conn = _db.CreateConnection();
@@ -253,8 +265,9 @@ public sealed class MatricesRiesgosMonitoreoRepository : IMatricesRiesgosMonitor
         await using var tx = conn.BeginTransaction();
         try
         {
-            await using (var permiso = Comando(@"SELECT COUNT(*) FROM RL_USUARIO_CAPACIDADES WHERE UCP_USR_ID=:usuarioId AND UCP_CAPACIDAD=:capacidad AND UCP_ACTIVO=1", conn, tx))
+            if (exigirCapacidadMonitoreo)
             {
+                await using var permiso = Comando(@"SELECT COUNT(*) FROM RL_USUARIO_CAPACIDADES WHERE UCP_USR_ID=:usuarioId AND UCP_CAPACIDAD=:capacidad AND UCP_ACTIVO=1", conn, tx);
                 permiso.Parameters.Add(new OracleParameter("usuarioId", usuarioId));
                 permiso.Parameters.Add(new OracleParameter("capacidad", capacidad));
                 if (Convert.ToInt32(await permiso.ExecuteScalarAsync()) != 1) throw new UnauthorizedAccessException("El usuario no posee la capacidad requerida.");

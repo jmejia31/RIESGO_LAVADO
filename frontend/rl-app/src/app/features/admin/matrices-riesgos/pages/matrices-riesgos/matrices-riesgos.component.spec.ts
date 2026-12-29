@@ -1413,11 +1413,11 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     expect(service.previsualizarCalculoEvaluacion).not.toHaveBeenCalled();
   });
 
-  it('habilita tecleo y guardado en Observaciones del Área (81) y UGR (82) estrictamente según autorización efectiva', () => {
+  it('permite escribir en Observaciones del Área (81) y UGR (82) en CREAR y EDITAR evaluación sin requerir capacidades exclusivas de Monitoreo', () => {
     service.obtenerBloque6.mockReturnValueOnce(of({
       senalesAlerta: [], estadoRiesgo: 'CONTROLADO', controles: [],
       observacionesArea: 'Obs Área inicial', observacionesUgr: 'Obs UGR inicial',
-      puedeEditarObservacionesArea: true, puedeEditarObservacionesUgr: false
+      puedeEditarObservacionesArea: false, puedeEditarObservacionesUgr: false
     }));
     const verObs: VersionFormularioDto = {
       verId: 711, verFamiliaId: 1, verCodigo: 'MP01', verVersion: 2, verEstado: 'PUBLISHED', verVigente: true,
@@ -1432,6 +1432,22 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
         }]
       })
     };
+
+    // 1. CREAR evaluación: ambos campos editables sin capacidades de Monitoreo
+    component.versionVigente.set(verObs);
+    component.modalNuevaEvaluacionAbierto.set(true);
+    const camposCrear = component.seccionesModal()[0].campos;
+    const areaCrear = camposCrear.find(c => c.campoCanonicoId === 81)!;
+    const ugrCrear = camposCrear.find(c => c.campoCanonicoId === 82)!;
+    expect(areaCrear.soloLectura).toBe(false);
+    expect(ugrCrear.soloLectura).toBe(false);
+    component.actualizarRespuesta(areaCrear, 'Obs Área nueva');
+    component.actualizarRespuesta(ugrCrear, 'Obs UGR nueva');
+    expect(component.valorRespuesta(areaCrear)).toBe('Obs Área nueva');
+    expect(component.valorRespuesta(ugrCrear)).toBe('Obs UGR nueva');
+    component.modalNuevaEvaluacionAbierto.set(false);
+
+    // 2. EDITAR evaluación: ambos campos editables aunque Monitoreo reporte false en capacidades
     service.obtenerEvaluacion.mockReturnValueOnce(of({
       evaId: 119, evaRiesgoId: 5, evaVersionId: 711, evaEstado: 'BORRADOR', evaDataJson: '{}',
       evaFechaEval: '2026-12-28T00:00:00', evaUsrEval: 1, evaVersionRow: 1, evaActivo: true
@@ -1460,15 +1476,15 @@ obtenerConsolidado: vi.fn().mockReturnValue(of([])),
     const campoUgr = campos.find(c => c.campoCanonicoId === 82)!;
 
     expect(campoArea.soloLectura).toBe(false);
-    expect(campoUgr.soloLectura).toBe(true);
+    expect(campoUgr.soloLectura).toBe(false);
     expect(component.valorRespuesta(campoArea)).toBe('Obs Área inicial');
     expect(component.valorRespuesta(campoUgr)).toBe('Obs UGR inicial');
 
     component.actualizarRespuesta(campoArea, 'Observación Área actualizada');
-    component.actualizarRespuesta(campoUgr, 'Intento no autorizado UGR');
+    component.actualizarRespuesta(campoUgr, 'Observación UGR actualizada');
 
     expect(component.valorRespuesta(campoArea)).toBe('Observación Área actualizada');
-    expect(component.valorRespuesta(campoUgr)).toBe('Obs UGR inicial');
+    expect(component.valorRespuesta(campoUgr)).toBe('Observación UGR actualizada');
     expect(component.respuestas()['observaciones_area']).toBeUndefined();
     expect(component.respuestas()['observaciones_ugr']).toBeUndefined();
   });

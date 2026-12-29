@@ -18,6 +18,10 @@ public sealed class EvaluacionRiesgoDto
     public long EvaUsrEval { get; set; }
     public int EvaVersionRow { get; set; } // Control de concurrencia optimista
     public bool EvaActivo { get; set; }
+    public string? EvaObservacionesArea { get; set; }
+    public bool ActualizarObservacionesArea { get; set; }
+    public string? EvaObservacionesUgr { get; set; }
+    public bool ActualizarObservacionesUgr { get; set; }
 }
 
 public sealed record CalculoPreviewEvaluacionDto(

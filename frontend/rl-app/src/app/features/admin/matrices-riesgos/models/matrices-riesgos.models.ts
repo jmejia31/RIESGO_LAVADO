@@ -154,6 +154,10 @@ export interface EvaluacionRiesgoDto {
   evaUsrEval: number;
   evaVersionRow: number;
   evaActivo: boolean;
+  evaObservacionesArea?: string | null;
+  actualizarObservacionesArea?: boolean;
+  evaObservacionesUgr?: string | null;
+  actualizarObservacionesUgr?: boolean;
 }
 
 export interface CalculoPreviewEvaluacionDto {

@@ -706,19 +706,13 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   }
 
   private aplicarContratoOperativoCampos(secciones: SeccionFormulario[]): SeccionFormulario[] {
-    const bloque6 = this.bloque6Edicion();
-    const enEdicion = this.modalEditarAbierto();
+    const enFormularioEditable = this.modalNuevaEvaluacionAbierto() || this.modalEditarAbierto();
     return secciones.map(seccion => ({
       ...seccion,
       campos: seccion.campos.map(campo => {
         const canonico = obtenerCampoCanonico(campo.campoCanonicoId);
-        if (campo.campoCanonicoId === 81) {
-          const puedeEditar = enEdicion && bloque6?.puedeEditarObservacionesArea === true;
-          return { ...campo, obligatorio: false, soloLectura: !puedeEditar, persistirRespuesta: false };
-        }
-        if (campo.campoCanonicoId === 82) {
-          const puedeEditar = enEdicion && bloque6?.puedeEditarObservacionesUgr === true;
-          return { ...campo, obligatorio: false, soloLectura: !puedeEditar, persistirRespuesta: false };
+        if (campo.campoCanonicoId === 81 || campo.campoCanonicoId === 82) {
+          return { ...campo, obligatorio: false, soloLectura: !enFormularioEditable, persistirRespuesta: false };
         }
         if (canonico?.modo !== 'OPERATIONAL') return campo;
 
@@ -2845,51 +2839,29 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       evaFechaEval: actual?.evaFechaEval ?? new Date().toISOString(),
       evaUsrEval: actual?.evaUsrEval ?? 0,
       evaVersionRow: actual?.evaVersionRow ?? 1,
-      evaActivo: true
+      evaActivo: true,
+      actualizarObservacionesArea: this.observacionAreaDraft() !== undefined,
+      evaObservacionesArea: this.observacionAreaDraft() ?? null,
+      actualizarObservacionesUgr: this.observacionUgrDraft() !== undefined,
+      evaObservacionesUgr: this.observacionUgrDraft() ?? null
     };
     const save = actual
       ? this.service.actualizarBorradorEvaluacion(actual.evaId, dto).pipe(map(() => actual.evaId))
       : this.service.guardarBorradorEvaluacion(dto);
 
     save.subscribe({
-      next: evaluationId => this.persistirObservacionesYRecargar(evaluationId),
-      error: error => {
-        this.guardando.set(false);
-        this.mostrarError(this.obtenerMensajeError(error, 'No se pudo guardar el borrador.'));
-      }
-    });
-  }
-
-  private persistirObservacionesYRecargar(evaluationId: number): void {
-    const bloque6 = this.bloque6Edicion();
-    const obsRequests: Observable<unknown>[] = [];
-    const areaDraft = this.observacionAreaDraft();
-    const ugrDraft = this.observacionUgrDraft();
-    if (areaDraft !== undefined && bloque6?.puedeEditarObservacionesArea
-      && typeof this.service.actualizarObservacionArea === 'function') {
-      obsRequests.push(this.service.actualizarObservacionArea(evaluationId, areaDraft ?? ''));
-    }
-    if (ugrDraft !== undefined && bloque6?.puedeEditarObservacionesUgr
-      && typeof this.service.actualizarObservacionUgr === 'function') {
-      obsRequests.push(this.service.actualizarObservacionUgr(evaluationId, ugrDraft ?? ''));
-    }
-
-    if (obsRequests.length === 0) {
-      this.recargarBorradorGuardado(evaluationId);
-      return;
-    }
-
-    forkJoin(obsRequests).subscribe({
-      next: () => {
+      next: evaluationId => {
+        const huboObs = dto.actualizarObservacionesArea || dto.actualizarObservacionesUgr;
         this.observacionAreaDraft.set(undefined);
         this.observacionUgrDraft.set(undefined);
-        this.sync.notifyChange('monitoreo', evaluationId);
-        this.cargarBloque6Edicion(evaluationId);
+        if (huboObs) {
+          this.sync.notifyChange('monitoreo', evaluationId);
+        }
         this.recargarBorradorGuardado(evaluationId);
       },
       error: error => {
         this.guardando.set(false);
-        this.mostrarError(this.obtenerMensajeError(error, 'El borrador se guardó, pero no se pudieron guardar las observaciones de seguimiento.'));
+        this.mostrarError(this.obtenerMensajeError(error, 'No se pudo guardar el borrador.'));
       }
     });
   }
@@ -3146,6 +3118,9 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       ? this.familias().find(familia => familia.famCodigo === codigoPredeterminado)
       : null;
     if (!familiaPredeterminadaActual?.tieneVersionVigente) this.cargarFamilias();
+    this.observacionAreaDraft.set(undefined);
+    this.observacionUgrDraft.set(undefined);
+    this.bloque6Edicion.set(null);
     this.modalNuevaEvaluacionAbierto.set(true);
 
     if (this.familiaPredeterminada()?.configurada && codigoPredeterminado) {
@@ -3749,7 +3724,11 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       evaFechaEval: actual?.evaFechaEval ?? new Date().toISOString(),
       evaUsrEval: actual?.evaUsrEval ?? 0,
       evaVersionRow: actual?.evaVersionRow ?? 1,
-      evaActivo: true
+      evaActivo: true,
+      actualizarObservacionesArea: this.observacionAreaDraft() !== undefined,
+      evaObservacionesArea: this.observacionAreaDraft() ?? null,
+      actualizarObservacionesUgr: this.observacionUgrDraft() !== undefined,
+      evaObservacionesUgr: this.observacionUgrDraft() ?? null
     };
 
     const solicitud = esEdicion && actual

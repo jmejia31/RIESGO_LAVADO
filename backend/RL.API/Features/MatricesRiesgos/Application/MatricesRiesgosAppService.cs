@@ -30,6 +30,7 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
     private readonly IMatricesRiesgosMitigacionRepository _controlsRepository;
     private readonly ILogger<MatricesRiesgosAppService> _logger;
     private readonly IMatricesRiesgosGestionRepository? _riskRepository;
+    private readonly IMatricesRiesgosMonitoreoRepository? _monitoreoRepository;
 
     public MatricesRiesgosAppService(
         IMatricesRiesgosRepository repo,
@@ -39,7 +40,8 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
         VersionedCalculationRuntimeService versionedRuntime,
         IMatricesRiesgosMitigacionRepository controlsRepository,
         ILogger<MatricesRiesgosAppService>? logger = null,
-        IMatricesRiesgosGestionRepository? riskRepository = null)
+        IMatricesRiesgosGestionRepository? riskRepository = null,
+        IMatricesRiesgosMonitoreoRepository? monitoreoRepository = null)
     {
         _repo = repo ?? throw new ArgumentNullException(nameof(repo));
         _validador = validador ?? throw new ArgumentNullException(nameof(validador));
@@ -49,6 +51,7 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
         _controlsRepository = controlsRepository ?? throw new ArgumentNullException(nameof(controlsRepository));
         _logger = logger ?? NullLogger<MatricesRiesgosAppService>.Instance;
         _riskRepository = riskRepository;
+        _monitoreoRepository = monitoreoRepository;
     }
 
     public async Task<ServiceResult<VersionFormularioDto>> ObtenerVersionVigenteFormularioAsync(string? familiaCodigo)
@@ -803,9 +806,13 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
             return new ServiceResult<long>(false, null, validacion.Message, validacion.StatusCode);
         }
 
+        string? errorObs = ValidarObservacionesEvaluacion(dto);
+        if (errorObs is not null) return ServiceResult<long>.BadRequest(errorObs);
+
         try
         {
             long id = await _repo.CrearEvaluacionAsync(dto, usuarioId, ip);
+            await PersistirObservacionesDesdeEvaluacionAsync(id, dto, usuarioId, ip);
             return ServiceResult<long>.Ok(id, "Evaluación creada y calculada exitosamente.");
         }
         catch (KeyNotFoundException ex)
@@ -869,9 +876,16 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
 
         dto.EvaDataJson = respuestasPreservadasJson;
 
+        string? errorObsAct = ValidarObservacionesEvaluacion(dto);
+        if (errorObsAct is not null) return ServiceResult.BadRequest(errorObsAct);
+
         try
         {
             bool actualizado = await _repo.ActualizarEvaluacionAsync(dto, usuarioId, ip);
+            if (actualizado)
+            {
+                await PersistirObservacionesDesdeEvaluacionAsync(dto.EvaId, dto, usuarioId, ip);
+            }
             return actualizado
                 ? ServiceResult.Ok("Evaluación actualizada y calculada exitosamente.")
                 : ServiceResult.NotFound($"No se encontró la evaluación con ID {dto.EvaId}.");
@@ -917,9 +931,13 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
             return new ServiceResult<long>(false, null, calculo.Message, calculo.StatusCode);
         }
 
+        string? errorObsBorrador = ValidarObservacionesEvaluacion(dto);
+        if (errorObsBorrador is not null) return ServiceResult<long>.BadRequest(errorObsBorrador);
+
         try
         {
             long id = await _repo.CrearEvaluacionAsync(dto, usuarioId, ip);
+            await PersistirObservacionesDesdeEvaluacionAsync(id, dto, usuarioId, ip);
             return ServiceResult<long>.Ok(id, "Borrador de evaluación guardado.");
         }
         catch (KeyNotFoundException ex)
@@ -996,9 +1014,16 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
 
         dto.EvaDataJson = respuestasPreservadasJson;
 
+        string? errorObsBorradorAct = ValidarObservacionesEvaluacion(dto);
+        if (errorObsBorradorAct is not null) return ServiceResult.BadRequest(errorObsBorradorAct);
+
         try
         {
             bool updated = await _repo.ActualizarEvaluacionAsync(dto, usuarioId, ip);
+            if (updated)
+            {
+                await PersistirObservacionesDesdeEvaluacionAsync(dto.EvaId, dto, usuarioId, ip);
+            }
             return updated ? ServiceResult.Ok("Borrador actualizado.") : ServiceResult.NotFound($"No se encontró la evaluación con ID {dto.EvaId}.");
         }
         catch (DBConcurrencyException)
@@ -1008,6 +1033,42 @@ public sealed class MatricesRiesgosAppService : IMatricesRiesgosAppService
         catch (InvalidOperationException ex)
         {
             return ServiceResult.BadRequest(ex.Message);
+        }
+    }
+
+    private static string? ValidarObservacionesEvaluacion(EvaluacionRiesgoDto dto)
+    {
+        if (dto.ActualizarObservacionesArea)
+        {
+            if (dto.EvaObservacionesArea?.Length > 2000) return "Las Observaciones del Área no pueden exceder 2000 caracteres.";
+            if (dto.EvaObservacionesArea is not null && TextoVisibleUtf8Normalizer.ContieneMojibake(dto.EvaObservacionesArea))
+                return "Las Observaciones del Área contienen caracteres de codificación inválidos.";
+        }
+        if (dto.ActualizarObservacionesUgr)
+        {
+            if (dto.EvaObservacionesUgr?.Length > 2000) return "Las Observaciones UGR no pueden exceder 2000 caracteres.";
+            if (dto.EvaObservacionesUgr is not null && TextoVisibleUtf8Normalizer.ContieneMojibake(dto.EvaObservacionesUgr))
+                return "Las Observaciones UGR contienen caracteres de codificación inválidos.";
+        }
+        return null;
+    }
+
+    private async Task PersistirObservacionesDesdeEvaluacionAsync(long evaluacionId, EvaluacionRiesgoDto dto, long usuarioId, string? ip)
+    {
+        if (_monitoreoRepository is null) return;
+        if (dto.ActualizarObservacionesArea)
+        {
+            string? textoArea = string.IsNullOrWhiteSpace(dto.EvaObservacionesArea)
+                ? null
+                : TextoVisibleUtf8Normalizer.Normalizar(dto.EvaObservacionesArea.Trim());
+            await _monitoreoRepository.GuardarObservacionDesdeEvaluacionAsync(evaluacionId, true, textoArea, usuarioId, ip);
+        }
+        if (dto.ActualizarObservacionesUgr)
+        {
+            string? textoUgr = string.IsNullOrWhiteSpace(dto.EvaObservacionesUgr)
+                ? null
+                : TextoVisibleUtf8Normalizer.Normalizar(dto.EvaObservacionesUgr.Trim());
+            await _monitoreoRepository.GuardarObservacionDesdeEvaluacionAsync(evaluacionId, false, textoUgr, usuarioId, ip);
         }
     }
 
