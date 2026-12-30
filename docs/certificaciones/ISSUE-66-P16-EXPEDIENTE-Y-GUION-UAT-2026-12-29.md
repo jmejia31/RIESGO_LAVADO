@@ -433,3 +433,17 @@ Auditoria ejecutada sobre el código actual (`07b48298373d64a9655497c40d26a76405
   - `backend/RL.API.Tests/Features/MatricesRiesgos/DynamicEvaluationWithoutCalculationTests.cs`: añadidas pruebas focalizadas para formulario sin cálculos residuales (`MR01`), rechazo de valor inherente fuera de rango `1..5`, y conservación del rechazo `400` en `InstitucionalLegacy` cuando faltan o están fuera de rango `1..5` los campos residuales.
 - **Verificación:** Pruebas focalizadas `82/82 PASS`; **Quality Gate integral en GitHub Actions:** [Run 52685751992](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52685751992) — **`completed / success` (`58/58 PASS, 0 FAIL`)**.
 - **Estado de `UAT-P16-02`:** **`PENDIENTE DE REPETICIÓN VISUAL/FUNCIONAL POR EL PROPIETARIO`** *(no declarado `PASS` hasta verificación directa de `jmejia31` sobre `MR01 v1` tras reiniciar `RL.API` con el nuevo código).*
+
+---
+
+## 8. Auditoría Integral y Corrección Quirúrgica de Dependencias y Validaciones Dinámicas (`VD-01`..`VD-30`, `2026-12-30 00:14 -06:00`)
+
+- **Respaldo previo verificado en GitHub:** `backup/desarrollo-pre-p16-validaciones-dinamicas-20261229` → `b5f4085901f00a577c0677bf02f7dde1e39fd767`.
+- **SHA de código certificado (`SOURCE_CODE_SHA`):** `295ab2e6e321ddf17e696e84196d6d8d21d35a4e`.
+- **Quality Gate integral en GitHub Actions:** [Run 52689677866](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52689677866) — **`completed / success` (`58/58 PASS, 0 FAIL`)**.
+- **Defectos confirmados y corregidos quirúrgicamente:**
+  1. **Defecto #1 (Frecuencia/Impacto Residual indebidos — `09167a61`):** `EvaluationCalculationContractClassifier.Classify()` en `EvaluationCalculationContract.cs` clasificaba como `InstitucionalLegacy` formularios sin fórmulas ni campos residuales por tener `frecuencia_inherente` e `impacto_inherente`. Corregido exigiendo los 4 campos para `InstitucionalLegacy`.
+  2. **Defecto #2 (Campos condicionales ocultos exigidos como obligatorios — `295ab2e6`):** `FormularioValidador.ValidarRespuestasAsync()` en `FormularioValidador.cs` no evaluaba las condiciones de visibilidad (`condiciones` / `mostrarSi`) que ya soportaba `DynamicEvaluationProjectionMapper.cs`, exigiendo obligatoriedad a campos ocultos. Corregido evaluando `EsCampoVisible()` antes de exigir `Obligatorio` y reevaluando al cambiar visibilidad (`VD-12`, `VD-13`).
+- **Integridad Oracle `HIHSS` confirmada (solo lectura, `0` DDL, `0` DML):** `FOR:34 | FUN:10 | PAR:3 | CAT_ACT:15 | MR01_VER:1` intactos.
+- **Pruebas focalizadas ejecutadas (`Release`):** **`130/130 PASS`** (`DynamicFormValidationsMatrixTests`, `DynamicEvaluationWithoutCalculationTests`, `FormularioValidadorTests`, `FormulaEngineTests`, `MatricesRiesgosP12DynamicExportTests`, `MatricesRiesgosRepositorySqlContractTests`).
+- **Matriz `VD-01`..`VD-30`:** `30/30` escenarios verificados con estado **`PASS`** en las suites automatizadas (`DynamicFormValidationsMatrixTests`, `DynamicEvaluationWithoutCalculationTests`, `FormulaEngineTests`, `MatricesRiesgosP12DynamicExportTests`, `InstitutionalProjectionOracleIntegrationTests`, `UsuariosModuleAuthorizationIntegrationTests` y Quality Gate `52689677866`), quedando la validación visual y funcional final en manos del propietario (`P16 — EN UAT DEL PROPIETARIO`).

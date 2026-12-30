@@ -1,3 +1,19 @@
+# 2026-12-30 00:14 -06:00 — ANTIG — P16: Auditoría y Corrección Quirúrgica de Dependencias y Validaciones Dinámicas (`VD-01`..`VD-30`)
+
+- **Gobierno y alcance:** Auditoría integral de los 20 componentes dinámicos de Matrices de Riesgos y corrección estrictamente quirúrgica en rama `desarrollo`. **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`** *(no cerrado ni certificado)*. `0` DDL y `0` DML sobre Oracle `HIHSS`.
+- **Respaldo previo verificado en GitHub:** `backup/desarrollo-pre-p16-validaciones-dinamicas-20261229` → `b5f4085901f00a577c0677bf02f7dde1e39fd767`.
+- **Defectos confirmados y corregidos quirúrgicamente:**
+  1. `EvaluationCalculationContract.cs` (`09167a61`): no clasificar como `InstitucionalLegacy` formularios sin campos residuales ni fórmulas.
+  2. `FormularioValidador.cs` (`295ab2e6`): evaluar condiciones de visibilidad (`condiciones` / `mostrarSi`) antes de exigir `Obligatorio` en `ValidarRespuestasAsync()`, alineado con `DynamicEvaluationProjectionMapper.cs` (`VD-12`, `VD-13`).
+- **Archivos modificados en esta entrega (`SOURCE_CODE_SHA = 295ab2e6e321ddf17e696e84196d6d8d21d35a4e`):**
+  - `backend/RL.API/Features/MatricesRiesgos/Domain/FormularioValidador.cs`
+  - `backend/RL.API.Tests/Features/MatricesRiesgos/DynamicFormValidationsMatrixTests.cs`
+- **Verificación:**
+  - Pruebas focalizadas locales (`Release`): **`130/130 PASS`** (`0` fallos, `0` omitidos).
+  - Integridad Oracle `HIHSS` (solo lectura): `FOR:34 | FUN:10 | PAR:3 | CAT_ACT:15 | MR01_VER:1` intactos.
+  - **Quality Gate integral en GitHub Actions:** [52689677866](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52689677866) — **`completed / success` (`58/58 PASS, 0 FAIL`)**.
+- **Expediente actualizado:** [`docs/certificaciones/ISSUE-66-P16-EXPEDIENTE-Y-GUION-UAT-2026-12-29.md`](docs/certificaciones/ISSUE-66-P16-EXPEDIENTE-Y-GUION-UAT-2026-12-29.md) (sección 8).
+
 # 2026-12-29 23:44 -06:00 — ANTIG — Corrección Urgente P16 (`UAT-P16-02`): Guardado de Evaluaciones Dinámicas sin Cálculos ni Campos Residuales
 
 - **Gobierno y alcance:** Corrección puntual bloqueante detectada durante `UAT-P16-02` sobre `MR01 v1`. **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`** (`UAT-P16-02` queda pendiente de repetición por `jmejia31`, NO declarado `PASS`). `0` DDL y `0` DML sobre Oracle `HIHSS`; `MR01 v1`, 34 fórmulas, 10 funciones, 3 parámetros y catálogos aprobados intactos.

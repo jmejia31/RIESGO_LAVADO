@@ -1,3 +1,17 @@
+# ESTADO VIGENTE — ANTIG — P16 Auditoría y Corrección de Validaciones Dinámicas (`VD-01`..`VD-30`) Certificada (2026-12-30 00:14 -06:00)
+
+- **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`** *(no cerrado ni certificado; pendiente de validación visual/funcional y aprobación expresa de `jmejia31`)*. Rama `desarrollo`.
+- **Respaldo remoto verificado:** `backup/desarrollo-pre-p16-validaciones-dinamicas-20261229` → `b5f4085901f00a577c0677bf02f7dde1e39fd767`.
+- **Entrega técnica certificada (`SOURCE_CODE_SHA = 295ab2e6e321ddf17e696e84196d6d8d21d35a4e`):**
+  - **Quality Gate en GitHub Actions:** [52689677866](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52689677866) — **`completed / success` (`58/58 PASS, 0 FAIL`)**.
+  - **Correcciones quirúrgicas certificadas:** (1) `EvaluationCalculationContract.cs` (`09167a61`) no exige campos residuales cuando la versión no los declara ni usa fórmulas; (2) `FormularioValidador.cs` (`295ab2e6`) evalúa `condiciones` / `mostrarSi` para no exigir campos obligatorios ocultos y reevaluarlos al volverse visibles.
+  - **Matriz `VD-01`..`VD-30`:** cubierta y verificada (`130/130 PASS` en pruebas focales + `58/58 PASS` en Quality Gate `52689677866`).
+  - **Integridad Oracle `HIHSS` (`0` DDL, `0` DML):** `34` fórmulas, `10` funciones, `3` parámetros, `15` catálogos activos y `MR01 v1` intactos.
+- **Expediente P16 actualizado:** [`ISSUE-66-P16-EXPEDIENTE-Y-GUION-UAT-2026-12-29.md`](../certificaciones/ISSUE-66-P16-EXPEDIENTE-Y-GUION-UAT-2026-12-29.md) (sección 8).
+- **Punto de continuación:** Reiniciar `RL.API` desde `origin/desarrollo` (`295ab2e6`) para que `jmejia31` continúe y apruebe personalmente la UAT funcional y visual de P16.
+
+---
+
 # ESTADO VIGENTE — ANTIG — P16 Corrección Urgente `UAT-P16-02` Certificada en Quality Gate (2026-12-29 23:44 -06:00)
 
 - **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`** (`UAT-P16-02` pendiente de repetición visual y funcional por `jmejia31`; NO declarado `PASS`). Rama `desarrollo`.
