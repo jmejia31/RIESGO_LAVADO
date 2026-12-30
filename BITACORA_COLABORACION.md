@@ -1,3 +1,30 @@
+# 2026-12-30 04:01 -06:00 — ANTIG — Corrección Quirúrgica del Bloque 6 (Señales de Alerta, Indicador 2,000 CHAR y Automonitoreo Histórico)
+
+- **Gobierno y alcance:** Ejecución autorizada de **Opción A** por `jmejia31` sobre el Bloque 6 de Matrices de Riesgos (Evaluación de referencia `#116`, `MRI01 v1`, `RO-001`). **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`** *(Bloque 6 NO declarado certificado funcionalmente hasta completar pruebas visuales y operativas del propietario)*.
+- **Respaldo previo en GitHub (verificado remotamente):** `backup/desarrollo-pre-bloque6-senales-automonitoreo-20261230` → `d7325a16e324f86286882899ebcc7c4cbc000116`.
+- **Intervención DDL autorizada en Oracle `HIHSS / RIESGO_LAVADO` (`0` DML, `0` alteraciones de datos):**
+  - Respaldo de metadatos y rollback guardado localmente (fuera de Git): `database_custodia_local/Respaldos/Bloque6-Senales-HIHSS-20261230/respaldo_rl_mr_senales_alerta_hihss_20261230.txt` (`SHA-256: B9F3BA8CCA5150DD032CFDC59A5DC3DBE8576AB13B66B896A777A8F1F34B44C5`).
+  - Precheck: `CNT_SENALES=0`, `ALE_INDICADOR VARCHAR2(150 BYTE)` (`CHAR_USED='B'`), `0` dependencias, `0` triggers.
+  - DDL ejecutado: `ALTER TABLE RIESGO_LAVADO.RL_MR_SENALES_ALERTA MODIFY (ALE_INDICADOR VARCHAR2(2000 CHAR));`.
+  - Postcheck: `ALE_INDICADOR VARCHAR2(2000 CHAR)` (`DATA_LENGTH=4000, CHAR_LENGTH=2000, CHAR_USED='C', NULLABLE='N'`), `8/8` constraints `ENABLED`, `2/2` índices `VALID`, `INVALID_MR_OBJECTS=0`, `4/4` registros históricos de `RL_MR_AUTOMONITOREO` para `EVA_ID=116` (`MON_ID=5,6,7,8`) intactos.
+- **Correcciones en código (`SOURCE_CODE_SHA = e0db230135e680b151cd17de9856f835dbb0f396`, serie `e968b032..e0db2301`):**
+  - Unificado límite de `2,000` caracteres Unicode para `ALE_INDICADOR` en Angular (`maxlength="2000"` + contador de caracteres + `whitespace-pre-line break-words`), Backend (`IndicadorAlertaMaxLength = 2000`, normalización UTF-8, manejo seguro de `OracleException` con logging diagnóstico y preservación del contrato REST `400` en duplicados) y Oracle XE (`MatricesOracleBootstrap.cs`).
+  - Corregido `ListarAutomonitoreoAsync` con compatibilidad de lectura para registros históricos `PENDIENTE` (`MON_ID=5`) y `REQUIERE_ACTUALIZACION` (`MON_ID=6`) sin modificar el catálogo canónico ni alterar datos históricos, manteniendo validación estricta en escritura.
+  - Diferenciado en frontend el éxito del guardado frente a un eventual fallo de recarga posterior (`finalizarErrorRecarga`) para evitar reintentos duplicados, y agregada emisión `sync.notifyChange('monitoreo', evaluacionId)` en `crearAlerta()` y `cambiarEstado()` para actualizar el campo canónico #70 (`Señales de Alerta`) y Evaluaciones Consolidadas sin F5.
+- **Archivos modificados/creados (8 exactos):**
+  - `backend/RL.API/Features/MatricesRiesgos/Application/MatricesRiesgosMonitoreoService.cs`
+  - `backend/RL.API/Features/MatricesRiesgos/Persistence/MatricesRiesgosMonitoreoRepository.cs`
+  - `backend/RL.API.Tests/Features/MatricesRiesgos/MatricesRiesgosMonitoreoServiceTests.cs` (nuevo)
+  - `backend/RL.API.Tests/Features/MatricesRiesgos/MatricesRiesgosPhase11ServiceValidationTests.cs`
+  - `backend/RL.API.Tests/Support/MatricesOracleBootstrap.cs`
+  - `frontend/rl-app/src/app/features/admin/matrices-riesgos/components/matrices-riesgos-monitoreo-operativo/matrices-riesgos-monitoreo-operativo.component.ts`
+  - `frontend/rl-app/src/app/features/admin/matrices-riesgos/components/matrices-riesgos-monitoreo-operativo/matrices-riesgos-monitoreo-operativo.component.html`
+  - `frontend/rl-app/src/app/features/admin/matrices-riesgos/components/matrices-riesgos-monitoreo-operativo/matrices-riesgos-monitoreo-operativo.component.spec.ts`
+- **Pruebas y Quality Gate:**
+  - Backend focalizado (`MatricesRiesgosMonitoreoServiceTests` + `InstitutionalProjectionMapperTests` + `MatricesRiesgosPhase11ServiceValidationTests`): **`29/29 PASS`**.
+  - Frontend focalizado (`matrices-riesgos-monitoreo-operativo.component.spec.ts` `36/36` + `matrices-riesgos.component.concurrency-sync.spec.ts` `3/3`): **`39/39 PASS`**, ESLint **`0` errores**.
+  - **Quality Gate integral en GitHub Actions:** [52722222360](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52722222360) — **`completed / success` (`58/58 PASS, 0 FAIL`)**.
+
 # 2026-12-30 03:00 -06:00 — ANTIG — Auditoría Integral y Corrección Quirúrgica de Sincronización Automática del Módulo Matrices de Riesgos
 
 - **Gobierno y alcance:** Auditoría exhaustiva de las 18 interfaces del módulo Matrices de Riesgos (áreas A–J) y corrección quirúrgica de las 5 brechas reales de sincronización automática (`S-01`..`S-05`) reutilizando `MatricesRiesgosSyncService`, sin `window.location.reload()`, sin polling ni WebSockets, sin tocar Oracle `HIHSS` (`0` DDL, `0` DML), sin alterar Evaluación #116 (`MRI01 v1`, `RO-001`), fórmulas, catálogos, estilos ni permisos, y preservando íntegramente `7043e6f562e8dbd5b2b78c774811bc4135f44d6b` (`evaVersionRow` y concurrencia optimista real `HTTP 409`). **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`** *(verificación visual/funcional final reservada al propietario `jmejia31`)*.

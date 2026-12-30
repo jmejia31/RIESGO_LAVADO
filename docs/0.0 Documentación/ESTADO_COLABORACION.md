@@ -1,3 +1,17 @@
+# ESTADO VIGENTE — ANTIG — Corrección Quirúrgica del Bloque 6 (Señales de Alerta y Automonitoreo) en Quality Gate Verde (2026-12-30 04:01 -06:00)
+
+- **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`** *(Bloque 6 pendiente de validación visual y operativa de `jmejia31`; NO declarado certificado funcionalmente)*. Rama `desarrollo`.
+- **Respaldo GitHub verificado:** `backup/desarrollo-pre-bloque6-senales-automonitoreo-20261230` → `d7325a16e324f86286882899ebcc7c4cbc000116`.
+- **Respaldo y DDL autorizado en Oracle `HIHSS / RIESGO_LAVADO`:**
+  - Respaldo local (fuera de Git): `database_custodia_local/Respaldos/Bloque6-Senales-HIHSS-20261230/respaldo_rl_mr_senales_alerta_hihss_20261230.txt` (`SHA-256: B9F3BA8CCA5150DD032CFDC59A5DC3DBE8576AB13B66B896A777A8F1F34B44C5`).
+  - `RL_MR_SENALES_ALERTA.ALE_INDICADOR` ampliado de `VARCHAR2(150 BYTE)` a `VARCHAR2(2000 CHAR)` (`DATA_LENGTH=4000, CHAR_LENGTH=2000, CHAR_USED='C'`, `0` objetos inválidos, `0` DML, Evaluación `#116` y `4` registros históricos de `RL_MR_AUTOMONITOREO` intactos).
+- **Entrega técnica (`SOURCE_CODE_SHA = e0db230135e680b151cd17de9856f835dbb0f396`):**
+  - **Quality Gate en GitHub Actions:** [52722222360](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52722222360) — **`completed / success` (`58/58 PASS, 0 FAIL`)**.
+  - Pruebas focalizadas: Backend **`29/29 PASS`**, Frontend **`39/39 PASS`**, ESLint **`0` errores**.
+- **Punto de continuación:** Reiniciar/actualizar backend y frontend desde `origin/desarrollo` (`e0db2301`) para que `jmejia31` realice las pruebas visuales y operativas del Bloque 6 en la Evaluación `#116` (`MRI01 v1`, `RO-001`).
+
+---
+
 # ESTADO VIGENTE — ANTIG — Sincronización Automática Integral de Matrices de Riesgos Certificada en Quality Gate (2026-12-30 03:00 -06:00)
 
 - **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`** *(verificación visual/funcional final pendiente por `jmejia31`)*. Rama `desarrollo`.
