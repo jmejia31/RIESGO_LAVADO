@@ -535,7 +535,7 @@
   @if (modalDetalleAbierto()) {
     <div class="modal-backdrop-overlay" role="dialog" aria-modal="true">
 
-      <div class="modal-container-card modal-size-workspace" data-modal-density="wide-table">
+      <div class="modal-container-card modal-size-workspace" data-modal-density="wide-table" data-ui-monitoreo-detalle-modal="true">
 
            <div class="modal-header-institutional">
             <div>
@@ -549,7 +549,7 @@
           </button>
           </div>
 
-          <div class="modal-body-scrollable space-y-4">
+          <div class="modal-body-scrollable monitoreo-detalle-modal-body">
             @if (detalleCargando()) {
               <div class="py-12 flex flex-col items-center justify-center gap-3">
                 <svg class="animate-spin h-8 w-8 text-ihss-900" fill="none" viewBox="0 0 24 24">
@@ -570,7 +570,7 @@
                 <p class="text-sm font-medium text-gray-500">No se encontraron registros detallados para esta coincidencia.</p>
               </div>
             } @else {
-              <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+              <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 shrink-0">
                 <article class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
                   <p class="text-[11px] font-bold uppercase tracking-wide text-gray-400">{{ detalleSujetoActual()?.categoriaIdentidad === 'SIN_IDENTIFICACION' ? 'Registro sin identificación atribuible' : 'Sujeto identificado' }}</p>
                   <h4 class="mt-2 text-sm font-bold text-gray-900 break-words">{{ detalleSujetoActual()?.nombre || 'N/D' }}</h4>
@@ -598,7 +598,7 @@
                 </article>
               </div>
 
-              <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-3 shrink-0">
                 <article class="rounded-xl border border-gray-200 bg-gray-50 p-4">
                   <p class="text-[11px] font-bold uppercase tracking-wide text-gray-400">Empresas relacionadas</p>
                   <p class="mt-2 text-xl font-bold text-gray-900">{{ empresasUnicas() }}</p>
@@ -622,83 +622,126 @@
                 </article>
               </div>
 
-              <div class="overflow-x-auto rounded-xl border border-gray-200 max-h-96">
-                <table class="min-w-full divide-y divide-gray-200">
-                  <thead class="bg-gray-50 text-[10px] font-bold text-gray-500 uppercase tracking-wider sticky top-0">
-                    <tr>
-                      <th class="px-4 py-3 text-left">Condición Actúa</th>
-                      <th class="px-4 py-3 text-left">Nro Patronal</th>
-                      <th class="px-4 py-3 text-left">Empresa</th>
-                      @if (tipoActivo() === 'empleado') {
-                        <th class="px-4 py-3 text-left">Razón Social</th>
-                        <th class="px-4 py-3 text-left">Período de planilla</th>
+              <div class="shrink-0 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-gray-50/80 px-3 py-2" data-ui-monitoreo-detalle-search="true">
+                <div class="relative flex-1 min-w-[220px]">
+                  <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400" aria-hidden="true">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                  </span>
+                  <input
+                    id="monitoreo-detalle-busqueda"
+                    type="text"
+                    [ngModel]="busquedaDetalle()"
+                    (ngModelChange)="actualizarBusquedaDetalle($event)"
+                    aria-label="Buscar en el detalle de la coincidencia"
+                    placeholder="Buscar por empresa, número patronal, condición, lista, fecha o identificador..."
+                    class="w-full rounded-lg border border-gray-300 bg-white py-1.5 pl-9 pr-9 text-xs text-gray-700 placeholder:text-gray-400 focus:border-ihss-500 focus:outline-none focus:ring-2 focus:ring-ihss-500/20 transition-all" />
+                  @if (busquedaDetalle().trim()) {
+                    <button
+                      type="button"
+                      (click)="limpiarBusquedaDetalle()"
+                      title="Limpiar búsqueda"
+                      aria-label="Limpiar búsqueda"
+                      class="absolute inset-y-0 right-1.5 my-auto inline-flex h-6 w-6 items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-ihss-500/30">
+                      <app-action-icon action="clear-filters"></app-action-icon>
+                    </button>
+                  }
+                </div>
+                <span class="text-xs font-semibold text-gray-600 whitespace-nowrap" role="status" aria-live="polite" data-ui-monitoreo-detalle-counter="true">
+                  @if (busquedaDetalle().trim()) {
+                    Mostrando {{ totalDetallesFiltrados() }} de {{ totalCoincidencias() }} registro(s)
+                  } @else {
+                    {{ totalCoincidencias() }} registro(s)
+                  }
+                </span>
+              </div>
+
+              <div class="monitoreo-detalle-table-shell rounded-xl border border-gray-200 bg-white overflow-hidden" data-ui-monitoreo-detalle-table-shell="true">
+                <div class="monitoreo-detalle-table-scroll custom-scrollbar" data-ui-monitoreo-detalle-table-scroll="true">
+                  <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50 text-[10px] font-bold text-gray-500 uppercase tracking-wider sticky top-0 z-10 shadow-[inset_0_-1px_0_0_rgb(229,231,235)]">
+                      <tr>
+                        <th scope="col" class="px-4 py-3 text-left whitespace-nowrap">Condición Actúa</th>
+                        <th scope="col" class="px-4 py-3 text-left whitespace-nowrap">Nro Patronal</th>
+                        <th scope="col" class="px-4 py-3 text-left whitespace-nowrap">Empresa</th>
+                        @if (tipoActivo() === 'empleado') {
+                          <th scope="col" class="px-4 py-3 text-left whitespace-nowrap">Razón Social</th>
+                          <th scope="col" class="px-4 py-3 text-left whitespace-nowrap">Período de planilla</th>
+                        } @else {
+                          <th scope="col" class="px-4 py-3 text-center whitespace-nowrap">Es PEP</th>
+                        }
+                        <th scope="col" class="px-4 py-3 text-left whitespace-nowrap">Lista</th>
+                        <th scope="col" class="px-4 py-3 text-left whitespace-nowrap">Fecha Coincidencia</th>
+                        <th scope="col" class="px-4 py-3 text-left whitespace-nowrap">Fecha Calificación</th>
+                      </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200 text-xs text-gray-700">
+                      @if (totalDetallesFiltrados() === 0) {
+                        <tr>
+                          <td [attr.colspan]="tipoActivo() === 'empleado' ? 8 : 7" class="px-6 py-12 text-center text-sm font-medium text-gray-500" data-ui-monitoreo-detalle-empty="true">
+                            No se encontraron registros que coincidan con «{{ busquedaDetalle().trim() }}».
+                          </td>
+                        </tr>
+                      } @else if (tipoActivo() === 'empleado') {
+                        @for (det of detallesEmpleadoFiltrados(); track $index) {
+                          <tr class="hover:bg-gray-50/50 transition-colors">
+                            <td class="px-4 py-3 font-medium text-gray-900">
+                              <div>{{ det.tipoCondicionActuaDesc }}</div>
+                              @if (det.idRegistroFuente) {
+                                <div class="mt-0.5 text-[10px] font-normal text-gray-500">ID origen: #{{ det.idRegistroFuente }}</div>
+                              }
+                              @if (mostrarNombreVarianteDetalle(det.nombre); as nombreVariante) {
+                                <div class="mt-0.5 text-[10px] font-normal text-amber-800">Nombre fuente: {{ nombreVariante }}</div>
+                              }
+                            </td>
+                            <td class="px-4 py-3 whitespace-nowrap">{{ det.numeroPatrono }}</td>
+                            <td class="px-4 py-3 font-semibold">{{ det.nombreEmpresa }}</td>
+                            <td class="px-4 py-3">{{ det.razoSoci }}</td>
+                            <td class="px-4 py-3 text-gray-600 whitespace-nowrap">{{ det.periodo | date:'MM/yyyy' }}</td>
+                            <td class="px-4 py-3">
+                              <span class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-red-50 text-red-700 ring-1 ring-red-600/10">
+                                {{ det.listaCoincidencia }}
+                              </span>
+                            </td>
+                            <td class="px-4 py-3 text-gray-500 whitespace-nowrap">{{ det.fechaCoincidencia | date:'dd/MM/yyyy' }}</td>
+                            <td class="px-4 py-3 text-gray-500 whitespace-nowrap">{{ det.fechaCalifico | date:'dd/MM/yyyy' }}</td>
+                          </tr>
+                        }
                       } @else {
-                        <th class="px-4 py-3 text-center">Es PEP</th>
+                        @for (det of detallesNaturalFiltrados(); track $index) {
+                          <tr class="hover:bg-gray-50/50 transition-colors">
+                            <td class="px-4 py-3 font-medium text-gray-900">
+                              <div>{{ det.tipoCondicionActuaDesc }}</div>
+                              @if (det.idRegistroFuente) {
+                                <div class="mt-0.5 text-[10px] font-normal text-gray-500">ID origen: #{{ det.idRegistroFuente }}</div>
+                              }
+                              @if (mostrarNombreVarianteDetalle(det.nombresPersona); as nombreVariante) {
+                                <div class="mt-0.5 text-[10px] font-normal text-amber-800">Nombre fuente: {{ nombreVariante }}</div>
+                              }
+                            </td>
+                            <td class="px-4 py-3 whitespace-nowrap">{{ det.numeroPatronal }}</td>
+                            <td class="px-4 py-3 font-semibold">{{ det.nombreEmpresa }}</td>
+                            <td class="px-4 py-3 text-center">
+                              <span [class]="(det.esPep === 'SI' || det.esPep === 'S')
+                                ? 'inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-800'
+                                : 'inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-gray-100 text-gray-600'">
+                                {{ (det.esPep === 'SI' || det.esPep === 'S') ? 'SÍ' : 'NO' }}
+                              </span>
+                            </td>
+                            <td class="px-4 py-3">
+                              <span class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-red-50 text-red-700 ring-1 ring-red-600/10">
+                                {{ det.listaCoincidencia }}
+                              </span>
+                            </td>
+                            <td class="px-4 py-3 text-gray-500 whitespace-nowrap">{{ det.fechaCoincidencia | date:'dd/MM/yyyy' }}</td>
+                            <td class="px-4 py-3 text-gray-500 whitespace-nowrap">{{ det.fechaCalifico | date:'dd/MM/yyyy' }}</td>
+                          </tr>
+                        }
                       }
-                      <th class="px-4 py-3 text-left">Lista</th>
-                      <th class="px-4 py-3 text-left">Fecha Coincidencia</th>
-                      <th class="px-4 py-3 text-left">Fecha Calificación</th>
-                    </tr>
-                  </thead>
-                  <tbody class="bg-white divide-y divide-gray-200 text-xs text-gray-700">
-                    @if (tipoActivo() === 'empleado') {
-                      @for (det of detallesEmpleado(); track $index) {
-                        <tr class="hover:bg-gray-50/50 transition-colors">
-                          <td class="px-4 py-3 font-medium text-gray-900">
-                            <div>{{ det.tipoCondicionActuaDesc }}</div>
-                            @if (det.idRegistroFuente) {
-                              <div class="mt-0.5 text-[10px] font-normal text-gray-500">ID origen: #{{ det.idRegistroFuente }}</div>
-                            }
-                            @if (mostrarNombreVarianteDetalle(det.nombre); as nombreVariante) {
-                              <div class="mt-0.5 text-[10px] font-normal text-amber-800">Nombre fuente: {{ nombreVariante }}</div>
-                            }
-                          </td>
-                          <td class="px-4 py-3">{{ det.numeroPatrono }}</td>
-                          <td class="px-4 py-3 font-semibold">{{ det.nombreEmpresa }}</td>
-                          <td class="px-4 py-3">{{ det.razoSoci }}</td>
-                          <td class="px-4 py-3 text-gray-600">{{ det.periodo | date:'MM/yyyy' }}</td>
-                          <td class="px-4 py-3">
-                            <span class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-red-50 text-red-700 ring-1 ring-red-600/10">
-                              {{ det.listaCoincidencia }}
-                            </span>
-                          </td>
-                          <td class="px-4 py-3 text-gray-500">{{ det.fechaCoincidencia | date:'dd/MM/yyyy' }}</td>
-                          <td class="px-4 py-3 text-gray-500">{{ det.fechaCalifico | date:'dd/MM/yyyy' }}</td>
-                        </tr>
-                      }
-                    } @else {
-                      @for (det of detallesNatural(); track $index) {
-                        <tr class="hover:bg-gray-50/50 transition-colors">
-                          <td class="px-4 py-3 font-medium text-gray-900">
-                            <div>{{ det.tipoCondicionActuaDesc }}</div>
-                            @if (det.idRegistroFuente) {
-                              <div class="mt-0.5 text-[10px] font-normal text-gray-500">ID origen: #{{ det.idRegistroFuente }}</div>
-                            }
-                            @if (mostrarNombreVarianteDetalle(det.nombresPersona); as nombreVariante) {
-                              <div class="mt-0.5 text-[10px] font-normal text-amber-800">Nombre fuente: {{ nombreVariante }}</div>
-                            }
-                          </td>
-                          <td class="px-4 py-3">{{ det.numeroPatronal }}</td>
-                          <td class="px-4 py-3 font-semibold">{{ det.nombreEmpresa }}</td>
-                          <td class="px-4 py-3 text-center">
-                            <span [class]="(det.esPep === 'SI' || det.esPep === 'S')
-                              ? 'inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-800'
-                              : 'inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-gray-100 text-gray-600'">
-                              {{ (det.esPep === 'SI' || det.esPep === 'S') ? 'SÍ' : 'NO' }}
-                            </span>
-                          </td>
-                          <td class="px-4 py-3">
-                            <span class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-red-50 text-red-700 ring-1 ring-red-600/10">
-                              {{ det.listaCoincidencia }}
-                            </span>
-                          </td>
-                          <td class="px-4 py-3 text-gray-500">{{ det.fechaCoincidencia | date:'dd/MM/yyyy' }}</td>
-                          <td class="px-4 py-3 text-gray-500">{{ det.fechaCalifico | date:'dd/MM/yyyy' }}</td>
-                        </tr>
-                      }
-                    }
-                  </tbody>
-                </table>
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
             }

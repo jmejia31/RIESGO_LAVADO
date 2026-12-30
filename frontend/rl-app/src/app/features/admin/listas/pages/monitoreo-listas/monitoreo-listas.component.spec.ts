@@ -782,4 +782,167 @@ describe('MonitoreoListasComponent', () => {
     });
   });
 
+  describe('Modal Detalle de coincidencia — búsqueda automática institucional (patronos/socios y empleados)', () => {
+    it('filtra coincidencias de patronos/socios por nombre, empresa, número patronal con ceros, fecha, identificador, PEP, tildes y limpia sin alterar contadores operativos', () => {
+      const detalles = [
+        {
+          idRegistroFuente: 901,
+          numeroIdentificacion: '0801199012345',
+          nombresPersona: 'José Ángel Ramírez',
+          tipoCondicionActuaDesc: 'Socio Fundador',
+          numeroPatronal: '001234',
+          nombreEmpresa: 'Compañía Atlántida S.A.',
+          esPep: 'SI',
+          listaCoincidencia: 'LISTA OFAC',
+          fechaCoincidencia: '2026-03-15T10:00:00',
+          fechaCalifico: '2026-03-20T14:30:00'
+        },
+        {
+          idRegistroFuente: 902,
+          numeroIdentificacion: '0801199012345',
+          nombresPersona: 'José Ángel Ramírez',
+          tipoCondicionActuaDesc: 'Representante Legal',
+          numeroPatronal: '009876',
+          nombreEmpresa: 'Inversiones del Norte',
+          esPep: 'NO',
+          listaCoincidencia: 'LISTA ONU',
+          fechaCoincidencia: '2026-07-04T09:15:00',
+          fechaCalifico: '2026-07-10T11:00:00'
+        }
+      ];
+      service['getDetalleNatural'].mockReturnValue(of(detalles));
+
+      component.tipoActivo.set('natural');
+      component.abrirDetalle({
+        numeroIdentificacion: '0801199012345',
+        nombre: 'José Ángel Ramírez',
+        listaCoincidencia: 'LISTA OFAC',
+        totalRepetidos: 2
+      });
+
+      expect(component.detallesNatural()).toHaveLength(2);
+      expect(component.detallesNaturalFiltrados()).toHaveLength(2);
+      expect(component.totalCoincidencias()).toBe(2);
+      expect(component.empresasUnicas()).toBe(2);
+      expect(component.coincidenciasPep()).toBe(1);
+
+      // Empresa sin tildes y minúsculas (coincidencia parcial)
+      component.actualizarBusquedaDetalle('compania atlantida');
+      expect(component.detallesNaturalFiltrados()).toHaveLength(1);
+      expect(component.detallesNaturalFiltrados()[0].idRegistroFuente).toBe(901);
+      expect(component.totalDetallesFiltrados()).toBe(1);
+      // Contadores operativos preservan valores reales sin alterarse
+      expect(component.totalCoincidencias()).toBe(2);
+      expect(component.empresasUnicas()).toBe(2);
+      expect(component.coincidenciasPep()).toBe(1);
+
+      // Número patronal preservando ceros iniciales
+      component.actualizarBusquedaDetalle('009876');
+      expect(component.detallesNaturalFiltrados()).toHaveLength(1);
+      expect(component.detallesNaturalFiltrados()[0].nombreEmpresa).toBe('Inversiones del Norte');
+
+      // Fecha de coincidencia (dd/MM/yyyy)
+      component.actualizarBusquedaDetalle('15/03/2026');
+      expect(component.detallesNaturalFiltrados()).toHaveLength(1);
+      expect(component.detallesNaturalFiltrados()[0].idRegistroFuente).toBe(901);
+
+      // Fecha de calificación
+      component.actualizarBusquedaDetalle('10/07/2026');
+      expect(component.detallesNaturalFiltrados()).toHaveLength(1);
+      expect(component.detallesNaturalFiltrados()[0].idRegistroFuente).toBe(902);
+
+      // Identificador de origen con # y sin #
+      component.actualizarBusquedaDetalle('#901');
+      expect(component.detallesNaturalFiltrados()).toHaveLength(1);
+      expect(component.detallesNaturalFiltrados()[0].idRegistroFuente).toBe(901);
+
+      // Nombre con mayúsculas/minúsculas y sin tildes
+      component.actualizarBusquedaDetalle('ANGEL RAMIREZ');
+      expect(component.detallesNaturalFiltrados()).toHaveLength(2);
+
+      // Condición actual y lista
+      component.actualizarBusquedaDetalle('representante');
+      expect(component.detallesNaturalFiltrados()).toHaveLength(1);
+      component.actualizarBusquedaDetalle('ofac');
+      expect(component.detallesNaturalFiltrados()).toHaveLength(1);
+
+      // Búsqueda sin resultados
+      component.actualizarBusquedaDetalle('valor-inexistente-xyz');
+      expect(component.detallesNaturalFiltrados()).toHaveLength(0);
+      expect(component.totalDetallesFiltrados()).toBe(0);
+      expect(component.detallesNatural()).toHaveLength(2);
+
+      // Limpieza restaura todos los registros
+      component.limpiarBusquedaDetalle();
+      expect(component.busquedaDetalle()).toBe('');
+      expect(component.detallesNaturalFiltrados()).toHaveLength(2);
+      expect(component.totalDetallesFiltrados()).toBe(2);
+
+      // Cerrar modal reinicia el buscador
+      component.actualizarBusquedaDetalle('ofac');
+      component.cerrarModal();
+      expect(component.busquedaDetalle()).toBe('');
+      expect(component.detallesNatural()).toHaveLength(0);
+    });
+
+    it('filtra coincidencias de empleados por nombre, empresa, razón social, período de planilla, número patronal, identidad con ceros y muchos registros', () => {
+      const muchosDetalles = Array.from({ length: 30 }, (_, index) => ({
+        idRegistroFuente: 1000 + index,
+        identidad: '0501198800123',
+        periodo: index === 25 ? '2026-11-01' : '2026-01-01',
+        nombre: index === 25 ? 'María José Pérez' : `Empleado Histórico ${index + 1}`,
+        tipoCondicionActuaDesc: index === 25 ? 'Cotizante Activo' : 'Planilla Regular',
+        numeroPatrono: index === 25 ? '000777' : `00${100 + index}`,
+        nombreEmpresa: index === 25 ? 'Hospital del Sur' : `Empresa ${index + 1}`,
+        razoSoci: index === 25 ? 'Servicios Médicos Integrados S. de R.L.' : `Razón Social ${index + 1}`,
+        listaCoincidencia: index === 25 ? 'LISTA INTERPOL' : 'LISTA INTERNA',
+        fechaCoincidencia: index === 25 ? '2026-11-22T08:00:00' : '2026-02-01T08:00:00',
+        fechaCalifico: index === 25 ? '2026-11-25T16:00:00' : '2026-02-05T16:00:00'
+      }));
+      service['getDetalleEmpleado'].mockReturnValue(of(muchosDetalles));
+
+      component.tipoActivo.set('empleado');
+      component.abrirDetalleEmpleado({
+        identidad: '0501198800123',
+        nombre: 'María José Pérez',
+        listaCoincidencia: 'LISTA INTERPOL',
+        totalRepetidos: 30
+      });
+
+      expect(component.detallesEmpleado()).toHaveLength(30);
+      expect(component.totalCoincidencias()).toBe(30);
+
+      // Búsqueda por nombre sin tildes
+      component.actualizarBusquedaDetalle('maria jose perez');
+      expect(component.detallesEmpleadoFiltrados()).toHaveLength(1);
+      expect(component.detallesEmpleadoFiltrados()[0].idRegistroFuente).toBe(1025);
+
+      // Búsqueda por razón social sin tildes
+      component.actualizarBusquedaDetalle('servicios medicos');
+      expect(component.detallesEmpleadoFiltrados()).toHaveLength(1);
+
+      // Búsqueda por período de planilla MM/yyyy
+      component.actualizarBusquedaDetalle('11/2026');
+      expect(component.detallesEmpleadoFiltrados()).toHaveLength(1);
+
+      // Búsqueda por número patronal con ceros iniciales
+      component.actualizarBusquedaDetalle('000777');
+      expect(component.detallesEmpleadoFiltrados()).toHaveLength(1);
+
+      // Búsqueda por identidad con ceros iniciales (coincide con todos los 30)
+      component.actualizarBusquedaDetalle('0501198800123');
+      expect(component.detallesEmpleadoFiltrados()).toHaveLength(30);
+
+      // Contadores operativos permanecen intactos mientras filtra
+      component.actualizarBusquedaDetalle('interpol');
+      expect(component.totalDetallesFiltrados()).toBe(1);
+      expect(component.totalCoincidencias()).toBe(30);
+      expect(component.empresasUnicas()).toBe(30);
+
+      // Limpiar búsqueda restaura los 30 registros
+      component.limpiarBusquedaDetalle();
+      expect(component.totalDetallesFiltrados()).toBe(30);
+    });
+  });
+
 });

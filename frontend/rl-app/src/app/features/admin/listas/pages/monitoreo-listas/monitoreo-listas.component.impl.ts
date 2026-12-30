@@ -77,6 +77,7 @@ export class MonitoreoListasComponent implements OnInit, OnDestroy {
   modalDetalleAbierto = signal(false);
   detalleCargando = signal(false);
   detalleError = signal<string | null>(null);
+  busquedaDetalle = signal('');
   detallesNatural = signal<DetalleCoincidenciaNatural[]>([]);
   detallesEmpleado = signal<DetalleCoincidenciaEmpleado[]>([]);
   personaSeleccionada = signal<CoincidenciaNatural | null>(null);
@@ -146,6 +147,124 @@ export class MonitoreoListasComponent implements OnInit, OnDestroy {
       : this.detallesNatural().map(det => det.nombreEmpresa?.trim() || '');
     return new Set(list.filter(x => x !== '')).size;
   });
+
+  detallesNaturalFiltrados = computed(() => {
+    const termino = this.normalizarTextoBusquedaDetalle(this.busquedaDetalle());
+    const registros = this.detallesNatural();
+    if (!termino) return registros;
+    return registros.filter(det => this.construirIndiceBusquedaDetalleNatural(det).includes(termino));
+  });
+
+  detallesEmpleadoFiltrados = computed(() => {
+    const termino = this.normalizarTextoBusquedaDetalle(this.busquedaDetalle());
+    const registros = this.detallesEmpleado();
+    if (!termino) return registros;
+    return registros.filter(det => this.construirIndiceBusquedaDetalleEmpleado(det).includes(termino));
+  });
+
+  totalDetallesFiltrados = computed(() => {
+    return this.tipoActivo() === 'empleado'
+      ? this.detallesEmpleadoFiltrados().length
+      : this.detallesNaturalFiltrados().length;
+  });
+
+  actualizarBusquedaDetalle(valor: string): void {
+    this.busquedaDetalle.set(valor ?? '');
+  }
+
+  limpiarBusquedaDetalle(): void {
+    this.busquedaDetalle.set('');
+  }
+
+  private normalizarTextoBusquedaDetalle(valor: unknown): string {
+    if (valor === null || valor === undefined) return '';
+    return String(valor)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+  }
+
+  private tokensFechaDetalle(fecha?: string | null, incluirMesAnio = false): string[] {
+    if (!fecha) return [];
+    const tokens = [fecha];
+    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(fecha.trim());
+    if (isoMatch) {
+      const [, anio, mes, dia] = isoMatch;
+      tokens.push(`${dia}/${mes}/${anio}`);
+      if (incluirMesAnio) {
+        tokens.push(`${mes}/${anio}`, `${anio}-${mes}`);
+      }
+      return tokens;
+    }
+    const parsed = new Date(fecha);
+    if (!Number.isNaN(parsed.getTime())) {
+      const dia = String(parsed.getDate()).padStart(2, '0');
+      const mes = String(parsed.getMonth() + 1).padStart(2, '0');
+      const anio = String(parsed.getFullYear());
+      tokens.push(`${dia}/${mes}/${anio}`);
+      if (incluirMesAnio) {
+        tokens.push(`${mes}/${anio}`, `${anio}-${mes}`);
+      }
+    }
+    return tokens;
+  }
+
+  private construirIndiceBusquedaDetalleNatural(det: DetalleCoincidenciaNatural): string {
+    const pepNormalizado = det.esPep === 'SI' || det.esPep === 'S'
+      ? ['si', 'sí', 'pep']
+      : det.esPep
+        ? ['no']
+        : [];
+    const idOrigen = det.idRegistroFuente !== null && det.idRegistroFuente !== undefined
+      ? [String(det.idRegistroFuente), `#${det.idRegistroFuente}`]
+      : [];
+    const campos: unknown[] = [
+      det.tipoCondicionActuaDesc,
+      ...idOrigen,
+      det.numeroIdentificacion,
+      det.nombresPersona,
+      det.numeroPatronal,
+      det.nombreEmpresa,
+      det.esPep,
+      ...pepNormalizado,
+      det.listaCoincidencia,
+      det.tipoFuente,
+      det.estadoAsociacion,
+      ...this.tokensFechaDetalle(det.fechaCoincidencia),
+      ...this.tokensFechaDetalle(det.fechaCalifico)
+    ];
+    return campos
+      .map(campo => this.normalizarTextoBusquedaDetalle(campo))
+      .filter(Boolean)
+      .join(' ');
+  }
+
+  private construirIndiceBusquedaDetalleEmpleado(det: DetalleCoincidenciaEmpleado): string {
+    const idOrigen = det.idRegistroFuente !== null && det.idRegistroFuente !== undefined
+      ? [String(det.idRegistroFuente), `#${det.idRegistroFuente}`]
+      : [];
+    const campos: unknown[] = [
+      det.tipoCondicionActuaDesc,
+      'Empleado IHSS',
+      ...idOrigen,
+      det.identidad,
+      det.nombre,
+      det.numeroPatrono,
+      det.nombreEmpresa,
+      det.razoSoci,
+      det.listaCoincidencia,
+      det.tipoFuente,
+      det.estadoAsociacion,
+      ...this.tokensFechaDetalle(det.periodo, true),
+      ...this.tokensFechaDetalle(det.fechaCoincidencia),
+      ...this.tokensFechaDetalle(det.fechaCalifico)
+    ];
+    return campos
+      .map(campo => this.normalizarTextoBusquedaDetalle(campo))
+      .filter(Boolean)
+      .join(' ');
+  }
 
   // Datos crudos de la API; cada colección conserva su origen para evitar mezclar reglas entre tipos de sujeto.
   juridicasRaw = signal<CoincidenciaJuridica[]>([]);
@@ -604,6 +723,7 @@ export class MonitoreoListasComponent implements OnInit, OnDestroy {
   abrirDetalle(row: CoincidenciaNatural) {
     const solicitud = ++this.detalleSolicitud;
     this.personaSeleccionada.set(row);
+    this.busquedaDetalle.set('');
     this.modalDetalleAbierto.set(true);
     this.detalleCargando.set(true);
     this.detalleError.set(null);
@@ -624,6 +744,7 @@ export class MonitoreoListasComponent implements OnInit, OnDestroy {
   abrirDetalleEmpleado(row: CoincidenciaEmpleado) {
     const solicitud = ++this.detalleSolicitud;
     this.personaSeleccionadaEmpleado.set(row);
+    this.busquedaDetalle.set('');
     this.modalDetalleAbierto.set(true);
     this.detalleCargando.set(true);
     this.detalleError.set(null);
@@ -644,6 +765,7 @@ export class MonitoreoListasComponent implements OnInit, OnDestroy {
   cerrarModal() {
     ++this.detalleSolicitud;
     this.modalDetalleAbierto.set(false);
+    this.busquedaDetalle.set('');
     this.personaSeleccionada.set(null);
     this.personaSeleccionadaEmpleado.set(null);
     this.detallesNatural.set([]);

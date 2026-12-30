@@ -1,3 +1,15 @@
+# ESTADO VIGENTE — ANTIG — Modales «Detalle de coincidencia» (Patronos/Socios y Empleados) con Tabla de Altura Completa y Búsqueda Automática (2026-12-29 18:32 -06:00)
+
+- **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: NO AUTORIZADO`**. Rama `desarrollo`.
+- **Respaldo en GitHub intacto:** `backup/desarrollo-pre-menu-jerarquico-20261229` → `d0cbdac308a8cce96ff4c16afc28400c5481ab89`.
+- **Modales «Detalle de coincidencia» (`monitoreo-listas`):** **IMPLEMENTADO Y VERIFICADO LOCALMENTE (en verificación Quality Gate CI)**.
+  - Tabla flexible de altura completa (sin `max-h-96`, con `flex: 1 1 auto; min-height: 0`, scroll vertical/horizontal interno, encabezados `sticky top-0`, filas sin estiramiento artificial y fallback responsive).
+  - Buscador automático institucional en tiempo real sobre todos los campos consultables y autorizados (insensible a mayúsculas y tildes, preservando ceros iniciales, contador independiente, limpieza rápida y mensaje institucional sin resultados), preservando intactos los datos originales, contadores operativos y exportaciones.
+  - Pruebas locales: Vitest `monitoreo-listas` **`52/52 PASS`**, regresión UX **`14/14 PASS`**, ESLint `0` errores, `npm run build` `PASS`, validadores de modales y B01 `PASS`.
+- **Punto de continuación:** Verificación de Quality Gate en GitHub Actions y pruebas visuales finales del propietario (`jmejia31`).
+
+---
+
 # ESTADO VIGENTE — ANTIG — Menú Lateral Jerárquico Multinivel Certificado en Quality Gate (2026-12-29 18:15 -06:00)
 
 - **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: NO AUTORIZADO`**. Rama `desarrollo`.

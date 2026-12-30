@@ -182,4 +182,125 @@ describe('MonitoreoListasComponent — deduplicación de detalle', () => {
     expect(root.textContent).toContain('5 coincidencias');
     expect(root.textContent).toContain('Asociación ambigua');
   });
+
+  it('renderiza el modal Detalle de coincidencia con tabla flexible de altura completa, encabezados fijos y buscador institucional en patronos/socios y empleados', () => {
+    component.tipoActivo.set('natural');
+    component.personaSeleccionada.set({
+      numeroIdentificacion: '0801199012345',
+      nombre: 'CARLOS MÉNDEZ',
+      listaCoincidencia: 'LISTA OFAC',
+      totalRepetidos: 2
+    });
+    component.detallesNatural.set([
+      {
+        idRegistroFuente: 501,
+        numeroIdentificacion: '0801199012345',
+        nombresPersona: 'CARLOS MÉNDEZ',
+        tipoCondicionActuaDesc: 'Socio',
+        numeroPatronal: '004512',
+        nombreEmpresa: 'Corporación Pacífico',
+        esPep: 'SI',
+        listaCoincidencia: 'LISTA OFAC',
+        fechaCoincidencia: '2026-05-10',
+        fechaCalifico: '2026-05-12'
+      },
+      {
+        idRegistroFuente: 502,
+        numeroIdentificacion: '0801199012345',
+        nombresPersona: 'CARLOS MÉNDEZ',
+        tipoCondicionActuaDesc: 'Representante',
+        numeroPatronal: '009911',
+        nombreEmpresa: 'Comercial Centro',
+        esPep: 'NO',
+        listaCoincidencia: 'LISTA ONU',
+        fechaCoincidencia: '2026-06-01',
+        fechaCalifico: '2026-06-03'
+      }
+    ]);
+    component.detalleCargando.set(false);
+    component.modalDetalleAbierto.set(true);
+    fixture.detectChanges();
+
+    const dialog = fixture.nativeElement.querySelector('[data-ui-monitoreo-detalle-modal="true"]') as HTMLElement;
+    const body = dialog.querySelector('.monitoreo-detalle-modal-body') as HTMLElement;
+    const searchBar = dialog.querySelector('[data-ui-monitoreo-detalle-search="true"]') as HTMLElement;
+    const tableShell = dialog.querySelector('[data-ui-monitoreo-detalle-table-shell="true"]') as HTMLElement;
+    const tableScroll = dialog.querySelector('[data-ui-monitoreo-detalle-table-scroll="true"]') as HTMLElement;
+    const thead = tableScroll.querySelector('thead') as HTMLElement;
+    const counter = dialog.querySelector('[data-ui-monitoreo-detalle-counter="true"]') as HTMLElement;
+
+    expect(body).not.toBeNull();
+    expect(searchBar).not.toBeNull();
+    expect(tableShell).not.toBeNull();
+    expect(tableShell.className).not.toContain('max-h-96');
+    expect(tableScroll.className).not.toContain('max-h-96');
+    expect(thead.classList.contains('sticky')).toBe(true);
+    expect(thead.classList.contains('top-0')).toBe(true);
+    expect(counter.textContent?.trim()).toBe('2 registro(s)');
+    expect(tableScroll.querySelectorAll('tbody tr')).toHaveLength(2);
+
+    // Filtrado en tiempo real sin tildes
+    component.actualizarBusquedaDetalle('pacifico');
+    fixture.detectChanges();
+    expect(counter.textContent?.trim()).toBe('Mostrando 1 de 2 registro(s)');
+    expect(tableScroll.querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(tableScroll.textContent).toContain('Corporación Pacífico');
+    expect(dialog.querySelector('button[aria-label="Limpiar búsqueda"]')).not.toBeNull();
+
+    // Búsqueda sin resultados muestra mensaje institucional
+    component.actualizarBusquedaDetalle('sin-coincidencias-xyz');
+    fixture.detectChanges();
+    expect(counter.textContent?.trim()).toBe('Mostrando 0 de 2 registro(s)');
+    expect(dialog.querySelector('[data-ui-monitoreo-detalle-empty="true"]')?.textContent).toContain('No se encontraron registros que coincidan con «sin-coincidencias-xyz».');
+
+    // Limpieza restaura las filas
+    (dialog.querySelector('button[aria-label="Limpiar búsqueda"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(tableScroll.querySelectorAll('tbody tr')).toHaveLength(2);
+
+    // Cambio a vista de Empleados
+    component.tipoActivo.set('empleado');
+    component.personaSeleccionadaEmpleado.set({
+      identidad: '0501198800123',
+      nombre: 'ANA LÓPEZ',
+      listaCoincidencia: 'LISTA ONU',
+      totalRepetidos: 2
+    });
+    component.detallesEmpleado.set([
+      {
+        idRegistroFuente: 701,
+        identidad: '0501198800123',
+        periodo: '2026-08-01',
+        nombre: 'ANA LÓPEZ',
+        tipoCondicionActuaDesc: 'Cotizante',
+        numeroPatrono: '002233',
+        nombreEmpresa: 'Clínica San Pedro',
+        razoSoci: 'Servicios Clínicos S.A.',
+        listaCoincidencia: 'LISTA ONU',
+        fechaCoincidencia: '2026-08-14',
+        fechaCalifico: '2026-08-15'
+      },
+      {
+        idRegistroFuente: 702,
+        identidad: '0501198800123',
+        periodo: '2026-09-01',
+        nombre: 'ANA LÓPEZ',
+        tipoCondicionActuaDesc: 'Cotizante',
+        numeroPatrono: '008844',
+        nombreEmpresa: 'Farmacia Central',
+        razoSoci: 'Distribuidora Médica S.A.',
+        listaCoincidencia: 'LISTA OFAC',
+        fechaCoincidencia: '2026-09-05',
+        fechaCalifico: '2026-09-06'
+      }
+    ]);
+    fixture.detectChanges();
+
+    expect(tableScroll.querySelectorAll('tbody tr')).toHaveLength(2);
+    component.actualizarBusquedaDetalle('08/2026');
+    fixture.detectChanges();
+    expect(tableScroll.querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(tableScroll.textContent).toContain('Clínica San Pedro');
+    expect(dialog.querySelectorAll('.modal-footer-institutional button')).toHaveLength(3);
+  });
 });

@@ -1,3 +1,17 @@
+# 2026-12-29 18:32 -06:00 — ANTIG — Modales «Detalle de coincidencia» (Patronos/Socios y Empleados): Tabla Flexible de Altura Completa y Búsqueda Automática Institucional
+
+- **Gobierno y alcance:** Intervención puntual exclusivamente sobre los dos modales «Detalle de coincidencia» (patronos/socios y empleados) en `MonitoreoListasComponent`. Sin cambios en Oracle `HIHSS`, backend, API, permisos ni otros modales. **`P15: CERRADO — PASS`** (intacto) | **`P16: NO AUTORIZADO`**. Respaldo `backup/desarrollo-pre-menu-jerarquico-20261229` (`d0cbdac308a8cce96ff4c16afc28400c5481ab89`) intacto.
+- **Archivos modificados:**
+  - `frontend/rl-app/src/app/features/admin/listas/pages/monitoreo-listas/monitoreo-listas.component.html`
+  - `frontend/rl-app/src/app/features/admin/listas/pages/monitoreo-listas/monitoreo-listas.component.ts`
+  - `frontend/rl-app/src/app/features/admin/listas/pages/monitoreo-listas/monitoreo-listas.component.impl.ts`
+  - `frontend/rl-app/src/app/features/admin/listas/pages/monitoreo-listas/monitoreo-listas.component.spec.ts`
+  - `frontend/rl-app/src/app/features/admin/listas/pages/monitoreo-listas/monitoreo-listas.presentation.spec.ts`
+- **Mejoras implementadas:**
+  1. **Aprovechamiento completo del modal:** eliminada la restricción `max-h-96` y aplicado layout Flexbox encapsulado (`.monitoreo-detalle-modal-body`, `.monitoreo-detalle-table-shell`, `.monitoreo-detalle-table-scroll` con `flex: 1 1 auto; min-height: 0; overflow: auto`), garantizando expansión total de la tabla entre tarjetas/buscador y pie institucional (incluso con pocos registros sin estirar filas), scroll vertical y horizontal interno, encabezados `sticky top-0` fijos y adaptación responsive (`@media (min-width: 768px) and (min-height: 620px)`).
+  2. **Búsqueda automática institucional en tiempo real:** incorporado buscador estándar inmediatamente sobre la tabla (icono de búsqueda, campo compacto, acción `Limpiar búsqueda` con `action="clear-filters"`, contador dinámico independiente `Mostrando X de Y registro(s)` y estado vacío institucional). Filtrado sobre el 100 % del conjunto autorizado retornado por `getDetalleNatural` / `getDetalleEmpleado`, insensible a mayúsculas/minúsculas y tildes (`NFD`), preservando ceros iniciales, buscando por nombre, empresa, razón social, número patronal, identificación, condición actual, tipo de relación, lista, PEP, período de planilla (`MM/yyyy`), fechas (`dd/MM/yyyy`) e identificador de origen (`#id`), sin alterar registros originales, contadores operativos ni exportaciones PDF/Excel.
+- **Pruebas focales verificadas localmente:** Vitest `monitoreo-listas` **`4/4` archivos, `52/52` pruebas `PASS`**, regresión UX **`2/2` archivos, `14/14` pruebas `PASS`**, ESLint **`0` errores**, `npm run build` **`PASS`**, `MODAL_STANDARD_VALIDATOR=PASS`, `PREMIUM_MODAL_VALIDATOR=PASS`, `ICON_CONTRAST_VALIDATOR=PASS`, `B01_GLOBAL_SELECTION_VALIDATOR=PASS (6/6)`.
+
 # 2026-12-29 15:51 -06:00 — ANTIG — Menú Lateral Jerárquico Multinivel (4 Niveles, Espaciado Compacto y Sin Navegación Duplicada)
 
 - **Respaldo previo intacto en GitHub:** rama `backup/desarrollo-pre-menu-jerarquico-20261229` en `d0cbdac308a8cce96ff4c16afc28400c5481ab89` (sin modificar). **`P15: CERRADO — PASS`** (intacto) | **`P16: NO AUTORIZADO`**. Sin cambios en Oracle `HIHSS` ni backend.

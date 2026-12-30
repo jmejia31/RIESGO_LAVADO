@@ -93,7 +93,40 @@ import { SortableTableHeaderComponent } from '../../../../../shared/components/s
   standalone: true,
   imports: [ActionIconComponent, DataPaginationComponent, PageSizeSelectorComponent, InstitutionalFileUploadComponent, SortableTableHeaderComponent, InstitutionalTooltipDirective, CommonModule, FormsModule],
   changeDetection: ChangeDetectionStrategy.Eager,
-  templateUrl: './monitoreo-listas.component.html'
+  templateUrl: './monitoreo-listas.component.html',
+  styles: [`
+    .monitoreo-detalle-modal-body {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      gap: 0.875rem;
+      overflow-y: auto;
+    }
+
+    .monitoreo-detalle-table-shell {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 15rem;
+    }
+
+    .monitoreo-detalle-table-scroll {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
+
+    @media (min-width: 768px) and (min-height: 620px) {
+      .monitoreo-detalle-modal-body {
+        overflow: hidden;
+      }
+
+      .monitoreo-detalle-table-shell {
+        min-height: 0;
+      }
+    }
+  `]
 })
 export class MonitoreoListasComponent extends MonitoreoListasComponentBase {
   constructor(listasService: ListasService) {
