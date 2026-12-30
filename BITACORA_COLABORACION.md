@@ -1,3 +1,16 @@
+# 2026-12-29 22:30 -06:00 — ANTIG — Preparación Técnica P16 (Módulo Matrices de Riesgos): Respaldo, Auditoría 12 Dominios y Guion UAT
+
+- **Gobierno y alcance:** Fase técnica de P16 autorizada expresamente por `jmejia31` en rama `desarrollo`. **`P15: CERRADO — PASS`** (intacto) | **`P16: PREPARADO PARA UAT DEL PROPIETARIO`** *(no cerrado ni certificado; pendiente de UAT funcional/visual y aprobación expresa del propietario)*. `0` cambios de código, `0` DDL y `0` DML sobre Oracle `HIHSS`.
+- **Fase 0 — Respaldos verificados:**
+  - Nueva rama de respaldo en GitHub: `backup/desarrollo-pre-p16-20261229` → `a2c4eebc1a830fd072c742ae4e428a59688c905e` (verificada remotamente vía `git ls-remote`).
+  - Respaldos previos intactos: `backup/desarrollo-pre-gestor-roles-20261229` (`8951fb60efeb7bcff3886a30bfd77dec54021c2c`) y `backup/desarrollo-pre-menu-jerarquico-20261229` (`d0cbdac308a8cce96ff4c16afc28400c5481ab89`).
+- **Fase 1 y Fase 3 — Auditoría de 12 dominios y verificación técnica:**
+  - Correspondencia exacta verificada: `git diff --stat 07b48298373d64a9655497c40d26a76405ce20fd..a2c4eebc` = `0` archivos de código modificados; **Quality Gate vigente:** [52672878660](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52672878660) — **`completed / success`** sobre `SOURCE_CODE_SHA = 07b48298373d64a9655497c40d26a76405ce20fd`.
+  - Consulta de solo lectura sobre Oracle `HIHSS / HIHSS2 / RIESGO_LAVADO`: `13/13` tablas operativas de Matrices de Riesgos en `0`, bibliotecas administrativas intactas (`15` catálogos activos incluyendo `CAT_ID=64 MR_AREA_RESPONSABLE v2 APPROVED` + `14` `LEGACY_REVIEW` activos, `34` fórmulas, `10` funciones, `3` parámetros, `1` regla de cálculo, `47` publicaciones, `81` dependencias), `DISABLED_CONSTRAINTS=0`, `DISABLED_TRIGGERS=0`, `INVALID_MR_OBJECTS=0`, `11/11` secuencias `SEQ_RL_MR_*` con `CACHE=0` y `MOD_ID=10` activo.
+  - Inventario de cobertura automatizada: `9` controladores backend, `89` archivos de prueba backend y `65` archivos `.spec.ts` frontend de Matrices de Riesgos. **`0` defectos bloqueantes detectados.**
+- **Fase 2 y Fase 4 — Expediente técnico y guion UAT:**
+  - Creado [`docs/certificaciones/ISSUE-66-P16-EXPEDIENTE-Y-GUION-UAT-2026-12-29.md`](docs/certificaciones/ISSUE-66-P16-EXPEDIENTE-Y-GUION-UAT-2026-12-29.md) con el dictamen de los 12 dominios, matriz de `18` escenarios UAT ordenados por dependencias (`UAT-P16-01` a `UAT-P16-18`), guion paso a paso, criterios `PASS`/`FAIL`/`BLOQUEADO` y prerrequisitos operativos.
+
 # 2026-12-29 22:06 -06:00 — ANTIG — Implementación Integral del Gestor de Roles Institucionales (`Seguridad y Accesos → Roles Institucionales`)
 
 - **Gobierno y alcance:** Intervención integral en tres fases consecutivas autorizada expresamente por `jmejia31` en rama `desarrollo`. Alcance estrictamente acotado al **Gestor de Roles Institucionales** (sin gestor de permisos por acción, sin matriz rol-módulo, sin `RL_ROL_MODULOS`, sin DDL en Oracle `HIHSS` y sin alterar `RL_MODULOS`, `RL_USUARIO_MODULOS`, `RL_DOMINIO`, autenticación local/AD ni `UsuariosComponent`). **`P15: CERRADO — PASS`** (intacto) | **`P16: NO AUTORIZADO`**.

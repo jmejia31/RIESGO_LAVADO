@@ -1,3 +1,18 @@
+# ESTADO VIGENTE — ANTIG — P16 PREPARADO PARA UAT DEL PROPIETARIO (2026-12-29 22:30 -06:00)
+
+- **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: PREPARADO PARA UAT DEL PROPIETARIO`** *(no cerrado ni certificado; pendiente de UAT funcional/visual y aprobación expresa de `jmejia31`)*. Rama `desarrollo`.
+- **Respaldo GitHub P16 (verificado remotamente):** `backup/desarrollo-pre-p16-20261229` → `a2c4eebc1a830fd072c742ae4e428a59688c905e` (respaldos previos `backup/desarrollo-pre-gestor-roles-20261229` y `backup/desarrollo-pre-menu-jerarquico-20261229` intactos).
+- **Certificación técnica vigente (`SOURCE_CODE_SHA` sin cambios de código):**
+  - `SOURCE_CODE_SHA`: `07b48298373d64a9655497c40d26a76405ce20fd`.
+  - Quality Gate en GitHub Actions: [52672878660](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52672878660) — **`completed / success`**.
+- **Auditoría técnica de solo lectura (`HIHSS / HIHSS2 / RIESGO_LAVADO`, `0` DDL, `0` DML):**
+  - `12/12` dominios de Matrices de Riesgos en estado **LISTO PARA UAT** (`0` defectos bloqueantes detectados).
+  - `13/13` tablas operativas de Matrices de Riesgos en `0`; bibliotecas administrativas intactas (`15` catálogos activos incluyendo `MR_AREA_RESPONSABLE` v2 `APPROVED` con 19 áreas, `34` fórmulas, `10` funciones, `3` parámetros, `1` regla, `47` publicaciones, `81` pins); `0` constraints/triggers deshabilitados; `0` objetos inválidos; `11/11` secuencias `SEQ_RL_MR_*` con `CACHE=0`.
+- **Expediente y Guion UAT (18 escenarios `UAT-P16-01`..`UAT-P16-18`):** [`ISSUE-66-P16-EXPEDIENTE-Y-GUION-UAT-2026-12-29.md`](../certificaciones/ISSUE-66-P16-EXPEDIENTE-Y-GUION-UAT-2026-12-29.md).
+- **Punto de continuación:** Ejecución de la UAT funcional y visual por parte del propietario (`jmejia31`) siguiendo el guion `UAT-P16-01` a `UAT-P16-17` (y opcional `UAT-P16-18`) sobre `RL.API` y `rl-app` compilados desde `desarrollo`.
+
+---
+
 # ESTADO VIGENTE — ANTIG — Gestor de Roles Institucionales Implementado y Certificado en Quality Gate (2026-12-29 22:06 -06:00)
 
 - **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: NO AUTORIZADO`**. Rama `desarrollo`.
