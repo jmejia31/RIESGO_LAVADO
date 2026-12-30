@@ -761,9 +761,13 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
             _ => null
         };
         if (catalogId is not null)
+        {
+            if (catalogId is "MONITORING_RISK_STATUS" or "MONITORING_CONTROL_STATUS")
+                return MatricesRiesgosMonitoreoService.ResolverEtiquetaLecturaAutomonitoreo(catalogId, value);
             return MatrizRiesgosCatalogoCanonico.EsValorValido(catalogId, value)
                 ? MatrizRiesgosCatalogoCanonico.ObtenerEtiqueta(catalogId, value)
                 : "Etiqueta no disponible";
+        }
 
         bool isOperationalState = (relation.EntityType, relation.FieldKey) is
             ("CONTROL", "Estado") or ("PLAN", "Estado") or ("ACTIVIDAD", "Estado") or ("ALERTA", "Estado");
@@ -844,13 +848,16 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
 
     private static void AgregarFilasPdfRelacion(ICollection<IReadOnlyList<string>> rows, ExportRelatedValue relation)
     {
-        string[] fieldParts = DividirTexto(relation.FieldKey, 240);
-        string[] valueParts = DividirTexto(FormatearValorRelacion(ResolverValorRelacionadoVisible(relation)), 240);
+        const int safeCellCharacters = 600;
+        string[] fieldParts = DividirTexto(relation.FieldKey, safeCellCharacters);
+        string[] valueParts = DividirTexto(FormatearValorRelacion(ResolverValorRelacionadoVisible(relation)), safeCellCharacters);
         int rowCount = Math.Max(fieldParts.Length, valueParts.Length);
+        string baseFieldLabel = fieldParts.Length > 0 ? fieldParts[0].Trim() : string.Empty;
         for (int index = 0; index < rowCount; index++)
         {
-            string fieldLabel = index < fieldParts.Length ? fieldParts[index] : string.Empty;
-            if (index > 0 && fieldLabel.Length > 0) fieldLabel += " (continuación)";
+            string fieldLabel = index < fieldParts.Length ? fieldParts[index] : baseFieldLabel;
+            if (index > 0 && !string.IsNullOrWhiteSpace(fieldLabel))
+                fieldLabel = $"{fieldLabel} (continuación {index + 1}/{rowCount})";
             rows.Add([
                 relation.EvaluationId.ToString(CultureInfo.InvariantCulture),
                 relation.EntityId.ToString(CultureInfo.InvariantCulture),
@@ -971,7 +978,38 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
         {
             display = "Vacío";
         }
-        return new DynamicFieldValues(typed, TextoVisibleUtf8Normalizer.Normalizar(display), stateLabel);
+        string normalizedDisplay = NormalizarEstadoMonitoreoVisible(field.CampoCanonicoId, TextoVisibleUtf8Normalizer.Normalizar(display));
+        return new DynamicFieldValues(typed, normalizedDisplay, stateLabel);
+    }
+
+    private static string NormalizarEstadoMonitoreoVisible(long? campoCanonicoId, string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return value;
+        string? catalogId = campoCanonicoId switch
+        {
+            71 => "MONITORING_RISK_STATUS",
+            72 or 75 or 78 => "MONITORING_CONTROL_STATUS",
+            _ => null
+        };
+        if (catalogId is null) return value;
+
+        string[] lines = value.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        for (int i = 0; i < lines.Length; i++)
+        {
+            string line = lines[i];
+            System.Text.RegularExpressions.Match numbered = System.Text.RegularExpressions.Regex.Match(
+                line, @"^(\s*\d+\.\s+)(.+)$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+            if (numbered.Success)
+            {
+                string rawPart = numbered.Groups[2].Value.Trim();
+                lines[i] = numbered.Groups[1].Value + MatricesRiesgosMonitoreoService.ResolverEtiquetaLecturaAutomonitoreo(catalogId, rawPart);
+            }
+            else
+            {
+                lines[i] = MatricesRiesgosMonitoreoService.ResolverEtiquetaLecturaAutomonitoreo(catalogId, line);
+            }
+        }
+        return string.Join("\n", lines);
     }
 
     private static object? ObtenerValorExcelVisible(DynamicEvaluationFieldDto field, DynamicFieldValues values)
@@ -1178,14 +1216,16 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
         string value,
         string state)
     {
-        const int safeCellCharacters = 240;
+        const int safeCellCharacters = 600;
         string[] labelParts = DividirTexto(label, safeCellCharacters);
         string[] valueParts = DividirTexto(value, safeCellCharacters);
         int rowCount = Math.Max(labelParts.Length, valueParts.Length);
+        string baseLabel = labelParts.Length > 0 ? labelParts[0].Trim() : string.Empty;
         for (int index = 0; index < rowCount; index++)
         {
-            string rowLabel = index < labelParts.Length ? labelParts[index] : string.Empty;
-            if (index > 0 && !string.IsNullOrWhiteSpace(rowLabel)) rowLabel = $"{rowLabel} (continuación)";
+            string rowLabel = index < labelParts.Length ? labelParts[index] : baseLabel;
+            if (index > 0 && !string.IsNullOrWhiteSpace(rowLabel))
+                rowLabel = $"{rowLabel} (continuación {index + 1}/{rowCount})";
             rows.Add([
                 evaluationId.ToString(CultureInfo.InvariantCulture),
                 rowLabel,
