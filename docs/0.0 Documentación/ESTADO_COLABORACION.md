@@ -1,3 +1,18 @@
+# ESTADO VIGENTE — ANTIG — Auditoría Integral de Textos, `MON_RESULTADO 2000 CHAR` y Edición Auditada del Bloque 6 en Quality Gate Verde (2026-12-30 04:32 -06:00)
+
+- **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`** *(aprobación funcional definitiva reservada a las pruebas manuales de `jmejia31`)*. Rama `desarrollo`.
+- **Respaldo GitHub verificado:** `backup/desarrollo-pre-auditoria-textos-bloque6-20261230` → `8bfb905eb5c73485ba42a74ab725cc6844164a57`.
+- **Respaldo y DDL ejecutado en Oracle `HIHSS / RIESGO_LAVADO`:**
+  - Respaldo local (fuera de Git): `database_custodia_local/Respaldos/Auditoria-Textos-Bloque6-HIHSS-20261230/respaldo_rl_mr_automonitoreo_hihss_20261230.txt` (`SHA-256: 05AD141DC0C8FF9ADD2473908F6721260880C90E63AE62D0D45DB1218E20C4B7`).
+  - `RL_MR_AUTOMONITOREO.MON_RESULTADO` ampliado de `VARCHAR2(1000 BYTE)` a `VARCHAR2(2000 CHAR)` (`DATA_LENGTH=4000, CHAR_LENGTH=2000, CHAR_USED='C'`, `0` objetos inválidos, `0` DML, `4/4` registros históricos de `EVA_ID=116` intactos).
+- **Entrega técnica (`SOURCE_CODE_SHA = 4bc7a369f7b1d6b6aad507d79af0a0577f4f15fb`):**
+  - **Quality Gate en GitHub Actions:** [52727632288](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52727632288) — **`completed / success` (`58/58 PASS, 0 FAIL`)**.
+  - Pruebas focalizadas: Backend **`31/31 PASS`**, Frontend **`62/62 PASS`**, ESLint **`0` errores**.
+- **Pendiente técnico que requiere autorización expresa (`ALTER TABLE ADD`):** Agregar columnas `MON_ACTIVO`, `MON_MOTIVO_ANULACION`, `MON_FECHA_ANULACION` y `MON_USR_ANULACION` en `RL_MR_AUTOMONITOREO` si el propietario desea habilitar anulación lógica con motivo obligatorio para automonitoreos.
+- **Punto de continuación:** Pruebas manuales de `jmejia31` sobre `origin/desarrollo` (`4bc7a369`) y decisión sobre el `ALTER TABLE ADD` de anulación lógica de automonitoreos.
+
+---
+
 # ESTADO VIGENTE — ANTIG — Corrección Quirúrgica del Bloque 6 (Señales de Alerta y Automonitoreo) en Quality Gate Verde (2026-12-30 04:01 -06:00)
 
 - **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`** *(Bloque 6 pendiente de validación visual y operativa de `jmejia31`; NO declarado certificado funcionalmente)*. Rama `desarrollo`.

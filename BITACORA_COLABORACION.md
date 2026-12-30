@@ -1,3 +1,20 @@
+# 2026-12-30 04:32 -06:00 — ANTIG — Auditoría Integral de Campos de Texto (26 Tablas `RL_MR_*`), Ampliación `MON_RESULTADO VARCHAR2(2000 CHAR)` y Edición Auditada del Bloque 6
+
+- **Gobierno y alcance:** Auditoría exhaustiva de todas las columnas de texto corto y largo en las 26 tablas `RL_MR_*` de Oracle `HIHSS / RIESGO_LAVADO`, ampliación segura de `RL_MR_AUTOMONITOREO.MON_RESULTADO` bajo los 10 criterios de Sección 5, e implementación de edición auditada para Señales de Alerta y Automonitoreo en el Bloque 6. **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`** *(aprobación funcional definitiva reservada al propietario `jmejia31`)*.
+- **Respaldo GitHub verificado:** `backup/desarrollo-pre-auditoria-textos-bloque6-20261230` → `8bfb905eb5c73485ba42a74ab725cc6844164a57`.
+- **Respaldo y DDL ejecutado en Oracle `HIHSS / RIESGO_LAVADO` (`0` DML, `0` alteraciones de datos):**
+  - Respaldo local de metadatos, datos y rollback (fuera de Git): `database_custodia_local/Respaldos/Auditoria-Textos-Bloque6-HIHSS-20261230/respaldo_rl_mr_automonitoreo_hihss_20261230.txt` (`SHA-256: 05AD141DC0C8FF9ADD2473908F6721260880C90E63AE62D0D45DB1218E20C4B7`).
+  - DDL ejecutado: `ALTER TABLE RIESGO_LAVADO.RL_MR_AUTOMONITOREO MODIFY (MON_RESULTADO VARCHAR2(2000 CHAR));`.
+  - Postcheck: `MON_RESULTADO VARCHAR2(2000 CHAR)` (`DATA_LENGTH=4000, CHAR_LENGTH=2000, CHAR_USED='C', NULLABLE='N'`), `10/10` constraints `ENABLED`, `2/2` índices `VALID`, `INVALID_MR_OBJECTS=0`, `4/4` registros históricos de `EVA_ID=116` (`MON_ID=5,6,7,8`) intactos.
+  - **Bloqueo DDL documentado (Sección 5):** La anulación lógica de `RL_MR_AUTOMONITOREO` con motivo obligatorio requiere agregar nuevas columnas (`MON_ACTIVO`, `MON_MOTIVO_ANULACION`, `MON_FECHA_ANULACION`, `MON_USR_ANULACION`), lo cual excede el alcance autorizado de ampliación de capacidad (`MODIFY`) y queda pendiente de autorización expresa `ALTER TABLE ADD`.
+- **Cambios en código (`SOURCE_CODE_SHA = 4bc7a369f7b1d6b6aad507d79af0a0577f4f15fb`, 10 archivos exactos):**
+  - Backend: `MatricesRiesgosMonitoreoController.cs` (`PUT /alertas/{id}`, `PUT /automonitoreo/{id}` con `[Authorize]`, `[ModuloAuthorize(10)]`, `[AuditRequired]`), `MatricesRiesgosMonitoreoService.cs` (`ResultadoAutomonitoreoMaxLength = 2000`, `ActualizarAlertaAsync`, `ActualizarAutomonitoreoAsync`), `MatricesRiesgosMonitoreoRepository.cs` (transacciones `FOR UPDATE` + auditoría antes/después en `RL_AUDITORIA`), `MatricesOracleBootstrap.cs` (`MON_RESULTADO VARCHAR2(2000 CHAR)`), `MatricesRiesgosMonitoreoServiceTests.cs` y `MatricesRiesgosPhase11ServiceValidationTests.cs`.
+  - Frontend: `matrices-riesgos.service.ts` (`actualizarAlerta`, `actualizarAutomonitoreo`), `matrices-riesgos-monitoreo-operativo.component.ts/.html/.spec.ts` (`maxlength="2000"` + contador de caracteres para `monResultado`, modales de edición para señales y automonitoreo, sincronización sin F5).
+- **Pruebas y Quality Gate:**
+  - Backend focalizado: **`31/31 PASS`**.
+  - Frontend focalizado: **`62/62 PASS`**, ESLint **`0` errores**.
+  - **Quality Gate integral en GitHub Actions:** [52727632288](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52727632288) — **`completed / success` (`58/58 PASS, 0 FAIL`)**.
+
 # 2026-12-30 04:01 -06:00 — ANTIG — Corrección Quirúrgica del Bloque 6 (Señales de Alerta, Indicador 2,000 CHAR y Automonitoreo Histórico)
 
 - **Gobierno y alcance:** Ejecución autorizada de **Opción A** por `jmejia31` sobre el Bloque 6 de Matrices de Riesgos (Evaluación de referencia `#116`, `MRI01 v1`, `RO-001`). **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`** *(Bloque 6 NO declarado certificado funcionalmente hasta completar pruebas visuales y operativas del propietario)*.
