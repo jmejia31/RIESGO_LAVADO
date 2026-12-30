@@ -1,3 +1,26 @@
+# 2026-12-30 09:59 -06:00 — ANTIG — Cierre Final Técnico: Alineación de Límites `1,000 CHAR` (Planes/Actividades) y Resolución de Etiquetas Históricas de Controles
+
+- **Gobierno y alcance:** Intervención correctiva final acotada exclusivamente a los dos hallazgos remanentes (sin reabrir Bloques A ni B, sin DDL/DML en Oracle `HIHSS`, Evaluación `#116`, `MRI01 v1`, fórmulas, catálogos y permisos intactos). **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`** *(pendiente de validación visual y aprobación funcional definitiva de `jmejia31`)*.
+- **Respaldos verificados:**
+  - GitHub: `backup/desarrollo-pre-cierre-final-limites-etiquetas-20261230` → `baeffdea928647cda61923921009606812a6af78`.
+  - Oracle `HIHSS` (custodia local fuera de Git): `database_custodia_local/Respaldos/CierreFinal-LimitesEtiquetas-HIHSS-20261230/respaldo_objetos_texto_hihss_20261230.txt` (`12,389 bytes`, `SHA-256: F110B16BAD972A7B14F5FEE7435B466267A5A1201A70564579277D3EA9A69DA3`).
+- **Hallazgos resueltos (`SOURCE_CODE_SHA = 831b5d9ba4f1378b52bfadbbe1050da305051689`, `0` DDL y `0` DML en `HIHSS`):**
+  1. **Límites de caracteres (Fase 1 & 2):** Demostrado que `RL_MR_PLANES.PLA_DESCRIPCION` y `RL_MR_ACTIVIDADES.ACT_DESCRIPCION` ya eran `VARCHAR2(1000 CHAR)` en Oracle `HIHSS`, pero frontend (`maxlength="500"`) y backend (`> 500`) los restringían a `500` (causa de la captura abreviada de `494` caracteres en Plan `#11`, sin truncamiento del generador PDF). Alineados a `1,000` caracteres en backend (`MatricesRiesgosMitigacionService.cs`), frontend (`matrices-riesgos-mitigacion.component.html/.ts`, con contadores de caracteres en `Descripción`, `Monitoreo/Seguimiento`, `Responsables`, `Recursos` y `Actividad`) y Oracle XE (`MatricesOracleBootstrap.cs`).
+  2. **Etiquetas históricas (Fase 3):** En `DynamicEvaluationProjectionMapper.cs`, `ResolveCanonicalVisibleValue` ahora resuelve `SE_MANTIENE` → `Se mantiene`, `NO_SE_MANTIENE` → `No se mantiene`, `REQUIERE_ACTUALIZACIÓN`/`REQUIERE_ACTUALIZACION` → `Requiere actualización`, y estados de riesgo de monitoreo (`MITIGADO`/`NUEVO`/`VIGENTE`/`PENDIENTE`), preservando intacto el código almacenado en `Valor` y sin inventar etiquetas para códigos desconocidos.
+- **Archivos modificados/creados (8 exactos):**
+  - `backend/RL.API/Features/MatricesRiesgos/Application/MatricesRiesgosMitigacionService.cs`
+  - `backend/RL.API/Features/MatricesRiesgos/Application/DynamicEvaluationProjectionMapper.cs`
+  - `backend/RL.API.Tests/Support/MatricesOracleBootstrap.cs`
+  - `backend/RL.API.Tests/Features/MatricesRiesgos/MatricesRiesgosPhase11ServiceValidationTests.cs`
+  - `backend/RL.API.Tests/Features/MatricesRiesgos/CierreFinalLimitesYEtiquetasTests.cs` (nuevo)
+  - `frontend/rl-app/src/app/features/admin/matrices-riesgos/components/matrices-riesgos-mitigacion/matrices-riesgos-mitigacion.component.html`
+  - `frontend/rl-app/src/app/features/admin/matrices-riesgos/components/matrices-riesgos-mitigacion/matrices-riesgos-mitigacion.component.ts`
+  - `frontend/rl-app/src/app/features/admin/matrices-riesgos/components/matrices-riesgos-mitigacion/matrices-riesgos-mitigacion.component.spec.ts`
+- **Pruebas y Quality Gate:**
+  - Backend focalizado: **`23/23 PASS`**.
+  - Frontend focalizado (`matrices-riesgos-mitigacion`): **`33/33 PASS`**, ESLint **`0` errores**.
+  - **Quality Gate integral en GitHub Actions:** [52782080226](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52782080226) — **`completed / success` (`58/58 PASS, 0 FAIL`)**.
+
 # 2026-12-30 09:14 -06:00 — ANTIG — Bloque B Completado (Activar/Inactivar Automonitoreos `MON_ACTIVO` con Auditoría y Paridad PDF/Excel)
 
 - **Gobierno y alcance:** Implementación integral del Bloque B (activar/inactivar registros de automonitoreo de forma independiente a `MON_ESTADO_RIESGO` y `MON_ESTADO_CONTR`), preservando intactos Bloque A, fórmulas, catálogos, permisos y datos históricos de la Evaluación `#116`. **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`** *(aprobación funcional definitiva reservada a las pruebas visuales del propietario `jmejia31`)*.

@@ -1,3 +1,18 @@
+# ESTADO VIGENTE — ANTIG — Cierre Final Técnico Completado (`1,000 CHAR` Planes/Actividades + Etiquetas Históricas) en Quality Gate Verde (2026-12-30 09:59 -06:00)
+
+- **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: LISTO PARA CERTIFICACIÓN FINAL DEL PROPIETARIO`** *(corrección técnica, pruebas automatizadas y Quality Gate en verde; validación visual y aprobación funcional definitiva reservadas a `jmejia31`)*. Rama `desarrollo`.
+- **Respaldos verificados:**
+  - GitHub: `backup/desarrollo-pre-cierre-final-limites-etiquetas-20261230` → `baeffdea928647cda61923921009606812a6af78`.
+  - Oracle `HIHSS` (fuera de Git): `database_custodia_local/Respaldos/CierreFinal-LimitesEtiquetas-HIHSS-20261230/respaldo_objetos_texto_hihss_20261230.txt` (`SHA-256: F110B16BAD972A7B14F5FEE7435B466267A5A1201A70564579277D3EA9A69DA3`). `0` DDL, `0` DML ejecutados.
+- **Entrega técnica (`SOURCE_CODE_SHA = 831b5d9ba4f1378b52bfadbbe1050da305051689`):**
+  - **Quality Gate en GitHub Actions:** [52782080226](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52782080226) — **`completed / success` (`58/58 PASS, 0 FAIL`)**.
+  - **Hallazgo 1 (Límites de texto):** `PLA_DESCRIPCION` y `ACT_DESCRIPCION` alineados de `500` a `1,000` caracteres (matching `VARCHAR2(1000 CHAR)` ya existente en `HIHSS`) con contadores en UI; causa del Plan `#11` demostrada en límite previo de captura `500`, sin truncamiento del PDF.
+  - **Hallazgo 2 (Etiquetas históricas):** `DynamicEvaluationProjectionMapper.ResolveCanonicalVisibleValue` resuelve `SE_MANTIENE`, `NO_SE_MANTIENE` y `REQUIERE_ACTUALIZACIÓN`/`REQUIERE_ACTUALIZACION` a sus etiquetas institucionales en VER/EDITAR/Consolidado preservando los códigos originales en `Valor` y sin alterar Oracle.
+  - Pruebas focalizadas: Backend **`23/23 PASS`**, Frontend **`33/33 PASS`**, ESLint **`0` errores**.
+- **Punto de continuación:** Validación visual y funcional definitiva por el propietario (`jmejia31`) sobre `origin/desarrollo` (`831b5d9b`) para certificación final.
+
+---
+
 # ESTADO VIGENTE — ANTIG — Bloques A (PDF/Excel) y B (Activar/Inactivar Automonitoreos) Certificados en Quality Gate (2026-12-30 09:14 -06:00)
 
 - **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`** *(certificación visual y funcional definitiva reservada al propietario `jmejia31`)*. Rama `desarrollo`.
