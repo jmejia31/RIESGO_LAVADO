@@ -1,6 +1,6 @@
 {
   "version": "P06-QA-REAL-2026-12-16-01",
-  "packageSha256": "0a9e2a83d0eb9a367e0803f741a0cf53b08ad1546e2914289ba75994f6d67b43",
+  "packageSha256": "90bf582a167527f081ff989a6a0a245fc20948430184d1930146e8797f980961",
   "files": [
     {
       "path": "backend/RL.API.Tests/Infrastructure/Health/P06OracleIdentityControllerContractTests.cs",
@@ -12,7 +12,7 @@
     },
     {
       "path": "backend/RL.API/Program.cs",
-      "sha256": "71d4db461c12897c8c3c77992bb99f53a9e50ecb1ca818851b629a3e0d6b1f57"
+      "sha256": "e13490ae4d7dd267d551b9575d28e65c4244c8c862ddaa1bdf89d63cc4078438"
     },
     {
       "path": "frontend/rl-app/e2e/p06-qa-real-auth.spec.ts",
