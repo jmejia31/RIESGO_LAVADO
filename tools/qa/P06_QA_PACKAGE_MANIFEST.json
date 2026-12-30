@@ -1,58 +1,58 @@
 {
-  "version": "P06-QA-REAL-2026-12-16-01",
-  "packageSha256": "90bf582a167527f081ff989a6a0a245fc20948430184d1930146e8797f980961",
-  "files": [
-    {
-      "path": "backend/RL.API.Tests/Infrastructure/Health/P06OracleIdentityControllerContractTests.cs",
-      "sha256": "9c7540662342cfad218f75d380b53f5031abb048965a8626b404b991007c6273"
-    },
-    {
-      "path": "backend/RL.API/Infrastructure/Health/P06OracleIdentityController.cs",
-      "sha256": "35f615151d169383c88f61bfa80864c47cd4297a89f71093cf4231452b63d8f2"
-    },
-    {
-      "path": "backend/RL.API/Program.cs",
-      "sha256": "e13490ae4d7dd267d551b9575d28e65c4244c8c862ddaa1bdf89d63cc4078438"
-    },
-    {
-      "path": "frontend/rl-app/e2e/p06-qa-real-auth.spec.ts",
-      "sha256": "6676d0e8a42697d66efc46d7a995bc85d10cf6b77c02a53b833dde831adbde7f"
-    },
-    {
-      "path": "frontend/rl-app/e2e/p06-safe-reporter.ts",
-      "sha256": "e98c6cfeccb871e44d51fa70ad6c52a88e8e5130d9292cfc82e1f86aac5057c1"
-    },
-    {
-      "path": "frontend/rl-app/package-lock.json",
-      "sha256": "3d9e3c138cb654b27ca5b1e2bf223f4ca1561e5da0098ce2a32281919da8c4df"
-    },
-    {
-      "path": "frontend/rl-app/package.json",
-      "sha256": "34dec81f689d03a67fa595cc55affd53e623d2f4a7c5768aa7199093cc8e4aa3"
-    },
-    {
-      "path": "frontend/rl-app/playwright.qa.config.ts",
-      "sha256": "a9c0878d986c075fff26e53c84019aeeacd778a2df9b8b5d08484cc2ee09ae91"
-    },
-    {
-      "path": "tools/p06-owner-manual.ps1",
-      "sha256": "2b70f8adc885d64a6b76bee50e7c4b44b3f106dbd29e9671572913f0d4808545"
-    },
-    {
-      "path": "tools/p06-diagnostic.ps1",
-      "sha256": "a910824094157b88cb6e745eb6bf8218063846179f970b34f7d1bd98aab71e2d"
-    },
-    {
-      "path": "tools/p06-qa-runner.ps1",
-      "sha256": "7bb4f3c8d7be84030a4e99804ab239921b543d0fda792e213ccd39611458a0bb"
-    },
-    {
-      "path": "tools/p06-qa-contract-tests.ps1",
-      "sha256": "0a4449c4b47d2ec918dac7569f431b83c6fd4d880ddeaeeb2d1923483812becb"
-    },
-    {
-      "path": "tools/qa/P06_OracleIdentity.sql",
-      "sha256": "d22a42649cb478502afa77f810c2b49adf7b000627345b3a8a7af2584ad6aedb"
-    }
-  ]
+    "version":  "P06-QA-REAL-2026-12-16-01",
+    "packageSha256":  "38e61691db42a897490a8ddb7b7e104a3c75e44c516acd8f98ef1d0a2d98cda9",
+    "files":  [
+                  {
+                      "path":  "backend/RL.API.Tests/Infrastructure/Health/P06OracleIdentityControllerContractTests.cs",
+                      "sha256":  "9c7540662342cfad218f75d380b53f5031abb048965a8626b404b991007c6273"
+                  },
+                  {
+                      "path":  "backend/RL.API/Infrastructure/Health/P06OracleIdentityController.cs",
+                      "sha256":  "35f615151d169383c88f61bfa80864c47cd4297a89f71093cf4231452b63d8f2"
+                  },
+                  {
+                      "path":  "backend/RL.API/Program.cs",
+                      "sha256":  "e13490ae4d7dd267d551b9575d28e65c4244c8c862ddaa1bdf89d63cc4078438"
+                  },
+                  {
+                      "path":  "frontend/rl-app/e2e/p06-qa-real-auth.spec.ts",
+                      "sha256":  "6676d0e8a42697d66efc46d7a995bc85d10cf6b77c02a53b833dde831adbde7f"
+                  },
+                  {
+                      "path":  "frontend/rl-app/e2e/p06-safe-reporter.ts",
+                      "sha256":  "e98c6cfeccb871e44d51fa70ad6c52a88e8e5130d9292cfc82e1f86aac5057c1"
+                  },
+                  {
+                      "path":  "frontend/rl-app/package-lock.json",
+                      "sha256":  "fe39d5664617597d5c18ee5455a9d643fae61bbb6a08dcea7453e21bc7ca474f"
+                  },
+                  {
+                      "path":  "frontend/rl-app/package.json",
+                      "sha256":  "6e45134ba2b5ace3a74e88c7b2c33d70bea2216ed308b885b4070bdbcd3474bc"
+                  },
+                  {
+                      "path":  "frontend/rl-app/playwright.qa.config.ts",
+                      "sha256":  "a9c0878d986c075fff26e53c84019aeeacd778a2df9b8b5d08484cc2ee09ae91"
+                  },
+                  {
+                      "path":  "tools/p06-owner-manual.ps1",
+                      "sha256":  "2b70f8adc885d64a6b76bee50e7c4b44b3f106dbd29e9671572913f0d4808545"
+                  },
+                  {
+                      "path":  "tools/p06-diagnostic.ps1",
+                      "sha256":  "a910824094157b88cb6e745eb6bf8218063846179f970b34f7d1bd98aab71e2d"
+                  },
+                  {
+                      "path":  "tools/p06-qa-runner.ps1",
+                      "sha256":  "7bb4f3c8d7be84030a4e99804ab239921b543d0fda792e213ccd39611458a0bb"
+                  },
+                  {
+                      "path":  "tools/p06-qa-contract-tests.ps1",
+                      "sha256":  "0a4449c4b47d2ec918dac7569f431b83c6fd4d880ddeaeeb2d1923483812becb"
+                  },
+                  {
+                      "path":  "tools/qa/P06_OracleIdentity.sql",
+                      "sha256":  "d22a42649cb478502afa77f810c2b49adf7b000627345b3a8a7af2584ad6aedb"
+                  }
+              ]
 }
