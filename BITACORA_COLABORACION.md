@@ -1,3 +1,20 @@
+# 2026-12-30 08:24 -06:00 — ANTIG — Bloque A Completado (Reportes PDF/Excel: Normalización de Estados y Continuaciones Legibles) y Solicitud DDL para Bloque B (`MON_ACTIVO`)
+
+- **Gobierno y alcance:** Ejecución de Bloque A (correcciones independientes y seguras en reportes PDF/Excel de Evaluaciones Consolidadas, sin tocar Oracle `HIHSS`) y detención controlada previa a DDL no autorizado del Bloque B (activar/inactivar automonitoreos), conforme a Secciones 2.2, 4.3, 10 y 12. **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`**.
+- **Respaldo GitHub verificado:** `backup/desarrollo-pre-cierre-reportes-automonitoreo-20261230` → `4603699c44a1b6a08f6cf06dc2fe771ee846bb94`.
+- **Auditoría de solo lectura Oracle `HIHSS` (Evaluación `#116`, `0` DDL, `0` DML):**
+  - **Caso A (Plan #11):** `RL_MR_PLANES.PLA_DESCRIPCION` contiene exactamente `500` caracteres terminados en `...hallazgos detectados y ejec` (el PDF reprodujo fielmente el dato almacenado; no hubo truncamiento del generador).
+  - **Caso B (Automonitoreo #6):** `RL_MR_AUTOMONITOREO.MON_RESULTADO` contiene exactamente `499` caracteres terminados en `...verificar periodicamente la` (truncado en captura previa a la ampliación `maxlength="2000"`; el PDF reprodujo fielmente el dato almacenado).
+  - **Bloque B (`RL_MR_AUTOMONITOREO`):** No existe columna de estado administrativo (`MON_ACTIVO`). Se detuvo la ejecución DDL para solicitar autorización expresa de `ALTER TABLE RIESGO_LAVADO.RL_MR_AUTOMONITOREO ADD (MON_ACTIVO NUMBER(1) DEFAULT 1 NOT NULL CONSTRAINT CK_RL_MR_MON_ACT CHECK (MON_ACTIVO IN (0, 1)));` (respaldo Oracle verificado: `SHA-256: 05AD141DC0C8FF9ADD2473908F6721260880C90E63AE62D0D45DB1218E20C4B7`).
+- **Correcciones implementadas en Bloque A (`SOURCE_CODE_SHA = 4c493689fcc1cafea9d3f8c73b263eaf1ab4a368`):**
+  - `backend/RL.API/Features/MatricesRiesgos/Application/MatricesRiesgosReportExportService.cs`:
+    - Normalización visual canónica de estados de monitoreo (`MITIGADO` → `Mitigado`, `NUEVO` → `Nuevo`, `VIGENTE` → `Vigente`, `SE_MANTIENE` → `Se mantiene`, `NO_SE_MANTIENE` → `No se mantiene`, `REQUIERE_ACTUALIZACIÓN`/`REQUIERE_ACTUALIZACION` → `Requiere actualización`, `PENDIENTE` → `Pendiente`) tanto en campos proyectados (`71, 72, 75, 78`) como en relaciones (`CONTROL`, `CONTROL_MONITOREO`, `AUTOMONITOREO`), garantizando paridad PDF y Excel.
+    - Ampliación de bloque de celda PDF (`240` → `600` caracteres) y preservación obligatoria de la etiqueta del campo original en todas las filas de continuación (`<Campo> (continuación i/N)`), eliminando continuaciones huérfanas y pérdida de caracteres.
+  - `backend/RL.API.Tests/Features/MatricesRiesgos/MatricesRiesgosReportExportBloqueATests.cs` (nuevo): verifica PDF y Excel con textos de hasta `2,000` caracteres Unicode y etiquetas institucionales.
+- **Pruebas y Quality Gate:**
+  - Backend focalizado (`MatricesRiesgosReportExportBloqueATests` `1/1` + `MatricesRiesgosP12DynamicExportTests` `21/21`): **`22/22 PASS`**.
+  - **Quality Gate integral en GitHub Actions:** [52765087179](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52765087179) — **`completed / success` (`58/58 PASS, 0 FAIL`)**.
+
 # 2026-12-30 04:32 -06:00 — ANTIG — Auditoría Integral de Campos de Texto (26 Tablas `RL_MR_*`), Ampliación `MON_RESULTADO VARCHAR2(2000 CHAR)` y Edición Auditada del Bloque 6
 
 - **Gobierno y alcance:** Auditoría exhaustiva de todas las columnas de texto corto y largo en las 26 tablas `RL_MR_*` de Oracle `HIHSS / RIESGO_LAVADO`, ampliación segura de `RL_MR_AUTOMONITOREO.MON_RESULTADO` bajo los 10 criterios de Sección 5, e implementación de edición auditada para Señales de Alerta y Automonitoreo en el Bloque 6. **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`** *(aprobación funcional definitiva reservada al propietario `jmejia31`)*.

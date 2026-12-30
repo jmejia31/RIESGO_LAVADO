@@ -1,3 +1,18 @@
+# ESTADO VIGENTE — ANTIG — Bloque A (PDF/Excel) Certificado en Quality Gate; Bloque B (`MON_ACTIVO`) en Espera de Autorización DDL (2026-12-30 08:24 -06:00)
+
+- **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`**. Rama `desarrollo`.
+- **Respaldo GitHub verificado:** `backup/desarrollo-pre-cierre-reportes-automonitoreo-20261230` → `4603699c44a1b6a08f6cf06dc2fe771ee846bb94`.
+- **Bloque A (Reportes PDF y paridad Excel) — COMPLETADO Y VERDE EN QUALITY GATE:**
+  - **`SOURCE_CODE_SHA`:** `4c493689fcc1cafea9d3f8c73b263eaf1ab4a368`.
+  - **Quality Gate en GitHub Actions:** [52765087179](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52765087179) — **`completed / success` (`58/58 PASS, 0 FAIL`)**.
+  - Demostrado que los textos de Plan `#11` (`500` chars) y Automonitoreo `#6` (`499` chars) estaban almacenados así en Oracle `HIHSS` (`0` truncamiento del PDF). Normalizados los estados técnicos a etiquetas canónicas institucionales en PDF y Excel, y corregida la fragmentación/continuación de textos extensos en PDF (`600` chars por bloque + `<Campo> (continuación i/N)`).
+  - Pruebas focalizadas: **`22/22 PASS`**. `0` DDL, `0` DML sobre Oracle `HIHSS`; Evaluación `#116` intacta.
+- **Bloque B (Activar/Inactivar Automonitoreos) — DETENIDO EN ESPERA DE AUTORIZACIÓN DDL EXPRESA (Sección 2.2 / 4.3):**
+  - Requiere `ALTER TABLE RIESGO_LAVADO.RL_MR_AUTOMONITOREO ADD (MON_ACTIVO NUMBER(1) DEFAULT 1 NOT NULL CONSTRAINT CK_RL_MR_MON_ACT CHECK (MON_ACTIVO IN (0, 1)));` (respaldo Oracle ya verificado: `SHA-256: 05AD141DC0C8FF9ADD2473908F6721260880C90E63AE62D0D45DB1218E20C4B7`).
+- **Punto de continuación:** Autorización expresa de `jmejia31` para ejecutar el DDL `ADD (MON_ACTIVO ...)` e implementar inmediatamente el Bloque B completo (backend, frontend, PDF/Excel y Quality Gate).
+
+---
+
 # ESTADO VIGENTE — ANTIG — Auditoría Integral de Textos, `MON_RESULTADO 2000 CHAR` y Edición Auditada del Bloque 6 en Quality Gate Verde (2026-12-30 04:32 -06:00)
 
 - **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`** *(aprobación funcional definitiva reservada a las pruebas manuales de `jmejia31`)*. Rama `desarrollo`.
