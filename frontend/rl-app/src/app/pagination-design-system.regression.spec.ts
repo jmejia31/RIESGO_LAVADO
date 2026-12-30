@@ -18,6 +18,7 @@ function collectFiles(root: string, extension: string): string[] {
 
 const PAGINATED_SURFACES = [
   ['features/admin/bitacora/pages/bitacora/bitacora.component.html', 1],
+  ['features/admin/roles/pages/roles/roles.component.html', 1],
   ['features/admin/usuarios/pages/usuarios/usuarios.component.html', 1],
   ['features/admin/listas/pages/coincidencias-empleado/coincidencias-empleado.component.html', 2],
   ['features/admin/listas/pages/coincidencias-patrono/coincidencias-patrono.component.html', 2],
@@ -32,7 +33,7 @@ describe('GLOBAL_PAGINATION_DESIGN_SYSTEM_GUARD', () => {
 
   it('audita todos los templates y certifica una única superficie visual por grilla', () => {
     const htmlFiles = collectFiles(appRoot, '.html');
-    expect(htmlFiles.length).toBe(29);
+    expect(htmlFiles.length).toBe(30);
 
     let paginationSurfaces = 0;
     let pageSizeSelectors = 0;
@@ -64,8 +65,8 @@ describe('GLOBAL_PAGINATION_DESIGN_SYSTEM_GUARD', () => {
       }
     }
 
-    expect(paginationSurfaces).toBe(12);
-    expect(pageSizeSelectors).toBe(12);
+    expect(paginationSurfaces).toBe(13);
+    expect(pageSizeSelectors).toBe(13);
     expect(violations).toEqual([]);
   });
 
