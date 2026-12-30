@@ -150,10 +150,105 @@ public sealed class MatricesRiesgosMonitoreoServiceTests
         Assert.Equal(400, sinResultado.StatusCode);
     }
 
+    [Fact]
+    public async Task RegistrarYActualizarAutomonitoreo_CumpleLimites1999_2000_2001YEdicionAuditada()
+    {
+        var repo = new FakeMonitoreoRepository();
+        var service = new MatricesRiesgosMonitoreoService(repo);
+        string prefijo = "Seguimiento institucional LA/FT con tildes y eñes (acción, verificación, diseño).\n";
+        string texto1999 = prefijo + new string('ó', 1999 - prefijo.Length);
+        string texto2000 = prefijo + new string('ó', 2000 - prefijo.Length);
+        string texto2001 = prefijo + new string('ó', 2001 - prefijo.Length);
+
+        Assert.True((await service.RegistrarAutomonitoreoAsync(new AutomonitoreoGuardarDto
+        {
+            MonEvaluacionId = 116,
+            MonEstadoRiesgo = "NUEVO",
+            MonEstadoContr = "SE_MANTIENE",
+            MonResultado = texto1999
+        }, 4, "127.0.0.1")).Success);
+
+        Assert.True((await service.RegistrarAutomonitoreoAsync(new AutomonitoreoGuardarDto
+        {
+            MonEvaluacionId = 116,
+            MonEstadoRiesgo = "MITIGADO",
+            MonEstadoContr = "REQUIERE_ACTUALIZACIÓN",
+            MonResultado = texto2000
+        }, 4, "127.0.0.1")).Success);
+        Assert.Equal(texto2000, repo.UltimoResultadoPersistido);
+
+        var exceso = await service.RegistrarAutomonitoreoAsync(new AutomonitoreoGuardarDto
+        {
+            MonEvaluacionId = 116,
+            MonEstadoRiesgo = "VIGENTE",
+            MonEstadoContr = "SE_MANTIENE",
+            MonResultado = texto2001
+        }, 4, "127.0.0.1");
+        Assert.False(exceso.Success);
+        Assert.Equal(400, exceso.StatusCode);
+        Assert.Contains("2000", exceso.Message);
+
+        var editOk = await service.ActualizarAutomonitoreoAsync(6, new AutomonitoreoGuardarDto
+        {
+            MonEvaluacionId = 116,
+            MonEstadoRiesgo = "VIGENTE",
+            MonEstadoContr = "SE_MANTIENE",
+            MonResultado = texto2000
+        }, 4, "127.0.0.1");
+        Assert.True(editOk.Success);
+        Assert.Equal(6, repo.UltimoMonIdActualizado);
+
+        repo.ActualizarAutomonitoreoResultado = false;
+        var notFound = await service.ActualizarAutomonitoreoAsync(999, new AutomonitoreoGuardarDto
+        {
+            MonEvaluacionId = 116,
+            MonEstadoRiesgo = "VIGENTE",
+            MonEstadoContr = "SE_MANTIENE",
+            MonResultado = "Texto válido"
+        }, 4, "127.0.0.1");
+        Assert.False(notFound.Success);
+        Assert.Equal(404, notFound.StatusCode);
+    }
+
+    [Fact]
+    public async Task ActualizarAlertaAsync_Valida2000CaracteresYNotFound()
+    {
+        var repo = new FakeMonitoreoRepository();
+        var service = new MatricesRiesgosMonitoreoService(repo);
+        string texto2000 = "Señal actualizada con ñ y acentos: " + new string('é', 2000 - 35);
+
+        var ok = await service.ActualizarAlertaAsync(12, new SenalAlertaGuardarDto
+        {
+            AleEvaluacionId = 116,
+            AleCodigo = "RO001-SA-001",
+            AleIndicador = texto2000,
+            AleEstado = "ACTIVO"
+        }, 4, "127.0.0.1");
+        Assert.True(ok.Success);
+        Assert.Equal(12, repo.UltimaAlertaIdActualizada);
+        Assert.Equal(texto2000, repo.UltimoIndicadorPersistido);
+
+        repo.ActualizarAlertaResultado = false;
+        var notFound = await service.ActualizarAlertaAsync(999, new SenalAlertaGuardarDto
+        {
+            AleEvaluacionId = 116,
+            AleCodigo = "RO001-SA-001",
+            AleIndicador = "Indicador válido",
+            AleEstado = "INACTIVO"
+        }, 4, "127.0.0.1");
+        Assert.False(notFound.Success);
+        Assert.Equal(404, notFound.StatusCode);
+    }
+
     private sealed class FakeMonitoreoRepository : IMatricesRiesgosMonitoreoRepository
     {
         public int CrearAlertaCalls { get; private set; }
         public string? UltimoIndicadorPersistido { get; private set; }
+        public string? UltimoResultadoPersistido { get; private set; }
+        public long? UltimaAlertaIdActualizada { get; private set; }
+        public long? UltimoMonIdActualizado { get; private set; }
+        public bool ActualizarAlertaResultado { get; set; } = true;
+        public bool ActualizarAutomonitoreoResultado { get; set; } = true;
         public Exception? ExcepcionCrearAlerta { get; init; }
         public List<AutomonitoreoDto> Automonitoreos { get; init; } = [];
 
@@ -166,6 +261,13 @@ public sealed class MatricesRiesgosMonitoreoServiceTests
             if (ExcepcionCrearAlerta is not null) throw ExcepcionCrearAlerta;
             UltimoIndicadorPersistido = dto.AleIndicador;
             return Task.FromResult(201L);
+        }
+
+        public Task<bool> ActualizarAlertaAsync(long alertaId, SenalAlertaGuardarDto dto, long usuarioId, string? ip)
+        {
+            UltimaAlertaIdActualizada = alertaId;
+            UltimoIndicadorPersistido = dto.AleIndicador;
+            return Task.FromResult(ActualizarAlertaResultado);
         }
 
         public Task<bool> CambiarEstadoAlertaAsync(long alertaId, string estado, long usuarioId, string? ip) =>
@@ -183,8 +285,18 @@ public sealed class MatricesRiesgosMonitoreoServiceTests
         public Task<bool> ActualizarMonitoreoControlAsync(long controlId, long evaluacionId, string? estado, decimal? efectividad, long usuarioId, string? ip) =>
             Task.FromResult(true);
 
-        public Task<long> RegistrarAutomonitoreoAsync(AutomonitoreoGuardarDto dto, long usuarioId, string? ip) =>
-            Task.FromResult(9L);
+        public Task<long> RegistrarAutomonitoreoAsync(AutomonitoreoGuardarDto dto, long usuarioId, string? ip)
+        {
+            UltimoResultadoPersistido = dto.MonResultado;
+            return Task.FromResult(9L);
+        }
+
+        public Task<bool> ActualizarAutomonitoreoAsync(long monId, AutomonitoreoGuardarDto dto, long usuarioId, string? ip)
+        {
+            UltimoMonIdActualizado = monId;
+            UltimoResultadoPersistido = dto.MonResultado;
+            return Task.FromResult(ActualizarAutomonitoreoResultado);
+        }
 
         public Task<ResumenMatricesOperativoDto> ObtenerResumenOperativoAsync() =>
             Task.FromResult(new ResumenMatricesOperativoDto());

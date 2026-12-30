@@ -310,7 +310,7 @@ public sealed class MatricesRiesgosPhase11ServiceValidationTests
         Assert.Equal(400, (await service.RegistrarAutomonitoreoAsync(ValidoAutomonitoreo(estadoRiesgo: "CONTROLADO"), UsuarioId, Ip)).StatusCode);
         Assert.Equal(400, (await service.RegistrarAutomonitoreoAsync(ValidoAutomonitoreo(estadoControl: "EN_SEGUIMIENTO"), UsuarioId, Ip)).StatusCode);
         Assert.Equal(400, (await service.RegistrarAutomonitoreoAsync(ValidoAutomonitoreo(resultado: ""), UsuarioId, Ip)).StatusCode);
-        Assert.Equal(400, (await service.RegistrarAutomonitoreoAsync(ValidoAutomonitoreo(resultado: new string('X', 1001)), UsuarioId, Ip)).StatusCode);
+        Assert.Equal(400, (await service.RegistrarAutomonitoreoAsync(ValidoAutomonitoreo(resultado: new string('X', 2001)), UsuarioId, Ip)).StatusCode);
 
         var creado = await service.RegistrarAutomonitoreoAsync(ValidoAutomonitoreo(), UsuarioId, Ip);
         Assert.True(creado.Success);

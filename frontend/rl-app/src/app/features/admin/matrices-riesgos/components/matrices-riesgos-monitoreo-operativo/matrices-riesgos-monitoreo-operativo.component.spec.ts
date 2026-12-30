@@ -77,8 +77,10 @@ describe('MatricesRiesgosMonitoreoOperativoComponent', () => {
       desvincularEvidencia: vi.fn().mockReturnValue(of({ success: true })),
       descargarEvidencia: vi.fn().mockReturnValue(of(new Blob(['%PDF-1.4'], { type: 'application/pdf' }))),
       crearAlerta: vi.fn().mockReturnValue(of(12)),
+      actualizarAlerta: vi.fn().mockReturnValue(of({ success: true, mensaje: 'Señal de alerta actualizada correctamente.' })),
       cambiarEstadoAlerta: vi.fn().mockReturnValue(of({ success: true })),
-      registrarAutomonitoreo: vi.fn().mockReturnValue(of(13))
+      registrarAutomonitoreo: vi.fn().mockReturnValue(of(13)),
+      actualizarAutomonitoreo: vi.fn().mockReturnValue(of({ success: true, mensaje: 'Automonitoreo actualizado correctamente.' }))
     };
     await TestBed.configureTestingModule({
       imports: [MatricesRiesgosMonitoreoOperativoComponent],
@@ -366,6 +368,59 @@ describe('MatricesRiesgosMonitoreoOperativoComponent', () => {
     expect(component.modalAutomonitoreoAbierto()).toBe(false);
     expect(component.mensaje()).toBe('Automonitoreo registrado correctamente.');
     expect(component.error()).toContain('No reintente el guardado para evitar duplicados');
+  });
+
+  it('permite editar señales de alerta y automonitoreos hasta 2000 caracteres Unicode y sincroniza sin F5', async () => {
+    const sync = TestBed.inject(MatricesRiesgosSyncService);
+    const syncSpy = vi.spyOn(sync, 'notifyChange');
+    component.seleccionarEvaluacion(20);
+
+    // Editar señal existente con 2,000 caracteres
+    component.editarAlerta(alertaActiva);
+    expect(component.modalAlertaAbierto()).toBe(true);
+    expect(component.alertaEditandoId).toBe(9);
+    const indicador2000 = 'Señal editada con ñ y tildes.\n' + 'á'.repeat(2000 - 30);
+    component.alertaIndicador = indicador2000;
+    await component.crearAlerta();
+    expect(service['actualizarAlerta']).toHaveBeenCalledWith(9, {
+      aleEvaluacionId: 20,
+      aleCodigo: alertaActiva.aleCodigo,
+      aleIndicador: indicador2000,
+      aleEstado: 'ACTIVO'
+    });
+    expect(syncSpy).toHaveBeenCalledWith('monitoreo', 20);
+
+    // Editar automonitoreo existente con 2,000 caracteres y rechazar 2,001
+    syncSpy.mockClear();
+    component.editarAutomonitoreo({
+      monId: 6,
+      monEvaluacionId: 20,
+      monEstadoRiesgo: 'Nuevo',
+      monEstadoContr: 'Requiere actualización',
+      monResultado: 'Resultado inicial',
+      monUsrId: 4,
+      monFecha: '2026-12-30T02:38:32Z'
+    });
+    expect(component.modalAutomonitoreoAbierto()).toBe(true);
+    expect(component.automonitoreoEditandoId).toBe(6);
+
+    component.monResultado = 'R'.repeat(2001);
+    expect(component.automonitoreoFormularioValido()).toBe(false);
+    await component.registrarAutomonitoreo();
+    expect(service['actualizarAutomonitoreo']).not.toHaveBeenCalled();
+
+    const prefijoResultado = 'Resultado institucional actualizado con ñ y tildes.\n';
+    const resultado2000 = prefijoResultado + 'ó'.repeat(2000 - prefijoResultado.length);
+    component.monResultado = resultado2000;
+    expect(component.automonitoreoFormularioValido()).toBe(true);
+    await component.registrarAutomonitoreo();
+    expect(service['actualizarAutomonitoreo']).toHaveBeenCalledWith(6, {
+      monEvaluacionId: 20,
+      monEstadoRiesgo: 'NUEVO',
+      monEstadoContr: 'REQUIERE_ACTUALIZACIÓN',
+      monResultado: resultado2000
+    });
+    expect(syncSpy).toHaveBeenCalledWith('monitoreo', 20);
   });
 
   it('usa notificación institucional y no pinta un banner inline para errores operativos', async () => {

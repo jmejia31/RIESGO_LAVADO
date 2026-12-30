@@ -4,8 +4,8 @@ using Microsoft.AspNetCore.Mvc;
 using RL.API.Core.Security;
 using RL.API.Features.MatricesRiesgos.Application;
 using RL.API.Features.MatricesRiesgos.Contracts;
-using RL.API.Shared.Results;
 using RL.API.Infrastructure.Http;
+using RL.API.Shared.Results;
 
 namespace RL.API.Features.MatricesRiesgos;
 
@@ -27,6 +27,11 @@ public sealed class MatricesRiesgosMonitoreoController : ControllerBase
     [AuditRequired("Creación de señal de alerta")]
     public async Task<IActionResult> CrearAlerta([FromBody] SenalAlertaGuardarDto dto) =>
         Responder(await _service.CrearAlertaAsync(dto, UsuarioId(), Ip()));
+
+    [HttpPut("alertas/{id:long}")]
+    [AuditRequired("Actualización de señal de alerta")]
+    public async Task<IActionResult> ActualizarAlerta(long id, [FromBody] SenalAlertaGuardarDto dto) =>
+        Responder(await _service.ActualizarAlertaAsync(id, dto, UsuarioId(), Ip()));
 
     [HttpPut("alertas/{id:long}/estado")]
     [AuditRequired("Cambio de estado de señal de alerta")]
@@ -60,6 +65,11 @@ public sealed class MatricesRiesgosMonitoreoController : ControllerBase
     [AuditRequired("Registro de automonitoreo de evaluación")]
     public async Task<IActionResult> RegistrarAutomonitoreo([FromBody] AutomonitoreoGuardarDto dto) =>
         Responder(await _service.RegistrarAutomonitoreoAsync(dto, UsuarioId(), Ip()));
+
+    [HttpPut("automonitoreo/{id:long}")]
+    [AuditRequired("Actualización de automonitoreo de evaluación")]
+    public async Task<IActionResult> ActualizarAutomonitoreo(long id, [FromBody] AutomonitoreoGuardarDto dto) =>
+        Responder(await _service.ActualizarAutomonitoreoAsync(id, dto, UsuarioId(), Ip()));
 
     [HttpGet("resumen")]
     public async Task<IActionResult> ObtenerResumen() => Responder(await _service.ObtenerResumenOperativoAsync());

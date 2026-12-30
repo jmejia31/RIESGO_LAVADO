@@ -11,18 +11,21 @@ public interface IMatricesRiesgosMonitoreoService
 {
     Task<ServiceResult<IReadOnlyList<SenalAlertaDto>>> ListarAlertasAsync(long evaluacionId);
     Task<ServiceResult<long>> CrearAlertaAsync(SenalAlertaGuardarDto dto, long usuarioId, string? ip);
+    Task<ServiceResult> ActualizarAlertaAsync(long alertaId, SenalAlertaGuardarDto dto, long usuarioId, string? ip);
     Task<ServiceResult> CambiarEstadoAlertaAsync(long alertaId, SenalAlertaEstadoDto dto, long usuarioId, string? ip);
     Task<ServiceResult<IReadOnlyList<AutomonitoreoDto>>> ListarAutomonitoreoAsync(long evaluacionId);
     Task<ServiceResult<MatrizBloque6Dto>> ObtenerBloque6Async(long evaluacionId, long usuarioId);
     Task<ServiceResult> ActualizarObservacionAsync(long evaluacionId, bool esArea, ObservacionMonitoreoGuardarDto dto, long usuarioId, string? ip);
     Task<ServiceResult> ActualizarMonitoreoControlAsync(long controlId, ControlMonitoreoActualizarDto dto, long usuarioId, string? ip);
     Task<ServiceResult<long>> RegistrarAutomonitoreoAsync(AutomonitoreoGuardarDto dto, long usuarioId, string? ip);
+    Task<ServiceResult> ActualizarAutomonitoreoAsync(long monId, AutomonitoreoGuardarDto dto, long usuarioId, string? ip);
     Task<ServiceResult<ResumenMatricesOperativoDto>> ObtenerResumenOperativoAsync();
 }
 
 public sealed class MatricesRiesgosMonitoreoService : IMatricesRiesgosMonitoreoService
 {
     public const int IndicadorAlertaMaxLength = 2000;
+    public const int ResultadoAutomonitoreoMaxLength = 2000;
     private static readonly HashSet<string> EstadosAlerta = new(StringComparer.OrdinalIgnoreCase) { "ACTIVO", "INACTIVO" };
     private readonly IMatricesRiesgosMonitoreoRepository _repo;
     private readonly ILogger<MatricesRiesgosMonitoreoService>? _logger;
@@ -59,6 +62,31 @@ public sealed class MatricesRiesgosMonitoreoService : IMatricesRiesgosMonitoreoS
         catch (OracleException ex)
         {
             return MapearErrorOracle(ex, "crear la señal de alerta", "Ya existe una señal de alerta con el mismo código para esta evaluación.");
+        }
+    }
+
+    public async Task<ServiceResult> ActualizarAlertaAsync(long alertaId, SenalAlertaGuardarDto dto, long usuarioId, string? ip)
+    {
+        if (alertaId <= 0) return ServiceResult.BadRequest("El ID de la alerta es obligatorio.");
+        string? error = ValidarAlerta(dto);
+        if (error is not null) return ServiceResult.BadRequest(error);
+        dto.AleCodigo = dto.AleCodigo.Trim();
+        dto.AleIndicador = TextoVisibleUtf8Normalizer.Normalizar(dto.AleIndicador.Trim());
+        if (dto.AleIndicador.Length > IndicadorAlertaMaxLength)
+            return ServiceResult.BadRequest($"El indicador debe contener entre 1 y {IndicadorAlertaMaxLength} caracteres.");
+        try
+        {
+            bool actualizado = await _repo.ActualizarAlertaAsync(alertaId, dto, usuarioId, ip);
+            return actualizado ? ServiceResult.Ok("Señal de alerta actualizada correctamente.") : ServiceResult.NotFound("La señal de alerta no existe.");
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ServiceResult.BadRequest(ex.Message);
+        }
+        catch (OracleException ex)
+        {
+            var mapped = MapearErrorOracle(ex, "actualizar la señal de alerta", "Ya existe una señal de alerta con el mismo código para esta evaluación.");
+            return new ServiceResult(false, mapped.Message, mapped.StatusCode);
         }
     }
 
@@ -141,6 +169,32 @@ public sealed class MatricesRiesgosMonitoreoService : IMatricesRiesgosMonitoreoS
         }
     }
 
+    public async Task<ServiceResult> ActualizarAutomonitoreoAsync(long monId, AutomonitoreoGuardarDto dto, long usuarioId, string? ip)
+    {
+        if (monId <= 0) return ServiceResult.BadRequest("El ID del automonitoreo es obligatorio.");
+        string? error = ValidarAutomonitoreo(dto);
+        if (error is not null) return ServiceResult.BadRequest(error);
+        dto.MonEstadoRiesgo = MatrizRiesgosCatalogoCanonico.ObtenerClavePersistente("MONITORING_RISK_STATUS", dto.MonEstadoRiesgo);
+        dto.MonEstadoContr = MatrizRiesgosCatalogoCanonico.ObtenerClavePersistente("MONITORING_CONTROL_STATUS", dto.MonEstadoContr);
+        dto.MonResultado = TextoVisibleUtf8Normalizer.Normalizar(dto.MonResultado.Trim());
+        if (dto.MonResultado.Length > ResultadoAutomonitoreoMaxLength)
+            return ServiceResult.BadRequest($"El resultado es obligatorio y no puede exceder {ResultadoAutomonitoreoMaxLength} caracteres.");
+        try
+        {
+            bool actualizado = await _repo.ActualizarAutomonitoreoAsync(monId, dto, usuarioId, ip);
+            return actualizado ? ServiceResult.Ok("Automonitoreo actualizado correctamente.") : ServiceResult.NotFound("El registro de automonitoreo no existe.");
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ServiceResult.BadRequest(ex.Message);
+        }
+        catch (OracleException ex)
+        {
+            var mapped = MapearErrorOracle(ex, "actualizar el automonitoreo", "Conflicto de integridad al actualizar el automonitoreo.");
+            return new ServiceResult(false, mapped.Message, mapped.StatusCode);
+        }
+    }
+
     public async Task<ServiceResult<ResumenMatricesOperativoDto>> ObtenerResumenOperativoAsync() =>
         ServiceResult<ResumenMatricesOperativoDto>.Ok(await _repo.ObtenerResumenOperativoAsync());
 
@@ -194,7 +248,7 @@ public sealed class MatricesRiesgosMonitoreoService : IMatricesRiesgosMonitoreoS
         if (!MatrizRiesgosCatalogoCanonico.EsValorValido("MONITORING_RISK_STATUS", dto.MonEstadoRiesgo)) return "El estado del riesgo no pertenece al catálogo institucional.";
         if (string.IsNullOrWhiteSpace(dto.MonEstadoContr) || dto.MonEstadoContr.Trim().Length > 30) return "El estado de controles es obligatorio y no puede exceder 30 caracteres.";
         if (!MatrizRiesgosCatalogoCanonico.EsValorValido("MONITORING_CONTROL_STATUS", dto.MonEstadoContr)) return "El estado de controles no pertenece al catálogo institucional.";
-        if (string.IsNullOrWhiteSpace(dto.MonResultado) || dto.MonResultado.Trim().Length > 1000) return "El resultado es obligatorio y no puede exceder 1000 caracteres.";
+        if (string.IsNullOrWhiteSpace(dto.MonResultado) || dto.MonResultado.Trim().Length > ResultadoAutomonitoreoMaxLength) return $"El resultado es obligatorio y no puede exceder {ResultadoAutomonitoreoMaxLength} caracteres.";
         if (TextoVisibleUtf8Normalizer.ContieneMojibake(dto.MonResultado)) return "El resultado contiene caracteres de codificación inválidos.";
         return null;
     }

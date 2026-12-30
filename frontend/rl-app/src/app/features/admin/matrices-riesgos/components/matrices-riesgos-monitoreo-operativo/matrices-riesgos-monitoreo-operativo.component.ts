@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output, SimpleChanges, inject, signal } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
-import { Subscription } from 'rxjs';
+import { Observable, Subscription } from 'rxjs';
 import { MatricesRiesgosSyncService } from '../../data-access/matrices-riesgos-sync.service';
 import { FormsModule } from '@angular/forms';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
@@ -102,9 +102,12 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
   }
 
   readonly maxIndicadorLength = 2000;
+  readonly maxResultadoLength = 2000;
+  alertaEditandoId: number | null = null;
   alertaCodigo = '';
   alertaIndicador = '';
   alertaEstado: 'ACTIVO' | 'INACTIVO' = 'ACTIVO';
+  automonitoreoEditandoId: number | null = null;
   monEstadoRiesgo = '';
   monEstadoControles = '';
   monResultado = '';
@@ -226,6 +229,16 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
         }
       }
     });
+  }
+
+  private normalizarEstadoRiesgoOption(raw: string | null | undefined): string {
+    const text = (raw ?? '').trim();
+    if (!text) return '';
+    const canon = (value: string): string =>
+      value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[_\s-]+/g, ' ').trim().toUpperCase();
+    const target = canon(text);
+    const match = this.estadosRiesgo.find(opt => canon(opt.value) === target || canon(opt.label) === target);
+    return match ? match.value : '';
   }
 
   private normalizarEstadoMonitoreoOption(raw: string | null | undefined): string {
@@ -456,9 +469,20 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
   }
 
   nuevoAlerta(): void {
+    this.alertaEditandoId = null;
     this.alertaCodigo = '';
     this.alertaIndicador = '';
     this.alertaEstado = 'ACTIVO';
+    this.alertaSnapshot = this.estadoAlertaFormulario();
+    this.modalAlertaAbierto.set(true);
+  }
+
+  editarAlerta(alerta: SenalAlertaDto): void {
+    if (this.operacionEnCurso()) return;
+    this.alertaEditandoId = alerta.aleId;
+    this.alertaCodigo = alerta.aleCodigo;
+    this.alertaIndicador = alerta.aleIndicador;
+    this.alertaEstado = alerta.aleEstado === 'INACTIVO' ? 'INACTIVO' : 'ACTIVO';
     this.alertaSnapshot = this.estadoAlertaFormulario();
     this.modalAlertaAbierto.set(true);
   }
@@ -479,10 +503,13 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
     }
 
     const evaluacionId = this.evaluacionId;
+    const editandoId = this.alertaEditandoId;
     const confirmado = await this.confirmarGuardado(
-      'Registrar señal de alerta',
-      '¿Desea registrar esta señal de alerta para la evaluación seleccionada?',
-      'Registrar alerta'
+      editandoId ? 'Actualizar señal de alerta' : 'Registrar señal de alerta',
+      editandoId
+        ? '¿Desea guardar los cambios de esta señal de alerta?'
+        : '¿Desea registrar esta señal de alerta para la evaluación seleccionada?',
+      editandoId ? 'Guardar cambios' : 'Registrar alerta'
     );
     if (!confirmado || evaluacionId !== this.evaluacionId) return;
 
@@ -493,23 +520,25 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
       aleEstado: this.alertaEstado
     };
     this.guardando.set(true);
-    this.service.crearAlerta(dto).subscribe({
+    const request$: Observable<unknown> = editandoId
+      ? this.service.actualizarAlerta(editandoId, dto)
+      : this.service.crearAlerta(dto);
+    request$.subscribe({
       next: () => {
         this.guardando.set(false);
         this.persisted.emit();
         this.sync.notifyChange('monitoreo', evaluacionId);
         if (evaluacionId !== this.evaluacionId) return;
-        this.alertaCodigo = '';
-        this.alertaIndicador = '';
-        this.alertaEstado = 'ACTIVO';
-        this.notificarExito('Señal de alerta registrada correctamente.');
+        this.notificarExito(editandoId ? 'Señal de alerta actualizada correctamente.' : 'Señal de alerta registrada correctamente.');
         this.cerrarModalAlertaForzado();
         this.cargarSeguimiento(true);
         if (!this.evaluacionIdInicial) this.cargarResumen();
       },
       error: error => {
         this.guardando.set(false);
-        if (evaluacionId === this.evaluacionId) this.notificarError(this.mensajeError(error, 'No se pudo registrar la señal de alerta.'));
+        if (evaluacionId === this.evaluacionId) {
+          this.notificarError(this.mensajeError(error, editandoId ? 'No se pudo actualizar la señal de alerta.' : 'No se pudo registrar la señal de alerta.'));
+        }
       }
     });
   }
@@ -544,9 +573,21 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
   }
 
   nuevoAutomonitoreo(): void {
+    this.automonitoreoEditandoId = null;
     this.monEstadoRiesgo = '';
     this.monEstadoControles = '';
     this.monResultado = '';
+    this.automonitoreoSnapshot = this.estadoAutomonitoreoFormulario();
+    this.modalAutomonitoreoAbierto.set(true);
+  }
+
+  editarAutomonitoreo(item: AutomonitoreoDto): void {
+    if (this.operacionEnCurso()) return;
+    this.automonitoreoEditandoId = item.monId;
+    this.monEstadoRiesgo = this.normalizarEstadoRiesgoOption(item.monEstadoRiesgo);
+    const controlOpt = this.normalizarEstadoMonitoreoOption(item.monEstadoContr);
+    this.monEstadoControles = this.estadosControl.some(opt => opt.value === controlOpt) ? controlOpt : '';
+    this.monResultado = item.monResultado;
     this.automonitoreoSnapshot = this.estadoAutomonitoreoFormulario();
     this.modalAutomonitoreoAbierto.set(true);
   }
@@ -557,12 +598,19 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
       this.notificarError('Seleccione una evaluación y complete todos los campos del automonitoreo.');
       return;
     }
+    if (this.monResultado.trim().length > this.maxResultadoLength) {
+      this.notificarError(`El resultado es obligatorio y no puede exceder ${this.maxResultadoLength} caracteres.`);
+      return;
+    }
 
     const evaluacionId = this.evaluacionId;
+    const editandoId = this.automonitoreoEditandoId;
     const confirmado = await this.confirmarGuardado(
-      'Registrar automonitoreo',
-      '¿Desea registrar este resultado de automonitoreo?',
-      'Registrar automonitoreo'
+      editandoId ? 'Actualizar automonitoreo' : 'Registrar automonitoreo',
+      editandoId
+        ? '¿Desea guardar los cambios de este registro de automonitoreo?'
+        : '¿Desea registrar este resultado de automonitoreo?',
+      editandoId ? 'Guardar cambios' : 'Registrar automonitoreo'
     );
     if (!confirmado || evaluacionId !== this.evaluacionId) return;
 
@@ -573,23 +621,25 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
       monResultado: this.monResultado.trim()
     };
     this.guardando.set(true);
-    this.service.registrarAutomonitoreo(dto).subscribe({
+    const request$: Observable<unknown> = editandoId
+      ? this.service.actualizarAutomonitoreo(editandoId, dto)
+      : this.service.registrarAutomonitoreo(dto);
+    request$.subscribe({
       next: () => {
         this.guardando.set(false);
         this.persisted.emit();
         this.sync.notifyChange('monitoreo', evaluacionId);
         if (evaluacionId !== this.evaluacionId) return;
-        this.monEstadoRiesgo = '';
-        this.monEstadoControles = '';
-        this.monResultado = '';
-        this.notificarExito('Automonitoreo registrado correctamente.');
+        this.notificarExito(editandoId ? 'Automonitoreo actualizado correctamente.' : 'Automonitoreo registrado correctamente.');
         this.cerrarModalAutomonitoreoForzado();
         this.cargarSeguimiento(true);
         if (!this.evaluacionIdInicial) this.cargarResumen();
       },
       error: error => {
         this.guardando.set(false);
-        if (evaluacionId === this.evaluacionId) this.notificarError(this.mensajeError(error, 'No se pudo registrar el automonitoreo.'));
+        if (evaluacionId === this.evaluacionId) {
+          this.notificarError(this.mensajeError(error, editandoId ? 'No se pudo actualizar el automonitoreo.' : 'No se pudo registrar el automonitoreo.'));
+        }
       }
     });
   }
@@ -661,7 +711,8 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
     return this.evaluacionId > 0
       && this.monEstadoRiesgo.trim().length > 0
       && this.monEstadoControles.trim().length > 0
-      && this.monResultado.trim().length > 0;
+      && this.monResultado.trim().length > 0
+      && this.monResultado.trim().length <= this.maxResultadoLength;
   }
 
   observacionValida(tipo: 'area' | 'ugr'): boolean {
@@ -729,6 +780,7 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
 
   cerrarModalAlertaForzado(): void {
     this.modalAlertaAbierto.set(false);
+    this.alertaEditandoId = null;
     this.alertaCodigo = '';
     this.alertaIndicador = '';
     this.alertaEstado = 'ACTIVO';
@@ -737,6 +789,7 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
 
   cerrarModalAutomonitoreoForzado(): void {
     this.modalAutomonitoreoAbierto.set(false);
+    this.automonitoreoEditandoId = null;
     this.monEstadoRiesgo = '';
     this.monEstadoControles = '';
     this.monResultado = '';

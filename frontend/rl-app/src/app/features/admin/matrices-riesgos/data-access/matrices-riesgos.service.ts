@@ -567,6 +567,14 @@ export class MatricesRiesgosService {
       .pipe(map(response => response.datos));
   }
 
+  actualizarAlerta(alertaId: number, dto: SenalAlertaGuardarDto): Observable<{ success: boolean; mensaje: string }> {
+    return this.http.put<{ success: boolean; mensaje: string }>(
+      `${this.apiUrl}/monitoreo/alertas/${alertaId}`,
+      dto,
+      { ...this.confirmado, context: createHttpErrorScopeContext('local') }
+    );
+  }
+
   cambiarEstadoAlerta(id: number, estado: 'ACTIVO' | 'INACTIVO'): Observable<ApiMessage> {
     return this.http.put<ApiMessage>(
       `${this.apiUrl}/monitoreo/alertas/${id}/estado`,
@@ -603,6 +611,14 @@ export class MatricesRiesgosService {
     return this.http
       .post<ApiResponse<number>>(`${this.apiUrl}/monitoreo/automonitoreo`, dto, { ...this.confirmado, context: createHttpErrorScopeContext('local') })
       .pipe(map(response => response.datos));
+  }
+
+  actualizarAutomonitoreo(monId: number, dto: AutomonitoreoGuardarDto): Observable<{ success: boolean; mensaje: string }> {
+    return this.http.put<{ success: boolean; mensaje: string }>(
+      `${this.apiUrl}/monitoreo/automonitoreo/${monId}`,
+      dto,
+      { ...this.confirmado, context: createHttpErrorScopeContext('local') }
+    );
   }
 
   obtenerResumenOperativo(): Observable<ResumenMatricesOperativoDto> {

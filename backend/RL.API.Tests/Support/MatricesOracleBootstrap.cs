@@ -513,7 +513,7 @@ public static class MatricesOracleBootstrap
                 MON_EVALUACION_ID NUMBER(15) NOT NULL,
                 MON_ESTADO_RIESGO VARCHAR2(30) NOT NULL,
                 MON_ESTADO_CONTR VARCHAR2(30) NOT NULL,
-                MON_RESULTADO VARCHAR2(1000) DEFAULT 'RESULTADO' NOT NULL,
+                MON_RESULTADO VARCHAR2(2000 CHAR) DEFAULT 'RESULTADO' NOT NULL,
                 MON_USR_ID NUMBER(10) DEFAULT 1 NOT NULL,
                 MON_OBSERVACIONES_AREA VARCHAR2(2000),
                 MON_OBSERVACIONES_UGR VARCHAR2(2000),
@@ -521,7 +521,7 @@ public static class MatricesOracleBootstrap
                 CONSTRAINT PK_RL_MR_AUTOMONITOREO PRIMARY KEY (MON_ID),
                 CONSTRAINT FK_RL_MR_MON_EVA FOREIGN KEY (MON_EVALUACION_ID) REFERENCES RL_MR_EVALUACIONES_RIESGO(EVA_ID)
             )");
-        await ExecuteIgnoreAsync(connection, "ALTER TABLE RL_MR_AUTOMONITOREO MODIFY (MON_RESULTADO DEFAULT 'RESULTADO', MON_USR_ID DEFAULT 1)");
+        await ExecuteIgnoreAsync(connection, "ALTER TABLE RL_MR_AUTOMONITOREO MODIFY (MON_RESULTADO VARCHAR2(2000 CHAR) DEFAULT 'RESULTADO', MON_USR_ID DEFAULT 1)");
         await ExecuteIgnoreAsync(connection, "ALTER TABLE RL_MR_AUTOMONITOREO DROP CONSTRAINT FK_RL_MR_MON_USR");
 
         // Asegurar columnas de Bloques 4 y 6 en caso de tabla preexistente

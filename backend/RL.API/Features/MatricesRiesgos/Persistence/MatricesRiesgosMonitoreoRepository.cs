@@ -11,6 +11,7 @@ public interface IMatricesRiesgosMonitoreoRepository
 {
     Task<IReadOnlyList<SenalAlertaDto>> ListarAlertasAsync(long evaluacionId);
     Task<long> CrearAlertaAsync(SenalAlertaGuardarDto dto, long usuarioId, string? ip);
+    Task<bool> ActualizarAlertaAsync(long alertaId, SenalAlertaGuardarDto dto, long usuarioId, string? ip) => Task.FromResult(false);
     Task<bool> CambiarEstadoAlertaAsync(long alertaId, string estado, long usuarioId, string? ip);
     Task<IReadOnlyList<AutomonitoreoDto>> ListarAutomonitoreoAsync(long evaluacionId);
     Task<MatrizBloque6Dto> ObtenerBloque6Async(long evaluacionId, long usuarioId);
@@ -19,6 +20,7 @@ public interface IMatricesRiesgosMonitoreoRepository
         ActualizarObservacionAsync(evaluacionId, esArea, texto, usuarioId, ip);
     Task<bool> ActualizarMonitoreoControlAsync(long controlId, long evaluacionId, string? estado, decimal? efectividad, long usuarioId, string? ip);
     Task<long> RegistrarAutomonitoreoAsync(AutomonitoreoGuardarDto dto, long usuarioId, string? ip);
+    Task<bool> ActualizarAutomonitoreoAsync(long monId, AutomonitoreoGuardarDto dto, long usuarioId, string? ip) => Task.FromResult(false);
     Task<ResumenMatricesOperativoDto> ObtenerResumenOperativoAsync();
 }
 
@@ -103,6 +105,79 @@ public sealed class MatricesRiesgosMonitoreoRepository : IMatricesRiesgosMonitor
                 usuarioId, null, ip, Modulo);
             await tx.CommitAsync();
             return id;
+        }
+        catch { await tx.RollbackAsync(); throw; }
+    }
+
+    public async Task<bool> ActualizarAlertaAsync(long alertaId, SenalAlertaGuardarDto dto, long usuarioId, string? ip)
+    {
+        await using var conn = _db.CreateConnection();
+        await conn.OpenAsync();
+        await using var tx = conn.BeginTransaction();
+        try
+        {
+            long evalIdActual;
+            string codigoAnterior;
+            string indicadorAnterior;
+            string estadoAnterior;
+            await using (var read = Comando(@"
+                SELECT ALE_EVALUACION_ID, ALE_CODIGO, ALE_INDICADOR, ALE_ESTADO
+                  FROM RL_MR_SENALES_ALERTA
+                 WHERE ALE_ID = :id
+                   FOR UPDATE", conn, tx))
+            {
+                read.Parameters.Add(new OracleParameter("id", alertaId));
+                await using var reader = await read.ExecuteReaderAsync();
+                if (!await reader.ReadAsync()) { await tx.RollbackAsync(); return false; }
+                evalIdActual = reader.GetInt64(0);
+                codigoAnterior = reader.GetString(1);
+                indicadorAnterior = reader.GetString(2);
+                estadoAnterior = reader.GetString(3);
+            }
+
+            if (dto.AleEvaluacionId > 0 && dto.AleEvaluacionId != evalIdActual)
+                throw new InvalidOperationException("La señal de alerta no pertenece a la evaluación indicada.");
+
+            string codigo = dto.AleCodigo.Trim().ToUpperInvariant();
+            await using (var dup = Comando(@"
+                SELECT COUNT(*) FROM RL_MR_SENALES_ALERTA
+                 WHERE ALE_EVALUACION_ID = :evaluacionId AND ALE_CODIGO = :codigo AND ALE_ID <> :id", conn, tx))
+            {
+                dup.Parameters.Add(new OracleParameter("evaluacionId", evalIdActual));
+                dup.Parameters.Add(new OracleParameter("codigo", codigo));
+                dup.Parameters.Add(new OracleParameter("id", alertaId));
+                if (Convert.ToInt32(await dup.ExecuteScalarAsync()) > 0)
+                    throw new InvalidOperationException($"Ya existe la señal '{codigo}' para la evaluación.");
+            }
+
+            string indicador = TextoVisibleUtf8Normalizer.Normalizar(dto.AleIndicador.Trim());
+            string estado = dto.AleEstado.Trim().ToUpperInvariant();
+            const string sql = @"
+                UPDATE RL_MR_SENALES_ALERTA
+                   SET ALE_CODIGO = :codigo,
+                       ALE_INDICADOR = :indicador,
+                       ALE_ESTADO = :estado,
+                       ALE_FECHA_DISPARO = CASE
+                           WHEN :estadoFecha = 'ACTIVO' THEN NVL(ALE_FECHA_DISPARO, SYSDATE)
+                           ELSE ALE_FECHA_DISPARO
+                       END
+                 WHERE ALE_ID = :id";
+            await using (var cmd = Comando(sql, conn, tx))
+            {
+                cmd.Parameters.Add(new OracleParameter("codigo", codigo));
+                cmd.Parameters.Add(new OracleParameter("indicador", indicador));
+                cmd.Parameters.Add(new OracleParameter("estado", estado));
+                cmd.Parameters.Add(new OracleParameter("estadoFecha", estado));
+                cmd.Parameters.Add(new OracleParameter("id", alertaId));
+                await cmd.ExecuteNonQueryAsync();
+            }
+
+            await _auditoria.RegistrarAsync(conn, tx, "RL_MR_SENALES_ALERTA", alertaId.ToString(), "UPDATE",
+                JsonSerializer.Serialize(new { Codigo = codigoAnterior, AleIndicador = indicadorAnterior, Estado = estadoAnterior }),
+                JsonSerializer.Serialize(new { Codigo = codigo, AleIndicador = indicador, Estado = estado }),
+                usuarioId, null, ip, Modulo);
+            await tx.CommitAsync();
+            return true;
         }
         catch { await tx.RollbackAsync(); throw; }
     }
@@ -433,6 +508,65 @@ public sealed class MatricesRiesgosMonitoreoRepository : IMatricesRiesgosMonitor
                 usuarioId, null, ip, Modulo);
             await tx.CommitAsync();
             return id;
+        }
+        catch { await tx.RollbackAsync(); throw; }
+    }
+
+    public async Task<bool> ActualizarAutomonitoreoAsync(long monId, AutomonitoreoGuardarDto dto, long usuarioId, string? ip)
+    {
+        await using var conn = _db.CreateConnection();
+        await conn.OpenAsync();
+        await using var tx = conn.BeginTransaction();
+        try
+        {
+            await ExigirUsuarioAsync(conn, tx, usuarioId);
+            long evalIdActual;
+            string estadoRiesgoAnterior;
+            string estadoContrAnterior;
+            string resultadoAnterior;
+            await using (var read = Comando(@"
+                SELECT MON_EVALUACION_ID, MON_ESTADO_RIESGO, MON_ESTADO_CONTR, MON_RESULTADO
+                  FROM RL_MR_AUTOMONITOREO
+                 WHERE MON_ID = :id
+                   FOR UPDATE", conn, tx))
+            {
+                read.Parameters.Add(new OracleParameter("id", monId));
+                await using var reader = await read.ExecuteReaderAsync();
+                if (!await reader.ReadAsync()) { await tx.RollbackAsync(); return false; }
+                evalIdActual = reader.GetInt64(0);
+                estadoRiesgoAnterior = reader.GetString(1);
+                estadoContrAnterior = reader.GetString(2);
+                resultadoAnterior = reader.GetString(3);
+            }
+
+            if (dto.MonEvaluacionId > 0 && dto.MonEvaluacionId != evalIdActual)
+                throw new InvalidOperationException("El registro de automonitoreo no pertenece a la evaluación indicada.");
+
+            string estadoRiesgo = dto.MonEstadoRiesgo.Trim().ToUpperInvariant();
+            string estadoContr = dto.MonEstadoContr.Trim().ToUpperInvariant();
+            string resultado = TextoVisibleUtf8Normalizer.Normalizar(dto.MonResultado.Trim());
+
+            const string sql = @"
+                UPDATE RL_MR_AUTOMONITOREO
+                   SET MON_ESTADO_RIESGO = :estadoRiesgo,
+                       MON_ESTADO_CONTR = :estadoControl,
+                       MON_RESULTADO = :resultado
+                 WHERE MON_ID = :id";
+            await using (var cmd = Comando(sql, conn, tx))
+            {
+                cmd.Parameters.Add(new OracleParameter("estadoRiesgo", estadoRiesgo));
+                cmd.Parameters.Add(new OracleParameter("estadoControl", estadoContr));
+                cmd.Parameters.Add(new OracleParameter("resultado", resultado));
+                cmd.Parameters.Add(new OracleParameter("id", monId));
+                await cmd.ExecuteNonQueryAsync();
+            }
+
+            await _auditoria.RegistrarAsync(conn, tx, "RL_MR_AUTOMONITOREO", monId.ToString(), "UPDATE",
+                JsonSerializer.Serialize(new { MonEstadoRiesgo = estadoRiesgoAnterior, MonEstadoContr = estadoContrAnterior, MonResultado = resultadoAnterior }),
+                JsonSerializer.Serialize(new { MonEstadoRiesgo = estadoRiesgo, MonEstadoContr = estadoContr, MonResultado = resultado }),
+                usuarioId, null, ip, Modulo);
+            await tx.CommitAsync();
+            return true;
         }
         catch { await tx.RollbackAsync(); throw; }
     }
