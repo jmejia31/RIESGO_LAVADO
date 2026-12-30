@@ -1,3 +1,21 @@
+# ESTADO VIGENTE — ANTIG — Gestor de Roles Institucionales Implementado y Certificado en Quality Gate (2026-12-29 22:06 -06:00)
+
+- **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: NO AUTORIZADO`**. Rama `desarrollo`.
+- **Respaldos en GitHub intactos:**
+  - `backup/desarrollo-pre-gestor-roles-20261229` → `8951fb60efeb7bcff3886a30bfd77dec54021c2c`
+  - `backup/desarrollo-pre-menu-jerarquico-20261229` → `d0cbdac308a8cce96ff4c16afc28400c5481ab89`
+- **Respaldo Oracle `HIHSS / RIESGO_LAVADO` (fuera de Git):** `database_custodia_local/Respaldos/Gestor-Roles-HIHSS-20261229/respaldo_rl_roles_hihss_20261229.txt` (`SHA-256: DEAE7B71D7F2984D881B3A92D29B8C4C4E52DF58A2EA0B625DC25C04F18F6EAC`).
+- **Gestor de Roles Institucionales (`Seguridad y Accesos → Roles Institucionales`):** **IMPLEMENTADO Y CERTIFICADO EN QUALITY GATE**.
+  - **`SOURCE_CODE_SHA` certificado:** `07b48298373d64a9655497c40d26a76405ce20fd` (serie `4bcca46e..07b48298`).
+  - **Quality Gate en GitHub Actions:** [52672878660](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52672878660) — **`completed / success`**.
+  - **Fase 1 (BD):** `0` DDL, `0` DML sobre `HIHSS / RIESGO_LAVADO`; `RL_ROLES`, `SEQ_RL_ROLES`, `FK_RL_USR_ROL` y `RL_AUDITORIA` verificados (`PHASE1_PRECHECK=PASS`).
+  - **Fase 2 (Backend):** `RolesController` (`/api/roles`), `RolService`, `RolRepository`, `RolDtos`, doble autorización `[Authorize(Roles = SystemRoles.Administrador)]` + `[ModuloAuthorize(2)]`, política definitiva (`ADMINISTRADOR ROL_ID=1` único rol reservado, unicidad case-insensitive, transacciones `FOR UPDATE`, `409` en conflictos, auditoría antes/después en `RL_AUDITORIA` `AdminRoles`), y validación de rol activo en `AuthService` preservando intactos usuarios locales y Active Directory.
+  - **Fase 3 (Frontend):** `RolesComponent` en `/roles` (`[moduloGuard(2), roleGuard(['ADMINISTRADOR'])]`), integrado en `Seguridad y Accesos → Roles Institucionales` únicamente para `ADMINISTRADOR` con `MOD_ID=2` sin alterar `RL_MODULOS`, reutilizando confirmaciones, notificaciones, paginación y modales institucionales; selector de roles de `UsuariosComponent` actualizado automáticamente sin modificar la asignación individual de módulos.
+  - **Seguridad dependencias:** actualizado override `minimatch@11.0.31` por `GHSA-p9q2-3w37-w9wr` (`0` vulnerabilidades en `npm audit`) y sincronizado `tools/qa/P06_QA_PACKAGE_MANIFEST.json` (`P06_PREFLIGHT=PASS`).
+- **Punto de continuación:** Validación visual y funcional final del propietario (`jmejia31`) sobre `Seguridad y Accesos → Roles Institucionales` (reiniciando el backend local `RL.API` compilado con `desarrollo` para servir `/api/roles`). **`P15: CERRADO — PASS`** | **`P16: NO AUTORIZADO`**.
+
+---
+
 # ESTADO VIGENTE — ANTIG — Modales «Detalle de coincidencia» (Patronos/Socios y Empleados) con Tabla de Altura Completa y Búsqueda Automática (2026-12-29 18:32 -06:00)
 
 - **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: NO AUTORIZADO`**. Rama `desarrollo`.
