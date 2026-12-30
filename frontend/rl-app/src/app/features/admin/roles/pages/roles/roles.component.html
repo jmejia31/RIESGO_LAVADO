@@ -1,0 +1,321 @@
+<!-- Gestión de Roles Institucionales -->
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+    <div>
+      <h1 class="text-2xl font-bold text-gray-900">Roles Institucionales</h1>
+      <p class="text-sm text-gray-500 mt-0.5">{{ totalRegistros() }} rol(es) registrado(s)</p>
+    </div>
+    <button type="button" (click)="abrirCrear()" title="Crear nuevo rol" aria-label="Crear nuevo rol"
+      class="flex items-center justify-center gap-2 px-5 py-2.5 bg-ihss-700 text-white font-semibold text-sm rounded-xl hover:bg-ihss-800 transition-colors w-full sm:w-auto">
+      <app-action-icon action="create"></app-action-icon>
+    </button>
+  </div>
+
+  <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+    @if (cargando() && roles().length === 0) {
+      <div class="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center bg-white/70 py-3" role="status" aria-live="polite">
+        <svg class="animate-spin w-7 h-7 text-ihss-600" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+        </svg>
+      </div>
+    }
+
+    <div class="flex flex-col gap-3 border-b border-gray-100 bg-slate-50/70 p-4 sm:flex-row sm:items-end" data-ui-filter-block="roles" data-ui-filter-standard="search">
+      <div class="min-w-[220px] flex-1">
+        <label for="roles-buscar" class="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">Buscar</label>
+        <input id="roles-buscar" type="search"
+          class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition-colors focus:border-ihss-500 focus:ring-2 focus:ring-ihss-500/20"
+          placeholder="Buscar por nombre o descripción del rol..."
+          [value]="buscar()"
+          (input)="cambiarBusqueda($any($event.target).value)" />
+      </div>
+      <div class="w-full sm:w-44">
+        <label for="roles-estado" class="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">Estado</label>
+        <select id="roles-estado"
+          class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition-colors focus:border-ihss-500 focus:ring-2 focus:ring-ihss-500/20"
+          [ngModel]="estadoFiltro()"
+          (ngModelChange)="cambiarEstadoFiltro($event)">
+          <option value="todos">Todos</option>
+          <option value="activos">Activos</option>
+          <option value="inactivos">Inactivos</option>
+        </select>
+      </div>
+      <button type="button"
+        class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm transition-colors hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-ihss-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+        title="Limpiar filtros de roles"
+        aria-label="Limpiar filtros de roles"
+        [disabled]="!buscar().trim() && estadoFiltro() === 'todos'"
+        (click)="limpiarFiltros()">
+        <app-action-icon action="clear-filters"></app-action-icon>
+      </button>
+      <app-page-size-selector [value]="registrosPorPagina()" [options]="[10, 25, 50]" ariaLabel="Roles por página" (valueChange)="cambiarRegistrosPorPagina($event)" />
+    </div>
+
+    @if (errorListado()) {
+      <div role="alert" class="m-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
+        {{ errorListado() }}
+      </div>
+    }
+
+    <div class="relative h-[55vh] min-h-[22rem] max-h-[36rem] overflow-x-hidden overflow-y-scroll overscroll-contain rounded-xl border border-gray-200" aria-label="Tabla de roles institucionales">
+      <div class="overflow-x-auto custom-scrollbar">
+        <table class="min-w-[820px] w-full text-sm">
+          <thead class="sticky top-0 z-10">
+            <tr class="bg-gray-50 border-b">
+              <th scope="col" class="text-left px-5 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                <app-sortable-table-header column="nombre" label="Nombre" [activeColumn]="orden()" [direction]="direccion()" ariaLabel="Ordenar roles por nombre" (sortChange)="ordenar($event)" />
+              </th>
+              <th scope="col" class="text-left px-5 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                <app-sortable-table-header column="descripcion" label="Descripción" [activeColumn]="orden()" [direction]="direccion()" ariaLabel="Ordenar roles por descripción" (sortChange)="ordenar($event)" />
+              </th>
+              <th scope="col" class="text-left px-5 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                <app-sortable-table-header column="estado" label="Estado" [activeColumn]="orden()" [direction]="direccion()" ariaLabel="Ordenar roles por estado" (sortChange)="ordenar($event)" />
+              </th>
+              <th scope="col" class="text-left px-5 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                <app-sortable-table-header column="usuarios" label="Usuarios asociados" [activeColumn]="orden()" [direction]="direccion()" ariaLabel="Ordenar roles por cantidad de usuarios" (sortChange)="ordenar($event)" />
+              </th>
+              <th scope="col" class="text-left px-5 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Acciones</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100">
+            @for (r of roles(); track r.rolId) {
+              <tr class="hover:bg-gray-50">
+                <td class="px-5 py-4">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-semibold text-gray-900">{{ r.rolNombre }}</span>
+                    @if (r.esReservado) {
+                      <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-ihss-50 text-ihss-700 border border-ihss-200">
+                        Rol reservado
+                      </span>
+                    }
+                  </div>
+                </td>
+                <td class="px-5 py-4 text-gray-600">
+                  {{ r.rolDescripcion || 'Sin descripción registrada' }}
+                </td>
+                <td class="px-5 py-4">
+                  <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold"
+                    [class.bg-emerald-50]="r.rolActivo"
+                    [class.text-emerald-700]="r.rolActivo"
+                    [class.bg-gray-100]="!r.rolActivo"
+                    [class.text-gray-600]="!r.rolActivo">
+                    {{ r.rolActivo ? 'Activo' : 'Inactivo' }}
+                  </span>
+                </td>
+                <td class="px-5 py-4">
+                  <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-700">
+                    {{ r.totalUsuarios }}
+                    <span class="font-normal text-gray-500">({{ r.usuariosActivos }} activo(s))</span>
+                  </span>
+                </td>
+                <td class="px-5 py-4">
+                  <div class="flex items-center gap-1 whitespace-nowrap">
+                    <button type="button" (click)="abrirUsuariosAsociados(r)"
+                      title="Consultar usuarios asociados al rol"
+                      aria-label="Consultar usuarios asociados al rol"
+                      class="p-2 text-slate-600 hover:bg-slate-100 rounded-lg transition-colors">
+                      <app-action-icon action="view"></app-action-icon>
+                    </button>
+                    <button type="button" (click)="abrirEditar(r)"
+                      title="Editar rol"
+                      aria-label="Editar rol"
+                      class="p-2 text-ihss-600 hover:bg-ihss-50 rounded-lg transition-colors">
+                      <app-action-icon action="edit"></app-action-icon>
+                    </button>
+                    @if (r.rolActivo) {
+                      <button type="button" (click)="cambiarEstado(r, false)"
+                        [disabled]="!puedeDesactivar(r) || operandoRolId() === r.rolId"
+                        [attr.title]="motivoNoDesactivar(r)"
+                        aria-label="Desactivar rol"
+                        class="p-2 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+                        <app-action-icon action="deactivate"></app-action-icon>
+                      </button>
+                    } @else {
+                      <button type="button" (click)="cambiarEstado(r, true)"
+                        [disabled]="operandoRolId() === r.rolId"
+                        title="Activar rol"
+                        aria-label="Activar rol"
+                        class="p-2 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+                        <app-action-icon action="activate"></app-action-icon>
+                      </button>
+                    }
+                    <button type="button" (click)="eliminar(r)"
+                      [disabled]="!puedeEliminar(r) || operandoRolId() === r.rolId"
+                      [attr.title]="motivoNoEliminar(r)"
+                      aria-label="Eliminar rol"
+                      class="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+                      <app-action-icon action="delete"></app-action-icon>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              @if (!cargando()) {
+                <tr>
+                  <td colspan="5" class="px-6 py-12 text-center text-sm font-medium text-gray-500">
+                    No se encontraron roles institucionales para los criterios seleccionados.
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <app-data-pagination [page]="paginaActual()" [pageSize]="registrosPorPagina()" [totalRecords]="totalRegistros()" itemLabel="roles" [disabled]="cargando()" (pageChange)="cambiarPagina($event)" />
+  </div>
+
+  <!-- Modal Crear / Editar Rol -->
+  @if (mostrarModalForm()) {
+    <dialog open class="modal-backdrop-overlay" aria-modal="true">
+      <div class="modal-container-card modal-size-md" (click)="$event.stopPropagation()">
+        <div class="modal-header-institutional">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-gray-900">{{ editando() ? 'Editar Rol Institucional' : 'Crear Rol Institucional' }}</h2>
+            <p class="text-xs text-gray-500 mt-0.5">{{ editando() ? 'Actualice la información del rol seleccionado.' : 'Defina el nombre y la descripción del nuevo rol.' }}</p>
+          </div>
+          <button type="button" (click)="cerrarModalForm()" class="rounded-xl p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors" aria-label="Cerrar modal de rol" title="Cerrar modal de rol">
+            <app-action-icon action="close"></app-action-icon>
+          </button>
+        </div>
+
+        <form [formGroup]="form" (ngSubmit)="guardar()" class="flex flex-col flex-1 min-h-0">
+          <div class="modal-body-scrollable space-y-5">
+            @if (errorGuardar()) {
+              <div role="alert" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-800">
+                {{ errorGuardar() }}
+              </div>
+            }
+
+            <div>
+              <label for="rol-nombre-input" class="block text-xs font-semibold text-gray-700 mb-1.5">
+                Nombre del rol <span class="text-red-500">*</span>
+              </label>
+              <input id="rol-nombre-input" type="text" formControlName="rolNombre" maxlength="50"
+                placeholder="Ej. AUDITOR_INTERNO"
+                class="w-full rounded-xl border-gray-300 text-sm py-2.5 px-3 border focus:ring-4 focus:ring-ihss-500/20 focus:border-ihss-500 transition-all bg-white shadow-sm disabled:bg-gray-100 disabled:text-gray-500"
+                [class.border-red-300]="esInvalido('rolNombre')" />
+              @if (rolEnEdicion()?.esReservado) {
+                <p class="text-xs text-ihss-700 mt-1">El nombre del rol reservado ADMINISTRADOR está protegido; solo puede editar su descripción.</p>
+              } @else if (esInvalido('rolNombre')) {
+                <p class="text-xs text-red-500 mt-1">El nombre es obligatorio y debe tener entre 2 y 50 caracteres.</p>
+              }
+            </div>
+
+            <div>
+              <label for="rol-descripcion-input" class="block text-xs font-semibold text-gray-700 mb-1.5">
+                Descripción <span class="font-normal text-gray-500">(opcional, máx. 200 caracteres)</span>
+              </label>
+              <textarea id="rol-descripcion-input" rows="3" formControlName="rolDescripcion" maxlength="200"
+                placeholder="Describa el alcance institucional del rol..."
+                class="w-full rounded-xl border-gray-300 text-sm py-2.5 px-3 border focus:ring-4 focus:ring-ihss-500/20 focus:border-ihss-500 transition-all bg-white shadow-sm"
+                [class.border-red-300]="esInvalido('rolDescripcion')"></textarea>
+              @if (esInvalido('rolDescripcion')) {
+                <p class="text-xs text-red-500 mt-1">La descripción no puede exceder 200 caracteres.</p>
+              }
+            </div>
+          </div>
+
+          <div class="modal-footer-institutional">
+            <button type="button" (click)="cerrarModalForm()" title="Cancelar edición de rol" aria-label="Cancelar edición de rol"
+              class="modal-action-icon modal-action-icon--neutral">
+              <app-action-icon action="cancel"></app-action-icon>
+            </button>
+            <button type="submit" title="Guardar rol" aria-label="Guardar rol"
+              [disabled]="guardando() || form.invalid"
+              class="modal-action-icon modal-action-icon--primary">
+              <app-action-icon action="save" [loading]="guardando()"></app-action-icon>
+            </button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+  }
+
+  <!-- Modal Usuarios Asociados (Solo Lectura) -->
+  @if (mostrarModalUsuarios()) {
+    <dialog open class="modal-backdrop-overlay" aria-modal="true">
+      <div class="modal-container-card modal-size-lg" (click)="$event.stopPropagation()">
+        <div class="modal-header-institutional">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-gray-900">Usuarios asociados — {{ rolConsultaUsuarios()?.rolNombre }}</h2>
+            <p class="text-xs text-gray-500 mt-0.5">Consulta de solo lectura de cuentas vinculadas a este rol institucional.</p>
+          </div>
+          <button type="button" (click)="cerrarModalUsuarios()" class="rounded-xl p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors" aria-label="Cerrar usuarios asociados" title="Cerrar usuarios asociados">
+            <app-action-icon action="close"></app-action-icon>
+          </button>
+        </div>
+
+        <div class="modal-body-scrollable space-y-4">
+          @if (cargandoUsuarios()) {
+            <div class="py-10 flex flex-col items-center justify-center gap-3" role="status" aria-live="polite">
+              <svg class="animate-spin h-7 w-7 text-ihss-600" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+              </svg>
+              <span class="text-sm text-gray-500">Consultando usuarios asociados...</span>
+            </div>
+          } @else if (errorUsuarios()) {
+            <div role="alert" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+              {{ errorUsuarios() }}
+            </div>
+          } @else if (usuariosAsociados().length === 0) {
+            <div class="py-10 text-center text-sm text-gray-500">
+              Este rol no tiene usuarios asociados actualmente.
+            </div>
+          } @else {
+            <div class="rounded-xl border border-gray-200 overflow-x-auto custom-scrollbar">
+              <table class="min-w-full divide-y divide-gray-200 text-xs">
+                <thead class="bg-gray-50 text-gray-500 font-semibold uppercase tracking-wider">
+                  <tr>
+                    <th scope="col" class="px-4 py-3 text-left">Usuario</th>
+                    <th scope="col" class="px-4 py-3 text-left">Correo electrónico</th>
+                    <th scope="col" class="px-4 py-3 text-left">Autenticación</th>
+                    <th scope="col" class="px-4 py-3 text-left">Estado</th>
+                  </tr>
+                </thead>
+                <tbody class="bg-white divide-y divide-gray-100">
+                  @for (u of usuariosAsociados(); track u.uid) {
+                    <tr class="hover:bg-gray-50/60">
+                      <td class="px-4 py-3 font-semibold text-gray-900">{{ u.nombre }} {{ u.apellido }}</td>
+                      <td class="px-4 py-3 text-gray-600">{{ u.email }}</td>
+                      <td class="px-4 py-3">
+                        @if (u.esUsuarioDominio === 1) {
+                          <span class="inline-flex items-center px-2 py-0.5 rounded-full font-semibold bg-ihss-50 text-ihss-700">
+                            Active Directory{{ u.dominio ? ' (' + u.dominio + ')' : '' }}
+                          </span>
+                        } @else {
+                          <span class="inline-flex items-center px-2 py-0.5 rounded-full font-semibold bg-slate-100 text-slate-700">
+                            Local
+                          </span>
+                        }
+                      </td>
+                      <td class="px-4 py-3">
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full font-semibold"
+                          [class.bg-emerald-50]="u.activo"
+                          [class.text-emerald-700]="u.activo"
+                          [class.bg-gray-100]="!u.activo"
+                          [class.text-gray-600]="!u.activo">
+                          {{ u.activo ? 'Activo' : 'Inactivo' }}
+                        </span>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+
+        <div class="modal-footer-institutional">
+          <button type="button" (click)="cerrarModalUsuarios()" title="Cerrar consulta de usuarios asociados" aria-label="Cerrar consulta de usuarios asociados"
+            class="modal-action-icon modal-action-icon--neutral">
+            <app-action-icon action="exit"></app-action-icon>
+          </button>
+        </div>
+      </div>
+    </dialog>
+  }
+</div>

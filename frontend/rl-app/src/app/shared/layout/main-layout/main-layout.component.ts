@@ -369,7 +369,12 @@ export class MainLayoutComponent implements OnInit, AfterViewInit, OnDestroy {
   });
 
   /** Árbol jerárquico multinivel filtrado por autorizaciones efectivas */
-  readonly menuJerarquico = computed<SidebarMenuNode[]>(() => buildHierarchicalSidebarMenu(this.linksVisibles()));
+  readonly menuJerarquico = computed<SidebarMenuNode[]>(() => {
+    const rol = (this.auth.usuario()?.rol ?? '').trim().toUpperCase();
+    return buildHierarchicalSidebarMenu(this.linksVisibles(), {
+      esAdministrador: rol === 'ADMINISTRADOR'
+    });
+  });
 
   /** Cadena de nodos [raiz, ..., padre, hojaActiva] correspondiente a la URL actual */
   readonly activeNodePath = computed<string[]>(() => resolveActiveNodePath(this.menuJerarquico(), this.rutaActual()));

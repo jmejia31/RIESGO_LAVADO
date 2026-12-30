@@ -203,6 +203,7 @@ builder.Services.AddSingleton<ISystemReadinessProbe, OracleReadinessProbe>();
 
 // Proceso de persistencia: registra repositorios responsables de acceso a tablas y consultas Oracle.
 builder.Services.AddScoped<IUsuarioRepository, UsuarioRepository>();
+builder.Services.AddScoped<IRolRepository, RolRepository>();
 builder.Services.AddScoped<ICatalogoRepository, CatalogoRepository>();
 builder.Services.AddScoped<IConfiguracionRepository, ConfiguracionRepository>();
 builder.Services.AddScoped<IAuditoriaRepository, AuditoriaRepository>();
@@ -226,6 +227,7 @@ builder.Services.AddScoped<VersionedCalculationRuntimeService>();
 builder.Services.Configure<SmtpSettings>(builder.Configuration.GetSection("Smtp"));
 builder.Services.AddScoped<IActivoDirectorioService, ActiveDirectorioService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IRolService, RolService>();
 builder.Services.AddScoped<IAuditoriaService, AuditoriaService>();
 builder.Services.AddScoped<ICatalogoService, CatalogoService>();
 builder.Services.AddScoped<ConfiguracionService>();

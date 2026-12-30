@@ -142,7 +142,14 @@ function crearNodoModulo(modulo: Modulo): SidebarMenuNode {
   };
 }
 
-export function buildHierarchicalSidebarMenu(modulosAutorizados: readonly Modulo[]): SidebarMenuNode[] {
+export interface SidebarMenuBuildOptions {
+  readonly esAdministrador?: boolean;
+}
+
+export function buildHierarchicalSidebarMenu(
+  modulosAutorizados: readonly Modulo[],
+  options?: SidebarMenuBuildOptions
+): SidebarMenuNode[] {
   if (!modulosAutorizados.length) return [];
 
   const seccionesMap = new Map<string, Modulo[]>();
@@ -157,6 +164,9 @@ export function buildHierarchicalSidebarMenu(modulosAutorizados: readonly Modulo
   }
 
   const ordenNombres = ORDEN_SECCIONES_INSTITUCIONALES.map(s => s.nombre);
+  const puedeGestionarRoles = Boolean(options?.esAdministrador)
+    && modulosAutorizados.some(m => m.modId === 2);
+
   return Array.from(seccionesMap.keys())
     .sort((a, b) => {
       const idxA = ordenNombres.indexOf(a);
@@ -166,12 +176,24 @@ export function buildHierarchicalSidebarMenu(modulosAutorizados: readonly Modulo
       if (idxB !== -1) return 1;
       return a.localeCompare(b);
     })
-    .map(nombre => ({
-      id: normalizarIdSeccion(nombre),
-      label: nombre,
-      icon: iconoSeccion(nombre),
-      children: (seccionesMap.get(nombre) ?? []).map(crearNodoModulo)
-    }));
+    .map(nombre => {
+      const hijos = (seccionesMap.get(nombre) ?? []).map(crearNodoModulo);
+      if (nombre === 'Seguridad y Accesos' && puedeGestionarRoles && !hijos.some(h => h.route === '/roles')) {
+        hijos.push({
+          id: 'mod-2-roles',
+          label: 'Roles Institucionales',
+          icon: 'shield',
+          route: '/roles',
+          moduleId: 2
+        });
+      }
+      return {
+        id: normalizarIdSeccion(nombre),
+        label: nombre,
+        icon: iconoSeccion(nombre),
+        children: hijos
+      };
+    });
 }
 
 export function normalizarRuta(ruta?: string | null): string {

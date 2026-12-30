@@ -9,7 +9,7 @@ describe('Application routes', () => {
     ];
 
     expect(layout?.loadComponent).toEqual(expect.any(Function));
-    expect(routedScreens.length).toBe(12);
+    expect(routedScreens.length).toBe(13);
     expect(routedScreens.every(route => typeof route.loadComponent === 'function')).toBe(true);
     expect(routedScreens.every(route => route.component === undefined)).toBe(true);
   });
@@ -31,5 +31,9 @@ describe('Application routes', () => {
     const protectedRoutes = (layout?.children ?? []).filter(route => protectedPaths.includes(route.path ?? ''));
     expect(protectedRoutes.map(route => route.path)).toEqual(protectedPaths);
     expect(protectedRoutes.every(route => route.canActivate?.length === 1)).toBe(true);
+
+    const rolesRoute = (layout?.children ?? []).find(route => route.path === 'roles');
+    expect(rolesRoute).toBeDefined();
+    expect(rolesRoute?.canActivate?.length).toBe(2);
   });
 });

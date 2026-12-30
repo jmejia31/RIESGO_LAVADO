@@ -23,8 +23,16 @@ public class AuthService : IAuthService
     private readonly IActivoDirectorioService _adService;
     private readonly IConfiguracionRepository _configuracionRepo;
     private readonly IEmailService _emailService;
+    private readonly IRolRepository? _rolRepo;
 
-    public AuthService(IUsuarioRepository usuarioRepo, IAuditoriaRepository auditoriaRepo, IConfiguration config, IActivoDirectorioService adService, IConfiguracionRepository configuracionRepo, IEmailService emailService)
+    public AuthService(
+        IUsuarioRepository usuarioRepo,
+        IAuditoriaRepository auditoriaRepo,
+        IConfiguration config,
+        IActivoDirectorioService adService,
+        IConfiguracionRepository configuracionRepo,
+        IEmailService emailService,
+        IRolRepository? rolRepo = null)
     {
         _usuarioRepo = usuarioRepo;
         _auditoriaRepo = auditoriaRepo;
@@ -32,6 +40,7 @@ public class AuthService : IAuthService
         _adService = adService;
         _configuracionRepo = configuracionRepo;
         _emailService = emailService;
+        _rolRepo = rolRepo;
     }
 
     public async Task<LoginResponseDto?> LoginAsync(LoginRequestDto dto, string ip)
@@ -206,6 +215,9 @@ public class AuthService : IAuthService
         if (existente != null)
             throw new InvalidOperationException("El correo electrónico ya se encuentra registrado por otro usuario.");
 
+        if (_rolRepo != null && !await _rolRepo.ExisteRolActivoAsync(dto.RolId))
+            throw new InvalidOperationException("El rol seleccionado no existe o se encuentra inactivo.");
+
         // Password por defecto si viene vacío (genera una clave provisional aleatoria)
         string plainPw = string.IsNullOrEmpty(dto.Password) ? GenerarPasswordProvisional(10) : dto.Password;
         string salt = BCrypt.Net.BCrypt.GenerateSalt();
@@ -256,6 +268,9 @@ public class AuthService : IAuthService
         var otro = await _usuarioRepo.ObtenerPorEmailAsync(dto.Email);
         if (otro != null && otro.UsrId != id)
             throw new InvalidOperationException("El correo electrónico ya está registrado por otro usuario.");
+
+        if (_rolRepo != null && dto.RolId != existente.UsrRolId && !await _rolRepo.ExisteRolActivoAsync(dto.RolId))
+            throw new InvalidOperationException("El rol seleccionado no existe o se encuentra inactivo.");
 
         string? hash = null;
         string? salt = null;

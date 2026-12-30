@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { Routes, Router } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
 import { moduloGuard } from './core/guards/modulo.guard';
+import { roleGuard } from './core/guards/role.guard';
 import { AuthService } from './core/auth/auth.service';
 
 export function resolverRutaInicial(modulosIds?: readonly number[] | null): string {
@@ -77,6 +78,11 @@ export const routes: Routes = [
         path: 'usuarios',
         loadComponent: () => import('./features/admin/usuarios/pages/usuarios/usuarios.component').then(m => m.UsuariosComponent),
         canActivate: [moduloGuard(2)]
+      },
+      {
+        path: 'roles',
+        loadComponent: () => import('./features/admin/roles/pages/roles/roles.component').then(m => m.RolesComponent),
+        canActivate: [moduloGuard(2), roleGuard(['ADMINISTRADOR'])]
       },
       {
         path: 'configuracion',

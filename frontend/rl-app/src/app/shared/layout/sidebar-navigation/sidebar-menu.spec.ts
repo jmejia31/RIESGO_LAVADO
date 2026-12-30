@@ -226,6 +226,12 @@ describe('Navegación lateral jerárquica multinivel', () => {
     fixture.detectChanges();
     expect(component.sidebarAbierto()).toBe(true);
     expect(component.expandedGroupIds().has('sec-seguridad-accesos')).toBe(true);
+
+    // 6. Roles Institucionales visible SOLO para ADMINISTRADOR con módulo 2
+    expect(el.querySelector('[data-menu-link="mod-2-roles"]')).toBeNull();
+    usuario.set({ nombre: 'Admin', apellido: 'IHSS', rol: 'ADMINISTRADOR', modulosIds: [2] });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-menu-link="mod-2-roles"]')).not.toBeNull();
   });
 
   it('soporta navegación con teclado ArrowRight / ArrowLeft en SidebarMenuNodeComponent', async () => {

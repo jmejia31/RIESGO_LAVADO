@@ -16,6 +16,7 @@
     { "file": "features/admin/matrices-riesgos/components/matrices-riesgos-monitoreo-operativo/matrices-riesgos-monitoreo-operativo.component.html", "decision": "JUSTIFIED_NATIVE", "reason": "Estados y efectividad compactos del seguimiento operativo." },
     { "file": "features/admin/matrices-riesgos/pages/configuracion-calculo/configuracion-calculo.component.html", "decision": "JUSTIFIED_NATIVE", "reason": "Parámetros de cálculo con opciones cortas y contratos de configuración preservados." },
     { "file": "features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.html", "decision": "REVIEWED_MIXED", "reason": "Filtros y estados cortos permanecen nativos; el selector potencialmente extenso de familia fue migrado a app-bounded-select; el select de riesgo oculto conserva sincronización del renderer." },
+    { "file": "features/admin/roles/pages/roles/roles.component.html", "decision": "JUSTIFIED_NATIVE", "reason": "Filtro compacto de estado con opciones fijas (Todos, Activos, Inactivos) y contrato ngModel existente." },
     { "file": "features/admin/usuarios/pages/usuarios/usuarios.component.html", "decision": "JUSTIFIED_NATIVE", "reason": "Dominio y rol son catálogos compactos del formulario de usuario y preservan Reactive Forms." },
     { "file": "shared/components/page-size-selector/page-size-selector.component.ts", "decision": "CANONICAL_COMPONENT", "reason": "Implementación única de app-page-size-selector; no es una superficie duplicada." }
   ]
