@@ -1,3 +1,16 @@
+# ESTADO VIGENTE — ANTIG — Sincronización Automática Integral de Matrices de Riesgos Certificada en Quality Gate (2026-12-30 03:00 -06:00)
+
+- **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`** *(verificación visual/funcional final pendiente por `jmejia31`)*. Rama `desarrollo`.
+- **Respaldo remoto verificado:** `backup/desarrollo-pre-sync-integral-matrices-20261230` → `104ea750602991d460fa4f5e7b39f65ff52be92a`.
+- **Entrega certificada (`SOURCE_CODE_SHA = 16a9d74b3139999bf17ed3d6ac127ecb77dbbbaf`):**
+  - **Quality Gate en GitHub Actions:** [52712057551](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52712057551) — **`completed / success` (`58/58 PASS, 0 FAIL`)**.
+  - **Alcance auditado:** 18 interfaces del módulo Matrices de Riesgos (áreas A–J). Corregidas quirúrgicamente 5 brechas reales (`S-01`..`S-05`) reutilizando `MatricesRiesgosSyncService`: invalidación automática de Evaluaciones Consolidadas, propagación de cambios de riesgos y configuración de cálculo (`'configuracion'`), suscripción reactiva en `MatricesRiesgosCicloIntegralComponent` e invalidación de caché de Bloque 4 al crear/editar/evaluar controles.
+  - **Integridad preservada:** `0` `window.location.reload()`, `0` polling/WebSockets, `0` DDL/DML en Oracle `HIHSS`; Evaluación #116 (`MRI01 v1`, `RO-001`), concurrencia optimista (`evaVersionRow` / `HTTP 409` de `7043e6f5`), fórmulas, catálogos, estilos y permisos intactos.
+  - **Pruebas focalizadas:** Vitest **`126/126 PASS`**, ESLint **`0` errores**.
+- **Punto de continuación:** Propietario (`jmejia31`) realiza la verificación visual y funcional de las sincronizaciones en el frontend actualizado desde `origin/desarrollo` (`16a9d74b`) y continúa la UAT de P16 hasta aprobación expresa.
+
+---
+
 # ESTADO VIGENTE — ANTIG — Bloque 5 Certificado Matemáticamente (`20/20 PASS`, Evaluación #116 — 2026-12-30 02:19 -06:00)
 
 - **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`**. Rama `desarrollo`.

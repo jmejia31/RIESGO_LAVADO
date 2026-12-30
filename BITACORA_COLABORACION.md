@@ -1,3 +1,26 @@
+# 2026-12-30 03:00 -06:00 — ANTIG — Auditoría Integral y Corrección Quirúrgica de Sincronización Automática del Módulo Matrices de Riesgos
+
+- **Gobierno y alcance:** Auditoría exhaustiva de las 18 interfaces del módulo Matrices de Riesgos (áreas A–J) y corrección quirúrgica de las 5 brechas reales de sincronización automática (`S-01`..`S-05`) reutilizando `MatricesRiesgosSyncService`, sin `window.location.reload()`, sin polling ni WebSockets, sin tocar Oracle `HIHSS` (`0` DDL, `0` DML), sin alterar Evaluación #116 (`MRI01 v1`, `RO-001`), fórmulas, catálogos, estilos ni permisos, y preservando íntegramente `7043e6f562e8dbd5b2b78c774811bc4135f44d6b` (`evaVersionRow` y concurrencia optimista real `HTTP 409`). **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`** *(verificación visual/funcional final reservada al propietario `jmejia31`)*.
+- **Respaldo previo verificado en GitHub:** `backup/desarrollo-pre-sync-integral-matrices-20261230` → `104ea750602991d460fa4f5e7b39f65ff52be92a`.
+- **Brechas confirmadas y corregidas (`SOURCE_CODE_SHA = 16a9d74b3139999bf17ed3d6ac127ecb77dbbbaf`):**
+  - `S-01`: `Evaluaciones Consolidadas` (`consolidadoContextoCargado`) no se invalidaba al crear/editar/transicionar evaluaciones ni al registrar controles, planes o monitoreos → agregado `invalidarConsolidado()` en `matrices-riesgos.component.ts` invocado en guardado/transición, `refrescarProyeccionEvaluacion()` y `sync.changes$`.
+  - `S-02`: `MatricesRiesgosGestionComponent` no notificaba cambios de riesgos → emisión de `sync.notifyChange('riesgos')` y recarga automática en `MatricesRiesgosComponent` (`cargarRiesgos()` + `invalidarConsolidado()`) y `MatricesRiesgosCicloIntegralComponent`.
+  - `S-03`: `MatricesRiesgosCicloIntegralComponent` no escuchaba eventos de `evaluacion`/`riesgos` → suscripción reactiva en `ngOnInit` (con limpieza en `ngOnDestroy`) para refrescar `actualizarEvaluacionesOperativas()` cuando está en vistas operativas (`mitigacion`/`monitoreo`).
+  - `S-04`: `crearControl`, `actualizarControl` y `evaluarControl` en `MatricesRiesgosService` no invalidaban el caché de Bloque 4 (`invalidarMitigacionBloque4()`) → agregado `tap(() => this.invalidarMitigacionBloque4())` e invocación en `refrescarProyeccionEvaluacion()`.
+  - `S-05`: `ConfiguracionCalculoComponent` (catálogos, fórmulas, funciones, parámetros) no notificaba al resto del módulo → agregado origen `'configuracion'` en `MatricesRiesgosSyncService`, emisión al persistir en `ConfiguracionCalculoComponent` y reset de `familiasContextoCargado` en `MatricesRiesgosComponent`.
+- **Archivos modificados (7 exactos):**
+  - `frontend/rl-app/src/app/features/admin/matrices-riesgos/data-access/matrices-riesgos-sync.service.ts`
+  - `frontend/rl-app/src/app/features/admin/matrices-riesgos/data-access/matrices-riesgos.service.ts`
+  - `frontend/rl-app/src/app/features/admin/matrices-riesgos/components/matrices-riesgos-gestion/matrices-riesgos-gestion.component.ts`
+  - `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos-ciclo-integral/matrices-riesgos-ciclo-integral.component.ts`
+  - `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/configuracion-calculo/configuracion-calculo.component.ts`
+  - `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.ts`
+  - `frontend/rl-app/src/app/features/admin/matrices-riesgos/pages/matrices-riesgos/matrices-riesgos.component.concurrency-sync.spec.ts`
+- **Pruebas y Quality Gate:**
+  - Vitest focalizado: **`126/126 PASS`** (`matrices-riesgos.service.spec.ts` `22/22`, `matrices-riesgos-gestion.component.spec.ts` `28/28`, `configuracion-calculo.component.spec.ts` `59/59`, `matrices-riesgos-ciclo-integral.component.spec.ts` `14/14`, `matrices-riesgos.component.concurrency-sync.spec.ts` `3/3`).
+  - ESLint sobre los 7 archivos modificados: **`0` errores**.
+  - **Quality Gate integral en GitHub Actions:** [52712057551](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52712057551) — **`completed / success` (`58/58 PASS, 0 FAIL`)**.
+
 # 2026-12-30 02:19 -06:00 — ANTIG — Certificación Matemática del Bloque 5 (20/20 Campos PASS — Evaluación #116, `MRI01 v1`, `RO-001`)
 
 - **Gobierno y alcance:** Auditoría matemática forense sobre el Bloque 5 (`F15`..`F34`) de la Evaluación #116 (`VER_ID=168`, `MRI01 v1`, `RO-001`, `VROW=7`). **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`**. `0` modificaciones de código productivo, `0` DDL y `0` DML sobre Oracle `HIHSS`; Evaluación #116, controles, efectividades, plan #11, actividad, fórmulas y catálogos intactos.
