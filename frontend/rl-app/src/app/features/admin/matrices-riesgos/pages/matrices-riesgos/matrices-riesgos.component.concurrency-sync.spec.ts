@@ -7,6 +7,7 @@ import { GlobalHttpStateService } from '../../../../../core/services/global-http
 import { InstitutionalConfirmationService } from '../../../../../shared/confirmation/institutional-confirmation.service';
 import { InstitutionalNotificationService } from '../../../../../shared/notification/institutional-notification.service';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
+import { MatricesRiesgosSyncService } from '../../data-access/matrices-riesgos-sync.service';
 import { EvaluacionRiesgoDto, VersionFormularioDto } from '../../models/matrices-riesgos.models';
 import { MatricesRiesgosComponent } from './matrices-riesgos.component';
 
@@ -116,7 +117,11 @@ function crearComponenteConEstadoServidor(initialVersionRow = 1) {
   const serviceStub = {
     obtenerCatalogoEstadosEvaluacion: vi.fn().mockReturnValue(of([{ codigo: 'BORRADOR', etiqueta: 'Borrador' }])),
     listarFamilias: vi.fn().mockReturnValue(of([])),
+    listarFamiliasFormularioPaginadas: vi.fn().mockReturnValue(of({ items: [], totalRegistros: 0, pagina: 1, tamanoPagina: 25 })),
     listarRiesgos: vi.fn().mockReturnValue(of([])),
+    listarRiesgosPaginados: vi.fn().mockReturnValue(of({ items: [], totalRegistros: 0, pagina: 1, tamanoPagina: 200 })),
+    obtenerOpcionesEvaluacionesConsolidadas: vi.fn().mockReturnValue(of({ familias: [], versiones: [], registradores: [] })),
+    obtenerFamiliaPredeterminada: vi.fn().mockReturnValue(of({ configurada: false, familia: null })),
     listarEvaluaciones: vi.fn().mockReturnValue(of({ items: [], totalRegistros: 0, pagina: 1, tamanoPagina: 25 })),
     obtenerFormularioVigente: vi.fn().mockReturnValue(of(VERSION_MR01_V1)),
     obtenerEvaluacion,
@@ -244,5 +249,28 @@ describe('MatricesRiesgosComponent — Sincronización de concurrencia tras guar
     expect(component.errorEdicionEvaluacion()).toContain('fue modificada por otra sesión o usuario');
     // Los cambios locales del usuario se preservan intactos en pantalla
     expect(component.respuestas()['procedimiento']).toBe('Cambio local valioso que NO debe perderse');
+  });
+
+  it('sincroniza riesgos, invalida caché de bloque 4 y revalida Evaluaciones Consolidadas ante eventos de persistencia sin F5', () => {
+    const ctx = crearComponenteConEstadoServidor(1);
+    const { component } = ctx;
+    const sync = TestBed.inject(MatricesRiesgosSyncService);
+    const service = TestBed.inject(MatricesRiesgosService) as unknown as {
+      listarRiesgosPaginados: ReturnType<typeof vi.fn>;
+      invalidarMitigacionBloque4?: ReturnType<typeof vi.fn>;
+    };
+    service.invalidarMitigacionBloque4 = vi.fn();
+    component.ngOnInit();
+    service.listarRiesgosPaginados.mockClear();
+
+    // S-02: al crearse/editarse un riesgo en Gestión de Riesgos, se recargan riesgos en Matriz y Evaluaciones
+    sync.notifyChange('riesgos');
+    expect(service.listarRiesgosPaginados).toHaveBeenCalledTimes(1);
+
+    // S-04: refrescarProyeccionEvaluacion invalida caché de Bloque 4
+    component.refrescarProyeccionEvaluacion();
+    expect(service.invalidarMitigacionBloque4).toHaveBeenCalled();
+
+    component.ngOnDestroy();
   });
 });

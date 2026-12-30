@@ -7,7 +7,8 @@ export type MatricesRiesgosSyncSource =
   | 'controles'
   | 'mitigacion'
   | 'monitoreo'
-  | 'riesgos';
+  | 'riesgos'
+  | 'configuracion';
 
 export interface MatricesRiesgosSyncEvent {
   evaluationId?: number | null;

@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, comp
 import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
+import { MatricesRiesgosSyncService } from '../../data-access/matrices-riesgos-sync.service';
 import { RiesgoDto, RiesgoGuardarDto } from '../../models/matrices-riesgos-fase11.models';
 
 import { ActionIconComponent } from '../../../../../shared/components/action-icon/action-icon.component';
@@ -24,6 +25,7 @@ import { mensajeUsuarioSeguro } from '../../../../../shared/notification/user-me
 })
 export class MatricesRiesgosGestionComponent implements OnInit, OnDestroy {
   private readonly service = inject(MatricesRiesgosService);
+  private readonly sync = inject(MatricesRiesgosSyncService, { optional: true });
   private readonly confirmation = inject(InstitutionalConfirmationService);
   private readonly notification = inject(InstitutionalNotificationService);
   private readonly codigoInput = viewChild<ElementRef<HTMLInputElement>>('codigoInput');
@@ -302,6 +304,7 @@ export class MatricesRiesgosGestionComponent implements OnInit, OnDestroy {
             }
           }, 0);
         });
+        this.sync?.notifyChange('riesgos');
         this.cargar();
       },
       error: (error: unknown) => {

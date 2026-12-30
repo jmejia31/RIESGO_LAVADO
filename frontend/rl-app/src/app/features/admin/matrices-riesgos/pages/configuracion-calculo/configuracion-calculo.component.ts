@@ -16,6 +16,7 @@ import {
 } from '../../../../../core/configuration/catalogo.models';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
 import { CalculoConfiguracionService } from '../../data-access/calculo-configuracion.service';
+import { MatricesRiesgosSyncService } from '../../data-access/matrices-riesgos-sync.service';
 import {
   ActualizarFormulaBorradorDto,
   ActualizarFormulaMetadataDto,
@@ -211,6 +212,7 @@ import { mensajeUsuarioSeguro } from '../../../../../shared/notification/user-me
 })
 export class ConfiguracionCalculoComponent implements OnInit, OnDestroy {
   private readonly config = inject(CalculoConfiguracionService);
+  private readonly sync = inject(MatricesRiesgosSyncService, { optional: true });
   private readonly matrices = inject(MatricesRiesgosService);
   private readonly catalogosService = inject(CatalogoService);
   private readonly authService = inject(AuthService);
@@ -445,6 +447,9 @@ export class ConfiguracionCalculoComponent implements OnInit, OnDestroy {
   }
 
   cargarCatalogosBiblioteca(seleccionarIdTrasCarga?: number | null, mensajeExito?: string | null, trasEscritura = false, despuesDeCargar?: (item: CatalogoBibliotecaCentralItem | null) => void): void {
+    if (trasEscritura) {
+      this.sync?.notifyChange('configuracion');
+    }
     const seq = ++this.solicitudCatalogosSeq;
     this.catalogosCargando.set(true);
     this.catalogosError.set(null);
@@ -3315,7 +3320,7 @@ export class ConfiguracionCalculoComponent implements OnInit, OnDestroy {
   }
   private esConflictoConcurrencia(error: unknown): boolean { return (error as { status?: number })?.status === 409; }
   private ejecutar<T>(observable: Observable<T>): Observable<T> { this.guardando.set(true); this.limpiarMensajes(); this.conflictoConcurrencia.set(null); return observable; }
-  private finalizar(texto: string): void { this.guardando.set(false); this.establecerMensaje(texto); this.cargar(); }
+  private finalizar(texto: string): void { this.guardando.set(false); this.establecerMensaje(texto); this.sync?.notifyChange('configuracion'); this.cargar(); }
   private fallar(error: unknown, fallback: string, tipoConflicto?: TipoRecursoPublicacion, resultadoOperacion?: 'error' | 'warning'): void {
     this.guardando.set(false);
     this.sincronizando.set(false);

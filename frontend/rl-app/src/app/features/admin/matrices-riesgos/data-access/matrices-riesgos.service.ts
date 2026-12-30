@@ -456,11 +456,13 @@ export class MatricesRiesgosService {
   crearControl(dto: ControlRiesgoGuardarDto): Observable<number> {
     return this.http
       .post<ApiResponse<number>>(`${this.apiUrl}/mitigacion/controles`, dto, { ...this.confirmado, context: createHttpErrorScopeContext('local') })
-      .pipe(map(response => response.datos));
+      .pipe(map(response => response.datos), tap(() => this.invalidarMitigacionBloque4()));
   }
 
   actualizarControl(id: number, dto: ControlRiesgoGuardarDto): Observable<ApiMessage> {
-    return this.http.put<ApiMessage>(`${this.apiUrl}/mitigacion/controles/${id}`, dto, { ...this.confirmado, context: createHttpErrorScopeContext('local') });
+    return this.http
+      .put<ApiMessage>(`${this.apiUrl}/mitigacion/controles/${id}`, dto, { ...this.confirmado, context: createHttpErrorScopeContext('local') })
+      .pipe(tap(() => this.invalidarMitigacionBloque4()));
   }
 
   listarEvaluacionesControl(controlId: number): Observable<EvaluacionControlDto[]> {
@@ -472,7 +474,7 @@ export class MatricesRiesgosService {
   evaluarControl(controlId: number, dto: EvaluacionControlGuardarDto): Observable<number> {
     return this.http
       .post<ApiResponse<number>>(`${this.apiUrl}/mitigacion/controles/${controlId}/evaluaciones`, dto, { ...this.confirmado, context: createHttpErrorScopeContext('local') })
-      .pipe(map(response => response.datos));
+      .pipe(map(response => response.datos), tap(() => this.invalidarMitigacionBloque4()));
   }
 
   listarPlanes(evaluacionId: number): Observable<PlanMitigacionDto[]> {

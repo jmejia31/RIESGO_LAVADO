@@ -818,6 +818,15 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     }
     this.syncSubscription = this.sync.changes$.subscribe(event => {
       if (event.source === 'evaluacion') return;
+      if (event.source === 'riesgos') {
+        this.cargarRiesgos();
+        this.invalidarConsolidado();
+        return;
+      }
+      if (event.source === 'configuracion') {
+        this.familiasContextoCargado = null;
+        return;
+      }
       const selectedId = this.evaluacionSeleccionada()?.evaId;
       if (selectedId && (!event.evaluationId || event.evaluationId === selectedId)) {
         const projectionRequest = this.solicitarProyeccion(selectedId);
@@ -826,6 +835,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
           error: () => { /* Silent background sync; keep current view intact */ }
         });
       }
+      this.invalidarConsolidado();
       if (this.tab() === 'evaluaciones' && this.evaluacionesInicializadas()) {
         this.cargarEvaluaciones();
       }
@@ -2858,6 +2868,8 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         if (huboObs) {
           this.sync.notifyChange('monitoreo', evaluationId);
         }
+        this.invalidarConsolidado();
+        this.sync.notifyChange('evaluacion', evaluationId);
         this.recargarBorradorGuardado(evaluationId);
       },
       error: error => {
@@ -2952,6 +2964,10 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.controlesVinculadosRevision.update(value => value + 1);
     const evaluationId = this.evaluacionSeleccionada()?.evaId;
     if (!evaluationId) return;
+    if (typeof this.service.invalidarMitigacionBloque4 === 'function') {
+      this.service.invalidarMitigacionBloque4();
+    }
+    this.invalidarConsolidado();
     this.sincronizarTokenConcurrenciaEvaluacion(evaluationId);
     this.cargarBloque6Edicion(evaluationId);
     this.sync.notifyChange('controles', evaluationId);
@@ -3788,6 +3804,8 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
                 this.cargarBloque6Edicion(detallePersistido.evaId);
               }
               this.mostrarMensaje('Los cambios de la evaluación se guardaron y verificaron correctamente.');
+              this.invalidarConsolidado();
+              this.sync.notifyChange('evaluacion', detallePersistido.evaId);
               this.cargarEvaluaciones();
             },
             error: errorVerificacion => {
@@ -3804,6 +3822,8 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         this.guardando.set(false);
         this.mostrarMensaje('Evaluación creada correctamente.');
         this.modalNuevaEvaluacionAbierto.set(false);
+        this.invalidarConsolidado();
+        this.sync.notifyChange('evaluacion');
         this.cargarEvaluaciones();
       },
       error: error => {
@@ -3839,7 +3859,8 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
         this.motivoTransicion = '';
         // Una transición invalida el contexto consolidado ya cacheado.
         // La siguiente selección debe consultar el estado persistido del servidor.
-        this.consolidadoContextoCargado = null;
+        this.invalidarConsolidado();
+        this.sync.notifyChange('evaluacion', resumen.evaId);
         this.cargarEvaluaciones();
         this.cargarFlujos(resumen.evaId);
         this.cargarTransiciones(resumen.evaId);
@@ -4711,6 +4732,13 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       icon: 'success',
       confirmVariant: 'success'
     });
+  }
+
+  private invalidarConsolidado(): void {
+    this.consolidadoContextoCargado = null;
+    if (this.tab() === 'consolidado') {
+      this.cargarConsolidado();
+    }
   }
 
   private mostrarError(texto: string): void {

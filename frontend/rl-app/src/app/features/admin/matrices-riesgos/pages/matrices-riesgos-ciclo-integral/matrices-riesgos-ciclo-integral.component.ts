@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject, signal }
 import { ActivatedRoute, Router } from '@angular/router';
 import { EMPTY, Subscription, expand, map, reduce } from 'rxjs';
 import { MatricesRiesgosService } from '../../data-access/matrices-riesgos.service';
+import { MatricesRiesgosSyncService } from '../../data-access/matrices-riesgos-sync.service';
 import { EvaluacionRiesgoResumenDto, EvaluacionesPaginadasDto } from '../../models/matrices-riesgos.models';
 import { MatricesRiesgosGestionComponent } from '../../components/matrices-riesgos-gestion/matrices-riesgos-gestion.component';
 import { MatricesRiesgosMitigacionComponent } from '../../components/matrices-riesgos-mitigacion/matrices-riesgos-mitigacion.component';
@@ -34,11 +35,13 @@ const MENSAJE_CARGA_OPERATIVA = 'No se pudieron cargar las evaluaciones operativ
 })
 export class MatricesRiesgosCicloIntegralComponent implements OnInit, OnDestroy {
   private readonly service = inject(MatricesRiesgosService);
+  private readonly sync = inject(MatricesRiesgosSyncService, { optional: true });
   private readonly notification = inject(InstitutionalNotificationService);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly router = inject(Router, { optional: true });
   private cargaEvaluaciones?: Subscription;
   private rutaQuerySub?: Subscription;
+  private syncSub?: Subscription;
   private generacionCarga = 0;
   private refrescoPendiente = false;
 
@@ -48,6 +51,11 @@ export class MatricesRiesgosCicloIntegralComponent implements OnInit, OnDestroy 
   readonly estadoCarga = signal<EstadoCargaOperativa>('idle');
 
   ngOnInit(): void {
+    this.syncSub = this.sync?.changes$.subscribe(event => {
+      if ((event.source === 'evaluacion' || event.source === 'riesgos') && this.esVistaOperativa(this.vista())) {
+        this.actualizarEvaluacionesOperativas();
+      }
+    });
     if (!this.route) return;
     this.rutaQuerySub = this.route.queryParamMap.subscribe(params => {
       const vistaParam = this.normalizarVista(params.get('vista'));
@@ -116,6 +124,8 @@ export class MatricesRiesgosCicloIntegralComponent implements OnInit, OnDestroy 
   }
 
   ngOnDestroy(): void {
+    this.syncSub?.unsubscribe();
+    this.syncSub = undefined;
     this.rutaQuerySub?.unsubscribe();
     this.rutaQuerySub = undefined;
     this.invalidarCargaOperativa();
