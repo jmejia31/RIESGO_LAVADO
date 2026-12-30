@@ -98,6 +98,8 @@ public static class EvaluationCalculationContractClassifier
             bool hasBrokenFormulaField = false;
             bool hasFrecuenciaInherente = false;
             bool hasImpactoInherente = false;
+            bool hasFrecuenciaResidual = false;
+            bool hasImpactoResidual = false;
             int declaredFieldCount = 0;
 
             if (TryGetPropertyIgnoreCase(definitionRoot, "secciones", out JsonElement secciones)
@@ -123,6 +125,14 @@ public static class EvaluationCalculationContractClassifier
                         else if (clave.Equals("impacto_inherente", StringComparison.OrdinalIgnoreCase))
                         {
                             hasImpactoInherente = true;
+                        }
+                        else if (clave.Equals("frecuencia_residual", StringComparison.OrdinalIgnoreCase))
+                        {
+                            hasFrecuenciaResidual = true;
+                        }
+                        else if (clave.Equals("impacto_residual", StringComparison.OrdinalIgnoreCase))
+                        {
+                            hasImpactoResidual = true;
                         }
 
                         bool isFormulaType = tipo.Equals("formula", StringComparison.OrdinalIgnoreCase)
@@ -177,7 +187,8 @@ public static class EvaluationCalculationContractClassifier
                 return new EvaluationCalculationClassification(EvaluationCalculationMode.InlineDsl);
             }
 
-            if ((hasFrecuenciaInherente && hasImpactoInherente) || declaredFieldCount == 0)
+            if ((hasFrecuenciaInherente && hasImpactoInherente && hasFrecuenciaResidual && hasImpactoResidual)
+                || declaredFieldCount == 0)
             {
                 return new EvaluationCalculationClassification(EvaluationCalculationMode.InstitucionalLegacy);
             }

@@ -231,6 +231,148 @@ public sealed class DynamicEvaluationWithoutCalculationTests
     }
 
     [Fact]
+    public async Task CrearEvaluacion_FormularioConInherentesSinCamposResidualesNiFormulas_GuardaCorrectamenteSinExigirResidual()
+    {
+        const string mr01SinResidualesJson = """
+        {
+          "codigoFormulario": "MR01",
+          "nombreFormulario": "Matriz de Identificación de Riesgos Operativos",
+          "secciones": [
+            {
+              "clave": "seccion_1",
+              "titulo": "Identificación y evaluación del riesgo inherente",
+              "orden": 1,
+              "columnasPorFila": 2,
+              "campos": [
+                { "clave": "area_principal", "etiqueta": "Área", "tipo": "texto", "obligatorio": true, "soloLectura": false },
+                { "clave": "tipo_riesgo", "etiqueta": "Tipo de Riesgo", "tipo": "selector-catalogo", "obligatorio": true, "soloLectura": false, "codigoCatalogo": "MR_TIPO_RIESGO" },
+                { "clave": "frecuencia_inherente", "etiqueta": "Frecuencia", "tipo": "selector-catalogo", "obligatorio": true, "soloLectura": false, "codigoCatalogo": "MR_FRECUENCIA_1_5" },
+                { "clave": "impacto_inherente", "etiqueta": "Impacto", "tipo": "selector-catalogo", "obligatorio": true, "soloLectura": false, "codigoCatalogo": "MR_IMPACTO_1_5" },
+                { "clave": "dueno_riesgo", "etiqueta": "Responsable o dueño del riesgo", "tipo": "texto", "obligatorio": true, "soloLectura": false }
+              ]
+            }
+          ],
+          "catalogos": [
+            { "codigo": "MR_TIPO_RIESGO", "elementos": [{ "codigo": "OP", "valor": "Operativo" }] },
+            { "codigo": "MR_FRECUENCIA_1_5", "elementos": [{ "codigo": "1", "valor": "1" }, { "codigo": "2", "valor": "2" }, { "codigo": "3", "valor": "3" }, { "codigo": "4", "valor": "4" }, { "codigo": "5", "valor": "5" }] },
+            { "codigo": "MR_IMPACTO_1_5", "elementos": [{ "codigo": "1", "valor": "1" }, { "codigo": "2", "valor": "2" }, { "codigo": "3", "valor": "3" }, { "codigo": "4", "valor": "4" }, { "codigo": "5", "valor": "5" }] }
+          ],
+          "reglas": []
+        }
+        """;
+
+        Assert.Equal(
+            EvaluationCalculationMode.SinCalculo,
+            EvaluationCalculationContractClassifier.Classify(mr01SinResidualesJson, hasGovernedBindings: false).Mode);
+
+        (MatricesRiesgosAppService app, Dictionary<long, EvaluacionRiesgoDto> store) =
+            CreateAppService(mr01SinResidualesJson, verId: 410);
+
+        var dto = new EvaluacionRiesgoDto
+        {
+            EvaRiesgoId = 10,
+            EvaVersionId = 410,
+            EvaEstado = "BORRADOR",
+            EvaDataJson = JsonSerializer.Serialize(new
+            {
+                area_principal = "Sección de Cumplimiento",
+                tipo_riesgo = "OP",
+                frecuencia_inherente = "3",
+                impacto_inherente = "4",
+                dueno_riesgo = "Sección de Cumplimiento"
+            }),
+            EvaDataCalcJson = "{}",
+            EvaVersionRow = 1,
+            EvaActivo = true
+        };
+
+        ServiceResult<long> createResult = await app.CrearEvaluacionAsync(dto, usuarioId: 7, ip: "127.0.0.1");
+
+        Assert.True(createResult.Success, createResult.Message);
+        Assert.True(createResult.Data > 0);
+        Assert.Equal("{}", dto.EvaDataCalcJson);
+        Assert.Null(dto.EvaVri);
+        Assert.Null(dto.EvaEtp);
+        Assert.Null(dto.EvaVrr);
+
+        EvaluacionRiesgoDto persisted = store[createResult.Data];
+        Assert.Equal(410, persisted.EvaVersionId);
+        Assert.Equal("{}", persisted.EvaDataCalcJson);
+        Assert.Null(persisted.EvaVrr);
+
+        // Si envía frecuencia fuera del catálogo 1..5, sigue siendo rechazado
+        var invalidDto = new EvaluacionRiesgoDto
+        {
+            EvaRiesgoId = 10,
+            EvaVersionId = 410,
+            EvaEstado = "BORRADOR",
+            EvaDataJson = JsonSerializer.Serialize(new
+            {
+                area_principal = "Sección de Cumplimiento",
+                tipo_riesgo = "OP",
+                frecuencia_inherente = "9",
+                impacto_inherente = "4",
+                dueno_riesgo = "Sección de Cumplimiento"
+            }),
+            EvaDataCalcJson = "{}",
+            EvaVersionRow = 1,
+            EvaActivo = true
+        };
+        ServiceResult<long> invalidResult = await app.CrearEvaluacionAsync(invalidDto, usuarioId: 7, ip: "127.0.0.1");
+        Assert.False(invalidResult.Success);
+        Assert.Equal(400, invalidResult.StatusCode);
+    }
+
+    [Fact]
+    public async Task CrearEvaluacion_InstitucionalLegacy_RechazaResidualFueraDeRangoOAusente()
+    {
+        (MatricesRiesgosAppService app, _) = CreateAppService(InstitutionalLegacyFormJson, verId: 411);
+
+        var fueraDeRango = new EvaluacionRiesgoDto
+        {
+            EvaRiesgoId = 10,
+            EvaVersionId = 411,
+            EvaEstado = "BORRADOR",
+            EvaDataJson = JsonSerializer.Serialize(new
+            {
+                frecuencia_inherente = 3,
+                impacto_inherente = 4,
+                frecuencia_residual = 6,
+                impacto_residual = 2
+            }),
+            EvaDataCalcJson = "{}",
+            EvaVersionRow = 1,
+            EvaActivo = true
+        };
+
+        ServiceResult<long> result = await app.CrearEvaluacionAsync(fueraDeRango, usuarioId: 7, ip: "127.0.0.1");
+
+        Assert.False(result.Success);
+        Assert.Equal(400, result.StatusCode);
+        Assert.Contains("Frecuencia y el Impacto residual deben estar en el rango de 1 a 5", result.Message, StringComparison.OrdinalIgnoreCase);
+
+        var sinResidual = new EvaluacionRiesgoDto
+        {
+            EvaRiesgoId = 10,
+            EvaVersionId = 411,
+            EvaEstado = "BORRADOR",
+            EvaDataJson = JsonSerializer.Serialize(new
+            {
+                frecuencia_inherente = 3,
+                impacto_inherente = 4
+            }),
+            EvaDataCalcJson = "{}",
+            EvaVersionRow = 1,
+            EvaActivo = true
+        };
+
+        ServiceResult<long> missingResult = await app.CrearEvaluacionAsync(sinResidual, usuarioId: 7, ip: "127.0.0.1");
+
+        Assert.False(missingResult.Success);
+        Assert.Equal(400, missingResult.StatusCode);
+    }
+
+    [Fact]
     public async Task GuardarBorrador_InconsistentFormulaDeclaration_FailsClosedAndNeverDegradesToSinCalculo()
     {
         string brokenJson = """
