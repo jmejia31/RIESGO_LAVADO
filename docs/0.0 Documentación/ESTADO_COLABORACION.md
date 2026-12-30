@@ -1,13 +1,16 @@
-# ESTADO VIGENTE — ANTIG — Menú Lateral Jerárquico Multinivel Completo y Sin Duplicaciones (2026-12-29 15:51 -06:00)
+# ESTADO VIGENTE — ANTIG — Menú Lateral Jerárquico Multinivel Certificado en Quality Gate (2026-12-29 18:15 -06:00)
 
 - **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: NO AUTORIZADO`**. Rama `desarrollo`.
-- **Respaldo en GitHub intacto:** `backup/desarrollo-pre-menu-jerarquico-20261229` → `d0cbdac308a8cce96ff4c16afc28400c5481ab89`.
-- **Menú lateral jerárquico multinivel (frontend):** **IMPLEMENTADO Y VERIFICADO LOCALMENTE**.
+- **Respaldo en GitHub intacto:** `backup/desarrollo-pre-menu-jerarquico-20261229` → `d0cbdac308a8cce96ff4c16afc28400c5481ab89` (verificado en remoto).
+- **`SOURCE_CODE_SHA` certificado:** `69cb2c7bead6638edd53828a66e56d3e3682e5e9`.
+- **Quality Gate en GitHub Actions:** [52640815181](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52640815181) — **`completed / success`** (`1,712` backend PASS, Oracle XE + Block 7 PASS, `111/111` E2E Playwright PASS, `1,411/1,411` Vitest + cobertura PASS, contenedores non-root PASS).
+- **Menú lateral jerárquico multinivel (frontend):** **IMPLEMENTADO Y CERTIFICADO EN CI**.
   - Espaciado vertical compacto (`flex-direction: column; justify-content: flex-start`), sin espacios exagerados entre grupos y con scroll interno.
+  - Contraste WCAG AA (`>= 4.5`) verificado en los 7 temas dinámicos para estado activo, `:hover` y `:focus-visible`.
   - Jerarquía completa de 4 niveles bajo `RIESGOS LA/FT → Matrices de Riesgos → Configuración de cálculo → Fórmulas / Funciones / Parámetros / Reglas de cálculo / Catálogos`, sincronizada por URL (`?vista=...&seccion=...`) ante navegación directa y F5.
   - Eliminadas las barras horizontales duplicadas en `matrices-riesgos-ciclo-integral.component.html` y `configuracion-calculo.component.html`.
-  - Pruebas focales: ESLint `0` errores, `npm run build` `PASS`, Vitest `5/5` archivos / `94/94` pruebas `PASS`, `validate_fe03_fe04_accessibility_loading.ps1` `PASS`.
-- **Punto de continuación:** Verificación de Quality Gate en GitHub Actions y pruebas visuales finales del propietario (`jmejia31`).
+  - Sin cambios en Oracle `HIHSS` ni backend.
+- **Punto de continuación:** Pruebas visuales y funcionales finales del propietario (`jmejia31`) sobre el menú lateral jerárquico. **`P15: CERRADO — PASS`** | **`P16: NO AUTORIZADO`**.
 
 ---
 
