@@ -52,10 +52,6 @@ public sealed class MatricesRiesgosMonitoreoService : IMatricesRiesgosMonitoreoS
         {
             return ServiceResult<long>.Ok(await _repo.CrearAlertaAsync(dto, usuarioId, ip), "Señal de alerta creada correctamente.");
         }
-        catch (InvalidOperationException ex) when (ex.Message.Contains("Ya existe la señal", StringComparison.OrdinalIgnoreCase))
-        {
-            return ServiceResult<long>.Conflict(ex.Message);
-        }
         catch (InvalidOperationException ex)
         {
             return ServiceResult<long>.BadRequest(ex.Message);

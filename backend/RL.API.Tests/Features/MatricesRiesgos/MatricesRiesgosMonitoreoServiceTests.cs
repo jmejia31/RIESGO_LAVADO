@@ -50,7 +50,7 @@ public sealed class MatricesRiesgosMonitoreoServiceTests
     }
 
     [Fact]
-    public async Task CrearAlertaAsync_Devuelve409ConflictCuandoCodigoEstaDuplicado()
+    public async Task CrearAlertaAsync_Devuelve400CuandoCodigoEstaDuplicado()
     {
         var repo = new FakeMonitoreoRepository
         {
@@ -67,7 +67,7 @@ public sealed class MatricesRiesgosMonitoreoServiceTests
         }, 4, "127.0.0.1");
 
         Assert.False(result.Success);
-        Assert.Equal(409, result.StatusCode);
+        Assert.Equal(400, result.StatusCode);
         Assert.Contains("RO001-SA-001", result.Message);
     }
 
