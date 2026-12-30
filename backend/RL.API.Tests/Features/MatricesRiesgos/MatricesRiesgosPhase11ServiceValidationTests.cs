@@ -276,7 +276,7 @@ public sealed class MatricesRiesgosPhase11ServiceValidationTests
         Assert.Equal(400, (await service.CrearAlertaAsync(ValidaAlerta(codigo: ""), UsuarioId, Ip)).StatusCode);
         Assert.Equal(400, (await service.CrearAlertaAsync(ValidaAlerta(codigo: new string('A', 51)), UsuarioId, Ip)).StatusCode);
         Assert.Equal(400, (await service.CrearAlertaAsync(ValidaAlerta(indicador: ""), UsuarioId, Ip)).StatusCode);
-        Assert.Equal(400, (await service.CrearAlertaAsync(ValidaAlerta(indicador: new string('I', 151)), UsuarioId, Ip)).StatusCode);
+        Assert.Equal(400, (await service.CrearAlertaAsync(ValidaAlerta(indicador: new string('I', 2001)), UsuarioId, Ip)).StatusCode);
         Assert.Equal(400, (await service.CrearAlertaAsync(ValidaAlerta(estado: "DESCONOCIDO"), UsuarioId, Ip)).StatusCode);
     }
 

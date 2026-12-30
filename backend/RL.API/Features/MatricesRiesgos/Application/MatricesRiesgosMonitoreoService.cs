@@ -1,6 +1,8 @@
+using Microsoft.Extensions.Logging;
+using Oracle.ManagedDataAccess.Client;
 using RL.API.Features.MatricesRiesgos.Contracts;
-using RL.API.Features.MatricesRiesgos.Persistence;
 using RL.API.Features.MatricesRiesgos.Domain;
+using RL.API.Features.MatricesRiesgos.Persistence;
 using RL.API.Shared.Results;
 
 namespace RL.API.Features.MatricesRiesgos.Application;
@@ -20,10 +22,18 @@ public interface IMatricesRiesgosMonitoreoService
 
 public sealed class MatricesRiesgosMonitoreoService : IMatricesRiesgosMonitoreoService
 {
+    public const int IndicadorAlertaMaxLength = 2000;
     private static readonly HashSet<string> EstadosAlerta = new(StringComparer.OrdinalIgnoreCase) { "ACTIVO", "INACTIVO" };
     private readonly IMatricesRiesgosMonitoreoRepository _repo;
+    private readonly ILogger<MatricesRiesgosMonitoreoService>? _logger;
 
-    public MatricesRiesgosMonitoreoService(IMatricesRiesgosMonitoreoRepository repo) => _repo = repo;
+    public MatricesRiesgosMonitoreoService(
+        IMatricesRiesgosMonitoreoRepository repo,
+        ILogger<MatricesRiesgosMonitoreoService>? logger = null)
+    {
+        _repo = repo;
+        _logger = logger;
+    }
 
     public async Task<ServiceResult<IReadOnlyList<SenalAlertaDto>>> ListarAlertasAsync(long evaluacionId) =>
         evaluacionId <= 0
@@ -34,8 +44,26 @@ public sealed class MatricesRiesgosMonitoreoService : IMatricesRiesgosMonitoreoS
     {
         string? error = ValidarAlerta(dto);
         if (error is not null) return ServiceResult<long>.BadRequest(error);
-        try { return ServiceResult<long>.Ok(await _repo.CrearAlertaAsync(dto, usuarioId, ip), "Señal de alerta creada correctamente."); }
-        catch (InvalidOperationException ex) { return ServiceResult<long>.BadRequest(ex.Message); }
+        dto.AleCodigo = dto.AleCodigo.Trim();
+        dto.AleIndicador = TextoVisibleUtf8Normalizer.Normalizar(dto.AleIndicador.Trim());
+        if (dto.AleIndicador.Length > IndicadorAlertaMaxLength)
+            return ServiceResult<long>.BadRequest($"El indicador debe contener entre 1 y {IndicadorAlertaMaxLength} caracteres.");
+        try
+        {
+            return ServiceResult<long>.Ok(await _repo.CrearAlertaAsync(dto, usuarioId, ip), "Señal de alerta creada correctamente.");
+        }
+        catch (InvalidOperationException ex) when (ex.Message.Contains("Ya existe la señal", StringComparison.OrdinalIgnoreCase))
+        {
+            return ServiceResult<long>.Conflict(ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ServiceResult<long>.BadRequest(ex.Message);
+        }
+        catch (OracleException ex)
+        {
+            return MapearErrorOracle(ex, "crear la señal de alerta", "Ya existe una señal de alerta con el mismo código para esta evaluación.");
+        }
     }
 
     public async Task<ServiceResult> CambiarEstadoAlertaAsync(long alertaId, SenalAlertaEstadoDto dto, long usuarioId, string? ip)
@@ -53,8 +81,8 @@ public sealed class MatricesRiesgosMonitoreoService : IMatricesRiesgosMonitoreoS
         IReadOnlyList<AutomonitoreoDto> records = await _repo.ListarAutomonitoreoAsync(evaluacionId);
         foreach (AutomonitoreoDto record in records)
         {
-            record.MonEstadoRiesgo = MatrizRiesgosCatalogoCanonico.ObtenerEtiqueta("MONITORING_RISK_STATUS", record.MonEstadoRiesgo);
-            record.MonEstadoContr = MatrizRiesgosCatalogoCanonico.ObtenerEtiqueta("MONITORING_CONTROL_STATUS", record.MonEstadoContr);
+            record.MonEstadoRiesgo = ResolverEtiquetaLecturaAutomonitoreo("MONITORING_RISK_STATUS", record.MonEstadoRiesgo);
+            record.MonEstadoContr = ResolverEtiquetaLecturaAutomonitoreo("MONITORING_CONTROL_STATUS", record.MonEstadoContr);
         }
         return ServiceResult<IReadOnlyList<AutomonitoreoDto>>.Ok(records);
     }
@@ -102,33 +130,76 @@ public sealed class MatricesRiesgosMonitoreoService : IMatricesRiesgosMonitoreoS
         if (error is not null) return ServiceResult<long>.BadRequest(error);
         dto.MonEstadoRiesgo = MatrizRiesgosCatalogoCanonico.ObtenerClavePersistente("MONITORING_RISK_STATUS", dto.MonEstadoRiesgo);
         dto.MonEstadoContr = MatrizRiesgosCatalogoCanonico.ObtenerClavePersistente("MONITORING_CONTROL_STATUS", dto.MonEstadoContr);
-        try { return ServiceResult<long>.Ok(await _repo.RegistrarAutomonitoreoAsync(dto, usuarioId, ip), "Automonitoreo registrado correctamente."); }
-        catch (InvalidOperationException ex) { return ServiceResult<long>.BadRequest(ex.Message); }
+        dto.MonResultado = TextoVisibleUtf8Normalizer.Normalizar(dto.MonResultado.Trim());
+        try
+        {
+            return ServiceResult<long>.Ok(await _repo.RegistrarAutomonitoreoAsync(dto, usuarioId, ip), "Automonitoreo registrado correctamente.");
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ServiceResult<long>.BadRequest(ex.Message);
+        }
+        catch (OracleException ex)
+        {
+            return MapearErrorOracle(ex, "registrar el automonitoreo", "Conflicto de integridad al registrar el automonitoreo.");
+        }
     }
 
     public async Task<ServiceResult<ResumenMatricesOperativoDto>> ObtenerResumenOperativoAsync() =>
         ServiceResult<ResumenMatricesOperativoDto>.Ok(await _repo.ObtenerResumenOperativoAsync());
 
-    private static string? ValidarAlerta(SenalAlertaGuardarDto dto)
+    internal static string ResolverEtiquetaLecturaAutomonitoreo(string catalogId, string? rawValue)
     {
+        if (string.IsNullOrWhiteSpace(rawValue)) return string.Empty;
+        string valor = TextoVisibleUtf8Normalizer.Normalizar(rawValue.Trim());
+        if (MatrizRiesgosCatalogoCanonico.EsValorValido(catalogId, valor))
+            return MatrizRiesgosCatalogoCanonico.ObtenerEtiqueta(catalogId, valor);
+        if (string.Equals(catalogId, "MONITORING_CONTROL_STATUS", StringComparison.Ordinal)
+            && string.Equals(valor, "REQUIERE_ACTUALIZACION", StringComparison.OrdinalIgnoreCase))
+            return MatrizRiesgosCatalogoCanonico.ObtenerEtiqueta("MONITORING_CONTROL_STATUS", "REQUIERE_ACTUALIZACIÓN");
+        if (string.Equals(valor, "PENDIENTE", StringComparison.OrdinalIgnoreCase))
+            return MatrizRiesgosCatalogoCanonico.ObtenerEtiquetaEstadoOperativo("PENDIENTE") ?? "Pendiente";
+        return valor;
+    }
+
+    private ServiceResult<long> MapearErrorOracle(OracleException ex, string operacion, string mensajeConflicto)
+    {
+        _logger?.LogError(ex, "Error Oracle ORA-{OracleNumber:D5} al {Operacion}.", ex.Number, operacion);
+        return ex.Number switch
+        {
+            1 => ServiceResult<long>.Conflict(mensajeConflicto),
+            12899 => ServiceResult<long>.BadRequest("Uno de los campos excede la longitud máxima permitida en base de datos."),
+            2290 => ServiceResult<long>.BadRequest("Uno de los valores enviados no cumple las restricciones institucionales permitidas."),
+            2291 => ServiceResult<long>.BadRequest("La evaluación o referencia asociada no existe o no se encuentra disponible."),
+            _ => throw ex
+        };
+    }
+
+    private static string? ValidarAlerta(SenalAlertaGuardarDto? dto)
+    {
+        if (dto is null) return "Los datos de la señal de alerta son obligatorios.";
         if (dto.AleEvaluacionId <= 0) return "La evaluación es obligatoria.";
         string codigo = dto.AleCodigo?.Trim() ?? string.Empty;
         string indicador = dto.AleIndicador?.Trim() ?? string.Empty;
         string estado = dto.AleEstado?.Trim() ?? string.Empty;
         if (codigo.Length is < 1 or > 50) return "El código de alerta debe contener entre 1 y 50 caracteres.";
-        if (indicador.Length is < 1 or > 150) return "El indicador debe contener entre 1 y 150 caracteres.";
+        if (TextoVisibleUtf8Normalizer.ContieneMojibake(codigo)) return "El código de alerta contiene caracteres de codificación inválidos.";
+        if (indicador.Length is < 1 or > IndicadorAlertaMaxLength) return $"El indicador debe contener entre 1 y {IndicadorAlertaMaxLength} caracteres.";
+        if (TextoVisibleUtf8Normalizer.ContieneMojibake(indicador)) return "El indicador contiene caracteres de codificación inválidos.";
         if (!EstadosAlerta.Contains(estado)) return "El estado de alerta debe ser ACTIVO o INACTIVO.";
         return null;
     }
 
-    private static string? ValidarAutomonitoreo(AutomonitoreoGuardarDto dto)
+    private static string? ValidarAutomonitoreo(AutomonitoreoGuardarDto? dto)
     {
+        if (dto is null) return "Los datos del automonitoreo son obligatorios.";
         if (dto.MonEvaluacionId <= 0) return "La evaluación es obligatoria.";
         if (string.IsNullOrWhiteSpace(dto.MonEstadoRiesgo) || dto.MonEstadoRiesgo.Trim().Length > 30) return "El estado de riesgo es obligatorio y no puede exceder 30 caracteres.";
         if (!MatrizRiesgosCatalogoCanonico.EsValorValido("MONITORING_RISK_STATUS", dto.MonEstadoRiesgo)) return "El estado del riesgo no pertenece al catálogo institucional.";
         if (string.IsNullOrWhiteSpace(dto.MonEstadoContr) || dto.MonEstadoContr.Trim().Length > 30) return "El estado de controles es obligatorio y no puede exceder 30 caracteres.";
         if (!MatrizRiesgosCatalogoCanonico.EsValorValido("MONITORING_CONTROL_STATUS", dto.MonEstadoContr)) return "El estado de controles no pertenece al catálogo institucional.";
         if (string.IsNullOrWhiteSpace(dto.MonResultado) || dto.MonResultado.Trim().Length > 1000) return "El resultado es obligatorio y no puede exceder 1000 caracteres.";
+        if (TextoVisibleUtf8Normalizer.ContieneMojibake(dto.MonResultado)) return "El resultado contiene caracteres de codificación inválidos.";
         return null;
     }
 }

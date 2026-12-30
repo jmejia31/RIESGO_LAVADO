@@ -101,6 +101,7 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
     return `${evaluacion.evaRiesgoId} ${this.obtenerEstadoEvaluacion(evaluacion)}`;
   }
 
+  readonly maxIndicadorLength = 2000;
   alertaCodigo = '';
   alertaIndicador = '';
   alertaEstado: 'ACTIVO' | 'INACTIVO' = 'ACTIVO';
@@ -169,7 +170,7 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
     if (this.evaluacionId > 0) this.cargarSeguimiento();
   }
 
-  cargarSeguimiento(): void {
+  cargarSeguimiento(preservarExitoGuardado = false): void {
     if (this.evaluacionId <= 0) return;
     const evaluacionId = this.evaluacionId;
     const requestId = ++this.seguimientoRequestId;
@@ -182,24 +183,24 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
           next: automonitoreos => {
             if (requestId !== this.seguimientoRequestId || evaluacionId !== this.evaluacionId) return;
             this.automonitoreos.set(automonitoreos.map(item => ({ ...item, monEstadoRiesgo: normalizarMojibakeVisibleUtf8(item.monEstadoRiesgo), monEstadoContr: normalizarMojibakeVisibleUtf8(item.monEstadoContr), monResultado: normalizarMojibakeVisibleUtf8(item.monResultado) })));
-            this.cargarBloque6(evaluacionId, requestId);
+            this.cargarBloque6(evaluacionId, requestId, preservarExitoGuardado);
           },
           error: error => {
             if (requestId === this.seguimientoRequestId && evaluacionId === this.evaluacionId) {
-              this.finalizarError(error, 'No se pudo cargar el automonitoreo.');
+              this.finalizarErrorRecarga(error, 'No se pudo cargar el automonitoreo.', preservarExitoGuardado);
             }
           }
         });
       },
       error: error => {
         if (requestId === this.seguimientoRequestId && evaluacionId === this.evaluacionId) {
-          this.finalizarError(error, 'No se pudieron cargar las señales de alerta.');
+          this.finalizarErrorRecarga(error, 'No se pudieron cargar las señales de alerta.', preservarExitoGuardado);
         }
       }
     });
   }
 
-  private cargarBloque6(evaluacionId = this.evaluacionId, requestId?: number): void {
+  private cargarBloque6(evaluacionId = this.evaluacionId, requestId?: number, preservarExitoGuardado = false): void {
     if (evaluacionId <= 0) return;
     const activeRequestId = requestId ?? ++this.seguimientoRequestId;
     this.service.obtenerBloque6(evaluacionId).subscribe({
@@ -221,7 +222,7 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
       },
       error: error => {
         if (activeRequestId === this.seguimientoRequestId && evaluacionId === this.evaluacionId) {
-          this.finalizarError(error, 'No se pudo cargar la información de monitoreo, controles y evidencias.');
+          this.finalizarErrorRecarga(error, 'No se pudo cargar la información de monitoreo, controles y evidencias.', preservarExitoGuardado);
         }
       }
     });
@@ -468,8 +469,12 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
       this.notificarError('Seleccione una evaluación y complete código e indicador de la alerta.');
       return;
     }
-    if (this.alertaCodigo.trim().length > 50 || this.alertaIndicador.trim().length > 150) {
-      this.notificarError('Revise las longitudes máximas permitidas de la alerta.');
+    if (this.alertaCodigo.trim().length > 50) {
+      this.notificarError('El código de alerta no puede exceder 50 caracteres.');
+      return;
+    }
+    if (this.alertaIndicador.trim().length > this.maxIndicadorLength) {
+      this.notificarError(`El indicador debe contener entre 1 y ${this.maxIndicadorLength} caracteres.`);
       return;
     }
 
@@ -492,14 +497,15 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
       next: () => {
         this.guardando.set(false);
         this.persisted.emit();
+        this.sync.notifyChange('monitoreo', evaluacionId);
         if (evaluacionId !== this.evaluacionId) return;
         this.alertaCodigo = '';
         this.alertaIndicador = '';
         this.alertaEstado = 'ACTIVO';
         this.notificarExito('Señal de alerta registrada correctamente.');
         this.cerrarModalAlertaForzado();
-        this.cargarSeguimiento();
-        this.cargarResumen();
+        this.cargarSeguimiento(true);
+        if (!this.evaluacionIdInicial) this.cargarResumen();
       },
       error: error => {
         this.guardando.set(false);
@@ -524,10 +530,11 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
       next: () => {
         this.guardando.set(false);
         this.persisted.emit();
+        this.sync.notifyChange('monitoreo', evaluacionId);
         if (evaluacionId !== this.evaluacionId) return;
         this.notificarExito(`Alerta ${nuevoEstado === 'ACTIVO' ? 'activada' : 'inactivada'} correctamente.`);
-        this.cargarSeguimiento();
-        this.cargarResumen();
+        this.cargarSeguimiento(true);
+        if (!this.evaluacionIdInicial) this.cargarResumen();
       },
       error: error => {
         this.guardando.set(false);
@@ -577,8 +584,8 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
         this.monResultado = '';
         this.notificarExito('Automonitoreo registrado correctamente.');
         this.cerrarModalAutomonitoreoForzado();
-        this.cargarSeguimiento();
-        this.cargarResumen();
+        this.cargarSeguimiento(true);
+        if (!this.evaluacionIdInicial) this.cargarResumen();
       },
       error: error => {
         this.guardando.set(false);
@@ -589,6 +596,16 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
 
   private finalizarError(error: unknown, mensaje: string): void {
     this.cargando.set(false);
+    this.notificarError(this.mensajeError(error, mensaje));
+  }
+
+  private finalizarErrorRecarga(error: unknown, mensaje: string, preservarExitoGuardado: boolean): void {
+    this.cargando.set(false);
+    if (preservarExitoGuardado) {
+      this.error.set('El registro se guardó correctamente, pero no se pudo actualizar la consulta de seguimiento en este momento. No reintente el guardado para evitar duplicados.');
+      this.cdr.markForCheck();
+      return;
+    }
     this.notificarError(this.mensajeError(error, mensaje));
   }
 
@@ -637,7 +654,7 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
       && this.alertaCodigo.trim().length > 0
       && this.alertaCodigo.trim().length <= 50
       && this.alertaIndicador.trim().length > 0
-      && this.alertaIndicador.trim().length <= 150;
+      && this.alertaIndicador.trim().length <= this.maxIndicadorLength;
   }
 
   automonitoreoFormularioValido(): boolean {

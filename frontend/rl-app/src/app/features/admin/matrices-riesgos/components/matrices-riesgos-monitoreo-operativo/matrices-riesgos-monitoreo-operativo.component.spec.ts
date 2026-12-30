@@ -316,12 +316,56 @@ describe('MatricesRiesgosMonitoreoOperativoComponent', () => {
     component.alertaCodigo = 'A'.repeat(51);
     component.alertaIndicador = 'Indicador';
     component.crearAlerta();
-    expect(component.error()).toBe('Revise las longitudes máximas permitidas de la alerta.');
+    expect(component.error()).toBe('El código de alerta no puede exceder 50 caracteres.');
 
     component.alertaCodigo = 'ALE-01';
-    component.alertaIndicador = 'I'.repeat(151);
+    component.alertaIndicador = 'I'.repeat(2001);
     component.crearAlerta();
-    expect(component.error()).toBe('Revise las longitudes máximas permitidas de la alerta.');
+    expect(component.error()).toBe('El indicador debe contener entre 1 y 2000 caracteres.');
+  });
+
+  it('admite indicadores Unicode extensos de hasta 2000 caracteres y sincroniza el módulo sin F5 al crear o cambiar estado', async () => {
+    const sync = TestBed.inject(MatricesRiesgosSyncService);
+    const syncSpy = vi.spyOn(sync, 'notifyChange');
+    const persistedSpy = vi.spyOn(component.persisted, 'emit');
+
+    component.seleccionarEvaluacion(20);
+    const prefijo = 'Señal institucional LA/FT: verificación, diseño y actualización.\n';
+    const indicadorExtenso = prefijo + 'á'.repeat(2000 - prefijo.length);
+    component.alertaCodigo = 'RO001-SA-001';
+    component.alertaIndicador = indicadorExtenso;
+    component.alertaEstado = 'ACTIVO';
+
+    expect(component.alertaFormularioValido()).toBe(true);
+    await component.crearAlerta();
+
+    expect(service['crearAlerta']).toHaveBeenCalledWith({
+      aleEvaluacionId: 20,
+      aleCodigo: 'RO001-SA-001',
+      aleIndicador: indicadorExtenso,
+      aleEstado: 'ACTIVO'
+    });
+    expect(persistedSpy).toHaveBeenCalled();
+    expect(syncSpy).toHaveBeenCalledWith('monitoreo', 20);
+
+    syncSpy.mockClear();
+    await component.cambiarEstado(alertaActiva);
+    expect(syncSpy).toHaveBeenCalledWith('monitoreo', 20);
+  });
+
+  it('diferencia el guardado exitoso del automonitoreo de un fallo posterior en la consulta de seguimiento para evitar duplicados por reintento', async () => {
+    component.seleccionarEvaluacion(20);
+    service['listarAutomonitoreo'].mockReturnValueOnce(throwError(() => ({ status: 500, error: { mensaje: 'Error interno temporal' } })));
+    component.monEstadoRiesgo = 'NUEVO';
+    component.monEstadoControles = 'SE_MANTIENE';
+    component.monResultado = 'Seguimiento institucional validado.';
+
+    await component.registrarAutomonitoreo();
+
+    expect(service['registrarAutomonitoreo']).toHaveBeenCalledTimes(1);
+    expect(component.modalAutomonitoreoAbierto()).toBe(false);
+    expect(component.mensaje()).toBe('Automonitoreo registrado correctamente.');
+    expect(component.error()).toContain('No reintente el guardado para evitar duplicados');
   });
 
   it('usa notificación institucional y no pinta un banner inline para errores operativos', async () => {

@@ -92,13 +92,14 @@ public sealed class MatricesRiesgosMonitoreoRepository : IMatricesRiesgosMonitor
             cmd.Parameters.Add(new OracleParameter("id", id));
             cmd.Parameters.Add(new OracleParameter("evaluacionId", dto.AleEvaluacionId));
             cmd.Parameters.Add(new OracleParameter("codigo", codigo));
-            cmd.Parameters.Add(new OracleParameter("indicador", dto.AleIndicador.Trim()));
+            string indicador = TextoVisibleUtf8Normalizer.Normalizar(dto.AleIndicador.Trim());
+            cmd.Parameters.Add(new OracleParameter("indicador", indicador));
             cmd.Parameters.Add(new OracleParameter("estado", estado));
             cmd.Parameters.Add(new OracleParameter("estadoFecha", estado));
             await cmd.ExecuteNonQueryAsync();
 
             await _auditoria.RegistrarAsync(conn, tx, "RL_MR_SENALES_ALERTA", id.ToString(), "INSERT",
-                null, JsonSerializer.Serialize(new { dto.AleEvaluacionId, Codigo = codigo, dto.AleIndicador, Estado = estado }),
+                null, JsonSerializer.Serialize(new { dto.AleEvaluacionId, Codigo = codigo, AleIndicador = indicador, Estado = estado }),
                 usuarioId, null, ip, Modulo);
             await tx.CommitAsync();
             return id;
