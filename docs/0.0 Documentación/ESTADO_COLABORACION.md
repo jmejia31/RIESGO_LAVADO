@@ -1,3 +1,15 @@
+# ESTADO VIGENTE — ANTIG — P16 Corrección de Sincronización `evaVersionRow` Certificada (2026-12-30 01:52 -06:00)
+
+- **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`** *(no cerrado ni certificado; pendiente de validación visual/funcional y aprobación expresa de `jmejia31`)*. Rama `desarrollo`.
+- **Respaldo remoto verificado:** `backup/desarrollo-pre-p16-sync-evaluacion-20261230` → `09156e887482c4fecca4e4fcc388cbaa0d97f74a`.
+- **Entrega certificada (`SOURCE_CODE_SHA = 7043e6f562e8dbd5b2b78c774811bc4135f44d6b`):**
+  - **Quality Gate en GitHub Actions:** [52703205072](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52703205072) — **`completed / success` (`58/58 PASS, 0 FAIL`)**.
+  - `refrescarProyeccionEvaluacion()` en `matrices-riesgos.component.ts` sincroniza ahora `evaVersionRow` y los resultados calculados del servidor tras operaciones secundarias (controles, efectividad, planes, monitoreo) en la propia sesión, sin sobrescribir cambios locales en pantalla y conservando íntegra la concurrencia optimista (`409`) ante modificaciones externas reales.
+  - Pruebas focalizadas: `matrices-riesgos.component.concurrency-sync.spec.ts` **`2/2 PASS`**, ESLint **`0` errores**. Oracle `HIHSS` y Evaluación #116 intactos.
+- **Punto de continuación:** Recargar/compilar el frontend desde `origin/desarrollo` (`7043e6f5`) para que `jmejia31` continúe la UAT sobre la Evaluación #116 (`MR01 v1`) guardando repetidamente a través de los seis bloques sin falsos avisos de conflicto.
+
+---
+
 # ESTADO VIGENTE — ANTIG — P16 Auditoría y Corrección de Validaciones Dinámicas (`VD-01`..`VD-30`) Certificada (2026-12-30 00:14 -06:00)
 
 - **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`** *(no cerrado ni certificado; pendiente de validación visual/funcional y aprobación expresa de `jmejia31`)*. Rama `desarrollo`.
