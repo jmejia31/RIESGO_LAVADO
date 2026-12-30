@@ -1,3 +1,19 @@
+# ESTADO VIGENTE — ANTIG — Bloques A (PDF/Excel) y B (Activar/Inactivar Automonitoreos) Certificados en Quality Gate (2026-12-30 09:14 -06:00)
+
+- **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`** *(certificación visual y funcional definitiva reservada al propietario `jmejia31`)*. Rama `desarrollo`.
+- **Respaldo GitHub verificado:** `backup/desarrollo-pre-cierre-reportes-automonitoreo-20261230` → `4603699c44a1b6a08f6cf06dc2fe771ee846bb94`.
+- **Respaldo y verificación Oracle `HIHSS / RIESGO_LAVADO`:**
+  - Respaldo recuperable completo (fuera de Git): `database_custodia_local/Respaldos/BloqueB-MonActivo-HIHSS-20261230/respaldo_pre_mon_activo_hihss_20261230.txt` (`SHA-256: 7D90959E06ABFAB350B27FD325F2E708C45964B5B3E56826F7FA7B99A916CF7B`).
+  - `MON_ACTIVO NUMBER(1) DEFAULT 1 NOT NULL` y `CK_RL_MR_MON_ACT` (`ENABLED` y `VALIDATED`, `MON_ACTIVO IN (0, 1)`) verificados en `HIHSS` (DDL aplicado previamente por el propietario; `0` DDL/`0` DML por el agente; `4/4` históricos de `EVA_ID=116` intactos con `MON_ACTIVO=1`; `INVALID_MR_OBJECTS=0`).
+- **Entrega técnica (`SOURCE_CODE_SHA = c41b320562f8f2bea2cdc13c3c3e3224c384b3c2`):**
+  - **Quality Gate en GitHub Actions:** [52773895684](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52773895684) — **`completed / success` (`58/58 PASS, 0 FAIL`)**.
+  - **Bloque A (PDF/Excel):** `4c493689` (`52765087179` — `58/58 PASS`) preservado intacto y extendido con `Estado administrativo` (`Activo`/`Inactivo`) en PDF y Excel.
+  - **Bloque B (Activar/Inactivar Automonitoreos):** endpoint `PUT /api/matrices-riesgos/monitoreo/automonitoreo/{id}/estado` con autorización por módulo 10, validación de pertenencia, `FOR UPDATE`, auditoría antes/después en `RL_AUDITORIA`, UI icon-only con confirmación institucional y sincronización sin F5.
+  - Pruebas focalizadas: Backend **`54/54 PASS`**, Frontend **`38/38 PASS`**, ESLint **`0` errores**.
+- **Punto de continuación:** Reiniciar/actualizar backend y frontend desde `origin/desarrollo` (`c41b3205`) para la validación visual y operativa final del propietario (`jmejia31`) sobre Evaluación `#116`.
+
+---
+
 # ESTADO VIGENTE — ANTIG — Bloque A (PDF/Excel) Certificado en Quality Gate; Bloque B (`MON_ACTIVO`) en Espera de Autorización DDL (2026-12-30 08:24 -06:00)
 
 - **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`**. Rama `desarrollo`.
