@@ -143,6 +143,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
   private suscripcionConsolidado: Subscription | null = null;
   private suscripcionExportacionConsolidado: Subscription | null = null;
   private secuenciaCargaEvaluaciones = 0;
+  private secuenciaSyncConcurrencia = 0;
   private secuenciaCargaFamilias = 0;
   private secuenciaCargaConsolidado = 0;
   private familiasContextoCargado: string | null = null;
@@ -2951,6 +2952,7 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
     this.controlesVinculadosRevision.update(value => value + 1);
     const evaluationId = this.evaluacionSeleccionada()?.evaId;
     if (!evaluationId) return;
+    this.sincronizarTokenConcurrenciaEvaluacion(evaluationId);
     this.cargarBloque6Edicion(evaluationId);
     this.sync.notifyChange('controles', evaluationId);
     this.cargandoProyeccionEvaluacion.set(true);
@@ -2968,6 +2970,36 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
       error: error => {
         this.cargandoProyeccionEvaluacion.set(false);
         this.mostrarError(this.obtenerMensajeError(error, 'Los datos se guardaron, pero no se pudo refrescar la proyección institucional.'));
+      }
+    });
+  }
+
+  /**
+   * Sincroniza el token de concurrencia optimista (evaVersionRow) y los metadatos
+   * calculados confirmados por el servidor tras operaciones secundarias ejecutadas
+   * por la propia sesión (controles, efectividad, mitigación o monitoreo), sin
+   * sobrescribir las respuestas editadas ni los borradores de observaciones en pantalla.
+   */
+  private sincronizarTokenConcurrenciaEvaluacion(evaluationId: number): void {
+    const obtener = this.service.obtenerEvaluacion;
+    if (typeof obtener !== 'function') return;
+    const solicitudId = ++this.secuenciaSyncConcurrencia;
+    obtener.call(this.service, evaluationId).subscribe({
+      next: detalle => {
+        if (solicitudId !== this.secuenciaSyncConcurrencia) return;
+        const actual = this.evaluacionSeleccionada();
+        if (!actual || actual.evaId !== evaluationId) return;
+        this.evaluacionSeleccionada.set({
+          ...actual,
+          evaVersionRow: detalle.evaVersionRow,
+          evaDataCalcJson: detalle.evaDataCalcJson,
+          evaVri: detalle.evaVri,
+          evaVrr: detalle.evaVrr,
+          evaEstado: detalle.evaEstado
+        });
+      },
+      error: () => {
+        // Conserva el estado actual en pantalla sin descartar cambios del usuario.
       }
     });
   }
@@ -3749,6 +3781,12 @@ export class MatricesRiesgosComponent implements OnInit, OnDestroy {
 
               this.evaluacionSeleccionada.set(detallePersistido);
               this.respuestas.set(this.parsearRespuestas(detallePersistido.evaDataJson));
+              this.observacionAreaDraft.set(undefined);
+              this.observacionUgrDraft.set(undefined);
+              this.cambiosSinGuardar.set(false);
+              if (dto.actualizarObservacionesArea || dto.actualizarObservacionesUgr) {
+                this.cargarBloque6Edicion(detallePersistido.evaId);
+              }
               this.mostrarMensaje('Los cambios de la evaluación se guardaron y verificaron correctamente.');
               this.cargarEvaluaciones();
             },
