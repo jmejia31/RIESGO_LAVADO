@@ -71,6 +71,11 @@ public sealed class MatricesRiesgosMonitoreoController : ControllerBase
     public async Task<IActionResult> ActualizarAutomonitoreo(long id, [FromBody] AutomonitoreoGuardarDto dto) =>
         Responder(await _service.ActualizarAutomonitoreoAsync(id, dto, UsuarioId(), Ip()));
 
+    [HttpPut("automonitoreo/{id:long}/estado")]
+    [AuditRequired("Cambio de estado administrativo de automonitoreo")]
+    public async Task<IActionResult> CambiarEstadoAutomonitoreo(long id, [FromBody] AutomonitoreoEstadoDto dto) =>
+        Responder(await _service.CambiarEstadoAutomonitoreoAsync(id, dto, UsuarioId(), Ip()));
+
     [HttpGet("resumen")]
     public async Task<IActionResult> ObtenerResumen() => Responder(await _service.ObtenerResumenOperativoAsync());
 

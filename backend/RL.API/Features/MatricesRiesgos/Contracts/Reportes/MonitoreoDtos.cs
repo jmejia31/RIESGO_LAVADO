@@ -34,6 +34,13 @@ public sealed class AutomonitoreoDto
     public DateTime MonFecha { get; set; }
     public string? MonObservacionesArea { get; set; }
     public string? MonObservacionesUgr { get; set; }
+    public bool MonActivo { get; set; } = true;
+}
+
+public sealed class AutomonitoreoEstadoDto
+{
+    public long EvaluacionId { get; set; }
+    public bool Activo { get; set; }
 }
 
 public sealed class MatrizBloque6Dto

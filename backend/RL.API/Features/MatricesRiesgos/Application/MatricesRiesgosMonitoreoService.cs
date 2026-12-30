@@ -19,6 +19,7 @@ public interface IMatricesRiesgosMonitoreoService
     Task<ServiceResult> ActualizarMonitoreoControlAsync(long controlId, ControlMonitoreoActualizarDto dto, long usuarioId, string? ip);
     Task<ServiceResult<long>> RegistrarAutomonitoreoAsync(AutomonitoreoGuardarDto dto, long usuarioId, string? ip);
     Task<ServiceResult> ActualizarAutomonitoreoAsync(long monId, AutomonitoreoGuardarDto dto, long usuarioId, string? ip);
+    Task<ServiceResult> CambiarEstadoAutomonitoreoAsync(long monId, AutomonitoreoEstadoDto dto, long usuarioId, string? ip);
     Task<ServiceResult<ResumenMatricesOperativoDto>> ObtenerResumenOperativoAsync();
 }
 
@@ -191,6 +192,28 @@ public sealed class MatricesRiesgosMonitoreoService : IMatricesRiesgosMonitoreoS
         catch (OracleException ex)
         {
             var mapped = MapearErrorOracle(ex, "actualizar el automonitoreo", "Conflicto de integridad al actualizar el automonitoreo.");
+            return new ServiceResult(false, mapped.Message, mapped.StatusCode);
+        }
+    }
+
+    public async Task<ServiceResult> CambiarEstadoAutomonitoreoAsync(long monId, AutomonitoreoEstadoDto dto, long usuarioId, string? ip)
+    {
+        if (monId <= 0) return ServiceResult.BadRequest("El ID del automonitoreo es obligatorio.");
+        if (dto is null || dto.EvaluacionId <= 0) return ServiceResult.BadRequest("La evaluación es obligatoria.");
+        try
+        {
+            bool actualizado = await _repo.CambiarEstadoAutomonitoreoAsync(monId, dto.EvaluacionId, dto.Activo, usuarioId, ip);
+            return actualizado
+                ? ServiceResult.Ok(dto.Activo ? "Automonitoreo activado correctamente." : "Automonitoreo inactivado correctamente.")
+                : ServiceResult.NotFound("El registro de automonitoreo no existe.");
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ServiceResult.BadRequest(ex.Message);
+        }
+        catch (OracleException ex)
+        {
+            var mapped = MapearErrorOracle(ex, "cambiar el estado del automonitoreo", "Conflicto de integridad al cambiar el estado del automonitoreo.");
             return new ServiceResult(false, mapped.Message, mapped.StatusCode);
         }
     }

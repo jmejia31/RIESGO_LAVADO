@@ -151,7 +151,7 @@ public sealed class MatricesRiesgosReportExportBloqueATests
                 {
                     MonId = 7, MonEvaluacionId = 116, MonEstadoRiesgo = "MITIGADO",
                     MonEstadoContr = "NO_SE_MANTIENE", MonResultado = "Seguimiento operativo",
-                    MonUsrId = 4, MonFecha = new DateTime(2026, 12, 30, 2, 40, 0)
+                    MonUsrId = 4, MonFecha = new DateTime(2026, 12, 30, 2, 40, 0), MonActivo = false
                 }
             ]
         };
@@ -176,6 +176,9 @@ public sealed class MatricesRiesgosReportExportBloqueATests
         Assert.Contains("Requiere actualización", excelXml);
         Assert.Contains("Pendiente", excelXml);
         Assert.Contains("Nuevo", excelXml);
+        Assert.Contains("Estado administrativo", excelXml);
+        Assert.Contains("Activo", excelXml);
+        Assert.Contains("Inactivo", excelXml);
         Assert.Contains("segmento_140", excelXml);
         Assert.Contains("detalle_140", excelXml);
         Assert.DoesNotContain("NO_SE_MANTIENE", excelXml);

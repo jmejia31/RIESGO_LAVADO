@@ -211,6 +211,42 @@ public sealed class MatricesRiesgosMonitoreoServiceTests
     }
 
     [Fact]
+    public async Task CambiarEstadoAutomonitoreoAsync_ActivaInactivaValidaPertenenciaYNotFound()
+    {
+        var repo = new FakeMonitoreoRepository();
+        var service = new MatricesRiesgosMonitoreoService(repo);
+
+        var inactivar = await service.CambiarEstadoAutomonitoreoAsync(
+            6, new AutomonitoreoEstadoDto { EvaluacionId = 116, Activo = false }, 4, "127.0.0.1");
+        Assert.True(inactivar.Success);
+        Assert.Equal(6, repo.UltimoMonIdEstado);
+        Assert.False(repo.UltimoMonActivo);
+
+        var activar = await service.CambiarEstadoAutomonitoreoAsync(
+            6, new AutomonitoreoEstadoDto { EvaluacionId = 116, Activo = true }, 4, "127.0.0.1");
+        Assert.True(activar.Success);
+        Assert.True(repo.UltimoMonActivo);
+
+        var invalido = await service.CambiarEstadoAutomonitoreoAsync(
+            0, new AutomonitoreoEstadoDto { EvaluacionId = 116, Activo = false }, 4, "127.0.0.1");
+        Assert.False(invalido.Success);
+        Assert.Equal(400, invalido.StatusCode);
+
+        repo.ExcepcionEstadoAutomonitoreo = new InvalidOperationException("El registro de automonitoreo no pertenece a la evaluación indicada.");
+        var otraEval = await service.CambiarEstadoAutomonitoreoAsync(
+            6, new AutomonitoreoEstadoDto { EvaluacionId = 999, Activo = false }, 4, "127.0.0.1");
+        Assert.False(otraEval.Success);
+        Assert.Equal(400, otraEval.StatusCode);
+
+        repo.ExcepcionEstadoAutomonitoreo = null;
+        repo.CambiarEstadoAutomonitoreoResultado = false;
+        var notFound = await service.CambiarEstadoAutomonitoreoAsync(
+            999, new AutomonitoreoEstadoDto { EvaluacionId = 116, Activo = false }, 4, "127.0.0.1");
+        Assert.False(notFound.Success);
+        Assert.Equal(404, notFound.StatusCode);
+    }
+
+    [Fact]
     public async Task ActualizarAlertaAsync_Valida2000CaracteresYNotFound()
     {
         var repo = new FakeMonitoreoRepository();
@@ -247,9 +283,13 @@ public sealed class MatricesRiesgosMonitoreoServiceTests
         public string? UltimoResultadoPersistido { get; private set; }
         public long? UltimaAlertaIdActualizada { get; private set; }
         public long? UltimoMonIdActualizado { get; private set; }
+        public long? UltimoMonIdEstado { get; private set; }
+        public bool? UltimoMonActivo { get; private set; }
         public bool ActualizarAlertaResultado { get; set; } = true;
         public bool ActualizarAutomonitoreoResultado { get; set; } = true;
+        public bool CambiarEstadoAutomonitoreoResultado { get; set; } = true;
         public Exception? ExcepcionCrearAlerta { get; init; }
+        public Exception? ExcepcionEstadoAutomonitoreo { get; set; }
         public List<AutomonitoreoDto> Automonitoreos { get; init; } = [];
 
         public Task<IReadOnlyList<SenalAlertaDto>> ListarAlertasAsync(long evaluacionId) =>
@@ -296,6 +336,14 @@ public sealed class MatricesRiesgosMonitoreoServiceTests
             UltimoMonIdActualizado = monId;
             UltimoResultadoPersistido = dto.MonResultado;
             return Task.FromResult(ActualizarAutomonitoreoResultado);
+        }
+
+        public Task<bool> CambiarEstadoAutomonitoreoAsync(long monId, long evaluacionId, bool activo, long usuarioId, string? ip)
+        {
+            if (ExcepcionEstadoAutomonitoreo is not null) throw ExcepcionEstadoAutomonitoreo;
+            UltimoMonIdEstado = monId;
+            UltimoMonActivo = activo;
+            return Task.FromResult(CambiarEstadoAutomonitoreoResultado);
         }
 
         public Task<ResumenMatricesOperativoDto> ObtenerResumenOperativoAsync() =>

@@ -80,7 +80,8 @@ describe('MatricesRiesgosMonitoreoOperativoComponent', () => {
       actualizarAlerta: vi.fn().mockReturnValue(of({ success: true, mensaje: 'Señal de alerta actualizada correctamente.' })),
       cambiarEstadoAlerta: vi.fn().mockReturnValue(of({ success: true })),
       registrarAutomonitoreo: vi.fn().mockReturnValue(of(13)),
-      actualizarAutomonitoreo: vi.fn().mockReturnValue(of({ success: true, mensaje: 'Automonitoreo actualizado correctamente.' }))
+      actualizarAutomonitoreo: vi.fn().mockReturnValue(of({ success: true, mensaje: 'Automonitoreo actualizado correctamente.' })),
+      cambiarEstadoAutomonitoreo: vi.fn().mockReturnValue(of({ success: true, mensaje: 'Estado actualizado.' }))
     };
     await TestBed.configureTestingModule({
       imports: [MatricesRiesgosMonitoreoOperativoComponent],
@@ -420,6 +421,30 @@ describe('MatricesRiesgosMonitoreoOperativoComponent', () => {
       monEstadoContr: 'REQUIERE_ACTUALIZACIÓN',
       monResultado: resultado2000
     });
+    expect(syncSpy).toHaveBeenCalledWith('monitoreo', 20);
+  });
+
+  it('permite inactivar y activar un automonitoreo con confirmación institucional y sincronización sin F5', async () => {
+    const sync = TestBed.inject(MatricesRiesgosSyncService);
+    const syncSpy = vi.spyOn(sync, 'notifyChange');
+    const monActivo = {
+      monId: 6, monEvaluacionId: 20, monEstadoRiesgo: 'Nuevo', monEstadoContr: 'Requiere actualización',
+      monResultado: 'Seguimiento vigente', monUsrId: 4, monFecha: '2026-12-30T02:38:32Z', monActivo: true
+    };
+    const monInactivo = { ...monActivo, monActivo: false };
+    service['listarAutomonitoreo'].mockReturnValueOnce(of([monActivo]));
+    component.seleccionarEvaluacion(20);
+
+    expect(component.etiquetaEstadoAdministrativoAutomonitoreo(monActivo)).toBe('Activo');
+    await component.cambiarEstadoAutomonitoreo(monActivo);
+    expect(service['cambiarEstadoAutomonitoreo']).toHaveBeenCalledWith(6, 20, false);
+    expect(syncSpy).toHaveBeenCalledWith('monitoreo', 20);
+
+    syncSpy.mockClear();
+    component.automonitoreos.set([monInactivo]);
+    expect(component.etiquetaEstadoAdministrativoAutomonitoreo(monInactivo)).toBe('Inactivo');
+    await component.cambiarEstadoAutomonitoreo(monInactivo);
+    expect(service['cambiarEstadoAutomonitoreo']).toHaveBeenCalledWith(6, 20, true);
     expect(syncSpy).toHaveBeenCalledWith('monitoreo', 20);
   });
 

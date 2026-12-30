@@ -21,6 +21,7 @@ public interface IMatricesRiesgosMonitoreoRepository
     Task<bool> ActualizarMonitoreoControlAsync(long controlId, long evaluacionId, string? estado, decimal? efectividad, long usuarioId, string? ip);
     Task<long> RegistrarAutomonitoreoAsync(AutomonitoreoGuardarDto dto, long usuarioId, string? ip);
     Task<bool> ActualizarAutomonitoreoAsync(long monId, AutomonitoreoGuardarDto dto, long usuarioId, string? ip) => Task.FromResult(false);
+    Task<bool> CambiarEstadoAutomonitoreoAsync(long monId, long evaluacionId, bool activo, long usuarioId, string? ip) => Task.FromResult(false);
     Task<ResumenMatricesOperativoDto> ObtenerResumenOperativoAsync();
 }
 
@@ -228,7 +229,7 @@ public sealed class MatricesRiesgosMonitoreoRepository : IMatricesRiesgosMonitor
         const string sql = @"
             SELECT MON_ID, MON_EVALUACION_ID, MON_ESTADO_RIESGO, MON_ESTADO_CONTR,
                    MON_RESULTADO, MON_USR_ID, MON_FECHA,
-                   MON_OBSERVACIONES_AREA, MON_OBSERVACIONES_UGR
+                   MON_OBSERVACIONES_AREA, MON_OBSERVACIONES_UGR, NVL(MON_ACTIVO, 1)
               FROM RL_MR_AUTOMONITOREO
              WHERE MON_EVALUACION_ID = :evaluacionId
              ORDER BY MON_FECHA DESC, MON_ID DESC";
@@ -246,7 +247,8 @@ public sealed class MatricesRiesgosMonitoreoRepository : IMatricesRiesgosMonitor
                 MonResultado = TextoVisibleUtf8Normalizer.Normalizar(reader.GetString(4)),
                 MonUsrId = reader.GetInt64(5), MonFecha = reader.GetDateTime(6),
                 MonObservacionesArea = reader.IsDBNull(7) ? null : TextoVisibleUtf8Normalizer.Normalizar(reader.GetString(7)),
-                MonObservacionesUgr = reader.IsDBNull(8) ? null : TextoVisibleUtf8Normalizer.Normalizar(reader.GetString(8))
+                MonObservacionesUgr = reader.IsDBNull(8) ? null : TextoVisibleUtf8Normalizer.Normalizar(reader.GetString(8)),
+                MonActivo = reader.GetInt32(9) == 1
             });
         }
         return lista;
@@ -256,7 +258,7 @@ public sealed class MatricesRiesgosMonitoreoRepository : IMatricesRiesgosMonitor
     {
         var alertas = await ListarAlertasAsync(evaluacionId);
         var automonitoreos = await ListarAutomonitoreoAsync(evaluacionId);
-        var ultimo = automonitoreos.FirstOrDefault();
+        var ultimo = automonitoreos.FirstOrDefault(a => a.MonActivo);
         var controles = new Dictionary<long, (string tipo, string descripcion, string? estado, decimal? efectividad, List<EvidenciaMatrizDto> evidencias)>();
         await using var conn = _db.CreateConnection();
         await conn.OpenAsync();
@@ -571,6 +573,49 @@ public sealed class MatricesRiesgosMonitoreoRepository : IMatricesRiesgosMonitor
         catch { await tx.RollbackAsync(); throw; }
     }
 
+    public async Task<bool> CambiarEstadoAutomonitoreoAsync(long monId, long evaluacionId, bool activo, long usuarioId, string? ip)
+    {
+        await using var conn = _db.CreateConnection();
+        await conn.OpenAsync();
+        await using var tx = conn.BeginTransaction();
+        try
+        {
+            await ExigirUsuarioAsync(conn, tx, usuarioId);
+            long evalIdActual;
+            bool activoAnterior;
+            await using (var read = Comando(@"
+                SELECT MON_EVALUACION_ID, NVL(MON_ACTIVO, 1)
+                  FROM RL_MR_AUTOMONITOREO
+                 WHERE MON_ID = :id
+                   FOR UPDATE", conn, tx))
+            {
+                read.Parameters.Add(new OracleParameter("id", monId));
+                await using var reader = await read.ExecuteReaderAsync();
+                if (!await reader.ReadAsync()) { await tx.RollbackAsync(); return false; }
+                evalIdActual = reader.GetInt64(0);
+                activoAnterior = reader.GetInt32(1) == 1;
+            }
+
+            if (evalIdActual != evaluacionId)
+                throw new InvalidOperationException("El registro de automonitoreo no pertenece a la evaluación indicada.");
+
+            await using (var update = Comando("UPDATE RL_MR_AUTOMONITOREO SET MON_ACTIVO = :activo WHERE MON_ID = :id", conn, tx))
+            {
+                update.Parameters.Add(new OracleParameter("activo", activo ? 1 : 0));
+                update.Parameters.Add(new OracleParameter("id", monId));
+                await update.ExecuteNonQueryAsync();
+            }
+
+            await _auditoria.RegistrarAsync(conn, tx, "RL_MR_AUTOMONITOREO", monId.ToString(), "UPDATE",
+                JsonSerializer.Serialize(new { MonActivo = activoAnterior }),
+                JsonSerializer.Serialize(new { MonActivo = activo }),
+                usuarioId, null, ip, Modulo);
+            await tx.CommitAsync();
+            return true;
+        }
+        catch { await tx.RollbackAsync(); throw; }
+    }
+
     public async Task<ResumenMatricesOperativoDto> ObtenerResumenOperativoAsync()
     {
         await using var conn = _db.CreateConnection();
@@ -586,7 +631,7 @@ public sealed class MatricesRiesgosMonitoreoRepository : IMatricesRiesgosMonitor
               (SELECT COUNT(*) FROM RL_MR_PLANES WHERE UPPER(PLA_ESTADO) IN ('PENDIENTE','EN_PROCESO','VENCIDO')) PLANES_ABIERTOS,
               (SELECT COUNT(*) FROM RL_MR_ACTIVIDADES
                 WHERE ACT_FECHA_FIN < TRUNC(SYSDATE) AND UPPER(ACT_ESTADO) NOT IN ('CERRADA','COMPLETADA','FINALIZADA')) ACTIVIDADES_VENCIDAS,
-              (SELECT COUNT(*) FROM RL_MR_AUTOMONITOREO WHERE MON_FECHA >= SYSDATE - 30) MONITOREOS_30
+              (SELECT COUNT(*) FROM RL_MR_AUTOMONITOREO WHERE MON_FECHA >= SYSDATE - 30 AND NVL(MON_ACTIVO, 1) = 1) MONITOREOS_30
             FROM DUAL";
         await using var cmd = Comando(sql, conn);
         await using var reader = await cmd.ExecuteReaderAsync();

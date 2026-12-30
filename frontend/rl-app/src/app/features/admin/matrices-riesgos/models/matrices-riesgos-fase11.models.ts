@@ -110,6 +110,7 @@ export interface AutomonitoreoDto {
   monFecha: string;
   monObservacionesArea?: string | null;
   monObservacionesUgr?: string | null;
+  monActivo?: boolean;
 }
 
 export interface ControlMonitoreoMatrizDto {

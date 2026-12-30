@@ -329,6 +329,14 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
     return canonicalOperationalStatusLabel(value) ?? 'Etiqueta no disponible';
   }
 
+  esAutomonitoreoActivo(item: AutomonitoreoDto): boolean {
+    return item.monActivo !== false;
+  }
+
+  etiquetaEstadoAdministrativoAutomonitoreo(item: AutomonitoreoDto): string {
+    return this.esAutomonitoreoActivo(item) ? 'Activo' : 'Inactivo';
+  }
+
   controlesDeTipo(controles: ControlMonitoreoMatrizDto[], tipo: string): ControlMonitoreoMatrizDto[] {
     return controles.filter(control => control.tipo === tipo);
   }
@@ -639,6 +647,39 @@ export class MatricesRiesgosMonitoreoOperativoComponent implements OnChanges, On
         this.guardando.set(false);
         if (evaluacionId === this.evaluacionId) {
           this.notificarError(this.mensajeError(error, editandoId ? 'No se pudo actualizar el automonitoreo.' : 'No se pudo registrar el automonitoreo.'));
+        }
+      }
+    });
+  }
+
+  async cambiarEstadoAutomonitoreo(item: AutomonitoreoDto): Promise<void> {
+    if (this.operacionEnCurso()) return;
+    const evaluacionId = this.evaluacionId;
+    if (evaluacionId <= 0 || !this.automonitoreos().some(entry => entry.monId === item.monId)) return;
+    const nuevoActivo = !this.esAutomonitoreoActivo(item);
+    const confirmado = await this.confirmarGuardado(
+      nuevoActivo ? 'Activar automonitoreo' : 'Inactivar automonitoreo',
+      nuevoActivo
+        ? '¿Desea activar este automonitoreo? El registro volverá a considerarse vigente para seguimiento operativo.'
+        : '¿Desea inactivar este automonitoreo? El registro permanecerá disponible para consulta histórica y podrá activarse nuevamente.',
+      nuevoActivo ? 'Activar automonitoreo' : 'Inactivar automonitoreo'
+    );
+    if (!confirmado || evaluacionId !== this.evaluacionId) return;
+    this.guardando.set(true);
+    this.service.cambiarEstadoAutomonitoreo(item.monId, evaluacionId, nuevoActivo).subscribe({
+      next: () => {
+        this.guardando.set(false);
+        this.persisted.emit();
+        this.sync.notifyChange('monitoreo', evaluacionId);
+        if (evaluacionId !== this.evaluacionId) return;
+        this.notificarExito(nuevoActivo ? 'Automonitoreo activado correctamente.' : 'Automonitoreo inactivado correctamente.');
+        this.cargarSeguimiento(true);
+        if (!this.evaluacionIdInicial) this.cargarResumen();
+      },
+      error: error => {
+        this.guardando.set(false);
+        if (evaluacionId === this.evaluacionId) {
+          this.notificarError(this.mensajeError(error, 'No se pudo cambiar el estado del automonitoreo.'));
         }
       }
     });

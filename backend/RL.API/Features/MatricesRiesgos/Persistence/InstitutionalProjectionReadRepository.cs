@@ -221,7 +221,7 @@ WHERE p.PLA_EVALUACION_ID IN ({ids.Sql}) ORDER BY p.PLA_EVALUACION_ID,p.PLA_ID,a
         var monitoringState = new Dictionary<long, (string? State, string? Area, string? Ugr)>();
         var automonitoreos = new Dictionary<long, List<AutomonitoreoDto>>();
         string stateSql = $@"SELECT MON_ID,MON_EVALUACION_ID,MON_ESTADO_RIESGO,MON_ESTADO_CONTR,MON_RESULTADO,
-MON_USR_ID,MON_FECHA,MON_OBSERVACIONES_AREA,MON_OBSERVACIONES_UGR
+MON_USR_ID,MON_FECHA,MON_OBSERVACIONES_AREA,MON_OBSERVACIONES_UGR,NVL(MON_ACTIVO,1)
 FROM RL_MR_AUTOMONITOREO WHERE MON_EVALUACION_ID IN ({ids.Sql})
 ORDER BY MON_EVALUACION_ID,MON_FECHA,MON_ID";
         await using (OracleCommand command = CreateCommand(connection, transaction, stateSql, ids.Parameters))
@@ -231,9 +231,10 @@ ORDER BY MON_EVALUACION_ID,MON_FECHA,MON_ID";
                 long evaluationId = reader.GetInt64(1);
                 string? area = NullableText(reader, 7);
                 string? ugr = NullableText(reader, 8);
+                bool monActivo = reader.GetInt32(9) == 1;
                 monitoringState.TryGetValue(evaluationId, out var prevState);
                 monitoringState[evaluationId] = (
-                    NullableText(reader, 2),
+                    monActivo ? NullableText(reader, 2) : prevState.State,
                     !string.IsNullOrWhiteSpace(area) ? area : prevState.Area,
                     !string.IsNullOrWhiteSpace(ugr) ? ugr : prevState.Ugr);
                 var record = new AutomonitoreoDto
@@ -246,7 +247,8 @@ ORDER BY MON_EVALUACION_ID,MON_FECHA,MON_ID";
                     MonUsrId = reader.GetInt64(5),
                     MonFecha = reader.GetDateTime(6),
                     MonObservacionesArea = area,
-                    MonObservacionesUgr = ugr
+                    MonObservacionesUgr = ugr,
+                    MonActivo = monActivo
                 };
                 if (!automonitoreos.TryGetValue(evaluationId, out List<AutomonitoreoDto>? history))
                     automonitoreos[evaluationId] = history = new List<AutomonitoreoDto>();
@@ -512,7 +514,7 @@ WHERE p.PLA_EVALUACION_ID=:id ORDER BY p.PLA_ID ASC,a.ACT_ID ASC";
         string? state = null, area = null, ugr = null;
         await using (OracleCommand command = CreateCommand(connection, transaction, @"
             SELECT
-                (SELECT MON_ESTADO_RIESGO FROM (SELECT MON_ESTADO_RIESGO FROM RL_MR_AUTOMONITOREO WHERE MON_EVALUACION_ID=:id ORDER BY MON_FECHA DESC, MON_ID DESC) WHERE ROWNUM=1),
+                (SELECT MON_ESTADO_RIESGO FROM (SELECT MON_ESTADO_RIESGO FROM RL_MR_AUTOMONITOREO WHERE MON_EVALUACION_ID=:id AND NVL(MON_ACTIVO,1)=1 ORDER BY MON_FECHA DESC, MON_ID DESC) WHERE ROWNUM=1),
                 (SELECT MON_OBSERVACIONES_AREA FROM (SELECT MON_OBSERVACIONES_AREA FROM RL_MR_AUTOMONITOREO WHERE MON_EVALUACION_ID=:id AND MON_OBSERVACIONES_AREA IS NOT NULL ORDER BY MON_FECHA DESC, MON_ID DESC) WHERE ROWNUM=1),
                 (SELECT MON_OBSERVACIONES_UGR FROM (SELECT MON_OBSERVACIONES_UGR FROM RL_MR_AUTOMONITOREO WHERE MON_EVALUACION_ID=:id AND MON_OBSERVACIONES_UGR IS NOT NULL ORDER BY MON_FECHA DESC, MON_ID DESC) WHERE ROWNUM=1)
               FROM DUAL", ("id", evaluationId)))

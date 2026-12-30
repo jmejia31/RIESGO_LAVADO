@@ -621,6 +621,14 @@ export class MatricesRiesgosService {
     );
   }
 
+  cambiarEstadoAutomonitoreo(monId: number, evaluacionId: number, activo: boolean): Observable<{ success: boolean; mensaje: string }> {
+    return this.http.put<{ success: boolean; mensaje: string }>(
+      `${this.apiUrl}/monitoreo/automonitoreo/${monId}/estado`,
+      { evaluacionId, activo },
+      { ...this.confirmado, context: createHttpErrorScopeContext('local') }
+    );
+  }
+
   obtenerResumenOperativo(): Observable<ResumenMatricesOperativoDto> {
     return this.http
       .get<ApiResponse<ResumenMatricesOperativoDto>>(`${this.apiUrl}/monitoreo/resumen`, { context: createHttpErrorScopeContext('local') })

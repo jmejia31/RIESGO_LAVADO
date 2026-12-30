@@ -692,6 +692,7 @@ public sealed class MatricesRiesgosReportExportService : IMatricesRiesgosReportE
                 if (monitoring.MonEvaluacionId != item.EvaId)
                     throw new ConsolidatedReportExportException("Un registro de automonitoreo está asociado a otra evaluación.");
                 AgregarRelacion(rows, item.EvaId, "AUTOMONITOREO", monitoring.MonId, null, index + 1, "RL_MR_AUTOMONITOREO",
+                    ("Estado administrativo", monitoring.MonActivo ? "Activo" : "Inactivo"),
                     ("Estado de riesgo", monitoring.MonEstadoRiesgo), ("Estado de controles", monitoring.MonEstadoContr),
                     ("Resultado", monitoring.MonResultado), ("Registrador ID", monitoring.MonUsrId),
                     ("Fecha", monitoring.MonFecha), ("Observaciones del área", monitoring.MonObservacionesArea),
