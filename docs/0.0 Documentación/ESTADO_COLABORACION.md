@@ -1,3 +1,15 @@
+# ESTADO VIGENTE — ANTIG — Bloque 5 Certificado Matemáticamente (`20/20 PASS`, Evaluación #116 — 2026-12-30 02:19 -06:00)
+
+- **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`**. Rama `desarrollo`.
+- **Respaldo remoto verificado:** `backup/desarrollo-pre-p16-cert-bloque5-20261230` → `d8bae3e1f06fffdbf819cf48c77f590d2941c42c`.
+- **Certificación matemática del Bloque 5 (Evaluación #116, `MRI01 v1`, `RO-001`):** **`20/20 PASS`**, **`0 FAIL`**, **`0 BLOCKED_EVIDENCE`**, `0` cambios en código productivo ni en Oracle `HIHSS`.
+  - **`SOURCE_CODE_SHA`:** `439b80a12e5cc4d059d7358462c70f3a275c0961` (`Block5Evaluation116CertificationTests.cs`).
+  - **Quality Gate en GitHub Actions:** [52707265167](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52707265167) — **`completed / success` (`58/58 PASS, 0 FAIL`)**.
+  - Pruebas focalizadas: `Block5WorkbookFormulaParityTests` **`22/22 PASS`** (Excel institucional, 2,006 posiciones) y `Block5Evaluation116CertificationTests` **`2/2 PASS`**.
+- **Punto de continuación:** Propietario (`jmejia31`) continúa la UAT visual y funcional de P16 hasta aprobación expresa.
+
+---
+
 # ESTADO VIGENTE — ANTIG — P16 Corrección de Sincronización `evaVersionRow` Certificada (2026-12-30 01:52 -06:00)
 
 - **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`** *(no cerrado ni certificado; pendiente de validación visual/funcional y aprobación expresa de `jmejia31`)*. Rama `desarrollo`.

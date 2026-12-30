@@ -1,3 +1,15 @@
+# 2026-12-30 02:19 -06:00 — ANTIG — Certificación Matemática del Bloque 5 (20/20 Campos PASS — Evaluación #116, `MRI01 v1`, `RO-001`)
+
+- **Gobierno y alcance:** Auditoría matemática forense sobre el Bloque 5 (`F15`..`F34`) de la Evaluación #116 (`VER_ID=168`, `MRI01 v1`, `RO-001`, `VROW=7`). **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`**. `0` modificaciones de código productivo, `0` DDL y `0` DML sobre Oracle `HIHSS`; Evaluación #116, controles, efectividades, plan #11, actividad, fórmulas y catálogos intactos.
+- **Respaldo previo verificado en GitHub:** `backup/desarrollo-pre-p16-cert-bloque5-20261230` → `d8bae3e1f06fffdbf819cf48c77f590d2941c42c`.
+- **Resultado de certificación:** **`20/20 PASS`**, **`0 FAIL`**, **`0 BLOCKED_EVIDENCE`**. Todos los resultados del Bloque 5 (`0.855`, `1.14`, `3`, `1`, `1`, `3`, `4`, `2`, `3`, `1`, `0`, `0`, `1`, `2`, `0`, `2`, `0`, `1`, `3`, `4`) coinciden exactamente con el cálculo aritmético independiente, los bindings históricos de `VER_ID=168` (`34` fórmulas `v1 PUBLISHED`, parámetros `0.70/0.15/0.15`) y el Excel institucional `Matrices de Riesgos.xlsx`.
+- **Archivo creado (`SOURCE_CODE_SHA = 439b80a12e5cc4d059d7358462c70f3a275c0961`):**
+  - `backend/RL.API.Tests/Features/MatricesRiesgos/Block5Evaluation116CertificationTests.cs`
+- **Pruebas y Quality Gate:**
+  - `Block5WorkbookFormulaParityTests` (contra Excel institucional, 2,006 posiciones): **`22/22 PASS`**.
+  - `Block5Evaluation116CertificationTests` (reproducción en memoria de Evaluación #116, 3 corridas consecutivas, límites y no-sustitución por cero): **`2/2 PASS`**.
+  - **Quality Gate integral en GitHub Actions:** [52707265167](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52707265167) — **`completed / success` (`58/58 PASS, 0 FAIL`)**.
+
 # 2026-12-30 01:52 -06:00 — ANTIG — P16: Corrección Prioritaria de Sincronización de Concurrencia (`evaVersionRow`) tras Operaciones Secundarias en Evaluación Abierta
 
 - **Gobierno y alcance:** Corrección quirúrgica sobre `MatricesRiesgosComponent` para el caso reproducible en Evaluación #116 (`MR01 v1`, `RO-001`). **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`**. `0` DDL y `0` DML sobre Oracle `HIHSS`; Evaluación #116, catálogos, fórmulas y `MR01 v1` intactos.
