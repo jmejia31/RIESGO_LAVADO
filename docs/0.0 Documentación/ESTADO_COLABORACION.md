@@ -2,11 +2,13 @@
 
 - **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: NO AUTORIZADO`**. Rama `desarrollo`.
 - **Respaldo en GitHub intacto:** `backup/desarrollo-pre-menu-jerarquico-20261229` → `d0cbdac308a8cce96ff4c16afc28400c5481ab89`.
-- **Modales «Detalle de coincidencia» (`monitoreo-listas`):** **IMPLEMENTADO Y VERIFICADO LOCALMENTE (en verificación Quality Gate CI)**.
+- **Modales «Detalle de coincidencia» (`monitoreo-listas`):** **IMPLEMENTADO Y CERTIFICADO EN QUALITY GATE**.
+  - **`SOURCE_CODE_SHA` certificado:** `b2634c2f270d29677c8e9b728d66c82b85dcc0d9`.
+  - **Quality Gate en GitHub Actions:** [52646635443](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52646635443) — **`completed / success`**.
   - Tabla flexible de altura completa (sin `max-h-96`, con `flex: 1 1 auto; min-height: 0`, scroll vertical/horizontal interno, encabezados `sticky top-0`, filas sin estiramiento artificial y fallback responsive).
   - Buscador automático institucional en tiempo real sobre todos los campos consultables y autorizados (insensible a mayúsculas y tildes, preservando ceros iniciales, contador independiente, limpieza rápida y mensaje institucional sin resultados), preservando intactos los datos originales, contadores operativos y exportaciones.
   - Pruebas locales: Vitest `monitoreo-listas` **`52/52 PASS`**, regresión UX **`14/14 PASS`**, ESLint `0` errores, `npm run build` `PASS`, validadores de modales y B01 `PASS`.
-- **Punto de continuación:** Verificación de Quality Gate en GitHub Actions y pruebas visuales finales del propietario (`jmejia31`).
+- **Punto de continuación:** Pruebas visuales y funcionales finales del propietario (`jmejia31`) sobre los dos modales «Detalle de coincidencia». **`P15: CERRADO — PASS`** | **`P16: NO AUTORIZADO`**.
 
 ---
 
