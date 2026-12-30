@@ -322,7 +322,7 @@ public sealed class MatricesRiesgosMitigacionService : IMatricesRiesgosMitigacio
     private static string? ValidarPlan(PlanMitigacionGuardarDto dto)
     {
         if (dto.PlaEvaluacionId <= 0) return "La evaluación es obligatoria.";
-        if (string.IsNullOrWhiteSpace(dto.PlaDescripcion) || dto.PlaDescripcion.Trim().Length > 500) return "La descripción del plan es obligatoria y no puede exceder 500 caracteres.";
+        if (string.IsNullOrWhiteSpace(dto.PlaDescripcion) || dto.PlaDescripcion.Trim().Length > 1000) return "La descripción del plan es obligatoria y no puede exceder 1000 caracteres.";
         if (TextoVisibleUtf8Normalizer.ContieneMojibake(dto.PlaDescripcion)) return "La descripción del plan contiene caracteres de codificación inválidos.";
         if (!TextoPlanOpcionalValido(dto.PlaMonitoreoSeguimiento)
             || !TextoPlanOpcionalValido(dto.PlaResponsables)
@@ -341,7 +341,7 @@ public sealed class MatricesRiesgosMitigacionService : IMatricesRiesgosMitigacio
     private static string? ValidarActividad(ActividadPlanGuardarDto dto)
     {
         if (dto.ActPlanId <= 0) return "El plan es obligatorio.";
-        if (string.IsNullOrWhiteSpace(dto.ActDescripcion) || dto.ActDescripcion.Trim().Length > 500) return "La descripción de la actividad es obligatoria y no puede exceder 500 caracteres.";
+        if (string.IsNullOrWhiteSpace(dto.ActDescripcion) || dto.ActDescripcion.Trim().Length > 1000) return "La descripción de la actividad es obligatoria y no puede exceder 1000 caracteres.";
         if (TextoVisibleUtf8Normalizer.ContieneMojibake(dto.ActDescripcion) || TextoVisibleUtf8Normalizer.ContieneMojibake(dto.ActResponsable)) return "La actividad contiene caracteres de codificación inválidos.";
         if (string.IsNullOrWhiteSpace(dto.ActResponsable) || dto.ActResponsable.Trim().Length > 150) return "El responsable es obligatorio y no puede exceder 150 caracteres.";
         if (dto.ActAvance is < 0 or > 100) return "El avance de la actividad debe estar entre 0 y 100.";

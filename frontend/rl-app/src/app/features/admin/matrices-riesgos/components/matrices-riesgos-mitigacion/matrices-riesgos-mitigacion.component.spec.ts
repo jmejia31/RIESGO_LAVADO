@@ -604,4 +604,35 @@ describe('MatricesRiesgosMitigacionComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain('Seleccione una evaluación para administrar controles y mitigación.');
   });
-});
+
+  it('valida fronteras de 999, 1000 y 1001 caracteres Unicode en descripción de plan y actividad', () => {
+    component.seleccionarEvaluacion(20);
+    component.planAvance = 0;
+    component.planPresupuesto = 0;
+    component.planFechaInicio = '2026-08-01';
+    component.planFechaFin = '2026-08-15';
+    component.planEstado = 'PENDIENTE';
+    component.planMonitoreoSeguimiento = 'Seguimiento institucional';
+    component.planResponsables = 'Sección de Cumplimiento';
+    component.planRecursos = 'Personal y expedientes';
+
+    const prefijo = 'Descripción institucional con ñ, tildes y salto.\n';
+    component.planDescripcion = prefijo + 'á'.repeat(999 - prefijo.length);
+    expect(component.planFormularioValido()).toBe(true);
+    component.planDescripcion = prefijo + 'á'.repeat(1000 - prefijo.length);
+    expect(component.planFormularioValido()).toBe(true);
+    component.planDescripcion = prefijo + 'á'.repeat(1001 - prefijo.length);
+    expect(component.planFormularioValido()).toBe(false);
+
+    component.planSeleccionadoId = 4;
+    component.actividadResponsable = 'Sección de Cumplimiento';
+    component.actividadAvance = 0;
+    component.actividadFechaInicio = '2026-08-01';
+    component.actividadFechaFin = '2026-08-15';
+    component.actividadDescripcion = prefijo + 'é'.repeat(999 - prefijo.length);
+    expect(component.actividadFormularioValida()).toBe(true);
+    component.actividadDescripcion = prefijo + 'é'.repeat(1000 - prefijo.length);
+    expect(component.actividadFormularioValida()).toBe(true);
+    component.actividadDescripcion = prefijo + 'é'.repeat(1001 - prefijo.length);
+    expect(component.actividadFormularioValida()).toBe(false);
+  });});

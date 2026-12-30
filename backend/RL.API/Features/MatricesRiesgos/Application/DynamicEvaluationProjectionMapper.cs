@@ -213,7 +213,7 @@ public sealed class DynamicEvaluationProjectionMapper
                         ? field with
                         {
                             Valor = value.Value,
-                            ValorVisible = ResolveCanonicalVisibleValue(value),
+                            ValorVisible = ResolveCanonicalVisibleValue(field, value),
                             Estado = value.State,
                             Origen = value.Source
                         }
@@ -224,7 +224,7 @@ public sealed class DynamicEvaluationProjectionMapper
         return projection with { Secciones = sections };
     }
 
-    private static string? ResolveCanonicalVisibleValue(DynamicCanonicalFieldValue value)
+    private static string? ResolveCanonicalVisibleValue(DynamicEvaluationFieldDto field, DynamicCanonicalFieldValue value)
     {
         if (!string.Equals(value.Source, "MONITORING", StringComparison.OrdinalIgnoreCase))
         {
@@ -233,7 +233,31 @@ public sealed class DynamicEvaluationProjectionMapper
 
         if (value.Value is string text && !string.IsNullOrWhiteSpace(text))
         {
-            return text;
+            string? catalogId = field.CampoCanonicoId switch
+            {
+                71 => "MONITORING_RISK_STATUS",
+                72 or 75 or 78 => "MONITORING_CONTROL_STATUS",
+                _ => null
+            };
+            if (catalogId is null) return text;
+
+            string[] lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string line = lines[i];
+                System.Text.RegularExpressions.Match numbered = System.Text.RegularExpressions.Regex.Match(
+                    line, @"^(\s*\d+\.\s+)(.+)$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+                if (numbered.Success)
+                {
+                    string rawPart = numbered.Groups[2].Value.Trim();
+                    lines[i] = numbered.Groups[1].Value + MatricesRiesgosMonitoreoService.ResolverEtiquetaLecturaAutomonitoreo(catalogId, rawPart);
+                }
+                else
+                {
+                    lines[i] = MatricesRiesgosMonitoreoService.ResolverEtiquetaLecturaAutomonitoreo(catalogId, line);
+                }
+            }
+            return string.Join("\n", lines);
         }
 
         if (value.Value is decimal or int or long or double)

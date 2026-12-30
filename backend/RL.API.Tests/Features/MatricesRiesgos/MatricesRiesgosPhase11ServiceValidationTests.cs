@@ -170,7 +170,9 @@ public sealed class MatricesRiesgosPhase11ServiceValidationTests
 
         Assert.Equal(400, (await service.CrearPlanAsync(ValidoPlan(evaluacionId: 0), UsuarioId, Ip)).StatusCode);
         Assert.Equal(400, (await service.CrearPlanAsync(ValidoPlan(descripcion: ""), UsuarioId, Ip)).StatusCode);
-        Assert.Equal(400, (await service.CrearPlanAsync(ValidoPlan(descripcion: new string('D', 501)), UsuarioId, Ip)).StatusCode);
+        Assert.True((await service.CrearPlanAsync(ValidoPlan(descripcion: "Plan con ñ y tildes.\n" + new string('D', 999 - 21)), UsuarioId, Ip)).Success);
+        Assert.True((await service.CrearPlanAsync(ValidoPlan(descripcion: "Plan con ñ y tildes.\n" + new string('D', 1000 - 21)), UsuarioId, Ip)).Success);
+        Assert.Equal(400, (await service.CrearPlanAsync(ValidoPlan(descripcion: new string('D', 1001)), UsuarioId, Ip)).StatusCode);
         Assert.Equal(400, (await service.CrearPlanAsync(ValidoPlan(avance: -1), UsuarioId, Ip)).StatusCode);
         Assert.Equal(400, (await service.CrearPlanAsync(ValidoPlan(avance: 101), UsuarioId, Ip)).StatusCode);
         Assert.Equal(400, (await service.CrearPlanAsync(ValidoPlan(presupuesto: -1), UsuarioId, Ip)).StatusCode);
@@ -223,7 +225,9 @@ public sealed class MatricesRiesgosPhase11ServiceValidationTests
 
         Assert.Equal(400, (await service.CrearActividadAsync(ValidoActividad(planId: 0), UsuarioId, Ip)).StatusCode);
         Assert.Equal(400, (await service.CrearActividadAsync(ValidoActividad(descripcion: ""), UsuarioId, Ip)).StatusCode);
-        Assert.Equal(400, (await service.CrearActividadAsync(ValidoActividad(descripcion: new string('D', 501)), UsuarioId, Ip)).StatusCode);
+        Assert.True((await service.CrearActividadAsync(ValidoActividad(descripcion: "Actividad con ñ y tildes.\n" + new string('D', 999 - 26)), UsuarioId, Ip)).Success);
+        Assert.True((await service.CrearActividadAsync(ValidoActividad(descripcion: "Actividad con ñ y tildes.\n" + new string('D', 1000 - 26)), UsuarioId, Ip)).Success);
+        Assert.Equal(400, (await service.CrearActividadAsync(ValidoActividad(descripcion: new string('D', 1001)), UsuarioId, Ip)).StatusCode);
         Assert.Equal(400, (await service.CrearActividadAsync(ValidoActividad(responsable: ""), UsuarioId, Ip)).StatusCode);
         Assert.Equal(400, (await service.CrearActividadAsync(ValidoActividad(responsable: new string('R', 151)), UsuarioId, Ip)).StatusCode);
         Assert.Equal(400, (await service.CrearActividadAsync(ValidoActividad(avance: -1), UsuarioId, Ip)).StatusCode);

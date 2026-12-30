@@ -617,23 +617,31 @@ export class MatricesRiesgosMitigacionComponent implements OnChanges, OnInit {
       && this.textoRequerido(this.comentarioEfectividad);
   }
 
+  readonly maxTextoPlanLength = 1000;
+  readonly maxTextoActividadLength = 1000;
+
   planFormularioValido(): boolean {
     return this.evaluacionId > 0
       && this.textoRequerido(this.planDescripcion)
+      && this.planDescripcion.trim().length <= this.maxTextoPlanLength
       && this.numeroEnRango(this.planAvance, 0, 100)
       && this.numeroEnRango(this.planPresupuesto, 0)
       && this.textoRequerido(this.planFechaInicio)
       && this.textoRequerido(this.planFechaFin)
       && this.planFechaFin >= this.planFechaInicio
       && this.textoRequerido(this.planMonitoreoSeguimiento)
+      && this.planMonitoreoSeguimiento.trim().length <= this.maxTextoPlanLength
       && this.textoRequerido(this.planResponsables)
+      && this.planResponsables.trim().length <= this.maxTextoPlanLength
       && this.textoRequerido(this.planRecursos)
+      && this.planRecursos.trim().length <= this.maxTextoPlanLength
       && this.estadosPlan.some(estado => estado.valor === this.planEstado);
   }
 
   actividadFormularioValida(): boolean {
     return this.planSeleccionadoId > 0
       && this.actividadDescripcion.trim().length > 0
+      && this.actividadDescripcion.trim().length <= this.maxTextoActividadLength
       && this.actividadResponsable.trim().length > 0
       && this.actividadAvance >= 0 && this.actividadAvance <= 100
       && !!this.actividadFechaInicio && !!this.actividadFechaFin
