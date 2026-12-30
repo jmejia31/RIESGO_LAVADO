@@ -547,6 +547,12 @@ public sealed class FormularioValidador : IFormularioValidador
 
                 if (metadatos.NoPersistible) continue;
 
+                // Los campos ocultos por condiciones de visibilidad no son exigibles ni bloquean el guardado.
+                if (!EsCampoVisible(metadatos, respuestasDict))
+                {
+                    continue;
+                }
+
                 bool existe = BuscarValorEnRespuestas(respuestasDict, metadatos, out JsonElement valorElemento);
                 bool esNuloOVacio = !existe || valorElemento.ValueKind == JsonValueKind.Null || 
                                     (valorElemento.ValueKind == JsonValueKind.String && string.IsNullOrWhiteSpace(valorElemento.GetString()));
@@ -721,7 +727,8 @@ public sealed class FormularioValidador : IFormularioValidador
                     bool noPersistible = tipo.Equals("controles-vinculados", StringComparison.OrdinalIgnoreCase)
                         || tipo.Equals("mitigacion-vinculada", StringComparison.OrdinalIgnoreCase)
                         || (campo.TryGetProperty("persistirRespuesta", out JsonElement persistirProp) && persistirProp.ValueKind == JsonValueKind.False);
-                    var metadatos = new CampoMetadatos(id, etiqueta, tipo, obligatorio, permiteValorManual, regex, aliases, opciones, noPersistible);
+                    var condiciones = ExtraerCondicionesVisibilidad(campo);
+                    var metadatos = new CampoMetadatos(id, etiqueta, tipo, obligatorio, permiteValorManual, regex, aliases, opciones, noPersistible, condiciones);
                     campos[id] = metadatos;
                     foreach (string alias in aliases)
                     {
@@ -884,6 +891,121 @@ public sealed class FormularioValidador : IFormularioValidador
         return respuestas;
     }
 
+    private static List<CondicionVisibilidad> ExtraerCondicionesVisibilidad(JsonElement campo)
+    {
+        var lista = new List<CondicionVisibilidad>();
+
+        if (TryGetPropertyIgnoreCase(campo, "condiciones", out JsonElement condsEl) && condsEl.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement cond in condsEl.EnumerateArray())
+            {
+                if (cond.ValueKind == JsonValueKind.Object && TryLeerCondicion(cond, out CondicionVisibilidad? parsed) && parsed is not null)
+                {
+                    lista.Add(parsed);
+                }
+            }
+        }
+
+        if (TryGetPropertyIgnoreCase(campo, "mostrarSi", out JsonElement showIfEl) && showIfEl.ValueKind == JsonValueKind.Object)
+        {
+            if (TryLeerCondicion(showIfEl, out CondicionVisibilidad? parsed) && parsed is not null)
+            {
+                lista.Add(parsed);
+            }
+        }
+
+        return lista;
+    }
+
+    private static bool TryLeerCondicion(JsonElement cond, out CondicionVisibilidad? result)
+    {
+        result = null;
+        string? campoObjetivo = ObtenerPropiedadStringIgnoreCase(cond, "campo")
+            ?? ObtenerPropiedadStringIgnoreCase(cond, "campoClave")
+            ?? ObtenerPropiedadStringIgnoreCase(cond, "clave");
+        if (string.IsNullOrWhiteSpace(campoObjetivo))
+        {
+            return false;
+        }
+
+        string operador = (ObtenerPropiedadStringIgnoreCase(cond, "operador") ?? "igual").Trim().ToLowerInvariant();
+        string? esperado = ObtenerPropiedadStringIgnoreCase(cond, "valor");
+        if (esperado is null && TryGetPropertyIgnoreCase(cond, "valor", out JsonElement valEl))
+        {
+            esperado = valEl.ValueKind switch
+            {
+                JsonValueKind.True => "true",
+                JsonValueKind.False => "false",
+                JsonValueKind.Number => valEl.GetRawText(),
+                _ => null
+            };
+        }
+
+        result = new CondicionVisibilidad(campoObjetivo.Trim(), operador, esperado?.Trim() ?? string.Empty);
+        return true;
+    }
+
+    private static bool EsCampoVisible(CampoMetadatos metadatos, Dictionary<string, JsonElement> respuestasDict)
+    {
+        if (metadatos.Condiciones.Count == 0) return true;
+
+        foreach (CondicionVisibilidad cond in metadatos.Condiciones)
+        {
+            bool encontrado = respuestasDict.TryGetValue(cond.CampoObjetivo, out JsonElement actualEl);
+            string actual = encontrado ? ExtraerValorComparable(actualEl) : string.Empty;
+            bool cumple = cond.Operador switch
+            {
+                "igual" or "eq" or "==" or "equals" => string.Equals(actual, cond.ValorEsperado, StringComparison.OrdinalIgnoreCase),
+                "diferente" or "neq" or "!=" or "not_equals" => !string.Equals(actual, cond.ValorEsperado, StringComparison.OrdinalIgnoreCase),
+                "contiene" or "contains" => actual.Contains(cond.ValorEsperado, StringComparison.OrdinalIgnoreCase),
+                "no_vacio" or "not_empty" => !string.IsNullOrWhiteSpace(actual),
+                "vacio" or "empty" => string.IsNullOrWhiteSpace(actual),
+                _ => true
+            };
+
+            if (!cumple) return false;
+        }
+
+        return true;
+    }
+
+    private static string ExtraerValorComparable(JsonElement el) => el.ValueKind switch
+    {
+        JsonValueKind.String => (el.GetString() ?? string.Empty).Trim(),
+        JsonValueKind.Number => el.GetRawText(),
+        JsonValueKind.True => "true",
+        JsonValueKind.False => "false",
+        _ => string.Empty
+    };
+
+    private static bool TryGetPropertyIgnoreCase(JsonElement element, string propertyName, out JsonElement value)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            foreach (JsonProperty prop in element.EnumerateObject())
+            {
+                if (prop.Name.Equals(propertyName, StringComparison.OrdinalIgnoreCase))
+                {
+                    value = prop.Value;
+                    return true;
+                }
+            }
+        }
+        value = default;
+        return false;
+    }
+
+    private static string? ObtenerPropiedadStringIgnoreCase(JsonElement element, string propertyName)
+    {
+        if (TryGetPropertyIgnoreCase(element, propertyName, out JsonElement prop) && prop.ValueKind == JsonValueKind.String)
+        {
+            return prop.GetString();
+        }
+        return null;
+    }
+
+    private sealed record CondicionVisibilidad(string CampoObjetivo, string Operador, string ValorEsperado);
+
     private sealed class CampoMetadatos
     {
         public string Id { get; }
@@ -895,6 +1017,7 @@ public sealed class FormularioValidador : IFormularioValidador
         public List<string> Aliases { get; }
         public HashSet<string> OpcionesCatalogo { get; }
         public bool NoPersistible { get; }
+        public List<CondicionVisibilidad> Condiciones { get; }
 
         public CampoMetadatos(
             string id,
@@ -905,7 +1028,8 @@ public sealed class FormularioValidador : IFormularioValidador
             string regexValidacion,
             List<string> aliases,
             HashSet<string> opcionesCatalogo,
-            bool noPersistible)
+            bool noPersistible,
+            List<CondicionVisibilidad> condiciones)
         {
             Id = id;
             Etiqueta = etiqueta;
@@ -916,6 +1040,7 @@ public sealed class FormularioValidador : IFormularioValidador
             Aliases = aliases;
             OpcionesCatalogo = opcionesCatalogo;
             NoPersistible = noPersistible;
+            Condiciones = condiciones;
         }
     }
 }
