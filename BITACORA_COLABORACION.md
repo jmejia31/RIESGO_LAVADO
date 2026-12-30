@@ -1,3 +1,16 @@
+# 2026-12-29 23:44 -06:00 — ANTIG — Corrección Urgente P16 (`UAT-P16-02`): Guardado de Evaluaciones Dinámicas sin Cálculos ni Campos Residuales
+
+- **Gobierno y alcance:** Corrección puntual bloqueante detectada durante `UAT-P16-02` sobre `MR01 v1`. **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`** (`UAT-P16-02` queda pendiente de repetición por `jmejia31`, NO declarado `PASS`). `0` DDL y `0` DML sobre Oracle `HIHSS`; `MR01 v1`, 34 fórmulas, 10 funciones, 3 parámetros y catálogos aprobados intactos.
+- **Respaldo previo verificado en GitHub:** `backup/desarrollo-pre-p16-fix-residual-20261229` → `93a7fa95bc065f7c1e2512e5c3adc80374f64bd4` (conservando `backup/desarrollo-pre-p16-20261229` en `a2c4eebc...`).
+- **Causa raíz:** `EvaluationCalculationContractClassifier.Classify()` en `backend/RL.API/Features/MatricesRiesgos/Domain/EvaluationCalculationContract.cs` clasificaba como `InstitucionalLegacy` cualquier formulario sin fórmulas que declarara `frecuencia_inherente` e `impacto_inherente`, sin comprobar si declaraba `frecuencia_residual` e `impacto_residual`, provocando que `MatricesRiesgoService.CalcularYValidarRiesgo(...)` rechazara `frecResidual = 0` / `impResidual = 0` con `HTTP 400` (*«La Frecuencia y el Impacto residual deben estar en el rango de 1 a 5.»*).
+- **Archivos modificados (`SOURCE_CODE_SHA = 09167a617d212f078a3f28d88b7dbe4d4e76b002`):**
+  - `backend/RL.API/Features/MatricesRiesgos/Domain/EvaluationCalculationContract.cs`
+  - `backend/RL.API.Tests/Features/MatricesRiesgos/DynamicEvaluationWithoutCalculationTests.cs`
+- **Pruebas y certificación:**
+  - Pruebas focalizadas locales (`Release`): **`82/82 PASS`** (`DynamicEvaluationWithoutCalculationTests`, `MatricesRiesgosRepositorySqlContractTests`, `MatricesRiesgoServiceTests`, `MatricesRiesgosAppService*`).
+  - **Quality Gate integral en GitHub Actions:** [52685751992](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52685751992) — **`completed / success` (`58/58 PASS, 0 FAIL`)**.
+- **Expediente actualizado:** [`docs/certificaciones/ISSUE-66-P16-EXPEDIENTE-Y-GUION-UAT-2026-12-29.md`](docs/certificaciones/ISSUE-66-P16-EXPEDIENTE-Y-GUION-UAT-2026-12-29.md) (sección 7).
+
 # 2026-12-29 22:30 -06:00 — ANTIG — Preparación Técnica P16 (Módulo Matrices de Riesgos): Respaldo, Auditoría 12 Dominios y Guion UAT
 
 - **Gobierno y alcance:** Fase técnica de P16 autorizada expresamente por `jmejia31` en rama `desarrollo`. **`P15: CERRADO — PASS`** (intacto) | **`P16: PREPARADO PARA UAT DEL PROPIETARIO`** *(no cerrado ni certificado; pendiente de UAT funcional/visual y aprobación expresa del propietario)*. `0` cambios de código, `0` DDL y `0` DML sobre Oracle `HIHSS`.

@@ -1,3 +1,16 @@
+# ESTADO VIGENTE — ANTIG — P16 Corrección Urgente `UAT-P16-02` Certificada en Quality Gate (2026-12-29 23:44 -06:00)
+
+- **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: EN UAT DEL PROPIETARIO`** (`UAT-P16-02` pendiente de repetición visual y funcional por `jmejia31`; NO declarado `PASS`). Rama `desarrollo`.
+- **Respaldo previo a la corrección (verificado remotamente):** `backup/desarrollo-pre-p16-fix-residual-20261229` → `93a7fa95bc065f7c1e2512e5c3adc80374f64bd4` (`backup/desarrollo-pre-p16-20261229` intacto en `a2c4eebc...`).
+- **Corrección certificada (`SOURCE_CODE_SHA = 09167a617d212f078a3f28d88b7dbe4d4e76b002`):**
+  - **Quality Gate en GitHub Actions:** [52685751992](https://github.com/jmejia31/RIESGO_LAVADO/actions/runs/52685751992) — **`completed / success` (`58/58 PASS, 0 FAIL`)**.
+  - `EvaluationCalculationContractClassifier.Classify()` exige ahora los 4 campos del contrato legacy (`frecuencia_inherente`, `impacto_inherente`, `frecuencia_residual`, `impacto_residual`) para clasificar como `InstitucionalLegacy`; formularios sin fórmulas ni campos residuales (como `MR01 v1`) clasifican como `SinCalculo` manteniendo sus validaciones de catálogo `1..5` y sin exigir valores residuales ficticios.
+  - Pruebas focalizadas locales: **`82/82 PASS`**. `0` DDL / `0` DML en Oracle `HIHSS`; `MR01 v1` y bibliotecas institucionales intactos.
+- **Expediente P16 actualizado:** [`ISSUE-66-P16-EXPEDIENTE-Y-GUION-UAT-2026-12-29.md`](../certificaciones/ISSUE-66-P16-EXPEDIENTE-Y-GUION-UAT-2026-12-29.md) (sección 7).
+- **Punto de continuación:** Reiniciar `RL.API` compilado desde `origin/desarrollo` (`09167a61`) para que `jmejia31` repita personalmente la prueba visual/funcional `UAT-P16-02` sobre `MR01 v1`.
+
+---
+
 # ESTADO VIGENTE — ANTIG — P16 PREPARADO PARA UAT DEL PROPIETARIO (2026-12-29 22:30 -06:00)
 
 - **Estado de fases:** **`P15: CERRADO — PASS`** (intacto) | **`P16: PREPARADO PARA UAT DEL PROPIETARIO`** *(no cerrado ni certificado; pendiente de UAT funcional/visual y aprobación expresa de `jmejia31`)*. Rama `desarrollo`.
